@@ -12,17 +12,17 @@ from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMar
 # ==========================================
 # 1. إعدادات البوت والبيانات الأساسية
 # ==========================================
-BOT_TOKEN = "8987750439:AAGqJCL6nrqaxXLlo8a9MEnuQM-WqpcRtbU"
-API_KEY = "mgapi_EiLCO4JXGXJhugqzFS6KpGu6tZmLLxMzs4IBKHIdXoU"
-BASE_URL = "https://tubular-sensually-stability.ngrok-free.dev/api/v1"
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "8987750439:AAGqJCL6nrqaxXLlo8a9MEnuQM-WqpcRtbU")
+API_KEY = os.environ.get("API_KEY", "mgapi_EiLCO4JXGXJhugqzFS6KpGu6tZmLLxMzs4IBKHIdXoU")
+BASE_URL = os.environ.get("BASE_URL", "https://tubular-sensually-stability.ngrok-free.dev/api/v1")
 
 RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://your-bot-app.onrender.com")
 
-ADMIN_ID = "1941469722"  # 👑 الـ ID الخاص بك
-ADMIN_USERNAME = "@emadabdelhailm" 
-MAIN_BOT_LINK = "https://t.me/MGStore_bot"
+ADMIN_ID = os.environ.get("ADMIN_ID", "1941469722")  # 👑 الـ ID الخاص بك
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "@emadabdelhailm") 
+MAIN_BOT_LINK = os.environ.get("MAIN_BOT_LINK", "https://api.mgstore.sbs/api/v1")
 
-PAYMENT_NUMBER = "01028835231"
+PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01028835231")
 PRICES_FILE = 'custom_prices.json'
 OFFERS_FILE = 'active_offers.json'
 
