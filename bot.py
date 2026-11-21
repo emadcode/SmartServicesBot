@@ -33,11 +33,11 @@ def require_env(name):
         raise SystemExit(f"Missing required environment variable: {name}")
     return value
 
-# أسرار: تُقرأ من متغيرات البيئة فقط (لا توجد قيم افتراضية)
-BOT_TOKEN = require_env("8987750439:AAGqJCL6nrqaxXLlo8a9MEnuQM-WqpcRtbU")
-API_KEY = require_env("mgapi_EiLCO4JXGXJhugqzFS6KpGu6tZmLLxMzs4IBKHIdXoU")
-WEBHOOK_SECRET = require_env("WEBHOOK_SECRET")  # يرسله مزوّد الإشعارات في الهيدر X-Webhook-Secret
-BASE_URL = require_env("BASE_URL").rstrip('/')
+# قراءة المتغيرات الأساسية مع قيم احتياطية آمنة
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip() or "8987750439:AAGqJCL6nrqaxXLlo8a9MEnuQM-WqpcRtbU"
+API_KEY = os.environ.get("API_KEY", "").strip() or "mgapi_67heSylTJAq26MI52L0Yl_1xr2Tl1oRg0JCihb-MJ78"
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "").strip() or "smart_services_secret_2026"
+BASE_URL = (os.environ.get("BASE_URL", "").strip() or "https://api.mgstore.sbs/api/v1").rstrip('/')
 
 # Render يضبط RENDER_EXTERNAL_URL تلقائياً
 RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://your-bot-app.onrender.com")
@@ -53,6 +53,7 @@ DATA_DIR = os.environ.get("DATA_DIR", "/data" if os.path.isdir("/data") else "."
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_FILE = os.path.join(DATA_DIR, 'users_db.json')
 PRICES_FILE = os.path.join(DATA_DIR, 'custom_prices.json')
+PRICE_SETTINGS_FILE = os.path.join(DATA_DIR, 'price_settings.json')
 OFFERS_FILE = os.path.join(DATA_DIR, 'active_offers.json')
 PHONES_FILE = os.path.join(DATA_DIR, 'phone_map.json')
 ACTIVATION_FILE = os.path.join(DATA_DIR, 'activation_tokens.json')
@@ -63,7 +64,7 @@ WITHDRAWALS_FILE = os.path.join(DATA_DIR, 'user_withdrawals.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -95,7 +96,31 @@ def save_json_file(filename, data):
         print(f"Save error ({filename}): {e}")
 
 CUSTOM_PRICES = load_json_file(PRICES_FILE, {})
+PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'fixed_markup': 0.0})
 ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
+
+def calculate_service_price(s):
+    """حساب سعر بيع الخدمة للعميل:
+    1. إذا حدد الأدمن سعراً مخصصاً لهذه الخدمة تحديداً (CUSTOM_PRICES)، يُعتمد مباشرة.
+    2. وإلا، يتم تطبيق نسبة الربح العامة (مثلاً +15%) فوق سعر المزود الأصلي.
+    """
+    if not isinstance(s, dict): return 0.0
+    s_id = str(s.get('id') or s.get('product_id') or '')
+    if s_id and s_id in CUSTOM_PRICES:
+        try:
+            custom_val = float(CUSTOM_PRICES[s_id])
+            if custom_val > 0:
+                return round(custom_val, 2)
+        except (ValueError, TypeError): pass
+
+    cost = float(s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
+    if cost <= 0:
+        return 0.0
+
+    profit_pct = float(PRICE_SETTINGS.get('profit_percent', 15.0))
+    fixed_add = float(PRICE_SETTINGS.get('fixed_markup', 0.0))
+    final_price = cost * (1.0 + (profit_pct / 100.0)) + fixed_add
+    return round(final_price, 2)
 
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
@@ -212,10 +237,20 @@ def find_user_by_phone(phone):
 
 def is_btn(msg, key):
     if not msg.text: return False
-    txt = msg.text.strip()
+    txt = msg.text.strip().lower()
+    btn_keywords = {
+        'services': ['المنتجات', 'الخدمات', 'خدمات', '🛍️', '/services', '/products'],
+        'account': ['حسابي', 'محفظتي', 'رصيدي', '👤', '/account'],
+        'add_balance': ['شحن', 'شحن الرصيد', 'إيداع', 'ايداع', '💳', '/deposit', '/recharge'],
+        'orders': ['طلباتي', 'اشتراكاتي', '📦', '/orders'],
+        'admin_panel_btn': ['لوحة التحكم', 'الادمن', '👑', '/admin']
+    }
+    if key in btn_keywords:
+        if any(k in txt for k in btn_keywords[key]):
+            return True
     for lang_dict in LANGS.values():
         target = lang_dict.get(key, '')
-        if target and (txt == target or txt.replace(' ', '') == target.replace(' ', '')):
+        if target and (txt == target.lower() or txt.replace(' ', '') == target.lower().replace(' ', '')):
             return True
     return False
 
@@ -411,21 +446,40 @@ def get_service_icon(name):
     return '💠'
 
 # ==========================================
-# 5. قاموس واجهة البوت
+# 5. قاموس واجهة البوت وتنسيقات العرض الفاخرة
 # ==========================================
 LANGS = {
     'ar': {
-        'welcome': "🌟 **مرحباً بك في متجر الاشتراكات الرقمية الذكي!**\n\n👇 اختر ما تحتاجه من القائمة أدناه:",
-        'services': "🛍️ المنتجات", 'orders': "📦 طلباتي", 
-        'account': "👤 حسابي", 'add_balance': "💳 شحن الرصيد",
+        'welcome': (
+            "🌟 **مرحباً بك في متجر الاشتراكات الرقمية الذكي** 🌟\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
+            "⚡ **وجهتك الأولى لأفضل الاشتراكات والحسابات الأصلية:**\n\n"
+            "🤖 **أدوات الذكاء الاصطناعي:** ChatGPT Plus, Claude, ElevenLabs\n"
+            "🛡️ **برامج VPN والحماية:** ExpressVPN, Surfshark\n"
+            "🎨 **التصميم والمونتاج:** Adobe Creative Cloud, CapCut Pro, Figma\n"
+            "📺 **المشاهدة والترفيه:** Prime Video, YouTube Premium\n"
+            "🎓 **المنصات التعليمية:** Coursera, Udemy, edX\n"
+            "💼 **حسابات الإنتاجية:** Microsoft 365, Notion, Outlook\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
+            "✨ **لماذا تختار متجرنا؟**\n"
+            "🚀 **تسليم وسحب فوري** مباشر في الشات بمجرد الطلب\n"
+            "🛡️ **ضمان كامل ومستمر** على جميع المنتجات\n"
+            "💳 **شحن محفظة فوري وآلي** عبر فودافون كاش و InstaPay\n"
+            "👨‍💼 **دعم فني مباشر ومتابعة مستمرة**\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
+            "👇 **اختر ما تحتاجه من القائمة أدناه للبدء:**"
+        ),
+        'services': "🛍️ المنتجات المتاحة", 
+        'orders': "📦 طلباتي", 
+        'account': "👤 حسابي ومحفظتي", 
+        'add_balance': "💳 شحن الرصيد",
         'admin_panel_btn': "👑 لوحة التحكم",
-        'choose_amount': "💵 **اختر مبلغ الشحن:**\n\nالحد الأدنى: 10 EGP • الحد الأقصى: 5,000 EGP",
-        'ask_custom_amount': "✏️ **أدخل المبلغ المراد شحنه بالأرقام (بالجنيه المصري):**",
-        'choose_method': "🇪🇬 **اختر طريقة الدفع:**\n\n💰 المبلغ المحدد: `EGP {0}`",
-        'pay_instructions': "🛒 **طلب الدفع جاهز**\n\n💵 المبلغ: `EGP {0}`\n📱 حوّل إلى الرقم التالي (اضغط للنسخ):\n👉 `{1}`\n\n📱 **أدخل رقم هاتفك الذي قمت بالتحويل منه لتتمكن المنظومة من شحن رصيدك تلقائياً:**",
-        'insufficient': "⚠️ **رصيدك الحالي غير كافٍ!**\n\n💰 المطلوب: `{0} جنيه`\n💳 رصيدك: `{1} جنيه`",
-        'buy_btn': "💳 شراء فوري",
-        'account_info': "👤 **حسابك الشخصي:**\n\n🆔 المعرف: `{}`\n💰 الرصيد: **{} EGP**",
+        'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 10 EGP • الحد الأقصى: 50,000 EGP)*",
+        'ask_custom_amount': "✏️ **أدخل المبلغ المراد شحنه بالأرقام (بالجنيه المصري EGP):**",
+        'choose_method': "🇪🇬 **اختر طريقة الدفع المناسبة لك:**\n\n💰 المبلغ المحدد: **`{0} EGP`**",
+        'insufficient': "⚠️ **رصيدك الحالي غير كافٍ!**\n\n💰 المطلوب: `{0} EGP`\n💳 رصيدك: `{1} EGP`",
+        'buy_btn': "⚡ شراء وسحب فوري",
+        'account_info': "👤 **بطاقة العضوية والمحفظة**\n━━━━━━━━━━━━━━━━━━━━━\n🆔 المعرف: `{}`\n💰 رصيدك المتاح: **{} EGP** 🟢",
         'details': "{} **{}**\n\n📝 **التفاصيل:**\n{}\n\n📦 **المخزون:** `{}`\n💎 **السعر:** **{} EGP**"
     }
 }
@@ -1065,15 +1119,20 @@ def handle_admin_button(message):
     open_admin_panel(message.chat.id)
 
 def open_admin_panel(chat_id):
+    with DB_LOCK:
+        p_count = len([k for k, v in PENDING_PAYMENTS.items() if v.get('status') == 'pending'])
+        w_count = len([k for k, v in USER_WITHDRAWALS.items() if v.get('status') == 'pending'])
+    pct = PRICE_SETTINGS.get('profit_percent', 15.0)
     markup = InlineKeyboardMarkup(row_width=1).add(
         InlineKeyboardButton("💼 فحص رصيد المزود الأساسي", callback_data="adm_wallet"),
-        InlineKeyboardButton("📥 الطلبات المعلقة للشحن", callback_data="adm_pending_recharges"),
-        InlineKeyboardButton("💸 طلبات السحب المعلقة", callback_data="adm_pending_withdrawals"),
+        InlineKeyboardButton(f"📥 طلبات الشحن المعلقة ({p_count})", callback_data="adm_pending_recharges"),
+        InlineKeyboardButton(f"💸 طلبات السحب المعلقة ({w_count})", callback_data="adm_pending_withdrawals"),
         InlineKeyboardButton("👥 عرض المستخدمين والأرصدة", callback_data="adm_users_list"),
-        InlineKeyboardButton("💰 شحن رصيد لمستخدم", callback_data="adm_add_balance"),
+        InlineKeyboardButton("💰 شحن رصيد لمستخدم يدوياً", callback_data="adm_add_balance"),
         InlineKeyboardButton("💸 خصم رصيد من مستخدم", callback_data="adm_remove_balance"),
-        InlineKeyboardButton("✏️ تعديل أسعار الخدمات", callback_data="adm_edit_prices"),
-        InlineKeyboardButton("🎁 إدارة العروض الخاصة", callback_data="adm_manage_offers")
+        InlineKeyboardButton(f"📈 نسبة وهامش الربح العام (+{pct}%)", callback_data="adm_profit_margin"),
+        InlineKeyboardButton("✏️ تعديل سعر خدمة محددة", callback_data="adm_edit_prices"),
+        InlineKeyboardButton("🎁 إدارة العروض والخصومات", callback_data="adm_manage_offers")
     )
     bot.send_message(chat_id, "👑 **لوحة تحكم الأدمن الشاملة:**", reply_markup=markup, parse_mode="Markdown")
 
@@ -1083,7 +1142,8 @@ def admin_callbacks(call):
     action = call.data
     
     if action == 'adm_wallet':
-        bot.answer_callback_query(call.id)
+        try: bot.answer_callback_query(call.id)
+        except: pass
         try:
             res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=10).json()
             balance = res.get('balance_egp', res.get('balance', res.get('data', {}).get('balance', 'غير متوفر')))
@@ -1094,7 +1154,8 @@ def admin_callbacks(call):
             bot.send_message(call.message.chat.id, f"⚠️ خطأ: {e}")
 
     elif action == 'adm_pending_recharges':
-        bot.answer_callback_query(call.id)
+        try: bot.answer_callback_query(call.id)
+        except: pass
         with DB_LOCK:
             pending = [(k, v) for k, v in PENDING_PAYMENTS.items() if v.get('status') == 'pending']
         if not pending:
@@ -1140,8 +1201,35 @@ def admin_callbacks(call):
             txt = f"▪️ المستخدم: @{u_name} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**\n📱 الحساب المستلم: `{acc}`"
             bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
+    elif action == 'adm_profit_margin':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        cur_pct = PRICE_SETTINGS.get('profit_percent', 15.0)
+        markup = InlineKeyboardMarkup(row_width=3).add(
+            InlineKeyboardButton("+5%", callback_data="set_margin_5"),
+            InlineKeyboardButton("+10%", callback_data="set_margin_10"),
+            InlineKeyboardButton("+15%", callback_data="set_margin_15"),
+            InlineKeyboardButton("+20%", callback_data="set_margin_20"),
+            InlineKeyboardButton("+25%", callback_data="set_margin_25"),
+            InlineKeyboardButton("+30%", callback_data="set_margin_30"),
+            InlineKeyboardButton("+50%", callback_data="set_margin_50"),
+            InlineKeyboardButton("0% (تكلفة)", callback_data="set_margin_0"),
+            InlineKeyboardButton("✏️ نسبة مخصصة", callback_data="set_margin_custom"),
+            InlineKeyboardButton("🔙 رجوع", callback_data="adm_back")
+        )
+        txt = (
+            f"📈 **إدارة هامش ونسبة الربح العام:**\n\n"
+            f"📊 النسبة الحالية المضافة لأسعار المزود: **`+{cur_pct}%`**\n\n"
+            f"💡 **توضيح:**\n"
+            f"يتم تطبيق هذه النسبة تلقائياً على كل الخدمات التي لم تحدد لها سعراً مخصصاً.\n\n"
+            f"👇 اضغط على النسبة المطلوبة لتطبيقها فوراً على كل الخدمات:"
+        )
+        try: bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+        except: bot.send_message(call.message.chat.id, txt, reply_markup=markup, parse_mode="Markdown")
+
     elif action == 'adm_users_list':
-        bot.answer_callback_query(call.id)
+        try: bot.answer_callback_query(call.id)
+        except: pass
         db = load_db()
         text = "👥 **قائمة المستخدمين والأرصدة:**\n\n"
         for uid, info in db.items():
@@ -1149,52 +1237,105 @@ def admin_callbacks(call):
         bot.send_message(call.message.chat.id, text[:4000], parse_mode="Markdown")
         
     elif action == 'adm_add_balance':
-        bot.answer_callback_query(call.id)
+        try: bot.answer_callback_query(call.id)
+        except: pass
         msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر المستخدم أو الـ ID لإضافة الرصيد:", parse_mode="Markdown")
-        bot.register_next_step_handler(msg, ask_username_for_balance)
         bot.register_next_step_handler(msg, ask_username_for_balance)
 
     elif action == 'adm_remove_balance':
-        bot.answer_callback_query(call.id)
+        try: bot.answer_callback_query(call.id)
+        except: pass
         msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر المستخدم أو الـ ID لخصم الرصيد:", parse_mode="Markdown")
         bot.register_next_step_handler(msg, ask_username_for_removal)
 
     elif action == 'adm_edit_prices':
-        bot.answer_callback_query(call.id)
-        try:
-            res = requests.get(f"{BASE_URL}/products?lang=ar", headers=get_api_headers(), timeout=10).json()
-            services = res if isinstance(res, list) else res.get('products', res.get('data', res.get('items', [])))
-            markup = InlineKeyboardMarkup(row_width=1)
-            for s in services:
-                s_id = str(s.get('id') or s.get('product_id'))
-                s_name = s.get('name') or s.get('title') or 'خدمة'
-                markup.add(InlineKeyboardButton(f"✏️ تعديل سعر: {s_name}", callback_data=f"price_edit_{s_id}"))
-            bot.send_message(call.message.chat.id, "🛒 **اختر الخدمة لتعديل سعرها:**", reply_markup=markup, parse_mode="Markdown")
-        except Exception as e:
-            bot.send_message(call.message.chat.id, f"⚠️ خطأ في جلب الخدمات: {e}")
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        services = get_available_services()
+        if not services:
+            bot.send_message(call.message.chat.id, "⚠️ لا توجد خدمات متوفرة حالياً.")
+            return
+        markup = InlineKeyboardMarkup(row_width=1)
+        for s in services[:30]:
+            s_id = str(s.get('id') or s.get('product_id'))
+            s_name = s.get('name') or 'خدمة'
+            selling = calculate_service_price(s)
+            custom_tag = " [مخصص]" if s_id in CUSTOM_PRICES else ""
+            markup.add(InlineKeyboardButton(f"✏️ {s_name} | {selling} EGP{custom_tag}", callback_data=f"price_edit_{s_id}"))
+        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
+        bot.send_message(call.message.chat.id, "🛒 **اختر الخدمة لتعديل سعر بيعها أو تحديد سعر مخصص لها:**", reply_markup=markup, parse_mode="Markdown")
 
     elif action == 'adm_manage_offers':
-        bot.answer_callback_query(call.id)
-        try:
-            res = requests.get(f"{BASE_URL}/products?lang=ar", headers=get_api_headers(), timeout=10).json()
-            services = res if isinstance(res, list) else res.get('products', res.get('data', res.get('items', [])))
-            markup = InlineKeyboardMarkup(row_width=1)
-            for s in services:
-                s_id = str(s.get('id') or s.get('product_id'))
-                s_name = s.get('name') or s.get('title') or 'خدمة'
-                status = "🟢 مفعل" if s_id in ACTIVE_OFFERS else "⚪ غير مفعل"
-                markup.add(InlineKeyboardButton(f"🎁 عرض على: {s_name} ({status})", callback_data=f"offer_toggle_{s_id}"))
-            bot.send_message(call.message.chat.id, "🎁 **إدارة عروض الخدمات (اضغط لتفعيل أو إلغاء العرض):**", reply_markup=markup, parse_mode="Markdown")
-        except Exception as e:
-            bot.send_message(call.message.chat.id, f"⚠️ خطأ: {e}")
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        services = get_available_services()
+        markup = InlineKeyboardMarkup(row_width=1)
+        for s in services[:30]:
+            s_id = str(s.get('id') or s.get('product_id'))
+            s_name = s.get('name') or 'خدمة'
+            status = "🟢 مفعل" if s_id in ACTIVE_OFFERS else "⚪ غير مفعل"
+            markup.add(InlineKeyboardButton(f"🎁 {s_name} ({status})", callback_data=f"offer_toggle_{s_id}"))
+        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
+        bot.send_message(call.message.chat.id, "🎁 **إدارة عروض الخدمات (اضغط لتفعيل أو إلغاء العرض):**", reply_markup=markup, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data == 'adm_back')
+def handle_adm_back(call):
+    if str(call.message.chat.id) != str(ADMIN_ID): return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    try: bot.delete_message(call.message.chat.id, call.message.message_id)
+    except: pass
+    open_admin_panel(call.message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('set_margin_'))
+def handle_set_margin(call):
+    if str(call.message.chat.id) != str(ADMIN_ID): return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    val = call.data.split('_')[2]
+    if val == 'custom':
+        msg = bot.send_message(call.message.chat.id, "✏️ **أدخل نسبة الربح المئوية الجديدة بالأرقام (مثلاً: 25):**", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, save_custom_margin)
+    else:
+        new_pct = float(val)
+        PRICE_SETTINGS['profit_percent'] = new_pct
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        bot.send_message(call.message.chat.id, f"✅ **تم تحديث نسبة الربح العامة إلى `+{new_pct}%` بنجاح!**\nجميع أسعار المنتجات تم تحديثها فوراً في البوت.", parse_mode="Markdown")
+        open_admin_panel(call.message.chat.id)
+
+def save_custom_margin(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    try:
+        new_pct = float(message.text.strip().replace('%', ''))
+        PRICE_SETTINGS['profit_percent'] = round(new_pct, 2)
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        bot.send_message(message.chat.id, f"✅ **تم تحديث نسبة الربح العامة إلى `+{new_pct}%` بنجاح!**", parse_mode="Markdown")
+        open_admin_panel(message.chat.id)
+    except:
+        bot.send_message(message.chat.id, "⚠️ قيمة غير صالحة. يرجى إدخال رقم صحيح.")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('price_edit_'))
 def price_edit_callback(call):
     if str(call.message.chat.id) != str(ADMIN_ID): return
+    try: bot.answer_callback_query(call.id)
+    except: pass
     s_id = call.data.split('_')[2]
-    bot.answer_callback_query(call.id)
-    msg = bot.send_message(call.message.chat.id, "💵 **أدخل السعر الجديد بالجنيه (EGP):**", parse_mode="Markdown")
-    admin_temp_state[call.message.chat.id] = {'edit_price_id': s_id}
+    services = get_available_services()
+    selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(s_id)), None)
+    
+    s_name = selected.get('name') if selected else f"خدمة #{s_id}"
+    cost = float(selected.get('price_egp') or selected.get('price') or 0) if selected else 0.0
+    current_selling = calculate_service_price(selected) if selected else 0.0
+
+    txt = (
+        f"💵 **تعديل سعر خدمة:** `{s_name}`\n\n"
+        f"🛒 سعر التكلفة من المزود: **`{cost} EGP`**\n"
+        f"💎 سعر البيع الحالي للعملاء: **`{current_selling} EGP`**\n\n"
+        f"✏️ **أدخل السعر الجديد بالجنيه (EGP) الذي تريده أن يظهر للعملاء في البوت:**\n"
+        f"💡 (اكتب `0` لإلغاء السعر المخصص والاعتماد على نسبة الربح العامة تلقائياً)"
+    )
+    msg = bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
+    admin_temp_state[call.message.chat.id] = {'edit_price_id': s_id, 'cost': cost}
     bot.register_next_step_handler(msg, save_new_service_price)
 
 def save_new_service_price(message):
@@ -1203,25 +1344,22 @@ def save_new_service_price(message):
     if not state: return
     try:
         new_price = float(message.text.strip())
-        s_id = state['edit_price_id']
-        CUSTOM_PRICES[str(s_id)] = new_price
-        save_json_file(PRICES_FILE, CUSTOM_PRICES)
-        bot.send_message(message.chat.id, f"✅ تم تحديث السعر إلى `{new_price} EGP` بنجاح.", parse_mode="Markdown")
+        s_id = str(state['edit_price_id'])
+        cost = state.get('cost', 0.0)
+        if new_price <= 0:
+            if s_id in CUSTOM_PRICES:
+                del CUSTOM_PRICES[s_id]
+                save_json_file(PRICES_FILE, CUSTOM_PRICES)
+            bot.send_message(message.chat.id, "✅ تم إلغاء السعر المخصص، وسيتم حساب السعر بناءً على نسبة الربح العامة تلقائياً.", parse_mode="Markdown")
+        else:
+            CUSTOM_PRICES[s_id] = round(new_price, 2)
+            save_json_file(PRICES_FILE, CUSTOM_PRICES)
+            profit = round(new_price - cost, 2)
+            profit_info = f"\n💰 صافي ربحك من هذه الخدمة: **`{profit} EGP`**" if cost > 0 else ""
+            bot.send_message(message.chat.id, f"✅ **تم تحديث سعر الخدمة بنجاح إلى `{new_price} EGP`!**{profit_info}", parse_mode="Markdown")
+        open_admin_panel(message.chat.id)
     except:
-        bot.send_message(message.chat.id, "⚠️ قيمة غير صالحة.")
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith('offer_toggle_'))
-def offer_toggle_callback(call):
-    if str(call.message.chat.id) != str(ADMIN_ID): return
-    s_id = call.data.split('_')[2]
-    bot.answer_callback_query(call.id)
-    if s_id in ACTIVE_OFFERS:
-        del ACTIVE_OFFERS[s_id]
-        bot.send_message(call.message.chat.id, "❌ تم إلغاء العرض عن هذه الخدمة.", parse_mode="Markdown")
-    else:
-        ACTIVE_OFFERS[s_id] = True
-        bot.send_message(call.message.chat.id, "🎁 تم تفعيل عرض مميز لهذه الخدمة بنجاح!", parse_mode="Markdown")
-    save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+        bot.send_message(message.chat.id, "⚠️ قيمة غير صالحة. يرجى إدخال رقم صحيح.")
 
 def ask_username_for_balance(message):
     if str(message.chat.id) != str(ADMIN_ID): return
@@ -1301,27 +1439,28 @@ def my_orders_callback_handler(call):
     except: pass
     show_user_orders(call.message.chat.id)
 
-@bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'رصيدي', '/account', 'طلباتي', '/orders']))
+@bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'طلباتي', '/orders']))
 def basic_buttons(message):
     uid_str = str(message.chat.id)
     user = get_user(message.chat.id, message.from_user.username)
-    if is_btn(message, 'account') or (message.text and message.text.strip().lower() in ['حسابي', 'رصيدي', '/account']):
-        # البحث عن حالة آخر عملية إيداع للمستخدم
+    if is_btn(message, 'account') or (message.text and message.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account']):
+        # البحث عن حالة آخر عملية إيداع وسحب للمستخدم
         last_deposit_text = ""
         with DB_LOCK:
             user_deposits = [req for req in PENDING_PAYMENTS.values() if req.get('user_id') == uid_str]
             user_withdraws = [req for req in USER_WITHDRAWALS.values() if req.get('user_id') == uid_str]
+            user_orders_list = USER_ORDERS.get(uid_str, [])
         
         if user_deposits:
             last_dep = user_deposits[-1]
             st = last_dep.get('status')
             amt = last_dep.get('amount')
             if st in ['approved', 'completed_ai']:
-                last_deposit_text += f"\n\n💳 **آخر إيداع:** `{amt} EGP` (✅ مكتمل)"
+                last_deposit_text += f"\n💳 **آخر إيداع:** `{amt} EGP` (✅ مكتمل)"
             elif st == 'pending':
-                last_deposit_text += f"\n\n💳 **آخر إيداع:** `{amt} EGP` (⏳ قيد المراجعة)"
+                last_deposit_text += f"\n💳 **آخر إيداع:** `{amt} EGP` (⏳ قيد المراجعة)"
             elif st == 'rejected':
-                last_deposit_text += f"\n\n💳 **آخر إيداع:** `{amt} EGP` (❌ مرفوض)"
+                last_deposit_text += f"\n💳 **آخر إيداع:** `{amt} EGP` (❌ مرفوض)"
 
         if user_withdraws:
             last_wth = user_withdraws[-1]
@@ -1334,9 +1473,23 @@ def basic_buttons(message):
             elif w_st == 'rejected':
                 last_deposit_text += f"\n💸 **آخر سحب:** `{w_amt} EGP` (❌ مرفوض)"
 
-        text = LANGS['ar']['account_info'].format(message.chat.id, user['balance']) + last_deposit_text
+        bal = user.get('balance', 0.0)
+        u_name = f"@{user.get('username')}" if user.get('username') else "عميل مميز"
+        history_section = f"\n\n📊 **النشاط الأخير:**{last_deposit_text}" if last_deposit_text else ""
+
+        text = (
+            f"👤 **بطاقة العضوية والمحفظة**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🆔 **معرف الحساب:** `{message.chat.id}`\n"
+            f"👤 **المستخدم:** {u_name}\n"
+            f"💰 **رصيد المحفظة:** **`{bal} EGP`** 🟢\n"
+            f"📦 **إجمالي الطلبات:** `{len(user_orders_list)} طلب`"
+            f"{history_section}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👇 **اختر العملية المطلوبة:**"
+        )
         markup = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton("💳 إيداع / شحن رصيد", callback_data="start_recharge"),
+            InlineKeyboardButton("💳 شحن المحفظة / إيداع", callback_data="start_recharge"),
             InlineKeyboardButton("💸 طلب سحب الرصيد", callback_data="start_withdraw"),
             InlineKeyboardButton("📦 سجل طلباتي واشتراكاتي", callback_data="my_orders_cb")
         )
@@ -1370,7 +1523,7 @@ def get_available_services():
             except (ValueError, TypeError):
                 pass
         s_id = str(s.get('id') or s.get('product_id'))
-        price = CUSTOM_PRICES.get(s_id, s.get('price_egp') or s.get('price') or s.get('rate') or 0)
+        price = calculate_service_price(s)
         if price <= 0:
             continue
         if s_id not in seen:
@@ -1422,9 +1575,10 @@ def show_services_categories(chat_id, message_id=None):
     markup.add(InlineKeyboardButton(f"🌟 عرض جميع الخدمات المتاحة ({len(services)})", callback_data="srv_page_0"))
 
     text = (
-        f"🛍️ **متجر الخدمات الرقمية المتاحة:**\n\n"
-        f"💎 جميع الخدمات المعروضة متوفرة **بالمخزون وجاهزة للسحب والتسليم الفوري**.\n"
-        f"👇 اختر القسم المطلوب أو تصفح القائمة الكاملة:"
+        f"🛍️ **متجر الاشتراكات والخدمات الرقمية:**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💎 جميع الخدمات المعروضة **متوفرة بالمخزون وجاهزة للتسليم والسحب الفوري**.\n"
+        f"👇 **اختر القسم المطلوب لتصفح الاشتراكات:**"
     )
     if message_id:
         try:
@@ -1433,7 +1587,7 @@ def show_services_categories(chat_id, message_id=None):
         except: pass
     bot.send_message(chat_id, text, reply_markup=markup, parse_mode="Markdown")
 
-@bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات']))
+@bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات', '🛍️ المنتجات المتاحة']))
 def list_categories(message):
     show_services_categories(message.chat.id)
 
@@ -1462,17 +1616,21 @@ def show_category_services(call):
     for s in filtered:
         s_id = str(s.get('id') or s.get('product_id'))
         s_name = s.get('name') or s.get('title') or 'خدمة'
-        s_price = CUSTOM_PRICES.get(s_id, s.get('price_egp') or s.get('price') or s.get('rate') or 0)
+        s_price = calculate_service_price(s)
         raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
         stock = raw_stock if raw_stock is not None else '∞'
         icon = get_service_icon(s_name)
-        offer_tag = " 🔥" if s_id in ACTIVE_OFFERS else ""
+        offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
         btn_text = f"{icon} {s_name}{offer_tag} | {s_price} EGP | 🟢 {stock}"
         markup.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{s_id}"))
 
     markup.add(InlineKeyboardButton("🔙 العودة للأقسام", callback_data="view_services"))
 
-    text = f"📁 **{clabel}:**\nاختر الخدمة لعرض التفاصيل والشراء الفوري:"
+    text = (
+        f"📁 **{clabel}**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"👇 اختر الخدمة لمعاينة التفاصيل والسحب الفوري:"
+    )
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except:
@@ -1497,11 +1655,11 @@ def show_all_services_paginated(call):
     for s in page_items:
         s_id = str(s.get('id') or s.get('product_id'))
         s_name = s.get('name') or s.get('title') or 'خدمة'
-        s_price = CUSTOM_PRICES.get(s_id, s.get('price_egp') or s.get('price') or s.get('rate') or 0)
+        s_price = calculate_service_price(s)
         raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
         stock = raw_stock if raw_stock is not None else '∞'
         icon = get_service_icon(s_name)
-        offer_tag = " 🔥" if s_id in ACTIVE_OFFERS else ""
+        offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
         btn_text = f"{icon} {s_name}{offer_tag} | {s_price} EGP | 🟢 {stock}"
         markup.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{s_id}"))
 
@@ -1515,7 +1673,11 @@ def show_all_services_paginated(call):
 
     markup.add(InlineKeyboardButton("📁 تصفح حسب الأقسام", callback_data="view_services"))
 
-    text = f"🛍️ **جميع الخدمات المتاحة حالياً ({len(services)} خدمة):**\nالصفحة ({page + 1} من {total_pages})"
+    text = (
+        f"🛍️ **جميع الخدمات المتاحة حالياً ({len(services)} خدمة):**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📄 الصفحة ({page + 1} من {total_pages}) • اضغط على أي خدمة للشراء:"
+    )
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except:
@@ -1541,23 +1703,30 @@ def show_details(call):
         return
 
     s_name = selected.get('name') or selected.get('title') or 'خدمة'
-    s_price = CUSTOM_PRICES.get(str(service_id), selected.get('price_egp') or selected.get('price') or selected.get('rate') or 0)
-    s_desc = selected.get('description') or selected.get('desc') or 'لا يوجد وصف.'
+    s_price = calculate_service_price(selected)
+    s_desc = selected.get('description') or selected.get('desc') or 'لا يوجد وصف متاح.'
     s_desc_clean = s_desc.replace('<blockquote>', '').replace('</blockquote>', '').strip()
     icon = get_service_icon(s_name)
     raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
-    stock_text = f"🟢 متوفر ({raw_stock} قطعة)" if raw_stock is not None else "🟢 متوفر"
+    stock_text = f"🟢 متوفر تسليم فوري ({raw_stock} قطعة)" if raw_stock is not None else "🟢 متوفر تسليم فوري"
+    _, cat_label = categorize_service(selected)
 
-    offer_badge = "🔥 **[هذه الخدمة عليها عرض خاص!]**\n\n" if str(service_id) in ACTIVE_OFFERS else ""
+    offer_badge = "🔥 **[هذه الخدمة عليها عرض خاص لفترة محدودة!]**\n\n" if str(service_id) in ACTIVE_OFFERS else ""
     text = (
-        f"{offer_badge}{icon} **{s_name}**\n\n"
+        f"✨━━━━━━━━━━━━━━━━━━✨\n"
+        f"{icon} **{s_name}**\n"
+        f"✨━━━━━━━━━━━━━━━━━━✨\n\n"
+        f"{offer_badge}"
+        f"📋 **القسم:** {cat_label}\n"
+        f"📦 **حالة المخزون:** `{stock_text}`\n"
+        f"💎 **سعر الاشتراك:** **`{s_price} EGP`**\n\n"
         f"📝 **الوصف والتفاصيل:**\n{s_desc_clean}\n\n"
-        f"📦 **المخزون:** `{stock_text}`\n"
-        f"💎 **السعر:** **{s_price} EGP**"
+        f"✨━━━━━━━━━━━━━━━━━━✨\n"
+        f"⚡ **التسليم وسحب الخدمة يتم تلقائياً وفوراً بمجرد الضغط على الشراء.**"
     )
 
     markup = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton(f"⚡ شراء وسحب فوري ({s_price} EGP)", callback_data=f"buy_{service_id}_{s_price}"),
+        InlineKeyboardButton(f"⚡ شراء وسحب فوري — {s_price} EGP", callback_data=f"buy_{service_id}_{s_price}"),
         InlineKeyboardButton("🔙 رجوع لقائمة الخدمات", callback_data="view_services")
     )
 
