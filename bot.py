@@ -255,8 +255,13 @@ def is_btn(msg, key):
     return False
 
 # ==========================================
-# 3. مسبار الـ AI للدفع والتحقق الآلي
+# 3. مسبار الـ AI للدفع والتحقق الآلي وفحص الصحة
 # ==========================================
+@app.route('/')
+@app.route('/health')
+def health_check():
+    return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time()}
+
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
 def ai_payment_webhook():
     import re
