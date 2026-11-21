@@ -781,13 +781,15 @@ def handle_general_photo(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('pay_aprv_') or call.data.startswith('pay_rej_'))
 def handle_payment_approval_rejection(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
     if str(call.message.chat.id) != str(ADMIN_ID):
-        bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
+        except: pass
         return
 
     action = call.data.split('_')[1]
     req_id = call.data.split('_')[2]
-    bot.answer_callback_query(call.id)
 
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
@@ -1138,7 +1140,12 @@ def open_admin_panel(chat_id):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('adm_'))
 def admin_callbacks(call):
-    if str(call.message.chat.id) != str(ADMIN_ID): return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    if str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
+        except: pass
+        return
     action = call.data
     
     if action == 'adm_wallet':
@@ -1278,20 +1285,49 @@ def admin_callbacks(call):
         markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
         bot.send_message(call.message.chat.id, "🎁 **إدارة عروض الخدمات (اضغط لتفعيل أو إلغاء العرض):**", reply_markup=markup, parse_mode="Markdown")
 
-@bot.callback_query_handler(func=lambda call: call.data == 'adm_back')
-def handle_adm_back(call):
-    if str(call.message.chat.id) != str(ADMIN_ID): return
+@bot.callback_query_handler(func=lambda call: call.data.startswith('offer_toggle_'))
+def handle_offer_toggle(call):
     try: bot.answer_callback_query(call.id)
     except: pass
+    if str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
+        except: pass
+        return
+    s_id = call.data.split('_')[2]
+    if s_id in ACTIVE_OFFERS:
+        ACTIVE_OFFERS.remove(s_id)
+        msg_text = "❌ تم إلغاء العرض عن الخدمة."
+    else:
+        ACTIVE_OFFERS.add(s_id)
+        msg_text = "🔥 تم تفعيل العرض على الخدمة بنجاح!"
+    save_json_file(OFFERS_FILE, list(ACTIVE_OFFERS))
+    try: bot.answer_callback_query(call.id, msg_text, show_alert=True)
+    except: pass
+    services = get_available_services()
+    markup = InlineKeyboardMarkup(row_width=1)
+    for s in services[:30]:
+        sid = str(s.get('id') or s.get('product_id'))
+        sname = s.get('name') or 'خدمة'
+        status = "🟢 مفعل" if sid in ACTIVE_OFFERS else "⚪ غير مفعل"
+        markup.add(InlineKeyboardButton(f"🎁 {sname} ({status})", callback_data=f"offer_toggle_{sid}"))
+    markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
+    try: bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=markup)
+    except: pass
+
+@bot.callback_query_handler(func=lambda call: call.data == 'adm_back')
+def handle_adm_back(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    if str(call.message.chat.id) != str(ADMIN_ID): return
     try: bot.delete_message(call.message.chat.id, call.message.message_id)
     except: pass
     open_admin_panel(call.message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('set_margin_'))
 def handle_set_margin(call):
-    if str(call.message.chat.id) != str(ADMIN_ID): return
     try: bot.answer_callback_query(call.id)
     except: pass
+    if str(call.message.chat.id) != str(ADMIN_ID): return
     val = call.data.split('_')[2]
     if val == 'custom':
         msg = bot.send_message(call.message.chat.id, "✏️ **أدخل نسبة الربح المئوية الجديدة بالأرقام (مثلاً: 25):**", parse_mode="Markdown")
@@ -1501,14 +1537,21 @@ def basic_buttons(message):
 # ==========================================
 # 8. عرض المنتجات المتاحة فقط وتصنيفاتها
 # ==========================================
-def get_available_services():
-    """جلب وتصفية الخدمات لعرض المتاح فقط في المخزون والمفعل وبسعر صحيح."""
+_SERVICES_CACHE = {"data": [], "last_fetched": 0.0}
+SERVICES_CACHE_TTL = 30.0  # 30 ثانية لتوفير استجابة فورية فائقة السرعة للأزرار
+
+def get_available_services(force_refresh=False):
+    """جلب وتصفية الخدمات لعرض المتاح فقط في المخزون والمفعل وبسعر صحيح (مع كاش سريع للأزرار)."""
+    now = time.time()
+    if not force_refresh and _SERVICES_CACHE["data"] and (now - _SERVICES_CACHE["last_fetched"] < SERVICES_CACHE_TTL):
+        return _SERVICES_CACHE["data"]
+
     try:
         res = requests.get(f"{BASE_URL}/products?lang=ar", headers=get_api_headers(), timeout=12).json()
         services = res if isinstance(res, list) else res.get('products', res.get('data', res.get('items', [])))
     except Exception as e:
         print(f"Error fetching products: {e}")
-        return []
+        return _SERVICES_CACHE["data"] or []
 
     available = []
     seen = set()
@@ -1529,6 +1572,9 @@ def get_available_services():
         if s_id not in seen:
             seen.add(s_id)
             available.append(s)
+
+    _SERVICES_CACHE["data"] = available
+    _SERVICES_CACHE["last_fetched"] = now
     return available
 
 def categorize_service(p):
@@ -1888,6 +1934,14 @@ def process_purchase(call):
                 reply_markup=main_menu(user_id),
                 parse_mode="Markdown"
             )
+
+@bot.callback_query_handler(func=lambda call: True)
+def default_fallback_callback(call):
+    """صمام أمان شامل: الرد الفوري على أي زر مجهول أو منتهي الجلسة لمنع تعليق التحميل نهائياً."""
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
 
 # ==========================================
 # 9. التشغيل
