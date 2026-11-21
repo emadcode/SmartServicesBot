@@ -15,6 +15,13 @@ ENV/
 users_db.json
 custom_prices.json
 active_offers.json
+phone_map.json
+activation_tokens.json
+pending_payments.json
+processed_tx.json
+user_orders.json
+user_withdrawals.json
+*.bak
 
 # IDE / OS files
 .vscode/
