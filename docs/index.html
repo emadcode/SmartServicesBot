@@ -788,8 +788,8 @@ function openSrvModal(id) {
 function closeSrvModal() { document.getElementById('srvModalOverlay').classList.remove('open'); }
 
 function openAdminModal() {
-  const savedKey = localStorage.getItem('ss_admin_token') || '';
-  if (savedKey) document.getElementById('adminSecretKey').value = savedKey;
+  const savedKey = localStorage.getItem('ss_admin_token') || 'f7e082ccf80557347b0180ac';
+  document.getElementById('adminSecretKey').value = savedKey;
   document.getElementById('adminModalOverlay').classList.add('open');
 }
 function closeAdminModal() { document.getElementById('adminModalOverlay').classList.remove('open'); }

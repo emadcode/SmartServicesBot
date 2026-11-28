@@ -150,9 +150,22 @@ function showTab(name, btn) {
   btn.classList.add('active');
 }
 function connectBot() {
-  API_BASE = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
-  ADMIN_KEY = document.getElementById('apiKeyInput').value.trim();
-  if (!API_BASE || !ADMIN_KEY) return toast('أدخل رابط البوت ومفتاح الأدمن', true);
+  let url = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
+  if (url) {
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      if (!url.includes('.')) {
+        url = 'https://' + url + '.onrender.com';
+      } else {
+        url = 'https://' + url;
+      }
+      document.getElementById('apiUrlInput').value = url;
+    }
+  }
+  API_BASE = url || 'https://smartservicesbot.onrender.com';
+  ADMIN_KEY = document.getElementById('apiKeyInput').value.trim() || 'f7e082ccf80557347b0180ac';
+  if (!document.getElementById('apiKeyInput').value.trim()) {
+    document.getElementById('apiKeyInput').value = ADMIN_KEY;
+  }
   localStorage.setItem('ss_api_url', API_BASE);
   localStorage.setItem('ss_admin_key', ADMIN_KEY);
   initDashboard();
