@@ -83,7 +83,7 @@ MAIN_BOT_LINK = os.environ.get("MAIN_BOT_LINK", "https://api.mgstore.sbs/api/v1"
 
 PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01028835231")
 BINANCE_ID = os.environ.get("BINANCE_ID", "477822899").strip() or "477822899"
-PAYPAL_ACCOUNT = os.environ.get("PAYPAL_ACCOUNT", "ea798794").strip() or "ea798794"
+PAYPAL_ACCOUNT = os.environ.get("PAYPAL_ACCOUNT", "ea798794@gmail.com").strip() or "ea798794@gmail.com"
 
 # مجلد الحفظ. على Render اربطه بـ Persistent Disk (مثلاً /data) وإلا الملفات تضيع مع كل نشر
 DATA_DIR = os.environ.get("DATA_DIR", "/data" if os.path.isdir("/data") else ".")
@@ -744,7 +744,7 @@ def public_checkout_api():
                 "vodafone": "فودافون كاش (01028835231)",
                 "instapay": "إنستاباي (01028835231)",
                 "binance": "بايننس باي (477822899)",
-                "paypal": "باي بال (ea798794)"
+                "paypal": "باي بال (ea798794@gmail.com)"
             }
             m_label = method_names.get(payment_method, payment_method)
             bot.send_message(

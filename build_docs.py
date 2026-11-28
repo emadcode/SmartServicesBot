@@ -1401,7 +1401,7 @@ html_template = """<!DOCTYPE html>
         </div>
         <div class="faq-answer">
           داخل مصر: فودافون كاش وإنستاباي (01028835231).<br>
-          خارج مصر ودولياً: بايننس باي Binance Pay (477822899) وباي بال PayPal (ea798794).
+          خارج مصر ودولياً: بايننس باي Binance Pay (477822899) وباي بال PayPal (ea798794@gmail.com).
         </div>
       </div>
       <div class="faq-item">
