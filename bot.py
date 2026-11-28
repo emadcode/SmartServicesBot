@@ -1438,8 +1438,8 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 bot.send_message(
                     int(target_uid),
                     f"🎉 **تم التحقق من استلام تحويلك بنجاح وشحن الرصيد فوراً!**\n\n"
-                    f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
+                    f"💰 المبلغ المضاف: **{amount} جنيه**\n"
+                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} جنيه**\n\n"
                     f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
                     parse_mode="Markdown"
                 )
@@ -1450,7 +1450,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                     f"🤖 **إشعار شحن آلي فوري ({safe_md(app_name)}):**\n"
                     f"━━━━━━━━━━━━━━━━━━━━━\n"
                     f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
-                    f"💰 المبلغ: **{amount} EGP**\n"
+                    f"💰 المبلغ: **{amount} جنيه**\n"
                     f"📱 المحول منه: `{safe_md(norm_phone or ref or 'مطابقة المبلغ')}`\n"
                     f"⚡ تم الشحن تلقائياً بدون تدخل بشري!",
                     parse_mode="Markdown"
@@ -1918,13 +1918,13 @@ LANGS = {
         'btn_support': "💬 الدعم",
         'btn_lang': "🌐 English",
         'btn_more': "🔹 المزيد",
-        'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 10 EGP • الحد الأقصى: 50,000 EGP)*",
-        'ask_custom_amount': "✏️ **أدخل المبلغ المراد شحنه بالأرقام (بالجنيه المصري EGP):**",
-        'choose_method': "🇪🇬 **اختر طريقة الدفع المناسبة لك:**\n\n💰 المبلغ المحدد: **`{0} EGP`**",
-        'insufficient': "⚠️ **رصيدك الحالي غير كافٍ!**\n\n💰 المطلوب: `{0} EGP`\n💳 رصيدك: `{1} EGP`",
-        'buy_btn': "⚡ شراء وسحب فوري",
-        'account_info': "👤 **بطاقة العضوية والمحفظة**\n━━━━━━━━━━━━━━━━━━━━━\n🆔 المعرف: `{}`\n💰 رصيدك المتاح: **{} EGP** 🟢",
-        'details': "{} **{}**\n\n📝 **التفاصيل:**\n{}\n\n📦 **المخزون:** `{}`\n💎 **السعر:** **{} EGP**"
+        'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 10 جنيه • الحد الأقصى: 50,000 جنيه)*",
+        'ask_custom_amount': "✏️ **أدخل المبلغ المراد شحنه بالأرقام (بالجنيه المصري):**",
+        'choose_method': "📱 **اختر طريقة الدفع المناسبة لك:**\n\n💰 المبلغ المحدد: **`{0} جنيه`**",
+        'insufficient': "⚠️ **رصيدك الحالي غير كافٍ!**\n\n💰 المطلوب: `{0} جنيه`\n💳 رصيدك: `{1} جنيه`",
+        'buy_btn': "⚡ شراء وتفعيل فوري",
+        'account_info': "👤 **بطاقة العضوية والمحفظة**\n━━━━━━━━━━━━━━━━━━━━━\n🆔 المعرف: `{}`\n💰 رصيدك المتاح: **{} جنيه** 🟢",
+        'details': "{} **{}**\n\n📝 **التفاصيل:**\n{}\n\n📦 **المخزون:** `{}`\n💎 **السعر:** **{} جنيه**"
     },
     'en': {
         'welcome_caption': (
@@ -2376,10 +2376,10 @@ def handle_referrals_msg(message):
 @bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن']))
 def start_recharge(message):
     markup = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton("⚡ 50 EGP", callback_data="recharge_amt_50"),
-        InlineKeyboardButton("🔥 100 EGP", callback_data="recharge_amt_100"),
-        InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
-        InlineKeyboardButton("👑 500 EGP", callback_data="recharge_amt_500"),
+        InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
+        InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
+        InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
+        InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
         InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
         InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")
     )
@@ -2390,10 +2390,10 @@ def start_recharge_callback(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     markup = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton("⚡ 50 EGP", callback_data="recharge_amt_50"),
-        InlineKeyboardButton("🔥 100 EGP", callback_data="recharge_amt_100"),
-        InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
-        InlineKeyboardButton("👑 500 EGP", callback_data="recharge_amt_500"),
+        InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
+        InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
+        InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
+        InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
         InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
         InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")
     )
@@ -2430,7 +2430,7 @@ def process_custom_amount(message):
     try:
         amt = parse_amount(message.text.strip())
         if not amt or amt < 10 or amt > 50000:
-            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 10 و 50,000 EGP. يرجى إدخال مبلغ صحيح:")
+            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 10 و 50,000 جنيه. يرجى إدخال مبلغ صحيح:")
             bot.register_next_step_handler(message, process_custom_amount)
             return
         user_payment_data[user_id] = {'amount': amt}
@@ -2442,12 +2442,12 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup(row_width=2)
     markup.row(
-        mk_inline_btn("🇪🇬 فودافون كاش ومحافظ", 'pay_egypt', style="primary", callback_data="pay_egypt"),
-        mk_inline_btn("💳 InstaPay (إنستاباي)", 'pay_instapay', style="primary", callback_data="pay_instapay")
+        mk_inline_btn("📱 فودافون كاش ومحافظ", 'pay_egypt', style="primary", callback_data="pay_egypt"),
+        mk_inline_btn("⚡ إنستاباي (InstaPay)", 'pay_instapay', style="primary", callback_data="pay_instapay")
     )
     markup.row(
-        mk_inline_btn("🟡 Binance Pay (بينانس)", 'pay_binance', style="primary", callback_data="pay_binance"),
-        mk_inline_btn("🅿️ PayPal (بايبال)", 'pay_paypal', style="primary", callback_data="pay_paypal")
+        mk_inline_btn("🟡 بينانس باي (Binance)", 'pay_binance', style="primary", callback_data="pay_binance"),
+        mk_inline_btn("🅿️ بايبال (PayPal)", 'pay_paypal', style="primary", callback_data="pay_paypal")
     )
     markup.row(mk_inline_btn("❌ إلغاء", style="danger", callback_data="recharge_cancel"))
     return markup
@@ -2621,9 +2621,9 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     user_id,
                     f"🎉 **تم تأكيد التحويل وشحن محفظتك آلياً 100%!**\n"
                     f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"💵 المبلغ المضاف: **{int(final_amt) if final_amt.is_integer() else final_amt} EGP**\n"
+                    f"💵 المبلغ المضاف: **{int(final_amt) if final_amt.is_integer() else final_amt} جنيه**\n"
                     f"🧾 رقم العملية: `{tx_id or 'تم التحقق بنجاح'}`\n"
-                    f"💼 رصيدك الحالي الآن: **{int(new_bal) if new_bal.is_integer() else new_bal} EGP**\n\n"
+                    f"💼 رصيدك الحالي الآن: **{int(new_bal) if new_bal.is_integer() else new_bal} جنيه**\n\n"
                     f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من كافة الخدمات فوراً!",
                     reply_markup=main_menu(user_id),
                     parse_mode="Markdown"
@@ -2638,7 +2638,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     f"🤖 **[شحن آلي 100% بالذكاء الاصطناعي]**\n"
                     f"━━━━━━━━━━━━━━━━━━━━━\n"
                     f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
-                    f"💰 المبلغ: **{final_amt} EGP**\n"
+                    f"💰 المبلغ: **{final_amt} جنيه**\n"
                     f"🧾 رقم العملية/المرجع: `{tx_id or 'بدون مرجع'}`\n"
                     f"📱 المحفظة/المرسل: `{safe_md(sender or 'غير محدد')}`\n"
                     f"⚡ تم التحقق من الإيصال وشحن الرصيد آلياً بدون أي تدخل بشري!",
@@ -2650,7 +2650,6 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             return True
 
     # 3. في حال عدم تفعيل الذكاء الاصطناعي أو إذا كان الإيصال غير واضح:
-    # استخدام النظام الاحتياطي الفوري (توجيه الصورة للأدمن بنقرة واحدة)
     default_amt = expected_amount or 50.0
     if not expected_amount and caption_txt:
         amt_m = re.search(r'(\d+)', caption_txt)
@@ -2671,21 +2670,17 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
+    # إشعار للإدارة بدون أزرار موافقة يدوية (فحص آلي فقط)
     try:
         admin_cap = (
-            f"📥 **إيصال تحويل جديد من عميل (صورة سكرين شوت 📸):**\n"
+            f"📸 **إشعار: عميل رفع صورة إيصال بانتظار المطابقة الآلية:**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
-            f"💰 المبلغ المطلوب: **{int(default_amt)} EGP**\n"
+            f"💰 المبلغ التقديري: **{int(default_amt)} جنيه**\n"
             f"💳 وسيلة الدفع: {session.get('method', 'محافظ إلكترونية')}\n"
-            f"📝 نص الإيصال: `{safe_md(caption_txt or 'بدون وصف')}`\n\n"
-            f"👇 اضغط أدناه لتأكيد الشحن فوراً للمستخدم بنقرة واحدة:"
+            f"📝 نص الإيصال: `{safe_md(caption_txt or 'بدون وصف')}`"
         )
-        admin_mk = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton(f"✅ شحن {int(default_amt)} EGP", callback_data=f"pay_aprv_{req_id}"),
-            InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
-        )
-        bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+        bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, parse_mode="Markdown")
     except Exception as e:
         print(f"Error forwarding receipt to admin: {e}")
 
@@ -2697,9 +2692,8 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
     try:
         bot.send_message(
             user_id,
-            f"📸 **تم استلام صورة الإيصال بنجاح!**\n\n"
-            f"💵 المبلغ: **{int(default_amt)} EGP**\n"
-            f"⏳ يتم الآن مراجعة الإيصال وتأكيد شحن محفظتك خلال لحظات.",
+            f"⚠️ **لم يتم تأكيد الإيصال آلياً.**\n\n"
+            f"📌 يرجى التأكد من رفع صورة واضحة لإشعار التحويل المكتمل، أو إرسال رقم هاتفك المحول منه ليتم شحن الرصيد آلياً فور وصول إشعار الـ SMS.",
             reply_markup=support_mk,
             parse_mode="Markdown"
         )
@@ -2738,7 +2732,7 @@ def choose_payment_gateway(call):
     text = (
         f"🟢 **طلب الدفع جاهز**\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"💵 **المبلغ:** `{int(amount)} EGP` ({format_price(amount, 'USD')})\n"
+        f"💵 **المبلغ المطلوب:** `{int(amount)} جنيه`\n"
         f"{target_label}\n`{target_account}`\n\n"
         f"{proof_hint}"
     )
@@ -2836,8 +2830,8 @@ def receive_payment_proof(message):
             bot.send_message(
                 user_id,
                 f"🎉 **تم التحقق الفوري من وصول التحويل وشحن رصيدك بنجاح!**\n\n"
-                f"💰 المبلغ المضاف: **{claim_amt} EGP**\n"
-                f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
+                f"💰 المبلغ المضاف: **{claim_amt} جنيه**\n"
+                f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} جنيه**\n\n"
                 f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك فوراً.",
                 reply_markup=main_menu(user_id),
                 parse_mode="Markdown"
@@ -2851,9 +2845,9 @@ def receive_payment_proof(message):
         user_id,
         f"⏳ **جاري التحقق من عملية التحويل...**\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"💵 المبلغ: **{int(amount)} EGP**\n"
+        f"💵 المبلغ: **{int(amount)} جنيه**\n"
         f"📱 رقم المحفظة: `{safe_md(norm_phone)}`\n\n"
-        f"🔄 يتم الفحص الآلي الآن (انتظار التأكيد تلقائياً)...",
+        f"🔄 يتم الفحص الآلي الآن ومراقبة وصول الإشعار (سيتم الشحن تلقائياً)...",
         parse_mode="Markdown"
     )
 
@@ -2873,22 +2867,18 @@ def receive_payment_proof(message):
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-    # إرسال إشعار فوري للأدمن في تيليجرام مع زر الشحن بنقرة واحدة
+    # إشعار للإدارة للمتابعة فقط (بدون أي أزرار موافقة أو تدخل يدوي)
     try:
         admin_text = (
-            f"📥 **طلب شحن جديد (برقم الهاتف):**\n"
+            f"📱 **تسجيل رقم لانتظار شحن آلي:**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
-            f"💰 المبلغ المطلوب: **{int(amount)} EGP**\n"
+            f"💰 المبلغ المطلوب: **{int(amount)} جنيه**\n"
             f"📱 رقم المحول منه: `{safe_md(norm_phone)}`\n"
             f"💳 وسيلة الدفع: {session.get('method', 'فودافون كاش / إنستاباي')}\n\n"
-            f"👇 اضغط أدناه لتأكيد الشحن فوراً للمستخدم بنقرة واحدة:"
+            f"⚡ النظام الآن يراقب وصول إشعار SMS أو إشعار فودافون كاش/إنستاباي لشحن الرصيد آلياً 100%."
         )
-        admin_mk = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton(f"✅ شحن {int(amount)} EGP", callback_data=f"pay_aprv_{req_id}"),
-            InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
-        )
-        bot.send_message(int(ADMIN_ID), admin_text, reply_markup=admin_mk, parse_mode="Markdown")
+        bot.send_message(int(ADMIN_ID), admin_text, parse_mode="Markdown")
     except Exception as e:
         print(f"Error alerting admin of phone payment: {e}")
 
@@ -2908,8 +2898,8 @@ def receive_payment_proof(message):
                         text=(
                             f"🎉 **تم تأكيد التحويل وشحن محفظتك بنجاح!**\n"
                             f"━━━━━━━━━━━━━━━━━━━━━\n"
-                            f"💵 المبلغ المشحون: **{int(amt)} EGP**\n"
-                            f"💼 رصيدك الحالي الآن: **{int(u_bal) if u_bal.is_integer() else u_bal} EGP**\n\n"
+                            f"💵 المبلغ المشحون: **{int(amt)} جنيه**\n"
+                            f"💼 رصيدك الحالي الآن: **{int(u_bal) if u_bal.is_integer() else u_bal} جنيه**\n\n"
                             f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
                         ),
                         parse_mode="Markdown"
@@ -2922,7 +2912,7 @@ def receive_payment_proof(message):
                     bot.edit_message_text(
                         chat_id=uid,
                         message_id=m_id,
-                        text=f"❌ **تم إلغاء أو رفض طلب الشحن.**\n\nإذا كنت قد قمت بالتحويل، يرجى التواصل مع الدعم الفني: {ADMIN_USERNAME}",
+                        text=f"❌ **تم إلغاء طلب الشحن.**\n\nإذا كنت قد قمت بالتحويل، يرجى التواصل مع الدعم الفني: {ADMIN_USERNAME}",
                         parse_mode="Markdown"
                     )
                 except Exception: pass
@@ -2940,11 +2930,11 @@ def receive_payment_proof(message):
                 chat_id=uid,
                 message_id=m_id,
                 text=(
-                    f"⏳ **طلبك قيد المراجعة السريعة...**\n"
+                    f"⏳ **بانتظار وصول إشعار التحويل...**\n"
                     f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"💵 المبلغ: **{int(amt)} EGP**\n"
+                    f"💵 المبلغ: **{int(amt)} جنيه**\n"
                     f"📱 الرقم: `{safe_md(u_phone)}`\n\n"
-                    f"تم إرسال إشعار للإدارة، وسيتم إضافة الرصيد لحسابك تلقائياً فور التأكيد."
+                    f"💡 فور وصول رسالة الـ SMS أو إشعار فودافون/إنستاباي سيتم شحن الرصيد آلياً، أو اضغط فحص الشحن بالأسفل."
                 ),
                 reply_markup=sup_mk,
                 parse_mode="Markdown"
@@ -2961,7 +2951,7 @@ def handle_recheck_payment(call):
     amt = float(parts[3]) if len(parts) > 3 and parts[3].replace('.', '').isdigit() else None
     user_msg_id = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else call.message.message_id
 
-    # فحص هل تمت الموافقة المسبقة من الأدمن
+    # فحص هل تم شحن الطلب
     with DB_LOCK:
         for rid, req in PENDING_PAYMENTS.items():
             if req.get('user_id') == str(user_id) and req.get('status') in ['approved', 'completed_ai']:
@@ -2975,8 +2965,8 @@ def handle_recheck_payment(call):
                         text=(
                             f"🎉 **تم تأكيد التحويل وشحن محفظتك بنجاح!**\n"
                             f"━━━━━━━━━━━━━━━━━━━━━\n"
-                            f"💵 المبلغ المشحون: **{int(amt or req.get('amount', 0))} EGP**\n"
-                            f"💼 رصيدك الحالي الآن: **{int(u_bal) if u_bal.is_integer() else u_bal} EGP**\n\n"
+                            f"💵 المبلغ المشحون: **{int(amt or req.get('amount', 0))} جنيه**\n"
+                            f"💼 رصيدك الحالي الآن: **{int(u_bal) if u_bal.is_integer() else u_bal} جنيه**\n\n"
                             f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن."
                         ),
                         parse_mode="Markdown"
@@ -3026,8 +3016,8 @@ def handle_recheck_payment(call):
                 message_id=user_msg_id,
                 text=(
                     f"🎉 **تم التحقق الفوري وشحن رصيدك بنجاح!**\n\n"
-                    f"💰 المبلغ المضاف: **{c_amt} EGP**\n"
-                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
+                    f"💰 المبلغ المضاف: **{c_amt} جنيه**\n"
+                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} جنيه**\n\n"
                     f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن."
                 ),
                 parse_mode="Markdown"
@@ -3036,7 +3026,7 @@ def handle_recheck_payment(call):
         except: pass
     else:
         try:
-            bot.answer_callback_query(call.id, "⏳ جاري الفحص... لم يتم تأكيد التحويل بعد، يرجى الانتظار ثوانٍ معدودة.", show_alert=True)
+            bot.answer_callback_query(call.id, "⏳ لم يصل إشعار التحويل من شبكة فودافون/إنستاباي حتى الآن. فور وصول الرسالة سيتم الشحن آلياً.", show_alert=True)
         except: pass
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('claim_pay_'))
