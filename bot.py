@@ -383,6 +383,7 @@ def is_btn(msg, key):
         'add_balance': ['شحن', 'شحن الرصيد', 'إيداع', 'ايداع', '💳', '/deposit', '/recharge', 'top up'],
         'orders': ['طلباتي', 'اشتراكاتي', '📦', '/orders', 'my orders'],
         'referrals': ['الدعوات', 'دعواتي', 'احالات', '🎁', '/ref', 'referrals'],
+        'reseller_btn': ['واجهة الموزعين', 'موزعين api', 'reseller api', '🔌', '/api', '/reseller'],
         'admin_panel_btn': ['لوحة التحكم', 'الادمن', '👑', '/admin']
     }
     if key in btn_keywords:
@@ -418,16 +419,16 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>لوحة تحكم الأدمن - Smart Services</title>
 <style>
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #071324; color: #e2e8f0; margin: 0; padding: 20px; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(135deg, #0b2239 0%, #0f3459 100%); color: #f0f9ff; margin: 0; padding: 20px; }
   .wrap { max-width: 1180px; margin: auto; }
-  h1, h2 { color: #38bdf8; margin: 0 0 12px; }
+  h1, h2 { color: #7dd3fc; margin: 0 0 12px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
-  .card { background: #0f213a; border: 1px solid #1e3a5f; border-radius: 12px; padding: 16px; }
+  .card { background: rgba(14, 47, 79, 0.92); border: 1px solid #38bdf8; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(56,189,248,0.12); }
   .stat-val { font-size: 24px; font-weight: bold; color: #38bdf8; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #2b4c7e; background: #081529; color: #fff; font-size: 14px; }
-  button { background: #0284c7; border: none; cursor: pointer; font-weight: 600; }
-  button:hover { background: #0369a1; }
+  input, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #38bdf8; background: #092038; color: #f0f9ff; font-size: 14px; }
+  button { background: #0ea5e9; border: none; cursor: pointer; font-weight: 600; color: #fff; }
+  button:hover { background: #38bdf8; color: #082f49; }
   .btn-danger { background: #dc2626; }
   .btn-danger:hover { background: #b91c1c; }
   .btn-ok { background: #16a34a; }
@@ -927,8 +928,10 @@ def ai_payment_webhook():
 
         norm_phone = normalize_phone(sender_phone)
         
-        # معرف المعاملة لمنع التكرار (Idempotency)
-        tx_id = str(data.get('tx_id') or data.get('reference') or data.get('id') or f"{norm_phone}_{amount}_{int(time.time() // 180)}")
+        # معرف المعاملة لمنع التكرار (يدعم الإشعارات المتأخرة عند انقطاع الإنترنت وعودته)
+        import hashlib
+        raw_sig = hashlib.sha256(f"{norm_phone}|{amount}|{raw_text[:120]}|{data.get('timestamp') or ''}".encode('utf-8')).hexdigest()[:16]
+        tx_id = str(data.get('tx_id') or data.get('reference') or data.get('id') or f"{norm_phone}_{amount}_{raw_sig}")
         with DB_LOCK:
             if tx_id in PROCESSED_TX:
                 return jsonify({"status": "already_processed", "message": "Transaction already credited"}), 200
@@ -955,58 +958,64 @@ def ai_payment_webhook():
                         req['status'] = 'completed_ai'
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-            try:
-                send_event_sticker(int(target_uid), 'deposit_approved')
-                bot.send_message(
-                    int(target_uid),
-                    f"🎉 **تم التحقق من التحويل بنجاح وشحن الرصيد تلقائياً!**\n\n"
-                    f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
-                    f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
-                    parse_mode="Markdown"
-                )
-            except Exception: pass
+            # إرسال إشعارات تيليجرام في الخلفية لرد فوري (<50ms) لتطبيق NotifyHook
+            def _notify_success():
+                try:
+                    send_event_sticker(int(target_uid), 'deposit_approved')
+                    bot.send_message(
+                        int(target_uid),
+                        f"🎉 **تم التحقق من التحويل بنجاح وشحن الرصيد تلقائياً!**\n\n"
+                        f"💰 المبلغ المضاف: **{amount} EGP**\n"
+                        f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
+                        f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
+                        parse_mode="Markdown"
+                    )
+                except Exception:
+                    pass
+                try:
+                    bot.send_message(
+                        int(ADMIN_ID),
+                        f"🤖 **إشعار شحن آلي ({safe_md(app_name)}):**\n"
+                        f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
+                        f"💰 المبلغ المضاف: **{amount} EGP**\n"
+                        f"📱 الرقم/المعرف: `{safe_md(norm_phone)}`",
+                        parse_mode="Markdown"
+                    )
+                except Exception:
+                    pass
 
-            try:
-                bot.send_message(
-                    int(ADMIN_ID),
-                    f"🤖 **إشعار شحن آلي ({safe_md(app_name)}):**\n"
-                    f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
-                    f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                    f"📱 الرقم/المعرف: `{safe_md(norm_phone)}`",
-                    parse_mode="Markdown"
-                )
-            except Exception: pass
-
+            threading.Thread(target=_notify_success, daemon=True).start()
             return jsonify({"status": "success", "credited_to": target_uid, "amount": amount}), 200
 
         else:
-            # البحث عن طلبات معلقة بنفس المبلغ لمساعدة الأدمن بزر موافقة سريع
-            candidate_mk = None
-            with DB_LOCK:
-                now_ts = time.time()
-                matches = [
-                    (rid, r) for rid, r in PENDING_PAYMENTS.items()
-                    if r.get('status') == 'pending' and abs(float(r.get('amount', 0)) - amount) < 0.01 and (now_ts - float(r.get('time', 0)) < 3600)
-                ]
-            if len(matches) == 1:
-                m_rid, m_req = matches[0]
-                candidate_mk = InlineKeyboardMarkup().add(
-                    InlineKeyboardButton(f"✅ تأكيد وشحن {int(amount)} EGP لـ @{m_req.get('username') or m_req.get('user_id')}", callback_data=f"pay_aprv_{m_rid}")
-                )
+            def _notify_unmatched():
+                candidate_mk = None
+                with DB_LOCK:
+                    now_ts = time.time()
+                    matches = [
+                        (rid, r) for rid, r in PENDING_PAYMENTS.items()
+                        if r.get('status') == 'pending' and abs(float(r.get('amount', 0)) - amount) < 0.01 and (now_ts - float(r.get('time', 0)) < 3600)
+                    ]
+                if len(matches) == 1:
+                    m_rid, m_req = matches[0]
+                    candidate_mk = InlineKeyboardMarkup().add(
+                        InlineKeyboardButton(f"✅ تأكيد وشحن {int(amount)} EGP لـ @{m_req.get('username') or m_req.get('user_id')}", callback_data=f"pay_aprv_{m_rid}")
+                    )
+                try:
+                    bot.send_message(
+                        int(ADMIN_ID),
+                        f"⚠️ **وصل إشعار تحويل ({safe_md(app_name)}) لم يُربط تلقائياً:**\n"
+                        f"💰 المبلغ: **{amount} EGP**\n"
+                        f"📱 الرقم/المعرف: `{safe_md(norm_phone or 'غير محدد')}`\n"
+                        f"📝 نص الإشعار: `{safe_md(raw_text[:180])}`\n\n"
+                        f"💡 يمكنك تأكيده بزر واحد أو شحنه من لوحة الأدمن.",
+                        reply_markup=candidate_mk,
+                        parse_mode="Markdown"
+                    )
+                except Exception:
+                    pass
 
-            try:
-                bot.send_message(
-                    int(ADMIN_ID),
-                    f"⚠️ **وصل إشعار تحويل ({safe_md(app_name)}) لم يُربط تلقائياً:**\n"
-                    f"💰 المبلغ: **{amount} EGP**\n"
-                    f"📱 الرقم/المعرف: `{safe_md(norm_phone or 'غير محدد')}`\n"
-                    f"📝 نص الإشعار: `{safe_md(raw_text[:180])}`\n\n"
-                    f"💡 يمكنك تأكيده بزر واحد أو شحنه من لوحة الأدمن.",
-                    reply_markup=candidate_mk,
-                    parse_mode="Markdown"
-                )
-            except Exception: pass
+            threading.Thread(target=_notify_unmatched, daemon=True).start()
             return jsonify({"status": "unmatched_user", "amount": amount, "sender_phone": norm_phone}), 200
 
     except Exception as e:
@@ -1318,19 +1327,20 @@ LANGS = {
             "💼 رصيدك الحالي: `{bal} EGP`\n"
             "👇 ابدأ بتصفّح الأقسام"
         ),
-        'services': "المنتجات",
-        'referrals': "الدعوات",
-        'orders': "طلباتي",
-        'account': "حسابي",
-        'add_balance': "💳 شحن الرصيد",
+        'services': "💎 المنتجات",
+        'referrals': "🔹 الدعوات",
+        'orders': "🧊 طلباتي",
+        'account': "💠 حسابي",
+        'reseller_btn': "🌐 واجهة الموزعين API",
+        'add_balance': "⚡ شحن الرصيد",
         'admin_panel_btn': "👑 لوحة التحكم",
         'placeholder': "...اختر من القائمة",
-        'btn_browse': "🛍️ تصفّح الخدمات",
+        'btn_browse': "💎 تصفّح الخدمات",
         'btn_topup': "⚡ شحن الرصيد",
-        'btn_orders': "📦 طلباتي",
+        'btn_orders': "🧊 طلباتي",
         'btn_support': "💬 الدعم",
         'btn_lang': "🌐 English",
-        'btn_more': "⋯ المزيد",
+        'btn_more': "🔹 المزيد",
         'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 10 EGP • الحد الأقصى: 50,000 EGP)*",
         'ask_custom_amount': "✏️ **أدخل المبلغ المراد شحنه بالأرقام (بالجنيه المصري EGP):**",
         'choose_method': "🇪🇬 **اختر طريقة الدفع المناسبة لك:**\n\n💰 المبلغ المحدد: **`{0} EGP`**",
@@ -1347,19 +1357,20 @@ LANGS = {
             "💼 Your Balance: `{bal} EGP`\n"
             "👇 Start browsing categories"
         ),
-        'services': "Products",
-        'referrals': "Referrals",
-        'orders': "My Orders",
-        'account': "My Account",
-        'add_balance': "💳 Top Up",
+        'services': "💎 Products",
+        'referrals': "🔹 Referrals",
+        'orders': "🧊 My Orders",
+        'account': "💠 My Account",
+        'reseller_btn': "🌐 Reseller API",
+        'add_balance': "⚡ Top Up",
         'admin_panel_btn': "👑 Admin Panel",
         'placeholder': "Choose from menu...",
-        'btn_browse': "🛍️ Browse Services",
+        'btn_browse': "💎 Browse Services",
         'btn_topup': "⚡ Top Up Balance",
-        'btn_orders': "📦 My Orders",
+        'btn_orders': "🧊 My Orders",
         'btn_support': "💬 Support",
         'btn_lang': "🌐 العربية",
-        'btn_more': "⋯ More",
+        'btn_more': "🔹 More",
         'choose_amount': "💳 **Wallet Top-Up**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **Select an amount or enter a custom amount:**\n*(Min: 10 EGP • Max: 50,000 EGP)*",
         'ask_custom_amount': "✏️ **Enter the amount in EGP:**",
         'choose_method': "🇪🇬 **Choose your payment method:**\n\n💰 Amount: **`{0} EGP`**",
@@ -1372,10 +1383,11 @@ LANGS = {
 
 def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
-    markup = ReplyKeyboardMarkup(resize_keyboard=True, input_field_placeholder=l['placeholder'])
+    markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
     markup.row(KeyboardButton(l['services']))
     markup.row(KeyboardButton(l['referrals']), KeyboardButton(l['account']))
     markup.row(KeyboardButton(l['orders']))
+    markup.row(KeyboardButton(l['reseller_btn']))
     if str(user_id) == str(ADMIN_ID):
         markup.row(KeyboardButton(l['admin_panel_btn']))
     return markup
@@ -1631,6 +1643,7 @@ def handle_toggle_currency(call):
     handle_more_menu(call)
 
 @bot.message_handler(commands=['api', 'reseller'])
+@bot.message_handler(func=lambda msg: is_btn(msg, 'reseller_btn'))
 def handle_reseller_api_cmd(message):
     show_reseller_docs_panel(message.chat.id)
 
