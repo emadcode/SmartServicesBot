@@ -81,7 +81,7 @@ REQUIRED_REF_GROUP_URL = os.environ.get("REQUIRED_REF_GROUP_URL", "https://t.me/
 TELEGRAM_CHANNEL = os.environ.get("TELEGRAM_CHANNEL", "@gaminipro").strip() or "@gaminipro"
 MAIN_BOT_LINK = os.environ.get("MAIN_BOT_LINK", "https://api.mgstore.sbs/api/v1")
 
-PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01148033306")
+PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01028835231")
 BINANCE_ID = os.environ.get("BINANCE_ID", "477822899").strip() or "477822899"
 PAYPAL_ACCOUNT = os.environ.get("PAYPAL_ACCOUNT", "ea798794").strip() or "ea798794"
 
