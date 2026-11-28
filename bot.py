@@ -2846,7 +2846,17 @@ def receive_payment_proof(message):
             print(f"Error sending claim message: {e}")
         return
 
-    # إذا لم يصل الإشعار بعد، تسجيل الطلب والمراقبة الآلية الفورية
+    # إرسال رسالة انتظار أنيقة ومختصرة للمستخدم
+    wait_msg = bot.send_message(
+        user_id,
+        f"⏳ **جاري التحقق من عملية التحويل...**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 المبلغ: **{int(amount)} EGP**\n"
+        f"📱 رقم المحفظة: `{safe_md(norm_phone)}`\n\n"
+        f"🔄 يتم الفحص الآلي الآن (انتظار التأكيد تلقائياً)...",
+        parse_mode="Markdown"
+    )
+
     with DB_LOCK:
         PHONE_MAP[norm_phone] = str(user_id)
         save_json_file(PHONES_FILE, PHONE_MAP)
@@ -2856,39 +2866,123 @@ def receive_payment_proof(message):
             "username": message.from_user.username or "",
             "amount": amount,
             "phone": norm_phone,
+            "user_msg_id": wait_msg.message_id,
             "method": session.get('method', 'تحويل'),
             "status": "pending",
             "time": time.time()
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-    support_user = ADMIN_USERNAME.strip().lstrip('@')
-    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-    action_mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("⚡ فحص وتأكيد الشحن فوراً الآن", callback_data=f"recheck_pay_{norm_phone}_{int(amount)}"),
-        InlineKeyboardButton("💬 لم يصل الرصيد؟ تواصل مع الدعم", url=support_url)
-    )
+    # إرسال إشعار فوري للأدمن في تيليجرام مع زر الشحن بنقرة واحدة
     try:
-        bot.send_message(
-            user_id,
-            f"📱 **تم تسجيل رقمك (`{safe_md(norm_phone)}`) بنجاح!**\n\n"
-            f"💵 المبلغ: **{int(amount)} EGP**\n"
-            f"⏳ **النظام الآلي يراقب وصول رسالة الـ SMS وسيتم شحن الرصيد تلقائياً.**\n\n"
-            f"💡 إذا كنت قد حولت بالفعل، اضغط زر **فحص وتأكيد الشحن فوراً** بالأسفل:",
-            parse_mode="Markdown",
-            reply_markup=action_mk
+        admin_text = (
+            f"📥 **طلب شحن جديد (برقم الهاتف):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
+            f"💰 المبلغ المطلوب: **{int(amount)} EGP**\n"
+            f"📱 رقم المحول منه: `{safe_md(norm_phone)}`\n"
+            f"💳 وسيلة الدفع: {session.get('method', 'فودافون كاش / إنستاباي')}\n\n"
+            f"👇 اضغط أدناه لتأكيد الشحن فوراً للمستخدم بنقرة واحدة:"
         )
+        admin_mk = InlineKeyboardMarkup(row_width=2).add(
+            InlineKeyboardButton(f"✅ شحن {int(amount)} EGP", callback_data=f"pay_aprv_{req_id}"),
+            InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
+        )
+        bot.send_message(int(ADMIN_ID), admin_text, reply_markup=admin_mk, parse_mode="Markdown")
     except Exception as e:
-        print(f"Error sending proof confirmation message: {e}")
+        print(f"Error alerting admin of phone payment: {e}")
+
+    # فحص ومراقبة تلقائية في الخلفية لمدة 40 ثانية لتحديث رسالة الانتظار فور الموافقة
+    def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
+        for _ in range(20):
+            time.sleep(2)
+            with DB_LOCK:
+                p_req = PENDING_PAYMENTS.get(r_id, {})
+                st = p_req.get('status')
+            if st in ['approved', 'completed_ai']:
+                u_bal = get_user(uid).get('balance', 0.0)
+                try:
+                    bot.edit_message_text(
+                        chat_id=uid,
+                        message_id=m_id,
+                        text=(
+                            f"🎉 **تم تأكيد التحويل وشحن محفظتك بنجاح!**\n"
+                            f"━━━━━━━━━━━━━━━━━━━━━\n"
+                            f"💵 المبلغ المشحون: **{int(amt)} EGP**\n"
+                            f"💼 رصيدك الحالي الآن: **{int(u_bal) if u_bal.is_integer() else u_bal} EGP**\n\n"
+                            f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
+                        ),
+                        parse_mode="Markdown"
+                    )
+                    send_event_sticker(uid, 'deposit_approved')
+                except Exception: pass
+                return
+            elif st == 'rejected':
+                try:
+                    bot.edit_message_text(
+                        chat_id=uid,
+                        message_id=m_id,
+                        text=f"❌ **تم إلغاء أو رفض طلب الشحن.**\n\nإذا كنت قد قمت بالتحويل، يرجى التواصل مع الدعم الفني: {ADMIN_USERNAME}",
+                        parse_mode="Markdown"
+                    )
+                except Exception: pass
+                return
+
+        # إذا انتهى وقت الانتظار الأولي (40 ثانية) وما زال معلقاً
+        support_u = ADMIN_USERNAME.strip().lstrip('@')
+        sup_url = f"https://t.me/{support_u}" if support_u else "https://t.me/"
+        sup_mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("⚡ فحص الشحن الآن", callback_data=f"recheck_pay_{u_phone}_{int(amt)}_{m_id}"),
+            InlineKeyboardButton("💬 التواصل مع الدعم الفني", url=sup_url)
+        )
+        try:
+            bot.edit_message_text(
+                chat_id=uid,
+                message_id=m_id,
+                text=(
+                    f"⏳ **طلبك قيد المراجعة السريعة...**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"💵 المبلغ: **{int(amt)} EGP**\n"
+                    f"📱 الرقم: `{safe_md(u_phone)}`\n\n"
+                    f"تم إرسال إشعار للإدارة، وسيتم إضافة الرصيد لحسابك تلقائياً فور التأكيد."
+                ),
+                reply_markup=sup_mk,
+                parse_mode="Markdown"
+            )
+        except Exception: pass
+
+    threading.Thread(target=_auto_wait_and_confirm, args=(user_id, req_id, wait_msg.message_id, amount, norm_phone), daemon=True).start()
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recheck_pay_'))
 def handle_recheck_payment(call):
     user_id = call.message.chat.id
-    try: bot.answer_callback_query(call.id, "⏳ جاري فحص سجل التحويلات السحابي...")
-    except: pass
     parts = call.data.split('_')
     phone = parts[2] if len(parts) > 2 else ''
     amt = float(parts[3]) if len(parts) > 3 and parts[3].replace('.', '').isdigit() else None
+    user_msg_id = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else call.message.message_id
+
+    # فحص هل تمت الموافقة المسبقة من الأدمن
+    with DB_LOCK:
+        for rid, req in PENDING_PAYMENTS.items():
+            if req.get('user_id') == str(user_id) and req.get('status') in ['approved', 'completed_ai']:
+                try: bot.answer_callback_query(call.id, "🎉 تم شحن رصيدك بنجاح!", show_alert=True)
+                except: pass
+                u_bal = get_user(user_id).get('balance', 0.0)
+                try:
+                    bot.edit_message_text(
+                        chat_id=user_id,
+                        message_id=user_msg_id,
+                        text=(
+                            f"🎉 **تم تأكيد التحويل وشحن محفظتك بنجاح!**\n"
+                            f"━━━━━━━━━━━━━━━━━━━━━\n"
+                            f"💵 المبلغ المشحون: **{int(amt or req.get('amount', 0))} EGP**\n"
+                            f"💼 رصيدك الحالي الآن: **{int(u_bal) if u_bal.is_integer() else u_bal} EGP**\n\n"
+                            f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن."
+                        ),
+                        parse_mode="Markdown"
+                    )
+                except: pass
+                return
 
     found_key = None
     found_un = None
@@ -2924,25 +3018,26 @@ def handle_recheck_payment(call):
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
         user_info = get_user(user_id)
-        try: send_event_sticker(user_id, 'deposit_approved')
+        try: bot.answer_callback_query(call.id, "🎉 تم تأكيد التحويل وشحن رصيدك بنجاح!", show_alert=True)
         except: pass
-        bot.send_message(
-            user_id,
-            f"🎉 **تم التحقق الفوري وشحن رصيدك بنجاح!**\n\n"
-            f"💰 المبلغ المضاف: **{c_amt} EGP**\n"
-            f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
-            f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن.",
-            reply_markup=main_menu(user_id),
-            parse_mode="Markdown"
-        )
+        try:
+            bot.edit_message_text(
+                chat_id=user_id,
+                message_id=user_msg_id,
+                text=(
+                    f"🎉 **تم التحقق الفوري وشحن رصيدك بنجاح!**\n\n"
+                    f"💰 المبلغ المضاف: **{c_amt} EGP**\n"
+                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
+                    f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن."
+                ),
+                parse_mode="Markdown"
+            )
+            send_event_sticker(user_id, 'deposit_approved')
+        except: pass
     else:
-        bot.send_message(
-            user_id,
-            f"⏳ **لم يصل إشعار التحويل من شبكة فودافون/إنستاباي حتى الآن.**\n\n"
-            f"📌 الرقم المسجل: `{phone}`\n"
-            f"💡 فور وصول رسالة الـ SMS سيتم الشحن آلياً، أو تواصل مع الدعم الفني: {ADMIN_USERNAME}",
-            parse_mode="Markdown"
-        )
+        try:
+            bot.answer_callback_query(call.id, "⏳ جاري الفحص... لم يتم تأكيد التحويل بعد، يرجى الانتظار ثوانٍ معدودة.", show_alert=True)
+        except: pass
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('claim_pay_'))
 def handle_admin_claim_pay(call):
@@ -3175,8 +3270,9 @@ def handle_payment_approval_rejection(call):
         except: pass
         return
 
-    action = call.data.split('_')[1]
-    req_id = call.data.split('_')[2]
+    parts = call.data.split('_', 2)
+    action = parts[1]
+    req_id = parts[2]
 
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
@@ -3222,18 +3318,42 @@ def handle_payment_approval_rejection(call):
             except Exception as e:
                 print(f"Edit msg error: {e}")
 
-            try:
-                send_event_sticker(int(target_uid), 'deposit_approved')
-                bot.send_message(
-                    int(target_uid),
-                    f"🎉 **تم تأكيد عملية الدفع وشحن رصيدك بنجاح!**\n\n"
-                    f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                    f"💼 رصيدك الحالي: **{new_bal} EGP**\n\n"
-                    f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
-                    parse_mode="Markdown"
-                )
-            except Exception as e:
-                print(f"Notify user error: {e}")
+            u_msg_id = req.get("user_msg_id")
+            edited_in_place = False
+            safe_chat_id = int(target_uid) if str(target_uid).isdigit() else target_uid
+            if u_msg_id:
+                try:
+                    bot.edit_message_text(
+                        chat_id=safe_chat_id,
+                        message_id=u_msg_id,
+                        text=(
+                            f"🎉 **تم تأكيد التحويل وشحن محفظتك بنجاح!**\n"
+                            f"━━━━━━━━━━━━━━━━━━━━━\n"
+                            f"💵 المبلغ المشحون: **{int(amount) if amount.is_integer() else amount} EGP**\n"
+                            f"💼 رصيدك الحالي الآن: **{int(new_bal) if new_bal.is_integer() else new_bal} EGP**\n\n"
+                            f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
+                        ),
+                        parse_mode="Markdown"
+                    )
+                    send_event_sticker(safe_chat_id, 'deposit_approved')
+                    edited_in_place = True
+                except Exception as e:
+                    print(f"Could not edit user wait msg in place: {e}")
+
+            if not edited_in_place:
+                try:
+                    send_event_sticker(safe_chat_id, 'deposit_approved')
+                    bot.send_message(
+                        safe_chat_id,
+                        f"🎉 **تم تأكيد عملية الدفع وشحن رصيدك بنجاح!**\n\n"
+                        f"💰 المبلغ المضاف: **{amount} EGP**\n"
+                        f"💼 رصيدك الحالي: **{new_bal} EGP**\n\n"
+                        f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
+                        reply_markup=main_menu(safe_chat_id),
+                        parse_mode="Markdown"
+                    )
+                except Exception as e:
+                    print(f"Notify user error: {e}")
 
         elif action == 'rej':
             req['status'] = 'rejected'
