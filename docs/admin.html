@@ -6,36 +6,39 @@
 <title>SmartServices — لوحة التحكم السحابية</title>
 <style>
   :root {
-    --bg1: #f0f7ff; --bg2: #e0f2fe; --card: #ffffff;
-    --border: #bae6fd; --accent: #0284c7; --accent2: #0369a1;
-    --text: #0f172a; --muted: #475569; --ok: #16a34a; --danger: #dc2626;
+    --bg1: #f8fafc; --bg2: #f1f5f9; --card: #ffffff;
+    --border: #e2e8f0; --accent: #0284c7; --accent2: #0369a1;
+    --sky: #38bdf8; --text: #334155; --muted: #64748b;
+    --ok: #ecfdf5; --ok-text: #059669; --danger: #fef2f2; --danger-text: #dc2626;
   }
   * { box-sizing: border-box; }
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(180deg, var(--bg2), var(--bg1)); color: var(--text); margin: 0; padding: 20px; min-height: 100vh; }
+  body { font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; background: var(--bg1); color: var(--text); margin: 0; padding: 22px 16px; min-height: 100vh; }
   .wrap { max-width: 1180px; margin: auto; }
-  h1, h2, h3 { color: #0c4a6e; margin: 0 0 12px; }
-  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: 0 6px 18px rgba(2,132,199,0.06); }
-  .stat-val { font-size: 22px; font-weight: bold; color: var(--accent); margin-top: 6px; }
+  h1, h2, h3 { color: #0f172a; margin: 0 0 12px; font-weight: 700; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
+  .stat-val { font-size: 22px; font-weight: 800; color: #0284c7; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, textarea, button { padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-size: 14px; }
-  button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; color: #fff; transition: 0.15s; }
-  button:hover { background: var(--accent2); color: #fff; }
-  .btn-ok { background: var(--ok); }
-  .btn-danger { background: var(--danger); }
-  .btn-muted { background: #64748b; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tab { background: #fff; color: #0369a1; border: 1px solid var(--border); }
-  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  input, textarea, button { padding: 9px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: var(--text); font-size: 14px; outline: none; }
+  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(2,132,199,0.12); }
+  button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; color: #fff; transition: all 0.2s; }
+  button:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-ok { background: var(--ok); color: var(--ok-text); border: 1px solid #a7f3d0; }
+  .btn-danger { background: var(--danger); color: var(--danger-text); border: 1px solid #fecaca; }
+  .btn-muted { background: #f1f5f9; color: #475569; border: 1px solid var(--border); }
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tab { background: #fff; color: #475569; border: 1px solid var(--border); border-radius: 10px; }
+  .tab.active { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; font-weight: 700; }
   .section { display: none; }
   .section.active { display: block; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-  th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; }
-  th { color: #0c4a6e; background: #e0f2fe; position: sticky; top: 0; }
-  .toast { position: fixed; bottom: 20px; left: 20px; background: var(--ok); color: #fff; padding: 12px 20px; border-radius: 10px; display: none; z-index: 999; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
+  th, td { padding: 11px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; }
+  th { color: #475569; background: #f8fafc; position: sticky; top: 0; font-weight: 700; }
+  tr:hover td { background: #fafafa; }
+  .toast { position: fixed; bottom: 24px; left: 24px; background: #059669; color: #fff; padding: 12px 20px; border-radius: 10px; display: none; z-index: 999; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.15); }
   #loginBox { max-width: 480px; margin: 60px auto; }
-  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -129,7 +132,7 @@
 
 <script>
 const qs = new URLSearchParams(location.search);
-let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
+let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || 'https://smartservicesbot.onrender.com').replace(/\/+$/, '');
 let ADMIN_KEY = qs.get('key') || localStorage.getItem('ss_admin_key') || '';
 let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 

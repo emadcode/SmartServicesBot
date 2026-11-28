@@ -493,7 +493,7 @@ def public_store_api():
             "logo_url": get_service_logo_url(sname) or "",
             "description": _re.sub(r'<[^>]+>', '', desc_raw).strip()[:220]
         })
-    news_items = [{"title": t, "url": u} for t, u in fetch_digital_services_news('ar')]
+    news_items = fetch_digital_services_news('ar')
     return jsonify({
         "store_name": STORE_NAME,
         "bot_username": _BOT_UNAME_CACHE["uname"],
@@ -557,27 +557,27 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>لوحة تحكم الأدمن - Smart Services</title>
 <style>
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(180deg, #e0f2fe 0%, #f0f7ff 100%); color: #0f172a; margin: 0; padding: 20px; min-height: 100vh; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f4f7fb; color: #334155; margin: 0; padding: 20px; min-height: 100vh; }
   .wrap { max-width: 1180px; margin: auto; }
-  h1, h2 { color: #0c4a6e; margin: 0 0 12px; }
+  h1, h2 { color: #1e293b; margin: 0 0 12px; font-weight: 700; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
-  .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 14px; padding: 16px; box-shadow: 0 6px 18px rgba(2,132,199,0.06); }
+  .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; box-shadow: 0 4px 12px rgba(15,23,42,0.03); }
   .stat-val { font-size: 24px; font-weight: bold; color: #0284c7; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #bae6fd; background: #f8fafc; color: #0f172a; font-size: 14px; }
-  button { background: #0284c7; border: none; cursor: pointer; font-weight: 600; color: #fff; }
-  button:hover { background: #0369a1; color: #fff; }
-  .btn-danger { background: #dc2626; }
-  .btn-danger:hover { background: #b91c1c; }
-  .btn-ok { background: #16a34a; }
-  .btn-ok:hover { background: #15803d; }
-  .btn-muted { background: #64748b; }
+  input, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 14px; }
+  button { background: #38bdf8; border: none; cursor: pointer; font-weight: 600; color: #0c4a6e; }
+  button:hover { background: #0ea5e9; color: #fff; }
+  .btn-danger { background: #fecaca; color: #991b1b; }
+  .btn-danger:hover { background: #ef4444; color: #fff; }
+  .btn-ok { background: #bbf7d0; color: #166534; }
+  .btn-ok:hover { background: #22c55e; color: #fff; }
+  .btn-muted { background: #e2e8f0; color: #475569; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-  th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; }
-  th { color: #0c4a6e; background: #e0f2fe; position: sticky; top: 0; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; text-align: right; }
+  th { color: #475569; background: #f8fafc; position: sticky; top: 0; }
   .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tab { background: #ffffff; color: #0369a1; border: 1px solid #bae6fd; }
-  .tab.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+  .tab { background: #ffffff; color: #475569; border: 1px solid #e2e8f0; }
+  .tab.active { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
   .section { display: none; }
   .section.active { display: block; }
   .toast { position: fixed; bottom: 20px; left: 20px; background: #16a34a; color: #fff; padding: 10px 18px; border-radius: 8px; display: none; z-index: 99; }
@@ -1453,8 +1453,9 @@ def get_service_logo_url(name):
 _NEWS_CACHE = {"ar": ([], 0.0), "en": ([], 0.0)}
 
 def fetch_digital_services_news(lang='ar'):
-    """جلب أحدث أخبار وأسعار الخدمات الرقمية والذكاء الاصطناعي من الإنترنت (مع كاش 15 دقيقة)."""
+    """جلب أحدث أخبار وأسعار الخدمات الرقمية والذكاء الاصطناعي مع صورها (كاش 15 دقيقة)."""
     import xml.etree.ElementTree as ET
+    import re as _re
     now = time.time()
     cached_items, ts = _NEWS_CACHE.get(lang, ([], 0.0))
     if cached_items and (now - ts < 900.0):
@@ -1469,11 +1470,29 @@ def fetch_digital_services_news(lang='ar'):
     try:
         xml_text = requests.get(url, timeout=8).text
         root = ET.fromstring(xml_text)
-        for item in root.findall('.//item')[:5]:
+        for item in root.findall('.//item')[:6]:
             title = (item.findtext('title') or '').strip()
             link = (item.findtext('link') or '').strip()
+            desc = item.findtext('description') or ''
+            source_el = item.find('source')
+            source_name = (source_el.text or '').strip() if source_el is not None else ''
+            source_url = source_el.attrib.get('url', '') if source_el is not None else ''
+            img = ''
+            for child in item:
+                if child.tag.endswith('content') or child.tag.endswith('thumbnail') or child.tag == 'enclosure':
+                    if child.attrib.get('url'):
+                        img = child.attrib['url']
+                        break
+            if not img:
+                m_img = _re.search(r'<img[^>]+src=["\']([^"\']+)["\']', desc)
+                if m_img:
+                    img = m_img.group(1)
+            if not img and source_url:
+                dom = source_url.replace('https://', '').replace('http://', '').split('/')[0]
+                if dom:
+                    img = f"https://www.google.com/s2/favicons?domain={dom}&sz=256"
             if title and link:
-                items_out.append((title, link))
+                items_out.append({"title": title, "url": link, "image": img, "source": source_name})
         if items_out:
             _NEWS_CACHE[lang] = (items_out, now)
     except Exception as e:
@@ -1916,9 +1935,17 @@ def send_tech_news(chat_id):
         bot.send_message(chat_id, "⚠️ تعذر جلب الأخبار حالياً، حاول لاحقاً." if lang == 'ar' else "⚠️ Could not fetch news right now.")
         return
     header = "📰 **أحدث أخبار وأسعار الخدمات الرقمية:**\n━━━━━━━━━━━━━━━━━━━━━\n" if lang == 'ar' else "📰 **Latest Digital Services & Pricing News:**\n━━━━━━━━━━━━━━━━━━━━━\n"
-    lines = [f"{i}. [{safe_md(t)}]({u})" for i, (t, u) in enumerate(items, 1)]
-    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🛍️ تصفّح الخدمات" if lang == 'ar' else "🛍️ Browse Services", callback_data="view_services"))
-    bot.send_message(chat_id, header + "\n\n".join(lines), reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
+    lines = [f"{i}. [{safe_md(it['title'])}]({it['url']})" for i, it in enumerate(items, 1)]
+    mk = InlineKeyboardMarkup().add(mk_inline_btn("🛍️ تصفّح الخدمات" if lang == 'ar' else "🛍️ Browse Services", style="primary", callback_data="view_services"))
+    top_img = items[0].get('image') if isinstance(items[0], dict) else ''
+    full_txt = header + "\n\n".join(lines)
+    if top_img and len(full_txt) <= 1020:
+        try:
+            bot.send_photo(chat_id, top_img, caption=full_txt, reply_markup=mk, parse_mode="Markdown")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, full_txt, reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'back_welcome')
 def handle_back_welcome(call):
@@ -3410,7 +3437,11 @@ def basic_buttons(message):
 # 8. عرض المنتجات المتاحة فقط وتصنيفاتها
 # ==========================================
 PRODUCTS_CACHE_FILE = os.path.join(DATA_DIR, 'products_cache.json')
-_SERVICES_CACHE = {"data": load_json_file(PRODUCTS_CACHE_FILE, []), "last_fetched": 0.0}
+DEFAULT_PRODUCTS_FILE = os.path.join(DATA_DIR, 'default_products.json')
+_SERVICES_CACHE = {
+    "data": load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []),
+    "last_fetched": 0.0
+}
 SERVICES_CACHE_TTL = 300.0  # 5 دقائق لتوفير استجابة فورية فائقة السرعة للأزرار
 
 def get_available_services(force_refresh=False):
@@ -3431,7 +3462,7 @@ def get_available_services(force_refresh=False):
                 time.sleep(1)
 
     if services is None:
-        return _SERVICES_CACHE["data"] or load_json_file(PRODUCTS_CACHE_FILE, [])
+        return _SERVICES_CACHE["data"] or load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
 
     available = []
     seen = set()
@@ -3457,7 +3488,7 @@ def get_available_services(force_refresh=False):
         _SERVICES_CACHE["data"] = available
         _SERVICES_CACHE["last_fetched"] = now
         save_json_file(PRODUCTS_CACHE_FILE, available)
-    return _SERVICES_CACHE["data"] or available
+    return _SERVICES_CACHE["data"] or available or load_json_file(DEFAULT_PRODUCTS_FILE, [])
 
 def categorize_service(p):
     cat = (p.get('category') or '').lower()
@@ -4149,10 +4180,11 @@ def acquire_single_instance_lock(port=54321):
         return False
 
 def self_keep_alive_loop():
-    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة على الاستضافات المجانية."""
+    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة وتحديث الأخبار باستمرار."""
     while True:
         time.sleep(540)
         try:
+            fetch_digital_services_news('ar')
             pub = get_public_base_url()
             if pub.startswith("https://"):
                 requests.get(f"{pub}/health", timeout=10)
