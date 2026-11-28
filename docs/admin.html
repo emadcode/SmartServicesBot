@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SmartServices — لوحة التحكم السحابية</title>
+<link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
+<script src="./sync.js"></script>
 <style>
   :root {
     --bg1: #f8fafc; --bg2: #f1f5f9; --card: #ffffff;
@@ -53,8 +55,15 @@
 
   <div id="appBox" style="display:none;">
     <div class="topbar">
-      <h1>💎 لوحة تحكم SmartServices السحابية</h1>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <img src="./brand_logo.svg" style="width:42px; height:42px; border-radius:12px; filter:drop-shadow(0 2px 8px rgba(2,132,199,0.25));" alt="">
+        <div>
+          <h1 style="margin:0; font-size:20px; font-weight:800;">SmartServices Dashboard <span style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:2px 7px; border-radius:6px;">PRO</span></h1>
+          <span id="serverPingBadge" style="font-size:12px; font-weight:600; color:#0284c7;">جاري فحص الاتصال بالسيرفر...</span>
+        </div>
+      </div>
       <div class="row">
+        <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:10px; font-size:13.5px; font-weight:600;" href="./index.html">🛍️ العودة للمتجر</a>
         <button onclick="loadState(true)">🔄 تحديث البيانات</button>
         <button class="btn-danger" onclick="logout()">🚪 تغيير السيرفر</button>
       </div>
@@ -290,15 +299,25 @@ async function saveSettings() {
 }
 async function setPrice(id) {
   const v = document.getElementById('cp_' + id).value;
-  const res = await api('/admin/api/service-price', { service_id: id, price: v ? parseFloat(v) : null });
+  const pVal = v ? parseFloat(v) : null;
+  const res = await api('/admin/api/service-price', { service_id: id, price: pVal });
+  if (window.SmartSync) {
+    SmartSync.broadcast('PRICE_UPDATE', { id, price: pVal });
+  }
   toast(res.message || 'تم التحديث'); loadState();
 }
 async function resetPrice(id) {
   const res = await api('/admin/api/service-price', { service_id: id, price: null });
+  if (window.SmartSync) {
+    SmartSync.broadcast('PRICE_UPDATE', { id, price: null });
+  }
   toast(res.message || 'تم الإلغاء'); loadState();
 }
 async function toggleOffer(id) {
   const res = await api('/admin/api/offer', { service_id: id });
+  if (window.SmartSync) {
+    SmartSync.broadcast('OFFER_TOGGLE', { id });
+  }
   toast(res.message || 'تم التحديث'); loadState();
 }
 async function adjBal(uid, sign) {
@@ -328,6 +347,19 @@ function initDashboard() {
   document.getElementById('loginBox').style.display = 'none';
   document.getElementById('appBox').style.display = 'block';
   loadState();
+  if (window.SmartSync) {
+    SmartSync.pingServer((p) => {
+      const b = document.getElementById('serverPingBadge');
+      if (!b) return;
+      if (p.online) {
+        b.textContent = `🟢 متصل بالسيرفر (${p.latency}ms)`;
+        b.style.color = '#16a34a';
+      } else {
+        b.textContent = '🟡 السيرفر غير متصل / وضع الكاش';
+        b.style.color = '#d97706';
+      }
+    });
+  }
 }
 if (API_BASE && ADMIN_KEY) {
   localStorage.setItem('ss_api_url', API_BASE);

@@ -455,7 +455,7 @@ def serve_storefront():
 @app.after_request
 def add_admin_cors_headers(response):
     """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت."""
-    if request.path.startswith('/admin/api/') or request.path.startswith('/api/'):
+    if request.path.startswith('/admin/api/') or request.path.startswith('/api/') or request.path in ['/', '/health']:
         response.headers['Access-Control-Allow-Origin'] = '*'
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
         response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'

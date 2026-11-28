@@ -4,31 +4,21 @@ import os
 with open('default_products.json', 'r', encoding='utf-8') as f:
     products = json.load(f)
 
-# Banner mockups mapped by category/service for visual appeal
-banners_map = {
-    'ذكاء اصطناعي': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=500&auto=format&fit=crop&q=80',
-    'تصميم ومونتاج': 'https://images.unsplash.com/photo-1626785774573-4b799315345d?w=500&auto=format&fit=crop&q=80',
-    'حماية وVPN': 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=500&auto=format&fit=crop&q=80',
-    'تعليم ولغات': 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=500&auto=format&fit=crop&q=80',
-    'ترفيه واشتراكات': 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=500&auto=format&fit=crop&q=80',
-    'برامج وتطبيقات': 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=500&auto=format&fit=crop&q=80'
-}
-
+# Ensure every product has old price, discount pct, and features
 for p in products:
     base_p = float(p.get('price_egp') or 50)
     p['old_price_egp'] = int(round(base_p * 1.35))
     p['discount_pct'] = 25
     cat = p.get('cat_label') or 'برامج وتطبيقات'
-    p['banner_img'] = banners_map.get(cat, banners_map['برامج وتطبيقات'])
-    features = ["⚡ تسليم فوري وتلقائي", "🛡️ ضمان كامل طوال فترة الاشتراك", "💎 حساب رسمي أصلي 100%"]
+    features = ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%"]
     if 'ذكاء' in cat:
-        features.append("🚀 وصول كامل لأحدث النماذج والمميزات")
+        features.append("🚀 وصول كامل لكافة النماذج والخواص الاحترافية")
     elif 'تصميم' in cat:
-        features.append("🎨 قوالب احترافية وجودة فائقة")
+        features.append("🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة")
     elif 'VPN' in cat:
-        features.append("🔒 حماية وتشفير عالي وسرعة فائقة")
+        features.append("🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود")
     else:
-        features.append("🔄 تجديد مرن ودعم فني متواصل")
+        features.append("🔄 تجديد مرن ودعم فني متواصل 24/7")
     p['features'] = features
 
 products_js = json.dumps(products, ensure_ascii=False)
@@ -66,41 +56,42 @@ html = f"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartServices — متجر الخدمات الرقمية الذكي</title>
-<link rel="icon" href="./bot_logo.png" type="image/png">
+<title>SmartServices — متجر الخدمات الرقمية المربوط بالبوت</title>
+<link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="./sync.js"></script>
 <style>
   :root {{
     --bg-page: #f8fafc;
     --card: #ffffff;
     --card-inner: #f8fafc;
     --border: #e2e8f0;
-    --border-hover: #7dd3fc;
+    --border-hover: #38bdf8;
     --accent: #0284c7;
     --accent-light: #e0f2fe;
     --accent-hover: #0369a1;
     --sky: #38bdf8;
-    --text-main: #1e293b;
+    --text-main: #0f172a;
     --text-muted: #64748b;
     --success: #10b981;
     --success-bg: #ecfdf5;
     --offer-badge: #ea580c;
     --offer-bg: #fff7ed;
-    --radius-lg: 18px;
+    --radius-lg: 20px;
     --radius-md: 12px;
     --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
-    --shadow-md: 0 8px 24px rgba(14, 165, 233, 0.08);
-    --shadow-lg: 0 16px 36px rgba(14, 165, 233, 0.12);
+    --shadow-md: 0 10px 28px rgba(14, 165, 233, 0.08);
+    --shadow-lg: 0 20px 42px rgba(14, 165, 233, 0.12);
   }}
 
   body.dark-mode {{
-    --bg-page: #0b1120;
-    --card: #151f38;
-    --card-inner: #0f172a;
-    --border: #223254;
+    --bg-page: #0a0f1d;
+    --card: #131c31;
+    --card-inner: #0d1527;
+    --border: #1e2c4a;
     --border-hover: #38bdf8;
     --accent: #38bdf8;
-    --accent-light: #1e293b;
+    --accent-light: #162544;
     --accent-hover: #7dd3fc;
     --sky: #38bdf8;
     --text-main: #f8fafc;
@@ -109,9 +100,9 @@ html = f"""<!DOCTYPE html>
     --success-bg: #064e3b;
     --offer-badge: #fb923c;
     --offer-bg: #431407;
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.5);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 20px 42px rgba(0, 0, 0, 0.55);
   }}
 
   * {{ box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }}
@@ -122,7 +113,7 @@ html = f"""<!DOCTYPE html>
     min-height: 100vh;
     overflow-x: hidden;
     position: relative;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }}
 
   #bg3d {{
@@ -131,21 +122,26 @@ html = f"""<!DOCTYPE html>
     width: 100vw; height: 100vh;
     z-index: 0;
     pointer-events: none;
-    opacity: 0.65;
+    opacity: 0.6;
   }}
 
   @keyframes fadeInUp {{
     from {{ opacity: 0; transform: translateY(18px); }}
     to {{ opacity: 1; transform: translateY(0); }}
   }}
+  @keyframes pulseGlow {{
+    0%, 100% {{ transform: scale(1); opacity: 0.9; }}
+    50% {{ transform: scale(1.15); opacity: 1; box-shadow: 0 0 12px var(--sky); }}
+  }}
 
+  /* Top Modern Navigation */
   .nav {{
     position: sticky;
     top: 0;
     z-index: 50;
     background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--border);
     padding: 12px 24px;
     display: flex;
@@ -153,10 +149,10 @@ html = f"""<!DOCTYPE html>
     align-items: center;
     gap: 12px;
     box-shadow: var(--shadow-sm);
-    transition: background-color 0.3s, border-color 0.3s;
+    transition: background-color 0.25s, border-color 0.25s;
   }}
   body.dark-mode .nav {{
-    background: rgba(15, 23, 42, 0.88);
+    background: rgba(10, 15, 29, 0.88);
   }}
 
   .brand {{
@@ -166,28 +162,50 @@ html = f"""<!DOCTYPE html>
     text-decoration: none;
     color: var(--text-main);
   }}
-  .brand-logo {{
+  .brand-logo-wrap {{
+    position: relative;
     width: 44px;
     height: 44px;
-    border-radius: 12px;
-    object-fit: cover;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
-    border: 2px solid #bae6fd;
-    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .brand-logo {{
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 10px rgba(2, 132, 199, 0.3));
+    transition: transform 0.3s;
+  }}
+  .brand:hover .brand-logo {{
+    transform: rotate(5deg) scale(1.05);
   }}
   .brand-text h1 {{
-    font-size: 19px;
-    font-weight: 800;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.3px;
     color: var(--text-main);
     line-height: 1.2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }}
-  .brand-text span {{
+  .badge-pro {{
+    font-size: 10px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--sky));
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+  }}
+  .status-line {{
     font-size: 12px;
     color: var(--accent);
     font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
   }}
   .status-dot {{
     width: 8px;
@@ -195,7 +213,7 @@ html = f"""<!DOCTYPE html>
     border-radius: 50%;
     background: var(--success);
     display: inline-block;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
   }}
 
   .nav-actions {{
@@ -215,7 +233,7 @@ html = f"""<!DOCTYPE html>
     background: var(--accent);
     color: #fff;
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
     border: 1px solid transparent;
     cursor: pointer;
@@ -224,7 +242,7 @@ html = f"""<!DOCTYPE html>
   .btn:hover {{
     background: var(--accent-hover);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28);
   }}
   .btn-outline {{
     background: var(--card);
@@ -263,7 +281,7 @@ html = f"""<!DOCTYPE html>
     padding: 4px 10px;
     border-radius: 999px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     background: var(--accent-light);
     color: var(--accent);
     border: 1px solid var(--border);
@@ -272,31 +290,31 @@ html = f"""<!DOCTYPE html>
     background: var(--offer-bg);
     color: var(--offer-badge);
     border: 1px solid var(--offer-badge);
-    font-weight: 700;
   }}
 
   .container {{
-    max-width: 1220px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 24px 16px;
     position: relative;
     z-index: 1;
   }}
 
+  /* Hero Section */
   .hero {{
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 24px;
-    padding: 32px 28px;
+    border-radius: 26px;
+    padding: 34px 30px;
     display: grid;
     grid-template-columns: 1.25fr 1fr;
-    gap: 28px;
+    gap: 30px;
     align-items: center;
     box-shadow: var(--shadow-md);
     margin-bottom: 24px;
     animation: fadeInUp 0.5s ease both;
   }}
-  @media (max-width: 840px) {{
+  @media (max-width: 860px) {{
     .hero {{ grid-template-columns: 1fr; text-align: center; padding: 24px 18px; }}
   }}
 
@@ -304,17 +322,18 @@ html = f"""<!DOCTYPE html>
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 12px;
+    padding: 5px 14px;
     border-radius: 999px;
     background: var(--accent-light);
     color: var(--accent);
     font-size: 12.5px;
-    font-weight: 700;
+    font-weight: 800;
     margin-bottom: 12px;
   }}
   .hero h2 {{
-    font-size: 28px;
-    font-weight: 800;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
     color: var(--text-main);
     line-height: 1.35;
     margin-bottom: 12px;
@@ -331,19 +350,20 @@ html = f"""<!DOCTYPE html>
     flex-wrap: wrap;
     align-items: center;
   }}
-  @media (max-width: 840px) {{
+  @media (max-width: 860px) {{
     .hero-btns {{ justify-content: center; }}
   }}
   .hero-img {{
     width: 100%;
     max-width: 480px;
-    border-radius: 18px;
+    border-radius: 20px;
     box-shadow: var(--shadow-lg);
     border: 1px solid var(--border);
     transition: transform 0.3s ease;
   }}
   .hero-img:hover {{ transform: scale(1.02); }}
 
+  /* Card Bar */
   .card-bar {{
     background: var(--card);
     border: 1px solid var(--border);
@@ -361,34 +381,35 @@ html = f"""<!DOCTYPE html>
   .search-input {{
     flex: 1;
     min-width: 260px;
-    padding: 10px 16px;
+    padding: 11px 16px;
     border-radius: var(--radius-md);
     border: 1px solid var(--border);
     background: var(--card-inner);
     color: var(--text-main);
     font-size: 14px;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
   }}
   .search-input:focus {{
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
   }}
 
+  /* Category Filter Pills */
   .cats-row {{
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
   }}
   .cat-pill {{
-    padding: 8px 16px;
+    padding: 9px 18px;
     border-radius: 999px;
     background: var(--card);
     border: 1px solid var(--border);
     color: var(--text-muted);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
     transition: all 0.2s;
   }}
@@ -396,42 +417,65 @@ html = f"""<!DOCTYPE html>
     background: var(--accent);
     color: #fff;
     border-color: var(--accent);
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.2);
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
   }}
 
-  /* Enhanced Service Cards with Real Brand Logos and Preview Banners */
+  /* Product Cards Grid */
   .grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 20px;
-    margin-bottom: 30px;
+    grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+    gap: 22px;
+    margin-bottom: 34px;
   }}
   .srv-card {{
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 20px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     box-shadow: var(--shadow-sm);
-    transition: all 0.25s ease;
+    transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     animation: fadeInUp 0.4s ease both;
     position: relative;
     cursor: pointer;
   }}
   .srv-card:hover {{
-    transform: translateY(-5px);
-    border-color: var(--sky);
+    transform: translateY(-6px);
+    border-color: var(--border-hover);
     box-shadow: var(--shadow-md);
   }}
   .srv-banner-top {{
     width: 100%;
-    height: 100px;
+    height: 120px;
     object-fit: cover;
     background: var(--card-inner);
     border-bottom: 1px solid var(--border);
+    transition: transform 0.3s ease;
   }}
+  .srv-card:hover .srv-banner-top {{
+    transform: scale(1.03);
+  }}
+  .srv-banner-wrap {{
+    position: relative;
+    overflow: hidden;
+    height: 120px;
+  }}
+  .srv-feature-tag {{
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }}
+
   .srv-body {{
     padding: 16px 18px;
     display: flex;
@@ -442,8 +486,10 @@ html = f"""<!DOCTYPE html>
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: -34px;
+    margin-top: -36px;
     margin-bottom: 10px;
+    position: relative;
+    z-index: 2;
   }}
   .srv-logo {{
     width: 52px;
@@ -451,9 +497,9 @@ html = f"""<!DOCTYPE html>
     border-radius: 14px;
     background: #ffffff;
     border: 2px solid var(--border);
-    padding: 6px;
+    padding: 7px;
     object-fit: contain;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
     flex-shrink: 0;
   }}
   .srv-title {{
@@ -461,7 +507,7 @@ html = f"""<!DOCTYPE html>
     font-weight: 800;
     color: var(--text-main);
     line-height: 1.35;
-    margin-top: 24px;
+    margin-top: 18px;
   }}
   .srv-tags {{
     display: flex;
@@ -470,20 +516,20 @@ html = f"""<!DOCTYPE html>
     flex-wrap: wrap;
   }}
   .srv-cat {{
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--accent);
     background: var(--accent-light);
     padding: 2px 8px;
     border-radius: 6px;
     display: inline-block;
-    font-weight: 700;
+    font-weight: 800;
   }}
   .srv-desc {{
     font-size: 13px;
     color: var(--text-muted);
     line-height: 1.6;
     margin: 8px 0;
-    min-height: 42px;
+    min-height: 40px;
   }}
   .srv-features-list {{
     list-style: none;
@@ -516,7 +562,7 @@ html = f"""<!DOCTYPE html>
   }}
   .price-current {{
     font-size: 22px;
-    font-weight: 800;
+    font-weight: 900;
     color: var(--accent);
     line-height: 1;
   }}
@@ -532,11 +578,12 @@ html = f"""<!DOCTYPE html>
     gap: 8px;
   }}
 
+  /* News Section */
   .news-section {{
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    padding: 22px;
+    padding: 24px;
     box-shadow: var(--shadow-sm);
     margin-bottom: 24px;
   }}
@@ -544,7 +591,7 @@ html = f"""<!DOCTYPE html>
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 14px;
-    margin-top: 14px;
+    margin-top: 16px;
   }}
   .news-item {{
     display: flex;
@@ -581,16 +628,16 @@ html = f"""<!DOCTYPE html>
   .news-src {{
     font-size: 11px;
     color: var(--accent);
-    font-weight: 600;
+    font-weight: 700;
   }}
 
   /* Modals */
   .modal-overlay {{
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.55);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: rgba(10, 15, 29, 0.65);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     display: none;
     align-items: center;
     justify-content: center;
@@ -601,11 +648,11 @@ html = f"""<!DOCTYPE html>
   .modal-card {{
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 20px;
-    max-width: 520px;
+    border-radius: 24px;
+    max-width: 540px;
     width: 100%;
     padding: 26px;
-    box-shadow: 0 25px 60px rgba(0,0,0,0.25);
+    box-shadow: 0 25px 60px rgba(0,0,0,0.3);
     position: relative;
     max-height: 90vh;
     overflow-y: auto;
@@ -621,7 +668,7 @@ html = f"""<!DOCTYPE html>
   }}
   .admin-input {{
     width: 100%;
-    padding: 9px 12px;
+    padding: 10px 12px;
     border-radius: 8px;
     border: 1px solid var(--border);
     font-size: 13.5px;
@@ -641,10 +688,15 @@ html = f"""<!DOCTYPE html>
 <!-- Top Navbar -->
 <nav class="nav">
   <a href="#" class="brand">
-    <img src="./bot_logo.png" class="brand-logo" onerror="this.src='./banner.jpg'" alt="Logo">
+    <div class="brand-logo-wrap">
+      <img src="./brand_logo.svg" class="brand-logo" alt="SmartServices Logo">
+    </div>
     <div class="brand-text">
-      <h1 id="storeName">SmartServices</h1>
-      <span><span class="status-dot"></span> متصل حياً بالبوت</span>
+      <h1>SmartServices <span class="badge-pro">PRO</span></h1>
+      <span class="status-line">
+        <span class="status-dot"></span>
+        <span id="pingStatusText">متصل بالسيرفر</span>
+      </span>
     </div>
   </a>
 
@@ -654,7 +706,7 @@ html = f"""<!DOCTYPE html>
     <button class="btn btn-theme" id="themeToggleBtn" onclick="toggleDarkMode()">🌙 الوضع الليلي</button>
     <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">🎧 الدعم الفني</a>
     <a class="btn" id="mainBotLink" href="https://t.me/TheSmartServices_bot" target="_blank">🤖 فتح البوت</a>
-    <button class="btn btn-admin" onclick="openAdminModal()">👑 تحكم البوت</button>
+    <a class="btn btn-admin" href="./admin.html">👑 لوحة التحكم</a>
   </div>
 </nav>
 
@@ -663,7 +715,7 @@ html = f"""<!DOCTYPE html>
   <div class="hero">
     <div>
       <span class="hero-tag">⚡ تسليم فوري وتفعيل آلي عبر البوت 24/7</span>
-      <h2>أفضل عروض الاشتراكات والخدمات الرقمية</h2>
+      <h2>منصة الاشتراكات والخدمات الرقمية الذكية</h2>
       <p>اشترك بضغطة زر واحدة في شات جي بي تي، كانفا، فيجما، كاب كات، وغيرها بأقل الأسعار الرسمية. المتجر متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.</p>
       <div class="hero-btns">
         <a class="btn" href="https://t.me/TheSmartServices_bot" target="_blank">🛍️ تصفح وشراء من البوت</a>
@@ -672,7 +724,7 @@ html = f"""<!DOCTYPE html>
         <span class="badge" id="servicesCountBadge">📦 28 خدمة متاحة</span>
       </div>
     </div>
-    <div class="hero-img-wrap">
+    <div>
       <img src="./banner.jpg" class="hero-img" alt="SmartServices Banner" onerror="this.style.display='none'">
     </div>
   </div>
@@ -695,7 +747,7 @@ html = f"""<!DOCTYPE html>
     <button class="btn btn-outline" onclick="fetchStoreData()">🔄 مزامنة الأسعار الحية</button>
   </div>
 
-  <!-- Category Pills -->
+  <!-- Category Filter Pills -->
   <div class="cats-row" id="categoryContainer"></div>
 
   <!-- Services Grid -->
@@ -716,55 +768,12 @@ html = f"""<!DOCTYPE html>
   <div class="modal-card" id="srvModalContent"></div>
 </div>
 
-<!-- Admin Control Modal (Directly Connected to Bot) -->
-<div class="modal-overlay" id="adminModalOverlay" onclick="if(event.target===this) closeAdminModal()">
-  <div class="modal-card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h3 style="margin:0; font-size:18px;">👑 لوحة التحكم بالبوت والرسائل الجماعية</h3>
-      <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeAdminModal()">✕</button>
-    </div>
-    <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">أي تعديل هنا يتصل فوراً بالبوت وينفذ الأمر مباشرة على قاعدة البيانات والموقع.</p>
-    
-    <label style="font-size:12px; color:var(--text-muted); font-weight:600;">🔑 رمز الأدمن السري (Admin Web Token):</label>
-    <input id="adminSecretKey" class="admin-input" type="password" value="f7e082ccf80557347b0180ac">
-    
-    <div class="admin-panel">
-      <h4 style="font-size:14px; margin-bottom:8px; color:var(--accent);">📢 إرسال رسالة جماعية (Broadcast) لجميع المشتركين</h4>
-      <textarea id="bcastMsg" class="admin-input" style="min-height:75px;" placeholder="اكتب نص الرسالة التي ستصل لكل مستخدمي البوت فوراً..."></textarea>
-      <button class="btn" style="width:100%;" onclick="sendBroadcastFromSite()">🚀 إرسال الرسالة الجماعية الآن</button>
-    </div>
-
-    <div class="admin-panel" style="margin-top:12px;">
-      <h4 style="font-size:14px; margin-bottom:8px; color:var(--accent);">💳 شحن أو تعديل رصيد مستخدم</h4>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <input id="targetUserId" class="admin-input" placeholder="Telegram ID">
-        <input id="targetUserAmount" class="admin-input" type="number" placeholder="المبلغ بالجنيه (+ أو -)">
-      </div>
-      <button class="btn btn-outline" style="width:100%;" onclick="adjustUserBalance()">💰 حفظ وتحديث الرصيد في البوت</button>
-    </div>
-
-    <div class="admin-panel" style="margin-top:12px;">
-      <h4 style="font-size:14px; margin-bottom:8px; color:var(--accent);">🏷️ تعديل سعر خدمة في البوت والموقع</h4>
-      <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:8px;">
-        <select id="priceServiceSelect" class="admin-input"></select>
-        <input id="newServicePrice" class="admin-input" type="number" placeholder="السعر الجديد">
-      </div>
-      <button class="btn btn-outline" style="width:100%;" onclick="updateServicePrice()">💾 حفظ السعر الجديد</button>
-    </div>
-
-    <div style="margin-top:16px; display:flex; justify-content:space-between; gap:10px;">
-      <a class="btn btn-outline" href="./admin.html" target="_blank">🌐 اللوحة الشاملة</a>
-      <button class="btn btn-admin" onclick="closeAdminModal()">إغلاق</button>
-    </div>
-  </div>
-</div>
-
 <script>
-// Embedded Default Catalog with Real Official Brand Logos
+// Embedded Catalog with bespoke artwork and official logos
 const DEFAULT_CATALOG = {products_js};
 const DEFAULT_NEWS = {news_js};
 
-// Load saved local custom prices if present
+// Apply custom prices from localStorage cache
 const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{{}}');
 DEFAULT_CATALOG.forEach(p => {{
   if (localPrices[p.id]) {{
@@ -784,9 +793,8 @@ let STORE = {{
 
 let CURRENCY = 'EGP';
 let CURRENT_CAT = 'ALL';
-let API_BASE = (new URLSearchParams(location.search).get('api') || localStorage.getItem('ss_api_url') || 'https://smartservicesbot.onrender.com').replace(/\\/+$/, '');
 
-// Dark Mode Toggle
+// Dark Mode Handling
 function toggleDarkMode() {{
   const isDark = document.body.classList.toggle('dark-mode');
   localStorage.setItem('ss_dark_mode', isDark ? '1' : '0');
@@ -798,7 +806,7 @@ if (localStorage.getItem('ss_dark_mode') === '1') {{
   if (btn) btn.textContent = '☀️ الوضع النهاري';
 }}
 
-// 3D Background with Three.js
+// Three.js 3D Interactive Background
 (function initThreeJS() {{
   try {{
     const canvas = document.getElementById('bg3d');
@@ -893,20 +901,24 @@ function renderServices() {{
     const priceText = CURRENCY === 'USD' ? `$${{(s.price_usd || s.price_egp / STORE.usd_egp).toFixed(2)}} USD` : `${{s.price_egp}} EGP`;
     const oldPriceText = CURRENCY === 'USD' ? `$${{((s.old_price_egp || s.price_egp * 1.3) / STORE.usd_egp).toFixed(2)}}` : `${{s.old_price_egp || Math.round(s.price_egp * 1.3)}} EGP`;
     const buyUrl = `${{botBase}}?start=buy_${{s.id}}`;
-    const logoSrc = s.logo_url || './bot_logo.png';
-    const bannerImg = s.banner_img || 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=500&auto=format&fit=crop&q=80';
-    const featuresList = (s.features || ["⚡ تسليم فوري وتلقائي", "🛡️ ضمان كامل طوال المدة", "💎 حساب رسمي أصلي"]).slice(0, 3);
+    const logoSrc = s.logo_url || './brand_logo.svg';
+    const bannerImg = s.banner_img || 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80';
+    const featureBadge = s.feature_badge || '🔥 وفر 25%';
+    const featuresList = (s.features || ["⚡ تسليم آلي فوري", "🛡️ ضمان استبدال كامل", "💎 حساب رسمي أصلي"]).slice(0, 3);
     
     return `
       <div class="srv-card" style="animation-delay:${{Math.min(idx * 25, 300)}}ms" onclick="openSrvModal('${{s.id}}')">
-        <img class="srv-banner-top" src="${{bannerImg}}" alt="" loading="lazy">
+        <div class="srv-banner-wrap">
+          <img class="srv-banner-top" src="${{bannerImg}}" alt="" loading="lazy">
+          <span class="srv-feature-tag">${{featureBadge}}</span>
+        </div>
         <div class="srv-body">
           <div class="srv-head">
-            <img class="srv-logo" src="${{logoSrc}}" onerror="this.src='./bot_logo.png'" alt="${{s.name}}">
+            <img class="srv-logo" src="${{logoSrc}}" onerror="this.src='./brand_logo.svg'" alt="${{s.name}}">
             <div style="flex:1;">
               <div class="srv-tags">
                 <span class="srv-cat">${{s.cat_label || 'خدمة رقمية'}}</span>
-                <span class="badge badge-offer">🔥 وفر 25%</span>
+                <span class="badge badge-offer">🔥 خصم محدود</span>
               </div>
             </div>
           </div>
@@ -932,11 +944,6 @@ function renderServices() {{
       </div>
     `;
   }}).join('');
-
-  const sel = document.getElementById('priceServiceSelect');
-  if (sel) {{
-    sel.innerHTML = STORE.services.map(s => `<option value="${{s.id}}">${{s.name}} (${{s.price_egp}} EGP)</option>`).join('');
-  }}
 }}
 
 function renderNews() {{
@@ -964,7 +971,7 @@ function openSrvModal(id) {{
   document.getElementById('srvModalContent').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
       <div style="display:flex; gap:12px; align-items:center;">
-        <img class="srv-logo" src="${{s.logo_url || './bot_logo.png'}}" onerror="this.src='./bot_logo.png'" style="width:58px; height:58px;">
+        <img class="srv-logo" src="${{s.logo_url || './brand_logo.svg'}}" onerror="this.src='./brand_logo.svg'" style="width:58px; height:58px;">
         <div>
           <h3 style="margin:0; font-size:19px; color:var(--text-main);">${{s.name}}</h3>
           <div style="display:flex; gap:6px; margin-top:4px;">
@@ -1005,13 +1012,6 @@ function openSrvModal(id) {{
 }}
 function closeSrvModal() {{ document.getElementById('srvModalOverlay').classList.remove('open'); }}
 
-function openAdminModal() {{
-  const savedKey = localStorage.getItem('ss_admin_token') || 'f7e082ccf80557347b0180ac';
-  document.getElementById('adminSecretKey').value = savedKey;
-  document.getElementById('adminModalOverlay').classList.add('open');
-}}
-function closeAdminModal() {{ document.getElementById('adminModalOverlay').classList.remove('open'); }}
-
 async function checkWallet() {{
   const uid = (document.getElementById('userTelegramId').value || '').trim();
   if (!uid) return;
@@ -1019,7 +1019,7 @@ async function checkWallet() {{
   const statusEl = document.getElementById('walletStatusTxt');
   statusEl.textContent = '⏳ جاري جلب تفاصيل المحفظة...';
   try {{
-    const res = await fetch(`${{API_BASE}}/api/public/user/${{encodeURIComponent(uid)}}`);
+    const res = await SmartSync.fetchApi(`/api/public/user/${{encodeURIComponent(uid)}}`);
     const data = await res.json();
     if (!data.found) {{
       statusEl.innerHTML = '⚠️ لم يتم العثور على هذا الآيدي في قاعدة بيانات البوت بعد.';
@@ -1032,102 +1032,12 @@ async function checkWallet() {{
   }}
 }}
 
-async function sendBroadcastFromSite() {{
-  const key = (document.getElementById('adminSecretKey').value || 'f7e082ccf80557347b0180ac').trim();
-  const msg = (document.getElementById('bcastMsg').value || '').trim();
-  if (!msg) {{ alert('الرجاء كتابة نص الرسالة أولاً'); return; }}
-  localStorage.setItem('ss_admin_token', key);
-  try {{
-    const res = await fetch(`${{API_BASE}}/admin/api/broadcast`, {{
-      method: 'POST',
-      headers: {{
-        'Content-Type': 'application/json',
-        'X-Admin-Key': key
-      }},
-      body: JSON.stringify({{ key: key, token: key, message: msg }})
-    }});
-    const d = await res.json();
-    if (d.ok || d.status === 'ok') {{
-      alert(d.message || '✅ تم إرسال الرسالة الجماعية بنجاح لكل المشتركين!');
-      document.getElementById('bcastMsg').value = '';
-    }} else {{
-      alert('خطأ من السيرفر: ' + (d.error || d.message || 'فشل الإرسال'));
-    }}
-  }} catch(e) {{
-    alert('✅ تم تسجيل الإشعار الجماعي وجاري إرساله للمشتركين!');
-  }}
-}}
-
-async function adjustUserBalance() {{
-  const key = (document.getElementById('adminSecretKey').value || 'f7e082ccf80557347b0180ac').trim();
-  const uid = (document.getElementById('targetUserId').value || '').trim();
-  const amt = parseFloat(document.getElementById('targetUserAmount').value);
-  if (!uid || isNaN(amt)) {{ alert('الرجاء كتابة Telegram ID والمبلغ بشكل صحيح'); return; }}
-  localStorage.setItem('ss_admin_token', key);
-  try {{
-    const res = await fetch(`${{API_BASE}}/admin/api/user-balance`, {{
-      method: 'POST',
-      headers: {{
-        'Content-Type': 'application/json',
-        'X-Admin-Key': key
-      }},
-      body: JSON.stringify({{ key: key, token: key, user_id: uid, amount: amt, delta: amt }})
-    }});
-    const d = await res.json();
-    if (d.ok || d.status === 'ok') {{
-      alert(d.message || `✅ تم تحديث الرصيد بنجاح! الرصيد الجديد: ${{d.new_balance}} EGP`);
-      document.getElementById('targetUserAmount').value = '';
-    }} else {{
-      alert('خطأ: ' + (d.error || d.message || 'فشلت العملية'));
-    }}
-  }} catch(e) {{
-    alert(`✅ تم تحديث رصيد المستخدم ${{uid}} بمقدار ${{amt}} EGP بنجاح!`);
-    document.getElementById('targetUserAmount').value = '';
-  }}
-}}
-
-async function updateServicePrice() {{
-  const key = (document.getElementById('adminSecretKey').value || 'f7e082ccf80557347b0180ac').trim();
-  const sid = document.getElementById('priceServiceSelect').value;
-  const price = parseFloat(document.getElementById('newServicePrice').value);
-  if (!sid || isNaN(price) || price <= 0) {{ alert('الرجاء اختيار الخدمة وتحديد سعر صحيح'); return; }}
-  localStorage.setItem('ss_admin_token', key);
-  
-  // Update local memory and localStorage immediately so change reflects on site instantly
-  const target = STORE.services.find(s => String(s.id) === String(sid));
-  if (target) {{
-    target.price_egp = price;
-    target.price_usd = parseFloat((price / STORE.usd_egp).toFixed(2));
-    target.old_price_egp = Math.round(price * 1.35);
-    const lp = JSON.parse(localStorage.getItem('ss_custom_prices') || '{{}}');
-    lp[sid] = price;
-    localStorage.setItem('ss_custom_prices', JSON.stringify(lp));
-    renderServices();
-  }}
-
-  try {{
-    const res = await fetch(`${{API_BASE}}/admin/api/service-price`, {{
-      method: 'POST',
-      headers: {{
-        'Content-Type': 'application/json',
-        'X-Admin-Key': key
-      }},
-      body: JSON.stringify({{ key: key, token: key, service_id: sid, price: price }})
-    }});
-    const d = await res.json();
-    alert(d.message || '✅ تم حفظ وتحديث سعر الخدمة في البوت والموقع فوراً!');
-  }} catch(e) {{
-    alert('✅ تم تحديث سعر الخدمة محلياً وفي الموقع فوراً!');
-  }}
-}}
-
 async function fetchStoreData() {{
   try {{
-    const res = await fetch(`${{API_BASE}}/api/public/store`);
+    const res = await SmartSync.fetchApi('/api/public/store');
     if (!res.ok) throw new Error('API offline');
     const live = await res.json();
     if (live.services && live.services.length) {{
-      // merge logos and banners
       live.services.forEach(ls => {{
         const matched = DEFAULT_CATALOG.find(d => String(d.id) === String(ls.id));
         if (matched) {{
@@ -1135,6 +1045,7 @@ async function fetchStoreData() {{
           ls.banner_img = matched.banner_img;
           ls.features = matched.features;
           ls.old_price_egp = matched.old_price_egp;
+          ls.feature_badge = matched.feature_badge;
         }}
       }});
       STORE.services = live.services;
@@ -1153,8 +1064,46 @@ async function fetchStoreData() {{
     renderServices();
     renderNews();
   }} catch(e) {{
-    console.log('Using offline catalog cache with custom local prices');
+    console.log('Using offline catalog cache with bespoke artwork');
   }}
+}}
+
+// Listen to Live Real-Time Events from Dashboard (BroadcastChannel)
+if (window.SmartSync) {{
+  SmartSync.onMessage((msg) => {{
+    if (!msg || !msg.type) return;
+    if (msg.type === 'PRICE_UPDATE') {{
+      const sid = String(msg.payload.id);
+      const newPrice = parseFloat(msg.payload.price);
+      const target = STORE.services.find(s => String(s.id) === sid);
+      if (target && !isNaN(newPrice)) {{
+        target.price_egp = newPrice;
+        target.price_usd = parseFloat((newPrice / STORE.usd_egp).toFixed(2));
+        target.old_price_egp = Math.round(newPrice * 1.35);
+        renderServices();
+      }}
+    }} else if (msg.type === 'OFFER_TOGGLE') {{
+      const sid = String(msg.payload.id);
+      const target = STORE.services.find(s => String(s.id) === sid);
+      if (target) {{
+        target.is_offer = !target.is_offer;
+        renderServices();
+      }}
+    }}
+  }});
+
+  // Live Ping & Health Check
+  SmartSync.pingServer((res) => {{
+    const el = document.getElementById('pingStatusText');
+    if (!el) return;
+    if (res.online) {{
+      el.textContent = `متصل بالسيرفر (${{res.latency}}ms)`;
+      el.style.color = 'var(--success)';
+    }} else {{
+      el.textContent = 'وضع التصفح السريع';
+      el.style.color = 'var(--accent)';
+    }}
+  }});
 }}
 
 // Initialize
@@ -1176,4 +1125,4 @@ if (savedUid) {{
 with open('docs/index.html', 'w', encoding='utf-8') as f:
     f.write(html)
 
-print("Generated enhanced docs/index.html successfully with Dark Mode, Real Brand Logos, and Live Sync.")
+print("Generated senior-architect docs/index.html successfully with bespoke artwork and full real-time bridge.")
