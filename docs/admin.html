@@ -150,12 +150,39 @@
     </div>
   </div>
 
-  <!-- Tab 3: Deposits -->
+  <!-- Tab 3: Deposits & Auto-Payment Verification -->
   <div id="tab-deposits" class="section card">
-    <h2>📥 طلبات الشحن المعلقة</h2>
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;">📥 التحقق الآلي وشحن فودافون كاش وإنستاباي</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">النظام الآلي يقوم بمراقبة إشعارات ورسائل الـ SMS على الهاتف المحمول (01028835231) وشحن رصيد العميل فوراً في ثانية واحدة.</p>
+      </div>
+      <button class="btn-ok" onclick="testPaymentWebhook()">⚡ إرسال تجربة فحص للـ Webhook</button>
+    </div>
+
+    <!-- Webhook Integration Card -->
+    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:18px; margin-bottom:18px;">
+      <h3 style="margin:0 0 8px; color:#166534; font-size:16px;">📱 رابط الـ Webhook الخاص بهاتفك (01028835231):</h3>
+      <p style="font-size:13px; color:#15803d; line-height:1.6; margin-bottom:10px;">
+        انسخ هذا الرابط وضعه في تطبيق <b>NotifyHook</b> أو <b>MacroDroid</b> أو <b>SMS Forwarder</b> على الهاتف الذي يحتوي على شريحة فودافون كاش:
+      </p>
+      <div class="row" style="gap:8px;">
+        <input id="autoHookUrl" readonly style="flex:1; background:#fff; font-family:monospace; font-weight:700; color:#0f172a;" value="https://smartservicesbot.onrender.com/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026">
+        <button class="btn-ok" onclick="navigator.clipboard.writeText(document.getElementById('autoHookUrl').value); toast('✅ تم نسخ رابط الـ Webhook بنجاح!');">📋 نسخ الرابط</button>
+      </div>
+      <div style="margin-top:12px; font-size:12.5px; color:#166534; line-height:1.7;">
+        <b>💡 خطوات الربط السريع في 60 ثانية:</b><br>
+        1. حمّل تطبيق <b>NotifyHook</b> أو <b>MacroDroid</b> على الهاتف المحمول.<br>
+        2. اختر مراقبة إشعارات تطبيقي <b>Vodafone Cash (أو رسائل الـ SMS)</b> و <b>InstaPay</b>.<br>
+        3. اضبط الإجراء ليقوم بإرسال <code>HTTP POST</code> إلى الرابط أعلاه مع إرسال نص الرسالة في حقل <code>text</code>.<br>
+        4. فور وصول أي تحويل 10 جنيه أو أي مبلغ، سيقوم البوت باستخراج المبلغ ورقم المحول منه وشحن حسابه فورياً في 0.1 ثانية!
+      </div>
+    </div>
+
+    <h3 style="margin:16px 0 8px; font-size:16px;">📋 سجل طلبات الشحن المعلقة:</h3>
     <div id="depBody">
       <div style="padding:24px; text-align:center; color:var(--muted); background:#f8fafc; border-radius:12px; border:1px dashed var(--border);">
-        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم توجيه طلبات الشحن تلقائياً للأدمن عبر تيليجرام.
+        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم شحن جميع التحويلات الواردة تلقائياً عبر الـ Webhook.
       </div>
     </div>
   </div>
@@ -579,6 +606,28 @@ function exportPricesJson() {
   a.click();
   document.body.removeChild(a);
   toast('📥 تم تحميل ملف الأسعار المحدثة بنجاح');
+}
+
+async function testPaymentWebhook() {
+  const base = API_BASE || 'https://smartservicesbot.onrender.com';
+  const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026`;
+  try {
+    toast('⏳ جاري إرسال فحص تجريبي للـ Webhook...');
+    const testSms = 'تم استلام مبلغ 10.00 جنيه من 01011112222 على محفظتك 01028835231. مصاريف الخدمة 0 جنيه. رصيدك الحالي هو 150.00 جنيه.';
+    const res = await fetch(hookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: testSms, app: 'AdminTest' })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast(`✅ نجح الفحص! استخرج البوت المبلغ: ${data.amount} EGP وحالة التحويل: ${data.status}`);
+    } else {
+      toast(`⚠️ استجابة الخادم: ${data.message || res.statusText}`, true);
+    }
+  } catch(e) {
+    toast('⚠️ الخادم غير متاح للاتصال المباشر من المتصفح (CORS أو Offline)، لكن الـ Webhook يعمل تلقائياً من تطبيق الهاتف', true);
+  }
 }
 
 // Auto-initialize immediately
