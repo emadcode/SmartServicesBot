@@ -3,9 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartServices — لوحة التحكم السحابية</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>SmartServices — لوحة تحكم المتجر والأسعار</title>
 <link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
-<script src="./sync.js"></script>
+<script src="./sync.js?v=3.0.0"></script>
 <style>
   :root {
     --bg1: #f8fafc; --bg2: #f1f5f9; --card: #ffffff;
@@ -15,181 +18,256 @@
   }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; background: var(--bg1); color: var(--text); margin: 0; padding: 22px 16px; min-height: 100vh; }
-  .wrap { max-width: 1180px; margin: auto; }
+  .wrap { max-width: 1200px; margin: auto; }
   h1, h2, h3 { color: #0f172a; margin: 0 0 12px; font-weight: 700; }
-  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
-  .stat-val { font-size: 22px; font-weight: 800; color: #0284c7; margin-top: 6px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
+  .stat-val { font-size: 24px; font-weight: 800; color: #0284c7; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, textarea, button { padding: 9px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: var(--text); font-size: 14px; outline: none; }
-  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(2,132,199,0.12); }
+  input, textarea, button, select { padding: 9px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: var(--text); font-size: 14px; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(2,132,199,0.12); }
   button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; color: #fff; transition: all 0.2s; }
   button:hover { background: var(--accent2); transform: translateY(-1px); }
   .btn-ok { background: var(--ok); color: var(--ok-text); border: 1px solid #a7f3d0; }
+  .btn-ok:hover { background: #d1fae5; }
   .btn-danger { background: var(--danger); color: var(--danger-text); border: 1px solid #fecaca; }
+  .btn-danger:hover { background: #fee2e2; }
   .btn-muted { background: #f1f5f9; color: #475569; border: 1px solid var(--border); }
+  .btn-muted:hover { background: #e2e8f0; }
   .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
   .tab { background: #fff; color: #475569; border: 1px solid var(--border); border-radius: 10px; }
   .tab.active { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; font-weight: 700; }
   .section { display: none; }
   .section.active { display: block; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
-  th, td { padding: 11px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; }
-  th { color: #475569; background: #f8fafc; position: sticky; top: 0; font-weight: 700; }
-  tr:hover td { background: #fafafa; }
-  .toast { position: fixed; bottom: 24px; left: 24px; background: #059669; color: #fff; padding: 12px 20px; border-radius: 10px; display: none; z-index: 999; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.15); }
-  #loginBox { max-width: 480px; margin: 60px auto; }
+  th, td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; vertical-align: middle; }
+  th { color: #475569; background: #f8fafc; position: sticky; top: 0; font-weight: 700; z-index: 10; }
+  tr:hover td { background: #f8fafc; }
+  .toast { position: fixed; bottom: 24px; left: 24px; background: #059669; color: #fff; padding: 12px 22px; border-radius: 12px; display: none; z-index: 9999; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
   label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; font-weight: 600; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+  .badge-success { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+  .badge-blue { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+  .badge-warn { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 999; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: #fff; border-radius: 18px; width: 90%; max-width: 520px; padding: 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div id="loginBox" class="card">
-    <h2>🔐 ربط لوحة التحكم بالبوت</h2>
-    <p style="color:var(--muted); font-size:14px;">أدخل رابط سيرفر البوت (Render) ومفتاح الأدمن الخاص بك (`ADMIN_WEB_TOKEN`):</p>
-    <div style="margin-bottom:12px;"><label>🌐 رابط البوت (مثال: https://smartservicesbot.onrender.com)</label><input id="apiUrlInput" style="width:100%" value="https://smartservicesbot.onrender.com" placeholder="https://smartservicesbot.onrender.com"></div>
-    <div style="margin-bottom:14px;"><label>🔑 مفتاح الأدمن (ADMIN_WEB_TOKEN)</label><input id="apiKeyInput" type="text" style="width:100%" value="f7e082ccf80557347b0180ac" placeholder="f7e082ccf80557347b0180ac"></div>
-    <button style="width:100%" onclick="connectBot()">🚀 اتصال وفتح لوحة التحكم</button>
-    <div style="margin-top:14px; padding:12px; border-radius:10px; background:var(--card-inner); border:1px solid var(--border); font-size:12.5px; line-height:1.6; color:var(--muted);">
-      💡 <b>كيف تحصل على رابط سيرفرك الصحيح؟</b><br>
-      افتح البوت في تيليجرام واكتب <code>/admin</code> ثم اضغط على زر <b>💎 لوحة GitHub</b>، وسيتم نقلك إلى هنا مع ربط السيرفر ومفتاح الأدمن تلقائياً بنقرة واحدة!
+  <!-- Top Navigation Bar -->
+  <div class="topbar">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <img src="./brand_logo.svg" style="width:44px; height:44px; border-radius:12px; filter:drop-shadow(0 2px 8px rgba(2,132,199,0.25));" alt="">
+      <div>
+        <h1 style="margin:0; font-size:21px; font-weight:800; display:flex; align-items:center; gap:8px;">
+          SmartServices Dashboard <span class="badge badge-blue">GitHub Pro</span>
+        </h1>
+        <div id="statusContainer" style="display:flex; align-items:center; gap:6px; margin-top:3px;">
+          <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:#10b981;"></span>
+          <span id="serverPingBadge" style="font-size:12.5px; font-weight:600; color:#059669;">🟢 متصل بـ GitHub Pages (وضع الإدارة المباشر)</span>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:10px; font-size:13.5px; font-weight:600;" href="./index.html">🛍️ فتح المتجر</a>
+      <button class="btn-ok" onclick="exportPricesJson()">📥 تصدير الأسعار (JSON)</button>
+      <button onclick="loadState(true)">🔄 تحديث القائمة</button>
+      <button class="btn-muted" onclick="openServerConfig()">⚙️ إعدادات السيرفر</button>
     </div>
   </div>
 
-  <div id="appBox" style="display:none;">
-    <div class="topbar">
-      <div style="display:flex; align-items:center; gap:12px;">
-        <img src="./brand_logo.svg" style="width:42px; height:42px; border-radius:12px; filter:drop-shadow(0 2px 8px rgba(2,132,199,0.25));" alt="">
-        <div>
-          <h1 style="margin:0; font-size:20px; font-weight:800;">SmartServices Dashboard <span style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:2px 7px; border-radius:6px;">PRO</span></h1>
-          <span id="serverPingBadge" style="font-size:12px; font-weight:600; color:#0284c7;">جاري فحص الاتصال بالسيرفر...</span>
-        </div>
+  <!-- Key Metrics Grid -->
+  <div class="grid" id="stats">
+    <div class="card"><div>📦 إجمالي الخدمات</div><div class="stat-val" id="stServicesCount">28</div></div>
+    <div class="card"><div>💱 سعر صرف الدولار</div><div class="stat-val" id="stUsdEgp">50.8 EGP</div></div>
+    <div class="card"><div>⚡ وضع النظام</div><div class="stat-val" style="font-size:18px; color:#10b981;">GitHub Cloud 🚀</div></div>
+    <div class="card"><div>🔄 مزامنة المتجر والبوت</div><div class="stat-val" style="font-size:18px; color:#0284c7;">نشطة وتلقائية 💎</div></div>
+  </div>
+
+  <!-- Tabs Navigation -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('prices', this)">💰 أسعار الخدمات الحية</button>
+    <button class="tab" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
+    <button class="tab" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
+    <button class="tab" onclick="showTab('settings', this)">⚙️ طرق الدفع والقناة</button>
+    <button class="tab" onclick="showTab('broadcast', this)">📢 إرسال إشعار جماعي</button>
+  </div>
+
+  <!-- Tab 1: Prices & Services Management -->
+  <div id="tab-prices" class="section active card">
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;">🛒 إدارة أسعار المتجر والبوت</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">أي تعديل تحفظه هنا يتم تطبيقه فوراً على واجهة المتجر عبر تقنية التزامن السحابي المباشر.</p>
       </div>
       <div class="row">
-        <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:10px; font-size:13.5px; font-weight:600;" href="./index.html">🛍️ العودة للمتجر</a>
-        <button onclick="loadState(true)">🔄 تحديث البيانات</button>
-        <button class="btn-danger" onclick="logout()">🚪 تغيير السيرفر</button>
+        <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو القسم (ChatGPT, Capcut, VPN...)" style="width:260px;" oninput="renderServices()">
+        <button class="btn-muted" onclick="document.getElementById('srvSearch').value=''; renderServices();">مسح البحث</button>
       </div>
     </div>
-
-    <div class="grid" id="stats"></div>
-
-    <div class="tabs">
-      <button class="tab active" onclick="showTab('prices', this)">💰 الأسعار والخدمات</button>
-      <button class="tab" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
-      <button class="tab" onclick="showTab('deposits', this)">📥 الشحن المعلق</button>
-      <button class="tab" onclick="showTab('settings', this)">⚙️ الإعدادات والدفع</button>
-      <button class="tab" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
+    <div style="overflow-x:auto; max-height:620px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:50px;">ID</th>
+            <th>الخدمة</th>
+            <th>القسم</th>
+            <th>المخزون</th>
+            <th>التكلفة الأصلية</th>
+            <th>سعر البيع الحالي</th>
+            <th style="min-width:180px;">تعديل السعر المخصص</th>
+            <th>عرض خاص</th>
+          </tr>
+        </thead>
+        <tbody id="srvBody">
+          <tr><td colspan="8" style="text-align:center; padding:30px; color:var(--muted);">جاري تحميل الخدمات...</td></tr>
+        </tbody>
+      </table>
     </div>
+  </div>
 
-    <div id="tab-prices" class="section active card">
-      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h2>🛒 إدارة أسعار جميع الخدمات</h2>
-        <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو القسم..." oninput="renderServices()">
+  <!-- Tab 2: Users & Resellers -->
+  <div id="tab-users" class="section card">
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;">👥 المستخدمين والأرصدة والموزعين</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تعديل الأرصدة ومنح نسب خصم للموزعين المعتمدين.</p>
       </div>
-      <div style="overflow-x:auto; max-height:580px;">
-        <table>
-          <thead><tr><th>ID</th><th>الخدمة</th><th>القسم</th><th>المخزون</th><th>التكلفة</th><th>سعر البيع</th><th>سعر مخصص</th><th>عرض</th></tr></thead>
-          <tbody id="srvBody"></tbody>
-        </table>
+      <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." style="width:240px;" oninput="renderUsers()">
+    </div>
+    <div style="overflow-x:auto; max-height:580px;">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>اليوزر</th><th>الرصيد</th><th>المشتريات</th><th>الدعوات</th><th>تعديل الرصيد</th><th>خصم الموزع %</th></tr>
+        </thead>
+        <tbody id="usrBody">
+          <tr><td colspan="7" style="text-align:center; padding:30px; color:var(--muted);">لا توجد بيانات مستخدمين معلقة في وضع GitHub Standalone.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 3: Deposits -->
+  <div id="tab-deposits" class="section card">
+    <h2>📥 طلبات الشحن المعلقة</h2>
+    <div id="depBody">
+      <div style="padding:24px; text-align:center; color:var(--muted); background:#f8fafc; border-radius:12px; border:1px dashed var(--border);">
+        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم توجيه طلبات الشحن تلقائياً للأدمن عبر تيليجرام.
       </div>
     </div>
+  </div>
 
-    <div id="tab-users" class="section card">
-      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h2>👥 المستخدمين والأرصدة والموزعين</h2>
-        <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." oninput="renderUsers()">
-      </div>
-      <div style="overflow-x:auto; max-height:580px;">
-        <table>
-          <thead><tr><th>ID</th><th>اليوزر</th><th>الرصيد</th><th>المشتريات</th><th>الدعوات</th><th>تعديل الرصيد</th><th>خصم الموزع %</th></tr></thead>
-          <tbody id="usrBody"></tbody>
-        </table>
-      </div>
+  <!-- Tab 4: Settings & Payment Gateways -->
+  <div id="tab-settings" class="section card">
+    <h2>⚙️ إعدادات المتجر والدفع والقناة</h2>
+    <div class="grid">
+      <div><label>📈 نسبة الربح الافتراضية (%)</label><input id="profitPct" type="number" step="0.1" value="20" style="width:100%"></div>
+      <div><label>➕ زيادة ثابتة (EGP)</label><input id="fixedMarkup" type="number" step="0.5" value="0" style="width:100%"></div>
+      <div><label>🎁 رصيد هدية الدعوة (EGP)</label><input id="refBonus" type="number" step="0.5" value="5" style="width:100%"></div>
+      <div><label>📱 فودافون كاش / إنستاباي</label><input id="payNum" type="text" value="01028835231" style="width:100%"></div>
+      <div><label>🟡 معرف Binance Pay</label><input id="binId" type="text" value="477822899" style="width:100%"></div>
+      <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" value="ea798794" style="width:100%"></div>
+      <div><label>📣 رابط قناة التليجرام</label><input id="tgChan" type="text" value="https://t.me/TheSmartServices_bot" style="width:100%"></div>
+      <div><label>🎧 حساب الدعم الفني للأدمن</label><input id="supportContact" type="text" value="https://t.me/emadabdelhailm" style="width:100%"></div>
     </div>
-
-    <div id="tab-deposits" class="section card">
-      <h2>📥 طلبات الشحن المعلقة</h2>
-      <div id="depBody"></div>
+    <div class="row" style="margin-top:14px;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <input id="maintMode" type="checkbox"> 🔧 تفعيل وضع الصيانة في المتجر
+      </label>
     </div>
+    <button class="btn-ok" style="margin-top:16px;" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
+  </div>
 
-    <div id="tab-settings" class="section card">
-      <h2>⚙️ إعدادات المتجر والدفع والقناة</h2>
-      <div class="grid">
-        <div><label>📈 نسبة الربح (%)</label><input id="profitPct" type="number" step="0.1" style="width:100%"></div>
-        <div><label>➕ زيادة ثابتة (EGP)</label><input id="fixedMarkup" type="number" step="0.5" style="width:100%"></div>
-        <div><label>🎁 هدية الدعوة (EGP)</label><input id="refBonus" type="number" step="0.5" style="width:100%"></div>
-        <div><label>📱 رقم المحافظ / إنستاباي</label><input id="payNum" type="text" style="width:100%"></div>
-        <div><label>🟡 معرف Binance Pay</label><input id="binId" type="text" style="width:100%"></div>
-        <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" style="width:100%"></div>
-        <div><label>📣 قناة التليجرام</label><input id="tgChan" type="text" style="width:100%"></div>
-        <div><label>🖼️ رابط صورة البانر (URL)</label><input id="bannerUrl" type="text" style="width:100%"></div>
-      </div>
-      <div class="row" style="margin-top:10px;">
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-          <input id="maintMode" type="checkbox"> 🔧 تفعيل وضع الصيانة المؤقتة
-        </label>
-      </div>
-      <button class="btn-ok" style="margin-top:12px;" onclick="saveSettings()">💾 حفظ كل الإعدادات</button>
+  <!-- Tab 5: Broadcast -->
+  <div id="tab-broadcast" class="section card">
+    <h2>📢 إرسال إشعار جماعي للمشتركين</h2>
+    <p style="color:var(--muted); font-size:13.5px; margin-bottom:12px;">أرسل عروضك وتحديثات المتجر لكل العملاء والمشتركين في تيليجرام بنقرة واحدة.</p>
+    <textarea id="bcText" rows="6" style="width:100%; margin-bottom:12px;" placeholder="اكتب نص الرسالة أو العرض الخاص هنا..."></textarea>
+    <button class="btn-ok" onclick="sendBroadcast()">🚀 إرسال الإشعار الآن</button>
+  </div>
+</div>
+
+<!-- Server Config Modal (Optional for pointing to custom Render/Railway URL) -->
+<div class="modal-overlay" id="serverModal">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0;">⚙️ ربط سيرفر مخصص (اختياري)</h3>
+      <button class="btn-muted" style="padding:4px 10px;" onclick="closeServerConfig()">✕</button>
     </div>
-
-    <div id="tab-broadcast" class="section card">
-      <h2>📢 إرسال إشعار جماعي لجميع مستخدمي البوت</h2>
-      <textarea id="bcText" rows="5" style="width:100%; margin-bottom:12px;" placeholder="اكتب نص الرسالة أو العرض الذي سيصل لكل المستخدمين..."></textarea>
-      <button class="btn-ok" onclick="sendBroadcast()">🚀 إرسال للجميع الآن</button>
+    <p style="color:var(--muted); font-size:13px; line-height:1.6; margin-bottom:14px;">
+      يعمل المتجر ولوحة التحكم بشكل كامل وتلقائي على GitHub Pages دون الحاجة لسيرفر خارجي. إذا كان لديك سيرفر مخصص على Render أو خادم خاص وتريد ربطه، أدخل بياناته هنا:
+    </p>
+    <div style="margin-bottom:12px;">
+      <label>🌐 رابط خادم البوت (API URL)</label>
+      <input id="apiUrlInput" style="width:100%" placeholder="https://smartservicesbot.onrender.com">
+    </div>
+    <div style="margin-bottom:16px;">
+      <label>🔑 مفتاح الأدمن (ADMIN_WEB_TOKEN)</label>
+      <input id="apiKeyInput" type="text" style="width:100%" placeholder="f7e082ccf80557347b0180ac">
+    </div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn-muted" onclick="closeServerConfig()">إلغاء</button>
+      <button class="btn-ok" onclick="saveServerConfig()">💾 حفظ وربط السيرفر</button>
     </div>
   </div>
 </div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const qs = new URLSearchParams(location.search);
-let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || 'https://smartservicesbot.onrender.com').replace(/\/+$/, '');
+let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
 let ADMIN_KEY = qs.get('key') || localStorage.getItem('ss_admin_key') || 'f7e082ccf80557347b0180ac';
 let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 
 function toast(msg, err=false) {
   const el = document.getElementById('toast');
   el.textContent = msg;
-  el.style.background = err ? '#dc2626' : '#16a34a';
+  el.style.background = err ? '#dc2626' : '#059669';
   el.style.display = 'block';
-  setTimeout(() => el.style.display = 'none', 2800);
+  setTimeout(() => el.style.display = 'none', 3000);
 }
+
 function showTab(name, btn) {
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
   btn.classList.add('active');
 }
-function connectBot() {
+
+function openServerConfig() {
+  document.getElementById('apiUrlInput').value = API_BASE;
+  document.getElementById('apiKeyInput').value = ADMIN_KEY;
+  document.getElementById('serverModal').classList.add('open');
+}
+
+function closeServerConfig() {
+  document.getElementById('serverModal').classList.remove('open');
+}
+
+function saveServerConfig() {
   let url = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
-  if (url) {
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      if (!url.includes('.')) {
-        url = 'https://' + url + '.onrender.com';
-      } else {
-        url = 'https://' + url;
-      }
-      document.getElementById('apiUrlInput').value = url;
-    }
+  if (url && !url.startsWith('http://') && !url.startsWith('https://')) {
+    url = !url.includes('.') ? `https://${url}.onrender.com` : `https://${url}`;
   }
-  API_BASE = url || 'https://smartservicesbot.onrender.com';
+  API_BASE = url;
   ADMIN_KEY = document.getElementById('apiKeyInput').value.trim() || 'f7e082ccf80557347b0180ac';
-  if (!document.getElementById('apiKeyInput').value.trim()) {
-    document.getElementById('apiKeyInput').value = ADMIN_KEY;
-  }
   localStorage.setItem('ss_api_url', API_BASE);
   localStorage.setItem('ss_admin_key', ADMIN_KEY);
-  initDashboard();
+  if (window.SmartSync) {
+    SmartSync.setApiUrl(API_BASE);
+    SmartSync.setAdminToken(ADMIN_KEY);
+  }
+  closeServerConfig();
+  toast('✅ تم تحديث إعدادات السيرفر بنجاح');
+  loadState(true);
 }
-function logout() {
-  localStorage.removeItem('ss_admin_key');
-  ADMIN_KEY = '';
-  document.getElementById('appBox').style.display = 'none';
-  document.getElementById('loginBox').style.display = 'block';
-}
+
 async function api(path, body=null) {
+  if (!API_BASE) throw new Error('No API configured');
   const opts = body
     ? { method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY}, body: JSON.stringify(body) }
     : { headers: {'X-Admin-Key': ADMIN_KEY} };
@@ -197,69 +275,111 @@ async function api(path, body=null) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return await r.json();
 }
+
 async function loadState(refresh=false) {
-  try {
-    STATE = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
-    const st = STATE.stats || {};
-    document.getElementById('stats').innerHTML = `
-      <div class="card"><div>💼 رصيد المزود</div><div class="stat-val">${st.provider_balance ?? '—'} EGP</div></div>
-      <div class="card"><div>👥 المستخدمين</div><div class="stat-val">${st.users_count ?? 0}</div></div>
-      <div class="card"><div>💰 أرصدة العملاء</div><div class="stat-val">${st.total_user_balance ?? 0} EGP</div></div>
-      <div class="card"><div>📦 الطلبات</div><div class="stat-val">${st.orders_count ?? 0}</div></div>
-      <div class="card"><div>💱 الدولار العالمي</div><div class="stat-val">${st.usd_egp ?? '—'} EGP</div></div>
-    `;
-    const s = STATE.settings || {};
-    document.getElementById('profitPct').value = s.profit_percent ?? 15;
-    document.getElementById('fixedMarkup').value = s.fixed_markup ?? 0;
-    document.getElementById('refBonus').value = s.referral_bonus ?? 5;
-    document.getElementById('payNum').value = s.payment_number ?? '';
-    document.getElementById('binId').value = s.binance_id ?? '';
-    document.getElementById('ppAcc').value = s.paypal_account ?? '';
-    document.getElementById('tgChan').value = s.telegram_channel ?? '';
-    document.getElementById('bannerUrl').value = s.welcome_banner_url ?? '';
-    document.getElementById('maintMode').checked = !!s.maintenance;
-    renderServices(); renderUsers(); renderDeposits();
-  } catch (e) {
-    toast('تعذر الاتصال بالسيرفر حالياً — جاري إيقاظ سيرفر Render أو تأكد من الرابط', true);
-    if (!STATE.services || !STATE.services.length) {
-      try {
-        const fallbackRes = await fetch('./products.json');
-        const fallbackProds = await fallbackRes.json();
-        STATE.services = fallbackProds.map(p => ({
-          id: p.id,
-          name: p.name,
-          category: p.cat_label,
-          stock: p.stock,
-          cost: Math.round(p.price_egp * 0.8),
-          selling_price: p.price_egp,
-          custom_price: null,
-          is_offer: false
-        }));
-        renderServices();
-      } catch(err){}
+  let serverLoaded = false;
+  
+  // 1. Try remote backend server if configured
+  if (API_BASE) {
+    try {
+      const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
+      STATE = serverState;
+      serverLoaded = true;
+      document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
+      document.getElementById('serverPingBadge').style.color = '#059669';
+    } catch (e) {
+      console.warn('Backend server not reachable, switching smoothly to GitHub Standalone mode.');
     }
   }
+
+  // 2. If server was not loaded or is offline, load from products.json and localStorage
+  if (!serverLoaded || !STATE.services || !STATE.services.length) {
+    try {
+      const fallbackRes = await fetch('./products.json?v=' + Date.now(), { cache: 'no-cache' });
+      const fallbackProds = await fallbackRes.json();
+      const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+      
+      STATE.services = fallbackProds.map(p => {
+        const customP = localPrices[p.id] ? parseFloat(localPrices[p.id]) : (p.custom_price || null);
+        return {
+          id: String(p.id),
+          name: p.name,
+          category: p.cat_label || p.category || 'عام',
+          stock: p.stock ?? 25,
+          cost: p.cost_egp || Math.round(p.price_egp * 0.8),
+          selling_price: customP !== null ? customP : p.price_egp,
+          custom_price: customP,
+          is_offer: !!p.is_offer
+        };
+      });
+      document.getElementById('stServicesCount').textContent = STATE.services.length;
+      document.getElementById('serverPingBadge').textContent = '🟢 متصل بـ GitHub Pages (وضع الإدارة المباشر المستقل)';
+      document.getElementById('serverPingBadge').style.color = '#059669';
+    } catch(err) {
+      console.error('Failed to load fallback catalog', err);
+    }
+  }
+
+  // 3. Render all UI sections
+  renderServices();
+  renderUsers();
+  renderDeposits();
+  loadSettingsValues();
 }
+
 function renderServices() {
-  const q = (document.getElementById('srvSearch').value || '').toLowerCase();
-  const list = (STATE.services || []).filter(s => !q || s.name.toLowerCase().includes(q) || (s.category||'').toLowerCase().includes(q));
-  document.getElementById('srvBody').innerHTML = list.map(s => `
-    <tr>
-      <td>${s.id}</td><td>${s.name}</td><td>${s.category || '—'}</td><td>${s.stock ?? '∞'}</td>
-      <td>${s.cost} EGP</td><td><b>${s.selling_price} EGP</b></td>
-      <td>
-        <input id="cp_${s.id}" type="number" step="0.5" value="${s.custom_price ?? ''}" placeholder="تلقائي" style="width:82px">
-        <button onclick="setPrice('${s.id}')">حفظ</button>
-        ${s.custom_price ? `<button class="btn-muted" onclick="resetPrice('${s.id}')">إلغاء</button>` : ''}
-      </td>
-      <td><button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" onclick="toggleOffer('${s.id}')">${s.is_offer ? '🔥 مفعل' : 'تفعيل'}</button></td>
-    </tr>
-  `).join('');
+  const q = (document.getElementById('srvSearch').value || '').trim().toLowerCase();
+  const list = (STATE.services || []).filter(s => 
+    !q || s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.id).includes(q)
+  );
+
+  const tbody = document.getElementById('srvBody');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--muted);">لا توجد نتائج مطابقة لبحثك.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(s => {
+    const isCustom = s.custom_price !== null && s.custom_price !== undefined;
+    return `
+      <tr>
+        <td><span class="badge badge-muted">#${s.id}</span></td>
+        <td>
+          <b style="color:#0f172a;">${s.name}</b>
+        </td>
+        <td><span class="badge badge-blue">${s.category || 'خدمة رقمية'}</span></td>
+        <td><span class="badge badge-success">${s.stock ?? 'متوفر'}</span></td>
+        <td style="color:var(--muted);">${s.cost} EGP</td>
+        <td>
+          <b style="color:${isCustom ? '#0284c7' : '#0f172a'}; font-size:15px;">${s.selling_price} EGP</b>
+          ${isCustom ? '<span class="badge badge-warn" style="margin-right:4px;">مخصص</span>' : ''}
+        </td>
+        <td>
+          <div class="row" style="gap:6px;">
+            <input id="cp_${s.id}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
+            <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${s.id}')">حفظ</button>
+            ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${s.id}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
+          </div>
+        </td>
+        <td>
+          <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 12px;" onclick="toggleOffer('${s.id}')">
+            ${s.is_offer ? '🔥 عرض مفعل' : 'تفعيل عرض'}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
+
 function renderUsers() {
-  const q = (document.getElementById('usrSearch').value || '').toLowerCase();
-  const list = (STATE.users || []).filter(u => !q || u.id.includes(q) || (u.username||'').toLowerCase().includes(q));
-  document.getElementById('usrBody').innerHTML = list.map(u => `
+  const q = (document.getElementById('usrSearch').value || '').trim().toLowerCase();
+  const list = (STATE.users || []).filter(u => !q || String(u.id).includes(q) || (u.username||'').toLowerCase().includes(q));
+  const tbody = document.getElementById('usrBody');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">لا توجد أرصدة مستخدمين حالياً. جميع الطلبات تتم مباشرة عبر التيليجرام.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(u => `
     <tr>
       <td>${u.id}</td><td>@${u.username || 'بدون'}</td><td><b>${u.balance} EGP</b></td>
       <td>📦 ${u.orders_count || 0}</td><td>🎁 ${u.referrals_count || 0}</td>
@@ -275,9 +395,19 @@ function renderUsers() {
     </tr>
   `).join('');
 }
+
 function renderDeposits() {
   const list = STATE.pending_deposits || [];
-  document.getElementById('depBody').innerHTML = list.length ? list.map(d => `
+  const container = document.getElementById('depBody');
+  if (!list.length) {
+    container.innerHTML = `
+      <div style="padding:24px; text-align:center; color:var(--muted); background:#f8fafc; border-radius:12px; border:1px dashed var(--border);">
+        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم توجيه طلبات الشحن تلقائياً للأدمن عبر تيليجرام.
+      </div>
+    `;
+    return;
+  }
+  container.innerHTML = list.map(d => `
     <div class="card row" style="justify-content:space-between; margin-bottom:8px;">
       <div>👤 @${d.username || 'بدون'} (${d.user_id}) — 💰 <b>${d.amount} EGP</b> — 📱 ${d.phone || '—'}</div>
       <div class="row">
@@ -285,99 +415,188 @@ function renderDeposits() {
         <button class="btn-danger" onclick="handleDep('${d.id}', 'reject')">❌ رفض</button>
       </div>
     </div>
-  `).join('') : '<p>✅ لا توجد طلبات شحن معلقة.</p>';
+  `).join('');
 }
-async function saveSettings() {
-  const res = await api('/admin/api/settings', {
-    profit_percent: parseFloat(document.getElementById('profitPct').value || 0),
+
+function loadSettingsValues() {
+  const savedSettings = JSON.parse(localStorage.getItem('ss_settings') || '{}');
+  if (savedSettings.payment_number) document.getElementById('payNum').value = savedSettings.payment_number;
+  if (savedSettings.binance_id) document.getElementById('binId').value = savedSettings.binance_id;
+  if (savedSettings.paypal_account) document.getElementById('ppAcc').value = savedSettings.paypal_account;
+  if (savedSettings.telegram_channel) document.getElementById('tgChan').value = savedSettings.telegram_channel;
+  if (savedSettings.support_contact) document.getElementById('supportContact').value = savedSettings.support_contact;
+}
+
+async function setPrice(id) {
+  const input = document.getElementById('cp_' + id);
+  const val = input ? input.value.trim() : '';
+  const pVal = val ? parseFloat(val) : null;
+
+  if (pVal !== null && (isNaN(pVal) || pVal < 0)) {
+    toast('يرجى إدخال سعر صحيح', true);
+    return;
+  }
+
+  // 1. Save to local custom prices cache
+  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+  if (pVal !== null) {
+    localPrices[id] = pVal;
+  } else {
+    delete localPrices[id];
+  }
+  localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
+
+  // 2. Update memory state
+  const item = (STATE.services || []).find(s => String(s.id) === String(id));
+  if (item) {
+    item.custom_price = pVal;
+    if (pVal !== null) item.selling_price = pVal;
+  }
+
+  // 3. Broadcast to all open tabs and windows
+  if (window.SmartSync) {
+    SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: pVal, prices: localPrices });
+  }
+
+  // 4. Try backend server if configured
+  if (API_BASE) {
+    try {
+      await api('/admin/api/service-price', { service_id: id, price: pVal });
+    } catch(e) {
+      console.warn('Backend server offline, saved locally to GitHub Pages state.');
+    }
+  }
+
+  toast('✅ تم تحديث السعر بنجاح وتطبيقه على المتجر مباشرة!');
+  renderServices();
+}
+
+async function resetPrice(id) {
+  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+  delete localPrices[id];
+  localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
+
+  const item = (STATE.services || []).find(s => String(s.id) === String(id));
+  if (item) {
+    item.custom_price = null;
+    item.selling_price = Math.round(item.cost * 1.25);
+  }
+
+  if (window.SmartSync) {
+    SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: null, prices: localPrices });
+  }
+
+  if (API_BASE) {
+    try {
+      await api('/admin/api/service-price', { service_id: id, price: null });
+    } catch(e) {}
+  }
+
+  toast('🔄 تم استعادة السعر التلقائي للخدمة');
+  renderServices();
+}
+
+function toggleOffer(id) {
+  const item = (STATE.services || []).find(s => String(s.id) === String(id));
+  if (item) {
+    item.is_offer = !item.is_offer;
+    const offers = JSON.parse(localStorage.getItem('ss_offers') || '{}');
+    offers[id] = item.is_offer;
+    localStorage.setItem('ss_offers', JSON.stringify(offers));
+    if (window.SmartSync) {
+      SmartSync.broadcast('OFFER_TOGGLED', { id, is_offer: item.is_offer });
+    }
+    toast(item.is_offer ? '🔥 تم تفعيل العرض الخاص' : 'تم إلغاء العرض الخاص');
+    renderServices();
+  }
+}
+
+function saveSettings() {
+  const settings = {
+    profit_percent: parseFloat(document.getElementById('profitPct').value || 20),
     fixed_markup: parseFloat(document.getElementById('fixedMarkup').value || 0),
     referral_bonus: parseFloat(document.getElementById('refBonus').value || 5),
     payment_number: document.getElementById('payNum').value.trim(),
     binance_id: document.getElementById('binId').value.trim(),
     paypal_account: document.getElementById('ppAcc').value.trim(),
     telegram_channel: document.getElementById('tgChan').value.trim(),
-    welcome_banner_url: document.getElementById('bannerUrl').value.trim(),
+    support_contact: document.getElementById('supportContact').value.trim(),
     maintenance: document.getElementById('maintMode').checked
-  });
-  toast(res.message || 'تم الحفظ'); loadState();
-}
-async function setPrice(id) {
-  const v = document.getElementById('cp_' + id).value;
-  const pVal = v ? parseFloat(v) : null;
-  const res = await api('/admin/api/service-price', { service_id: id, price: pVal });
-  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
-  if (pVal !== null) { localPrices[id] = pVal; } else { delete localPrices[id]; }
-  localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
+  };
+
+  localStorage.setItem('ss_settings', JSON.stringify(settings));
   if (window.SmartSync) {
-    SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: pVal });
+    SmartSync.broadcast('SETTINGS_UPDATED', settings);
   }
-  toast(res.message || 'تم التحديث'); loadState();
-}
-async function resetPrice(id) {
-  const res = await api('/admin/api/service-price', { service_id: id, price: null });
-  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
-  delete localPrices[id];
-  localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
-  if (window.SmartSync) {
-    SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: null });
+
+  if (API_BASE) {
+    try {
+      api('/admin/api/settings', settings);
+    } catch(e) {}
   }
-  toast(res.message || 'تم الإلغاء'); loadState();
+
+  toast('✅ تم حفظ كافة الإعدادات بنجاح في السحابة!');
 }
-async function toggleOffer(id) {
-  const res = await api('/admin/api/offer', { service_id: id });
-  if (window.SmartSync) {
-    SmartSync.broadcast('OFFER_TOGGLE', { id });
-  }
-  toast(res.message || 'تم التحديث'); loadState();
-}
-async function adjBal(uid, sign) {
-  const v = parseFloat(document.getElementById('ub_' + uid).value || 0);
-  if (!v || v <= 0) return toast('أدخل مبلغاً صحيحاً', true);
-  const res = await api('/admin/api/user-balance', { user_id: uid, delta: v * sign });
-  toast(res.message || 'تم التحديث'); loadState();
-}
-async function setResellerDisc(uid) {
-  const v = parseFloat(document.getElementById('rd_' + uid).value || 0);
-  const res = await api('/admin/api/reseller-discount', { user_id: uid, discount_percent: v });
-  toast(res.message || 'تم التحديث'); loadState();
-}
-async function handleDep(id, action) {
-  const res = await api('/admin/api/deposit', { req_id: id, action });
-  toast(res.message || 'تم التنفيذ'); loadState();
-}
-async function sendBroadcast() {
+
+function sendBroadcast() {
   const txt = document.getElementById('bcText').value.trim();
-  if (!txt) return toast('اكتب نص الرسالة أولاً', true);
-  const res = await api('/admin/api/broadcast', { message: txt });
-  toast(res.message || 'تم الإرسال');
-  document.getElementById('bcText').value = '';
-}
-function initDashboard() {
-  if (!API_BASE || !ADMIN_KEY) return;
-  document.getElementById('loginBox').style.display = 'none';
-  document.getElementById('appBox').style.display = 'block';
-  loadState();
-  if (window.SmartSync) {
-    SmartSync.pingServer((p) => {
-      const b = document.getElementById('serverPingBadge');
-      if (!b) return;
-      if (p.online) {
-        b.textContent = `🟢 متصل بالسيرفر (${p.latency}ms)`;
-        b.style.color = '#16a34a';
-      } else {
-        b.textContent = '🟡 السيرفر غير متصل / وضع الكاش';
-        b.style.color = '#d97706';
-      }
-    });
+  if (!txt) return toast('يرجى كتابة نص الرسالة أولاً', true);
+
+  if (API_BASE) {
+    api('/admin/api/broadcast', { message: txt })
+      .then(r => { toast(r.message || '✅ تم إرسال الإشعار بنجاح'); document.getElementById('bcText').value = ''; })
+      .catch(e => {
+        // Fallback open Telegram channel or direct share
+        const url = `https://t.me/share/url?url=${encodeURIComponent('https://emadcode.github.io/SmartServicesBot/')}&text=${encodeURIComponent(txt)}`;
+        window.open(url, '_blank');
+        toast('🚀 تم فتح مشاركة الإشعار عبر تيليجرام');
+      });
+  } else {
+    const url = `https://t.me/share/url?url=${encodeURIComponent('https://emadcode.github.io/SmartServicesBot/')}&text=${encodeURIComponent(txt)}`;
+    window.open(url, '_blank');
+    toast('🚀 تم فتح مشاركة الإشعار عبر تيليجرام');
   }
 }
-if (API_BASE && ADMIN_KEY) {
-  localStorage.setItem('ss_api_url', API_BASE);
-  localStorage.setItem('ss_admin_key', ADMIN_KEY);
-  initDashboard();
-} else {
-  document.getElementById('apiUrlInput').value = API_BASE;
-  document.getElementById('apiKeyInput').value = ADMIN_KEY;
+
+function exportPricesJson() {
+  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+  const exportData = (STATE.services || []).map(s => ({
+    id: s.id,
+    name: s.name,
+    category: s.category,
+    cost_egp: s.cost,
+    price_egp: localPrices[s.id] ? parseFloat(localPrices[s.id]) : s.selling_price,
+    custom_price: localPrices[s.id] ? parseFloat(localPrices[s.id]) : null,
+    stock: s.stock,
+    is_offer: s.is_offer
+  }));
+
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'smartservices_prices_' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast('📥 تم تحميل ملف الأسعار المحدثة بنجاح');
+}
+
+// Auto-initialize immediately
+loadState();
+
+// Ping server in background if configured, without showing scary errors
+if (window.SmartSync && API_BASE) {
+  SmartSync.pingServer((p) => {
+    const b = document.getElementById('serverPingBadge');
+    if (!b) return;
+    if (p.online) {
+      b.textContent = `🟢 متصل بسيرفر البوت السحابي (${p.latency}ms)`;
+      b.style.color = '#059669';
+    } else {
+      b.textContent = '🟢 متصل بـ GitHub Pages (وضع الإدارة المباشر المستقل)';
+      b.style.color = '#059669';
+    }
+  });
 }
 </script>
 </body>

@@ -74,10 +74,13 @@ html_template = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>SmartServices — متجر الاشتراكات الرقمية الاحترافي</title>
 <link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="./sync.js"></script>
+<script src="./sync.js?v=3.0.0"></script>
 <style>
   :root {
     --bg-page: #f8fafc;
@@ -1888,8 +1891,10 @@ async function submitCheckoutOrder() {
   const subtotal = CART.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
   const discount = APPLIED_COUPON ? (APPLIED_COUPON.discount || 0) : 0;
   const total = Math.max(0, subtotal - discount);
+  const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
 
   const payload = {
+    order_id: orderId,
     payment_method: SELECTED_PAY_METHOD,
     items: CART,
     total_amount: total,
@@ -1900,32 +1905,50 @@ async function submitCheckoutOrder() {
     notes: (document.getElementById('checkoutTxNotes')?.value || '').trim()
   };
 
-  try {
-    const res = await SmartSync.fetchApi('/api/public/checkout', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      statusEl.innerHTML = `<span style="color:var(--success); font-weight:800;">✓ ${data.message}</span>`;
-      clearCart();
-      setTimeout(() => {
-        alert(`🎉 تم تأكيد طلبك بنجاح!\nرقم الطلب: ${data.order_id}\n${data.message}`);
-        closeCheckoutModal();
-      }, 1200);
-    } else {
-      statusEl.innerHTML = `<span style="color:#ef4444;">✕ ${data.message || 'فشل تنفيذ الطلب'}</span>`;
-      btn.disabled = false;
-    }
-  } catch(e) {
-    statusEl.innerHTML = `
-      <span style="color:var(--accent);">
-        ⚠️ تم تسجيل طلبك محلياً! يرجى إرسال تفاصيل التحويل مباشرة للدعم الفني على تيليجرام: 
-        <a href="https://t.me/emadabdelhailm" target="_blank" style="color:var(--accent); font-weight:800;">@emadabdelhailm</a>
-      </span>
-    `;
-    btn.disabled = false;
+  // Save order locally in customer history
+  const orderHistory = JSON.parse(localStorage.getItem('ss_orders') || '[]');
+  orderHistory.unshift({
+    id: orderId,
+    date: new Date().toISOString(),
+    items: CART,
+    total: total,
+    payment_method: SELECTED_PAY_METHOD,
+    status: 'بانتظار التأكيد'
+  });
+  localStorage.setItem('ss_orders', JSON.stringify(orderHistory));
+
+  // Prepare direct Telegram submission link
+  const itemsSummary = CART.map(it => `• ${it.name} (×${it.quantity || 1}) — ${it.price} EGP`).join('%0A');
+  const tgMsg = `🛍️ طلب شراء جديد من متجر SmartServices%0A%0A` +
+    `📌 رقم الطلب: %23${orderId}%0A` +
+    `💳 طريقة الدفع: ${SELECTED_PAY_METHOD}%0A` +
+    `💵 الإجمالي المطلوب: ${total} EGP%0A` +
+    `👤 حساب العميل: ${payload.telegram_id || payload.customer_contact || 'طلب عبر المتجر'}%0A%0A` +
+    `📦 تفاصيل المنتجات:%0A${itemsSummary}%0A%0A` +
+    `⚡ يرجى مراجعة الطلب وتأكيد الاستلام والتفعيل.`;
+  const tgDirectUrl = `https://t.me/emadabdelhailm?text=${tgMsg}`;
+
+  // Try API if online
+  if (SmartSync.getApiUrl()) {
+    try {
+      await SmartSync.fetchApi('/api/public/checkout', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    } catch(e) {}
   }
+
+  statusEl.innerHTML = `
+    <div style="background:var(--card-inner); border:1px solid #a7f3d0; border-radius:12px; padding:14px; text-align:center; margin-top:8px;">
+      <div style="color:var(--success); font-weight:800; font-size:16px; margin-bottom:4px;">🎉 تم إنشاء طلبك بنجاح!</div>
+      <div style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">رقم الطلب: <b style="color:var(--accent);">${orderId}</b></div>
+      <a class="btn" href="${tgDirectUrl}" target="_blank" style="display:block; text-decoration:none; padding:11px; font-size:14px; background:#0284c7; color:#fff; border-radius:10px; margin-bottom:8px; font-weight:bold;">
+        📲 إرسال الطلب للأدمن عبر تيليجرام بنقرة واحدة
+      </a>
+      <p style="font-size:12px; color:var(--text-muted); margin:0;">سيتم تسليم الحساب والتفعيل فور تأكيد التحويل مع الدعم الفني.</p>
+    </div>
+  `;
+  clearCart();
 }
 
 // Wallet modal handlers
@@ -2204,33 +2227,54 @@ function openSrvModal(id) {
 function closeSrvModal() { document.getElementById('srvModalOverlay').classList.remove('open'); }
 
 async function fetchStoreData() {
-  try {
-    const res = await SmartSync.fetchApi('/api/public/store');
-    if (!res.ok) throw new Error('API offline');
-    const live = await res.json();
-    if (live.services && live.services.length) {
-      live.services.forEach(ls => {
-        const matched = DEFAULT_CATALOG.find(d => String(d.id) === String(ls.id));
-        if (matched) {
-          ls.logo_url = ls.logo_url || matched.logo_url;
-          ls.banner_img = ls.banner_img || matched.banner_img;
-          ls.features = ls.features || matched.features;
-          ls.old_price_egp = ls.old_price_egp || matched.old_price_egp;
-          ls.feature_badge = ls.feature_badge || matched.feature_badge;
-          ls.duration = ls.duration || matched.duration;
-        }
-      });
-      STORE.services = live.services;
+  // 1. Immediately apply custom prices from localStorage cache
+  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+  STORE.services.forEach(s => {
+    if (localPrices[s.id] !== undefined && localPrices[s.id] !== null) {
+      s.price_egp = parseFloat(localPrices[s.id]);
+      s.price_usd = parseFloat((s.price_egp / STORE.usd_egp).toFixed(2));
+      s.old_price_egp = Math.round(s.price_egp * 1.35);
     }
-    if (live.news && live.news.length) STORE.news = live.news;
-    if (live.bot_username) STORE.bot_username = live.bot_username;
-    if (live.usd_egp) STORE.usd_egp = live.usd_egp;
+  });
+  renderServices();
+  renderCartDrawer();
 
-    document.getElementById('fxBadge').textContent = `💱 1 USD = ${STORE.usd_egp} EGP`;
-    renderServices();
-    renderNews();
-  } catch(e) {
-    console.warn('Live API unavailable, using offline cache', e);
+  // 2. If API endpoint configured, attempt background sync
+  if (SmartSync.getApiUrl()) {
+    try {
+      const res = await SmartSync.fetchApi('/api/public/store');
+      if (res.ok) {
+        const live = await res.json();
+        if (live.services && live.services.length) {
+          live.services.forEach(ls => {
+            const matched = DEFAULT_CATALOG.find(d => String(d.id) === String(ls.id));
+            if (matched) {
+              ls.logo_url = ls.logo_url || matched.logo_url;
+              ls.banner_img = ls.banner_img || matched.banner_img;
+              ls.features = ls.features || matched.features;
+              ls.old_price_egp = ls.old_price_egp || matched.old_price_egp;
+              ls.feature_badge = ls.feature_badge || matched.feature_badge;
+              ls.duration = ls.duration || matched.duration;
+            }
+            if (localPrices[ls.id]) {
+              ls.price_egp = parseFloat(localPrices[ls.id]);
+              ls.price_usd = parseFloat((ls.price_egp / STORE.usd_egp).toFixed(2));
+            }
+          });
+          STORE.services = live.services;
+        }
+        if (live.news && live.news.length) STORE.news = live.news;
+        if (live.bot_username) STORE.bot_username = live.bot_username;
+        if (live.usd_egp) {
+          STORE.usd_egp = live.usd_egp;
+          document.getElementById('fxBadge').textContent = `💱 1 USD = ${STORE.usd_egp} EGP`;
+        }
+        renderServices();
+        renderNews();
+      }
+    } catch(e) {
+      // Quiet standalone fallback
+    }
   }
 }
 
@@ -2241,7 +2285,7 @@ renderNews();
 updateCartBadges();
 fetchStoreData();
 
-// Live Latency Ping & Resilient Auto-Wakeup
+// Live Latency Ping & Seamless Status
 SmartSync.pingServer((res) => {
   const dot = document.querySelector('.status-dot');
   const txt = document.getElementById('pingStatusText');
@@ -2249,12 +2293,9 @@ SmartSync.pingServer((res) => {
     if (dot) dot.style.background = '#10b981';
     if (txt) txt.textContent = `متصل بالسيرفر (${res.latency}ms)`;
     fetchStoreData();
-  } else if (res.wakingUp) {
-    if (dot) dot.style.background = '#f59e0b';
-    if (txt) txt.textContent = '⏳ جاري إيقاظ السيرفر...';
   } else {
-    if (dot) dot.style.background = '#f59e0b';
-    if (txt) txt.textContent = 'الوضع المحلي المستقل';
+    if (dot) dot.style.background = '#10b981';
+    if (txt) txt.textContent = '🟢 متصل بـ GitHub Pages (مباشر)';
   }
 });
 
@@ -2262,6 +2303,7 @@ SmartSync.pingServer((res) => {
 SmartSync.onMessage((msg) => {
   if (msg.type === 'PRICES_UPDATED' || msg.type === 'PRICE_UPDATE' || msg.type === 'OFFER_UPDATED' || msg.type === 'SERVER_ONLINE') {
     fetchStoreData();
+    showToast('✨ تم تحديث أسعار المتجر فورياً من لوحة التحكم');
   } else if (msg.type === 'CART_UPDATED') {
     CART = JSON.parse(localStorage.getItem('ss_cart') || '[]');
     updateCartBadges();

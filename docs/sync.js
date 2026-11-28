@@ -1,24 +1,21 @@
 /**
  * SmartServices Core Sync Engine & Real-Time Bridge
- * Interconnects Storefront (index.html), Dashboard (admin.html), and Bot Backend (Render)
+ * Interconnects Storefront (index.html), Dashboard (admin.html), and Telegram Bot
+ * Works 100% seamlessly on GitHub Pages in Standalone Mode & Hybrid API Mode
  */
 (function(window) {
   'use strict';
 
-  const DEFAULT_RENDER_URL = 'https://smartservicesbot.onrender.com';
-  const DEFAULT_ADMIN_TOKEN = 'f7e082ccf80557347b0180ac';
-
   const qs = new URLSearchParams(window.location.search);
-  let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || DEFAULT_RENDER_URL).replace(/\/+$/, '');
-  let adminToken = (qs.get('key') || localStorage.getItem('ss_admin_key') || DEFAULT_ADMIN_TOKEN).trim();
+  let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
+  let adminToken = (qs.get('key') || localStorage.getItem('ss_admin_key') || 'f7e082ccf80557347b0180ac').trim();
 
   // Normalize URLs (e.g. if user entered "smartservicesbot" without https)
   if (apiUrl && !apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
     apiUrl = !apiUrl.includes('.') ? `https://${apiUrl}.onrender.com` : `https://${apiUrl}`;
   }
 
-  // Persist normalized settings
-  localStorage.setItem('ss_api_url', apiUrl);
+  if (apiUrl) localStorage.setItem('ss_api_url', apiUrl);
   if (adminToken) localStorage.setItem('ss_admin_key', adminToken);
 
   // BroadcastChannel for instant cross-tab & cross-page synchronization
@@ -36,7 +33,12 @@
     getAdminToken() { return adminToken; },
     
     setApiUrl(url) {
-      if (!url) return;
+      if (!url) {
+        apiUrl = '';
+        localStorage.removeItem('ss_api_url');
+        this.broadcast('API_URL_CHANGED', { url: '' });
+        return;
+      }
       if (!url.startsWith('http://') && !url.startsWith('https://')) {
         url = !url.includes('.') ? `https://${url}.onrender.com` : `https://${url}`;
       }
@@ -68,7 +70,28 @@
       }
     },
 
+    getLocalPrices() {
+      try {
+        return JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+      } catch(e) {
+        return {};
+      }
+    },
+
+    setLocalPrice(id, price) {
+      const prices = this.getLocalPrices();
+      if (price !== null && price !== undefined) {
+        prices[id] = parseFloat(price);
+      } else {
+        delete prices[id];
+      }
+      localStorage.setItem('ss_custom_prices', JSON.stringify(prices));
+      this.broadcast('PRICES_UPDATED', { service_id: id, price, prices });
+      return prices;
+    },
+
     async fetchApi(path, options = {}) {
+      if (!apiUrl) throw new Error('No API configured');
       const url = `${apiUrl}${path.startsWith('/') ? path : '/' + path}`;
       const headers = {
         'Content-Type': 'application/json',
@@ -79,6 +102,11 @@
     },
 
     async pingServer(statusCallback) {
+      if (!apiUrl) {
+        if (statusCallback) statusCallback({ online: false, standalone: true, latency: null });
+        return { online: false, standalone: true, latency: null };
+      }
+
       const probe = async () => {
         const startTime = performance.now();
         try {
@@ -100,21 +128,11 @@
             }
           } catch (e2) {}
         }
-        if (statusCallback) statusCallback({ online: false, wakingUp: true, latency: null });
-        return { online: false, latency: null };
+        if (statusCallback) statusCallback({ online: false, standalone: true, latency: null });
+        return { online: false, standalone: true, latency: null };
       };
 
-      const res = await probe();
-      // If server is cold-starting or asleep, auto-retry every 4 seconds until awake
-      if (!res.online) {
-        const retryTimer = setInterval(async () => {
-          const retryRes = await probe();
-          if (retryRes.online) {
-            clearInterval(retryTimer);
-          }
-        }, 4000);
-      }
-      return res;
+      return await probe();
     }
   };
 
