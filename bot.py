@@ -133,6 +133,36 @@ PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'f
 ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
 
+_RATE_CACHE = {"usd_egp": 56.5, "last_fetched": 0.0}
+
+def get_usd_egp_rate():
+    """جلب سعر صرف الدولار مقابل الجنيه من API المزود مع كاش لمدة 10 دقائق."""
+    now = time.time()
+    if now - _RATE_CACHE["last_fetched"] < 600.0:
+        return _RATE_CACHE["usd_egp"]
+    try:
+        res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=8).json()
+        rate = float(res.get("currency_rate", {}).get("usd_egp") or 0)
+        if rate > 1:
+            _RATE_CACHE["usd_egp"] = rate
+            _RATE_CACHE["last_fetched"] = now
+    except Exception:
+        pass
+    return _RATE_CACHE["usd_egp"]
+
+def format_price(egp_amount, currency='EGP'):
+    """تنسيق السعر بالعملة المختارة للمستخدم (جنيه مصري أو دولار أمريكي)."""
+    amt = float(egp_amount or 0.0)
+    if str(currency).upper() == 'USD':
+        rate = get_usd_egp_rate()
+        usd = round(amt / rate, 2) if rate > 0 else amt
+        return f"${usd:.2f} USD"
+    return f"{round(amt, 2)} EGP"
+
+def get_user_lang_curr(user_id):
+    u = get_user(user_id)
+    return u.get('lang', 'ar'), u.get('currency', 'EGP')
+
 def safe_md(text):
     """تنظيف النصوص الديناميكية من رموز Markdown التي قد تكسر تنسيق رسائل تيليجرام."""
     if text is None:
@@ -751,6 +781,65 @@ def admin_api_deposit():
                 pass
             return jsonify({"status": "ok", "message": "❌ تم رفض الطلب"})
 
+def ai_extract_payment_from_text(raw_text):
+    """معالجة ذكية (AI + قواعد لغوية) لإشعارات استلام الأموال لاستخراج المبلغ والعملة والمرسل والتحقق أنه تحويل وارد."""
+    import re
+    cleaned = (raw_text or '').translate(ARABIC_DIGITS_TRANS).strip()
+    if not cleaned:
+        return None
+
+    # استبعاد إشعارات التحويل الصادر أو استعلام الرصيد
+    outgoing_markers = ['تم تحويل مبلغ إلى', 'تم خصم', 'you sent', 'paid to', 'رصيدك الحالي هو', 'كود التحقق', 'otp']
+    low = cleaned.lower()
+    if any(m in low for m in outgoing_markers) and not any(inc in low for inc in ['تم استلام', 'استلمت', 'received', 'credited', 'وارد']):
+        return {"is_incoming": False, "reason": "outgoing_or_non_deposit"}
+
+    # محاولة استخدام Gemini AI إن كان GEMINI_API_KEY مضبوطاً في البيئة
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gemini_key:
+        try:
+            prompt = (
+                "Extract payment receipt info from this SMS/notification as strict JSON: "
+                '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty}. '
+                f"Text: {cleaned[:400]}"
+            )
+            g_res = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=5
+            ).json()
+            cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
+            m_json = re.search(r'\{.*\}', cand, re.DOTALL)
+            if m_json:
+                parsed = json.loads(m_json.group())
+                if parsed.get("amount"):
+                    return parsed
+        except Exception:
+            pass
+
+    # محرك التحليل السريع المحلي (Regex + NLP)
+    sender = ""
+    phone_match = re.search(r'(?:رقم\s*|من\s*|محفظة\s*|from\s*)?(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned, re.IGNORECASE)
+    if phone_match:
+        sender = '0' + phone_match.group(1)
+    else:
+        ipa_match = re.search(r'([a-zA-Z0-9._-]+@instapay)', cleaned, re.IGNORECASE)
+        if ipa_match:
+            sender = ipa_match.group(1).lower()
+
+    currency = "USD" if any(c in low for c in ['usdt', 'usd', '$', 'دولار']) else "EGP"
+    amt = None
+    amt_match = re.search(r'(?:مبلغ|قيمة|بمبلغ|تحويل|استلام|amount|received)\s*[:=]?\s*\$?\s*([\d,\.]+)', cleaned, re.IGNORECASE)
+    if not amt_match:
+        amt_match = re.search(r'([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE|USDT|USD|\$)', cleaned, re.IGNORECASE)
+    if amt_match:
+        try:
+            amt = float(amt_match.group(1).replace(',', ''))
+        except Exception:
+            pass
+
+    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender}
+
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
 @app.route('/api/v1/webhook/notifyhook', methods=['POST', 'GET'])
 @app.route('/webhook/notifyhook', methods=['POST', 'GET'])
@@ -803,22 +892,16 @@ def ai_payment_webhook():
         amount = parse_amount(amount_raw) if amount_raw is not None else None
 
         if raw_text:
-            cleaned_text = raw_text.translate(ARABIC_DIGITS_TRANS)
-            if not sender_phone:
-                phone_match = re.search(r'(?:رقم\s*|من\s*|محفظة\s*|from\s*)?(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned_text, re.IGNORECASE)
-                if phone_match:
-                    sender_phone = '0' + phone_match.group(1)
-                else:
-                    ipa_match = re.search(r'([a-zA-Z0-9._-]+@instapay)', cleaned_text, re.IGNORECASE)
-                    if ipa_match:
-                        sender_phone = ipa_match.group(1).lower()
-            if amount is None:
-                amt_match = re.search(r'(?:مبلغ|قيمة|بمبلغ|تحويل|استلام|amount|received)\s*[:=]?\s*([\d,\.]+)', cleaned_text, re.IGNORECASE)
-                if not amt_match:
-                    amt_match = re.search(r'([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE)', cleaned_text, re.IGNORECASE)
-                if amt_match:
-                    try: amount = float(amt_match.group(1).replace(',', ''))
-                    except: pass
+            ai_res = ai_extract_payment_from_text(raw_text)
+            if ai_res and ai_res.get("is_incoming") is False:
+                return jsonify({"status": "ignored", "reason": "outgoing_or_non_deposit"}), 200
+            if ai_res:
+                if not sender_phone and ai_res.get("sender"):
+                    sender_phone = str(ai_res["sender"])
+                if amount is None and ai_res.get("amount"):
+                    amount = float(ai_res["amount"])
+                    if str(ai_res.get("currency", "EGP")).upper() == "USD":
+                        amount = round(amount * get_usd_egp_rate(), 2)
 
         if not amount or amount <= 0 or amount > 1_000_000:
             return jsonify({"status": "ignored", "reason": "invalid_amount", "raw_text": raw_text[:100]}), 400
@@ -957,6 +1040,62 @@ def activate_service_page(token):
     if not service_info:
         return "<h2 style='text-align:center; color:red; margin-top:50px;'>⚠️ رابط التفعيل منتهي الصلاحية أو غير صالح!</h2>"
     return render_template_string(ACTIVATION_HTML_TEMPLATE, service_name=service_info['service'])
+
+BRAND_DOMAINS = {
+    'chatgpt': 'openai.com', 'gpt': 'openai.com', 'codex': 'openai.com',
+    'gemini': 'gemini.google.com', 'claude': 'anthropic.com',
+    'canva': 'canva.com', 'adobe': 'adobe.com', 'creative': 'adobe.com',
+    'figma': 'figma.com', 'cursor': 'cursor.com', 'capcut': 'capcut.com',
+    'notion': 'notion.so', 'duolingo': 'duolingo.com', 'udemy': 'udemy.com',
+    'coursera': 'coursera.org', 'edx': 'edx.org', 'replit': 'replit.com',
+    'railway': 'railway.com', 'render': 'render.com', 'n8n': 'n8n.io',
+    'telegram': 'telegram.org', 'zoom': 'zoom.us', 'netflix': 'netflix.com',
+    'youtube': 'youtube.com', 'prime': 'primevideo.com', 'express': 'expressvpn.com',
+    'surfshark': 'surfshark.com', 'vpn': 'expressvpn.com', 'eleven': 'elevenlabs.io',
+    'heygen': 'heygen.com', 'manus': 'manus.im', 'lovable': 'lovable.dev',
+    'leonardo': 'leonardo.ai', 'grok': 'x.ai', 'gamma': 'gamma.app',
+    'kling': 'klingai.com', 'higgsfield': 'higgsfield.ai', 'autodesk': 'autodesk.com',
+    'linkedin': 'linkedin.com', 'windows': 'microsoft.com', 'ms365': 'microsoft.com',
+    'warp': 'warp.dev',
+}
+
+def get_service_logo_url(name):
+    """جلب رابط أيقونة/صورة الخدمة من الإنترنت تلقائياً حسب العلامة التجارية."""
+    n = (name or '').lower()
+    for k, dom in BRAND_DOMAINS.items():
+        if k in n:
+            return f"https://www.google.com/s2/favicons?domain={dom}&sz=256"
+    return None
+
+_NEWS_CACHE = {"ar": ([], 0.0), "en": ([], 0.0)}
+
+def fetch_digital_services_news(lang='ar'):
+    """جلب أحدث أخبار وأسعار الخدمات الرقمية والذكاء الاصطناعي من الإنترنت (مع كاش 15 دقيقة)."""
+    import xml.etree.ElementTree as ET
+    now = time.time()
+    cached_items, ts = _NEWS_CACHE.get(lang, ([], 0.0))
+    if cached_items and (now - ts < 900.0):
+        return cached_items
+
+    url = (
+        "https://news.google.com/rss/search?q=ChatGPT+OR+AI+subscription+pricing&hl=ar&gl=EG&ceid=EG:ar"
+        if lang == 'ar' else
+        "https://news.google.com/rss/search?q=ChatGPT+OR+AI+subscription+pricing&hl=en-US&gl=US&ceid=US:en"
+    )
+    items_out = []
+    try:
+        xml_text = requests.get(url, timeout=8).text
+        root = ET.fromstring(xml_text)
+        for item in root.findall('.//item')[:5]:
+            title = (item.findtext('title') or '').strip()
+            link = (item.findtext('link') or '').strip()
+            if title and link:
+                items_out.append((title, link))
+        if items_out:
+            _NEWS_CACHE[lang] = (items_out, now)
+    except Exception as e:
+        print(f"News fetch error: {e}")
+    return items_out or cached_items
 
 def get_service_icon(name):
     n = (name or '').lower()
@@ -1258,13 +1397,28 @@ def handle_toggle_lang(call):
 def handle_more_menu(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("🔍 بحث عن خدمة بالاسم", callback_data="srv_search"),
-        InlineKeyboardButton("🎁 رابط الدعوة (هدية 5 جنيه)", callback_data="ref_menu"),
-        InlineKeyboardButton("💳 شحن الرصيد", callback_data="start_recharge"),
-        InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
-    )
-    txt = "✨ **المزيد من الخيارات والأدوات:**"
+    lang, curr = get_user_lang_curr(call.message.chat.id)
+    curr_btn_txt = "💵 العملة: USD ($)" if curr == 'USD' else "🇪🇬 العملة: EGP (جنيه)"
+    if lang == 'en':
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔍 Search Service", callback_data="srv_search"),
+            InlineKeyboardButton("📰 Digital Services News", callback_data="tech_news"),
+            InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
+            InlineKeyboardButton("🎁 Referral Link (+5 EGP)", callback_data="ref_menu"),
+            InlineKeyboardButton("💳 Top Up Balance", callback_data="start_recharge"),
+            InlineKeyboardButton("🔙 Back to Home", callback_data="back_welcome")
+        )
+        txt = "✨ **More Options & Tools:**"
+    else:
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔍 بحث عن خدمة بالاسم", callback_data="srv_search"),
+            InlineKeyboardButton("📰 أخبار وأسعار الخدمات الرقمية", callback_data="tech_news"),
+            InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
+            InlineKeyboardButton("🎁 رابط الدعوة (هدية 5 جنيه)", callback_data="ref_menu"),
+            InlineKeyboardButton("💳 شحن الرصيد", callback_data="start_recharge"),
+            InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
+        )
+        txt = "✨ **المزيد من الخيارات والأدوات:**"
     if getattr(call.message, 'photo', None):
         bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
     else:
@@ -1272,6 +1426,45 @@ def handle_more_menu(call):
             bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="Markdown")
         except Exception:
             bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data == 'toggle_currency')
+def handle_toggle_currency(call):
+    """التبديل بين الجنيه المصري (EGP) والدولار الأمريكي (USD) في عرض الأسعار."""
+    user_id = call.message.chat.id
+    uid_str = str(user_id)
+    with DB_LOCK:
+        db = load_db()
+        if uid_str not in db:
+            db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
+        new_curr = 'USD' if db[uid_str].get('currency', 'EGP') == 'EGP' else 'EGP'
+        db[uid_str]['currency'] = new_curr
+        save_db(db)
+    rate = get_usd_egp_rate()
+    msg_txt = f"💵 تم تحويل العملة إلى الدولار ($ USD) — سعر الصرف: 1$ = {rate} EGP" if new_curr == 'USD' else "🇪🇬 تم تحويل العملة إلى الجنيه المصري (EGP)"
+    try: bot.answer_callback_query(call.id, msg_txt, show_alert=True)
+    except: pass
+    handle_more_menu(call)
+
+@bot.message_handler(commands=['news'])
+def handle_news_cmd(message):
+    send_tech_news(message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'tech_news')
+def handle_tech_news_cb(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    send_tech_news(call.message.chat.id)
+
+def send_tech_news(chat_id):
+    lang, _ = get_user_lang_curr(chat_id)
+    items = fetch_digital_services_news(lang)
+    if not items:
+        bot.send_message(chat_id, "⚠️ تعذر جلب الأخبار حالياً، حاول لاحقاً." if lang == 'ar' else "⚠️ Could not fetch news right now.")
+        return
+    header = "📰 **أحدث أخبار وأسعار الخدمات الرقمية:**\n━━━━━━━━━━━━━━━━━━━━━\n" if lang == 'ar' else "📰 **Latest Digital Services & Pricing News:**\n━━━━━━━━━━━━━━━━━━━━━\n"
+    lines = [f"{i}. [{safe_md(t)}]({u})" for i, (t, u) in enumerate(items, 1)]
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🛍️ تصفّح الخدمات" if lang == 'ar' else "🛍️ Browse Services", callback_data="view_services"))
+    bot.send_message(chat_id, header + "\n\n".join(lines), reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'back_welcome')
 def handle_back_welcome(call):
@@ -1456,10 +1649,11 @@ def choose_payment_gateway(call):
 
     user_payment_data[user_id] = {'amount': amount, 'method': method_name}
     text = (
-        f"🛒 **طلب إيداع وشحن الرصيد ({method_name})**\n\n"
-        f"💵 المبلغ المطلوب: `{int(amount)} EGP`\n"
-        f"{target_label}\n👉 `{target_account}`\n\n"
-        f"⚠️ **لتأكيد الإيداع وإضافة الرصيد فوراً:**\n{proof_hint}"
+        f"🟢 **طلب الدفع جاهز**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 **المبلغ:** `{int(amount)} EGP` ({format_price(amount, 'USD')})\n"
+        f"{target_label}\n`{target_account}`\n\n"
+        f"{proof_hint}"
     )
     markup = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
     try:
@@ -2907,6 +3101,10 @@ def show_details(call):
 
     s_name = selected.get('name') or selected.get('title') or 'خدمة'
     s_price = calculate_service_price(selected)
+    _, user_curr = get_user_lang_curr(call.message.chat.id)
+    price_disp = format_price(s_price, user_curr)
+    if user_curr == 'USD':
+        price_disp = f"{price_disp} ({s_price} EGP)"
     s_desc = selected.get('description') or selected.get('desc') or 'لا يوجد وصف متاح.'
     import re as _re
     s_desc_clean = _re.sub(r'<[^>]+>', '', s_desc).strip()
@@ -2927,16 +3125,24 @@ def show_details(call):
         f"📋 **القسم:** {cat_label}\n"
         f"📦 **حالة المخزون:** `{stock_text}`\n"
         f"🚀 **طريقة التسليم:** {delivery_badge}\n"
-        f"💎 **سعر الاشتراك:** **`{s_price} EGP`**\n\n"
+        f"💎 **سعر الاشتراك:** **`{price_disp}`**\n\n"
         f"📝 **الوصف والتفاصيل:**\n{safe_md(s_desc_clean)}\n\n"
         f"✨━━━━━━━━━━━━━━━━━━✨\n"
         f"🔒 **الخصم يتم من رصيد محفظتك في البوت فقط.**"
     )
 
     markup = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton(f"⚡ شراء وسحب فوري — {s_price} EGP", callback_data=f"buy_{service_id}_{s_price}"),
+        InlineKeyboardButton(f"⚡ شراء وسحب فوري — {format_price(s_price, user_curr)}", callback_data=f"buy_{service_id}_{s_price}"),
         InlineKeyboardButton("🔙 رجوع لقائمة الخدمات", callback_data="view_services")
     )
+
+    logo_url = get_service_logo_url(s_name)
+    if logo_url and len(text) <= 1020:
+        try:
+            bot.send_photo(call.message.chat.id, logo_url, caption=text, reply_markup=markup, parse_mode="Markdown")
+            return
+        except Exception:
+            pass
 
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
