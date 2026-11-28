@@ -2,7 +2,7 @@ name: Keep Bot Alive 24/7
 
 on:
   schedule:
-    # Ping /health every 10 minutes so free hosting (e.g. Render) never sleeps
+    # Ping /health every 10 minutes so Render free hosting never goes to sleep
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
@@ -11,11 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Bot Health Endpoint
+        run: |
+          TARGET_URL="${BOT_HEALTH_URL:-https://smartservicesbot.onrender.com/health}"
+          echo "Pinging $TARGET_URL to keep server active 24/7..."
+          curl -fsSL --max-time 30 "$TARGET_URL" || echo "Ping failed or server waking up"
         env:
           BOT_HEALTH_URL: ${{ secrets.BOT_HEALTH_URL }}
-        run: |
-          if [ -z "$BOT_HEALTH_URL" ]; then
-            echo "BOT_HEALTH_URL secret is not set yet. Add it in GitHub Repo -> Settings -> Secrets -> Actions."
-            exit 0
-          fi
-          curl -fsS --max-time 20 "$BOT_HEALTH_URL"

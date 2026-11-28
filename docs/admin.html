@@ -301,15 +301,21 @@ async function setPrice(id) {
   const v = document.getElementById('cp_' + id).value;
   const pVal = v ? parseFloat(v) : null;
   const res = await api('/admin/api/service-price', { service_id: id, price: pVal });
+  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+  if (pVal !== null) { localPrices[id] = pVal; } else { delete localPrices[id]; }
+  localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
   if (window.SmartSync) {
-    SmartSync.broadcast('PRICE_UPDATE', { id, price: pVal });
+    SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: pVal });
   }
   toast(res.message || 'تم التحديث'); loadState();
 }
 async function resetPrice(id) {
   const res = await api('/admin/api/service-price', { service_id: id, price: null });
+  const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+  delete localPrices[id];
+  localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
   if (window.SmartSync) {
-    SmartSync.broadcast('PRICE_UPDATE', { id, price: null });
+    SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: null });
   }
   toast(res.message || 'تم الإلغاء'); loadState();
 }

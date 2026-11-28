@@ -474,13 +474,22 @@ def serve_storefront():
         return html
     return "Storefront not found", 404
 
+@app.before_request
+def handle_preflight_cors():
+    """معالجة كافة طلبات OPTIONS التمهيدية للمتصفحات لمنع أي تعليق في الاتصال."""
+    if request.method == "OPTIONS":
+        res = app.make_default_options_response()
+        res.headers['Access-Control-Allow-Origin'] = '*'
+        res.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
+        res.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
+        return res
+
 @app.after_request
 def add_admin_cors_headers(response):
-    """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت."""
-    if request.path.startswith('/admin/api/') or request.path.startswith('/api/') or request.path in ['/', '/health']:
-        response.headers['Access-Control-Allow-Origin'] = '*'
-        response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
-        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
+    """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت بدون أي عوائق."""
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
     return response
 
 _BOT_UNAME_CACHE = {"uname": ""}

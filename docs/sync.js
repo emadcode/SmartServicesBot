@@ -79,27 +79,42 @@
     },
 
     async pingServer(statusCallback) {
-      const startTime = performance.now();
-      try {
-        const res = await fetch(`${apiUrl}/health`, { method: 'GET', cache: 'no-store' });
-        const latency = Math.round(performance.now() - startTime);
-        if (res.ok) {
-          if (statusCallback) statusCallback({ online: true, latency });
-          return { online: true, latency };
-        }
-      } catch (err) {
-        // Fallback probe to store endpoint
+      const probe = async () => {
+        const startTime = performance.now();
         try {
-          const res2 = await fetch(`${apiUrl}/api/public/store`, { method: 'GET', cache: 'no-store' });
-          const latency2 = Math.round(performance.now() - startTime);
-          if (res2.ok) {
-            if (statusCallback) statusCallback({ online: true, latency: latency2 });
-            return { online: true, latency: latency2 };
+          const res = await fetch(`${apiUrl}/health`, { method: 'GET', cache: 'no-store' });
+          const latency = Math.round(performance.now() - startTime);
+          if (res.ok) {
+            if (statusCallback) statusCallback({ online: true, wakingUp: false, latency });
+            this.broadcast('SERVER_ONLINE', { latency });
+            return { online: true, latency };
           }
-        } catch (e2) {}
+        } catch (err) {
+          try {
+            const res2 = await fetch(`${apiUrl}/api/public/store`, { method: 'GET', cache: 'no-store' });
+            const latency2 = Math.round(performance.now() - startTime);
+            if (res2.ok) {
+              if (statusCallback) statusCallback({ online: true, wakingUp: false, latency: latency2 });
+              this.broadcast('SERVER_ONLINE', { latency: latency2 });
+              return { online: true, latency: latency2 };
+            }
+          } catch (e2) {}
+        }
+        if (statusCallback) statusCallback({ online: false, wakingUp: true, latency: null });
+        return { online: false, latency: null };
+      };
+
+      const res = await probe();
+      // If server is cold-starting or asleep, auto-retry every 4 seconds until awake
+      if (!res.online) {
+        const retryTimer = setInterval(async () => {
+          const retryRes = await probe();
+          if (retryRes.online) {
+            clearInterval(retryTimer);
+          }
+        }, 4000);
       }
-      if (statusCallback) statusCallback({ online: false, latency: null });
-      return { online: false, latency: null };
+      return res;
     }
   };
 

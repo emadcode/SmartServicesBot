@@ -2113,10 +2113,6 @@ function renderServices() {
             </div>
           </div>
           <div class="srv-title">${s.name}</div>
-          <div class="srv-desc">${s.description || 'اشتراك رسمي فوري ومضمون مع دعم فني متواصل.'}</div>
-          <ul class="srv-features-list">
-            ${featuresList.map(f => `<li>${f}</li>`).join('')}}
-          </ul>
         </div>
         <div class="srv-footer">
           <div class="srv-price-row">
@@ -2128,7 +2124,7 @@ function renderServices() {
           </div>
           <div class="srv-action-btns">
             <button class="btn btn-cart" onclick="addToCart('${s.id}', event)">🛒 أضف للسلة</button>
-            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${s.id}')">👁️ تفاصيل</button>
+            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${s.id}')">👁️ تفاصيل العرض</button>
           </div>
         </div>
       </div>
@@ -2245,13 +2241,17 @@ renderNews();
 updateCartBadges();
 fetchStoreData();
 
-// Live Latency Ping
+// Live Latency Ping & Resilient Auto-Wakeup
 SmartSync.pingServer((res) => {
   const dot = document.querySelector('.status-dot');
   const txt = document.getElementById('pingStatusText');
   if (res.online) {
     if (dot) dot.style.background = '#10b981';
     if (txt) txt.textContent = `متصل بالسيرفر (${res.latency}ms)`;
+    fetchStoreData();
+  } else if (res.wakingUp) {
+    if (dot) dot.style.background = '#f59e0b';
+    if (txt) txt.textContent = '⏳ جاري إيقاظ السيرفر...';
   } else {
     if (dot) dot.style.background = '#f59e0b';
     if (txt) txt.textContent = 'الوضع المحلي المستقل';
@@ -2260,7 +2260,7 @@ SmartSync.pingServer((res) => {
 
 // Listen for cross-tab sync events
 SmartSync.onMessage((msg) => {
-  if (msg.type === 'PRICES_UPDATED' || msg.type === 'OFFER_UPDATED') {
+  if (msg.type === 'PRICES_UPDATED' || msg.type === 'PRICE_UPDATE' || msg.type === 'OFFER_UPDATED' || msg.type === 'SERVER_ONLINE') {
     fetchStoreData();
   } else if (msg.type === 'CART_UPDATED') {
     CART = JSON.parse(localStorage.getItem('ss_cart') || '[]');
