@@ -1,0 +1,21 @@
+name: Keep Bot Alive 24/7
+
+on:
+  schedule:
+    # Ping /health every 10 minutes so free hosting (e.g. Render) never sleeps
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Bot Health Endpoint
+        env:
+          BOT_HEALTH_URL: ${{ secrets.BOT_HEALTH_URL }}
+        run: |
+          if [ -z "$BOT_HEALTH_URL" ]; then
+            echo "BOT_HEALTH_URL secret is not set yet. Add it in GitHub Repo -> Settings -> Secrets -> Actions."
+            exit 0
+          fi
+          curl -fsS --max-time 20 "$BOT_HEALTH_URL"
