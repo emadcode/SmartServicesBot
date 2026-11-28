@@ -541,27 +541,27 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>لوحة تحكم الأدمن - Smart Services</title>
 <style>
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(135deg, #0b2239 0%, #0f3459 100%); color: #f0f9ff; margin: 0; padding: 20px; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(180deg, #e0f2fe 0%, #f0f7ff 100%); color: #0f172a; margin: 0; padding: 20px; min-height: 100vh; }
   .wrap { max-width: 1180px; margin: auto; }
-  h1, h2 { color: #7dd3fc; margin: 0 0 12px; }
+  h1, h2 { color: #0c4a6e; margin: 0 0 12px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
-  .card { background: rgba(14, 47, 79, 0.92); border: 1px solid #38bdf8; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(56,189,248,0.12); }
-  .stat-val { font-size: 24px; font-weight: bold; color: #38bdf8; margin-top: 6px; }
+  .card { background: #ffffff; border: 1px solid #bae6fd; border-radius: 14px; padding: 16px; box-shadow: 0 6px 18px rgba(2,132,199,0.06); }
+  .stat-val { font-size: 24px; font-weight: bold; color: #0284c7; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #38bdf8; background: #092038; color: #f0f9ff; font-size: 14px; }
-  button { background: #0ea5e9; border: none; cursor: pointer; font-weight: 600; color: #fff; }
-  button:hover { background: #38bdf8; color: #082f49; }
+  input, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #bae6fd; background: #f8fafc; color: #0f172a; font-size: 14px; }
+  button { background: #0284c7; border: none; cursor: pointer; font-weight: 600; color: #fff; }
+  button:hover { background: #0369a1; color: #fff; }
   .btn-danger { background: #dc2626; }
   .btn-danger:hover { background: #b91c1c; }
   .btn-ok { background: #16a34a; }
   .btn-ok:hover { background: #15803d; }
-  .btn-muted { background: #334155; }
+  .btn-muted { background: #64748b; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-  th, td { padding: 10px 8px; border-bottom: 1px solid #1e3a5f; text-align: right; }
-  th { color: #7dd3fc; background: #0b192e; position: sticky; top: 0; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; }
+  th { color: #0c4a6e; background: #e0f2fe; position: sticky; top: 0; }
   .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tab { background: #0f213a; border: 1px solid #1e3a5f; }
-  .tab.active { background: #0284c7; border-color: #38bdf8; }
+  .tab { background: #ffffff; color: #0369a1; border: 1px solid #bae6fd; }
+  .tab.active { background: #0284c7; color: #fff; border-color: #0284c7; }
   .section { display: none; }
   .section.active { display: block; }
   .toast { position: fixed; bottom: 20px; left: 20px; background: #16a34a; color: #fff; padding: 10px 18px; border-radius: 8px; display: none; z-index: 99; }

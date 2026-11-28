@@ -6,33 +6,33 @@
 <title>SmartServices — لوحة التحكم السحابية</title>
 <style>
   :root {
-    --bg1: #071b2f; --bg2: #0d2c4a; --card: rgba(13, 44, 74, 0.92);
-    --border: #38bdf8; --accent: #0ea5e9; --accent2: #7dd3fc;
-    --text: #f0f9ff; --muted: #bae6fd; --ok: #16a34a; --danger: #dc2626;
+    --bg1: #f0f7ff; --bg2: #e0f2fe; --card: #ffffff;
+    --border: #bae6fd; --accent: #0284c7; --accent2: #0369a1;
+    --text: #0f172a; --muted: #475569; --ok: #16a34a; --danger: #dc2626;
   }
   * { box-sizing: border-box; }
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(135deg, var(--bg1), var(--bg2)); color: var(--text); margin: 0; padding: 20px; min-height: 100vh; }
-  .wrap { max-width: 1220px; margin: auto; }
-  h1, h2, h3 { color: var(--accent2); margin: 0 0 12px; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(180deg, var(--bg2), var(--bg1)); color: var(--text); margin: 0; padding: 20px; min-height: 100vh; }
+  .wrap { max-width: 1180px; margin: auto; }
+  h1, h2, h3 { color: #0c4a6e; margin: 0 0 12px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .card { background: var(--card); border: 1px solid rgba(56,189,248,0.45); border-radius: 14px; padding: 16px; box-shadow: 0 8px 24px rgba(14,165,233,0.12); }
-  .stat-val { font-size: 22px; font-weight: bold; color: var(--border); margin-top: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: 0 6px 18px rgba(2,132,199,0.06); }
+  .stat-val { font-size: 22px; font-weight: bold; color: var(--accent); margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, textarea, button { padding: 9px 12px; border-radius: 9px; border: 1px solid rgba(56,189,248,0.5); background: #081c30; color: var(--text); font-size: 14px; }
+  input, textarea, button { padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-size: 14px; }
   button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; color: #fff; transition: 0.15s; }
-  button:hover { background: var(--border); color: #062033; }
+  button:hover { background: var(--accent2); color: #fff; }
   .btn-ok { background: var(--ok); }
   .btn-danger { background: var(--danger); }
-  .btn-muted { background: #334155; }
+  .btn-muted { background: #64748b; }
   .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tab { background: rgba(13,44,74,0.85); border: 1px solid rgba(56,189,248,0.4); }
-  .tab.active { background: var(--accent); border-color: var(--accent2); }
+  .tab { background: #fff; color: #0369a1; border: 1px solid var(--border); }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .section { display: none; }
   .section.active { display: block; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-  th, td { padding: 10px 8px; border-bottom: 1px solid rgba(56,189,248,0.2); text-align: right; }
-  th { color: var(--accent2); background: #081e34; position: sticky; top: 0; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; }
+  th { color: #0c4a6e; background: #e0f2fe; position: sticky; top: 0; }
   .toast { position: fixed; bottom: 20px; left: 20px; background: var(--ok); color: #fff; padding: 12px 20px; border-radius: 10px; display: none; z-index: 999; font-weight: 600; }
   #loginBox { max-width: 480px; margin: 60px auto; }
   label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }

@@ -3,99 +3,81 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartServices — متجر الاشتراكات الرقمية الذكي</title>
+<title>SmartServices — متجر الخدمات الرقمية</title>
 <style>
   :root {
-    --bg1: #041224; --bg2: #0a2544; --card: rgba(11, 39, 69, 0.78);
-    --border: rgba(56, 189, 248, 0.35); --accent: #0ea5e9; --sky: #38bdf8;
-    --light: #bae6fd; --text: #f0f9ff; --ok: #22c55e;
+    --bg: #f0f7ff; --card: #ffffff; --border: #bae6fd;
+    --accent: #0284c7; --sky: #38bdf8; --text: #0f172a; --muted: #475569; --ok: #16a34a;
   }
   * { box-sizing: border-box; scroll-behavior: smooth; }
-  body {
-    font-family: 'Segoe UI', Tahoma, sans-serif;
-    background: radial-gradient(circle at 15% 15%, #0e3a66 0%, var(--bg1) 45%, #020b16 100%);
-    color: var(--text); margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden;
-  }
-  .orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: 0.28; pointer-events: none; z-index: 0; animation: floatOrb 12s ease-in-out infinite alternate; }
-  .orb1 { width: 380px; height: 380px; background: #0ea5e9; top: -80px; right: -60px; }
-  .orb2 { width: 320px; height: 320px; background: #38bdf8; bottom: -80px; left: -60px; animation-delay: -5s; }
-  @keyframes floatOrb { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(30px, 25px) scale(1.12); } }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes pulseDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.7); } 50% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(180deg, #e0f2fe 0%, var(--bg) 40%, #f8fafc 100%); color: var(--text); margin: 0; min-height: 100vh; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulseDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0.5); } 50% { box-shadow: 0 0 0 7px rgba(22,163,74,0); } }
 
-  .nav { position: sticky; top: 0; z-index: 50; background: rgba(4, 18, 36, 0.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); padding: 13px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-  .brand { font-size: 21px; font-weight: 800; color: var(--sky); display: flex; align-items: center; gap: 10px; }
-  .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); display: inline-block; animation: pulseDot 2s infinite; }
-  .wrap { max-width: 1240px; margin: auto; padding: 26px 18px; position: relative; z-index: 1; }
+  .nav { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,0.88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .brand { font-size: 20px; font-weight: 800; color: var(--accent); display: flex; align-items: center; gap: 10px; }
+  .brand-logo { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; border: 2px solid var(--sky); }
+  .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; animation: pulseDot 2s infinite; }
 
-  .hero {
-    background: linear-gradient(135deg, rgba(14,165,233,0.22), rgba(56,189,248,0.06));
-    border: 1px solid rgba(56,189,248,0.45); border-radius: 22px; padding: 36px 24px;
-    text-align: center; margin-bottom: 24px; box-shadow: 0 18px 45px rgba(14,165,233,0.14);
-    animation: fadeUp 0.6s ease both;
-  }
-  .hero h1 { margin: 0 0 10px; font-size: 32px; background: linear-gradient(90deg, #fff, #7dd3fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .hero p { margin: 0 0 20px; color: var(--light); font-size: 16px; }
-  .hero-stats { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
-  .stat-chip { background: rgba(6,24,44,0.75); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 13px; color: var(--light); }
+  .wrap { max-width: 1200px; margin: auto; padding: 24px 16px; }
+  .hero { background: #fff; border: 1px solid var(--border); border-radius: 22px; padding: 28px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: center; margin-bottom: 22px; box-shadow: 0 12px 32px rgba(2,132,199,0.08); animation: fadeUp 0.5s ease both; }
+  @media (max-width: 780px) { .hero { grid-template-columns: 1fr; text-align: center; } }
+  .hero h1 { margin: 0 0 10px; font-size: 28px; color: #0c4a6e; }
+  .hero p { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+  .hero-img { width: 100%; border-radius: 16px; box-shadow: 0 10px 24px rgba(2,132,199,0.18); }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 11px; background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; text-decoration: none; font-weight: 700; border: none; cursor: pointer; font-size: 14px; transition: all 0.2s ease; }
-  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(56,189,248,0.35); }
-  .btn-outline { background: rgba(14,165,233,0.1); border: 1px solid var(--sky); color: var(--light); }
-  .btn-ok { background: linear-gradient(135deg, #22c55e, #16a34a); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 700; border: none; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+  .btn:hover { background: #0369a1; transform: translateY(-2px); }
+  .btn-outline { background: #e0f2fe; color: #0369a1; border: 1px solid var(--sky); }
+  .btn-outline:hover { background: #bae6fd; }
+  .btn-ok { background: var(--ok); }
+  .btn-ok:hover { background: #15803d; }
 
-  .wallet-bar { background: var(--card); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; animation: fadeUp 0.7s ease both; }
-  input { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: #06182c; color: var(--text); font-size: 14px; outline: none; transition: border 0.2s; }
-  input:focus { border-color: var(--sky); }
+  .bar { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 4px 12px rgba(2,132,199,0.05); }
+  input { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-size: 14px; outline: none; }
+  input:focus { border-color: var(--accent); background: #fff; }
 
-  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-  .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-  .pill { padding: 8px 15px; border-radius: 999px; background: rgba(11,39,69,0.75); border: 1px solid var(--border); color: var(--light); cursor: pointer; font-size: 13px; transition: all 0.2s; }
-  .pill:hover { border-color: var(--sky); transform: translateY(-1px); }
-  .pill.active { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; border-color: #7dd3fc; box-shadow: 0 4px 14px rgba(14,165,233,0.35); }
+  .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .pill { padding: 8px 15px; border-radius: 999px; background: #fff; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
+  .pill.active, .pill:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 18px; }
-  .card {
-    background: var(--card); backdrop-filter: blur(10px); border: 1px solid var(--border);
-    border-radius: 18px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between;
-    box-shadow: 0 10px 28px rgba(4,18,36,0.4); transition: all 0.25s cubic-bezier(.22,.61,.36,1);
-    animation: fadeUp 0.45s ease both; cursor: pointer;
-  }
-  .card:hover { transform: translateY(-6px) scale(1.01); border-color: var(--sky); box-shadow: 0 14px 32px rgba(56,189,248,0.22); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 6px 18px rgba(2,132,199,0.06); transition: all 0.2s; animation: fadeUp 0.4s ease both; cursor: pointer; }
+  .card:hover { transform: translateY(-5px); border-color: var(--accent); box-shadow: 0 12px 26px rgba(2,132,199,0.14); }
   .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-  .logo { width: 46px; height: 46px; border-radius: 12px; background: #fff; padding: 5px; object-fit: contain; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
-  .price { font-size: 21px; font-weight: 800; color: var(--sky); margin: 12px 0; display: flex; justify-content: space-between; align-items: center; }
-  .badge { font-size: 12px; padding: 3px 9px; border-radius: 7px; background: rgba(56,189,248,0.16); color: var(--light); display: inline-block; }
-  .offer { background: rgba(234,88,12,0.28); color: #fed7aa; border: 1px solid #fb923c; }
+  .logo { width: 44px; height: 44px; border-radius: 12px; background: #f0f9ff; border: 1px solid var(--border); padding: 4px; object-fit: contain; }
+  .price { font-size: 20px; font-weight: 800; color: var(--accent); margin: 10px 0; display: flex; justify-content: space-between; align-items: center; }
+  .badge { font-size: 12px; padding: 3px 9px; border-radius: 7px; background: #e0f2fe; color: #0369a1; font-weight: 600; display: inline-block; }
+  .offer { background: #ffedd5; color: #c2410c; }
 
-  .modal-bg { position: fixed; inset: 0; background: rgba(2,10,20,0.78); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
-  .modal-bg.open { display: flex; animation: fadeUp 0.2s ease; }
-  .modal { background: #09213a; border: 1px solid var(--sky); border-radius: 20px; max-width: 500px; width: 100%; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border: 1px solid var(--border); border-radius: 20px; max-width: 480px; width: 100%; padding: 24px; box-shadow: 0 20px 50px rgba(15,23,42,0.25); }
 
-  .news-box { margin-top: 32px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; animation: fadeUp 0.8s ease both; }
-  .news-item { padding: 9px 0; border-bottom: 1px solid rgba(56,189,248,0.15); }
+  .news-box { margin-top: 28px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+  .news-item { padding: 8px 0; border-bottom: 1px solid #e2e8f0; }
   .news-item:last-child { border-bottom: none; }
-  .news-item a { color: var(--light); text-decoration: none; }
-  .news-item a:hover { color: #fff; text-decoration: underline; }
+  .news-item a { color: var(--accent); text-decoration: none; font-weight: 600; }
 </style>
 </head>
 <body>
-<div class="orb orb1"></div>
-<div class="orb orb2"></div>
-
 <nav class="nav">
-  <div class="brand"><span class="live-dot" id="liveDot"></span> 💎 <span id="storeTitle">SmartServices</span></div>
+  <div class="brand">
+    <img src="./banner.jpg" class="brand-logo" onerror="this.style.display='none'" alt="Logo">
+    <span id="storeTitle">SmartServices</span>
+    <span class="live-dot" title="متصل"></span>
+  </div>
   <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
     <span id="fxBadge" class="badge">💱 1 USD = — EGP</span>
     <button class="btn btn-outline" id="currBtn" onclick="toggleCurr()">💵 عرض بالدولار ($)</button>
     <a class="btn" id="botNavBtn" href="https://t.me/" target="_blank">🤖 فتح البوت</a>
-    <a class="btn btn-outline" href="./admin.html">👑 لوحة الأدمن</a>
+    <a class="btn btn-outline" href="./admin.html">👑 لوحة التحكم</a>
   </div>
 </nav>
 
 <div class="wrap">
-  <div id="setupBar" class="wallet-bar" style="display:none; border-color:#facc15;">
-    <span>🔗 أدخل رابط سيرفر البوت لربط الموقع حياً:</span>
+  <div id="setupBar" class="bar" style="display:none; border-color:#f59e0b; background:#fffbeb;">
+    <span>🔗 أدخل رابط سيرفر البوت (Render) لربط الموقع حياً بالخدمات:</span>
     <div style="display:flex; gap:8px;">
       <input id="apiInput" placeholder="https://smartservicesbot.onrender.com">
       <button class="btn" onclick="saveApi()">ربط الموقع</button>
@@ -103,43 +85,42 @@
   </div>
 
   <div class="hero">
-    <h1>أدواتك واشتراكاتك الرقمية في مكان واحد ⚡</h1>
-    <p>مربوط لحظياً مع البوت — تسليم فوري، أسعار محدثة عالمياً، وشحن آلي عبر فودافون كاش وInstaPay وBinance</p>
-    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-      <a class="btn btn-ok" id="heroBotBtn" href="https://t.me/" target="_blank">🛍️ افتح البوت للشراء الفوري</a>
-      <a class="btn btn-outline" id="heroGrpBtn" href="https://t.me/gaminipro" target="_blank">📢 انضم لجروب المتجر</a>
+    <div>
+      <h1>أدواتك واشتراكاتك الرقمية في مكان واحد ⚡</h1>
+      <p>متجر SmartServices مربوط لحظياً مع البوت — تسليم فوري، أسعار محدثة عالمياً، وشحن آلي عبر فودافون كاش وInstaPay وBinance Pay.</p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a class="btn btn-ok" id="heroBotBtn" href="https://t.me/" target="_blank">🛍️ افتح البوت للشراء</a>
+        <a class="btn btn-outline" id="heroGrpBtn" href="https://t.me/gaminipro" target="_blank">📢 جروب المتجر</a>
+        <span class="badge" id="statServices">📦 جاري التحميل...</span>
+      </div>
     </div>
-    <div class="hero-stats">
-      <span class="stat-chip" id="statServices">📦 جاري التحميل...</span>
-      <span class="stat-chip" id="statStatus">🟢 متصل بالبوت حياً</span>
-      <span class="stat-chip">⚡ تسليم فوري 24/7</span>
+    <div>
+      <img src="./banner.jpg" class="hero-img" onerror="this.style.display='none'" alt="SmartServices Banner">
     </div>
   </div>
 
-  <!-- ربط حساب العميل لعرض رصيده وطلباته على الموقع -->
-  <div class="wallet-bar">
-    <div id="walletInfo">💠 <b>محفظتك على البوت:</b> أدخل معرف تيليجرام (ID) لعرض رصيدك وطلباتك مباشرة هنا</div>
+  <div class="bar">
+    <div id="walletInfo">💠 <b>محفظتك على البوت:</b> أدخل معرف تيليجرام (ID) لعرض رصيدك وطلباتك</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <input id="uidInput" placeholder="Telegram ID (مثال: 1941469722)" style="min-width:210px;">
+      <input id="uidInput" placeholder="Telegram ID (مثال: 1941469722)">
       <button class="btn" onclick="loadUserWallet()">🔍 عرض محفظتي</button>
     </div>
   </div>
 
-  <div class="controls">
+  <div class="bar" style="background:transparent; border:none; box-shadow:none; padding:0;">
     <input id="searchInput" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Cursor...)" oninput="renderGrid()" style="min-width:280px;">
-    <button class="btn btn-outline" onclick="loadStore()">🔄 تحديث الأسعار والمخزون</button>
+    <button class="btn btn-outline" onclick="loadStore()">🔄 تحديث الخدمات</button>
   </div>
 
   <div class="cats" id="catPills"></div>
   <div class="grid" id="srvGrid"></div>
 
   <div class="news-box">
-    <h3 style="margin-top:0; color:var(--sky);">📰 أحدث أخبار وأسعار الخدمات الرقمية</h3>
+    <h3 style="margin-top:0; color:#0c4a6e;">📰 أحدث أخبار وأسعار الخدمات الرقمية</h3>
     <div id="newsList">جاري تحميل الأخبار...</div>
   </div>
 </div>
 
-<!-- نافذة تفاصيل الخدمة -->
 <div class="modal-bg" id="srvModal" onclick="if(event.target===this) closeModal()">
   <div class="modal" id="modalBody"></div>
 </div>
@@ -171,52 +152,31 @@ async function loadUserWallet() {
   try {
     const r = await fetch(`${API_BASE}/api/public/user/${encodeURIComponent(uid)}`);
     const d = await r.json();
-    if (!d.found) {
-      document.getElementById('walletInfo').innerHTML = '⚠️ لم يتم العثور على هذا المعرف في البوت (أرسل /start للبوت أولاً).';
-      return;
-    }
+    if (!d.found) { document.getElementById('walletInfo').textContent = '⚠️ لم يتم العثور على هذا المعرف.'; return; }
     const refUrl = STORE.bot_username ? `https://t.me/${STORE.bot_username}?start=ref_${uid}` : '';
-    document.getElementById('walletInfo').innerHTML = `
-      💠 <b>رصيدك:</b> <span style="color:#38bdf8;font-weight:800;">${d.balance_egp} EGP</span> ($${d.balance_usd} USD)
-      • 📦 <b>طلباتك:</b> ${d.orders_count} • 🎁 <b>دعواتك:</b> ${d.referrals_count}
-      ${refUrl ? `• <a href="${refUrl}" target="_blank" style="color:#7dd3fc;">🔗 رابط دعوتك (+5 جنيه)</a>` : ''}
-    `;
-  } catch (e) {
-    document.getElementById('walletInfo').textContent = '⚠️ تعذر جلب بيانات المحفظة.';
-  }
+    document.getElementById('walletInfo').innerHTML = `💠 <b>رصيدك:</b> <b style="color:#0284c7;">${d.balance_egp} EGP</b> ($${d.balance_usd}) • 📦 طلباتك: <b>${d.orders_count}</b> • 🎁 دعواتك: <b>${d.referrals_count}</b> ${refUrl ? `• <a href="${refUrl}" target="_blank">🔗 رابط دعوتك</a>` : ''}`;
+  } catch (e) { document.getElementById('walletInfo').textContent = '⚠️ تعذر جلب المحفظة.'; }
 }
 async function loadStore() {
-  if (!API_BASE) {
-    document.getElementById('setupBar').style.display = 'flex';
-    document.getElementById('statServices').textContent = 'بانتظار ربط السيرفر';
-    return;
-  }
+  if (!API_BASE) { document.getElementById('setupBar').style.display = 'flex'; document.getElementById('statServices').textContent = 'بانتظار ربط السيرفر'; return; }
   try {
     const r = await fetch(API_BASE + '/api/public/store');
     STORE = await r.json();
     document.getElementById('storeTitle').textContent = STORE.store_name || 'SmartServices';
     document.getElementById('fxBadge').textContent = `💱 1 USD = ${STORE.usd_egp} EGP`;
     document.getElementById('statServices').textContent = `📦 ${(STORE.services||[]).length} خدمة متاحة`;
-    document.getElementById('statStatus').textContent = STORE.maintenance ? '🔧 وضع الصيانة' : '🟢 متصل بالبوت حياً';
     if (STORE.bot_username) {
       const botUrl = `https://t.me/${STORE.bot_username}`;
       document.getElementById('botNavBtn').href = botUrl;
       document.getElementById('heroBotBtn').href = botUrl;
     }
     if (STORE.group_url) document.getElementById('heroGrpBtn').href = STORE.group_url;
-
     const cats = ['ALL', ...new Set((STORE.services || []).map(s => s.cat_label))];
-    document.getElementById('catPills').innerHTML = cats.map(c =>
-      `<button class="pill ${c === ACTIVE_CAT ? 'active' : ''}" onclick="setCat('${c}')">${c === 'ALL' ? '🌟 الكل' : c}</button>`
-    ).join('');
-    renderGrid();
-    renderNews();
+    document.getElementById('catPills').innerHTML = cats.map(c => `<button class="pill ${c === ACTIVE_CAT ? 'active' : ''}" onclick="setCat('${c}')">${c === 'ALL' ? '🌟 الكل' : c}</button>`).join('');
+    renderGrid(); renderNews();
     const savedUid = qs.get('uid') || localStorage.getItem('ss_uid') || '';
     if (savedUid) { document.getElementById('uidInput').value = savedUid; loadUserWallet(); }
-  } catch (e) {
-    document.getElementById('setupBar').style.display = 'flex';
-    document.getElementById('statStatus').textContent = '🔴 غير متصل';
-  }
+  } catch (e) { document.getElementById('setupBar').style.display = 'flex'; }
 }
 function setCat(c) {
   ACTIVE_CAT = c;
@@ -232,12 +192,12 @@ function openModal(id) {
   document.getElementById('modalBody').innerHTML = `
     <div class="card-head">
       ${s.logo_url ? `<img class="logo" src="${s.logo_url}" alt="">` : ''}
-      <div><h2 style="margin:0;color:#fff;">${s.name}</h2><span class="badge">${s.cat_label}</span></div>
+      <div><h2 style="margin:0;">${s.name}</h2><span class="badge">${s.cat_label}</span></div>
     </div>
-    <p style="color:var(--light); line-height:1.7;">${s.description || 'تسليم فوري وتلقائي عبر البوت فور الطلب.'}</p>
+    <p style="color:#475569; line-height:1.7;">${s.description || 'تسليم فوري عبر البوت.'}</p>
     <div class="price">${priceTxt} <span class="badge">🟢 المخزون: ${s.stock ?? '∞'}</span></div>
     <div style="display:flex; gap:10px;">
-      <a class="btn btn-ok" style="flex:1;" href="${buyUrl}" target="_blank">⚡ شراء وسحب فوري عبر البوت</a>
+      <a class="btn btn-ok" style="flex:1;" href="${buyUrl}" target="_blank">⚡ شراء الآن عبر البوت</a>
       <button class="btn btn-outline" onclick="closeModal()">إغلاق</button>
     </div>
   `;
@@ -246,16 +206,13 @@ function openModal(id) {
 function closeModal() { document.getElementById('srvModal').classList.remove('open'); }
 function renderGrid() {
   const q = (document.getElementById('searchInput').value || '').toLowerCase();
-  const list = (STORE.services || []).filter(s =>
-    (ACTIVE_CAT === 'ALL' || s.cat_label === ACTIVE_CAT) &&
-    (!q || s.name.toLowerCase().includes(q) || (s.category||'').toLowerCase().includes(q))
-  );
+  const list = (STORE.services || []).filter(s => (ACTIVE_CAT === 'ALL' || s.cat_label === ACTIVE_CAT) && (!q || s.name.toLowerCase().includes(q) || (s.category||'').toLowerCase().includes(q)));
   const botBase = STORE.bot_username ? `https://t.me/${STORE.bot_username}` : 'https://t.me/';
   document.getElementById('srvGrid').innerHTML = list.map((s, idx) => {
     const priceTxt = CURR === 'USD' ? `$${s.price_usd.toFixed(2)} USD` : `${s.price_egp} EGP`;
     const buyUrl = STORE.bot_username ? `${botBase}?start=buy_${s.id}` : botBase;
     return `
-      <div class="card" style="animation-delay:${Math.min(idx * 35, 350)}ms" onclick="openModal('${s.id}')">
+      <div class="card" style="animation-delay:${Math.min(idx * 30, 300)}ms" onclick="openModal('${s.id}')">
         <div>
           <div class="card-head">
             ${s.logo_url ? `<img class="logo" src="${s.logo_url}" alt="">` : ''}
@@ -265,11 +222,11 @@ function renderGrid() {
               ${s.is_offer ? `<span class="badge offer">🔥 عرض</span>` : ''}
             </div>
           </div>
-          <div style="font-size:13px; color:var(--light); opacity:0.85; min-height:38px;">${s.description || 'تسليم فوري عبر البوت'}</div>
+          <div style="font-size:13px; color:#64748b; min-height:36px;">${s.description || 'تسليم فوري عبر البوت'}</div>
         </div>
         <div>
           <div class="price">${priceTxt} <span class="badge">🟢 ${s.stock ?? '∞'}</span></div>
-          <a class="btn" style="width:100%;" href="${buyUrl}" target="_blank" onclick="event.stopPropagation()">⚡ اطلب الآن عبر البوت</a>
+          <a class="btn" style="width:100%;" href="${buyUrl}" target="_blank" onclick="event.stopPropagation()">⚡ اطلب عبر البوت</a>
         </div>
       </div>
     `;
@@ -277,13 +234,10 @@ function renderGrid() {
 }
 function renderNews() {
   const list = STORE.news || [];
-  document.getElementById('newsList').innerHTML = list.length
-    ? list.map((n, i) => `<div class="news-item">${i+1}. <a href="${n.url}" target="_blank">${n.title}</a></div>`).join('')
-    : 'لا توجد أخبار متاحة حالياً.';
+  document.getElementById('newsList').innerHTML = list.length ? list.map((n, i) => `<div class="news-item">${i+1}. <a href="${n.url}" target="_blank">${n.title}</a></div>`).join('') : 'لا توجد أخبار حالياً.';
 }
 if (API_BASE) localStorage.setItem('ss_api_url', API_BASE);
 loadStore();
-setInterval(loadStore, 60000);
 </script>
 </body>
 </html>
