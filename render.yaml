@@ -14,7 +14,7 @@ services:
       - key: STORE_NAME
         value: SmartServices
       - key: BINANCE_ID
-        value: ea798794
+        value: "477822899"
       - key: PAYPAL_ACCOUNT
         value: ea798794
       - key: REQUIRED_REF_GROUP
