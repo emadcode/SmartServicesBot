@@ -419,6 +419,23 @@ def is_btn(msg, key):
 def health_check():
     return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time()}
 
+@app.route('/store')
+@app.route('/site')
+def serve_storefront():
+    """عرض موقع المتجر مباشرة من سيرفر البوت مع ربطه تلقائياً بنفس الدومين."""
+    docs_index = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'index.html')
+    if os.path.exists(docs_index):
+        with open(docs_index, 'r', encoding='utf-8') as f:
+            html = f.read()
+        # ربط الموقع تلقائياً بنفس رابط السيرفر عند فتحه من /store
+        auto_api = f"const qs = new URLSearchParams(location.search);\nlet API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || location.origin).replace(/\\/+$/, '');"
+        html = html.replace(
+            "const qs = new URLSearchParams(location.search);\nlet API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\\/+$/, '');",
+            auto_api
+        )
+        return html
+    return "Storefront not found", 404
+
 @app.after_request
 def add_admin_cors_headers(response):
     """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت."""
