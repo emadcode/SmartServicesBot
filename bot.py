@@ -44,15 +44,28 @@ STORE_NAME = os.environ.get("STORE_NAME", "SmartServices").strip() or "SmartServ
 RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
 
 def get_public_base_url():
-    """تحديد الدومين الفعلي للتطبيق تلقائياً حسب بيئة الاستضافة أو التشغيل المحلي."""
+    """تحديد الدومين الفعلي بصيغة https:// تلقائياً (الاستضافة، أو نفق ngrok المحلي إن وُجد)."""
     for env_key in ("PUBLIC_URL", "APP_URL", "RENDER_EXTERNAL_URL"):
         val = os.environ.get(env_key, "").strip().rstrip('/')
         if val and "your-bot-app.onrender.com" not in val:
+            if val.startswith("http://") and "127.0.0.1" not in val and "localhost" not in val:
+                val = "https://" + val[7:]
             return val if val.startswith(("http://", "https://")) else f"https://{val}"
     for dom_key in ("RAILWAY_PUBLIC_DOMAIN", "RAILWAY_STATIC_URL", "KOYEB_PUBLIC_DOMAIN"):
         val = os.environ.get(dom_key, "").strip().rstrip('/')
         if val:
-            return val if val.startswith(("http://", "https://")) else f"https://{val}"
+            if val.startswith("http://"):
+                val = "https://" + val[7:]
+            return val if val.startswith("https://") else f"https://{val}"
+    # اكتشاف نفق ngrok HTTPS المحلي تلقائياً إن كان يعمل
+    try:
+        tunnels = requests.get("http://127.0.0.1:4040/api/tunnels", timeout=1.5).json().get("tunnels", [])
+        for t in tunnels:
+            pub = t.get("public_url", "")
+            if pub.startswith("https://"):
+                return pub.rstrip('/')
+    except Exception:
+        pass
     port = os.environ.get("PORT", "5000").strip()
     return f"http://127.0.0.1:{port}"
 
