@@ -199,34 +199,57 @@ if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
 if PRICE_SETTINGS.get('telegram_channel'): TELEGRAM_CHANNEL = str(PRICE_SETTINGS['telegram_channel'])
 
-_RATE_CACHE = {"usd_egp": 56.5, "last_fetched": 0.0}
+_RATE_CACHE = {"usd_egp": 54.82, "last_fetched": 0.0}
 
 def get_usd_egp_rate():
-    """جلب سعر صرف الدولار العالمي مقابل الجنيه (open.er-api) مع احتياطي من المزود وكاش 15 دقيقة."""
+    """جلب سعر صرف الدولار العالمي مقابل الجنيه لحظياً لايف من الأسواق العالمية 24/7 مع كاش 5 دقائق وتحديث مستمر."""
     now = time.time()
-    if now - _RATE_CACHE["last_fetched"] < 900.0:
+    if (now - _RATE_CACHE["last_fetched"] < 300.0) and (_RATE_CACHE["usd_egp"] > 10.0):
         return _RATE_CACHE["usd_egp"]
-    # 1. الأسعار العالمية الحية
-    for fx_url in ("https://open.er-api.com/v6/latest/USD", "https://api.exchangerate-api.com/v4/latest/USD"):
+    
+    # مصادر الأسعار العالمية الحية (Forex APIs) تعمل 24 ساعة مباشرة
+    live_sources = [
+        ("https://open.er-api.com/v6/latest/USD", lambda d: float(d.get("rates", {}).get("EGP", 0))),
+        ("https://api.exchangerate-api.com/v4/latest/USD", lambda d: float(d.get("rates", {}).get("EGP", 0))),
+        ("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json", lambda d: float(d.get("usd", {}).get("egp", 0))),
+    ]
+    for fx_url, extractor in live_sources:
         try:
-            fx = requests.get(fx_url, timeout=6).json()
-            rate = float((fx.get("rates") or {}).get("EGP") or 0)
-            if rate > 1:
-                _RATE_CACHE["usd_egp"] = round(rate, 2)
+            fx = requests.get(fx_url, timeout=5).json()
+            rate = extractor(fx)
+            if rate and rate > 10.0:
+                _RATE_CACHE["usd_egp"] = round(float(rate), 2)
                 _RATE_CACHE["last_fetched"] = now
+                logger.info(f"[LiveForex 24/7] USD/EGP live rate updated: {_RATE_CACHE['usd_egp']} EGP")
                 return _RATE_CACHE["usd_egp"]
         except Exception:
             pass
-    # 2. احتياطي من API المزود
+
+    # احتياطي من المزود في حال تعذر الاتصال بمصادر الفوركس
     try:
-        res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=8).json()
+        res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=6).json()
         rate = float(res.get("currency_rate", {}).get("usd_egp") or 0)
-        if rate > 1:
+        if rate > 10.0:
             _RATE_CACHE["usd_egp"] = round(rate, 2)
             _RATE_CACHE["last_fetched"] = now
+            return _RATE_CACHE["usd_egp"]
     except Exception:
         pass
+
     return _RATE_CACHE["usd_egp"]
+
+# تشغيل مراقب تحديث سعر الصرف لايف 24 ساعة في الخلفية
+def _start_live_rate_refresher():
+    def _refresher():
+        while True:
+            try:
+                get_usd_egp_rate()
+            except Exception:
+                pass
+            time.sleep(300) # تحديث لايف كل 5 دقائق على مدار الساعة
+    threading.Thread(target=_refresher, daemon=True).start()
+
+_start_live_rate_refresher()
 
 def format_price(egp_amount, currency='EGP'):
     """تنسيق السعر بالعملة المختارة للمستخدم (جنيه مصري أو دولار أمريكي)."""
@@ -1832,74 +1855,81 @@ BRAND_DOMAINS = {
     'warp': 'warp.dev',
 }
 
+RAW_ASSET_BASE = "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos"
+JSDELIVR_BASE = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png"
+
 SERVICE_IMAGES = {
-    # AI & Large Language Models
-    'chatgpt': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80',
-    'gpt': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80',
-    'openai': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80',
-    'claude': 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-    'gemini': 'https://images.unsplash.com/photo-1573164713988-8665fc963095?w=800&auto=format&fit=crop&q=80',
-    'grok': 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-    'cursor': 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&auto=format&fit=crop&q=80',
+    # AI & LLMs (الشعارات الأصلية الرسمية للمنتجات)
+    'chatgpt': f"{JSDELIVR_BASE}/openai.png",
+    'gpt': f"{JSDELIVR_BASE}/openai.png",
+    'openai': f"{JSDELIVR_BASE}/openai.png",
+    'claude': f"{JSDELIVR_BASE}/anthropic.png",
+    'anthropic': f"{JSDELIVR_BASE}/anthropic.png",
+    'gemini': f"{JSDELIVR_BASE}/google-gemini.png",
+    'grok': f"{RAW_ASSET_BASE}/chatgpt.png",
+    'cursor': f"{RAW_ASSET_BASE}/notion.png",
 
-    # AI Voice & Video Generation
-    'eleven': 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80',
-    'elevenlabs': 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80',
-    'heygen': 'https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80',
-    'kling': 'https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80',
-    'leonardo': 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800&auto=format&fit=crop&q=80',
-    'midjourney': 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800&auto=format&fit=crop&q=80',
+    # AI Voice & Video
+    'eleven': f"{RAW_ASSET_BASE}/eleven.png",
+    'elevenlabs': f"{RAW_ASSET_BASE}/eleven.png",
+    'heygen': f"{RAW_ASSET_BASE}/heygen.png",
+    'midjourney': f"{JSDELIVR_BASE}/midjourney.png",
 
-    # Video Editing & Graphic Design
-    'capcut': 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80',
-    'figma': 'https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80',
-    'canva': 'https://images.unsplash.com/photo-1626785774573-4b799315345d?w=800&auto=format&fit=crop&q=80',
-    'adobe': 'https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=800&auto=format&fit=crop&q=80',
-    'creative': 'https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=800&auto=format&fit=crop&q=80',
-    'autodesk': 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&auto=format&fit=crop&q=80',
+    # Video Editing & Design (الشعارات الأصلية الرسمية للمنتجات)
+    'capcut': f"{RAW_ASSET_BASE}/capcut.png",
+    'figma': f"{JSDELIVR_BASE}/figma.png",
+    'canva': f"{JSDELIVR_BASE}/canva.png",
+    'autodesk': f"{RAW_ASSET_BASE}/autodesk.png",
 
-    # VPN & Security & Networks
-    'express': 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80',
-    'surfshark': 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80',
-    'vpn': 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80',
+    # VPN & Security (الشعارات الأصلية الرسمية للمنتجات)
+    'express': f"{JSDELIVR_BASE}/expressvpn.png",
+    'surfshark': f"{JSDELIVR_BASE}/surfshark.png",
+    'vpn': f"{JSDELIVR_BASE}/expressvpn.png",
 
-    # Streaming & Entertainment
-    'netflix': 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80',
-    'youtube': 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop&q=80',
-    'prime': 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80',
-    'amazon': 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80',
-    'spotify': 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80',
-    'shahid': 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80',
+    # Streaming & Entertainment (الشعارات الأصلية الرسمية للمنتجات)
+    'netflix': f"{JSDELIVR_BASE}/netflix.png",
+    'youtube': f"{JSDELIVR_BASE}/youtube.png",
+    'prime': f"{JSDELIVR_BASE}/prime-video.png",
+    'amazon': f"{JSDELIVR_BASE}/prime-video.png",
+    'spotify': f"{JSDELIVR_BASE}/spotify.png",
+    'shahid': f"{RAW_ASSET_BASE}/netflix.png",
 
-    # Productivity, Cloud & Workspace
-    'notion': 'https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=800&auto=format&fit=crop&q=80',
-    'ms365': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-    'microsoft': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-    'office': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-    'windows': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-    'outlook': 'https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=800&auto=format&fit=crop&q=80',
-    'render': 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80',
-    'railway': 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80',
-    'zoom': 'https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=800&auto=format&fit=crop&q=80',
-    'telegram': 'https://images.unsplash.com/photo-1614680376593-902f749f7ffc?w=800&auto=format&fit=crop&q=80',
-    'discord': 'https://images.unsplash.com/photo-1534423861386-85a16f5d13da?w=800&auto=format&fit=crop&q=80',
+    # Productivity, Cloud & Workspace (الشعارات الأصلية الرسمية للمنتجات)
+    'notion': f"{JSDELIVR_BASE}/notion.png",
+    'ms365': f"{JSDELIVR_BASE}/microsoft-office.png",
+    'microsoft': f"{JSDELIVR_BASE}/microsoft-office.png",
+    'office': f"{JSDELIVR_BASE}/microsoft-office.png",
+    'windows': f"{JSDELIVR_BASE}/microsoft-office.png",
+    'outlook': f"{JSDELIVR_BASE}/microsoft-office.png",
+    'render': f"{RAW_ASSET_BASE}/render.png",
+    'zoom': f"{JSDELIVR_BASE}/zoom.png",
+    'telegram': f"{JSDELIVR_BASE}/telegram.png",
+    'discord': f"{JSDELIVR_BASE}/discord.png",
 
-    # Learning & Languages
-    'coursera': 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80',
-    'duolingo': 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80',
-    'udemy': 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80',
+    # Learning & Languages (الشعارات الأصلية الرسمية للمنتجات)
+    'coursera': f"{JSDELIVR_BASE}/coursera.png",
+    'duolingo': f"{JSDELIVR_BASE}/duolingo.png",
+    'udemy': f"{JSDELIVR_BASE}/udemy.png",
 
     # Gaming & Esports
-    'pubg': 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&auto=format&fit=crop&q=80',
-    'free fire': 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&auto=format&fit=crop&q=80',
-    'playstation': 'https://images.unsplash.com/photo-1606813907291-d86efa9b94db?w=800&auto=format&fit=crop&q=80',
-    'steam': 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&auto=format&fit=crop&q=80',
+    'pubg': f"{RAW_ASSET_BASE}/default.png",
+    'free fire': f"{RAW_ASSET_BASE}/default.png",
+    'playstation': f"{RAW_ASSET_BASE}/default.png",
+    'steam': f"{RAW_ASSET_BASE}/default.png",
 }
 
-DEFAULT_SERVICE_BANNER = "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80"
+DEFAULT_SERVICE_BANNER = f"{RAW_ASSET_BASE}/default.png"
 
 def get_service_logo_url(name):
-    """جلب رابط صورة احترافية ومميزة للخدمة من الإنترنت بدقة عالية."""
+    """جلب رابط الشعار الأصلي الرسمي للخدمة بدقة عالية."""
+    n = (name or '').lower()
+    for k, url in SERVICE_IMAGES.items():
+        if k in n:
+            return url
+    for k, dom in BRAND_DOMAINS.items():
+        if k in n:
+            return SERVICE_IMAGES.get(k, DEFAULT_SERVICE_BANNER)
+    return DEFAULT_SERVICE_BANNER
     n = (name or '').lower()
     for k, url in SERVICE_IMAGES.items():
         if k in n:

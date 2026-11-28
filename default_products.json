@@ -8,12 +8,12 @@
     "price_usd": 1.77,
     "stock": 30,
     "description": "<blockquote><b>يعمل على الهاتف فقط وليس ال pc</b></blockquote>",
-    "logo_url": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png",
     "feature_badge": "🛡️ حماية قصوى",
     "cost_egp": 75.0,
     "old_price_egp": 122,
-    "image_url": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png"
   },
   {
     "id": "9",
@@ -24,12 +24,12 @@
     "price_usd": 1.77,
     "stock": 39,
     "description": "<blockquote><b>يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح.</b></blockquote>",
-    "logo_url": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png",
     "feature_badge": "💻 أجهزة الكمبيوتر",
     "cost_egp": 75.0,
     "old_price_egp": 122,
-    "image_url": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png"
   },
   {
     "id": "12",
@@ -40,12 +40,12 @@
     "price_usd": 2.13,
     "stock": 2,
     "description": "🛒 <b>CapCut Pro Team — 30 يومًا</b>\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك.",
-    "logo_url": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
     "feature_badge": "🎬 مونتاج 4K",
     "cost_egp": 90.0,
     "old_price_egp": 146,
-    "image_url": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png"
   },
   {
     "id": "21",
@@ -56,12 +56,12 @@
     "price_usd": 5.3,
     "stock": 15,
     "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.",
-    "logo_url": "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png",
     "feature_badge": "🎨 تصميم UI/UX",
     "cost_egp": 224.3,
     "old_price_egp": 363,
-    "image_url": "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png"
   },
   {
     "id": "26",
@@ -72,12 +72,12 @@
     "price_usd": 9.45,
     "stock": 3,
     "description": "<blockquote>حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم.</blockquote>",
-    "logo_url": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
     "feature_badge": "⚡ GPT-4o الذكي",
     "cost_egp": 400.0,
     "old_price_egp": 648,
-    "image_url": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
   },
   {
     "id": "28",
@@ -88,12 +88,12 @@
     "price_usd": 14.17,
     "stock": 14,
     "description": "🛡️ ملحوظة الضمان (FW) — ضمان كامل طوال مدة الاشتراك (6 شهور)، حسب الشروط أدناه.\n📝 الوصف:\nستحصل على اشتراك CapCut Pro جاهز لمدة 6 أشهر.\nيشمل وصولًا كاملاً للبريد الإلكتروني.\nاشتراك Pro مفعّل لمدة 6 أشهر.\nيمكنك تغيير معلومات الحساب بعد التسليم.\n📝 ملاحظات:\n✅ CapCut Pro لمدة 6 أشهر\n✅ وصول كامل للبريد الإلكتروني\n✅ اشتراك Pro مفعّل\n✅ ضمان طوال مدة الاشتراك: 6 أشهر (180 يومًا)\n✅ يمكن تغيير بيانات الحساب\n✅ يجب تغيير البريد الإلكتروني وبيانات الأمان بعد التسليم\n✅ رصيد AI: 0\n⚠️ الحد الأقصى المسموح به تسجيل دخولين فقط\n⚠️ عند تجاوز حد تسجيل الدخول، يصبح الضمان لاغيًا\n⚠️ للتجار: لا تسجل الدخول لمجرد فحص الحساب\n⚠️ إذا سجلت الدخول للفحص، يجب تسجيل الخروج فورًا بعد ذلك\n⚠️ لا تشارك الحساب ولا تستخدمه على أكثر من تسجيلَي دخول\n❌ لا يوجد استرداد أو استبدال بسبب أرصدة AI\n❌ عند شراء الحساب ثم السؤال عن أرصدة AI، لن يُقدّم استرداد أو استبدال\n⚠️ نحن نبيع اشتراك Pro لمدة 6 أشهر، وليس أرصدة AI\n📧 الوصول للبريد:\n🌐 موقع البريد: Generatoreemails.com",
-    "logo_url": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
     "feature_badge": "🎞️ باقة 6 أشهر",
     "cost_egp": 600.0,
     "old_price_egp": 972,
-    "image_url": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png"
   },
   {
     "id": "33",
@@ -104,12 +104,12 @@
     "price_usd": 5.02,
     "stock": 16,
     "description": "اشتراك Coursera Premium بخطة المؤسسات Org+ لمدة ١٢ شهرًا. الوصول إلى Coursera فقط، ولا يشمل الدخول إلى صندوق Gmail.\nستستلم عنوان البريد وكلمة مرور Coursera ومفتاح التحقق بخطوتين. استخدم المفتاح في تطبيق تحقق متوافق لتوليد رمز الدخول. رابط تسجيل الدخول المطلوب:\nhttps://shorturl.at/Yu2ZX\nبعد الشراء، اربط حساب Google الخاص بك، وغيّر كلمة مرور Coursera وأضف التحقق بخطوتين الخاص بك. لا تغيّر البريد الأساسي للحساب.\nالضمان ٢٤ ساعة فقط. الشراء يعني الموافقة على الشروط.\n🎁 العرض المذكور: ٣ أشهر مجانية من Gemini عند إكمال الشهادة المهنية للذكاء الاصطناعي من Google على Coursera.",
-    "logo_url": "https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/coursera.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/coursera.png",
     "feature_badge": "🎓 شهادات معتمدة",
     "cost_egp": 212.44,
     "old_price_egp": 344,
-    "image_url": "https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/coursera.png"
   },
   {
     "id": "34",
@@ -120,12 +120,12 @@
     "price_usd": 4.36,
     "stock": 2,
     "description": "رابط تفعيل Notion Business لمدة ٣ أشهر على حسابك الشخصي في Notion. يتطلب التفعيل بطاقة دفع سارية، ويمكنك استخدام الخطة فور نجاح التفعيل.\nبدون ضمان.",
-    "logo_url": "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/notion.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/notion.png",
     "feature_badge": "📝 تنظيم أعمال",
     "cost_egp": 184.75,
     "old_price_egp": 299,
-    "image_url": "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/notion.png"
   },
   {
     "id": "42",
@@ -136,12 +136,12 @@
     "price_usd": 53.15,
     "stock": 10,
     "description": "<blockquote><b>اشتراك ElevenLabs Creator لمدة سنة</b>\nاحصل على <b>131,000 كريدت شهريًا</b> مع التفعيل على حسابك الخاص.</blockquote>\n📋 <b>تفاصيل الاشتراك</b>\n<blockquote>✅ خطة ElevenLabs Creator\n📅 مدة الاشتراك: سنة واحدة\n⚡ 131,000 كريدت كل شهر\n👤 التفعيل على حسابك الخاص</blockquote>\n⚠️ <b>شروط الضمان</b>\n<blockquote>❌ لا يوجد ضمان بعد التفعيل.</blockquote>",
-    "logo_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
     "feature_badge": "🎙️ صوت واقعي سنوي",
     "cost_egp": 2250.0,
     "old_price_egp": 3645,
-    "image_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png"
   },
   {
     "id": "45",
@@ -152,12 +152,12 @@
     "price_usd": 17.04,
     "stock": 25,
     "description": "حساب مسؤول Microsoft 365 بصلاحيات كاملة لمدة سنة، مع بيانات الدخول وضمان كامل طوال السنة.\nتدخل أداة التجديد إلى الحساب مرة كل شهر. لاستمرار التجديد، تشترط الخدمة بقاء كلمة المرور وبريد الاسترداد وإعدادات الأمان كما كانت وقت الاستلام، دون إضافة وسائل حماية جديدة.",
-    "logo_url": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png",
     "feature_badge": "💼 أوفيس كلاود",
     "cost_egp": 721.5,
     "old_price_egp": 1169,
-    "image_url": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png"
   },
   {
     "id": "47",
@@ -168,12 +168,12 @@
     "price_usd": 9.45,
     "stock": 1,
     "description": "✅ حتى 3,000 دعوة\n✅ صلاحية 3 سنوات\n✅ لوحة تحكم Autodesk Admin\n✅ مناسبة لإدارة عدة مستخدمين\n✅ الوصول إلى منتجات Autodesk التعليمية المؤهلة\n\nتعليمات التسليم:\n✅ ضمان شهر من طرفنا\n\n🔐 الخطوة 1 — تسجيل الدخول\nسجّل الدخول إلى حساب Autodesk باستخدام البيانات المرسلة:\nhttps://manage.autodesk.com/\n\nسجّل الدخول إلى Gmail بنفس البريد وكلمة المرور، وعند طلب التحقق بخطوتين اختر تسجيل الدخول عبر بريد الاسترداد.\n\n🛡️ الخطوة 2 — تأمين الحساب\nحدّث بيانات الدخول وأمّن حسابك:\nhttps://profile.autodesk.com/security\n\n🎨 الخطوة 3 — المنتجات\nيمكنك الوصول إلى منتجات Autodesk التعليمية مثل AutoCAD وRevit وMaya وFusion وغير ذلك:\nhttps://www.autodesk.com/education/edu-software/overview\n\n👥 الخطوة 4 — المستخدمون\nأدر المستخدمين والدعوات من لوحة الإدارة:\nhttps://manage.autodesk.com/uma/user-list/users\n\n📋 الخطوة 5 — الاشتراك\nراجع خطتك والتراخيص وحالة الاشتراك:\nhttps://manage.autodesk.com/billing/subscription-management\n\nالتسليم تلقائي بعد تأكيد الدفع.",
-    "logo_url": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/autodesk.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/autodesk.png",
     "feature_badge": "📐 كاد وهندسة",
     "cost_egp": 400.0,
     "old_price_egp": 648,
-    "image_url": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/autodesk.png"
   },
   {
     "id": "49",
@@ -184,12 +184,12 @@
     "price_usd": 2.83,
     "stock": 40,
     "description": "رابط استرداد Duolingo Super لمدة ١٢ شهرًا. فعّله مباشرة على حسابك الشخصي دون بطاقة دفع. تتطلب شروط التفعيل عنوان IP هنديًا.\nمهلة الاحتفاظ بالرابط قبل استخدامه ٣ أيام فقط. ينتهي الضمان عند التفعيل.",
-    "logo_url": "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/duolingo.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/duolingo.png",
     "feature_badge": "🦉 تعلم لغات",
     "cost_egp": 119.78,
     "old_price_egp": 194,
-    "image_url": "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/duolingo.png"
   },
   {
     "id": "50",
@@ -200,12 +200,12 @@
     "price_usd": 2.35,
     "stock": 12,
     "description": "📋 الوصف:\n✍️ ما الذي ستحصل عليه؟\n<blockquote>✅ أكثر من 1000 رابط لجروبات وقنوات تيليجرام.\n📂 الروابط مرتبة بتنسيق بسيط بصيغة Group List / Addlist.\n🔗 بعض روابط Addlist تحتوي على عدة جروبات داخل رابط واحد.\n🌐 مجموعة متنوعة من مجتمعات البيع والشراء والأسواق والتداول.\n🎁 اشترِ وحدة واحدة فقط للحصول على المجموعة كاملة.</blockquote>\n📦 التسليم:\n<blockquote>بعد الشراء، يجهّز الأدمن المجموعة كاملة ويرسلها إليك في الخاص من خلال البوت.</blockquote>",
-    "logo_url": "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png",
     "feature_badge": "📢 داتا تجارية",
     "cost_egp": 99.5,
     "old_price_egp": 161,
-    "image_url": "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png"
   },
   {
     "id": "55",
@@ -216,12 +216,12 @@
     "price_usd": 3.9,
     "stock": 25,
     "description": "حساب Amazon Prime Video خاص لمدة ٦ أشهر مع وصول كامل إلى البريد الإلكتروني. ابدأ المشاهدة على جهازك المفضل بعد الاستلام.\nالضمان ٥ أيام ويخضع للشروط الآتية:\n• لا تغيّر كلمة المرور خلال أول ٢٤ ساعة.\n• لا تستأجر محتوى أو تشتريه، ولا تحاول إجراء عمليات شراء.\n• تجنّب تكرار تسجيل الدخول والخروج بكثرة أو أي نشاط مريب على الحساب.",
-    "logo_url": "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/prime-video.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/prime-video.png",
     "feature_badge": "🍿 أفلام وسينما",
     "cost_egp": 164.98,
     "old_price_egp": 267,
-    "image_url": "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/prime-video.png"
   },
   {
     "id": "60",
@@ -232,12 +232,12 @@
     "price_usd": 7.69,
     "stock": 15,
     "description": "رابط تفعيل رسمي لخطة ElevenLabs Creator لمدة شهر على حسابك الشخصي. يتيح تفعيلًا سريعًا وجميع مزايا خطة Creator المذكورة بقيمة ٢٢ USDT.\nمهلة الاحتفاظ بالرابط يوم واحد. لا يوجد ضمان بعد التفعيل.",
-    "logo_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
     "feature_badge": "🎧 ذكاء صوتي شهري",
     "cost_egp": 325.44,
     "old_price_egp": 527,
-    "image_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png"
   },
   {
     "id": "61",
@@ -248,12 +248,12 @@
     "price_usd": 6.37,
     "stock": 9,
     "description": "كود كوبون تسترده على Render.com لتحصل على رصيد استضافة بقيمة ٥٠ دولارًا.\nلا يوجد ضمان بعد استرداد الكوبون.",
-    "logo_url": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png",
     "feature_badge": "☁️ سيرفرات سحابية",
     "cost_egp": 269.5,
     "old_price_egp": 437,
-    "image_url": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png"
   },
   {
     "id": "63",
@@ -264,12 +264,12 @@
     "price_usd": 8.01,
     "stock": 4,
     "description": "🎙️ حساب جاهز بخطة ElevenLabs Creator لمدة 3 أشهر (حساب جديد).\n📧 يتضمن وصولًا كاملًا إلى البريد الإلكتروني.\n⚡ يشمل 131,000 كريدت شهريًا.\n🔐 ستُرسل بيانات الدخول بعد الشراء؛ استخدم الحساب الجاهز مباشرةً ولا تحتاج إلى إنشاء حساب بنفسك.\n❌ بدون ضمان وفقًا للمورد.",
-    "logo_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
     "feature_badge": "🎙️ باقة 3 أشهر",
     "cost_egp": 339.0,
     "old_price_egp": 549,
-    "image_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png"
   },
   {
     "id": "74",
@@ -280,12 +280,12 @@
     "price_usd": 5.3,
     "stock": 1,
     "description": "حساب Surfshark VPN جاهز باشتراك مفعّل لمدة شهرين. يشمل الوصول إلى البريد المؤقت عبر Generator.email لإدارة الحساب، ودعوات غير محدودة طوال مدة الاشتراك.\nجاهز للاستخدام بعد التسليم، مع ضمان كامل طوال الاشتراك.",
-    "logo_url": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png",
     "feature_badge": "🦈 تصفح مشفر",
     "cost_egp": 224.3,
     "old_price_egp": 363,
-    "image_url": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png"
   },
   {
     "id": "76",
@@ -296,10 +296,10 @@
     "price_usd": 1.0,
     "stock": 53,
     "description": "<blockquote>احصل على اشتراك Gemini Plus لمدة 12 شهر من خلال عرض تفعيل رسمي من Google! 🎉\n\n✨ <b>مميزات الباقة</b>\n✅ اشتراك لمدة 12 شهر\n🤖 وصول مميّز إلى Gemini AI\n☁️ مساحة تخزين 400 جيجابايت على Google\n👨‍👩‍👧‍👦 مشاركة عائلية حتى 5 حسابات\n🎁 250 رصيد Google Flow كل شهر\n\n💳 <b>المتطلبات</b>\nهتحتاج بطاقة ائتمان أو خصم سارية للتفعيل.\n\n⚙️ <b>خطوات التفعيل</b>\n1. اتصل ببروكسي هندي 🇮🇳\n2. غيّر بلد ملف الدفعات في Google Payments إلى الهند.\n3. أضف وسيلة دفع سارية وفعّل العرض.</blockquote>\n\n<b>تعليمات التسليم</b>\n<blockquote>⚠️ <b>مهم قبل ما تفتح الرابط</b>\n\n🔗 كل رابط بيُستخدم مرة واحدة بس.\n\n🆕 استخدم حساب Google جديد ما سبقش له الاشتراك في Google AI Premium.\n\n🚫 ما تجرّبش الرابط على حسابات عشوائية.\n\n⚠️ بمجرد ما تضغط «بدء الفترة التجريبية» أو «اشتراك»، الرابط بيرتبط بالحساب ده بشكل دائم، حتى لو التفعيل فشل.\n\n❌ لو ظهرت لك رسالة «هذا الحساب غير مؤهّل»، توقّف. هتحتاج رابط جديد وحساب تاني مؤهّل.\n\n⚠️ لو أي خطوة مش واضحة، اسألنا قبل الشراء.\n\n🔄 <b>سياسة الاستبدال</b>\n\n• الرابط اللي اتستخدم للتجربة أو مع حساب غلط ما ينفعش يتبدّل مجانًا.\n• الاشتراك نفسه من غير ضمان.</blockquote>",
-    "logo_url": "https://images.unsplash.com/photo-1573164713988-8665fc963095?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1573164713988-8665fc963095?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/google-gemini.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/google-gemini.png",
     "feature_badge": "✨ جيمناي المتطور",
-    "image_url": "https://images.unsplash.com/photo-1573164713988-8665fc963095?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/google-gemini.png"
   },
   {
     "id": "78",
@@ -310,12 +310,12 @@
     "price_usd": 5.7,
     "stock": 5,
     "description": "اشتراك Zoom Pro لمدة ٢٨ يومًا، وتذكر الشروط أن المدة قد تصل إلى ٢٩ يومًا. يسع الاجتماع ١٠٠ مشارك ويستمر حتى ٣٠ ساعة. الضمان ٢٥ يومًا.\nالتسليم فوري ويشمل البريد وكلمة المرور والوصول إلى البريد عبر الويب. لا تغيّر كلمة المرور أثناء الاشتراك، وأبلغ المتجر إذا غيّرتها.\nإذا ظهر خيار تخطّي إعداد التحقق بخطوتين فيمكن متابعته. في صفحة الرمز، الرقم 333333 ليس رمز الدخول؛ اضغط عليه لعرض الرمز الفعلي المكوّن من ٦ أرقام. إذا أُغلق الحساب مؤقتًا، انتظر ٣٠ دقيقة.",
-    "logo_url": "https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/zoom.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/zoom.png",
     "feature_badge": "📹 اجتماعات بدون حدود",
     "cost_egp": 241.25,
     "old_price_egp": 391,
-    "image_url": "https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/zoom.png"
   },
   {
     "id": "79",
@@ -326,12 +326,12 @@
     "price_usd": 0.12,
     "stock": 21,
     "description": "حساب بريد Outlook جديد وجاهز للاستخدام، وموصوف بأنه مستقر. ستستلم عنوان البريد وكلمة المرور ورابط صندوق الوارد.",
-    "logo_url": "https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png",
     "feature_badge": "📧 بريد موثق",
     "cost_egp": 5.0,
     "old_price_egp": 8,
-    "image_url": "https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png"
   },
   {
     "id": "80",
@@ -342,12 +342,12 @@
     "price_usd": 5.03,
     "stock": 2,
     "description": "حساب مسؤول YouTube Premium لمدة شهر، مع وصول كامل إلى حساب Gmail. يمكنك إضافة حتى ٥ أشخاص إلى مجموعة العائلة ومشاركة مزايا Premium معهم طوال الشهر.\nالتسليم يشمل عنوان Gmail وكلمة المرور وبيانات التحقق بخطوتين. ضمان كامل لمدة شهر.",
-    "logo_url": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/youtube.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/youtube.png",
     "feature_badge": "🔴 بدون إعلانات",
     "cost_egp": 213.0,
     "old_price_egp": 345,
-    "image_url": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/youtube.png"
   },
   {
     "id": "82",
@@ -358,12 +358,12 @@
     "price_usd": 3.7,
     "stock": 100,
     "description": "كود كوبون رسمي من Surfshark لاشتراك VPN لمدة شهرين. استرده بنفسك على بريدك الشخصي. يعمل مع الحسابات الجديدة والحالية.\nتحتاج إلى وسيلة دفع لإتمام عملية بقيمة ٠٫٠ USDT عند التفعيل. بعد التفعيل تُفتح جميع مزايا Surfshark VPN. ضمان كامل.",
-    "logo_url": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png",
     "feature_badge": "🔑 كود تفعيل فوري",
     "cost_egp": 156.5,
     "old_price_egp": 254,
-    "image_url": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png"
   },
   {
     "id": "91",
@@ -374,12 +374,12 @@
     "price_usd": 23.72,
     "stock": 4,
     "description": "حساب CapCut Pro فردي لمدة ١٢ شهرًا، مع جميع المؤثرات والقوالب المدفوعة وأدوات الذكاء الاصطناعي. يدعم التصدير بدقة 4K وبدون علامة مائية.\nتُسلّم بيانات الدخول فور الشراء، ويمكنك تغيير البريد بعدها. ضمان كامل.",
-    "logo_url": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
     "feature_badge": "⭐ باقة VIP السنوية",
     "cost_egp": 1004.0,
     "old_price_egp": 1626,
-    "image_url": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png"
   },
   {
     "id": "95",
@@ -390,10 +390,10 @@
     "price_usd": 1.0,
     "stock": 1,
     "description": "حساب HeyGen Creator جاهز لمدة شهر مع وصول كامل لخطة Creator. تُسلّم بيانات الدخول فور الشراء. استخدم الحساب المرسل مباشرةً على أجهزتك.\nالضمان ٢٠ يومًا.",
-    "logo_url": "https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/heygen.png",
+    "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/heygen.png",
     "feature_badge": "👤 أفاتار ذكي",
-    "image_url": "https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/heygen.png"
   },
   {
     "id": "97",
@@ -404,12 +404,12 @@
     "price_usd": 3.74,
     "stock": 24,
     "description": "رمز استرداد Claude ‏(CDK) بقيمة ١٠٠ دولار، تحوّله إلى مفتاح API لاستخدامه في مشاريعك وتطبيقاتك والتكاملات المتوافقة. التسليم فوري، والوصول إلى الواجهة متاح بعد التسليم. لا تشارك المفتاح مع الآخرين.\nتذكر الباقة ضمانًا كاملًا ومدة ٣٠ يومًا، بينما تذكر الشروط أيضًا أنه لا يوجد ضمان بعد ١٠ أيام. لا يُسترد المبلغ بعد انتهاء الضمان.\nدليل التفعيل: https://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link",
-    "logo_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
     "feature_badge": "🧠 برمجيات Claude",
     "cost_egp": 158.2,
     "old_price_egp": 256,
-    "image_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
   },
   {
     "id": "98",
@@ -420,12 +420,12 @@
     "price_usd": 9.34,
     "stock": 2,
     "description": "مفتاح Claude API بقيمة ٥٠٠ دولار. يمكنك استخدامه مع مشاريعك وتطبيقاتك فور التسليم. يشمل الوصول إلى واجهة API وضمانًا كاملًا.\nالملاحظة المرفقة: انتظر.",
-    "logo_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
     "feature_badge": "🏢 كلاود للأعمال",
     "cost_egp": 395.5,
     "old_price_egp": 641,
-    "image_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
   },
   {
     "id": "99",
@@ -436,11 +436,11 @@
     "price_usd": 2.54,
     "stock": 5,
     "description": "كود استرداد Claude API برصيد ١٠ ملايين توكن. صلاحيته يوم واحد يبدأ عند التفعيل فقط، مع ضمان كامل لذلك اليوم.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi",
-    "logo_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
-    "banner_img": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
+    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
+    "banner_img": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
     "feature_badge": "⚡ 10M توكن سريع",
     "cost_egp": 107.35,
     "old_price_egp": 174,
-    "image_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80"
+    "image_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
   }
 ]
