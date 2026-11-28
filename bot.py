@@ -3161,7 +3161,12 @@ def polling_loop():
     delay = 5
     while True:
         try:
-            bot.infinity_polling(none_stop=True, interval=0, timeout=20)
+            bot.infinity_polling(
+                none_stop=True,
+                interval=0,
+                timeout=20,
+                allowed_updates=['message', 'callback_query', 'edited_message']
+            )
             delay = 5
         except Exception as e:
             print(f"Polling error: {e} - retrying in {delay}s")
