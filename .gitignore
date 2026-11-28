@@ -24,6 +24,7 @@ user_withdrawals.json
 products_cache.json
 price_settings.json
 stickers.json
+resellers.json
 *.bak
 
 # IDE / OS files

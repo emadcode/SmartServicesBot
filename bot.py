@@ -95,10 +95,11 @@ PROCESSED_TX_FILE = os.path.join(DATA_DIR, 'processed_tx.json')
 ORDERS_FILE = os.path.join(DATA_DIR, 'user_orders.json')
 WITHDRAWALS_FILE = os.path.join(DATA_DIR, 'user_withdrawals.json')
 STICKERS_FILE = os.path.join(DATA_DIR, 'stickers.json')
+RESELLERS_FILE = os.path.join(DATA_DIR, 'resellers.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json', 'stickers.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -133,6 +134,7 @@ CUSTOM_PRICES = load_json_file(PRICES_FILE, {})
 PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'fixed_markup': 0.0})
 ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
+RESELLERS = load_json_file(RESELLERS_FILE, {})
 if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
 if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
@@ -141,15 +143,27 @@ if PRICE_SETTINGS.get('telegram_channel'): TELEGRAM_CHANNEL = str(PRICE_SETTINGS
 _RATE_CACHE = {"usd_egp": 56.5, "last_fetched": 0.0}
 
 def get_usd_egp_rate():
-    """جلب سعر صرف الدولار مقابل الجنيه من API المزود مع كاش لمدة 10 دقائق."""
+    """جلب سعر صرف الدولار العالمي مقابل الجنيه (open.er-api) مع احتياطي من المزود وكاش 15 دقيقة."""
     now = time.time()
-    if now - _RATE_CACHE["last_fetched"] < 600.0:
+    if now - _RATE_CACHE["last_fetched"] < 900.0:
         return _RATE_CACHE["usd_egp"]
+    # 1. الأسعار العالمية الحية
+    for fx_url in ("https://open.er-api.com/v6/latest/USD", "https://api.exchangerate-api.com/v4/latest/USD"):
+        try:
+            fx = requests.get(fx_url, timeout=6).json()
+            rate = float((fx.get("rates") or {}).get("EGP") or 0)
+            if rate > 1:
+                _RATE_CACHE["usd_egp"] = round(rate, 2)
+                _RATE_CACHE["last_fetched"] = now
+                return _RATE_CACHE["usd_egp"]
+        except Exception:
+            pass
+    # 2. احتياطي من API المزود
     try:
         res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=8).json()
         rate = float(res.get("currency_rate", {}).get("usd_egp") or 0)
         if rate > 1:
-            _RATE_CACHE["usd_egp"] = rate
+            _RATE_CACHE["usd_egp"] = round(rate, 2)
             _RATE_CACHE["last_fetched"] = now
     except Exception:
         pass
@@ -1000,6 +1014,168 @@ def ai_payment_webhook():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 # ==========================================
+# 3.5 واجهة الموزعين والتجار (Reseller API)
+# ==========================================
+def get_or_create_reseller(user_id):
+    """إنشاء أو جلب بيانات الموزع (مفتاح API ونسبة الخصم الخاصة به)."""
+    uid_str = str(user_id)
+    with DB_LOCK:
+        if uid_str not in RESELLERS:
+            RESELLERS[uid_str] = {
+                "user_id": uid_str,
+                "api_key": f"ss_live_{uuid.uuid4().hex}",
+                "discount_percent": 0.0,
+                "active": True,
+                "orders_count": 0,
+                "created_at": time.time()
+            }
+            save_json_file(RESELLERS_FILE, RESELLERS)
+        return dict(RESELLERS[uid_str])
+
+def _authenticate_reseller_request():
+    key = (
+        request.headers.get('X-API-Key')
+        or request.headers.get('x-api-key')
+        or request.headers.get('Authorization', '').replace('Bearer ', '').strip()
+        or request.args.get('api_key')
+        or ''
+    ).strip()
+    if not key:
+        return None
+    with DB_LOCK:
+        for uid, r in RESELLERS.items():
+            if r.get('active', True) and hmac.compare_digest(str(r.get('api_key', '')), key):
+                return dict(r)
+    return None
+
+def calculate_reseller_price(service_dict, discount_percent=0.0):
+    base_price = calculate_service_price(service_dict)
+    disc = max(0.0, min(90.0, float(discount_percent or 0.0)))
+    return round(base_price * (1.0 - disc / 100.0), 2)
+
+@app.route('/api/reseller/v1/balance', methods=['GET'])
+def reseller_api_balance():
+    reseller = _authenticate_reseller_request()
+    if not reseller:
+        return jsonify({"error": {"message": "Invalid or inactive API key"}}), 401
+    uid = reseller['user_id']
+    u = get_user(uid)
+    bal_egp = round(float(u.get('balance', 0.0)), 2)
+    rate = get_usd_egp_rate()
+    return jsonify({
+        "balance_egp": bal_egp,
+        "balance_usd": round(bal_egp / rate, 2) if rate > 0 else 0.0,
+        "discount_percent": float(reseller.get('discount_percent', 0.0)),
+        "currency_rate": {"usd_egp": rate}
+    })
+
+@app.route('/api/reseller/v1/products', methods=['GET'])
+def reseller_api_products():
+    reseller = _authenticate_reseller_request()
+    if not reseller:
+        return jsonify({"error": {"message": "Invalid or inactive API key"}}), 401
+    disc = float(reseller.get('discount_percent', 0.0))
+    rate = get_usd_egp_rate()
+    services = get_available_services()
+    out = []
+    for s in services:
+        retail = calculate_service_price(s)
+        reseller_p = calculate_reseller_price(s, disc)
+        out.append({
+            "product_id": s.get('product_id') or s.get('id'),
+            "name": s.get('name') or s.get('title'),
+            "category": s.get('category') or '',
+            "description": s.get('description') or s.get('desc') or '',
+            "price_egp": reseller_p,
+            "price_usd": round(reseller_p / rate, 2) if rate > 0 else 0.0,
+            "retail_price_egp": retail,
+            "discount_percent": disc,
+            "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
+            "is_active": True,
+            "fulfillment": s.get('fulfillment', 'instant'),
+            "delivery_type": s.get('delivery_type', 'text'),
+            "requires_customer_input": bool(s.get('requires_customer_input')),
+            "customer_input_format": s.get('customer_input_format')
+        })
+    return jsonify({"products": out, "count": len(out), "discount_percent": disc})
+
+@app.route('/api/reseller/v1/orders', methods=['POST'])
+def reseller_api_orders():
+    reseller = _authenticate_reseller_request()
+    if not reseller:
+        return jsonify({"error": {"message": "Invalid or inactive API key"}}), 401
+    if PRICE_SETTINGS.get('maintenance'):
+        return jsonify({"error": {"message": "Store is temporarily in maintenance"}}), 503
+
+    data = request.get_json(silent=True) or {}
+    product_id = str(data.get('product_id') or '').strip()
+    customer_input = data.get('customer_input')
+    if not product_id:
+        return jsonify({"error": {"message": "product_id is required"}}), 400
+
+    services = get_available_services()
+    selected = next((s for s in services if str(s.get('product_id') or s.get('id')) == product_id), None)
+    if not selected:
+        return jsonify({"error": {"message": "Product not available or out of stock"}}), 404
+    if selected.get('requires_customer_input') and not customer_input:
+        return jsonify({"error": {"message": "customer_input is required for this product", "format": selected.get('customer_input_format')}}), 400
+
+    uid = reseller['user_id']
+    disc = float(reseller.get('discount_percent', 0.0))
+    unit_price = calculate_reseller_price(selected, disc)
+    if unit_price <= 0:
+        return jsonify({"error": {"message": "Invalid product price"}}), 400
+
+    if not try_deduct(uid, unit_price):
+        cur_bal = get_user(uid).get('balance', 0.0)
+        return jsonify({"error": {"message": f"Insufficient balance ({cur_bal} EGP < {unit_price} EGP)"}}), 402
+
+    req_id = str(data.get('request_id') or f"rsl-{uid}-{product_id}-{uuid.uuid4().hex[:10]}")
+    try:
+        prod_val = int(product_id) if product_id.isdigit() else product_id
+        payload = {"product_id": prod_val, "quantity": 1, "request_id": req_id}
+        if customer_input:
+            payload["customer_input"] = str(customer_input)
+        resp = requests.post(f"{BASE_URL}/orders", headers=get_api_headers(), json=payload, timeout=25)
+        api_data = resp.json() if resp.content else {}
+        if not isinstance(api_data, dict):
+            api_data = {}
+    except Exception as e:
+        update_balance(uid, unit_price)
+        return jsonify({"error": {"message": f"Provider connection error: {e}"}}), 502
+
+    if resp.status_code in [200, 201] and api_data.get('status') != 'failed':
+        _SERVICES_CACHE["last_fetched"] = 0.0
+        s_name = selected.get('name') or f"#{product_id}"
+        with DB_LOCK:
+            if uid in RESELLERS:
+                RESELLERS[uid]['orders_count'] = int(RESELLERS[uid].get('orders_count', 0)) + 1
+                save_json_file(RESELLERS_FILE, RESELLERS)
+            if uid not in USER_ORDERS:
+                USER_ORDERS[uid] = []
+            USER_ORDERS[uid].append({
+                "order_id": req_id,
+                "api_order_id": api_data.get('order_id') or req_id,
+                "service_id": product_id,
+                "service_name": f"[API] {s_name}",
+                "price": unit_price,
+                "delivery": api_data.get('delivery'),
+                "date": time.strftime("%Y-%m-%d %H:%M")
+            })
+            save_json_file(ORDERS_FILE, USER_ORDERS)
+        return jsonify({
+            "status": api_data.get('status', 'completed'),
+            "order_id": api_data.get('order_id') or req_id,
+            "product_id": product_id,
+            "price_egp": unit_price,
+            "discount_percent": disc,
+            "delivery": api_data.get('delivery')
+        }), 200
+    else:
+        update_balance(uid, unit_price)
+        return jsonify({"error": api_data.get('error') or {"message": "Order failed at provider"}}), 400
+
+# ==========================================
 # 4. صفحات التفعيل وأيقونات الذكاء الاصطناعي
 # ==========================================
 def generate_active_service_link(service_name):
@@ -1409,6 +1585,7 @@ def handle_more_menu(call):
     if lang == 'en':
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔍 Search Service", callback_data="srv_search"),
+            InlineKeyboardButton("🔌 Reseller API Docs & Key", callback_data="reseller_api_docs"),
             InlineKeyboardButton("📰 Digital Services News", callback_data="tech_news"),
             InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
             InlineKeyboardButton("🎁 Referral Link (+5 EGP)", callback_data="ref_menu"),
@@ -1419,6 +1596,7 @@ def handle_more_menu(call):
     else:
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔍 بحث عن خدمة بالاسم", callback_data="srv_search"),
+            InlineKeyboardButton("🔌 واجهة الموزعين والتجار API", callback_data="reseller_api_docs"),
             InlineKeyboardButton("📰 أخبار وأسعار الخدمات الرقمية", callback_data="tech_news"),
             InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
             InlineKeyboardButton("🎁 رابط الدعوة (هدية 5 جنيه)", callback_data="ref_menu"),
@@ -1451,6 +1629,56 @@ def handle_toggle_currency(call):
     try: bot.answer_callback_query(call.id, msg_txt, show_alert=True)
     except: pass
     handle_more_menu(call)
+
+@bot.message_handler(commands=['api', 'reseller'])
+def handle_reseller_api_cmd(message):
+    show_reseller_docs_panel(message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'reseller_api_docs')
+def handle_reseller_api_cb(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    show_reseller_docs_panel(call.message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'regen_api_key')
+def handle_regen_api_key(call):
+    uid_str = str(call.message.chat.id)
+    get_or_create_reseller(uid_str)
+    with DB_LOCK:
+        RESELLERS[uid_str]['api_key'] = f"ss_live_{uuid.uuid4().hex}"
+        save_json_file(RESELLERS_FILE, RESELLERS)
+    try: bot.answer_callback_query(call.id, "🔄 تم توليد مفتاح API جديد!", show_alert=True)
+    except: pass
+    show_reseller_docs_panel(call.message.chat.id)
+
+def show_reseller_docs_panel(chat_id):
+    """عرض مفتاح API الخاص بالموزع وكل تفاصيل الربط والأمثلة."""
+    r = get_or_create_reseller(chat_id)
+    api_key = r.get('api_key')
+    disc = r.get('discount_percent', 0.0)
+    base_api = f"{get_public_base_url()}/api/reseller/v1"
+    bal = get_user(chat_id).get('balance', 0.0)
+    txt = (
+        f"🔌 **واجهة الموزعين والتجار (Reseller API)**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💼 **رصيدك:** `{bal} EGP` | 🏷️ **خصمك الخاص:** `{disc}%`\n"
+        f"🔑 **مفتاحك الخاص (`API_KEY`):**\n`{api_key}`\n"
+        f"🌐 **رابط الـ Base URL:**\n`{base_api}`\n\n"
+        f"📘 **تفاصيل الربط والاستخدام:**\n"
+        f"• **Headers المطلوبة في كل طلب:**\n"
+        f"  `X-API-Key: {api_key}`\n"
+        f"  `Content-Type: application/json`\n\n"
+        f"1️⃣ **فحص رصيدك:** `GET {base_api}/balance`\n"
+        f"2️⃣ **جلب جميع الخدمات بأسعارك:** `GET {base_api}/products`\n"
+        f"3️⃣ **شراء وتنفيذ طلب تلقائياً:** `POST {base_api}/orders`\n"
+        f"   Body: `{{\"product_id\": 38, \"quantity\": 1, \"customer_input\": \"اختياري\"}}`\n\n"
+        f"💡 يمكنك ربط متجرك أو بوتك مباشرة بهذه الواجهة لسحب الخدمات تلقائياً بخصم الموزعين."
+    )
+    mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("🔄 تغيير مفتاح API", callback_data="regen_api_key"),
+        InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
+    )
+    bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="Markdown")
 
 @bot.message_handler(commands=['news'])
 def handle_news_cmd(message):
@@ -2096,20 +2324,21 @@ def open_admin_panel(chat_id):
     )
     markup.row(
         InlineKeyboardButton("🎁 إدارة العروض", callback_data="adm_manage_offers"),
-        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings")
+        InlineKeyboardButton("🤝 خصومات الموزعين", callback_data="adm_resellers")
     )
     markup.row(
-        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast"),
-        InlineKeyboardButton("📣 القناة والنشر", callback_data="adm_channel_settings")
+        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings"),
+        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast")
     )
     markup.row(
-        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook"),
-        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner")
+        InlineKeyboardButton("📣 القناة والنشر", callback_data="adm_channel_settings"),
+        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook")
     )
     markup.row(
         InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers"),
-        InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance")
+        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner")
     )
+    markup.row(InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance"))
 
     local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (محلي):**\n`{web_admin_url}`"
     bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**\n👥 إجمالي المستخدمين المسجلين: **`{u_count}`**{local_hint}", reply_markup=markup, parse_mode="Markdown")
@@ -2157,6 +2386,30 @@ def admin_callbacks(call):
             parse_mode="Markdown"
         )
         bot.register_next_step_handler(msg, execute_admin_broadcast)
+
+    elif action == 'adm_resellers':
+        with DB_LOCK:
+            r_list = list(RESELLERS.values())
+        db = load_db()
+        lines = []
+        for r in r_list[:20]:
+            uid = str(r.get('user_id'))
+            uname = safe_md(db.get(uid, {}).get('username') or 'بدون')
+            lines.append(f"▪️ `{uid}` (@{uname}) | خصم: **{r.get('discount_percent', 0.0)}%** | طلبات API: `{r.get('orders_count', 0)}`")
+        txt = (
+            f"🤝 **إدارة الموزعين وخصومات الـ API ({len(r_list)} موزع):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            + ("\n".join(lines) if lines else "لا يوجد موزعون مسجلون بعد (يمكنك تحديد خصم لأي مستخدم الآن).")
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🏷️ تحديد / تعديل خصم لموزع", callback_data="adm_set_reseller_disc"),
+            InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
+        )
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_set_reseller_disc':
+        msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر الموزع (`@username`) أو الـ `ID` لتحديد خصم خاص له (أو `إلغاء`):", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, ask_reseller_discount_target)
 
     elif action == 'adm_channel_settings':
         ch = PRICE_SETTINGS.get('telegram_channel', TELEGRAM_CHANNEL)
@@ -2453,6 +2706,49 @@ def save_admin_banner(message):
             bot.send_message(message.chat.id, "✅ تم استعادة صورة البانر الافتراضية.", parse_mode="Markdown")
         else:
             bot.send_message(message.chat.id, "⚠️ يرجى إرسال صورة أو رابط `https://...` صالح.")
+
+def ask_reseller_discount_target(message):
+    """استلام معرف أو يوزر الموزع ثم طلب نسبة الخصم الخاصة به."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    u_input = (message.text or '').strip().replace('@', '').lower()
+    if not u_input or u_input in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    db = load_db()
+    target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
+    if not target_uid:
+        if u_input.isdigit() and len(u_input) >= 5:
+            target_uid = u_input
+        else:
+            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم. تأكد من اليوزر أو الـ ID.")
+            return
+    get_or_create_reseller(target_uid)
+    msg = bot.send_message(
+        message.chat.id,
+        f"🏷️ أدخل **نسبة الخصم الخاصة (%)** للموزع `{target_uid}` (مثلاً: `10` أو `15` أو `0` لإلغاء الخصم):",
+        parse_mode="Markdown"
+    )
+    bot.register_next_step_handler(msg, save_reseller_discount, target_uid)
+
+def save_reseller_discount(message, target_uid):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    val = parse_amount((message.text or '').strip())
+    if val is None or val < 0 or val > 90:
+        bot.send_message(message.chat.id, "⚠️ يرجى إدخال نسبة خصم صحيحة بين 0 و 90.")
+        return
+    disc = round(float(val), 2)
+    with DB_LOCK:
+        if str(target_uid) not in RESELLERS:
+            get_or_create_reseller(target_uid)
+        RESELLERS[str(target_uid)]['discount_percent'] = disc
+        save_json_file(RESELLERS_FILE, RESELLERS)
+    bot.send_message(message.chat.id, f"✅ تم ضبط خصم الموزع `{target_uid}` على **`{disc}%`** بنجاح!", parse_mode="Markdown")
+    try:
+        bot.send_message(int(target_uid), f"🎉 **تم تفعيل خصم الموزعين الخاص بك: `{disc}%`** على جميع خدمات واجهة الـ API!", parse_mode="Markdown")
+    except Exception:
+        pass
 
 def execute_admin_broadcast(message):
     """إرسال رسالة جماعية من الأدمن لجميع مستخدمي البوت."""
