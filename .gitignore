@@ -21,6 +21,9 @@ pending_payments.json
 processed_tx.json
 user_orders.json
 user_withdrawals.json
+products_cache.json
+price_settings.json
+stickers.json
 *.bak
 
 # IDE / OS files
