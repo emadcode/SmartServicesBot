@@ -81,7 +81,7 @@ REQUIRED_REF_GROUP_URL = os.environ.get("REQUIRED_REF_GROUP_URL", "https://t.me/
 TELEGRAM_CHANNEL = os.environ.get("TELEGRAM_CHANNEL", "@gaminipro").strip() or "@gaminipro"
 MAIN_BOT_LINK = os.environ.get("MAIN_BOT_LINK", "https://api.mgstore.sbs/api/v1")
 
-PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01028835231")
+PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01148033306")
 BINANCE_ID = os.environ.get("BINANCE_ID", "477822899").strip() or "477822899"
 PAYPAL_ACCOUNT = os.environ.get("PAYPAL_ACCOUNT", "ea798794").strip() or "ea798794"
 
@@ -1832,13 +1832,82 @@ BRAND_DOMAINS = {
     'warp': 'warp.dev',
 }
 
+SERVICE_IMAGES = {
+    # AI & Large Language Models
+    'chatgpt': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80',
+    'gpt': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80',
+    'openai': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&auto=format&fit=crop&q=80',
+    'claude': 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+    'gemini': 'https://images.unsplash.com/photo-1573164713988-8665fc963095?w=800&auto=format&fit=crop&q=80',
+    'grok': 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+    'cursor': 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&auto=format&fit=crop&q=80',
+
+    # AI Voice & Video Generation
+    'eleven': 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80',
+    'elevenlabs': 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80',
+    'heygen': 'https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80',
+    'kling': 'https://images.unsplash.com/photo-1535378917042-10a22c95931a?w=800&auto=format&fit=crop&q=80',
+    'leonardo': 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800&auto=format&fit=crop&q=80',
+    'midjourney': 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800&auto=format&fit=crop&q=80',
+
+    # Video Editing & Graphic Design
+    'capcut': 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=800&auto=format&fit=crop&q=80',
+    'figma': 'https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80',
+    'canva': 'https://images.unsplash.com/photo-1626785774573-4b799315345d?w=800&auto=format&fit=crop&q=80',
+    'adobe': 'https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=800&auto=format&fit=crop&q=80',
+    'creative': 'https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=800&auto=format&fit=crop&q=80',
+    'autodesk': 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&auto=format&fit=crop&q=80',
+
+    # VPN & Security & Networks
+    'express': 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80',
+    'surfshark': 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80',
+    'vpn': 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&auto=format&fit=crop&q=80',
+
+    # Streaming & Entertainment
+    'netflix': 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80',
+    'youtube': 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop&q=80',
+    'prime': 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80',
+    'amazon': 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=800&auto=format&fit=crop&q=80',
+    'spotify': 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80',
+    'shahid': 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80',
+
+    # Productivity, Cloud & Workspace
+    'notion': 'https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=800&auto=format&fit=crop&q=80',
+    'ms365': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
+    'microsoft': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
+    'office': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
+    'windows': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
+    'outlook': 'https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=800&auto=format&fit=crop&q=80',
+    'render': 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80',
+    'railway': 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80',
+    'zoom': 'https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=800&auto=format&fit=crop&q=80',
+    'telegram': 'https://images.unsplash.com/photo-1614680376593-902f749f7ffc?w=800&auto=format&fit=crop&q=80',
+    'discord': 'https://images.unsplash.com/photo-1534423861386-85a16f5d13da?w=800&auto=format&fit=crop&q=80',
+
+    # Learning & Languages
+    'coursera': 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80',
+    'duolingo': 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=80',
+    'udemy': 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800&auto=format&fit=crop&q=80',
+
+    # Gaming & Esports
+    'pubg': 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&auto=format&fit=crop&q=80',
+    'free fire': 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&auto=format&fit=crop&q=80',
+    'playstation': 'https://images.unsplash.com/photo-1606813907291-d86efa9b94db?w=800&auto=format&fit=crop&q=80',
+    'steam': 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&auto=format&fit=crop&q=80',
+}
+
+DEFAULT_SERVICE_BANNER = "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80"
+
 def get_service_logo_url(name):
-    """جلب رابط أيقونة/صورة الخدمة من الإنترنت تلقائياً حسب العلامة التجارية."""
+    """جلب رابط صورة احترافية ومميزة للخدمة من الإنترنت بدقة عالية."""
     n = (name or '').lower()
+    for k, url in SERVICE_IMAGES.items():
+        if k in n:
+            return url
     for k, dom in BRAND_DOMAINS.items():
         if k in n:
-            return f"https://www.google.com/s2/favicons?domain={dom}&sz=256"
-    return None
+            return SERVICE_IMAGES.get(k, DEFAULT_SERVICE_BANNER)
+    return DEFAULT_SERVICE_BANNER
 
 _NEWS_CACHE = {"ar": ([], 0.0), "en": ([], 0.0)}
 
@@ -2485,7 +2554,7 @@ def show_payment_methods(user_id, message_id, amount):
     text = (
         f"🇪🇬 اختر طريقة الدفع\n"
         f"────────────────────────────────────\n"
-        f"💵 المبلغ: {int(amount)} جنيه\n"
+        f"💵 المبلغ: EGP {int(amount)}\n"
         f"كيف تريد الدفع؟"
     )
     markup = _payment_methods_markup()
@@ -2496,7 +2565,7 @@ def show_payment_methods_msg(user_id, amount):
     text = (
         f"🇪🇬 اختر طريقة الدفع\n"
         f"────────────────────────────────────\n"
-        f"💵 المبلغ: {int(amount)} جنيه\n"
+        f"💵 المبلغ: EGP {int(amount)}\n"
         f"كيف تريد الدفع؟"
     )
     markup = _payment_methods_markup()
@@ -2771,7 +2840,7 @@ def choose_payment_gateway(call):
     text = (
         f"✅ طلب الدفع جاهز\n"
         f"────────────────────────────────────\n"
-        f"💵 المبلغ: {int(amount)} جنيه\n"
+        f"💵 المبلغ: EGP {int(amount)}\n"
         f"📲 حوّل إلى: {target_account}\n"
         f"من فضلك قم بدفع {int(amount)} جنيه إلى الرقم {target_account} ثم أدخل الرقم الذي قمت بالتحويل منه\n"
         f"بعد التحويل، أرسل رقم الهاتف المرسل هنا."
@@ -2908,20 +2977,8 @@ def receive_payment_proof(message):
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-    # إشعار للإدارة للمتابعة فقط (بدون أي أزرار موافقة أو تدخل يدوي)
-    try:
-        admin_text = (
-            f"📱 **تسجيل رقم لانتظار شحن آلي:**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
-            f"💰 المبلغ المطلوب: **{int(amount)} جنيه**\n"
-            f"📱 رقم المحول منه: `{safe_md(norm_phone)}`\n"
-            f"💳 وسيلة الدفع: {session.get('method', 'فودافون كاش / إنستاباي')}\n\n"
-            f"⚡ النظام الآن يراقب وصول إشعار SMS أو إشعار فودافون كاش/إنستاباي لشحن الرصيد آلياً 100%."
-        )
-        bot.send_message(int(ADMIN_ID), admin_text, parse_mode="Markdown")
-    except Exception as e:
-        print(f"Error alerting admin of phone payment: {e}")
+    # تسجيل صامت لانتظار الشحن الآلي بدون إرسال أي رسالة تلجرام (مخفي تماماً)
+    logger.info(f"[AutoRecharge] Silent registration: User {user_id} (@{message.from_user.username}), Phone {norm_phone}, Amount {amount}")
 
     # فحص ومراقبة تلقائية في الخلفية لمدة 40 ثانية لتحديث رسالة الانتظار فور الموافقة
     def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
@@ -4789,8 +4846,12 @@ def list_categories(message):
 def view_services_callback(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    mid = None if getattr(call.message, 'photo', None) else call.message.message_id
-    show_services_categories(call.message.chat.id, mid)
+    if getattr(call.message, 'photo', None):
+        try: bot.delete_message(call.message.chat.id, call.message.message_id)
+        except: pass
+        show_services_categories(call.message.chat.id, None)
+    else:
+        show_services_categories(call.message.chat.id, call.message.message_id)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'srv_search')
 def start_service_search(call):
@@ -4994,13 +5055,40 @@ def show_details(call):
         InlineKeyboardButton("🔙 رجوع لقائمة الخدمات", callback_data="view_services")
     )
 
-    logo_url = get_service_logo_url(s_name)
-    if logo_url and len(text) <= 1020:
+    logo_url = (
+        selected.get('image_url')
+        or selected.get('banner_img')
+        or selected.get('logo_url')
+        or get_service_logo_url(s_name)
+    )
+
+    # ضمان ملائمة النص لحدود التسمية التوضيحية للصور في تلجرام (1024 حرفاً)
+    if len(text) > 1000:
+        max_desc_len = 1000 - (len(text) - len(s_desc_clean))
+        if max_desc_len > 30:
+            s_desc_clean = s_desc_clean[:max_desc_len - 3] + "..."
+            text = (
+                f"✨━━━━━━━━━━━━━━━━━━✨\n"
+                f"{icon} **{safe_md(s_name)}**\n"
+                f"✨━━━━━━━━━━━━━━━━━━✨\n\n"
+                f"{offer_badge}"
+                f"📋 **القسم:** {cat_label}\n"
+                f"📦 **حالة المخزون:** `{stock_text}`\n"
+                f"🚀 **طريقة التسليم:** {delivery_badge}\n"
+                f"💎 **سعر الاشتراك:** **`{price_disp}`**\n\n"
+                f"📝 **الوصف والتفاصيل:**\n{safe_md(s_desc_clean)}\n\n"
+                f"✨━━━━━━━━━━━━━━━━━━✨\n"
+                f"🔒 **الخصم يتم من رصيد محفظتك في البوت فقط.**"
+            )
+
+    if logo_url:
         try:
+            try: bot.delete_message(call.message.chat.id, call.message.message_id)
+            except Exception: pass
             bot.send_photo(call.message.chat.id, logo_url, caption=text, reply_markup=markup, parse_mode="Markdown")
             return
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Could not send service photo: %s", e)
 
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
