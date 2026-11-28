@@ -74,6 +74,7 @@ ADMIN_WEB_TOKEN = os.environ.get("ADMIN_WEB_TOKEN", "").strip() or hmac.new(WEBH
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "@emadabdelhailm")
 REQUIRED_REF_GROUP = os.environ.get("REQUIRED_REF_GROUP", "@gaminipro").strip() or "@gaminipro"
 REQUIRED_REF_GROUP_URL = os.environ.get("REQUIRED_REF_GROUP_URL", "https://t.me/gaminipro").strip() or "https://t.me/gaminipro"
+TELEGRAM_CHANNEL = os.environ.get("TELEGRAM_CHANNEL", "@gaminipro").strip() or "@gaminipro"
 MAIN_BOT_LINK = os.environ.get("MAIN_BOT_LINK", "https://api.mgstore.sbs/api/v1")
 
 PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01028835231")
@@ -135,6 +136,7 @@ STICKERS = load_json_file(STICKERS_FILE, {})
 if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
 if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
+if PRICE_SETTINGS.get('telegram_channel'): TELEGRAM_CHANNEL = str(PRICE_SETTINGS['telegram_channel'])
 
 _RATE_CACHE = {"usd_egp": 56.5, "last_fetched": 0.0}
 
@@ -2098,13 +2100,16 @@ def open_admin_panel(chat_id):
     )
     markup.row(
         InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast"),
-        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook")
+        InlineKeyboardButton("📣 القناة والنشر", callback_data="adm_channel_settings")
     )
     markup.row(
-        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner"),
-        InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers")
+        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook"),
+        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner")
     )
-    markup.row(InlineKeyboardButton(f"{maint_icon} وضع الصيانة (تبديل)", callback_data="adm_maintenance"))
+    markup.row(
+        InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers"),
+        InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance")
+    )
 
     local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (محلي):**\n`{web_admin_url}`"
     bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**\n👥 إجمالي المستخدمين المسجلين: **`{u_count}`**{local_hint}", reply_markup=markup, parse_mode="Markdown")
@@ -2153,6 +2158,74 @@ def admin_callbacks(call):
         )
         bot.register_next_step_handler(msg, execute_admin_broadcast)
 
+    elif action == 'adm_channel_settings':
+        ch = PRICE_SETTINGS.get('telegram_channel', TELEGRAM_CHANNEL)
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton(f"📢 تغيير القناة المربوطة ({ch})", callback_data="adm_setcfg_telegram_channel"),
+            InlineKeyboardButton("🚀 نشر الخدمات والعروض في القناة الآن", callback_data="adm_post_channel"),
+            InlineKeyboardButton("📣 تجهيز/نشر إعلان الجروب لقنوات أخرى", callback_data="adm_promo_post"),
+            InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
+        )
+        bot.send_message(
+            call.message.chat.id,
+            f"📣 **إدارة ربط القناة والنشر التلقائي:**\n\n📢 القناة الحالية: `{ch}`\n💡 تأكد من رفع البوت كـ **مشرف (Admin)** داخل القناة ليتمكن من النشر.",
+            reply_markup=mk,
+            parse_mode="Markdown"
+        )
+
+    elif action == 'adm_post_channel':
+        ch = PRICE_SETTINGS.get('telegram_channel', TELEGRAM_CHANNEL)
+        services = get_available_services()
+        try:
+            bot_uname = bot.get_me().username
+        except Exception:
+            bot_uname = "YourBot"
+        bot_url = f"https://t.me/{bot_uname}"
+        lines = []
+        for s in services[:12]:
+            s_name = s.get('name') or 'خدمة'
+            s_price = calculate_service_price(s)
+            icon = get_service_icon(s_name)
+            lines.append(f"{icon} **{safe_md(s_name)}** — `{s_price} EGP`")
+        post_txt = (
+            f"🔥 **أحدث الاشتراكات والخدمات المتوفرة في {STORE_NAME}** 🔥\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            + ("\n".join(lines) if lines else "✨ تصفح جميع الاشتراكات الرقمية الفورية داخل البوت!")
+            + f"\n━━━━━━━━━━━━━━━━━━━━━\n"
+            f"⚡ تسليم فوري • 🛡️ ضمان كامل • 💳 شحن آلي\n"
+            f"👇 **اطلب الآن مباشرة من البوت:**"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🛍️ افتح المتجر الآن", url=bot_url),
+            InlineKeyboardButton("📢 انضم للجروب", url=REQUIRED_REF_GROUP_URL)
+        )
+        try:
+            bot.send_message(ch, post_txt, reply_markup=mk, parse_mode="Markdown")
+            bot.send_message(call.message.chat.id, f"✅ تم نشر قائمة الخدمات بنجاح في القناة `{ch}`!", parse_mode="Markdown")
+        except Exception as e:
+            bot.send_message(call.message.chat.id, f"⚠️ تعذر النشر في `{ch}` (تأكد أن البوت مشرف في القناة):\n`{safe_md(e)}`", parse_mode="Markdown")
+
+    elif action == 'adm_promo_post':
+        try:
+            bot_uname = bot.get_me().username
+        except Exception:
+            bot_uname = "YourBot"
+        bot_url = f"https://t.me/{bot_uname}"
+        promo_txt = (
+            f"🚀 **انضم الآن إلى مجتمع ومتجر {STORE_NAME}!**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🤖 اشتراكات ذكاء اصطناعي، تصميم، برمجة، وVPN بأفضل الأسعار وتسليم فوري!\n"
+            f"🎁 هدية **5 جنيه** على كل دعوة صديق!\n\n"
+            f"📢 **الجروب الرسمي:** {REQUIRED_REF_GROUP_URL}\n"
+            f"🛍️ **البوت الرسمي:** {bot_url}"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📢 انضم للجروب الآن", url=REQUIRED_REF_GROUP_URL),
+            InlineKeyboardButton("🛍️ افتح البوت", url=bot_url)
+        )
+        bot.send_message(call.message.chat.id, "👇 **منشور جاهز لإعادة التوجيه (Forward) لأي قناة أو جروب آخر:**")
+        bot.send_message(call.message.chat.id, promo_txt, reply_markup=mk, parse_mode="Markdown")
+
     elif action == 'adm_payment_settings':
         p_num = PRICE_SETTINGS.get('payment_number', PAYMENT_NUMBER)
         b_id = PRICE_SETTINGS.get('binance_id', BINANCE_ID)
@@ -2173,7 +2246,8 @@ def admin_callbacks(call):
             'payment_number': 'رقم المحافظ / إنستاباي الجديد',
             'binance_id': 'معرف Binance Pay الجديد',
             'paypal_account': 'حساب PayPal الجديد',
-            'referral_bonus': 'مبلغ هدية الدعوة الجديد (EGP)'
+            'referral_bonus': 'مبلغ هدية الدعوة الجديد (EGP)',
+            'telegram_channel': 'معرف قناة التليجرام (مثال: @mychannel)'
         }
         msg = bot.send_message(call.message.chat.id, f"✏️ أدخل **{labels.get(cfg_key, cfg_key)}** (أو `إلغاء`):", parse_mode="Markdown")
         bot.register_next_step_handler(msg, save_admin_config_value, cfg_key)
@@ -2406,7 +2480,7 @@ def save_admin_config_value(message, cfg_key):
     if not val or val in ['إلغاء', 'الغاء', '/cancel']:
         bot.send_message(message.chat.id, "❌ تم الإلغاء.")
         return
-    global PAYMENT_NUMBER, BINANCE_ID, PAYPAL_ACCOUNT
+    global PAYMENT_NUMBER, BINANCE_ID, PAYPAL_ACCOUNT, TELEGRAM_CHANNEL
     with DB_LOCK:
         if cfg_key == 'referral_bonus':
             parsed = parse_amount(val)
@@ -2419,6 +2493,7 @@ def save_admin_config_value(message, cfg_key):
             if cfg_key == 'payment_number': PAYMENT_NUMBER = val
             elif cfg_key == 'binance_id': BINANCE_ID = val
             elif cfg_key == 'paypal_account': PAYPAL_ACCOUNT = val
+            elif cfg_key == 'telegram_channel': TELEGRAM_CHANNEL = val
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
     bot.send_message(message.chat.id, f"✅ تم التحديث بنجاح إلى: `{safe_md(val)}`", parse_mode="Markdown")
     open_admin_panel(message.chat.id)
@@ -3497,6 +3572,17 @@ def acquire_single_instance_lock(port=54321):
     except OSError:
         return False
 
+def self_keep_alive_loop():
+    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة على الاستضافات المجانية."""
+    while True:
+        time.sleep(540)
+        try:
+            pub = get_public_base_url()
+            if pub.startswith("https://"):
+                requests.get(f"{pub}/health", timeout=10)
+        except Exception:
+            pass
+
 def start_polling_once():
     global _poll_started
     if _poll_started: return
@@ -3514,6 +3600,7 @@ def start_polling_once():
         try: bot.remove_webhook()
         except Exception: pass
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    threading.Thread(target=self_keep_alive_loop, daemon=True).start()
     threading.Thread(target=polling_loop, daemon=True).start()
 
 # يبدأ تلقائياً عند التحميل بواسطة gunicorn/waitress. للإيقاف: START_BOT=0
