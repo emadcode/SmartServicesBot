@@ -138,19 +138,35 @@ STICKERS = load_json_file(STICKERS_FILE, {})
 RESELLERS = load_json_file(RESELLERS_FILE, {})
 CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
 
+import inspect as _inspect
+_INLINE_BTN_PARAMS = _inspect.signature(InlineKeyboardButton.__init__).parameters
+_REPLY_BTN_PARAMS = _inspect.signature(KeyboardButton.__init__).parameters
+
 def mk_inline_btn(text, brand_key=None, style="primary", **kwargs):
-    """إنشاء زر إنلاين بلون تيليجرام الرسمي (style) وأيقونة مخصصة (icon_custom_emoji_id) إن وُجدت."""
+    """إنشاء زر إنلاين متوافق مع أي نسخة من pyTelegramBotAPI مع دعم الألوان والأيقونات."""
+    extra = {}
+    if style and 'style' in _INLINE_BTN_PARAMS:
+        extra['style'] = style
     emoji_id = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
-    if emoji_id:
-        return InlineKeyboardButton(text, style=style, icon_custom_emoji_id=str(emoji_id), **kwargs)
-    return InlineKeyboardButton(text, style=style, **kwargs)
+    if emoji_id and 'icon_custom_emoji_id' in _INLINE_BTN_PARAMS:
+        extra['icon_custom_emoji_id'] = str(emoji_id)
+    try:
+        return InlineKeyboardButton(text, **extra, **kwargs)
+    except TypeError:
+        return InlineKeyboardButton(text, **kwargs)
 
 def mk_reply_btn(text, brand_key=None, style="primary"):
-    """إنشاء زر قائمة سفلية بلون تيليجرام الرسمي (style) وأيقونة مخصصة."""
+    """إنشاء زر قائمة سفلية متوافق مع أي نسخة من pyTelegramBotAPI."""
+    extra = {}
+    if style and 'style' in _REPLY_BTN_PARAMS:
+        extra['style'] = style
     emoji_id = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
-    if emoji_id:
-        return KeyboardButton(text, style=style, icon_custom_emoji_id=str(emoji_id))
-    return KeyboardButton(text, style=style)
+    if emoji_id and 'icon_custom_emoji_id' in _REPLY_BTN_PARAMS:
+        extra['icon_custom_emoji_id'] = str(emoji_id)
+    try:
+        return KeyboardButton(text, **extra)
+    except TypeError:
+        return KeyboardButton(text)
 if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
 if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
