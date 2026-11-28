@@ -2547,12 +2547,16 @@ def _payment_methods_markup():
         InlineKeyboardButton("🧡 InstaPay", callback_data="pay_instapay"),
         InlineKeyboardButton("📱 محفظة إلكترونية", callback_data="pay_egypt")
     )
+    markup.row(
+        InlineKeyboardButton("🟡 Binance Pay", callback_data="pay_binance"),
+        InlineKeyboardButton("🅿️ PayPal", callback_data="pay_paypal")
+    )
     markup.row(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
     return markup
 
 def show_payment_methods(user_id, message_id, amount):
     text = (
-        f"🇪🇬 اختر طريقة الدفع\n"
+        f"⚡ اختر طريقة الدفع\n"
         f"────────────────────────────────────\n"
         f"💵 المبلغ: EGP {int(amount)}\n"
         f"كيف تريد الدفع؟"
@@ -2563,7 +2567,7 @@ def show_payment_methods(user_id, message_id, amount):
 
 def show_payment_methods_msg(user_id, amount):
     text = (
-        f"🇪🇬 اختر طريقة الدفع\n"
+        f"⚡ اختر طريقة الدفع\n"
         f"────────────────────────────────────\n"
         f"💵 المبلغ: EGP {int(amount)}\n"
         f"كيف تريد الدفع؟"
@@ -2837,6 +2841,10 @@ def choose_payment_gateway(call):
         proof_hint = "📸 أرسل **صورة إيصال التحويل (سكرين شوت)** أو اكتب **رقم هاتفك** المحول منه:"
 
     user_payment_data[user_id] = {'amount': amount, 'method': method_name}
+    rate = get_usd_egp_rate()
+    usd_amt = round(amount / rate, 2) if rate > 0 else round(amount / 50.0, 2)
+    usd_amt = max(0.5, usd_amt)
+
     if call.data == 'pay_instapay':
         text = (
             f"طلب InstaPay جاهز\n"
@@ -2845,6 +2853,24 @@ def choose_payment_gateway(call):
             f"📲  حوّل إلى:  {target_account}\n"
             f"استخدم InstaPay للتحويل لنفس الرقم، ثم اكتب اسمك الكامل كما يظهر في التطبيق.\n"
             f"بعد التحويل، أرسل اسمك الكامل هنا."
+        )
+    elif call.data == 'pay_binance':
+        text = (
+            f"طلب Binance Pay جاهز 🟡\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💵  المبلغ المطلوب:  {usd_amt} USDT (ما يعادل {int(amount)} EGP)\n"
+            f"📲  معرف Binance Pay (ID):  `{BINANCE_ID}`\n"
+            f"قم بالتحويل عبر تطبيق Binance إلى الـ ID الموضح أعلاه.\n"
+            f"بعد التحويل، أرسل رقم العملية (TxID / Order ID) أو معرف حسابك هنا."
+        )
+    elif call.data == 'pay_paypal':
+        text = (
+            f"طلب PayPal جاهز 🅿️\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💵  المبلغ المطلوب:  {usd_amt} USD (ما يعادل {int(amount)} EGP)\n"
+            f"📲  حساب PayPal:  `{PAYPAL_ACCOUNT}`\n"
+            f"قم بالتحويل عبر PayPal إلى الحساب الموضح أعلاه.\n"
+            f"بعد التحويل، أرسل بريدك الإلكتروني في PayPal أو رقم العملية هنا."
         )
     else:
         text = (
