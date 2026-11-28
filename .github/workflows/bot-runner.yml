@@ -1,0 +1,48 @@
+name: Telegram Bot 24/7 Runner
+
+on:
+  schedule:
+    # Runs every 5 hours to stay perpetually active within GitHub's execution window
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'bot.py'
+      - '.github/workflows/bot-runner.yml'
+
+concurrency:
+  group: telegram-bot-runner
+  cancel-in-progress: true
+
+jobs:
+  run-bot:
+    name: Run SmartServicesBot 24/7
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Bot Daemon
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_ID: ${{ secrets.ADMIN_ID }}
+          API_KEY: ${{ secrets.API_KEY }}
+          BASE_URL: ${{ secrets.BASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          START_BOT: "1"
+        run: |
+          python bot.py

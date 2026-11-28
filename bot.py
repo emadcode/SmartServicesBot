@@ -1563,7 +1563,7 @@ def ai_payment_webhook():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @bot.message_handler(func=lambda msg: str(msg.chat.id) == str(ADMIN_ID) and (
-    any(kw in (msg.text or '') for kw in ['تم استلام', 'تم تحويل', 'فودافون كاش', 'انستاباي', 'InstaPay', 'VF-Cash', 'رقم العملية', 'المرجع']) or
+    any(kw in (msg.text or '').lower() for kw in ['تم استلام', 'تم تحويل', 'فودافون كاش', 'انستاباي', 'instapay', 'vf-cash', 'رقم العملية', 'المرجع', 'received', 'vodafone', 'cash']) or
     (msg.text or '').strip().startswith(('#اشعار', '#إشعار', '/notify', 'sms:'))
 ))
 def handle_admin_payment_notification_msg(message):
@@ -1574,11 +1574,11 @@ def handle_admin_payment_notification_msg(message):
             clean_txt = clean_txt[len(prefix):].strip()
     res = process_incoming_payment_notification(clean_txt, app_name="إشعار الهاتف التلقائي")
     if res.get("status") == "success":
-        bot.reply_to(message, f"✅ **تم شحن {res.get('amount')} EGP بنجاح للعميل `{res.get('credited_to')}`!**", parse_mode="Markdown")
+        bot.reply_to(message, f"✅ **تم شحن {res.get('amount')} جنيه بنجاح للعميل `{res.get('credited_to')}`!**", parse_mode="Markdown")
     elif res.get("status") == "already_processed":
         bot.reply_to(message, "⚠️ هذا التحويل تم تسجيله وشحنه مسبقاً (معاملة مكررة).")
     elif res.get("status") == "unclaimed":
-        bot.reply_to(message, f"📥 **تم تسجيل استلام {res.get('amount')} EGP بنجاح** وجاري انتظار مطابقتها مع العميل.")
+        bot.reply_to(message, f"📥 **تم تسجيل استلام {res.get('amount')} جنيه بنجاح** وجاري انتظار مطابقتها مع العميل.")
 
 # ==========================================
 # 3.5 واجهة الموزعين والتجار (Reseller API)
