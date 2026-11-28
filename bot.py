@@ -488,6 +488,39 @@ def public_store_api():
         "news": news_items
     })
 
+@app.route('/api/public/user/<uid>', methods=['GET'])
+def public_user_summary(uid):
+    """ملخص آمن لرصيد وطلبات العميل لعرضه في الموقع المربوط بالبوت."""
+    uid_str = str(uid).strip()
+    if not uid_str.isdigit():
+        return jsonify({"error": "invalid_id"}), 400
+    with DB_LOCK:
+        db = load_db()
+        if uid_str not in db:
+            return jsonify({"found": False}), 404
+        u = db[uid_str]
+        orders = USER_ORDERS.get(uid_str, [])
+    bal_egp = round(float(u.get('balance', 0.0)), 2)
+    rate = get_usd_egp_rate()
+    recent = [
+        {
+            "service_name": o.get("service_name") or o.get("service_id"),
+            "price": o.get("price"),
+            "date": o.get("date"),
+            "link": o.get("link")
+        }
+        for o in reversed(orders[-5:])
+    ]
+    return jsonify({
+        "found": True,
+        "user_id": uid_str,
+        "balance_egp": bal_egp,
+        "balance_usd": round(bal_egp / rate, 2) if rate > 0 else 0.0,
+        "referrals_count": int(u.get("referrals_count", 0)),
+        "orders_count": len(orders),
+        "recent_orders": recent
+    })
+
 @app.route('/admin/api/<path:subpath>', methods=['OPTIONS'])
 def admin_api_options(subpath):
     return ('', 204)
