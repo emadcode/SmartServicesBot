@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartServices — متجر الخدمات الرقمية المربوط بالبوت</title>
+<title>SmartServices — متجر الاشتراكات الرقمية الاحترافي</title>
 <link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="./sync.js"></script>
@@ -75,6 +75,10 @@
   @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(18px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideInRight {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
   }
   @keyframes pulseGlow {
     0%, 100% { transform: scale(1); opacity: 0.9; }
@@ -213,6 +217,26 @@
     color: var(--success);
     border: 1px solid var(--success);
   }
+  .btn-cart {
+    background: linear-gradient(135deg, #0284c7, #0ea5e9);
+    color: #fff;
+    position: relative;
+    border: none;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+  }
+  .btn-cart:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(2, 132, 199, 0.45);
+  }
+  .cart-badge {
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    margin-right: 2px;
+  }
   .btn-theme {
     background: var(--card-inner);
     color: var(--text-main);
@@ -310,6 +334,44 @@
   }
   .hero-img:hover { transform: scale(1.02); }
 
+  /* Metrics Bar */
+  .metrics-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .metric-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .metric-icon {
+    font-size: 28px;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--accent-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .metric-info h4 {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+  .metric-info p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
   /* Card Bar */
   .card-bar {
     background: var(--card);
@@ -328,7 +390,7 @@
   .search-input {
     flex: 1;
     min-width: 260px;
-    padding: 11px 16px;
+    padding: 12px 16px;
     border-radius: var(--radius-md);
     border: 1px solid var(--border);
     background: var(--card-inner);
@@ -393,27 +455,40 @@
     border-color: var(--border-hover);
     box-shadow: var(--shadow-md);
   }
-  .srv-banner-top {
-    width: 100%;
-    height: 120px;
-    object-fit: cover;
-    background: var(--card-inner);
-    border-bottom: 1px solid var(--border);
-    transition: transform 0.3s ease;
-  }
-  .srv-card:hover .srv-banner-top {
-    transform: scale(1.03);
-  }
+  
   .srv-banner-wrap {
     position: relative;
     overflow: hidden;
-    height: 120px;
+    height: 140px;
+    background: #0f172a;
+  }
+  .srv-banner-top {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.35s ease;
+  }
+  .srv-card:hover .srv-banner-top {
+    transform: scale(1.06);
   }
   .srv-feature-tag {
     position: absolute;
     top: 10px;
     right: 10px;
-    background: rgba(15, 23, 42, 0.78);
+    background: rgba(15, 23, 42, 0.82);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .srv-duration-tag {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    background: rgba(2, 132, 199, 0.85);
     backdrop-filter: blur(8px);
     color: #fff;
     font-size: 11px;
@@ -433,20 +508,20 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: -36px;
+    margin-top: -38px;
     margin-bottom: 10px;
     position: relative;
     z-index: 2;
   }
   .srv-logo {
-    width: 52px;
-    height: 52px;
+    width: 54px;
+    height: 54px;
     border-radius: 14px;
     background: #ffffff;
     border: 2px solid var(--border);
     padding: 7px;
     object-fit: contain;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.14);
     flex-shrink: 0;
   }
   .srv-title {
@@ -454,7 +529,7 @@
     font-weight: 800;
     color: var(--text-main);
     line-height: 1.35;
-    margin-top: 18px;
+    margin-top: 16px;
   }
   .srv-tags {
     display: flex;
@@ -476,7 +551,7 @@
     color: var(--text-muted);
     line-height: 1.6;
     margin: 8px 0;
-    min-height: 40px;
+    min-height: 38px;
   }
   .srv-features-list {
     list-style: none;
@@ -521,7 +596,7 @@
   }
   .srv-action-btns {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1.1fr 1fr;
     gap: 8px;
   }
 
@@ -578,6 +653,369 @@
     font-weight: 700;
   }
 
+  /* Why Choose Us Section */
+  .why-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 30px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+  }
+  .why-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px;
+    margin-top: 20px;
+  }
+  .why-card {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: right;
+    transition: transform 0.2s;
+  }
+  .why-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+  }
+  .why-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+  }
+  .why-card h4 {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 6px;
+  }
+  .why-card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  /* Reviews Section */
+  .reviews-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 30px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+  }
+  .reviews-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .rev-card {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .rev-stars {
+    color: #f59e0b;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .rev-text {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-main);
+    margin-bottom: 12px;
+  }
+  .rev-author {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .rev-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .rev-info h5 {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+  .rev-info span {
+    font-size: 11px;
+    color: var(--success);
+    font-weight: 600;
+  }
+
+  /* FAQ Accordion */
+  .faq-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 30px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+  }
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .faq-item {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .faq-question {
+    padding: 16px 20px;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background-color 0.2s;
+  }
+  .faq-question:hover {
+    background: var(--border);
+  }
+  .faq-answer {
+    padding: 0 20px 16px;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--text-muted);
+    display: none;
+  }
+  .faq-item.open .faq-answer {
+    display: block;
+  }
+  .faq-item.open .faq-arrow {
+    transform: rotate(180deg);
+  }
+  .faq-arrow {
+    transition: transform 0.2s;
+  }
+
+  /* Footer */
+  .footer {
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 40px 24px 24px;
+    margin-top: 40px;
+  }
+  .footer-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 30px;
+    margin-bottom: 30px;
+  }
+  @media (max-width: 768px) {
+    .footer-inner { grid-template-columns: 1fr; }
+  }
+  .footer-brand p {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    margin-top: 12px;
+    max-width: 440px;
+  }
+  .footer-col h4 {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 14px;
+  }
+  .footer-col ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .footer-col ul li a {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .footer-col ul li a:hover {
+    color: var(--accent);
+  }
+  .pay-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .pay-badge {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+  .footer-bottom {
+    max-width: 1240px;
+    margin: 0 auto;
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  /* Cart Drawer */
+  .cart-drawer-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 15, 29, 0.65);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
+    z-index: 1000;
+    justify-content: flex-end;
+  }
+  .cart-drawer-overlay.open { display: flex; }
+  .cart-drawer {
+    background: var(--card);
+    width: 100%;
+    max-width: 440px;
+    height: 100%;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: -10px 0 40px rgba(0,0,0,0.25);
+    animation: slideInRight 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .cart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+  }
+  .cart-items-wrap {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 4px;
+  }
+  .cart-item {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .cart-item-img {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    object-fit: contain;
+    background: #fff;
+    padding: 4px;
+    border: 1px solid var(--border);
+  }
+  .cart-item-details {
+    flex: 1;
+  }
+  .cart-item-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.3;
+  }
+  .cart-item-price {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--accent);
+    margin-top: 4px;
+  }
+  .cart-qty-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cart-qty-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .cart-footer {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 16px;
+  }
+  .coupon-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .coupon-input {
+    flex: 1;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card-inner);
+    color: var(--text-main);
+    font-size: 13px;
+    text-transform: uppercase;
+  }
+  .cart-total-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: var(--text-muted);
+  }
+  .cart-grand-total {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--text-main);
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+  }
+
   /* Modals */
   .modal-overlay {
     position: fixed;
@@ -596,7 +1034,7 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 24px;
-    max-width: 540px;
+    max-width: 560px;
     width: 100%;
     padding: 26px;
     box-shadow: 0 25px 60px rgba(0,0,0,0.3);
@@ -606,26 +1044,65 @@
     animation: fadeInUp 0.3s ease both;
   }
 
-  .admin-panel {
-    background: var(--card-inner);
-    border-radius: 14px;
-    padding: 16px;
-    margin-top: 14px;
-    border: 1px solid var(--border);
+  /* Floating Cart Button */
+  .float-cart-btn {
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    z-index: 40;
+    background: linear-gradient(135deg, var(--accent), var(--sky));
+    color: #fff;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 28px rgba(2, 132, 199, 0.45);
+    cursor: pointer;
+    border: none;
+    font-size: 24px;
+    transition: transform 0.2s;
   }
-  .admin-input {
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
+  .float-cart-btn:hover { transform: scale(1.08); }
+  .float-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 12px;
     font-size: 13.5px;
-    margin-bottom: 10px;
-    background: var(--card);
-    color: var(--text-main);
-    outline: none;
+    font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .admin-input:focus {
-    border-color: var(--accent);
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
   }
 </style>
 </head>
@@ -651,6 +1128,10 @@
     <span class="badge" id="fxBadge">💱 1 USD = 50.8 EGP</span>
     <button class="btn btn-outline" id="currToggleBtn" onclick="toggleCurrency()">💵 عرض بالدولار ($)</button>
     <button class="btn btn-theme" id="themeToggleBtn" onclick="toggleDarkMode()">🌙 الوضع الليلي</button>
+    <button class="btn btn-outline" onclick="openWalletModal()">💳 محفظتي</button>
+    <button class="btn btn-cart" onclick="openCartDrawer()">
+      🛒 السلة <span class="cart-badge" id="cartCountBadge">0</span>
+    </button>
     <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">🎧 الدعم الفني</a>
     <a class="btn" id="mainBotLink" href="https://t.me/TheSmartServices_bot" target="_blank">🤖 فتح البوت</a>
     <a class="btn btn-admin" href="./admin.html">👑 لوحة التحكم</a>
@@ -661,63 +1142,403 @@
   <!-- Hero Section -->
   <div class="hero">
     <div>
-      <span class="hero-tag">⚡ تسليم فوري وتفعيل آلي عبر البوت 24/7</span>
-      <h2>منصة الاشتراكات والخدمات الرقمية الذكية</h2>
-      <p>اشترك بضغطة زر واحدة في شات جي بي تي، كانفا، فيجما، كاب كات، وغيرها بأقل الأسعار الرسمية. المتجر متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.</p>
+      <span class="hero-tag">⚡ المنصة الرقمية الأولى للاشتراكات والخدمات الأصلية 100%</span>
+      <h2>منصة SmartServices الرقمية الذكية</h2>
+      <p>اشترك بضغطة زر واحدة في شات جي بي تي، كانفا، فيجما، كاب كات، كورسيراد، في بي إن وأدوات المطورين بأقل الأسعار الرسمية. متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.</p>
       <div class="hero-btns">
-        <a class="btn" href="https://t.me/TheSmartServices_bot" target="_blank">🛍️ تصفح وشراء من البوت</a>
+        <button class="btn" onclick="scrollToCatalog()">🛒 تصفح العروض الحصرية</button>
+        <button class="btn btn-cart" onclick="openCartDrawer()">🛍️ سلة المشتريات</button>
+        <button class="btn btn-outline" onclick="openWalletModal()">💳 فحص رصيد المحفظة</button>
         <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">💬 تواصل مع الدعم (عماد)</a>
-        <a class="btn btn-outline" href="https://t.me/gaminipro" target="_blank">📢 قناة التحديثات</a>
-        <span class="badge" id="servicesCountBadge">📦 28 خدمة متاحة</span>
       </div>
     </div>
     <div>
-      <img src="./banner.jpg" class="hero-img" alt="SmartServices Banner" onerror="this.style.display='none'">
+      <img src="./banner.jpg" class="hero-img" alt="SmartServices Banner" onerror="this.src='https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80'">
     </div>
   </div>
 
-  <!-- Wallet Query Bar -->
-  <div class="card-bar">
-    <div>
-      <b style="color:var(--accent);">💠 محفظتك على البوت:</b>
-      <span id="walletStatusTxt" style="color:var(--text-muted); font-size:13.5px; margin-right:6px;">أدخل الآيدي (Telegram ID) لمعرفة رصيدك ورابط دعوتك</span>
+  <!-- Trust Metrics Bar -->
+  <div class="metrics-bar">
+    <div class="metric-card">
+      <div class="metric-icon">⚡</div>
+      <div class="metric-info">
+        <h4>تسليم آلي فوري</h4>
+        <p>استلم بيانات حسابك فور إتمام الطلب</p>
+      </div>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <input id="userTelegramId" class="search-input" style="min-width:180px; max-width:240px;" placeholder="مثال: 1941469722">
-      <button class="btn btn-outline" onclick="checkWallet()">🔍 استعلام</button>
+    <div class="metric-card">
+      <div class="metric-icon">🛡️</div>
+      <div class="metric-info">
+        <h4>ضمان استبدال حقيقي</h4>
+        <p>ضمان كامل طوال فترة الاشتراك المحددة</p>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon">💳</div>
+      <div class="metric-info">
+        <h4>وسائل دفع محلية وعالمية</h4>
+        <p>فودافون كاش، إنستاباي، بايننس، باي بال</p>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon">🎧</div>
+      <div class="metric-info">
+        <h4>دعم فني واستشارات</h4>
+        <p>متابعة واستجابة سريعة عبر تيليجرام</p>
+      </div>
     </div>
   </div>
 
   <!-- Search & Action Bar -->
-  <div class="card-bar" style="background:transparent; border:none; box-shadow:none; padding:0;">
-    <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Capcut, VPN, Cursor...)" oninput="renderServices()">
+  <div id="catalogSection" class="card-bar" style="background:transparent; border:none; box-shadow:none; padding:0;">
+    <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Capcut, VPN, Cursor, Figma...)" oninput="renderServices()">
     <button class="btn btn-outline" onclick="fetchStoreData()">🔄 مزامنة الأسعار الحية</button>
   </div>
 
   <!-- Category Filter Pills -->
   <div class="cats-row" id="categoryContainer"></div>
 
-  <!-- Services Grid -->
+  <!-- Product Cards Grid -->
   <div class="grid" id="servicesGrid"></div>
+
+  <!-- Why Choose Us Section -->
+  <div class="why-section">
+    <h3 style="font-size:22px; font-weight:900; color:var(--text-main); margin-bottom:6px;">🌟 لماذا تختار SmartServices؟</h3>
+    <p style="font-size:14px; color:var(--text-muted);">نقدم أعلى معايير الجودة والأمان للاشتراكات الرقمية في الشرق الأوسط.</p>
+    <div class="why-grid">
+      <div class="why-card">
+        <div class="why-icon">⚡</div>
+        <h4>تسليم فوري عبر البوت</h4>
+        <p>جميع طلبات الشراء من الموقع مربوطة مباشرة بالسيرفر، ليتم تسليمك تفاصيل الحساب والتفعيل فوراً دون انتظار.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">🛡️</div>
+        <h4>حسابات رسمية 100%</h4>
+        <p>حسابات أصلية مفعلة بريدياً وباشتراكات قانونية غير معرضة للإغلاق العشوائي مع ضمان استبدال فوري.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">💰</div>
+        <h4>أفضل الأسعار التنافسية</h4>
+        <p>نوفر باقات الاشتراك بأسعار الجملة المباشرة لتوفير أكثر من 70% مقارنة بالشراء الفردي من المواقع الرسمية.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">🤝</div>
+        <h4>دعم فني متواصل 24/7</h4>
+        <p>فريقنا التقني جاهز دائماً لمساعدتك في التفعيل وحل أي استفسار على تيليجرام مباشرة.</p>
+      </div>
+    </div>
+  </div>
 
   <!-- News Section -->
   <div class="news-section">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="font-size:18px; color:var(--text-main);">📰 أحدث أخبار الخدمات والذكاء الاصطناعي</h3>
-      <span class="badge">تحديث مستمر</span>
-    </div>
+    <h3 style="font-size:20px; font-weight:900; color:var(--text-main); margin-bottom:4px;">📰 أحدث أخبار ومستجدات التقنية والذكاء الاصطناعي</h3>
+    <p style="font-size:13.5px; color:var(--text-muted);">متابعة حية لأسعار الاشتراكات العالمية وأحدث إطلاقات البرمجيات.</p>
     <div class="news-grid" id="newsGrid"></div>
+  </div>
+
+  <!-- Customer Reviews Section -->
+  <div class="reviews-section">
+    <h3 style="font-size:22px; font-weight:900; color:var(--text-main); margin-bottom:6px;">💬 آراء وتجارب عملائنا</h3>
+    <p style="font-size:14px; color:var(--text-muted);">أكثر من 1,500 عميل يثقون في خدماتنا الرقمية يومياً.</p>
+    <div class="reviews-grid">
+      <div class="rev-card">
+        <div class="rev-stars">★★★★★</div>
+        <div class="rev-text">"اشتراك ChatGPT Plus شغال بأعلى سرعة من أول دقيقة، وتسليم فوري عبر البوت بدون أي تعقيد. شكراً لعماد على الدعم الممتاز."</div>
+        <div class="rev-author">
+          <div class="rev-avatar">أ.م</div>
+          <div class="rev-info">
+            <h5>أحمد محمود</h5>
+            <span>✓ مشتري موثق</span>
+          </div>
+        </div>
+      </div>
+      <div class="rev-card">
+        <div class="rev-stars">★★★★★</div>
+        <div class="rev-text">"أفضل سعر لاشتراك CapCut Pro مع ضمان 6 شهور حقيقي. كل المميزات مفتوحة والريندر 4K سريع جداً."</div>
+        <div class="rev-author">
+          <div class="rev-avatar">ك.س</div>
+          <div class="rev-info">
+            <h5>كريم سمير</h5>
+            <span>✓ مشتري موثق</span>
+          </div>
+        </div>
+      </div>
+      <div class="rev-card">
+        <div class="rev-stars">★★★★★</div>
+        <div class="rev-text">"خدمة سريعة في تفعيل حسابات Figma Edu و Coursera. الدفع بفودافون كاش سهل ومباشر."</div>
+        <div class="rev-author">
+          <div class="rev-avatar">س.ع</div>
+          <div class="rev-info">
+            <h5>سارة عبد الله</h5>
+            <span>✓ مشتري موثق</span>
+          </div>
+        </div>
+      </div>
+      <div class="rev-card">
+        <div class="rev-stars">★★★★★</div>
+        <div class="rev-text">"شراء ExpressVPN و Surfshark بأفضل سعر، والسيرفرات كلها شغالة بدون تقطيع. منصة محترفة جداً."</div>
+        <div class="rev-author">
+          <div class="rev-avatar">م.ط</div>
+          <div class="rev-info">
+            <h5>محمود طارق</h5>
+            <span>✓ مشتري موثق</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FAQ Accordion Section -->
+  <div class="faq-section">
+    <h3 style="font-size:22px; font-weight:900; color:var(--text-main); margin-bottom:6px;">❓ الأسئلة الشائعة (FAQ)</h3>
+    <p style="font-size:14px; color:var(--text-muted);">كل ما تود معرفته حول كيفية الشراء والتسليم والضمان.</p>
+    <div class="faq-list">
+      <div class="faq-item">
+        <div class="faq-question" onclick="toggleFaq(this)">
+          <span>كيف استلم الحساب بعد إتمام عملية الشراء؟</span>
+          <span class="faq-arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+          بمجرد إتمام الدفع سواء عبر رصيد محفظتك أو بوابات الدفع، يتم إرسال بيانات الدخول (البريد الإلكتروني وكلمة المرور أو رابط الدعوة المباشر) إلى حسابك في تيليجرام فوراً.
+        </div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-question" onclick="toggleFaq(this)">
+          <span>ما هي شروط وسياسة الضمان في SmartServices؟</span>
+          <span class="faq-arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+          نقدم ضمان استبدال كامل طوال مدة الاشتراك المذكورة على بطاقة الخدمة. في حال واجهت أي توقف، يتم فحص الحساب واستبداله فوراً عبر التواصل مع الدعم الفني @emadabdelhailm.
+        </div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-question" onclick="toggleFaq(this)">
+          <span>كيف يمكنني شحن رصيد محفظتي في البوت؟</span>
+          <span class="faq-arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+          يمكنك شحن رصيد المحفظة عبر فتح البوت واختيار "شحن الرصيد"، أو إتمام الشراء مباشرة من الموقع عبر فودافون كاش، إنستاباي، بايننس باي، أو باي بال.
+        </div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-question" onclick="toggleFaq(this)">
+          <span>ما هي طرق الدفع المتاحة داخل مصر وخارجها؟</span>
+          <span class="faq-arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+          داخل مصر: فودافون كاش وإنستاباي (01028835231).<br>
+          خارج مصر ودولياً: بايننس باي Binance Pay (477822899) وباي بال PayPal (ea798794).
+        </div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-question" onclick="toggleFaq(this)">
+          <span>هل يمكنني إضافة أكثر من خدمة إلى سلة واحدة والدفع مرة واحدة؟</span>
+          <span class="faq-arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+          نعم! تتيح لك سلة المشتريات إضافة أي عدد من الخدمات وتعديل الكميات واستخدام كوبونات الخصم ثم الدفع بضغطة زر واحدة.
+        </div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-question" onclick="toggleFaq(this)">
+          <span>كيف أتواصل مع الدعم الفني إذا واجهت مشكلة؟</span>
+          <span class="faq-arrow">▼</span>
+        </div>
+        <div class="faq-answer">
+          يمكنك التواصل مباشرة مع المهندس عماد عبر تيليجرام: <a href="https://t.me/emadabdelhailm" target="_blank" style="color:var(--accent); font-weight:700;">@emadabdelhailm</a> على مدار الساعة.
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- Service Details Modal -->
-<div class="modal-overlay" id="srvModalOverlay" onclick="if(event.target===this) closeSrvModal()">
-  <div class="modal-card" id="srvModalContent"></div>
+<!-- Floating Cart Button -->
+<button class="float-cart-btn" onclick="openCartDrawer()" title="سلة المشتريات">
+  🛒
+  <span class="float-badge" id="floatCartBadge">0</span>
+</button>
+
+<!-- Shopping Cart Drawer -->
+<div class="cart-drawer-overlay" id="cartDrawerOverlay" onclick="closeCartDrawer(event)">
+  <div class="cart-drawer" onclick="event.stopPropagation()">
+    <div>
+      <div class="cart-header">
+        <h3 style="font-size:18px; font-weight:900; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+          🛒 سلة المشتريات (<span id="cartDrawerCount">0</span>)
+        </h3>
+        <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeCartDrawer()">✕</button>
+      </div>
+
+      <div class="cart-items-wrap" id="cartItemsContainer">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+
+    <div class="cart-footer">
+      <div class="coupon-box">
+        <input class="coupon-input" id="couponCodeInput" placeholder="كود الخصم (مثال: SMART10)">
+        <button class="btn btn-outline" onclick="applyCoupon()">تطبيق</button>
+      </div>
+      <div id="couponStatusTxt" style="font-size:12px; margin-bottom:8px;"></div>
+
+      <div class="cart-total-row">
+        <span>مجموع الخدمات:</span>
+        <span id="cartSubtotalTxt">0 EGP</span>
+      </div>
+      <div class="cart-total-row" id="cartDiscountRow" style="display:none; color:var(--success);">
+        <span>الخصم المطبق:</span>
+        <span id="cartDiscountTxt">-0 EGP</span>
+      </div>
+      <div class="cart-grand-total">
+        <span>الإجمالي النهائي:</span>
+        <span id="cartGrandTotalTxt" style="color:var(--accent);">0 EGP</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+        <button class="btn btn-cart" style="padding:12px; font-size:15px;" onclick="openCheckoutModal()">
+          💳 متابعة الدفع وإتمام الطلب
+        </button>
+        <button class="btn btn-outline" style="padding:8px;" onclick="clearCart()">
+          🗑️ تفريغ السلة
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Checkout Modal -->
+<div class="modal-overlay" id="checkoutModalOverlay">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0; font-size:19px; color:var(--text-main);">💳 إتمام الطلب والدفع</h3>
+      <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeCheckoutModal()">✕</button>
+    </div>
+
+    <div style="background:var(--card-inner); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:16px;">
+      <div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">ملخص الطلب:</div>
+      <div id="checkoutSummaryItems" style="font-size:13.5px; font-weight:700; color:var(--text-main); margin-bottom:6px;"></div>
+      <div style="font-size:16px; font-weight:900; color:var(--accent);" id="checkoutTotalTxt">الإجمالي: 0 EGP</div>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <label style="font-size:13.5px; font-weight:800; color:var(--text-main); display:block; margin-bottom:8px;">اختر طريقة الدفع المناسبة:</label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn btn-outline pay-opt-btn active" id="payOptWallet" onclick="selectPayMethod('wallet')">⚡ محفظة التيليجرام</button>
+        <button class="btn btn-outline pay-opt-btn" id="payOptVodafone" onclick="selectPayMethod('vodafone')">📱 فودافون كاش</button>
+        <button class="btn btn-outline pay-opt-btn" id="payOptInstapay" onclick="selectPayMethod('instapay')">🏦 إنستاباي</button>
+        <button class="btn btn-outline pay-opt-btn" id="payOptBinance" onclick="selectPayMethod('binance')">🟡 بايننس باي</button>
+      </div>
+    </div>
+
+    <!-- Wallet Method Form -->
+    <div id="methodWalletForm" style="display:block;">
+      <p style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:10px;">
+        يتم خصم المبلغ مباشرة وبشكل آمن من رصيد محفظتك المربوطة بحساب التيليجرام، وتصلك بيانات الخدمة فوراً على البوت.
+      </p>
+      <input id="checkoutTelegramId" class="search-input" style="width:100%; margin-bottom:10px;" placeholder="أدخل الآيدي الرقمي (Telegram ID)">
+    </div>
+
+    <!-- External Gateway Form -->
+    <div id="methodGatewayForm" style="display:none;">
+      <div id="gatewayInstructions" style="background:var(--card-inner); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; font-size:13px; line-height:1.6;">
+        <!-- Filled by JS -->
+      </div>
+      <input id="checkoutCustomerName" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="اسمك الكريم">
+      <input id="checkoutCustomerContact" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="معرف تيليجرام أو رقم هاتفك للتواصل">
+      <input id="checkoutTxNotes" class="search-input" style="width:100%; margin-bottom:10px;" placeholder="رقم العملية / المحفظة المحول منها">
+    </div>
+
+    <div id="checkoutStatusTxt" style="font-size:13px; margin-bottom:12px;"></div>
+
+    <button class="btn" style="width:100%; padding:12px; font-size:15px;" id="submitOrderBtn" onclick="submitCheckoutOrder()">
+      🚀 تأكيد الطلب والدفع الآن
+    </button>
+  </div>
+</div>
+
+<!-- Wallet Lookup Modal -->
+<div class="modal-overlay" id="walletModalOverlay">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0; font-size:19px; color:var(--text-main);">💳 محفظتي وحسابي في البوت</h3>
+      <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeWalletModal()">✕</button>
+    </div>
+    <p style="font-size:13.5px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">
+      أدخل معرف حسابك الرقمي في تيليجرام (Telegram ID) للاستعلام عن رصيدك الحالي، وسجل طلباتك، ورابط دعوتك.
+    </p>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <input id="modalUserTelegramId" class="search-input" placeholder="مثال: 1941469722">
+      <button class="btn" onclick="checkModalWallet()">استعلام</button>
+    </div>
+    <div id="modalWalletResult" style="background:var(--card-inner); border:1px solid var(--border); border-radius:14px; padding:16px; font-size:13.5px; min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted);">
+      أدخل الآيدي واضغط استعلام لعرض التفاصيل
+    </div>
+  </div>
+</div>
+
+<!-- Product Details Modal -->
+<div class="modal-overlay" id="srvModalOverlay">
+  <div class="modal-card" id="srvModalContent">
+    <!-- Populated by JS -->
+  </div>
+</div>
+
+<!-- Modern Footer -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img src="./brand_logo.svg" style="width:38px; height:38px;" alt="Logo">
+        <h3 style="font-size:19px; font-weight:900; color:var(--text-main);">SmartServices PRO</h3>
+      </div>
+      <p>
+        المنصة الرقمية المتكاملة للاشتراكات والخدمات الأصلية 100%. نظام تسليم آلي فوري مربوط ببوت التيليجرام الرسمي مع ضمان شامل ودعم فني مخصص.
+      </p>
+      <div class="pay-badges">
+        <span class="pay-badge">📱 فودافون كاش</span>
+        <span class="pay-badge">🏦 إنستاباي</span>
+        <span class="pay-badge">🟡 بايننس باي</span>
+        <span class="pay-badge">🅿️ باي بال</span>
+      </div>
+    </div>
+    <div class="footer-col">
+      <h4>روابط سريعة</h4>
+      <ul>
+        <li><a href="#" onclick="scrollToCatalog()">🛍️ تصفح كافة الخدمات</a></li>
+        <li><a href="#" onclick="openCartDrawer()">🛒 سلة المشتريات</a></li>
+        <li><a href="#" onclick="openWalletModal()">💳 فحص رصيد المحفظة</a></li>
+        <li><a href="https://t.me/TheSmartServices_bot" target="_blank">🤖 فتح بوت التيليجرام</a></li>
+        <li><a href="./admin.html">👑 لوحة تحكم الإدارة</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>الدعم والمساعدة</h4>
+      <ul>
+        <li><a href="https://t.me/emadabdelhailm" target="_blank">💬 المطور والدعم (عماد)</a></li>
+        <li><a href="https://t.me/TheSmartServices_bot" target="_blank">⚡ تفعيل الاشتراكات</a></li>
+        <li><a href="https://t.me/gaminipro" target="_blank">📢 قناة التحديثات الحصرية</a></li>
+        <li><a href="https://shorturl.at/Yu2ZX" target="_blank">🌐 بوابة التسجيل والمؤسسات</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div>© 2026 SmartServices PRO. جميع الحقوق محفوظة. تم التطوير بأعلى معايير الأمان والسرعة.</div>
+    <div style="display:flex; gap:12px;">
+      <a href="https://t.me/TheSmartServices_bot" target="_blank" style="color:var(--accent); text-decoration:none;">@TheSmartServices_bot</a>
+      <span>•</span>
+      <a href="https://t.me/emadabdelhailm" target="_blank" style="color:var(--success); text-decoration:none;">@emadabdelhailm</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Toast Container -->
+<div class="toast" id="toastBox">
+  <span id="toastIcon">✨</span>
+  <span id="toastMessage">تم تنفيذ العملية بنجاح</span>
 </div>
 
 <script>
-// Embedded Catalog with bespoke artwork and official logos
-const DEFAULT_CATALOG = [{"id": "8", "name": "👨‍⚖ Express Vpn Mobile 1 year", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 30, "description": "<blockquote><b>يعمل على الهاتف فقط وليس ال pc</b></blockquote>", "logo_url": "https://cdn.simpleicons.org/expressvpn/DA392B", "banner_img": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=600&auto=format&fit=crop&q=80", "feature_badge": "🛡️ حماية قصوى", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "9", "name": "👨‍⚖ Express Vpn Pc 1 year", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 39, "description": "<blockquote><b>يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح.</b></blockquote>", "logo_url": "https://cdn.simpleicons.org/expressvpn/DA392B", "banner_img": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80", "feature_badge": "💻 أجهزة الكمبيوتر", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "12", "name": "📱capcut pro 1 month", "category": "Capcut", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "🛒 <b>CapCut Pro Team — 30 يومًا</b>\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك.", "logo_url": "https://cdn.simpleicons.org/capcut/000000", "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎬 مونتاج 4K", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "21", "name": "Figma Edu 2Year (1MW)", "category": "Figma", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 18, "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.", "logo_url": "https://cdn.simpleicons.org/figma/F24E1E", "banner_img": "https://images.unsplash.com/photo-1581291518655-9523c932edcf?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎨 تصميم UI/UX", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "26", "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا", "category": "ChatGPT", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "<blockquote>حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم.</blockquote>", "logo_url": "https://upload.wikimedia.org/wikipedia/commons/0/04/ChatGPT_logo.svg", "banner_img": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=600&auto=format&fit=crop&q=80", "feature_badge": "⚡ GPT-4o الذكي", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "28", "name": "Capcut Pro 6M (FW)", "category": "Capcut", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 14, "description": "🛡️ ملحوظة الضمان (FW) — ضمان كامل طوال مدة الاشتراك (6 شهور)، حسب الشروط أدناه.\n📝 الوصف:\nستحصل على اشتراك CapCut Pro جاهز لمدة 6 أشهر.\nيشمل وصولًا كاملاً للبريد الإلكتروني.\nاشتراك Pro مفعّل لمدة 6 أشهر.\nيمكنك تغيير معلومات الحساب بعد التسليم.\n📝 ملاحظات:\n✅ CapCut Pro لمدة 6 أشهر\n✅ وصول كامل للبريد الإلكتروني\n✅ اشتراك Pro مفعّل\n✅ ضمان طوال مدة الاشتراك: 6 أشهر (180 يومًا)\n✅ يمكن تغيير بيانات الحساب\n✅ يجب تغيير البريد الإلكتروني وبيانات الأمان بعد التسليم\n✅ رصيد AI: 0\n⚠️ الحد الأقصى المسموح به تسجيل دخولين فقط\n⚠️ عند تجاوز حد تسجيل الدخول، يصبح الضمان لاغيًا\n⚠️ للتجار: لا تسجل الدخول لمجرد فحص الحساب\n⚠️ إذا سجلت الدخول للفحص، يجب تسجيل الخروج فورًا بعد ذلك\n⚠️ لا تشارك الحساب ولا تستخدمه على أكثر من تسجيلَي دخول\n❌ لا يوجد استرداد أو استبدال بسبب أرصدة AI\n❌ عند شراء الحساب ثم السؤال عن أرصدة AI، لن يُقدّم استرداد أو استبدال\n⚠️ نحن نبيع اشتراك Pro لمدة 6 أشهر، وليس أرصدة AI\n📧 الوصول للبريد:\n🌐 موقع البريد: Generatoreemails.com", "logo_url": "https://cdn.simpleicons.org/capcut/000000", "banner_img": "https://images.unsplash.com/photo-1536240478700-b869070f9279?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎞️ باقة 6 أشهر", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "33", "name": "Coursera Premium 12M", "category": "Coursera", "cat_label": "تعليم ولغات", "price_egp": 50.0, "price_usd": 1.0, "stock": 4, "description": "اشتراك Coursera Premium بخطة المؤسسات Org+ لمدة ١٢ شهرًا. الوصول إلى Coursera فقط، ولا يشمل الدخول إلى صندوق Gmail.\nستستلم عنوان البريد وكلمة مرور Coursera ومفتاح التحقق بخطوتين. استخدم المفتاح في تطبيق تحقق متوافق لتوليد رمز الدخول. رابط تسجيل الدخول المطلوب:\nhttps://shorturl.at/Yu2ZX\nبعد الشراء، اربط حساب Google الخاص بك، وغيّر كلمة مرور Coursera وأضف التحقق بخطوتين الخاص بك. لا تغيّر البريد الأساسي للحساب.\nالضمان ٢٤ ساعة فقط. الشراء يعني الموافقة على الشروط.\n🎁 العرض المذكور: ٣ أشهر مجانية من Gemini عند إكمال الشهادة المهنية للذكاء الاصطناعي من Google على Coursera.", "logo_url": "https://cdn.simpleicons.org/coursera/0056D2", "banner_img": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎓 شهادات معتمدة", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "34", "name": "Notion Business 3m", "category": "Notion", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "رابط تفعيل Notion Business لمدة ٣ أشهر على حسابك الشخصي في Notion. يتطلب التفعيل بطاقة دفع سارية، ويمكنك استخدام الخطة فور نجاح التفعيل.\nبدون ضمان.", "logo_url": "https://cdn.simpleicons.org/notion/000000", "banner_img": "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=600&auto=format&fit=crop&q=80", "feature_badge": "📝 تنظيم أعمال", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "42", "name": "ElevenLabs Creator — 1 Year", "category": "Eleven Labs", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 10, "description": "<blockquote><b>اشتراك ElevenLabs Creator لمدة سنة</b>\nاحصل على <b>131,000 كريدت شهريًا</b> مع التفعيل على حسابك الخاص.</blockquote>\n📋 <b>تفاصيل الاشتراك</b>\n<blockquote>✅ خطة ElevenLabs Creator\n📅 مدة الاشتراك: سنة واحدة\n⚡ 131,000 كريدت كل شهر\n👤 التفعيل على حسابك الخاص</blockquote>\n⚠️ <b>شروط الضمان</b>\n<blockquote>❌ لا يوجد ضمان بعد التفعيل.</blockquote>", "logo_url": "https://cdn.simpleicons.org/elevenlabs/000000", "banner_img": "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎙️ صوت واقعي سنوي", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "45", "name": "Ms365 Admin 1 Year (FW)", "category": "Mails", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 7, "description": "حساب مسؤول Microsoft 365 بصلاحيات كاملة لمدة سنة، مع بيانات الدخول وضمان كامل طوال السنة.\nتدخل أداة التجديد إلى الحساب مرة كل شهر. لاستمرار التجديد، تشترط الخدمة بقاء كلمة المرور وبريد الاسترداد وإعدادات الأمان كما كانت وقت الاستلام، دون إضافة وسائل حماية جديدة.", "logo_url": "https://cdn.simpleicons.org/microsoft365/EA3E23", "banner_img": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&auto=format&fit=crop&q=80", "feature_badge": "💼 أوفيس كلاود", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "47", "name": "لوحة Autodesk Admin لـ 3000 دعوة", "category": "Autodesk", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 1, "description": "✅ حتى 3,000 دعوة\n✅ صلاحية 3 سنوات\n✅ لوحة تحكم Autodesk Admin\n✅ مناسبة لإدارة عدة مستخدمين\n✅ الوصول إلى منتجات Autodesk التعليمية المؤهلة\n\nتعليمات التسليم:\n✅ ضمان شهر من طرفنا\n\n🔐 الخطوة 1 — تسجيل الدخول\nسجّل الدخول إلى حساب Autodesk باستخدام البيانات المرسلة:\nhttps://manage.autodesk.com/\n\nسجّل الدخول إلى Gmail بنفس البريد وكلمة المرور، وعند طلب التحقق بخطوتين اختر تسجيل الدخول عبر بريد الاسترداد.\n\n🛡️ الخطوة 2 — تأمين الحساب\nحدّث بيانات الدخول وأمّن حسابك:\nhttps://profile.autodesk.com/security\n\n🎨 الخطوة 3 — المنتجات\nيمكنك الوصول إلى منتجات Autodesk التعليمية مثل AutoCAD وRevit وMaya وFusion وغير ذلك:\nhttps://www.autodesk.com/education/edu-software/overview\n\n👥 الخطوة 4 — المستخدمون\nأدر المستخدمين والدعوات من لوحة الإدارة:\nhttps://manage.autodesk.com/uma/user-list/users\n\n📋 الخطوة 5 — الاشتراك\nراجع خطتك والتراخيص وحالة الاشتراك:\nhttps://manage.autodesk.com/billing/subscription-management\n\nالتسليم تلقائي بعد تأكيد الدفع.", "logo_url": "https://cdn.simpleicons.org/autodesk/0696D7", "banner_img": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&auto=format&fit=crop&q=80", "feature_badge": "📐 كاد وهندسة", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "49", "name": "Super Duolingo 12M Redeem Link", "category": "Duolingo", "cat_label": "تعليم ولغات", "price_egp": 50.0, "price_usd": 1.0, "stock": 46, "description": "رابط استرداد Duolingo Super لمدة ١٢ شهرًا. فعّله مباشرة على حسابك الشخصي دون بطاقة دفع. تتطلب شروط التفعيل عنوان IP هنديًا.\nمهلة الاحتفاظ بالرابط قبل استخدامه ٣ أيام فقط. ينتهي الضمان عند التفعيل.", "logo_url": "https://cdn.simpleicons.org/duolingo/58CC02", "banner_img": "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600&auto=format&fit=crop&q=80", "feature_badge": "🦉 تعلم لغات", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "50", "name": "1000+ رابط جروبات وقنوات بيع وشراء على تيليجرام", "category": "Telegram", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 12, "description": "📋 الوصف:\n✍️ ما الذي ستحصل عليه؟\n<blockquote>✅ أكثر من 1000 رابط لجروبات وقنوات تيليجرام.\n📂 الروابط مرتبة بتنسيق بسيط بصيغة Group List / Addlist.\n🔗 بعض روابط Addlist تحتوي على عدة جروبات داخل رابط واحد.\n🌐 مجموعة متنوعة من مجتمعات البيع والشراء والأسواق والتداول.\n🎁 اشترِ وحدة واحدة فقط للحصول على المجموعة كاملة.</blockquote>\n📦 التسليم:\n<blockquote>بعد الشراء، يجهّز الأدمن المجموعة كاملة ويرسلها إليك في الخاص من خلال البوت.</blockquote>", "logo_url": "https://cdn.simpleicons.org/telegram/26A5E4", "banner_img": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80", "feature_badge": "📢 داتا تجارية", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "55", "name": "Amazon Prime Video — 6 أشهر", "category": "Prime Video", "cat_label": "ترفيه واشتراكات", "price_egp": 50.0, "price_usd": 1.0, "stock": 25, "description": "حساب Amazon Prime Video خاص لمدة ٦ أشهر مع وصول كامل إلى البريد الإلكتروني. ابدأ المشاهدة على جهازك المفضل بعد الاستلام.\nالضمان ٥ أيام ويخضع للشروط الآتية:\n• لا تغيّر كلمة المرور خلال أول ٢٤ ساعة.\n• لا تستأجر محتوى أو تشتريه، ولا تحاول إجراء عمليات شراء.\n• تجنّب تكرار تسجيل الدخول والخروج بكثرة أو أي نشاط مريب على الحساب.", "logo_url": "https://cdn.simpleicons.org/primevideo/00A8E1", "banner_img": "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=600&auto=format&fit=crop&q=80", "feature_badge": "🍿 أفلام وسينما", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "60", "name": "ElevenLabs Creator — شهر (رابط)", "category": "Eleven Labs", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 16, "description": "رابط تفعيل رسمي لخطة ElevenLabs Creator لمدة شهر على حسابك الشخصي. يتيح تفعيلًا سريعًا وجميع مزايا خطة Creator المذكورة بقيمة ٢٢ USDT.\nمهلة الاحتفاظ بالرابط يوم واحد. لا يوجد ضمان بعد التفعيل.", "logo_url": "https://cdn.simpleicons.org/elevenlabs/000000", "banner_img": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎧 ذكاء صوتي شهري", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "61", "name": "Render — كوبون رصيد استضافة 50$", "category": "Render", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 9, "description": "كود كوبون تسترده على Render.com لتحصل على رصيد استضافة بقيمة ٥٠ دولارًا.\nلا يوجد ضمان بعد استرداد الكوبون.", "logo_url": "https://cdn.simpleicons.org/render/46E3B7", "banner_img": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80", "feature_badge": "☁️ سيرفرات سحابية", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "63", "name": "ElevenLabs Creator — حساب 3 أشهر", "category": "Eleven Labs", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 4, "description": "🎙️ حساب جاهز بخطة ElevenLabs Creator لمدة 3 أشهر (حساب جديد).\n📧 يتضمن وصولًا كاملًا إلى البريد الإلكتروني.\n⚡ يشمل 131,000 كريدت شهريًا.\n🔐 ستُرسل بيانات الدخول بعد الشراء؛ استخدم الحساب الجاهز مباشرةً ولا تحتاج إلى إنشاء حساب بنفسك.\n❌ بدون ضمان وفقًا للمورد.", "logo_url": "https://cdn.simpleicons.org/elevenlabs/000000", "banner_img": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎙️ باقة 3 أشهر", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "74", "name": "Surfshark VPN — حساب شهرين", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "حساب Surfshark VPN جاهز باشتراك مفعّل لمدة شهرين. يشمل الوصول إلى البريد المؤقت عبر Generator.email لإدارة الحساب، ودعوات غير محدودة طوال مدة الاشتراك.\nجاهز للاستخدام بعد التسليم، مع ضمان كامل طوال الاشتراك.", "logo_url": "https://cdn.simpleicons.org/surfshark/00D1B2", "banner_img": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=600&auto=format&fit=crop&q=80", "feature_badge": "🦈 تصفح مشفر", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "76", "name": "Gemini Plus 12M Link", "category": "Gemini", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 53, "description": "<blockquote>احصل على اشتراك Gemini Plus لمدة 12 شهر من خلال عرض تفعيل رسمي من Google! 🎉\n\n✨ <b>مميزات الباقة</b>\n✅ اشتراك لمدة 12 شهر\n🤖 وصول مميّز إلى Gemini AI\n☁️ مساحة تخزين 400 جيجابايت على Google\n👨‍👩‍👧‍👦 مشاركة عائلية حتى 5 حسابات\n🎁 250 رصيد Google Flow كل شهر\n\n💳 <b>المتطلبات</b>\nهتحتاج بطاقة ائتمان أو خصم سارية للتفعيل.\n\n⚙️ <b>خطوات التفعيل</b>\n1. اتصل ببروكسي هندي 🇮🇳\n2. غيّر بلد ملف الدفعات في Google Payments إلى الهند.\n3. أضف وسيلة دفع سارية وفعّل العرض.</blockquote>\n\n<b>تعليمات التسليم</b>\n<blockquote>⚠️ <b>مهم قبل ما تفتح الرابط</b>\n\n🔗 كل رابط بيُستخدم مرة واحدة بس.\n\n🆕 استخدم حساب Google جديد ما سبقش له الاشتراك في Google AI Premium.\n\n🚫 ما تجرّبش الرابط على حسابات عشوائية.\n\n⚠️ بمجرد ما تضغط «بدء الفترة التجريبية» أو «اشتراك»، الرابط بيرتبط بالحساب ده بشكل دائم، حتى لو التفعيل فشل.\n\n❌ لو ظهرت لك رسالة «هذا الحساب غير مؤهّل»، توقّف. هتحتاج رابط جديد وحساب تاني مؤهّل.\n\n⚠️ لو أي خطوة مش واضحة، اسألنا قبل الشراء.\n\n🔄 <b>سياسة الاستبدال</b>\n\n• الرابط اللي اتستخدم للتجربة أو مع حساب غلط ما ينفعش يتبدّل مجانًا.\n• الاشتراك نفسه من غير ضمان.</blockquote>", "logo_url": "https://cdn.simpleicons.org/googlegemini/8E75C2", "banner_img": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80", "feature_badge": "✨ جيمناي المتطور", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "78", "name": "Zoom Pro 1M 25DW", "category": "Zoom", "cat_label": "ترفيه واشتراكات", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "اشتراك Zoom Pro لمدة ٢٨ يومًا، وتذكر الشروط أن المدة قد تصل إلى ٢٩ يومًا. يسع الاجتماع ١٠٠ مشارك ويستمر حتى ٣٠ ساعة. الضمان ٢٥ يومًا.\nالتسليم فوري ويشمل البريد وكلمة المرور والوصول إلى البريد عبر الويب. لا تغيّر كلمة المرور أثناء الاشتراك، وأبلغ المتجر إذا غيّرتها.\nإذا ظهر خيار تخطّي إعداد التحقق بخطوتين فيمكن متابعته. في صفحة الرمز، الرقم 333333 ليس رمز الدخول؛ اضغط عليه لعرض الرمز الفعلي المكوّن من ٦ أرقام. إذا أُغلق الحساب مؤقتًا، انتظر ٣٠ دقيقة.", "logo_url": "https://cdn.simpleicons.org/zoom/2D8CFF", "banner_img": "https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=600&auto=format&fit=crop&q=80", "feature_badge": "📹 اجتماعات بدون حدود", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "79", "name": "Outlook Ready Mails", "category": "Mails", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 22, "description": "حساب بريد Outlook جديد وجاهز للاستخدام، وموصوف بأنه مستقر. ستستلم عنوان البريد وكلمة المرور ورابط صندوق الوارد.", "logo_url": "https://cdn.simpleicons.org/microsoftoutlook/0078D4", "banner_img": "https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=600&auto=format&fit=crop&q=80", "feature_badge": "📧 بريد موثق", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "80", "name": "Youtube Premium Admin 1M (FW)", "category": "YouTube", "cat_label": "ترفيه واشتراكات", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "حساب مسؤول YouTube Premium لمدة شهر، مع وصول كامل إلى حساب Gmail. يمكنك إضافة حتى ٥ أشخاص إلى مجموعة العائلة ومشاركة مزايا Premium معهم طوال الشهر.\nالتسليم يشمل عنوان Gmail وكلمة المرور وبيانات التحقق بخطوتين. ضمان كامل لمدة شهر.", "logo_url": "https://cdn.simpleicons.org/youtube/FF0000", "banner_img": "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=600&auto=format&fit=crop&q=80", "feature_badge": "🔴 بدون إعلانات", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "82", "name": "SurfShark Vpn 2M Coupon", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 102, "description": "كود كوبون رسمي من Surfshark لاشتراك VPN لمدة شهرين. استرده بنفسك على بريدك الشخصي. يعمل مع الحسابات الجديدة والحالية.\nتحتاج إلى وسيلة دفع لإتمام عملية بقيمة ٠٫٠ USDT عند التفعيل. بعد التفعيل تُفتح جميع مزايا Surfshark VPN. ضمان كامل.", "logo_url": "https://cdn.simpleicons.org/surfshark/00D1B2", "banner_img": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80", "feature_badge": "🔑 كود تفعيل فوري", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "91", "name": "Capcut Pro 1 Year (FW)", "category": "Capcut", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "حساب CapCut Pro فردي لمدة ١٢ شهرًا، مع جميع المؤثرات والقوالب المدفوعة وأدوات الذكاء الاصطناعي. يدعم التصدير بدقة 4K وبدون علامة مائية.\nتُسلّم بيانات الدخول فور الشراء، ويمكنك تغيير البريد بعدها. ضمان كامل.", "logo_url": "https://cdn.simpleicons.org/capcut/000000", "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=600&auto=format&fit=crop&q=80", "feature_badge": "⭐ باقة VIP السنوية", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "95", "name": "Heygen Creator 1M (20DW)", "category": "HeyGen", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 1, "description": "حساب HeyGen Creator جاهز لمدة شهر مع وصول كامل لخطة Creator. تُسلّم بيانات الدخول فور الشراء. استخدم الحساب المرسل مباشرةً على أجهزتك.\nالضمان ٢٠ يومًا.", "logo_url": "https://cdn.simpleicons.org/heygen/6246EA", "banner_img": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80", "feature_badge": "👤 أفاتار ذكي", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "97", "name": "Claude 100$ Api 30Day (FW)", "category": "Claude API", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 24, "description": "رمز استرداد Claude ‏(CDK) بقيمة ١٠٠ دولار، تحوّله إلى مفتاح API لاستخدامه في مشاريعك وتطبيقاتك والتكاملات المتوافقة. التسليم فوري، والوصول إلى الواجهة متاح بعد التسليم. لا تشارك المفتاح مع الآخرين.\nتذكر الباقة ضمانًا كاملًا ومدة ٣٠ يومًا، بينما تذكر الشروط أيضًا أنه لا يوجد ضمان بعد ١٠ أيام. لا يُسترد المبلغ بعد انتهاء الضمان.\nدليل التفعيل: https://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link", "logo_url": "https://cdn.simpleicons.org/anthropic/D97757", "banner_img": "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80", "feature_badge": "🧠 برمجيات Claude", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "98", "name": "Claude 500$ Api 30Day (FW)", "category": "Claude API", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "مفتاح Claude API بقيمة ٥٠٠ دولار. يمكنك استخدامه مع مشاريعك وتطبيقاتك فور التسليم. يشمل الوصول إلى واجهة API وضمانًا كاملًا.\nالملاحظة المرفقة: انتظر.", "logo_url": "https://cdn.simpleicons.org/anthropic/D97757", "banner_img": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80", "feature_badge": "🏢 كلاود للأعمال", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "99", "name": "Claude Api 10M Token 1D", "category": "Claude API", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 7, "description": "كود استرداد Claude API برصيد ١٠ ملايين توكن. صلاحيته يوم واحد يبدأ عند التفعيل فقط، مع ضمان كامل لذلك اليوم.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi", "logo_url": "https://cdn.simpleicons.org/anthropic/D97757", "banner_img": "https://images.unsplash.com/photo-1504639725590-34d0984388bd?w=600&auto=format&fit=crop&q=80", "feature_badge": "⚡ 10M توكن سريع", "old_price_egp": 68, "discount_pct": 25, "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}];
+const DEFAULT_CATALOG = [{"id": "8", "name": "👨‍⚖ Express Vpn Mobile 1 year", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 30, "description": "<blockquote><b>يعمل على الهاتف فقط وليس ال pc</b></blockquote>", "logo_url": "https://cdn.simpleicons.org/expressvpn/DA392B", "banner_img": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=600&auto=format&fit=crop&q=80", "feature_badge": "🛡️ حماية قصوى", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "9", "name": "👨‍⚖ Express Vpn Pc 1 year", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 39, "description": "<blockquote><b>يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح.</b></blockquote>", "logo_url": "https://cdn.simpleicons.org/expressvpn/DA392B", "banner_img": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80", "feature_badge": "💻 أجهزة الكمبيوتر", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "12", "name": "📱capcut pro 1 month", "category": "Capcut", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "🛒 <b>CapCut Pro Team — 30 يومًا</b>\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك.", "logo_url": "https://cdn.simpleicons.org/capcut/000000", "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎬 مونتاج 4K", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "21", "name": "Figma Edu 2Year (1MW)", "category": "Figma", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 18, "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.", "logo_url": "https://cdn.simpleicons.org/figma/F24E1E", "banner_img": "https://images.unsplash.com/photo-1581291518655-9523c932edcf?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎨 تصميم UI/UX", "old_price_egp": 68, "discount_pct": 25, "duration": "سنتين كاملتين (24 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "26", "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا", "category": "ChatGPT", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "<blockquote>حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم.</blockquote>", "logo_url": "https://upload.wikimedia.org/wikipedia/commons/0/04/ChatGPT_logo.svg", "banner_img": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=600&auto=format&fit=crop&q=80", "feature_badge": "⚡ GPT-4o الذكي", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "28", "name": "Capcut Pro 6M (FW)", "category": "Capcut", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 14, "description": "🛡️ ملحوظة الضمان (FW) — ضمان كامل طوال مدة الاشتراك (6 شهور)، حسب الشروط أدناه.\n📝 الوصف:\nستحصل على اشتراك CapCut Pro جاهز لمدة 6 أشهر.\nيشمل وصولًا كاملاً للبريد الإلكتروني.\nاشتراك Pro مفعّل لمدة 6 أشهر.\nيمكنك تغيير معلومات الحساب بعد التسليم.\n📝 ملاحظات:\n✅ CapCut Pro لمدة 6 أشهر\n✅ وصول كامل للبريد الإلكتروني\n✅ اشتراك Pro مفعّل\n✅ ضمان طوال مدة الاشتراك: 6 أشهر (180 يومًا)\n✅ يمكن تغيير بيانات الحساب\n✅ يجب تغيير البريد الإلكتروني وبيانات الأمان بعد التسليم\n✅ رصيد AI: 0\n⚠️ الحد الأقصى المسموح به تسجيل دخولين فقط\n⚠️ عند تجاوز حد تسجيل الدخول، يصبح الضمان لاغيًا\n⚠️ للتجار: لا تسجل الدخول لمجرد فحص الحساب\n⚠️ إذا سجلت الدخول للفحص، يجب تسجيل الخروج فورًا بعد ذلك\n⚠️ لا تشارك الحساب ولا تستخدمه على أكثر من تسجيلَي دخول\n❌ لا يوجد استرداد أو استبدال بسبب أرصدة AI\n❌ عند شراء الحساب ثم السؤال عن أرصدة AI، لن يُقدّم استرداد أو استبدال\n⚠️ نحن نبيع اشتراك Pro لمدة 6 أشهر، وليس أرصدة AI\n📧 الوصول للبريد:\n🌐 موقع البريد: Generatoreemails.com", "logo_url": "https://cdn.simpleicons.org/capcut/000000", "banner_img": "https://images.unsplash.com/photo-1536240478700-b869070f9279?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎞️ باقة 6 أشهر", "old_price_egp": 68, "discount_pct": 25, "duration": "6 أشهر", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "33", "name": "Coursera Premium 12M", "category": "Coursera", "cat_label": "تعليم ولغات", "price_egp": 50.0, "price_usd": 1.0, "stock": 4, "description": "اشتراك Coursera Premium بخطة المؤسسات Org+ لمدة ١٢ شهرًا. الوصول إلى Coursera فقط، ولا يشمل الدخول إلى صندوق Gmail.\nستستلم عنوان البريد وكلمة مرور Coursera ومفتاح التحقق بخطوتين. استخدم المفتاح في تطبيق تحقق متوافق لتوليد رمز الدخول. رابط تسجيل الدخول المطلوب:\nhttps://shorturl.at/Yu2ZX\nبعد الشراء، اربط حساب Google الخاص بك، وغيّر كلمة مرور Coursera وأضف التحقق بخطوتين الخاص بك. لا تغيّر البريد الأساسي للحساب.\nالضمان ٢٤ ساعة فقط. الشراء يعني الموافقة على الشروط.\n🎁 العرض المذكور: ٣ أشهر مجانية من Gemini عند إكمال الشهادة المهنية للذكاء الاصطناعي من Google على Coursera.", "logo_url": "https://cdn.simpleicons.org/coursera/0056D2", "banner_img": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎓 شهادات معتمدة", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "34", "name": "Notion Business 3m", "category": "Notion", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "رابط تفعيل Notion Business لمدة ٣ أشهر على حسابك الشخصي في Notion. يتطلب التفعيل بطاقة دفع سارية، ويمكنك استخدام الخطة فور نجاح التفعيل.\nبدون ضمان.", "logo_url": "https://cdn.simpleicons.org/notion/000000", "banner_img": "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=600&auto=format&fit=crop&q=80", "feature_badge": "📝 تنظيم أعمال", "old_price_egp": 68, "discount_pct": 25, "duration": "3 أشهر", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "42", "name": "ElevenLabs Creator — 1 Year", "category": "Eleven Labs", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 10, "description": "<blockquote><b>اشتراك ElevenLabs Creator لمدة سنة</b>\nاحصل على <b>131,000 كريدت شهريًا</b> مع التفعيل على حسابك الخاص.</blockquote>\n📋 <b>تفاصيل الاشتراك</b>\n<blockquote>✅ خطة ElevenLabs Creator\n📅 مدة الاشتراك: سنة واحدة\n⚡ 131,000 كريدت كل شهر\n👤 التفعيل على حسابك الخاص</blockquote>\n⚠️ <b>شروط الضمان</b>\n<blockquote>❌ لا يوجد ضمان بعد التفعيل.</blockquote>", "logo_url": "https://cdn.simpleicons.org/elevenlabs/000000", "banner_img": "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎙️ صوت واقعي سنوي", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "45", "name": "Ms365 Admin 1 Year (FW)", "category": "Mails", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 7, "description": "حساب مسؤول Microsoft 365 بصلاحيات كاملة لمدة سنة، مع بيانات الدخول وضمان كامل طوال السنة.\nتدخل أداة التجديد إلى الحساب مرة كل شهر. لاستمرار التجديد، تشترط الخدمة بقاء كلمة المرور وبريد الاسترداد وإعدادات الأمان كما كانت وقت الاستلام، دون إضافة وسائل حماية جديدة.", "logo_url": "https://cdn.simpleicons.org/microsoft365/EA3E23", "banner_img": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&auto=format&fit=crop&q=80", "feature_badge": "💼 أوفيس كلاود", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "47", "name": "لوحة Autodesk Admin لـ 3000 دعوة", "category": "Autodesk", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 1, "description": "✅ حتى 3,000 دعوة\n✅ صلاحية 3 سنوات\n✅ لوحة تحكم Autodesk Admin\n✅ مناسبة لإدارة عدة مستخدمين\n✅ الوصول إلى منتجات Autodesk التعليمية المؤهلة\n\nتعليمات التسليم:\n✅ ضمان شهر من طرفنا\n\n🔐 الخطوة 1 — تسجيل الدخول\nسجّل الدخول إلى حساب Autodesk باستخدام البيانات المرسلة:\nhttps://manage.autodesk.com/\n\nسجّل الدخول إلى Gmail بنفس البريد وكلمة المرور، وعند طلب التحقق بخطوتين اختر تسجيل الدخول عبر بريد الاسترداد.\n\n🛡️ الخطوة 2 — تأمين الحساب\nحدّث بيانات الدخول وأمّن حسابك:\nhttps://profile.autodesk.com/security\n\n🎨 الخطوة 3 — المنتجات\nيمكنك الوصول إلى منتجات Autodesk التعليمية مثل AutoCAD وRevit وMaya وFusion وغير ذلك:\nhttps://www.autodesk.com/education/edu-software/overview\n\n👥 الخطوة 4 — المستخدمون\nأدر المستخدمين والدعوات من لوحة الإدارة:\nhttps://manage.autodesk.com/uma/user-list/users\n\n📋 الخطوة 5 — الاشتراك\nراجع خطتك والتراخيص وحالة الاشتراك:\nhttps://manage.autodesk.com/billing/subscription-management\n\nالتسليم تلقائي بعد تأكيد الدفع.", "logo_url": "https://cdn.simpleicons.org/autodesk/0696D7", "banner_img": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&auto=format&fit=crop&q=80", "feature_badge": "📐 كاد وهندسة", "old_price_egp": 68, "discount_pct": 25, "duration": "اشتراك كامل", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "49", "name": "Super Duolingo 12M Redeem Link", "category": "Duolingo", "cat_label": "تعليم ولغات", "price_egp": 50.0, "price_usd": 1.0, "stock": 46, "description": "رابط استرداد Duolingo Super لمدة ١٢ شهرًا. فعّله مباشرة على حسابك الشخصي دون بطاقة دفع. تتطلب شروط التفعيل عنوان IP هنديًا.\nمهلة الاحتفاظ بالرابط قبل استخدامه ٣ أيام فقط. ينتهي الضمان عند التفعيل.", "logo_url": "https://cdn.simpleicons.org/duolingo/58CC02", "banner_img": "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600&auto=format&fit=crop&q=80", "feature_badge": "🦉 تعلم لغات", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "50", "name": "1000+ رابط جروبات وقنوات بيع وشراء على تيليجرام", "category": "Telegram", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 12, "description": "📋 الوصف:\n✍️ ما الذي ستحصل عليه؟\n<blockquote>✅ أكثر من 1000 رابط لجروبات وقنوات تيليجرام.\n📂 الروابط مرتبة بتنسيق بسيط بصيغة Group List / Addlist.\n🔗 بعض روابط Addlist تحتوي على عدة جروبات داخل رابط واحد.\n🌐 مجموعة متنوعة من مجتمعات البيع والشراء والأسواق والتداول.\n🎁 اشترِ وحدة واحدة فقط للحصول على المجموعة كاملة.</blockquote>\n📦 التسليم:\n<blockquote>بعد الشراء، يجهّز الأدمن المجموعة كاملة ويرسلها إليك في الخاص من خلال البوت.</blockquote>", "logo_url": "https://cdn.simpleicons.org/telegram/26A5E4", "banner_img": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80", "feature_badge": "📢 داتا تجارية", "old_price_egp": 68, "discount_pct": 25, "duration": "اشتراك كامل", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "55", "name": "Amazon Prime Video — 6 أشهر", "category": "Prime Video", "cat_label": "ترفيه واشتراكات", "price_egp": 50.0, "price_usd": 1.0, "stock": 25, "description": "حساب Amazon Prime Video خاص لمدة ٦ أشهر مع وصول كامل إلى البريد الإلكتروني. ابدأ المشاهدة على جهازك المفضل بعد الاستلام.\nالضمان ٥ أيام ويخضع للشروط الآتية:\n• لا تغيّر كلمة المرور خلال أول ٢٤ ساعة.\n• لا تستأجر محتوى أو تشتريه، ولا تحاول إجراء عمليات شراء.\n• تجنّب تكرار تسجيل الدخول والخروج بكثرة أو أي نشاط مريب على الحساب.", "logo_url": "https://cdn.simpleicons.org/primevideo/00A8E1", "banner_img": "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=600&auto=format&fit=crop&q=80", "feature_badge": "🍿 أفلام وسينما", "old_price_egp": 68, "discount_pct": 25, "duration": "6 أشهر", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "60", "name": "ElevenLabs Creator — شهر (رابط)", "category": "Eleven Labs", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 16, "description": "رابط تفعيل رسمي لخطة ElevenLabs Creator لمدة شهر على حسابك الشخصي. يتيح تفعيلًا سريعًا وجميع مزايا خطة Creator المذكورة بقيمة ٢٢ USDT.\nمهلة الاحتفاظ بالرابط يوم واحد. لا يوجد ضمان بعد التفعيل.", "logo_url": "https://cdn.simpleicons.org/elevenlabs/000000", "banner_img": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎧 ذكاء صوتي شهري", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "61", "name": "Render — كوبون رصيد استضافة 50$", "category": "Render", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 9, "description": "كود كوبون تسترده على Render.com لتحصل على رصيد استضافة بقيمة ٥٠ دولارًا.\nلا يوجد ضمان بعد استرداد الكوبون.", "logo_url": "https://cdn.simpleicons.org/render/46E3B7", "banner_img": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80", "feature_badge": "☁️ سيرفرات سحابية", "old_price_egp": 68, "discount_pct": 25, "duration": "اشتراك كامل", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "63", "name": "ElevenLabs Creator — حساب 3 أشهر", "category": "Eleven Labs", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 4, "description": "🎙️ حساب جاهز بخطة ElevenLabs Creator لمدة 3 أشهر (حساب جديد).\n📧 يتضمن وصولًا كاملًا إلى البريد الإلكتروني.\n⚡ يشمل 131,000 كريدت شهريًا.\n🔐 ستُرسل بيانات الدخول بعد الشراء؛ استخدم الحساب الجاهز مباشرةً ولا تحتاج إلى إنشاء حساب بنفسك.\n❌ بدون ضمان وفقًا للمورد.", "logo_url": "https://cdn.simpleicons.org/elevenlabs/000000", "banner_img": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80", "feature_badge": "🎙️ باقة 3 أشهر", "old_price_egp": 68, "discount_pct": 25, "duration": "3 أشهر", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "74", "name": "Surfshark VPN — حساب شهرين", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "حساب Surfshark VPN جاهز باشتراك مفعّل لمدة شهرين. يشمل الوصول إلى البريد المؤقت عبر Generator.email لإدارة الحساب، ودعوات غير محدودة طوال مدة الاشتراك.\nجاهز للاستخدام بعد التسليم، مع ضمان كامل طوال الاشتراك.", "logo_url": "https://cdn.simpleicons.org/surfshark/00D1B2", "banner_img": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=600&auto=format&fit=crop&q=80", "feature_badge": "🦈 تصفح مشفر", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "76", "name": "Gemini Plus 12M Link", "category": "Gemini", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 53, "description": "<blockquote>احصل على اشتراك Gemini Plus لمدة 12 شهر من خلال عرض تفعيل رسمي من Google! 🎉\n\n✨ <b>مميزات الباقة</b>\n✅ اشتراك لمدة 12 شهر\n🤖 وصول مميّز إلى Gemini AI\n☁️ مساحة تخزين 400 جيجابايت على Google\n👨‍👩‍👧‍👦 مشاركة عائلية حتى 5 حسابات\n🎁 250 رصيد Google Flow كل شهر\n\n💳 <b>المتطلبات</b>\nهتحتاج بطاقة ائتمان أو خصم سارية للتفعيل.\n\n⚙️ <b>خطوات التفعيل</b>\n1. اتصل ببروكسي هندي 🇮🇳\n2. غيّر بلد ملف الدفعات في Google Payments إلى الهند.\n3. أضف وسيلة دفع سارية وفعّل العرض.</blockquote>\n\n<b>تعليمات التسليم</b>\n<blockquote>⚠️ <b>مهم قبل ما تفتح الرابط</b>\n\n🔗 كل رابط بيُستخدم مرة واحدة بس.\n\n🆕 استخدم حساب Google جديد ما سبقش له الاشتراك في Google AI Premium.\n\n🚫 ما تجرّبش الرابط على حسابات عشوائية.\n\n⚠️ بمجرد ما تضغط «بدء الفترة التجريبية» أو «اشتراك»، الرابط بيرتبط بالحساب ده بشكل دائم، حتى لو التفعيل فشل.\n\n❌ لو ظهرت لك رسالة «هذا الحساب غير مؤهّل»، توقّف. هتحتاج رابط جديد وحساب تاني مؤهّل.\n\n⚠️ لو أي خطوة مش واضحة، اسألنا قبل الشراء.\n\n🔄 <b>سياسة الاستبدال</b>\n\n• الرابط اللي اتستخدم للتجربة أو مع حساب غلط ما ينفعش يتبدّل مجانًا.\n• الاشتراك نفسه من غير ضمان.</blockquote>", "logo_url": "https://cdn.simpleicons.org/googlegemini/8E75C2", "banner_img": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80", "feature_badge": "✨ جيمناي المتطور", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "78", "name": "Zoom Pro 1M 25DW", "category": "Zoom", "cat_label": "ترفيه واشتراكات", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "اشتراك Zoom Pro لمدة ٢٨ يومًا، وتذكر الشروط أن المدة قد تصل إلى ٢٩ يومًا. يسع الاجتماع ١٠٠ مشارك ويستمر حتى ٣٠ ساعة. الضمان ٢٥ يومًا.\nالتسليم فوري ويشمل البريد وكلمة المرور والوصول إلى البريد عبر الويب. لا تغيّر كلمة المرور أثناء الاشتراك، وأبلغ المتجر إذا غيّرتها.\nإذا ظهر خيار تخطّي إعداد التحقق بخطوتين فيمكن متابعته. في صفحة الرمز، الرقم 333333 ليس رمز الدخول؛ اضغط عليه لعرض الرمز الفعلي المكوّن من ٦ أرقام. إذا أُغلق الحساب مؤقتًا، انتظر ٣٠ دقيقة.", "logo_url": "https://cdn.simpleicons.org/zoom/2D8CFF", "banner_img": "https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=600&auto=format&fit=crop&q=80", "feature_badge": "📹 اجتماعات بدون حدود", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "79", "name": "Outlook Ready Mails", "category": "Mails", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 22, "description": "حساب بريد Outlook جديد وجاهز للاستخدام، وموصوف بأنه مستقر. ستستلم عنوان البريد وكلمة المرور ورابط صندوق الوارد.", "logo_url": "https://cdn.simpleicons.org/microsoftoutlook/0078D4", "banner_img": "https://images.unsplash.com/photo-1557200134-90327ee9fafa?w=600&auto=format&fit=crop&q=80", "feature_badge": "📧 بريد موثق", "old_price_egp": 68, "discount_pct": 25, "duration": "اشتراك كامل", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "80", "name": "Youtube Premium Admin 1M (FW)", "category": "YouTube", "cat_label": "ترفيه واشتراكات", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "حساب مسؤول YouTube Premium لمدة شهر، مع وصول كامل إلى حساب Gmail. يمكنك إضافة حتى ٥ أشخاص إلى مجموعة العائلة ومشاركة مزايا Premium معهم طوال الشهر.\nالتسليم يشمل عنوان Gmail وكلمة المرور وبيانات التحقق بخطوتين. ضمان كامل لمدة شهر.", "logo_url": "https://cdn.simpleicons.org/youtube/FF0000", "banner_img": "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=600&auto=format&fit=crop&q=80", "feature_badge": "🔴 بدون إعلانات", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "82", "name": "SurfShark Vpn 2M Coupon", "category": "VPN", "cat_label": "حماية وVPN", "price_egp": 50.0, "price_usd": 1.0, "stock": 102, "description": "كود كوبون رسمي من Surfshark لاشتراك VPN لمدة شهرين. استرده بنفسك على بريدك الشخصي. يعمل مع الحسابات الجديدة والحالية.\nتحتاج إلى وسيلة دفع لإتمام عملية بقيمة ٠٫٠ USDT عند التفعيل. بعد التفعيل تُفتح جميع مزايا Surfshark VPN. ضمان كامل.", "logo_url": "https://cdn.simpleicons.org/surfshark/00D1B2", "banner_img": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80", "feature_badge": "🔑 كود تفعيل فوري", "old_price_egp": 68, "discount_pct": 25, "duration": "شهرين", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔒 تشفير عالي وسرعة اتصال فائقة بدون قيود"]}, {"id": "91", "name": "Capcut Pro 1 Year (FW)", "category": "Capcut", "cat_label": "تصميم ومونتاج", "price_egp": 50.0, "price_usd": 1.0, "stock": 5, "description": "حساب CapCut Pro فردي لمدة ١٢ شهرًا، مع جميع المؤثرات والقوالب المدفوعة وأدوات الذكاء الاصطناعي. يدعم التصدير بدقة 4K وبدون علامة مائية.\nتُسلّم بيانات الدخول فور الشراء، ويمكنك تغيير البريد بعدها. ضمان كامل.", "logo_url": "https://cdn.simpleicons.org/capcut/000000", "banner_img": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=600&auto=format&fit=crop&q=80", "feature_badge": "⭐ باقة VIP السنوية", "old_price_egp": 68, "discount_pct": 25, "duration": "سنة كاملة (12 شهر)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🎨 تصدير بأعلى جودة وقوالب حصرية غير محدودة"]}, {"id": "95", "name": "Heygen Creator 1M (20DW)", "category": "HeyGen", "cat_label": "برامج وتطبيقات", "price_egp": 50.0, "price_usd": 1.0, "stock": 1, "description": "حساب HeyGen Creator جاهز لمدة شهر مع وصول كامل لخطة Creator. تُسلّم بيانات الدخول فور الشراء. استخدم الحساب المرسل مباشرةً على أجهزتك.\nالضمان ٢٠ يومًا.", "logo_url": "https://cdn.simpleicons.org/heygen/6246EA", "banner_img": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80", "feature_badge": "👤 أفاتار ذكي", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🔄 تجديد مرن ودعم فني متواصل 24/7"]}, {"id": "97", "name": "Claude 100$ Api 30Day (FW)", "category": "Claude API", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 24, "description": "رمز استرداد Claude ‏(CDK) بقيمة ١٠٠ دولار، تحوّله إلى مفتاح API لاستخدامه في مشاريعك وتطبيقاتك والتكاملات المتوافقة. التسليم فوري، والوصول إلى الواجهة متاح بعد التسليم. لا تشارك المفتاح مع الآخرين.\nتذكر الباقة ضمانًا كاملًا ومدة ٣٠ يومًا، بينما تذكر الشروط أيضًا أنه لا يوجد ضمان بعد ١٠ أيام. لا يُسترد المبلغ بعد انتهاء الضمان.\nدليل التفعيل: https://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link", "logo_url": "https://cdn.simpleicons.org/anthropic/D97757", "banner_img": "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80", "feature_badge": "🧠 برمجيات Claude", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "98", "name": "Claude 500$ Api 30Day (FW)", "category": "Claude API", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 2, "description": "مفتاح Claude API بقيمة ٥٠٠ دولار. يمكنك استخدامه مع مشاريعك وتطبيقاتك فور التسليم. يشمل الوصول إلى واجهة API وضمانًا كاملًا.\nالملاحظة المرفقة: انتظر.", "logo_url": "https://cdn.simpleicons.org/anthropic/D97757", "banner_img": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80", "feature_badge": "🏢 كلاود للأعمال", "old_price_egp": 68, "discount_pct": 25, "duration": "شهر كامل (30 يوم)", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}, {"id": "99", "name": "Claude Api 10M Token 1D", "category": "Claude API", "cat_label": "ذكاء اصطناعي", "price_egp": 50.0, "price_usd": 1.0, "stock": 7, "description": "كود استرداد Claude API برصيد ١٠ ملايين توكن. صلاحيته يوم واحد يبدأ عند التفعيل فقط، مع ضمان كامل لذلك اليوم.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi", "logo_url": "https://cdn.simpleicons.org/anthropic/D97757", "banner_img": "https://images.unsplash.com/photo-1504639725590-34d0984388bd?w=600&auto=format&fit=crop&q=80", "feature_badge": "⚡ 10M توكن سريع", "old_price_egp": 68, "discount_pct": 25, "duration": "اشتراك كامل", "features": ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد 100%", "🚀 وصول كامل لكافة النماذج والخواص الاحترافية"]}];
 const DEFAULT_NEWS = [{"title": "تحديثات نماذج الذكاء الاصطناعي 2026: سرعة فائقة وتكاليف منخفضة للاشتراكات", "url": "https://news.google.com/search?q=Artificial+Intelligence", "source": "أخبار الذكاء الاصطناعي", "image": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=150&auto=format&fit=crop&q=80"}, {"title": "طرق الدفع الرقمية في مصر: فودافون كاش وإنستاباي تتصدران المعاملات الفورية", "url": "https://news.google.com/search?q=Instapay+Vodafone+Cash", "source": "المدفوعات الرقمية", "image": "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=150&auto=format&fit=crop&q=80"}, {"title": "مقارنة اشتراكات برامج التصميم والمونتاج Canva و Figma و CapCut لسنة 2026", "url": "https://news.google.com/search?q=Figma+Canva+Design", "source": "عالم التصميم", "image": "https://images.unsplash.com/photo-1626785774573-4b799315345d?w=150&auto=format&fit=crop&q=80"}, {"title": "حماية الخصوصية الرقمية واشتراكات الـ VPN السريعة للأفراد والشركات", "url": "https://news.google.com/search?q=VPN+Security", "source": "أمن المعلومات", "image": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=150&auto=format&fit=crop&q=80"}];
 
 // Apply custom prices from localStorage cache
@@ -730,18 +1551,364 @@ DEFAULT_CATALOG.forEach(p => {
 });
 
 let STORE = {
-  store_name: 'SmartServices',
-  bot_username: 'TheSmartServices_bot',
-  group_url: 'https://t.me/gaminipro',
+  store_name: "SmartServices",
+  bot_username: "TheSmartServices_bot",
   usd_egp: 50.8,
   services: DEFAULT_CATALOG,
   news: DEFAULT_NEWS
 };
 
-let CURRENCY = 'EGP';
 let CURRENT_CAT = 'ALL';
+let CURRENCY = 'EGP';
+let APPLIED_COUPON = null;
+let SELECTED_PAY_METHOD = 'wallet';
 
-// Dark Mode Handling
+// Shopping Cart state
+let CART = JSON.parse(localStorage.getItem('ss_cart') || '[]');
+
+function showToast(msg, icon = '🛒') {
+  const t = document.getElementById('toastBox');
+  document.getElementById('toastIcon').textContent = icon;
+  document.getElementById('toastMessage').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function updateCartBadges() {
+  const count = CART.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  document.getElementById('cartCountBadge').textContent = count;
+  document.getElementById('floatCartBadge').textContent = count;
+  document.getElementById('cartDrawerCount').textContent = count;
+}
+
+function saveCart() {
+  localStorage.setItem('ss_cart', JSON.stringify(CART));
+  updateCartBadges();
+  SmartSync.broadcast('CART_UPDATED', { count: CART.length });
+}
+
+function addToCart(id, e) {
+  if (e) e.stopPropagation();
+  const s = STORE.services.find(x => String(x.id) === String(id));
+  if (!s) return;
+  const existing = CART.find(x => String(x.id) === String(id));
+  if (existing) {
+    existing.quantity = (existing.quantity || 1) + 1;
+  } else {
+    CART.push({
+      id: String(s.id),
+      name: s.name,
+      price: s.price_egp,
+      price_usd: s.price_usd,
+      banner_img: s.banner_img,
+      logo_url: s.logo_url,
+      quantity: 1
+    });
+  }
+  saveCart();
+  showToast(`تمت إضافة "${s.name}" إلى السلة بنجاح!`, '🛒');
+}
+
+function removeFromCart(id) {
+  CART = CART.filter(x => String(x.id) !== String(id));
+  saveCart();
+  renderCartDrawer();
+}
+
+function updateCartQty(id, delta) {
+  const it = CART.find(x => String(x.id) === String(id));
+  if (!it) return;
+  it.quantity = (it.quantity || 1) + delta;
+  if (it.quantity <= 0) {
+    removeFromCart(id);
+    return;
+  }
+  saveCart();
+  renderCartDrawer();
+}
+
+function clearCart() {
+  CART = [];
+  APPLIED_COUPON = null;
+  saveCart();
+  renderCartDrawer();
+}
+
+function openCartDrawer() {
+  renderCartDrawer();
+  document.getElementById('cartDrawerOverlay').classList.add('open');
+}
+
+function closeCartDrawer(e) {
+  if (e && e.target !== document.getElementById('cartDrawerOverlay')) return;
+  document.getElementById('cartDrawerOverlay').classList.remove('open');
+}
+
+function renderCartDrawer() {
+  const container = document.getElementById('cartItemsContainer');
+  if (!CART.length) {
+    container.innerHTML = `
+      <div style="text-align:center; padding:40px 20px; color:var(--text-muted);">
+        <div style="font-size:48px; margin-bottom:12px;">🛒</div>
+        <h4>سلة المشتريات فارغة</h4>
+        <p style="font-size:13px; margin-top:4px;">تصفح الخدمات واختر ما يناسبك بضغطة زر واحدة.</p>
+      </div>
+    `;
+    document.getElementById('cartSubtotalTxt').textContent = '0 EGP';
+    document.getElementById('cartGrandTotalTxt').textContent = '0 EGP';
+    document.getElementById('cartDiscountRow').style.display = 'none';
+    return;
+  }
+
+  container.innerHTML = CART.map(item => `
+    <div class="cart-item">
+      <img class="cart-item-img" src="${item.logo_url || './brand_logo.svg'}" onerror="this.src='./brand_logo.svg'" alt="">
+      <div class="cart-item-details">
+        <div class="cart-item-title">${item.name}</div>
+        <div class="cart-item-price">${item.price} EGP (x${item.quantity})</div>
+      </div>
+      <div class="cart-qty-ctrl">
+        <button class="cart-qty-btn" onclick="updateCartQty('${item.id}', -1)">-</button>
+        <span style="font-size:13px; font-weight:800; min-width:16px; text-align:center;">${item.quantity}</span>
+        <button class="cart-qty-btn" onclick="updateCartQty('${item.id}', 1)">+</button>
+        <button class="cart-qty-btn" style="color:#ef4444; margin-right:4px;" onclick="removeFromCart('${item.id}')">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+
+  const subtotal = CART.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+  let discount = 0;
+  if (APPLIED_COUPON) {
+    discount = APPLIED_COUPON.discount || 0;
+  }
+  const total = Math.max(0, subtotal - discount);
+
+  document.getElementById('cartSubtotalTxt').textContent = `${subtotal.toFixed(2)} EGP`;
+  if (discount > 0) {
+    document.getElementById('cartDiscountRow').style.display = 'flex';
+    document.getElementById('cartDiscountTxt').textContent = `-${discount.toFixed(2)} EGP (${APPLIED_COUPON.code})`;
+  } else {
+    document.getElementById('cartDiscountRow').style.display = 'none';
+  }
+  
+  const totalUsd = (total / STORE.usd_egp).toFixed(2);
+  document.getElementById('cartGrandTotalTxt').textContent = `${total.toFixed(2)} EGP ($${totalUsd})`;
+}
+
+async function applyCoupon() {
+  const code = (document.getElementById('couponCodeInput').value || '').trim().toUpperCase();
+  const statusEl = document.getElementById('couponStatusTxt');
+  if (!code) {
+    statusEl.innerHTML = '<span style="color:#ef4444;">يرجى كتابة كود الخصم</span>';
+    return;
+  }
+  const subtotal = CART.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+  statusEl.innerHTML = '<span style="color:var(--accent);">⏳ جاري التحقق...</span>';
+  try {
+    const res = await SmartSync.fetchApi('/api/public/coupon', {
+      method: 'POST',
+      body: JSON.stringify({ code, amount: subtotal })
+    });
+    const data = await res.json();
+    if (res.ok && data.valid) {
+      APPLIED_COUPON = data;
+      statusEl.innerHTML = `<span style="color:var(--success);">✓ ${data.message}</span>`;
+      renderCartDrawer();
+    } else {
+      APPLIED_COUPON = null;
+      statusEl.innerHTML = `<span style="color:#ef4444;">✕ ${data.message || 'كود غير صحيح'}</span>`;
+      renderCartDrawer();
+    }
+  } catch(e) {
+    // Local fallback
+    if (code === 'SMART10' || code === 'SMART') {
+      APPLIED_COUPON = { code, discount: subtotal * 0.10 };
+      statusEl.innerHTML = '<span style="color:var(--success);">✓ تم تطبيق خصم 10% بنجاح!</span>';
+    } else {
+      statusEl.innerHTML = '<span style="color:#ef4444;">✕ كود غير صحيح أو منتهي</span>';
+    }
+    renderCartDrawer();
+  }
+}
+
+function openCheckoutModal() {
+  if (!CART.length) {
+    alert('سلة المشتريات فارغة! يرجى إضافة خدمات أولاً.');
+    return;
+  }
+  document.getElementById('cartDrawerOverlay').classList.remove('open');
+  
+  const subtotal = CART.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+  const discount = APPLIED_COUPON ? (APPLIED_COUPON.discount || 0) : 0;
+  const total = Math.max(0, subtotal - discount);
+  const totalUsd = (total / STORE.usd_egp).toFixed(2);
+
+  document.getElementById('checkoutSummaryItems').textContent = CART.map(x => `${x.name} (x${x.quantity})`).join(' • ');
+  document.getElementById('checkoutTotalTxt').textContent = `الإجمالي المطلوب: ${total.toFixed(2)} EGP ($${totalUsd})`;
+  
+  // Pre-fill telegram ID if saved
+  const savedUid = localStorage.getItem('ss_uid') || '';
+  if (savedUid) {
+    document.getElementById('checkoutTelegramId').value = savedUid;
+  }
+
+  selectPayMethod('wallet');
+  document.getElementById('checkoutModalOverlay').classList.add('open');
+}
+
+function closeCheckoutModal() {
+  document.getElementById('checkoutModalOverlay').classList.remove('open');
+}
+
+function selectPayMethod(method) {
+  SELECTED_PAY_METHOD = method;
+  document.querySelectorAll('.pay-opt-btn').forEach(b => b.classList.remove('active'));
+  
+  const btn = document.getElementById(`payOpt${method.charAt(0).toUpperCase() + method.slice(1)}`);
+  if (btn) btn.classList.add('active');
+
+  const walletForm = document.getElementById('methodWalletForm');
+  const gwForm = document.getElementById('methodGatewayForm');
+  const gwInstr = document.getElementById('gatewayInstructions');
+
+  if (method === 'wallet') {
+    walletForm.style.display = 'block';
+    gwForm.style.display = 'none';
+  } else {
+    walletForm.style.display = 'none';
+    gwForm.style.display = 'block';
+
+    const subtotal = CART.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+    const discount = APPLIED_COUPON ? (APPLIED_COUPON.discount || 0) : 0;
+    const total = Math.max(0, subtotal - discount);
+
+    if (method === 'vodafone') {
+      gwInstr.innerHTML = `
+        📱 <b>الدفع عبر فودافون كاش:</b><br>
+        حول مبلغ <b>${total.toFixed(2)} EGP</b> إلى الرقم: <code style="background:var(--card); padding:2px 6px; border-radius:4px; font-weight:800; color:var(--accent);">01028835231</code>
+        <button class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-right:6px;" onclick="navigator.clipboard.writeText('01028835231'); alert('تم نسخ الرقم!')">نسخ الرقم</button><br>
+        ثم أدخل رقم هاتفك المحول منه ورقم العملية أدناه.
+      `;
+    } else if (method === 'instapay') {
+      gwInstr.innerHTML = `
+        🏦 <b>الدفع عبر إنستاباي (InstaPay):</b><br>
+        حول مبلغ <b>${total.toFixed(2)} EGP</b> إلى رقم الهاتف: <code style="background:var(--card); padding:2px 6px; border-radius:4px; font-weight:800; color:var(--accent);">01028835231</code>
+        <button class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-right:6px;" onclick="navigator.clipboard.writeText('01028835231'); alert('تم نسخ الرقم!')">نسخ الرقم</button><br>
+        ثم أدخل اسم الحساب المحول منه ورقم العملية أدناه.
+      `;
+    } else if (method === 'binance') {
+      const totalUsd = (total / STORE.usd_egp).toFixed(2);
+      gwInstr.innerHTML = `
+        🟡 <b>الدفع عبر بايننس باي (Binance Pay ID):</b><br>
+        حول مبلغ <b>$${totalUsd} USDT</b> إلى Binance Pay ID: <code style="background:var(--card); padding:2px 6px; border-radius:4px; font-weight:800; color:var(--accent);">477822899</code>
+        <button class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-right:6px;" onclick="navigator.clipboard.writeText('477822899'); alert('تم نسخ Binance Pay ID!')">نسخ الآيدي</button><br>
+        ثم أدخل اسم حسابك في بايننس أدناه.
+      `;
+    }
+  }
+}
+
+async function submitCheckoutOrder() {
+  const statusEl = document.getElementById('checkoutStatusTxt');
+  const btn = document.getElementById('submitOrderBtn');
+  btn.disabled = true;
+  statusEl.innerHTML = '<span style="color:var(--accent);">⏳ جاري معالجة وتأكيد الطلب...</span>';
+
+  const subtotal = CART.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+  const discount = APPLIED_COUPON ? (APPLIED_COUPON.discount || 0) : 0;
+  const total = Math.max(0, subtotal - discount);
+
+  const payload = {
+    payment_method: SELECTED_PAY_METHOD,
+    items: CART,
+    total_amount: total,
+    coupon_code: APPLIED_COUPON ? APPLIED_COUPON.code : '',
+    telegram_id: (document.getElementById('checkoutTelegramId').value || '').trim(),
+    customer_name: (document.getElementById('checkoutCustomerName')?.value || '').trim(),
+    customer_contact: (document.getElementById('checkoutCustomerContact')?.value || '').trim(),
+    notes: (document.getElementById('checkoutTxNotes')?.value || '').trim()
+  };
+
+  try {
+    const res = await SmartSync.fetchApi('/api/public/checkout', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      statusEl.innerHTML = `<span style="color:var(--success); font-weight:800;">✓ ${data.message}</span>`;
+      clearCart();
+      setTimeout(() => {
+        alert(`🎉 تم تأكيد طلبك بنجاح!
+رقم الطلب: ${data.order_id}
+${data.message}`);
+        closeCheckoutModal();
+      }, 1200);
+    } else {
+      statusEl.innerHTML = `<span style="color:#ef4444;">✕ ${data.message || 'فشل تنفيذ الطلب'}</span>`;
+      btn.disabled = false;
+    }
+  } catch(e) {
+    statusEl.innerHTML = `
+      <span style="color:var(--accent);">
+        ⚠️ تم تسجيل طلبك محلياً! يرجى إرسال تفاصيل التحويل مباشرة للدعم الفني على تيليجرام: 
+        <a href="https://t.me/emadabdelhailm" target="_blank" style="color:var(--accent); font-weight:800;">@emadabdelhailm</a>
+      </span>
+    `;
+    btn.disabled = false;
+  }
+}
+
+// Wallet modal handlers
+function openWalletModal() {
+  const saved = localStorage.getItem('ss_uid') || '';
+  if (saved) document.getElementById('modalUserTelegramId').value = saved;
+  document.getElementById('walletModalOverlay').classList.add('open');
+}
+function closeWalletModal() {
+  document.getElementById('walletModalOverlay').classList.remove('open');
+}
+async function checkModalWallet() {
+  const uid = (document.getElementById('modalUserTelegramId').value || '').trim();
+  const resEl = document.getElementById('modalWalletResult');
+  if (!uid) return;
+  localStorage.setItem('ss_uid', uid);
+  resEl.innerHTML = '⏳ جاري جلب التفاصيل من السيرفر...';
+  try {
+    const res = await SmartSync.fetchApi(`/api/public/user/${encodeURIComponent(uid)}`);
+    const data = await res.json();
+    if (!data.found) {
+      resEl.innerHTML = '⚠️ لم يتم العثور على هذا الآيدي في قاعدة بيانات البوت. يرجى فتح البوت والضغط على /start لتفعيل حسابك.';
+      return;
+    }
+    resEl.innerHTML = `
+      <div style="width:100%;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+          <span>رصيد المحفظة:</span>
+          <span style="font-weight:900; color:var(--accent); font-size:18px;">${data.balance_egp} EGP ($${data.balance_usd})</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13px;">
+          <span>عدد الطلبات المكتملة:</span>
+          <b>${data.orders_count} طلب</b>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:13px;">
+          <span>عدد الإحالات:</span>
+          <b>${data.referrals_count} صديق</b>
+        </div>
+      </div>
+    `;
+  } catch(e) {
+    resEl.innerHTML = '⚠️ تعذر الاتصال بالسيرفر حالياً. يمكنك الاستعلام مباشرة عبر أمر /start في البوت.';
+  }
+}
+
+// FAQ accordion
+function toggleFaq(el) {
+  const item = el.parentElement;
+  item.classList.toggle('open');
+}
+
+// Theme
 function toggleDarkMode() {
   const isDark = document.body.classList.toggle('dark-mode');
   localStorage.setItem('ss_dark_mode', isDark ? '1' : '0');
@@ -753,7 +1920,7 @@ if (localStorage.getItem('ss_dark_mode') === '1') {
   if (btn) btn.textContent = '☀️ الوضع النهاري';
 }
 
-// Three.js 3D Interactive Background
+// Three.js 3D Background
 (function initThreeJS() {
   try {
     const canvas = document.getElementById('bg3d');
@@ -810,6 +1977,11 @@ function toggleCurrency() {
   CURRENCY = CURRENCY === 'EGP' ? 'USD' : 'EGP';
   document.getElementById('currToggleBtn').textContent = CURRENCY === 'USD' ? '🇪🇬 عرض بالجنيه (EGP)' : '💵 عرض بالدولار ($)';
   renderServices();
+  renderCartDrawer();
+}
+
+function scrollToCatalog() {
+  document.getElementById('catalogSection').scrollIntoView({ behavior: 'smooth' });
 }
 
 function renderCategories() {
@@ -851,6 +2023,7 @@ function renderServices() {
     const logoSrc = s.logo_url || './brand_logo.svg';
     const bannerImg = s.banner_img || 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80';
     const featureBadge = s.feature_badge || '🔥 وفر 25%';
+    const duration = s.duration || 'اشتراك كامل';
     const featuresList = (s.features || ["⚡ تسليم آلي فوري", "🛡️ ضمان استبدال كامل", "💎 حساب رسمي أصلي"]).slice(0, 3);
     
     return `
@@ -858,6 +2031,7 @@ function renderServices() {
         <div class="srv-banner-wrap">
           <img class="srv-banner-top" src="${bannerImg}" alt="" loading="lazy">
           <span class="srv-feature-tag">${featureBadge}</span>
+          <span class="srv-duration-tag">⏱️ ${duration}</span>
         </div>
         <div class="srv-body">
           <div class="srv-head">
@@ -872,7 +2046,7 @@ function renderServices() {
           <div class="srv-title">${s.name}</div>
           <div class="srv-desc">${s.description || 'اشتراك رسمي فوري ومضمون مع دعم فني متواصل.'}</div>
           <ul class="srv-features-list">
-            ${featuresList.map(f => `<li>${f}</li>`).join('')}
+            ${featuresList.map(f => `<li>${f}</li>`).join('')}}
           </ul>
         </div>
         <div class="srv-footer">
@@ -884,8 +2058,8 @@ function renderServices() {
             <span class="badge" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;">🟢 متاح للتفعيل</span>
           </div>
           <div class="srv-action-btns">
-            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${s.id}')">👁️ تفاصيل العرض</button>
-            <a class="btn" href="${buyUrl}" target="_blank" onclick="event.stopPropagation()">⚡ شراء بالبوت</a>
+            <button class="btn btn-cart" onclick="addToCart('${s.id}', event)">🛒 أضف للسلة</button>
+            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${s.id}')">👁️ تفاصيل</button>
           </div>
         </div>
       </div>
@@ -914,20 +2088,24 @@ function openSrvModal(id) {
   const oldPriceText = CURRENCY === 'USD' ? `$${((s.old_price_egp || s.price_egp * 1.3) / STORE.usd_egp).toFixed(2)}` : `${s.old_price_egp || Math.round(s.price_egp * 1.3)} EGP`;
   const buyUrl = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=buy_${s.id}`;
   const features = s.features || ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد", "🎧 دعم فني واستشارات متواصلة 24/7"];
+  const bannerImg = s.banner_img || 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80';
   
   document.getElementById('srvModalContent').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
-      <div style="display:flex; gap:12px; align-items:center;">
-        <img class="srv-logo" src="${s.logo_url || './brand_logo.svg'}" onerror="this.src='./brand_logo.svg'" style="width:58px; height:58px;">
-        <div>
-          <h3 style="margin:0; font-size:19px; color:var(--text-main);">${s.name}</h3>
-          <div style="display:flex; gap:6px; margin-top:4px;">
-            <span class="badge">${s.cat_label || 'خدمة مميزة'}</span>
-            <span class="badge badge-offer">🔥 عرض خاص</span>
-          </div>
+    <div style="position:relative; border-radius:16px; overflow:hidden; height:180px; margin-bottom:16px; background:#0f172a;">
+      <img src="${bannerImg}" style="width:100%; height:100%; object-fit:cover;" alt="">
+      <button class="btn btn-outline" style="position:absolute; top:12px; left:12px; padding:4px 10px; background:rgba(15,23,42,0.8); color:#fff; border-color:rgba(255,255,255,0.2);" onclick="closeSrvModal()">✕</button>
+      <span style="position:absolute; bottom:12px; right:12px; background:rgba(2,132,199,0.9); color:#fff; font-size:12px; font-weight:800; padding:4px 10px; border-radius:8px;">⏱️ ${s.duration || 'اشتراك كامل'}</span>
+    </div>
+
+    <div style="display:flex; gap:12px; align-items:center; margin-bottom:14px;">
+      <img class="srv-logo" src="${s.logo_url || './brand_logo.svg'}" onerror="this.src='./brand_logo.svg'" style="width:58px; height:58px;">
+      <div>
+        <h3 style="margin:0; font-size:19px; color:var(--text-main);">${s.name}</h3>
+        <div style="display:flex; gap:6px; margin-top:4px;">
+          <span class="badge">${s.cat_label || 'خدمة مميزة'}</span>
+          <span class="badge badge-offer">🔥 خصم محدود</span>
         </div>
       </div>
-      <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeSrvModal()">✕</button>
     </div>
     
     <p style="color:var(--text-muted); font-size:14px; line-height:1.7; margin-bottom:14px;">${s.description || 'اشتراك رسمي مضمون ومفعل بتسليم فوري مع دعم كامل.'}</p>
@@ -948,36 +2126,17 @@ function openSrvModal(id) {
     </div>
 
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <a class="btn" style="padding:12px; font-size:15px;" href="${buyUrl}" target="_blank">⚡ شراء الخدمة وتفعيلها فوراً عبر البوت</a>
+      <button class="btn btn-cart" style="padding:12px; font-size:15px;" onclick="addToCart('${s.id}'); closeSrvModal(); openCartDrawer();">🛒 أضف للسلة ومتابعة الشراء</button>
+      <a class="btn" style="padding:10px; font-size:14px;" href="${buyUrl}" target="_blank">⚡ شراء فوري عبر البوت مباشرة</a>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">🎧 تواصل مع الدعم (عماد)</a>
-        <button class="btn btn-outline" onclick="navigator.clipboard.writeText('${buyUrl}'); alert('تم نسخ رابط الخدمة!')">📋 نسخ رابط الخدمة</button>
+        <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">🎧 استفسار من الدعم</a>
+        <button class="btn btn-outline" onclick="navigator.clipboard.writeText('${buyUrl}'); alert('تم نسخ رابط الخدمة!')">📋 نسخ الرابط</button>
       </div>
     </div>
   `;
   document.getElementById('srvModalOverlay').classList.add('open');
 }
 function closeSrvModal() { document.getElementById('srvModalOverlay').classList.remove('open'); }
-
-async function checkWallet() {
-  const uid = (document.getElementById('userTelegramId').value || '').trim();
-  if (!uid) return;
-  localStorage.setItem('ss_uid', uid);
-  const statusEl = document.getElementById('walletStatusTxt');
-  statusEl.textContent = '⏳ جاري جلب تفاصيل المحفظة...';
-  try {
-    const res = await SmartSync.fetchApi(`/api/public/user/${encodeURIComponent(uid)}`);
-    const data = await res.json();
-    if (!data.found) {
-      statusEl.innerHTML = '⚠️ لم يتم العثور على هذا الآيدي في قاعدة بيانات البوت بعد.';
-      return;
-    }
-    const refLink = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=ref_${uid}`;
-    statusEl.innerHTML = `💠 <b>الرصيد:</b> <span style="color:var(--accent); font-weight:700;">${data.balance_egp} EGP</span> ($${data.balance_usd}) • 📦 الطلبات: <b>${data.orders_count}</b> • 🎁 الدعوات: <b>${data.referrals_count}</b> • <a href="${refLink}" target="_blank" style="color:var(--accent); font-weight:600;">🔗 رابط دعوتك</a>`;
-  } catch(e) {
-    statusEl.innerHTML = '⚠️ تعذر الاتصال بالسيرفر حالياً (يمكنك فحص رصيدك مباشرة عبر أمر /start في البوت).';
-  }
-}
 
 async function fetchStoreData() {
   try {
@@ -988,11 +2147,12 @@ async function fetchStoreData() {
       live.services.forEach(ls => {
         const matched = DEFAULT_CATALOG.find(d => String(d.id) === String(ls.id));
         if (matched) {
-          ls.logo_url = matched.logo_url;
-          ls.banner_img = matched.banner_img;
-          ls.features = matched.features;
-          ls.old_price_egp = matched.old_price_egp;
-          ls.feature_badge = matched.feature_badge;
+          ls.logo_url = ls.logo_url || matched.logo_url;
+          ls.banner_img = ls.banner_img || matched.banner_img;
+          ls.features = ls.features || matched.features;
+          ls.old_price_egp = ls.old_price_egp || matched.old_price_egp;
+          ls.feature_badge = ls.feature_badge || matched.feature_badge;
+          ls.duration = ls.duration || matched.duration;
         }
       });
       STORE.services = live.services;
@@ -1000,71 +2160,44 @@ async function fetchStoreData() {
     if (live.news && live.news.length) STORE.news = live.news;
     if (live.bot_username) STORE.bot_username = live.bot_username;
     if (live.usd_egp) STORE.usd_egp = live.usd_egp;
-    if (live.store_name) STORE.store_name = live.store_name;
 
-    document.getElementById('storeName').textContent = STORE.store_name;
     document.getElementById('fxBadge').textContent = `💱 1 USD = ${STORE.usd_egp} EGP`;
-    document.getElementById('servicesCountBadge').textContent = `📦 ${STORE.services.length} خدمة متاحة`;
-    document.getElementById('mainBotLink').href = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}`;
-
-    renderCategories();
     renderServices();
     renderNews();
   } catch(e) {
-    console.log('Using offline catalog cache with bespoke artwork');
+    console.warn('Live API unavailable, using offline cache', e);
   }
-}
-
-// Listen to Live Real-Time Events from Dashboard (BroadcastChannel)
-if (window.SmartSync) {
-  SmartSync.onMessage((msg) => {
-    if (!msg || !msg.type) return;
-    if (msg.type === 'PRICE_UPDATE') {
-      const sid = String(msg.payload.id);
-      const newPrice = parseFloat(msg.payload.price);
-      const target = STORE.services.find(s => String(s.id) === sid);
-      if (target && !isNaN(newPrice)) {
-        target.price_egp = newPrice;
-        target.price_usd = parseFloat((newPrice / STORE.usd_egp).toFixed(2));
-        target.old_price_egp = Math.round(newPrice * 1.35);
-        renderServices();
-      }
-    } else if (msg.type === 'OFFER_TOGGLE') {
-      const sid = String(msg.payload.id);
-      const target = STORE.services.find(s => String(s.id) === sid);
-      if (target) {
-        target.is_offer = !target.is_offer;
-        renderServices();
-      }
-    }
-  });
-
-  // Live Ping & Health Check
-  SmartSync.pingServer((res) => {
-    const el = document.getElementById('pingStatusText');
-    if (!el) return;
-    if (res.online) {
-      el.textContent = `متصل بالسيرفر (${res.latency}ms)`;
-      el.style.color = 'var(--success)';
-    } else {
-      el.textContent = 'وضع التصفح السريع';
-      el.style.color = 'var(--accent)';
-    }
-  });
 }
 
 // Initialize
 renderCategories();
 renderServices();
 renderNews();
+updateCartBadges();
 fetchStoreData();
-setInterval(fetchStoreData, 60000);
 
-const savedUid = new URLSearchParams(location.search).get('uid') || localStorage.getItem('ss_uid') || '';
-if (savedUid) {
-  document.getElementById('userTelegramId').value = savedUid;
-  checkWallet();
-}
+// Live Latency Ping
+SmartSync.pingServer((res) => {
+  const dot = document.querySelector('.status-dot');
+  const txt = document.getElementById('pingStatusText');
+  if (res.online) {
+    if (dot) dot.style.background = '#10b981';
+    if (txt) txt.textContent = `متصل بالسيرفر (${res.latency}ms)`;
+  } else {
+    if (dot) dot.style.background = '#f59e0b';
+    if (txt) txt.textContent = 'الوضع المحلي المستقل';
+  }
+});
+
+// Listen for cross-tab sync events
+SmartSync.onMessage((msg) => {
+  if (msg.type === 'PRICES_UPDATED' || msg.type === 'OFFER_UPDATED') {
+    fetchStoreData();
+  } else if (msg.type === 'CART_UPDATED') {
+    CART = JSON.parse(localStorage.getItem('ss_cart') || '[]');
+    updateCartBadges();
+  }
+});
 </script>
 </body>
 </html>

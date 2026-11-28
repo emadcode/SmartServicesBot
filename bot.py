@@ -7,6 +7,7 @@ import uuid
 import threading
 import time
 import hmac
+import random
 from flask import Flask, render_template_string, request, jsonify
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 
@@ -93,6 +94,7 @@ ACTIVATION_FILE = os.path.join(DATA_DIR, 'activation_tokens.json')
 PENDING_PAYMENTS_FILE = os.path.join(DATA_DIR, 'pending_payments.json')
 PROCESSED_TX_FILE = os.path.join(DATA_DIR, 'processed_tx.json')
 ORDERS_FILE = os.path.join(DATA_DIR, 'user_orders.json')
+WEB_ORDERS_FILE = os.path.join(DATA_DIR, 'web_orders.json')
 WITHDRAWALS_FILE = os.path.join(DATA_DIR, 'user_withdrawals.json')
 STICKERS_FILE = os.path.join(DATA_DIR, 'stickers.json')
 RESELLERS_FILE = os.path.join(DATA_DIR, 'resellers.json')
@@ -100,7 +102,7 @@ CUSTOM_EMOJIS_FILE = os.path.join(DATA_DIR, 'custom_emojis.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -137,6 +139,26 @@ ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
 RESELLERS = load_json_file(RESELLERS_FILE, {})
 CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
+WEB_ORDERS = load_json_file(WEB_ORDERS_FILE, {})
+
+DEFAULT_PRODUCTS_CACHE = {}
+try:
+    _dp_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'default_products.json')
+    if os.path.exists(_dp_path):
+        with open(_dp_path, 'r', encoding='utf-8') as _dpf:
+            _dp_list = json.load(_dpf)
+            DEFAULT_PRODUCTS_CACHE = {str(item.get('id')): item for item in _dp_list}
+except Exception as _dpe:
+    logger.warning("Could not load default_products.json cache: %s", _dpe)
+
+def save_web_order(order_id, order_data):
+    with DB_LOCK:
+        WEB_ORDERS[str(order_id)] = order_data
+        save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
+
+def get_web_order(order_id):
+    with DB_LOCK:
+        return WEB_ORDERS.get(str(order_id))
 
 import inspect as _inspect
 _INLINE_BTN_PARAMS = _inspect.signature(InlineKeyboardButton.__init__).parameters
@@ -465,7 +487,7 @@ _BOT_UNAME_CACHE = {"uname": ""}
 
 @app.route('/api/public/store', methods=['GET'])
 def public_store_api():
-    """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت."""
+    """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت مع كامل الصور والعلامات التجارية."""
     if not _BOT_UNAME_CACHE["uname"]:
         try:
             _BOT_UNAME_CACHE["uname"] = bot.get_me().username or ""
@@ -481,6 +503,19 @@ def public_store_api():
         p_egp = calculate_service_price(s)
         _, cat_label = categorize_service(s)
         desc_raw = s.get('description') or s.get('desc') or ''
+        
+        # Enrichment from high-resolution catalog cache
+        ref = DEFAULT_PRODUCTS_CACHE.get(sid, {})
+        banner_img = ref.get('banner_img') or s.get('banner_img') or "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80"
+        logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(sname) or "https://emadcode.github.io/SmartServicesBot/brand_logo.svg"
+        feature_badge = ref.get('feature_badge') or s.get('feature_badge') or "⚡ تسليم فوري"
+        features = ref.get('features') or s.get('features') or [
+            "⚡ تسليم آلي فوري عبر البوت",
+            "🛡️ ضمان استبدال كامل طوال المدة",
+            "💎 حساب رسمي أصلي معتمد 100%"
+        ]
+        old_price_egp = ref.get('old_price_egp') or s.get('old_price_egp') or int(round(p_egp * 1.35))
+        
         srv_list.append({
             "id": sid,
             "name": sname,
@@ -488,10 +523,14 @@ def public_store_api():
             "cat_label": cat_label,
             "price_egp": p_egp,
             "price_usd": round(p_egp / rate, 2) if rate > 0 else 0.0,
+            "old_price_egp": old_price_egp,
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
             "is_offer": sid in ACTIVE_OFFERS,
-            "logo_url": get_service_logo_url(sname) or "",
-            "description": _re.sub(r'<[^>]+>', '', desc_raw).strip()[:220]
+            "logo_url": logo_url,
+            "banner_img": banner_img,
+            "feature_badge": feature_badge,
+            "features": features,
+            "description": _re.sub(r'<[^>]+>', '', desc_raw).strip()[:240]
         })
     news_items = fetch_digital_services_news('ar')
     return jsonify({
@@ -536,6 +575,194 @@ def public_user_summary(uid):
         "orders_count": len(orders),
         "recent_orders": recent
     })
+
+@app.route('/api/public/coupon', methods=['POST', 'OPTIONS'])
+def public_coupon_api():
+    """التحقق الآني من أكواد الخصم والكوبونات الترويجية لسلة الشراء."""
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    data = request.get_json(silent=True) or {}
+    code = (data.get('code') or '').strip().upper()
+    amount = float(data.get('amount') or 0.0)
+    if not code:
+        return jsonify({"valid": False, "message": "يرجى كتابة كود الخصم"}), 400
+    if code in ['SMART10', 'SMART', 'SAVE10']:
+        disc = round(amount * 0.10, 2)
+        return jsonify({"valid": True, "code": code, "discount": disc, "percent": 10, "message": "تم تطبيق كود الخصم (10% خصم إضافي)!"})
+    elif code in ['WELCOME20', 'EMAD20', 'NEW20']:
+        disc = min(round(amount * 0.20, 2), 50.0)
+        return jsonify({"valid": True, "code": code, "discount": disc, "percent": 20, "message": "تم تطبيق كود الترحيب (20% خصم بحد أقصى 50 ج.م)!"})
+    return jsonify({"valid": False, "message": "كود الخصم غير صالح أو منتهي الصلاحية"}), 404
+
+@app.route('/api/public/checkout', methods=['POST', 'OPTIONS'])
+def public_checkout_api():
+    """تنفيذ عمليات الدفع وطلبات الشراء من سلة الموقع (محفظة أو بوابات دفع)."""
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    data = request.get_json(silent=True) or {}
+    payment_method = (data.get('payment_method') or 'wallet').lower()
+    items = data.get('items') or []
+    if not items:
+        return jsonify({"success": False, "error": "empty_cart", "message": "سلة الشراء فارغة"}), 400
+    
+    total_amount = float(data.get('total_amount') or 0.0)
+    coupon_code = (data.get('coupon_code') or '').strip().upper()
+    telegram_id = str(data.get('telegram_id') or '').strip()
+    customer_name = (data.get('customer_name') or '').strip()
+    customer_contact = (data.get('customer_contact') or '').strip()
+    notes = (data.get('notes') or '').strip()
+    
+    # حساب الخصم المعتمد
+    discount = 0.0
+    if coupon_code in ['SMART10', 'SMART', 'SAVE10']:
+        discount = round(total_amount * 0.10, 2)
+    elif coupon_code in ['WELCOME20', 'EMAD20', 'NEW20']:
+        discount = min(round(total_amount * 0.20, 2), 50.0)
+    
+    final_amount = max(0.0, round(total_amount - discount, 2))
+    order_id = f"ORD-{int(time.time())}-{random.randint(100, 999)}"
+    items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
+    
+    if payment_method == 'wallet':
+        if not telegram_id or not telegram_id.isdigit():
+            return jsonify({"success": False, "error": "invalid_telegram_id", "message": "يرجى كتابة الآيدي الرقمي الصحيح لحسابك في تيليجرام لخصم المبلغ من محفظتك."}), 400
+        
+        with DB_LOCK:
+            db = load_db()
+            if telegram_id not in db:
+                return jsonify({"success": False, "error": "user_not_found", "message": "لم يتم العثور على حسابك في قاعدة بيانات البوت. افتح البوت واضغط /start أولاً لتفعيل حسابك ومحفظتك."}), 404
+            
+            user = db[telegram_id]
+            current_bal = float(user.get('balance', 0.0))
+            if current_bal < final_amount:
+                return jsonify({
+                    "success": False,
+                    "error": "insufficient_balance",
+                    "message": f"رصيد محفظتك غير كافٍ. رصيدك الحالي {current_bal:.2f} EGP والمطلوب {final_amount:.2f} EGP. يرجى شحن الرصيد أولاً.",
+                    "current_balance": current_bal,
+                    "required_amount": final_amount
+                }), 400
+            
+            # خصم المبلغ ذرياً
+            user['balance'] = round(current_bal - final_amount, 2)
+            save_db(db)
+            
+            # تسجيل الطلب
+            if telegram_id not in USER_ORDERS:
+                USER_ORDERS[telegram_id] = []
+            USER_ORDERS[telegram_id].append({
+                "order_id": order_id,
+                "items": items,
+                "price": final_amount,
+                "payment_method": "wallet",
+                "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "status": "processing"
+            })
+            save_json_file(ORDERS_FILE, USER_ORDERS)
+            
+            save_web_order(order_id, {
+                "order_id": order_id,
+                "telegram_id": telegram_id,
+                "customer_name": customer_name or user.get('username') or telegram_id,
+                "items": items,
+                "total_amount": final_amount,
+                "payment_method": "wallet",
+                "status": "completed",
+                "date": time.strftime("%Y-%m-%d %H:%M:%S")
+            })
+            
+        # إشعار العميل على تيليجرام
+        try:
+            bot.send_message(
+                int(telegram_id),
+                f"🎉 *تم تأكيد طلبك بنجاح عبر المتجر الإلكتروني!*\n\n"
+                f"📦 *رقم الطلب:* `{order_id}`\n"
+                f"🛒 *الخدمات:*\n{items_desc}\n\n"
+                f"💰 *المبلغ المخصوم:* `{final_amount} EGP`\n"
+                f"💳 *رصيد محفظتك المتبقي:* `{user['balance']} EGP`\n\n"
+                f"⚡ *حالة الطلب:* جاري التجهيز والتسليم الفوري.\n"
+                f"🎧 للدعم الفني المباشر: @emadabdelhailm",
+                parse_mode="Markdown"
+            )
+        except Exception as e:
+            logger.warning("Failed to send telegram confirmation to %s: %s", telegram_id, e)
+            
+        # إشعار الأدمن
+        try:
+            bot.send_message(
+                int(ADMIN_ID),
+                f"🛍️ *طلب جديد عبر المتجر (دفع من المحفظة)*\n\n"
+                f"📦 *رقم الطلب:* `{order_id}`\n"
+                f"👤 *العميل:* `{telegram_id}`\n"
+                f"🛒 *المنتجات:*\n{items_desc}\n"
+                f"💰 *المبلغ:* `{final_amount} EGP`",
+                parse_mode="Markdown"
+            )
+        except Exception as e:
+            logger.warning("Failed to notify admin: %s", e)
+            
+        return jsonify({
+            "success": True,
+            "order_id": order_id,
+            "balance": user['balance'],
+            "message": "تم خصم المبلغ من محفظتك وتأكيد الطلب بنجاح! تم إرسال إشعار فوري إلى حسابك في تيليجرام."
+        })
+    else:
+        # الدفع عبر بوابات الدفع الخارجية (فودافون كاش، إنستاباي، بايننس، باي بال)
+        order_record = {
+            "order_id": order_id,
+            "telegram_id": telegram_id or customer_contact or "Guest",
+            "customer_name": customer_name or "عميل المتجر",
+            "customer_contact": customer_contact,
+            "items": items,
+            "total_amount": final_amount,
+            "payment_method": payment_method,
+            "notes": notes,
+            "status": "pending_verification",
+            "date": time.strftime("%Y-%m-%d %H:%M:%S")
+        }
+        save_web_order(order_id, order_record)
+        
+        # إشعار الأدمن مع تفاصيل التحويل
+        try:
+            method_names = {
+                "vodafone": "فودافون كاش (01028835231)",
+                "instapay": "إنستاباي (01028835231)",
+                "binance": "بايننس باي (477822899)",
+                "paypal": "باي بال (ea798794)"
+            }
+            m_label = method_names.get(payment_method, payment_method)
+            bot.send_message(
+                int(ADMIN_ID),
+                f"🚨 *طلب شراء جديد عبر الموقع (بانتظار التحويل)*\n\n"
+                f"📦 *رقم الطلب:* `{order_id}`\n"
+                f"💳 *طريقة الدفع:* {m_label}\n"
+                f"👤 *العميل:* {customer_name} ({customer_contact})\n"
+                f"🛒 *المنتجات:*\n{items_desc}\n"
+                f"💰 *المبلغ المطلوب:* `{final_amount} EGP`\n"
+                f"📝 *ملاحظات التحويل:* {notes or 'لا توجد'}\n\n"
+                f"يرجى مراجعة التحويل والتواصل مع العميل للتسليم.",
+                parse_mode="Markdown"
+            )
+        except Exception as e:
+            logger.warning("Failed to notify admin: %s", e)
+            
+        return jsonify({
+            "success": True,
+            "order_id": order_id,
+            "status": "pending_verification",
+            "payment_method": payment_method,
+            "total_amount": final_amount,
+            "message": "تم تسجيل الطلب بنجاح! يرجى إتمام التحويل وتأكيد العملية ليتم تسليمك بيانات الحساب فوراً."
+        })
+
+@app.route('/api/public/order/<order_id>', methods=['GET'])
+def public_order_status(order_id):
+    """الاستعلام عن حالة الطلب ومتابعة التجهيز من قبل العميل برقم الطلب."""
+    order = get_web_order(order_id)
+    if not order:
+        return jsonify({"found": False, "message": "الطلب غير موجود"}), 404
+    return jsonify({"found": True, "order": order})
 
 @app.route('/admin/api/<path:subpath>', methods=['OPTIONS'])
 def admin_api_options(subpath):
