@@ -155,8 +155,8 @@ def mk_inline_btn(text, brand_key=None, style="primary", **kwargs):
     except TypeError:
         return InlineKeyboardButton(text, **kwargs)
 
-def mk_reply_btn(text, brand_key=None, style="primary"):
-    """إنشاء زر قائمة سفلية متوافق مع أي نسخة من pyTelegramBotAPI."""
+def mk_reply_btn(text, brand_key=None, style=None):
+    """إنشاء زر قائمة سفلية بألوان هادئة ومتناسقة مع واجهة تيليجرام."""
     extra = {}
     if style and 'style' in _REPLY_BTN_PARAMS:
         extra['style'] = style
@@ -1615,12 +1615,12 @@ LANGS = {
 def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
-    markup.row(mk_reply_btn(l['services'], 'menu_services', style="primary"))
-    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals', style="primary"), mk_reply_btn(l['account'], 'menu_account', style="primary"))
-    markup.row(mk_reply_btn(l['orders'], 'menu_orders', style="primary"), mk_reply_btn("🎧 الدعم الفني", 'menu_support', style="primary"))
-    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller', style="primary"))
+    markup.row(mk_reply_btn(l['services'], 'menu_services'))
+    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account'))
+    markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn("🎧 الدعم الفني", 'menu_support'))
+    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
     if str(user_id) == str(ADMIN_ID):
-        markup.row(mk_reply_btn(l['admin_panel_btn'], 'menu_admin', style="danger"))
+        markup.row(mk_reply_btn(l['admin_panel_btn'], 'menu_admin'))
     return markup
 
 def welcome_inline_markup(lang='ar'):
