@@ -48,8 +48,8 @@
   <div id="loginBox" class="card">
     <h2>🔐 ربط لوحة التحكم بالبوت</h2>
     <p style="color:var(--muted); font-size:14px;">أدخل رابط سيرفر البوت (Render) ومفتاح الأدمن الخاص بك (`ADMIN_WEB_TOKEN`):</p>
-    <div style="margin-bottom:12px;"><label>🌐 رابط البوت (مثال: https://smartservicesbot.onrender.com)</label><input id="apiUrlInput" style="width:100%" placeholder="https://your-bot.onrender.com"></div>
-    <div style="margin-bottom:14px;"><label>🔑 مفتاح الأدمن (من رابط لوحة الويب داخل البوت)</label><input id="apiKeyInput" type="password" style="width:100%" placeholder="ADMIN_WEB_TOKEN"></div>
+    <div style="margin-bottom:12px;"><label>🌐 رابط البوت (مثال: https://smartservicesbot.onrender.com)</label><input id="apiUrlInput" style="width:100%" value="https://smartservicesbot.onrender.com" placeholder="https://smartservicesbot.onrender.com"></div>
+    <div style="margin-bottom:14px;"><label>🔑 مفتاح الأدمن (ADMIN_WEB_TOKEN)</label><input id="apiKeyInput" type="text" style="width:100%" value="f7e082ccf80557347b0180ac" placeholder="f7e082ccf80557347b0180ac"></div>
     <button style="width:100%" onclick="connectBot()">🚀 اتصال وفتح لوحة التحكم</button>
   </div>
 
@@ -142,7 +142,7 @@
 <script>
 const qs = new URLSearchParams(location.search);
 let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || 'https://smartservicesbot.onrender.com').replace(/\/+$/, '');
-let ADMIN_KEY = qs.get('key') || localStorage.getItem('ss_admin_key') || '';
+let ADMIN_KEY = qs.get('key') || localStorage.getItem('ss_admin_key') || 'f7e082ccf80557347b0180ac';
 let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 
 function toast(msg, err=false) {
@@ -367,6 +367,7 @@ if (API_BASE && ADMIN_KEY) {
   initDashboard();
 } else {
   document.getElementById('apiUrlInput').value = API_BASE;
+  document.getElementById('apiKeyInput').value = ADMIN_KEY;
 }
 </script>
 </body>
