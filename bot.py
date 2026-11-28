@@ -3026,8 +3026,77 @@ def handle_recheck_payment(call):
         except: pass
     else:
         try:
-            bot.answer_callback_query(call.id, "⏳ لم يصل إشعار التحويل من شبكة فودافون/إنستاباي حتى الآن. فور وصول الرسالة سيتم الشحن آلياً.", show_alert=True)
+            bot.answer_callback_query(call.id, "🤖 جاري تشغيل قارئ الذكاء الاصطناعي...")
         except: pass
+
+        recheck_prompt = (
+            f"🤖 **فحص التحويل بالذكاء الاصطناعي (AI Reader)**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"لم نلتقط رسالة الـ SMS التلقائية من الشبكة بعد.\n\n"
+            f"📋 **قم الآن بنسخ ولصق نص رسالة التحويل (SMS) هنا، أو أرسل صورة الإيصال:**\n"
+            f"وسيقوم الذكاء الاصطناعي بقراءة بيانات العملية والمبلغ تلقائياً وتفعيل رصيدك فوراً! ⚡"
+        )
+        cancel_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
+        msg = bot.send_message(user_id, recheck_prompt, reply_markup=cancel_mk, parse_mode="Markdown")
+        bot.register_next_step_handler(msg, handle_user_ai_text_or_receipt, user_id, amt, phone)
+
+def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phone):
+    """قراءة وتحليل رسالة العميل أو صورة الإيصال بالذكاء الاصطناعي فوراً وشحن الرصيد."""
+    if _route_if_menu_or_command(message):
+        return
+    if message.text and message.text.strip() in ["❌ إلغاء", "إلغاء", "/cancel"]:
+        bot.clear_step_handler_by_chat_id(user_id)
+        bot.send_message(user_id, "❌ تم إلغاء الفحص.", reply_markup=main_menu(user_id))
+        return
+
+    # 1. إذا أرسل المستخدم صورة إيصال
+    photo_id = message.photo[-1].file_id if message.photo else None
+    if photo_id:
+        caption = (message.caption or "").strip()
+        bot.send_message(user_id, "🔍 **جاري فحص صورة الإيصال بواسطة الذكاء الاصطناعي (Gemini Vision)...**", parse_mode="Markdown")
+        process_receipt_image(user_id, photo_id, caption, message, session={"amount": expected_amt, "method": "فحص الإيصال بالذكاء الاصطناعي"})
+        return
+
+    # 2. إذا أرسل المستخدم نص رسالة التحويل
+    raw_text = (message.text or "").strip()
+    if not raw_text:
+        bot.send_message(user_id, "⚠️ يرجى نسخ ولصق نص رسالة التحويل (SMS) أو إرسال صورة الإيصال:")
+        bot.register_next_step_handler(message, handle_user_ai_text_or_receipt, user_id, expected_amt, expected_phone)
+        return
+
+    bot.send_message(user_id, "🤖 **جاري قراءة وتحليل نص الرسالة بواسطة الذكاء الاصطناعي...**", parse_mode="Markdown")
+    
+    # استخراج البيانات بالذكاء الاصطناعي ومطابقة الدفع
+    ai_data = ai_extract_payment_from_text(raw_text)
+    
+    res = process_incoming_payment_notification(
+        raw_text, 
+        sender_phone=expected_phone or (ai_data.get('sender') if ai_data else ''), 
+        app_name="فحص الذكاء الاصطناعي التفاعلي",
+        extra_data={"amount": expected_amt or (ai_data.get('amount') if ai_data else None)}
+    )
+
+    if res.get("status") == "success":
+        return
+    elif res.get("status") == "already_processed":
+        bot.send_message(
+            user_id,
+            f"⚠️ **تنبيه:** هذه العملية تم شحنها مسبقاً في النظام برقم المعاملة `{res.get('tx_id')}`.\n"
+            f"لا يمكن شحن نفس الإشعار أكثر من مرة.",
+            reply_markup=main_menu(user_id),
+            parse_mode="Markdown"
+        )
+    else:
+        support_u = ADMIN_USERNAME.strip().lstrip('@')
+        sup_url = f"https://t.me/{support_u}" if support_u else "https://t.me/"
+        sup_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("💬 التواصل مع الدعم الفني", url=sup_url))
+        bot.send_message(
+            user_id,
+            f"⚠️ **لم يتمكن الذكاء الاصطناعي من تأكيد عملية التحويل من النص المدخل.**\n\n"
+            f"💡 يرجى التأكد من نسخ رسالة التحويل الرسمية من شبكة فودافون/إنستاباي كاملة، أو إرسال صورة سكرين شوت واضحة للإيصال، أو التواصل مع الدعم الفني.",
+            reply_markup=sup_mk,
+            parse_mode="Markdown"
+        )
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('claim_pay_'))
 def handle_admin_claim_pay(call):
