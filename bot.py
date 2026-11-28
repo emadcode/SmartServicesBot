@@ -2837,14 +2837,24 @@ def choose_payment_gateway(call):
         proof_hint = "📸 أرسل **صورة إيصال التحويل (سكرين شوت)** أو اكتب **رقم هاتفك** المحول منه:"
 
     user_payment_data[user_id] = {'amount': amount, 'method': method_name}
-    text = (
-        f"✅ طلب الدفع جاهز\n"
-        f"────────────────────────────────────\n"
-        f"💵 المبلغ: EGP {int(amount)}\n"
-        f"📲 حوّل إلى: {target_account}\n"
-        f"من فضلك قم بدفع {int(amount)} جنيه إلى الرقم {target_account} ثم أدخل الرقم الذي قمت بالتحويل منه\n"
-        f"بعد التحويل، أرسل رقم الهاتف المرسل هنا."
-    )
+    if call.data == 'pay_instapay':
+        text = (
+            f"طلب InstaPay جاهز\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💵  المبلغ:  {int(amount)} EGP\n"
+            f"📲  حوّل إلى:  {target_account}\n"
+            f"استخدم InstaPay للتحويل لنفس الرقم، ثم اكتب اسمك الكامل كما يظهر في التطبيق.\n"
+            f"بعد التحويل، أرسل اسمك الكامل هنا."
+        )
+    else:
+        text = (
+            f"✅ طلب الدفع جاهز\n"
+            f"────────────────────────────────────\n"
+            f"💵 المبلغ: EGP {int(amount)}\n"
+            f"📲 حوّل إلى: {target_account}\n"
+            f"من فضلك قم بدفع {int(amount)} جنيه إلى الرقم {target_account} ثم أدخل الرقم الذي قمت بالتحويل منه\n"
+            f"بعد التحويل، أرسل رقم الهاتف المرسل هنا."
+        )
     markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
     try:
         bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup)
@@ -2891,6 +2901,12 @@ def receive_payment_proof(message):
             bot.send_message(user_id, "⚠️ يرجى إدخال معرف التحويل / الإيميل بشكل صحيح:")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
+    elif 'InstaPay' in method_str or 'إنستاباي' in method_str:
+        norm_phone = phone_raw
+        if len(norm_phone) < 2:
+            bot.send_message(user_id, "⚠️ يرجى كتابة اسمك الكامل كما يظهر في تطبيق InstaPay:")
+            bot.register_next_step_handler(message, receive_payment_proof)
+            return
     else:
         norm_phone = normalize_phone(phone_raw)
         if not norm_phone or len(norm_phone) < 4:
@@ -2905,11 +2921,22 @@ def receive_payment_proof(message):
     found_unclaimed = None
     with DB_LOCK:
         for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
-            phone_match = norm_phone and (un.get('phone') == norm_phone or (len(norm_phone) >= 10 and norm_phone[-10:] in str(un.get('phone', ''))))
+            un_phone = str(un.get('phone', ''))
+            un_ref = str(un.get('ref', ''))
+            un_sender = str(un.get('sender', ''))
+            un_text = str(un.get('text', ''))
+
+            phone_match = norm_phone and (
+                norm_phone == un_phone
+                or (len(norm_phone) >= 10 and norm_phone[-10:] in un_phone)
+                or (len(norm_phone) >= 3 and norm_phone.lower() in un_sender.lower())
+                or (len(norm_phone) >= 3 and norm_phone.lower() in un_ref.lower())
+                or (len(norm_phone) >= 3 and norm_phone.lower() in un_text.lower())
+            )
             ref_match = un.get('ref') and (un.get('ref') == norm_phone)
             amt_match = abs(float(un.get('amount', 0)) - float(amount)) < 0.01 and (time.time() - float(un.get('time', 0)) < 7200)
 
-            if phone_match or ref_match or (amt_match and un.get('phone') == norm_phone):
+            if phone_match or ref_match or (amt_match and ('InstaPay' in method_str or 'إنستاباي' in method_str)):
                 found_unclaimed = (tx_id, un)
                 break
 
@@ -2950,10 +2977,12 @@ def receive_payment_proof(message):
         return
 
     # إرسال رسالة انتظار مطابقة للصورة بدقة
+    is_insta = 'InstaPay' in method_str or 'إنستاباي' in method_str
+    hint = "تأكد أنك أرسلت اسمك الكامل كما يظهر في التطبيق، ثم حاول مرة أخرى." if is_insta else "تأكد أنك أرسلت رقم الهاتف الذي تم التحويل منه، ثم حاول مرة أخرى."
     not_found_text = (
         f"⚠️ لم يتم العثور على الدفع\n"
         f"────────────────────────────────────\n"
-        f"تأكد أنك أرسلت رقم الهاتف الذي تم التحويل منه، ثم حاول مرة أخرى."
+        f"{hint}"
     )
     mk = InlineKeyboardMarkup(row_width=1).add(
         InlineKeyboardButton("🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{norm_phone}_{int(amount)}"),
@@ -3051,7 +3080,17 @@ def handle_recheck_payment(call):
     found_un = None
     with DB_LOCK:
         for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
-            if phone and (un.get('phone') == phone or phone in str(un.get('phone', '')) or un.get('ref') == phone):
+            un_ph = str(un.get('phone', ''))
+            un_snd = str(un.get('sender', ''))
+            un_txt = str(un.get('text', ''))
+            un_rf = str(un.get('ref', ''))
+            if phone and (
+                un_ph == phone
+                or phone in un_ph
+                or un_rf == phone
+                or (len(phone) >= 3 and phone.lower() in un_snd.lower())
+                or (len(phone) >= 3 and phone.lower() in un_txt.lower())
+            ):
                 found_key = tx_id
                 found_un = un
                 break
