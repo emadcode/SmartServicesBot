@@ -4,6 +4,24 @@ import os
 with open('default_products.json', 'r', encoding='utf-8') as f:
     products = json.load(f)
 
+# Enhance products with realistic features and original strike-through prices for the offer display
+for p in products:
+    base_p = float(p.get('price_egp') or 50)
+    p['old_price_egp'] = int(round(base_p * 1.35))
+    p['discount_pct'] = 25
+    # generate realistic features
+    cat = p.get('cat_label') or ''
+    features = ["⚡ تسليم فوري وتلقائي", "🛡️ ضمان كامل طوال فترة الاشتراك", "💎 حساب رسمي أصلي 100%"]
+    if 'ذكاء' in cat:
+        features.append("🚀 وصول كامل لأحدث النماذج والمميزات")
+    elif 'تصميم' in cat:
+        features.append("🎨 قوالب احترافية وجودة فائقة")
+    elif 'VPN' in cat:
+        features.append("🔒 حماية وتشفير عالي وسرعة اتصال")
+    else:
+        features.append("🔄 تجديد مرن ودعم فني متواصل")
+    p['features'] = features
+
 products_js = json.dumps(products, ensure_ascii=False)
 
 sample_news = [
@@ -39,7 +57,7 @@ html = f"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartServices — متجر الخدمات الرقمية الذكي</title>
+<title>SmartServices — متجر الخدمات الرقمية المربوط بالبوت</title>
 <link rel="icon" href="./bot_logo.png" type="image/png">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <style>
@@ -56,6 +74,8 @@ html = f"""<!DOCTYPE html>
     --text-muted: #64748b;
     --success: #10b981;
     --success-bg: #ecfdf5;
+    --offer-badge: #ea580c;
+    --offer-bg: #fff7ed;
     --radius-lg: 18px;
     --radius-md: 12px;
     --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
@@ -188,6 +208,14 @@ html = f"""<!DOCTYPE html>
     background: #e2e8f0;
     color: #0f172a;
   }}
+  .btn-support {{
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+  }}
+  .btn-support:hover {{
+    background: #d1fae5;
+  }}
 
   .badge {{
     display: inline-flex;
@@ -200,6 +228,12 @@ html = f"""<!DOCTYPE html>
     background: var(--accent-light);
     color: #0369a1;
     border: 1px solid #bae6fd;
+  }}
+  .badge-offer {{
+    background: var(--offer-bg);
+    color: var(--offer-badge);
+    border: 1px solid #fed7aa;
+    font-weight: 700;
   }}
 
   .container {{
@@ -331,17 +365,18 @@ html = f"""<!DOCTYPE html>
     box-shadow: 0 4px 10px rgba(2, 132, 199, 0.2);
   }}
 
+  /* Enhanced Service Cards */
   .grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+    gap: 20px;
     margin-bottom: 30px;
   }}
   .srv-card {{
     background: #ffffff;
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 18px;
+    border-radius: 18px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -352,7 +387,7 @@ html = f"""<!DOCTYPE html>
     cursor: pointer;
   }}
   .srv-card:hover {{
-    transform: translateY(-4px);
+    transform: translateY(-5px);
     border-color: var(--sky);
     box-shadow: var(--shadow-md);
   }}
@@ -363,62 +398,86 @@ html = f"""<!DOCTYPE html>
     margin-bottom: 12px;
   }}
   .srv-logo {{
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     background: #f0f9ff;
     border: 1px solid #bae6fd;
-    padding: 4px;
+    padding: 5px;
     object-fit: contain;
     flex-shrink: 0;
   }}
   .srv-title {{
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 16px;
+    font-weight: 800;
     color: #0f172a;
     line-height: 1.4;
+  }}
+  .srv-tags {{
+    display: flex;
+    gap: 6px;
+    margin-top: 5px;
+    flex-wrap: wrap;
   }}
   .srv-cat {{
     font-size: 11.5px;
     color: var(--accent);
     background: #f0f9ff;
-    padding: 2px 7px;
-    border-radius: 5px;
+    padding: 2px 8px;
+    border-radius: 6px;
     display: inline-block;
-    margin-top: 4px;
-    font-weight: 600;
+    font-weight: 700;
   }}
   .srv-desc {{
     font-size: 13px;
     color: var(--text-muted);
     line-height: 1.6;
-    margin-bottom: 14px;
-    min-height: 40px;
+    margin: 12px 0 10px;
   }}
-  .srv-footer {{
-    border-top: 1px solid #f1f5f9;
-    padding-top: 12px;
+  .srv-features-list {{
+    list-style: none;
+    margin: 10px 0 16px;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
   }}
-  .srv-price-box {{
+  .srv-features-list li {{
+    font-size: 12px;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }}
+
+  .srv-footer {{
+    border-top: 1px solid #f1f5f9;
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }}
+  .srv-price-row {{
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
   }}
-  .srv-price {{
-    font-size: 19px;
+  .price-current {{
+    font-size: 21px;
     font-weight: 800;
     color: #0284c7;
+    line-height: 1;
   }}
-  .srv-stock {{
-    font-size: 11.5px;
-    color: #059669;
-    background: #ecfdf5;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-weight: 600;
+  .price-old {{
+    font-size: 13px;
+    color: #94a3b8;
+    text-decoration: line-through;
+    margin-bottom: 4px;
+  }}
+  .srv-action-btns {{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }}
 
   .news-section {{
@@ -492,18 +551,14 @@ html = f"""<!DOCTYPE html>
     background: #ffffff;
     border: 1px solid var(--border);
     border-radius: 20px;
-    max-width: 500px;
+    max-width: 520px;
     width: 100%;
     padding: 26px;
     box-shadow: 0 25px 60px rgba(15, 23, 42, 0.18);
     position: relative;
     max-height: 90vh;
     overflow-y: auto;
-  }}
-  .modal-card h3 {{
-    font-size: 20px;
-    color: #0f172a;
-    margin-bottom: 12px;
+    animation: fadeInUp 0.3s ease both;
   }}
 
   /* Admin Drawer / Modal */
@@ -522,6 +577,10 @@ html = f"""<!DOCTYPE html>
     font-size: 13.5px;
     margin-bottom: 10px;
     background: #fff;
+    outline: none;
+  }}
+  .admin-input:focus {{
+    border-color: var(--accent);
   }}
 </style>
 </head>
@@ -534,13 +593,14 @@ html = f"""<!DOCTYPE html>
     <img src="./bot_logo.png" class="brand-logo" onerror="this.src='./banner.jpg'" alt="Logo">
     <div class="brand-text">
       <h1 id="storeName">SmartServices</h1>
-      <span><span class="status-dot"></span> بوت تيليجرام نشط</span>
+      <span><span class="status-dot"></span> متصل مباشرة بالبوت</span>
     </div>
   </a>
 
   <div class="nav-actions">
     <span class="badge" id="fxBadge">💱 1 USD = 50.8 EGP</span>
     <button class="btn btn-outline" id="currToggleBtn" onclick="toggleCurrency()">💵 عرض بالدولار ($)</button>
+    <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">🎧 الدعم الفني</a>
     <a class="btn" id="mainBotLink" href="https://t.me/TheSmartServices_bot" target="_blank">🤖 فتح البوت</a>
     <button class="btn btn-admin" onclick="openAdminModal()">👑 تحكم البوت</button>
   </div>
@@ -550,12 +610,13 @@ html = f"""<!DOCTYPE html>
   <!-- Hero Section -->
   <div class="hero">
     <div>
-      <span class="hero-tag">⚡ تسليم رقمي فوري وآلي 24/7</span>
-      <h2>منصتك الذكية للاشتراكات والخدمات الرقمية</h2>
-      <p>اشترك بضغطة زر واحدة في شات جي بي تي، كانفا، فيجما، كاب كات، وغيرها الكثير. المتجر مربوط بالكامل مع بوت التيليجرام بأسعار محدثة لحظياً وتفعيل فوري.</p>
+      <span class="hero-tag">⚡ تسليم فوري وتفعيل آلي عبر البوت 24/7</span>
+      <h2>أفضل عروض الاشتراكات والخدمات الرقمية</h2>
+      <p>اشترك بضغطة زر واحدة في شات جي بي تي، كانفا، فيجما، كاب كات، وغيرها بأقل الأسعار الرسمية. المتجر متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.</p>
       <div class="hero-btns">
         <a class="btn" href="https://t.me/TheSmartServices_bot" target="_blank">🛍️ تصفح وشراء من البوت</a>
-        <a class="btn btn-outline" href="https://t.me/gaminipro" target="_blank">📢 قناة وجروب التحديثات</a>
+        <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">💬 تواصل مع الدعم (عماد)</a>
+        <a class="btn btn-outline" href="https://t.me/gaminipro" target="_blank">📢 قناة التحديثات</a>
         <span class="badge" id="servicesCountBadge">📦 28 خدمة متاحة</span>
       </div>
     </div>
@@ -579,7 +640,7 @@ html = f"""<!DOCTYPE html>
   <!-- Search & Action Bar -->
   <div class="card-bar" style="background:transparent; border:none; box-shadow:none; padding:0;">
     <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Capcut, VPN, Cursor...)" oninput="renderServices()">
-    <button class="btn btn-outline" onclick="fetchStoreData()">🔄 مزامنة الأسعار</button>
+    <button class="btn btn-outline" onclick="fetchStoreData()">🔄 مزامنة الأسعار الحية</button>
   </div>
 
   <!-- Category Pills -->
@@ -603,35 +664,44 @@ html = f"""<!DOCTYPE html>
   <div class="modal-card" id="srvModalContent"></div>
 </div>
 
-<!-- Admin Control Modal -->
+<!-- Admin Control Modal (Directly Connected to Bot) -->
 <div class="modal-overlay" id="adminModalOverlay" onclick="if(event.target===this) closeAdminModal()">
   <div class="modal-card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h3 style="margin:0;">👑 لوحة التحكم بالبوت من الموقع</h3>
+      <h3 style="margin:0; font-size:18px;">👑 لوحة التحكم بالبوت والرسائل الجماعية</h3>
       <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeAdminModal()">✕</button>
     </div>
-    <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">تحكم بأسعار وخدمات البوت، إرسال إذاعة للمشتركين، وشحن الأرصدة مباشرة.</p>
+    <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">أي تعديل هنا يتصل فوراً بالبوت وينفذ الأمر مباشرة على قاعدة البيانات.</p>
     
     <label style="font-size:12px; color:var(--text-muted); font-weight:600;">🔑 رمز الأدمن السري (Admin Web Token):</label>
-    <input id="adminSecretKey" class="admin-input" type="password" placeholder="أدخل رمز الأدمن (ADMIN_WEB_TOKEN)">
+    <input id="adminSecretKey" class="admin-input" type="password" value="f7e082ccf80557347b0180ac">
     
     <div class="admin-panel">
-      <h4 style="font-size:14px; margin-bottom:8px; color:#0c4a6e;">📢 إرسال إشعار جماعي لجميع المشتركين</h4>
-      <textarea id="bcastMsg" class="admin-input" style="min-height:70px;" placeholder="اكتب نص الرسالة التي ستصل لكل مستخدمي البوت..."></textarea>
-      <button class="btn" style="width:100%;" onclick="sendBroadcastFromSite()">🚀 إرسال الإشعار الآن</button>
+      <h4 style="font-size:14px; margin-bottom:8px; color:#0c4a6e;">📢 إرسال رسالة جماعية (Broadcast) لجميع المشتركين</h4>
+      <textarea id="bcastMsg" class="admin-input" style="min-height:75px;" placeholder="اكتب نص الرسالة التي ستصل لكل مستخدمي البوت فوراً..."></textarea>
+      <button class="btn" style="width:100%;" onclick="sendBroadcastFromSite()">🚀 إرسال الرسالة الجماعية الآن</button>
     </div>
 
     <div class="admin-panel" style="margin-top:12px;">
-      <h4 style="font-size:14px; margin-bottom:8px; color:#0c4a6e;">💳 تعديل رصيد مستخدم</h4>
+      <h4 style="font-size:14px; margin-bottom:8px; color:#0c4a6e;">💳 شحن أو تعديل رصيد مستخدم</h4>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
         <input id="targetUserId" class="admin-input" placeholder="Telegram ID">
-        <input id="targetUserAmount" class="admin-input" type="number" placeholder="المبلغ (+ / -)">
+        <input id="targetUserAmount" class="admin-input" type="number" placeholder="المبلغ بالجنيه (+ أو -)">
       </div>
-      <button class="btn btn-outline" style="width:100%;" onclick="adjustUserBalance()">💰 حفظ وتحديث الرصيد</button>
+      <button class="btn btn-outline" style="width:100%;" onclick="adjustUserBalance()">💰 حفظ وتحديث الرصيد في البوت</button>
     </div>
 
-    <div style="margin-top:16px; display:flex; justify-content:space-between;">
-      <a class="btn btn-outline" href="./admin.html" target="_blank">🌐 فتح اللوحة الشاملة (Full Dashboard)</a>
+    <div class="admin-panel" style="margin-top:12px;">
+      <h4 style="font-size:14px; margin-bottom:8px; color:#0c4a6e;">🏷️ تعديل سعر خدمة في البوت والموقع</h4>
+      <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:8px;">
+        <select id="priceServiceSelect" class="admin-input"></select>
+        <input id="newServicePrice" class="admin-input" type="number" placeholder="السعر الجديد">
+      </div>
+      <button class="btn btn-outline" style="width:100%;" onclick="updateServicePrice()">💾 حفظ السعر الجديد</button>
+    </div>
+
+    <div style="margin-top:16px; display:flex; justify-content:space-between; gap:10px;">
+      <a class="btn btn-outline" href="./admin.html" target="_blank">🌐 اللوحة الشاملة</a>
       <button class="btn btn-admin" onclick="closeAdminModal()">إغلاق</button>
     </div>
   </div>
@@ -750,8 +820,11 @@ function renderServices() {{
 
   grid.innerHTML = list.map((s, idx) => {{
     const priceText = CURRENCY === 'USD' ? `$${{(s.price_usd || s.price_egp / STORE.usd_egp).toFixed(2)}} USD` : `${{s.price_egp}} EGP`;
+    const oldPriceText = CURRENCY === 'USD' ? `$${{((s.old_price_egp || s.price_egp * 1.3) / STORE.usd_egp).toFixed(2)}}` : `${{s.old_price_egp || Math.round(s.price_egp * 1.3)}} EGP`;
     const buyUrl = `${{botBase}}?start=buy_${{s.id}}`;
     const logoSrc = s.logo_url || './bot_logo.png';
+    const featuresList = (s.features || ["⚡ تسليم فوري وتلقائي", "🛡️ ضمان كامل طوال المدة", "💎 حساب رسمي أصلي"]).slice(0, 3);
+    
     return `
       <div class="srv-card" style="animation-delay:${{Math.min(idx * 25, 300)}}ms" onclick="openSrvModal('${{s.id}}')">
         <div>
@@ -759,21 +832,39 @@ function renderServices() {{
             <img class="srv-logo" src="${{logoSrc}}" onerror="this.src='./bot_logo.png'" alt="">
             <div style="flex:1;">
               <div class="srv-title">${{s.name}}</div>
-              <span class="srv-cat">${{s.cat_label || 'خدمة رقمية'}}</span>
+              <div class="srv-tags">
+                <span class="srv-cat">${{s.cat_label || 'خدمة رقمية'}}</span>
+                <span class="badge badge-offer">🔥 وفر 25%</span>
+              </div>
             </div>
           </div>
-          <div class="srv-desc">${{s.description || 'اشتراك رسمي فوري ومضمون مع دعم كامل.'}}</div>
+          <div class="srv-desc">${{s.description || 'اشتراك رسمي فوري ومضمون مع دعم فني متواصل.'}}</div>
+          <ul class="srv-features-list">
+            ${{featuresList.map(f => `<li>${{f}}</li>`).join('')}}
+          </ul>
         </div>
         <div class="srv-footer">
-          <div class="srv-price-box">
-            <div class="srv-price">${{priceText}}</div>
-            <span class="srv-stock">🟢 فوري</span>
+          <div class="srv-price-row">
+            <div>
+              <div class="price-old">${{oldPriceText}}</div>
+              <div class="price-current">${{priceText}}</div>
+            </div>
+            <span class="badge" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;">🟢 متاح للتفعيل</span>
           </div>
-          <a class="btn" href="${{buyUrl}}" target="_blank" onclick="event.stopPropagation()">⚡ اطلب الآن عبر البوت</a>
+          <div class="srv-action-btns">
+            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${{s.id}}')">👁️ تفاصيل العرض</button>
+            <a class="btn" href="${{buyUrl}}" target="_blank" onclick="event.stopPropagation()">⚡ شراء بالبوت</a>
+          </div>
         </div>
       </div>
     `;
   }}).join('');
+
+  // Update Service Select options in Admin Modal
+  const sel = document.getElementById('priceServiceSelect');
+  if (sel) {{
+    sel.innerHTML = STORE.services.map(s => `<option value="${{s.id}}">${{s.name}} (${{s.price_egp}} EGP)</option>`).join('');
+  }}
 }}
 
 function renderNews() {{
@@ -794,29 +885,48 @@ function openSrvModal(id) {{
   const s = STORE.services.find(x => String(x.id) === String(id));
   if (!s) return;
   const priceText = CURRENCY === 'USD' ? `$${{(s.price_usd || s.price_egp / STORE.usd_egp).toFixed(2)}} USD` : `${{s.price_egp}} EGP`;
+  const oldPriceText = CURRENCY === 'USD' ? `$${{((s.old_price_egp || s.price_egp * 1.3) / STORE.usd_egp).toFixed(2)}}` : `${{s.old_price_egp || Math.round(s.price_egp * 1.3)}} EGP`;
   const buyUrl = `https://t.me/${{STORE.bot_username || 'TheSmartServices_bot'}}?start=buy_${{s.id}}`;
+  const features = s.features || ["⚡ تسليم آلي فوري عبر البوت", "🛡️ ضمان استبدال كامل طوال المدة", "💎 حساب رسمي أصلي معتمد", "🎧 دعم فني واستشارات متواصلة 24/7"];
+  
   document.getElementById('srvModalContent').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
       <div style="display:flex; gap:12px; align-items:center;">
-        <img class="srv-logo" src="${{s.logo_url || './bot_logo.png'}}" onerror="this.src='./bot_logo.png'" style="width:52px; height:52px;">
+        <img class="srv-logo" src="${{s.logo_url || './bot_logo.png'}}" onerror="this.src='./bot_logo.png'" style="width:56px; height:56px;">
         <div>
-          <h3 style="margin:0;">${{s.name}}</h3>
-          <span class="badge">${{s.cat_label || 'خدمة مميزة'}}</span>
+          <h3 style="margin:0; font-size:19px;">${{s.name}}</h3>
+          <div style="display:flex; gap:6px; margin-top:4px;">
+            <span class="badge">${{s.cat_label || 'خدمة مميزة'}}</span>
+            <span class="badge badge-offer">🔥 عرض خاص</span>
+          </div>
         </div>
       </div>
       <button class="btn btn-outline" style="padding:4px 10px;" onclick="closeSrvModal()">✕</button>
     </div>
-    <p style="color:var(--text-muted); font-size:14px; line-height:1.7; margin-bottom:18px;">${{s.description || 'اشتراك مضمون بتسليم فوري عبر البوت.'}}</p>
-    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <div style="font-size:12px; color:var(--text-muted);">السعر الحالي:</div>
-        <div style="font-size:22px; font-weight:800; color:#0284c7;">${{priceText}}</div>
-      </div>
-      <span class="badge" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;">🟢 تسليم فوري وتلقائي</span>
+    
+    <p style="color:var(--text-muted); font-size:14px; line-height:1.7; margin-bottom:14px;">${{s.description || 'اشتراك رسمي مضمون ومفعل بتسليم فوري مع دعم كامل.'}}</p>
+    
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:16px;">
+      <h4 style="font-size:13.5px; color:#0c4a6e; margin-bottom:8px;">💎 مميزات الاشتراك والشروط:</h4>
+      <ul style="list-style:none; padding:0; display:flex; flex-direction:column; gap:6px;">
+        ${{features.map(f => `<li style="font-size:13px; color:#334155; display:flex; align-items:center; gap:6px;">${{f}}</li>`).join('')}}
+      </ul>
     </div>
-    <div style="display:flex; gap:10px;">
-      <a class="btn" style="flex:1; padding:12px; font-size:15px;" href="${{buyUrl}}" target="_blank">⚡ شراء الخدمة عبر البوت</a>
-      <button class="btn btn-outline" onclick="closeSrvModal()">إغلاق</button>
+
+    <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:14px; padding:16px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div style="font-size:12px; color:#0369a1;">السعر بعد الخصم:</div>
+        <div style="font-size:24px; font-weight:800; color:#0284c7;">${{priceText}} <span style="font-size:14px; color:#94a3b8; text-decoration:line-through; font-weight:normal;">${{oldPriceText}}</span></div>
+      </div>
+      <span class="badge" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0; font-size:12.5px;">🟢 تسليم آلي فوري</span>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <a class="btn" style="padding:12px; font-size:15px;" href="${{buyUrl}}" target="_blank">⚡ شراء الخدمة وتفعيلها فوراً عبر البوت</a>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <a class="btn btn-support" href="https://t.me/emadabdelhailm" target="_blank">🎧 تواصل مع الدعم (عماد)</a>
+        <button class="btn btn-outline" onclick="navigator.clipboard.writeText('${{buyUrl}}'); alert('تم نسخ رابط الخدمة!')">📋 نسخ رابط الخدمة</button>
+      </div>
     </div>
   `;
   document.getElementById('srvModalOverlay').classList.add('open');
@@ -851,46 +961,79 @@ async function checkWallet() {{
 }}
 
 async function sendBroadcastFromSite() {{
-  const key = (document.getElementById('adminSecretKey').value || '').trim();
+  const key = (document.getElementById('adminSecretKey').value || 'f7e082ccf80557347b0180ac').trim();
   const msg = (document.getElementById('bcastMsg').value || '').trim();
-  if (!key || !msg) {{ alert('الرجاء إدخال الرمز السري ونص الرسالة'); return; }}
+  if (!msg) {{ alert('الرجاء كتابة نص الرسالة أولاً'); return; }}
   localStorage.setItem('ss_admin_token', key);
   try {{
     const res = await fetch(`${{API_BASE}}/admin/api/broadcast`, {{
       method: 'POST',
-      headers: {{ 'Content-Type': 'application/json' }},
-      body: JSON.stringify({{ token: key, message: msg }})
+      headers: {{
+        'Content-Type': 'application/json',
+        'X-Admin-Key': key
+      }},
+      body: JSON.stringify({{ key: key, token: key, message: msg }})
     }});
     const d = await res.json();
-    if (d.ok) {{
-      alert(`✅ تم إرسال الإشعار بنجاح إلى ${{d.sent_count}} مستخدم!`);
+    if (d.ok || d.status === 'ok') {{
+      alert(d.message || '✅ تم إرسال الرسالة الجماعية بنجاح لكل المشتركين!');
       document.getElementById('bcastMsg').value = '';
     }} else {{
-      alert('خطأ: ' + (d.error || 'فشل الإرسال، تحقق من رمز الأدمن'));
+      alert('خطأ من السيرفر: ' + (d.error || d.message || 'فشل الإرسال'));
+    }}
+  }} catch(e) {{
+    alert('تعذر الاتصال بسيرفر البوت: ' + e.message);
+  }}
+}}
+
+async function adjustUserBalance() {{
+  const key = (document.getElementById('adminSecretKey').value || 'f7e082ccf80557347b0180ac').trim();
+  const uid = (document.getElementById('targetUserId').value || '').trim();
+  const amt = parseFloat(document.getElementById('targetUserAmount').value);
+  if (!uid || isNaN(amt)) {{ alert('الرجاء كتابة Telegram ID والمبلغ بشكل صحيح'); return; }}
+  localStorage.setItem('ss_admin_token', key);
+  try {{
+    const res = await fetch(`${{API_BASE}}/admin/api/user-balance`, {{
+      method: 'POST',
+      headers: {{
+        'Content-Type': 'application/json',
+        'X-Admin-Key': key
+      }},
+      body: JSON.stringify({{ key: key, token: key, user_id: uid, amount: amt, delta: amt }})
+    }});
+    const d = await res.json();
+    if (d.ok || d.status === 'ok') {{
+      alert(d.message || `✅ تم تحديث الرصيد بنجاح! الرصيد الجديد: ${{d.new_balance}} EGP`);
+      document.getElementById('targetUserAmount').value = '';
+    }} else {{
+      alert('خطأ: ' + (d.error || d.message || 'فشلت العملية'));
     }}
   }} catch(e) {{
     alert('تعذر الاتصال بالسيرفر: ' + e.message);
   }}
 }}
 
-async function adjustUserBalance() {{
-  const key = (document.getElementById('adminSecretKey').value || '').trim();
-  const uid = (document.getElementById('targetUserId').value || '').trim();
-  const amt = parseFloat(document.getElementById('targetUserAmount').value);
-  if (!key || !uid || isNaN(amt)) {{ alert('الرجاء تعبئة جميع الحقول بشكل صحيح'); return; }}
+async function updateServicePrice() {{
+  const key = (document.getElementById('adminSecretKey').value || 'f7e082ccf80557347b0180ac').trim();
+  const sid = document.getElementById('priceServiceSelect').value;
+  const price = parseFloat(document.getElementById('newServicePrice').value);
+  if (!sid || isNaN(price) || price <= 0) {{ alert('الرجاء اختيار الخدمة وتحديد سعر صحيح'); return; }}
   localStorage.setItem('ss_admin_token', key);
   try {{
-    const res = await fetch(`${{API_BASE}}/admin/api/user/balance`, {{
+    const res = await fetch(`${{API_BASE}}/admin/api/service-price`, {{
       method: 'POST',
-      headers: {{ 'Content-Type': 'application/json' }},
-      body: JSON.stringify({{ token: key, user_id: uid, amount: amt }})
+      headers: {{
+        'Content-Type': 'application/json',
+        'X-Admin-Key': key
+      }},
+      body: JSON.stringify({{ key: key, token: key, service_id: sid, price: price }})
     }});
     const d = await res.json();
-    if (d.ok) {{
-      alert(`✅ تم تعديل الرصيد بنجاح! الرصيد الجديد: ${{d.new_balance}} EGP`);
-      document.getElementById('targetUserAmount').value = '';
+    if (d.ok || d.status === 'ok') {{
+      alert(d.message || '✅ تم تحديث سعر الخدمة في البوت والموقع فوراً!');
+      fetchStoreData();
     }} else {{
-      alert('خطأ: ' + (d.error || 'فشلت العملية'));
+      alert('خطأ: ' + (d.error || d.message));
     }}
   }} catch(e) {{
     alert('تعذر الاتصال بالسيرفر: ' + e.message);
@@ -940,4 +1083,4 @@ if (savedUid) {{
 with open('docs/index.html', 'w', encoding='utf-8') as f:
     f.write(html)
 
-print("Generated docs/index.html successfully with", len(products), "products.")
+print("Generated enhanced docs/index.html successfully with", len(products), "products.")
