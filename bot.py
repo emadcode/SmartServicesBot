@@ -2480,7 +2480,7 @@ def choose_payment_gateway(call):
         method_name = "فودافون كاش ومحافظ إلكترونية"
         target_account = PAYMENT_NUMBER
         target_label = "📱 **حوّل إلى الرقم التالي (اضغط للنسخ):**"
-        proof_hint = "✏️ أدخل **رقم هاتفك** الذي قمت بالتحويل منه للتحقق الآلي:"
+        proof_hint = "📸 أرسل **صورة إيصال التحويل (سكرين شوت)** أو اكتب **رقم هاتفك** المحول منه:"
 
     user_payment_data[user_id] = {'amount': amount, 'method': method_name}
     text = (
@@ -2498,7 +2498,7 @@ def choose_payment_gateway(call):
     bot.register_next_step_handler(msg, receive_payment_proof)
 
 def receive_payment_proof(message):
-    """استلام رقم الهاتف أو المعرف المحول منه وحفظه للتحقق الآلي عبر NotifyHook."""
+    """استلام صورة إيصال التحويل أو رقم الهاتف المحول منه وتأكيد الشحن فوراً."""
     user_id = message.chat.id
     if _route_if_menu_or_command(message):
         return
@@ -2513,8 +2513,64 @@ def receive_payment_proof(message):
     amount = session.get('amount', 50.0)
     req_id = f"pay_{uuid.uuid4().hex[:8]}"
 
+    # فحص هل أرسل المستخدم صورة إيصال
+    photo_id = message.photo[-1].file_id if message.photo else None
+    caption_txt = (message.caption or "").strip()
+
+    # أ) إذا أرسل المستخدم صورة إيصال:
+    if photo_id:
+        with DB_LOCK:
+            PENDING_PAYMENTS[req_id] = {
+                "user_id": str(user_id),
+                "username": message.from_user.username or "",
+                "amount": amount,
+                "phone": caption_txt or "إيصال سكرين شوت 📸",
+                "photo_id": photo_id,
+                "method": session.get('method', 'فودافون كاش / إنستاباي'),
+                "status": "pending",
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+
+        # إرسال الصورة فوراً للأدمن مع زر الموافقة الفوري بنقرة واحدة
+        try:
+            admin_cap = (
+                f"📥 **إيصال شحن جديد (صورة سكرين شوت 📸):**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
+                f"💰 المبلغ المطلوب: **{int(amount)} EGP**\n"
+                f"💳 وسيلة الدفع: {session.get('method', 'محافظ إلكترونية')}\n"
+                f"📝 الملاحظة: `{safe_md(caption_txt or 'إيصال تحويل')}`\n\n"
+                f"👇 اضغط أدناه لتأكيد الشحن فوراً للعميل بنقرة واحدة:"
+            )
+            admin_mk = InlineKeyboardMarkup(row_width=2).add(
+                InlineKeyboardButton(f"✅ شحن {int(amount)} EGP", callback_data=f"pay_aprv_{req_id}"),
+                InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
+            )
+            bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+        except Exception as e:
+            print(f"Error forwarding receipt to admin: {e}")
+
+        support_user = ADMIN_USERNAME.strip().lstrip('@')
+        support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+        support_mk = InlineKeyboardMarkup().add(
+            InlineKeyboardButton("💬 تواصل مع الدعم الفني", url=support_url)
+        )
+        try:
+            bot.send_message(
+                user_id,
+                f"📸 **تم استلام صورة الإيصال بنجاح!**\n\n"
+                f"💵 المبلغ: **{int(amount)} EGP**\n"
+                f"⏳ تم إرسال الإيصال للإدارة وسيتم تأكيد التحويل وشحن محفظتك خلال لحظات.",
+                reply_markup=support_mk,
+                parse_mode="Markdown"
+            )
+        except Exception: pass
+        return
+
+    # ب) إذا أرسل المستخدم نصاً (رقم الهاتف أو المعرف المحول منه)
     if not message.text:
-        bot.send_message(user_id, "⚠️ يرجى كتابة رقم الهاتف أو المعرف الذي قمت بالتحويل منه فقط:")
+        bot.send_message(user_id, "⚠️ يرجى إرسال صورة إيصال التحويل 📸 أو كتابة رقم هاتفك:")
         bot.register_next_step_handler(message, receive_payment_proof)
         return
 
@@ -2529,7 +2585,7 @@ def receive_payment_proof(message):
     else:
         norm_phone = normalize_phone(phone_raw)
         if not norm_phone or len(norm_phone) < 4:
-            bot.send_message(user_id, "⚠️ يرجى إدخال رقم هاتف صحيح (مثل 010xxxxxxxx) أو معرف إنستاباي:")
+            bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو رقم هاتف صحيح (مثل 010xxxxxxxx):")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
 
@@ -2730,12 +2786,148 @@ def handle_admin_claim_pay(call):
 
 @bot.message_handler(content_types=['photo'])
 def handle_general_photo(message):
-    """إرشاد المستخدم لاستخدام رقم الهاتف بدلاً من الصور عند الشحن."""
+    """استقبال صور إيصالات الدفع المباشرة من العملاء وتحويلها فوراً للأدمن مع أزرار الشحن السريع."""
     user_id = message.chat.id
+    photo_id = message.photo[-1].file_id
+
+    # إذا كان العميل قد بدأ جلسة شحن سابقة
     if user_id in user_payment_data:
-        bot.send_message(user_id, "⚠️ يرجى كتابة **رقم الهاتف** أو المعرف المحول منه فقط (بدون صور).", parse_mode="Markdown")
-    else:
-        bot.send_message(user_id, "💳 لشحن رصيدك اضغط **شحن الرصيد** ثم أدخل رقم هاتفك بعد التحويل.", reply_markup=main_menu(user_id))
+        receive_payment_proof(message)
+        return
+
+    # إذا أرسل العميل صورة إيصال مباشرة إلى شات البوت
+    req_id = f"pay_{uuid.uuid4().hex[:8]}"
+    caption_txt = (message.caption or "").strip()
+    
+    # فحص هل كتب العميل المبلغ في الوصف (مثلاً 50 أو 100)
+    detected_amount = None
+    if caption_txt:
+        amt_match = re.search(r'(\d+)', caption_txt)
+        if amt_match:
+            try: detected_amount = float(amt_match.group(1))
+            except: pass
+
+    default_amt = detected_amount or 50.0
+
+    with DB_LOCK:
+        PENDING_PAYMENTS[req_id] = {
+            "user_id": str(user_id),
+            "username": message.from_user.username or "",
+            "amount": default_amt,
+            "phone": caption_txt or "إيصال سكرين شوت 📸",
+            "photo_id": photo_id,
+            "method": "تحويل مباشر",
+            "status": "pending",
+            "time": time.time()
+        }
+        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+
+    # إرسال الصورة فوراً للـ Admin مع زر الشحن السريع بنقرة واحدة
+    try:
+        admin_cap = (
+            f"📥 **إيصال تحويل جديد من عميل (صورة 📸):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
+            f"💰 المبلغ المطلوب: **{int(default_amt)} EGP**\n"
+            f"📝 نص الإيصال/الرسالة: `{safe_md(caption_txt or 'بدون وصف')}`\n\n"
+            f"👇 اضغط أدناه لتأكيد الشحن فوراً للمستخدم بنقرة واحدة:"
+        )
+        admin_mk = InlineKeyboardMarkup(row_width=2).add(
+            InlineKeyboardButton(f"✅ شحن {int(default_amt)} EGP", callback_data=f"pay_aprv_{req_id}"),
+            InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
+        )
+        bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+    except Exception as e:
+        print(f"Error forwarding direct photo to admin: {e}")
+
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+    support_mk = InlineKeyboardMarkup().add(
+        InlineKeyboardButton("💬 تواصل مع الدعم الفني", url=support_url)
+    )
+    bot.send_message(
+        user_id,
+        "📸 **وصلتنا صورة الإيصال بنجاح!**\n\n"
+        "⏳ تم إرسال الإيصال للإدارة للمراجعة، وسيتم تأكيد التحويل وإضافة الرصيد لمحفظتك خلال لحظات.",
+        reply_markup=support_mk,
+        parse_mode="Markdown"
+    )
+
+@bot.message_handler(commands=['charge', 'add', 'add_balance', 'pay'])
+def handle_admin_direct_charge(message):
+    """أمر سريع للأدمن لشحن رصيد أي مستخدم فوراً: /charge <user_id or @username or phone> <amount>"""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    parts = message.text.strip().split()
+    if len(parts) < 3:
+        bot.send_message(
+            message.chat.id,
+            "💡 **طريقة استخدام الأمر السريع للشحن:**\n\n"
+            "`/charge <الآيدي أو اليوزر أو رقم التليفون> <المبلغ>`\n\n"
+            "**أمثلة:**\n"
+            "• `/charge 1941469722 10`\n"
+            "• `/charge @ahmed 50`\n"
+            "• `/charge 01012345678 100`",
+            parse_mode="Markdown"
+        )
+        return
+
+    target_raw = parts[1].strip()
+    amt_str = parts[2].strip()
+    try:
+        amount = float(amt_str)
+        if amount <= 0: raise ValueError()
+    except:
+        bot.send_message(message.chat.id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
+        return
+
+    target_uid = None
+    # 1. إذا كان رقم هاتف
+    norm = normalize_phone(target_raw)
+    if norm and norm in PHONE_MAP:
+        target_uid = PHONE_MAP[norm]
+    # 2. إذا كان ID رقمي
+    if not target_uid and target_raw.isdigit():
+        target_uid = target_raw
+    # 3. إذا كان اسم مستخدم @username
+    if not target_uid:
+        u_clean = target_raw.lstrip('@').lower()
+        with DB_LOCK:
+            db = load_db()
+            for uid, udata in db.items():
+                if (udata.get('username') or '').lower() == u_clean:
+                    target_uid = uid
+                    break
+
+    if not target_uid:
+        bot.send_message(message.chat.id, f"⚠️ لم يتم العثور على مستخدم بالمعرف: `{target_raw}`", parse_mode="Markdown")
+        return
+
+    update_balance(target_uid, amount)
+    user_info = get_user(target_uid)
+    new_bal = user_info.get('balance', 0.0)
+
+    try:
+        send_event_sticker(int(target_uid), 'deposit_approved')
+        bot.send_message(
+            int(target_uid),
+            f"🎉 **تم شحن رصيدك بنجاح!**\n\n"
+            f"💰 المبلغ المضاف: **{amount} EGP**\n"
+            f"💼 رصيدك الحالي: **{new_bal} EGP**\n\n"
+            f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن.",
+            reply_markup=main_menu(int(target_uid)),
+            parse_mode="Markdown"
+        )
+    except Exception: pass
+
+    bot.send_message(
+        message.chat.id,
+        f"✅ **تم شحن الرصيد بنجاح!**\n\n"
+        f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون')})\n"
+        f"💰 المبلغ: **{amount} EGP**\n"
+        f"💼 رصيده الجديد: **{new_bal} EGP**",
+        parse_mode="Markdown"
+    )
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('pay_aprv_') or call.data.startswith('pay_rej_'))
 def handle_payment_approval_rejection(call):
