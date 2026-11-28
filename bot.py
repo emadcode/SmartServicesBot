@@ -1987,7 +1987,6 @@ def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
     markup.row(mk_reply_btn(l['services'], 'menu_services'))
-    markup.row(mk_reply_btn("⚡ شحن الرصيد", 'menu_topup'), mk_reply_btn("🔍 فحص تحويل رصيد", 'menu_check_deposit'))
     markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account'))
     markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn("🎧 الدعم الفني", 'menu_support'))
     markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
@@ -2002,16 +2001,13 @@ def welcome_inline_markup(lang='ar'):
     mk.row(mk_inline_btn(l['btn_browse'], 'menu_services', style="primary", callback_data="view_services"))
     mk.row(
         mk_inline_btn(l['btn_topup'], 'menu_topup', style="primary", callback_data="start_recharge"),
-        mk_inline_btn("🔍 فحص تحويل رصيد", 'check_deposit', style="primary", callback_data="check_my_deposit")
+        mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb")
     )
     mk.row(
-        mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb"),
-        mk_inline_btn("🎧 الدعم الفني", 'menu_support', style="primary", url=support_url)
+        mk_inline_btn("🎧 الدعم الفني", 'menu_support', style="primary", url=support_url),
+        mk_inline_btn(l['btn_lang'], 'menu_lang', style="primary", callback_data="toggle_lang")
     )
-    mk.row(
-        mk_inline_btn(l['btn_lang'], 'menu_lang', style="primary", callback_data="toggle_lang"),
-        mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu")
-    )
+    mk.row(mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu"))
     return mk
 
 @bot.message_handler(func=lambda msg: any(k in (msg.text or '') for k in ['دعم', 'الدعم', 'support']) or (msg.text or '').strip() == '/support')
@@ -2411,7 +2407,6 @@ def start_recharge(message):
         InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
         InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
         InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
-        InlineKeyboardButton("🔍 فحص تحويل رصيد بالذكاء الاصطناعي", callback_data="check_my_deposit"),
         InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")
     )
     bot.send_message(message.chat.id, LANGS['ar']['choose_amount'], reply_markup=markup, parse_mode="Markdown")
@@ -2427,7 +2422,6 @@ def start_recharge_callback(call):
         InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
         InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
         InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
-        InlineKeyboardButton("🔍 فحص تحويل رصيد بالذكاء الاصطناعي", callback_data="check_my_deposit"),
         InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")
     )
     if not getattr(call.message, 'photo', None):
@@ -2437,40 +2431,6 @@ def start_recharge_callback(call):
         except Exception:
             pass
     bot.send_message(call.message.chat.id, LANGS['ar']['choose_amount'], reply_markup=markup, parse_mode="Markdown")
-
-@bot.callback_query_handler(func=lambda call: call.data == 'check_my_deposit')
-def handle_check_deposit_callback(call):
-    try: bot.answer_callback_query(call.id)
-    except: pass
-    user_id = call.message.chat.id
-    prompt_txt = (
-        "🔍 **فحص وتأكيد تحويل الرصيد بالذكاء الاصطناعي (AI)**\n"
-        "━━━━━━━━━━━━━━━━━━━━━\n"
-        "يقوم الذكاء الاصطناعي بفحص رسالة أو إشعار التحويل بدقة للتأكد من:\n"
-        "• 💰 **مبلغ التحويل**\n"
-        "• 📅 **تاريخ وتوقيت العملية**\n"
-        "• 🧾 **رقم العملية / المرجع ومحفظة الاستلام**\n\n"
-        "👇 **قم بنسخ ولصق نص رسالة الـ SMS هنا، أو أرسل صورة سكرين شوت للإيصال:**"
-    )
-    cancel_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
-    msg = bot.send_message(user_id, prompt_txt, reply_markup=cancel_mk, parse_mode="Markdown")
-    bot.register_next_step_handler(msg, handle_user_ai_text_or_receipt, user_id, None, None)
-
-@bot.message_handler(func=lambda msg: is_btn(msg, 'menu_check_deposit') or (msg.text and any(k in msg.text.lower() for k in ['فحص تحويل', 'فحص الشحن', 'فحص الدفع', 'فحص رصيد', '/check_deposit'])))
-def handle_check_deposit_message(message):
-    user_id = message.chat.id
-    prompt_txt = (
-        "🔍 **فحص وتأكيد تحويل الرصيد بالذكاء الاصطناعي (AI)**\n"
-        "━━━━━━━━━━━━━━━━━━━━━\n"
-        "يقوم الذكاء الاصطناعي بفحص رسالة أو إشعار التحويل بدقة للتأكد من:\n"
-        "• 💰 **مبلغ التحويل**\n"
-        "• 📅 **تاريخ وتوقيت العملية**\n"
-        "• 🧾 **رقم العملية / المرجع ومحفظة الاستلام**\n\n"
-        "👇 **قم بنسخ ولصق نص رسالة الـ SMS هنا، أو أرسل صورة سكرين شوت للإيصال:**"
-    )
-    cancel_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
-    msg = bot.send_message(user_id, prompt_txt, reply_markup=cancel_mk, parse_mode="Markdown")
-    bot.register_next_step_handler(msg, handle_user_ai_text_or_receipt, user_id, None, None)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recharge_amt_') or call.data == 'recharge_custom')
 def recharge_amount_handler(call):
@@ -3093,19 +3053,8 @@ def handle_recheck_payment(call):
         except: pass
     else:
         try:
-            bot.answer_callback_query(call.id, "🤖 جاري تشغيل قارئ الذكاء الاصطناعي...")
+            bot.answer_callback_query(call.id, "⏳ جاري مراقبة وصول إشعار التحويل... سيتم شحن رصيدك تلقائياً فور وصول الرسالة.", show_alert=True)
         except: pass
-
-        recheck_prompt = (
-            f"🤖 **فحص التحويل بالذكاء الاصطناعي (AI Reader)**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"لم نلتقط رسالة الـ SMS التلقائية من الشبكة بعد.\n\n"
-            f"📋 **قم الآن بنسخ ولصق نص رسالة التحويل (SMS) هنا، أو أرسل صورة الإيصال:**\n"
-            f"وسيقوم الذكاء الاصطناعي بقراءة بيانات العملية والمبلغ تلقائياً وتفعيل رصيدك فوراً! ⚡"
-        )
-        cancel_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
-        msg = bot.send_message(user_id, recheck_prompt, reply_markup=cancel_mk, parse_mode="Markdown")
-        bot.register_next_step_handler(msg, handle_user_ai_text_or_receipt, user_id, amt, phone)
 
 def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phone):
     """قراءة وتحليل رسالة العميل أو صورة الإيصال بالذكاء الاصطناعي فوراً وشحن الرصيد."""
