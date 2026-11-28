@@ -1389,11 +1389,13 @@ def handle_toggle_lang(call):
         if uid_str not in db:
             db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
         new_lang = 'en' if db[uid_str].get('lang', 'ar') == 'ar' else 'ar'
+        new_curr = 'USD' if new_lang == 'en' else 'EGP'
         db[uid_str]['lang'] = new_lang
+        db[uid_str]['currency'] = new_curr
         save_db(db)
         bal = db[uid_str].get('balance', 0.0)
     send_welcome_card(user_id, bal, lang=new_lang, edit_msg=call.message)
-    switched_msg = "✅ تم التحويل إلى **العربية**." if new_lang == 'ar' else "✅ Switched to **English**."
+    switched_msg = "✅ تم التحويل إلى **العربية** (العملة: EGP)." if new_lang == 'ar' else "✅ Switched to **English** (Prices in **$ USD**)."
     bot.send_message(user_id, switched_msg, reply_markup=main_menu(user_id, new_lang), parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'more_menu')
@@ -1707,13 +1709,19 @@ def receive_payment_proof(message):
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+    support_mk = InlineKeyboardMarkup().add(
+        InlineKeyboardButton("💬 لم يصل الرصيد؟ تواصل مع الدعم", url=support_url)
+    )
     bot.send_message(
         user_id,
         f"📱 **تم تسجيل رقمك (`{safe_md(norm_phone)}`) بنجاح!**\n\n"
         f"💵 المبلغ: **{int(amount)} EGP**\n"
-        f"⏳ **النظام الآلي يراقب وصول التحويل الآن وسيتم الشحن فوراً.**",
+        f"⏳ **النظام الآلي يراقب وصول التحويل الآن وسيتم الشحن فوراً.**\n\n"
+        f"💡 في حال تأخر وصول الرصيد، اضغط على زر الدعم بالأسفل:",
         parse_mode="Markdown",
-        reply_markup=main_menu(user_id)
+        reply_markup=support_mk
     )
 
 @bot.message_handler(content_types=['photo'])
@@ -2268,10 +2276,11 @@ def admin_callbacks(call):
         try: bot.answer_callback_query(call.id)
         except: pass
         db = load_db()
-        text = f"👥 **قائمة المستخدمين والأرصدة (الإجمالي: {len(db)}):**\n\n"
+        text = f"👥 **قائمة المستخدمين والأرصدة والمشتريات (الإجمالي: {len(db)}):**\n\n"
         for uid, info in list(db.items())[:80]:
             uname = safe_md(info.get('username') or 'بدون')
-            text += f"▪️ `{uid}` | @{uname} | **{info.get('balance', 0.0)} جنيه**\n"
+            ord_cnt = len(USER_ORDERS.get(str(uid), []))
+            text += f"▪️ `{uid}` | @{uname} | **{info.get('balance', 0.0)} EGP** | 📦 `{ord_cnt} طلب`\n"
         if len(db) > 80:
             text += f"\n... والمزيد ({len(db) - 80} مستخدم آخر في لوحة الويب)."
         bot.send_message(call.message.chat.id, text[:4000], parse_mode="Markdown")
@@ -2731,10 +2740,15 @@ def basic_buttons(message):
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"👇 **اختر العملية المطلوبة:**"
         )
+        support_user = ADMIN_USERNAME.strip().lstrip('@')
+        support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+        lang_btn = InlineKeyboardButton("🌐 English ($ USD)" if user.get('lang', 'ar') == 'ar' else "🌐 العربية (EGP)", callback_data="toggle_lang")
         markup = InlineKeyboardMarkup(row_width=2).add(
             InlineKeyboardButton("💳 شحن المحفظة / إيداع", callback_data="start_recharge"),
             InlineKeyboardButton("🎁 دعوة صديق (+5 EGP)", callback_data="ref_menu"),
-            InlineKeyboardButton("📦 سجل طلباتي واشتراكاتي", callback_data="my_orders_cb")
+            InlineKeyboardButton("📦 سجل طلباتي واشتراكاتي", callback_data="my_orders_cb"),
+            lang_btn,
+            InlineKeyboardButton("💬 الدعم (تأخر الرصيد)", url=support_url)
         )
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
 
@@ -3021,6 +3035,7 @@ def show_category_services(call):
         return
     try: bot.answer_callback_query(call.id)
     except: pass
+    _, user_curr = get_user_lang_curr(call.message.chat.id)
     markup = InlineKeyboardMarkup(row_width=1)
     for s in filtered:
         s_id = str(s.get('id') or s.get('product_id'))
@@ -3030,7 +3045,7 @@ def show_category_services(call):
         stock = raw_stock if raw_stock is not None else '∞'
         icon = get_service_icon(s_name)
         offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
-        btn_text = f"{icon} {s_name}{offer_tag} | {s_price} EGP | 🟢 {stock}"
+        btn_text = f"{icon} {s_name}{offer_tag} | {format_price(s_price, user_curr)} | 🟢 {stock}"
         markup.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{s_id}"))
 
     markup.add(InlineKeyboardButton("🔙 العودة للأقسام", callback_data="view_services"))
@@ -3063,6 +3078,7 @@ def show_all_services_paginated(call):
     page = max(0, min(page, total_pages - 1))
     page_items = services[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
 
+    _, user_curr = get_user_lang_curr(call.message.chat.id)
     markup = InlineKeyboardMarkup(row_width=1)
     for s in page_items:
         s_id = str(s.get('id') or s.get('product_id'))
@@ -3072,7 +3088,7 @@ def show_all_services_paginated(call):
         stock = raw_stock if raw_stock is not None else '∞'
         icon = get_service_icon(s_name)
         offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
-        btn_text = f"{icon} {s_name}{offer_tag} | {s_price} EGP | 🟢 {stock}"
+        btn_text = f"{icon} {s_name}{offer_tag} | {format_price(s_price, user_curr)} | 🟢 {stock}"
         markup.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{s_id}"))
 
     nav_buttons = []
