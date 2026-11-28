@@ -421,12 +421,55 @@ def health_check():
 
 @app.after_request
 def add_admin_cors_headers(response):
-    """السماح للوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات الأدمن API."""
-    if request.path.startswith('/admin/api/'):
+    """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت."""
+    if request.path.startswith('/admin/api/') or request.path.startswith('/api/public/'):
         response.headers['Access-Control-Allow-Origin'] = '*'
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key'
         response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
     return response
+
+_BOT_UNAME_CACHE = {"uname": ""}
+
+@app.route('/api/public/store', methods=['GET'])
+def public_store_api():
+    """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت."""
+    if not _BOT_UNAME_CACHE["uname"]:
+        try:
+            _BOT_UNAME_CACHE["uname"] = bot.get_me().username or ""
+        except Exception:
+            pass
+    rate = get_usd_egp_rate()
+    services = get_available_services()
+    import re as _re
+    srv_list = []
+    for s in services:
+        sid = str(s.get('product_id') or s.get('id'))
+        sname = s.get('name') or s.get('title') or 'خدمة'
+        p_egp = calculate_service_price(s)
+        _, cat_label = categorize_service(s)
+        desc_raw = s.get('description') or s.get('desc') or ''
+        srv_list.append({
+            "id": sid,
+            "name": sname,
+            "category": s.get('category') or '',
+            "cat_label": cat_label,
+            "price_egp": p_egp,
+            "price_usd": round(p_egp / rate, 2) if rate > 0 else 0.0,
+            "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
+            "is_offer": sid in ACTIVE_OFFERS,
+            "logo_url": get_service_logo_url(sname) or "",
+            "description": _re.sub(r'<[^>]+>', '', desc_raw).strip()[:220]
+        })
+    news_items = [{"title": t, "url": u} for t, u in fetch_digital_services_news('ar')]
+    return jsonify({
+        "store_name": STORE_NAME,
+        "bot_username": _BOT_UNAME_CACHE["uname"],
+        "group_url": REQUIRED_REF_GROUP_URL,
+        "usd_egp": rate,
+        "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
+        "services": srv_list,
+        "news": news_items
+    })
 
 @app.route('/admin/api/<path:subpath>', methods=['OPTIONS'])
 def admin_api_options(subpath):
@@ -1630,6 +1673,14 @@ def send_welcome(message):
                 reply_markup=verify_mk,
                 parse_mode="Markdown"
             )
+        elif len(parts) > 1 and parts[1].startswith('buy_'):
+            target_sid = parts[1].replace('buy_', '', 1).strip()
+            services = get_available_services()
+            sel = next((s for s in services if str(s.get('id') or s.get('product_id')) == target_sid), None)
+            if sel:
+                s_price = calculate_service_price(sel)
+                mk = mk_inline_btn(f"⚡ عرض وشراء {sel.get('name', 'الخدمة')} ({s_price} EGP)", style="primary", callback_data=f"srv_{target_sid}")
+                bot.send_message(user_id, "🛍️ **الخدمة المختارة من الموقع جاهزة:**", reply_markup=InlineKeyboardMarkup().add(mk), parse_mode="Markdown")
     except Exception as e:
         print(f"Error: {e}")
 
