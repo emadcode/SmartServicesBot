@@ -96,10 +96,11 @@ ORDERS_FILE = os.path.join(DATA_DIR, 'user_orders.json')
 WITHDRAWALS_FILE = os.path.join(DATA_DIR, 'user_withdrawals.json')
 STICKERS_FILE = os.path.join(DATA_DIR, 'stickers.json')
 RESELLERS_FILE = os.path.join(DATA_DIR, 'resellers.json')
+CUSTOM_EMOJIS_FILE = os.path.join(DATA_DIR, 'custom_emojis.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'processed_tx.json', 'user_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -135,6 +136,21 @@ PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'f
 ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
 RESELLERS = load_json_file(RESELLERS_FILE, {})
+CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
+
+def mk_inline_btn(text, brand_key=None, style="primary", **kwargs):
+    """إنشاء زر إنلاين بلون تيليجرام الرسمي (style) وأيقونة مخصصة (icon_custom_emoji_id) إن وُجدت."""
+    emoji_id = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
+    if emoji_id:
+        return InlineKeyboardButton(text, style=style, icon_custom_emoji_id=str(emoji_id), **kwargs)
+    return InlineKeyboardButton(text, style=style, **kwargs)
+
+def mk_reply_btn(text, brand_key=None, style="primary"):
+    """إنشاء زر قائمة سفلية بلون تيليجرام الرسمي (style) وأيقونة مخصصة."""
+    emoji_id = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
+    if emoji_id:
+        return KeyboardButton(text, style=style, icon_custom_emoji_id=str(emoji_id))
+    return KeyboardButton(text, style=style)
 if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
 if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
@@ -1384,12 +1400,12 @@ LANGS = {
 def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
-    markup.row(KeyboardButton(l['services']))
-    markup.row(KeyboardButton(l['referrals']), KeyboardButton(l['account']))
-    markup.row(KeyboardButton(l['orders']))
-    markup.row(KeyboardButton(l['reseller_btn']))
+    markup.row(mk_reply_btn(l['services'], 'menu_services', style="primary"))
+    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals', style="primary"), mk_reply_btn(l['account'], 'menu_account', style="primary"))
+    markup.row(mk_reply_btn(l['orders'], 'menu_orders', style="primary"))
+    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller', style="primary"))
     if str(user_id) == str(ADMIN_ID):
-        markup.row(KeyboardButton(l['admin_panel_btn']))
+        markup.row(mk_reply_btn(l['admin_panel_btn'], 'menu_admin', style="danger"))
     return markup
 
 def welcome_inline_markup(lang='ar'):
@@ -1397,16 +1413,16 @@ def welcome_inline_markup(lang='ar'):
     support_user = ADMIN_USERNAME.strip().lstrip('@')
     support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
     mk = InlineKeyboardMarkup()
-    mk.row(InlineKeyboardButton(l['btn_browse'], callback_data="view_services"))
+    mk.row(mk_inline_btn(l['btn_browse'], 'menu_services', style="primary", callback_data="view_services"))
     mk.row(
-        InlineKeyboardButton(l['btn_topup'], callback_data="start_recharge"),
-        InlineKeyboardButton(l['btn_orders'], callback_data="my_orders_cb")
+        mk_inline_btn(l['btn_topup'], 'menu_topup', style="primary", callback_data="start_recharge"),
+        mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb")
     )
     mk.row(
-        InlineKeyboardButton(l['btn_support'], url=support_url),
-        InlineKeyboardButton(l['btn_lang'], callback_data="toggle_lang")
+        mk_inline_btn(l['btn_support'], 'menu_support', style="primary", url=support_url),
+        mk_inline_btn(l['btn_lang'], 'menu_lang', style="primary", callback_data="toggle_lang")
     )
-    mk.row(InlineKeyboardButton(l['btn_more'], callback_data="more_menu"))
+    mk.row(mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu"))
     return mk
 
 def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
@@ -1834,14 +1850,14 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup(row_width=2)
     markup.row(
-        InlineKeyboardButton("🇪🇬 فودافون كاش ومحافظ", callback_data="pay_egypt"),
-        InlineKeyboardButton("💳 InstaPay (إنستاباي)", callback_data="pay_instapay")
+        mk_inline_btn("🇪🇬 فودافون كاش ومحافظ", 'pay_egypt', style="primary", callback_data="pay_egypt"),
+        mk_inline_btn("💳 InstaPay (إنستاباي)", 'pay_instapay', style="primary", callback_data="pay_instapay")
     )
     markup.row(
-        InlineKeyboardButton("🟡 Binance Pay (بينانس)", callback_data="pay_binance"),
-        InlineKeyboardButton("🅿️ PayPal (بايبال)", callback_data="pay_paypal")
+        mk_inline_btn("🟡 Binance Pay (بينانس)", 'pay_binance', style="primary", callback_data="pay_binance"),
+        mk_inline_btn("🅿️ PayPal (بايبال)", 'pay_paypal', style="primary", callback_data="pay_paypal")
     )
-    markup.row(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
+    markup.row(mk_inline_btn("❌ إلغاء", style="danger", callback_data="recharge_cancel"))
     return markup
 
 def show_payment_methods(user_id, message_id, amount):
@@ -2349,9 +2365,12 @@ def open_admin_panel(chat_id):
     )
     markup.row(
         InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers"),
-        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner")
+        InlineKeyboardButton("✨ أيقونات الأزرار", callback_data="adm_custom_emojis")
     )
-    markup.row(InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance"))
+    markup.row(
+        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner"),
+        InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance")
+    )
 
     local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (محلي):**\n`{web_admin_url}`"
     bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**\n👥 إجمالي المستخدمين المسجلين: **`{u_count}`**{local_hint}", reply_markup=markup, parse_mode="Markdown")
@@ -2419,6 +2438,19 @@ def admin_callbacks(call):
             InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
         )
         bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_custom_emojis':
+        txt = (
+            f"✨ **أيقونات الأزرار المخصصة (`icon_custom_emoji_id`):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"الأيقونات المضبوطة حالياً: `{len(CUSTOM_EMOJIS)}`\n\n"
+            f"💡 **لإضافة أيقونة حقيقية لأي زر:**\n"
+            f"1️⃣ أرسل اسم العلامة متبوعاً بالإيموجي المخصص، مثال:\n"
+            f"`chatgpt` + الإيموجي المخصص الخاص به\n"
+            f"2️⃣ أو أرسل **رابط حزمة إيموجي** (`https://t.me/addemoji/...`) ليتم سحب الأيقونات منها تلقائياً!"
+        )
+        msg = bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
+        bot.register_next_step_handler(msg, save_admin_custom_emoji)
 
     elif action == 'adm_set_reseller_disc':
         msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر الموزع (`@username`) أو الـ `ID` لتحديد خصم خاص له (أو `إلغاء`):", parse_mode="Markdown")
@@ -2719,6 +2751,47 @@ def save_admin_banner(message):
             bot.send_message(message.chat.id, "✅ تم استعادة صورة البانر الافتراضية.", parse_mode="Markdown")
         else:
             bot.send_message(message.chat.id, "⚠️ يرجى إرسال صورة أو رابط `https://...` صالح.")
+
+def save_admin_custom_emoji(message):
+    """استخراج icon_custom_emoji_id من رسالة الأدمن أو رابط حزمة addemoji وحفظها للأزرار."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    txt = (message.text or '').strip()
+    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+
+    # الحالة 1: رابط حزمة إيموجي t.me/addemoji/<pack_name>
+    if 'addemoji/' in txt:
+        pack_name = txt.split('addemoji/')[-1].split('?')[0].strip('/').strip()
+        try:
+            sset = bot.get_sticker_set(pack_name)
+            added = 0
+            with DB_LOCK:
+                for st in getattr(sset, 'stickers', []):
+                    eid = getattr(st, 'custom_emoji_id', None)
+                    em = (getattr(st, 'emoji', '') or '').strip()
+                    if eid:
+                        key = f"pack_{pack_name}_{added}".lower()
+                        CUSTOM_EMOJIS[key] = str(eid)
+                        added += 1
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+            bot.send_message(message.chat.id, f"✅ تم سحب `{added}` أيقونة من الحزمة `{safe_md(pack_name)}`!", parse_mode="Markdown")
+        except Exception as e:
+            bot.send_message(message.chat.id, f"⚠️ تعذر قراءة الحزمة: `{safe_md(e)}`", parse_mode="Markdown")
+        return
+
+    # الحالة 2: رسالة تحتوي على إيموجي مخصص + اسم البراند
+    entities = getattr(message, 'entities', None) or []
+    custom_ids = [e.custom_emoji_id for e in entities if getattr(e, 'type', '') == 'custom_emoji' and getattr(e, 'custom_emoji_id', None)]
+    if custom_ids:
+        brand_key = txt.split()[0].strip().lower()
+        with DB_LOCK:
+            CUSTOM_EMOJIS[brand_key] = str(custom_ids[0])
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        bot.send_message(message.chat.id, f"✅ تم ربط الأيقونة المخصصة بالزر `{safe_md(brand_key)}` (`{custom_ids[0]}`)!", parse_mode="Markdown")
+    else:
+        bot.send_message(message.chat.id, "⚠️ لم يتم العثور على Custom Emoji في الرسالة. أرسل إيموجي مخصص (Premium Emoji) أو رابط `t.me/addemoji/...`.")
 
 def ask_reseller_discount_target(message):
     """استلام معرف أو يوزر الموزع ثم طلب نسبة الخصم الخاصة به."""
@@ -3291,30 +3364,30 @@ def show_services_categories(chat_id, message_id=None, page=0):
     markup = InlineKeyboardMarkup(row_width=2)
     for i in range(0, len(page_brands), 2):
         row_btns = [
-            InlineKeyboardButton(page_brands[i]['label'], callback_data=f"cat_{page_brands[i]['key']}")
+            mk_inline_btn(page_brands[i]['label'], page_brands[i]['key'], style="primary", callback_data=f"cat_{page_brands[i]['key']}")
         ]
         if i + 1 < len(page_brands):
             row_btns.append(
-                InlineKeyboardButton(page_brands[i + 1]['label'], callback_data=f"cat_{page_brands[i + 1]['key']}")
+                mk_inline_btn(page_brands[i + 1]['label'], page_brands[i + 1]['key'], style="primary", callback_data=f"cat_{page_brands[i + 1]['key']}")
             )
         markup.row(*row_btns)
 
     if total_pages > 1:
         nav = []
         if page > 0:
-            nav.append(InlineKeyboardButton("‹ السابق", callback_data=f"cat_page_{page - 1}"))
+            nav.append(mk_inline_btn("‹ السابق", style="primary", callback_data=f"cat_page_{page - 1}"))
         if page < total_pages - 1:
-            nav.append(InlineKeyboardButton("التالي ›", callback_data=f"cat_page_{page + 1}"))
+            nav.append(mk_inline_btn("التالي ›", style="primary", callback_data=f"cat_page_{page + 1}"))
         if nav:
             markup.row(*nav)
 
     markup.row(
-        InlineKeyboardButton("🔄 تحديث المنتجات", callback_data="refresh_services"),
-        InlineKeyboardButton(f"🛍️ كل الخدمات ({len(services)})", callback_data="srv_page_0")
+        mk_inline_btn("🔄 تحديث المنتجات", style="primary", callback_data="refresh_services"),
+        mk_inline_btn(f"🛍️ كل الخدمات ({len(services)})", style="primary", callback_data="srv_page_0")
     )
     markup.row(
-        InlineKeyboardButton("🔍 بحث عن خدمة", callback_data="srv_search"),
-        InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
+        mk_inline_btn("🔍 بحث عن خدمة", style="primary", callback_data="srv_search"),
+        mk_inline_btn("🏠 الرئيسية", style="danger", callback_data="back_welcome")
     )
 
     text = "🛍️ **اختر الخدمة:**"
