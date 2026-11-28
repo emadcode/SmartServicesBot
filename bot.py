@@ -523,7 +523,7 @@ def public_store_api():
             "🛡️ ضمان استبدال كامل طوال المدة",
             "💎 حساب رسمي أصلي معتمد 100%"
         ]
-        old_price_egp = ref.get('old_price_egp') or s.get('old_price_egp') or int(round(p_egp * 1.35))
+        old_price_egp = int(round(p_egp * 1.35))
         
         srv_list.append({
             "id": sid,
