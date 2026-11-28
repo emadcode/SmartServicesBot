@@ -1356,6 +1356,157 @@ def ai_extract_payment_from_text(raw_text):
 
     return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref}
 
+def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
+    """تحليل موحد لأي إشعار دفع وارد (من Webhook أو إشعارات برامج فودافون كاش وإنستاباي أو رسالة تليجرام) وشحن الرصيد فوراً."""
+    extra_data = extra_data or {}
+    ai_res = ai_extract_payment_from_text(raw_text)
+    if ai_res and ai_res.get("is_incoming") is False:
+        return {"status": "ignored", "reason": "outgoing_or_non_deposit"}
+
+    sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
+    ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
+    amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
+    if amount is not None:
+        try: amount = float(amount)
+        except: amount = None
+    if amount and ai_res and str(ai_res.get("currency", "EGP")).upper() == "USD":
+        amount = round(amount * get_usd_egp_rate(), 2)
+
+    if not amount or amount <= 0 or amount > 1_000_000:
+        return {"status": "ignored", "reason": "invalid_amount", "amount": amount}
+
+    norm_phone = normalize_phone(sender) if sender else ''
+    import hashlib
+    raw_sig = hashlib.sha256(f"{norm_phone}|{amount}|{ref}|{raw_text[:120]}".encode('utf-8')).hexdigest()[:16]
+    tx_id = str(ref or f"{norm_phone}_{amount}_{raw_sig}")
+
+    with DB_LOCK:
+        if tx_id in PROCESSED_TX:
+            return {"status": "already_processed", "message": "Transaction already credited", "tx_id": tx_id}
+
+    target_uid = None
+    with DB_LOCK:
+        if norm_phone and norm_phone in PHONE_MAP:
+            target_uid = PHONE_MAP[norm_phone]
+
+        if not target_uid and norm_phone:
+            for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
+                if req.get('status') == 'pending' and normalize_phone(req.get('phone', '')) == norm_phone:
+                    target_uid = req.get('user_id')
+                    break
+
+        if not target_uid and ref:
+            for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
+                if req.get('status') == 'pending' and (req.get('phone') == ref or req.get('ref') == ref):
+                    target_uid = req.get('user_id')
+                    break
+
+        if not target_uid:
+            now_ts = time.time()
+            matches = [
+                r for r in PENDING_PAYMENTS.values()
+                if r.get('status') == 'pending' and abs(float(r.get('amount', 0)) - amount) < 0.01 and (now_ts - float(r.get('time', 0)) < 1800)
+            ]
+            if len(matches) == 1:
+                target_uid = matches[0].get('user_id')
+
+    # أ) إذا تم العثور على العميل مباشرة -> شحن الرصيد فوراً
+    if target_uid:
+        update_balance(target_uid, amount)
+        user_info = get_user(target_uid)
+
+        with DB_LOCK:
+            PROCESSED_TX[tx_id] = {
+                "uid": str(target_uid),
+                "amount": amount,
+                "phone": norm_phone,
+                "ref": ref,
+                "source": app_name,
+                "time": time.time()
+            }
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            for req_id, req in PENDING_PAYMENTS.items():
+                if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
+                    req['status'] = 'completed_ai'
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            UNCLAIMED_PAYMENTS.pop(tx_id, None)
+            save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
+
+        def _notify_success():
+            try:
+                send_event_sticker(int(target_uid), 'deposit_approved')
+                bot.send_message(
+                    int(target_uid),
+                    f"🎉 **تم التحقق من استلام تحويلك بنجاح وشحن الرصيد فوراً!**\n\n"
+                    f"💰 المبلغ المضاف: **{amount} EGP**\n"
+                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
+                    f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
+                    parse_mode="Markdown"
+                )
+            except Exception: pass
+            try:
+                bot.send_message(
+                    int(ADMIN_ID),
+                    f"🤖 **إشعار شحن آلي فوري ({safe_md(app_name)}):**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
+                    f"💰 المبلغ: **{amount} EGP**\n"
+                    f"📱 المحول منه: `{safe_md(norm_phone or ref or 'مطابقة المبلغ')}`\n"
+                    f"⚡ تم الشحن تلقائياً بدون تدخل بشري!",
+                    parse_mode="Markdown"
+                )
+            except Exception: pass
+
+        threading.Thread(target=_notify_success, daemon=True).start()
+        return {"status": "success", "credited_to": target_uid, "amount": amount, "tx_id": tx_id}
+
+    # ب) إذا لم يُسجل العميل رقمه مسبقاً -> حفظ التحويل في جدول UNCLAIMED_PAYMENTS
+    else:
+        with DB_LOCK:
+            UNCLAIMED_PAYMENTS[tx_id] = {
+                "tx_id": tx_id,
+                "amount": amount,
+                "phone": norm_phone,
+                "ref": ref,
+                "source": app_name,
+                "raw_text": raw_text[:250],
+                "time": time.time()
+            }
+            save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
+
+        def _notify_unmatched():
+            candidate_mk = None
+            with DB_LOCK:
+                now_ts = time.time()
+                candidates = [
+                    (rid, r) for rid, r in PENDING_PAYMENTS.items()
+                    if r.get('status') == 'pending' and (now_ts - float(r.get('time', 0)) < 7200)
+                ]
+            if candidates:
+                mk = InlineKeyboardMarkup(row_width=1)
+                for c_rid, c_req in candidates[:5]:
+                    u_lbl = f"@{c_req.get('username') or c_req.get('user_id')} ({c_req.get('amount')} EGP)"
+                    mk.add(InlineKeyboardButton(f"✅ شحن {int(amount)} EGP لـ {u_lbl}", callback_data=f"claim_pay_{tx_id}_{c_req.get('user_id')}"))
+                candidate_mk = mk
+
+            try:
+                bot.send_message(
+                    int(ADMIN_ID),
+                    f"📥 **تم التقاط إشعار تحويل وارد ({amount} EGP) من ({safe_md(app_name)}):**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"💰 المبلغ: **{amount} EGP**\n"
+                    f"📱 رقم المرسل: `{safe_md(norm_phone or 'غير مسجل')}`\n"
+                    f"🔖 المرجع: `{safe_md(ref or 'بدون')}`\n"
+                    f"📝 الإشعار: `{safe_md(raw_text[:160])}`\n\n"
+                    f"⚡ سيتم شحن هذا التحويل تلقائياً للعميل فور طلبه في البوت.",
+                    reply_markup=candidate_mk,
+                    parse_mode="Markdown"
+                )
+            except Exception: pass
+
+        threading.Thread(target=_notify_unmatched, daemon=True).start()
+        return {"status": "unclaimed", "amount": amount, "tx_id": tx_id}
+
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
 @app.route('/api/v1/webhook/notifyhook', methods=['POST', 'GET'])
 @app.route('/webhook/notifyhook', methods=['POST', 'GET'])
@@ -1363,23 +1514,16 @@ def ai_extract_payment_from_text(raw_text):
 @app.route('/api/v1/webhook/instapay', methods=['POST', 'GET'])
 def ai_payment_webhook():
     """استقبال إشعارات الدفع الآلية من NotifyHook / MacroDroid / SMS Forwarder وتحليلها وشحن رصيد العميل فوراً."""
-    import re
     data = {}
+    try: data.update(request.args.to_dict())
+    except Exception: pass
     try:
-        data.update(request.args.to_dict())
-    except Exception:
-        pass
-    try:
-        if request.form:
-            data.update(request.form.to_dict())
-    except Exception:
-        pass
+        if request.form: data.update(request.form.to_dict())
+    except Exception: pass
     try:
         json_body = request.get_json(silent=True)
-        if isinstance(json_body, dict):
-            data.update(json_body)
-    except Exception:
-        pass
+        if isinstance(json_body, dict): data.update(json_body)
+    except Exception: pass
 
     secret_provided = (
         request.headers.get('X-Webhook-Secret') or 
@@ -1399,7 +1543,6 @@ def ai_payment_webhook():
         return jsonify({"status": "unauthorized", "message": "Invalid secret key"}), 401
 
     try:
-        # تجميع نص الإشعار من كافة الحقول المحتملة في تطبيقات المراقبة
         text_parts = [
             str(data.get(k) or '').strip()
             for k in ('title', 'message', 'sms', 'text', 'bigText', 'subText', 'body', 'content', 'notification')
@@ -1407,175 +1550,35 @@ def ai_payment_webhook():
         ]
         raw_text = " ".join(text_parts).strip()
         app_name = str(data.get('app') or data.get('package') or data.get('source') or 'VodafoneCash/InstaPay').strip()
-
-        # استخراج رقم هاتف أو معرف إنستاباي المرسل
         sender_phone = str(data.get('sender_phone') or data.get('phone') or data.get('from') or data.get('sender') or data.get('number') or '')
-
-        # استخراج المبلغ
         amount_raw = data.get('amount') or data.get('value') or data.get('total')
         amount = parse_amount(amount_raw) if amount_raw is not None else None
         ref = str(data.get('ref') or data.get('reference') or data.get('tx_id') or data.get('order_id') or '').strip()
 
-        if raw_text:
-            ai_res = ai_extract_payment_from_text(raw_text)
-            if ai_res and ai_res.get("is_incoming") is False:
-                return jsonify({"status": "ignored", "reason": "outgoing_or_non_deposit"}), 200
-            if ai_res:
-                if not sender_phone and ai_res.get("sender"):
-                    sender_phone = str(ai_res["sender"])
-                if not ref and ai_res.get("ref"):
-                    ref = str(ai_res["ref"])
-                if amount is None and ai_res.get("amount"):
-                    amount = float(ai_res["amount"])
-                    if str(ai_res.get("currency", "EGP")).upper() == "USD":
-                        amount = round(amount * get_usd_egp_rate(), 2)
-
-        if not amount or amount <= 0 or amount > 1_000_000:
-            return jsonify({"status": "ignored", "reason": "invalid_amount", "raw_text": raw_text[:100]}), 400
-
-        norm_phone = normalize_phone(sender_phone) if sender_phone else ''
-        
-        # معرف فريد للمعاملة لمنع التكرار (يدعم منع ازدواجية الشحن)
-        import hashlib
-        raw_sig = hashlib.sha256(f"{norm_phone}|{amount}|{ref}|{raw_text[:120]}|{data.get('timestamp') or ''}".encode('utf-8')).hexdigest()[:16]
-        tx_id = str(ref or data.get('tx_id') or f"{norm_phone}_{amount}_{raw_sig}")
-
-        with DB_LOCK:
-            if tx_id in PROCESSED_TX:
-                return jsonify({"status": "already_processed", "message": "Transaction already credited", "tx_id": tx_id}), 200
-
-        # البحث الذكي عن صاحب التحويل:
-        target_uid = None
-        with DB_LOCK:
-            # 1. البحث في خريطة الهواتف المسجلة
-            if norm_phone and norm_phone in PHONE_MAP:
-                target_uid = PHONE_MAP[norm_phone]
-
-            # 2. البحث في الطلبات المعلقة برقم الهاتف
-            if not target_uid and norm_phone:
-                for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
-                    if req.get('status') == 'pending' and normalize_phone(req.get('phone', '')) == norm_phone:
-                        target_uid = req.get('user_id')
-                        break
-
-            # 3. البحث في الطلبات برقم المرجع
-            if not target_uid and ref:
-                for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
-                    if req.get('status') == 'pending' and (req.get('phone') == ref or req.get('ref') == ref):
-                        target_uid = req.get('user_id')
-                        break
-
-            # 4. إذا وجدنا طلباً معلقاً وحيداً بنفس المبلغ خلال آخر 30 دقيقة
-            if not target_uid:
-                now_ts = time.time()
-                matches = [
-                    r for r in PENDING_PAYMENTS.values()
-                    if r.get('status') == 'pending' and abs(float(r.get('amount', 0)) - amount) < 0.01 and (now_ts - float(r.get('time', 0)) < 1800)
-                ]
-                if len(matches) == 1:
-                    target_uid = matches[0].get('user_id')
-
-        # أ) إذا تم العثور على العميل مباشرة -> شحن الرصيد فوراً
-        if target_uid:
-            update_balance(target_uid, amount)
-            user_info = get_user(target_uid)
-
-            with DB_LOCK:
-                PROCESSED_TX[tx_id] = {
-                    "uid": str(target_uid),
-                    "amount": amount,
-                    "phone": norm_phone,
-                    "ref": ref,
-                    "source": app_name,
-                    "time": time.time()
-                }
-                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-                for req_id, req in PENDING_PAYMENTS.items():
-                    if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
-                        req['status'] = 'completed_ai'
-                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-                UNCLAIMED_PAYMENTS.pop(tx_id, None)
-                save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
-
-            # إرسال إشعارات فورية في ثريد منفصل لعدم تعطيل رد الـ webhook السريع
-            def _notify_success():
-                try:
-                    send_event_sticker(int(target_uid), 'deposit_approved')
-                    bot.send_message(
-                        int(target_uid),
-                        f"🎉 **تم التحقق من استلام تحويلك بنجاح وشحن الرصيد فوراً!**\n\n"
-                        f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                        f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**\n\n"
-                        f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
-                        parse_mode="Markdown"
-                    )
-                except Exception:
-                    pass
-                try:
-                    bot.send_message(
-                        int(ADMIN_ID),
-                        f"🤖 **إشعار شحن آلي فوري ({safe_md(app_name)}):**\n"
-                        f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
-                        f"💰 المبلغ: **{amount} EGP**\n"
-                        f"📱 المحول منه: `{safe_md(norm_phone or ref or 'مطابقة المبلغ')}`",
-                        parse_mode="Markdown"
-                    )
-                except Exception:
-                    pass
-
-            threading.Thread(target=_notify_success, daemon=True).start()
-            return jsonify({"status": "success", "credited_to": target_uid, "amount": amount, "tx_id": tx_id}), 200
-
-        # ب) إذا لم يُسجل العميل رقمه مسبقاً -> حفظ التحويل في جدول UNCLAIMED_PAYMENTS
-        else:
-            with DB_LOCK:
-                UNCLAIMED_PAYMENTS[tx_id] = {
-                    "tx_id": tx_id,
-                    "amount": amount,
-                    "phone": norm_phone,
-                    "ref": ref,
-                    "source": app_name,
-                    "raw_text": raw_text[:250],
-                    "time": time.time()
-                }
-                save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
-
-            def _notify_unmatched():
-                candidate_mk = None
-                with DB_LOCK:
-                    now_ts = time.time()
-                    candidates = [
-                        (rid, r) for rid, r in PENDING_PAYMENTS.items()
-                        if r.get('status') == 'pending' and (now_ts - float(r.get('time', 0)) < 7200)
-                    ]
-                if candidates:
-                    mk = InlineKeyboardMarkup(row_width=1)
-                    for c_rid, c_req in candidates[:5]:
-                        u_lbl = f"@{c_req.get('username') or c_req.get('user_id')} ({c_req.get('amount')} EGP)"
-                        mk.add(InlineKeyboardButton(f"✅ شحن {int(amount)} EGP لـ {u_lbl}", callback_data=f"claim_pay_{tx_id}_{c_req.get('user_id')}"))
-                    candidate_mk = mk
-
-                try:
-                    bot.send_message(
-                        int(ADMIN_ID),
-                        f"📥 **تم استقبال تحويل وارد جديد ({amount} EGP) محفوظ بانتظار العميل:**\n"
-                        f"💰 المبلغ: **{amount} EGP**\n"
-                        f"📱 رقم المرسل: `{safe_md(norm_phone or 'غير مسجل')}`\n"
-                        f"🔖 المرجع: `{safe_md(ref or 'بدون')}`\n"
-                        f"📝 الإشعار: `{safe_md(raw_text[:160])}`\n\n"
-                        f"⚡ سيتم شحن هذا التحويل تلقائياً للعميل بمجرد إدخال رقمه في البوت.",
-                        reply_markup=candidate_mk,
-                        parse_mode="Markdown"
-                    )
-                except Exception:
-                    pass
-
-            threading.Thread(target=_notify_unmatched, daemon=True).start()
-            return jsonify({"status": "held_unclaimed", "amount": amount, "tx_id": tx_id, "message": "Payment logged, waiting for user claim"}), 200
-
+        res = process_incoming_payment_notification(raw_text, sender_phone=sender_phone, app_name=app_name, extra_data={"amount": amount, "ref": ref})
+        status_code = 200 if res.get("status") in ["success", "unclaimed", "already_processed", "ignored"] else 400
+        return jsonify(res), status_code
     except Exception as e:
-        print(f"Webhook error: {e}")
+        print(f"Error in ai_payment_webhook: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@bot.message_handler(func=lambda msg: str(msg.chat.id) == str(ADMIN_ID) and (
+    any(kw in (msg.text or '') for kw in ['تم استلام', 'تم تحويل', 'فودافون كاش', 'انستاباي', 'InstaPay', 'VF-Cash', 'رقم العملية', 'المرجع']) or
+    (msg.text or '').strip().startswith(('#اشعار', '#إشعار', '/notify', 'sms:'))
+))
+def handle_admin_payment_notification_msg(message):
+    """معالجة فورية لأي إشعار دفع يتم إرساله مباشرة في شات البوت من الهاتف أو الأدمن."""
+    clean_txt = message.text.strip()
+    for prefix in ['#اشعار', '#إشعار', '/notify', 'sms:']:
+        if clean_txt.startswith(prefix):
+            clean_txt = clean_txt[len(prefix):].strip()
+    res = process_incoming_payment_notification(clean_txt, app_name="إشعار الهاتف التلقائي")
+    if res.get("status") == "success":
+        bot.reply_to(message, f"✅ **تم شحن {res.get('amount')} EGP بنجاح للعميل `{res.get('credited_to')}`!**", parse_mode="Markdown")
+    elif res.get("status") == "already_processed":
+        bot.reply_to(message, "⚠️ هذا التحويل تم تسجيله وشحنه مسبقاً (معاملة مكررة).")
+    elif res.get("status") == "unclaimed":
+        bot.reply_to(message, f"📥 **تم تسجيل استلام {res.get('amount')} EGP بنجاح** وجاري انتظار مطابقتها مع العميل.")
 
 # ==========================================
 # 3.5 واجهة الموزعين والتجار (Reseller API)
