@@ -26,6 +26,8 @@ price_settings.json
 stickers.json
 resellers.json
 custom_emojis.json
+transactions.json
+unclaimed_payments.json
 *.bak
 
 # IDE / OS files

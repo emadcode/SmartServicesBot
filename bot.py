@@ -1,4 +1,6 @@
 import os
+import re
+import hashlib
 import telebot
 import requests
 import json
@@ -6,6 +8,7 @@ import urllib.parse
 import uuid 
 import threading
 import time
+from datetime import datetime
 import hmac
 import random
 from flask import Flask, render_template_string, request, jsonify
@@ -100,6 +103,7 @@ WITHDRAWALS_FILE = os.path.join(DATA_DIR, 'user_withdrawals.json')
 STICKERS_FILE = os.path.join(DATA_DIR, 'stickers.json')
 RESELLERS_FILE = os.path.join(DATA_DIR, 'resellers.json')
 CUSTOM_EMOJIS_FILE = os.path.join(DATA_DIR, 'custom_emojis.json')
+TRANSACTIONS_FILE = os.path.join(DATA_DIR, 'transactions.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
@@ -1079,6 +1083,8 @@ def admin_api_state():
             "binance_id": PRICE_SETTINGS.get("binance_id", BINANCE_ID),
             "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
             "telegram_channel": PRICE_SETTINGS.get("telegram_channel", TELEGRAM_CHANNEL),
+            "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
+            "webhook_secret": WEBHOOK_SECRET or "smart_services_secret_2026",
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
         },
         "stats": {
@@ -1106,8 +1112,8 @@ def admin_api_settings():
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
         if 'maintenance' in data:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
-        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel'):
-            if data.get(k) is not None and str(data.get(k)).strip():
+        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel', 'gemini_api_key'):
+            if data.get(k) is not None:
                 v = str(data.get(k)).strip()
                 PRICE_SETTINGS[k] = v
                 if k == 'payment_number': PAYMENT_NUMBER = v
@@ -2454,6 +2460,249 @@ def show_payment_methods_msg(user_id, amount):
     markup = _payment_methods_markup()
     bot.send_message(user_id, text, reply_markup=markup, parse_mode="Markdown")
 
+def verify_receipt_with_ai(image_bytes):
+    """تحليل وفحص إيصال التحويل بالذكاء الاصطناعي (Gemini 2.0 Flash Vision) للتأكد من المحفظة والمبلغ ورقم المعاملة وشحن الرصيد آلياً."""
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+    if not gemini_key:
+        return None
+
+    try:
+        import base64
+        img_b64 = base64.b64encode(image_bytes).decode('utf-8')
+        prompt = (
+            "You are an expert Egyptian e-payment verification AI. "
+            "Examine this payment receipt image from Vodafone Cash, InstaPay, Etisalat Cash, or an Egyptian bank transfer. "
+            "Extract the transfer information strictly as valid JSON without markdown wrapping:\n"
+            "{\n"
+            '  "is_valid_receipt": boolean, // true if this is a genuine payment receipt\n'
+            '  "status": "success" | "failed" | "pending", // success if transfer was completed\n'
+            '  "amount": number, // exact transferred amount in EGP (e.g. 50 or 100), do NOT include transfer fee or wallet balance\n'
+            '  "recipient": string, // destination phone number, InstaPay account/IPA, or recipient name\n'
+            '  "sender": string, // sender phone number or account\n'
+            '  "transaction_id": string, // reference number or transaction ID\n'
+            '  "date": string // transaction date/time if visible\n'
+            "}\n"
+            "Respond ONLY with raw JSON."
+        )
+
+        payload = {
+            "contents": [{
+                "parts": [
+                    {
+                        "inline_data": {
+                            "mime_type": "image/jpeg",
+                            "data": img_b64
+                        }
+                    },
+                    {"text": prompt}
+                ]
+            }],
+            "generationConfig": {
+                "temperature": 0.1,
+                "maxOutputTokens": 300
+            }
+        }
+
+        resp = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
+            json=payload,
+            timeout=10
+        )
+        if resp.status_code == 200:
+            cand = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            m = re.search(r'\{.*\}', cand, re.DOTALL)
+            if m:
+                return json.loads(m.group(0))
+        else:
+            print(f"Gemini Vision API status: {resp.status_code}")
+    except Exception as e:
+        print(f"Gemini Vision receipt error: {e}")
+    return None
+
+def process_receipt_image(user_id, photo_id, caption_txt, message, session=None):
+    """تحليل صورة الإيصال بالذكاء الاصطناعي وشحن الرصيد آلياً 100% فور التأكد من صحة التحويل."""
+    session = session or user_payment_data.get(user_id, {})
+    expected_amount = session.get('amount')
+    req_id = f"pay_{uuid.uuid4().hex[:8]}"
+
+    # 1. محاولة تنزيل الصورة وفحصها بالذكاء الاصطناعي (Gemini Vision)
+    ai_result = None
+    try:
+        file_info = bot.get_file(photo_id)
+        downloaded_bytes = bot.download_file(file_info.file_path)
+        ai_result = verify_receipt_with_ai(downloaded_bytes)
+    except Exception as e:
+        print(f"Error fetching/verifying receipt image with AI: {e}")
+
+    # 2. فحص النتيجة إذا كان الذكاء الاصطناعي مفعلاً وأعطى نتيجة صحيحة
+    if ai_result and isinstance(ai_result, dict):
+        is_valid = ai_result.get("is_valid_receipt", False)
+        status = str(ai_result.get("status", "")).lower()
+        amt = ai_result.get("amount")
+        recipient = str(ai_result.get("recipient", "")).strip()
+        sender = str(ai_result.get("sender", "")).strip()
+        tx_id = str(ai_result.get("transaction_id", "")).strip()
+
+        is_success_status = any(s in status for s in ["success", "تم", "مكتمل", "ناجح", "مكتملة", "successful"])
+
+        admin_wallet = normalize_phone(PAYMENT_NUMBER or "01028835231")
+        norm_recip = normalize_phone(recipient)
+        # نعتبرها متطابقة إذا تضمنت رقم الإدارة أو انتهت بآخر 8 أرقام أو احتوت على اسم عماد
+        is_matching_wallet = (
+            not norm_recip or 
+            admin_wallet in norm_recip or 
+            norm_recip.endswith("28835231") or 
+            "28835231" in recipient or 
+            "عماد" in recipient or 
+            "emad" in recipient.lower()
+        )
+
+        try:
+            amt_val = float(amt) if amt is not None else 0.0
+        except:
+            amt_val = 0.0
+
+        if is_valid and is_success_status and is_matching_wallet and amt_val > 0:
+            import hashlib
+            receipt_sig = tx_id if (tx_id and len(tx_id) > 4) else hashlib.sha256(f"{user_id}_{amt_val}_{tx_id}_{sender}".encode('utf-8')).hexdigest()[:16]
+
+            with DB_LOCK:
+                if (tx_id and tx_id in PROCESSED_TX) or (receipt_sig in PROCESSED_TX):
+                    try:
+                        bot.send_message(
+                            user_id,
+                            f"⚠️ **تنبيه:** هذا الإيصال تم استخدامه وشحنه مسبقاً برقم العملية `{tx_id or receipt_sig}`.\n"
+                            f"إذا كنت تعتقد أن هناك خطأ، يرجى مراسلة الدعم الفني.",
+                            parse_mode="Markdown"
+                        )
+                    except: pass
+                    return True
+
+            final_amt = amt_val
+            update_balance(user_id, final_amt)
+            u_info = get_user(user_id)
+            new_bal = u_info.get('balance', 0.0)
+
+            with DB_LOCK:
+                PROCESSED_TX[receipt_sig] = {
+                    "uid": str(user_id),
+                    "amount": final_amt,
+                    "sender": sender,
+                    "recipient": recipient,
+                    "tx_id": tx_id,
+                    "method": "Gemini AI Vision",
+                    "time": time.time()
+                }
+                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+
+                transactions = load_json_file(TRANSACTIONS_FILE, [])
+                transactions.append({
+                    "id": tx_id or receipt_sig,
+                    "user_id": str(user_id),
+                    "type": "deposit",
+                    "amount": final_amt,
+                    "method": "شحن آلي فوري (AI Receipt)",
+                    "tx_id": tx_id or receipt_sig,
+                    "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "status": "completed"
+                })
+                save_json_file(TRANSACTIONS_FILE, transactions)
+
+                if user_id in user_payment_data:
+                    del user_payment_data[user_id]
+
+            # إرسال إشعار فوري للعميل
+            try:
+                send_event_sticker(user_id, 'deposit_approved')
+                bot.send_message(
+                    user_id,
+                    f"🎉 **تم تأكيد التحويل وشحن محفظتك آلياً 100%!**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"💵 المبلغ المضاف: **{int(final_amt) if final_amt.is_integer() else final_amt} EGP**\n"
+                    f"🧾 رقم العملية: `{tx_id or 'تم التحقق بنجاح'}`\n"
+                    f"💼 رصيدك الحالي الآن: **{int(new_bal) if new_bal.is_integer() else new_bal} EGP**\n\n"
+                    f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من كافة الخدمات فوراً!",
+                    reply_markup=main_menu(user_id),
+                    parse_mode="Markdown"
+                )
+            except Exception as e:
+                print(f"Error sending user receipt celebration: {e}")
+
+            # إرسال تقرير للأدمن يفيد بالإتمام الآلي بدون أي تدخل
+            try:
+                bot.send_message(
+                    int(ADMIN_ID),
+                    f"🤖 **[شحن آلي 100% بالذكاء الاصطناعي]**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
+                    f"💰 المبلغ: **{final_amt} EGP**\n"
+                    f"🧾 رقم العملية/المرجع: `{tx_id or 'بدون مرجع'}`\n"
+                    f"📱 المحفظة/المرسل: `{safe_md(sender or 'غير محدد')}`\n"
+                    f"⚡ تم التحقق من الإيصال وشحن الرصيد آلياً بدون أي تدخل بشري!",
+                    parse_mode="Markdown"
+                )
+            except Exception as e:
+                print(f"Error notifying admin of AI receipt: {e}")
+
+            return True
+
+    # 3. في حال عدم تفعيل الذكاء الاصطناعي أو إذا كان الإيصال غير واضح:
+    # استخدام النظام الاحتياطي الفوري (توجيه الصورة للأدمن بنقرة واحدة)
+    default_amt = expected_amount or 50.0
+    if not expected_amount and caption_txt:
+        amt_m = re.search(r'(\d+)', caption_txt)
+        if amt_m:
+            try: default_amt = float(amt_m.group(1))
+            except: pass
+
+    with DB_LOCK:
+        PENDING_PAYMENTS[req_id] = {
+            "user_id": str(user_id),
+            "username": message.from_user.username or "",
+            "amount": default_amt,
+            "phone": caption_txt or "إيصال سكرين شوت 📸",
+            "photo_id": photo_id,
+            "method": session.get('method', 'محفظة إلكترونية'),
+            "status": "pending",
+            "time": time.time()
+        }
+        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+
+    try:
+        admin_cap = (
+            f"📥 **إيصال تحويل جديد من عميل (صورة سكرين شوت 📸):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
+            f"💰 المبلغ المطلوب: **{int(default_amt)} EGP**\n"
+            f"💳 وسيلة الدفع: {session.get('method', 'محافظ إلكترونية')}\n"
+            f"📝 نص الإيصال: `{safe_md(caption_txt or 'بدون وصف')}`\n\n"
+            f"👇 اضغط أدناه لتأكيد الشحن فوراً للمستخدم بنقرة واحدة:"
+        )
+        admin_mk = InlineKeyboardMarkup(row_width=2).add(
+            InlineKeyboardButton(f"✅ شحن {int(default_amt)} EGP", callback_data=f"pay_aprv_{req_id}"),
+            InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
+        )
+        bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+    except Exception as e:
+        print(f"Error forwarding receipt to admin: {e}")
+
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+    support_mk = InlineKeyboardMarkup().add(
+        InlineKeyboardButton("💬 تواصل مع الدعم الفني", url=support_url)
+    )
+    try:
+        bot.send_message(
+            user_id,
+            f"📸 **تم استلام صورة الإيصال بنجاح!**\n\n"
+            f"💵 المبلغ: **{int(default_amt)} EGP**\n"
+            f"⏳ يتم الآن مراجعة الإيصال وتأكيد شحن محفظتك خلال لحظات.",
+            reply_markup=support_mk,
+            parse_mode="Markdown"
+        )
+    except Exception: pass
+    return False
+
 @bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_binance', 'pay_paypal'])
 def choose_payment_gateway(call):
     user_id = call.message.chat.id
@@ -2517,55 +2766,9 @@ def receive_payment_proof(message):
     photo_id = message.photo[-1].file_id if message.photo else None
     caption_txt = (message.caption or "").strip()
 
-    # أ) إذا أرسل المستخدم صورة إيصال:
+    # أ) إذا أرسل المستخدم صورة إيصال: فحص آلي 100% بالذكاء الاصطناعي مع خطة بديلة فورية
     if photo_id:
-        with DB_LOCK:
-            PENDING_PAYMENTS[req_id] = {
-                "user_id": str(user_id),
-                "username": message.from_user.username or "",
-                "amount": amount,
-                "phone": caption_txt or "إيصال سكرين شوت 📸",
-                "photo_id": photo_id,
-                "method": session.get('method', 'فودافون كاش / إنستاباي'),
-                "status": "pending",
-                "time": time.time()
-            }
-            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-
-        # إرسال الصورة فوراً للأدمن مع زر الموافقة الفوري بنقرة واحدة
-        try:
-            admin_cap = (
-                f"📥 **إيصال شحن جديد (صورة سكرين شوت 📸):**\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
-                f"💰 المبلغ المطلوب: **{int(amount)} EGP**\n"
-                f"💳 وسيلة الدفع: {session.get('method', 'محافظ إلكترونية')}\n"
-                f"📝 الملاحظة: `{safe_md(caption_txt or 'إيصال تحويل')}`\n\n"
-                f"👇 اضغط أدناه لتأكيد الشحن فوراً للعميل بنقرة واحدة:"
-            )
-            admin_mk = InlineKeyboardMarkup(row_width=2).add(
-                InlineKeyboardButton(f"✅ شحن {int(amount)} EGP", callback_data=f"pay_aprv_{req_id}"),
-                InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
-            )
-            bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
-        except Exception as e:
-            print(f"Error forwarding receipt to admin: {e}")
-
-        support_user = ADMIN_USERNAME.strip().lstrip('@')
-        support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-        support_mk = InlineKeyboardMarkup().add(
-            InlineKeyboardButton("💬 تواصل مع الدعم الفني", url=support_url)
-        )
-        try:
-            bot.send_message(
-                user_id,
-                f"📸 **تم استلام صورة الإيصال بنجاح!**\n\n"
-                f"💵 المبلغ: **{int(amount)} EGP**\n"
-                f"⏳ تم إرسال الإيصال للإدارة وسيتم تأكيد التحويل وشحن محفظتك خلال لحظات.",
-                reply_markup=support_mk,
-                parse_mode="Markdown"
-            )
-        except Exception: pass
+        process_receipt_image(user_id, photo_id, caption_txt, message, session)
         return
 
     # ب) إذا أرسل المستخدم نصاً (رقم الهاتف أو المعرف المحول منه)
@@ -2786,7 +2989,7 @@ def handle_admin_claim_pay(call):
 
 @bot.message_handler(content_types=['photo'])
 def handle_general_photo(message):
-    """استقبال صور إيصالات الدفع المباشرة من العملاء وتحويلها فوراً للأدمن مع أزرار الشحن السريع."""
+    """استقبال صور إيصالات الدفع المباشرة من العملاء وفحصها آلياً بالذكاء الاصطناعي وشحن الرصيد فوراً."""
     user_id = message.chat.id
     photo_id = message.photo[-1].file_id
 
@@ -2795,63 +2998,8 @@ def handle_general_photo(message):
         receive_payment_proof(message)
         return
 
-    # إذا أرسل العميل صورة إيصال مباشرة إلى شات البوت
-    req_id = f"pay_{uuid.uuid4().hex[:8]}"
     caption_txt = (message.caption or "").strip()
-    
-    # فحص هل كتب العميل المبلغ في الوصف (مثلاً 50 أو 100)
-    detected_amount = None
-    if caption_txt:
-        amt_match = re.search(r'(\d+)', caption_txt)
-        if amt_match:
-            try: detected_amount = float(amt_match.group(1))
-            except: pass
-
-    default_amt = detected_amount or 50.0
-
-    with DB_LOCK:
-        PENDING_PAYMENTS[req_id] = {
-            "user_id": str(user_id),
-            "username": message.from_user.username or "",
-            "amount": default_amt,
-            "phone": caption_txt or "إيصال سكرين شوت 📸",
-            "photo_id": photo_id,
-            "method": "تحويل مباشر",
-            "status": "pending",
-            "time": time.time()
-        }
-        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-
-    # إرسال الصورة فوراً للـ Admin مع زر الشحن السريع بنقرة واحدة
-    try:
-        admin_cap = (
-            f"📥 **إيصال تحويل جديد من عميل (صورة 📸):**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"👤 العميل: @{safe_md(message.from_user.username or 'بدون')} (`{user_id}`)\n"
-            f"💰 المبلغ المطلوب: **{int(default_amt)} EGP**\n"
-            f"📝 نص الإيصال/الرسالة: `{safe_md(caption_txt or 'بدون وصف')}`\n\n"
-            f"👇 اضغط أدناه لتأكيد الشحن فوراً للمستخدم بنقرة واحدة:"
-        )
-        admin_mk = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton(f"✅ شحن {int(default_amt)} EGP", callback_data=f"pay_aprv_{req_id}"),
-            InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
-        )
-        bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
-    except Exception as e:
-        print(f"Error forwarding direct photo to admin: {e}")
-
-    support_user = ADMIN_USERNAME.strip().lstrip('@')
-    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-    support_mk = InlineKeyboardMarkup().add(
-        InlineKeyboardButton("💬 تواصل مع الدعم الفني", url=support_url)
-    )
-    bot.send_message(
-        user_id,
-        "📸 **وصلتنا صورة الإيصال بنجاح!**\n\n"
-        "⏳ تم إرسال الإيصال للإدارة للمراجعة، وسيتم تأكيد التحويل وإضافة الرصيد لمحفظتك خلال لحظات.",
-        reply_markup=support_mk,
-        parse_mode="Markdown"
-    )
+    process_receipt_image(user_id, photo_id, caption_txt, message, None)
 
 @bot.message_handler(commands=['charge', 'add', 'add_balance', 'pay'])
 def handle_admin_direct_charge(message):
@@ -2926,6 +3074,92 @@ def handle_admin_direct_charge(message):
         f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون')})\n"
         f"💰 المبلغ: **{amount} EGP**\n"
         f"💼 رصيده الجديد: **{new_bal} EGP**",
+        parse_mode="Markdown"
+    )
+
+@bot.message_handler(commands=['set_gemini', 'gemini_key', 'set_ai'])
+def handle_set_gemini_key(message):
+    """إعداد مفتاح Gemini API المجاني للأدمن لفحص إيصالات فودافون كاش وإنستاباي وشحن الرصيد آلياً 100%."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    parts = message.text.strip().split(maxsplit=1)
+    if len(parts) < 2:
+        current_k = PRICE_SETTINGS.get("gemini_api_key", "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+        status = f"✅ مفعل (`{current_k[:6]}...{current_k[-4:]}`)" if current_k else "❌ غير محدد بعد"
+        bot.send_message(
+            message.chat.id,
+            f"🤖 **إعداد مفتاح الذكاء الاصطناعي (Gemini Vision) لفحص إيصالات الدفع آلياً 100% بدون أي تدخل منك:**\n\n"
+            f"• الحالة الحالية: {status}\n\n"
+            f"💡 **طريقة التعيين:**\n"
+            f"`/set_gemini <مفتاح API الخاص بك>`\n\n"
+            f"📌 **كيفية الحصول على مفتاح مجاني 100% (بدون بطاقة بنكية):**\n"
+            f"1. افتح الرابط: https://aistudio.google.com/app/apikey\n"
+            f"2. اضغط **Create API key** وانسخ المفتاح.\n"
+            f"3. أرسل هنا الأمر: `/set_gemini AIzaSy...`\n\n"
+            f"⚡ فور تفعيله، سيقوم البوت بفحص أي صورة سكرين شوت يرسلها العميل والتأكد من رقم المحفظة `{PAYMENT_NUMBER}` ورقم العملية والمبلغ، ثم شحن الرصيد فوراً في ثانيتين!",
+            parse_mode="Markdown"
+        )
+        return
+    new_key = parts[1].strip()
+    with DB_LOCK:
+        PRICE_SETTINGS["gemini_api_key"] = new_key
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    bot.send_message(
+        message.chat.id,
+        f"✅ **تم حفظ مفتاح الذكاء الاصطناعي (Gemini Vision) بنجاح!**\n\n"
+        f"🤖 النظام الآن جاهز لاستقبال وفحص إيصالات الدفع آلياً وشحن الرصيد بدون أي تدخل منك على الإطلاق.",
+        parse_mode="Markdown"
+    )
+
+@bot.message_handler(commands=['webhook_info', 'webhook', 'auto_pay'])
+def handle_webhook_info(message):
+    """عرض معلومات الربط الآلي للإشعارات والويبهوك مع المحافظ الإلكترونية."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    secret = WEBHOOK_SECRET or "smart_services_secret_2026"
+    render_url = os.environ.get("RENDER_EXTERNAL_URL", "https://smartservicesbot.onrender.com").rstrip('/')
+    webhook_url = f"{render_url}/api/v1/webhook/vodafone-cash?secret={secret}"
+
+    bot.send_message(
+        message.chat.id,
+        f"⚡ **روابط ومعلومات الربط الآلي التلقائي للمحفظة (`{PAYMENT_NUMBER}`):**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"1️⃣ **الخيار الأول: فحص سكرين شوت الإيصال بالذكاء الاصطناعي (بدون تطبيقات):**\n"
+        f"• اضبط المفتاح عبر الأمر: `/set_gemini <مفتاحك>`\n"
+        f"• العميل يرسل صورة التحويل -> البوت يقرأها ويشحن الرصيد فوراً!\n\n"
+        f"2️⃣ **الخيار الثاني: تحويل رسائل SMS الخاصة بالمحفظة تلقائياً:**\n"
+        f"• ثبّت تطبيق **NotifyHook** أو **MacroDroid** أو **SMS Forwarder** على الهاتف الذي به شريحة المحفظة `{PAYMENT_NUMBER}`.\n"
+        f"• اضبط الرابط الهدف (POST Webhook):\n"
+        f"`{webhook_url}`\n\n"
+        f"🔑 كلمة السر (Secret): `{secret}`\n\n"
+        f"🎯 بمجرد وصول أي رسالة من Vodafone Cash أو InstaPay، يقوم التطبيق بإرسالها فوراً لسيرفر البوت ويتم شحن رصيد العميل في أقل من نصف ثانية!",
+        parse_mode="Markdown"
+    )
+
+@bot.message_handler(commands=['set_wallet', 'wallet'])
+def handle_set_wallet(message):
+    """عرض أو تغيير رقم محفظة فودافون كاش / إنستاباي."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    global PAYMENT_NUMBER
+    parts = message.text.strip().split(maxsplit=1)
+    if len(parts) < 2:
+        bot.send_message(
+            message.chat.id,
+            f"📱 **رقم المحفظة الحالي للتحويلات:** `{PAYMENT_NUMBER}`\n\n"
+            f"لتغيير الرقم، أرسل:\n"
+            f"`/set_wallet 010xxxxxxxx`",
+            parse_mode="Markdown"
+        )
+        return
+    new_wallet = parts[1].strip()
+    with DB_LOCK:
+        PAYMENT_NUMBER = new_wallet
+        PRICE_SETTINGS["payment_number"] = new_wallet
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    bot.send_message(
+        message.chat.id,
+        f"✅ تم تحديث رقم المحفظة بنجاح إلى: `{new_wallet}`",
         parse_mode="Markdown"
     )
 
