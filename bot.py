@@ -132,6 +132,9 @@ CUSTOM_PRICES = load_json_file(PRICES_FILE, {})
 PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'fixed_markup': 0.0})
 ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
+if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
+if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
+if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
 
 _RATE_CACHE = {"usd_egp": 56.5, "last_fetched": 0.0}
 
@@ -2052,29 +2055,51 @@ def handle_admin_button(message):
     open_admin_panel(message.chat.id)
 
 def open_admin_panel(chat_id):
+    """عرض لوحة تحكم الأدمن الشاملة بشكل مرتب وسلس للتحكم في كل شيء."""
     with DB_LOCK:
+        db = load_db()
+        u_count = len(db)
         p_count = len([k for k, v in PENDING_PAYMENTS.items() if v.get('status') == 'pending'])
     pct = PRICE_SETTINGS.get('profit_percent', 15.0)
+    maint_icon = "🔴" if PRICE_SETTINGS.get('maintenance') else "🟢"
     base_url = get_public_base_url()
     web_admin_url = f"{base_url}/admin?key={ADMIN_WEB_TOKEN}"
-    markup = InlineKeyboardMarkup(row_width=1)
+
+    markup = InlineKeyboardMarkup(row_width=2)
     if web_admin_url.startswith("https://"):
-        markup.add(InlineKeyboardButton("🌐 فتح صفحة تحكم الأدمن الشاملة (ويب)", url=web_admin_url))
-    markup.add(
-        InlineKeyboardButton("💼 فحص رصيد المزود الأساسي", callback_data="adm_wallet"),
-        InlineKeyboardButton(f"📥 طلبات الشحن المعلقة ({p_count})", callback_data="adm_pending_recharges"),
-        InlineKeyboardButton("👥 عرض المستخدمين والأرصدة", callback_data="adm_users_list"),
-        InlineKeyboardButton("💰 شحن رصيد لمستخدم يدوياً", callback_data="adm_add_balance"),
-        InlineKeyboardButton("💸 خصم رصيد من مستخدم", callback_data="adm_remove_balance"),
-        InlineKeyboardButton(f"📈 نسبة وهامش الربح العام (+{pct}%)", callback_data="adm_profit_margin"),
-        InlineKeyboardButton("✏️ تعديل سعر خدمة محددة", callback_data="adm_edit_prices"),
-        InlineKeyboardButton("🎁 إدارة العروض والخصومات", callback_data="adm_manage_offers"),
-        InlineKeyboardButton("🖼️ تغيير صورة البانر الترحيبي", callback_data="adm_set_banner"),
-        InlineKeyboardButton("🔔 رابط وإعدادات NotifyHook", callback_data="adm_notifyhook"),
-        InlineKeyboardButton("🎨 إدارة الستيكرز (Stickers)", callback_data="adm_stickers")
+        markup.row(InlineKeyboardButton("🌐 لوحة تحكم الويب الشاملة", url=web_admin_url))
+    markup.row(
+        InlineKeyboardButton(f"📊 إحصائيات البوت ({u_count} مستخدم)", callback_data="adm_stats"),
+        InlineKeyboardButton("💼 رصيد المزود الأساسي", callback_data="adm_wallet")
     )
-    local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (تشغيل محلي):**\n`{web_admin_url}`"
-    bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**{local_hint}", reply_markup=markup, parse_mode="Markdown")
+    markup.row(
+        InlineKeyboardButton(f"👥 المستخدمين ({u_count})", callback_data="adm_users_list"),
+        InlineKeyboardButton(f"📥 شحن معلق ({p_count})", callback_data="adm_pending_recharges")
+    )
+    markup.row(
+        InlineKeyboardButton("💰 شحن لمستخدم", callback_data="adm_add_balance"),
+        InlineKeyboardButton("💸 خصم من مستخدم", callback_data="adm_remove_balance")
+    )
+    markup.row(
+        InlineKeyboardButton(f"📈 هامش الربح (+{pct}%)", callback_data="adm_profit_margin"),
+        InlineKeyboardButton("✏️ أسعار الخدمات", callback_data="adm_edit_prices")
+    )
+    markup.row(
+        InlineKeyboardButton("🎁 إدارة العروض", callback_data="adm_manage_offers"),
+        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings")
+    )
+    markup.row(
+        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast"),
+        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook")
+    )
+    markup.row(
+        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner"),
+        InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers")
+    )
+    markup.row(InlineKeyboardButton(f"{maint_icon} وضع الصيانة (تبديل)", callback_data="adm_maintenance"))
+
+    local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (محلي):**\n`{web_admin_url}`"
+    bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**\n👥 إجمالي المستخدمين المسجلين: **`{u_count}`**{local_hint}", reply_markup=markup, parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('adm_') and call.data != 'adm_back')
 def admin_callbacks(call):
@@ -2086,7 +2111,74 @@ def admin_callbacks(call):
     except: pass
     action = call.data
     
-    if action == 'adm_wallet':
+    if action == 'adm_stats':
+        with DB_LOCK:
+            db = load_db()
+            users_count = len(db)
+            total_bal = round(sum(float(u.get('balance', 0.0)) for u in db.values()), 2)
+            total_refs = sum(int(u.get('referrals_count', 0)) for u in db.values())
+            orders_cnt = sum(len(v) for v in USER_ORDERS.values())
+            orders_sum = round(sum(float(o.get('price', 0.0)) for v in USER_ORDERS.values() for o in v), 2)
+        rate = get_usd_egp_rate()
+        svcs_cnt = len(get_available_services())
+        maint = "🔴 مفعل" if PRICE_SETTINGS.get('maintenance') else "🟢 متوقف (البوت يعمل)"
+        txt = (
+            f"📊 **إحصائيات البوت الشاملة**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👥 **عدد مستخدمين البوت:** `{users_count}`\n"
+            f"💰 **إجمالي أرصدة العملاء:** `{total_bal} EGP`\n"
+            f"📦 **إجمالي الطلبات المنفذة:** `{orders_cnt}` (`{orders_sum} EGP`)\n"
+            f"🎁 **إجمالي الدعوات المقبولة:** `{total_refs}`\n"
+            f"🛍️ **الخدمات المتاحة الآن:** `{svcs_cnt}`\n"
+            f"🔥 **العروض المفعلة:** `{len(ACTIVE_OFFERS)}` | **أسعار مخصصة:** `{len(CUSTOM_PRICES)}`\n"
+            f"💱 **سعر الصرف:** `1 USD = {rate} EGP`\n"
+            f"🔧 **وضع الصيانة:** {maint}"
+        )
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_broadcast':
+        msg = bot.send_message(
+            call.message.chat.id,
+            "📢 **إرسال إشعار جماعي لجميع مستخدمي البوت:**\n\nاكتب نص الرسالة الآن (أو أرسل `إلغاء` للتراجع):",
+            parse_mode="Markdown"
+        )
+        bot.register_next_step_handler(msg, execute_admin_broadcast)
+
+    elif action == 'adm_payment_settings':
+        p_num = PRICE_SETTINGS.get('payment_number', PAYMENT_NUMBER)
+        b_id = PRICE_SETTINGS.get('binance_id', BINANCE_ID)
+        pp_acc = PRICE_SETTINGS.get('paypal_account', PAYPAL_ACCOUNT)
+        ref_b = PRICE_SETTINGS.get('referral_bonus', 5.0)
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton(f"📱 رقم المحافظ / إنستاباي: {p_num}", callback_data="adm_setcfg_payment_number"),
+            InlineKeyboardButton(f"🟡 معرف Binance Pay: {b_id}", callback_data="adm_setcfg_binance_id"),
+            InlineKeyboardButton(f"🅿️ حساب PayPal: {pp_acc}", callback_data="adm_setcfg_paypal_account"),
+            InlineKeyboardButton(f"🎁 هدية الدعوة: {ref_b} EGP", callback_data="adm_setcfg_referral_bonus"),
+            InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
+        )
+        bot.send_message(call.message.chat.id, "💳 **إعدادات الدفع والدعوات (اضغط على أي خيار لتعديله فوراً):**", reply_markup=mk, parse_mode="Markdown")
+
+    elif action.startswith('adm_setcfg_'):
+        cfg_key = action.replace('adm_setcfg_', '', 1)
+        labels = {
+            'payment_number': 'رقم المحافظ / إنستاباي الجديد',
+            'binance_id': 'معرف Binance Pay الجديد',
+            'paypal_account': 'حساب PayPal الجديد',
+            'referral_bonus': 'مبلغ هدية الدعوة الجديد (EGP)'
+        }
+        msg = bot.send_message(call.message.chat.id, f"✏️ أدخل **{labels.get(cfg_key, cfg_key)}** (أو `إلغاء`):", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, save_admin_config_value, cfg_key)
+
+    elif action == 'adm_maintenance':
+        with DB_LOCK:
+            PRICE_SETTINGS['maintenance'] = not bool(PRICE_SETTINGS.get('maintenance', False))
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+            state_txt = "🔴 تم تفعيل وضع الصيانة." if PRICE_SETTINGS['maintenance'] else "🟢 تم إيقاف وضع الصيانة (البوت متاح للجميع)."
+        bot.send_message(call.message.chat.id, state_txt)
+        open_admin_panel(call.message.chat.id)
+
+    elif action == 'adm_wallet':
         try: bot.answer_callback_query(call.id)
         except: pass
         try:
@@ -2176,10 +2268,12 @@ def admin_callbacks(call):
         try: bot.answer_callback_query(call.id)
         except: pass
         db = load_db()
-        text = "👥 **قائمة المستخدمين والأرصدة:**\n\n"
-        for uid, info in db.items():
+        text = f"👥 **قائمة المستخدمين والأرصدة (الإجمالي: {len(db)}):**\n\n"
+        for uid, info in list(db.items())[:80]:
             uname = safe_md(info.get('username') or 'بدون')
             text += f"▪️ `{uid}` | @{uname} | **{info.get('balance', 0.0)} جنيه**\n"
+        if len(db) > 80:
+            text += f"\n... والمزيد ({len(db) - 80} مستخدم آخر في لوحة الويب)."
         bot.send_message(call.message.chat.id, text[:4000], parse_mode="Markdown")
         
     elif action == 'adm_add_balance':
@@ -2276,6 +2370,49 @@ def save_admin_banner(message):
             bot.send_message(message.chat.id, "✅ تم استعادة صورة البانر الافتراضية.", parse_mode="Markdown")
         else:
             bot.send_message(message.chat.id, "⚠️ يرجى إرسال صورة أو رابط `https://...` صالح.")
+
+def execute_admin_broadcast(message):
+    """إرسال رسالة جماعية من الأدمن لجميع مستخدمي البوت."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    txt = (message.text or '').strip()
+    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم إلغاء الإشعار الجماعي.")
+        return
+    db = load_db()
+    sent_ok, failed = 0, 0
+    for uid in list(db.keys()):
+        try:
+            bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{txt}", parse_mode="Markdown")
+            sent_ok += 1
+        except Exception:
+            failed += 1
+    bot.send_message(message.chat.id, f"✅ **تم إرسال الإشعار الجماعي!**\n📩 وصل إلى: `{sent_ok}` | تعذر: `{failed}`", parse_mode="Markdown")
+
+def save_admin_config_value(message, cfg_key):
+    """حفظ إعدادات الدفع أو هدية الدعوة المعدلة من لوحة الأدمن."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    val = (message.text or '').strip()
+    if not val or val in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    global PAYMENT_NUMBER, BINANCE_ID, PAYPAL_ACCOUNT
+    with DB_LOCK:
+        if cfg_key == 'referral_bonus':
+            parsed = parse_amount(val)
+            if parsed is None or parsed < 0:
+                bot.send_message(message.chat.id, "⚠️ يرجى إدخال رقم صحيح.")
+                return
+            PRICE_SETTINGS['referral_bonus'] = round(parsed, 2)
+        else:
+            PRICE_SETTINGS[cfg_key] = val
+            if cfg_key == 'payment_number': PAYMENT_NUMBER = val
+            elif cfg_key == 'binance_id': BINANCE_ID = val
+            elif cfg_key == 'paypal_account': PAYPAL_ACCOUNT = val
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    bot.send_message(message.chat.id, f"✅ تم التحديث بنجاح إلى: `{safe_md(val)}`", parse_mode="Markdown")
+    open_admin_panel(message.chat.id)
 
 STICKER_EVENTS = {
     'welcome': '👋 الترحيب (/start)',
@@ -3075,6 +3212,10 @@ def receive_order_customer_input(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('buy_'))
 def process_purchase(call):
+    if PRICE_SETTINGS.get('maintenance') and str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "🔧 المتجر في وضع الصيانة المؤقتة حالياً، يرجى المحاولة لاحقاً.", show_alert=True)
+        except: pass
+        return
     parts = call.data.split('_')
     if len(parts) < 2:
         try: bot.answer_callback_query(call.id)
