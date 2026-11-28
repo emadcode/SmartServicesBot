@@ -1918,7 +1918,7 @@ LANGS = {
         'btn_support': "💬 الدعم",
         'btn_lang': "🌐 English",
         'btn_more': "🔹 المزيد",
-        'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 10 جنيه • الحد الأقصى: 50,000 جنيه)*",
+        'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 5 جنيه • الحد الأقصى: 50,000 جنيه)*",
         'ask_custom_amount': "✏️ **أدخل المبلغ المراد شحنه بالأرقام (بالجنيه المصري):**",
         'choose_method': "📱 **اختر طريقة الدفع المناسبة لك:**\n\n💰 المبلغ المحدد: **`{0} جنيه`**",
         'insufficient': "⚠️ **رصيدك الحالي غير كافٍ!**\n\n💰 المطلوب: `{0} جنيه`\n💳 رصيدك: `{1} جنيه`",
@@ -1948,7 +1948,7 @@ LANGS = {
         'btn_support': "💬 Support",
         'btn_lang': "🌐 العربية",
         'btn_more': "🔹 More",
-        'choose_amount': "💳 **Wallet Top-Up**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **Select an amount or enter a custom amount:**\n*(Min: 10 EGP • Max: 50,000 EGP)*",
+        'choose_amount': "💳 **Wallet Top-Up**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **Select an amount or enter a custom amount:**\n*(Min: 5 EGP • Max: 50,000 EGP)*",
         'ask_custom_amount': "✏️ **Enter the amount in EGP:**",
         'choose_method': "🇪🇬 **Choose your payment method:**\n\n💰 Amount: **`{0} EGP`**",
         'insufficient': "⚠️ **Insufficient balance!**\n\n💰 Required: `{0} EGP`\n💳 Your balance: `{1} EGP`",
@@ -2376,6 +2376,7 @@ def handle_referrals_msg(message):
 @bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن']))
 def start_recharge(message):
     markup = InlineKeyboardMarkup(row_width=2).add(
+        InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
         InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
         InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
         InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
@@ -2390,6 +2391,7 @@ def start_recharge_callback(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     markup = InlineKeyboardMarkup(row_width=2).add(
+        InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
         InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
         InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
         InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
@@ -2419,7 +2421,7 @@ def recharge_amount_handler(call):
         show_payment_methods(user_id, call.message.message_id, amt)
 
 def process_custom_amount(message):
-    """استلام المبلغ المخصص للشحن والتحقق من صحته (بين 10 و 50,000 جنيه)."""
+    """استلام المبلغ المخصص للشحن والتحقق من صحته (بين 5 و 50,000 جنيه)."""
     user_id = message.chat.id
     if _route_if_menu_or_command(message):
         return
@@ -2429,8 +2431,8 @@ def process_custom_amount(message):
         return
     try:
         amt = parse_amount(message.text.strip())
-        if not amt or amt < 10 or amt > 50000:
-            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 10 و 50,000 جنيه. يرجى إدخال مبلغ صحيح:")
+        if not amt or amt < 5 or amt > 50000:
+            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 5 و 50,000 جنيه. يرجى إدخال مبلغ صحيح:")
             bot.register_next_step_handler(message, process_custom_amount)
             return
         user_payment_data[user_id] = {'amount': amt}
