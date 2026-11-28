@@ -1328,33 +1328,49 @@ def ai_extract_payment_from_text(raw_text):
     if ref_m:
         ref = ref_m.group(1).strip()
 
+    # 4. استخراج تاريخ وتوقيت العملية
+    date_val = ""
+    date_m = re.search(r'(?:بتاريخ|في\s*تاريخ|في|on|date)?\s*[:=]?\s*(\d{1,4}[-/]\d{1,2}[-/]\d{2,4})', cleaned, re.IGNORECASE)
+    time_m = re.search(r'(?:الساعة|at|time)?\s*[:=]?\s*(\d{1,2}:\d{2}(?::\d{2})?\s*(?:ص|م|am|pm)?)', cleaned, re.IGNORECASE)
+    if date_m:
+        date_val = date_m.group(1)
+        if time_m:
+            date_val += f" {time_m.group(1)}"
+    elif time_m:
+        date_val = f"اليوم {time_m.group(1)}"
+
     currency = "USD" if any(c in low for c in ['usdt', 'usd', '$', 'دولار']) else "EGP"
 
-    # محاولة Gemini AI احتياطياً فقط في حال تعذر استخراج المبلغ عبر Regex وكان GEMINI_API_KEY مضبوطاً
-    if amt is None:
-        gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        if gemini_key:
-            try:
-                prompt = (
-                    "Extract payment info from this SMS as strict JSON: "
-                    '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty}. '
-                    f"Text: {cleaned[:400]}"
-                )
-                g_res = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
-                    json={"contents": [{"parts": [{"text": prompt}]}]},
-                    timeout=3
-                ).json()
-                cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
-                m_json = re.search(r'\{.*\}', cand, re.DOTALL)
-                if m_json:
-                    parsed = json.loads(m_json.group())
-                    if parsed.get("amount"):
-                        return parsed
-            except Exception:
-                pass
+    # محاولة Gemini AI لاستخراج المبلغ والتاريخ والمرسل بدقة
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if (amt is None or not date_val) and gemini_key:
+        try:
+            prompt = (
+                "Extract payment info from this SMS as strict JSON: "
+                '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty, "date": string_or_empty}. '
+                f"Text: {cleaned[:400]}"
+            )
+            g_res = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=3
+            ).json()
+            cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
+            m_json = re.search(r'\{.*\}', cand, re.DOTALL)
+            if m_json:
+                parsed = json.loads(m_json.group())
+                if parsed.get("amount") and amt is None:
+                    amt = parsed.get("amount")
+                if parsed.get("date") and not date_val:
+                    date_val = parsed.get("date")
+                if parsed.get("sender") and not sender:
+                    sender = parsed.get("sender")
+                if parsed.get("ref") and not ref:
+                    ref = parsed.get("ref")
+        except Exception:
+            pass
 
-    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref}
+    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val}
 
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
     """تحليل موحد لأي إشعار دفع وارد (من Webhook أو إشعارات برامج فودافون كاش وإنستاباي أو رسالة تليجرام) وشحن الرصيد فوراً."""
@@ -1365,6 +1381,9 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
 
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
+    tx_date = str(extra_data.get("date") or (ai_res.get("date") if ai_res else "") or "").strip()
+    if not tx_date:
+        tx_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
     if amount is not None:
         try: amount = float(amount)
@@ -1421,6 +1440,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 "amount": amount,
                 "phone": norm_phone,
                 "ref": ref,
+                "date": tx_date,
                 "source": app_name,
                 "time": time.time()
             }
@@ -1435,22 +1455,27 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         def _notify_success():
             try:
                 send_event_sticker(int(target_uid), 'deposit_approved')
+                date_str = f"📅 تاريخ العملية: **{tx_date}**\n" if tx_date else ""
                 bot.send_message(
                     int(target_uid),
                     f"🎉 **تم التحقق من استلام تحويلك بنجاح وشحن الرصيد فوراً!**\n\n"
                     f"💰 المبلغ المضاف: **{amount} جنيه**\n"
+                    f"{date_str}"
+                    f"🧾 رقم العملية: `{tx_id}`\n"
                     f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} جنيه**\n\n"
                     f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
                     parse_mode="Markdown"
                 )
             except Exception: pass
             try:
+                date_log = f"\n📅 تاريخ العملية: `{tx_date}`" if tx_date else ""
                 bot.send_message(
                     int(ADMIN_ID),
                     f"🤖 **إشعار شحن آلي فوري ({safe_md(app_name)}):**\n"
                     f"━━━━━━━━━━━━━━━━━━━━━\n"
                     f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
-                    f"💰 المبلغ: **{amount} جنيه**\n"
+                    f"💰 المبلغ: **{amount} جنيه**{date_log}\n"
+                    f"🧾 رقم العملية: `{tx_id}`\n"
                     f"📱 المحول منه: `{safe_md(norm_phone or ref or 'مطابقة المبلغ')}`\n"
                     f"⚡ تم الشحن تلقائياً بدون تدخل بشري!",
                     parse_mode="Markdown"
@@ -1962,6 +1987,7 @@ def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
     markup.row(mk_reply_btn(l['services'], 'menu_services'))
+    markup.row(mk_reply_btn("⚡ شحن الرصيد", 'menu_topup'), mk_reply_btn("🔍 فحص تحويل رصيد", 'menu_check_deposit'))
     markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account'))
     markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn("🎧 الدعم الفني", 'menu_support'))
     markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
@@ -1976,13 +2002,16 @@ def welcome_inline_markup(lang='ar'):
     mk.row(mk_inline_btn(l['btn_browse'], 'menu_services', style="primary", callback_data="view_services"))
     mk.row(
         mk_inline_btn(l['btn_topup'], 'menu_topup', style="primary", callback_data="start_recharge"),
-        mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb")
+        mk_inline_btn("🔍 فحص تحويل رصيد", 'check_deposit', style="primary", callback_data="check_my_deposit")
     )
     mk.row(
-        mk_inline_btn("🎧 الدعم الفني", 'menu_support', style="primary", url=support_url),
-        mk_inline_btn(l['btn_lang'], 'menu_lang', style="primary", callback_data="toggle_lang")
+        mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb"),
+        mk_inline_btn("🎧 الدعم الفني", 'menu_support', style="primary", url=support_url)
     )
-    mk.row(mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu"))
+    mk.row(
+        mk_inline_btn(l['btn_lang'], 'menu_lang', style="primary", callback_data="toggle_lang"),
+        mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu")
+    )
     return mk
 
 @bot.message_handler(func=lambda msg: any(k in (msg.text or '') for k in ['دعم', 'الدعم', 'support']) or (msg.text or '').strip() == '/support')
@@ -2373,7 +2402,7 @@ def handle_referrals_msg(message):
 # ==========================================
 # 6. نظام شحن وإيداع الرصيد
 # ==========================================
-@bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن']))
+@bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن', '⚡ شحن الرصيد', '⚡ شحن المحفظة']))
 def start_recharge(message):
     markup = InlineKeyboardMarkup(row_width=2).add(
         InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
@@ -2382,6 +2411,7 @@ def start_recharge(message):
         InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
         InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
         InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
+        InlineKeyboardButton("🔍 فحص تحويل رصيد بالذكاء الاصطناعي", callback_data="check_my_deposit"),
         InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")
     )
     bot.send_message(message.chat.id, LANGS['ar']['choose_amount'], reply_markup=markup, parse_mode="Markdown")
@@ -2397,6 +2427,7 @@ def start_recharge_callback(call):
         InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
         InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
         InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
+        InlineKeyboardButton("🔍 فحص تحويل رصيد بالذكاء الاصطناعي", callback_data="check_my_deposit"),
         InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")
     )
     if not getattr(call.message, 'photo', None):
@@ -2406,6 +2437,40 @@ def start_recharge_callback(call):
         except Exception:
             pass
     bot.send_message(call.message.chat.id, LANGS['ar']['choose_amount'], reply_markup=markup, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data == 'check_my_deposit')
+def handle_check_deposit_callback(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    user_id = call.message.chat.id
+    prompt_txt = (
+        "🔍 **فحص وتأكيد تحويل الرصيد بالذكاء الاصطناعي (AI)**\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        "يقوم الذكاء الاصطناعي بفحص رسالة أو إشعار التحويل بدقة للتأكد من:\n"
+        "• 💰 **مبلغ التحويل**\n"
+        "• 📅 **تاريخ وتوقيت العملية**\n"
+        "• 🧾 **رقم العملية / المرجع ومحفظة الاستلام**\n\n"
+        "👇 **قم بنسخ ولصق نص رسالة الـ SMS هنا، أو أرسل صورة سكرين شوت للإيصال:**"
+    )
+    cancel_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
+    msg = bot.send_message(user_id, prompt_txt, reply_markup=cancel_mk, parse_mode="Markdown")
+    bot.register_next_step_handler(msg, handle_user_ai_text_or_receipt, user_id, None, None)
+
+@bot.message_handler(func=lambda msg: is_btn(msg, 'menu_check_deposit') or (msg.text and any(k in msg.text.lower() for k in ['فحص تحويل', 'فحص الشحن', 'فحص الدفع', 'فحص رصيد', '/check_deposit'])))
+def handle_check_deposit_message(message):
+    user_id = message.chat.id
+    prompt_txt = (
+        "🔍 **فحص وتأكيد تحويل الرصيد بالذكاء الاصطناعي (AI)**\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        "يقوم الذكاء الاصطناعي بفحص رسالة أو إشعار التحويل بدقة للتأكد من:\n"
+        "• 💰 **مبلغ التحويل**\n"
+        "• 📅 **تاريخ وتوقيت العملية**\n"
+        "• 🧾 **رقم العملية / المرجع ومحفظة الاستلام**\n\n"
+        "👇 **قم بنسخ ولصق نص رسالة الـ SMS هنا، أو أرسل صورة سكرين شوت للإيصال:**"
+    )
+    cancel_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
+    msg = bot.send_message(user_id, prompt_txt, reply_markup=cancel_mk, parse_mode="Markdown")
+    bot.register_next_step_handler(msg, handle_user_ai_text_or_receipt, user_id, None, None)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recharge_amt_') or call.data == 'recharge_custom')
 def recharge_amount_handler(call):
