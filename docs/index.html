@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartServices — لوحة التحكم السحابية</title>
+<style>
+  :root {
+    --bg1: #071b2f; --bg2: #0d2c4a; --card: rgba(13, 44, 74, 0.92);
+    --border: #38bdf8; --accent: #0ea5e9; --accent2: #7dd3fc;
+    --text: #f0f9ff; --muted: #bae6fd; --ok: #16a34a; --danger: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: linear-gradient(135deg, var(--bg1), var(--bg2)); color: var(--text); margin: 0; padding: 20px; min-height: 100vh; }
+  .wrap { max-width: 1220px; margin: auto; }
+  h1, h2, h3 { color: var(--accent2); margin: 0 0 12px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid rgba(56,189,248,0.45); border-radius: 14px; padding: 16px; box-shadow: 0 8px 24px rgba(14,165,233,0.12); }
+  .stat-val { font-size: 22px; font-weight: bold; color: var(--border); margin-top: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  input, textarea, button { padding: 9px 12px; border-radius: 9px; border: 1px solid rgba(56,189,248,0.5); background: #081c30; color: var(--text); font-size: 14px; }
+  button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; color: #fff; transition: 0.15s; }
+  button:hover { background: var(--border); color: #062033; }
+  .btn-ok { background: var(--ok); }
+  .btn-danger { background: var(--danger); }
+  .btn-muted { background: #334155; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab { background: rgba(13,44,74,0.85); border: 1px solid rgba(56,189,248,0.4); }
+  .tab.active { background: var(--accent); border-color: var(--accent2); }
+  .section { display: none; }
+  .section.active { display: block; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid rgba(56,189,248,0.2); text-align: right; }
+  th { color: var(--accent2); background: #081e34; position: sticky; top: 0; }
+  .toast { position: fixed; bottom: 20px; left: 20px; background: var(--ok); color: #fff; padding: 12px 20px; border-radius: 10px; display: none; z-index: 999; font-weight: 600; }
+  #loginBox { max-width: 480px; margin: 60px auto; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loginBox" class="card">
+    <h2>🔐 ربط لوحة التحكم بالبوت</h2>
+    <p style="color:var(--muted); font-size:14px;">أدخل رابط سيرفر البوت (Render) ومفتاح الأدمن الخاص بك (`ADMIN_WEB_TOKEN`):</p>
+    <div style="margin-bottom:12px;"><label>🌐 رابط البوت (مثال: https://smartservicesbot.onrender.com)</label><input id="apiUrlInput" style="width:100%" placeholder="https://your-bot.onrender.com"></div>
+    <div style="margin-bottom:14px;"><label>🔑 مفتاح الأدمن (من رابط لوحة الويب داخل البوت)</label><input id="apiKeyInput" type="password" style="width:100%" placeholder="ADMIN_WEB_TOKEN"></div>
+    <button style="width:100%" onclick="connectBot()">🚀 اتصال وفتح لوحة التحكم</button>
+  </div>
+
+  <div id="appBox" style="display:none;">
+    <div class="topbar">
+      <h1>💎 لوحة تحكم SmartServices السحابية</h1>
+      <div class="row">
+        <button onclick="loadState(true)">🔄 تحديث البيانات</button>
+        <button class="btn-danger" onclick="logout()">🚪 تغيير السيرفر</button>
+      </div>
+    </div>
+
+    <div class="grid" id="stats"></div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('prices', this)">💰 الأسعار والخدمات</button>
+      <button class="tab" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
+      <button class="tab" onclick="showTab('deposits', this)">📥 الشحن المعلق</button>
+      <button class="tab" onclick="showTab('settings', this)">⚙️ الإعدادات والدفع</button>
+      <button class="tab" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
+    </div>
+
+    <div id="tab-prices" class="section active card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h2>🛒 إدارة أسعار جميع الخدمات</h2>
+        <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو القسم..." oninput="renderServices()">
+      </div>
+      <div style="overflow-x:auto; max-height:580px;">
+        <table>
+          <thead><tr><th>ID</th><th>الخدمة</th><th>القسم</th><th>المخزون</th><th>التكلفة</th><th>سعر البيع</th><th>سعر مخصص</th><th>عرض</th></tr></thead>
+          <tbody id="srvBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-users" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h2>👥 المستخدمين والأرصدة والموزعين</h2>
+        <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." oninput="renderUsers()">
+      </div>
+      <div style="overflow-x:auto; max-height:580px;">
+        <table>
+          <thead><tr><th>ID</th><th>اليوزر</th><th>الرصيد</th><th>المشتريات</th><th>الدعوات</th><th>تعديل الرصيد</th><th>خصم الموزع %</th></tr></thead>
+          <tbody id="usrBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-deposits" class="section card">
+      <h2>📥 طلبات الشحن المعلقة</h2>
+      <div id="depBody"></div>
+    </div>
+
+    <div id="tab-settings" class="section card">
+      <h2>⚙️ إعدادات المتجر والدفع والقناة</h2>
+      <div class="grid">
+        <div><label>📈 نسبة الربح (%)</label><input id="profitPct" type="number" step="0.1" style="width:100%"></div>
+        <div><label>➕ زيادة ثابتة (EGP)</label><input id="fixedMarkup" type="number" step="0.5" style="width:100%"></div>
+        <div><label>🎁 هدية الدعوة (EGP)</label><input id="refBonus" type="number" step="0.5" style="width:100%"></div>
+        <div><label>📱 رقم المحافظ / إنستاباي</label><input id="payNum" type="text" style="width:100%"></div>
+        <div><label>🟡 معرف Binance Pay</label><input id="binId" type="text" style="width:100%"></div>
+        <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" style="width:100%"></div>
+        <div><label>📣 قناة التليجرام</label><input id="tgChan" type="text" style="width:100%"></div>
+        <div><label>🖼️ رابط صورة البانر (URL)</label><input id="bannerUrl" type="text" style="width:100%"></div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input id="maintMode" type="checkbox"> 🔧 تفعيل وضع الصيانة المؤقتة
+        </label>
+      </div>
+      <button class="btn-ok" style="margin-top:12px;" onclick="saveSettings()">💾 حفظ كل الإعدادات</button>
+    </div>
+
+    <div id="tab-broadcast" class="section card">
+      <h2>📢 إرسال إشعار جماعي لجميع مستخدمي البوت</h2>
+      <textarea id="bcText" rows="5" style="width:100%; margin-bottom:12px;" placeholder="اكتب نص الرسالة أو العرض الذي سيصل لكل المستخدمين..."></textarea>
+      <button class="btn-ok" onclick="sendBroadcast()">🚀 إرسال للجميع الآن</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const qs = new URLSearchParams(location.search);
+let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
+let ADMIN_KEY = qs.get('key') || localStorage.getItem('ss_admin_key') || '';
+let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
+
+function toast(msg, err=false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = err ? '#dc2626' : '#16a34a';
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 2800);
+}
+function showTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+function connectBot() {
+  API_BASE = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
+  ADMIN_KEY = document.getElementById('apiKeyInput').value.trim();
+  if (!API_BASE || !ADMIN_KEY) return toast('أدخل رابط البوت ومفتاح الأدمن', true);
+  localStorage.setItem('ss_api_url', API_BASE);
+  localStorage.setItem('ss_admin_key', ADMIN_KEY);
+  initDashboard();
+}
+function logout() {
+  localStorage.removeItem('ss_admin_key');
+  ADMIN_KEY = '';
+  document.getElementById('appBox').style.display = 'none';
+  document.getElementById('loginBox').style.display = 'block';
+}
+async function api(path, body=null) {
+  const opts = body
+    ? { method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY}, body: JSON.stringify(body) }
+    : { headers: {'X-Admin-Key': ADMIN_KEY} };
+  const r = await fetch(API_BASE + path, opts);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.json();
+}
+async function loadState(refresh=false) {
+  try {
+    STATE = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
+    const st = STATE.stats || {};
+    document.getElementById('stats').innerHTML = `
+      <div class="card"><div>💼 رصيد المزود</div><div class="stat-val">${st.provider_balance ?? '—'} EGP</div></div>
+      <div class="card"><div>👥 المستخدمين</div><div class="stat-val">${st.users_count ?? 0}</div></div>
+      <div class="card"><div>💰 أرصدة العملاء</div><div class="stat-val">${st.total_user_balance ?? 0} EGP</div></div>
+      <div class="card"><div>📦 الطلبات</div><div class="stat-val">${st.orders_count ?? 0}</div></div>
+      <div class="card"><div>💱 الدولار العالمي</div><div class="stat-val">${st.usd_egp ?? '—'} EGP</div></div>
+    `;
+    const s = STATE.settings || {};
+    document.getElementById('profitPct').value = s.profit_percent ?? 15;
+    document.getElementById('fixedMarkup').value = s.fixed_markup ?? 0;
+    document.getElementById('refBonus').value = s.referral_bonus ?? 5;
+    document.getElementById('payNum').value = s.payment_number ?? '';
+    document.getElementById('binId').value = s.binance_id ?? '';
+    document.getElementById('ppAcc').value = s.paypal_account ?? '';
+    document.getElementById('tgChan').value = s.telegram_channel ?? '';
+    document.getElementById('bannerUrl').value = s.welcome_banner_url ?? '';
+    document.getElementById('maintMode').checked = !!s.maintenance;
+    renderServices(); renderUsers(); renderDeposits();
+  } catch (e) {
+    toast('تعذر الاتصال بسيرفر البوت — تأكد من الرابط والمفتاح', true);
+  }
+}
+function renderServices() {
+  const q = (document.getElementById('srvSearch').value || '').toLowerCase();
+  const list = (STATE.services || []).filter(s => !q || s.name.toLowerCase().includes(q) || (s.category||'').toLowerCase().includes(q));
+  document.getElementById('srvBody').innerHTML = list.map(s => `
+    <tr>
+      <td>${s.id}</td><td>${s.name}</td><td>${s.category || '—'}</td><td>${s.stock ?? '∞'}</td>
+      <td>${s.cost} EGP</td><td><b>${s.selling_price} EGP</b></td>
+      <td>
+        <input id="cp_${s.id}" type="number" step="0.5" value="${s.custom_price ?? ''}" placeholder="تلقائي" style="width:82px">
+        <button onclick="setPrice('${s.id}')">حفظ</button>
+        ${s.custom_price ? `<button class="btn-muted" onclick="resetPrice('${s.id}')">إلغاء</button>` : ''}
+      </td>
+      <td><button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" onclick="toggleOffer('${s.id}')">${s.is_offer ? '🔥 مفعل' : 'تفعيل'}</button></td>
+    </tr>
+  `).join('');
+}
+function renderUsers() {
+  const q = (document.getElementById('usrSearch').value || '').toLowerCase();
+  const list = (STATE.users || []).filter(u => !q || u.id.includes(q) || (u.username||'').toLowerCase().includes(q));
+  document.getElementById('usrBody').innerHTML = list.map(u => `
+    <tr>
+      <td>${u.id}</td><td>@${u.username || 'بدون'}</td><td><b>${u.balance} EGP</b></td>
+      <td>📦 ${u.orders_count || 0}</td><td>🎁 ${u.referrals_count || 0}</td>
+      <td>
+        <input id="ub_${u.id}" type="number" step="1" placeholder="المبلغ" style="width:78px">
+        <button class="btn-ok" onclick="adjBal('${u.id}', 1)">+</button>
+        <button class="btn-danger" onclick="adjBal('${u.id}', -1)">-</button>
+      </td>
+      <td>
+        <input id="rd_${u.id}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:65px">
+        <button onclick="setResellerDisc('${u.id}')">حفظ</button>
+      </td>
+    </tr>
+  `).join('');
+}
+function renderDeposits() {
+  const list = STATE.pending_deposits || [];
+  document.getElementById('depBody').innerHTML = list.length ? list.map(d => `
+    <div class="card row" style="justify-content:space-between; margin-bottom:8px;">
+      <div>👤 @${d.username || 'بدون'} (${d.user_id}) — 💰 <b>${d.amount} EGP</b> — 📱 ${d.phone || '—'}</div>
+      <div class="row">
+        <button class="btn-ok" onclick="handleDep('${d.id}', 'approve')">✅ شحن</button>
+        <button class="btn-danger" onclick="handleDep('${d.id}', 'reject')">❌ رفض</button>
+      </div>
+    </div>
+  `).join('') : '<p>✅ لا توجد طلبات شحن معلقة.</p>';
+}
+async function saveSettings() {
+  const res = await api('/admin/api/settings', {
+    profit_percent: parseFloat(document.getElementById('profitPct').value || 0),
+    fixed_markup: parseFloat(document.getElementById('fixedMarkup').value || 0),
+    referral_bonus: parseFloat(document.getElementById('refBonus').value || 5),
+    payment_number: document.getElementById('payNum').value.trim(),
+    binance_id: document.getElementById('binId').value.trim(),
+    paypal_account: document.getElementById('ppAcc').value.trim(),
+    telegram_channel: document.getElementById('tgChan').value.trim(),
+    welcome_banner_url: document.getElementById('bannerUrl').value.trim(),
+    maintenance: document.getElementById('maintMode').checked
+  });
+  toast(res.message || 'تم الحفظ'); loadState();
+}
+async function setPrice(id) {
+  const v = document.getElementById('cp_' + id).value;
+  const res = await api('/admin/api/service-price', { service_id: id, price: v ? parseFloat(v) : null });
+  toast(res.message || 'تم التحديث'); loadState();
+}
+async function resetPrice(id) {
+  const res = await api('/admin/api/service-price', { service_id: id, price: null });
+  toast(res.message || 'تم الإلغاء'); loadState();
+}
+async function toggleOffer(id) {
+  const res = await api('/admin/api/offer', { service_id: id });
+  toast(res.message || 'تم التحديث'); loadState();
+}
+async function adjBal(uid, sign) {
+  const v = parseFloat(document.getElementById('ub_' + uid).value || 0);
+  if (!v || v <= 0) return toast('أدخل مبلغاً صحيحاً', true);
+  const res = await api('/admin/api/user-balance', { user_id: uid, delta: v * sign });
+  toast(res.message || 'تم التحديث'); loadState();
+}
+async function setResellerDisc(uid) {
+  const v = parseFloat(document.getElementById('rd_' + uid).value || 0);
+  const res = await api('/admin/api/reseller-discount', { user_id: uid, discount_percent: v });
+  toast(res.message || 'تم التحديث'); loadState();
+}
+async function handleDep(id, action) {
+  const res = await api('/admin/api/deposit', { req_id: id, action });
+  toast(res.message || 'تم التنفيذ'); loadState();
+}
+async function sendBroadcast() {
+  const txt = document.getElementById('bcText').value.trim();
+  if (!txt) return toast('اكتب نص الرسالة أولاً', true);
+  const res = await api('/admin/api/broadcast', { message: txt });
+  toast(res.message || 'تم الإرسال');
+  document.getElementById('bcText').value = '';
+}
+function initDashboard() {
+  if (!API_BASE || !ADMIN_KEY) return;
+  document.getElementById('loginBox').style.display = 'none';
+  document.getElementById('appBox').style.display = 'block';
+  loadState();
+}
+if (API_BASE && ADMIN_KEY) {
+  localStorage.setItem('ss_api_url', API_BASE);
+  localStorage.setItem('ss_admin_key', ADMIN_KEY);
+  initDashboard();
+} else {
+  document.getElementById('apiUrlInput').value = API_BASE;
+}
+</script>
+</body>
+</html>

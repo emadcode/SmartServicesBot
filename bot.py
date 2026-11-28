@@ -419,6 +419,19 @@ def is_btn(msg, key):
 def health_check():
     return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time()}
 
+@app.after_request
+def add_admin_cors_headers(response):
+    """السماح للوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات الأدمن API."""
+    if request.path.startswith('/admin/api/'):
+        response.headers['Access-Control-Allow-Origin'] = '*'
+        response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key'
+        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+    return response
+
+@app.route('/admin/api/<path:subpath>', methods=['OPTIONS'])
+def admin_api_options(subpath):
+    return ('', 204)
+
 def _is_admin_web_authorized():
     key = (
         request.args.get('key')
@@ -680,7 +693,14 @@ def admin_api_state():
     with DB_LOCK:
         db = load_db()
         users_out = [
-            {"id": uid, "username": info.get("username", ""), "balance": info.get("balance", 0.0), "referrals_count": info.get("referrals_count", 0)}
+            {
+                "id": uid,
+                "username": info.get("username", ""),
+                "balance": info.get("balance", 0.0),
+                "referrals_count": info.get("referrals_count", 0),
+                "orders_count": len(USER_ORDERS.get(str(uid), [])),
+                "reseller_discount": float(RESELLERS.get(str(uid), {}).get("discount_percent", 0.0))
+            }
             for uid, info in db.items()
         ]
         pending_deps = [
@@ -696,14 +716,20 @@ def admin_api_state():
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
             "fixed_markup": PRICE_SETTINGS.get("fixed_markup", 0.0),
             "referral_bonus": PRICE_SETTINGS.get("referral_bonus", 5.0),
-            "welcome_banner_url": STICKERS.get("welcome_banner_url", "")
+            "welcome_banner_url": STICKERS.get("welcome_banner_url", ""),
+            "payment_number": PRICE_SETTINGS.get("payment_number", PAYMENT_NUMBER),
+            "binance_id": PRICE_SETTINGS.get("binance_id", BINANCE_ID),
+            "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
+            "telegram_channel": PRICE_SETTINGS.get("telegram_channel", TELEGRAM_CHANNEL),
+            "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
         },
         "stats": {
             "provider_balance": provider_bal,
             "users_count": len(users_out),
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
             "orders_count": orders_cnt,
-            "pending_deposits": len(pending_deps)
+            "pending_deposits": len(pending_deps),
+            "usd_egp": get_usd_egp_rate()
         }
     })
 
@@ -711,6 +737,7 @@ def admin_api_state():
 def admin_api_settings():
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
+    global PAYMENT_NUMBER, BINANCE_ID, PAYPAL_ACCOUNT, TELEGRAM_CHANNEL
     data = request.get_json(silent=True) or {}
     with DB_LOCK:
         if 'profit_percent' in data:
@@ -719,6 +746,16 @@ def admin_api_settings():
             PRICE_SETTINGS['fixed_markup'] = max(0.0, float(data['fixed_markup']))
         if 'referral_bonus' in data:
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
+        if 'maintenance' in data:
+            PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
+        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel'):
+            if data.get(k) is not None and str(data.get(k)).strip():
+                v = str(data.get(k)).strip()
+                PRICE_SETTINGS[k] = v
+                if k == 'payment_number': PAYMENT_NUMBER = v
+                elif k == 'binance_id': BINANCE_ID = v
+                elif k == 'paypal_account': PAYPAL_ACCOUNT = v
+                elif k == 'telegram_channel': TELEGRAM_CHANNEL = v
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
         banner_url = (data.get('welcome_banner_url') or '').strip()
         if banner_url:
@@ -727,7 +764,38 @@ def admin_api_settings():
         else:
             STICKERS.pop('welcome_banner_url', None)
         save_json_file(STICKERS_FILE, STICKERS)
-    return jsonify({"status": "ok", "message": "✅ تم حفظ الإعدادات وتحديث الأسعار فوراً"})
+    return jsonify({"status": "ok", "message": "✅ تم حفظ الإعدادات وتحديث البوت فوراً"})
+
+@app.route('/admin/api/reseller-discount', methods=['POST'])
+def admin_api_reseller_discount():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get('user_id') or '').strip()
+    disc = max(0.0, min(90.0, float(data.get('discount_percent') or 0)))
+    get_or_create_reseller(uid)
+    with DB_LOCK:
+        RESELLERS[uid]['discount_percent'] = round(disc, 2)
+        save_json_file(RESELLERS_FILE, RESELLERS)
+    return jsonify({"status": "ok", "message": f"✅ تم ضبط خصم الموزع على {disc}%"})
+
+@app.route('/admin/api/broadcast', methods=['POST'])
+def admin_api_broadcast():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    msg_txt = str(data.get('message') or '').strip()
+    if not msg_txt:
+        return jsonify({"status": "error", "message": "أدخل نص الرسالة"}), 400
+    db = load_db()
+    def _send_all():
+        for uid in list(db.keys()):
+            try:
+                bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{msg_txt}", parse_mode="Markdown")
+            except Exception:
+                pass
+    threading.Thread(target=_send_all, daemon=True).start()
+    return jsonify({"status": "ok", "message": f"✅ جاري إرسال الإشعار إلى {len(db)} مستخدم"})
 
 @app.route('/admin/api/service-price', methods=['POST'])
 def admin_api_service_price():
