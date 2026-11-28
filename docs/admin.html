@@ -194,7 +194,24 @@ async function loadState(refresh=false) {
     document.getElementById('maintMode').checked = !!s.maintenance;
     renderServices(); renderUsers(); renderDeposits();
   } catch (e) {
-    toast('تعذر الاتصال بسيرفر البوت — تأكد من الرابط والمفتاح', true);
+    toast('تعذر الاتصال بالسيرفر حالياً — جاري إيقاظ سيرفر Render أو تأكد من الرابط', true);
+    if (!STATE.services || !STATE.services.length) {
+      try {
+        const fallbackRes = await fetch('./products.json');
+        const fallbackProds = await fallbackRes.json();
+        STATE.services = fallbackProds.map(p => ({
+          id: p.id,
+          name: p.name,
+          category: p.cat_label,
+          stock: p.stock,
+          cost: Math.round(p.price_egp * 0.8),
+          selling_price: p.price_egp,
+          custom_price: null,
+          is_offer: false
+        }));
+        renderServices();
+      } catch(err){}
+    }
   }
 }
 function renderServices() {
