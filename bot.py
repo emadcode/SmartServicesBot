@@ -739,10 +739,28 @@ def admin_api_deposit():
             return jsonify({"status": "ok", "message": "❌ تم رفض الطلب"})
 
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
+@app.route('/api/v1/webhook/notifyhook', methods=['POST', 'GET'])
+@app.route('/webhook/notifyhook', methods=['POST', 'GET'])
 def ai_payment_webhook():
+    """استقبال إشعارات الدفع الآلية من NotifyHook / MacroDroid / SMS Forwarder وشحن رصيد العميل تلقائياً."""
     import re
-    # دعم التحقق من السر من الهيدر، أو الرابط، أو جسم الطلب (للتوافق مع MacroDroid / Tasker / SMS Forwarder)
-    data = request.get_json(silent=True) or {}
+    data = {}
+    try:
+        data.update(request.args.to_dict())
+    except Exception:
+        pass
+    try:
+        if request.form:
+            data.update(request.form.to_dict())
+    except Exception:
+        pass
+    try:
+        json_body = request.get_json(silent=True)
+        if isinstance(json_body, dict):
+            data.update(json_body)
+    except Exception:
+        pass
+
     secret_provided = (
         request.headers.get('X-Webhook-Secret') or 
         request.headers.get('Authorization', '').replace('Bearer ', '').strip() or
@@ -755,32 +773,42 @@ def ai_payment_webhook():
         return jsonify({"status": "unauthorized", "message": "Invalid secret"}), 401
 
     try:
-        raw_text = str(data.get('message') or data.get('sms') or data.get('text') or data.get('body') or data.get('content') or '')
-        
-        # استخراج رقم هاتف المرسل
+        # تجميع نص الإشعار من كافة الحقول المحتملة في NotifyHook وMacroDroid
+        text_parts = [
+            str(data.get(k) or '').strip()
+            for k in ('title', 'message', 'sms', 'text', 'bigText', 'subText', 'body', 'content', 'notification')
+            if data.get(k)
+        ]
+        raw_text = " ".join(text_parts).strip()
+        app_name = str(data.get('app') or data.get('package') or data.get('source') or 'NotifyHook').strip()
+
+        # استخراج رقم هاتف أو معرف إنستاباي المرسل
         sender_phone = str(data.get('sender_phone') or data.get('phone') or data.get('from') or data.get('sender') or data.get('number') or '')
-        
+
         # استخراج المبلغ
         amount_raw = data.get('amount') or data.get('value') or data.get('total')
         amount = parse_amount(amount_raw) if amount_raw is not None else None
 
-        # لو كانت الرسالة نصية خام من فودافون كاش أو إنستاباي، نستخرج منها البيانات تلقائياً بالذكاء النمطي
         if raw_text:
             cleaned_text = raw_text.translate(ARABIC_DIGITS_TRANS)
             if not sender_phone:
-                phone_match = re.search(r'(?:رقم\s*|من\s*|محفظة\s*|from\s*)?(01[0125]\d{8})', cleaned_text)
+                phone_match = re.search(r'(?:رقم\s*|من\s*|محفظة\s*|from\s*)?(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned_text, re.IGNORECASE)
                 if phone_match:
-                    sender_phone = phone_match.group(1)
+                    sender_phone = '0' + phone_match.group(1)
+                else:
+                    ipa_match = re.search(r'([a-zA-Z0-9._-]+@instapay)', cleaned_text, re.IGNORECASE)
+                    if ipa_match:
+                        sender_phone = ipa_match.group(1).lower()
             if amount is None:
-                amt_match = re.search(r'(?:مبلغ|قيمة|بمبلغ|amount)\s*[:=]?\s*([\d\.]+)', cleaned_text, re.IGNORECASE)
+                amt_match = re.search(r'(?:مبلغ|قيمة|بمبلغ|تحويل|استلام|amount|received)\s*[:=]?\s*([\d,\.]+)', cleaned_text, re.IGNORECASE)
                 if not amt_match:
-                    amt_match = re.search(r'([\d\.]+)\s*(?:جنيه|جم|EGP|LE)', cleaned_text, re.IGNORECASE)
+                    amt_match = re.search(r'([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE)', cleaned_text, re.IGNORECASE)
                 if amt_match:
-                    try: amount = float(amt_match.group(1))
+                    try: amount = float(amt_match.group(1).replace(',', ''))
                     except: pass
 
         if not amount or amount <= 0 or amount > 1_000_000:
-            return jsonify({"status": "ignored", "reason": "invalid_amount"}), 400
+            return jsonify({"status": "ignored", "reason": "invalid_amount", "raw_text": raw_text[:100]}), 400
 
         norm_phone = normalize_phone(sender_phone)
         
@@ -790,10 +818,8 @@ def ai_payment_webhook():
             if tx_id in PROCESSED_TX:
                 return jsonify({"status": "already_processed", "message": "Transaction already credited"}), 200
 
-        # البحث عن صاحب الرقم
+        # البحث عن صاحب الرقم في PHONE_MAP ثم في الطلبات المعلقة
         target_uid = find_user_by_phone(norm_phone) if norm_phone else None
-        
-        # لو مش مربوط في PHONE_MAP، نبحث في الطلبات المعلقة عن نفس الرقم
         if not target_uid and norm_phone:
             with DB_LOCK:
                 pending_disk = load_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
@@ -802,23 +828,20 @@ def ai_payment_webhook():
                         target_uid = req.get('user_id')
                         break
 
-        # إذا وُجد المستخدم
         if target_uid:
             update_balance(target_uid, amount)
             user_info = get_user(target_uid)
 
             with DB_LOCK:
-                PROCESSED_TX[tx_id] = {"uid": str(target_uid), "amount": amount, "phone": norm_phone, "time": time.time()}
+                PROCESSED_TX[tx_id] = {"uid": str(target_uid), "amount": amount, "phone": norm_phone, "source": app_name, "time": time.time()}
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-                
-                # تحديث أي طلبات معلقة لهذا المستخدم
                 for req_id, req in PENDING_PAYMENTS.items():
                     if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
                         req['status'] = 'completed_ai'
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-            # إشعار المستخدم فوراً
             try:
+                send_event_sticker(int(target_uid), 'deposit_approved')
                 bot.send_message(
                     int(target_uid),
                     f"🎉 **تم التحقق من التحويل بنجاح وشحن الرصيد تلقائياً!**\n\n"
@@ -829,14 +852,13 @@ def ai_payment_webhook():
                 )
             except Exception: pass
 
-            # إشعار الأدمن
             try:
                 bot.send_message(
                     int(ADMIN_ID),
-                    f"🤖 **إشعار شحن آلي (AI Webhook):**\n"
-                    f"👤 المستخدم: `{target_uid}` (@{user_info.get('username') or 'بدون يوزر'})\n"
+                    f"🤖 **إشعار شحن آلي ({safe_md(app_name)}):**\n"
+                    f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
                     f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                    f"📱 الرقم المحول: `{norm_phone}`",
+                    f"📱 الرقم/المعرف: `{safe_md(norm_phone)}`",
                     parse_mode="Markdown"
                 )
             except Exception: pass
@@ -844,15 +866,29 @@ def ai_payment_webhook():
             return jsonify({"status": "success", "credited_to": target_uid, "amount": amount}), 200
 
         else:
-            # وصل مبلغ ولكن الرقم غير مسجل لأي مستخدم
+            # البحث عن طلبات معلقة بنفس المبلغ لمساعدة الأدمن بزر موافقة سريع
+            candidate_mk = None
+            with DB_LOCK:
+                now_ts = time.time()
+                matches = [
+                    (rid, r) for rid, r in PENDING_PAYMENTS.items()
+                    if r.get('status') == 'pending' and abs(float(r.get('amount', 0)) - amount) < 0.01 and (now_ts - float(r.get('time', 0)) < 3600)
+                ]
+            if len(matches) == 1:
+                m_rid, m_req = matches[0]
+                candidate_mk = InlineKeyboardMarkup().add(
+                    InlineKeyboardButton(f"✅ تأكيد وشحن {int(amount)} EGP لـ @{m_req.get('username') or m_req.get('user_id')}", callback_data=f"pay_aprv_{m_rid}")
+                )
+
             try:
                 bot.send_message(
                     int(ADMIN_ID),
-                    f"⚠️ **وصل تحويل مالي لم يُربط بحساب أي مستخدم:**\n"
+                    f"⚠️ **وصل إشعار تحويل ({safe_md(app_name)}) لم يُربط تلقائياً:**\n"
                     f"💰 المبلغ: **{amount} EGP**\n"
-                    f"📱 الرقم: `{norm_phone or 'غير محدد'}`\n"
-                    f"📝 نص الإشعار: `{raw_text[:150]}`\n\n"
-                    f"💡 يمكنك شحنه يدوياً للمستخدم من لوحة الأدمن.",
+                    f"📱 الرقم/المعرف: `{safe_md(norm_phone or 'غير محدد')}`\n"
+                    f"📝 نص الإشعار: `{safe_md(raw_text[:180])}`\n\n"
+                    f"💡 يمكنك تأكيده بزر واحد أو شحنه من لوحة الأدمن.",
+                    reply_markup=candidate_mk,
                     parse_mode="Markdown"
                 )
             except Exception: pass
@@ -1946,6 +1982,7 @@ def open_admin_panel(chat_id):
         InlineKeyboardButton("✏️ تعديل سعر خدمة محددة", callback_data="adm_edit_prices"),
         InlineKeyboardButton("🎁 إدارة العروض والخصومات", callback_data="adm_manage_offers"),
         InlineKeyboardButton("🖼️ تغيير صورة البانر الترحيبي", callback_data="adm_set_banner"),
+        InlineKeyboardButton("🔔 رابط وإعدادات NotifyHook", callback_data="adm_notifyhook"),
         InlineKeyboardButton("🎨 إدارة الستيكرز (Stickers)", callback_data="adm_stickers")
     )
     local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (تشغيل محلي):**\n`{web_admin_url}`"
@@ -2101,6 +2138,21 @@ def admin_callbacks(call):
 
     elif action == 'adm_stickers':
         show_admin_stickers_menu(call.message.chat.id, call.message.message_id)
+
+    elif action == 'adm_notifyhook':
+        base_url = get_public_base_url()
+        hook_url = f"{base_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}"
+        txt = (
+            f"🔔 **ربط البوت بتطبيق NotifyHook للشحن التلقائي:**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🔗 **رابط الـ Webhook (انسخه كما هو في NotifyHook):**\n`{hook_url}`\n\n"
+            f"⚙️ **طريقة الربط في التطبيق:**\n"
+            f"1️⃣ Method: `POST`\n"
+            f"2️⃣ Content-Type: `JSON` أو `Form`\n"
+            f"3️⃣ أرسل نص الإشعار في حقل `text` أو `message` أو `title`.\n\n"
+            f"💡 يدعم تلقائياً إشعارات: **فودافون كاش، إنستاباي، أورنج، اتصالات، وWE Pay**."
+        )
+        bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
 
     elif action == 'adm_set_banner':
         msg = bot.send_message(
