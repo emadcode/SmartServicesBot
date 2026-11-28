@@ -127,7 +127,7 @@
 
 <script>
 const qs = new URLSearchParams(location.search);
-let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
+let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || 'https://smartservicesbot.onrender.com').replace(/\/+$/, '');
 let CURR = 'EGP';
 let ACTIVE_CAT = 'ALL';
 let STORE = { services: [], news: [], bot_username: '', group_url: 'https://t.me/gaminipro', usd_egp: 55 };

@@ -1795,6 +1795,7 @@ def handle_more_menu(call):
     except: pass
     lang, curr = get_user_lang_curr(call.message.chat.id)
     curr_btn_txt = "💵 العملة: USD ($)" if curr == 'USD' else "🇪🇬 العملة: EGP (جنيه)"
+    base_url = get_public_base_url()
     if lang == 'en':
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔍 Search Service", callback_data="srv_search"),
@@ -1805,6 +1806,8 @@ def handle_more_menu(call):
             InlineKeyboardButton("💳 Top Up Balance", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 Back to Home", callback_data="back_welcome")
         )
+        if base_url.startswith("https://"):
+            mk.add(InlineKeyboardButton("🌐 Open Store Website", url=f"https://emadcode.github.io/SmartServicesBot/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
         txt = "✨ **More Options & Tools:**"
     else:
         mk = InlineKeyboardMarkup(row_width=1).add(
@@ -1816,6 +1819,8 @@ def handle_more_menu(call):
             InlineKeyboardButton("💳 شحن الرصيد", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
         )
+        if base_url.startswith("https://"):
+            mk.add(InlineKeyboardButton("🌐 فتح موقع المتجر المربوط", url=f"https://emadcode.github.io/SmartServicesBot/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
         txt = "✨ **المزيد من الخيارات والأدوات:**"
     if getattr(call.message, 'photo', None):
         bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
@@ -2519,7 +2524,11 @@ def open_admin_panel(chat_id):
 
     markup = InlineKeyboardMarkup(row_width=2)
     if web_admin_url.startswith("https://"):
-        markup.row(InlineKeyboardButton("🌐 لوحة تحكم الويب الشاملة", url=web_admin_url))
+        gh_admin_url = f"https://emadcode.github.io/SmartServicesBot/admin.html?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
+        markup.row(
+            InlineKeyboardButton("🌐 لوحة الويب (Render)", url=web_admin_url),
+            InlineKeyboardButton("💎 لوحة GitHub", url=gh_admin_url)
+        )
     markup.row(
         InlineKeyboardButton(f"📊 إحصائيات البوت ({u_count} مستخدم)", callback_data="adm_stats"),
         InlineKeyboardButton("💼 رصيد المزود الأساسي", callback_data="adm_wallet")
