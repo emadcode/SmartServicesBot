@@ -3723,12 +3723,24 @@ def handle_recheck_payment(call):
             send_event_sticker(user_id, 'deposit_approved')
         except Exception: pass
     else:
+        try: bot.answer_callback_query(call.id)
+        except Exception: pass
+        user_payment_data[user_id] = {
+            'amount': float(amt or 0),
+            'currency': req_obj.get('currency') or ('USD' if amt_egp and amt and abs(amt_egp - amt) > 1 else 'EGP'),
+            'method': req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
+        }
+        retry_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
         try:
-            bot.answer_callback_query(
-                call.id,
-                "⏳ لم يصل إشعار استلام التحويل من هذا الرقم/الاسم بعد.\nتأكد من إتمام التحويل الفعلي للرقم 01028835231 بالمبلغ الصحيح ثم حاول بعد ثوانٍ أو أرسل صورة الإيصال.",
-                show_alert=True
+            bot.send_message(
+                user_id,
+                "🔄 **حاول مرة أخرى**\n"
+                "────────────────────────────────────\n"
+                "بعد التحويل، أرسل رقم الهاتف المرسل هنا.",
+                reply_markup=retry_mk,
+                parse_mode="Markdown"
             )
+            bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
         except Exception: pass
 
 def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phone):
