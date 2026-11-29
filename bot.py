@@ -1172,6 +1172,7 @@ def admin_api_state():
             "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
             "telegram_channel": PRICE_SETTINGS.get("telegram_channel", TELEGRAM_CHANNEL),
             "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
+            "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET or "smart_services_secret_2026",
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
         },
@@ -1208,7 +1209,7 @@ def admin_api_settings():
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
         if 'maintenance' in data:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
-        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel', 'gemini_api_key'):
+        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
             if data.get(k) is not None:
                 v = str(data.get(k)).strip()
                 PRICE_SETTINGS[k] = v
@@ -1820,6 +1821,197 @@ def _get_payments_ledger_summary():
         "unpaid": unpaid[:25],
         "failed": failed[:25]
     }
+
+# ==========================================
+# 3.ب تكامل AvenorPay الرسمي (EGP فودافون كاش / InstaPay / Crypto + Webhooks)
+# ==========================================
+AVENOR_API_BASE = "https://api.avenorpay.me"
+
+def _get_avenor_cfg():
+    return {
+        "key_id": (PRICE_SETTINGS.get("avenor_key_id") or os.environ.get("AVENOR_KEY_ID", "")).strip(),
+        "secret": (PRICE_SETTINGS.get("avenor_secret") or os.environ.get("AVENOR_SECRET", "")).strip(),
+        "webhook_secret": (PRICE_SETTINGS.get("avenor_webhook_secret") or os.environ.get("AVENOR_WEBHOOK_SECRET", "")).strip(),
+    }
+
+def _avenor_call(method, path, payload=None, idempotency_key=None, signed=True):
+    """تنفيذ طلب HTTP موقّع بالتوقيع الرسمي لـ AvenorPay (HMAC-SHA256)."""
+    import secrets
+    cfg = _get_avenor_cfg()
+    body = json.dumps(payload, separators=(",", ":")).encode("utf-8") if payload is not None else b""
+    headers = {"Content-Type": "application/json", "User-Agent": "SmartServicesBot/1.0"}
+    if signed:
+        if not (cfg["key_id"] and cfg["secret"]):
+            raise RuntimeError("لم يتم ضبط مفاتيح AvenorPay (AVENOR_KEY_ID / AVENOR_SECRET) بعد.")
+        ts = str(int(time.time()))
+        nonce = secrets.token_hex(16)
+        canonical = "\n".join([
+            cfg["key_id"], ts, nonce, method.upper(), path, hashlib.sha256(body).hexdigest()
+        ])
+        sig = hmac.new(cfg["secret"].encode("utf-8"), canonical.encode("utf-8"), hashlib.sha256).hexdigest()
+        headers.update({
+            "X-Api-Key": cfg["key_id"],
+            "X-Timestamp": ts,
+            "X-Nonce": nonce,
+            "X-Signature": sig,
+            "Idempotency-Key": idempotency_key or nonce
+        })
+    return requests.request(method.upper(), AVENOR_API_BASE + path, data=body, headers=headers, timeout=20)
+
+def verify_avenor_webhook(raw_body, headers, secret):
+    """التحقق من توقيع Webhook القادم من AvenorPay (V2 بالوقت + V1 احتياطي)."""
+    if not secret:
+        return True
+    norm_h = {str(k).lower(): str(v).strip() for k, v in dict(headers).items()}
+    ts = norm_h.get("x-avenor-timestamp", "")
+    sig_v2 = norm_h.get("x-avenor-signature-v2", "")
+    sig_v1 = norm_h.get("x-avenor-signature", "")
+    if ts and sig_v2:
+        if not ts.isdigit() or abs(time.time() - int(ts)) > 300:
+            return False
+        signed_payload = ts.encode("utf-8") + b"." + raw_body
+        exp_v2 = "v2=" + hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(exp_v2.lower(), sig_v2.lower())
+    if sig_v1:
+        exp_v1 = "v1=" + hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(exp_v1.lower(), sig_v1.lower())
+    return False
+
+def create_avenor_invoice(user_id, amount_egp, use_telegram_bot=False, username=""):
+    """إنشاء فاتورة AvenorPay الرسمية (فودافون كاش / إنستاباي / كريبتو) برقم طلب فريد وموثوق."""
+    uid_str = str(user_id)
+    amt_float = round(float(amount_egp), 2)
+    order_id = f"AVN-{uid_str}-{int(time.time())}"
+    payload = {
+        "external_order_id": order_id,
+        "amount": f"{amt_float:.2f}" if amt_float % 1 else str(int(amt_float)),
+        "currency": "EGP",
+        "metadata": {"user_id": uid_str, "req_id": order_id}
+    }
+    if use_telegram_bot:
+        payload["channel"] = "telegram"
+
+    try:
+        r = _avenor_call("POST", "/api/v1/merchant/invoices", payload, idempotency_key=order_id)
+        if r.status_code == 409 and use_telegram_bot:
+            err_j = r.json() if r.content else {}
+            if err_j.get("code") == "payment_bot_unavailable":
+                payload.pop("channel", None)
+                r = _avenor_call("POST", "/api/v1/merchant/invoices", payload, idempotency_key=f"{order_id}-web")
+        data = r.json() if r.content else {}
+        if r.status_code not in (200, 201) or not data.get("checkout_url"):
+            return None, f"AvenorPay HTTP {r.status_code}: {data.get('detail') or r.text[:160]}"
+
+        inv_id = str(data.get("id") or "")
+        with DB_LOCK:
+            PENDING_PAYMENTS[order_id] = {
+                "user_id": uid_str,
+                "username": username or get_user(uid_str).get("username", ""),
+                "amount": amt_float,
+                "amount_egp": amt_float,
+                "phone": inv_id,
+                "gateway": "avenorpay",
+                "avenor_invoice_id": inv_id,
+                "status": "pending",
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        return {"order_id": order_id, "invoice_id": inv_id, "checkout_url": data["checkout_url"]}, None
+    except Exception as e:
+        return None, str(e)
+
+def check_avenor_invoice_status(order_id):
+    """الاستعلام المباشر من مصدر الحقيقة في AvenorPay عن حالة الفاتورة."""
+    try:
+        r = _avenor_call("GET", f"/api/v1/merchant/invoices/by-order/{order_id}", None, idempotency_key=f"chk-{order_id}-{int(time.time())}")
+        data = r.json() if r.content else {}
+        if r.status_code != 200:
+            return None, f"HTTP {r.status_code}: {data.get('detail') or r.text[:120]}"
+        return data, None
+    except Exception as e:
+        return None, str(e)
+
+def _credit_avenor_order(order_id, inv_id="", event_id=""):
+    """اعتماد وشحن فاتورة AvenorPay مرة واحدة فقط بدون أي تكرار."""
+    dedup_key = f"avenor_{event_id or inv_id or order_id}"
+    with DB_LOCK:
+        if dedup_key in PROCESSED_TX or f"avenor_ord_{order_id}" in PROCESSED_TX:
+            return False, "already_processed", 0.0, None
+        req = PENDING_PAYMENTS.get(order_id)
+        if not req:
+            parts = str(order_id).split("-")
+            target_uid = parts[1] if len(parts) >= 2 and parts[1].isdigit() else None
+            amt_egp = 0.0
+        else:
+            if req.get("status") in ("approved", "completed_ai"):
+                return False, "already_processed", 0.0, req.get("user_id")
+            target_uid = str(req.get("user_id"))
+            amt_egp = round(float(req.get("amount_egp") or req.get("amount") or 0), 2)
+
+    if not target_uid or amt_egp <= 0:
+        return False, "unmatched", 0.0, target_uid
+
+    update_balance(target_uid, amt_egp)
+    with DB_LOCK:
+        PROCESSED_TX[dedup_key] = {"uid": target_uid, "amount": amt_egp, "ref": order_id, "source": "AvenorPay", "time": time.time()}
+        PROCESSED_TX[f"avenor_ord_{order_id}"] = PROCESSED_TX[dedup_key]
+        save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+        if order_id in PENDING_PAYMENTS:
+            PENDING_PAYMENTS[order_id]["status"] = "completed_ai"
+            PENDING_PAYMENTS[order_id]["ref"] = inv_id or order_id
+        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    return True, "credited", amt_egp, target_uid
+
+@app.route('/api/v1/webhook/avenor', methods=['POST'])
+def avenor_webhook():
+    """استقبال إشعارات الدفع المشفّرة من AvenorPay (payment.paid / payment.failed / expired / cancelled)."""
+    cfg = _get_avenor_cfg()
+    raw_body = request.get_data() or b""
+    if cfg["webhook_secret"]:
+        if not verify_avenor_webhook(raw_body, request.headers, cfg["webhook_secret"]):
+            return jsonify({"status": "unauthorized", "message": "Invalid AvenorPay signature"}), 401
+
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return jsonify({"status": "bad_request"}), 400
+
+    ev_type = str(event.get("type") or "")
+    ev_id = str(request.headers.get("X-Avenor-Event-Id") or event.get("id") or "")
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    order_id = str(data.get("external_order_id") or "")
+    inv_id = str(data.get("invoice_id") or data.get("id") or "")
+
+    if ev_type == "payment.paid" and order_id:
+        credited, st, amt_egp, target_uid = _credit_avenor_order(order_id, inv_id=inv_id, event_id=ev_id)
+        if credited and target_uid:
+            u_info = get_user(target_uid)
+            try:
+                bot.send_message(
+                    int(target_uid),
+                    f"✅ **تم تأكيد الدفع عبر AvenorPay وشحن رصيدك فوراً!**\n\n"
+                    f"💰 المبلغ المضاف: **{amt_egp} EGP**\n"
+                    f"🧾 رقم الطلب: `{order_id}`\n"
+                    f"💼 رصيدك الحالي: `{u_info.get('balance', 0)} EGP`",
+                    parse_mode="Markdown"
+                )
+                bot.send_message(
+                    int(ADMIN_ID),
+                    f"🟣 **شحن مؤكد من AvenorPay (`payment.paid`):**\n👤 `{target_uid}` | 💰 **{amt_egp} EGP** | 🧾 `{order_id}`",
+                    parse_mode="Markdown"
+                )
+            except Exception: pass
+        return jsonify({"status": st, "paid": True, "order_id": order_id}), 200
+
+    if ev_type in ("payment.failed", "payment.expired", "payment.cancelled") and order_id:
+        with DB_LOCK:
+            if order_id in PENDING_PAYMENTS and PENDING_PAYMENTS[order_id].get("status") == "pending":
+                PENDING_PAYMENTS[order_id]["status"] = "failed"
+                PENDING_PAYMENTS[order_id]["error_reason"] = str(data.get("message") or data.get("reason") or ev_type)
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        return jsonify({"status": "recorded_unpaid", "event": ev_type, "order_id": order_id}), 200
+
+    return jsonify({"status": "received", "event": ev_type}), 200
 
 @bot.channel_post_handler(func=lambda msg: bool(msg.text or msg.caption))
 def handle_channel_payment_notification(message):
@@ -2836,6 +3028,9 @@ RECHARGE_GATEWAY_TEXT = (
 
 def get_recharge_gateway_markup():
     markup = InlineKeyboardMarkup(row_width=1)
+    cfg = _get_avenor_cfg()
+    if cfg["key_id"] and cfg["secret"]:
+        markup.add(InlineKeyboardButton("🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)", callback_data="recharge_gate_avenor"))
     markup.add(
         InlineKeyboardButton("🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي EGP)", callback_data="recharge_gate_egp"),
         InlineKeyboardButton("🟡 Binance Pay (تحقق تلقائي USDT)", callback_data="recharge_gate_binance"),
@@ -2843,6 +3038,67 @@ def get_recharge_gateway_markup():
         InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
     )
     return markup
+
+@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_avenor')
+def handle_recharge_gate_avenor(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    markup = InlineKeyboardMarkup(row_width=2).add(
+        InlineKeyboardButton("⚡ 50 جنيه", callback_data="avn_amt_50"),
+        InlineKeyboardButton("🔥 100 جنيه", callback_data="avn_amt_100"),
+        InlineKeyboardButton("💎 250 جنيه", callback_data="avn_amt_250"),
+        InlineKeyboardButton("👑 500 جنيه", callback_data="avn_amt_500"),
+        InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="avn_amt_custom"),
+        InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
+    )
+    txt = "🟣 **الدفع التلقائي عبر AvenorPay (فودافون كاش / إنستاباي / كريبتو):**\n\nيُصدر رابط فاتورة رسمية ومؤمّنة، ويُشحن رصيدك فور تأكيد الدفع مباشرة:"
+    try:
+        bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+    except Exception:
+        bot.send_message(call.message.chat.id, txt, reply_markup=markup, parse_mode="Markdown")
+
+def _send_avenor_checkout_msg(chat_id, amount_egp, username=""):
+    res, err = create_avenor_invoice(chat_id, amount_egp, use_telegram_bot=False, username=username)
+    if err or not res:
+        bot.send_message(chat_id, f"⚠️ تعذر إنشاء فاتورة AvenorPay حالياً:\n`{safe_md(err)}`", parse_mode="Markdown")
+        return
+    mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton(f"💳 ادفع الآن {amount_egp} EGP (صفحة AvenorPay)", url=res["checkout_url"]),
+        InlineKeyboardButton("🔄 تحقق من حالة الدفع", callback_data=f"recheck_pay_{res['order_id']}"),
+        InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
+    )
+    bot.send_message(
+        chat_id,
+        f"🟣 **تم إنشاء فاتورة AvenorPay بنجاح!**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 **المبلغ:** `{amount_egp} EGP`\n"
+        f"🧾 **رقم الطلب:** `{res['order_id']}`\n\n"
+        f"👇 اضغط الزر للدفع، ثم اضغط **🔄 تحقق من حالة الدفع** بعد الإتمام:",
+        reply_markup=mk,
+        parse_mode="Markdown"
+    )
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('avn_amt_'))
+def handle_avenor_amt_cb(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    v = call.data.replace('avn_amt_', '', 1)
+    if v == 'custom':
+        msg = bot.send_message(call.message.chat.id, "✏️ اكتب المبلغ المطلوب شحنه بالجنيه (مثال: `150`):", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, _ask_avenor_custom_amt)
+        return
+    u = get_user(call.message.chat.id, getattr(call.from_user, 'username', None))
+    _send_avenor_checkout_msg(call.message.chat.id, float(v), username=u.get('username', ''))
+
+def _ask_avenor_custom_amt(message):
+    try:
+        amt = float(message.text.strip())
+        if amt <= 0: raise ValueError("<=0")
+    except Exception:
+        bot.send_message(message.chat.id, "⚠️ يرجى إدخال رقم صحيح أكبر من صفر.")
+        return
+    u = get_user(message.chat.id, getattr(message.from_user, 'username', None))
+    _send_avenor_checkout_msg(message.chat.id, amt, username=u.get('username', ''))
 
 @bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن', '⚡ شحن الرصيد', '⚡ شحن المحفظة']))
 def start_recharge(message):
@@ -3652,6 +3908,47 @@ def handle_recheck_payment(call):
         try: bot.answer_callback_query(call.id, "❌ تم رفض أو إلغاء هذا الطلب. تواصل مع الدعم أو أعد الطلب.", show_alert=True)
         except Exception: pass
         return
+
+    # استعلام مباشر من مصدر الحقيقة على سيرفر AvenorPay لفواتير AVN-*
+    if payload.startswith('AVN-'):
+        inv, err = check_avenor_invoice_status(payload)
+        if err or not inv:
+            try: bot.answer_callback_query(call.id, f"⚠️ تعذر الاستعلام من AvenorPay الآن: {err}", show_alert=True)
+            except Exception: pass
+            return
+        inv_status = str(inv.get('status') or '').lower()
+        if inv_status == 'paid':
+            credited, _, c_amt, _ = _credit_avenor_order(payload, inv_id=str(inv.get('id') or ''))
+            u_bal = get_user(user_id).get('balance', 0.0)
+            try: bot.answer_callback_query(call.id, "🎉 تم تأكيد الدفع من AvenorPay وشحن رصيدك بنجاح!", show_alert=True)
+            except Exception: pass
+            try:
+                bot.edit_message_text(
+                    chat_id=user_id,
+                    message_id=user_msg_id,
+                    text=(
+                        f"✅ **تم تأكيد فاتورة AvenorPay وشحن محفظتك بنجاح!**\n"
+                        f"────────────────────────────────────\n"
+                        f"💵 المبلغ المشحون: `{c_amt or amt_egp} EGP`\n"
+                        f"💼 رصيدك الحالي: `{round(float(u_bal), 2)} EGP`"
+                    ),
+                    parse_mode="Markdown"
+                )
+            except Exception: pass
+            return
+        elif inv_status in ('expired', 'failed', 'cancelled'):
+            with DB_LOCK:
+                if payload in PENDING_PAYMENTS:
+                    PENDING_PAYMENTS[payload]['status'] = 'failed'
+                    PENDING_PAYMENTS[payload]['error_reason'] = f"avenor_{inv_status}"
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            try: bot.answer_callback_query(call.id, f"❌ الفاتورة انتهت أو أُلغيت ({inv_status}). أنشئ طلباً جديداً.", show_alert=True)
+            except Exception: pass
+            return
+        else:
+            try: bot.answer_callback_query(call.id, f"⏳ لم يتم تأكيد الدفع بعد في AvenorPay (الحالة: {inv_status}).", show_alert=True)
+            except Exception: pass
+            return
 
     found_key = None
     found_un = None
@@ -4600,9 +4897,43 @@ def admin_callbacks(call):
             InlineKeyboardButton(f"🟡 معرف Binance Pay: {b_id}", callback_data="adm_setcfg_binance_id"),
             InlineKeyboardButton(f"🅿️ حساب PayPal: {pp_acc}", callback_data="adm_setcfg_paypal_account"),
             InlineKeyboardButton(f"🎁 هدية الدعوة: {ref_b} EGP", callback_data="adm_setcfg_referral_bonus"),
+            InlineKeyboardButton("🟣 إعدادات AvenorPay (API الدفع)", callback_data="adm_avenor_settings"),
             InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
         )
         bot.send_message(call.message.chat.id, "💳 **إعدادات الدفع والدعوات (اضغط على أي خيار لتعديله فوراً):**", reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_avenor_settings':
+        cfg = _get_avenor_cfg()
+        pub_url = get_public_base_url()
+        hook_url = f"{pub_url}/api/v1/webhook/avenor"
+        mode_lbl = "Sandbox 🧪" if cfg["key_id"].startswith("avk_test_") else ("Live 🚀" if cfg["key_id"] else "غير مضبوط ❌")
+        txt = (
+            f"🟣 **إعدادات بوابة AvenorPay (`api.avenorpay.me`):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🛰️ الوضع: `{mode_lbl}`\n"
+            f"🔑 Key ID (`X-Api-Key`): `{cfg['key_id'] or 'غير مضبوط ❌'}`\n"
+            f"🔐 Secret (`X-Signature`): `{'مضبوط ✅' if cfg['secret'] else 'غير مضبوط ❌'}`\n"
+            f"🛡️ Webhook Secret: `{'مضبوط ✅' if cfg['webhook_secret'] else 'غير مضبوط ❌'}`\n\n"
+            f"🔗 **رابط الـ Webhook (ضعه في AvenorPay Webhooks):**\n`{hook_url}`"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔑 ضبط Avenor Key ID (avk_...)", callback_data="adm_setcfg_avenor_key_id"),
+            InlineKeyboardButton("🔐 ضبط Avenor Secret (avs_...)", callback_data="adm_setcfg_avenor_secret"),
+            InlineKeyboardButton("🛡️ ضبط Avenor Webhook Secret", callback_data="adm_setcfg_avenor_webhook_secret"),
+            InlineKeyboardButton("🏓 اختبار الاتصال (Ping + Me)", callback_data="adm_avenor_ping"),
+            InlineKeyboardButton("🔙 رجوع", callback_data="adm_payment_settings")
+        )
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_avenor_ping':
+        try:
+            rp = _avenor_call("GET", "/api/v1/merchant/ping", None, signed=False)
+            ping_ok = rp.json() if rp.content else rp.status_code
+            rm = _avenor_call("GET", "/api/v1/merchant/me", None, signed=True)
+            me_data = rm.json() if rm.content else rm.status_code
+            bot.send_message(call.message.chat.id, f"🏓 **Ping:** `{safe_md(ping_ok)}`\n✅ **Me (`{rm.status_code}`):**\n`{safe_md(json.dumps(me_data, ensure_ascii=False)[:800])}`", parse_mode="Markdown")
+        except Exception as e:
+            bot.send_message(call.message.chat.id, f"⚠️ تعذر الاتصال بـ AvenorPay:\n`{safe_md(e)}`", parse_mode="Markdown")
 
     elif action.startswith('adm_setcfg_'):
         cfg_key = action.replace('adm_setcfg_', '', 1)
@@ -4611,7 +4942,10 @@ def admin_callbacks(call):
             'binance_id': 'معرف Binance Pay الجديد',
             'paypal_account': 'حساب PayPal الجديد',
             'referral_bonus': 'مبلغ هدية الدعوة الجديد (EGP)',
-            'telegram_channel': 'معرف قناة التليجرام (مثال: @mychannel)'
+            'telegram_channel': 'معرف قناة التليجرام (مثال: @mychannel)',
+            'avenor_key_id': 'AvenorPay Key ID (مثال: avk_test_... أو avk_live_...)',
+            'avenor_secret': 'AvenorPay Secret Key (avs_...)',
+            'avenor_webhook_secret': 'AvenorPay Webhook Signing Secret'
         }
         msg = bot.send_message(call.message.chat.id, f"✏️ أدخل **{labels.get(cfg_key, cfg_key)}** (أو `إلغاء`):", parse_mode="Markdown")
         bot.register_next_step_handler(msg, save_admin_config_value, cfg_key)
