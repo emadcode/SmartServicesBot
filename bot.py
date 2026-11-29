@@ -1959,7 +1959,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                         matched_req_id = rid
                         break
 
-        # 3. مطابقة باسم إنستاباي الكامل أو الإيميل أو معرف بايننس داخل نص الإشعار
+        # 3. مطابقة باسم إنستاباي الكامل أو الإيميل أو معرف بايننس داخل نص الإشعار في الطلبات المعلقة
         if not target_uid:
             for rid, req in pending_items:
                 req_ident = normalize_arabic_name(req.get('phone', ''))
@@ -1971,23 +1971,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                             matched_req_id = rid
                             break
 
-        # 4. مطابقة برقم الهاتف المسجل مسبقاً للمستخدم (PHONE_MAP) بعد التحقق من صحة الرقم
-        if not target_uid and norm_phone and len(norm_phone) == 11 and norm_phone.startswith('01') and norm_phone in PHONE_MAP:
-            target_uid = PHONE_MAP[norm_phone]
-
-        # 5. مطابقة بالمبلغ الدقيق فقط إذا وصل إشعار بدون رقم هاتف أو مرجع وبطلب واحد فريد خلال 30 دقيقة
-        if not target_uid and not norm_phone and not ref:
-            matches = []
-            for rid, r in pending_items:
-                if abs(float(r.get('time', 0)) - tx_ts_val) > 1800:
-                    continue
-                r_amt = float(r.get('amount', 0))
-                r_amt_egp = float(r.get('amount_egp', r_amt))
-                if abs(r_amt - amount) < 0.5 or abs(r_amt_egp - amount) < 1.5:
-                    matches.append((rid, r))
-            if len(matches) == 1:
-                matched_req_id = matches[0][0]
-                target_uid = matches[0][1].get('user_id')
+        # لا يتم الشحن أبداً بدون طلب شحن نشط ومطابقة فعلية لرقم/معرف المرسل والمبلغ!
 
     # أ) إذا تم العثور على العميل مباشرة -> شحن الرصيد فوراً
     if target_uid:
@@ -4262,6 +4246,9 @@ def receive_payment_proof(message):
     if user_id in user_payment_data:
         user_payment_data[user_id]['phone'] = norm_phone
 
+    # سحب أحدث إشعارات الهاتف قبل المطابقة للتأكد من عدم وجود تحويل وصل لتوه
+    _reconcile_delayed_payments(pull_since="15m")
+
     # فحص صارم: يجب تطابق هوية المحوّل والتاريخ والوقت مع توافق المبلغ المستلم الفعلي
     curr = session.get('currency', 'EGP')
     rate_now = get_usd_egp_rate()
@@ -4272,7 +4259,6 @@ def receive_payment_proof(message):
     if found_unclaimed:
         tx_id, un = found_unclaimed
         claim_amt = float(un.get('amount', expected_egp))
-        disp_amt = f"${amount} (ما يعادل {int(claim_amt)} جنيه)" if curr == 'USD' else f"{int(claim_amt)} جنيه"
 
         with DB_LOCK:
             update_balance(user_id, claim_amt)
@@ -4295,32 +4281,24 @@ def receive_payment_proof(message):
             bot.send_message(
                 user_id,
                 _format_user_deposit_msg(claim_amt, user_info.get('balance', 0)),
-                reply_markup=main_menu(user_id),
+                reply_markup=main_menu(user_id, get_user_lang_curr(user_id)[0]),
                 parse_mode="Markdown"
             )
         except Exception as e:
             print(f"Error sending claim message: {e}")
         return
 
-    # إرسال رسالة انتظار مطابقة للصورة بدقة
-    is_insta = 'InstaPay' in method_str or 'إنستاباي' in method_str
-    is_usd = session.get('currency') == 'USD' or 'Binance' in method_str or 'PayPal' in method_str
-    if is_insta:
-        hint = "تأكد أنك أرسلت اسمك الكامل كما يظهر في التطبيق، ثم حاول مرة أخرى."
-    elif is_usd:
-        hint = "تأكد أنك أرسلت معرف التحويل (TxID) أو الحساب الصحيح، ثم حاول مرة أخرى."
-    else:
-        hint = "تأكد أنك أرسلت رقم الهاتف الذي تم التحويل منه، ثم حاول مرة أخرى."
-    not_found_text = (
-        f"⚠️ لم يتم العثور على الدفع\n"
-        f"────────────────────────────────────\n"
-        f"{hint}"
+    # إعطاء مهلة فحص وانتظار فعلية (رسالة واحدة فقط تتحدث تلقائياً عند الوصول أو بعد انتهاء الفحص)
+    lang_u, _ = get_user_lang_curr(user_id)
+    checking_text = (
+        f"⏳ **Verifying transfer from `{norm_phone}` ({_fmt_num(expected_egp)} EGP)...**\nPlease wait while we confirm receipt."
+        if lang_u == 'en'
+        else f"⏳ **جاري فحص التحويل والتحقق من الرقم `{norm_phone}` ({_fmt_num(expected_egp)} جنيه)...**\nانتظر لحظات، سيتم إضافة الرصيد تلقائياً فور تأكيد الاستلام."
     )
-    mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{req_id}"),
-        InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel")
+    cancel_mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
     )
-    wait_msg = bot.send_message(user_id, not_found_text, reply_markup=mk)
+    wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
 
     with DB_LOCK:
         PHONE_MAP[norm_phone] = str(user_id)
@@ -4340,13 +4318,13 @@ def receive_payment_proof(message):
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-    # تسجيل صامت لانتظار الشحن الآلي بدون إرسال أي رسالة تلجرام (مخفي تماماً)
     logger.info(f"[AutoRecharge] Silent registration: User {user_id} (@{message.from_user.username}), Phone {norm_phone}, Amount {amount}")
 
-    # فحص ومراقبة تلقائية في الخلفية لمدة 40 ثانية لتحديث رسالة الانتظار فور الموافقة
     def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
-        for _ in range(20):
-            time.sleep(2)
+        for step_idx in range(12):
+            time.sleep(3)
+            if step_idx % 2 == 0:
+                _reconcile_delayed_payments(pull_since="5m")
             with DB_LOCK:
                 p_req = PENDING_PAYMENTS.get(r_id, {})
                 st = p_req.get('status')
@@ -4367,10 +4345,27 @@ def receive_payment_proof(message):
                     bot.edit_message_text(
                         chat_id=uid,
                         message_id=m_id,
-                        text=f"❌ تم إلغاء طلب الشحن.\n\nإذا كنت قد قمت بالتحويل، يرجى التواصل مع الدعم الفني: {ADMIN_USERNAME}"
+                        text=f"❌ تم إلغاء طلب الشحن.\n\nتواصل مع الدعم: {ADMIN_USERNAME}"
                     )
                 except Exception: pass
                 return
+
+        # بعد مهلة الفحص: تحديث نفس الرسالة فقط بدون إرسال رسائل إضافية مكررة
+        lg, _ = get_user_lang_curr(uid)
+        not_found_txt = (
+            f"⚠️ **Payment not received yet from `{u_phone}`.**\nMake sure you transferred to `{PAYMENT_NUMBER}`, then tap Check Again."
+            if lg == 'en'
+            else f"⚠️ **لم يتم العثور على تحويل واصل من الرقم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+        )
+        retry_mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{r_id}"),
+            InlineKeyboardButton("✏️ Change Number" if lg == 'en' else "✏️ إدخال رقم آخر", callback_data=f"edit_pay_phone_{r_id}"),
+            InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
+        )
+        try:
+            bot.edit_message_text(chat_id=uid, message_id=m_id, text=not_found_txt, reply_markup=retry_mk, parse_mode="Markdown")
+        except Exception:
+            pass
 
     threading.Thread(target=_auto_wait_and_confirm, args=(user_id, req_id, wait_msg.message_id, amount, norm_phone), daemon=True).start()
 
@@ -4454,14 +4449,17 @@ def handle_recheck_payment(call):
             except Exception: pass
             return
 
-    # عند التأخير: سحب ومراجعة كل العمليات الواردة من ntfy بالتاريخ والوقت قبل فحص UNCLAIMED
-    _reconcile_delayed_payments(pull_since="12h")
+    # إشعار سريع للمستخدم + تحديث نفس الرسالة بدون إرسال رسائل مكررة
+    lg, _ = get_user_lang_curr(user_id)
+    try: bot.answer_callback_query(call.id, "⏳ Checking..." if lg == 'en' else "⏳ جاري مراجعة التحويل...")
+    except Exception: pass
+
+    # عند التأخير: سحب ومراجعة العمليات الواردة من ntfy بالتاريخ والوقت قبل فحص UNCLAIMED
+    _reconcile_delayed_payments(pull_since="2h")
     with DB_LOCK:
         req_after = PENDING_PAYMENTS.get(payload, {})
         if str(req_after.get('status') or '') in ('approved', 'completed_ai'):
             u_bal = get_user(user_id).get('balance', 0.0)
-            try: bot.answer_callback_query(call.id, "✅ تم إضافة الرصيد لحسابك!", show_alert=True)
-            except Exception: pass
             try:
                 bot.edit_message_text(
                     chat_id=user_id, message_id=user_msg_id,
@@ -4493,8 +4491,6 @@ def handle_recheck_payment(call):
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
         user_info = get_user(user_id)
-        try: bot.answer_callback_query(call.id, "✅ تم إضافة الرصيد لحسابك!", show_alert=True)
-        except Exception: pass
         try:
             bot.edit_message_text(
                 chat_id=user_id,
@@ -4504,25 +4500,42 @@ def handle_recheck_payment(call):
             )
         except Exception: pass
     else:
-        try: bot.answer_callback_query(call.id)
-        except Exception: pass
-        user_payment_data[user_id] = {
-            'amount': float(amt or 0),
-            'currency': req_obj.get('currency') or ('USD' if amt_egp and amt and abs(amt_egp - amt) > 1 else 'EGP'),
-            'method': req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
-        }
-        retry_mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
+        still_txt = (
+            f"⏳ **No confirmed transfer received yet from `{phone}` ({_fmt_num(amt_egp or amt or 0)} EGP).**\nOnce transferred to `{PAYMENT_NUMBER}`, tap Check Again."
+            if lg == 'en'
+            else f"⏳ **لم يصل تحويل مؤكد من الرقم `{phone}` بمبلغ `{_fmt_num(amt_egp or amt or 0)}` جنيه بعد.**\nتأكد من إتمام التحويل إلى `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+        )
+        retry_mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{payload}"),
+            InlineKeyboardButton("✏️ Change Number" if lg == 'en' else "✏️ إدخال رقم آخر", callback_data=f"edit_pay_phone_{payload}"),
+            InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
+        )
         try:
-            bot.send_message(
-                user_id,
-                "🔄 **حاول مرة أخرى**\n"
-                "────────────────────────────────────\n"
-                "بعد التحويل، أرسل رقم الهاتف المرسل هنا.",
-                reply_markup=retry_mk,
-                parse_mode="Markdown"
-            )
-            bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
-        except Exception: pass
+            bot.edit_message_text(chat_id=user_id, message_id=user_msg_id, text=still_txt, reply_markup=retry_mk, parse_mode="Markdown")
+        except Exception:
+            pass
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('edit_pay_phone_'))
+def handle_edit_pay_phone(call):
+    """السماح للعميل بتعديل رقم المحوّل فقط عند طلبه دون تكرار الرسائل."""
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    user_id = call.message.chat.id
+    req_id = call.data[len('edit_pay_phone_'):]
+    lg, _ = get_user_lang_curr(user_id)
+    with DB_LOCK:
+        req_obj = PENDING_PAYMENTS.get(req_id, {})
+        amt = float(req_obj.get('amount') or 50.0)
+        curr = req_obj.get('currency') or 'EGP'
+        method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
+    user_payment_data[user_id] = {'amount': amt, 'currency': curr, 'method': method}
+    prompt_txt = "✏️ Send the new sender phone number now:" if lg == 'en' else "✏️ **أرسل الآن رقم الهاتف الصحيح الذي قمت بالتحويل منه:**"
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel"))
+    try:
+        bot.edit_message_text(prompt_txt, user_id, call.message.message_id, reply_markup=mk, parse_mode="Markdown")
+    except Exception:
+        bot.send_message(user_id, prompt_txt, reply_markup=mk, parse_mode="Markdown")
+    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
 def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phone):
     """قراءة وتحليل رسالة العميل أو صورة الإيصال بالذكاء الاصطناعي فوراً وشحن الرصيد."""
