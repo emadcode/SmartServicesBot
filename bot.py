@@ -1693,6 +1693,66 @@ def handle_admin_payment_notification_msg(message):
     elif res.get("status") == "unclaimed":
         bot.reply_to(message, f"📥 **تم تسجيل استلام {res.get('amount')} جنيه بنجاح** وجاري انتظار مطابقتها مع العميل.")
 
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip() or "ssbot_pay_1941469722_v9k4m2"
+
+def _start_ntfy_payment_listener():
+    """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت بدون أي بوت آخر أو سيرفر مدفوع."""
+    def _poll_loop():
+        seen_ids = set()
+        last_since = "10m"
+        while True:
+            try:
+                url = f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={last_since}"
+                r = requests.get(url, timeout=12)
+                if r.status_code == 200 and r.text.strip():
+                    for line in r.text.strip().splitlines():
+                        try:
+                            ev = json.loads(line)
+                        except Exception:
+                            continue
+                        if ev.get("event") != "message":
+                            continue
+                        mid = ev.get("id")
+                        if not mid or mid in seen_ids:
+                            continue
+                        seen_ids.add(mid)
+                        if len(seen_ids) > 500:
+                            seen_ids = set(list(seen_ids)[-200:])
+                        msg_ts = ev.get("time")
+                        if msg_ts:
+                            last_since = str(int(msg_ts))
+
+                        title_part = str(ev.get("title") or "").strip()
+                        msg_part = str(ev.get("message") or "").strip()
+                        # إذا أرسل NotifyHook نص JSON داخل الـ body نقوم بفكه تلقائياً
+                        if msg_part.startswith("{") and msg_part.endswith("}"):
+                            try:
+                                parsed_body = json.loads(msg_part)
+                                if isinstance(parsed_body, dict):
+                                    parts = [
+                                        str(parsed_body.get(k) or "").strip()
+                                        for k in ("title", "text", "message", "content", "bigText", "body", "sms")
+                                        if parsed_body.get(k)
+                                    ]
+                                    if parts:
+                                        msg_part = " ".join(parts).strip()
+                            except Exception:
+                                pass
+
+                        full_raw = f"{title_part} {msg_part}".strip()
+                        if full_raw and full_raw not in ("$text", "{text}", "{{text}}", "%text%"):
+                            logger.info(f"[NtfyLive] Received notification: {full_raw[:120]}")
+                            process_incoming_payment_notification(full_raw, app_name="NotifyHook Live")
+                elif r.status_code == 200:
+                    last_since = str(int(time.time()) - 15)
+            except Exception as e:
+                logger.debug(f"[NtfyLive] Poll error: {e}")
+            time.sleep(3)
+
+    threading.Thread(target=_poll_loop, daemon=True).start()
+
+_start_ntfy_payment_listener()
+
 # ==========================================
 # 3.5 واجهة الموزعين والتجار (Reseller API)
 # ==========================================
@@ -4468,17 +4528,16 @@ def admin_callbacks(call):
         show_admin_stickers_menu(call.message.chat.id, call.message.message_id)
 
     elif action == 'adm_notifyhook':
-        base_url = get_public_base_url()
-        hook_url = f"{base_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}"
+        hook_url = f"https://ntfy.sh/{NTFY_TOPIC}"
         txt = (
-            f"🔔 **ربط البوت بتطبيق NotifyHook للشحن التلقائي:**\n"
+            f"🔔 **ربط نفس البوت بتطبيق NotifyHook للشحن التلقائي 100% (مجاني 24/7):**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"🔗 **رابط الـ Webhook (انسخه كما هو في NotifyHook):**\n`{hook_url}`\n\n"
             f"⚙️ **طريقة الربط في التطبيق:**\n"
             f"1️⃣ Method: `POST`\n"
-            f"2️⃣ Content-Type: `JSON` أو `Form`\n"
-            f"3️⃣ أرسل نص الإشعار في حقل `text` أو `message` أو `title`.\n\n"
-            f"💡 يدعم تلقائياً إشعارات: **فودافون كاش، إنستاباي، أورنج، اتصالات، وWE Pay**."
+            f"2️⃣ Body: أرسل نص الإشعار مباشرة (نص عادي أو JSON) — لا يعطي Error 400 أبداً!\n"
+            f"3️⃣ فعّل تطبيقات: **الرسائل (SMS)، فودافون كاش، إنستاباي، بايننس، وبايبال**.\n\n"
+            f"⚡ يعمل داخل نفس البوت فوراً بدون أي بوت آخر وبدون أي استضافة مدفوعة!"
         )
         bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
 
