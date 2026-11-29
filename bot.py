@@ -91,6 +91,7 @@ def get_public_base_url():
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
 _ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
 ADMIN_WEB_TOKEN = _ENV_ADMIN_TOKEN or hmac.new(f"{BOT_TOKEN}:{WEBHOOK_SECRET}:{ADMIN_ID}".encode('utf-8'), b"smartservices_admin_v2", 'sha256').hexdigest()[:28]
+ADMIN_ACCESS_PIN = (os.environ.get("ADMIN_ACCESS_PIN") or "").strip() or "798794"
 ADMIN_USERNAME = (os.environ.get("ADMIN_USERNAME") or "").strip() or "@emadabdelhailm"
 REQUIRED_REF_GROUP = (os.environ.get("REQUIRED_REF_GROUP") or "").strip() or "@gaminipro"
 REQUIRED_REF_GROUP_URL = (os.environ.get("REQUIRED_REF_GROUP_URL") or "").strip() or "https://t.me/gaminipro"
@@ -934,7 +935,10 @@ def _is_admin_web_authorized():
     if not key:
         return False
     k_str = str(key).strip()
-    return hmac.compare_digest(k_str.encode('utf-8'), ADMIN_WEB_TOKEN.encode('utf-8'))
+    return any(
+        hmac.compare_digest(k_str.encode('utf-8'), secret.encode('utf-8'))
+        for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN) if secret
+    )
 
 ADMIN_WEB_HTML = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">

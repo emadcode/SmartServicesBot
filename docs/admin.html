@@ -76,7 +76,7 @@
     غير مصرح بالدخول للعملاء. افتح اللوحة من زر الأدمن الخاص داخل البوت أو أدخل مفتاح الأدمن السري:
   </p>
   <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت (اختياري — يُكتشف تلقائياً)" style="width:100%; margin-bottom:10px; display:none;">
-  <input id="gateKeyInput" type="password" placeholder="أدخل مفتاح الأدمن السري..." style="width:100%; margin-bottom:12px;">
+  <input id="gateKeyInput" type="password" placeholder="أدخل مفتاح الأدمن السري..." style="width:100%; margin-bottom:12px;" onkeydown="if(event.key==='Enter')unlockWithGateKey()">
   <button class="btn-ok" style="width:100%; padding:11px;" onclick="unlockWithGateKey()">🔓 تحقق ودخول للأدمن</button>
   <div id="authGateErr" style="color:#f87171; font-size:12.5px; margin-top:10px; display:none;"></div>
   <div style="margin-top:16px;"><a href="./index.html" style="color:#38bdf8; text-decoration:none; font-size:13px;">← العودة لمتجر الخدمات</a></div>
@@ -524,7 +524,7 @@ async function loadState(refresh=false) {
   if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
     try {
       const discovered = await SmartSync.autoDiscoverApi();
-      if (discovered && !API_BASE) API_BASE = discovered;
+      if (discovered) API_BASE = discovered;
     } catch(e) {}
   }
 
