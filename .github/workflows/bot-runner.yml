@@ -61,6 +61,14 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           BASE_URL: ${{ secrets.BASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PAYMOB_SECRET_KEY: ${{ secrets.PAYMOB_SECRET_KEY }}
+          PAYMOB_PUBLIC_KEY: ${{ secrets.PAYMOB_PUBLIC_KEY }}
+          PAYMOB_WALLET_INTEGRATION_ID: ${{ secrets.PAYMOB_WALLET_INTEGRATION_ID }}
+          PAYMOB_HMAC_SECRET: ${{ secrets.PAYMOB_HMAC_SECRET }}
+          PAYMOB_PAYOUT_CLIENT_ID: ${{ secrets.PAYMOB_PAYOUT_CLIENT_ID }}
+          PAYMOB_PAYOUT_CLIENT_SECRET: ${{ secrets.PAYMOB_PAYOUT_CLIENT_SECRET }}
+          PAYMOB_PAYOUT_USERNAME: ${{ secrets.PAYMOB_PAYOUT_USERNAME }}
+          PAYMOB_PAYOUT_PASSWORD: ${{ secrets.PAYMOB_PAYOUT_PASSWORD }}
           DATA_DIR: "./bot_data"
           PORT: "5000"
           START_BOT: "1"

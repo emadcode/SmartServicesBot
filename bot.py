@@ -78,20 +78,20 @@ def get_public_base_url():
     port = os.environ.get("PORT", "5000").strip()
     return f"http://127.0.0.1:{port}"
 
-ADMIN_ID = os.environ.get("ADMIN_ID", "1941469722")  # 👑 الـ ID الخاص بك
-ADMIN_WEB_TOKEN = os.environ.get("ADMIN_WEB_TOKEN", "").strip() or hmac.new(WEBHOOK_SECRET.encode('utf-8'), str(ADMIN_ID).encode('utf-8'), 'sha256').hexdigest()[:24]
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "@emadabdelhailm")
-REQUIRED_REF_GROUP = os.environ.get("REQUIRED_REF_GROUP", "@gaminipro").strip() or "@gaminipro"
-REQUIRED_REF_GROUP_URL = os.environ.get("REQUIRED_REF_GROUP_URL", "https://t.me/gaminipro").strip() or "https://t.me/gaminipro"
-TELEGRAM_CHANNEL = os.environ.get("TELEGRAM_CHANNEL", "@gaminipro").strip() or "@gaminipro"
-MAIN_BOT_LINK = os.environ.get("MAIN_BOT_LINK", "https://api.mgstore.sbs/api/v1")
+ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
+ADMIN_WEB_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip() or hmac.new(WEBHOOK_SECRET.encode('utf-8'), str(ADMIN_ID).encode('utf-8'), 'sha256').hexdigest()[:24]
+ADMIN_USERNAME = (os.environ.get("ADMIN_USERNAME") or "").strip() or "@emadabdelhailm"
+REQUIRED_REF_GROUP = (os.environ.get("REQUIRED_REF_GROUP") or "").strip() or "@gaminipro"
+REQUIRED_REF_GROUP_URL = (os.environ.get("REQUIRED_REF_GROUP_URL") or "").strip() or "https://t.me/gaminipro"
+TELEGRAM_CHANNEL = (os.environ.get("TELEGRAM_CHANNEL") or "").strip() or "@gaminipro"
+MAIN_BOT_LINK = (os.environ.get("MAIN_BOT_LINK") or "").strip() or "https://api.mgstore.sbs/api/v1"
 
-PAYMENT_NUMBER = os.environ.get("PAYMENT_NUMBER", "01028835231")
-BINANCE_ID = os.environ.get("BINANCE_ID", "477822899").strip() or "477822899"
-PAYPAL_ACCOUNT = os.environ.get("PAYPAL_ACCOUNT", "ea798794@gmail.com").strip() or "ea798794@gmail.com"
+PAYMENT_NUMBER = (os.environ.get("PAYMENT_NUMBER") or "").strip() or "01028835231"
+BINANCE_ID = (os.environ.get("BINANCE_ID") or "").strip() or "477822899"
+PAYPAL_ACCOUNT = (os.environ.get("PAYPAL_ACCOUNT") or "").strip() or "ea798794@gmail.com"
 
 # مجلد الحفظ. على Render اربطه بـ Persistent Disk (مثلاً /data) وإلا الملفات تضيع مع كل نشر
-DATA_DIR = os.environ.get("DATA_DIR", "/data" if os.path.isdir("/data") else ".")
+DATA_DIR = (os.environ.get("DATA_DIR") or "").strip() or ("/data" if os.path.isdir("/data") else ".")
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_FILE = os.path.join(DATA_DIR, 'users_db.json')
 PRICES_FILE = os.path.join(DATA_DIR, 'custom_prices.json')
@@ -3136,11 +3136,9 @@ RECHARGE_GATEWAY_TEXT = (
 
 def get_recharge_gateway_markup():
     markup = InlineKeyboardMarkup(row_width=1)
-    cfg = _get_paymob_cfg()
-    if cfg["secret_key"] and cfg["public_key"] and cfg["wallet_integration_id"]:
-        markup.add(InlineKeyboardButton("🟣 دفع فوري Paymob (تحقق تلقائي 100%)", callback_data="recharge_gate_paymob"))
     markup.add(
-        InlineKeyboardButton("🇪🇬 دفع مصري", callback_data="recharge_gate_egp"),
+        InlineKeyboardButton("🟣 دفع فوري Paymob (فودافون كاش / تحقق تلقائي)", callback_data="recharge_gate_paymob"),
+        InlineKeyboardButton("🇪🇬 دفع مصري (إنستاباي / فودافون كاش)", callback_data="recharge_gate_egp"),
         InlineKeyboardButton("⚡ 🟡 Binance Pay ⚡ تحقق تلقائي", callback_data="recharge_gate_binance"),
         InlineKeyboardButton("🅿️ PayPal", callback_data="recharge_gate_paypal"),
         InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
@@ -3151,6 +3149,33 @@ def get_recharge_gateway_markup():
 def handle_recharge_gate_paymob(call):
     try: bot.answer_callback_query(call.id)
     except: pass
+    cfg = _get_paymob_cfg()
+    if not (cfg["secret_key"] and cfg["public_key"] and cfg["wallet_integration_id"]):
+        if str(call.message.chat.id) == str(ADMIN_ID):
+            mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("🟣 ضبط مفاتيح Paymob الآن", callback_data="adm_paymob_settings"),
+                InlineKeyboardButton("🇪🇬 استخدام الدفع المصري العادي مؤقتاً", callback_data="recharge_gate_egp"),
+                InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
+            )
+            bot.send_message(
+                call.message.chat.id,
+                "⚠️ **بوابة Paymob غير مفعّلة بمفاتيحها بعد!**\n"
+                "اضغط الزر بالأسفل لإدخال:\n• `Secret Key`\n• `Public Key`\n• `Wallet Integration ID`\n• `HMAC Secret`\nوسيتم تفعيل الدفع والتأكد التلقائي فوراً.",
+                reply_markup=mk,
+                parse_mode="Markdown"
+            )
+        else:
+            mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("🇪🇬 المتابعة للدفع المصري الفوري", callback_data="recharge_gate_egp"),
+                InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
+            )
+            bot.send_message(
+                call.message.chat.id,
+                "⚡ الدفع عبر بوابة **Paymob** قيد التفعيل النهائي حالياً.\nيمكنك الشحن الفوري الآن عبر **الدفع المصري (فودافون كاش / إنستاباي)** مع التحقق الآلي:",
+                reply_markup=mk,
+                parse_mode="Markdown"
+            )
+        return
     markup = InlineKeyboardMarkup(row_width=2).add(
         InlineKeyboardButton("⚡ 50 جنيه", callback_data="pm_amt_50"),
         InlineKeyboardButton("🔥 100 جنيه", callback_data="pm_amt_100"),
@@ -5006,9 +5031,27 @@ def admin_callbacks(call):
             InlineKeyboardButton("🔐 ضبط Payouts Client Secret", callback_data="adm_setcfg_paymob_payout_client_secret"),
             InlineKeyboardButton("👤 ضبط Payouts Username", callback_data="adm_setcfg_paymob_payout_username"),
             InlineKeyboardButton("🔒 ضبط Payouts Password", callback_data="adm_setcfg_paymob_payout_password"),
+            InlineKeyboardButton("💸 إرسال فودافون كاش (Payout Cash-In)", callback_data="adm_pm_cashin"),
+            InlineKeyboardButton("🔍 استعلام حالة معاملة Payout", callback_data="adm_pm_inquire"),
             InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
         )
         bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_pm_cashin':
+        msg = bot.send_message(
+            call.message.chat.id,
+            "💸 **إرسال عبر Paymob Vodafone Cash-In (`disburse`):**\nأدخل رقم المحفظة والمبلغ مفصولين بمسافة (مثال: `01023456789 100`) أو اكتب `إلغاء`:",
+            parse_mode="Markdown"
+        )
+        bot.register_next_step_handler(msg, _execute_admin_pm_cashin)
+
+    elif action == 'adm_pm_inquire':
+        msg = bot.send_message(
+            call.message.chat.id,
+            "🔍 **استعلام حالة معاملة Paymob Payouts:**\nأدخل `transaction_id` (أو عدة معرفات مفصولة بفاصلة) أو اكتب `إلغاء`:",
+            parse_mode="Markdown"
+        )
+        bot.register_next_step_handler(msg, _execute_admin_pm_inquire)
 
     elif action == 'adm_maintenance':
         with DB_LOCK:
@@ -5294,6 +5337,42 @@ def save_reseller_discount(message, target_uid):
         bot.send_message(int(target_uid), f"🎉 **تم تفعيل خصم الموزعين الخاص بك: `{disc}%`** على جميع خدمات واجهة الـ API!", parse_mode="Markdown")
     except Exception:
         pass
+
+def _execute_admin_pm_cashin(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    txt = (message.text or '').strip()
+    if not txt or txt in ('إلغاء', 'الغاء', '/cancel'):
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    parts = txt.split()
+    if len(parts) < 2:
+        bot.send_message(message.chat.id, "⚠️ أدخل رقم المحفظة والمبلغ (مثال: `01023456789 100`).", parse_mode="Markdown")
+        return
+    msisdn = parts[0].strip()
+    try:
+        amt = float(parts[1].strip())
+        if amt <= 0: raise ValueError("<=0")
+    except Exception:
+        bot.send_message(message.chat.id, "⚠️ مبلغ غير صالح.")
+        return
+    res, err = paymob_vodafone_cashin(msisdn, amt)
+    if err:
+        bot.send_message(message.chat.id, f"⚠️ تعذر الإرسال عبر Paymob Cash-In:\n`{safe_md(err)}`", parse_mode="Markdown")
+    else:
+        bot.send_message(message.chat.id, f"✅ **نتيجة Paymob Cash-In:**\n`{safe_md(json.dumps(res, ensure_ascii=False)[:1000])}`", parse_mode="Markdown")
+
+def _execute_admin_pm_inquire(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    txt = (message.text or '').strip()
+    if not txt or txt in ('إلغاء', 'الغاء', '/cancel'):
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    tx_ids = [x.strip() for x in txt.replace('\n', ',').split(',') if x.strip()]
+    res, err = paymob_payout_inquire(tx_ids)
+    if err:
+        bot.send_message(message.chat.id, f"⚠️ تعذر الاستعلام من Paymob:\n`{safe_md(err)}`", parse_mode="Markdown")
+    else:
+        bot.send_message(message.chat.id, f"🔍 **نتيجة الاستعلام:**\n`{safe_md(json.dumps(res, ensure_ascii=False)[:1000])}`", parse_mode="Markdown")
 
 def execute_admin_broadcast(message):
     """إرسال رسالة جماعية من الأدمن لجميع مستخدمي البوت."""
