@@ -1491,10 +1491,10 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
                 sender = cand
                 break
 
-    # د) استخراج اسم المرسل (مهم جداً لتحويلات InstaPay و PayPal)
+    # د) استخراج اسم المرسل (مهم جداً لتحويلات InstaPay و Binance و PayPal)
     if not sender:
         name_m = re.search(
-            r'(?:من\s*(?:حساب|السيد|العميل)?|from)\s*[:=]?\s*([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z\s\.]{2,45}?)(?:\s*(?:عبر|عن\s*طريق|بتاريخ|في|برقم|رقم|مرجع|رصيدك|via|on|ref|tx|balance|at|\d|\.|\n|$))',
+            r'(?:من\s*(?:حساب|السيد|العميل)?|from)\s*[:=]?\s*([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z0-9_\-\s\.]{2,45}?)(?=\s+(?:عبر|عن\s*طريق|بتاريخ|في|برقم|رقم|المرجع|مرجع|رصيدك|via|on|ref|tx|balance|at|\d|\n)|[.\n]|$)',
             cleaned, re.IGNORECASE
         )
         if name_m:
@@ -2163,8 +2163,6 @@ def _start_ntfy_payment_listener():
             time.sleep(3)
 
     threading.Thread(target=_poll_loop, daemon=True).start()
-
-_start_ntfy_payment_listener()
 
 # ==========================================
 # 3.5 واجهة الموزعين والتجار (Reseller API)
@@ -6914,6 +6912,7 @@ def start_polling_once():
         try: bot.remove_webhook()
         except Exception: pass
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    _start_ntfy_payment_listener()
     threading.Thread(target=self_keep_alive_loop, daemon=True).start()
     threading.Thread(target=polling_loop, daemon=True).start()
 
