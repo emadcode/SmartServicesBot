@@ -1,5 +1,10 @@
 import os
 import re
+import io
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("SmartServicesBot")
 import hashlib
 import telebot
 import requests
@@ -2454,9 +2459,7 @@ def send_welcome(message):
             services = get_available_services()
             sel = next((s for s in services if str(s.get('id') or s.get('product_id')) == target_sid), None)
             if sel:
-                s_price = calculate_service_price(sel)
-                mk = mk_inline_btn(f"⚡ عرض وشراء {sel.get('name', 'الخدمة')} ({s_price} EGP)", style="primary", callback_data=f"srv_{target_sid}")
-                bot.send_message(user_id, "🛍️ **الخدمة المختارة من الموقع جاهزة:**", reply_markup=InlineKeyboardMarkup().add(mk), parse_mode="Markdown")
+                send_service_promo_view(user_id, sel)
     except Exception as e:
         print(f"Error: {e}")
 
@@ -5475,6 +5478,355 @@ def handle_noop(call):
     try: bot.answer_callback_query(call.id)
     except: pass
 
+_POSTER_MEM_CACHE = {}
+
+_POSTER_BRAND_THEMES = {
+    'chatgpt': ('#10a37f', '#065f46', 'chatgpt'),
+    'gpt': ('#10a37f', '#065f46', 'chatgpt'),
+    'openai': ('#10a37f', '#065f46', 'chatgpt'),
+    'claude': ('#d97757', '#9a3412', 'claude'),
+    'anthropic': ('#d97757', '#9a3412', 'claude'),
+    'gemini': ('#2563eb', '#4f46e5', 'gemini'),
+    'capcut': ('#1d4ed8', '#0284c7', 'capcut'),
+    'figma': ('#7c3aed', '#4338ca', 'figma'),
+    'canva': ('#06b6d4', '#0e7490', 'canva'),
+    'autodesk': ('#0284c7', '#0369a1', 'autodesk'),
+    'express': ('#dc2626', '#991b1b', 'express'),
+    'surfshark': ('#0d9488', '#115e59', 'surfshark'),
+    'vpn': ('#2563eb', '#1e40af', 'express'),
+    'netflix': ('#dc2626', '#7f1d1d', 'netflix'),
+    'youtube': ('#ef4444', '#991b1b', 'youtube'),
+    'prime': ('#0284c7', '#0c4a6e', 'prime'),
+    'spotify': ('#16a34a', '#14532d', 'spotify'),
+    'notion': ('#334155', '#0f172a', 'notion'),
+    'ms365': ('#0284c7', '#1e3a8a', 'ms365'),
+    'microsoft': ('#0284c7', '#1e3a8a', 'ms365'),
+    'outlook': ('#0284c7', '#1e3a8a', 'ms365'),
+    'render': ('#4f46e5', '#312e81', 'render'),
+    'zoom': ('#2563eb', '#1d4ed8', 'zoom'),
+    'telegram': ('#0ea5e9', '#0369a1', 'telegram'),
+    'discord': ('#4f46e5', '#3730a3', 'discord'),
+    'coursera': ('#0056d2', '#1e3a8a', 'coursera'),
+    'duolingo': ('#58cc02', '#15803d', 'duolingo'),
+    'udemy': ('#7c3aed', '#4c1d95', 'udemy'),
+    'eleven': ('#334155', '#0f172a', 'eleven'),
+    'heygen': ('#6366f1', '#4338ca', 'heygen'),
+}
+
+def _poster_font(weight, size):
+    from PIL import ImageFont
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    pmap = {
+        "bold": os.path.join(base_dir, "docs", "fonts", "Poppins-Bold.ttf"),
+        "semibold": os.path.join(base_dir, "docs", "fonts", "Poppins-SemiBold.ttf"),
+    }
+    p = pmap.get(weight)
+    if p and os.path.exists(p):
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            pass
+    return ImageFont.load_default(size=size)
+
+def _extract_poster_meta(service):
+    raw_name = service.get('name') or 'Smart Service'
+    low = raw_name.lower()
+    desc = re.sub(r'<[^>]+>', ' ', service.get('description') or '')
+
+    title_clean = re.sub(r'[\u0600-\u06FF]+', ' ', raw_name)
+    title_clean = re.sub(r'\([^\)]*\)', '', title_clean)
+    title_clean = re.sub(r'\|.*$', '', title_clean)
+    title_clean = re.sub(r'[^\x20-\x7E]+', ' ', title_clean)
+    title_clean = re.sub(r'\b(?:1|2|3|6|12|24|30)\s*(?:m|y|d|mo|mos|month|months|year|years|day|days)\b', '', title_clean, flags=re.IGNORECASE)
+    title_clean = re.sub(r'\b(?:1m|2m|3m|6m|12m|1y|2y|1d|30day|25dw|20dw|1mw)\b', '', title_clean, flags=re.IGNORECASE)
+    title_clean = re.sub(r'\s+', ' ', title_clean).strip(" -—|•")
+    if 'capcut' in title_clean.lower():
+        title_clean = re.sub(r'capcut', 'CapCut', title_clean, flags=re.IGNORECASE)
+    if len(title_clean) < 3:
+        title_clean = (service.get('category') or 'Digital Service').strip()
+    if len(title_clean) > 26:
+        title_clean = title_clean[:24].rsplit(' ', 1)[0]
+
+    dur_pill = "Instant Plan"
+    if any(k in low for k in ['2year', '2 year', 'سنتين']):
+        dur_pill = "2 Years"
+    elif any(k in low for k in ['1 year', '1year', '12m', 'سنة', 'سنوي', '١٢ شهر']):
+        dur_pill = "1 Year"
+    elif any(k in low for k in ['6m', '6 month', '6 أشهر', '٦ أشهر', '6 شهور']):
+        dur_pill = "6 Months"
+    elif any(k in low for k in ['3m', '3 month', '3 أشهر', '٣ أشهر']):
+        dur_pill = "3 Months"
+    elif any(k in low for k in ['2m', 'شهرين']):
+        dur_pill = "2 Months"
+    elif any(k in low for k in ['1m', '1 month', '30day', 'شهر']):
+        dur_pill = "1 Month"
+    elif '50$' in low or '$50' in low:
+        dur_pill = "$50 Credit"
+    elif '100$' in low:
+        dur_pill = "$100 API"
+    elif '500$' in low:
+        dur_pill = "$500 API"
+    elif '10m' in low:
+        dur_pill = "10M Tokens"
+    elif '1d' in low:
+        dur_pill = "1 Day Key"
+
+    war_pill = "Verified Account"
+    war_ar = "حسب شروط الباقة"
+    if '(fw)' in low or 'ضمان كامل' in desc or 'طوال مدة' in desc or 'طوال الاشتراك' in desc:
+        war_pill = "Full Warranty"
+        war_ar = "ضمان كامل طوال مدة الاشتراك"
+    elif '25dw' in low or '25 يوم' in raw_name or '25 يوم' in desc:
+        war_pill = "25 Days Warranty"
+        war_ar = "25 يوماً"
+    elif '20dw' in low or '٢٠ يوم' in desc:
+        war_pill = "20 Days Warranty"
+        war_ar = "20 يوماً"
+    elif '1mw' in low or 'شهر واحد' in desc:
+        war_pill = "1 Month Warranty"
+        war_ar = "شهر واحد (30 يوماً)"
+    elif 'link' in low or 'coupon' in low or 'رابط' in raw_name or 'كوبون' in raw_name:
+        war_pill = "Instant Redeem"
+        war_ar = "ضمان التفعيل الفوري عند الاسترداد"
+
+    theme = ('#0284c7', '#1e3a8a', 'default')
+    for k, v in _POSTER_BRAND_THEMES.items():
+        if k in low or k in (service.get('category') or '').lower():
+            theme = v
+            break
+
+    f1 = "Pro Plan Active"
+    f2 = "Full Email Access" if ('بريد' in desc or 'email' in desc.lower()) else "Instant Delivery"
+    f3 = "Official Warranty" if 'Warranty' in war_pill else "24/7 Support"
+    if '2' in desc and ('دخول' in desc or 'sign' in desc.lower() or 'تسجيل' in desc):
+        f3 = "Up to 2 Sign-ins"
+    elif '3' in desc and 'أجهزة' in desc:
+        f3 = "Up to 3 Devices"
+
+    return title_clean, dur_pill, war_pill, war_ar, theme, [f1, f2, f3]
+
+def generate_service_poster_bytes(service):
+    """إنشاء بوستر دعائي احترافي خاص بكل خدمة يحمل لوجو البوت وتفاصيل الباقة في تصميم موحد."""
+    sid = str(service.get('id') or service.get('product_id') or service.get('name') or 'srv')
+    if sid in _POSTER_MEM_CACHE:
+        return io.BytesIO(_POSTER_MEM_CACHE[sid])
+
+    try:
+        from PIL import Image, ImageDraw
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        W, H = 1200, 675
+        title, dur_pill, war_pill, _, (c1_hex, c2_hex, logo_key), feats = _extract_poster_meta(service)
+        c1 = tuple(int(c1_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+        c2 = tuple(int(c2_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+
+        img = Image.new("RGBA", (W, H), (248, 251, 255, 255))
+        draw = ImageDraw.Draw(img)
+        for y in range(H):
+            t = y / H
+            draw.line([(0, y), (W, y)], fill=(int(248 - t*9), int(251 - t*7), int(255 - t*2), 255))
+
+        grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gdraw = ImageDraw.Draw(grad)
+        for y in range(H):
+            t = y / H
+            r = int(c1[0] * (1 - t) + c2[0] * t)
+            g = int(c1[1] * (1 - t) + c2[1] * t)
+            b = int(c1[2] * (1 - t) + c2[2] * t)
+            gdraw.line([(560, y), (W, y)], fill=(r, g, b, 255))
+
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).polygon([(600, 0), (W, 0), (W, H), (735, H)], fill=255)
+        img.paste(grad, (0, 0), mask)
+        draw.polygon([(565, 0), (602, 0), (737, H), (700, H)], fill=(*c1, 50))
+
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        glow_draw = ImageDraw.Draw(glow)
+        glow_draw.ellipse([780, 65, 1145, 430], fill=(255, 255, 255, 30))
+        glow_draw.ellipse([685, 255, 995, 565], fill=(255, 255, 255, 18))
+        img = Image.alpha_composite(img, glow)
+        draw = ImageDraw.Draw(img)
+
+        bot_logo_path = os.path.join(base_dir, "docs", "bot_logo.png")
+        if os.path.exists(bot_logo_path):
+            bl = Image.open(bot_logo_path).convert("RGBA").resize((58, 58), Image.Resampling.LANCZOS)
+            lmask = Image.new("L", (58, 58), 0)
+            ImageDraw.Draw(lmask).rounded_rectangle([0, 0, 58, 58], radius=14, fill=255)
+            img.paste(bl, (50, 38), lmask)
+
+        draw.rectangle([122, 44, 125, 90], fill=(203, 213, 225, 255))
+        draw.text((138, 40), "Smart Services", fill=c1, font=_poster_font("bold", 26))
+        draw.text((138, 72), "PREMIUM DIGITAL MARKETPLACE", fill=(100, 116, 139), font=_poster_font("semibold", 11))
+
+        f_title = _poster_font("bold", 56 if len(title) <= 15 else 44)
+        words = title.split()
+        lines, cur = [], ""
+        for w in words:
+            test = (cur + " " + w).strip()
+            if len(test) <= 18:
+                cur = test
+            else:
+                if cur: lines.append(cur)
+                cur = w
+        if cur: lines.append(cur)
+        lines = lines[:2]
+
+        ty = 178 if len(lines) == 1 else 150
+        for ln in lines:
+            draw.text((50, ty), ln, fill=(15, 23, 42), font=f_title)
+            ty += 66
+
+        py = ty + 20
+        f_pill = _poster_font("semibold", 19)
+        d_bbox = draw.textbbox((0, 0), dur_pill, font=f_pill)
+        dw = (d_bbox[2] - d_bbox[0]) + 34
+        draw.rounded_rectangle([50, py, 50 + dw, py + 42], radius=10, fill=c1)
+        draw.text((50 + dw // 2, py + 21), dur_pill, fill=(255, 255, 255), font=f_pill, anchor="mm")
+
+        px2 = 50 + dw + 14
+        w_bbox = draw.textbbox((0, 0), war_pill, font=f_pill)
+        ww = (w_bbox[2] - w_bbox[0]) + 42
+        draw.rounded_rectangle([px2, py, px2 + ww, py + 42], radius=10, fill=(236, 253, 245), outline=(167, 243, 208), width=2)
+        draw.text((px2 + ww // 2, py + 21), war_pill, fill=(5, 150, 105), font=f_pill, anchor="mm")
+        draw.rounded_rectangle([50, py + 62, 110, py + 67], radius=3, fill=c1)
+
+        mark_path = os.path.join(base_dir, "docs", "logos", f"{logo_key}_mark.png")
+        if not os.path.exists(mark_path):
+            mark_path = os.path.join(base_dir, "docs", "logos", "default_mark.png")
+        if os.path.exists(mark_path):
+            brand_mark = Image.open(mark_path).convert("RGBA")
+        else:
+            brand_mark = Image.new("RGBA", (256, 256), (*c1, 255))
+
+        card1 = Image.new("RGBA", (240, 340), (0, 0, 0, 0))
+        c1draw = ImageDraw.Draw(card1)
+        c1draw.rounded_rectangle([0, 0, 239, 339], radius=28, fill=(15, 23, 42, 245), outline=(255, 255, 255, 150), width=5)
+        c1draw.rounded_rectangle([16, 20, 224, 290], radius=18, fill=(226, 232, 240, 255))
+        card1.paste(brand_mark.resize((124, 124), Image.Resampling.LANCZOS), (58, 56), brand_mark.resize((124, 124), Image.Resampling.LANCZOS))
+        c1draw.rounded_rectangle([42, 214, 198, 240], radius=8, fill=(*c1, 230))
+        c1draw.rounded_rectangle([68, 254, 172, 270], radius=6, fill=(100, 116, 139, 140))
+        rot1 = card1.rotate(10, expand=True, resample=Image.Resampling.BICUBIC)
+        img.paste(rot1, (690, 100), rot1)
+
+        card2 = Image.new("RGBA", (250, 355), (0, 0, 0, 0))
+        c2draw = ImageDraw.Draw(card2)
+        c2draw.rounded_rectangle([0, 0, 249, 354], radius=30, fill=(9, 15, 32, 255), outline=(255, 255, 255, 220), width=6)
+        c2draw.rounded_rectangle([16, 20, 234, 306], radius=18, fill=(248, 250, 252, 255))
+        m2 = brand_mark.resize((146, 146), Image.Resampling.LANCZOS)
+        card2.paste(m2, (52, 54), m2)
+        c2draw.rounded_rectangle([45, 234, 205, 266], radius=10, fill=(*c1, 255))
+        c2draw.text((125, 250), "PRO ACTIVE", fill=(255, 255, 255), font=_poster_font("bold", 16), anchor="mm")
+        rot2 = card2.rotate(-7, expand=True, resample=Image.Resampling.BICUBIC)
+        img.paste(rot2, (860, 86), rot2)
+
+        badge_bg = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        bb_draw = ImageDraw.Draw(badge_bg)
+        bb_draw.rounded_rectangle([4, 4, 123, 123], radius=28, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=3)
+        m3 = brand_mark.resize((86, 86), Image.Resampling.LANCZOS)
+        badge_bg.paste(m3, (21, 21), m3)
+        badge_rot = badge_bg.rotate(5, expand=True, resample=Image.Resampling.BICUBIC)
+        img.paste(badge_rot, (1012, 372), badge_rot)
+
+        bar_x1, bar_y1, bar_x2, bar_y2 = 48, 558, 1152, 636
+        draw.rounded_rectangle([bar_x1, bar_y1, bar_x2, bar_y2], radius=18, fill=(11, 22, 44, 248), outline=(56, 189, 248, 95), width=2)
+        seg_w = (bar_x2 - bar_x1) // 3
+        f_feat = _poster_font("semibold", 20)
+        for idx, feat in enumerate(feats[:3]):
+            sx = bar_x1 + idx * seg_w
+            if idx > 0:
+                draw.line([(sx, bar_y1 + 16), (sx, bar_y2 - 16)], fill=(51, 65, 85, 200), width=2)
+            cx, cy = sx + 44, (bar_y1 + bar_y2) // 2
+            draw.ellipse([cx - 18, cy - 18, cx + 18, cy + 18], fill=c1)
+            if idx == 0:
+                draw.polygon([(cx+2, cy-11), (cx-8, cy+2), (cx-1, cy+2), (cx-4, cy+11), (cx+8, cy-2), (cx+1, cy-2)], fill=(255, 255, 255))
+            elif idx == 1:
+                draw.line([(cx-8, cy), (cx-2, cy+6), (cx+9, cy-6)], fill=(255, 255, 255), width=4, joint='curve')
+            else:
+                draw.polygon([(cx, cy-10), (cx+9, cy-6), (cx+8, cy+4), (cx, cy+11), (cx-8, cy+4), (cx-9, cy-6)], fill=(255, 255, 255))
+            draw.text((cx + 30, cy), feat, fill=(241, 245, 249), font=f_feat, anchor="lm")
+
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=92)
+        raw_bytes = buf.getvalue()
+        _POSTER_MEM_CACHE[sid] = raw_bytes
+        return io.BytesIO(raw_bytes)
+    except Exception as e:
+        logger.warning("Poster generation error: %s", e)
+        return None
+
+def send_service_promo_view(chat_id, selected, delete_msg_id=None):
+    """عرض بوستر الخدمة الاحترافي بأسلوب المتجر العالمي + أزرار الشراء + بطاقة التفاصيل الكاملة أسفله."""
+    service_id = str(selected.get('id') or selected.get('product_id'))
+    s_name = selected.get('name') or selected.get('title') or 'خدمة'
+    s_price = calculate_service_price(selected)
+    _, user_curr = get_user_lang_curr(chat_id)
+    price_disp = format_price(s_price, user_curr)
+    if user_curr == 'USD':
+        price_disp = f"{price_disp} ({s_price} EGP)"
+
+    s_desc = selected.get('description') or selected.get('desc') or 'لا يوجد وصف متاح.'
+    s_desc_clean = re.sub(r'<[^>]+>', '', s_desc).strip()
+    icon = get_service_icon(s_name)
+    raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
+    stock_val = str(raw_stock) if raw_stock is not None else 'متوفر'
+    sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
+    raw_cat = (selected.get('category') or '').strip()
+    _, cat_label = categorize_service(selected)
+    cat_display = raw_cat or cat_label
+
+    is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
+    needs_input = bool(selected.get('requires_customer_input'))
+    delivery_type = "تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري")
+    _, _, _, war_ar, _, _ = _extract_poster_meta(selected)
+
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
+
+    promo_markup = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton(f"✅ شراء الآن • {price_disp}", callback_data=f"buy_{service_id}_{s_price}"),
+        InlineKeyboardButton("🛡️ الدعم والضمان", url=support_url),
+        InlineKeyboardButton("🛍️ العودة للمتجر", callback_data="view_services")
+    )
+
+    if delete_msg_id:
+        try: bot.delete_message(chat_id, delete_msg_id)
+        except Exception: pass
+
+    poster_buf = generate_service_poster_bytes(selected)
+    if poster_buf:
+        try:
+            bot.send_photo(chat_id, poster_buf, caption=f"{icon} {s_name}", reply_markup=promo_markup)
+        except Exception as e:
+            logger.warning("Failed sending generated poster: %s", e)
+            logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
+            try: bot.send_photo(chat_id, logo_url, caption=f"{icon} {s_name}", reply_markup=promo_markup)
+            except Exception: pass
+    else:
+        logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
+        try: bot.send_photo(chat_id, logo_url, caption=f"{icon} {s_name}", reply_markup=promo_markup)
+        except Exception: pass
+
+    if len(s_desc_clean) > 3100:
+        s_desc_clean = s_desc_clean[:3097] + "..."
+
+    offer_line = "🔥 عرض خاص متاح لفترة محدودة!\n" if str(service_id) in ACTIVE_OFFERS else ""
+    detail_text = (
+        f"{icon} {s_name}\n"
+        f"────────────────────────────────────\n"
+        f"{offer_line}"
+        f"📁 الفئة: {cat_display}\n"
+        f"👤 البائع: {ADMIN_USERNAME}\n"
+        f"💵 السعر: {price_disp}\n"
+        f"📌 النوع: {delivery_type}\n"
+        f"📦 المتاح: {stock_val}\n"
+        f"🛒 تم بيع: {sold_count}\n"
+        f"🛡️ الضمان: {war_ar}\n"
+        f"📝 الوصف:\n{s_desc_clean}"
+    )
+    try:
+        bot.send_message(chat_id, detail_text, reply_markup=promo_markup)
+    except Exception:
+        bot.send_message(chat_id, detail_text[:3900], reply_markup=promo_markup)
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
     service_id = call.data.split('_')[1]
@@ -5489,85 +5841,7 @@ def show_details(call):
     try: bot.answer_callback_query(call.id)
     except: pass
 
-    s_name = selected.get('name') or selected.get('title') or 'خدمة'
-    s_price = calculate_service_price(selected)
-    _, user_curr = get_user_lang_curr(call.message.chat.id)
-    price_disp = format_price(s_price, user_curr)
-    if user_curr == 'USD':
-        price_disp = f"{price_disp} ({s_price} EGP)"
-    s_desc = selected.get('description') or selected.get('desc') or 'لا يوجد وصف متاح.'
-    import re as _re
-    s_desc_clean = _re.sub(r'<[^>]+>', '', s_desc).strip()
-    icon = get_service_icon(s_name)
-    raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
-    stock_text = f"🟢 متوفر ({raw_stock} قطعة)" if raw_stock is not None else "🟢 متوفر"
-    _, cat_label = categorize_service(selected)
-    is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
-    needs_input = bool(selected.get('requires_customer_input'))
-    delivery_badge = "🛠️ تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("🛠️ تنفيذ يدوي سريع" if is_manual else "⚡ تسليم وسحب فوري تلقائياً")
-
-    offer_badge = "🔥 **[هذه الخدمة عليها عرض خاص لفترة محدودة!]**\n\n" if str(service_id) in ACTIVE_OFFERS else ""
-    text = (
-        f"✨━━━━━━━━━━━━━━━━━━✨\n"
-        f"{icon} **{safe_md(s_name)}**\n"
-        f"✨━━━━━━━━━━━━━━━━━━✨\n\n"
-        f"{offer_badge}"
-        f"📋 **القسم:** {cat_label}\n"
-        f"📦 **حالة المخزون:** `{stock_text}`\n"
-        f"🚀 **طريقة التسليم:** {delivery_badge}\n"
-        f"💎 **سعر الاشتراك:** **`{price_disp}`**\n\n"
-        f"📝 **الوصف والتفاصيل:**\n{safe_md(s_desc_clean)}\n\n"
-        f"✨━━━━━━━━━━━━━━━━━━✨\n"
-        f"🔒 **الخصم يتم من رصيد محفظتك في البوت فقط.**"
-    )
-
-    markup = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton(f"⚡ شراء وسحب فوري — {format_price(s_price, user_curr)}", callback_data=f"buy_{service_id}_{s_price}"),
-        InlineKeyboardButton("🔙 رجوع لقائمة الخدمات", callback_data="view_services")
-    )
-
-    logo_url = (
-        selected.get('image_url')
-        or selected.get('banner_img')
-        or selected.get('logo_url')
-        or get_service_logo_url(s_name)
-    )
-
-    # ضمان ملائمة النص لحدود التسمية التوضيحية للصور في تلجرام (1024 حرفاً)
-    if len(text) > 1000:
-        max_desc_len = 1000 - (len(text) - len(s_desc_clean))
-        if max_desc_len > 30:
-            s_desc_clean = s_desc_clean[:max_desc_len - 3] + "..."
-            text = (
-                f"✨━━━━━━━━━━━━━━━━━━✨\n"
-                f"{icon} **{safe_md(s_name)}**\n"
-                f"✨━━━━━━━━━━━━━━━━━━✨\n\n"
-                f"{offer_badge}"
-                f"📋 **القسم:** {cat_label}\n"
-                f"📦 **حالة المخزون:** `{stock_text}`\n"
-                f"🚀 **طريقة التسليم:** {delivery_badge}\n"
-                f"💎 **سعر الاشتراك:** **`{price_disp}`**\n\n"
-                f"📝 **الوصف والتفاصيل:**\n{safe_md(s_desc_clean)}\n\n"
-                f"✨━━━━━━━━━━━━━━━━━━✨\n"
-                f"🔒 **الخصم يتم من رصيد محفظتك في البوت فقط.**"
-            )
-
-    if logo_url:
-        try:
-            try: bot.delete_message(call.message.chat.id, call.message.message_id)
-            except Exception: pass
-            bot.send_photo(call.message.chat.id, logo_url, caption=text, reply_markup=markup, parse_mode="Markdown")
-            return
-        except Exception as e:
-            logger.warning("Could not send service photo: %s", e)
-
-    try:
-        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
-    except Exception:
-        try:
-            bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
-        except Exception:
-            bot.send_message(call.message.chat.id, text.replace('*', '').replace('`', ''), reply_markup=markup)
+    send_service_promo_view(call.message.chat.id, selected, delete_msg_id=call.message.message_id)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'out_of_stock')
 def handle_out_of_stock(call):

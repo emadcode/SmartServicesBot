@@ -2,3 +2,4 @@ pyTelegramBotAPI>=4.26.0
 requests
 flask
 waitress
+Pillow>=10.0.0
