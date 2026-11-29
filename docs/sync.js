@@ -6,9 +6,11 @@
 (function(window) {
   'use strict';
 
+  const BOT_DATA_BASE = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
   const qs = new URLSearchParams(window.location.search);
   let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
   let adminToken = (qs.get('key') || localStorage.getItem('ss_admin_key') || 'f7e082ccf80557347b0180ac').trim();
+  let _discoverPromise = null;
 
   // Normalize URLs (e.g. if user entered "smartservicesbot" without https)
   if (apiUrl && !apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
@@ -101,7 +103,60 @@
       return fetch(url, { ...options, headers });
     },
 
+    async fetchPublicStoreFallback() {
+      try {
+        const res = await fetch(`${BOT_DATA_BASE}/public_store.json?v=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) return await res.json();
+      } catch (e) {}
+      try {
+        const res2 = await fetch(`./products.json?v=${Date.now()}`, { cache: 'no-store' });
+        if (res2.ok) return await res2.json();
+      } catch (e2) {}
+      return null;
+    },
+
+    async autoDiscoverApi() {
+      if (_discoverPromise) return _discoverPromise;
+      _discoverPromise = (async () => {
+        // 1. Check current apiUrl if configured
+        if (apiUrl) {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 3500);
+            const r = await fetch(`${apiUrl}/health`, { cache: 'no-store', signal: ctrl.signal });
+            clearTimeout(t);
+            if (r.ok) return apiUrl;
+          } catch (e) {}
+        }
+        // 2. Discover live Bot API endpoint published by bot_data branch (Cloudflare Tunnel / Render / Custom)
+        try {
+          const cfgRes = await fetch(`${BOT_DATA_BASE}/api_config.json?v=${Date.now()}`, { cache: 'no-store' });
+          if (cfgRes.ok) {
+            const cfg = await cfgRes.json();
+            const candidate = (cfg.api_url || '').trim().replace(/\/+$/, '');
+            if (candidate && candidate.startsWith('http')) {
+              try {
+                const ctrl2 = new AbortController();
+                const t2 = setTimeout(() => ctrl2.abort(), 4000);
+                const r2 = await fetch(`${candidate}/health`, { cache: 'no-store', signal: ctrl2.signal });
+                clearTimeout(t2);
+                if (r2.ok) {
+                  apiUrl = candidate;
+                  localStorage.setItem('ss_api_url', apiUrl);
+                  this.broadcast('API_URL_CHANGED', { url: apiUrl });
+                  return apiUrl;
+                }
+              } catch (e2) {}
+            }
+          }
+        } catch (e) {}
+        return apiUrl;
+      })();
+      try { return await _discoverPromise; } finally { _discoverPromise = null; }
+    },
+
     async pingServer(statusCallback) {
+      await this.autoDiscoverApi();
       if (!apiUrl) {
         if (statusCallback) statusCallback({ online: false, standalone: true, latency: null });
         return { online: false, standalone: true, latency: null };

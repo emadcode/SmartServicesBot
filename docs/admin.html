@@ -425,6 +425,12 @@ async function api(path, body=null) {
 
 async function loadState(refresh=false) {
   let serverLoaded = false;
+  if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+    try {
+      const discovered = await SmartSync.autoDiscoverApi();
+      if (discovered && !API_BASE) API_BASE = discovered;
+    } catch(e) {}
+  }
   
   // 1. Try remote backend server if configured
   if (API_BASE) {

@@ -54,7 +54,7 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Bot Daemon
+      - name: Run Bot Daemon (with Live Public API Tunnel)
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           ADMIN_ID: ${{ secrets.ADMIN_ID }}
@@ -62,8 +62,24 @@ jobs:
           BASE_URL: ${{ secrets.BASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DATA_DIR: "./bot_data"
+          PORT: "5000"
           START_BOT: "1"
         run: |
+          PUBLIC_API_URL="${BASE_URL}"
+          if curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 2>/dev/null; then
+            chmod +x /tmp/cloudflared
+            nohup /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:5000 >/tmp/cf_tunnel.log 2>&1 &
+            for i in $(seq 1 20); do
+              FOUND=$(grep -oE 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' /tmp/cf_tunnel.log | head -n1 || true)
+              if [ -n "$FOUND" ]; then
+                PUBLIC_API_URL="$FOUND"
+                break
+              fi
+              sleep 1
+            done
+          fi
+          export PUBLIC_URL="$PUBLIC_API_URL"
+          echo "Live Bot API PUBLIC_URL=${PUBLIC_URL}"
           python bot.py
 
       - name: Backup Bot Database to bot-data Branch

@@ -528,9 +528,8 @@ def add_admin_cors_headers(response):
 
 _BOT_UNAME_CACHE = {"uname": ""}
 
-@app.route('/api/public/store', methods=['GET'])
-def public_store_api():
-    """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت مع كامل الصور والعلامات التجارية."""
+def _build_public_store_payload():
+    """بناء بيانات المتجر الكاملة (الخدمات، الضمانات، الصور، الأسعار الحية) للمشاركة بين الـ API وملف النسخ الاحتياطي."""
     if not _BOT_UNAME_CACHE["uname"]:
         try:
             _BOT_UNAME_CACHE["uname"] = bot.get_me().username or ""
@@ -630,7 +629,7 @@ def public_store_api():
             "description": desc_clean
         })
     news_items = fetch_digital_services_news('ar')
-    return jsonify({
+    return {
         "store_name": STORE_NAME,
         "bot_username": _BOT_UNAME_CACHE["uname"],
         "group_url": REQUIRED_REF_GROUP_URL,
@@ -638,7 +637,12 @@ def public_store_api():
         "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
         "services": srv_list,
         "news": news_items
-    })
+    }
+
+@app.route('/api/public/store', methods=['GET'])
+def public_store_api():
+    """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت مع كامل الصور والعلامات التجارية."""
+    return jsonify(_build_public_store_payload())
 
 @app.route('/api/public/user/<uid>', methods=['GET'])
 def public_user_summary(uid):
@@ -6359,14 +6363,26 @@ def acquire_single_instance_lock(port=54321):
         return False
 
 def _sync_github_bot_data():
-    """مزامنة أرصدة المستخدمين والدعوات والطلبات مع فرع bot-data على GitHub لحمايتها من الضياع."""
+    """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub."""
     if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
         return
     try:
         import subprocess, shutil
         data_dir = os.path.abspath(DATA_DIR)
-        if not os.path.isdir(data_dir):
-            return
+        os.makedirs(data_dir, exist_ok=True)
+        # حفظ رابط الـ API الحي ولقطة المتجر الحية في bot_data ليتمكن الموقع من اكتشافهما تلقائياً
+        pub_url = get_public_base_url()
+        api_cfg = {
+            "api_url": pub_url if pub_url.startswith("https://") else "",
+            "usd_egp": get_usd_egp_rate(),
+            "updated_at": int(time.time())
+        }
+        save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+        try:
+            save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
+        except Exception:
+            pass
+
         tmp_work = "/tmp/bot_data_push"
         subprocess.run(["git", "worktree", "add", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if not os.path.isdir(tmp_work):
@@ -6387,7 +6403,12 @@ def _sync_github_bot_data():
         logger.debug("bot-data periodic sync skipped: %s", _se)
 
 def self_keep_alive_loop():
-    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة وتحديث الأخبار باستمرار."""
+    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API وتحديث الأخبار."""
+    time.sleep(20)
+    try:
+        _sync_github_bot_data()
+    except Exception:
+        pass
     while True:
         time.sleep(540)
         try:
