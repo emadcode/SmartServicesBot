@@ -1628,18 +1628,26 @@ def _format_egypt_time(ts=None):
             pass
     return datetime.now(tz=eg_tz).strftime("%Y-%m-%d %H:%M:%S")
 
+_AI_PARSE_CACHE = {}
+
 def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     """محلل إشعارات فوري (فودافون كاش / إنستاباي / بايننس / بايبال) لاستخراج المبلغ والمرسل (رقم أو اسم) والمرجع والتاريخ."""
     if not raw_text:
         return None
     cleaned = str(raw_text).translate(ARABIC_DIGITS_TRANS).strip()
-    if cleaned in ('$text', '{text}', '{{text}}', '%text%', '$title', '{title}'):
+    if cleaned in ('$text', '{text}', '{{text}}', '%text%', '$title', '{title}') or ('{sms_number}' in cleaned and '{sms_message}' in cleaned):
         return {"is_incoming": False}
     if is_blocked_payment_source(cleaned, app_name=app_name):
         return {"is_incoming": False, "reason": "blocked_orangecash_or_system"}
-    low = cleaned.lower()
 
-    # استبعاد التحويلات الصادرة وأي رسائل ليست استلام تحويل فعلي
+    cache_key = (hashlib.sha256(cleaned.encode('utf-8')).hexdigest()[:16], str(reception_time_str or ''))
+    if cache_key in _AI_PARSE_CACHE:
+        return dict(_AI_PARSE_CACHE[cache_key])
+
+    low = cleaned.lower()
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+
+    # استبعاد التحويلات الصادرة وأي رسائل ليست استلام تحويل فعلي (مع السماح للذكاء الاصطناعي بقراءة أي رسالة مالية محتملة)
     incoming_hints = [
         'تم استلام', 'استلام مبلغ', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ', 'إيداع نقدي',
         'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'وصلتك حوالة', 'حوالة واردة', 'تحويل وارد', 'حولت لك', 'تم تحويل مبلغ لك',
@@ -1654,7 +1662,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     has_incoming = any(ih in low for ih in incoming_hints)
     if any(oh in low for oh in outgoing_hints) and not has_incoming:
         return {"is_incoming": False}
-    if not has_incoming:
+    if not has_incoming and not (gemini_key and any(ch.isdigit() for ch in cleaned)):
         return {"is_incoming": False}
 
     # رقم محفظة الأدمن المستلمة لاستبعادها من خانة المرسل والتحقق من وجهة التحويل
@@ -1745,7 +1753,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     currency = "USD" if any(c in low for c in ['usdt', 'usd', '$', 'دولار']) else "EGP"
 
     # محاولة Gemini AI الشاملة لتحليل جميع الرسائل الواردة وفحص تاريخ الاستلام بدقة عالية
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+    ai_confirmed_incoming = False
     if gemini_key:
         try:
             now_str = _format_egypt_time()
@@ -1775,7 +1783,10 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
             if m_json:
                 parsed = json.loads(m_json.group())
                 if parsed.get("is_incoming") is False:
-                    return {"is_incoming": False, "reason": "ai_rejected_non_deposit"}
+                    res_neg = {"is_incoming": False, "reason": "ai_rejected_non_deposit"}
+                    _AI_PARSE_CACHE[cache_key] = res_neg
+                    return dict(res_neg)
+                ai_confirmed_incoming = bool(parsed.get("is_incoming"))
                 if parsed.get("amount"):
                     try:
                         amt = float(str(parsed.get("amount")).replace(',', ''))
@@ -1793,8 +1804,15 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
         except Exception as ai_e:
             logger.debug(f"[AI-SMS] Fallback to regex parser: {ai_e}")
 
+    if not has_incoming and not ai_confirmed_incoming:
+        return {"is_incoming": False}
+
     sms_ts = _parse_sms_datetime_ts(date_val, cleaned)
-    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val or reception_time_str, "sms_ts": sms_ts}
+    res_ok = {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val or reception_time_str, "sms_ts": sms_ts}
+    if len(_AI_PARSE_CACHE) > 500:
+        _AI_PARSE_CACHE.clear()
+    _AI_PARSE_CACHE[cache_key] = res_ok
+    return dict(res_ok)
 
 def record_phone_notification(raw_text, source='Notification', is_incoming=True, status='unclaimed', verdict='', amount=None, currency='EGP', sender='', ref='', time_str='', matched_uid='', tx_id=''):
     """حفظ سجل إشعارات الهاتف المستلمة في ملف دائم لعرضها في الداشبورد."""
@@ -2504,6 +2522,97 @@ def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw
     )
     return bool(ident_ok and amt_ok)
 
+def _ai_stealth_analyze_recent_messages(ident, expected_egp, expected_raw_amt, log_snapshot, admin_ph):
+    """مراجعة سرية بالذكاء الاصطناعي لسجلات الرسائل الأخيرة للتحقق من رقم المرسل والمبلغ دون أي إزعاج للعميل."""
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+    if not gemini_key or not log_snapshot or not ident:
+        return None, None
+    norm_q = normalize_arabic_name(ident)
+    norm_ph_q = normalize_phone(ident)
+    if norm_ph_q and admin_ph and norm_ph_q == admin_ph:
+        return None, None
+
+    lines_for_ai = []
+    for idx, item in enumerate(log_snapshot[:25]):
+        lines_for_ai.append(f"[{idx}] time={item.get('time_str', '')} | source={item.get('source', '')} | text={item.get('raw_text', '')[:320]}")
+
+    amt_desc = f"{expected_egp} EGP" if expected_egp and float(expected_egp) > 0 else "any valid positive incoming EGP amount"
+    try:
+        prompt = (
+            "You are running a stealth backend audit of recent Egyptian payment SMS notifications.\n"
+            f"Admin receiving wallet: {admin_ph}\n"
+            f"Customer claimed sender phone/identifier: {ident}\n"
+            f"Expected deposit amount: {amt_desc}\n"
+            "Inspect EVERY message below and verify:\n"
+            "1. It MUST be an actual INCOMING transfer received (reject OrangeCash/outgoing/ads/balance/OTP/templates).\n"
+            "2. The sender inside the SMS MUST match the claimed sender phone/identifier (never admin wallet).\n"
+            "3. The incoming transfer amount MUST match the expected amount (if specified) and be <= 24h old.\n"
+            "Return STRICT JSON ONLY:\n"
+            '{"verified": bool, "matched_index": int_or_null, "amount_egp": number_or_null, "verified_sender": string_or_empty, "ref": string_or_empty}\n\n'
+            + "\n".join(lines_for_ai)
+        )
+        g_res = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
+            json={"contents": [{"parts": [{"text": prompt}]}]},
+            timeout=8
+        ).json()
+        cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
+        m_json = re.search(r'\{.*\}', cand, re.DOTALL)
+        if not m_json:
+            return None, None
+        parsed = json.loads(m_json.group())
+        if not parsed.get("verified"):
+            return None, None
+        idx = parsed.get("matched_index")
+        if idx is None or not isinstance(idx, int) or idx < 0 or idx >= len(log_snapshot):
+            return None, None
+        item = log_snapshot[idx]
+        raw_txt = str(item.get('raw_text') or '')
+        if not raw_txt or is_blocked_payment_source(raw_txt, app_name=str(item.get('source') or '')):
+            return None, None
+        tx_amt = float(parsed.get("amount_egp") or item.get('amount') or 0)
+        if tx_amt <= 0:
+            return None, None
+        if expected_egp and float(expected_egp) > 0 and abs(tx_amt - float(expected_egp)) >= 2.0:
+            return None, None
+
+        ver_sender = str(parsed.get("verified_sender") or '').strip()
+        if ver_sender and normalize_phone(ver_sender) == admin_ph:
+            return None, None
+
+        # تحقق برمجي حتمي أن الرقم/الهوية مدعوم داخل نص الرسالة فعلاً لمنع أي هلوسة
+        raw_digits = ''.join(ch for ch in raw_txt.translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
+        ver_ph = normalize_phone(ver_sender)
+        txt_norm = normalize_arabic_name(raw_txt)
+        sender_confirmed = False
+        if norm_ph_q and len(norm_ph_q) >= 10:
+            sender_confirmed = (ver_ph == norm_ph_q) or (norm_ph_q[-10:] in raw_digits)
+        elif len(norm_q) >= 4:
+            sender_confirmed = (norm_q in normalize_arabic_name(ver_sender)) or (norm_q in txt_norm)
+        if not sender_confirmed:
+            return None, None
+
+        tx_id = str(item.get('tx_id') or item.get('ref') or parsed.get('ref') or f"log_{int(item.get('time', time.time()))}_{tx_amt}")
+        with DB_LOCK:
+            if tx_id in PROCESSED_TX or (item.get('ref') and str(item.get('ref')) in PROCESSED_TX):
+                return None, None
+        return tx_id, {
+            "tx_id": tx_id,
+            "amount": tx_amt,
+            "phone": norm_ph_q or ver_sender or ident,
+            "sender": ver_sender or ident,
+            "ref": str(parsed.get("ref") or item.get("ref") or ''),
+            "date": str(item.get("time_str") or ''),
+            "sms_ts": float(item.get("time") or time.time()),
+            "source": "AIStealthAudit",
+            "text": raw_txt,
+            "raw_text": raw_txt,
+            "time": float(item.get("time") or time.time()),
+        }
+    except Exception as _ae:
+        logger.debug(f"[AIStealthAudit] skipped: {_ae}")
+        return None, None
+
 def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, ref_time=None):
     """البحث عن تحويل وارد غير مطالب به (في UNCLAIMED وسجلات الرسائل الأخيرة حتى 24 ساعة)."""
     ident = str(ident or '').strip()
@@ -2513,6 +2622,8 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
     target_t = float(ref_time or now_t)
     candidates = []
     seen_tx_keys = set()
+    ai_log_snapshot = []
+    admin_ph = normalize_phone(PAYMENT_NUMBER or '')
     with DB_LOCK:
         for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
             if tx_id in PROCESSED_TX:
@@ -2521,10 +2632,17 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
             if now_t - float(un.get('time', un_time)) > 86400:
                 continue
             un_amt = float(un.get('amount', 0) or 0)
+            raw_txt_u = str(un.get('text') or un.get('raw_text') or '')
+            if raw_txt_u and not is_blocked_payment_source(raw_txt_u, app_name=str(un.get('source') or '')):
+                ai_log_snapshot.append({
+                    "tx_id": tx_id, "ref": str(un.get('ref') or ''), "amount": un_amt,
+                    "time": float(un.get('time', un_time)), "time_str": str(un.get('date') or ''),
+                    "source": str(un.get('source') or ''), "raw_text": raw_txt_u
+                })
             if _match_tx_ident_and_amt(
                 ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt,
                 un.get('phone', ''), un.get('sender', ''), un.get('ref', ''),
-                un.get('text', '') or un.get('raw_text', ''), un_amt
+                raw_txt_u, un_amt
             ):
                 seen_tx_keys.add(tx_id)
                 candidates.append((abs(un_time - target_t), tx_id, un))
@@ -2532,8 +2650,6 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
         # مراجعة سجل إشعارات الهاتف الأخيرة إذا تأخر العميل أو لم يكن الإشعار مسجلاً في UNCLAIMED
         if not candidates and isinstance(PHONE_NOTIFICATIONS, list):
             for entry in PHONE_NOTIFICATIONS:
-                if not entry.get('is_incoming') or entry.get('status') != 'unclaimed':
-                    continue
                 entry_t = float(entry.get('time') or 0)
                 if now_t - entry_t > 86400:
                     continue
@@ -2543,6 +2659,14 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                 eid = str(entry.get('id') or '')
                 eref = str(entry.get('ref') or '')
                 if (eid and eid in PROCESSED_TX) or (eref and eref in PROCESSED_TX) or (eid in seen_tx_keys):
+                    continue
+                if entry.get('status') not in ('credited', 'ignored_outgoing'):
+                    ai_log_snapshot.append({
+                        "tx_id": eid or eref, "ref": eref, "amount": entry.get('amount'),
+                        "time": entry_t, "time_str": str(entry.get('time_str') or ''),
+                        "source": str(entry.get('source') or ''), "raw_text": raw_txt
+                    })
+                if not entry.get('is_incoming') or entry.get('status') != 'unclaimed':
                     continue
                 try:
                     e_amt = float(entry.get('amount') or 0)
@@ -2570,10 +2694,14 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                         "time": entry_t,
                     }
                     candidates.append((abs(entry_t - target_t), synth_id, synth_un))
-    if not candidates:
-        return None, None
-    candidates.sort(key=lambda item: item[0])
-    return candidates[0][1], candidates[0][2]
+    if candidates:
+        candidates.sort(key=lambda item: item[0])
+        return candidates[0][1], candidates[0][2]
+
+    # إذا لم تطابق القواعد السريعة -> تدخل ذكي سري عبر Gemini AI لقراءة وتحليل آخر الرسائل بدقة
+    if ident and ai_log_snapshot:
+        return _ai_stealth_analyze_recent_messages(ident, expected_egp, expected_raw_amt, ai_log_snapshot, admin_ph)
+    return None, None
 
 def _ingest_ntfy_event(ev):
     """معالجة حدث واحد وارد من ntfy.sh مع استبعاد أورنج كاش وأي نصوص نظامية."""
@@ -4462,12 +4590,10 @@ def receive_payment_proof(message):
     rate_now = get_usd_egp_rate()
     expected_egp = float(round(amount * rate_now, 2)) if (has_explicit_amount and curr == 'USD' and amount > 0) else (float(amount) if (has_explicit_amount and amount > 0) else 0.0)
     lang_u, _ = get_user_lang_curr(user_id)
-    amt_label = f" ({_fmt_num(expected_egp)} EGP)" if expected_egp > 0 else ""
-    amt_label_ar = f" ({_fmt_num(expected_egp)} جنيه)" if expected_egp > 0 else ""
     checking_text = (
-        f"⏳ **Checking all recent notification logs & verifying `{norm_phone}`{amt_label}...**\nPlease wait while we confirm receipt."
+        "⏳ **Verifying your transfer...**"
         if lang_u == 'en'
-        else f"⏳ **جاري فحص جميع سجلات الرسائل والإشعارات الأخيرة والتحقق من الرقم `{norm_phone}`{amt_label_ar}...**\nانتظر لحظات، سيتم التأكد وإضافة الرصيد تلقائياً فور التحقق."
+        else "⏳ **جاري التحقق من التحويل...**"
     )
     cancel_mk = InlineKeyboardMarkup(row_width=1).add(
         InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
