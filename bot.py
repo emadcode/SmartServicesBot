@@ -713,10 +713,40 @@ def public_checkout_api():
     data = request.get_json(silent=True) or {}
     payment_method = (data.get('payment_method') or 'wallet').lower()
     items = data.get('items') or []
-    if not items:
+    if not items or not isinstance(items, list):
         return jsonify({"success": False, "error": "empty_cart", "message": "سلة الشراء فارغة"}), 400
-    
-    total_amount = float(data.get('total_amount') or 0.0)
+
+    # حساب الإجمالي الفعلي من أسعار البوت الرسمية على السيرفر لمنع التلاعب بالأسعار من المتصفح
+    catalog_services = get_available_services()
+    srv_price_map = {}
+    srv_name_map = {}
+    for _cs in catalog_services:
+        _csid = str(_cs.get('product_id') or _cs.get('id'))
+        srv_price_map[_csid] = float(calculate_service_price(_cs))
+        srv_name_map[_csid] = _cs.get('name') or _cs.get('title') or 'خدمة'
+    for _csid, _cd in DEFAULT_PRODUCTS_CACHE.items():
+        if str(_csid) not in srv_price_map and _cd.get('price_egp'):
+            srv_price_map[str(_csid)] = float(_cd['price_egp'])
+            srv_name_map[str(_csid)] = _cd.get('name') or 'خدمة'
+
+    computed_total = 0.0
+    sanitized_items = []
+    for it in items:
+        it_id = str(it.get('id') or '').strip()
+        try:
+            qty = int(it.get('quantity') or 1)
+        except Exception:
+            qty = 1
+        if qty < 1 or qty > 50 or it_id not in srv_price_map:
+            return jsonify({"success": False, "error": "invalid_item", "message": f"منتج غير صالح أو غير متوفر بالكتالوج ({it_id})"}), 400
+        unit_p = srv_price_map[it_id]
+        computed_total += unit_p * qty
+        sanitized_items.append({"id": it_id, "name": srv_name_map.get(it_id, it.get('name', 'خدمة')), "quantity": qty, "price": unit_p})
+
+    total_amount = round(computed_total, 2)
+    if total_amount <= 0:
+        return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
+    items = sanitized_items
     coupon_code = (data.get('coupon_code') or '').strip().upper()
     telegram_id = str(data.get('telegram_id') or '').strip()
     customer_name = (data.get('customer_name') or '').strip()
@@ -814,6 +844,7 @@ def public_checkout_api():
             
         return jsonify({
             "success": True,
+            "wallet_deducted": True,
             "order_id": order_id,
             "balance": user['balance'],
             "message": "تم خصم المبلغ من محفظتك وتأكيد الطلب بنجاح! تم إرسال إشعار فوري إلى حسابك في تيليجرام."

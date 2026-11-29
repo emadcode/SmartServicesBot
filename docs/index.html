@@ -1909,7 +1909,7 @@ async function submitCheckoutOrder() {
       });
       apiResult = await apiRes.json().catch(() => ({}));
       if (!apiRes.ok || apiResult.error) {
-        const errMsg = apiResult.error || 'تعذر تنفيذ الطلب عبر المحفظة، تأكد من الرصيد والآيدي.';
+        const errMsg = apiResult.message || apiResult.error || 'تعذر تنفيذ الطلب عبر المحفظة، تأكد من الرصيد والآيدي.';
         btn.disabled = false;
         statusEl.innerHTML = `
           <div style="background:var(--card-inner); border:1px solid #ef4444; border-radius:12px; padding:14px; text-align:center; margin-top:8px;">
