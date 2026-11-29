@@ -1513,8 +1513,54 @@ def _fmt_num(val):
         return str(val or 0)
 
 def _format_user_deposit_msg(amount_val, balance_val):
-    """رسالة بسيطة للعميل تفيد بإضافة الرصيد فقط دون أي تفاصيل داخلية أو إضافية."""
-    return f"✅ **تم إضافة رصيد {_fmt_num(amount_val)} جنيه لحسابك.**\n💼 رصيدك الحالي: **{_fmt_num(balance_val)} جنيه**"
+    """رسالة العميل بعد الاستلام: تُظهر رصيده الحالي في البوت فقط دون أي تفاصيل إضافية."""
+    return f"💼 رصيدك الحالي في البوت: **{_fmt_num(balance_val)} جنيه**"
+
+BLOCKED_WALLET_HINTS = (
+    'orangecash', 'orange cash', 'اورنج كاش', 'اورنچ كاش', 'اورانج كاش',
+    'ta7weesha', 'تحويشة', 'myo.orange.eg', 'messages is doing work'
+)
+
+def is_blocked_payment_source(raw_text, app_name=""):
+    """منع معالجة إشعارات أورنج كاش وتطبيقات النظام غير المالية تماماً."""
+    combined = normalize_arabic_name(f"{app_name} {raw_text}")
+    return any(normalize_arabic_name(h) in combined for h in BLOCKED_WALLET_HINTS)
+
+def _parse_sms_datetime_ts(date_str="", raw_text=""):
+    """تحليل التاريخ والوقت داخل نص الرسالة بتوقيت مصر (UTC+2) للتحقق من الحداثة والترتيب الزمني."""
+    from datetime import timezone, timedelta
+    eg_tz = timezone(timedelta(hours=2))
+    src = f"{date_str or ''} {raw_text or ''}".translate(ARABIC_DIGITS_TRANS).strip()
+    if not src:
+        return None
+    d_m = re.search(r'(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})', src)
+    t_m = re.search(r'(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(ص|م|am|pm)?', src, re.IGNORECASE)
+    if not d_m:
+        return None
+    try:
+        a, b, c = int(d_m.group(1)), int(d_m.group(2)), int(d_m.group(3))
+        if a > 1900:
+            y, m, d = a, b, c
+        elif c > 1900:
+            d, m, y = a, b, c
+        elif 24 <= a <= 39 and 1 <= b <= 12 and 1 <= c <= 31:
+            # صيغة فودافون كاش YY-MM-DD مثل 26-11-29
+            y, m, d = 2000 + a, b, c
+        elif 24 <= c <= 39 and 1 <= b <= 12 and 1 <= a <= 31:
+            d, m, y = a, b, 2000 + c
+        else:
+            return None
+        hh = int(t_m.group(1)) if t_m else 12
+        mm = int(t_m.group(2)) if t_m else 0
+        ss = int(t_m.group(3) or 0) if t_m else 0
+        ampm = (t_m.group(4) or '').lower() if t_m else ''
+        if ampm in ('pm', 'م') and hh < 12:
+            hh += 12
+        elif ampm in ('am', 'ص') and hh == 12:
+            hh = 0
+        return datetime(y, m, d, hh, mm, ss, tzinfo=eg_tz).timestamp()
+    except Exception:
+        return None
 
 def _format_egypt_time(ts=None):
     """تحويل التوقيت إلى توقيت مصر المحلي (UTC+2) بدقة."""
@@ -1530,13 +1576,15 @@ def _format_egypt_time(ts=None):
             pass
     return datetime.now(tz=eg_tz).strftime("%Y-%m-%d %H:%M:%S")
 
-def ai_extract_payment_from_text(raw_text, reception_time_str=""):
+def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     """محلل إشعارات فوري (فودافون كاش / إنستاباي / بايننس / بايبال) لاستخراج المبلغ والمرسل (رقم أو اسم) والمرجع والتاريخ."""
     if not raw_text:
         return None
     cleaned = str(raw_text).translate(ARABIC_DIGITS_TRANS).strip()
     if cleaned in ('$text', '{text}', '{{text}}', '%text%', '$title', '{title}'):
         return {"is_incoming": False}
+    if is_blocked_payment_source(cleaned, app_name=app_name):
+        return {"is_incoming": False, "reason": "blocked_orangecash_or_system"}
     low = cleaned.lower()
 
     # استبعاد التحويلات الصادرة وأي رسائل ليست استلام تحويل فعلي
@@ -1557,8 +1605,11 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
     if not has_incoming:
         return {"is_incoming": False}
 
-    # رقم محفظة الأدمن المستلمة لاستبعادها من خانة المرسل
+    # رقم محفظة الأدمن المستلمة لاستبعادها من خانة المرسل والتحقق من وجهة التحويل
     admin_wallet = normalize_phone(PAYMENT_NUMBER or "01028835231")
+    target_w_m = re.search(r'(?:على\s*(?:رقم\s*)?محفظتك|الى\s*(?:رقم\s*)?محفظتك|to\s*wallet)\s*[:=]?\s*(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned, re.IGNORECASE)
+    if target_w_m and ('0' + target_w_m.group(1)) != admin_wallet:
+        return {"is_incoming": False, "reason": "wrong_target_wallet"}
 
     # 1. استخراج المبلغ بدقة
     amt = None
@@ -1648,13 +1699,16 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
             now_str = _format_egypt_time()
             rec_info = f"App reception timestamp (Egypt UTC+2): {reception_time_str}\n" if reception_time_str else ""
             prompt = (
-                "You are an expert Egyptian & international fintech payment notification analyzer.\n"
+                "You are a strict Egyptian fintech SMS & payment notification auditor.\n"
                 f"Current Egypt time (UTC+2): {now_str}\n"
+                f"Admin receiving wallet (DO NOT return this as sender): {admin_wallet}\n"
                 f"{rec_info}"
-                "Analyze this incoming phone/app notification (Vodafone Cash, InstaPay, Orange/Etisalat Cash, WE Pay, Binance Pay, PayPal, or bank SMS).\n"
-                "Determine if it is a REAL INCOMING MONEY DEPOSIT (not an outgoing transfer, OTP, balance inquiry, promo ad, or placeholder).\n"
-                "Also check if the reception date in the message or app is recent (reject stale/old forwards from previous days if clearly dated old).\n"
-                "Extract the exact transferred amount (NEVER fee or remaining balance), currency (EGP or USD), sender (phone number OR InstaPay full name OR email/ID), reference/TxID, and exact reception date/time (use app reception timestamp if SMS text lacks a date).\n"
+                "Rules:\n"
+                "1. IMMEDIATELY reject (is_incoming=false) ANY OrangeCash / Ta7weesha message, balance inquiry ('رصيدك الحالي'), outgoing transfer ('عملية تحويل أموال ناجحة' / 'تم تحويل'), OTP, or promo ad.\n"
+                "2. Verify the transfer date and time inside the SMS. If the SMS is clearly from a previous day (>24h old), set is_incoming=false.\n"
+                "3. Extract the EXACT incoming amount (NEVER fee or remaining balance) and currency ('EGP' or 'USD').\n"
+                "4. Carefully extract and verify the SENDER's 11-digit Egyptian phone number (010/011/012/015...) or InstaPay handle/full name. NEVER return the admin receiving wallet or transaction reference as sender.\n"
+                "5. Extract ref (TxID) and exact date/time ('YYYY-MM-DD HH:MM').\n"
                 "Return STRICT JSON ONLY:\n"
                 '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty, "date": string_or_empty}\n'
                 f"Notification Text:\n{cleaned[:600]}"
@@ -1679,14 +1733,16 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
                     currency = parsed.get("currency")
                 if parsed.get("date"):
                     date_val = str(parsed.get("date")).strip()
-                if parsed.get("sender"):
-                    sender = str(parsed.get("sender")).strip()
+                ai_sender = str(parsed.get("sender") or "").strip()
+                if ai_sender and normalize_phone(ai_sender) != admin_wallet:
+                    sender = normalize_phone(ai_sender) or ai_sender
                 if parsed.get("ref"):
                     ref = str(parsed.get("ref")).strip()
         except Exception as ai_e:
             logger.debug(f"[AI-SMS] Fallback to regex parser: {ai_e}")
 
-    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val or reception_time_str}
+    sms_ts = _parse_sms_datetime_ts(date_val, cleaned)
+    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val or reception_time_str, "sms_ts": sms_ts}
 
 def record_phone_notification(raw_text, source='Notification', is_incoming=True, status='unclaimed', verdict='', amount=None, currency='EGP', sender='', ref='', time_str='', matched_uid='', tx_id=''):
     """حفظ سجل إشعارات الهاتف المستلمة في ملف دائم لعرضها في الداشبورد."""
@@ -1797,34 +1853,48 @@ def analyze_sms_verification(raw_text, expected_amount=None, expected_sender="",
     }
 
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
-    """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص تاريخ الاستلام من البرنامج وشحن الرصيد فوراً."""
+    """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص التاريخ والوقت والرقم وشحن الرصيد."""
     extra_data = extra_data or {}
+    if is_blocked_payment_source(raw_text, app_name=app_name):
+        return {"status": "ignored", "reason": "blocked_orangecash_or_system"}
+
     received_ts = extra_data.get("received_ts")
     if received_ts:
         try:
             received_ts = float(received_ts)
             if received_ts > 1e11:
                 received_ts /= 1000.0
-            if time.time() - received_ts > 10800:  # تجاهل الإشعارات القديمة جداً (+3 ساعات)
+            if time.time() - received_ts > 86400:  # نافذة 24 ساعة لاستيعاب الإشعارات المتأخرة ورفض القديمة جداً
                 return {"status": "ignored", "reason": "stale_notification"}
         except Exception:
             received_ts = None
 
     is_dry_test = (app_name == 'AdminTest' or bool(extra_data.get('dry_run')))
     app_date_str = str(extra_data.get("date") or (_format_egypt_time(received_ts) if received_ts else "")).strip()
-    ai_res = ai_extract_payment_from_text(raw_text, reception_time_str=app_date_str)
+    ai_res = ai_extract_payment_from_text(raw_text, reception_time_str=app_date_str, app_name=app_name)
     if ai_res and ai_res.get("is_incoming") is False:
         if not is_dry_test:
             record_phone_notification(
                 raw_text, source=app_name, is_incoming=False,
                 status="ignored_outgoing", time_str=app_date_str,
-                verdict="❌ رسالة صادرة أو إعلان (ليست استلام تحويل)"
+                verdict="❌ رسالة مرفوضة (صادرة أو استعلام رصيد أو محفظة مستبعدة)"
             )
-        return {"status": "ignored", "reason": "outgoing_or_non_deposit"}
+        return {"status": "ignored", "reason": ai_res.get("reason") or "outgoing_or_non_deposit"}
+
+    # التحقق من تاريخ ووقت التحويل الفعلي داخل الرسالة (يرفض التواريخ الأقدم من 24 ساعة أو المستقبلية الشاذة)
+    sms_ts = (ai_res.get("sms_ts") if ai_res else None) or received_ts or time.time()
+    if sms_ts and ((time.time() - float(sms_ts) > 86400) or (float(sms_ts) - time.time() > 3600)):
+        if not is_dry_test:
+            record_phone_notification(
+                raw_text, source=app_name, is_incoming=False,
+                status="ignored_invalid", time_str=app_date_str,
+                verdict="⏰ رسالة قديمة أو بتاريخ غير صالح (تجاوزت 24 ساعة)"
+            )
+        return {"status": "ignored", "reason": "invalid_or_stale_sms_date"}
 
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
-    tx_date = str((ai_res.get("date") if ai_res else "") or app_date_str or _format_egypt_time()).strip()
+    tx_date = str((ai_res.get("date") if ai_res else "") or app_date_str or _format_egypt_time(sms_ts)).strip()
     amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
     if amount is not None:
         try: amount = float(amount)
@@ -1860,52 +1930,63 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             return {"status": "already_unclaimed", "message": "Notification already captured", "amount": amount, "tx_id": tx_id}
 
     target_uid = None
+    matched_req_id = None
+    tx_ts_val = float(sms_ts or time.time())
     with DB_LOCK:
-        # 1. مطابقة برقم الهاتف المسجل مسبقاً
-        if norm_phone and norm_phone in PHONE_MAP:
-            target_uid = PHONE_MAP[norm_phone]
+        pending_items = [
+            (rid, r) for rid, r in PENDING_PAYMENTS.items()
+            if r.get('status') == 'pending' and (time.time() - float(r.get('time', 0)) <= 86400)
+        ]
+        # ترتيب الطلبات المعلقة حسب الأقرب زمنياً لتوقيت التحويل (لحل حالات التأخير بدقة)
+        pending_items.sort(key=lambda kv: abs(float(kv[1].get('time', 0)) - tx_ts_val))
 
-        # 2. مطابقة برقم الهاتف في الطلبات المعلقة (مع توافق المبلغ)
+        # 1. مطابقة برقم المرجع أو العملية أولاً
+        if ref:
+            for rid, req in pending_items:
+                if req.get('phone') == ref or req.get('ref') == ref:
+                    target_uid = req.get('user_id')
+                    matched_req_id = rid
+                    break
+
+        # 2. مطابقة برقم الهاتف المسجل في الطلب المعلق مع توافق المبلغ وأقرب وقت
         if not target_uid and norm_phone:
-            for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
-                if req.get('status') == 'pending' and normalize_phone(req.get('phone', '')) == norm_phone:
+            for rid, req in pending_items:
+                if normalize_phone(req.get('phone', '')) == norm_phone:
                     r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
                     if r_amt <= 0 or abs(r_amt - amount) < 3.0:
                         target_uid = req.get('user_id')
+                        matched_req_id = rid
                         break
 
-        # 3. مطابقة برقم المرجع أو العملية
-        if not target_uid and ref:
-            for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
-                if req.get('status') == 'pending' and (req.get('phone') == ref or req.get('ref') == ref):
-                    target_uid = req.get('user_id')
-                    break
-
-        # 4. مطابقة باسم إنستاباي الكامل أو الإيميل أو معرف بايننس داخل نص الإشعار
+        # 3. مطابقة باسم إنستاباي الكامل أو الإيميل أو معرف بايننس داخل نص الإشعار
         if not target_uid:
-            now_ts = time.time()
-            for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
-                if req.get('status') != 'pending' or (now_ts - float(req.get('time', 0)) > 7200):
-                    continue
+            for rid, req in pending_items:
                 req_ident = normalize_arabic_name(req.get('phone', ''))
                 if len(req_ident) >= 4:
                     if (norm_sender_name and (req_ident in norm_sender_name or norm_sender_name in req_ident)) or (req_ident in norm_raw_text):
-                        target_uid = req.get('user_id')
-                        break
+                        r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
+                        if r_amt <= 0 or abs(r_amt - amount) < 3.0:
+                            target_uid = req.get('user_id')
+                            matched_req_id = rid
+                            break
 
-        # 5. مطابقة بالمبلغ الدقيق فقط إذا وصل إشعار بدون رقم هاتف أو مرجع محدد وبطلب واحد فريد خلال 20 دقيقة
+        # 4. مطابقة برقم الهاتف المسجل مسبقاً للمستخدم (PHONE_MAP) بعد التحقق من صحة الرقم
+        if not target_uid and norm_phone and len(norm_phone) == 11 and norm_phone.startswith('01') and norm_phone in PHONE_MAP:
+            target_uid = PHONE_MAP[norm_phone]
+
+        # 5. مطابقة بالمبلغ الدقيق فقط إذا وصل إشعار بدون رقم هاتف أو مرجع وبطلب واحد فريد خلال 30 دقيقة
         if not target_uid and not norm_phone and not ref:
-            now_ts = time.time()
             matches = []
-            for r in PENDING_PAYMENTS.values():
-                if r.get('status') != 'pending' or (now_ts - float(r.get('time', 0)) > 1200):
+            for rid, r in pending_items:
+                if abs(float(r.get('time', 0)) - tx_ts_val) > 1800:
                     continue
                 r_amt = float(r.get('amount', 0))
                 r_amt_egp = float(r.get('amount_egp', r_amt))
                 if abs(r_amt - amount) < 0.5 or abs(r_amt_egp - amount) < 1.5:
-                    matches.append(r)
+                    matches.append((rid, r))
             if len(matches) == 1:
-                target_uid = matches[0].get('user_id')
+                matched_req_id = matches[0][0]
+                target_uid = matches[0][1].get('user_id')
 
     # أ) إذا تم العثور على العميل مباشرة -> شحن الرصيد فوراً
     if target_uid:
@@ -1919,13 +2000,20 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 "phone": norm_phone,
                 "ref": ref,
                 "date": tx_date,
+                "sms_ts": tx_ts_val,
                 "source": app_name,
                 "time": time.time()
             }
             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-            for req_id, req in PENDING_PAYMENTS.items():
-                if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
-                    req['status'] = 'completed_ai'
+            if matched_req_id and matched_req_id in PENDING_PAYMENTS:
+                PENDING_PAYMENTS[matched_req_id]['status'] = 'completed_ai'
+                PENDING_PAYMENTS[matched_req_id]['ref'] = tx_id
+            else:
+                for req_id, req in PENDING_PAYMENTS.items():
+                    if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
+                        r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
+                        if r_amt <= 0 or abs(r_amt - amount) < 3.0:
+                            req['status'] = 'completed_ai'
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             UNCLAIMED_PAYMENTS.pop(tx_id, None)
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
@@ -1958,6 +2046,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 "sender": sender,
                 "ref": ref,
                 "date": tx_date,
+                "sms_ts": tx_ts_val,
                 "source": app_name,
                 "text": raw_text[:300],
                 "raw_text": raw_text[:300],
@@ -2292,13 +2381,187 @@ def handle_admin_payment_notification_msg(message):
 
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip() or "ssbot_pay_1941469722_v9k4m2"
 
+def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, ref_time=None):
+    """البحث عن تحويل وارد غير مطالب به (حتى 24 ساعة) مرتباً بالأقرب زمنياً للتاريخ والوقت."""
+    ident = str(ident or '').strip()
+    norm_q = normalize_arabic_name(ident)
+    norm_ph_q = normalize_phone(ident)
+    now_t = time.time()
+    target_t = float(ref_time or now_t)
+    candidates = []
+    with DB_LOCK:
+        for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
+            un_time = float(un.get('sms_ts') or un.get('time') or 0)
+            if now_t - float(un.get('time', un_time)) > 86400:
+                continue
+            un_ph = str(un.get('phone', ''))
+            un_snd = normalize_arabic_name(un.get('sender', ''))
+            un_txt = normalize_arabic_name(un.get('text', '') or un.get('raw_text', ''))
+            un_rf = str(un.get('ref', ''))
+            un_amt = float(un.get('amount', 0))
+
+            ident_ok = False
+            if ident:
+                ident_ok = (
+                    (norm_ph_q and un_ph and (un_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in un_ph)))
+                    or (un_rf and len(ident) >= 4 and un_rf.lower() == ident.lower())
+                    or (len(norm_q) >= 4 and (norm_q in un_snd or (un_snd and len(un_snd) >= 4 and un_snd in norm_q)))
+                    or (len(norm_q) >= 4 and norm_q in un_txt)
+                )
+            amt_ok = (
+                (expected_egp and abs(un_amt - float(expected_egp)) < 2.0)
+                or (expected_raw_amt and abs(un_amt - float(expected_raw_amt)) < 0.5)
+                or (not expected_egp and not expected_raw_amt)
+            )
+            if ident_ok and amt_ok:
+                candidates.append((abs(un_time - target_t), tx_id, un))
+    if not candidates:
+        return None, None
+    candidates.sort(key=lambda item: item[0])
+    return candidates[0][1], candidates[0][2]
+
+def _ingest_ntfy_event(ev):
+    """معالجة حدث واحد وارد من ntfy.sh مع استبعاد أورنج كاش وأي نصوص نظامية."""
+    title_part = str(ev.get("title") or "").strip()
+    msg_part = str(ev.get("message") or "").strip()
+    app_ts = ev.get("time")
+    app_date_override = ""
+    app_pkg = "NotifyHook AI Live"
+    if msg_part.startswith("{") and msg_part.endswith("}"):
+        try:
+            parsed_body = json.loads(msg_part)
+            if isinstance(parsed_body, dict):
+                parts = [
+                    str(parsed_body.get(k) or "").strip()
+                    for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
+                    if parsed_body.get(k)
+                ]
+                if parts:
+                    msg_part = " ".join(parts).strip()
+                for tk in ("postTime", "timestamp", "time", "when"):
+                    if parsed_body.get(tk):
+                        try:
+                            app_ts = float(parsed_body[tk])
+                            break
+                        except Exception:
+                            pass
+                if parsed_body.get("date"):
+                    app_date_override = str(parsed_body["date"]).strip()
+                pkg_val = (
+                    parsed_body.get("app") or parsed_body.get("app_name") or parsed_body.get("appName")
+                    or parsed_body.get("source_app") or parsed_body.get("package") or parsed_body.get("package_name")
+                )
+                if pkg_val:
+                    app_pkg = str(pkg_val).strip()
+        except Exception:
+            pass
+
+    full_raw = f"{title_part} {msg_part}".strip()
+    if not full_raw or is_blocked_payment_source(full_raw, app_name=app_pkg):
+        return None
+    placeholder_tokens = ("$text", "{text}", "{{text}}", "%text%", "$title", "{title}", "{{title}}", "%title%")
+    if any(tok in full_raw for tok in placeholder_tokens) and len(full_raw) < 90:
+        logger.warning(f"[NtfyLive] Received unreplaced template placeholders from phone app: {full_raw}")
+        record_phone_notification(
+            full_raw, source=app_pkg, is_incoming=False, status="ignored_invalid",
+            time_str=_format_egypt_time(app_ts),
+            verdict="⚠️ التطبيق أرسل أسماء المتغيرات حرفياً ({text}/{title})"
+        )
+        return None
+    rec_date = app_date_override or _format_egypt_time(app_ts)
+    logger.info(f"[NtfyLive] Received at {rec_date} ({app_pkg}): {full_raw[:120]}")
+    return process_incoming_payment_notification(
+        full_raw,
+        app_name=app_pkg,
+        extra_data={"received_ts": app_ts, "date": rec_date}
+    )
+
+def _reconcile_delayed_payments(pull_since=None):
+    """مراجعة العمليات المتأخرة بالتاريخ والوقت وسحب إشعارات ntfy الفائتة عند الحاجة."""
+    if pull_since:
+        try:
+            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={pull_since}", timeout=10)
+            if r.status_code == 200 and r.text.strip():
+                for line in r.text.strip().splitlines():
+                    try:
+                        ev = json.loads(line)
+                    except Exception:
+                        continue
+                    if ev.get("event") == "message":
+                        _ingest_ntfy_event(ev)
+        except Exception:
+            pass
+
+    now_t = time.time()
+    with DB_LOCK:
+        pending_list = [
+            (rid, dict(req)) for rid, req in PENDING_PAYMENTS.items()
+            if req.get('status') == 'pending' and (now_t - float(req.get('time', 0)) <= 86400)
+        ]
+    # تجميع كل المطابقات الممكنة وترتيبها حسب أقرب فارق زمني بين وقت التحويل ووقت الطلب
+    pair_candidates = []
+    for rid, req in pending_list:
+        phone = str(req.get('phone') or '')
+        exp_egp = float(req.get('amount_egp') or req.get('amount') or 0)
+        exp_raw = float(req.get('amount') or 0)
+        tx_key, un = _find_matching_unclaimed_tx(phone, exp_egp, exp_raw, ref_time=req.get('time'))
+        if un:
+            un_t = float(un.get('sms_ts') or un.get('time') or now_t)
+            req_t = float(req.get('time') or now_t)
+            pair_candidates.append((abs(un_t - req_t), rid, req, tx_key, un))
+    pair_candidates.sort(key=lambda x: x[0])
+
+    credited_users = []
+    used_reqs = set()
+    used_txs = set()
+    for _, rid, req, tx_key, un in pair_candidates:
+        if rid in used_reqs or tx_key in used_txs:
+            continue
+        uid = str(req.get('user_id') or '')
+        phone = str(req.get('phone') or '')
+        exp_egp = float(req.get('amount_egp') or req.get('amount') or 0)
+        c_amt = float(un.get('amount', exp_egp))
+        with DB_LOCK:
+            if tx_key in PROCESSED_TX or tx_key not in UNCLAIMED_PAYMENTS:
+                continue
+            if str(PENDING_PAYMENTS.get(rid, {}).get('status') or '') != 'pending':
+                continue
+            update_balance(uid, c_amt)
+            PROCESSED_TX[tx_key] = {
+                "uid": uid, "amount": c_amt, "phone": phone, "ref": un.get('ref', ''),
+                "sms_ts": un.get('sms_ts') or un.get('time'), "source": un.get('source', 'DelayedReconcile'),
+                "time": time.time()
+            }
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            UNCLAIMED_PAYMENTS.pop(tx_key, None)
+            save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
+            if rid in PENDING_PAYMENTS:
+                PENDING_PAYMENTS[rid]['status'] = 'completed_ai'
+                PENDING_PAYMENTS[rid]['ref'] = tx_key
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            if phone and normalize_phone(phone):
+                PHONE_MAP[normalize_phone(phone)] = uid
+                save_json_file(PHONES_FILE, PHONE_MAP)
+        used_reqs.add(rid)
+        used_txs.add(tx_key)
+        credited_users.append((uid, c_amt))
+
+    for uid, c_amt in credited_users:
+        try:
+            u_bal = get_user(uid).get('balance', 0.0)
+            bot.send_message(int(uid), _format_user_deposit_msg(c_amt, u_bal), parse_mode="Markdown")
+        except Exception:
+            pass
+    return len(credited_users)
+
 def _start_ntfy_payment_listener():
-    """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت بدون أي بوت آخر أو سيرفر مدفوع."""
+    """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت مع مراجعة تلقائية للعمليات المتأخرة."""
     def _poll_loop():
         seen_ids = list(PRICE_SETTINGS.get("ntfy_seen_ids") or [])[-100:]
         seen_set = set(seen_ids)
         last_cursor = int(PRICE_SETTINGS.get("last_ntfy_ts") or 0)
         last_since = str(last_cursor) if last_cursor > 0 else str(int(time.time()) - 90)
+        last_reconcile = 0.0
         while True:
             try:
                 url = f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={last_since}"
@@ -2326,61 +2589,12 @@ def _start_ntfy_payment_listener():
                                 PRICE_SETTINGS["last_ntfy_ts"] = int(msg_ts)
                                 PRICE_SETTINGS["ntfy_seen_ids"] = list(seen_ids)
                                 save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
-
-                        title_part = str(ev.get("title") or "").strip()
-                        msg_part = str(ev.get("message") or "").strip()
-                        app_ts = msg_ts
-                        app_date_override = ""
-                        app_pkg = "NotifyHook AI Live"
-                        # إذا أرسل NotifyHook نص JSON داخل الـ body نقوم بفكه واستخراج تاريخ الاستلام منه تلقائياً
-                        if msg_part.startswith("{") and msg_part.endswith("}"):
-                            try:
-                                parsed_body = json.loads(msg_part)
-                                if isinstance(parsed_body, dict):
-                                    parts = [
-                                        str(parsed_body.get(k) or "").strip()
-                                        for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
-                                        if parsed_body.get(k)
-                                    ]
-                                    if parts:
-                                        msg_part = " ".join(parts).strip()
-                                    for tk in ("postTime", "timestamp", "time", "when"):
-                                        if parsed_body.get(tk):
-                                            try:
-                                                app_ts = float(parsed_body[tk])
-                                                break
-                                            except Exception:
-                                                pass
-                                    if parsed_body.get("date"):
-                                        app_date_override = str(parsed_body["date"]).strip()
-                                    pkg_val = (
-                                        parsed_body.get("app") or parsed_body.get("app_name") or parsed_body.get("appName")
-                                        or parsed_body.get("source_app") or parsed_body.get("package") or parsed_body.get("package_name")
-                                    )
-                                    if pkg_val:
-                                        app_pkg = str(pkg_val).strip()
-                            except Exception:
-                                pass
-
-                        full_raw = f"{title_part} {msg_part}".strip()
-                        placeholder_tokens = ("$text", "{text}", "{{text}}", "%text%", "$title", "{title}", "{{title}}", "%title%")
-                        if full_raw and any(tok in full_raw for tok in placeholder_tokens) and len(full_raw) < 90:
-                            logger.warning(f"[NtfyLive] Received unreplaced template placeholders from phone app: {full_raw}")
-                            record_phone_notification(
-                                full_raw, source=app_pkg, is_incoming=False, status="ignored_invalid",
-                                time_str=_format_egypt_time(app_ts),
-                                verdict="⚠️ التطبيق أرسل أسماء المتغيرات حرفياً ({text}/{title}) — استبدلها بـ $text و $title"
-                            )
-                        elif full_raw:
-                            rec_date = app_date_override or _format_egypt_time(app_ts)
-                            logger.info(f"[NtfyLive] Received at {rec_date} ({app_pkg}): {full_raw[:120]}")
-                            process_incoming_payment_notification(
-                                full_raw,
-                                app_name=app_pkg,
-                                extra_data={"received_ts": app_ts, "date": rec_date}
-                            )
+                        _ingest_ntfy_event(ev)
                 elif r.status_code == 200:
                     last_since = str(int(time.time()) - 15)
+                if time.time() - last_reconcile > 60:
+                    last_reconcile = time.time()
+                    _reconcile_delayed_payments()
             except Exception as e:
                 logger.debug(f"[NtfyLive] Poll error: {e}")
             time.sleep(3)
@@ -3969,35 +4183,12 @@ def receive_payment_proof(message):
     if user_id in user_payment_data:
         user_payment_data[user_id]['phone'] = norm_phone
 
-    # فحص صارم: يجب تطابق هوية المحوّل (الرقم / الاسم الكامل / المرجع) مع توافق المبلغ المستلم الفعلي
-    found_unclaimed = None
-    norm_input_name = normalize_arabic_name(norm_phone)
+    # فحص صارم: يجب تطابق هوية المحوّل والتاريخ والوقت مع توافق المبلغ المستلم الفعلي
     curr = session.get('currency', 'EGP')
     rate_now = get_usd_egp_rate()
     expected_egp = float(round(amount * rate_now, 2)) if curr == 'USD' else float(amount)
-
-    with DB_LOCK:
-        for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
-            if time.time() - float(un.get('time', 0)) > 7200:
-                continue
-            un_phone = str(un.get('phone', ''))
-            un_ref = str(un.get('ref', ''))
-            un_sender = normalize_arabic_name(un.get('sender', ''))
-            un_text = normalize_arabic_name(un.get('text', '') or un.get('raw_text', ''))
-            un_amt = float(un.get('amount', 0))
-
-            phone_match = bool(norm_phone) and (
-                (un_phone and (norm_phone == un_phone or (len(norm_phone) >= 10 and norm_phone[-10:] in un_phone)))
-                or (len(norm_input_name) >= 4 and (norm_input_name in un_sender or (un_sender and len(un_sender) >= 4 and un_sender in norm_input_name)))
-                or (len(norm_input_name) >= 4 and norm_input_name in un_text)
-                or (un_ref and len(norm_phone) >= 4 and norm_phone.lower() == un_ref.lower())
-            )
-            ref_match = bool(un_ref) and (len(norm_phone) >= 4 and un_ref.lower() == norm_phone.lower())
-            amt_match = (abs(un_amt - expected_egp) < 2.0 or abs(un_amt - float(amount)) < 0.5)
-
-            if (phone_match or ref_match) and amt_match:
-                found_unclaimed = (tx_id, un)
-                break
+    found_tx_id, found_un = _find_matching_unclaimed_tx(norm_phone, expected_egp, float(amount), ref_time=time.time())
+    found_unclaimed = (found_tx_id, found_un) if found_un else None
 
     if found_unclaimed:
         tx_id, un = found_unclaimed
@@ -4184,37 +4375,23 @@ def handle_recheck_payment(call):
             except Exception: pass
             return
 
-    found_key = None
-    found_un = None
-    norm_q = normalize_arabic_name(phone)
-    norm_ph_q = normalize_phone(phone)
+    # عند التأخير: سحب ومراجعة كل العمليات الواردة من ntfy بالتاريخ والوقت قبل فحص UNCLAIMED
+    _reconcile_delayed_payments(pull_since="12h")
     with DB_LOCK:
-        for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
-            if time.time() - float(un.get('time', 0)) > 7200:
-                continue
-            un_ph = str(un.get('phone', ''))
-            un_snd = normalize_arabic_name(un.get('sender', ''))
-            un_txt = normalize_arabic_name(un.get('text', '') or un.get('raw_text', ''))
-            un_rf = str(un.get('ref', ''))
-            un_amt = float(un.get('amount', 0))
-
-            # يشترط تطابق هوية المحوّل (الرقم أو المرجع أو اسم إنستاباي) مع توافق المبلغ الفعلي المستلم
-            ident_ok = False
-            if phone:
-                ident_ok = (
-                    (norm_ph_q and un_ph and (un_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in un_ph)))
-                    or (un_rf and len(phone) >= 4 and un_rf.lower() == phone.lower())
-                    or (len(norm_q) >= 4 and (norm_q in un_snd or (un_snd and len(un_snd) >= 4 and un_snd in norm_q)))
-                    or (len(norm_q) >= 4 and norm_q in un_txt)
+        req_after = PENDING_PAYMENTS.get(payload, {})
+        if str(req_after.get('status') or '') in ('approved', 'completed_ai'):
+            u_bal = get_user(user_id).get('balance', 0.0)
+            try: bot.answer_callback_query(call.id, "✅ تم إضافة الرصيد لحسابك!", show_alert=True)
+            except Exception: pass
+            try:
+                bot.edit_message_text(
+                    chat_id=user_id, message_id=user_msg_id,
+                    text=_format_user_deposit_msg(amt_egp or amt or 0, u_bal), parse_mode="Markdown"
                 )
-            amt_ok = (
-                (amt_egp and abs(un_amt - amt_egp) < 2.0)
-                or (amt and abs(un_amt - amt) < 0.5)
-            )
-            if ident_ok and amt_ok:
-                found_key = tx_id
-                found_un = un
-                break
+            except Exception: pass
+            return
+
+    found_key, found_un = _find_matching_unclaimed_tx(phone, amt_egp, amt, ref_time=req_obj.get('time'))
 
     if found_un:
         c_amt = float(found_un.get('amount', amt_egp or amt or 0))

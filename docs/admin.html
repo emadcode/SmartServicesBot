@@ -769,10 +769,15 @@ function renderPhoneFeed(directNtfyEvents = null) {
 function localAnalyzeSmsPreview(rawText, expAmtRaw, expSenderRaw) {
   const txt = String(rawText || '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).trim();
   const low = txt.toLowerCase();
+  const blocked = ['orangecash', 'orange cash', 'اورنج كاش', 'اورنچ كاش', 'اورانج كاش', 'ta7weesha', 'تحويشة', 'myo.orange.eg', 'messages is doing work'];
+  if (blocked.some(b => low.includes(b))) {
+    return { confirmed: false, amount: null, verdict_ar: '🚫 مرفوض: إشعارات أورنج كاش وأنظمة الخلفية ممنوعة.' };
+  }
   const inHints = ['تم استلام', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إلى محفظتك', 'لحسابك', 'وصل لك', 'received', 'credited', 'deposit'];
   const outHints = ['تم تحويل مبلغ', 'عملية تحويل أموال ناجحة', 'تحويل أموال ناجحة', 'تحويل ناجح', 'تم خصم', 'تم دفع', 'رسوم التحويل', 'قمت بتحويل', 'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة'];
-  if (outHints.some(h => low.includes(h)) && !inHints.some(h => low.includes(h))) {
-    return { confirmed: false, amount: null, verdict_ar: '❌ مرفوض: هذه رسالة خصم/تحويل صادر وليست استلام مبلغ.' };
+  const hasIn = inHints.some(h => low.includes(h));
+  if ((outHints.some(h => low.includes(h)) && !hasIn) || !hasIn) {
+    return { confirmed: false, amount: null, verdict_ar: '❌ مرفوض: هذه الرسالة لا تدل على استلام تحويل فعلي.' };
   }
   let amt = null;
   const m1 = txt.match(/(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|تم\s*[إا]يداع\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|received\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)/i);
