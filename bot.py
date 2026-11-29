@@ -479,13 +479,14 @@ def is_btn(msg, key):
     if not msg.text: return False
     txt = msg.text.strip().lower()
     btn_keywords = {
-        'services': ['المنتجات', 'الخدمات', 'خدمات', '🛍️', '/services', '/products', 'products'],
-        'account': ['حسابي', 'محفظتي', 'رصيدي', '👤', '/account', 'my account'],
-        'add_balance': ['شحن', 'شحن الرصيد', 'إيداع', 'ايداع', '💳', '/deposit', '/recharge', 'top up'],
-        'orders': ['طلباتي', 'اشتراكاتي', '📦', '/orders', 'my orders'],
-        'referrals': ['الدعوات', 'دعواتي', 'احالات', '🎁', '/ref', 'referrals'],
+        'services': ['المنتجات', 'الخدمات', 'خدمات', '🛍️', '/services', '/products', 'products', 'browse services'],
+        'account': ['حسابي', 'محفظتي', 'رصيدي', '👤', '/account', 'my account', 'account'],
+        'add_balance': ['شحن', 'شحن الرصيد', 'إيداع', 'ايداع', '💳', '/deposit', '/recharge', 'top up', 'topup'],
+        'orders': ['طلباتي', 'اشتراكاتي', '📦', '/orders', 'my orders', 'orders'],
+        'referrals': ['الدعوات', 'دعواتي', 'احالات', '🎁', '/ref', 'referrals', 'referral'],
         'reseller_btn': ['واجهة الموزعين', 'موزعين api', 'reseller api', '🔌', '/api', '/reseller'],
-        'admin_panel_btn': ['لوحة التحكم', 'الادمن', '👑', '/admin']
+        'support_btn': ['دعم', 'الدعم الفني', 'support', '/support'],
+        'admin_panel_btn': ['لوحة التحكم', 'الادمن', '/admin']
     }
     if key in btn_keywords:
         if any(k in txt for k in btn_keywords[key]):
@@ -580,8 +581,8 @@ def _build_public_store_payload():
         sold_count = s.get('sold') or s.get('sales') or ref.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
 
         if 'بدون ضمان' in desc_clean or 'لا يوجد ضمان' in desc_clean or 'من غير ضمان' in desc_clean or '(NW)' in sname:
-            war_final = 'بدون ضمان (حسب شروط المزود)'
-            f_war = '⚠️ حسب شروط المورد بالوصف'
+            war_final = 'بدون ضمان (حسب وصف الخدمة)'
+            f_war = '⚠️ حسب الوصف'
             short_war = '⚠️ حسب الوصف'
         elif '24 ساعة' in desc_clean or '٢٤ ساعة' in desc_clean:
             war_final = 'ضمان 24 ساعة للتشغيل'
@@ -2995,11 +2996,12 @@ WELCOME_BANNER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 LANGS = {
     'ar': {
         'welcome_caption': (
-            f"أهلاً بيك في **{STORE_NAME}** 🐸✨\n\n"
-            "اشتراكات وخدمات رقمية للشغل والدراسة والإبداع.\n"
-            "اختار خدمتك، راجع التفاصيل، وتابع طلبك من هنا.\n\n"
-            "💼 رصيدك الحالي: `{bal} EGP`\n"
-            "👇 ابدأ بتصفّح الأقسام"
+            f"✨ **{STORE_NAME}**\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
+            "💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.\n"
+            "⚡ تسليم فوري • ضمان شامل • دعم متواصل\n\n"
+            "💼 **رصيدك الحالي:** `{bal}`\n"
+            "👇 **اختر من القائمة بالأسفل:**"
         ),
         'services': "💎 المنتجات",
         'referrals': "🔹 الدعوات",
@@ -3013,6 +3015,7 @@ LANGS = {
         'btn_topup': "⚡ شحن الرصيد",
         'btn_orders': "🧊 طلباتي",
         'btn_support': "💬 الدعم",
+        'btn_support_full': "🎧 الدعم الفني",
         'btn_lang': "🌐 English",
         'btn_more': "🔹 المزيد",
         'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 5 جنيه • الحد الأقصى: 50,000 جنيه)*",
@@ -3025,11 +3028,12 @@ LANGS = {
     },
     'en': {
         'welcome_caption': (
-            "Welcome to **BOY SMART SERVICE** 🐸✨\n\n"
-            "Digital subscriptions & tools for work, study, and creativity.\n"
-            "Pick your service, review details, and track your order here.\n\n"
-            "💼 Your Balance: `{bal} EGP`\n"
-            "👇 Start browsing categories"
+            f"✨ **{STORE_NAME}**\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
+            "💎 Genuine Digital Subscriptions & AI Tools.\n"
+            "⚡ Instant Delivery • Full Warranty • 24/7 Support\n\n"
+            "💼 **Your Balance:** `{bal}`\n"
+            "👇 **Start browsing or top up below:**"
         ),
         'services': "💎 Products",
         'referrals': "🔹 Referrals",
@@ -3043,6 +3047,7 @@ LANGS = {
         'btn_topup': "⚡ Top Up Balance",
         'btn_orders': "🧊 My Orders",
         'btn_support': "💬 Support",
+        'btn_support_full': "🎧 Support",
         'btn_lang': "🌐 العربية",
         'btn_more': "🔹 More",
         'choose_amount': "💳 **Wallet Top-Up**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **Select an amount or enter a custom amount:**\n*(Min: 5 EGP • Max: 50,000 EGP)*",
@@ -3060,26 +3065,22 @@ def main_menu(user_id, lang='ar'):
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
     markup.row(mk_reply_btn(l['services'], 'menu_services'))
     markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account'))
-    markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn("🎧 الدعم الفني", 'menu_support'))
+    markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn(l['btn_support_full'], 'menu_support'))
     markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
-    if str(user_id) == str(ADMIN_ID):
-        markup.row(mk_reply_btn(l['admin_panel_btn'], 'menu_admin'))
     return markup
 
 def welcome_inline_markup(lang='ar', user_id=None):
     l = LANGS.get(lang, LANGS['ar'])
     support_url = "https://t.me/emadabdelhailm"
     mk = InlineKeyboardMarkup()
-    if user_id is not None and str(user_id) == str(ADMIN_ID):
-        mk.row(InlineKeyboardButton("👑 لوحة تحكم الأدمن (تحكم في كل شيء)", callback_data="open_admin_hub"))
     mk.row(mk_inline_btn(l['btn_browse'], 'menu_services', style="primary", callback_data="view_services"))
     mk.row(
-        mk_inline_btn(l['btn_topup'], 'menu_topup', style="primary", callback_data="start_recharge"),
+        mk_inline_btn(l['btn_topup'], 'menu_topup', style="success", callback_data="start_recharge"),
         mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb")
     )
     mk.row(
-        mk_inline_btn("🎧 الدعم الفني", 'menu_support', style="primary", url=support_url),
-        mk_inline_btn(l['btn_lang'], 'menu_lang', style="primary", callback_data="toggle_lang")
+        mk_inline_btn(l['btn_support_full'], 'menu_support', style=None, url=support_url),
+        mk_inline_btn(l['btn_lang'], 'menu_lang', style=None, callback_data="toggle_lang")
     )
     mk.row(mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu"))
     return mk
@@ -3094,20 +3095,23 @@ def handle_open_admin_hub_cb(call):
     except Exception: pass
     open_admin_panel(call.message.chat.id)
 
-@bot.message_handler(func=lambda msg: any(k in (msg.text or '') for k in ['دعم', 'الدعم', 'support']) or (msg.text or '').strip() == '/support')
+@bot.message_handler(func=lambda msg: is_btn(msg, 'support_btn') or any(k in (msg.text or '').lower() for k in ['دعم', 'الدعم', 'support']) or (msg.text or '').strip() == '/support')
 def direct_support_handler(message):
+    lang, _ = get_user_lang_curr(message.chat.id)
     mk = InlineKeyboardMarkup()
-    mk.add(InlineKeyboardButton("🎧 تواصل مع الدعم الفني عبر تيليجرام", url="https://t.me/emadabdelhailm"))
-    bot.send_message(
-        message.chat.id,
-        "👋 **أهلاً بك في قسم الدعم الفني:**\n\nنحن متواجدون لمساعدتك فوراً في أي استفسار أو مشكلة تتعلق بالاشتراكات وتفعيل الخدمات والشحن 24/7.\nاضغط على الزر أدناه لبدء المحادثة المباشرة:",
-        reply_markup=mk,
-        parse_mode="Markdown"
-    )
+    if lang == 'en':
+        mk.add(InlineKeyboardButton("🎧 Contact Support on Telegram", url="https://t.me/emadabdelhailm"))
+        txt = "👋 **Technical Support:**\n\nWe are here 24/7 to help you with subscriptions, activation, and top-ups.\nTap below to start a direct chat:"
+    else:
+        mk.add(InlineKeyboardButton("🎧 تواصل مع الدعم الفني عبر تيليجرام", url="https://t.me/emadabdelhailm"))
+        txt = "👋 **أهلاً بك في قسم الدعم الفني:**\n\nنحن متواجدون لمساعدتك فوراً في أي استفسار أو مشكلة تتعلق بالاشتراكات وتفعيل الخدمات والشحن 24/7.\nاضغط على الزر أدناه لبدء المحادثة المباشرة:"
+    bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
 def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     l = LANGS.get(lang, LANGS['ar'])
-    caption = l['welcome_caption'].format(bal=bal)
+    _, user_curr = get_user_lang_curr(chat_id)
+    bal_disp = format_price(bal, 'USD' if lang == 'en' or user_curr == 'USD' else 'EGP')
+    caption = l['welcome_caption'].format(bal=bal_disp)
     inline_mk = welcome_inline_markup(lang, user_id=chat_id)
 
     if edit_msg is not None:
@@ -3264,7 +3268,7 @@ def send_welcome(message):
             if sel:
                 send_service_promo_view(user_id, sel)
         elif len(parts) > 1 and parts[1].lower() in ('recharge', 'deposit', 'topup'):
-            bot.send_message(user_id, RECHARGE_GATEWAY_TEXT, reply_markup=get_recharge_gateway_markup(), parse_mode="Markdown")
+            bot.send_message(user_id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
         elif len(parts) > 1 and parts[1].lower() == 'admin' and uid_str == str(ADMIN_ID):
             open_admin_panel(user_id)
     except Exception as e:
@@ -3314,7 +3318,11 @@ def handle_more_menu(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     lang, curr = get_user_lang_curr(call.message.chat.id)
-    curr_btn_txt = "💵 العملة: USD ($)" if curr == 'USD' else "🇪🇬 العملة: EGP (جنيه)"
+    curr_btn_txt = (
+        ("💵 Currency: USD ($)" if curr == 'USD' else "🇪🇬 Currency: EGP")
+        if lang == 'en'
+        else ("💵 العملة: USD ($)" if curr == 'USD' else "🇪🇬 العملة: EGP (جنيه)")
+    )
     base_url = get_public_base_url()
     if lang == 'en':
         mk = InlineKeyboardMarkup(row_width=1).add(
@@ -3392,31 +3400,49 @@ def handle_regen_api_key(call):
 
 def show_reseller_docs_panel(chat_id):
     """عرض مفتاح API الخاص بالموزع وكل تفاصيل الربط والأمثلة."""
+    lang, _ = get_user_lang_curr(chat_id)
     r = get_or_create_reseller(chat_id)
     api_key = r.get('api_key')
     disc = r.get('discount_percent', 0.0)
     base_api = f"{get_public_base_url()}/api/reseller/v1"
     bal = get_user(chat_id).get('balance', 0.0)
-    txt = (
-        f"🔌 **واجهة الموزعين والتجار (Reseller API)**\n"
-        f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"💼 **رصيدك:** `{bal} EGP` | 🏷️ **خصمك الخاص:** `{disc}%`\n"
-        f"🔑 **مفتاحك الخاص (`API_KEY`):**\n`{api_key}`\n"
-        f"🌐 **رابط الـ Base URL:**\n`{base_api}`\n\n"
-        f"📘 **تفاصيل الربط والاستخدام:**\n"
-        f"• **Headers المطلوبة في كل طلب:**\n"
-        f"  `X-API-Key: {api_key}`\n"
-        f"  `Content-Type: application/json`\n\n"
-        f"1️⃣ **فحص رصيدك:** `GET {base_api}/balance`\n"
-        f"2️⃣ **جلب جميع الخدمات بأسعارك:** `GET {base_api}/products`\n"
-        f"3️⃣ **شراء وتنفيذ طلب تلقائياً:** `POST {base_api}/orders`\n"
-        f"   Body: `{{\"product_id\": 38, \"quantity\": 1, \"customer_input\": \"اختياري\"}}`\n\n"
-        f"💡 يمكنك ربط متجرك أو بوتك مباشرة بهذه الواجهة لسحب الخدمات تلقائياً بخصم الموزعين."
-    )
-    mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("🔄 تغيير مفتاح API", callback_data="regen_api_key"),
-        InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
-    )
+    if lang == 'en':
+        txt = (
+            f"🔌 **Reseller & Merchant API**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💼 **Balance:** `{bal} EGP` | 🏷️ **Discount:** `{disc}%`\n"
+            f"🔑 **Your API Key (`X-API-Key`):**\n`{api_key}`\n"
+            f"🌐 **Base URL:**\n`{base_api}`\n\n"
+            f"📘 **Endpoints:**\n"
+            f"1️⃣ `GET {base_api}/balance`\n"
+            f"2️⃣ `GET {base_api}/products`\n"
+            f"3️⃣ `POST {base_api}/orders` (`{{\"product_id\": 38, \"quantity\": 1}}`)"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔄 Regenerate API Key", callback_data="regen_api_key"),
+            InlineKeyboardButton("🛍️ Browse Services", callback_data="view_services")
+        )
+    else:
+        txt = (
+            f"🔌 **واجهة الموزعين والتجار (Reseller API)**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💼 **رصيدك:** `{bal} EGP` | 🏷️ **خصمك الخاص:** `{disc}%`\n"
+            f"🔑 **مفتاحك الخاص (`API_KEY`):**\n`{api_key}`\n"
+            f"🌐 **رابط الـ Base URL:**\n`{base_api}`\n\n"
+            f"📘 **تفاصيل الربط والاستخدام:**\n"
+            f"• **Headers المطلوبة في كل طلب:**\n"
+            f"  `X-API-Key: {api_key}`\n"
+            f"  `Content-Type: application/json`\n\n"
+            f"1️⃣ **فحص رصيدك:** `GET {base_api}/balance`\n"
+            f"2️⃣ **جلب جميع الخدمات بأسعارك:** `GET {base_api}/products`\n"
+            f"3️⃣ **شراء وتنفيذ طلب تلقائياً:** `POST {base_api}/orders`\n"
+            f"   Body: `{{\"product_id\": 38, \"quantity\": 1, \"customer_input\": \"اختياري\"}}`\n\n"
+            f"💡 يمكنك ربط متجرك أو بوتك مباشرة بهذه الواجهة لسحب الخدمات تلقائياً بخصم الموزعين."
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔄 تغيير مفتاح API", callback_data="regen_api_key"),
+            InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
+        )
     bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="Markdown")
 
 @bot.message_handler(commands=['news'])
@@ -3457,26 +3483,43 @@ def handle_back_welcome(call):
 
 def show_referral_panel(chat_id):
     """توليد وعرض رابط الدعوة الخاص بالمستخدم مع شرط دخول الجروب قبل احتساب الهدية."""
+    lang, _ = get_user_lang_curr(chat_id)
     user = get_user(chat_id)
     ref_count = int(user.get('referrals_count', 0))
     ref_earn = float(user.get('referral_earnings', 0.0))
     bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
     bot_uname = _BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot"
     ref_link = f"https://t.me/{bot_uname}?start=ref_{chat_id}"
-    txt = (
-        f"🎁 **مولد روابط الدعوة والمكافآت**\n"
-        f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"💰 **هدية كل دعوة:** **`{bonus} EGP`** تضاف تلقائياً لمحفظتك!\n"
-        f"👥 **عدد الدعوات المقبولة:** `{ref_count}`\n"
-        f"💵 **إجمالي أرباح الدعوات:** `{ref_earn} EGP`\n\n"
-        f"🔗 **رابط الدعوة الخاص بك (اضغط للنسخ):**\n`{ref_link}`\n\n"
-        f"⚠️ **شرط قبول الدعوة:** لا تُحتسب الهدية إلا بعد انضمام المدعو إلى جروب:\n👉 {REQUIRED_REF_GROUP_URL}"
-    )
-    mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("📢 رابط الجروب المطلوب (@gaminipro)", url=REQUIRED_REF_GROUP_URL),
-        InlineKeyboardButton("🔄 تحديث إحصائيات الدعوات", callback_data="ref_menu"),
-        InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
-    )
+    if lang == 'en':
+        txt = (
+            f"🎁 **Referral Link & Rewards**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💰 **Reward per Invite:** **`{bonus} EGP`** added automatically!\n"
+            f"👥 **Accepted Invites:** `{ref_count}`\n"
+            f"💵 **Total Earnings:** `{ref_earn} EGP`\n\n"
+            f"🔗 **Your Referral Link (tap to copy):**\n`{ref_link}`\n\n"
+            f"⚠️ **Requirement:** Friend must join:\n👉 {REQUIRED_REF_GROUP_URL}"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📢 Join Required Group (@gaminipro)", url=REQUIRED_REF_GROUP_URL),
+            InlineKeyboardButton("🔄 Refresh Stats", callback_data="ref_menu"),
+            InlineKeyboardButton("🛍️ Browse Services", callback_data="view_services")
+        )
+    else:
+        txt = (
+            f"🎁 **مولد روابط الدعوة والمكافآت**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💰 **هدية كل دعوة:** **`{bonus} EGP`** تضاف تلقائياً لمحفظتك!\n"
+            f"👥 **عدد الدعوات المقبولة:** `{ref_count}`\n"
+            f"💵 **إجمالي أرباح الدعوات:** `{ref_earn} EGP`\n\n"
+            f"🔗 **رابط الدعوة الخاص بك (اضغط للنسخ):**\n`{ref_link}`\n\n"
+            f"⚠️ **شرط قبول الدعوة:** لا تُحتسب الهدية إلا بعد انضمام المدعو إلى جروب:\n👉 {REQUIRED_REF_GROUP_URL}"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📢 رابط الجروب المطلوب (@gaminipro)", url=REQUIRED_REF_GROUP_URL),
+            InlineKeyboardButton("🔄 تحديث إحصائيات الدعوات", callback_data="ref_menu"),
+            InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
+        )
     bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="Markdown")
 
 @bot.message_handler(commands=['ref', 'invite'])
@@ -3502,17 +3545,36 @@ RECHARGE_GATEWAY_TEXT = (
     "اختر طريقة الدفع — يتم تأكيد وصول التحويل وشحن محفظتك آلياً فور الاستلام:"
 )
 
-def get_recharge_gateway_markup():
+def get_recharge_gateway_text(lang='ar'):
+    if lang == 'en':
+        return (
+            "⚡ **Automatic Wallet Top-Up (24/7)**\n"
+            "────────────────────────────────────\n"
+            "Choose your payment method — balance is credited automatically once received:"
+        )
+    return RECHARGE_GATEWAY_TEXT
+
+def get_recharge_gateway_markup(lang='ar'):
     markup = InlineKeyboardMarkup(row_width=1)
     cfg = _get_avenor_cfg()
-    if cfg["key_id"] and cfg["secret"]:
-        markup.add(InlineKeyboardButton("🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)", callback_data="recharge_gate_avenor"))
-    markup.add(
-        InlineKeyboardButton("🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي EGP)", callback_data="recharge_gate_egp"),
-        InlineKeyboardButton("🟡 Binance Pay (تحقق تلقائي USDT)", callback_data="recharge_gate_binance"),
-        InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
-        InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
-    )
+    if lang == 'en':
+        if cfg["key_id"] and cfg["secret"]:
+            markup.add(InlineKeyboardButton("🟣 Instant Pay AvenorPay (Vodafone Cash / Crypto)", callback_data="recharge_gate_avenor"))
+        markup.add(
+            InlineKeyboardButton("🇪🇬 Vodafone Cash / InstaPay (Auto EGP)", callback_data="recharge_gate_egp"),
+            InlineKeyboardButton("🟡 Binance Pay (Auto USDT)", callback_data="recharge_gate_binance"),
+            InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
+            InlineKeyboardButton("🏠 Home", callback_data="back_welcome")
+        )
+    else:
+        if cfg["key_id"] and cfg["secret"]:
+            markup.add(InlineKeyboardButton("🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)", callback_data="recharge_gate_avenor"))
+        markup.add(
+            InlineKeyboardButton("🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي EGP)", callback_data="recharge_gate_egp"),
+            InlineKeyboardButton("🟡 Binance Pay (تحقق تلقائي USDT)", callback_data="recharge_gate_binance"),
+            InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
+            InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
+        )
     return markup
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_avenor')
@@ -3576,36 +3638,53 @@ def _ask_avenor_custom_amt(message):
     u = get_user(message.chat.id, getattr(message.from_user, 'username', None))
     _send_avenor_checkout_msg(message.chat.id, amt, username=u.get('username', ''))
 
-@bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن', '⚡ شحن الرصيد', '⚡ شحن المحفظة']))
+@bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن', '⚡ شحن الرصيد', '⚡ شحن المحفظة', '⚡ top up', '⚡ top up balance', 'top up']))
 def start_recharge(message):
-    bot.send_message(message.chat.id, RECHARGE_GATEWAY_TEXT, reply_markup=get_recharge_gateway_markup(), parse_mode="Markdown")
+    lang, _ = get_user_lang_curr(message.chat.id)
+    bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'start_recharge')
 def start_recharge_callback(call):
     try: bot.answer_callback_query(call.id)
     except: pass
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    r_txt = get_recharge_gateway_text(lang)
+    r_mk = get_recharge_gateway_markup(lang)
     if not getattr(call.message, 'photo', None):
         try:
-            bot.edit_message_text(RECHARGE_GATEWAY_TEXT, call.message.chat.id, call.message.message_id, reply_markup=get_recharge_gateway_markup(), parse_mode="Markdown")
+            bot.edit_message_text(r_txt, call.message.chat.id, call.message.message_id, reply_markup=r_mk, parse_mode="Markdown")
             return
         except Exception:
             pass
-    bot.send_message(call.message.chat.id, RECHARGE_GATEWAY_TEXT, reply_markup=get_recharge_gateway_markup(), parse_mode="Markdown")
+    bot.send_message(call.message.chat.id, r_txt, reply_markup=r_mk, parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_egp')
 def handle_recharge_gate_egp(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    markup = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
-        InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
-        InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
-        InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
-        InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
-        InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
-        InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
-    )
-    text = "🇪🇬 **اختر المبلغ المطلوب شحنه بالجنيه المصري:**"
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    if lang == 'en':
+        markup = InlineKeyboardMarkup(row_width=2).add(
+            InlineKeyboardButton("⚡ 5 EGP", callback_data="recharge_amt_5"),
+            InlineKeyboardButton("⚡ 50 EGP", callback_data="recharge_amt_50"),
+            InlineKeyboardButton("🔥 100 EGP", callback_data="recharge_amt_100"),
+            InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
+            InlineKeyboardButton("👑 500 EGP", callback_data="recharge_amt_500"),
+            InlineKeyboardButton("✏️ Custom Amount", callback_data="recharge_custom"),
+            InlineKeyboardButton("🔙 Back", callback_data="start_recharge")
+        )
+        text = "🇪🇬 **Select top-up amount in EGP:**"
+    else:
+        markup = InlineKeyboardMarkup(row_width=2).add(
+            InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
+            InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
+            InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
+            InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
+            InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
+            InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
+            InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
+        )
+        text = "🇪🇬 **اختر المبلغ المطلوب شحنه بالجنيه المصري:**"
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except Exception:
@@ -5935,20 +6014,26 @@ def execute_admin_balance_remove(message, target_uid):
         bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء خصم الرصيد.")
 
 def show_user_orders(chat_id):
+    lang, _ = get_user_lang_curr(chat_id)
     uid_str = str(chat_id)
     with DB_LOCK:
         orders_disk = load_json_file(ORDERS_FILE, USER_ORDERS)
         orders = orders_disk.get(uid_str, [])
     if not orders:
-        bot.send_message(chat_id, "📦 **ليس لديك أي طلبات اشتراك سابقة حالياً.**", parse_mode="Markdown")
+        empty_msg = "📦 **You have no orders yet.**" if lang == 'en' else "📦 **ليس لديك أي طلبات اشتراك سابقة حالياً.**"
+        bot.send_message(chat_id, empty_msg, parse_mode="Markdown")
     else:
-        text = "📦 **قائمة طلباتك واشتراكاتك السابقة:**\n\n"
+        text = "📦 **Your Recent Orders & Subscriptions:**\n\n" if lang == 'en' else "📦 **قائمة طلباتك واشتراكاتك السابقة:**\n\n"
         markup = InlineKeyboardMarkup(row_width=1)
         for idx, o in enumerate(reversed(orders[-5:]), 1):
             s_label = safe_md(o.get('service_name') or o.get('service_id'))
-            text += f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`\n\n"
+            if lang == 'en':
+                text += f"▫️ **Order #{idx}** | Service: `{s_label}` | Price: `{o.get('price')} EGP`\n📅 `{o.get('date')}`\n\n"
+            else:
+                text += f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`\n\n"
             if o.get('link') and str(o.get('link')).startswith("https://"):
-                markup.add(InlineKeyboardButton(f"🚀 فتح رابط تفعيل طلب #{idx}", url=o.get('link')))
+                btn_lbl = f"🚀 Open Activation Link #{idx}" if lang == 'en' else f"🚀 فتح رابط تفعيل طلب #{idx}"
+                markup.add(InlineKeyboardButton(btn_lbl, url=o.get('link')))
         bot.send_message(chat_id, text, reply_markup=markup if markup.keyboard else None, parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'my_orders_cb')
@@ -5957,12 +6042,12 @@ def my_orders_callback_handler(call):
     except: pass
     show_user_orders(call.message.chat.id)
 
-@bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'طلباتي', '/orders']))
+@bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'طلباتي', '/orders', 'my account', 'my orders']))
 def basic_buttons(message):
     uid_str = str(message.chat.id)
     user = get_user(message.chat.id, message.from_user.username)
-    if is_btn(message, 'account') or (message.text and message.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account']):
-        # البحث عن حالة آخر عملية إيداع وسحب للمستخدم
+    lang = user.get('lang', 'ar')
+    if is_btn(message, 'account') or (message.text and message.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'my account']):
         last_deposit_text = ""
         with DB_LOCK:
             user_deposits = [req for req in PENDING_PAYMENTS.values() if req.get('user_id') == uid_str]
@@ -5973,55 +6058,59 @@ def basic_buttons(message):
             last_dep = user_deposits[-1]
             st = last_dep.get('status')
             amt = float(last_dep.get('amount_egp') or last_dep.get('amount') or 0)
+            dep_lbl = "Last Top-Up:" if lang == 'en' else "آخر إيداع:"
             if st in ['approved', 'completed_ai']:
-                last_deposit_text += f"\n💳 **آخر إيداع:** `{round(amt, 2)} EGP` (✅ مكتمل)"
+                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (✅)"
             elif st == 'pending':
-                last_deposit_text += f"\n💳 **آخر إيداع:** `{round(amt, 2)} EGP` (⏳ قيد المراجعة)"
+                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (⏳)"
             elif st == 'rejected':
-                last_deposit_text += f"\n💳 **آخر إيداع:** `{round(amt, 2)} EGP` (❌ مرفوض)"
-
-        if user_withdraws:
-            last_wth = user_withdraws[-1]
-            w_st = last_wth.get('status')
-            w_amt = last_wth.get('amount')
-            if w_st == 'approved':
-                last_deposit_text += f"\n💸 **آخر سحب:** `{w_amt} EGP` (✅ تم التحويل)"
-            elif w_st == 'pending':
-                last_deposit_text += f"\n💸 **آخر سحب:** `{w_amt} EGP` (⏳ قيد المراجعة)"
-            elif w_st == 'rejected':
-                last_deposit_text += f"\n💸 **آخر سحب:** `{w_amt} EGP` (❌ مرفوض)"
+                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (❌)"
 
         bal = round(float(user.get('balance', 0.0)), 2)
         bal_usd = format_price(bal, 'USD')
         refs_cnt = int(user.get('referrals_count', 0))
-        u_name = f"@{safe_md(user.get('username'))}" if user.get('username') else "عميل مميز"
-        history_section = f"\n\n📊 **النشاط الأخير:**{last_deposit_text}" if last_deposit_text else ""
-
-        text = (
-            f"👤 **بطاقة العضوية والمحفظة**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"🆔 **معرف الحساب:** `{message.chat.id}`\n"
-            f"👤 **المستخدم:** {u_name}\n"
-            f"💰 **رصيد المحفظة:** **`{bal} EGP`** (`{bal_usd}`) 🟢\n"
-            f"👥 **الدعوات المقبولة:** `{refs_cnt}`\n"
-            f"📦 **إجمالي الطلبات:** `{len(user_orders_list)} طلب`"
-            f"{history_section}\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"👇 **اختر العملية المطلوبة:**"
-        )
+        u_name = f"@{safe_md(user.get('username'))}" if user.get('username') else ("VIP Customer" if lang == 'en' else "عميل مميز")
+        if lang == 'en':
+            history_section = f"\n\n📊 **Recent Activity:**{last_deposit_text}" if last_deposit_text else ""
+            text = (
+                f"👤 **Account & Wallet**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🆔 **Account ID:** `{message.chat.id}`\n"
+                f"👤 **User:** {u_name}\n"
+                f"💰 **Balance:** **`{bal} EGP`** (`{bal_usd}`) 🟢\n"
+                f"👥 **Referrals:** `{refs_cnt}`\n"
+                f"📦 **Orders:** `{len(user_orders_list)}`"
+                f"{history_section}\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👇 **Select an action:**"
+            )
+        else:
+            history_section = f"\n\n📊 **النشاط الأخير:**{last_deposit_text}" if last_deposit_text else ""
+            text = (
+                f"👤 **بطاقة العضوية والمحفظة**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🆔 **معرف الحساب:** `{message.chat.id}`\n"
+                f"👤 **المستخدم:** {u_name}\n"
+                f"💰 **رصيد المحفظة:** **`{bal} EGP`** (`{bal_usd}`) 🟢\n"
+                f"👥 **الدعوات المقبولة:** `{refs_cnt}`\n"
+                f"📦 **إجمالي الطلبات:** `{len(user_orders_list)} طلب`"
+                f"{history_section}\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👇 **اختر العملية المطلوبة:**"
+            )
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-        lang_btn = InlineKeyboardButton("🌐 English ($ USD)" if user.get('lang', 'ar') == 'ar' else "🌐 العربية (EGP)", callback_data="toggle_lang")
+        lang_btn = InlineKeyboardButton("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", callback_data="toggle_lang")
         markup = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton("💳 شحن المحفظة / إيداع", callback_data="start_recharge"),
-            InlineKeyboardButton("🎁 دعوة صديق (+5 EGP)", callback_data="ref_menu"),
-            InlineKeyboardButton("📦 سجل طلباتي واشتراكاتي", callback_data="my_orders_cb"),
+            InlineKeyboardButton("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", callback_data="start_recharge"),
+            InlineKeyboardButton("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", callback_data="ref_menu"),
+            InlineKeyboardButton("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", callback_data="my_orders_cb"),
             lang_btn,
-            InlineKeyboardButton("💬 الدعم (تأخر الرصيد)", url=support_url)
+            InlineKeyboardButton("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", url=support_url)
         )
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
 
-    elif is_btn(message, 'orders') or (message.text and message.text.strip().lower() in ['طلباتي', '/orders']):
+    elif is_btn(message, 'orders') or (message.text and message.text.strip().lower() in ['طلباتي', '/orders', 'my orders']):
         show_user_orders(message.chat.id)
 
 # ==========================================
@@ -6031,15 +6120,32 @@ PRODUCTS_CACHE_FILE = os.path.join(DATA_DIR, 'products_cache.json')
 DEFAULT_PRODUCTS_FILE = os.path.join(DATA_DIR, 'default_products.json')
 _SERVICES_CACHE = {
     "data": load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []),
+    "all_data": load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []),
     "last_fetched": 0.0
 }
 SERVICES_CACHE_TTL = 300.0  # 5 دقائق لتوفير استجابة فورية فائقة السرعة للأزرار
 
-def get_available_services(force_refresh=False):
-    """جلب وتصفية الخدمات لعرض المتاح فقط في المخزون والمفعل وبسعر صحيح (مع كاش سريع + نسخة احتياطية على القرص)."""
+def _service_availability(s):
+    """فحص حالة توفر الخدمة من الـ API: ('available' | 'out_of_stock' | 'unavailable')."""
+    if not isinstance(s, dict):
+        return 'unavailable'
+    if s.get('is_active') is False:
+        return 'unavailable'
+    raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
+    if raw_stock is not None:
+        try:
+            if int(raw_stock) <= 0:
+                return 'out_of_stock'
+        except (ValueError, TypeError):
+            pass
+    return 'available'
+
+def get_available_services(force_refresh=False, include_unavailable=False):
+    """جلب وتصنيف الخدمات من API (مع إمكانية تضمين الخدمات المنتهية/غير المتوفرة لإظهارها بلون مميز)."""
     now = time.time()
-    if not force_refresh and _SERVICES_CACHE["data"] and (now - _SERVICES_CACHE["last_fetched"] < SERVICES_CACHE_TTL):
-        return _SERVICES_CACHE["data"]
+    cache_key = "all_data" if include_unavailable else "data"
+    if not force_refresh and _SERVICES_CACHE.get(cache_key) and (now - _SERVICES_CACHE["last_fetched"] < SERVICES_CACHE_TTL):
+        return _SERVICES_CACHE[cache_key]
 
     services = None
     for attempt in range(2):
@@ -6053,33 +6159,38 @@ def get_available_services(force_refresh=False):
                 time.sleep(1)
 
     if services is None:
-        return _SERVICES_CACHE["data"] or load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
+        fallback = _SERVICES_CACHE.get(cache_key) or load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
+        return fallback
 
     available = []
+    all_items = []
     seen = set()
     for s in services:
-        if s.get('is_active') is False:
-            continue
-        raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
-        if raw_stock is not None:
-            try:
-                if int(raw_stock) <= 0:
-                    continue
-            except (ValueError, TypeError):
-                pass
         s_id = str(s.get('id') or s.get('product_id'))
+        if not s_id or s_id in seen:
+            continue
         price = calculate_service_price(s)
         if price <= 0:
             continue
-        if s_id not in seen:
-            seen.add(s_id)
-            available.append(s)
+        seen.add(s_id)
+        avail = _service_availability(s)
+        s_copy = dict(s)
+        s_copy['_availability'] = avail
+        all_items.append(s_copy)
+        if avail == 'available':
+            available.append(s_copy)
 
-    if available:
+    # ترتيب جميع الخدمات: المتاحة أولاً ثم المنتهية ثم غير المتاحة في الـ API
+    rank = {'available': 0, 'out_of_stock': 1, 'unavailable': 2}
+    all_items.sort(key=lambda item: rank.get(item.get('_availability', 'available'), 0))
+
+    if all_items:
         _SERVICES_CACHE["data"] = available
+        _SERVICES_CACHE["all_data"] = all_items
         _SERVICES_CACHE["last_fetched"] = now
-        save_json_file(PRODUCTS_CACHE_FILE, available)
-    return _SERVICES_CACHE["data"] or available or load_json_file(DEFAULT_PRODUCTS_FILE, [])
+        if available:
+            save_json_file(PRODUCTS_CACHE_FILE, available)
+    return _SERVICES_CACHE[cache_key] or (all_items if include_unavailable else available) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
 
 def categorize_service(p):
     cat = (p.get('category') or '').lower()
@@ -6145,25 +6256,92 @@ BRAND_LABELS = {
     'wispr flow': '🪄 Wispr Flow',
 }
 
-def _get_brand_list(services):
-    """تجميع الخدمات حسب العلامة التجارية/القسم الفعلي من API مع الحفاظ على الترتيب."""
+BRAND_LABELS_EN = {
+    'chatgpt': '🤖 ChatGPT',
+    'gemini': '✨ Gemini',
+    'udemy': '🎓 Udemy',
+    'canva': '🎨 Canva',
+    'capcut': '🎬 CapCut',
+    'notion': '📝 Notion',
+    'adobe': '🎨 Adobe',
+    'duolingo': '🦉 Duolingo',
+    'telegram': '✈️ Telegram',
+    'windows': '🪟 Microsoft',
+    'figma': '🎨 Figma',
+    'manus': '🪄 Manus',
+    'ready accounts': '🔐 Ready Accounts',
+}
+
+CAT_BTN_STYLE = {
+    'ai': 'primary',
+    'design': 'success',
+    'edu': 'success',
+    'dev': None,
+    'vpn': None,
+    'stream': 'primary',
+    'prod': 'success',
+    'other': None,
+}
+
+def _service_btn_style(service):
+    """تحديد لون الزر حسب نوع الخدمة أو عدم توفرها (style='danger' للخدمة المنتهية أو غير الموجودة)."""
+    avail = service.get('_availability') or _service_availability(service)
+    if avail in ('out_of_stock', 'unavailable'):
+        return 'danger', avail
+    cat_key, _ = categorize_service(service)
+    return CAT_BTN_STYLE.get(cat_key, 'primary'), 'available'
+
+def _build_service_button(service, user_curr='EGP', lang='ar'):
+    """إنشاء زر الخدمة بألوان مميزة حسب نوعها وحالة توفرها من الـ API."""
+    s_id = str(service.get('id') or service.get('product_id'))
+    s_name = service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة')
+    icon = get_service_icon(s_name)
+    style, avail = _service_btn_style(service)
+    if avail == 'out_of_stock':
+        out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
+        return mk_inline_btn(f"🔴 {s_name} | {out_lbl}", style="danger", callback_data="out_of_stock")
+    if avail == 'unavailable':
+        unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
+        return mk_inline_btn(f"⛔ {s_name} | {unavail_lbl}", style="danger", callback_data="unavailable_service")
+
+    s_price = calculate_service_price(service)
+    raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
+    stock = raw_stock if raw_stock is not None else '∞'
+    offer_tag = (" 🔥" if lang == 'en' else " 🔥 [عرض]") if s_id in ACTIVE_OFFERS else ""
+    stock_lbl = f"{stock}" if lang == 'en' else f"المخزون: {stock}"
+    btn_text = f"{icon} {s_name}{offer_tag} • {format_price(s_price, user_curr)} ({stock_lbl})"
+    return mk_inline_btn(btn_text, brand_key=categorize_service(service)[0], style=style, callback_data=f"srv_{s_id}")
+
+def _get_brand_list(services, lang='ar'):
+    """تجميع الخدمات حسب القسم/العلامة من API مع تحديد لون كل قسم وحالة التوفر."""
     brands = {}
     for s in services:
         raw_cat = (s.get('category') or '').strip()
         if not raw_cat:
-            raw_cat = (s.get('name') or 'أخرى').split()[0]
+            raw_cat = (s.get('name') or ('Other' if lang == 'en' else 'أخرى')).split()[0]
         key = raw_cat.lower()
         if key not in brands:
-            label = BRAND_LABELS.get(key) or f"{get_service_icon(raw_cat)} {raw_cat}"
-            brands[key] = {'key': key, 'raw': raw_cat, 'label': label, 'items': []}
+            if lang == 'en':
+                label = BRAND_LABELS_EN.get(key) or f"{get_service_icon(raw_cat)} {raw_cat.title()}"
+            else:
+                label = BRAND_LABELS.get(key) or f"{get_service_icon(raw_cat)} {raw_cat}"
+            cat_key, _ = categorize_service(s)
+            brands[key] = {'key': key, 'raw': raw_cat, 'label': label, 'cat_key': cat_key, 'items': []}
         brands[key]['items'].append(s)
+    for b in brands.values():
+        has_avail = any((it.get('_availability') or _service_availability(it)) == 'available' for it in b['items'])
+        b['has_available'] = has_avail
+        b['style'] = CAT_BTN_STYLE.get(b['cat_key'], 'primary') if has_avail else 'danger'
+        if not has_avail:
+            b['label'] = f"⛔ {b['label']}"
     return list(brands.values())
 
 def show_services_categories(chat_id, message_id=None, page=0):
-    """عرض جميع العلامات التجارية والمنتجات في شبكة 2 عمود أنيقة مطابقة لتصميم المتجر."""
-    services = get_available_services()
+    """عرض جميع العلامات التجارية والمنتجات بألوان مميزة وتحديد المنتهي/غير المتاح باللون الأحمر."""
+    lang, _ = get_user_lang_curr(chat_id)
+    services = get_available_services(include_unavailable=True)
     if not services:
-        msg = "⚠️ لا توجد خدمات متوفرة في المخزون حالياً، يرجى التحقق لاحقاً."
+        msg = "⚠️ No services available right now, please check back soon." if lang == 'en' else "⚠️ لا توجد خدمات متوفرة حالياً، يرجى التحقق لاحقاً."
         if message_id:
             try: bot.edit_message_text(msg, chat_id, message_id)
             except: bot.send_message(chat_id, msg)
@@ -6171,8 +6349,8 @@ def show_services_categories(chat_id, message_id=None, page=0):
             bot.send_message(chat_id, msg)
         return
 
-    brands = _get_brand_list(services)
-    PAGE_SIZE = 24  # 12 صف × 2 عمود
+    brands = _get_brand_list(services, lang=lang)
+    PAGE_SIZE = 24
     total_pages = max(1, (len(brands) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
     page_brands = brands[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
@@ -6180,33 +6358,34 @@ def show_services_categories(chat_id, message_id=None, page=0):
     markup = InlineKeyboardMarkup(row_width=2)
     for i in range(0, len(page_brands), 2):
         row_btns = [
-            mk_inline_btn(page_brands[i]['label'], page_brands[i]['key'], style="primary", callback_data=f"cat_{page_brands[i]['key']}")
+            mk_inline_btn(page_brands[i]['label'], page_brands[i]['key'], style=page_brands[i]['style'], callback_data=f"cat_{page_brands[i]['key']}")
         ]
         if i + 1 < len(page_brands):
             row_btns.append(
-                mk_inline_btn(page_brands[i + 1]['label'], page_brands[i + 1]['key'], style="primary", callback_data=f"cat_{page_brands[i + 1]['key']}")
+                mk_inline_btn(page_brands[i + 1]['label'], page_brands[i + 1]['key'], style=page_brands[i + 1]['style'], callback_data=f"cat_{page_brands[i + 1]['key']}")
             )
         markup.row(*row_btns)
 
     if total_pages > 1:
         nav = []
         if page > 0:
-            nav.append(mk_inline_btn("‹ السابق", style="primary", callback_data=f"cat_page_{page - 1}"))
+            nav.append(mk_inline_btn("‹ Prev" if lang == 'en' else "‹ السابق", style=None, callback_data=f"cat_page_{page - 1}"))
         if page < total_pages - 1:
-            nav.append(mk_inline_btn("التالي ›", style="primary", callback_data=f"cat_page_{page + 1}"))
+            nav.append(mk_inline_btn("Next ›" if lang == 'en' else "التالي ›", style="success", callback_data=f"cat_page_{page + 1}"))
         if nav:
             markup.row(*nav)
 
+    avail_cnt = len([s for s in services if (s.get('_availability') or _service_availability(s)) == 'available'])
     markup.row(
-        mk_inline_btn("🔄 تحديث المنتجات", style="primary", callback_data="refresh_services"),
-        mk_inline_btn(f"🛍️ كل الخدمات ({len(services)})", style="primary", callback_data="srv_page_0")
+        mk_inline_btn("🔄 Refresh" if lang == 'en' else "🔄 تحديث المنتجات", style="primary", callback_data="refresh_services"),
+        mk_inline_btn(f"🛍️ All ({avail_cnt})" if lang == 'en' else f"🛍️ كل الخدمات ({avail_cnt})", style="success", callback_data="srv_page_0")
     )
     markup.row(
-        mk_inline_btn("🔍 بحث عن خدمة", style="primary", callback_data="srv_search"),
-        mk_inline_btn("🏠 الرئيسية", style="danger", callback_data="back_welcome")
+        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", style="primary", callback_data="srv_search"),
+        mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", style="danger", callback_data="back_welcome")
     )
 
-    text = "🛍️ **اختر الخدمة:**"
+    text = "🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**"
     if message_id:
         try:
             bot.edit_message_text(text, chat_id, message_id, reply_markup=markup, parse_mode="Markdown")
@@ -6217,9 +6396,10 @@ def show_services_categories(chat_id, message_id=None, page=0):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'refresh_services')
 def handle_refresh_services(call):
-    try: bot.answer_callback_query(call.id, "🔄 تم تحديث قائمة المنتجات!", show_alert=False)
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    try: bot.answer_callback_query(call.id, "🔄 Products refreshed!" if lang == 'en' else "🔄 تم تحديث قائمة المنتجات!", show_alert=False)
     except: pass
-    get_available_services(force_refresh=True)
+    get_available_services(force_refresh=True, include_unavailable=True)
     mid = None if getattr(call.message, 'photo', None) else call.message.message_id
     show_services_categories(call.message.chat.id, mid, page=0)
 
@@ -6230,7 +6410,7 @@ def handle_cat_page(call):
     page = int(call.data.split('_')[2])
     show_services_categories(call.message.chat.id, call.message.message_id, page=page)
 
-@bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات', '🛍️ المنتجات المتاحة']))
+@bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات', '🛍️ المنتجات المتاحة', '💎 products', '💎 browse services']))
 def list_categories(message):
     show_services_categories(message.chat.id)
 
@@ -6249,22 +6429,25 @@ def view_services_callback(call):
 def start_service_search(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    msg = bot.send_message(
-        call.message.chat.id,
-        "🔍 **البحث السريع في الخدمات:**\n\nاكتب اسم الخدمة أو الأداة التي تبحث عنها (مثال: `ChatGPT` أو `Canva` أو `Cursor`):",
-        parse_mode="Markdown"
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    prompt_txt = (
+        "🔍 **Quick Service Search:**\n\nType the name of the service (e.g., `ChatGPT`, `Canva`, `Cursor`):"
+        if lang == 'en'
+        else "🔍 **البحث السريع في الخدمات:**\n\nاكتب اسم الخدمة أو الأداة التي تبحث عنها (مثال: `ChatGPT` أو `Canva` أو `Cursor`):"
     )
+    msg = bot.send_message(call.message.chat.id, prompt_txt, parse_mode="Markdown")
     bot.register_next_step_handler(msg, execute_service_search)
 
 def execute_service_search(message):
-    """تنفيذ البحث عن الخدمات بالاسم أو القسم وإظهار النتائج كأزرار."""
+    """تنفيذ البحث عن الخدمات بالاسم أو القسم وإظهار النتائج بألوانها المميزة."""
     if _route_if_menu_or_command(message):
         return
+    lang, user_curr = get_user_lang_curr(message.chat.id)
     query = (message.text or '').strip().lower()
     if not query or query.startswith('/'):
-        bot.send_message(message.chat.id, "⚠️ تم إلغاء البحث.", reply_markup=main_menu(message.chat.id))
+        bot.send_message(message.chat.id, "⚠️ Search cancelled." if lang == 'en' else "⚠️ تم إلغاء البحث.", reply_markup=main_menu(message.chat.id, lang))
         return
-    services = get_available_services()
+    services = get_available_services(include_unavailable=True)
     matches = [
         s for s in services
         if query in (s.get('name') or '').lower()
@@ -6273,30 +6456,26 @@ def execute_service_search(message):
     ]
     if not matches:
         mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("🔍 بحث مرة أخرى", callback_data="srv_search"),
-            InlineKeyboardButton("🛍️ عرض جميع الأقسام", callback_data="view_services")
+            mk_inline_btn("🔍 Search Again" if lang == 'en' else "🔍 بحث مرة أخرى", style="primary", callback_data="srv_search"),
+            mk_inline_btn("🛍️ All Categories" if lang == 'en' else "🛍️ عرض جميع الأقسام", style="success", callback_data="view_services")
         )
-        bot.send_message(message.chat.id, f"⚠️ لم يتم العثور على خدمات مطابقة لـ `{safe_md(query)}`.", reply_markup=mk, parse_mode="Markdown")
+        not_found = f"⚠️ No services found for `{safe_md(query)}`." if lang == 'en' else f"⚠️ لم يتم العثور على خدمات مطابقة لـ `{safe_md(query)}`."
+        bot.send_message(message.chat.id, not_found, reply_markup=mk, parse_mode="Markdown")
         return
 
     markup = InlineKeyboardMarkup(row_width=1)
     for s in matches[:15]:
-        s_id = str(s.get('id') or s.get('product_id'))
-        s_name = s.get('name') or s.get('title') or 'خدمة'
-        s_price = calculate_service_price(s)
-        raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
-        stock = raw_stock if raw_stock is not None else '∞'
-        icon = get_service_icon(s_name)
-        offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
-        markup.add(InlineKeyboardButton(f"{icon} {s_name}{offer_tag} | {s_price} EGP | 🟢 {stock}", callback_data=f"srv_{s_id}"))
-    markup.add(InlineKeyboardButton("🔙 العودة للأقسام", callback_data="view_services"))
-    bot.send_message(message.chat.id, f"🔍 **نتائج البحث عن ({safe_md(query)}):** ({len(matches)} نتيجة)", reply_markup=markup, parse_mode="Markdown")
+        markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style="danger", callback_data="view_services"))
+    hdr = f"🔍 **Search results for ({safe_md(query)}):** ({len(matches)})" if lang == 'en' else f"🔍 **نتائج البحث عن ({safe_md(query)}):** ({len(matches)} نتيجة)"
+    bot.send_message(message.chat.id, hdr, reply_markup=markup, parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cat_'))
 def show_category_services(call):
     ckey = call.data.split('_', 1)[1]
-    services = get_available_services()
-    brands = _get_brand_list(services)
+    lang, user_curr = get_user_lang_curr(call.message.chat.id)
+    services = get_available_services(include_unavailable=True)
+    brands = _get_brand_list(services, lang=lang)
     matched_brand = next((b for b in brands if b['key'] == ckey), None)
     if matched_brand:
         filtered = matched_brand['items']
@@ -6306,31 +6485,22 @@ def show_category_services(call):
         clabel = categorize_service(filtered[0])[1] if filtered else ckey
 
     if not filtered:
-        try: bot.answer_callback_query(call.id, "⚠️ لا توجد خدمات في هذا القسم حالياً.", show_alert=True)
+        try: bot.answer_callback_query(call.id, "⚠️ No services in this category right now." if lang == 'en' else "⚠️ لا توجد خدمات في هذا القسم حالياً.", show_alert=True)
         except: pass
         show_services_categories(call.message.chat.id, call.message.message_id)
         return
     try: bot.answer_callback_query(call.id)
     except: pass
-    _, user_curr = get_user_lang_curr(call.message.chat.id)
     markup = InlineKeyboardMarkup(row_width=1)
     for s in filtered:
-        s_id = str(s.get('id') or s.get('product_id'))
-        s_name = s.get('name') or s.get('title') or 'خدمة'
-        s_price = calculate_service_price(s)
-        raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
-        stock = raw_stock if raw_stock is not None else '∞'
-        icon = get_service_icon(s_name)
-        offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
-        btn_text = f"{icon} {s_name}{offer_tag} | {format_price(s_price, user_curr)} | 🟢 {stock}"
-        markup.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{s_id}"))
+        markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
 
-    markup.add(InlineKeyboardButton("🔙 العودة للأقسام", callback_data="view_services"))
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style="danger", callback_data="view_services"))
 
     text = (
         f"📁 **{clabel}**\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"👇 اختر الخدمة لمعاينة التفاصيل والسحب الفوري:"
+        + ("👇 Select a service to view details & activate:" if lang == 'en' else "👇 اختر الخدمة لمعاينة التفاصيل والشراء الفوري:")
     )
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
@@ -6345,7 +6515,8 @@ def show_all_services_paginated(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     page = int(call.data.split('_')[2])
-    services = get_available_services()
+    lang, user_curr = get_user_lang_curr(call.message.chat.id)
+    services = get_available_services(include_unavailable=True)
     if not services:
         show_services_categories(call.message.chat.id, call.message.message_id)
         return
@@ -6355,33 +6526,24 @@ def show_all_services_paginated(call):
     page = max(0, min(page, total_pages - 1))
     page_items = services[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
 
-    _, user_curr = get_user_lang_curr(call.message.chat.id)
     markup = InlineKeyboardMarkup(row_width=1)
     for s in page_items:
-        s_id = str(s.get('id') or s.get('product_id'))
-        s_name = s.get('name') or s.get('title') or 'خدمة'
-        s_price = calculate_service_price(s)
-        raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
-        stock = raw_stock if raw_stock is not None else '∞'
-        icon = get_service_icon(s_name)
-        offer_tag = " 🔥 [عرض]" if s_id in ACTIVE_OFFERS else ""
-        btn_text = f"{icon} {s_name}{offer_tag} | {format_price(s_price, user_curr)} | 🟢 {stock}"
-        markup.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{s_id}"))
+        markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
 
     nav_buttons = []
     if page > 0:
-        nav_buttons.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"srv_page_{page - 1}"))
-    nav_buttons.append(InlineKeyboardButton(f"📄 {page + 1}/{total_pages}", callback_data="noop"))
+        nav_buttons.append(mk_inline_btn("⬅️ Prev" if lang == 'en' else "⬅️ السابق", style="danger", callback_data=f"srv_page_{page - 1}"))
+    nav_buttons.append(mk_inline_btn(f"📄 {page + 1}/{total_pages}", style=None, callback_data="noop"))
     if page < total_pages - 1:
-        nav_buttons.append(InlineKeyboardButton("التالي ➡️", callback_data=f"srv_page_{page + 1}"))
+        nav_buttons.append(mk_inline_btn("Next ➡️" if lang == 'en' else "التالي ➡️", style="success", callback_data=f"srv_page_{page + 1}"))
     markup.row(*nav_buttons)
 
-    markup.add(InlineKeyboardButton("📁 تصفح حسب الأقسام", callback_data="view_services"))
+    markup.add(mk_inline_btn("📁 Categories" if lang == 'en' else "📁 الأقسام والأدوات", style="success", callback_data="view_services"))
 
     text = (
-        f"🛍️ **جميع الخدمات المتاحة حالياً ({len(services)} خدمة):**\n"
-        f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"📄 الصفحة ({page + 1} من {total_pages}) • اضغط على أي خدمة للشراء:"
+        f"🛍️ **All Services ({len(services)}):**\n━━━━━━━━━━━━━━━━━━━━━\n📄 Page {page + 1} of {total_pages} • Tap a service:"
+        if lang == 'en'
+        else f"🛍️ **جميع الخدمات ({len(services)} خدمة):**\n━━━━━━━━━━━━━━━━━━━━━\n📄 الصفحة ({page + 1} من {total_pages}) • اضغط على أي خدمة للشراء:"
     )
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
@@ -6787,37 +6949,41 @@ def generate_service_poster_bytes(service):
         return None
 
 def send_service_promo_view(chat_id, selected, delete_msg_id=None):
-    """عرض بوستر الخدمة الاحترافي بأسلوب المتجر العالمي + أزرار الشراء + بطاقة التفاصيل الكاملة أسفله."""
+    """عرض بوستر الخدمة الاحترافي + أزرار الشراء + بطاقة التفاصيل باللغة المختارة للعميل."""
     service_id = str(selected.get('id') or selected.get('product_id'))
-    s_name = selected.get('name') or selected.get('title') or 'خدمة'
+    lang, user_curr = get_user_lang_curr(chat_id)
+    s_name = selected.get('name') or selected.get('title') or ('Service' if lang == 'en' else 'خدمة')
     s_price = calculate_service_price(selected)
-    _, user_curr = get_user_lang_curr(chat_id)
     price_disp = format_price(s_price, user_curr)
     if user_curr == 'USD':
         price_disp = f"{price_disp} ({s_price} EGP)"
 
-    s_desc = selected.get('description') or selected.get('desc') or 'لا يوجد وصف متاح.'
+    s_desc = selected.get('description') or selected.get('desc') or ('No description available.' if lang == 'en' else 'لا يوجد وصف متاح.')
     s_desc_clean = re.sub(r'<[^>]+>', '', s_desc).strip()
     icon = get_service_icon(s_name)
     raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
-    stock_val = str(raw_stock) if raw_stock is not None else 'متوفر'
+    stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
     sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
     raw_cat = (selected.get('category') or '').strip()
-    _, cat_label = categorize_service(selected)
+    cat_key, cat_label = categorize_service(selected)
     cat_display = raw_cat or cat_label
 
     is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
     needs_input = bool(selected.get('requires_customer_input'))
-    delivery_type = "تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري")
-    _, _, _, war_ar, _, _ = _extract_poster_meta(selected)
+    if lang == 'en':
+        delivery_type = "Fast Manual Activation (with your details)" if (is_manual and needs_input) else ("Fast Admin Delivery" if is_manual else "Instant Automatic Delivery")
+    else:
+        delivery_type = "تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري")
+    _, _, war_en, war_ar, _, _ = _extract_poster_meta(selected)
+    war_txt = war_en if lang == 'en' else war_ar
 
     support_user = ADMIN_USERNAME.strip().lstrip('@')
     support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
 
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton(f"✅ شراء الآن • {price_disp}", callback_data=f"buy_{service_id}_{s_price}"),
-        InlineKeyboardButton("🛡️ الدعم والضمان", url=support_url),
-        InlineKeyboardButton("🛍️ العودة للمتجر", callback_data="view_services")
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style="success", callback_data=f"buy_{service_id}_{s_price}"),
+        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style="primary", url=support_url),
+        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
     )
 
     if delete_msg_id:
@@ -6841,20 +7007,35 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     if len(s_desc_clean) > 3100:
         s_desc_clean = s_desc_clean[:3097] + "..."
 
-    offer_line = "🔥 عرض خاص متاح لفترة محدودة!\n" if str(service_id) in ACTIVE_OFFERS else ""
-    detail_text = (
-        f"{icon} {s_name}\n"
-        f"────────────────────────────────────\n"
-        f"{offer_line}"
-        f"📁 الفئة: {cat_display}\n"
-        f"👤 البائع: {ADMIN_USERNAME}\n"
-        f"💵 السعر: {price_disp}\n"
-        f"📌 النوع: {delivery_type}\n"
-        f"📦 المتاح: {stock_val}\n"
-        f"🛒 تم بيع: {sold_count}\n"
-        f"🛡️ الضمان: {war_ar}\n"
-        f"📝 الوصف:\n{s_desc_clean}"
-    )
+    if lang == 'en':
+        offer_line = "🔥 Special Limited-Time Offer!\n" if str(service_id) in ACTIVE_OFFERS else ""
+        detail_text = (
+            f"{icon} {s_name}\n"
+            f"────────────────────────────────────\n"
+            f"{offer_line}"
+            f"📁 Category: {cat_display}\n"
+            f"💵 Price: {price_disp}\n"
+            f"📌 Delivery: {delivery_type}\n"
+            f"📦 Stock: {stock_val}\n"
+            f"🛒 Sold: {sold_count}\n"
+            f"🛡️ Warranty: {war_txt}\n"
+            f"📝 Details:\n{s_desc_clean}"
+        )
+    else:
+        offer_line = "🔥 عرض خاص متاح لفترة محدودة!\n" if str(service_id) in ACTIVE_OFFERS else ""
+        detail_text = (
+            f"{icon} {s_name}\n"
+            f"────────────────────────────────────\n"
+            f"{offer_line}"
+            f"📁 الفئة: {cat_display}\n"
+            f"👤 البائع: {ADMIN_USERNAME}\n"
+            f"💵 السعر: {price_disp}\n"
+            f"📌 النوع: {delivery_type}\n"
+            f"📦 المتاح: {stock_val}\n"
+            f"🛒 تم بيع: {sold_count}\n"
+            f"🛡️ الضمان: {war_txt}\n"
+            f"📝 الوصف:\n{s_desc_clean}"
+        )
     try:
         bot.send_message(chat_id, detail_text, reply_markup=promo_markup)
     except Exception:
@@ -6863,11 +7044,12 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
     service_id = call.data.split('_')[1]
-    services = get_available_services()
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    services = get_available_services(include_unavailable=True)
     selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
 
-    if not selected:
-        try: bot.answer_callback_query(call.id, "⚠️ هذه الخدمة غير متوفرة حالياً.", show_alert=True)
+    if not selected or _service_availability(selected) != 'available':
+        try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ هذه الخدمة غير متوفرة حالياً.", show_alert=True)
         except: pass
         show_services_categories(call.message.chat.id, call.message.message_id)
         return
@@ -6878,21 +7060,36 @@ def show_details(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'out_of_stock')
 def handle_out_of_stock(call):
-    try: bot.answer_callback_query(call.id, "⚠️ عذراً، الكمية نفذت.", show_alert=True)
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    try: bot.answer_callback_query(call.id, "⚠️ Sorry, this service is out of stock right now." if lang == 'en' else "⚠️ عذراً، هذه الخدمة نفذت كميتها حالياً.", show_alert=True)
+    except: pass
+
+@bot.callback_query_handler(func=lambda call: call.data == 'unavailable_service')
+def handle_unavailable_service(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    try: bot.answer_callback_query(call.id, "⛔ This service is not available right now." if lang == 'en' else "⛔ هذه الخدمة غير متاحة في المتجر حالياً.", show_alert=True)
     except: pass
 
 @bot.callback_query_handler(func=lambda call: call.data == 'cancel_order_input')
 def cancel_order_input_cb(call):
     try: bot.answer_callback_query(call.id)
     except: pass
+    lang, _ = get_user_lang_curr(call.message.chat.id)
     user_order_input.pop(call.message.chat.id, None)
+    msg_txt = "❌ Order cancelled." if lang == 'en' else "❌ تم إلغاء عملية الشراء."
     try:
-        bot.edit_message_text("❌ تم إلغاء عملية الشراء.", call.message.chat.id, call.message.message_id)
+        bot.edit_message_text(msg_txt, call.message.chat.id, call.message.message_id)
     except Exception:
-        bot.send_message(call.message.chat.id, "❌ تم إلغاء عملية الشراء.", reply_markup=main_menu(call.message.chat.id))
+        bot.send_message(call.message.chat.id, msg_txt, reply_markup=main_menu(call.message.chat.id, lang))
 
-def _format_customer_input_hint(fmt):
+def _format_customer_input_hint(fmt, lang='ar'):
     fmt_l = (fmt or '').lower()
+    if lang == 'en':
+        if 'login' in fmt_l or 'password' in fmt_l:
+            return "📧 Send the **account email & password** for activation (each on a line or `email | password`):"
+        if 'email' in fmt_l:
+            return "📧 Send the **Email address** to activate the subscription on:"
+        return "📝 Send the **required activation details** (such as Email or Username):"
     if 'login' in fmt_l or 'password' in fmt_l:
         return "📧 أرسل **إيميل الحساب وكلمة المرور** المطلوب تفعيل الاشتراك عليه (كل بيان في سطر أو بصيغة `email | password`):"
     if 'email' in fmt_l:
@@ -6901,12 +7098,13 @@ def _format_customer_input_hint(fmt):
 
 def receive_order_customer_input(message):
     user_id = message.chat.id
+    lang, _ = get_user_lang_curr(user_id)
     pending_order = user_order_input.pop(user_id, None)
     if not pending_order:
         return
     txt = (message.text or '').strip()
     if not txt or txt.startswith('/'):
-        bot.send_message(user_id, "❌ تم إلغاء الطلب.", reply_markup=main_menu(user_id))
+        bot.send_message(user_id, "❌ Order cancelled." if lang == 'en' else "❌ تم إلغاء الطلب.", reply_markup=main_menu(user_id, lang))
         return
     execute_mgstore_order(
         user_id=user_id,
@@ -6918,8 +7116,9 @@ def receive_order_customer_input(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('buy_'))
 def process_purchase(call):
+    lang, user_curr = get_user_lang_curr(call.message.chat.id)
     if PRICE_SETTINGS.get('maintenance') and str(call.message.chat.id) != str(ADMIN_ID):
-        try: bot.answer_callback_query(call.id, "🔧 المتجر في وضع الصيانة المؤقتة حالياً، يرجى المحاولة لاحقاً.", show_alert=True)
+        try: bot.answer_callback_query(call.id, "🔧 Store is under maintenance, please try again later." if lang == 'en' else "🔧 المتجر في وضع الصيانة المؤقتة حالياً، يرجى المحاولة لاحقاً.", show_alert=True)
         except: pass
         return
     parts = call.data.split('_')
@@ -6932,7 +7131,7 @@ def process_purchase(call):
 
     current_time = time.time()
     if user_id in recent_user_purchases and current_time - recent_user_purchases[user_id] < 3:
-        try: bot.answer_callback_query(call.id, "⚠️ جاري معالجة طلبك بالفعل...", show_alert=True)
+        try: bot.answer_callback_query(call.id, "⚠️ Processing your request..." if lang == 'en' else "⚠️ جاري معالجة طلبك بالفعل...", show_alert=True)
         except: pass
         return
     recent_user_purchases[user_id] = current_time
@@ -6940,7 +7139,7 @@ def process_purchase(call):
     services = get_available_services()
     selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
     if not selected:
-        try: bot.answer_callback_query(call.id, "⚠️ عذراً، هذه الخدمة غير متوفرة حالياً.", show_alert=True)
+        try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ عذراً، هذه الخدمة غير متوفرة حالياً.", show_alert=True)
         except: pass
         show_services_categories(user_id, call.message.message_id)
         return
@@ -6954,40 +7153,34 @@ def process_purchase(call):
         if user.get('balance', 0.0) < price_egp:
             needed = round(price_egp - user.get('balance', 0.0), 2)
             markup = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("💳 شحن الرصيد الآن", callback_data="start_recharge"),
-                InlineKeyboardButton("🛍️ تصفح باقي الخدمات", callback_data="view_services")
+                InlineKeyboardButton("💳 Top Up Now" if lang == 'en' else "💳 شحن الرصيد الآن", callback_data="start_recharge"),
+                InlineKeyboardButton("🛍️ Browse Other Services" if lang == 'en' else "🛍️ تصفح باقي الخدمات", callback_data="view_services")
             )
-            bot.send_message(
-                user_id,
-                f"⚠️ **رصيدك الحالي غير كافٍ لشراء هذه الخدمة!**\n\n"
-                f"💎 سعر الخدمة: **{price_egp} EGP**\n"
-                f"💼 رصيدك الحالي: **{user.get('balance', 0.0)} EGP**\n"
-                f"⚡ ينقصك: **{needed} EGP**",
-                reply_markup=markup,
-                parse_mode="Markdown"
+            ins_txt = (
+                f"⚠️ **Insufficient Balance!**\n\n💎 Price: **{format_price(price_egp, user_curr)}**\n💼 Balance: **{format_price(user.get('balance', 0.0), user_curr)}**\n⚡ Needed: **{format_price(needed, user_curr)}**"
+                if lang == 'en'
+                else f"⚠️ **رصيدك الحالي غير كافٍ لشراء هذه الخدمة!**\n\n💎 سعر الخدمة: **{price_egp} EGP**\n💼 رصيدك الحالي: **{user.get('balance', 0.0)} EGP**\n⚡ ينقصك: **{needed} EGP**"
             )
+            bot.send_message(user_id, ins_txt, reply_markup=markup, parse_mode="Markdown")
             return
 
         user_order_input[user_id] = {'service': selected}
-        hint = _format_customer_input_hint(selected.get('customer_input_format'))
-        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء الطلب", callback_data="cancel_order_input"))
-        msg = bot.send_message(
-            user_id,
-            f"📝 **بيانات التفعيل المطلوبة لـ {safe_md(selected.get('name', 'الخدمة'))}:**\n\n{hint}",
-            reply_markup=mk,
-            parse_mode="Markdown"
-        )
+        hint = _format_customer_input_hint(selected.get('customer_input_format'), lang=lang)
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ Cancel Order" if lang == 'en' else "❌ إلغاء الطلب", callback_data="cancel_order_input"))
+        hdr = f"📝 **Activation Details for {safe_md(selected.get('name', 'Service'))}:**" if lang == 'en' else f"📝 **بيانات التفعيل المطلوبة لـ {safe_md(selected.get('name', 'الخدمة'))}:**"
+        msg = bot.send_message(user_id, f"{hdr}\n\n{hint}", reply_markup=mk, parse_mode="Markdown")
         bot.register_next_step_handler(msg, receive_order_customer_input)
         return
 
     execute_mgstore_order(user_id, call.from_user.username, selected)
 
 def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_id_to_react=None):
+    lang, user_curr = get_user_lang_curr(user_id)
     service_id = str(selected.get('id') or selected.get('product_id'))
-    service_name = selected.get('name') or selected.get('title') or f"خدمة #{service_id}"
+    service_name = selected.get('name') or selected.get('title') or f"Service #{service_id}"
     price_egp = calculate_service_price(selected)
     if price_egp <= 0:
-        bot.send_message(user_id, "⚠️ تعذر تحديد سعر الخدمة حالياً، يرجى المحاولة لاحقاً.")
+        bot.send_message(user_id, "⚠️ Unable to verify service price right now." if lang == 'en' else "⚠️ تعذر تحديد سعر الخدمة حالياً، يرجى المحاولة لاحقاً.")
         return
 
     user = get_user(user_id, username)
@@ -6996,22 +7189,39 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
     if not try_deduct(user_id, price_egp):
         cur_bal = user.get('balance', 0.0)
         needed = round(price_egp - cur_bal, 2)
-        insufficient_msg = (
-            f"⚠️ **رصيدك الحالي غير كافٍ لشراء وسحب هذه الخدمة!**\n\n"
-            f"💎 سعر الخدمة: **{price_egp} EGP**\n"
-            f"💼 رصيدك الحالي: **{cur_bal} EGP**\n"
-            f"⚡ ينقصك: **{needed} EGP**\n\n"
-            f"👇 اضغط على الزر أدناه لشحن رصيدك فوراً:"
-        )
-        markup = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("💳 شحن الرصيد الآن", callback_data="start_recharge"),
-            InlineKeyboardButton("🛍️ تصفح باقي الخدمات", callback_data="view_services")
-        )
+        if lang == 'en':
+            insufficient_msg = (
+                f"⚠️ **Your balance is insufficient to purchase this service!**\n\n"
+                f"💎 Price: **{format_price(price_egp, user_curr)}**\n"
+                f"💼 Current Balance: **{format_price(cur_bal, user_curr)}**\n"
+                f"⚡ Needed: **{format_price(needed, user_curr)}**\n\n"
+                f"👇 Tap below to top up your balance:"
+            )
+            markup = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💳 Top Up Now", callback_data="start_recharge"),
+                InlineKeyboardButton("🛍️ Browse Services", callback_data="view_services")
+            )
+        else:
+            insufficient_msg = (
+                f"⚠️ **رصيدك الحالي غير كافٍ لشراء هذه الخدمة!**\n\n"
+                f"💎 سعر الخدمة: **{price_egp} EGP**\n"
+                f"💼 رصيدك الحالي: **{cur_bal} EGP**\n"
+                f"⚡ ينقصك: **{needed} EGP**\n\n"
+                f"👇 اضغط على الزر أدناه لشحن رصيدك فوراً:"
+            )
+            markup = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💳 شحن الرصيد الآن", callback_data="start_recharge"),
+                InlineKeyboardButton("🛍️ تصفح باقي الخدمات", callback_data="view_services")
+            )
         bot.send_message(user_id, insufficient_msg, reply_markup=markup, parse_mode="Markdown")
         return
 
-    # 2. إرسال إشعار فوري بأن الطلب جاري
-    bot.send_message(user_id, "⏳ **جاري الاتصال بالمزود وسحب الخدمة فوراً...**", parse_mode="Markdown")
+    # 2. إرسال إشعار فوري للعميل بدون ذكر أي تفاصيل خارجية أو API
+    bot.send_message(
+        user_id,
+        "⏳ **Activating your order now...**" if lang == 'en' else "⏳ **جاري تجهيز وتفعيل طلبك الآن...**",
+        parse_mode="Markdown"
+    )
 
     unique_request_id = f"ord-{user_id}-{service_id}-{uuid.uuid4().hex[:12]}"
 
@@ -7032,7 +7242,12 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
     except Exception as e:
         update_balance(user_id, price_egp)
         print(f"Order error: {e}")
-        bot.send_message(user_id, "⚠️ تعذر الاتصال بنظام المزود. تم إرجاع المبلغ كاملاً إلى محفظتك. يرجى المحاولة لاحقاً.")
+        bot.send_message(
+            user_id,
+            "⚠️ Could not complete your order right now. Full amount has been refunded to your wallet."
+            if lang == 'en'
+            else "⚠️ تعذر إتمام الطلب حالياً. تم إرجاع المبلغ كاملاً إلى محفظتك، يرجى المحاولة لاحقاً."
+        )
         try: bot.send_message(int(ADMIN_ID), f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم {user_id} لخدمة {service_id}: {e}")
         except: pass
         return
@@ -7052,11 +7267,17 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     lines.append(" • " + " | ".join(f"{k}: `{v}`" for k, v in item.items()))
                 else:
                     lines.append(f"• `{item}`")
-            delivery_text = "\n\n🔑 **بيانات التفعيل المسحوبة:**\n" + "\n".join(lines)
+            hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+            delivery_text = f"\n\n{hdr_deliv}" + "\n".join(lines)
         elif isinstance(delivery, str) and delivery.strip():
-            delivery_text = f"\n\n🔑 **بيانات التفعيل:**\n`{delivery.strip()}`"
+            hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+            delivery_text = f"\n\n{hdr_deliv}`{delivery.strip()}`"
         elif order_status in ['pending', 'processing', 'manual'] or selected.get('fulfillment') == 'manual':
-            delivery_text = "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وهو قيد التنفيذ اليدوي السريع وسيتم تفعيله على بياناتك."
+            delivery_text = (
+                "\n\n🛠️ **Status:** Your order has been received and is being activated shortly."
+                if lang == 'en'
+                else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله على بياناتك خلال لحظات."
+            )
 
         order_item = {
             "order_id": unique_request_id,
@@ -7079,25 +7300,40 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             safe_react(user_id, msg_id_to_react, "🎉")
         send_event_sticker(user_id, 'purchase_success')
 
-        success_text = (
-            f"🎉 **تم الطلب بنجاح!**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"📦 **الخدمة:** {safe_md(service_name)}\n"
-            f"💰 **المبلغ المخصوم:** **{price_egp} EGP**\n"
-            f"💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`"
-            f"{delivery_text}\n\n"
-            f"🔗 **صفحة التفعيل المباشرة:**\n`{activation_link}`"
-        )
-        markup = InlineKeyboardMarkup(row_width=1)
-        if activation_link.startswith("https://"):
-            markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
-        markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
+        if lang == 'en':
+            success_text = (
+                f"🎉 **Order Completed Successfully!**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📦 **Service:** {safe_md(service_name)}\n"
+                f"💰 **Charged:** **{format_price(price_egp, user_curr)}**\n"
+                f"💼 **Remaining Balance:** `{format_price(user_info.get('balance', 0.0), user_curr)}`"
+                f"{delivery_text}\n\n"
+                f"🔗 **Activation Page:**\n`{activation_link}`"
+            )
+            markup = InlineKeyboardMarkup(row_width=1)
+            if activation_link.startswith("https://"):
+                markup.add(InlineKeyboardButton("🚀 Open Activation Page", url=activation_link))
+            markup.add(InlineKeyboardButton("🛍️ Browse More Services", callback_data="view_services"))
+        else:
+            success_text = (
+                f"🎉 **تم الطلب بنجاح!**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📦 **الخدمة:** {safe_md(service_name)}\n"
+                f"💰 **المبلغ المخصوم:** **{price_egp} EGP**\n"
+                f"💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`"
+                f"{delivery_text}\n\n"
+                f"🔗 **صفحة التفعيل المباشرة:**\n`{activation_link}`"
+            )
+            markup = InlineKeyboardMarkup(row_width=1)
+            if activation_link.startswith("https://"):
+                markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
+            markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
         bot.send_message(user_id, success_text, reply_markup=markup, parse_mode="Markdown")
 
         try:
             bot.send_message(
                 int(ADMIN_ID),
-                f"✅ **عملية شراء وسحب ناجحة!**\n\n"
+                f"✅ **عملية شراء ناجحة!**\n\n"
                 f"👤 المستخدم: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
                 f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
                 f"💰 السعر: **{price_egp} EGP**\n"
@@ -7110,34 +7346,40 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
         user_info = get_user(user_id)
         err_msg = api_data.get('error', {}).get('message', '') if isinstance(api_data.get('error'), dict) else api_data.get('message', '')
 
-        if response.status_code == 402 or 'insufficient' in str(err_msg).lower():
+        # رسالة عامة وآمنة للعميل بدون ذكر أي مزود أو أخطاء API داخلية
+        if lang == 'en':
             bot.send_message(
                 user_id,
-                f"⚠️ **نعتذر منك، الخدمة قيد التحديث لدى المزود حالياً.**\n"
-                f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
-                f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
-                reply_markup=main_menu(user_id),
+                f"⚠️ **Sorry, this service could not be activated right now.**\n"
+                f"💰 The full amount (**{format_price(price_egp, user_curr)}**) has been refunded to your wallet.\n"
+                f"💼 Current Balance: `{format_price(user_info.get('balance', 0.0), user_curr)}`",
+                reply_markup=main_menu(user_id, lang),
                 parse_mode="Markdown"
             )
+        else:
+            bot.send_message(
+                user_id,
+                f"⚠️ **نعتذر منك، الخدمة غير متاحة للتفعيل في الوقت الحالي.**\n"
+                f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
+                f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
+                reply_markup=main_menu(user_id, lang),
+                parse_mode="Markdown"
+            )
+
+        if response.status_code == 402 or 'insufficient' in str(err_msg).lower():
             try:
                 bot.send_message(
                     int(ADMIN_ID),
                     f"🚨 **تنبيه هام للأدمن:**\n"
-                    f"حاول المستخدم `{user_id}` سحب خدمة `{service_id}` ولكن **رصيد محفظتك الأساسية لدى المزود غير كافٍ**!\n"
-                    f"👉 يرجى شحن محفظتك لدى MGStore لتنفيذ الطلبات تلقائياً.\n"
+                    f"حاول المستخدم `{user_id}` طلب خدمة `{service_id}` ولكن رصيدك لدى المزود غير كافٍ.\n"
                     f"💡 تم إرجاع المبلغ تلقائياً لرصيد المستخدم.",
                     parse_mode="Markdown"
                 )
             except: pass
-        else:
-            bot.send_message(
-                user_id,
-                f"⚠️ تعذر إتمام الطلب: `{safe_md(err_msg or 'خطأ في معالجة الخدمة')}`\n"
-                f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى رصيدك.\n"
-                f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
-                reply_markup=main_menu(user_id),
-                parse_mode="Markdown"
-            )
+        elif err_msg:
+            try:
+                bot.send_message(int(ADMIN_ID), f"⚠️ تعذر تنفيذ طلب `{service_id}` للمستخدم `{user_id}`: `{safe_md(err_msg)}`", parse_mode="Markdown")
+            except: pass
 
 @bot.callback_query_handler(func=lambda call: True)
 def default_fallback_callback(call):
