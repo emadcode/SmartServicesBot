@@ -1564,9 +1564,22 @@ def _fmt_num(val):
     except Exception:
         return str(val or 0)
 
-def _format_user_deposit_msg(amount_val, balance_val):
-    """رسالة العميل بعد الاستلام: تُظهر رصيده الحالي في البوت فقط دون أي تفاصيل إضافية."""
-    return f"💼 رصيدك الحالي في البوت: **{_fmt_num(balance_val)} جنيه**"
+def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar'):
+    """رسالة تأكيد الاستلام للعميل: تعرض المبلغ المستلم وتأكيد التحقق من الرقم ورصيده الحالي في البوت."""
+    amt_s = _fmt_num(amount_val)
+    bal_s = _fmt_num(balance_val)
+    sender_clean = str(sender or '').strip()
+    if str(lang).lower() == 'en':
+        lines = [f"✅ **Received {amt_s} EGP**"]
+        if sender_clean:
+            lines.append(f"📱 Verified Sender: `{sender_clean}` ✅")
+        lines.append(f"💼 Your Bot Balance: **{bal_s} EGP**")
+        return "\n".join(lines)
+    lines = [f"✅ **تم استلام مبلغ {amt_s} جنيه**"]
+    if sender_clean:
+        lines.append(f"📱 تم التحقق من الرقم: `{sender_clean}` ✅")
+    lines.append(f"💼 رصيدك الحالي في البوت: **{bal_s} جنيه**")
+    return "\n".join(lines)
 
 BLOCKED_WALLET_HINTS = (
     'orangecash', 'orange cash', 'اورنج كاش', 'اورنچ كاش', 'اورانج كاش',
@@ -2081,7 +2094,8 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
 
         def _notify_success():
-            dep_txt = _format_user_deposit_msg(amount, user_info.get('balance', 0))
+            u_lg = get_user_lang_curr(target_uid)[0]
+            dep_txt = _format_user_deposit_msg(amount, user_info.get('balance', 0), sender=norm_phone or sender, lang=u_lg)
             if matched_msg_id:
                 try:
                     bot.edit_message_text(
@@ -2844,11 +2858,12 @@ def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
         _mark_phone_notification_credited(tx_key, uid, ref=un.get('ref', ''))
         used_reqs.add(rid)
         used_txs.add(tx_key)
-        credited_users.append((uid, c_amt, m_id))
+        credited_users.append((uid, c_amt, m_id, phone))
 
-    for uid, c_amt, m_id in credited_users:
+    for uid, c_amt, m_id, u_phone in credited_users:
         u_bal = get_user(uid).get('balance', 0.0)
-        dep_txt = _format_user_deposit_msg(c_amt, u_bal)
+        u_lg = get_user_lang_curr(uid)[0]
+        dep_txt = _format_user_deposit_msg(c_amt, u_bal, sender=u_phone, lang=u_lg)
         if m_id:
             try:
                 bot.edit_message_text(chat_id=int(uid), message_id=int(m_id), text=dep_txt, parse_mode="Markdown")
@@ -4591,9 +4606,9 @@ def receive_payment_proof(message):
     expected_egp = float(round(amount * rate_now, 2)) if (has_explicit_amount and curr == 'USD' and amount > 0) else (float(amount) if (has_explicit_amount and amount > 0) else 0.0)
     lang_u, _ = get_user_lang_curr(user_id)
     checking_text = (
-        "⏳ **Verifying your transfer...**"
+        f"⏳ **Verifying `{norm_phone}` & confirming transfer...**"
         if lang_u == 'en'
-        else "⏳ **جاري التحقق من التحويل...**"
+        else f"⏳ **جاري التحقق من الرقم `{norm_phone}` وتأكيد استلام المبلغ...**"
     )
     cancel_mk = InlineKeyboardMarkup(row_width=1).add(
         InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
@@ -4647,7 +4662,7 @@ def receive_payment_proof(message):
         _request_live_bot_data_sync()
 
         user_info = get_user(user_id)
-        deposit_txt = _format_user_deposit_msg(claim_amt, user_info.get('balance', 0))
+        deposit_txt = _format_user_deposit_msg(claim_amt, user_info.get('balance', 0), sender=norm_phone, lang=lang_u)
         try:
             bot.edit_message_text(
                 chat_id=user_id,
@@ -4697,12 +4712,13 @@ def receive_payment_proof(message):
                         PENDING_PAYMENTS[r_id]['notified'] = True
                         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
                 u_bal = get_user(uid).get('balance', 0.0)
+                u_lg = get_user_lang_curr(uid)[0]
                 credited_egp = float(p_req.get('amount_egp') or amt or 0)
                 try:
                     bot.edit_message_text(
                         chat_id=uid,
                         message_id=m_id,
-                        text=_format_user_deposit_msg(credited_egp, u_bal),
+                        text=_format_user_deposit_msg(credited_egp, u_bal, sender=u_phone, lang=u_lg),
                         parse_mode="Markdown"
                     )
                 except Exception: pass
@@ -4830,7 +4846,7 @@ def handle_recheck_payment(call):
             try:
                 bot.edit_message_text(
                     chat_id=user_id, message_id=user_msg_id,
-                    text=_format_user_deposit_msg(amt_egp or amt or 0, u_bal), parse_mode="Markdown"
+                    text=_format_user_deposit_msg(amt_egp or amt or 0, u_bal, sender=phone, lang=lg), parse_mode="Markdown"
                 )
             except Exception: pass
             return
@@ -4866,7 +4882,7 @@ def handle_recheck_payment(call):
             bot.edit_message_text(
                 chat_id=user_id,
                 message_id=user_msg_id,
-                text=_format_user_deposit_msg(c_amt, user_info.get('balance', 0)),
+                text=_format_user_deposit_msg(c_amt, user_info.get('balance', 0), sender=phone, lang=lg),
                 parse_mode="Markdown"
             )
         except Exception: pass
