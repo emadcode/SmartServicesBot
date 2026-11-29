@@ -282,6 +282,44 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </div>
     </div>
 
+    <!-- Live SMS Verifier & Phone Feed Card -->
+    <div style="background:rgba(59, 130, 246, 0.08); border:1px solid rgba(96, 165, 250, 0.35); border-radius:14px; padding:18px; margin-bottom:18px;">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0 0 4px; color:#60a5fa; font-size:16px;">🔍 فاحص ومحلل رسائل الهاتف (هل فعلاً حوّل 10 جنيه أم لا؟)</h3>
+          <p style="margin:0; font-size:12.5px; color:var(--muted);">يحلل نص أي رسالة SMS أو إشعار (فودافون كاش / إنستاباي) أو يفحص الإشعارات الواصلة فعلياً من هاتفك عبر ntfy.sh.</p>
+        </div>
+        <button class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="fillSampleSms()">📋 مثال 10 جنيه</button>
+      </div>
+      <div class="grid" style="margin-bottom:10px;">
+        <div>
+          <label>💰 المبلغ المتوقع للتحقق (EGP)</label>
+          <input id="smsExpectedAmt" type="number" step="0.5" value="10" style="width:100%">
+        </div>
+        <div>
+          <label>📱 رقم/اسم المرسل المتوقع (اختياري)</label>
+          <input id="smsExpectedSender" type="text" placeholder="مثال: 01012345678" style="width:100%">
+        </div>
+      </div>
+      <textarea id="smsTestInput" rows="3" style="width:100%; margin-bottom:10px;" placeholder="الصق نص رسالة فودافون كاش أو إنستاباي هنا لتحليلها (أو اضغط فحص إشعارات الهاتف بالأسفل)..."></textarea>
+      <div class="row" style="gap:8px; flex-wrap:wrap;">
+        <button class="btn-ok" onclick="verifySmsWithBot()">🔎 تحليل نص الرسالة الآن</button>
+        <button class="btn-primary" onclick="checkLivePhoneNotifications()">📡 هل وصل هذا المبلغ من موبايلي فعلاً؟</button>
+      </div>
+      <div id="smsVerifyResult" style="display:none; margin-top:12px; padding:12px 14px; border-radius:10px; font-size:13px; line-height:1.6;"></div>
+    </div>
+
+    <div style="margin-bottom:18px; background:rgba(15,23,42,0.75); border:1px solid var(--border); border-radius:14px; padding:16px;">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0 0 4px; color:#34d399; font-size:16px;">📱 سجل إشعارات الهاتف الحية (24/7)</h3>
+          <p style="margin:0; font-size:12.5px; color:var(--muted);">أي رسالة تحويل تصل موبايلك وتمر عبر ntfy.sh أو الـ Webhook تظهر هنا مع المبلغ المستخرج وحالتها.</p>
+        </div>
+        <button class="btn-muted" onclick="refreshPhoneFeedDirect()">🔄 تحديث من الهاتف</button>
+      </div>
+      <div id="phoneFeedBody" style="font-size:13px; color:var(--muted);">جاري فحص سجل الإشعارات...</div>
+    </div>
+
     <h3 style="margin:16px 0 8px; font-size:16px;">📋 سجل طلبات الشحن المعلقة:</h3>
     <div id="depBody">
       <div style="padding:24px; text-align:center; color:var(--muted); background:rgba(10,16,36,0.65); border-radius:12px; border:1px dashed var(--border);">
@@ -610,6 +648,210 @@ function renderDeposits() {
       ${(!led.paid?.length && !led.unpaid?.length && !led.failed?.length) ? 'لا توجد حركات مسجلة بعد.' : ''}
     `;
   }
+  renderPhoneFeed();
+}
+
+function getNtfyTopic() {
+  const s = (STATE && STATE.settings) || {};
+  return s.ntfy_topic || 'ssbot_pay_1941469722_v9k4m2';
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderPhoneFeed(directNtfyEvents = null) {
+  const el = document.getElementById('phoneFeedBody');
+  if (!el) return;
+  const serverFeed = Array.isArray(STATE.phone_notifications) ? STATE.phone_notifications : [];
+  const unclaimed = Array.isArray(STATE.unclaimed_payments) ? STATE.unclaimed_payments : [];
+
+  let items = serverFeed;
+  if (!items.length && unclaimed.length) {
+    items = unclaimed.map(u => ({
+      time_str: u.date || '',
+      source: u.source || 'Phone',
+      amount: u.amount,
+      sender: u.phone || u.sender || '',
+      raw_text: u.text || '',
+      status: 'unclaimed',
+      verdict: `📥 استلام مؤكد ${u.amount} جنيه — بانتظار تأكيد العميل`
+    }));
+  }
+  if (!items.length && Array.isArray(directNtfyEvents) && directNtfyEvents.length) {
+    items = directNtfyEvents;
+  }
+
+  if (!items.length) {
+    el.innerHTML = `<div style="padding:14px; border-radius:10px; background:rgba(2,6,23,0.45); border:1px dashed var(--border);">لا توجد إشعارات واصلة من الهاتف حتى الآن على القناة <code>${escHtml(getNtfyTopic())}</code>. بمجرد ربط تطبيق الهاتف (MacroDroid / NotifyHook) ستظهر الرسائل هنا فوراً.</div>`;
+    return;
+  }
+
+  el.innerHTML = items.slice(0, 15).map(n => {
+    const ok = n.status === 'credited' || n.status === 'verified' || n.status === 'unclaimed' || (n.amount && n.amount > 0);
+    const bg = n.status === 'credited' ? 'rgba(16,185,129,0.12)' : (ok ? 'rgba(59,130,246,0.10)' : 'rgba(239,68,68,0.10)');
+    const amtBadge = n.amount ? `<span class="badge badge-success">${escHtml(n.amount)} EGP</span>` : `<span class="badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;">بدون مبلغ</span>`;
+    return `
+      <div style="padding:10px 12px; background:${bg}; border:1px solid rgba(148,163,184,0.18); border-radius:10px; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+          <span>${amtBadge} <b>${escHtml(n.verdict || '')}</b></span>
+          <span style="color:var(--muted); font-size:12px;">${escHtml(n.source || '')} | ${escHtml(n.sender || '—')} | ${escHtml(n.time_str || '')}</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; word-break:break-word;">${escHtml(n.raw_text || '')}</div>
+      </div>`;
+  }).join('');
+}
+
+function localAnalyzeSmsPreview(rawText, expAmtRaw, expSenderRaw) {
+  const txt = String(rawText || '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).trim();
+  const low = txt.toLowerCase();
+  const inHints = ['تم استلام', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إلى محفظتك', 'لحسابك', 'وصل لك', 'received', 'credited', 'deposit'];
+  const outHints = ['تم تحويل مبلغ', 'تم خصم', 'تم دفع', 'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة'];
+  if (outHints.some(h => low.includes(h)) && !inHints.some(h => low.includes(h))) {
+    return { confirmed: false, amount: null, verdict_ar: '❌ مرفوض: هذه رسالة خصم/تحويل صادر وليست استلام مبلغ.' };
+  }
+  let amt = null;
+  const m1 = txt.match(/(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|تم\s*[إا]يداع\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|received\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)/i);
+  if (m1) amt = parseFloat(m1[1].replace(/,/g, ''));
+  if (!amt) {
+    const re2 = /([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE)/gi;
+    let m;
+    while ((m = re2.exec(txt)) !== null) {
+      const pre = txt.slice(Math.max(0, m.index - 20), m.index).toLowerCase();
+      if (pre.includes('مصاريف') || pre.includes('رسوم') || pre.includes('رصيد') || pre.includes('fee') || pre.includes('balance')) continue;
+      amt = parseFloat(m[1].replace(/,/g, ''));
+      if (amt > 0) break;
+    }
+  }
+  const phoneM = txt.match(/(?:(?:\+|00)?20|0)?(1[0125]\d{8})/);
+  const sender = phoneM && ('0' + phoneM[1]) !== '01028835231' ? ('0' + phoneM[1]) : '';
+  if (!amt || amt <= 0) {
+    return { confirmed: false, amount: null, verdict_ar: '❌ لم يتم العثور على مبلغ استلام واضح في نص الرسالة.' };
+  }
+  const expAmt = expAmtRaw ? parseFloat(expAmtRaw) : null;
+  if (expAmt && Math.abs(amt - expAmt) >= 0.5) {
+    return { confirmed: false, amount: amt, sender, verdict_ar: `⚠️ المبلغ غير مطابق: الرسالة فيها ${amt} جنيه والمطلوب ${expAmt} جنيه!` };
+  }
+  if (expSenderRaw && sender && !sender.includes(expSenderRaw.trim()) && !txt.includes(expSenderRaw.trim())) {
+    return { confirmed: false, amount: amt, sender, verdict_ar: `⚠️ المبلغ ${amt} جنيه مطابق لكن المرسل (${sender}) مختلف عن (${expSenderRaw}).` };
+  }
+  return { confirmed: true, amount: amt, sender, verdict_ar: `✅ مؤكد: الرسالة تثبت استلام ${amt} جنيه فعلياً${sender ? ' من ' + sender : ''}${expAmt ? ' (مطابق للمطلوب ' + expAmt + ' جنيه)' : ''}.` };
+}
+
+function showVerifyBox(res) {
+  const box = document.getElementById('smsVerifyResult');
+  if (!box) return;
+  box.style.display = 'block';
+  if (res.confirmed) {
+    box.style.background = 'rgba(16,185,129,0.16)';
+    box.style.border = '1px solid rgba(52,211,153,0.45)';
+    box.style.color = '#a7f3d0';
+  } else if (res.status === 'amount_mismatch' || res.status === 'sender_mismatch') {
+    box.style.background = 'rgba(245,158,11,0.16)';
+    box.style.border = '1px solid rgba(251,191,36,0.45)';
+    box.style.color = '#fde68a';
+  } else {
+    box.style.background = 'rgba(239,68,68,0.16)';
+    box.style.border = '1px solid rgba(248,113,113,0.45)';
+    box.style.color = '#fecaca';
+  }
+  const extra = [
+    res.amount ? `💰 المبلغ المستخرج: <b>${escHtml(res.amount)} EGP</b>` : '',
+    res.sender ? `📱 المرسل: <b>${escHtml(res.sender)}</b>` : '',
+    res.ref ? `🧾 المرجع: <code>${escHtml(res.ref)}</code>` : '',
+    res.date ? `🕒 الوقت: ${escHtml(res.date)}` : ''
+  ].filter(Boolean).join(' &nbsp;|&nbsp; ');
+  box.innerHTML = `<div style="font-weight:700; font-size:14px; margin-bottom:4px;">${escHtml(res.verdict_ar || res.message || '')}</div>${extra ? `<div style="font-size:12px; opacity:0.9;">${extra}</div>` : ''}`;
+}
+
+function fillSampleSms() {
+  document.getElementById('smsExpectedAmt').value = '10';
+  document.getElementById('smsExpectedSender').value = '01012345678';
+  document.getElementById('smsTestInput').value = 'تم استلام مبلغ 10.00 جنيه من رقم 01012345678 على محفظتك 01028835231. مصاريف الخدمة 0 جنيه. رصيدك الحالي 250.00 جنيه. رقم العملية 8845123';
+}
+
+async function verifySmsWithBot() {
+  const text = (document.getElementById('smsTestInput').value || '').trim();
+  const expected_amount = document.getElementById('smsExpectedAmt').value.trim();
+  const expected_sender = document.getElementById('smsExpectedSender').value.trim();
+  if (!text) return toast('اكتب أو الصق نص الرسالة أولاً', true);
+  if (API_BASE) {
+    try {
+      const res = await api('/admin/api/verify-sms', { text, expected_amount, expected_sender });
+      showVerifyBox(res);
+      return;
+    } catch (e) {}
+  }
+  const localRes = localAnalyzeSmsPreview(text, expected_amount, expected_sender);
+  localRes.verdict_ar += ' (تحليل محلي بدون اتصال سيرفر البوت)';
+  showVerifyBox(localRes);
+}
+
+async function checkLivePhoneNotifications() {
+  const expected_amount = document.getElementById('smsExpectedAmt').value.trim();
+  const expected_sender = document.getElementById('smsExpectedSender').value.trim();
+  if (API_BASE) {
+    try {
+      const res = await api('/admin/api/verify-sms', { search_live: true, expected_amount, expected_sender });
+      showVerifyBox(res);
+      return;
+    } catch (e) {}
+  }
+  await refreshPhoneFeedDirect(expected_amount, true);
+}
+
+async function refreshPhoneFeedDirect(expectedAmt = null, showResultBox = false) {
+  if (API_BASE) {
+    try {
+      await loadState();
+      if (!showResultBox) toast('🔄 تم تحديث سجل إشعارات الهاتف من البوت');
+      if (showResultBox) {
+        const exp = expectedAmt ? parseFloat(expectedAmt) : null;
+        const hit = (STATE.phone_notifications || []).find(n => n.is_incoming && n.amount && (!exp || Math.abs(n.amount - exp) < 0.5));
+        showVerifyBox(hit
+          ? { confirmed: true, amount: hit.amount, sender: hit.sender, date: hit.time_str, verdict_ar: `✅ نعم، وصل إشعار حقيقي من الهاتف بمبلغ ${hit.amount} جنيه (${hit.time_str}).` }
+          : { confirmed: false, verdict_ar: `⏳ لم يصل إشعار من الهاتف بمبلغ ${expectedAmt || 'مطلوب'} حتى الآن.` }
+        );
+      }
+      return;
+    } catch (e) {}
+  }
+  try {
+    const topic = getNtfyTopic();
+    const r = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=24h`, { cache: 'no-store' });
+    const raw = await r.text();
+    const parsed = [];
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const ev = JSON.parse(line);
+        if (ev.event !== 'message' || !ev.message) continue;
+        const a = localAnalyzeSmsPreview(ev.message, null, '');
+        parsed.unshift({
+          time_str: ev.time ? new Date(ev.time * 1000).toLocaleString('en-GB') : '',
+          source: 'ntfy.sh Live',
+          amount: a.amount,
+          sender: a.sender,
+          raw_text: ev.message.slice(0, 200),
+          status: a.confirmed ? 'verified' : 'ignored_outgoing',
+          verdict: a.verdict_ar
+        });
+      } catch (e2) {}
+    }
+    renderPhoneFeed(parsed);
+    if (showResultBox) {
+      const exp = expectedAmt ? parseFloat(expectedAmt) : null;
+      const hit = parsed.find(n => n.amount && (!exp || Math.abs(n.amount - exp) < 0.5));
+      showVerifyBox(hit
+        ? { confirmed: true, amount: hit.amount, sender: hit.sender, date: hit.time_str, verdict_ar: `✅ نعم، وصل عبر ntfy.sh إشعار من الهاتف بمبلغ ${hit.amount} جنيه (${hit.time_str}).` }
+        : { confirmed: false, verdict_ar: `⏳ لا توجد رسائل من هاتفك على ntfy.sh بمبلغ ${expectedAmt || 'مطلوب'} خلال آخر 24 ساعة.` }
+      );
+    } else {
+      toast(`📡 تم فحص ntfy.sh مباشرة (${parsed.length} إشعار خلال 24 ساعة)`);
+    }
+  } catch (err) {
+    toast('تعذر الاتصال بقناة ntfy.sh حالياً', true);
+  }
 }
 
 function loadSettingsValues() {
@@ -892,11 +1134,23 @@ function exportPricesJson() {
 }
 
 async function testPaymentWebhook() {
-  const base = API_BASE || 'https://smartservicesbot.onrender.com';
+  if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+    try {
+      const discovered = await SmartSync.autoDiscoverApi();
+      if (discovered) API_BASE = discovered;
+    } catch (e) {}
+  }
+  const base = API_BASE;
+  const testSms = 'تم استلام مبلغ 10.00 جنيه من 01011112222 على محفظتك 01028835231. مصاريف الخدمة 0 جنيه. رصيدك الحالي هو 150.00 جنيه.';
+  if (!base) {
+    const localRes = localAnalyzeSmsPreview(testSms, 10, '01011112222');
+    showVerifyBox(localRes);
+    toast('ℹ️ السيرفر السحابي غير متصل حالياً — تم تشغيل الفحص المحلي، ويمكنك استخدام ntfy.sh 24/7');
+    return;
+  }
   const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026`;
   try {
     toast('⏳ جاري إرسال فحص تجريبي للـ Webhook...');
-    const testSms = 'تم استلام مبلغ 10.00 جنيه من 01011112222 على محفظتك 01028835231. مصاريف الخدمة 0 جنيه. رصيدك الحالي هو 150.00 جنيه.';
     const res = await fetch(hookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -909,7 +1163,7 @@ async function testPaymentWebhook() {
       toast(`⚠️ استجابة الخادم: ${data.message || res.statusText}`, true);
     }
   } catch(e) {
-    toast('⚠️ الخادم غير متاح للاتصال المباشر من المتصفح (CORS أو Offline)، لكن الـ Webhook يعمل تلقائياً من تطبيق الهاتف', true);
+    toast('⚠️ تعذر الاتصال المباشر بالـ Webhook، تأكد من رابط السيرفر أو استخدم قناة ntfy.sh', true);
   }
 }
 

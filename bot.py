@@ -16,7 +16,7 @@ import time
 from datetime import datetime
 import hmac
 import random
-from flask import Flask, render_template_string, request, jsonify
+from flask import Flask, render_template_string, request, jsonify, send_from_directory
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 
 # ==========================================
@@ -112,6 +112,7 @@ ACTIVATION_FILE = os.path.join(DATA_DIR, 'activation_tokens.json')
 PENDING_PAYMENTS_FILE = os.path.join(DATA_DIR, 'pending_payments.json')
 UNCLAIMED_PAYMENTS_FILE = os.path.join(DATA_DIR, 'unclaimed_payments.json')
 PROCESSED_TX_FILE = os.path.join(DATA_DIR, 'processed_tx.json')
+PHONE_NOTIFICATIONS_FILE = os.path.join(DATA_DIR, 'phone_notifications.json')
 ORDERS_FILE = os.path.join(DATA_DIR, 'user_orders.json')
 WEB_ORDERS_FILE = os.path.join(DATA_DIR, 'web_orders.json')
 WITHDRAWALS_FILE = os.path.join(DATA_DIR, 'user_withdrawals.json')
@@ -122,7 +123,7 @@ TRANSACTIONS_FILE = os.path.join(DATA_DIR, 'transactions.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -369,6 +370,7 @@ PHONE_MAP = load_json_file(PHONES_FILE, {})  # رقم الهاتف -> معرف �
 PENDING_PAYMENTS = load_json_file(PENDING_PAYMENTS_FILE, {})  # طلبات الشحن المعلقة
 UNCLAIMED_PAYMENTS = load_json_file(UNCLAIMED_PAYMENTS_FILE, {})  # تحويلات فودافون كاش وإنستاباي الواردة بانتظار ربط العميل
 PROCESSED_TX = load_json_file(PROCESSED_TX_FILE, {})  # المعاملات المكتملة لمنع التكرار
+PHONE_NOTIFICATIONS = load_json_file(PHONE_NOTIFICATIONS_FILE, [])  # سجل إشعارات الهاتف الواردة للتحقق والداشبورد
 USER_ORDERS = load_json_file(ORDERS_FILE, {})  # طلبات واشتراكات المستخدمين
 USER_WITHDRAWALS = load_json_file(WITHDRAWALS_FILE, {})  # طلبات السحب
 recent_user_purchases = {}
@@ -517,6 +519,12 @@ def serve_storefront():
         )
         return html
     return "Storefront not found", 404
+
+@app.route('/docs/<path:filename>')
+def serve_docs_asset(filename):
+    """تقديم ملفات الواجهة الساكنة عند فتح المتجر أو لوحة التحكم مباشرة من سيرفر البوت."""
+    docs_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs')
+    return send_from_directory(docs_dir, filename)
 
 @app.before_request
 def handle_preflight_cors():
@@ -1151,6 +1159,19 @@ loadState();
 def admin_web_dashboard():
     if not _is_admin_web_authorized():
         return "<h3>⚠️ غير مصرح لك بالوصول. افتح الرابط من لوحة تحكم الأدمن داخل البوت.</h3>", 403
+    docs_admin = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'admin.html')
+    if os.path.exists(docs_admin):
+        try:
+            with open(docs_admin, 'r', encoding='utf-8') as f:
+                html = f.read()
+            html = html.replace(
+                "let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\\/+$/, '');",
+                "let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || location.origin).replace(/\\/+$/, '');"
+            )
+            html = html.replace('./sync.js', '/docs/sync.js').replace('./products.json', '/api/public/store')
+            return html
+        except Exception:
+            pass
     return ADMIN_WEB_HTML
 
 @app.route('/admin/api/state', methods=['GET'])
@@ -1196,12 +1217,33 @@ def admin_api_state():
             {"id": k, "user_id": v.get("user_id"), "username": v.get("username"), "amount": v.get("amount"), "phone": v.get("phone")}
             for k, v in PENDING_PAYMENTS.items() if v.get("status") == "pending"
         ]
+        unclaimed_out = sorted(
+            [
+                {
+                    "tx_id": v.get("tx_id") or k,
+                    "amount": v.get("amount"),
+                    "phone": v.get("phone") or "",
+                    "sender": v.get("sender") or "",
+                    "ref": v.get("ref") or "",
+                    "date": v.get("date") or _format_egypt_time(v.get("time")),
+                    "source": v.get("source") or "Phone",
+                    "text": (v.get("text") or "")[:180],
+                    "time": float(v.get("time") or 0),
+                }
+                for k, v in UNCLAIMED_PAYMENTS.items()
+            ],
+            key=lambda x: x["time"],
+            reverse=True,
+        )[:25]
+        phone_feed = list(PHONE_NOTIFICATIONS[:40]) if isinstance(PHONE_NOTIFICATIONS, list) else []
         orders_cnt = sum(len(v) for v in USER_ORDERS.values())
     ledger = _get_payments_ledger_summary()
     return jsonify({
         "services": srv_out,
         "users": users_out,
         "pending_deposits": pending_deps,
+        "unclaimed_payments": unclaimed_out,
+        "phone_notifications": phone_feed,
         "payments_ledger": ledger,
         "settings": {
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
@@ -1215,6 +1257,7 @@ def admin_api_state():
             "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
             "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET or "smart_services_secret_2026",
+            "ntfy_topic": NTFY_TOPIC,
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
         },
         "stats": {
@@ -1223,6 +1266,8 @@ def admin_api_state():
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
             "orders_count": orders_cnt,
             "pending_deposits": len(pending_deps),
+            "unclaimed_count": len(unclaimed_out),
+            "phone_notifications_count": len(phone_feed),
             "paid_count": ledger.get("paid_count", 0),
             "unpaid_count": ledger.get("unpaid_count", 0),
             "usd_egp": get_usd_egp_rate()
@@ -1234,6 +1279,64 @@ def admin_api_payments_ledger():
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     return jsonify(_get_payments_ledger_summary())
+
+@app.route('/admin/api/verify-sms', methods=['POST'])
+def admin_api_verify_sms():
+    """تحليل نص إشعار/رسالة تحويل والتحقق مما إذا كان المبلغ المطلوب (مثل 10 جنيه) قد وصل فعلاً."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    raw_text = str(data.get('text') or data.get('sms') or '').strip()
+    expected_amount = parse_amount(data.get('expected_amount')) if data.get('expected_amount') not in (None, '', False) else None
+    expected_sender = str(data.get('expected_sender') or '').strip()
+    search_live = bool(data.get('search_live'))
+
+    if raw_text and not search_live:
+        return jsonify(analyze_sms_verification(raw_text, expected_amount=expected_amount, expected_sender=expected_sender))
+
+    # البحث داخل إشعارات الهاتف الفعلية الواصلة للبوت (PHONE_NOTIFICATIONS / UNCLAIMED_PAYMENTS)
+    norm_exp_sender = normalize_phone(expected_sender) or normalize_arabic_name(expected_sender)
+    matches = []
+    with DB_LOCK:
+        pool = list(PHONE_NOTIFICATIONS) if isinstance(PHONE_NOTIFICATIONS, list) else []
+        for item in pool:
+            if not item.get('is_incoming'):
+                continue
+            amt = item.get('amount')
+            if expected_amount is not None and (amt is None or abs(float(amt) - float(expected_amount)) >= 0.5):
+                continue
+            if norm_exp_sender:
+                item_sender = normalize_phone(item.get('sender') or '') or normalize_arabic_name(item.get('sender') or '')
+                item_raw = normalize_arabic_name(item.get('raw_text') or '')
+                if norm_exp_sender not in item_sender and norm_exp_sender not in item_raw:
+                    continue
+            matches.append(item)
+
+    if matches:
+        top = matches[0]
+        amt_txt = top.get('amount')
+        return jsonify({
+            "confirmed": True,
+            "status": "found_live",
+            "amount": amt_txt,
+            "currency": top.get('currency') or "EGP",
+            "sender": top.get('sender') or "",
+            "ref": top.get('ref') or "",
+            "date": top.get('time_str') or "",
+            "matches_count": len(matches),
+            "matches": matches[:10],
+            "verdict_ar": f"✅ نعم، وصل إشعار حقيقي من الهاتف بمبلغ {amt_txt} جنيه ({top.get('time_str') or 'الآن'})."
+        })
+
+    exp_lbl = f"{expected_amount} جنيه" if expected_amount is not None else "هذا المبلغ"
+    return jsonify({
+        "confirmed": False,
+        "status": "not_found_live",
+        "amount": None,
+        "matches_count": 0,
+        "matches": [],
+        "verdict_ar": f"⏳ لم يصل أي إشعار فعلي من الهاتف بمبلغ {exp_lbl} حتى الآن."
+    })
 
 @app.route('/admin/api/settings', methods=['POST'])
 def admin_api_settings():
@@ -1430,7 +1533,11 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
     low = cleaned.lower()
 
     # استبعاد التحويلات الصادرة فقط (إذا لم يكن النص يحتوي على استلام)
-    incoming_hints = ['تم استلام', 'استلمت', 'اضافة', 'إضافة', 'received', 'credited', 'deposit', 'got money', 'sent you', 'transferred to you']
+    incoming_hints = [
+        'تم استلام', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ',
+        'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'تحويل وارد',
+        'received', 'credited', 'deposit', 'got money', 'sent you', 'transferred to you', 'transferred to your'
+    ]
     outgoing_hints = ['تم تحويل مبلغ', 'تم خصم', 'تم دفع', 'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة']
     if any(oh in low for oh in outgoing_hints) and not any(ih in low for ih in incoming_hints):
         return {"is_incoming": False}
@@ -1442,7 +1549,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
     amt = None
     # نمط فودافون كاش وإنستاباي والبنوك وبايننس وبايبال
     amt_match = re.search(
-        r'(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|تحويل\s*ب?مبلغ|received\s*(?:egp|usd|usdt|\$)?|credited\s*(?:with)?\s*(?:egp|usd|\$)?|sent\s*you\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)',
+        r'(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|تم\s*[إا]يداع\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|تحويل\s*ب?مبلغ|received\s*(?:egp|usd|usdt|\$)?|credited\s*(?:with)?\s*(?:egp|usd|\$)?|sent\s*you\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)',
         cleaned, re.IGNORECASE
     )
     if amt_match:
@@ -1566,6 +1673,114 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
 
     return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val or reception_time_str}
 
+def record_phone_notification(raw_text, source='Notification', is_incoming=True, status='unclaimed', verdict='', amount=None, currency='EGP', sender='', ref='', time_str='', matched_uid='', tx_id=''):
+    """حفظ سجل إشعارات الهاتف المستلمة في ملف دائم لعرضها في الداشبورد."""
+    global PHONE_NOTIFICATIONS
+    now_t = time.time()
+    entry = {
+        "id": tx_id or hashlib.sha256(f"{now_t}|{raw_text[:80]}".encode('utf-8')).hexdigest()[:12],
+        "time": now_t,
+        "time_str": time_str or _format_egypt_time(now_t),
+        "source": str(source or 'Phone'),
+        "raw_text": str(raw_text or '')[:220],
+        "is_incoming": bool(is_incoming),
+        "amount": amount,
+        "currency": str(currency or 'EGP'),
+        "sender": str(sender or ''),
+        "ref": str(ref or ''),
+        "status": str(status),
+        "matched_uid": str(matched_uid or ''),
+        "verdict": str(verdict or '')
+    }
+    with DB_LOCK:
+        if not isinstance(PHONE_NOTIFICATIONS, list):
+            PHONE_NOTIFICATIONS = []
+        PHONE_NOTIFICATIONS.insert(0, entry)
+        if len(PHONE_NOTIFICATIONS) > 100:
+            PHONE_NOTIFICATIONS = PHONE_NOTIFICATIONS[:100]
+        save_json_file(PHONE_NOTIFICATIONS_FILE, PHONE_NOTIFICATIONS)
+
+def analyze_sms_verification(raw_text, expected_amount=None, expected_sender="", reception_time_str=""):
+    """تحليل نص إشعار/رسالة هاتف والرد بوضوح: هل فعلاً تم تحويل المبلغ المطلوب (مثل 10 جنيه) أم لا."""
+    ai_res = ai_extract_payment_from_text(raw_text, reception_time_str=reception_time_str)
+    if not ai_res or ai_res.get("is_incoming") is False:
+        return {
+            "confirmed": False,
+            "is_incoming": False,
+            "status": "rejected",
+            "amount": None,
+            "currency": "EGP",
+            "sender": "",
+            "ref": "",
+            "date": reception_time_str or _format_egypt_time(),
+            "verdict_ar": "❌ مرفوض: هذه الرسالة لا تدل على استلام تحويل فعلي (رسالة صادرة أو استعلام رصيد أو إشعار غير مالي)."
+        }
+
+    amt = ai_res.get("amount")
+    curr = str(ai_res.get("currency") or "EGP").upper()
+    amt_egp = round(float(amt) * get_usd_egp_rate(), 2) if (amt and curr == "USD") else (float(amt) if amt is not None else None)
+    sender = str(ai_res.get("sender") or "").strip()
+    ref = str(ai_res.get("ref") or "").strip()
+    tx_date = str(ai_res.get("date") or reception_time_str or _format_egypt_time()).strip()
+
+    if amt_egp is None or amt_egp <= 0:
+        return {
+            "confirmed": False,
+            "is_incoming": True,
+            "status": "rejected",
+            "amount": None,
+            "currency": curr,
+            "sender": sender,
+            "ref": ref,
+            "date": tx_date,
+            "verdict_ar": "❌ لم يتم العثور على مبلغ استلام صحيح داخل نص الرسالة."
+        }
+
+    exp_amt = float(expected_amount) if expected_amount not in (None, "", False) else None
+    if exp_amt is not None and abs(amt_egp - exp_amt) >= 0.5:
+        return {
+            "confirmed": False,
+            "is_incoming": True,
+            "status": "amount_mismatch",
+            "amount": amt_egp,
+            "currency": "EGP",
+            "sender": sender,
+            "ref": ref,
+            "date": tx_date,
+            "verdict_ar": f"⚠️ المبلغ غير مطابق: الرسالة تثبت استلام {amt_egp} جنيه فقط وليس {exp_amt} جنيه!"
+        }
+
+    norm_exp_sender = normalize_phone(expected_sender) or normalize_arabic_name(expected_sender)
+    if norm_exp_sender:
+        norm_got = normalize_phone(sender) or normalize_arabic_name(sender)
+        norm_raw = normalize_arabic_name(raw_text)
+        if norm_exp_sender not in norm_got and norm_exp_sender not in norm_raw:
+            return {
+                "confirmed": False,
+                "is_incoming": True,
+                "status": "sender_mismatch",
+                "amount": amt_egp,
+                "currency": "EGP",
+                "sender": sender,
+                "ref": ref,
+                "date": tx_date,
+                "verdict_ar": f"⚠️ المبلغ صحيح ({amt_egp} جنيه) لكن رقم/اسم المرسل ({sender or 'غير مذكور'}) لا يطابق ({expected_sender})."
+            }
+
+    exp_note = f" (يطابق المطلوب {exp_amt} جنيه)" if exp_amt is not None else ""
+    sender_note = f" من ({sender})" if sender else ""
+    return {
+        "confirmed": True,
+        "is_incoming": True,
+        "status": "verified",
+        "amount": amt_egp,
+        "currency": "EGP",
+        "sender": sender,
+        "ref": ref,
+        "date": tx_date,
+        "verdict_ar": f"✅ مؤكد: الشخص فعلاً حوّل {amt_egp} جنيه{sender_note}{exp_note}."
+    }
+
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
     """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص تاريخ الاستلام من البرنامج وشحن الرصيد فوراً."""
     extra_data = extra_data or {}
@@ -1580,9 +1795,16 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         except Exception:
             received_ts = None
 
+    is_dry_test = (app_name == 'AdminTest' or bool(extra_data.get('dry_run')))
     app_date_str = str(extra_data.get("date") or (_format_egypt_time(received_ts) if received_ts else "")).strip()
     ai_res = ai_extract_payment_from_text(raw_text, reception_time_str=app_date_str)
     if ai_res and ai_res.get("is_incoming") is False:
+        if not is_dry_test:
+            record_phone_notification(
+                raw_text, source=app_name, is_incoming=False,
+                status="ignored_outgoing", time_str=app_date_str,
+                verdict="❌ رسالة صادرة أو إعلان (ليست استلام تحويل)"
+            )
         return {"status": "ignored", "reason": "outgoing_or_non_deposit"}
 
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
@@ -1596,10 +1818,16 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         amount = round(amount * get_usd_egp_rate(), 2)
 
     if not amount or amount <= 0 or amount > 1_000_000:
+        if not is_dry_test and raw_text:
+            record_phone_notification(
+                raw_text, source=app_name, is_incoming=True,
+                status="ignored_invalid", sender=sender, ref=ref, time_str=tx_date,
+                verdict="⚠️ إشعار بدون مبلغ استلام واضح"
+            )
         return {"status": "ignored", "reason": "invalid_amount", "amount": amount}
 
     # تجاهل رسائل الاختبار من أن تدخل قاعدة التحويلات الحقيقية أو تُصرف لأي مستخدم
-    if app_name == 'AdminTest' or extra_data.get('dry_run'):
+    if is_dry_test:
         return {"status": "test_ok", "amount": amount, "sender": sender, "date": tx_date}
 
     norm_phone = normalize_phone(sender) if sender else ''
@@ -1714,6 +1942,12 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 )
             except Exception: pass
 
+        record_phone_notification(
+            raw_text, source=app_name, is_incoming=True, status="credited",
+            amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date,
+            matched_uid=str(target_uid), tx_id=tx_id,
+            verdict=f"✅ استلام مؤكد {amount} جنيه — تم شحنه تلقائياً للمستخدم {target_uid}"
+        )
         threading.Thread(target=_notify_success, daemon=True).start()
         return {"status": "success", "credited_to": target_uid, "amount": amount, "tx_id": tx_id}
 
@@ -1734,6 +1968,11 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             }
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
 
+        record_phone_notification(
+            raw_text, source=app_name, is_incoming=True, status="unclaimed",
+            amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date, tx_id=tx_id,
+            verdict=f"📥 استلام مؤكد {amount} جنيه — بانتظار تأكيد العميل في البوت"
+        )
         def _notify_unmatched():
             candidate_mk = None
             with DB_LOCK:
