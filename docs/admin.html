@@ -84,6 +84,8 @@
       </div>
     </div>
     <div class="row">
+      <button id="masterAdminBtn" onclick="openMasterAdminTab()" style="background:linear-gradient(135deg,#f59e0b,#ef4444); box-shadow:0 4px 16px rgba(245,158,11,0.35);">👑 زر الأدمن (تحكم شامل في كل شيء)</button>
+      <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:11px; font-size:13.5px; font-weight:700;" href="https://t.me/TheSmartServices_bot?start=admin" target="_blank">🤖 لوحة البوت</a>
       <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:11px; font-size:13.5px; font-weight:700;" href="./index.html">🛍️ فتح المتجر</a>
       <button class="btn-ok" onclick="exportPricesJson()">📥 تصدير الأسعار (JSON)</button>
       <button onclick="loadState(true)">🔄 تحديث القائمة</button>
@@ -109,15 +111,73 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
 
   <!-- Tabs Navigation -->
   <div class="tabs">
-    <button class="tab active" onclick="showTab('prices', this)">💰 أسعار الخدمات الحية</button>
-    <button class="tab" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
-    <button class="tab" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
-    <button class="tab" onclick="showTab('settings', this)">⚙️ طرق الدفع والقناة</button>
-    <button class="tab" onclick="showTab('broadcast', this)">📢 إرسال إشعار جماعي</button>
+    <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 زر الأدمن (تحكم في كل شيء)</button>
+    <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 أسعار الخدمات الحية</button>
+    <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
+    <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
+    <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ طرق الدفع والقناة</button>
+    <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إرسال إشعار جماعي</button>
+  </div>
+
+  <!-- Tab 0: Master Admin All-In-One Control Hub -->
+  <div id="tab-master" class="section active card">
+    <div class="row" style="justify-content:space-between; margin-bottom:16px;">
+      <div>
+        <h2 style="margin:0; color:#fbbf24;">👑 مركز تحكم الأدمن الشامل (إدارة كل شيء من مكان واحد)</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم فوري بالبوت، المتجر، أسعار الصرف، الأرصدة، الصيانة، الذكاء الاصطناعي، وبوابات الدفع بنقرة واحدة.</p>
+      </div>
+      <div class="row">
+        <a class="btn-ok" style="text-decoration:none; padding:10px 16px; border-radius:11px; font-weight:800;" href="https://t.me/TheSmartServices_bot?start=admin" target="_blank">🤖 فتح /admin بالبوت</a>
+        <button id="quickMaintBtn" class="btn-muted" onclick="toggleMaintenanceQuick()">🟢 البوت يعمل (اضغط لتفعيل الصيانة)</button>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-bottom:18px;">
+      <div class="card" style="background:rgba(10,16,36,0.75);">
+        <h3 style="font-size:15px; color:#38bdf8;">💸 شحن أو خصم رصيد لأي عميل بالآيدي</h3>
+        <div class="row" style="gap:8px; margin-top:8px;">
+          <input id="masterTargetUid" type="text" placeholder="Telegram ID (مثال: 1941469722)" style="flex:1; min-width:160px;">
+          <input id="masterTargetAmt" type="number" step="1" placeholder="المبلغ EGP" style="width:110px;">
+        </div>
+        <div class="row" style="gap:8px; margin-top:10px;">
+          <button class="btn-ok" style="flex:1;" onclick="adjManualUserBal(1)">➕ إضافة رصيد</button>
+          <button class="btn-danger" style="flex:1;" onclick="adjManualUserBal(-1)">➖ خصم رصيد</button>
+        </div>
+      </div>
+
+      <div class="card" style="background:rgba(10,16,36,0.75);">
+        <h3 style="font-size:15px; color:#a78bfa;">📈 التسعير السريع ومكافأة الدعوات</h3>
+        <div class="row" style="gap:8px; margin-top:8px;">
+          <div style="flex:1;"><label>نسبة الربح %</label><input id="masterProfitPct" type="number" step="0.5" value="20" style="width:100%;"></div>
+          <div style="flex:1;"><label>هدية الدعوة EGP</label><input id="masterRefBonus" type="number" step="0.5" value="5" style="width:100%;"></div>
+        </div>
+        <button style="width:100%; margin-top:10px;" onclick="quickApplyMasterSettings()">💾 حفظ وتطبيق الربح والدعوات فوراً</button>
+      </div>
+
+      <div class="card" style="background:rgba(10,16,36,0.75);">
+        <h3 style="font-size:15px; color:#34d399;">⚡ اختصارات السيطرة الكاملة</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+          <button class="btn-muted" onclick="showTabById('prices')">💰 كل الأسعار</button>
+          <button class="btn-muted" onclick="showTabById('users')">👥 كل الأرصدة</button>
+          <button class="btn-muted" onclick="showTabById('deposits')">📥 الشحن والـ AI</button>
+          <button class="btn-muted" onclick="showTabById('settings')">⚙️ الدفع والقناة</button>
+          <button class="btn-muted" onclick="showTabById('broadcast')">📢 إشعار جماعي</button>
+          <button class="btn-ok" onclick="testPaymentWebhook()">🔔 فحص الإشعارات</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="background:rgba(10,16,36,0.75);">
+      <h3 style="font-size:15px; color:#fbbf24;">📢 إرسال إشعار عاجل لجميع مستخدمي البوت</h3>
+      <div class="row" style="gap:8px; margin-top:8px;">
+        <input id="masterQuickBroadcast" type="text" placeholder="اكتب عرض أو تنبيه سريع لإرساله عبر البوت..." style="flex:1; min-width:220px;">
+        <button onclick="sendMasterBroadcast()">🚀 إرسال الآن</button>
+      </div>
+    </div>
   </div>
 
   <!-- Tab 1: Prices & Services Management -->
-  <div id="tab-prices" class="section active card">
+  <div id="tab-prices" class="section card">
     <div class="row" style="justify-content:space-between; margin-bottom:12px;">
       <div>
         <h2 style="margin:0;">🛒 إدارة أسعار المتجر والبوت</h2>
@@ -309,8 +369,20 @@ function toast(msg, err=false) {
 function showTab(name, btn) {
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + name).classList.add('active');
-  btn.classList.add('active');
+  const sec = document.getElementById('tab-' + name);
+  if (sec) sec.classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+function showTabById(name) {
+  const btn = document.getElementById('tabBtn-' + name);
+  showTab(name, btn);
+}
+
+function openMasterAdminTab() {
+  showTabById('master');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast('👑 تم فتح مركز التحكم الشامل للأدمن');
 }
 
 function openServerConfig() {
@@ -371,8 +443,10 @@ async function loadState(refresh=false) {
   if (!serverLoaded || !STATE.services || !STATE.services.length) {
     try {
       const fallbackRes = await fetch('./products.json?v=' + Date.now(), { cache: 'no-cache' });
-      const fallbackProds = await fallbackRes.json();
+      const fallbackRaw = await fallbackRes.json();
+      const fallbackProds = Array.isArray(fallbackRaw) ? fallbackRaw : (fallbackRaw.services || []);
       const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
+      const localOffers = JSON.parse(localStorage.getItem('ss_offers') || '{}');
       
       STATE.services = fallbackProds.map(p => {
         const customP = localPrices[p.id] ? parseFloat(localPrices[p.id]) : (p.custom_price || null);
@@ -381,18 +455,24 @@ async function loadState(refresh=false) {
           name: p.name,
           category: p.cat_label || p.category || 'عام',
           stock: p.stock ?? 25,
-          cost: p.cost_egp || Math.round(p.price_egp * 0.8),
+          cost: p.cost_egp || Math.round((p.price_egp || 0) * 0.8),
           selling_price: customP !== null ? customP : p.price_egp,
           custom_price: customP,
-          is_offer: !!p.is_offer
+          is_offer: localOffers[p.id] !== undefined ? !!localOffers[p.id] : !!p.is_offer
         };
       });
+      if (!Array.isArray(fallbackRaw) && fallbackRaw.usd_egp) {
+        const fxEl = document.getElementById('stUsdEgp');
+        if (fxEl) fxEl.textContent = Number(fallbackRaw.usd_egp).toFixed(2) + ' EGP';
+      }
       document.getElementById('stServicesCount').textContent = STATE.services.length;
       document.getElementById('serverPingBadge').textContent = '🟢 متصل بـ GitHub Pages (وضع الإدارة المباشر المستقل)';
       document.getElementById('serverPingBadge').style.color = '#059669';
     } catch(err) {
       console.error('Failed to load fallback catalog', err);
     }
+  } else {
+    document.getElementById('stServicesCount').textContent = (STATE.services || []).length;
   }
 
   // 3. Render all UI sections
@@ -400,6 +480,7 @@ async function loadState(refresh=false) {
   renderUsers();
   renderDeposits();
   loadSettingsValues();
+  syncMasterControlUI();
 }
 
 function renderServices() {
@@ -572,7 +653,7 @@ async function resetPrice(id) {
   renderServices();
 }
 
-function toggleOffer(id) {
+async function toggleOffer(id) {
   const item = (STATE.services || []).find(s => String(s.id) === String(id));
   if (item) {
     item.is_offer = !item.is_offer;
@@ -582,12 +663,123 @@ function toggleOffer(id) {
     if (window.SmartSync) {
       SmartSync.broadcast('OFFER_TOGGLED', { id, is_offer: item.is_offer });
     }
+    if (API_BASE) {
+      try { await api('/admin/api/offer', { service_id: id }); } catch(e) {}
+    }
     toast(item.is_offer ? '🔥 تم تفعيل العرض الخاص' : 'تم إلغاء العرض الخاص');
     renderServices();
   }
 }
 
-function saveSettings() {
+function syncMasterControlUI() {
+  const s = (STATE && STATE.settings) || JSON.parse(localStorage.getItem('ss_settings') || '{}');
+  const isMaint = !!s.maintenance;
+  const chk = document.getElementById('maintMode');
+  if (chk) chk.checked = isMaint;
+  const btn = document.getElementById('quickMaintBtn');
+  if (btn) {
+    btn.className = isMaint ? 'btn-danger' : 'btn-ok';
+    btn.textContent = isMaint ? '🔴 وضع الصيانة مفعل (اضغط للتشغيل)' : '🟢 البوت يعمل (اضغط لتفعيل الصيانة)';
+  }
+  const mp = document.getElementById('masterProfitPct');
+  const mr = document.getElementById('masterRefBonus');
+  const sp = document.getElementById('profitPct');
+  const sr = document.getElementById('refBonus');
+  if (s.profit_percent !== undefined) {
+    if (mp) mp.value = s.profit_percent;
+    if (sp) sp.value = s.profit_percent;
+  }
+  if (s.referral_bonus !== undefined) {
+    if (mr) mr.value = s.referral_bonus;
+    if (sr) sr.value = s.referral_bonus;
+  }
+}
+
+async function adjBal(uid, sign) {
+  const inp = document.getElementById('ub_' + uid);
+  const val = parseFloat(inp ? inp.value : 0);
+  if (!val || isNaN(val) || val <= 0) return toast('أدخل مبلغاً صحيحاً أولاً', true);
+  if (!API_BASE) {
+    window.open('https://t.me/TheSmartServices_bot?start=admin', '_blank');
+    return toast('🤖 افتح البوت (/admin) لتعديل أرصدة العملاء مباشرة', true);
+  }
+  try {
+    const r = await api('/admin/api/user-balance', { user_id: uid, delta: val * sign });
+    toast(`✅ تم تحديث الرصيد بنجاح: ${r.new_balance ?? ''} EGP`);
+    loadState();
+  } catch(e) {
+    toast('❌ تعذر تعديل الرصيد عبر السيرفر: ' + e.message, true);
+  }
+}
+
+async function adjManualUserBal(sign) {
+  const uid = (document.getElementById('masterTargetUid')?.value || '').trim();
+  const amt = parseFloat(document.getElementById('masterTargetAmt')?.value || 0);
+  if (!uid || !amt || isNaN(amt) || amt <= 0) {
+    return toast('⚠️ أدخل Telegram ID والمبلغ بشكل صحيح', true);
+  }
+  if (!API_BASE) {
+    window.open('https://t.me/TheSmartServices_bot?start=admin', '_blank');
+    return toast('🤖 السيرفر المحلي غير مربوط بالمتصفح — تم فتح لوحة الأدمن داخل البوت لإتمام التعديل');
+  }
+  try {
+    const r = await api('/admin/api/user-balance', { user_id: uid, delta: amt * sign });
+    toast(`✅ تم تعديل رصيد ${uid} بنجاح (${r.new_balance ?? ''} EGP)`);
+    loadState();
+  } catch(e) {
+    toast('❌ فشل التعديل: ' + e.message, true);
+  }
+}
+
+async function setResellerDisc(uid) {
+  const val = parseFloat(document.getElementById('rd_' + uid)?.value || 0);
+  if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر الـ API أو التعديل من البوت', true);
+  try {
+    await api('/admin/api/reseller-discount', { user_id: uid, discount_percent: val });
+    toast('✅ تم حفظ خصم الموزع بنجاح');
+    loadState();
+  } catch(e) {
+    toast('❌ تعذر الحفظ: ' + e.message, true);
+  }
+}
+
+async function handleDep(id, action) {
+  if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت أو الاعتماد من تيليجرام', true);
+  try {
+    await api('/admin/api/deposit', { req_id: id, action });
+    toast(action === 'approve' ? '✅ تم تأكيد الشحن وإضافة الرصيد' : '❌ تم رفض الطلب');
+    loadState();
+  } catch(e) {
+    toast('❌ تعذر تنفيذ العملية: ' + e.message, true);
+  }
+}
+
+async function toggleMaintenanceQuick() {
+  const chk = document.getElementById('maintMode');
+  if (chk) chk.checked = !chk.checked;
+  await saveSettings();
+  if (!STATE.settings) STATE.settings = {};
+  STATE.settings.maintenance = chk ? chk.checked : false;
+  syncMasterControlUI();
+}
+
+async function quickApplyMasterSettings() {
+  const mp = document.getElementById('masterProfitPct')?.value;
+  const mr = document.getElementById('masterRefBonus')?.value;
+  if (mp !== undefined && document.getElementById('profitPct')) document.getElementById('profitPct').value = mp;
+  if (mr !== undefined && document.getElementById('refBonus')) document.getElementById('refBonus').value = mr;
+  await saveSettings();
+  syncMasterControlUI();
+}
+
+function sendMasterBroadcast() {
+  const txt = (document.getElementById('masterQuickBroadcast')?.value || '').trim();
+  if (!txt) return toast('اكتب نص الإشعار أولاً', true);
+  document.getElementById('bcText').value = txt;
+  sendBroadcast();
+}
+
+async function saveSettings() {
   const settings = {
     profit_percent: parseFloat(document.getElementById('profitPct').value || 20),
     fixed_markup: parseFloat(document.getElementById('fixedMarkup').value || 0),
@@ -602,16 +794,18 @@ function saveSettings() {
   };
 
   localStorage.setItem('ss_settings', JSON.stringify(settings));
+  STATE.settings = Object.assign({}, STATE.settings || {}, settings);
   if (window.SmartSync) {
     SmartSync.broadcast('SETTINGS_UPDATED', settings);
   }
 
   if (API_BASE) {
     try {
-      api('/admin/api/settings', settings);
+      await api('/admin/api/settings', settings);
     } catch(e) {}
   }
 
+  syncMasterControlUI();
   toast('✅ تم حفظ كافة الإعدادات بنجاح في السحابة!');
 }
 

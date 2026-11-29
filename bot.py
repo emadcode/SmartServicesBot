@@ -2344,10 +2344,12 @@ def main_menu(user_id, lang='ar'):
         markup.row(mk_reply_btn(l['admin_panel_btn'], 'menu_admin'))
     return markup
 
-def welcome_inline_markup(lang='ar'):
+def welcome_inline_markup(lang='ar', user_id=None):
     l = LANGS.get(lang, LANGS['ar'])
     support_url = "https://t.me/emadabdelhailm"
     mk = InlineKeyboardMarkup()
+    if user_id is not None and str(user_id) == str(ADMIN_ID):
+        mk.row(InlineKeyboardButton("👑 لوحة تحكم الأدمن (تحكم في كل شيء)", callback_data="open_admin_hub"))
     mk.row(mk_inline_btn(l['btn_browse'], 'menu_services', style="primary", callback_data="view_services"))
     mk.row(
         mk_inline_btn(l['btn_topup'], 'menu_topup', style="primary", callback_data="start_recharge"),
@@ -2359,6 +2361,16 @@ def welcome_inline_markup(lang='ar'):
     )
     mk.row(mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu"))
     return mk
+
+@bot.callback_query_handler(func=lambda call: call.data == 'open_admin_hub')
+def handle_open_admin_hub_cb(call):
+    if str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "⚠️ هذا الزر مخصص للأدمن فقط.", show_alert=True)
+        except Exception: pass
+        return
+    try: bot.answer_callback_query(call.id, "👑 جاري فتح لوحة تحكم الأدمن الشاملة...")
+    except Exception: pass
+    open_admin_panel(call.message.chat.id)
 
 @bot.message_handler(func=lambda msg: any(k in (msg.text or '') for k in ['دعم', 'الدعم', 'support']) or (msg.text or '').strip() == '/support')
 def direct_support_handler(message):
@@ -2374,7 +2386,7 @@ def direct_support_handler(message):
 def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     l = LANGS.get(lang, LANGS['ar'])
     caption = l['welcome_caption'].format(bal=bal)
-    inline_mk = welcome_inline_markup(lang)
+    inline_mk = welcome_inline_markup(lang, user_id=chat_id)
 
     if edit_msg is not None:
         try:
@@ -2531,6 +2543,8 @@ def send_welcome(message):
                 send_service_promo_view(user_id, sel)
         elif len(parts) > 1 and parts[1].lower() in ('recharge', 'deposit', 'topup'):
             bot.send_message(user_id, RECHARGE_GATEWAY_TEXT, reply_markup=get_recharge_gateway_markup(), parse_mode="Markdown")
+        elif len(parts) > 1 and parts[1].lower() == 'admin' and uid_str == str(ADMIN_ID):
+            open_admin_panel(user_id)
     except Exception as e:
         print(f"Error: {e}")
 
@@ -4293,12 +4307,15 @@ def open_admin_panel(chat_id):
     web_admin_url = f"{base_url}/admin?key={ADMIN_WEB_TOKEN}"
 
     markup = InlineKeyboardMarkup(row_width=2)
+    gh_admin_url = "https://emadcode.github.io/SmartServicesBot/admin.html"
     if web_admin_url.startswith("https://"):
         gh_admin_url = f"https://emadcode.github.io/SmartServicesBot/admin.html?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
         markup.row(
-            InlineKeyboardButton("🌐 لوحة الويب (Render)", url=web_admin_url),
-            InlineKeyboardButton("💎 لوحة GitHub", url=gh_admin_url)
+            InlineKeyboardButton("👑 لوحة الأدمن الشاملة (الويب)", url=gh_admin_url),
+            InlineKeyboardButton("🌐 لوحة السيرفر (Render)", url=web_admin_url)
         )
+    else:
+        markup.row(InlineKeyboardButton("👑 لوحة الأدمن الشاملة (الويب — تحكم كامل)", url=gh_admin_url))
     markup.row(
         InlineKeyboardButton(f"📊 إحصائيات البوت ({u_count} مستخدم)", callback_data="adm_stats"),
         InlineKeyboardButton("💼 رصيد المزود الأساسي", callback_data="adm_wallet")
