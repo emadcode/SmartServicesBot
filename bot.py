@@ -1156,10 +1156,13 @@ def admin_api_state():
             for k, v in PENDING_PAYMENTS.items() if v.get("status") == "pending"
         ]
         orders_cnt = sum(len(v) for v in USER_ORDERS.values())
+    pm_cfg = _get_paymob_cfg()
+    ledger = _get_payments_ledger_summary()
     return jsonify({
         "services": srv_out,
         "users": users_out,
         "pending_deposits": pending_deps,
+        "payments_ledger": ledger,
         "settings": {
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
             "fixed_markup": PRICE_SETTINGS.get("fixed_markup", 0.0),
@@ -1170,6 +1173,12 @@ def admin_api_state():
             "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
             "telegram_channel": PRICE_SETTINGS.get("telegram_channel", TELEGRAM_CHANNEL),
             "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
+            "paymob_secret_key": pm_cfg["secret_key"],
+            "paymob_public_key": pm_cfg["public_key"],
+            "paymob_wallet_integration_id": pm_cfg["wallet_integration_id"],
+            "paymob_hmac_secret": pm_cfg["hmac_secret"],
+            "paymob_payout_client_id": pm_cfg["payout_client_id"],
+            "paymob_payout_base_url": pm_cfg["payout_base_url"],
             "webhook_secret": WEBHOOK_SECRET or "smart_services_secret_2026",
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
         },
@@ -1179,9 +1188,17 @@ def admin_api_state():
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
             "orders_count": orders_cnt,
             "pending_deposits": len(pending_deps),
+            "paid_count": ledger.get("paid_count", 0),
+            "unpaid_count": ledger.get("unpaid_count", 0),
             "usd_egp": get_usd_egp_rate()
         }
     })
+
+@app.route('/admin/api/payments-ledger', methods=['GET'])
+def admin_api_payments_ledger():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    return jsonify(_get_payments_ledger_summary())
 
 @app.route('/admin/api/settings', methods=['POST'])
 def admin_api_settings():
@@ -1198,7 +1215,12 @@ def admin_api_settings():
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
         if 'maintenance' in data:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
-        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel', 'gemini_api_key'):
+        for k in (
+            'payment_number', 'binance_id', 'paypal_account', 'telegram_channel', 'gemini_api_key',
+            'paymob_secret_key', 'paymob_public_key', 'paymob_wallet_integration_id', 'paymob_hmac_secret',
+            'paymob_payout_client_id', 'paymob_payout_client_secret', 'paymob_payout_username',
+            'paymob_payout_password', 'paymob_payout_base_url'
+        ):
             if data.get(k) is not None:
                 v = str(data.get(k)).strip()
                 PRICE_SETTINGS[k] = v
@@ -1770,6 +1792,333 @@ def ai_payment_webhook():
     except Exception as e:
         print(f"Error in ai_payment_webhook: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
+
+# ==========================================
+# 3.ب نظام Paymob الرسمي (Intention Pay-In + Payouts Cash-In + سجل مين دفع ومين لا)
+# ==========================================
+def _get_paymob_cfg():
+    return {
+        "secret_key": (PRICE_SETTINGS.get("paymob_secret_key") or os.environ.get("PAYMOB_SECRET_KEY", "")).strip(),
+        "public_key": (PRICE_SETTINGS.get("paymob_public_key") or os.environ.get("PAYMOB_PUBLIC_KEY", "")).strip(),
+        "wallet_integration_id": (PRICE_SETTINGS.get("paymob_wallet_integration_id") or os.environ.get("PAYMOB_WALLET_INTEGRATION_ID", "")).strip(),
+        "hmac_secret": (PRICE_SETTINGS.get("paymob_hmac_secret") or os.environ.get("PAYMOB_HMAC_SECRET", "")).strip(),
+        "payout_client_id": (PRICE_SETTINGS.get("paymob_payout_client_id") or os.environ.get("PAYMOB_PAYOUT_CLIENT_ID", "")).strip(),
+        "payout_client_secret": (PRICE_SETTINGS.get("paymob_payout_client_secret") or os.environ.get("PAYMOB_PAYOUT_CLIENT_SECRET", "")).strip(),
+        "payout_username": (PRICE_SETTINGS.get("paymob_payout_username") or os.environ.get("PAYMOB_PAYOUT_USERNAME", "")).strip(),
+        "payout_password": (PRICE_SETTINGS.get("paymob_payout_password") or os.environ.get("PAYMOB_PAYOUT_PASSWORD", "")).strip(),
+        "payout_base_url": (PRICE_SETTINGS.get("paymob_payout_base_url") or os.environ.get("PAYMOB_PAYOUT_BASE_URL", "https://payouts.paymobsolutions.com")).strip().rstrip('/'),
+    }
+
+def _paymob_bool_str(val):
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if val is None:
+        return ""
+    return str(val)
+
+def verify_paymob_hmac(obj, received_hmac, hmac_secret):
+    """التحقق من توقيع Paymob SHA-512 HMAC الرسمي لمنع أي تلاعب بنتيجة الدفع."""
+    if not hmac_secret or not received_hmac or not isinstance(obj, dict):
+        return False
+    fields = [
+        _paymob_bool_str(obj.get("amount_cents")),
+        _paymob_bool_str(obj.get("created_at")),
+        _paymob_bool_str(obj.get("currency")),
+        _paymob_bool_str(obj.get("error_occured")),
+        _paymob_bool_str(obj.get("has_parent_transaction")),
+        _paymob_bool_str(obj.get("id")),
+        _paymob_bool_str(obj.get("integration_id")),
+        _paymob_bool_str(obj.get("is_3d_secure")),
+        _paymob_bool_str(obj.get("is_auth")),
+        _paymob_bool_str(obj.get("is_capture")),
+        _paymob_bool_str(obj.get("is_refunded")),
+        _paymob_bool_str(obj.get("is_standalone_payment")),
+        _paymob_bool_str(obj.get("is_voided")),
+        _paymob_bool_str((obj.get("order") or {}).get("id") if isinstance(obj.get("order"), dict) else obj.get("order")),
+        _paymob_bool_str(obj.get("owner")),
+        _paymob_bool_str(obj.get("pending")),
+        _paymob_bool_str((obj.get("source_data") or {}).get("pan") if isinstance(obj.get("source_data"), dict) else obj.get("source_data.pan")),
+        _paymob_bool_str((obj.get("source_data") or {}).get("sub_type") if isinstance(obj.get("source_data"), dict) else obj.get("source_data.sub_type")),
+        _paymob_bool_str((obj.get("source_data") or {}).get("type") if isinstance(obj.get("source_data"), dict) else obj.get("source_data.type")),
+        _paymob_bool_str(obj.get("success")),
+    ]
+    concat = "".join(fields)
+    calc = hmac.new(hmac_secret.encode("utf-8"), concat.encode("utf-8"), hashlib.sha512).hexdigest()
+    return hmac.compare_digest(calc.lower(), str(received_hmac).strip().lower())
+
+def create_paymob_wallet_intention(user_id, amount_egp, phone="01000000000", username=""):
+    """إنشاء طلب دفع فوري عبر Paymob Intention API (فودافون كاش / محافظ إلكترونية) لربط الدفع بالعميل آلياً."""
+    cfg = _get_paymob_cfg()
+    if not (cfg["secret_key"] and cfg["public_key"] and cfg["wallet_integration_id"]):
+        return None, "لم يتم ضبط مفاتيح Paymob Accept (Secret Key / Public Key / Wallet Integration ID) بعد."
+    uid_str = str(user_id)
+    amt_float = round(float(amount_egp), 2)
+    amt_cents = int(round(amt_float * 100))
+    req_id = f"PM-{uid_str}-{int(time.time())}"
+    pub_base = get_public_base_url()
+    hook_url = f"{pub_base}/api/v1/webhook/paymob" if pub_base.startswith("http") else ""
+    clean_phone = normalize_phone(phone) or "+201000000000"
+    if not clean_phone.startswith("+"):
+        clean_phone = f"+2{clean_phone}" if clean_phone.startswith("0") else f"+20{clean_phone}"
+
+    payload = {
+        "amount": amt_cents,
+        "currency": "EGP",
+        "payment_methods": [int(cfg["wallet_integration_id"]) if cfg["wallet_integration_id"].isdigit() else cfg["wallet_integration_id"]],
+        "special_reference": req_id,
+        "items": [{
+            "name": f"Wallet Top-Up ({amt_float} EGP)",
+            "amount": amt_cents,
+            "description": f"BOY SMART SERVICE Wallet Recharge UID {uid_str}",
+            "quantity": 1
+        }],
+        "billing_data": {
+            "first_name": username or f"User{uid_str}",
+            "last_name": "SmartService",
+            "phone_number": clean_phone,
+            "email": f"u{uid_str}@boysmart.store",
+            "country": "EG", "city": "Cairo", "street": "Digital", "building": "1", "floor": "1", "apartment": "1"
+        },
+        "customer": {
+            "first_name": username or f"User{uid_str}",
+            "last_name": "SmartService",
+            "email": f"u{uid_str}@boysmart.store"
+        },
+        "extras": {"user_id": uid_str, "req_id": req_id}
+    }
+    if hook_url:
+        payload["notification_url"] = hook_url
+        payload["redirection_url"] = hook_url
+
+    try:
+        r = requests.post(
+            "https://accept.paymob.com/v1/intention/",
+            headers={"Authorization": f"Token {cfg['secret_key']}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=15
+        )
+        res_data = r.json() if r.content else {}
+        if r.status_code not in (200, 201) or not res_data.get("client_secret"):
+            return None, f"Paymob HTTP {r.status_code}: {res_data.get('detail') or r.text[:160]}"
+
+        checkout_url = f"https://accept.paymob.com/unifiedcheckout/?publicKey={urllib.parse.quote(cfg['public_key'])}&clientSecret={urllib.parse.quote(res_data['client_secret'])}"
+        with DB_LOCK:
+            PENDING_PAYMENTS[req_id] = {
+                "user_id": uid_str,
+                "username": username or get_user(uid_str).get("username", ""),
+                "amount": amt_float,
+                "amount_egp": amt_float,
+                "phone": normalize_phone(phone) or clean_phone,
+                "gateway": "paymob_wallet",
+                "intention_id": str(res_data.get("id") or ""),
+                "status": "pending",
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        return {"req_id": req_id, "checkout_url": checkout_url, "intention_id": res_data.get("id")}, None
+    except Exception as e:
+        return None, str(e)
+
+def _paymob_payout_get_token():
+    """الحصول على Bearer Token من بوابة Paymob Payouts (Cash-In API)."""
+    cfg = _get_paymob_cfg()
+    if not (cfg["payout_client_id"] and cfg["payout_client_secret"] and cfg["payout_username"] and cfg["payout_password"]):
+        return None, "بيانات Paymob Payouts غير مكتملة."
+    try:
+        r = requests.post(
+            f"{cfg['payout_base_url']}/api/secure/o/token/",
+            data={
+                "grant_type": "password",
+                "client_id": cfg["payout_client_id"],
+                "client_secret": cfg["payout_client_secret"],
+                "username": cfg["payout_username"],
+                "password": cfg["payout_password"],
+            },
+            timeout=15
+        )
+        d = r.json() if r.content else {}
+        tok = d.get("access_token")
+        if not tok:
+            return None, f"Payout Auth Error {r.status_code}: {r.text[:160]}"
+        return tok, None
+    except Exception as e:
+        return None, str(e)
+
+def paymob_vodafone_cashin(msisdn, amount_egp, client_reference_id=None, customer_bears_fees=False):
+    """تنفيذ Paymob Payouts Vodafone Cash-In (POST /api/secure/disburse/) مع تتبع المرجع."""
+    cfg = _get_paymob_cfg()
+    tok, err = _paymob_payout_get_token()
+    if not tok:
+        return None, err
+    import uuid as _uuid
+    ref_id = str(client_reference_id or _uuid.uuid4())
+    clean_msisdn = normalize_phone(msisdn) or str(msisdn).strip()
+    try:
+        r = requests.post(
+            f"{cfg['payout_base_url']}/api/secure/disburse/",
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            json={
+                "amount": str(round(float(amount_egp), 2)),
+                "issuer": "vodafone",
+                "msisdn": clean_msisdn,
+                "client_reference_id": ref_id,
+                "customer_bears_fees": bool(customer_bears_fees)
+            },
+            timeout=20
+        )
+        return r.json() if r.content else {"status_code": r.status_code}, None
+    except Exception as e:
+        return None, str(e)
+
+def paymob_payout_inquire(transactions_ids_list):
+    """الاستعلام عن حالة معاملات Paymob Payouts عبر transaction/inquire/."""
+    cfg = _get_paymob_cfg()
+    tok, err = _paymob_payout_get_token()
+    if not tok:
+        return None, err
+    try:
+        r = requests.get(
+            f"{cfg['payout_base_url']}/api/secure/transaction/inquire/",
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            json={"transactions_ids_list": list(transactions_ids_list)},
+            timeout=15
+        )
+        return r.json() if r.content else {"status_code": r.status_code}, None
+    except Exception as e:
+        return None, str(e)
+
+def _get_payments_ledger_summary():
+    """سجل من دفع ومن لم يدفع (Paid / Pending-Unpaid / Failed) موحد للبوت ولوحة الأدمن."""
+    paid, unpaid, failed = [], [], []
+    with DB_LOCK:
+        items = sorted(PENDING_PAYMENTS.items(), key=lambda kv: float(kv[1].get('time', 0)), reverse=True)
+        for rid, req in items[:60]:
+            st = str(req.get('status') or 'pending')
+            entry = {
+                "req_id": rid,
+                "user_id": str(req.get('user_id') or ''),
+                "username": req.get('username') or 'بدون',
+                "amount": round(float(req.get('amount_egp') or req.get('amount') or 0), 2),
+                "phone": str(req.get('phone') or '—'),
+                "gateway": req.get('gateway') or 'manual_or_ai',
+                "tx_id": str(req.get('paymob_tx_id') or req.get('ref') or ''),
+                "status": st,
+                "time_str": _format_egypt_time(req.get('time')) if req.get('time') else '',
+                "error": req.get('error_reason') or ''
+            }
+            if st in ('approved', 'completed_ai', 'completed_paymob'):
+                paid.append(entry)
+            elif st in ('failed', 'rejected'):
+                failed.append(entry)
+            else:
+                unpaid.append(entry)
+    return {
+        "paid_count": len(paid),
+        "unpaid_count": len(unpaid),
+        "failed_count": len(failed),
+        "paid": paid[:25],
+        "unpaid": unpaid[:25],
+        "failed": failed[:25]
+    }
+
+@app.route('/api/v1/webhook/paymob', methods=['GET', 'POST'])
+def paymob_webhook():
+    """استقبال إشعارات الدفع الفورية من Paymob (Transaction Processed Callback + Redirect) وتحديث مين دفع ومين لا."""
+    cfg = _get_paymob_cfg()
+    if request.method == 'GET':
+        ok = str(request.args.get('success', '')).lower() == 'true'
+        amt_c = request.args.get('amount_cents', '0')
+        amt_egp = round(float(amt_c) / 100.0, 2) if str(amt_c).replace('.', '', 1).isdigit() else 0
+        if ok:
+            return f"<html dir='rtl'><body style='font-family:sans-serif;text-align:center;padding:40px;background:#050816;color:#34d399;'><h2>✅ تم الدفع بنجاح ({amt_egp} EGP)</h2><p>تم تأكيد العملية وجاري إضافة الرصيد لمحفظتك في البوت. يمكنك العودة إلى تيليجرام الآن.</p></body></html>", 200
+        return "<html dir='rtl'><body style='font-family:sans-serif;text-align:center;padding:40px;background:#050816;color:#f87171;'><h2>❌ لم تكتمل عملية الدفع</h2><p>لم يتم خصم أو إضافة أي رصيد. يمكنك المحاولة مرة أخرى من البوت.</p></body></html>", 200
+
+    payload = request.get_json(silent=True) or {}
+    received_hmac = request.args.get('hmac') or request.headers.get('X-Paymob-Hmac') or payload.get('hmac') or ''
+    obj = payload.get('obj') if isinstance(payload.get('obj'), dict) else payload
+
+    if cfg["hmac_secret"]:
+        if not verify_paymob_hmac(obj, received_hmac, cfg["hmac_secret"]):
+            return jsonify({"status": "unauthorized", "message": "Invalid Paymob HMAC signature"}), 403
+
+    tx_id = str(obj.get('id') or obj.get('transaction_id') or '').strip()
+    if not tx_id:
+        return jsonify({"status": "ignored", "message": "Missing transaction id"}), 200
+
+    success = bool(obj.get('success'))
+    pending = bool(obj.get('pending', False))
+    amt_egp = round(float(obj.get('amount_cents', 0)) / 100.0, 2)
+    order_obj = obj.get('order') if isinstance(obj.get('order'), dict) else {}
+    special_ref = str(order_obj.get('merchant_order_id') or obj.get('merchant_order_id') or obj.get('special_reference') or '').strip()
+    src = obj.get('source_data') if isinstance(obj.get('source_data'), dict) else {}
+    pan = str(src.get('pan') or '')
+    sub_type = str(src.get('sub_type') or src.get('type') or 'paymob')
+
+    tx_key = f"paymob_{tx_id}"
+    target_uid = None
+    matched_rid = None
+    with DB_LOCK:
+        if special_ref and special_ref in PENDING_PAYMENTS:
+            matched_rid = special_ref
+            target_uid = PENDING_PAYMENTS[special_ref].get('user_id')
+        elif special_ref.startswith('PM-'):
+            parts = special_ref.split('-')
+            if len(parts) >= 2 and parts[1].isdigit():
+                target_uid = parts[1]
+
+    if pending:
+        return jsonify({"status": "pending", "tx_id": tx_id}), 200
+
+    if not success:
+        err_msg = str((obj.get('data') or {}).get('message') or obj.get('error_occured') or 'Payment declined / canceled')
+        if matched_rid:
+            with DB_LOCK:
+                if matched_rid in PENDING_PAYMENTS and PENDING_PAYMENTS[matched_rid].get('status') == 'pending':
+                    PENDING_PAYMENTS[matched_rid]['status'] = 'failed'
+                    PENDING_PAYMENTS[matched_rid]['paymob_tx_id'] = tx_id
+                    PENDING_PAYMENTS[matched_rid]['error_reason'] = err_msg
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        if target_uid:
+            try:
+                bot.send_message(int(target_uid), f"❌ **لم تكتمل عملية الدفع عبر Paymob ({amt_egp} EGP).**\nالسبب: `{err_msg}`", parse_mode="Markdown")
+            except Exception: pass
+        return jsonify({"status": "failed_recorded", "tx_id": tx_id, "paid": False}), 200
+
+    with DB_LOCK:
+        if tx_key in PROCESSED_TX:
+            return jsonify({"status": "already_processed", "tx_id": tx_id, "paid": True}), 200
+
+    if target_uid and amt_egp > 0:
+        update_balance(target_uid, amt_egp)
+        u_info = get_user(target_uid)
+        with DB_LOCK:
+            PROCESSED_TX[tx_key] = {
+                "uid": str(target_uid), "amount": amt_egp, "phone": pan,
+                "ref": special_ref or tx_id, "source": f"Paymob-{sub_type}", "time": time.time()
+            }
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            if matched_rid and matched_rid in PENDING_PAYMENTS:
+                PENDING_PAYMENTS[matched_rid]['status'] = 'completed_paymob'
+                PENDING_PAYMENTS[matched_rid]['paymob_tx_id'] = tx_id
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        try:
+            bot.send_message(
+                int(target_uid),
+                f"✅ **تم تأكيد الدفع عبر Paymob بنجاح!**\n"
+                f"💰 المبلغ المضاف: **{amt_egp} EGP**\n"
+                f"🧾 رقم العملية: `{tx_id}`\n"
+                f"💼 رصيدك الحالي: `{u_info.get('balance', 0)} EGP`",
+                parse_mode="Markdown"
+            )
+            bot.send_message(
+                int(ADMIN_ID),
+                f"🟣 **دفع مؤكد عبر Paymob:**\n👤 `{target_uid}` | 💰 **{amt_egp} EGP** | 🧾 `{tx_id}` ({sub_type} `{pan}`)",
+                parse_mode="Markdown"
+            )
+        except Exception: pass
+        return jsonify({"status": "success", "paid": True, "credited_to": target_uid, "amount": amt_egp, "tx_id": tx_id}), 200
+
+    return jsonify({"status": "unmatched_paid", "paid": True, "tx_id": tx_id, "amount": amt_egp}), 200
 
 @bot.channel_post_handler(func=lambda msg: bool(msg.text or msg.caption))
 def handle_channel_payment_notification(message):
@@ -2787,6 +3136,9 @@ RECHARGE_GATEWAY_TEXT = (
 
 def get_recharge_gateway_markup():
     markup = InlineKeyboardMarkup(row_width=1)
+    cfg = _get_paymob_cfg()
+    if cfg["secret_key"] and cfg["public_key"] and cfg["wallet_integration_id"]:
+        markup.add(InlineKeyboardButton("🟣 دفع فوري Paymob (تحقق تلقائي 100%)", callback_data="recharge_gate_paymob"))
     markup.add(
         InlineKeyboardButton("🇪🇬 دفع مصري", callback_data="recharge_gate_egp"),
         InlineKeyboardButton("⚡ 🟡 Binance Pay ⚡ تحقق تلقائي", callback_data="recharge_gate_binance"),
@@ -2794,6 +3146,69 @@ def get_recharge_gateway_markup():
         InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
     )
     return markup
+
+@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_paymob')
+def handle_recharge_gate_paymob(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    markup = InlineKeyboardMarkup(row_width=2).add(
+        InlineKeyboardButton("⚡ 50 جنيه", callback_data="pm_amt_50"),
+        InlineKeyboardButton("🔥 100 جنيه", callback_data="pm_amt_100"),
+        InlineKeyboardButton("💎 250 جنيه", callback_data="pm_amt_250"),
+        InlineKeyboardButton("👑 500 جنيه", callback_data="pm_amt_500"),
+        InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="pm_amt_custom"),
+        InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
+    )
+    text = "🟣 **الدفع الآلي المباشر عبر Paymob (فودافون كاش / المحافظ الإلكترونية):**\n\nيتم فتح صفحة دفع رسمية وشحن رصيدك فوراً بمجرد إتمام الدفع، ومعرفة حالة الدفع بدقة 100%.\n👇 **اختر المبلغ:**"
+    try:
+        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+    except Exception:
+        bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+
+def _send_paymob_checkout_msg(chat_id, amount_egp, phone="01000000000", username=""):
+    res, err = create_paymob_wallet_intention(chat_id, amount_egp, phone=phone, username=username)
+    if err or not res:
+        bot.send_message(chat_id, f"⚠️ تعذر إنشاء رابط دفع Paymob حالياً:\n`{safe_md(err)}`", parse_mode="Markdown")
+        return
+    mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton(f"💳 ادفع الآن {amount_egp} EGP عبر Paymob", url=res["checkout_url"]),
+        InlineKeyboardButton("🔄 تحققت من الدفع", callback_data=f"recheck_pay_{res['req_id']}"),
+        InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
+    )
+    bot.send_message(
+        chat_id,
+        f"🟣 **رابط الدفع الرسمي عبر Paymob جاهز!**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 **المبلغ:** `{amount_egp} EGP`\n"
+        f"📌 **رقم الطلب:** `{res['req_id']}`\n\n"
+        f"👇 اضغط الزر بالأسفل لإتمام الدفع عبر محفظتك الإلكترونية (فودافون كاش / غيرها)، وسيُضاف الرصيد فور نجاح العملية:",
+        reply_markup=mk,
+        parse_mode="Markdown"
+    )
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('pm_amt_'))
+def handle_paymob_amount_cb(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    val = call.data.replace('pm_amt_', '', 1)
+    if val == 'custom':
+        msg = bot.send_message(call.message.chat.id, "✏️ اكتب المبلغ المطلوب شحنه بالجنيه (مثال: `150`):", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, _ask_paymob_custom_amount)
+        return
+    amt = float(val)
+    u = get_user(call.message.chat.id, getattr(call.from_user, 'username', None))
+    _send_paymob_checkout_msg(call.message.chat.id, amt, username=u.get('username', ''))
+
+def _ask_paymob_custom_amount(message):
+    try:
+        amt = float(message.text.strip())
+        if amt <= 0:
+            raise ValueError("<=0")
+    except Exception:
+        bot.send_message(message.chat.id, "⚠️ يرجى إدخال رقم صحيح أكبر من صفر.")
+        return
+    u = get_user(message.chat.id, getattr(message.from_user, 'username', None))
+    _send_paymob_checkout_msg(message.chat.id, amt, username=u.get('username', ''))
 
 @bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن', '⚡ شحن الرصيد', '⚡ شحن المحفظة']))
 def start_recharge(message):
@@ -4329,6 +4744,10 @@ def open_admin_panel(chat_id):
         InlineKeyboardButton(f"📥 شحن معلق ({p_count})", callback_data="adm_pending_recharges")
     )
     markup.row(
+        InlineKeyboardButton("📊 مين دفع ومين لا", callback_data="adm_payments_ledger"),
+        InlineKeyboardButton("🟣 إعدادات Paymob", callback_data="adm_paymob_settings")
+    )
+    markup.row(
         InlineKeyboardButton("💰 شحن لمستخدم", callback_data="adm_add_balance"),
         InlineKeyboardButton("💸 خصم من مستخدم", callback_data="adm_remove_balance")
     )
@@ -4530,10 +4949,66 @@ def admin_callbacks(call):
             'binance_id': 'معرف Binance Pay الجديد',
             'paypal_account': 'حساب PayPal الجديد',
             'referral_bonus': 'مبلغ هدية الدعوة الجديد (EGP)',
-            'telegram_channel': 'معرف قناة التليجرام (مثال: @mychannel)'
+            'telegram_channel': 'معرف قناة التليجرام (مثال: @mychannel)',
+            'paymob_secret_key': 'Paymob Secret Key (egy_sk_...)',
+            'paymob_public_key': 'Paymob Public Key (egy_pk_...)',
+            'paymob_wallet_integration_id': 'Paymob Wallet Integration ID (رقم تكامل المحافظ)',
+            'paymob_hmac_secret': 'Paymob HMAC Secret (من لوحة Paymob ← Settings)',
+            'paymob_payout_client_id': 'Paymob Payout Client ID',
+            'paymob_payout_client_secret': 'Paymob Payout Client Secret',
+            'paymob_payout_username': 'Paymob Payout Username',
+            'paymob_payout_password': 'Paymob Payout Password'
         }
         msg = bot.send_message(call.message.chat.id, f"✏️ أدخل **{labels.get(cfg_key, cfg_key)}** (أو `إلغاء`):", parse_mode="Markdown")
         bot.register_next_step_handler(msg, save_admin_config_value, cfg_key)
+
+    elif action == 'adm_payments_ledger':
+        ledger = _get_payments_ledger_summary()
+        paid_lines = [f"✅ `{e['user_id']}` (@{safe_md(e['username'])}) — **{e['amount']} EGP** ({e['gateway']})" for e in ledger['paid'][:8]]
+        unpaid_lines = [f"⏳ `{e['user_id']}` (@{safe_md(e['username'])}) — **{e['amount']} EGP** | `{e['phone']}`" for e in ledger['unpaid'][:8]]
+        fail_lines = [f"❌ `{e['user_id']}` — **{e['amount']} EGP** ({safe_md(e['error'] or 'مرفوض')})" for e in ledger['failed'][:5]]
+        txt = (
+            f"📊 **تقرير مين دفع ومين لا (سجل الشحن وPaymob):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"✅ **مدفوع بنجاح:** `{ledger['paid_count']}`\n"
+            + ("\n".join(paid_lines) if paid_lines else "لا يوجد مدفوعات مؤكدة بعد.") + "\n\n"
+            f"⏳ **لم يدفع بعد / معلق:** `{ledger['unpaid_count']}`\n"
+            + ("\n".join(unpaid_lines) if unpaid_lines else "لا توجد طلبات معلقة.") + "\n\n"
+            f"❌ **فشل / مرفوض:** `{ledger['failed_count']}`\n"
+            + ("\n".join(fail_lines) if fail_lines else "لا يوجد.")
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📥 مراجعة/تأكيد المعلقين", callback_data="adm_pending_recharges"),
+            InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
+        )
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_paymob_settings':
+        cfg = _get_paymob_cfg()
+        pub_url = get_public_base_url()
+        hook_url = f"{pub_url}/api/v1/webhook/paymob"
+        txt = (
+            f"🟣 **إعدادات بوابة Paymob الرسمية (تحصيل فوري + Cash-In):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🔑 Secret Key: `{'مضبوط ✅' if cfg['secret_key'] else 'غير مضبوط ❌'}`\n"
+            f"🌐 Public Key: `{'مضبوط ✅' if cfg['public_key'] else 'غير مضبوط ❌'}`\n"
+            f"📱 Wallet Integration ID: `{cfg['wallet_integration_id'] or 'غير مضبوط ❌'}`\n"
+            f"🛡️ HMAC Secret: `{'مضبوط ✅' if cfg['hmac_secret'] else 'غير مضبوط ❌'}`\n"
+            f"💸 Payouts Client ID: `{'مضبوط ✅' if cfg['payout_client_id'] else 'غير مضبوط ❌'}`\n\n"
+            f"🔗 **رابط Callback Webhook تضعه في Paymob Dashboard:**\n`{hook_url}`"
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("🔑 ضبط Paymob Secret Key", callback_data="adm_setcfg_paymob_secret_key"),
+            InlineKeyboardButton("🌐 ضبط Paymob Public Key", callback_data="adm_setcfg_paymob_public_key"),
+            InlineKeyboardButton("📱 ضبط Wallet Integration ID", callback_data="adm_setcfg_paymob_wallet_integration_id"),
+            InlineKeyboardButton("🛡️ ضبط HMAC Secret", callback_data="adm_setcfg_paymob_hmac_secret"),
+            InlineKeyboardButton("💸 ضبط Payouts Client ID", callback_data="adm_setcfg_paymob_payout_client_id"),
+            InlineKeyboardButton("🔐 ضبط Payouts Client Secret", callback_data="adm_setcfg_paymob_payout_client_secret"),
+            InlineKeyboardButton("👤 ضبط Payouts Username", callback_data="adm_setcfg_paymob_payout_username"),
+            InlineKeyboardButton("🔒 ضبط Payouts Password", callback_data="adm_setcfg_paymob_payout_password"),
+            InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
+        )
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
     elif action == 'adm_maintenance':
         with DB_LOCK:

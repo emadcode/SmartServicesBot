@@ -285,8 +285,19 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <h3 style="margin:16px 0 8px; font-size:16px;">📋 سجل طلبات الشحن المعلقة:</h3>
     <div id="depBody">
       <div style="padding:24px; text-align:center; color:var(--muted); background:rgba(10,16,36,0.65); border-radius:12px; border:1px dashed var(--border);">
-        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم شحن جميع التحويلات الواردة تلقائياً عبر الـ Webhook والذكاء الاصطناعي.
+        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم شحن جميع التحويلات الواردة تلقائياً عبر Paymob والـ Webhook والذكاء الاصطناعي.
       </div>
+    </div>
+
+    <div style="margin-top:22px; background:rgba(139,92,246,0.08); border:1px solid rgba(167,139,250,0.3); border-radius:14px; padding:18px;">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0 0 4px; color:#c4b5fd; font-size:16px;">📊 تقرير مين دفع ومين لا (Paymob + التحويلات المباشرة)</h3>
+          <p style="margin:0; font-size:12.5px; color:var(--muted);">متابعة فورية لكل عميل: ✅ دفع واتشحن له الرصيد، ⏳ أنشأ طلب ولم يدفع بعد، أو ❌ فشلت عمليته.</p>
+        </div>
+        <button class="btn-muted" onclick="loadState(true)">🔄 تحديث السجل</button>
+      </div>
+      <div id="ledgerBody" style="font-size:13px; color:var(--muted);">يتطلب اتصال السيرفر السحابي لعرض التقرير التفصيلي الحي، أو اضغط "📊 مين دفع ومين لا" من لوحة الأدمن داخل البوت.</div>
     </div>
   </div>
 
@@ -302,6 +313,17 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" value="ea798794@gmail.com" style="width:100%"></div>
       <div><label>📣 رابط قناة التليجرام</label><input id="tgChan" type="text" value="https://t.me/TheSmartServices_bot" style="width:100%"></div>
       <div><label>🎧 حساب الدعم الفني للأدمن</label><input id="supportContact" type="text" value="https://t.me/emadabdelhailm" style="width:100%"></div>
+      <div style="grid-column: 1 / -1; background:rgba(139, 92, 246, 0.08); padding:14px; border-radius:12px; border:1px solid rgba(167, 139, 250, 0.3);">
+        <label style="color:#c4b5fd; font-weight:800; margin-bottom:8px;">🟣 بوابة Paymob الرسمية (تحصيل فودافون كاش لمعرفة مين دفع ومين لا + Payouts Cash-In)</label>
+        <div class="grid" style="margin-bottom:0;">
+          <div><label>🔑 Secret Key (Accept)</label><input id="pmSecretKey" type="text" placeholder="egy_sk_..." style="width:100%; font-family:monospace;"></div>
+          <div><label>🌐 Public Key (Accept)</label><input id="pmPublicKey" type="text" placeholder="egy_pk_..." style="width:100%; font-family:monospace;"></div>
+          <div><label>📱 Wallet Integration ID</label><input id="pmWalletIntId" type="text" placeholder="مثال: 4123456" style="width:100%; font-family:monospace;"></div>
+          <div><label>🛡️ HMAC Secret</label><input id="pmHmacSecret" type="text" placeholder="HMAC Secret من Paymob" style="width:100%; font-family:monospace;"></div>
+          <div><label>💸 Payouts Client ID</label><input id="pmPayoutClientId" type="text" placeholder="اختياري للصرف" style="width:100%; font-family:monospace;"></div>
+          <div><label>🔐 Payouts Client Secret</label><input id="pmPayoutClientSecret" type="password" placeholder="اختياري للصرف" style="width:100%; font-family:monospace;"></div>
+        </div>
+      </div>
       <div style="grid-column: 1 / -1; background:rgba(6, 182, 212, 0.08); padding:14px; border-radius:12px; border:1px solid rgba(56, 189, 248, 0.25);">
         <label style="color:#38bdf8; font-weight:800;">🤖 مفتاح الذكاء الاصطناعي لتحليل جميع الرسائل وإيصالات الدفع آلياً 100% (Gemini API Key - مجاني تماماً)</label>
         <p style="margin:2px 0 8px; font-size:12px; color:var(--muted);">احصل عليه مجاناً بدون أي بطاقة بنكية من <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#22d3ee; text-decoration:underline; font-weight:700;">Google AI Studio</a> لشحن رصيد العملاء تلقائياً بالذكاء الاصطناعي.</p>
@@ -563,31 +585,58 @@ function renderDeposits() {
   const container = document.getElementById('depBody');
   if (!list.length) {
     container.innerHTML = `
-      <div style="padding:24px; text-align:center; color:var(--muted); background:#f8fafc; border-radius:12px; border:1px dashed var(--border);">
-        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم توجيه طلبات الشحن تلقائياً للأدمن عبر تيليجرام.
+      <div style="padding:24px; text-align:center; color:var(--muted); background:rgba(10,16,36,0.65); border-radius:12px; border:1px dashed var(--border);">
+        ✅ لا توجد طلبات إيداع معلقة حالياً. يتم توجيه طلبات الشحن تلقائياً للأدمن عبر تيليجرام وPaymob.
       </div>
     `;
-    return;
-  }
-  container.innerHTML = list.map(d => `
-    <div class="card row" style="justify-content:space-between; margin-bottom:8px;">
-      <div>👤 @${d.username || 'بدون'} (${d.user_id}) — 💰 <b>${d.amount} EGP</b> — 📱 ${d.phone || '—'}</div>
-      <div class="row">
-        <button class="btn-ok" onclick="handleDep('${d.id}', 'approve')">✅ شحن</button>
-        <button class="btn-danger" onclick="handleDep('${d.id}', 'reject')">❌ رفض</button>
+  } else {
+    container.innerHTML = list.map(d => `
+      <div class="card row" style="justify-content:space-between; margin-bottom:8px;">
+        <div>👤 @${d.username || 'بدون'} (${d.user_id}) — 💰 <b>${d.amount} EGP</b> — 📱 ${d.phone || '—'}</div>
+        <div class="row">
+          <button class="btn-ok" onclick="handleDep('${d.id}', 'approve')">✅ شحن</button>
+          <button class="btn-danger" onclick="handleDep('${d.id}', 'reject')">❌ رفض</button>
+        </div>
       </div>
-    </div>
-  `).join('');
+    `).join('');
+  }
+
+  const ledgerEl = document.getElementById('ledgerBody');
+  const led = STATE.payments_ledger;
+  if (ledgerEl && led) {
+    const rowHtml = (e, badge, bg) => `
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 12px; background:${bg}; border-radius:10px; margin-bottom:6px; border:1px solid rgba(148,163,184,0.15);">
+        <span>${badge} <b>${e.user_id}</b> (@${e.username}) — <b>${e.amount} EGP</b></span>
+        <span style="color:var(--muted); font-size:12px;">${e.gateway} | ${e.tx_id || e.req_id} | ${e.time_str || ''}</span>
+      </div>`;
+    ledgerEl.innerHTML = `
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <span class="badge badge-success">✅ مدفوع ومؤكد: ${led.paid_count || 0}</span>
+        <span class="badge badge-warn">⏳ لم يدفع بعد (معلق): ${led.unpaid_count || 0}</span>
+        <span class="badge" style="background:rgba(239,68,68,0.18); color:#f87171;">❌ فشل / مرفوض: ${led.failed_count || 0}</span>
+      </div>
+      ${(led.paid || []).slice(0, 8).map(e => rowHtml(e, '✅ دفع', 'rgba(16,185,129,0.12)')).join('')}
+      ${(led.unpaid || []).slice(0, 8).map(e => rowHtml(e, '⏳ لم يدفع', 'rgba(245,158,11,0.10)')).join('')}
+      ${(led.failed || []).slice(0, 5).map(e => rowHtml(e, '❌ فشل', 'rgba(239,68,68,0.10)')).join('')}
+      ${(!led.paid?.length && !led.unpaid?.length && !led.failed?.length) ? 'لا توجد حركات مسجلة بعد.' : ''}
+    `;
+  }
 }
 
 function loadSettingsValues() {
-  const savedSettings = JSON.parse(localStorage.getItem('ss_settings') || '{}');
+  const srvSettings = (STATE && STATE.settings) || {};
+  const savedSettings = Object.assign({}, JSON.parse(localStorage.getItem('ss_settings') || '{}'), srvSettings);
   if (savedSettings.payment_number) document.getElementById('payNum').value = savedSettings.payment_number;
   if (savedSettings.binance_id) document.getElementById('binId').value = savedSettings.binance_id;
   if (savedSettings.paypal_account) document.getElementById('ppAcc').value = savedSettings.paypal_account;
   if (savedSettings.telegram_channel) document.getElementById('tgChan').value = savedSettings.telegram_channel;
   if (savedSettings.support_contact) document.getElementById('supportContact').value = savedSettings.support_contact;
   if (savedSettings.gemini_api_key && document.getElementById('geminiKey')) document.getElementById('geminiKey').value = savedSettings.gemini_api_key;
+  if (savedSettings.paymob_secret_key && document.getElementById('pmSecretKey')) document.getElementById('pmSecretKey').value = savedSettings.paymob_secret_key;
+  if (savedSettings.paymob_public_key && document.getElementById('pmPublicKey')) document.getElementById('pmPublicKey').value = savedSettings.paymob_public_key;
+  if (savedSettings.paymob_wallet_integration_id && document.getElementById('pmWalletIntId')) document.getElementById('pmWalletIntId').value = savedSettings.paymob_wallet_integration_id;
+  if (savedSettings.paymob_hmac_secret && document.getElementById('pmHmacSecret')) document.getElementById('pmHmacSecret').value = savedSettings.paymob_hmac_secret;
+  if (savedSettings.paymob_payout_client_id && document.getElementById('pmPayoutClientId')) document.getElementById('pmPayoutClientId').value = savedSettings.paymob_payout_client_id;
 }
 
 async function setPrice(id) {
@@ -796,6 +845,12 @@ async function saveSettings() {
     telegram_channel: document.getElementById('tgChan').value.trim(),
     support_contact: document.getElementById('supportContact').value.trim(),
     gemini_api_key: document.getElementById('geminiKey') ? document.getElementById('geminiKey').value.trim() : '',
+    paymob_secret_key: document.getElementById('pmSecretKey') ? document.getElementById('pmSecretKey').value.trim() : '',
+    paymob_public_key: document.getElementById('pmPublicKey') ? document.getElementById('pmPublicKey').value.trim() : '',
+    paymob_wallet_integration_id: document.getElementById('pmWalletIntId') ? document.getElementById('pmWalletIntId').value.trim() : '',
+    paymob_hmac_secret: document.getElementById('pmHmacSecret') ? document.getElementById('pmHmacSecret').value.trim() : '',
+    paymob_payout_client_id: document.getElementById('pmPayoutClientId') ? document.getElementById('pmPayoutClientId').value.trim() : '',
+    ...(document.getElementById('pmPayoutClientSecret')?.value.trim() ? { paymob_payout_client_secret: document.getElementById('pmPayoutClientSecret').value.trim() } : {}),
     maintenance: document.getElementById('maintMode').checked
   };
 
