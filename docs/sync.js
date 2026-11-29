@@ -9,7 +9,7 @@
   const BOT_DATA_BASE = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
   const qs = new URLSearchParams(window.location.search);
   let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-  let adminToken = (qs.get('key') || localStorage.getItem('ss_admin_key') || 'f7e082ccf80557347b0180ac').trim();
+  let adminToken = (qs.get('key') || localStorage.getItem('ss_admin_key') || '').trim();
   let _discoverPromise = null;
 
   // Normalize URLs (e.g. if user entered "smartservicesbot" without https)

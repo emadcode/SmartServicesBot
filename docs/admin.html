@@ -68,7 +68,21 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<!-- Strict Admin Auth Lock Gate (Visible until real server verifies ADMIN_WEB_TOKEN) -->
+<div id="adminAuthGate" style="max-width:460px; margin:70px auto; background:rgba(15,23,42,0.92); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
+  <img src="./bot_logo.png" style="width:68px; height:68px; border-radius:16px; margin-bottom:12px;" alt="Admin">
+  <h2 style="margin:0 0 8px; color:#f8fafc;">🔒 لوحة تحكم الأدمن فقط</h2>
+  <p id="authGateDesc" style="color:var(--muted); font-size:13.5px; line-height:1.7; margin:0 0 16px;">
+    غير مصرح بالدخول للعملاء. افتح اللوحة من زر الأدمن الخاص داخل البوت أو أدخل مفتاح الأدمن السري:
+  </p>
+  <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت (اختياري — يُكتشف تلقائياً)" style="width:100%; margin-bottom:10px; display:none;">
+  <input id="gateKeyInput" type="password" placeholder="أدخل مفتاح الأدمن السري..." style="width:100%; margin-bottom:12px;">
+  <button class="btn-ok" style="width:100%; padding:11px;" onclick="unlockWithGateKey()">🔓 تحقق ودخول للأدمن</button>
+  <div id="authGateErr" style="color:#f87171; font-size:12.5px; margin-top:10px; display:none;"></div>
+  <div style="margin-top:16px;"><a href="./index.html" style="color:#38bdf8; text-decoration:none; font-size:13px;">← العودة لمتجر الخدمات</a></div>
+</div>
+
+<div class="wrap" id="adminWrap" style="display:none;">
   <!-- Top Navigation Bar -->
   <div class="topbar">
     <div style="display:flex; align-items:center; gap:14px;">
@@ -390,7 +404,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     </div>
     <div style="margin-bottom:16px;">
       <label>🔑 مفتاح الأدمن (ADMIN_WEB_TOKEN)</label>
-      <input id="apiKeyInput" type="text" style="width:100%" placeholder="f7e082ccf80557347b0180ac">
+      <input id="apiKeyInput" type="password" style="width:100%" placeholder="أدخل مفتاح الأدمن السري">
     </div>
     <div class="row" style="justify-content:flex-end;">
       <button class="btn-muted" onclick="closeServerConfig()">إلغاء</button>
@@ -404,7 +418,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
 <script>
 const qs = new URLSearchParams(location.search);
 let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-let ADMIN_KEY = qs.get('key') || localStorage.getItem('ss_admin_key') || 'f7e082ccf80557347b0180ac';
+let ADMIN_KEY = (qs.get('key') || localStorage.getItem('ss_admin_key') || '').trim();
 let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 
 function toast(msg, err=false) {
@@ -450,7 +464,7 @@ function saveServerConfig() {
     url = !url.includes('.') ? `https://${url}.onrender.com` : `https://${url}`;
   }
   API_BASE = url;
-  ADMIN_KEY = document.getElementById('apiKeyInput').value.trim() || 'f7e082ccf80557347b0180ac';
+  ADMIN_KEY = document.getElementById('apiKeyInput').value.trim();
   localStorage.setItem('ss_api_url', API_BASE);
   localStorage.setItem('ss_admin_key', ADMIN_KEY);
   if (window.SmartSync) {
@@ -472,6 +486,39 @@ async function api(path, body=null) {
   return await r.json();
 }
 
+function lockAdminDashboard(msg='') {
+  const gate = document.getElementById('adminAuthGate');
+  const wrap = document.getElementById('adminWrap');
+  const errEl = document.getElementById('authGateErr');
+  if (wrap) wrap.style.display = 'none';
+  if (gate) gate.style.display = 'block';
+  if (errEl) {
+    errEl.textContent = msg;
+    errEl.style.display = msg ? 'block' : 'none';
+  }
+}
+
+function unlockAdminDashboard() {
+  const gate = document.getElementById('adminAuthGate');
+  const wrap = document.getElementById('adminWrap');
+  if (gate) gate.style.display = 'none';
+  if (wrap) wrap.style.display = 'block';
+  if (qs.has('key') && window.history && history.replaceState) {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('key');
+    history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
+  }
+}
+
+async function unlockWithGateKey() {
+  const k = (document.getElementById('gateKeyInput')?.value || '').trim();
+  if (!k) return lockAdminDashboard('⚠️ أدخل مفتاح الأدمن السري أولاً.');
+  ADMIN_KEY = k;
+  localStorage.setItem('ss_admin_key', ADMIN_KEY);
+  if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
+  await loadState(true);
+}
+
 async function loadState(refresh=false) {
   let serverLoaded = false;
   if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
@@ -480,18 +527,35 @@ async function loadState(refresh=false) {
       if (discovered && !API_BASE) API_BASE = discovered;
     } catch(e) {}
   }
-  
-  // 1. Try remote backend server if configured
+
+  if (!ADMIN_KEY) {
+    lockAdminDashboard('');
+    return;
+  }
+
+  // Must verify ADMIN_KEY directly with backend server before unlocking Admin UI
   if (API_BASE) {
     try {
       const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
       STATE = serverState;
       serverLoaded = true;
+      localStorage.setItem('ss_admin_key', ADMIN_KEY);
+      unlockAdminDashboard();
       document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
       document.getElementById('serverPingBadge').style.color = '#059669';
     } catch (e) {
-      console.warn('Backend server not reachable, switching smoothly to GitHub Standalone mode.');
+      if (String(e.message || '').includes('403') || String(e.message || '').includes('401')) {
+        localStorage.removeItem('ss_admin_key');
+        ADMIN_KEY = '';
+        lockAdminDashboard('❌ مفتاح الأدمن غير صحيح — هذه اللوحة للأدمن فقط.');
+        return;
+      }
+      lockAdminDashboard('⚠️ تعذر التحقق من صلاحية الأدمن لأن سيرفر البوت غير متصل الآن.');
+      return;
     }
+  } else {
+    lockAdminDashboard('⚠️ لم يتم اكتشاف سيرفر البوت للتحقق من مفتاح الأدمن.');
+    return;
   }
 
   // 2. If server was not loaded or is offline, load from products.json and localStorage

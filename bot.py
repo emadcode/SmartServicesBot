@@ -89,7 +89,8 @@ def get_public_base_url():
     return f"http://127.0.0.1:{port}"
 
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
-ADMIN_WEB_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip() or hmac.new(WEBHOOK_SECRET.encode('utf-8'), str(ADMIN_ID).encode('utf-8'), 'sha256').hexdigest()[:24]
+_ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
+ADMIN_WEB_TOKEN = _ENV_ADMIN_TOKEN or hmac.new(f"{BOT_TOKEN}:{WEBHOOK_SECRET}:{ADMIN_ID}".encode('utf-8'), b"smartservices_admin_v2", 'sha256').hexdigest()[:28]
 ADMIN_USERNAME = (os.environ.get("ADMIN_USERNAME") or "").strip() or "@emadabdelhailm"
 REQUIRED_REF_GROUP = (os.environ.get("REQUIRED_REF_GROUP") or "").strip() or "@gaminipro"
 REQUIRED_REF_GROUP_URL = (os.environ.get("REQUIRED_REF_GROUP_URL") or "").strip() or "https://t.me/gaminipro"
@@ -932,11 +933,7 @@ def _is_admin_web_authorized():
     if not key:
         return False
     k_str = str(key).strip()
-    return (
-        hmac.compare_digest(k_str.encode('utf-8'), ADMIN_WEB_TOKEN.encode('utf-8'))
-        or k_str == ADMIN_WEB_TOKEN
-        or k_str == "f7e082ccf80557347b0180ac"
-    )
+    return hmac.compare_digest(k_str.encode('utf-8'), ADMIN_WEB_TOKEN.encode('utf-8'))
 
 ADMIN_WEB_HTML = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -1542,18 +1539,22 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
         return {"is_incoming": False}
     low = cleaned.lower()
 
-    # استبعاد التحويلات الصادرة فقط (إذا لم يكن النص يحتوي على استلام)
+    # استبعاد التحويلات الصادرة وأي رسائل ليست استلام تحويل فعلي
     incoming_hints = [
         'تم استلام', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ',
-        'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'تحويل وارد',
-        'received', 'credited', 'deposit', 'got money', 'sent you', 'transferred to you', 'transferred to your'
+        'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'تحويل وارد', 'حولت لك', 'تم تحويل مبلغ لك',
+        'received', 'credited', 'deposit', 'deposited', 'got money', 'sent you', 'you got',
+        'transferred to you', 'transferred to your'
     ]
     outgoing_hints = [
         'تم تحويل مبلغ', 'عملية تحويل أموال ناجحة', 'تحويل أموال ناجحة', 'تحويل ناجح',
         'تم خصم', 'تم دفع', 'رسوم التحويل', 'قمت بتحويل', 'تم ارسال', 'تم إرسال',
         'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة'
     ]
-    if any(oh in low for oh in outgoing_hints) and not any(ih in low for ih in incoming_hints):
+    has_incoming = any(ih in low for ih in incoming_hints)
+    if any(oh in low for oh in outgoing_hints) and not has_incoming:
+        return {"is_incoming": False}
+    if not has_incoming:
         return {"is_incoming": False}
 
     # رقم محفظة الأدمن المستلمة لاستبعادها من خانة المرسل
@@ -1574,8 +1575,8 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
 
     if amt is None:
         # البحث عن رقم متبوع بـ جنيه أو ج.م أو جم أو EGP أو USDT أو USD مع تجنب مصاريف الخدمة ورصيدك الحالي
-        for m in re.finditer(r'(?:\$\s*([\d,\.]+)|([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE|USDT|USD|\$))', cleaned, re.IGNORECASE):
-            prefix = cleaned[max(0, m.start()-20):m.start()].lower()
+        for m in re.finditer(r'(?:\$\s*([\d,\.]+)|([\d,\.]+)\s*(?:جنيه|ج\.م|جم|جنية|EGP|LE|USDT|USD|\$))', cleaned, re.IGNORECASE):
+            prefix = cleaned[max(0, m.start()-45):m.start()].lower()
             if 'مصاريف' in prefix or 'رسوم' in prefix or 'رصيد' in prefix or 'fee' in prefix or 'balance' in prefix:
                 continue
             try:
@@ -1937,15 +1938,6 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                     parse_mode="Markdown"
                 )
             except Exception: pass
-            if str(target_uid) != str(ADMIN_ID):
-                try:
-                    date_log = f"\n📅 تاريخ العملية: `{tx_date}`" if tx_date else ""
-                    bot.send_message(
-                        int(ADMIN_ID),
-                        f"🤖 **شحن آلي فوري:** `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')}) | **{_fmt_num(amount)} جنيه** | `{tx_id}`{date_log}",
-                        parse_mode="Markdown"
-                    )
-                except Exception: pass
 
         record_phone_notification(
             raw_text, source=app_name, is_incoming=True, status="credited",
@@ -1956,7 +1948,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         threading.Thread(target=_notify_success, daemon=True).start()
         return {"status": "success", "credited_to": target_uid, "amount": amount, "tx_id": tx_id}
 
-    # ب) إذا لم يُسجل العميل رقمه مسبقاً -> حفظ التحويل في جدول UNCLAIMED_PAYMENTS
+    # ب) إذا لم يُسجل العميل رقمه مسبقاً -> حفظ التحويل في جدول UNCLAIMED_PAYMENTS بصمت للداشبورد وللمطابقة الآلية
     else:
         with DB_LOCK:
             UNCLAIMED_PAYMENTS[tx_id] = {
@@ -1978,31 +1970,6 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date, tx_id=tx_id,
             verdict=f"📥 استلام مؤكد {amount} جنيه — بانتظار تأكيد العميل في البوت"
         )
-        def _notify_unmatched():
-            candidate_mk = None
-            with DB_LOCK:
-                now_ts = time.time()
-                candidates = [
-                    (rid, r) for rid, r in PENDING_PAYMENTS.items()
-                    if r.get('status') == 'pending' and (now_ts - float(r.get('time', 0)) < 7200)
-                ]
-            if candidates:
-                mk = InlineKeyboardMarkup(row_width=1)
-                for c_rid, c_req in candidates[:5]:
-                    u_lbl = f"@{c_req.get('username') or c_req.get('user_id')} ({c_req.get('amount')} EGP)"
-                    mk.add(InlineKeyboardButton(f"✅ شحن {int(amount)} EGP لـ {u_lbl}", callback_data=f"claim_pay_{tx_id}_{c_req.get('user_id')}"))
-                candidate_mk = mk
-
-            try:
-                bot.send_message(
-                    int(ADMIN_ID),
-                    f"📥 **تحويل وارد بانتظار العميل:** **{_fmt_num(amount)} EGP** | `{safe_md(norm_phone or sender or 'غير محدد')}` | مرجع `{safe_md(ref or 'بدون')}`",
-                    reply_markup=candidate_mk,
-                    parse_mode="Markdown"
-                )
-            except Exception: pass
-
-        threading.Thread(target=_notify_unmatched, daemon=True).start()
         return {"status": "unclaimed", "amount": amount, "tx_id": tx_id}
 
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
@@ -2328,8 +2295,10 @@ NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip()
 def _start_ntfy_payment_listener():
     """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت بدون أي بوت آخر أو سيرفر مدفوع."""
     def _poll_loop():
-        seen_ids = set()
-        last_since = "10m"
+        seen_ids = list(PRICE_SETTINGS.get("ntfy_seen_ids") or [])[-100:]
+        seen_set = set(seen_ids)
+        last_cursor = int(PRICE_SETTINGS.get("last_ntfy_ts") or 0)
+        last_since = str(last_cursor) if last_cursor > 0 else str(int(time.time()) - 90)
         while True:
             try:
                 url = f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={last_since}"
@@ -2343,14 +2312,20 @@ def _start_ntfy_payment_listener():
                         if ev.get("event") != "message":
                             continue
                         mid = ev.get("id")
-                        if not mid or mid in seen_ids:
+                        if not mid or mid in seen_set:
                             continue
-                        seen_ids.add(mid)
-                        if len(seen_ids) > 500:
-                            seen_ids = set(list(seen_ids)[-200:])
+                        seen_set.add(mid)
+                        seen_ids.append(mid)
+                        if len(seen_ids) > 100:
+                            seen_ids = seen_ids[-80:]
+                            seen_set = set(seen_ids)
                         msg_ts = ev.get("time")
                         if msg_ts:
                             last_since = str(int(msg_ts))
+                            with DB_LOCK:
+                                PRICE_SETTINGS["last_ntfy_ts"] = int(msg_ts)
+                                PRICE_SETTINGS["ntfy_seen_ids"] = list(seen_ids)
+                                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
 
                         title_part = str(ev.get("title") or "").strip()
                         msg_part = str(ev.get("message") or "").strip()
