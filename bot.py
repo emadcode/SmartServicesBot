@@ -5519,6 +5519,7 @@ def _poster_font(weight, size):
     pmap = {
         "bold": os.path.join(base_dir, "docs", "fonts", "Poppins-Bold.ttf"),
         "semibold": os.path.join(base_dir, "docs", "fonts", "Poppins-SemiBold.ttf"),
+        "medium": os.path.join(base_dir, "docs", "fonts", "Poppins-Medium.ttf"),
     }
     p = pmap.get(weight)
     if p and os.path.exists(p):
@@ -5605,14 +5606,132 @@ def _extract_poster_meta(service):
 
     return title_clean, dur_pill, war_pill, war_ar, theme, [f1, f2, f3]
 
+def _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front"):
+    """توليد مجسم آيفون 16 برو واقعي ثنائي التكبير (2x SSAA) مع Dynamic Island وواجهة iOS احترافية."""
+    from PIL import Image, ImageDraw, ImageFilter
+    S = 2
+    PW, PH = 235 * S, 470 * S
+    PAD = 24 * S
+    CW, CH = PW + PAD * 2, PH + PAD * 2
+
+    canvas = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle(
+        [PAD + 6*S, PAD + 14*S, PAD + PW + 6*S, PAD + PH + 14*S],
+        radius=42*S, fill=(2, 6, 23, 145)
+    )
+    sh = sh.filter(ImageFilter.GaussianBlur(14 * S))
+    canvas = Image.alpha_composite(canvas, sh)
+    d = ImageDraw.Draw(canvas)
+
+    x0, y0, x1, y1 = PAD, PAD, PAD + PW, PAD + PH
+    # Hardware side buttons (Titanium)
+    d.rounded_rectangle([x0 - 4*S, y0 + 95*S, x0 + 2*S, y0 + 120*S], radius=2*S, fill=(100, 116, 139, 255))
+    d.rounded_rectangle([x0 - 4*S, y0 + 135*S, x0 + 2*S, y0 + 172*S], radius=2*S, fill=(100, 116, 139, 255))
+    d.rounded_rectangle([x0 - 4*S, y0 + 182*S, x0 + 2*S, y0 + 219*S], radius=2*S, fill=(100, 116, 139, 255))
+    d.rounded_rectangle([x1 - 2*S, y0 + 145*S, x1 + 4*S, y0 + 205*S], radius=2*S, fill=(100, 116, 139, 255))
+
+    # Outer Titanium Frame + Inner Bezel
+    d.rounded_rectangle([x0, y0, x1, y1], radius=42*S, fill=(28, 35, 49, 255), outline=(148, 163, 184, 210), width=3*S)
+    d.rounded_rectangle([x0 + 5*S, y0 + 5*S, x1 - 5*S, y1 - 5*S], radius=38*S, fill=(6, 9, 17, 255), outline=(51, 65, 85, 160), width=1*S)
+
+    sx0, sy0, sx1, sy1 = x0 + 11*S, y0 + 11*S, x1 - 11*S, y1 - 11*S
+    SW, SH = sx1 - sx0, sy1 - sy0
+    screen = Image.new("RGBA", (SW, SH), (10, 15, 30, 255) if variant == "back" else (248, 250, 252, 255))
+    sd = ImageDraw.Draw(screen)
+
+    if variant == "back":
+        for yy in range(135*S):
+            t = yy / (135*S)
+            col = (int(c1[0]*(1-t)+15*t), int(c1[1]*(1-t)+23*t), int(c1[2]*(1-t)+42*t), 255)
+            sd.line([(0, yy), (SW, yy)], fill=col)
+        sd.text((SW//2, 62*S), "WORKSPACE PRO", fill=(255, 255, 255, 225), font=_poster_font("bold", 12*S), anchor="mm")
+        sd.ellipse([SW//2 - 34*S, 84*S, SW//2 + 34*S, 152*S], fill=(248, 250, 252, 245), outline=(*c1, 200), width=3*S)
+        mk = brand_mark.resize((44*S, 44*S), Image.Resampling.LANCZOS)
+        screen.paste(mk, (SW//2 - 22*S, 96*S), mk)
+
+        for ci, label_txt in enumerate(["Verified Pro", "Cloud Sync", "Fast Access"]):
+            cy_card = 174*S + ci * 74*S
+            sd.rounded_rectangle([14*S, cy_card, SW - 14*S, cy_card + 60*S], radius=14*S, fill=(22, 31, 52, 255), outline=(56, 189, 248, 65), width=1*S)
+            sd.rounded_rectangle([24*S, cy_card + 14*S, 54*S, cy_card + 44*S], radius=9*S, fill=(*c1, 220))
+            sd.text((64*S, cy_card + 21*S), label_txt, fill=(241, 245, 249), font=_poster_font("semibold", 11*S))
+            sd.rounded_rectangle([64*S, cy_card + 39*S, 138*S - ci*10*S, cy_card + 45*S], radius=3*S, fill=(100, 116, 139, 140))
+
+        sd.rounded_rectangle([14*S, 400*S, SW - 14*S, 434*S], radius=12*S, fill=(15, 23, 42, 255))
+        for bi in range(8):
+            bh = (10 + ((bi * 7) % 18)) * S
+            bx = 28*S + bi * 20*S
+            sd.rounded_rectangle([bx, 428*S - bh, bx + 10*S, 428*S], radius=3*S, fill=(*c1, 220))
+    else:
+        for yy in range(150*S):
+            r = int(c1[0] * 0.16 + 248 * 0.84)
+            g = int(c1[1] * 0.16 + 250 * 0.84)
+            b = int(c1[2] * 0.16 + 252 * 0.84)
+            sd.line([(0, yy), (SW, yy)], fill=(r, g, b, 255))
+
+        sd.text((22*S, 16*S), "9:41", fill=(15, 23, 42), font=_poster_font("bold", 11*S))
+        sd.rounded_rectangle([SW - 36*S, 16*S, SW - 16*S, 26*S], radius=3*S, outline=(15, 23, 42), width=1*S)
+        sd.rounded_rectangle([SW - 34*S, 18*S, SW - 20*S, 24*S], radius=2*S, fill=(16, 185, 129))
+
+        icon_box_x, icon_box_y = SW//2 - 46*S, 54*S
+        sd.rounded_rectangle([icon_box_x, icon_box_y, icon_box_x + 92*S, icon_box_y + 92*S], radius=24*S, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=2*S)
+        m_icon = brand_mark.resize((64*S, 64*S), Image.Resampling.LANCZOS)
+        screen.paste(m_icon, (icon_box_x + 14*S, icon_box_y + 14*S), m_icon)
+
+        short_t = title if len(title) <= 16 else title[:15]
+        sd.text((SW//2, 168*S), short_t, fill=(15, 23, 42), font=_poster_font("bold", 17*S), anchor="mm")
+
+        sd.rounded_rectangle([SW//2 - 58*S, 186*S, SW//2 + 58*S, 210*S], radius=12*S, fill=(236, 253, 245), outline=(167, 243, 208), width=1*S)
+        sd.text((SW//2, 198*S), "PRO • ACTIVE", fill=(5, 150, 105), font=_poster_font("bold", 10*S), anchor="mm")
+
+        short_war = (
+            "Full" if "Full" in war_pill else
+            "25 Days" if "25" in war_pill else
+            "20 Days" if "20" in war_pill else
+            "1 Month" if "1 Month" in war_pill else
+            "Instant"
+        )
+        rows = [
+            ("Plan", dur_pill),
+            ("Warranty", short_war),
+            ("Delivery", "Instant"),
+        ]
+        sd.rounded_rectangle([14*S, 224*S, SW - 14*S, 368*S], radius=16*S, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=1*S)
+        for ri, (rk, rv) in enumerate(rows):
+            ry = 236*S + ri * 44*S
+            if ri > 0:
+                sd.line([(26*S, ry - 6*S), (SW - 26*S, ry - 6*S)], fill=(241, 245, 249), width=1*S)
+            sd.ellipse([24*S, ry + 6*S, 42*S, ry + 24*S], fill=(*c1, 35))
+            sd.ellipse([29*S, ry + 11*S, 37*S, ry + 19*S], fill=(*c1, 255))
+            sd.text((50*S, ry + 15*S), rk, fill=(100, 116, 139), font=_poster_font("medium", 10*S), anchor="lm")
+            sd.text((SW - 24*S, ry + 15*S), rv, fill=(15, 23, 42), font=_poster_font("bold", 10*S), anchor="rm")
+
+        sd.rounded_rectangle([20*S, 384*S, SW - 20*S, 424*S], radius=14*S, fill=c1)
+        sd.text((SW//2, 404*S), "Instant Access", fill=(255, 255, 255), font=_poster_font("bold", 12*S), anchor="mm")
+
+    # Dynamic Island + Home Indicator
+    di_w, di_h = 66*S, 18*S
+    sd.rounded_rectangle([SW//2 - di_w//2, 10*S, SW//2 + di_w//2, 10*S + di_h], radius=9*S, fill=(5, 7, 13, 255))
+    sd.ellipse([SW//2 + 16*S, 14*S, SW//2 + 24*S, 22*S], fill=(30, 41, 59, 255))
+    hi_col = (241, 245, 249, 150) if variant == "back" else (15, 23, 42, 110)
+    sd.rounded_rectangle([SW//2 - 38*S, SH - 10*S, SW//2 + 38*S, SH - 6*S], radius=2*S, fill=hi_col)
+
+    smask = Image.new("L", (SW, SH), 0)
+    ImageDraw.Draw(smask).rounded_rectangle([0, 0, SW - 1, SH - 1], radius=32*S, fill=255)
+    canvas.paste(screen, (sx0, sy0), smask)
+
+    ang = 11 if variant == "back" else -7
+    rot = canvas.rotate(ang, expand=True, resample=Image.Resampling.BICUBIC)
+    return rot.resize((rot.width // S, rot.height // S), Image.Resampling.LANCZOS)
+
 def generate_service_poster_bytes(service):
-    """إنشاء بوستر دعائي احترافي خاص بكل خدمة يحمل لوجو البوت وتفاصيل الباقة في تصميم موحد."""
+    """إنشاء بوستر دعائي احترافي خاص بكل خدمة بمجسم آيفون 16 برو ولوجو البوت وتفاصيل الباقة."""
     sid = str(service.get('id') or service.get('product_id') or service.get('name') or 'srv')
     if sid in _POSTER_MEM_CACHE:
         return io.BytesIO(_POSTER_MEM_CACHE[sid])
 
     try:
-        from PIL import Image, ImageDraw
+        from PIL import Image, ImageDraw, ImageFilter
         base_dir = os.path.dirname(os.path.abspath(__file__))
         W, H = 1200, 675
         title, dur_pill, war_pill, _, (c1_hex, c2_hex, logo_key), feats = _extract_poster_meta(service)
@@ -5632,19 +5751,22 @@ def generate_service_poster_bytes(service):
             r = int(c1[0] * (1 - t) + c2[0] * t)
             g = int(c1[1] * (1 - t) + c2[1] * t)
             b = int(c1[2] * (1 - t) + c2[2] * t)
-            gdraw.line([(560, y), (W, y)], fill=(r, g, b, 255))
+            gdraw.line([(530, y), (W, y)], fill=(r, g, b, 255))
 
         mask = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(mask).polygon([(600, 0), (W, 0), (W, H), (735, H)], fill=255)
+        ImageDraw.Draw(mask).polygon([(575, 0), (W, 0), (W, H), (710, H)], fill=255)
         img.paste(grad, (0, 0), mask)
-        draw.polygon([(565, 0), (602, 0), (737, H), (700, H)], fill=(*c1, 50))
+        draw.polygon([(542, 0), (577, 0), (712, H), (677, H)], fill=(*c1, 48))
 
         glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         glow_draw = ImageDraw.Draw(glow)
-        glow_draw.ellipse([780, 65, 1145, 430], fill=(255, 255, 255, 30))
-        glow_draw.ellipse([685, 255, 995, 565], fill=(255, 255, 255, 18))
+        glow_draw.ellipse([750, 45, 1170, 465], fill=(255, 255, 255, 28))
+        glow_draw.ellipse([660, 220, 1020, 580], fill=(255, 255, 255, 16))
+        glow_draw.ellipse([690, 485, 1125, 548], fill=(15, 23, 42, 95))
+        glow = glow.filter(ImageFilter.GaussianBlur(10))
         img = Image.alpha_composite(img, glow)
         draw = ImageDraw.Draw(img)
+        draw.arc([700, 494, 1115, 540], start=0, end=360, fill=(255, 255, 255, 75), width=2)
 
         bot_logo_path = os.path.join(base_dir, "docs", "bot_logo.png")
         if os.path.exists(bot_logo_path):
@@ -5670,7 +5792,7 @@ def generate_service_poster_bytes(service):
         if cur: lines.append(cur)
         lines = lines[:2]
 
-        ty = 178 if len(lines) == 1 else 150
+        ty = 185 if len(lines) == 1 else 155
         for ln in lines:
             draw.text((50, ty), ln, fill=(15, 23, 42), font=f_title)
             ty += 66
@@ -5697,34 +5819,25 @@ def generate_service_poster_bytes(service):
         else:
             brand_mark = Image.new("RGBA", (256, 256), (*c1, 255))
 
-        card1 = Image.new("RGBA", (240, 340), (0, 0, 0, 0))
-        c1draw = ImageDraw.Draw(card1)
-        c1draw.rounded_rectangle([0, 0, 239, 339], radius=28, fill=(15, 23, 42, 245), outline=(255, 255, 255, 150), width=5)
-        c1draw.rounded_rectangle([16, 20, 224, 290], radius=18, fill=(226, 232, 240, 255))
-        card1.paste(brand_mark.resize((124, 124), Image.Resampling.LANCZOS), (58, 56), brand_mark.resize((124, 124), Image.Resampling.LANCZOS))
-        c1draw.rounded_rectangle([42, 214, 198, 240], radius=8, fill=(*c1, 230))
-        c1draw.rounded_rectangle([68, 254, 172, 270], radius=6, fill=(100, 116, 139, 140))
-        rot1 = card1.rotate(10, expand=True, resample=Image.Resampling.BICUBIC)
-        img.paste(rot1, (690, 100), rot1)
+        iphone_back = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="back")
+        iphone_front = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front")
+        img.paste(iphone_back, (645, 22), iphone_back)
+        img.paste(iphone_front, (828, 12), iphone_front)
 
-        card2 = Image.new("RGBA", (250, 355), (0, 0, 0, 0))
-        c2draw = ImageDraw.Draw(card2)
-        c2draw.rounded_rectangle([0, 0, 249, 354], radius=30, fill=(9, 15, 32, 255), outline=(255, 255, 255, 220), width=6)
-        c2draw.rounded_rectangle([16, 20, 234, 306], radius=18, fill=(248, 250, 252, 255))
-        m2 = brand_mark.resize((146, 146), Image.Resampling.LANCZOS)
-        card2.paste(m2, (52, 54), m2)
-        c2draw.rounded_rectangle([45, 234, 205, 266], radius=10, fill=(*c1, 255))
-        c2draw.text((125, 250), "PRO ACTIVE", fill=(255, 255, 255), font=_poster_font("bold", 16), anchor="mm")
-        rot2 = card2.rotate(-7, expand=True, resample=Image.Resampling.BICUBIC)
-        img.paste(rot2, (860, 86), rot2)
-
-        badge_bg = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
-        bb_draw = ImageDraw.Draw(badge_bg)
-        bb_draw.rounded_rectangle([4, 4, 123, 123], radius=28, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=3)
-        m3 = brand_mark.resize((86, 86), Image.Resampling.LANCZOS)
-        badge_bg.paste(m3, (21, 21), m3)
-        badge_rot = badge_bg.rotate(5, expand=True, resample=Image.Resampling.BICUBIC)
-        img.paste(badge_rot, (1012, 372), badge_rot)
+        # Floating white corner app badge (2x supersampled with soft shadow, tucked cleanly to corner)
+        BS = 2
+        b_canvas = Image.new("RGBA", (128 * BS, 128 * BS), (0, 0, 0, 0))
+        bsh = Image.new("RGBA", (128 * BS, 128 * BS), (0, 0, 0, 0))
+        ImageDraw.Draw(bsh).rounded_rectangle([14*BS, 18*BS, 114*BS, 118*BS], radius=24*BS, fill=(2, 6, 23, 120))
+        bsh = bsh.filter(ImageFilter.GaussianBlur(7 * BS))
+        b_canvas = Image.alpha_composite(b_canvas, bsh)
+        bbd = ImageDraw.Draw(b_canvas)
+        bbd.rounded_rectangle([12*BS, 12*BS, 112*BS, 112*BS], radius=24*BS, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=2*BS)
+        bm = brand_mark.resize((68*BS, 68*BS), Image.Resampling.LANCZOS)
+        b_canvas.paste(bm, (28*BS, 28*BS), bm)
+        brot = b_canvas.rotate(6, expand=True, resample=Image.Resampling.BICUBIC)
+        brot = brot.resize((brot.width // BS, brot.height // BS), Image.Resampling.LANCZOS)
+        img.paste(brot, (1038, 392), brot)
 
         bar_x1, bar_y1, bar_x2, bar_y2 = 48, 558, 1152, 636
         draw.rounded_rectangle([bar_x1, bar_y1, bar_x2, bar_y2], radius=18, fill=(11, 22, 44, 248), outline=(56, 189, 248, 95), width=2)
