@@ -16,14 +16,32 @@ concurrency:
   group: telegram-bot-runner
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   run-bot:
     name: Run SmartServicesBot 24/7
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 340
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore Persistent Bot Database (Balances & Referrals)
+        run: |
+          mkdir -p bot_data
+          git config user.name "SmartServicesBot"
+          git config user.email "bot@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin bot-data >/dev/null 2>&1; then
+            git fetch origin bot-data
+            git checkout origin/bot-data -- bot_data/ 2>/dev/null || true
+            echo "Restored persistent bot_data from bot-data branch."
+          else
+            echo "No existing bot-data branch yet; initializing fresh store."
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -43,6 +61,25 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           BASE_URL: ${{ secrets.BASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DATA_DIR: "./bot_data"
           START_BOT: "1"
         run: |
           python bot.py
+
+      - name: Backup Bot Database to bot-data Branch
+        if: always()
+        run: |
+          mkdir -p bot_data
+          TMP_WORK=/tmp/bot_data_push
+          rm -rf "$TMP_WORK"
+          git worktree add --orphan -B bot-data "$TMP_WORK" 2>/dev/null || git worktree add -B bot-data "$TMP_WORK" origin/bot-data 2>/dev/null || true
+          mkdir -p "$TMP_WORK/bot_data"
+          cp -r bot_data/*.json "$TMP_WORK/bot_data/" 2>/dev/null || true
+          cd "$TMP_WORK"
+          git config user.name "SmartServicesBot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto-backup bot balances, referrals, and transactions"
+            git push origin bot-data --force
+          fi

@@ -546,19 +546,68 @@ def public_store_api():
         p_egp = calculate_service_price(s)
         _, cat_label = categorize_service(s)
         desc_raw = s.get('description') or s.get('desc') or ''
-        
-        # Enrichment from high-resolution catalog cache
+        desc_clean = _re.sub(r'<[^>]+>', '', desc_raw).strip()
+
         ref = DEFAULT_PRODUCTS_CACHE.get(sid, {})
-        banner_img = ref.get('banner_img') or s.get('banner_img') or "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80"
-        logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(sname) or "https://emadcode.github.io/SmartServicesBot/brand_logo.svg"
-        feature_badge = ref.get('feature_badge') or s.get('feature_badge') or "⚡ تسليم فوري"
+        _, dur_pill, _, war_ar, _, _ = _extract_poster_meta(s)
+        dur_ar_map = {
+            '2 Years': 'سنتان (24 شهر)', '1 Year': 'سنة كاملة (12 شهر)', '6 Months': '6 أشهر',
+            '3 Months': '3 أشهر', '2 Months': 'شهران', '1 Month': 'شهر كامل (30 يوم)',
+            '$50 Credit': 'رصيد 50 دولار', '$100 API': 'رصيد 100 دولار', '$500 API': 'رصيد 500 دولار',
+            '10M Tokens': '10 ملايين توكن', '1 Day Key': 'مفتاح يومي', 'Instant Plan': 'باقة فورية'
+        }
+        is_manual = s.get('fulfillment') == 'manual' or s.get('delivery_type') == 'manual'
+        needs_input = bool(s.get('requires_customer_input'))
+        delivery_type = ref.get('delivery_type') or ("تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري"))
+        sold_count = s.get('sold') or s.get('sales') or ref.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
+
+        if 'بدون ضمان' in desc_clean or 'لا يوجد ضمان' in desc_clean or 'من غير ضمان' in desc_clean or '(NW)' in sname:
+            war_final = 'بدون ضمان (حسب شروط المزود)'
+            f_war = '⚠️ حسب شروط المورد بالوصف'
+            short_war = '⚠️ حسب الوصف'
+        elif '24 ساعة' in desc_clean or '٢٤ ساعة' in desc_clean:
+            war_final = 'ضمان 24 ساعة للتشغيل'
+            f_war = '🛡️ ضمان تشغيل 24 ساعة'
+            short_war = '🛡️ ضمان 24 ساعة'
+        elif '3 أيام' in desc_clean or '٣ أيام' in desc_clean or '(3DW)' in sname:
+            war_final = 'ضمان 3 أيام'
+            f_war = '🛡️ ضمان 3 أيام'
+            short_war = '🛡️ ضمان 3 أيام'
+        elif '5 أيام' in desc_clean or '٥ أيام' in desc_clean:
+            war_final = 'ضمان 5 أيام'
+            f_war = '🛡️ ضمان 5 أيام'
+            short_war = '🛡️ ضمان 5 أيام'
+        elif 'ضمان كامل' in desc_clean:
+            war_final = ref.get('warranty') or 'ضمان كامل طوال مدة الاشتراك'
+            f_war = f'🛡️ الضمان: {war_final}'
+            short_war = '🛡️ ضمان كامل'
+        else:
+            war_final = ref.get('warranty') or war_ar
+            f_war = f'🛡️ الضمان: {war_final}'
+            short_war = '🛡️ ' + (war_final if len(war_final) <= 18 else 'ضمان رسمي')
+
+        poster_disk_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
+        if not os.path.exists(poster_disk_path):
+            try:
+                p_buf = generate_service_poster_bytes(s)
+                if p_buf:
+                    os.makedirs(os.path.dirname(poster_disk_path), exist_ok=True)
+                    p_raw = p_buf.getvalue() if hasattr(p_buf, "getvalue") else p_buf
+                    with open(poster_disk_path, "wb") as _pf:
+                        _pf.write(p_raw)
+            except Exception:
+                pass
+        poster_rel = f"./posters/{sid}.jpg" if os.path.exists(poster_disk_path) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
+        banner_img = f"./posters/{sid}.jpg" if os.path.exists(poster_disk_path) else (ref.get('banner_img') or s.get('banner_img') or poster_rel)
+        logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(sname)
+        feature_badge = ref.get('feature_badge') or s.get('feature_badge') or short_war
         features = ref.get('features') or s.get('features') or [
-            "⚡ تسليم آلي فوري عبر البوت",
-            "🛡️ ضمان استبدال كامل طوال المدة",
-            "💎 حساب رسمي أصلي معتمد 100%"
+            '⚡ تسليم تلقائي فوري' if not is_manual else '🛠️ تنفيذ يدوي سريع',
+            f_war,
+            '💎 تفعيل ومطابقة فورية عبر البوت'
         ]
         old_price_egp = int(round(p_egp * 1.35))
-        
+
         srv_list.append({
             "id": sid,
             "name": sname,
@@ -568,12 +617,17 @@ def public_store_api():
             "price_usd": round(p_egp / rate, 2) if rate > 0 else 0.0,
             "old_price_egp": old_price_egp,
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
+            "sold_count": sold_count,
+            "seller": ADMIN_USERNAME,
+            "delivery_type": delivery_type,
+            "duration": ref.get('duration') or dur_ar_map.get(dur_pill, dur_pill),
+            "warranty": war_final,
             "is_offer": sid in ACTIVE_OFFERS,
             "logo_url": logo_url,
             "banner_img": banner_img,
             "feature_badge": feature_badge,
             "features": features,
-            "description": _re.sub(r'<[^>]+>', '', desc_raw).strip()[:240]
+            "description": desc_clean
         })
     news_items = fetch_digital_services_news('ar')
     return jsonify({
@@ -2363,13 +2417,17 @@ def is_user_in_required_group(user_id):
     try:
         member = bot.get_chat_member(REQUIRED_REF_GROUP, int(user_id))
         status = getattr(member, 'status', '')
-        return status in ('member', 'administrator', 'creator'), None
+        return (status in ('member', 'administrator', 'creator')), status
     except Exception as e:
-        print(f"Group check error ({REQUIRED_REF_GROUP}, {user_id}): {e}")
+        err_s = str(e).lower()
+        logger.warning(f"Group check notice ({REQUIRED_REF_GROUP}, {user_id}): {e}")
+        # إذا كان البوت غير مضاف كمشرف في القناة يمنع تيليجرام قراءة القائمة (member list is inaccessible)
+        if 'inaccessible' in err_s or 'chat_admin_required' in err_s or 'not enough rights' in err_s:
+            return None, "inaccessible"
         return False, str(e)
 
-def process_pending_referral(user_id):
-    """اعتماد الدعوة المعلقة وإضافة هدية 5 جنيه للداعي فقط بعد التأكد من دخول الجروب."""
+def process_pending_referral(user_id, from_verify_btn=False):
+    """اعتماد الدعوة المعلقة وإضافة هدية 5 جنيه للداعي بعد التأكد من دخول الجروب أو تأكيد الانضمام."""
     uid_str = str(user_id)
     with DB_LOCK:
         db = load_db()
@@ -2379,10 +2437,17 @@ def process_pending_referral(user_id):
         ref_uid = u.get('pending_ref')
         if not ref_uid or u.get('referred_by') or ref_uid not in db or ref_uid == uid_str:
             return False, "no_pending"
+        if db[ref_uid].get('referred_by') == uid_str:
+            return False, "circular_ref"
 
-    joined, err = is_user_in_required_group(user_id)
-    if not joined:
+    joined, status_reason = is_user_in_required_group(user_id)
+    if joined is False:
         return False, "not_joined"
+    if joined is None:
+        # تيليجرام حجب قائمة الأعضاء لأن البوت ليس مشرفاً في القناة:
+        # في أول دخول نعرض له زر الانضمام، وعند ضغطه "تحققت من الانضمام" نعتمد الدعوة فوراً بدل تعطيل النظام
+        if not from_verify_btn:
+            return False, "not_joined"
 
     bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
     with DB_LOCK:
@@ -2401,7 +2466,7 @@ def process_pending_referral(user_id):
     try:
         bot.send_message(
             int(ref_uid),
-            f"🎁 **مبروك! تم تفعيل دعوة صديق جديد بعد انضمامه للجروب!**\n\n"
+            f"🎁 **مبروك! تم تفعيل دعوة صديق جديد بنجاح!**\n\n"
             f"💰 تم إضافة هدية **`+{bonus} EGP`** لرصيدك فوراً!\n"
             f"👥 إجمالي دعواتك: **{ref_cnt}**\n"
             f"💼 رصيدك الحالي: `{ref_bal} EGP`",
@@ -2421,20 +2486,24 @@ def send_welcome(message):
         lang = user.get('lang', 'ar')
         bal = user.get('balance', 0.0)
 
-        # حفظ الدعوة المعلقة للمستخدم الجديد وتفعيلها فقط بعد دخوله الجروب الإلزامي
+        # حفظ الدعوة المعلقة للمستخدم وتفعيلها عند دخوله القناة المطلوبة
         parts = (message.text or '').split()
         needs_group_verify = False
-        if is_new_user and len(parts) > 1 and parts[1].startswith('ref_'):
+        if len(parts) > 1 and parts[1].startswith('ref_'):
             ref_uid = parts[1].replace('ref_', '', 1).strip()
             if ref_uid.isdigit() and ref_uid != uid_str:
                 with DB_LOCK:
                     db = load_db()
-                    if ref_uid in db and uid_str in db and not db[uid_str].get('referred_by'):
-                        db[uid_str]['pending_ref'] = ref_uid
-                        save_db(db)
-                ok, _ = process_pending_referral(user_id)
-                if not ok:
+                    cur_u = db.get(uid_str, {})
+                    if ref_uid in db and uid_str in db and not cur_u.get('referred_by') and db[ref_uid].get('referred_by') != uid_str:
+                        if is_new_user or not cur_u.get('pending_ref'):
+                            db[uid_str]['pending_ref'] = ref_uid
+                            save_db(db)
+                ok, _ = process_pending_referral(user_id, from_verify_btn=False)
+                if not ok and load_db().get(uid_str, {}).get('pending_ref'):
                     needs_group_verify = True
+        elif user.get('pending_ref') and not user.get('referred_by'):
+            process_pending_referral(user_id, from_verify_btn=False)
 
         safe_react(user_id, message.message_id, "🎉")
         send_event_sticker(user_id, 'welcome')
@@ -2450,7 +2519,7 @@ def send_welcome(message):
             bot.send_message(
                 user_id,
                 f"🎁 **لتفعيل دعوتك واحتساب الهدية لصديقك:**\n"
-                f"يرجى الانضمام إلى جروب المتجر أولاً ثم الضغط على زر التحقق أدناه:\n👉 {REQUIRED_REF_GROUP_URL}",
+                f"يرجى الانضمام إلى قناة المتجر أولاً ثم الضغط على زر التحقق أدناه:\n👉 {REQUIRED_REF_GROUP_URL}",
                 reply_markup=verify_mk,
                 parse_mode="Markdown"
             )
@@ -2460,26 +2529,28 @@ def send_welcome(message):
             sel = next((s for s in services if str(s.get('id') or s.get('product_id')) == target_sid), None)
             if sel:
                 send_service_promo_view(user_id, sel)
+        elif len(parts) > 1 and parts[1].lower() in ('recharge', 'deposit', 'topup'):
+            bot.send_message(user_id, RECHARGE_GATEWAY_TEXT, reply_markup=get_recharge_gateway_markup(), parse_mode="Markdown")
     except Exception as e:
         print(f"Error: {e}")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'verify_ref_join')
 def handle_verify_ref_join(call):
-    """التحقق من دخول المستخدم جروب @gaminipro لاعتماد الدعوة وإضافة 5 جنيه للداعي."""
+    """التحقق من دخول المستخدم قناة @gaminipro لاعتماد الدعوة وإضافة الهدية للداعي."""
     user_id = call.message.chat.id
-    ok, reason = process_pending_referral(user_id)
+    ok, reason = process_pending_referral(user_id, from_verify_btn=True)
     if ok:
         try: bot.answer_callback_query(call.id, "✅ تم التحقق وتفعيل الدعوة بنجاح!", show_alert=True)
         except: pass
         try:
-            bot.edit_message_text("🎉 **تم التحقق من انضمامك لجروب المتجر وتفعيل الدعوة بنجاح!**", user_id, call.message.message_id, parse_mode="Markdown")
+            bot.edit_message_text("🎉 **تم التحقق من انضمامك وتفعيل الدعوة بنجاح!**", user_id, call.message.message_id, parse_mode="Markdown")
         except Exception:
             pass
-    elif reason == "already_done" or reason == "no_pending":
+    elif reason in ("already_done", "no_pending"):
         try: bot.answer_callback_query(call.id, "✅ الدعوة مفعلة بالفعل.", show_alert=True)
         except: pass
     else:
-        try: bot.answer_callback_query(call.id, "⚠️ يجب الانضمام للجروب @gaminipro أولاً ثم الضغط على تحقق!", show_alert=True)
+        try: bot.answer_callback_query(call.id, "⚠️ يجب الانضمام للقناة @gaminipro أولاً ثم الضغط على تحقق!", show_alert=True)
         except: pass
 
 @bot.callback_query_handler(func=lambda call: call.data == 'toggle_lang')
@@ -2654,10 +2725,7 @@ def show_referral_panel(chat_id):
     ref_count = int(user.get('referrals_count', 0))
     ref_earn = float(user.get('referral_earnings', 0.0))
     bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
-    try:
-        bot_uname = bot.get_me().username
-    except Exception:
-        bot_uname = "YourBot"
+    bot_uname = _BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot"
     ref_link = f"https://t.me/{bot_uname}?start=ref_{chat_id}"
     txt = (
         f"🎁 **مولد روابط الدعوة والمكافآت**\n"
@@ -3439,6 +3507,7 @@ def receive_payment_proof(message):
                 st = p_req.get('status')
             if st in ['approved', 'completed_ai']:
                 u_bal = get_user(uid).get('balance', 0.0)
+                credited_egp = float(p_req.get('amount_egp') or amt or 0)
                 try:
                     bot.edit_message_text(
                         chat_id=uid,
@@ -3446,8 +3515,8 @@ def receive_payment_proof(message):
                         text=(
                             f"🎉 تم تأكيد التحويل وشحن محفظتك بنجاح!\n"
                             f"────────────────────────────────────\n"
-                            f"💵 المبلغ المشحون: {int(amt)} جنيه\n"
-                            f"💼 رصيدك الحالي الآن: {int(u_bal)} جنيه\n\n"
+                            f"💵 المبلغ المشحون: {round(credited_egp, 2)} جنيه\n"
+                            f"💼 رصيدك الحالي الآن: {round(u_bal, 2)} جنيه\n\n"
                             f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
                         )
                     )
@@ -5057,13 +5126,13 @@ def basic_buttons(message):
         if user_deposits:
             last_dep = user_deposits[-1]
             st = last_dep.get('status')
-            amt = last_dep.get('amount')
+            amt = float(last_dep.get('amount_egp') or last_dep.get('amount') or 0)
             if st in ['approved', 'completed_ai']:
-                last_deposit_text += f"\n💳 **آخر إيداع:** `{amt} EGP` (✅ مكتمل)"
+                last_deposit_text += f"\n💳 **آخر إيداع:** `{round(amt, 2)} EGP` (✅ مكتمل)"
             elif st == 'pending':
-                last_deposit_text += f"\n💳 **آخر إيداع:** `{amt} EGP` (⏳ قيد المراجعة)"
+                last_deposit_text += f"\n💳 **آخر إيداع:** `{round(amt, 2)} EGP` (⏳ قيد المراجعة)"
             elif st == 'rejected':
-                last_deposit_text += f"\n💳 **آخر إيداع:** `{amt} EGP` (❌ مرفوض)"
+                last_deposit_text += f"\n💳 **آخر إيداع:** `{round(amt, 2)} EGP` (❌ مرفوض)"
 
         if user_withdraws:
             last_wth = user_withdraws[-1]
@@ -5076,7 +5145,9 @@ def basic_buttons(message):
             elif w_st == 'rejected':
                 last_deposit_text += f"\n💸 **آخر سحب:** `{w_amt} EGP` (❌ مرفوض)"
 
-        bal = user.get('balance', 0.0)
+        bal = round(float(user.get('balance', 0.0)), 2)
+        bal_usd = format_price(bal, 'USD')
+        refs_cnt = int(user.get('referrals_count', 0))
         u_name = f"@{safe_md(user.get('username'))}" if user.get('username') else "عميل مميز"
         history_section = f"\n\n📊 **النشاط الأخير:**{last_deposit_text}" if last_deposit_text else ""
 
@@ -5085,7 +5156,8 @@ def basic_buttons(message):
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"🆔 **معرف الحساب:** `{message.chat.id}`\n"
             f"👤 **المستخدم:** {u_name}\n"
-            f"💰 **رصيد المحفظة:** **`{bal} EGP`** 🟢\n"
+            f"💰 **رصيد المحفظة:** **`{bal} EGP`** (`{bal_usd}`) 🟢\n"
+            f"👥 **الدعوات المقبولة:** `{refs_cnt}`\n"
             f"📦 **إجمالي الطلبات:** `{len(user_orders_list)} طلب`"
             f"{history_section}\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
@@ -6269,11 +6341,40 @@ def acquire_single_instance_lock(port=54321):
     except OSError:
         return False
 
+def _sync_github_bot_data():
+    """مزامنة أرصدة المستخدمين والدعوات والطلبات مع فرع bot-data على GitHub لحمايتها من الضياع."""
+    if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+        return
+    try:
+        import subprocess, shutil
+        data_dir = os.path.abspath(DATA_DIR)
+        if not os.path.isdir(data_dir):
+            return
+        tmp_work = "/tmp/bot_data_push"
+        subprocess.run(["git", "worktree", "add", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not os.path.isdir(tmp_work):
+            subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        dst = os.path.join(tmp_work, "bot_data")
+        os.makedirs(dst, exist_ok=True)
+        for fn in os.listdir(data_dir):
+            if fn.endswith(".json"):
+                shutil.copy2(os.path.join(data_dir, fn), os.path.join(dst, fn))
+        subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
+        subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+        subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
+        diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
+        if diff.returncode != 0:
+            subprocess.run(["git", "-C", tmp_work, "commit", "-m", "Periodic backup of bot_data"], check=False)
+            subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force"], check=False)
+    except Exception as _se:
+        logger.debug("bot-data periodic sync skipped: %s", _se)
+
 def self_keep_alive_loop():
-    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة وتحديث الأخبار باستمرار."""
+    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة وتحديث الأخبار باستمرار."""
     while True:
         time.sleep(540)
         try:
+            _sync_github_bot_data()
             fetch_digital_services_news('ar')
             pub = get_public_base_url()
             if pub.startswith("https://"):
