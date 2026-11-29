@@ -1291,7 +1291,21 @@ def normalize_arabic_name(text):
     s = re.sub(r'\s+', ' ', s).strip()
     return s
 
-def ai_extract_payment_from_text(raw_text):
+def _format_egypt_time(ts=None):
+    """تحويل التوقيت إلى توقيت مصر المحلي (UTC+2) بدقة."""
+    from datetime import timezone, timedelta
+    eg_tz = timezone(timedelta(hours=2))
+    if ts is not None:
+        try:
+            t_val = float(ts)
+            if t_val > 1e11:
+                t_val /= 1000.0
+            return datetime.fromtimestamp(t_val, tz=eg_tz).strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            pass
+    return datetime.now(tz=eg_tz).strftime("%Y-%m-%d %H:%M:%S")
+
+def ai_extract_payment_from_text(raw_text, reception_time_str=""):
     """محلل إشعارات فوري (فودافون كاش / إنستاباي / بايننس / بايبال) لاستخراج المبلغ والمرسل (رقم أو اسم) والمرجع والتاريخ."""
     if not raw_text:
         return None
@@ -1394,13 +1408,16 @@ def ai_extract_payment_from_text(raw_text):
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
     if gemini_key:
         try:
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            now_str = _format_egypt_time()
+            rec_info = f"App reception timestamp (Egypt UTC+2): {reception_time_str}\n" if reception_time_str else ""
             prompt = (
                 "You are an expert Egyptian & international fintech payment notification analyzer.\n"
-                f"Current server date/time: {now_str}\n"
+                f"Current Egypt time (UTC+2): {now_str}\n"
+                f"{rec_info}"
                 "Analyze this incoming phone/app notification (Vodafone Cash, InstaPay, Orange/Etisalat Cash, WE Pay, Binance Pay, PayPal, or bank SMS).\n"
-                "Determine if it is a REAL INCOMING MONEY DEPOSIT (not an outgoing transfer, OTP, balance inquiry, or ad).\n"
-                "Extract the exact transferred amount (NEVER fee or remaining balance), currency (EGP or USD), sender (phone number OR InstaPay full name OR email/ID), reference/TxID, and exact reception date/time.\n"
+                "Determine if it is a REAL INCOMING MONEY DEPOSIT (not an outgoing transfer, OTP, balance inquiry, promo ad, or placeholder).\n"
+                "Also check if the reception date in the message or app is recent (reject stale/old forwards from previous days if clearly dated old).\n"
+                "Extract the exact transferred amount (NEVER fee or remaining balance), currency (EGP or USD), sender (phone number OR InstaPay full name OR email/ID), reference/TxID, and exact reception date/time (use app reception timestamp if SMS text lacks a date).\n"
                 "Return STRICT JSON ONLY:\n"
                 '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty, "date": string_or_empty}\n'
                 f"Notification Text:\n{cleaned[:600]}"
@@ -1432,7 +1449,7 @@ def ai_extract_payment_from_text(raw_text):
         except Exception as ai_e:
             logger.debug(f"[AI-SMS] Fallback to regex parser: {ai_e}")
 
-    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val}
+    return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val or reception_time_str}
 
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
     """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص تاريخ الاستلام من البرنامج وشحن الرصيد فوراً."""
@@ -1441,21 +1458,21 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     if received_ts:
         try:
             received_ts = float(received_ts)
+            if received_ts > 1e11:
+                received_ts /= 1000.0
             if time.time() - received_ts > 10800:  # تجاهل الإشعارات القديمة جداً (+3 ساعات)
                 return {"status": "ignored", "reason": "stale_notification"}
         except Exception:
             received_ts = None
 
-    ai_res = ai_extract_payment_from_text(raw_text)
+    app_date_str = str(extra_data.get("date") or (_format_egypt_time(received_ts) if received_ts else "")).strip()
+    ai_res = ai_extract_payment_from_text(raw_text, reception_time_str=app_date_str)
     if ai_res and ai_res.get("is_incoming") is False:
         return {"status": "ignored", "reason": "outgoing_or_non_deposit"}
 
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
-    app_date_str = datetime.fromtimestamp(received_ts).strftime("%Y-%m-%d %H:%M:%S") if received_ts else ""
-    tx_date = str((ai_res.get("date") if ai_res else "") or extra_data.get("date") or app_date_str or "").strip()
-    if not tx_date:
-        tx_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    tx_date = str((ai_res.get("date") if ai_res else "") or app_date_str or _format_egypt_time()).strip()
     amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
     if amount is not None:
         try: amount = float(amount)
@@ -1588,6 +1605,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 "phone": norm_phone,
                 "sender": sender,
                 "ref": ref,
+                "date": tx_date,
                 "source": app_name,
                 "text": raw_text[:300],
                 "raw_text": raw_text[:300],
@@ -1675,8 +1693,15 @@ def ai_payment_webhook():
         amount_raw = data.get('amount') or data.get('value') or data.get('total')
         amount = parse_amount(amount_raw) if amount_raw is not None else None
         ref = str(data.get('ref') or data.get('reference') or data.get('tx_id') or data.get('order_id') or '').strip()
+        rec_ts = data.get('postTime') or data.get('timestamp') or data.get('time') or data.get('when')
+        rec_date = str(data.get('date') or (_format_egypt_time(rec_ts) if rec_ts else '')).strip()
 
-        res = process_incoming_payment_notification(raw_text, sender_phone=sender_phone, app_name=app_name, extra_data={"amount": amount, "ref": ref})
+        res = process_incoming_payment_notification(
+            raw_text,
+            sender_phone=sender_phone,
+            app_name=app_name,
+            extra_data={"amount": amount, "ref": ref, "received_ts": rec_ts, "date": rec_date}
+        )
         status_code = 200 if res.get("status") in ["success", "unclaimed", "already_processed", "ignored"] else 400
         return jsonify(res), status_code
     except Exception as e:
@@ -1747,29 +1772,43 @@ def _start_ntfy_payment_listener():
 
                         title_part = str(ev.get("title") or "").strip()
                         msg_part = str(ev.get("message") or "").strip()
-                        # إذا أرسل NotifyHook نص JSON داخل الـ body نقوم بفكه تلقائياً
+                        app_ts = msg_ts
+                        app_date_override = ""
+                        app_pkg = "NotifyHook AI Live"
+                        # إذا أرسل NotifyHook نص JSON داخل الـ body نقوم بفكه واستخراج تاريخ الاستلام منه تلقائياً
                         if msg_part.startswith("{") and msg_part.endswith("}"):
                             try:
                                 parsed_body = json.loads(msg_part)
                                 if isinstance(parsed_body, dict):
                                     parts = [
                                         str(parsed_body.get(k) or "").strip()
-                                        for k in ("title", "text", "message", "content", "bigText", "body", "sms")
+                                        for k in ("title", "text", "message", "content", "bigText", "subText", "body", "sms")
                                         if parsed_body.get(k)
                                     ]
                                     if parts:
                                         msg_part = " ".join(parts).strip()
+                                    for tk in ("postTime", "timestamp", "time", "when"):
+                                        if parsed_body.get(tk):
+                                            try:
+                                                app_ts = float(parsed_body[tk])
+                                                break
+                                            except Exception:
+                                                pass
+                                    if parsed_body.get("date"):
+                                        app_date_override = str(parsed_body["date"]).strip()
+                                    if parsed_body.get("app") or parsed_body.get("appName") or parsed_body.get("package"):
+                                        app_pkg = str(parsed_body.get("app") or parsed_body.get("appName") or parsed_body.get("package")).strip()
                             except Exception:
                                 pass
 
                         full_raw = f"{title_part} {msg_part}".strip()
                         if full_raw and full_raw not in ("$text", "{text}", "{{text}}", "%text%"):
-                            rec_date = datetime.fromtimestamp(int(msg_ts)).strftime("%Y-%m-%d %H:%M:%S") if msg_ts else ""
-                            logger.info(f"[NtfyLive] Received at {rec_date}: {full_raw[:120]}")
+                            rec_date = app_date_override or _format_egypt_time(app_ts)
+                            logger.info(f"[NtfyLive] Received at {rec_date} ({app_pkg}): {full_raw[:120]}")
                             process_incoming_payment_notification(
                                 full_raw,
-                                app_name="NotifyHook AI Live",
-                                extra_data={"received_ts": msg_ts, "date": rec_date}
+                                app_name=app_pkg,
+                                extra_data={"received_ts": app_ts, "date": rec_date}
                             )
                 elif r.status_code == 200:
                     last_since = str(int(time.time()) - 15)
