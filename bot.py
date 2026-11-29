@@ -1483,8 +1483,7 @@ def admin_api_deposit():
             update_balance(target_uid, amount)
             new_bal = get_user(target_uid).get('balance', 0.0)
             try:
-                send_event_sticker(int(target_uid), 'deposit_approved')
-                bot.send_message(int(target_uid), f"🎉 **تم تأكيد عملية الدفع وشحن `{amount} EGP` لرصيدك!**\n💼 رصيدك الحالي: **{new_bal} EGP**", parse_mode="Markdown")
+                bot.send_message(int(target_uid), _format_user_deposit_msg(amount, new_bal), parse_mode="Markdown")
             except Exception:
                 pass
             return jsonify({"status": "ok", "message": f"✅ تم شحن {amount} EGP للمستخدم"})
@@ -1508,6 +1507,17 @@ def normalize_arabic_name(text):
     s = s.replace('ة', 'ه').replace('ى', 'ي').replace('ئ', 'ي').replace('ؤ', 'و')
     s = re.sub(r'\s+', ' ', s).strip()
     return s
+
+def _fmt_num(val):
+    try:
+        v = round(float(val or 0), 2)
+        return str(int(v)) if v.is_integer() else str(v)
+    except Exception:
+        return str(val or 0)
+
+def _format_user_deposit_msg(amount_val, balance_val):
+    """رسالة بسيطة للعميل تفيد بإضافة الرصيد فقط دون أي تفاصيل داخلية أو إضافية."""
+    return f"✅ **تم إضافة رصيد {_fmt_num(amount_val)} جنيه لحسابك.**\n💼 رصيدك الحالي: **{_fmt_num(balance_val)} جنيه**"
 
 def _format_egypt_time(ts=None):
     """تحويل التوقيت إلى توقيت مصر المحلي (UTC+2) بدقة."""
@@ -1538,7 +1548,11 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
         'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'تحويل وارد',
         'received', 'credited', 'deposit', 'got money', 'sent you', 'transferred to you', 'transferred to your'
     ]
-    outgoing_hints = ['تم تحويل مبلغ', 'تم خصم', 'تم دفع', 'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة']
+    outgoing_hints = [
+        'تم تحويل مبلغ', 'عملية تحويل أموال ناجحة', 'تحويل أموال ناجحة', 'تحويل ناجح',
+        'تم خصم', 'تم دفع', 'رسوم التحويل', 'قمت بتحويل', 'تم ارسال', 'تم إرسال',
+        'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة'
+    ]
     if any(oh in low for oh in outgoing_hints) and not any(ih in low for ih in incoming_hints):
         return {"is_incoming": False}
 
@@ -1609,7 +1623,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str=""):
 
     # 3. استخراج رقم المرجع أو العملية (Ref / TxID)
     ref = ""
-    ref_m = re.search(r'(?:رقم\s*العملية|المرجع|مرجع|ref(?:erence)?|tx(?:id)?)\s*[:=]?\s*([A-Za-z0-9_-]{6,26})', cleaned, re.IGNORECASE)
+    ref_m = re.search(r'(?:رقم\s*(?:العملية|المعاملة)|المرجع|مرجع|ref(?:erence)?|tx(?:id)?)\s*[:=]?\s*([A-Za-z0-9_-]{6,26})', cleaned, re.IGNORECASE)
     if ref_m:
         ref = ref_m.group(1).strip()
 
@@ -1833,13 +1847,16 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     norm_phone = normalize_phone(sender) if sender else ''
     norm_sender_name = normalize_arabic_name(sender)
     norm_raw_text = normalize_arabic_name(raw_text)
+    norm_compact = re.sub(r'\s+', ' ', str(raw_text).strip())[:120]
     import hashlib
-    raw_sig = hashlib.sha256(f"{norm_phone or norm_sender_name}|{amount}|{ref}|{raw_text[:120]}".encode('utf-8')).hexdigest()[:16]
+    raw_sig = hashlib.sha256(f"{norm_phone or norm_sender_name}|{amount}|{ref}|{norm_compact}".encode('utf-8')).hexdigest()[:16]
     tx_id = str(ref or f"{norm_phone or 'tx'}_{amount}_{raw_sig}")
 
     with DB_LOCK:
         if tx_id in PROCESSED_TX:
             return {"status": "already_processed", "message": "Transaction already credited", "tx_id": tx_id}
+        if tx_id in UNCLAIMED_PAYMENTS:
+            return {"status": "already_unclaimed", "message": "Notification already captured", "amount": amount, "tx_id": tx_id}
 
     target_uid = None
     with DB_LOCK:
@@ -1914,33 +1931,21 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
 
         def _notify_success():
             try:
-                send_event_sticker(int(target_uid), 'deposit_approved')
-                date_str = f"📅 تاريخ العملية: **{tx_date}**\n" if tx_date else ""
                 bot.send_message(
                     int(target_uid),
-                    f"🎉 **تم التحقق من استلام تحويلك بنجاح وشحن الرصيد فوراً!**\n\n"
-                    f"💰 المبلغ المضاف: **{amount} جنيه**\n"
-                    f"{date_str}"
-                    f"🧾 رقم العملية: `{tx_id}`\n"
-                    f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} جنيه**\n\n"
-                    f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
+                    _format_user_deposit_msg(amount, user_info.get('balance', 0)),
                     parse_mode="Markdown"
                 )
             except Exception: pass
-            try:
-                date_log = f"\n📅 تاريخ العملية: `{tx_date}`" if tx_date else ""
-                bot.send_message(
-                    int(ADMIN_ID),
-                    f"🤖 **إشعار شحن آلي فوري ({safe_md(app_name)}):**\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')})\n"
-                    f"💰 المبلغ: **{amount} جنيه**{date_log}\n"
-                    f"🧾 رقم العملية: `{tx_id}`\n"
-                    f"📱 المحول منه: `{safe_md(norm_phone or ref or 'مطابقة المبلغ')}`\n"
-                    f"⚡ تم الشحن تلقائياً بدون تدخل بشري!",
-                    parse_mode="Markdown"
-                )
-            except Exception: pass
+            if str(target_uid) != str(ADMIN_ID):
+                try:
+                    date_log = f"\n📅 تاريخ العملية: `{tx_date}`" if tx_date else ""
+                    bot.send_message(
+                        int(ADMIN_ID),
+                        f"🤖 **شحن آلي فوري:** `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون يوزر')}) | **{_fmt_num(amount)} جنيه** | `{tx_id}`{date_log}",
+                        parse_mode="Markdown"
+                    )
+                except Exception: pass
 
         record_phone_notification(
             raw_text, source=app_name, is_incoming=True, status="credited",
@@ -1991,13 +1996,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             try:
                 bot.send_message(
                     int(ADMIN_ID),
-                    f"📥 **تم التقاط إشعار تحويل وارد ({amount} EGP) من ({safe_md(app_name)}):**\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"💰 المبلغ: **{amount} EGP**\n"
-                    f"📱 رقم المرسل: `{safe_md(norm_phone or 'غير مسجل')}`\n"
-                    f"🔖 المرجع: `{safe_md(ref or 'بدون')}`\n"
-                    f"📝 الإشعار: `{safe_md(raw_text[:160])}`\n\n"
-                    f"⚡ سيتم شحن هذا التحويل تلقائياً للعميل فور طلبه في البوت.",
+                    f"📥 **تحويل وارد بانتظار العميل:** **{_fmt_num(amount)} EGP** | `{safe_md(norm_phone or sender or 'غير محدد')}` | مرجع `{safe_md(ref or 'بدون')}`",
                     reply_markup=candidate_mk,
                     parse_mode="Markdown"
                 )
@@ -2269,17 +2268,15 @@ def avenor_webhook():
             try:
                 bot.send_message(
                     int(target_uid),
-                    f"✅ **تم تأكيد الدفع عبر AvenorPay وشحن رصيدك فوراً!**\n\n"
-                    f"💰 المبلغ المضاف: **{amt_egp} EGP**\n"
-                    f"🧾 رقم الطلب: `{order_id}`\n"
-                    f"💼 رصيدك الحالي: `{u_info.get('balance', 0)} EGP`",
+                    _format_user_deposit_msg(amt_egp, u_info.get('balance', 0)),
                     parse_mode="Markdown"
                 )
-                bot.send_message(
-                    int(ADMIN_ID),
-                    f"🟣 **شحن مؤكد من AvenorPay (`payment.paid`):**\n👤 `{target_uid}` | 💰 **{amt_egp} EGP** | 🧾 `{order_id}`",
-                    parse_mode="Markdown"
-                )
+                if str(target_uid) != str(ADMIN_ID):
+                    bot.send_message(
+                        int(ADMIN_ID),
+                        f"🟣 **شحن مؤكد من AvenorPay (`payment.paid`):**\n👤 `{target_uid}` | 💰 **{amt_egp} EGP** | 🧾 `{order_id}`",
+                        parse_mode="Markdown"
+                    )
             except Exception: pass
         return jsonify({"status": st, "paid": True, "order_id": order_id}), 200
 
@@ -3788,15 +3785,9 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
             # إرسال إشعار فوري للعميل
             try:
-                send_event_sticker(user_id, 'deposit_approved')
                 bot.send_message(
                     user_id,
-                    f"🎉 **تم تأكيد التحويل وشحن محفظتك آلياً 100%!**\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"💵 المبلغ المضاف: **{int(final_amt) if final_amt.is_integer() else final_amt} جنيه**\n"
-                    f"🧾 رقم العملية: `{tx_id or 'تم التحقق بنجاح'}`\n"
-                    f"💼 رصيدك الحالي الآن: **{int(new_bal) if new_bal.is_integer() else new_bal} جنيه**\n\n"
-                    f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من كافة الخدمات فوراً!",
+                    _format_user_deposit_msg(final_amt, new_bal),
                     reply_markup=main_menu(user_id),
                     parse_mode="Markdown"
                 )
@@ -4055,15 +4046,10 @@ def receive_payment_proof(message):
             save_json_file(PHONES_FILE, PHONE_MAP)
 
         user_info = get_user(user_id)
-        try: send_event_sticker(user_id, 'deposit_approved')
-        except: pass
         try:
             bot.send_message(
                 user_id,
-                f"🎉 **تم التحقق الفوري من وصول التحويل وشحن رصيدك بنجاح!**\n\n"
-                f"💰 المبلغ المضاف: **{disp_amt}**\n"
-                f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} جنيه**\n\n"
-                f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك فوراً.",
+                _format_user_deposit_msg(claim_amt, user_info.get('balance', 0)),
                 reply_markup=main_menu(user_id),
                 parse_mode="Markdown"
             )
@@ -4126,15 +4112,9 @@ def receive_payment_proof(message):
                     bot.edit_message_text(
                         chat_id=uid,
                         message_id=m_id,
-                        text=(
-                            f"🎉 تم تأكيد التحويل وشحن محفظتك بنجاح!\n"
-                            f"────────────────────────────────────\n"
-                            f"💵 المبلغ المشحون: {round(credited_egp, 2)} جنيه\n"
-                            f"💼 رصيدك الحالي الآن: {round(u_bal, 2)} جنيه\n\n"
-                            f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
-                        )
+                        text=_format_user_deposit_msg(credited_egp, u_bal),
+                        parse_mode="Markdown"
                     )
-                    send_event_sticker(uid, 'deposit_approved')
                 except Exception: pass
                 return
             elif st == 'rejected':
@@ -4176,22 +4156,16 @@ def handle_recheck_payment(call):
     # فحص حالة هذا الطلب تحديداً (وليس أي طلبات قديمة سابقة!)
     req_status = str(req_obj.get('status') or 'pending')
     if req_status in ('approved', 'completed_ai'):
-        try: bot.answer_callback_query(call.id, "🎉 تم تأكيد هذا التحويل وشحن محفظتك بالفعل!", show_alert=True)
+        try: bot.answer_callback_query(call.id, "✅ تم إضافة الرصيد لحسابك!", show_alert=True)
         except Exception: pass
         u_bal = get_user(user_id).get('balance', 0.0)
         try:
             bot.edit_message_text(
                 chat_id=user_id,
                 message_id=user_msg_id,
-                text=(
-                    f"🎉 تم تأكيد التحويل وشحن محفظتك بنجاح!\n"
-                    f"────────────────────────────────────\n"
-                    f"💵 المبلغ المشحون: {round(float(amt_egp or amt or 0), 2)} جنيه\n"
-                    f"💼 رصيدك الحالي الآن: {round(float(u_bal), 2)} جنيه\n\n"
-                    f"🛍️ تم تفعيل الرصيد ويمكنك الشراء الآن!"
-                )
+                text=_format_user_deposit_msg(amt_egp or amt or 0, u_bal),
+                parse_mode="Markdown"
             )
-            send_event_sticker(user_id, 'deposit_approved')
         except Exception: pass
         return
     elif req_status in ('rejected', 'failed'):
@@ -4210,18 +4184,13 @@ def handle_recheck_payment(call):
         if inv_status == 'paid':
             credited, _, c_amt, _ = _credit_avenor_order(payload, inv_id=str(inv.get('id') or ''))
             u_bal = get_user(user_id).get('balance', 0.0)
-            try: bot.answer_callback_query(call.id, "🎉 تم تأكيد الدفع من AvenorPay وشحن رصيدك بنجاح!", show_alert=True)
+            try: bot.answer_callback_query(call.id, "✅ تم إضافة الرصيد لحسابك!", show_alert=True)
             except Exception: pass
             try:
                 bot.edit_message_text(
                     chat_id=user_id,
                     message_id=user_msg_id,
-                    text=(
-                        f"✅ **تم تأكيد فاتورة AvenorPay وشحن محفظتك بنجاح!**\n"
-                        f"────────────────────────────────────\n"
-                        f"💵 المبلغ المشحون: `{c_amt or amt_egp} EGP`\n"
-                        f"💼 رصيدك الحالي: `{round(float(u_bal), 2)} EGP`"
-                    ),
+                    text=_format_user_deposit_msg(c_amt or amt_egp or 0, u_bal),
                     parse_mode="Markdown"
                 )
             except Exception: pass
@@ -4293,21 +4262,15 @@ def handle_recheck_payment(call):
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
         user_info = get_user(user_id)
-        try: bot.answer_callback_query(call.id, "🎉 تم تأكيد التحويل وشحن محفظتك بنجاح!", show_alert=True)
+        try: bot.answer_callback_query(call.id, "✅ تم إضافة الرصيد لحسابك!", show_alert=True)
         except Exception: pass
         try:
             bot.edit_message_text(
                 chat_id=user_id,
                 message_id=user_msg_id,
-                text=(
-                    f"🎉 تم تأكيد التحويل وشحن محفظتك بنجاح!\n"
-                    f"────────────────────────────────────\n"
-                    f"💵 المبلغ المشحون: {round(c_amt, 2)} جنيه\n"
-                    f"💼 رصيدك الحالي الآن: {round(float(user_info.get('balance', 0)), 2)} جنيه\n\n"
-                    f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
-                )
+                text=_format_user_deposit_msg(c_amt, user_info.get('balance', 0)),
+                parse_mode="Markdown"
             )
-            send_event_sticker(user_id, 'deposit_approved')
         except Exception: pass
     else:
         try: bot.answer_callback_query(call.id)
@@ -4423,16 +4386,14 @@ def handle_admin_claim_pay(call):
 
     user_info = get_user(target_uid)
     try:
-        send_event_sticker(int(target_uid), 'deposit_approved')
         bot.send_message(
             int(target_uid),
-            f"🎉 **تم تأكيد عملية الدفع وشحن رصيدك بنجاح!**\n\n"
-            f"💰 المبلغ المضاف: **{amt} EGP**\n"
-            f"💼 رصيدك الحالي: **{user_info.get('balance', 0)} EGP**",
+            _format_user_deposit_msg(amt, user_info.get('balance', 0)),
             parse_mode="Markdown"
         )
     except Exception: pass
-    bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.")
+    if str(target_uid) != str(call.message.chat.id):
+        bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.")
 
 @bot.message_handler(content_types=['photo'])
 def handle_general_photo(message):
@@ -4503,26 +4464,23 @@ def handle_admin_direct_charge(message):
     new_bal = user_info.get('balance', 0.0)
 
     try:
-        send_event_sticker(int(target_uid), 'deposit_approved')
         bot.send_message(
             int(target_uid),
-            f"🎉 **تم شحن رصيدك بنجاح!**\n\n"
-            f"💰 المبلغ المضاف: **{amount} EGP**\n"
-            f"💼 رصيدك الحالي: **{new_bal} EGP**\n\n"
-            f"🛍️ يمكنك استعراض الخدمات والاشتراك الآن.",
+            _format_user_deposit_msg(amount, new_bal),
             reply_markup=main_menu(int(target_uid)),
             parse_mode="Markdown"
         )
     except Exception: pass
 
-    bot.send_message(
-        message.chat.id,
-        f"✅ **تم شحن الرصيد بنجاح!**\n\n"
-        f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون')})\n"
-        f"💰 المبلغ: **{amount} EGP**\n"
-        f"💼 رصيده الجديد: **{new_bal} EGP**",
-        parse_mode="Markdown"
-    )
+    if str(target_uid) != str(message.chat.id):
+        bot.send_message(
+            message.chat.id,
+            f"✅ **تم شحن الرصيد بنجاح!**\n\n"
+            f"👤 المستخدم: `{target_uid}` (@{safe_md(user_info.get('username') or 'بدون')})\n"
+            f"💰 المبلغ: **{amount} EGP**\n"
+            f"💼 رصيده الجديد: **{new_bal} EGP**",
+            parse_mode="Markdown"
+        )
 
 @bot.message_handler(commands=['set_gemini', 'gemini_key', 'set_ai'])
 def handle_set_gemini_key(message):
@@ -4675,29 +4633,18 @@ def handle_payment_approval_rejection(call):
                     bot.edit_message_text(
                         chat_id=safe_chat_id,
                         message_id=u_msg_id,
-                        text=(
-                            f"🎉 **تم تأكيد التحويل وشحن محفظتك بنجاح!**\n"
-                            f"━━━━━━━━━━━━━━━━━━━━━\n"
-                            f"💵 المبلغ المشحون: **{int(amount) if amount.is_integer() else amount} EGP**\n"
-                            f"💼 رصيدك الحالي الآن: **{int(new_bal) if new_bal.is_integer() else new_bal} EGP**\n\n"
-                            f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
-                        ),
+                        text=_format_user_deposit_msg(amount, new_bal),
                         parse_mode="Markdown"
                     )
-                    send_event_sticker(safe_chat_id, 'deposit_approved')
                     edited_in_place = True
                 except Exception as e:
                     print(f"Could not edit user wait msg in place: {e}")
 
             if not edited_in_place:
                 try:
-                    send_event_sticker(safe_chat_id, 'deposit_approved')
                     bot.send_message(
                         safe_chat_id,
-                        f"🎉 **تم تأكيد عملية الدفع وشحن رصيدك بنجاح!**\n\n"
-                        f"💰 المبلغ المضاف: **{amount} EGP**\n"
-                        f"💼 رصيدك الحالي: **{new_bal} EGP**\n\n"
-                        f"🛍️ يمكنك الآن استعراض الخدمات والاشتراك مباشرة.",
+                        _format_user_deposit_msg(amount, new_bal),
                         reply_markup=main_menu(safe_chat_id),
                         parse_mode="Markdown"
                     )
