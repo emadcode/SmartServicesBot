@@ -91,7 +91,9 @@ jobs:
           mkdir -p bot_data
           TMP_WORK=/tmp/bot_data_push
           rm -rf "$TMP_WORK"
-          git worktree add --orphan -B bot-data "$TMP_WORK" 2>/dev/null || git worktree add -B bot-data "$TMP_WORK" origin/bot-data 2>/dev/null || true
+          git worktree prune 2>/dev/null || true
+          git fetch origin bot-data 2>/dev/null || true
+          git worktree add --force -B bot-data "$TMP_WORK" origin/bot-data 2>/dev/null || git worktree add --orphan -B bot-data "$TMP_WORK" 2>/dev/null || true
           mkdir -p "$TMP_WORK/bot_data"
           cp -r bot_data/*.json "$TMP_WORK/bot_data/" 2>/dev/null || true
           cd "$TMP_WORK"

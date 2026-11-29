@@ -122,10 +122,11 @@ STICKERS_FILE = os.path.join(DATA_DIR, 'stickers.json')
 RESELLERS_FILE = os.path.join(DATA_DIR, 'resellers.json')
 CUSTOM_EMOJIS_FILE = os.path.join(DATA_DIR, 'custom_emojis.json')
 TRANSACTIONS_FILE = os.path.join(DATA_DIR, 'transactions.json')
+USER_SESSIONS_FILE = os.path.join(DATA_DIR, 'user_sessions.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -363,8 +364,40 @@ def calculate_service_price(s):
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
 
-user_payment_data = {}
+def _load_persisted_payment_sessions():
+    raw = load_json_file(USER_SESSIONS_FILE, {})
+    if not isinstance(raw, dict):
+        return {}
+    now_t = time.time()
+    out = {}
+    for k, v in raw.items():
+        if isinstance(v, dict) and (now_t - float(v.get('ts', now_t)) <= 86400):
+            out[int(k) if str(k).lstrip('-').isdigit() else k] = v
+    return out
+
+user_payment_data = _load_persisted_payment_sessions()
 user_withdraw_data = {}
+
+def _save_payment_sessions():
+    try:
+        payload = {str(k): v for k, v in list(user_payment_data.items()) if isinstance(v, dict)}
+        save_json_file(USER_SESSIONS_FILE, payload)
+    except Exception:
+        pass
+
+def _get_pay_sess(user_id):
+    return dict(user_payment_data.get(user_id) or user_payment_data.get(str(user_id)) or {})
+
+def _set_pay_sess(user_id, data):
+    val = dict(data or {})
+    val.setdefault('ts', time.time())
+    user_payment_data[user_id] = val
+    _save_payment_sessions()
+
+def _del_pay_sess(user_id):
+    user_payment_data.pop(user_id, None)
+    user_payment_data.pop(str(user_id), None)
+    _save_payment_sessions()
 user_order_input = {}
 admin_temp_state = {}
 ACTIVATION_DB = load_json_file(ACTIVATION_FILE, {})
@@ -393,8 +426,22 @@ def get_api_headers():
 def load_db():
     return load_json_file(DB_FILE, {})
 
+_GIT_SYNC_LOCK = threading.Lock()
+_GIT_SYNC_EVENT = threading.Event()
+_SHUTTING_DOWN = False
+
+def _request_live_bot_data_sync():
+    """تفعيل مزامنة فورية لقاعدة الأرصدة والطلبات في الخلفية عند أي تغيير."""
+    if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+        return
+    try:
+        _GIT_SYNC_EVENT.set()
+    except Exception:
+        pass
+
 def save_db(db):
     save_json_file(DB_FILE, db)
+    _request_live_bot_data_sync()
 
 def get_user(user_id, username=None):
     with DB_LOCK:
@@ -1594,8 +1641,8 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
 
     # استبعاد التحويلات الصادرة وأي رسائل ليست استلام تحويل فعلي
     incoming_hints = [
-        'تم استلام', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ',
-        'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'تحويل وارد', 'حولت لك', 'تم تحويل مبلغ لك',
+        'تم استلام', 'استلام مبلغ', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ', 'إيداع نقدي',
+        'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'وصلتك حوالة', 'حوالة واردة', 'تحويل وارد', 'حولت لك', 'تم تحويل مبلغ لك',
         'received', 'credited', 'deposit', 'deposited', 'got money', 'sent you', 'you got',
         'transferred to you', 'transferred to your'
     ]
@@ -2589,11 +2636,12 @@ def _ingest_ntfy_event(ev):
         extra_data={"received_ts": app_ts, "date": rec_date}
     )
 
-def _reconcile_delayed_payments(pull_since=None):
+def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
     """مراجعة العمليات المتأخرة بالتاريخ والوقت وسحب إشعارات ntfy الفائتة عند الحاجة."""
-    if pull_since:
+    if pull_since or deep_scan:
+        since_param = "all" if deep_scan else pull_since
         try:
-            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={pull_since}", timeout=8)
+            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={since_param}", timeout=8)
             if r.status_code == 200 and r.text.strip():
                 for line in r.text.strip().splitlines():
                     try:
@@ -2602,7 +2650,7 @@ def _reconcile_delayed_payments(pull_since=None):
                         continue
                     if ev.get("event") == "message":
                         ev_id = ev.get("id")
-                        if ev_id and ev_id in _INGESTED_NTFY_IDS:
+                        if not deep_scan and ev_id and ev_id in _INGESTED_NTFY_IDS:
                             continue
                         _ingest_ntfy_event(ev)
         except Exception:
@@ -3970,7 +4018,7 @@ def recharge_amount_handler(call):
         bot.register_next_step_handler(msg, process_custom_amount)
     else:
         amt = float(call.data.split('_')[2])
-        user_payment_data[user_id] = {'amount': amt, 'currency': 'EGP'}
+        _set_pay_sess(user_id, {'amount': amt, 'currency': 'EGP', 'amount_explicit': True})
         try:
             bot.edit_message_text(f"⏳ جاري تجهيز طلب دفع مبلغ {int(amt)} جنيه...", user_id, call.message.message_id)
             time.sleep(0.4)
@@ -3992,7 +4040,7 @@ def process_custom_amount(message):
             bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 5 و 50,000 جنيه. يرجى إدخال مبلغ صحيح:")
             bot.register_next_step_handler(message, process_custom_amount)
             return
-        user_payment_data[user_id] = {'amount': amt, 'currency': 'EGP'}
+        _set_pay_sess(user_id, {'amount': amt, 'currency': 'EGP', 'amount_explicit': True})
         prep_msg = bot.send_message(user_id, f"⏳ جاري تجهيز طلب دفع مبلغ {int(amt)} جنيه...")
         time.sleep(0.4)
         show_payment_methods(user_id, prep_msg.message_id, amt)
@@ -4268,7 +4316,9 @@ def choose_payment_gateway(call):
     except: pass
     # إلغاء أي طلبات معلقة سابقة فور فتح طلب دفع جديد حتى لا يتم شحن الرصيد قبل إرسال الرقم الجديد
     _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
-    amount = user_payment_data.get(user_id, {}).get('amount', 50.0)
+    prev_sess = _get_pay_sess(user_id)
+    amount = prev_sess.get('amount', 50.0)
+    amount_explicit = bool(prev_sess.get('amount_explicit') or ('amount' in prev_sess))
 
     if call.data == 'pay_binance':
         method_name = "Binance Pay (بينانس)"
@@ -4291,7 +4341,13 @@ def choose_payment_gateway(call):
         target_label = "📱 **حوّل إلى الرقم التالي (اضغط للنسخ):**"
         proof_hint = "📸 أرسل **صورة إيصال التحويل (سكرين شوت)** أو اكتب **رقم هاتفك** المحول منه:"
 
-    user_payment_data[user_id] = {'amount': amount, 'method': method_name}
+    _set_pay_sess(user_id, {
+        'amount': amount,
+        'currency': prev_sess.get('currency', 'EGP'),
+        'amount_explicit': amount_explicit,
+        'method': method_name,
+        'awaiting_proof': True
+    })
     rate = get_usd_egp_rate()
     usd_amt = round(amount / rate, 2) if rate > 0 else round(amount / 50.0, 2)
     usd_amt = max(0.5, usd_amt)
@@ -4345,14 +4401,14 @@ def receive_payment_proof(message):
     if _route_if_menu_or_command(message):
         return
     if message.text and message.text.strip() in ["❌ إلغاء", "إلغاء", "/cancel"]:
-        if user_id in user_payment_data:
-            del user_payment_data[user_id]
+        _del_pay_sess(user_id)
         bot.clear_step_handler_by_chat_id(user_id)
         bot.send_message(user_id, "❌ تم إلغاء الشحن.", reply_markup=main_menu(user_id))
         return
 
-    session = user_payment_data.get(user_id, {})
-    amount = session.get('amount', 50.0)
+    session = _get_pay_sess(user_id)
+    has_explicit_amount = bool(session.get('amount_explicit') or ('amount' in session))
+    amount = float(session.get('amount')) if ('amount' in session and session.get('amount')) else 0.0
     req_id = f"pay_{uuid.uuid4().hex[:8]}"
 
     # فحص هل أرسل المستخدم صورة إيصال
@@ -4395,31 +4451,34 @@ def receive_payment_proof(message):
             bot.register_next_step_handler(message, receive_payment_proof)
             return
 
-    if user_id in user_payment_data:
-        user_payment_data[user_id]['phone'] = norm_phone
+    session['phone'] = norm_phone
+    session['awaiting_proof'] = False
+    _set_pay_sess(user_id, session)
 
     # إنهاء أي طلبات معلّقة سابقة لنفس المستخدم وإظهار رسالة الفحص الواحدة أولاً
     _expire_user_pending_payments(user_id, reason="superseded_by_new_proof")
 
     curr = session.get('currency', 'EGP')
     rate_now = get_usd_egp_rate()
-    expected_egp = float(round(amount * rate_now, 2)) if curr == 'USD' else float(amount)
+    expected_egp = float(round(amount * rate_now, 2)) if (has_explicit_amount and curr == 'USD' and amount > 0) else (float(amount) if (has_explicit_amount and amount > 0) else 0.0)
     lang_u, _ = get_user_lang_curr(user_id)
+    amt_label = f" ({_fmt_num(expected_egp)} EGP)" if expected_egp > 0 else ""
+    amt_label_ar = f" ({_fmt_num(expected_egp)} جنيه)" if expected_egp > 0 else ""
     checking_text = (
-        f"⏳ **Checking recent notification logs & verifying `{norm_phone}` ({_fmt_num(expected_egp)} EGP)...**\nPlease wait while we confirm receipt."
+        f"⏳ **Checking all recent notification logs & verifying `{norm_phone}`{amt_label}...**\nPlease wait while we confirm receipt."
         if lang_u == 'en'
-        else f"⏳ **جاري مراجعة سجلات الرسائل الأخيرة والتحقق من الرقم `{norm_phone}` ({_fmt_num(expected_egp)} جنيه)...**\nانتظر لحظات، سيتم التأكد وإضافة الرصيد تلقائياً فور التحقق."
+        else f"⏳ **جاري فحص جميع سجلات الرسائل والإشعارات الأخيرة والتحقق من الرقم `{norm_phone}`{amt_label_ar}...**\nانتظر لحظات، سيتم التأكد وإضافة الرصيد تلقائياً فور التحقق."
     )
     cancel_mk = InlineKeyboardMarkup(row_width=1).add(
         InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
     )
     wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
 
-    # سحب ومراجعة سجلات ntfy والرسائل الأخيرة (حتى 24 ساعة) لاستيعاب التأخير لأكثر من ربع ساعة أو ساعات
-    _reconcile_delayed_payments(pull_since="24h")
+    # فحص عميق لجميع سجلات ntfy والرسائل الأخيرة (حتى 24 ساعة+) لاستيعاب أي تأخير
+    _reconcile_delayed_payments(pull_since="all", deep_scan=True)
 
-    # فحص صارم: يجب تطابق هوية المحوّل والتاريخ والوقت مع توافق المبلغ المستلم الفعلي
-    found_tx_id, found_un = _find_matching_unclaimed_tx(norm_phone, expected_egp, float(amount), ref_time=time.time())
+    # فحص صارم: تطابق هوية المحوّل مع المبلغ (أو التحقق من المبلغ الفعلي بالرسالة عند استعادة جلسة قديمة)
+    found_tx_id, found_un = _find_matching_unclaimed_tx(norm_phone, expected_egp, float(amount) if expected_egp > 0 else 0.0, ref_time=time.time())
     found_unclaimed = (found_tx_id, found_un) if found_un else None
 
     if found_unclaimed:
@@ -4458,6 +4517,8 @@ def receive_payment_proof(message):
             }
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
         _mark_phone_notification_credited(tx_id, user_id, ref=un.get('ref', ''))
+        _del_pay_sess(user_id)
+        _request_live_bot_data_sync()
 
         user_info = get_user(user_id)
         deposit_txt = _format_user_deposit_msg(claim_amt, user_info.get('balance', 0))
@@ -4490,14 +4551,15 @@ def receive_payment_proof(message):
             "time": time.time()
         }
         save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    _request_live_bot_data_sync()
 
     logger.info(f"[AutoRecharge] Silent registration: User {user_id} (@{message.from_user.username}), Phone {norm_phone}, Amount {amount}")
 
     def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
-        for step_idx in range(12):
+        for step_idx in range(20):
             time.sleep(3)
             if step_idx % 2 == 0:
-                _reconcile_delayed_payments(pull_since="5m")
+                _reconcile_delayed_payments(pull_since="30m")
             with DB_LOCK:
                 p_req = PENDING_PAYMENTS.get(r_id, {})
                 st = p_req.get('status')
@@ -4633,8 +4695,8 @@ def handle_recheck_payment(call):
     try: bot.answer_callback_query(call.id, "⏳ Checking..." if lg == 'en' else "⏳ جاري مراجعة التحويل...")
     except Exception: pass
 
-    # عند التأخير (أكثر من 15 دقيقة وحتى 24 ساعة): سحب ومراجعة سجلات ntfy والرسائل الأخيرة قبل فحص UNCLAIMED
-    _reconcile_delayed_payments(pull_since="24h")
+    # فحص عميق لجميع سجلات ntfy والرسائل الأخيرة قبل فحص UNCLAIMED
+    _reconcile_delayed_payments(pull_since="all", deep_scan=True)
     with DB_LOCK:
         req_after = PENDING_PAYMENTS.get(payload, {})
         if str(req_after.get('status') or '') in ('approved', 'completed_ai'):
@@ -4711,7 +4773,7 @@ def handle_edit_pay_phone(call):
         amt = float(req_obj.get('amount') or 50.0)
         curr = req_obj.get('currency') or 'EGP'
         method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
-    user_payment_data[user_id] = {'amount': amt, 'currency': curr, 'method': method}
+    _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': True, 'method': method, 'awaiting_proof': True})
     prompt_txt = "✏️ Send the new sender phone number now:" if lg == 'en' else "✏️ **أرسل الآن رقم الهاتف الصحيح الذي قمت بالتحويل منه:**"
     mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel"))
     try:
@@ -4961,6 +5023,8 @@ def handle_webhook_info(message):
         f"• العميل يرسل صورة التحويل -> البوت يقرأها ويشحن الرصيد فوراً!\n\n"
         f"2️⃣ **الخيار الثاني: تحويل رسائل SMS الخاصة بالمحفظة تلقائياً:**\n"
         f"• ثبّت تطبيق **NotifyHook** أو **MacroDroid** أو **SMS Forwarder** على الهاتف الذي به شريحة المحفظة `{PAYMENT_NUMBER}`.\n"
+        f"• الصلاحيات المطلوبة للتطبيقات: **الوصول للإشعارات (Notification Access)** + **قراءة SMS** + **استثناء البطارية (Unrestricted)**.\n"
+        f"• في **MacroDroid** استخدم الأقواس المربعة `[sms_number]` و `[sms_message]` (وليس `{{sms_number}}`).\n"
         f"• اضبط الرابط الهدف (POST Webhook):\n"
         f"`{webhook_url}`\n\n"
         f"🔑 كلمة السر (Secret): `{secret}`\n\n"
@@ -5114,8 +5178,7 @@ def cancel_recharge(call):
     user_id = call.message.chat.id
     bot.clear_step_handler_by_chat_id(user_id)
     _expire_user_pending_payments(user_id, reason="cancelled")
-    if user_id in user_payment_data:
-        del user_payment_data[user_id]
+    _del_pay_sess(user_id)
     try: bot.answer_callback_query(call.id, "❌ تم الإلغاء.")
     except: pass
     try: bot.delete_message(user_id, call.message.message_id)
@@ -7578,6 +7641,11 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 bot.send_message(int(ADMIN_ID), f"⚠️ تعذر تنفيذ طلب `{service_id}` للمستخدم `{user_id}`: `{safe_md(err_msg)}`", parse_mode="Markdown")
             except: pass
 
+@bot.message_handler(func=lambda msg: bool(msg.text and not msg.text.startswith('/') and _get_pay_sess(msg.chat.id).get('awaiting_proof') and (time.time() - float(_get_pay_sess(msg.chat.id).get('ts', 0) or 0) <= 7200)))
+def resume_awaiting_payment_proof(message):
+    """استكمال استلام رقم التحويل تلقائياً حتى لو أُعيد تشغيل البوت أثناء الدفع."""
+    receive_payment_proof(message)
+
 @bot.callback_query_handler(func=lambda call: True)
 def default_fallback_callback(call):
     """صمام أمان شامل: الرد الفوري على أي زر مجهول أو منتهي الجلسة لمنع تعليق التحميل نهائياً."""
@@ -7627,53 +7695,98 @@ def acquire_single_instance_lock(port=54321):
         return False
 
 def _sync_github_bot_data():
-    """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub."""
+    """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub فوراً وبأمان."""
     if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
         return
-    try:
-        import subprocess, shutil
-        data_dir = os.path.abspath(DATA_DIR)
-        os.makedirs(data_dir, exist_ok=True)
-        # حفظ رابط الـ API الحي ولقطة المتجر الحية في bot_data ليتمكن الموقع من اكتشافهما تلقائياً
-        pub_url = get_public_base_url()
-        api_cfg = {
-            "api_url": pub_url if pub_url.startswith("https://") else "",
-            "usd_egp": get_usd_egp_rate(),
-            "updated_at": int(time.time())
-        }
-        save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+    with _GIT_SYNC_LOCK:
         try:
-            save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
+            import subprocess, shutil
+            data_dir = os.path.abspath(DATA_DIR)
+            os.makedirs(data_dir, exist_ok=True)
+            pub_url = get_public_base_url()
+            api_cfg = {
+                "api_url": pub_url if pub_url.startswith("https://") else "",
+                "usd_egp": get_usd_egp_rate(),
+                "updated_at": int(time.time())
+            }
+            save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+            try:
+                save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
+            except Exception:
+                pass
+
+            tmp_work = "/tmp/bot_data_push"
+            if os.path.isdir(tmp_work):
+                shutil.rmtree(tmp_work, ignore_errors=True)
+            subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if not os.path.isdir(tmp_work):
+                subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            dst = os.path.join(tmp_work, "bot_data")
+            os.makedirs(dst, exist_ok=True)
+            for fn in os.listdir(data_dir):
+                if fn.endswith(".json"):
+                    shutil.copy2(os.path.join(data_dir, fn), os.path.join(dst, fn))
+            subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
+            subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+            subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
+            diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
+            if diff.returncode != 0:
+                subprocess.run(["git", "-C", tmp_work, "commit", "-m", "Instant sync of bot_data balances and tx"], check=False)
+                subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force"], check=False)
+        except Exception as _se:
+            logger.debug("bot-data sync skipped: %s", _se)
+
+def _live_bot_data_sync_worker():
+    """مزامنة فورية للبيانات والأرصدة خلال 1.5 ثانية من أي تعديل حتى لا يضيع أي رصيد عند التحديث."""
+    while not _SHUTTING_DOWN:
+        _GIT_SYNC_EVENT.wait(timeout=30)
+        if _SHUTTING_DOWN:
+            break
+        _GIT_SYNC_EVENT.clear()
+        time.sleep(1.5)
+        try:
+            _sync_github_bot_data()
         except Exception:
             pass
 
-        tmp_work = "/tmp/bot_data_push"
-        subprocess.run(["git", "worktree", "add", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if not os.path.isdir(tmp_work):
-            subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        dst = os.path.join(tmp_work, "bot_data")
-        os.makedirs(dst, exist_ok=True)
-        for fn in os.listdir(data_dir):
-            if fn.endswith(".json"):
-                shutil.copy2(os.path.join(data_dir, fn), os.path.join(dst, fn))
-        subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
-        subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
-        subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
-        diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
-        if diff.returncode != 0:
-            subprocess.run(["git", "-C", tmp_work, "commit", "-m", "Periodic backup of bot_data"], check=False)
-            subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force"], check=False)
-    except Exception as _se:
-        logger.debug("bot-data periodic sync skipped: %s", _se)
+def _install_shutdown_hooks():
+    """حفظ الأرصدة والطلبات إلى bot-data فوراً قبل أي إيقاف أو تحديث."""
+    import signal, atexit, sys
+
+    def _flush_exit(signum=None, frame=None):
+        global _SHUTTING_DOWN
+        _SHUTTING_DOWN = True
+        try:
+            bot.stop_polling()
+        except Exception:
+            pass
+        try:
+            _sync_github_bot_data()
+        except Exception:
+            pass
+        if signum is not None:
+            sys.exit(0)
+
+    try:
+        signal.signal(signal.SIGTERM, _flush_exit)
+        signal.signal(signal.SIGINT, _flush_exit)
+    except Exception:
+        pass
+    try:
+        atexit.register(_sync_github_bot_data)
+    except Exception:
+        pass
 
 def self_keep_alive_loop():
-    """نبض ذاتي كل 9 دقائق لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API وتحديث الأخبار."""
-    time.sleep(20)
+    """نبض ذاتي دوري لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API وتحديث الأخبار."""
+    time.sleep(10)
     try:
         _sync_github_bot_data()
     except Exception:
         pass
-    while True:
+    while not _SHUTTING_DOWN:
         time.sleep(540)
         try:
             _sync_github_bot_data()
@@ -7695,6 +7808,7 @@ def start_polling_once():
         return
 
     _poll_started = True
+    _install_shutdown_hooks()
     try:
         bot.delete_webhook(drop_pending_updates=True)
     except Exception as e:
@@ -7702,6 +7816,7 @@ def start_polling_once():
         except Exception: pass
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     _start_ntfy_payment_listener()
+    threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=self_keep_alive_loop, daemon=True).start()
     threading.Thread(target=polling_loop, daemon=True).start()
 
