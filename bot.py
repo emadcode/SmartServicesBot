@@ -2367,7 +2367,7 @@ def _start_ntfy_payment_listener():
                                 if isinstance(parsed_body, dict):
                                     parts = [
                                         str(parsed_body.get(k) or "").strip()
-                                        for k in ("title", "text", "message", "content", "bigText", "subText", "body", "sms")
+                                        for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
                                         if parsed_body.get(k)
                                     ]
                                     if parts:
@@ -2381,13 +2381,25 @@ def _start_ntfy_payment_listener():
                                                 pass
                                     if parsed_body.get("date"):
                                         app_date_override = str(parsed_body["date"]).strip()
-                                    if parsed_body.get("app") or parsed_body.get("appName") or parsed_body.get("package"):
-                                        app_pkg = str(parsed_body.get("app") or parsed_body.get("appName") or parsed_body.get("package")).strip()
+                                    pkg_val = (
+                                        parsed_body.get("app") or parsed_body.get("app_name") or parsed_body.get("appName")
+                                        or parsed_body.get("source_app") or parsed_body.get("package") or parsed_body.get("package_name")
+                                    )
+                                    if pkg_val:
+                                        app_pkg = str(pkg_val).strip()
                             except Exception:
                                 pass
 
                         full_raw = f"{title_part} {msg_part}".strip()
-                        if full_raw and full_raw not in ("$text", "{text}", "{{text}}", "%text%"):
+                        placeholder_tokens = ("$text", "{text}", "{{text}}", "%text%", "$title", "{title}", "{{title}}", "%title%")
+                        if full_raw and any(tok in full_raw for tok in placeholder_tokens) and len(full_raw) < 90:
+                            logger.warning(f"[NtfyLive] Received unreplaced template placeholders from phone app: {full_raw}")
+                            record_phone_notification(
+                                full_raw, source=app_pkg, is_incoming=False, status="ignored_invalid",
+                                time_str=_format_egypt_time(app_ts),
+                                verdict="⚠️ التطبيق أرسل أسماء المتغيرات حرفياً ({text}/{title}) — استبدلها بـ $text و $title"
+                            )
+                        elif full_raw:
                             rec_date = app_date_override or _format_egypt_time(app_ts)
                             logger.info(f"[NtfyLive] Received at {rec_date} ({app_pkg}): {full_raw[:120]}")
                             process_incoming_payment_notification(
