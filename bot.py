@@ -2403,12 +2403,13 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
     return changed
 
 def _is_active_proof_pending_req(req, now_t=None):
-    """التحقق أن الطلب نشط وينتظر الدفع فقط بعد إدخال العميل رقم/إثبات التحويل لهذا الطلب."""
+    """التحقق أن الطلب نشط وينتظر الدفع فقط بعد إدخال العميل رقم/إثبات التحويل لهذا الطلب (حتى 6 ساعات)."""
     if not isinstance(req, dict) or req.get('status') != 'pending':
         return False
     now_val = float(now_t if now_t is not None else time.time())
     req_time = float(req.get('time', 0) or 0)
-    if req_time <= 0 or (now_val - req_time) > 900:
+    max_age = 21600 if req.get('awaiting_proof_match') else 900
+    if req_time <= 0 or (now_val - req_time) > max_age:
         return False
     ph = str(req.get('phone') or '').strip()
     if not ph or ph == "إيصال سكرين شوت 📸":
@@ -2431,6 +2432,31 @@ def _mark_phone_notification_credited(tx_id, matched_uid, ref=""):
             if changed:
                 save_json_file(PHONE_NOTIFICATIONS_FILE, PHONE_NOTIFICATIONS)
 
+def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt, phone_val, sender_val, ref_val, raw_text_val, tx_amt):
+    """تطابق مشترك لهوية المرسل (حتى بالأرقام العربية أو النص الكامل) والمبلغ."""
+    admin_ph = normalize_phone(PAYMENT_NUMBER or '')
+    if norm_ph_q and admin_ph and norm_ph_q == admin_ph:
+        return False
+    u_ph = normalize_phone(phone_val or '') or str(phone_val or '')
+    u_snd = normalize_arabic_name(sender_val or '')
+    u_txt = normalize_arabic_name(raw_text_val or '')
+    raw_norm_digits = ''.join(ch for ch in str(raw_text_val or '').translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
+    ident_ok = False
+    if ident:
+        ident_ok = (
+            (norm_ph_q and u_ph and (u_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in u_ph)))
+            or (norm_ph_q and len(norm_ph_q) >= 10 and norm_ph_q[-10:] in raw_norm_digits)
+            or (ref_val and len(ident) >= 4 and str(ref_val).lower() == ident.lower())
+            or (len(norm_q) >= 4 and (norm_q in u_snd or (u_snd and len(u_snd) >= 4 and u_snd in norm_q)))
+            or (len(norm_q) >= 4 and norm_q in u_txt)
+        )
+    amt_ok = (
+        (expected_egp and abs(tx_amt - float(expected_egp)) < 2.0)
+        or (expected_raw_amt and abs(tx_amt - float(expected_raw_amt)) < 0.5)
+        or (not expected_egp and not expected_raw_amt)
+    )
+    return bool(ident_ok and amt_ok)
+
 def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, ref_time=None):
     """البحث عن تحويل وارد غير مطالب به (في UNCLAIMED وسجلات الرسائل الأخيرة حتى 24 ساعة)."""
     ident = str(ident or '').strip()
@@ -2447,26 +2473,12 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
             un_time = float(un.get('sms_ts') or un.get('time') or 0)
             if now_t - float(un.get('time', un_time)) > 86400:
                 continue
-            un_ph = str(un.get('phone', ''))
-            un_snd = normalize_arabic_name(un.get('sender', ''))
-            un_txt = normalize_arabic_name(un.get('text', '') or un.get('raw_text', ''))
-            un_rf = str(un.get('ref', ''))
-            un_amt = float(un.get('amount', 0))
-
-            ident_ok = False
-            if ident:
-                ident_ok = (
-                    (norm_ph_q and un_ph and (un_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in un_ph)))
-                    or (un_rf and len(ident) >= 4 and un_rf.lower() == ident.lower())
-                    or (len(norm_q) >= 4 and (norm_q in un_snd or (un_snd and len(un_snd) >= 4 and un_snd in norm_q)))
-                    or (len(norm_q) >= 4 and norm_q in un_txt)
-                )
-            amt_ok = (
-                (expected_egp and abs(un_amt - float(expected_egp)) < 2.0)
-                or (expected_raw_amt and abs(un_amt - float(expected_raw_amt)) < 0.5)
-                or (not expected_egp and not expected_raw_amt)
-            )
-            if ident_ok and amt_ok:
+            un_amt = float(un.get('amount', 0) or 0)
+            if _match_tx_ident_and_amt(
+                ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt,
+                un.get('phone', ''), un.get('sender', ''), un.get('ref', ''),
+                un.get('text', '') or un.get('raw_text', ''), un_amt
+            ):
                 seen_tx_keys.add(tx_id)
                 candidates.append((abs(un_time - target_t), tx_id, un))
 
@@ -2492,29 +2504,15 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                 if e_amt <= 0:
                     continue
                 e_sender = str(entry.get('sender') or '')
-                e_ph = normalize_phone(e_sender)
-                e_snd = normalize_arabic_name(e_sender)
-                e_txt = normalize_arabic_name(raw_txt)
-                ident_ok = False
-                if ident:
-                    ident_ok = (
-                        (norm_ph_q and e_ph and (e_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in e_ph)))
-                        or (norm_ph_q and norm_ph_q in raw_txt)
-                        or (eref and len(ident) >= 4 and eref.lower() == ident.lower())
-                        or (len(norm_q) >= 4 and (norm_q in e_snd or (e_snd and len(e_snd) >= 4 and e_snd in norm_q)))
-                        or (len(norm_q) >= 4 and norm_q in e_txt)
-                    )
-                amt_ok = (
-                    (expected_egp and abs(e_amt - float(expected_egp)) < 2.0)
-                    or (expected_raw_amt and abs(e_amt - float(expected_raw_amt)) < 0.5)
-                    or (not expected_egp and not expected_raw_amt)
-                )
-                if ident_ok and amt_ok:
+                if _match_tx_ident_and_amt(
+                    ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt,
+                    e_sender, e_sender, eref, raw_txt, e_amt
+                ):
                     synth_id = eid or eref or f"log_{int(entry_t)}_{e_amt}"
                     synth_un = {
                         "tx_id": synth_id,
                         "amount": e_amt,
-                        "phone": e_ph or e_sender,
+                        "phone": normalize_phone(e_sender) or e_sender,
                         "sender": e_sender,
                         "ref": eref,
                         "date": str(entry.get('time_str') or ''),
@@ -4392,6 +4390,10 @@ def receive_payment_proof(message):
             bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو رقم هاتف مصري صحيح من 11 رقم (مثال: `010xxxxxxxx`):", parse_mode="Markdown")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
+        if norm_phone == normalize_phone(PAYMENT_NUMBER or ''):
+            bot.send_message(user_id, "⚠️ أدخل **رقم هاتفك أنت** الذي قمت بالتحويل منه (وليس رقم محفظة البوت).", parse_mode="Markdown")
+            bot.register_next_step_handler(message, receive_payment_proof)
+            return
 
     if user_id in user_payment_data:
         user_payment_data[user_id]['phone'] = norm_phone
@@ -4413,8 +4415,8 @@ def receive_payment_proof(message):
     )
     wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
 
-    # سحب ومراجعة سجلات ntfy والرسائل الأخيرة (حتى 12 ساعة) لاستيعاب التأخير في إرسال الرقم
-    _reconcile_delayed_payments(pull_since="12h")
+    # سحب ومراجعة سجلات ntfy والرسائل الأخيرة (حتى 24 ساعة) لاستيعاب التأخير لأكثر من ربع ساعة أو ساعات
+    _reconcile_delayed_payments(pull_since="24h")
 
     # فحص صارم: يجب تطابق هوية المحوّل والتاريخ والوقت مع توافق المبلغ المستلم الفعلي
     found_tx_id, found_un = _find_matching_unclaimed_tx(norm_phone, expected_egp, float(amount), ref_time=time.time())
@@ -4631,8 +4633,8 @@ def handle_recheck_payment(call):
     try: bot.answer_callback_query(call.id, "⏳ Checking..." if lg == 'en' else "⏳ جاري مراجعة التحويل...")
     except Exception: pass
 
-    # عند التأخير: سحب ومراجعة سجلات ntfy والرسائل الأخيرة (12 ساعة) قبل فحص UNCLAIMED
-    _reconcile_delayed_payments(pull_since="12h")
+    # عند التأخير (أكثر من 15 دقيقة وحتى 24 ساعة): سحب ومراجعة سجلات ntfy والرسائل الأخيرة قبل فحص UNCLAIMED
+    _reconcile_delayed_payments(pull_since="24h")
     with DB_LOCK:
         req_after = PENDING_PAYMENTS.get(payload, {})
         if str(req_after.get('status') or '') in ('approved', 'completed_ai'):
