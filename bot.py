@@ -66,6 +66,16 @@ def get_public_base_url():
             if val.startswith("http://"):
                 val = "https://" + val[7:]
             return val if val.startswith("https://") else f"https://{val}"
+    # اكتشاف نفق Cloudflare Quick Tunnel من ملف السجل تلقائياً إن كان يعمل
+    cf_log = "/tmp/cf_tunnel.log"
+    if os.path.exists(cf_log):
+        try:
+            with open(cf_log, "r", encoding="utf-8", errors="ignore") as _cf:
+                cf_matches = re.findall(r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com', _cf.read())
+                if cf_matches:
+                    return cf_matches[-1].rstrip('/')
+        except Exception:
+            pass
     # اكتشاف نفق ngrok HTTPS المحلي تلقائياً إن كان يعمل
     try:
         tunnels = requests.get("http://127.0.0.1:4040/api/tunnels", timeout=1.5).json().get("tunnels", [])
