@@ -1940,7 +1940,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     with DB_LOCK:
         pending_items = [
             (rid, r) for rid, r in PENDING_PAYMENTS.items()
-            if r.get('status') == 'pending' and (time.time() - float(r.get('time', 0)) <= 86400)
+            if _is_active_proof_pending_req(r)
         ]
         # ترتيب الطلبات المعلقة حسب الأقرب زمنياً لتوقيت التحويل (لحل حالات التأخير بدقة)
         pending_items.sort(key=lambda kv: abs(float(kv[1].get('time', 0)) - tx_ts_val))
@@ -1982,6 +1982,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         update_balance(target_uid, amount)
         user_info = get_user(target_uid)
 
+        matched_msg_id = None
         with DB_LOCK:
             PROCESSED_TX[tx_id] = {
                 "uid": str(target_uid),
@@ -1993,27 +1994,42 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 "source": app_name,
                 "time": time.time()
             }
+            if ref:
+                PROCESSED_TX[str(ref)] = PROCESSED_TX[tx_id]
             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             if matched_req_id and matched_req_id in PENDING_PAYMENTS:
                 PENDING_PAYMENTS[matched_req_id]['status'] = 'completed_ai'
                 PENDING_PAYMENTS[matched_req_id]['ref'] = tx_id
+                PENDING_PAYMENTS[matched_req_id]['notified'] = True
+                matched_msg_id = PENDING_PAYMENTS[matched_req_id].get('user_msg_id')
             else:
                 for req_id, req in PENDING_PAYMENTS.items():
                     if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
                         r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
                         if r_amt <= 0 or abs(r_amt - amount) < 3.0:
                             req['status'] = 'completed_ai'
+                            req['notified'] = True
+                            if not matched_msg_id:
+                                matched_msg_id = req.get('user_msg_id')
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             UNCLAIMED_PAYMENTS.pop(tx_id, None)
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
 
         def _notify_success():
+            dep_txt = _format_user_deposit_msg(amount, user_info.get('balance', 0))
+            if matched_msg_id:
+                try:
+                    bot.edit_message_text(
+                        chat_id=int(target_uid),
+                        message_id=int(matched_msg_id),
+                        text=dep_txt,
+                        parse_mode="Markdown"
+                    )
+                    return
+                except Exception:
+                    pass
             try:
-                bot.send_message(
-                    int(target_uid),
-                    _format_user_deposit_msg(amount, user_info.get('balance', 0)),
-                    parse_mode="Markdown"
-                )
+                bot.send_message(int(target_uid), dep_txt, parse_mode="Markdown")
             except Exception: pass
 
         record_phone_notification(
@@ -2369,17 +2385,65 @@ def handle_admin_payment_notification_msg(message):
         bot.reply_to(message, f"📥 **تم تسجيل استلام {res.get('amount')} جنيه بنجاح** وجاري انتظار مطابقتها مع العميل.")
 
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip() or "ssbot_pay_1941469722_v9k4m2"
+_INGESTED_NTFY_IDS = set()
+
+def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=None):
+    """إنهاء أي طلبات شحن معلّقة سابقة لنفس المستخدم قبل بدء طلب أو انتظار جديد."""
+    uid_str = str(user_id)
+    changed = False
+    with DB_LOCK:
+        for rid, req in list(PENDING_PAYMENTS.items()):
+            if exclude_req_id and rid == exclude_req_id:
+                continue
+            if str(req.get('user_id', '')) == uid_str and req.get('status') == 'pending':
+                req['status'] = reason
+                changed = True
+        if changed:
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    return changed
+
+def _is_active_proof_pending_req(req, now_t=None):
+    """التحقق أن الطلب نشط وينتظر الدفع فقط بعد إدخال العميل رقم/إثبات التحويل لهذا الطلب."""
+    if not isinstance(req, dict) or req.get('status') != 'pending':
+        return False
+    now_val = float(now_t if now_t is not None else time.time())
+    req_time = float(req.get('time', 0) or 0)
+    if req_time <= 0 or (now_val - req_time) > 900:
+        return False
+    ph = str(req.get('phone') or '').strip()
+    if not ph or ph == "إيصال سكرين شوت 📸":
+        return False
+    return bool(req.get('awaiting_proof_match') or req.get('user_msg_id'))
+
+def _mark_phone_notification_credited(tx_id, matched_uid, ref=""):
+    """تحديث سجل إشعارات الهاتف ليعكس أن العملية تم شحنها وعدم إعادة استخدامها."""
+    changed = False
+    with DB_LOCK:
+        if isinstance(PHONE_NOTIFICATIONS, list):
+            for entry in PHONE_NOTIFICATIONS:
+                eid = str(entry.get('id') or '')
+                eref = str(entry.get('ref') or '')
+                if (tx_id and eid == str(tx_id)) or (ref and eref == str(ref)):
+                    if entry.get('status') != 'credited':
+                        entry['status'] = 'credited'
+                        entry['matched_uid'] = str(matched_uid)
+                        changed = True
+            if changed:
+                save_json_file(PHONE_NOTIFICATIONS_FILE, PHONE_NOTIFICATIONS)
 
 def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, ref_time=None):
-    """البحث عن تحويل وارد غير مطالب به (حتى 24 ساعة) مرتباً بالأقرب زمنياً للتاريخ والوقت."""
+    """البحث عن تحويل وارد غير مطالب به (في UNCLAIMED وسجلات الرسائل الأخيرة حتى 24 ساعة)."""
     ident = str(ident or '').strip()
     norm_q = normalize_arabic_name(ident)
     norm_ph_q = normalize_phone(ident)
     now_t = time.time()
     target_t = float(ref_time or now_t)
     candidates = []
+    seen_tx_keys = set()
     with DB_LOCK:
         for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
+            if tx_id in PROCESSED_TX:
+                continue
             un_time = float(un.get('sms_ts') or un.get('time') or 0)
             if now_t - float(un.get('time', un_time)) > 86400:
                 continue
@@ -2403,7 +2467,64 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                 or (not expected_egp and not expected_raw_amt)
             )
             if ident_ok and amt_ok:
+                seen_tx_keys.add(tx_id)
                 candidates.append((abs(un_time - target_t), tx_id, un))
+
+        # مراجعة سجل إشعارات الهاتف الأخيرة إذا تأخر العميل أو لم يكن الإشعار مسجلاً في UNCLAIMED
+        if not candidates and isinstance(PHONE_NOTIFICATIONS, list):
+            for entry in PHONE_NOTIFICATIONS:
+                if not entry.get('is_incoming') or entry.get('status') != 'unclaimed':
+                    continue
+                entry_t = float(entry.get('time') or 0)
+                if now_t - entry_t > 86400:
+                    continue
+                raw_txt = str(entry.get('raw_text') or '')
+                if not raw_txt or is_blocked_payment_source(raw_txt, app_name=str(entry.get('source') or '')):
+                    continue
+                eid = str(entry.get('id') or '')
+                eref = str(entry.get('ref') or '')
+                if (eid and eid in PROCESSED_TX) or (eref and eref in PROCESSED_TX) or (eid in seen_tx_keys):
+                    continue
+                try:
+                    e_amt = float(entry.get('amount') or 0)
+                except Exception:
+                    e_amt = 0.0
+                if e_amt <= 0:
+                    continue
+                e_sender = str(entry.get('sender') or '')
+                e_ph = normalize_phone(e_sender)
+                e_snd = normalize_arabic_name(e_sender)
+                e_txt = normalize_arabic_name(raw_txt)
+                ident_ok = False
+                if ident:
+                    ident_ok = (
+                        (norm_ph_q and e_ph and (e_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in e_ph)))
+                        or (norm_ph_q and norm_ph_q in raw_txt)
+                        or (eref and len(ident) >= 4 and eref.lower() == ident.lower())
+                        or (len(norm_q) >= 4 and (norm_q in e_snd or (e_snd and len(e_snd) >= 4 and e_snd in norm_q)))
+                        or (len(norm_q) >= 4 and norm_q in e_txt)
+                    )
+                amt_ok = (
+                    (expected_egp and abs(e_amt - float(expected_egp)) < 2.0)
+                    or (expected_raw_amt and abs(e_amt - float(expected_raw_amt)) < 0.5)
+                    or (not expected_egp and not expected_raw_amt)
+                )
+                if ident_ok and amt_ok:
+                    synth_id = eid or eref or f"log_{int(entry_t)}_{e_amt}"
+                    synth_un = {
+                        "tx_id": synth_id,
+                        "amount": e_amt,
+                        "phone": e_ph or e_sender,
+                        "sender": e_sender,
+                        "ref": eref,
+                        "date": str(entry.get('time_str') or ''),
+                        "sms_ts": entry_t,
+                        "source": str(entry.get('source') or 'PhoneLog'),
+                        "text": raw_txt,
+                        "raw_text": raw_txt,
+                        "time": entry_t,
+                    }
+                    candidates.append((abs(entry_t - target_t), synth_id, synth_un))
     if not candidates:
         return None, None
     candidates.sort(key=lambda item: item[0])
@@ -2459,6 +2580,11 @@ def _ingest_ntfy_event(ev):
         return None
     rec_date = app_date_override or _format_egypt_time(app_ts)
     logger.info(f"[NtfyLive] Received at {rec_date} ({app_pkg}): {full_raw[:120]}")
+    ev_id = ev.get("id")
+    if ev_id:
+        _INGESTED_NTFY_IDS.add(ev_id)
+        if len(_INGESTED_NTFY_IDS) > 1000:
+            _INGESTED_NTFY_IDS.clear()
     return process_incoming_payment_notification(
         full_raw,
         app_name=app_pkg,
@@ -2469,7 +2595,7 @@ def _reconcile_delayed_payments(pull_since=None):
     """مراجعة العمليات المتأخرة بالتاريخ والوقت وسحب إشعارات ntfy الفائتة عند الحاجة."""
     if pull_since:
         try:
-            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={pull_since}", timeout=10)
+            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={pull_since}", timeout=8)
             if r.status_code == 200 and r.text.strip():
                 for line in r.text.strip().splitlines():
                     try:
@@ -2477,6 +2603,9 @@ def _reconcile_delayed_payments(pull_since=None):
                     except Exception:
                         continue
                     if ev.get("event") == "message":
+                        ev_id = ev.get("id")
+                        if ev_id and ev_id in _INGESTED_NTFY_IDS:
+                            continue
                         _ingest_ntfy_event(ev)
         except Exception:
             pass
@@ -2485,7 +2614,7 @@ def _reconcile_delayed_payments(pull_since=None):
     with DB_LOCK:
         pending_list = [
             (rid, dict(req)) for rid, req in PENDING_PAYMENTS.items()
-            if req.get('status') == 'pending' and (now_t - float(req.get('time', 0)) <= 86400)
+            if _is_active_proof_pending_req(req, now_t=now_t)
         ]
     # تجميع كل المطابقات الممكنة وترتيبها حسب أقرب فارق زمني بين وقت التحويل ووقت الطلب
     pair_candidates = []
@@ -2511,7 +2640,9 @@ def _reconcile_delayed_payments(pull_since=None):
         exp_egp = float(req.get('amount_egp') or req.get('amount') or 0)
         c_amt = float(un.get('amount', exp_egp))
         with DB_LOCK:
-            if tx_key in PROCESSED_TX or tx_key not in UNCLAIMED_PAYMENTS:
+            if tx_key in PROCESSED_TX:
+                continue
+            if tx_key not in UNCLAIMED_PAYMENTS and not str(tx_key).startswith("log_"):
                 continue
             if str(PENDING_PAYMENTS.get(rid, {}).get('status') or '') != 'pending':
                 continue
@@ -2521,24 +2652,37 @@ def _reconcile_delayed_payments(pull_since=None):
                 "sms_ts": un.get('sms_ts') or un.get('time'), "source": un.get('source', 'DelayedReconcile'),
                 "time": time.time()
             }
+            if un.get('ref'):
+                PROCESSED_TX[str(un.get('ref'))] = PROCESSED_TX[tx_key]
             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             UNCLAIMED_PAYMENTS.pop(tx_key, None)
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
+            m_id = None
             if rid in PENDING_PAYMENTS:
                 PENDING_PAYMENTS[rid]['status'] = 'completed_ai'
                 PENDING_PAYMENTS[rid]['ref'] = tx_key
+                PENDING_PAYMENTS[rid]['notified'] = True
+                m_id = PENDING_PAYMENTS[rid].get('user_msg_id')
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             if phone and normalize_phone(phone):
                 PHONE_MAP[normalize_phone(phone)] = uid
                 save_json_file(PHONES_FILE, PHONE_MAP)
+        _mark_phone_notification_credited(tx_key, uid, ref=un.get('ref', ''))
         used_reqs.add(rid)
         used_txs.add(tx_key)
-        credited_users.append((uid, c_amt))
+        credited_users.append((uid, c_amt, m_id))
 
-    for uid, c_amt in credited_users:
+    for uid, c_amt, m_id in credited_users:
+        u_bal = get_user(uid).get('balance', 0.0)
+        dep_txt = _format_user_deposit_msg(c_amt, u_bal)
+        if m_id:
+            try:
+                bot.edit_message_text(chat_id=int(uid), message_id=int(m_id), text=dep_txt, parse_mode="Markdown")
+                continue
+            except Exception:
+                pass
         try:
-            u_bal = get_user(uid).get('balance', 0.0)
-            bot.send_message(int(uid), _format_user_deposit_msg(c_amt, u_bal), parse_mode="Markdown")
+            bot.send_message(int(uid), dep_txt, parse_mode="Markdown")
         except Exception:
             pass
     return len(credited_users)
@@ -4124,6 +4268,8 @@ def choose_payment_gateway(call):
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
+    # إلغاء أي طلبات معلقة سابقة فور فتح طلب دفع جديد حتى لا يتم شحن الرصيد قبل إرسال الرقم الجديد
+    _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
     amount = user_payment_data.get(user_id, {}).get('amount', 50.0)
 
     if call.data == 'pay_binance':
@@ -4250,13 +4396,27 @@ def receive_payment_proof(message):
     if user_id in user_payment_data:
         user_payment_data[user_id]['phone'] = norm_phone
 
-    # سحب أحدث إشعارات الهاتف قبل المطابقة للتأكد من عدم وجود تحويل وصل لتوه
-    _reconcile_delayed_payments(pull_since="15m")
+    # إنهاء أي طلبات معلّقة سابقة لنفس المستخدم وإظهار رسالة الفحص الواحدة أولاً
+    _expire_user_pending_payments(user_id, reason="superseded_by_new_proof")
 
-    # فحص صارم: يجب تطابق هوية المحوّل والتاريخ والوقت مع توافق المبلغ المستلم الفعلي
     curr = session.get('currency', 'EGP')
     rate_now = get_usd_egp_rate()
     expected_egp = float(round(amount * rate_now, 2)) if curr == 'USD' else float(amount)
+    lang_u, _ = get_user_lang_curr(user_id)
+    checking_text = (
+        f"⏳ **Checking recent notification logs & verifying `{norm_phone}` ({_fmt_num(expected_egp)} EGP)...**\nPlease wait while we confirm receipt."
+        if lang_u == 'en'
+        else f"⏳ **جاري مراجعة سجلات الرسائل الأخيرة والتحقق من الرقم `{norm_phone}` ({_fmt_num(expected_egp)} جنيه)...**\nانتظر لحظات، سيتم التأكد وإضافة الرصيد تلقائياً فور التحقق."
+    )
+    cancel_mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
+    )
+    wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
+
+    # سحب ومراجعة سجلات ntfy والرسائل الأخيرة (حتى 12 ساعة) لاستيعاب التأخير في إرسال الرقم
+    _reconcile_delayed_payments(pull_since="12h")
+
+    # فحص صارم: يجب تطابق هوية المحوّل والتاريخ والوقت مع توافق المبلغ المستلم الفعلي
     found_tx_id, found_un = _find_matching_unclaimed_tx(norm_phone, expected_egp, float(amount), ref_time=time.time())
     found_unclaimed = (found_tx_id, found_un) if found_un else None
 
@@ -4274,40 +4434,46 @@ def receive_payment_proof(message):
                 "source": un.get('source', 'InstantClaim'),
                 "time": time.time()
             }
+            if un.get('ref'):
+                PROCESSED_TX[str(un.get('ref'))] = PROCESSED_TX[tx_id]
             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             UNCLAIMED_PAYMENTS.pop(tx_id, None)
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
             PHONE_MAP[norm_phone] = str(user_id)
             save_json_file(PHONES_FILE, PHONE_MAP)
+            PENDING_PAYMENTS[req_id] = {
+                "user_id": str(user_id),
+                "username": message.from_user.username or "",
+                "amount": amount,
+                "amount_egp": expected_egp,
+                "currency": curr,
+                "phone": norm_phone,
+                "ref": tx_id,
+                "user_msg_id": wait_msg.message_id,
+                "method": session.get('method', 'تحويل'),
+                "status": "completed_ai",
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        _mark_phone_notification_credited(tx_id, user_id, ref=un.get('ref', ''))
 
         user_info = get_user(user_id)
+        deposit_txt = _format_user_deposit_msg(claim_amt, user_info.get('balance', 0))
         try:
-            bot.send_message(
-                user_id,
-                _format_user_deposit_msg(claim_amt, user_info.get('balance', 0)),
-                reply_markup=main_menu(user_id, get_user_lang_curr(user_id)[0]),
+            bot.edit_message_text(
+                chat_id=user_id,
+                message_id=wait_msg.message_id,
+                text=deposit_txt,
                 parse_mode="Markdown"
             )
-        except Exception as e:
-            print(f"Error sending claim message: {e}")
+        except Exception:
+            try:
+                bot.send_message(user_id, deposit_txt, parse_mode="Markdown")
+            except Exception as e:
+                print(f"Error sending claim message: {e}")
         return
 
-    # إعطاء مهلة فحص وانتظار فعلية (رسالة واحدة فقط تتحدث تلقائياً عند الوصول أو بعد انتهاء الفحص)
-    lang_u, _ = get_user_lang_curr(user_id)
-    checking_text = (
-        f"⏳ **Verifying transfer from `{norm_phone}` ({_fmt_num(expected_egp)} EGP)...**\nPlease wait while we confirm receipt."
-        if lang_u == 'en'
-        else f"⏳ **جاري فحص التحويل والتحقق من الرقم `{norm_phone}` ({_fmt_num(expected_egp)} جنيه)...**\nانتظر لحظات، سيتم إضافة الرصيد تلقائياً فور تأكيد الاستلام."
-    )
-    cancel_mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
-    )
-    wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
-
     with DB_LOCK:
-        PHONE_MAP[norm_phone] = str(user_id)
-        save_json_file(PHONES_FILE, PHONE_MAP)
-
         PENDING_PAYMENTS[req_id] = {
             "user_id": str(user_id),
             "username": message.from_user.username or "",
@@ -4315,6 +4481,7 @@ def receive_payment_proof(message):
             "amount_egp": expected_egp,
             "currency": curr,
             "phone": norm_phone,
+            "awaiting_proof_match": True,
             "user_msg_id": wait_msg.message_id,
             "method": session.get('method', 'تحويل'),
             "status": "pending",
@@ -4333,6 +4500,12 @@ def receive_payment_proof(message):
                 p_req = PENDING_PAYMENTS.get(r_id, {})
                 st = p_req.get('status')
             if st in ['approved', 'completed_ai']:
+                if p_req.get('notified'):
+                    return
+                with DB_LOCK:
+                    if r_id in PENDING_PAYMENTS:
+                        PENDING_PAYMENTS[r_id]['notified'] = True
+                        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
                 u_bal = get_user(uid).get('balance', 0.0)
                 credited_egp = float(p_req.get('amount_egp') or amt or 0)
                 try:
@@ -4458,8 +4631,8 @@ def handle_recheck_payment(call):
     try: bot.answer_callback_query(call.id, "⏳ Checking..." if lg == 'en' else "⏳ جاري مراجعة التحويل...")
     except Exception: pass
 
-    # عند التأخير: سحب ومراجعة العمليات الواردة من ntfy بالتاريخ والوقت قبل فحص UNCLAIMED
-    _reconcile_delayed_payments(pull_since="2h")
+    # عند التأخير: سحب ومراجعة سجلات ntfy والرسائل الأخيرة (12 ساعة) قبل فحص UNCLAIMED
+    _reconcile_delayed_payments(pull_since="12h")
     with DB_LOCK:
         req_after = PENDING_PAYMENTS.get(payload, {})
         if str(req_after.get('status') or '') in ('approved', 'completed_ai'):
@@ -4486,13 +4659,17 @@ def handle_recheck_payment(call):
                 "source": found_un.get('source', 'RecheckClaim'),
                 "time": time.time()
             }
+            if found_un.get('ref'):
+                PROCESSED_TX[str(found_un.get('ref'))] = PROCESSED_TX[found_key]
             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             UNCLAIMED_PAYMENTS.pop(found_key, None)
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
             if payload in PENDING_PAYMENTS:
                 PENDING_PAYMENTS[payload]['status'] = 'completed_ai'
                 PENDING_PAYMENTS[payload]['ref'] = found_key
+                PENDING_PAYMENTS[payload]['notified'] = True
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        _mark_phone_notification_credited(found_key, user_id, ref=found_un.get('ref', ''))
 
         user_info = get_user(user_id)
         try:
@@ -4934,6 +5111,7 @@ def handle_payment_approval_rejection(call):
 def cancel_recharge(call):
     user_id = call.message.chat.id
     bot.clear_step_handler_by_chat_id(user_id)
+    _expire_user_pending_payments(user_id, reason="cancelled")
     if user_id in user_payment_data:
         del user_payment_data[user_id]
     try: bot.answer_callback_query(call.id, "❌ تم الإلغاء.")
