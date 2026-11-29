@@ -7,7 +7,10 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>SmartServices — متجر الاشتراكات الرقمية الاحترافي</title>
-<link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
+<link rel="icon" href="./bot_logo.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="./sync.js?v=3.0.0"></script>
 <style>
@@ -16,54 +19,77 @@
     --card: #ffffff;
     --card-inner: #f8fafc;
     --border: #e2e8f0;
-    --border-hover: #38bdf8;
+    --border-hover: #06b6d4;
     --accent: #0284c7;
     --accent-light: #e0f2fe;
     --accent-hover: #0369a1;
-    --sky: #38bdf8;
+    --sky: #06b6d4;
+    --violet: #8b5cf6;
     --text-main: #0f172a;
     --text-muted: #64748b;
     --success: #10b981;
     --success-bg: #ecfdf5;
     --offer-badge: #ea580c;
     --offer-bg: #fff7ed;
-    --radius-lg: 20px;
-    --radius-md: 12px;
-    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
-    --shadow-md: 0 10px 28px rgba(14, 165, 233, 0.08);
-    --shadow-lg: 0 20px 42px rgba(14, 165, 233, 0.12);
+    --radius-lg: 22px;
+    --radius-md: 13px;
+    --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 12px 32px rgba(6, 182, 212, 0.12);
+    --shadow-lg: 0 22px 48px rgba(139, 92, 246, 0.16);
   }
 
   body.dark-mode {
-    --bg-page: #0a0f1d;
-    --card: #131c31;
-    --card-inner: #0d1527;
-    --border: #1e2c4a;
-    --border-hover: #38bdf8;
-    --accent: #38bdf8;
-    --accent-light: #162544;
-    --accent-hover: #7dd3fc;
+    --bg-page: #050816;
+    --card: rgba(15, 23, 42, 0.78);
+    --card-inner: rgba(10, 15, 30, 0.85);
+    --border: rgba(56, 189, 248, 0.16);
+    --border-hover: #06b6d4;
+    --accent: #06b6d4;
+    --accent-light: rgba(6, 182, 212, 0.14);
+    --accent-hover: #22d3ee;
     --sky: #38bdf8;
+    --violet: #a78bfa;
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
     --success: #34d399;
-    --success-bg: #064e3b;
+    --success-bg: rgba(16, 185, 129, 0.14);
     --offer-badge: #fb923c;
-    --offer-bg: #431407;
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 20px 42px rgba(0, 0, 0, 0.55);
+    --offer-bg: rgba(251, 146, 60, 0.14);
+    --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 14px 36px rgba(6, 182, 212, 0.14);
+    --shadow-lg: 0 24px 54px rgba(139, 92, 246, 0.22);
   }
 
   * { box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }
   body {
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg-page);
     color: var(--text-main);
     min-height: 100vh;
     overflow-x: hidden;
     position: relative;
     transition: background-color 0.25s ease, color 0.25s ease;
+  }
+  body.dark-mode {
+    background-image:
+      radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.14) 0%, transparent 40%),
+      radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.14) 0%, transparent 42%),
+      radial-gradient(circle at 50% 90%, rgba(14, 165, 233, 0.08) 0%, transparent 45%);
+    background-attachment: fixed;
+  }
+  body.dark-mode .card, body.dark-mode .metric-card, body.dark-mode .hero {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .card-banner img, .srv-card img.card-img, .product-img {
+    object-fit: contain !important;
+    padding: 18px !important;
+    background: radial-gradient(circle at center, rgba(6, 182, 212, 0.12) 0%, rgba(10, 15, 30, 0.92) 78%) !important;
+  }
+  .hero-img {
+    border-radius: 22px !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 20px 50px rgba(6, 182, 212, 0.22), 0 0 30px rgba(139, 92, 246, 0.18) !important;
   }
 
   #bg3d {
@@ -1109,28 +1135,28 @@
   }
 </style>
 </head>
-<body>
+<body class="dark-mode">
 <canvas id="bg3d"></canvas>
 
 <!-- Top Navbar -->
 <nav class="nav">
   <a href="#" class="brand">
     <div class="brand-logo-wrap">
-      <img src="./brand_logo.svg" class="brand-logo" alt="SmartServices Logo">
+      <img src="./bot_logo.png" class="brand-logo" style="border-radius:12px;" alt="SmartServices Logo">
     </div>
     <div class="brand-text">
-      <h1>SmartServices <span class="badge-pro">PRO</span></h1>
+      <h1>SmartServices <span class="badge-pro">AI PRO</span></h1>
       <span class="status-line">
         <span class="status-dot"></span>
-        <span id="pingStatusText">متصل بالسيرفر</span>
+        <span id="pingStatusText">متصل بالسيرفر • 24/7</span>
       </span>
     </div>
   </a>
 
   <div class="nav-actions">
-    <span class="badge" id="fxBadge">💱 1 USD = 50.8 EGP</span>
+    <span class="badge" id="fxBadge">💱 1 USD = 54.82 EGP</span>
     <button class="btn btn-outline" id="currToggleBtn" onclick="toggleCurrency()">💵 عرض بالدولار ($)</button>
-    <button class="btn btn-theme" id="themeToggleBtn" onclick="toggleDarkMode()">🌙 الوضع الليلي</button>
+    <button class="btn btn-theme" id="themeToggleBtn" onclick="toggleDarkMode()">☀️ الوضع النهاري</button>
     <button class="btn btn-outline" onclick="openWalletModal()">💳 محفظتي</button>
     <button class="btn btn-cart" onclick="openCartDrawer()">
       🛒 السلة <span class="cart-badge" id="cartCountBadge">0</span>
@@ -1145,9 +1171,9 @@
   <!-- Hero Section -->
   <div class="hero">
     <div>
-      <span class="hero-tag">⚡ المنصة الرقمية الأولى للاشتراكات والخدمات الأصلية 100%</span>
+      <span class="hero-tag">⚡ المنصة الرقمية الذكية الأولى • شحن آلي 100% بالذكاء الاصطناعي</span>
       <h2>منصة SmartServices الرقمية الذكية</h2>
-      <p>اشترك بضغطة زر واحدة في شات جي بي تي، كانفا، فيجما، كاب كات، كورسيراد، في بي إن وأدوات المطورين بأقل الأسعار الرسمية. متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.</p>
+      <p>اشترك بضغطة زر واحدة في شات جي بي تي، كلود، جيميني، كانفا، فيجما، كاب كات، كورسيرا، في بي إن وأدوات المطورين بأسعار عالمية حية. متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.</p>
       <div class="hero-btns">
         <button class="btn" onclick="scrollToCatalog()">🛒 تصفح العروض الحصرية</button>
         <button class="btn btn-cart" onclick="openCartDrawer()">🛍️ سلة المشتريات</button>
@@ -1156,9 +1182,19 @@
       </div>
     </div>
     <div>
-      <img src="./banner.jpg" class="hero-img" alt="SmartServices Banner" onerror="this.src='https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=600&auto=format&fit=crop&q=80'">
+      <img src="./hero_ai.jpg" class="hero-img" alt="SmartServices AI Banner" onerror="this.src='./banner.jpg'">
     </div>
   </div>
+<script>
+// تحديث سعر الصرف العالمي لايف 24/7 في واجهة الموقع
+fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
+  if(d && d.rates && d.rates.EGP){
+    const fx = Number(d.rates.EGP).toFixed(2);
+    const el = document.getElementById('fxBadge');
+    if(el) el.textContent = '💱 1 USD = ' + fx + ' EGP (لايف)';
+  }
+}).catch(()=>{});
+</script>
 
   <!-- Trust Metrics Bar -->
   <div class="metrics-bar">

@@ -6,73 +6,85 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>SmartServices — لوحة تحكم المتجر والأسعار</title>
-<link rel="icon" href="./brand_logo.svg" type="image/svg+xml">
+<title>SmartServices AI — لوحة تحكم المتجر والأسعار</title>
+<link rel="icon" href="./bot_logo.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="./sync.js?v=3.0.0"></script>
 <style>
   :root {
-    --bg1: #f8fafc; --bg2: #f1f5f9; --card: #ffffff;
-    --border: #e2e8f0; --accent: #0284c7; --accent2: #0369a1;
-    --sky: #38bdf8; --text: #334155; --muted: #64748b;
-    --ok: #ecfdf5; --ok-text: #059669; --danger: #fef2f2; --danger-text: #dc2626;
+    --bg1: #050816; --bg2: #0a1024; --card: rgba(15, 23, 42, 0.82);
+    --border: rgba(56, 189, 248, 0.18); --accent: #06b6d4; --accent2: #0891b2;
+    --violet: #8b5cf6; --sky: #38bdf8; --text: #f1f5f9; --muted: #94a3b8;
+    --ok: rgba(16, 185, 129, 0.16); --ok-text: #34d399; --danger: rgba(239, 68, 68, 0.16); --danger-text: #f87171;
   }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; background: var(--bg1); color: var(--text); margin: 0; padding: 22px 16px; min-height: 100vh; }
-  .wrap { max-width: 1200px; margin: auto; }
-  h1, h2, h3 { color: #0f172a; margin: 0 0 12px; font-weight: 700; }
-  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
-  .stat-val { font-size: 24px; font-weight: 800; color: #0284c7; margin-top: 6px; }
+  body {
+    font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    background: var(--bg1);
+    background-image:
+      radial-gradient(circle at 10% 10%, rgba(6, 182, 212, 0.16) 0%, transparent 40%),
+      radial-gradient(circle at 90% 15%, rgba(139, 92, 246, 0.16) 0%, transparent 42%);
+    background-attachment: fixed;
+    color: var(--text); margin: 0; padding: 24px 16px; min-height: 100vh;
+  }
+  .wrap { max-width: 1240px; margin: auto; }
+  h1, h2, h3 { color: #f8fafc; margin: 0 0 12px; font-weight: 800; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px; padding: 16px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; backdrop-filter: blur(16px); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 22px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(0,0,0,0.35); transition: border-color 0.2s, transform 0.2s; }
+  .grid .card:hover { border-color: rgba(6, 182, 212, 0.5); transform: translateY(-2px); }
+  .stat-val { font-size: 26px; font-weight: 900; background: linear-gradient(135deg, #22d3ee, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, textarea, button, select { padding: 9px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: var(--text); font-size: 14px; outline: none; }
-  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(2,132,199,0.12); }
-  button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; color: #fff; transition: all 0.2s; }
-  button:hover { background: var(--accent2); transform: translateY(-1px); }
-  .btn-ok { background: var(--ok); color: var(--ok-text); border: 1px solid #a7f3d0; }
-  .btn-ok:hover { background: #d1fae5; }
-  .btn-danger { background: var(--danger); color: var(--danger-text); border: 1px solid #fecaca; }
-  .btn-danger:hover { background: #fee2e2; }
-  .btn-muted { background: #f1f5f9; color: #475569; border: 1px solid var(--border); }
-  .btn-muted:hover { background: #e2e8f0; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
-  .tab { background: #fff; color: #475569; border: 1px solid var(--border); border-radius: 10px; }
-  .tab.active { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; font-weight: 700; }
+  input, textarea, button, select { padding: 10px 14px; border-radius: 11px; border: 1px solid rgba(148,163,184,0.22); background: rgba(15, 23, 42, 0.9); color: var(--text); font-size: 14px; font-family: inherit; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.2); }
+  button { background: linear-gradient(135deg, #06b6d4, #6366f1); border: none; cursor: pointer; font-weight: 700; color: #fff; transition: all 0.2s; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25); }
+  button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-ok { background: var(--ok); color: var(--ok-text); border: 1px solid rgba(52,211,153,0.35); box-shadow: none; }
+  .btn-ok:hover { background: rgba(16, 185, 129, 0.28); }
+  .btn-danger { background: var(--danger); color: var(--danger-text); border: 1px solid rgba(248,113,113,0.35); box-shadow: none; }
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.28); }
+  .btn-muted { background: rgba(30, 41, 59, 0.85); color: #cbd5e1; border: 1px solid var(--border); box-shadow: none; }
+  .btn-muted:hover { background: rgba(51, 65, 85, 0.9); color: #fff; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab { background: rgba(15, 23, 42, 0.75); color: #94a3b8; border: 1px solid var(--border); border-radius: 12px; box-shadow: none; }
+  .tab.active { background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(139,92,246,0.25)); color: #fff; border-color: #22d3ee; font-weight: 800; }
   .section { display: none; }
   .section.active { display: block; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
-  th, td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; vertical-align: middle; }
-  th { color: #475569; background: #f8fafc; position: sticky; top: 0; font-weight: 700; z-index: 10; }
-  tr:hover td { background: #f8fafc; }
-  .toast { position: fixed; bottom: 24px; left: 24px; background: #059669; color: #fff; padding: 12px 22px; border-radius: 12px; display: none; z-index: 9999; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
-  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; font-weight: 600; }
-  .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
-  .badge-success { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-  .badge-blue { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
-  .badge-warn { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
-  .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 999; }
+  th, td { padding: 13px 10px; border-bottom: 1px solid rgba(148,163,184,0.12); text-align: right; vertical-align: middle; }
+  th { color: #38bdf8; background: rgba(10, 16, 36, 0.95); position: sticky; top: 0; font-weight: 800; z-index: 10; }
+  tr:hover td { background: rgba(6, 182, 212, 0.06); }
+  .toast { position: fixed; bottom: 24px; left: 24px; background: linear-gradient(135deg, #059669, #10b981); color: #fff; padding: 12px 22px; border-radius: 12px; display: none; z-index: 9999; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; font-weight: 700; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 11px; font-weight: 800; }
+  .badge-success { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(52,211,153,0.3); }
+  .badge-blue { background: rgba(6,182,212,0.18); color: #22d3ee; border: 1px solid rgba(34,211,238,0.35); }
+  .badge-warn { background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(251,191,36,0.35); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(5, 8, 22, 0.78); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 999; }
   .modal-overlay.open { display: flex; }
-  .modal-box { background: #fff; border-radius: 18px; width: 90%; max-width: 520px; padding: 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto; }
+  .modal-box { background: #0f172a; border: 1px solid var(--border); color: var(--text); border-radius: 20px; width: 90%; max-width: 520px; padding: 26px; box-shadow: 0 24px 50px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <!-- Top Navigation Bar -->
   <div class="topbar">
-    <div style="display:flex; align-items:center; gap:12px;">
-      <img src="./brand_logo.svg" style="width:44px; height:44px; border-radius:12px; filter:drop-shadow(0 2px 8px rgba(2,132,199,0.25));" alt="">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <img src="./bot_logo.png" style="width:48px; height:48px; border-radius:14px; box-shadow:0 0 18px rgba(6,182,212,0.4);" alt="">
       <div>
-        <h1 style="margin:0; font-size:21px; font-weight:800; display:flex; align-items:center; gap:8px;">
-          SmartServices Dashboard <span class="badge badge-blue">GitHub Pro</span>
+        <h1 style="margin:0; font-size:21px; font-weight:900; display:flex; align-items:center; gap:8px;">
+          SmartServices Dashboard <span class="badge badge-blue">AI Pro 24/7</span>
         </h1>
         <div id="statusContainer" style="display:flex; align-items:center; gap:6px; margin-top:3px;">
-          <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:#10b981;"></span>
-          <span id="serverPingBadge" style="font-size:12.5px; font-weight:600; color:#059669;">🟢 متصل بـ GitHub Pages (وضع الإدارة المباشر)</span>
+          <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:#34d399; box-shadow:0 0 8px #34d399;"></span>
+          <span id="serverPingBadge" style="font-size:12.5px; font-weight:700; color:#34d399;">🟢 متصل سحابياً • التحليل الآلي بالذكاء الاصطناعي نشط</span>
         </div>
       </div>
     </div>
     <div class="row">
-      <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:10px; font-size:13.5px; font-weight:600;" href="./index.html">🛍️ فتح المتجر</a>
+      <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:11px; font-size:13.5px; font-weight:700;" href="./index.html">🛍️ فتح المتجر</a>
       <button class="btn-ok" onclick="exportPricesJson()">📥 تصدير الأسعار (JSON)</button>
       <button onclick="loadState(true)">🔄 تحديث القائمة</button>
       <button class="btn-muted" onclick="openServerConfig()">⚙️ إعدادات السيرفر</button>
@@ -81,11 +93,19 @@
 
   <!-- Key Metrics Grid -->
   <div class="grid" id="stats">
-    <div class="card"><div>📦 إجمالي الخدمات</div><div class="stat-val" id="stServicesCount">28</div></div>
-    <div class="card"><div>💱 سعر صرف الدولار</div><div class="stat-val" id="stUsdEgp">50.8 EGP</div></div>
-    <div class="card"><div>⚡ وضع النظام</div><div class="stat-val" style="font-size:18px; color:#10b981;">GitHub Cloud 🚀</div></div>
-    <div class="card"><div>🔄 مزامنة المتجر والبوت</div><div class="stat-val" style="font-size:18px; color:#0284c7;">نشطة وتلقائية 💎</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700;">📦 إجمالي الخدمات</div><div class="stat-val" id="stServicesCount">28</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700;">💱 سعر الدولار العالمي (لايف)</div><div class="stat-val" id="stUsdEgp">54.82 EGP</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700;">🤖 فحص الإشعارات AI</div><div class="stat-val" style="font-size:19px;">نشط 24/7 ⚡</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700;">🔄 مزامنة المتجر والبوت</div><div class="stat-val" style="font-size:19px;">تلقائية فورية 💎</div></div>
   </div>
+<script>
+fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
+  if(d && d.rates && d.rates.EGP){
+    const el = document.getElementById('stUsdEgp');
+    if(el) el.textContent = Number(d.rates.EGP).toFixed(2) + ' EGP';
+  }
+}).catch(()=>{});
+</script>
 
   <!-- Tabs Navigation -->
   <div class="tabs">

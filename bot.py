@@ -1390,47 +1390,70 @@ def ai_extract_payment_from_text(raw_text):
 
     currency = "USD" if any(c in low for c in ['usdt', 'usd', '$', 'دولار']) else "EGP"
 
-    # محاولة Gemini AI لاستخراج المبلغ والتاريخ والمرسل بدقة
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if (amt is None or not date_val) and gemini_key:
+    # محاولة Gemini AI الشاملة لتحليل جميع الرسائل الواردة وفحص تاريخ الاستلام بدقة عالية
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+    if gemini_key:
         try:
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             prompt = (
-                "Extract payment info from this SMS as strict JSON: "
-                '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty, "date": string_or_empty}. '
-                f"Text: {cleaned[:400]}"
+                "You are an expert Egyptian & international fintech payment notification analyzer.\n"
+                f"Current server date/time: {now_str}\n"
+                "Analyze this incoming phone/app notification (Vodafone Cash, InstaPay, Orange/Etisalat Cash, WE Pay, Binance Pay, PayPal, or bank SMS).\n"
+                "Determine if it is a REAL INCOMING MONEY DEPOSIT (not an outgoing transfer, OTP, balance inquiry, or ad).\n"
+                "Extract the exact transferred amount (NEVER fee or remaining balance), currency (EGP or USD), sender (phone number OR InstaPay full name OR email/ID), reference/TxID, and exact reception date/time.\n"
+                "Return STRICT JSON ONLY:\n"
+                '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty, "date": string_or_empty}\n'
+                f"Notification Text:\n{cleaned[:600]}"
             )
             g_res = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
                 json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=3
+                timeout=6
             ).json()
             cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
             m_json = re.search(r'\{.*\}', cand, re.DOTALL)
             if m_json:
                 parsed = json.loads(m_json.group())
-                if parsed.get("amount") and amt is None:
-                    amt = parsed.get("amount")
-                if parsed.get("date") and not date_val:
-                    date_val = parsed.get("date")
-                if parsed.get("sender") and not sender:
-                    sender = parsed.get("sender")
-                if parsed.get("ref") and not ref:
-                    ref = parsed.get("ref")
-        except Exception:
-            pass
+                if parsed.get("is_incoming") is False:
+                    return {"is_incoming": False, "reason": "ai_rejected_non_deposit"}
+                if parsed.get("amount"):
+                    try:
+                        amt = float(str(parsed.get("amount")).replace(',', ''))
+                    except Exception:
+                        pass
+                if parsed.get("currency") in ("EGP", "USD"):
+                    currency = parsed.get("currency")
+                if parsed.get("date"):
+                    date_val = str(parsed.get("date")).strip()
+                if parsed.get("sender"):
+                    sender = str(parsed.get("sender")).strip()
+                if parsed.get("ref"):
+                    ref = str(parsed.get("ref")).strip()
+        except Exception as ai_e:
+            logger.debug(f"[AI-SMS] Fallback to regex parser: {ai_e}")
 
     return {"is_incoming": True, "amount": amt, "currency": currency, "sender": sender, "ref": ref, "date": date_val}
 
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
-    """تحليل موحد لأي إشعار دفع وارد (من Webhook أو إشعارات برامج فودافون كاش وإنستاباي أو رسالة تليجرام) وشحن الرصيد فوراً."""
+    """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص تاريخ الاستلام من البرنامج وشحن الرصيد فوراً."""
     extra_data = extra_data or {}
+    received_ts = extra_data.get("received_ts")
+    if received_ts:
+        try:
+            received_ts = float(received_ts)
+            if time.time() - received_ts > 10800:  # تجاهل الإشعارات القديمة جداً (+3 ساعات)
+                return {"status": "ignored", "reason": "stale_notification"}
+        except Exception:
+            received_ts = None
+
     ai_res = ai_extract_payment_from_text(raw_text)
     if ai_res and ai_res.get("is_incoming") is False:
         return {"status": "ignored", "reason": "outgoing_or_non_deposit"}
 
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
-    tx_date = str(extra_data.get("date") or (ai_res.get("date") if ai_res else "") or "").strip()
+    app_date_str = datetime.fromtimestamp(received_ts).strftime("%Y-%m-%d %H:%M:%S") if received_ts else ""
+    tx_date = str((ai_res.get("date") if ai_res else "") or extra_data.get("date") or app_date_str or "").strip()
     if not tx_date:
         tx_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
@@ -1741,8 +1764,13 @@ def _start_ntfy_payment_listener():
 
                         full_raw = f"{title_part} {msg_part}".strip()
                         if full_raw and full_raw not in ("$text", "{text}", "{{text}}", "%text%"):
-                            logger.info(f"[NtfyLive] Received notification: {full_raw[:120]}")
-                            process_incoming_payment_notification(full_raw, app_name="NotifyHook Live")
+                            rec_date = datetime.fromtimestamp(int(msg_ts)).strftime("%Y-%m-%d %H:%M:%S") if msg_ts else ""
+                            logger.info(f"[NtfyLive] Received at {rec_date}: {full_raw[:120]}")
+                            process_incoming_payment_notification(
+                                full_raw,
+                                app_name="NotifyHook AI Live",
+                                extra_data={"received_ts": msg_ts, "date": rec_date}
+                            )
                 elif r.status_code == 200:
                     last_since = str(int(time.time()) - 15)
             except Exception as e:
