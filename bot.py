@@ -1280,26 +1280,42 @@ def admin_api_deposit():
                 pass
             return jsonify({"status": "ok", "message": "❌ تم رفض الطلب"})
 
-def ai_extract_payment_from_text(raw_text):
-    """معالجة ذكية وسريعة لإشعارات استلام الأموال (فودافون كاش، إنستاباي، محافظ مصرية) لاستخراج المبلغ والعملة والمرسل والمرجع بدقة فائقة."""
-    import re
-    cleaned = (raw_text or '').translate(ARABIC_DIGITS_TRANS).strip()
-    if not cleaned:
-        return None
+def normalize_arabic_name(text):
+    """تطبيع الأسماء العربية والإنجليزية لتسهيل مطابقة أسماء إنستاباي بدقة."""
+    if not text:
+        return ""
+    s = str(text).strip().lower()
+    s = re.sub(r'[\u064B-\u065F\u0670]', '', s)  # إزالة التشكيل
+    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    s = s.replace('ة', 'ه').replace('ى', 'ي').replace('ئ', 'ي').replace('ؤ', 'و')
+    s = re.sub(r'\s+', ' ', s).strip()
+    return s
 
-    # استبعاد إشعارات التحويل الصادر أو استعلام الرصيد أو كود التحقق
-    outgoing_markers = ['تم تحويل مبلغ إلى', 'تم خصم', 'you sent', 'paid to', 'رصيدك الحالي هو', 'كود التحقق', 'otp', 'رمز التأكيد']
+def ai_extract_payment_from_text(raw_text):
+    """محلل إشعارات فوري (فودافون كاش / إنستاباي / بايننس / بايبال) لاستخراج المبلغ والمرسل (رقم أو اسم) والمرجع والتاريخ."""
+    if not raw_text:
+        return None
+    cleaned = str(raw_text).translate(ARABIC_DIGITS_TRANS).strip()
+    if cleaned in ('$text', '{text}', '{{text}}', '%text%', '$title', '{title}'):
+        return {"is_incoming": False}
     low = cleaned.lower()
-    if any(m in low for m in outgoing_markers) and not any(inc in low for inc in ['تم استلام', 'استلمت', 'received', 'credited', 'وارد', 'إيداع', 'ايداع']):
-        return {"is_incoming": False, "reason": "outgoing_or_non_deposit"}
+
+    # استبعاد التحويلات الصادرة فقط (إذا لم يكن النص يحتوي على استلام)
+    incoming_hints = ['تم استلام', 'استلمت', 'اضافة', 'إضافة', 'received', 'credited', 'deposit', 'got money', 'sent you', 'transferred to you']
+    outgoing_hints = ['تم تحويل مبلغ', 'تم خصم', 'تم دفع', 'you sent', 'transferred to', 'payment to', 'تم سحب', 'شراء بقيمة']
+    if any(oh in low for oh in outgoing_hints) and not any(ih in low for ih in incoming_hints):
+        return {"is_incoming": False}
 
     # رقم محفظة الأدمن المستلمة لاستبعادها من خانة المرسل
     admin_wallet = normalize_phone(PAYMENT_NUMBER or "01028835231")
 
     # 1. استخراج المبلغ بدقة
     amt = None
-    # نمط فودافون كاش وإنستاباي القياسي: تم استلام مبلغ 10.00 جنيه من ... أو received EGP 50.00 from ...
-    amt_match = re.search(r'(?:تم\s*استلام\s*(?:مبلغ)?|استلمت|تحويل\s*مبلغ|received\s*(?:egp)?|credited\s*(?:with)?)\s*[:=]?\s*([\d,\.]+)', cleaned, re.IGNORECASE)
+    # نمط فودافون كاش وإنستاباي والبنوك وبايننس وبايبال
+    amt_match = re.search(
+        r'(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|تحويل\s*ب?مبلغ|received\s*(?:egp|usd|usdt|\$)?|credited\s*(?:with)?\s*(?:egp|usd|\$)?|sent\s*you\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)',
+        cleaned, re.IGNORECASE
+    )
     if amt_match:
         try:
             amt = float(amt_match.group(1).replace(',', ''))
@@ -1307,20 +1323,21 @@ def ai_extract_payment_from_text(raw_text):
             pass
 
     if amt is None:
-        # البحث عن رقم متبوع بـ جنيه أو ج.م أو جم أو EGP مع تجنب مصاريف الخدمة ورصيدك الحالي
-        for m in re.finditer(r'([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE|USDT|USD|\$)', cleaned, re.IGNORECASE):
+        # البحث عن رقم متبوع بـ جنيه أو ج.م أو جم أو EGP أو USDT أو USD مع تجنب مصاريف الخدمة ورصيدك الحالي
+        for m in re.finditer(r'(?:\$\s*([\d,\.]+)|([\d,\.]+)\s*(?:جنيه|ج\.م|جم|EGP|LE|USDT|USD|\$))', cleaned, re.IGNORECASE):
             prefix = cleaned[max(0, m.start()-20):m.start()].lower()
-            if 'مصاريف' in prefix or 'رسوم' in prefix or 'رصيد' in prefix:
+            if 'مصاريف' in prefix or 'رسوم' in prefix or 'رصيد' in prefix or 'fee' in prefix or 'balance' in prefix:
                 continue
             try:
-                cand_amt = float(m.group(1).replace(',', ''))
+                num_str = (m.group(1) or m.group(2) or '').replace(',', '')
+                cand_amt = float(num_str)
                 if cand_amt > 0:
                     amt = cand_amt
                     break
             except Exception:
                 pass
 
-    # 2. استخراج رقم هاتف المرسل أو معرف إنستاباي
+    # 2. استخراج رقم هاتف المرسل أو معرف إنستاباي أو الاسم الكامل
     sender = ""
     # أ) البحث عن رقم مسبوق بـ "من" أو "from"
     sender_m = re.search(r'(?:من|from)\s*(?:رقم|محفظة|حساب)?\s*(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned, re.IGNORECASE)
@@ -1329,9 +1346,9 @@ def ai_extract_payment_from_text(raw_text):
         if cand != admin_wallet:
             sender = cand
 
-    # ب) معرف إنستاباي IPA (مثال: user@instapay)
+    # ب) معرف إنستاباي IPA (مثال: user@instapay) أو بريد PayPal
     if not sender:
-        ipa_m = re.search(r'(?:من|from)\s*([a-zA-Z0-9._-]+@instapay)', cleaned, re.IGNORECASE)
+        ipa_m = re.search(r'(?:من|from)\s*([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+)', cleaned, re.IGNORECASE)
         if not ipa_m:
             ipa_m = re.search(r'([a-zA-Z0-9._-]+@instapay)', cleaned, re.IGNORECASE)
         if ipa_m:
@@ -1344,6 +1361,15 @@ def ai_extract_payment_from_text(raw_text):
             if cand != admin_wallet:
                 sender = cand
                 break
+
+    # د) استخراج اسم المرسل (مهم جداً لتحويلات InstaPay و PayPal)
+    if not sender:
+        name_m = re.search(
+            r'(?:من\s*(?:حساب|السيد|العميل)?|from)\s*[:=]?\s*([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z\s\.]{2,45}?)(?:\s*(?:عبر|عن\s*طريق|بتاريخ|في|برقم|رقم|مرجع|رصيدك|via|on|ref|tx|balance|at|\d|\.|\n|$))',
+            cleaned, re.IGNORECASE
+        )
+        if name_m:
+            sender = name_m.group(1).strip()
 
     # 3. استخراج رقم المرجع أو العملية (Ref / TxID)
     ref = ""
@@ -1418,9 +1444,11 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         return {"status": "ignored", "reason": "invalid_amount", "amount": amount}
 
     norm_phone = normalize_phone(sender) if sender else ''
+    norm_sender_name = normalize_arabic_name(sender)
+    norm_raw_text = normalize_arabic_name(raw_text)
     import hashlib
-    raw_sig = hashlib.sha256(f"{norm_phone}|{amount}|{ref}|{raw_text[:120]}".encode('utf-8')).hexdigest()[:16]
-    tx_id = str(ref or f"{norm_phone}_{amount}_{raw_sig}")
+    raw_sig = hashlib.sha256(f"{norm_phone or norm_sender_name}|{amount}|{ref}|{raw_text[:120]}".encode('utf-8')).hexdigest()[:16]
+    tx_id = str(ref or f"{norm_phone or 'tx'}_{amount}_{raw_sig}")
 
     with DB_LOCK:
         if tx_id in PROCESSED_TX:
@@ -1428,27 +1456,47 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
 
     target_uid = None
     with DB_LOCK:
+        # 1. مطابقة برقم الهاتف المسجل مسبقاً
         if norm_phone and norm_phone in PHONE_MAP:
             target_uid = PHONE_MAP[norm_phone]
 
+        # 2. مطابقة برقم الهاتف في الطلبات المعلقة
         if not target_uid and norm_phone:
             for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
                 if req.get('status') == 'pending' and normalize_phone(req.get('phone', '')) == norm_phone:
                     target_uid = req.get('user_id')
                     break
 
+        # 3. مطابقة برقم المرجع أو العملية
         if not target_uid and ref:
             for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
                 if req.get('status') == 'pending' and (req.get('phone') == ref or req.get('ref') == ref):
                     target_uid = req.get('user_id')
                     break
 
+        # 4. مطابقة باسم إنستاباي الكامل أو الإيميل أو معرف بايننس داخل نص الإشعار
         if not target_uid:
             now_ts = time.time()
-            matches = [
-                r for r in PENDING_PAYMENTS.values()
-                if r.get('status') == 'pending' and abs(float(r.get('amount', 0)) - amount) < 0.01 and (now_ts - float(r.get('time', 0)) < 1800)
-            ]
+            for req_id, req in reversed(list(PENDING_PAYMENTS.items())):
+                if req.get('status') != 'pending' or (now_ts - float(req.get('time', 0)) > 7200):
+                    continue
+                req_ident = normalize_arabic_name(req.get('phone', ''))
+                if len(req_ident) >= 3:
+                    if (norm_sender_name and (req_ident in norm_sender_name or norm_sender_name in req_ident)) or (req_ident in norm_raw_text):
+                        target_uid = req.get('user_id')
+                        break
+
+        # 5. مطابقة بالمبلغ الدقيق (جنيه أو دولار محول لجنيه) خلال آخر 30 دقيقة
+        if not target_uid:
+            now_ts = time.time()
+            matches = []
+            for r in PENDING_PAYMENTS.values():
+                if r.get('status') != 'pending' or (now_ts - float(r.get('time', 0)) > 1800):
+                    continue
+                r_amt = float(r.get('amount', 0))
+                r_amt_egp = float(r.get('amount_egp', r_amt))
+                if abs(r_amt - amount) < 0.5 or abs(r_amt_egp - amount) < 2.0:
+                    matches.append(r)
             if len(matches) == 1:
                 target_uid = matches[0].get('user_id')
 
@@ -1515,9 +1563,11 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                 "tx_id": tx_id,
                 "amount": amount,
                 "phone": norm_phone,
+                "sender": sender,
                 "ref": ref,
                 "source": app_name,
-                "raw_text": raw_text[:250],
+                "text": raw_text[:300],
+                "raw_text": raw_text[:300],
                 "time": time.time()
             }
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
@@ -1610,8 +1660,23 @@ def ai_payment_webhook():
         print(f"Error in ai_payment_webhook: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
 
+@bot.channel_post_handler(func=lambda msg: bool(msg.text or msg.caption))
+def handle_channel_payment_notification(message):
+    """استقبال إشعارات الدفع الآلية من قناة الإشعارات الخاصة (عبر Relay Bot / NotifyHook) وشحن الرصيد تلقائياً 100%."""
+    raw = (message.text or message.caption or '').strip()
+    if not raw or raw in ('$text', '{text}', '{{text}}', '%text%'):
+        return
+    low = raw.lower()
+    pay_kws = ['تم استلام', 'استلمت', 'تم تحويل', 'تم اضافة', 'تم إضافة', 'فودافون كاش', 'انستاباي', 'إنستاباي', 'instapay', 'vf-cash', 'رقم العملية', 'المرجع', 'received', 'credited', 'vodafone', 'cash', 'binance', 'paypal', 'usdt', 'egp']
+    if any(kw in low for kw in pay_kws) or raw.startswith(('#اشعار', '#إشعار', '/notify', 'sms:')):
+        clean_txt = raw
+        for prefix in ['#اشعار', '#إشعار', '/notify', 'sms:']:
+            if clean_txt.startswith(prefix):
+                clean_txt = clean_txt[len(prefix):].strip()
+        process_incoming_payment_notification(clean_txt, app_name="إشعار القناة التلقائي")
+
 @bot.message_handler(func=lambda msg: str(msg.chat.id) == str(ADMIN_ID) and (
-    any(kw in (msg.text or '').lower() for kw in ['تم استلام', 'تم تحويل', 'فودافون كاش', 'انستاباي', 'instapay', 'vf-cash', 'رقم العملية', 'المرجع', 'received', 'vodafone', 'cash']) or
+    any(kw in (msg.text or '').lower() for kw in ['تم استلام', 'استلمت', 'تم تحويل', 'تم اضافة', 'تم إضافة', 'فودافون كاش', 'انستاباي', 'إنستاباي', 'instapay', 'vf-cash', 'رقم العملية', 'المرجع', 'received', 'credited', 'vodafone', 'cash', 'binance', 'paypal', 'usdt']) or
     (msg.text or '').strip().startswith(('#اشعار', '#إشعار', '/notify', 'sms:'))
 ))
 def handle_admin_payment_notification_msg(message):
@@ -3129,38 +3194,37 @@ def receive_payment_proof(message):
 
     # فحص فوري وسريع: هل تم استلام إشعار هذا التحويل مسبقاً في قائمة UNCLAIMED_PAYMENTS؟
     found_unclaimed = None
+    norm_input_name = normalize_arabic_name(norm_phone)
+    curr = session.get('currency', 'EGP')
+    rate_now = get_usd_egp_rate()
+    expected_egp = float(round(amount * rate_now, 2)) if curr == 'USD' else float(amount)
+
     with DB_LOCK:
         for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
             un_phone = str(un.get('phone', ''))
             un_ref = str(un.get('ref', ''))
-            un_sender = str(un.get('sender', ''))
-            un_text = str(un.get('text', ''))
+            un_sender = normalize_arabic_name(un.get('sender', ''))
+            un_text = normalize_arabic_name(un.get('text', '') or un.get('raw_text', ''))
+            un_amt = float(un.get('amount', 0))
 
             phone_match = norm_phone and (
                 norm_phone == un_phone
                 or (len(norm_phone) >= 10 and norm_phone[-10:] in un_phone)
-                or (len(norm_phone) >= 3 and norm_phone.lower() in un_sender.lower())
+                or (len(norm_input_name) >= 3 and (norm_input_name in un_sender or (un_sender and un_sender in norm_input_name)))
+                or (len(norm_input_name) >= 3 and norm_input_name in un_text)
                 or (len(norm_phone) >= 3 and norm_phone.lower() in un_ref.lower())
-                or (len(norm_phone) >= 3 and norm_phone.lower() in un_text.lower())
             )
-            ref_match = un.get('ref') and (un.get('ref') == norm_phone)
-            amt_match = abs(float(un.get('amount', 0)) - float(amount)) < 0.01 and (time.time() - float(un.get('time', 0)) < 7200)
+            ref_match = un_ref and (un_ref.lower() == norm_phone.lower())
+            amt_match = (abs(un_amt - expected_egp) < 1.5 or abs(un_amt - float(amount)) < 0.5) and (time.time() - float(un.get('time', 0)) < 7200)
 
-            if phone_match or ref_match or (amt_match and ('InstaPay' in method_str or 'إنستاباي' in method_str)):
+            if phone_match or ref_match or amt_match:
                 found_unclaimed = (tx_id, un)
                 break
 
     if found_unclaimed:
         tx_id, un = found_unclaimed
-        raw_amt = float(un.get('amount', amount))
-        curr = session.get('currency', 'EGP')
-        if curr == 'USD':
-            rate = get_usd_egp_rate()
-            claim_amt = float(round(raw_amt * rate, 2))
-            disp_amt = f"${raw_amt} (ما يعادل {int(claim_amt)} جنيه)"
-        else:
-            claim_amt = raw_amt
-            disp_amt = f"{int(claim_amt)} جنيه"
+        claim_amt = float(un.get('amount', expected_egp))
+        disp_amt = f"${amount} (ما يعادل {int(claim_amt)} جنيه)" if curr == 'USD' else f"{int(claim_amt)} جنيه"
 
         with DB_LOCK:
             update_balance(user_id, claim_amt)
@@ -3210,7 +3274,7 @@ def receive_payment_proof(message):
         f"{hint}"
     )
     mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{norm_phone}_{int(amount)}"),
+        InlineKeyboardButton("🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{req_id}"),
         InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel")
     )
     wait_msg = bot.send_message(user_id, not_found_text, reply_markup=mk)
@@ -3223,6 +3287,8 @@ def receive_payment_proof(message):
             "user_id": str(user_id),
             "username": message.from_user.username or "",
             "amount": amount,
+            "amount_egp": expected_egp,
+            "currency": curr,
             "phone": norm_phone,
             "user_msg_id": wait_msg.message_id,
             "method": session.get('method', 'تحويل'),
@@ -3273,9 +3339,21 @@ def receive_payment_proof(message):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recheck_pay_'))
 def handle_recheck_payment(call):
     user_id = call.message.chat.id
-    parts = call.data.split('_')
-    phone = parts[2] if len(parts) > 2 else ''
-    amt = float(parts[3]) if len(parts) > 3 and parts[3].replace('.', '').isdigit() else None
+    payload = call.data[len('recheck_pay_'):]
+    phone = ''
+    amt = None
+    amt_egp = None
+    with DB_LOCK:
+        if payload in PENDING_PAYMENTS:
+            req_obj = PENDING_PAYMENTS[payload]
+            phone = str(req_obj.get('phone', ''))
+            amt = float(req_obj.get('amount', 0))
+            amt_egp = float(req_obj.get('amount_egp', amt))
+        else:
+            parts = call.data.split('_')
+            phone = parts[2] if len(parts) > 2 else ''
+            amt = float(parts[3]) if len(parts) > 3 and parts[3].replace('.', '').isdigit() else None
+            amt_egp = amt
     user_msg_id = call.message.message_id
 
     # فحص هل تم شحن الطلب
@@ -3292,7 +3370,7 @@ def handle_recheck_payment(call):
                         text=(
                             f"🎉 تم تأكيد التحويل وشحن محفظتك بنجاح!\n"
                             f"────────────────────────────────────\n"
-                            f"💵 المبلغ المشحون: {int(amt or req.get('amount', 0))} جنيه\n"
+                            f"💵 المبلغ المشحون: {int(amt_egp or req.get('amount_egp') or req.get('amount', 0))} جنيه\n"
                             f"💼 رصيدك الحالي الآن: {int(u_bal)} جنيه\n\n"
                             f"🛍️ تم تفعيل الرصيد ويمكنك الشراء والاستفادة من الخدمات فوراً!"
                         )
@@ -3303,26 +3381,29 @@ def handle_recheck_payment(call):
 
     found_key = None
     found_un = None
+    norm_q = normalize_arabic_name(phone)
     with DB_LOCK:
         for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
             un_ph = str(un.get('phone', ''))
-            un_snd = str(un.get('sender', ''))
-            un_txt = str(un.get('text', ''))
+            un_snd = normalize_arabic_name(un.get('sender', ''))
+            un_txt = normalize_arabic_name(un.get('text', '') or un.get('raw_text', ''))
             un_rf = str(un.get('ref', ''))
+            un_amt = float(un.get('amount', 0))
             if phone and (
                 un_ph == phone
-                or phone in un_ph
-                or un_rf == phone
-                or (len(phone) >= 3 and phone.lower() in un_snd.lower())
-                or (len(phone) >= 3 and phone.lower() in un_txt.lower())
+                or (len(phone) >= 10 and phone[-10:] in un_ph)
+                or un_rf.lower() == phone.lower()
+                or (len(norm_q) >= 3 and (norm_q in un_snd or (un_snd and un_snd in norm_q)))
+                or (len(norm_q) >= 3 and norm_q in un_txt)
             ):
                 found_key = tx_id
                 found_un = un
                 break
-            if amt and abs(float(un.get('amount', 0)) - amt) < 0.01 and (time.time() - float(un.get('time', 0)) < 7200):
-                found_key = tx_id
-                found_un = un
-                break
+            if (amt_egp and abs(un_amt - amt_egp) < 1.5) or (amt and abs(un_amt - amt) < 0.5):
+                if time.time() - float(un.get('time', 0)) < 7200:
+                    found_key = tx_id
+                    found_un = un
+                    break
 
     if found_un:
         c_amt = float(found_un.get('amount', amt or 0))
