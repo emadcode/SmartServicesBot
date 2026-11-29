@@ -1781,7 +1781,7 @@ def ai_payment_webhook():
             app_name=app_name,
             extra_data={"amount": amount, "ref": ref, "received_ts": rec_ts, "date": rec_date}
         )
-        status_code = 200 if res.get("status") in ["success", "unclaimed", "already_processed", "ignored"] else 400
+        status_code = 200 if res.get("status") in ["success", "unclaimed", "already_processed", "ignored", "test_ok"] else 400
         return jsonify(res), status_code
     except Exception as e:
         print(f"Error in ai_payment_webhook: {e}")
