@@ -837,6 +837,8 @@ def _build_public_store_payload():
         "store_name": STORE_NAME,
         "bot_username": _BOT_UNAME_CACHE["uname"],
         "group_url": REQUIRED_REF_GROUP_URL,
+        "welcome_banner_url": STICKERS.get("welcome_banner_url", ""),
+        "payment_number": PAYMENT_NUMBER,
         "usd_egp": rate,
         "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
         "services": srv_list,

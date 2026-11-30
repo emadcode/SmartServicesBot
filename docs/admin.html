@@ -68,18 +68,24 @@
 </style>
 </head>
 <body>
-<!-- Strict Admin Auth Lock Gate (Visible until real server verifies ADMIN_WEB_TOKEN) -->
-<div id="adminAuthGate" style="max-width:460px; margin:70px auto; background:rgba(15,23,42,0.92); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
+<!-- Strict Admin Auth Lock Gate -->
+<div id="adminAuthGate" style="max-width:440px; margin:70px auto; background:rgba(15,23,42,0.94); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
   <img src="./bot_logo.png" style="width:68px; height:68px; border-radius:16px; margin-bottom:12px;" alt="Admin">
-  <h2 style="margin:0 0 8px; color:#f8fafc;">🔒 لوحة تحكم الأدمن فقط</h2>
+  <h2 style="margin:0 0 8px; color:#f8fafc;">🔒 دخول لوحة تحكم الأدمن</h2>
   <p id="authGateDesc" style="color:var(--muted); font-size:13.5px; line-height:1.7; margin:0 0 16px;">
-    غير مصرح بالدخول للعملاء. افتح اللوحة من زر الأدمن الخاص داخل البوت أو أدخل مفتاح الأدمن السري:
+    أدخل كلمة مرور الأدمن (<b>PIN</b>) أو مفتاح الأدمن السري للتحكم في البوت والموقع:
   </p>
-  <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت (اختياري — يُكتشف تلقائياً)" style="width:100%; margin-bottom:10px; display:none;">
-  <input id="gateKeyInput" type="password" placeholder="أدخل مفتاح الأدمن السري..." style="width:100%; margin-bottom:12px;" onkeydown="if(event.key==='Enter')unlockWithGateKey()">
-  <button class="btn-ok" style="width:100%; padding:11px;" onclick="unlockWithGateKey()">🔓 تحقق ودخول للأدمن</button>
+  <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)" style="width:100%; margin-bottom:10px; display:none;">
+  <div style="position:relative; margin-bottom:12px;">
+    <input id="gateKeyInput" type="password" placeholder="أدخل الباسورد (PIN) أو مفتاح الأدمن..." style="width:100%; padding-left:42px;" onkeydown="if(event.key==='Enter')unlockWithGateKey()">
+    <button type="button" onclick="const inp=document.getElementById('gateKeyInput'); inp.type=inp.type==='password'?'text':'password';" style="position:absolute; left:6px; top:50%; transform:translateY(-50%); background:transparent; border:none; padding:4px 8px; cursor:pointer; font-size:15px;">👁️</button>
+  </div>
+  <button class="btn-ok" style="width:100%; padding:11px; font-size:14.5px;" onclick="unlockWithGateKey()">🔓 تحقق ودخول</button>
   <div id="authGateErr" style="color:#f87171; font-size:12.5px; margin-top:10px; display:none;"></div>
-  <div style="margin-top:16px;"><a href="./index.html" style="color:#38bdf8; text-decoration:none; font-size:13px;">← العودة لمتجر الخدمات</a></div>
+  <div style="margin-top:16px; display:flex; justify-content:space-between; font-size:13px;">
+    <a href="./index.html" style="color:#38bdf8; text-decoration:none;">← العودة للمتجر</a>
+    <a href="javascript:void(0)" onclick="document.getElementById('gateApiInput').style.display='block';" style="color:#94a3b8; text-decoration:none;">⚙️ تغيير رابط السيرفر</a>
+  </div>
 </div>
 
 <div class="wrap" id="adminWrap" style="display:none;">
@@ -98,12 +104,11 @@
       </div>
     </div>
     <div class="row">
-      <button id="masterAdminBtn" onclick="openMasterAdminTab()" style="background:linear-gradient(135deg,#f59e0b,#ef4444); box-shadow:0 4px 16px rgba(245,158,11,0.35);">👑 زر الأدمن (تحكم شامل في كل شيء)</button>
-      <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:11px; font-size:13.5px; font-weight:700;" href="https://t.me/TheSmartServices_bot?start=admin" target="_blank">🤖 لوحة البوت</a>
-      <a class="btn-muted" style="text-decoration:none; padding:9px 15px; border-radius:11px; font-size:13.5px; font-weight:700;" href="./index.html">🛍️ فتح المتجر</a>
-      <button class="btn-ok" onclick="exportPricesJson()">📥 تصدير الأسعار (JSON)</button>
-      <button onclick="loadState(true)">🔄 تحديث القائمة</button>
-      <button class="btn-muted" onclick="openServerConfig()">⚙️ إعدادات السيرفر</button>
+      <button id="masterAdminBtn" onclick="openMasterAdminTab()" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">👑 نظرة عامة</button>
+      <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
+      <button onclick="loadState(true)">🔄 تحديث</button>
+      <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
+      <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
     </div>
   </div>
 
@@ -125,13 +130,13 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
 
   <!-- Tabs Navigation -->
   <div class="tabs">
-    <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 زر الأدمن (تحكم في كل شيء)</button>
-    <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 أسعار الخدمات الحية</button>
+    <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة</button>
+    <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
     <button class="tab" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
-    <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
     <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
-    <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ طرق الدفع والقناة</button>
-    <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إرسال إشعار جماعي</button>
+    <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
+    <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
+    <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
   </div>
 
   <!-- Tab 0: Master Admin All-In-One Control Hub -->
@@ -464,9 +469,27 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
 
 <script>
 const qs = new URLSearchParams(location.search);
-let API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-let ADMIN_KEY = (qs.get('key') || localStorage.getItem('ss_admin_key') || '').trim();
+let API_BASE = (qs.get('api') || (location.pathname.startsWith('/admin') ? location.origin : '') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
+let ADMIN_KEY = (qs.get('key') || qs.get('token') || localStorage.getItem('ss_admin_key') || '').trim();
 let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
+
+function openLiveWebsite() {
+  if (location.pathname.startsWith('/admin')) {
+    window.open('/store', '_blank');
+  } else if (API_BASE) {
+    window.open('./index.html?api=' + encodeURIComponent(API_BASE), '_blank');
+  } else {
+    window.open('./index.html', '_blank');
+  }
+}
+
+function logoutAdmin() {
+  localStorage.removeItem('ss_admin_key');
+  ADMIN_KEY = '';
+  const inp = document.getElementById('gateKeyInput');
+  if (inp) inp.value = '';
+  lockAdminDashboard('🔒 تم قفل لوحة التحكم. أدخل كلمة المرور للدخول مجدداً.');
+}
 
 function toast(msg, err=false) {
   const el = document.getElementById('toast');
@@ -525,10 +548,12 @@ function saveServerConfig() {
 
 async function api(path, body=null) {
   if (!API_BASE) throw new Error('No API configured');
+  const sep = path.includes('?') ? '&' : '?';
+  const url = API_BASE + path + sep + 'key=' + encodeURIComponent(ADMIN_KEY);
   const opts = body
     ? { method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY}, body: JSON.stringify(body) }
     : { headers: {'X-Admin-Key': ADMIN_KEY} };
-  const r = await fetch(API_BASE + path, opts);
+  const r = await fetch(url, opts);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return await r.json();
 }
@@ -550,16 +575,23 @@ function unlockAdminDashboard() {
   const wrap = document.getElementById('adminWrap');
   if (gate) gate.style.display = 'none';
   if (wrap) wrap.style.display = 'block';
-  if (qs.has('key') && window.history && history.replaceState) {
+  if ((qs.has('key') || qs.has('token')) && window.history && history.replaceState) {
     const cleanUrl = new URL(location.href);
     cleanUrl.searchParams.delete('key');
+    cleanUrl.searchParams.delete('token');
     history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
   }
 }
 
 async function unlockWithGateKey() {
+  const apiInp = (document.getElementById('gateApiInput')?.value || '').trim().replace(/\/+$/, '');
+  if (apiInp) {
+    API_BASE = apiInp.startsWith('http') ? apiInp : ('https://' + apiInp);
+    localStorage.setItem('ss_api_url', API_BASE);
+    if (window.SmartSync) SmartSync.setApiUrl(API_BASE);
+  }
   const k = (document.getElementById('gateKeyInput')?.value || '').trim();
-  if (!k) return lockAdminDashboard('⚠️ أدخل مفتاح الأدمن السري أولاً.');
+  if (!k) return lockAdminDashboard('⚠️ أدخل كلمة مرور الأدمن (PIN) أو المفتاح السري أولاً.');
   ADMIN_KEY = k;
   localStorage.setItem('ss_admin_key', ADMIN_KEY);
   if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
@@ -568,7 +600,7 @@ async function unlockWithGateKey() {
 
 async function loadState(refresh=false) {
   let serverLoaded = false;
-  if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+  if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
     try {
       const discovered = await SmartSync.autoDiscoverApi();
       if (discovered) API_BASE = discovered;
@@ -580,7 +612,6 @@ async function loadState(refresh=false) {
     return;
   }
 
-  // Must verify ADMIN_KEY directly with backend server before unlocking Admin UI
   if (API_BASE) {
     try {
       const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
@@ -594,14 +625,29 @@ async function loadState(refresh=false) {
       if (String(e.message || '').includes('403') || String(e.message || '').includes('401')) {
         localStorage.removeItem('ss_admin_key');
         ADMIN_KEY = '';
-        lockAdminDashboard('❌ مفتاح الأدمن غير صحيح — هذه اللوحة للأدمن فقط.');
+        lockAdminDashboard('❌ كلمة المرور / مفتاح الأدمن غير صحيح.');
         return;
       }
-      lockAdminDashboard('⚠️ تعذر التحقق من صلاحية الأدمن لأن سيرفر البوت غير متصل الآن.');
+      // Try auto-discovering fresh tunnel URL if cached API_BASE is stale
+      if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+        try {
+          const fresh = await SmartSync.autoDiscoverApi(true);
+          if (fresh && fresh !== API_BASE) {
+            API_BASE = fresh;
+            localStorage.setItem('ss_api_url', API_BASE);
+            return await loadState(refresh);
+          }
+        } catch(e2) {}
+      }
+      const apiBox = document.getElementById('gateApiInput');
+      if (apiBox) apiBox.style.display = 'block';
+      lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت. تأكد من تشغيل البوت أو أدخل رابط السيرفر أعلاه.');
       return;
     }
   } else {
-    lockAdminDashboard('⚠️ لم يتم اكتشاف سيرفر البوت للتحقق من مفتاح الأدمن.');
+    const apiBox = document.getElementById('gateApiInput');
+    if (apiBox) apiBox.style.display = 'block';
+    lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — أدخل رابط السيرفر أعلاه.');
     return;
   }
 
