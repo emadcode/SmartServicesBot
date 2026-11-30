@@ -3470,7 +3470,7 @@ def reseller_api_orders():
             notify_admin(f"⚠️ تعذر تنفيذ طلب موزع `{product_id}` للمستخدم `{uid}` (خطأ اتصال): `{safe_md(str(e))}`")
             return jsonify({"error": {"message": "Service temporarily unavailable, balance refunded. Please retry shortly."}}), 502
 
-        if resp.status_code in [200, 201] and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
+        if resp.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
             _SERVICES_CACHE["last_fetched"] = 0.0
             s_name = selected.get('name') or f"#{product_id}"
             with DB_LOCK:
@@ -8183,14 +8183,14 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             notify_admin(f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم `{user_id}` لخدمة `{service_id}`: `{safe_md(str(e))}`")
             return
 
-        if response.status_code in [200, 201] and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
+        if response.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
             order_finalized = True
             _SERVICES_CACHE["last_fetched"] = 0.0
             activation_link = generate_active_service_link(service_name)
-            api_order_id = api_data.get('order_id') or api_data.get('id') or unique_request_id
-            order_status = str(api_data.get('status') or '').lower()
+            api_order_id = api_data.get('order_id') or api_data.get('id') or (api_data.get('data') or {}).get('order_id') or unique_request_id
+            order_status = str(api_data.get('status') or (api_data.get('data') or {}).get('status') or ('processing' if response.status_code == 202 else '')).lower()
 
-            delivery = api_data.get('delivery')
+            delivery = api_data.get('delivery') or (api_data.get('data') or {}).get('delivery')
             delivery_text = ""
             if isinstance(delivery, list) and delivery:
                 lines = []
@@ -8204,7 +8204,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             elif isinstance(delivery, str) and delivery.strip():
                 hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
                 delivery_text = f"\n\n{hdr_deliv}`{delivery.strip()}`"
-            elif order_status in ['pending', 'processing', 'manual'] or selected.get('fulfillment') == 'manual':
+            elif order_status in ['pending', 'processing', 'manual', 'accepted', 'queued'] or selected.get('fulfillment') == 'manual':
                 delivery_text = (
                     "\n\n🛠️ **Status:** Your order has been received and is being activated shortly."
                     if lang == 'en'
@@ -8301,7 +8301,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     parse_mode="Markdown"
                 )
 
-            if response.status_code == 402 or any(k in err_low for k in ('insufficient', 'balance', 'credit', 'رصيد')):
+            if response.status_code == 402 or any(k in err_low for k in ('insufficient', 'not enough balance', 'low balance', 'insufficient_balance', 'غير كاف')):
                 notify_admin(
                     f"🚨 **تنبيه هام للأدمن:**\n"
                     f"حاول المستخدم `{user_id}` طلب خدمة `{service_id}` ولكن رصيدك لدى المزود غير كافٍ (`HTTP {response.status_code}`).\n"
