@@ -1404,7 +1404,7 @@ def admin_api_settings():
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
         if 'maintenance' in data:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
-        for k in ('payment_number', 'binance_id', 'paypal_account', 'telegram_channel', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
+        for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
             if data.get(k) is not None:
                 v = str(data.get(k)).strip()
                 PRICE_SETTINGS[k] = v
@@ -1566,20 +1566,33 @@ def _fmt_num(val):
     except Exception:
         return str(val or 0)
 
-def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar'):
-    """رسالة تأكيد الاستلام للعميل: تعرض المبلغ المستلم وتأكيد التحقق من الرقم ورصيده الحالي في البوت."""
+def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar', method=''):
+    """رسالة تأكيد الاستلام للعميل: تعرض المبلغ المستلم وتأكيد التحقق من الاسم/الرقم/العملية ورصيده الحالي في البوت."""
     amt_s = _fmt_num(amount_val)
     bal_s = _fmt_num(balance_val)
     sender_clean = str(sender or '').strip()
+    m_low = str(method or '').lower()
+    is_instapay = 'instapay' in m_low or 'إنستاباي' in m_low or 'انستاباي' in m_low
+    is_binance = 'binance' in m_low or 'بينانس' in m_low
     if str(lang).lower() == 'en':
         lines = [f"✅ **Received {amt_s} EGP**"]
         if sender_clean:
-            lines.append(f"📱 Verified Sender: `{sender_clean}` ✅")
+            if is_instapay:
+                lines.append(f"🧡 Verified InstaPay Sender: `{sender_clean}` ✅")
+            elif is_binance:
+                lines.append(f"🟡 Verified Binance Transfer: `{sender_clean}` ✅")
+            else:
+                lines.append(f"📱 Verified Sender: `{sender_clean}` ✅")
         lines.append(f"💼 Your Bot Balance: **{bal_s} EGP**")
         return "\n".join(lines)
     lines = [f"✅ **تم استلام مبلغ {amt_s} جنيه**"]
     if sender_clean:
-        lines.append(f"📱 تم التحقق من الرقم: `{sender_clean}` ✅")
+        if is_instapay:
+            lines.append(f"🧡 تم التحقق من اسم المرسل (إنستاباي): `{sender_clean}` ✅")
+        elif is_binance:
+            lines.append(f"🟡 تم التحقق من عملية Binance Pay: `{sender_clean}` ✅")
+        else:
+            lines.append(f"📱 تم التحقق من الرقم: `{sender_clean}` ✅")
     lines.append(f"💼 رصيدك الحالي في البوت: **{bal_s} جنيه**")
     return "\n".join(lines)
 
@@ -1666,6 +1679,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     incoming_hints = [
         'تم استلام', 'استلام مبلغ', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ', 'إيداع نقدي',
         'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'وصلتك حوالة', 'حوالة واردة', 'تحويل وارد', 'حولت لك', 'تم تحويل مبلغ لك',
+        'instapay credit', 'instant transfer', 'payment received', 'binance pay', 'deposit successful', 'usdt received',
         'received', 'credited', 'deposit', 'deposited', 'got money', 'sent you', 'you got',
         'transferred to you', 'transferred to your'
     ]
@@ -1742,15 +1756,15 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     # د) استخراج اسم المرسل (مهم جداً لتحويلات InstaPay و Binance و PayPal)
     if not sender:
         name_m = re.search(
-            r'(?:من\s*(?:حساب|السيد|العميل)?|from)\s*[:=]?\s*([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z0-9_\-\s\.]{2,45}?)(?=\s+(?:عبر|عن\s*طريق|بتاريخ|في|برقم|رقم|المرجع|مرجع|رصيدك|via|on|ref|tx|balance|at|\d|\n)|[.\n]|$)',
+            r'(?:اسم\s*(?:المرسل|الراسل|المحول)\s*[:=]?|المرسل\s*[:=]?|بواسطة\s*[:=]?|من\s*(?:حساب|السيد|العميل|المستخدم|طرف)?\s*[:=/]?|from(?:\s+account|\s+user)?\s*[:=]?)\s*([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z0-9_\-\s\.]{2,55}?)(?=\s+(?:عبر|عن\s*طريق|بتاريخ|في|برقم|رقم|المرجع|مرجع|رصيدك|إلى|الى|للحساب|لحساب|via|on|ref|order|tx|pay\s*id|balance|at|\d|\n)|[.\(\n]|$)',
             cleaned, re.IGNORECASE
         )
         if name_m:
             sender = name_m.group(1).strip()
 
-    # 3. استخراج رقم المرجع أو العملية (Ref / TxID)
+    # 3. استخراج رقم المرجع أو العملية أو Binance Order ID
     ref = ""
-    ref_m = re.search(r'(?:رقم\s*(?:العملية|المعاملة)|المرجع|مرجع|ref(?:erence)?|tx(?:id)?)\s*[:=]?\s*([A-Za-z0-9_-]{6,26})', cleaned, re.IGNORECASE)
+    ref_m = re.search(r'(?:رقم\s*(?:العملية|المعاملة|الطلب)|المرجع|مرجع|order\s*id|pay\s*id|ref(?:erence)?|tx(?:id)?)\s*[:=#]?\s*([A-Za-z0-9_-]{5,32})', cleaned, re.IGNORECASE)
     if ref_m:
         ref = ref_m.group(1).strip()
 
@@ -1765,7 +1779,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     elif time_m:
         date_val = f"اليوم {time_m.group(1)}"
 
-    currency = "USD" if any(c in low for c in ['usdt', 'usd', '$', 'دولار']) else "EGP"
+    currency = "USD" if any(c in low for c in ['usdt', 'usdc', 'busd', 'usd', '$', 'دولار']) else "EGP"
 
     # محاولة Gemini AI الشاملة لتحليل جميع الرسائل الواردة وفحص تاريخ الاستلام بدقة عالية
     ai_confirmed_incoming = False
@@ -1980,11 +1994,18 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
     tx_date = str((ai_res.get("date") if ai_res else "") or app_date_str or _format_egypt_time(sms_ts)).strip()
-    amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
+    raw_amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
+    orig_currency = str((extra_data.get("currency") or (ai_res.get("currency") if ai_res else "EGP")) or "EGP").upper()
+    if orig_currency in ("USDT", "USDC", "BUSD", "USD"):
+        orig_currency = "USD"
+    else:
+        orig_currency = "EGP"
+    amount = raw_amount
     if amount is not None:
         try: amount = float(amount)
         except: amount = None
-    if amount and ai_res and str(ai_res.get("currency", "EGP")).upper() == "USD":
+    orig_usd_amount = float(amount) if (amount and orig_currency == "USD") else None
+    if amount and orig_currency == "USD":
         amount = round(amount * get_usd_egp_rate(), 2)
 
     if not amount or amount <= 0 or amount > 1_000_000:
@@ -2043,17 +2064,16 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                         matched_req_id = rid
                         break
 
-        # 3. مطابقة باسم إنستاباي الكامل أو الإيميل أو معرف بايننس داخل نص الإشعار في الطلبات المعلقة
+        # 3. مطابقة باسم إنستاباي الكامل أو أجزائه أو الإيميل أو معرف بايننس داخل نص الإشعار
         if not target_uid:
             for rid, req in pending_items:
-                req_ident = normalize_arabic_name(req.get('phone', ''))
-                if len(req_ident) >= 4:
-                    if (norm_sender_name and (req_ident in norm_sender_name or norm_sender_name in req_ident)) or (req_ident in norm_raw_text):
-                        r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
-                        if r_amt <= 0 or abs(r_amt - amount) < 3.0:
-                            target_uid = req.get('user_id')
-                            matched_req_id = rid
-                            break
+                req_ident = str(req.get('phone') or '').strip()
+                if len(normalize_arabic_name(req_ident)) >= 4 and _name_matches_tx(req_ident, sender, raw_text):
+                    r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
+                    if r_amt <= 0 or abs(r_amt - amount) < 4.0:
+                        target_uid = req.get('user_id')
+                        matched_req_id = rid
+                        break
 
         # لا يتم الشحن أبداً بدون طلب شحن نشط ومطابقة فعلية لرقم/معرف المرسل والمبلغ!
 
@@ -2078,7 +2098,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
 
         def _notify_success():
             u_lg = get_user_lang_curr(target_uid)[0]
-            dep_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone or sender, lang=u_lg)
+            dep_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone or sender, lang=u_lg, method=app_name)
             if matched_msg_id:
                 try:
                     bot.edit_message_text(
@@ -2109,6 +2129,8 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             UNCLAIMED_PAYMENTS[tx_id] = {
                 "tx_id": tx_id,
                 "amount": amount,
+                "amount_orig": orig_usd_amount if orig_usd_amount is not None else amount,
+                "currency": orig_currency,
                 "phone": norm_phone,
                 "sender": sender,
                 "ref": ref,
@@ -2619,14 +2641,42 @@ def _mark_phone_notification_credited(tx_id, matched_uid, ref=""):
             if changed:
                 save_json_file(PHONE_NOTIFICATIONS_FILE, PHONE_NOTIFICATIONS)
 
-def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt, phone_val, sender_val, ref_val, raw_text_val, tx_amt):
-    """تطابق مشترك لهوية المرسل (حتى بالأرقام العربية أو النص الكامل) والمبلغ."""
+_STOP_NAME_TOKENS = {'من', 'حساب', 'السيد', 'العميل', 'المستخدم', 'عبر', 'انستاباي', 'إنستاباي', 'فودافون', 'كاش', 'from', 'account', 'user', 'mr', 'mrs', 'instapay', 'binance', 'pay'}
+
+def _name_matches_tx(query_name, sender_val, raw_text_val):
+    """مطابقة مرنة وآمنة لأسماء إنستاباي وبينانس (مع منع الاكتفاء بالاسم الأول فقط)."""
+    norm_q = normalize_arabic_name(query_name or '')
+    if len(norm_q) < 4:
+        return False
+    hay_snd = normalize_arabic_name(sender_val or '')
+    hay_txt = normalize_arabic_name(raw_text_val or '')
+    combined = f"{hay_snd} {hay_txt}".strip()
+    if not combined:
+        return False
+    q_tokens = [t for t in re.split(r'[\s._@/-]+', norm_q) if len(t) >= 2 and t not in _STOP_NAME_TOKENS]
+    has_id_chars = ('@' in norm_q) or any(ch.isdigit() for ch in norm_q)
+    # لا يُقبل اسم بشري من كلمة واحدة قصيرة مثل "عماد" أو "احمد" لمنع التشابه مع عميل آخر
+    if not has_id_chars and len(q_tokens) < 2 and len(norm_q) < 7:
+        return False
+    if norm_q in hay_snd or norm_q in hay_txt or (hay_snd and len(hay_snd) >= 6 and hay_snd in norm_q):
+        return True
+    spaceless_q = re.sub(r'\s+', '', norm_q)
+    if (has_id_chars or len(q_tokens) >= 2 or len(spaceless_q) >= 7) and len(spaceless_q) >= 4:
+        if spaceless_q in re.sub(r'\s+', '', hay_snd) or spaceless_q in re.sub(r'\s+', '', hay_txt):
+            return True
+    if len(q_tokens) >= 2:
+        comb_tokens = set(re.split(r'[\s._@/,\-:|()]+', combined))
+        spaceless_comb = re.sub(r'\s+', '', combined)
+        if all((tok in comb_tokens or tok in spaceless_comb) for tok in q_tokens):
+            return True
+    return False
+
+def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt, phone_val, sender_val, ref_val, raw_text_val, tx_amt, tx_currency='EGP', expected_currency='EGP', tx_amount_orig=None):
+    """تطابق مشترك لهوية المرسل (أرقام أو أسماء إنستاباي أو معرفات بينانس) والمبلغ والعملة."""
     admin_ph = normalize_phone(PAYMENT_NUMBER or '')
     if norm_ph_q and admin_ph and norm_ph_q == admin_ph:
         return False
     u_ph = normalize_phone(phone_val or '') or str(phone_val or '')
-    u_snd = normalize_arabic_name(sender_val or '')
-    u_txt = normalize_arabic_name(raw_text_val or '')
     raw_norm_digits = ''.join(ch for ch in str(raw_text_val or '').translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
     ident_ok = False
     if ident:
@@ -2634,15 +2684,132 @@ def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw
             (norm_ph_q and u_ph and (u_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in u_ph)))
             or (norm_ph_q and len(norm_ph_q) >= 10 and norm_ph_q[-10:] in raw_norm_digits)
             or (ref_val and len(ident) >= 4 and str(ref_val).lower() == ident.lower())
-            or (len(norm_q) >= 4 and (norm_q in u_snd or (u_snd and len(u_snd) >= 4 and u_snd in norm_q)))
-            or (len(norm_q) >= 4 and norm_q in u_txt)
+            or _name_matches_tx(ident, sender_val, raw_text_val)
         )
-    amt_ok = (
-        (expected_egp and abs(tx_amt - float(expected_egp)) < 2.0)
-        or (expected_raw_amt and abs(tx_amt - float(expected_raw_amt)) < 0.5)
-        or (not expected_egp and not expected_raw_amt)
-    )
+    exp_curr = str(expected_currency or 'EGP').upper()
+    tx_curr = str(tx_currency or 'EGP').upper()
+    is_usd_tx = tx_curr in ('USD', 'USDT', 'USDC', 'BUSD')
+    amt_ok = False
+    if not expected_egp and not expected_raw_amt:
+        amt_ok = True
+    elif exp_curr == 'USD':
+        if expected_raw_amt and is_usd_tx and tx_amount_orig is not None and abs(float(tx_amount_orig) - float(expected_raw_amt)) < 0.35:
+            amt_ok = True
+        elif expected_egp and abs(tx_amt - float(expected_egp)) < 8.0:
+            amt_ok = True
+    else:
+        if expected_egp and abs(tx_amt - float(expected_egp)) < 3.0:
+            amt_ok = True
+        elif expected_raw_amt and not is_usd_tx and abs(tx_amt - float(expected_raw_amt)) < 0.5:
+            amt_ok = True
     return bool(ident_ok and amt_ok)
+
+def _check_binance_api_transfer(ident, expected_usd=0.0, expected_egp=0.0, ref_time=None):
+    """التحقق التلقائي المباشر عبر Binance Pay API / Spot Deposit API عند توفر مفاتيح Binance."""
+    api_key = (os.environ.get("BINANCE_API_KEY") or PRICE_SETTINGS.get("binance_api_key") or "").strip()
+    api_sec = (os.environ.get("BINANCE_API_SECRET") or PRICE_SETTINGS.get("binance_api_secret") or "").strip()
+    if not api_key or not api_sec or not ident:
+        return None, None
+
+    ident_clean = str(ident).strip()
+    ident_low = ident_clean.lower()
+    now_ms = int(time.time() * 1000)
+    start_ms = now_ms - 86400 * 1000
+    rate = get_usd_egp_rate()
+    headers = {"X-MBX-APIKEY": api_key}
+
+    def _signed_get(path, params):
+        qs = urllib.parse.urlencode({**params, "timestamp": int(time.time() * 1000), "recvWindow": 5000})
+        sig = hmac.new(api_sec.encode('utf-8'), qs.encode('utf-8'), hashlib.sha256).hexdigest()
+        return requests.get(f"https://api.binance.com{path}?{qs}&signature={sig}", headers=headers, timeout=8)
+
+    candidates = []
+    # 1. فحص معاملات Binance Pay الواردة (C2C / Pay ID / Order ID)
+    try:
+        rp = _signed_get("/sapi/v1/pay/transactions", {"startTime": start_ms, "endTime": now_ms, "limit": 50})
+        if rp.status_code == 200:
+            pdata = rp.json()
+            rows = pdata.get("data") if isinstance(pdata, dict) else (pdata if isinstance(pdata, list) else [])
+            for row in (rows or []):
+                try:
+                    raw_amt = float(row.get("amount") or 0)
+                except Exception:
+                    continue
+                curr = str(row.get("currency") or "USDT").upper()
+                # الإيداعات الواردة موجبة (أو تحويل وارد للمحفظة)
+                if raw_amt <= 0 or curr not in ("USDT", "USDC", "BUSD", "FDUSD", "USD"):
+                    continue
+                tx_id = str(row.get("transactionId") or row.get("orderId") or "").strip()
+                order_id = str(row.get("orderId") or tx_id).strip()
+                if not tx_id:
+                    continue
+                with DB_LOCK:
+                    if tx_id in PROCESSED_TX or order_id in PROCESSED_TX:
+                        continue
+                payer = row.get("payerInfo") or {}
+                payer_name = str(payer.get("name") or "").strip()
+                payer_bid = str(payer.get("binanceId") or "").strip()
+                tx_ms = float(row.get("transactionTime") or now_ms)
+                if tx_ms > 1e11:
+                    tx_ms /= 1000.0
+                id_match = (
+                    (ident_low == tx_id.lower())
+                    or (ident_low == order_id.lower())
+                    or (payer_bid and ident_low == payer_bid.lower())
+                    or _name_matches_tx(ident_clean, payer_name, f"{payer_name} {payer_bid} {order_id} {tx_id}")
+                )
+                amt_ok = (not expected_usd or float(expected_usd) <= 0 or abs(raw_amt - float(expected_usd)) <= 0.35)
+                if id_match and amt_ok:
+                    egp_val = round(raw_amt * rate, 2)
+                    candidates.append((abs(tx_ms - float(ref_time or time.time())), tx_id, {
+                        "tx_id": tx_id, "amount": egp_val, "amount_orig": raw_amt, "currency": "USD",
+                        "phone": payer_bid or ident_clean, "sender": payer_name or payer_bid or ident_clean,
+                        "ref": order_id or tx_id, "date": _format_egypt_time(tx_ms), "sms_ts": tx_ms,
+                        "source": "BinancePayAPI", "text": f"Binance Pay {raw_amt} {curr} from {payer_name or payer_bid}",
+                        "raw_text": f"Binance Pay {raw_amt} {curr}", "time": tx_ms
+                    }))
+    except Exception as _be:
+        logger.debug(f"[BinancePayAPI] check error: {_be}")
+
+    # 2. فحص إيداعات الشبكة (Spot Deposit History - On-chain TxID)
+    if not candidates:
+        try:
+            rd = _signed_get("/sapi/v1/capital/deposit/hisrec", {"status": 1, "startTime": start_ms, "endTime": now_ms})
+            if rd.status_code == 200:
+                rows = rd.json() or []
+                for row in (rows if isinstance(rows, list) else []):
+                    try:
+                        raw_amt = float(row.get("amount") or 0)
+                    except Exception:
+                        continue
+                    coin = str(row.get("coin") or "USDT").upper()
+                    tx_hash = str(row.get("txId") or row.get("id") or "").strip()
+                    if raw_amt <= 0 or coin not in ("USDT", "USDC", "BUSD", "FDUSD", "USD") or not tx_hash:
+                        continue
+                    with DB_LOCK:
+                        if tx_hash in PROCESSED_TX:
+                            continue
+                    tx_ts = float(row.get("insertTime") or now_ms)
+                    if tx_ts > 1e11:
+                        tx_ts /= 1000.0
+                    id_match = (ident_low in tx_hash.lower() or tx_hash.lower() == ident_low) and len(ident_clean) >= 6
+                    amt_ok = (not expected_usd or float(expected_usd) <= 0 or abs(raw_amt - float(expected_usd)) <= 0.35)
+                    if id_match and amt_ok:
+                        egp_val = round(raw_amt * rate, 2)
+                        candidates.append((abs(tx_ts - float(ref_time or time.time())), tx_hash, {
+                            "tx_id": tx_hash, "amount": egp_val, "amount_orig": raw_amt, "currency": "USD",
+                            "phone": ident_clean, "sender": ident_clean, "ref": tx_hash,
+                            "date": _format_egypt_time(tx_ts), "sms_ts": tx_ts,
+                            "source": "BinanceDepositAPI", "text": f"Binance Deposit {raw_amt} {coin}",
+                            "raw_text": f"Binance Deposit {raw_amt} {coin}", "time": tx_ts
+                        }))
+        except Exception as _bde:
+            logger.debug(f"[BinanceDepositAPI] check error: {_bde}")
+
+    if not candidates:
+        return None, None
+    candidates.sort(key=lambda x: x[0])
+    return candidates[0][1], candidates[0][2]
 
 def _ai_stealth_analyze_recent_messages(ident, expected_egp, expected_raw_amt, log_snapshot, admin_ph):
     """مراجعة سرية بالذكاء الاصطناعي لسجلات الرسائل الأخيرة للتحقق من رقم المرسل والمبلغ دون أي إزعاج للعميل."""
@@ -2710,7 +2877,12 @@ def _ai_stealth_analyze_recent_messages(ident, expected_egp, expected_raw_amt, l
         if norm_ph_q and len(norm_ph_q) >= 10:
             sender_confirmed = (ver_ph == norm_ph_q) or (norm_ph_q[-10:] in raw_digits)
         elif len(norm_q) >= 4:
-            sender_confirmed = (norm_q in normalize_arabic_name(ver_sender)) or (norm_q in txt_norm)
+            ver_norm = normalize_arabic_name(ver_sender)
+            sender_confirmed = (
+                _name_matches_tx(ident, ver_sender, raw_txt)
+                or (ver_norm and len(ver_norm) >= 4 and ver_norm in txt_norm)
+                or (parsed.get("ref") and str(parsed.get("ref")).lower() in raw_txt.lower())
+            )
         if not sender_confirmed:
             return None, None
 
@@ -2735,8 +2907,8 @@ def _ai_stealth_analyze_recent_messages(ident, expected_egp, expected_raw_amt, l
         logger.debug(f"[AIStealthAudit] skipped: {_ae}")
         return None, None
 
-def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, ref_time=None):
-    """البحث عن تحويل وارد غير مطالب به (في UNCLAIMED وسجلات الرسائل الأخيرة حتى 24 ساعة)."""
+def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, ref_time=None, expected_currency='EGP'):
+    """البحث عن تحويل وارد غير مطالب به (في UNCLAIMED وسجلات الرسائل الأخيرة والـ API حتى 24 ساعة)."""
     ident = str(ident or '').strip()
     norm_q = normalize_arabic_name(ident)
     norm_ph_q = normalize_phone(ident)
@@ -2764,7 +2936,10 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
             if _match_tx_ident_and_amt(
                 ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt,
                 un.get('phone', ''), un.get('sender', ''), un.get('ref', ''),
-                raw_txt_u, un_amt
+                raw_txt_u, un_amt,
+                tx_currency=str(un.get('currency') or 'EGP'),
+                expected_currency=expected_currency,
+                tx_amount_orig=un.get('amount_orig')
             ):
                 seen_tx_keys.add(tx_id)
                 candidates.append((abs(un_time - target_t), tx_id, un))
@@ -2799,7 +2974,9 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                 e_sender = str(entry.get('sender') or '')
                 if _match_tx_ident_and_amt(
                     ident, norm_q, norm_ph_q, expected_egp, expected_raw_amt,
-                    e_sender, e_sender, eref, raw_txt, e_amt
+                    e_sender, e_sender, eref, raw_txt, e_amt,
+                    tx_currency=str(entry.get('currency') or 'EGP'),
+                    expected_currency=expected_currency
                 ):
                     synth_id = eid or eref or f"log_{int(entry_t)}_{e_amt}"
                     synth_un = {
@@ -2819,6 +2996,12 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
     if candidates:
         candidates.sort(key=lambda item: item[0])
         return candidates[0][1], candidates[0][2]
+
+    # إذا كان الطلب بالدولار/Binance -> استعلام تلقائي مباشر من Binance API عند توفر المفاتيح
+    if str(expected_currency or 'EGP').upper() == 'USD' and ident:
+        b_tx_id, b_un = _check_binance_api_transfer(ident, expected_usd=expected_raw_amt, expected_egp=expected_egp, ref_time=target_t)
+        if b_un:
+            return b_tx_id, b_un
 
     # إذا لم تطابق القواعد السريعة -> تدخل ذكي سري عبر Gemini AI لقراءة وتحليل آخر الرسائل بدقة
     if ident and ai_log_snapshot:
@@ -2918,7 +3101,10 @@ def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
         phone = str(req.get('phone') or '')
         exp_egp = float(req.get('amount_egp') or req.get('amount') or 0)
         exp_raw = float(req.get('amount') or 0)
-        tx_key, un = _find_matching_unclaimed_tx(phone, exp_egp, exp_raw, ref_time=req.get('time'))
+        tx_key, un = _find_matching_unclaimed_tx(
+            phone, exp_egp, exp_raw, ref_time=req.get('time'),
+            expected_currency=str(req.get('currency') or 'EGP')
+        )
         if un:
             un_t = float(un.get('sms_ts') or un.get('time') or now_t)
             req_t = float(req.get('time') or now_t)
@@ -2944,12 +3130,12 @@ def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
             continue
         used_reqs.add(rid)
         used_txs.add(tx_key)
-        credited_users.append((uid, credited_amt, m_id, phone))
+        credited_users.append((uid, credited_amt, m_id, phone, req.get('method', '')))
 
-    for uid, c_amt, m_id, u_phone in credited_users:
+    for uid, c_amt, m_id, u_phone, u_method in credited_users:
         u_bal = get_user(uid).get('balance', 0.0)
         u_lg = get_user_lang_curr(uid)[0]
-        dep_txt = _format_user_deposit_msg(c_amt, u_bal, sender=u_phone, lang=u_lg)
+        dep_txt = _format_user_deposit_msg(c_amt, u_bal, sender=u_phone, lang=u_lg, method=u_method)
         if m_id:
             try:
                 bot.edit_message_text(chat_id=int(uid), message_id=int(m_id), text=dep_txt, parse_mode="Markdown")
@@ -4140,8 +4326,9 @@ def handle_recharge_usd_binance_amt(call):
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
+    _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
     usd_amt = float(call.data.split('_')[3])
-    user_payment_data[user_id] = {'amount': usd_amt, 'currency': 'USD', 'method': 'Binance Pay (بينانس)'}
+    _set_pay_sess(user_id, {'amount': usd_amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'Binance Pay (بينانس)', 'awaiting_proof': True})
     rate = get_usd_egp_rate()
     egp_equiv = int(round(usd_amt * rate))
     text = (
@@ -4164,8 +4351,9 @@ def handle_recharge_usd_paypal_amt(call):
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
+    _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
     usd_amt = float(call.data.split('_')[3])
-    user_payment_data[user_id] = {'amount': usd_amt, 'currency': 'USD', 'method': 'PayPal (بايبال)'}
+    _set_pay_sess(user_id, {'amount': usd_amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'PayPal (بايبال)', 'awaiting_proof': True})
     rate = get_usd_egp_rate()
     egp_equiv = int(round(usd_amt * rate))
     text = (
@@ -4207,12 +4395,13 @@ def process_custom_usd_amount(message):
             bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين $0.5 و $2000 دولار. يرجى إدخال مبلغ صحيح:")
             bot.register_next_step_handler(message, process_custom_usd_amount)
             return
-        gate = user_payment_data.get(user_id, {}).get('target_gate', 'binance')
+        gate = _get_pay_sess(user_id).get('target_gate', 'binance')
         rate = get_usd_egp_rate()
         egp_equiv = int(round(amt * rate))
+        _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
         markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
         if gate == 'binance':
-            user_payment_data[user_id] = {'amount': amt, 'currency': 'USD', 'method': 'Binance Pay (بينانس)'}
+            _set_pay_sess(user_id, {'amount': amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'Binance Pay (بينانس)', 'awaiting_proof': True})
             text = (
                 f"طلب Binance Pay جاهز 🟡\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -4222,7 +4411,7 @@ def process_custom_usd_amount(message):
                 f"بعد التحويل، أرسل رقم العملية (TxID / Order ID) أو معرف حسابك هنا."
             )
         else:
-            user_payment_data[user_id] = {'amount': amt, 'currency': 'USD', 'method': 'PayPal (بايبال)'}
+            _set_pay_sess(user_id, {'amount': amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'PayPal (بايبال)', 'awaiting_proof': True})
             text = (
                 f"طلب PayPal جاهز 🅿️\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -4699,14 +4888,27 @@ def receive_payment_proof(message):
         _expire_user_pending_payments(user_id, reason="superseded_by_new_proof")
 
         curr = session.get('currency', 'EGP')
+        method_val = session.get('method', 'تحويل')
+        m_low = method_val.lower()
+        is_insta = 'instapay' in m_low or 'إنستاباي' in m_low or 'انستاباي' in m_low
+        is_bin = 'binance' in m_low or 'بينانس' in m_low
         rate_now = get_usd_egp_rate()
         expected_egp = float(round(amount * rate_now, 2)) if (has_explicit_amount and curr == 'USD' and amount > 0) else (float(amount) if (has_explicit_amount and amount > 0) else 0.0)
         lang_u, _ = get_user_lang_curr(user_id)
-        checking_text = (
-            f"⏳ **Verifying `{norm_phone}` & confirming transfer...**"
-            if lang_u == 'en'
-            else f"⏳ **جاري التحقق من الرقم `{norm_phone}` وتأكيد استلام المبلغ...**"
-        )
+        if lang_u == 'en':
+            if is_insta:
+                checking_text = f"⏳ **Verifying InstaPay sender `{norm_phone}` & confirming transfer...**"
+            elif is_bin:
+                checking_text = f"⏳ **Auto-verifying Binance Pay transfer (`{norm_phone}`)...**"
+            else:
+                checking_text = f"⏳ **Verifying `{norm_phone}` & confirming transfer...**"
+        else:
+            if is_insta:
+                checking_text = f"⏳ **جاري التحقق من اسم المرسل في إنستاباي (`{norm_phone}`) وتأكيد الاستلام...**"
+            elif is_bin:
+                checking_text = f"⏳ **جاري التحقق التلقائي من عملية Binance Pay (`{norm_phone}`) وتأكيد المبلغ...**"
+            else:
+                checking_text = f"⏳ **جاري التحقق من الرقم `{norm_phone}` وتأكيد استلام المبلغ...**"
         cancel_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
         )
@@ -4715,28 +4917,33 @@ def receive_payment_proof(message):
         # فحص عميق لجميع سجلات ntfy والرسائل الأخيرة (حتى 24 ساعة+) لاستيعاب أي تأخير
         _reconcile_delayed_payments(pull_since="all", deep_scan=True)
 
-        # فحص صارم: تطابق هوية المحوّل مع المبلغ (أو التحقق من المبلغ الفعلي بالرسالة عند استعادة جلسة قديمة)
-        found_tx_id, found_un = _find_matching_unclaimed_tx(norm_phone, expected_egp, float(amount) if expected_egp > 0 else 0.0, ref_time=time.time())
+        # فحص صارم: تطابق هوية المحوّل مع المبلغ أو التحقق المباشر من Binance API
+        found_tx_id, found_un = _find_matching_unclaimed_tx(
+            norm_phone, expected_egp,
+            float(amount) if (has_explicit_amount and amount > 0) else 0.0,
+            ref_time=time.time(), expected_currency=curr
+        )
         found_unclaimed = (found_tx_id, found_un) if found_un else None
 
         if found_unclaimed:
             tx_id, un = found_unclaimed
             claim_amt = float(un.get('amount', expected_egp))
+            req_unclaimed = un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
             claimed, credited_amt, _ = _atomic_claim_payment_tx(
                 user_id, tx_id, claim_amt, phone=norm_phone, ref=un.get('ref', ''),
                 tx_date=un.get('date', ''), sms_ts=un.get('sms_ts') or un.get('time'),
-                source=un.get('source', 'InstantClaim'), req_id=req_id, require_unclaimed=True,
+                source=un.get('source', 'InstantClaim'), req_id=req_id, require_unclaimed=req_unclaimed,
                 req_meta={
                     "user_id": str(user_id), "username": message.from_user.username or "",
                     "amount": amount, "amount_egp": expected_egp, "currency": curr,
                     "phone": norm_phone, "user_msg_id": wait_msg.message_id,
-                    "method": session.get('method', 'تحويل'), "time": time.time()
+                    "method": method_val, "time": time.time()
                 }
             )
             _del_pay_sess(user_id)
             if claimed:
                 user_info = get_user(user_id)
-                deposit_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone, lang=lang_u)
+                deposit_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone, lang=lang_u, method=method_val)
                 try:
                     bot.edit_message_text(
                         chat_id=user_id,
@@ -4795,7 +5002,7 @@ def receive_payment_proof(message):
                     bot.edit_message_text(
                         chat_id=uid,
                         message_id=m_id,
-                        text=_format_user_deposit_msg(credited_egp, u_bal, sender=u_phone, lang=u_lg),
+                        text=_format_user_deposit_msg(credited_egp, u_bal, sender=u_phone, lang=u_lg, method=p_req.get('method', '')),
                         parse_mode="Markdown"
                     )
                 except Exception: pass
@@ -4923,19 +5130,23 @@ def handle_recheck_payment(call):
             try:
                 bot.edit_message_text(
                     chat_id=user_id, message_id=user_msg_id,
-                    text=_format_user_deposit_msg(amt_egp or amt or 0, u_bal, sender=phone, lang=lg), parse_mode="Markdown"
+                    text=_format_user_deposit_msg(amt_egp or amt or 0, u_bal, sender=phone, lang=lg, method=req_after.get('method', '')), parse_mode="Markdown"
                 )
             except Exception: pass
             return
 
-    found_key, found_un = _find_matching_unclaimed_tx(phone, amt_egp, amt, ref_time=req_obj.get('time'))
+    found_key, found_un = _find_matching_unclaimed_tx(
+        phone, amt_egp, amt, ref_time=req_obj.get('time'),
+        expected_currency=str(req_obj.get('currency') or 'EGP')
+    )
 
     if found_un:
         c_amt = float(found_un.get('amount', amt_egp or amt or 0))
+        req_unclaimed = found_un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
         claimed, credited_amt, _ = _atomic_claim_payment_tx(
             user_id, found_key, c_amt, phone=phone, ref=found_un.get('ref', ''),
             tx_date=found_un.get('date', ''), sms_ts=found_un.get('sms_ts') or found_un.get('time'),
-            source=found_un.get('source', 'RecheckClaim'), req_id=payload, require_unclaimed=True
+            source=found_un.get('source', 'RecheckClaim'), req_id=payload, require_unclaimed=req_unclaimed
         )
         if claimed:
             user_info = get_user(user_id)
@@ -4943,7 +5154,7 @@ def handle_recheck_payment(call):
                 bot.edit_message_text(
                     chat_id=user_id,
                     message_id=user_msg_id,
-                    text=_format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=phone, lang=lg),
+                    text=_format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=phone, lang=lg, method=req_obj.get('method', '')),
                     parse_mode="Markdown"
                 )
             except Exception: pass
@@ -5826,11 +6037,14 @@ def admin_callbacks(call):
     elif action == 'adm_payment_settings':
         p_num = PRICE_SETTINGS.get('payment_number', PAYMENT_NUMBER)
         b_id = PRICE_SETTINGS.get('binance_id', BINANCE_ID)
+        b_api_st = "✅ مضبوط" if (os.environ.get("BINANCE_API_KEY") or PRICE_SETTINGS.get("binance_api_key")) else "⚪ غير مضبوط"
         pp_acc = PRICE_SETTINGS.get('paypal_account', PAYPAL_ACCOUNT)
         ref_b = PRICE_SETTINGS.get('referral_bonus', 5.0)
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton(f"📱 رقم المحافظ / إنستاباي: {p_num}", callback_data="adm_setcfg_payment_number"),
             InlineKeyboardButton(f"🟡 معرف Binance Pay: {b_id}", callback_data="adm_setcfg_binance_id"),
+            InlineKeyboardButton(f"🔑 Binance API Key ({b_api_st})", callback_data="adm_setcfg_binance_api_key"),
+            InlineKeyboardButton("🔐 Binance API Secret", callback_data="adm_setcfg_binance_api_secret"),
             InlineKeyboardButton(f"🅿️ حساب PayPal: {pp_acc}", callback_data="adm_setcfg_paypal_account"),
             InlineKeyboardButton(f"🎁 هدية الدعوة: {ref_b} EGP", callback_data="adm_setcfg_referral_bonus"),
             InlineKeyboardButton("🟣 إعدادات AvenorPay (API الدفع)", callback_data="adm_avenor_settings"),
@@ -5876,6 +6090,8 @@ def admin_callbacks(call):
         labels = {
             'payment_number': 'رقم المحافظ / إنستاباي الجديد',
             'binance_id': 'معرف Binance Pay الجديد',
+            'binance_api_key': 'مفتاح Binance API Key (للقراءة فقط Read-Only)',
+            'binance_api_secret': 'المفتاح السري Binance API Secret',
             'paypal_account': 'حساب PayPal الجديد',
             'referral_bonus': 'مبلغ هدية الدعوة الجديد (EGP)',
             'telegram_channel': 'معرف قناة التليجرام (مثال: @mychannel)',

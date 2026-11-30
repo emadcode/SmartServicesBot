@@ -64,6 +64,8 @@ jobs:
           AVENOR_KEY_ID: ${{ secrets.AVENOR_KEY_ID }}
           AVENOR_SECRET: ${{ secrets.AVENOR_SECRET }}
           AVENOR_WEBHOOK_SECRET: ${{ secrets.AVENOR_WEBHOOK_SECRET }}
+          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
+          BINANCE_API_SECRET: ${{ secrets.BINANCE_API_SECRET }}
           DATA_DIR: "./bot_data"
           PORT: "5000"
           START_BOT: "1"
