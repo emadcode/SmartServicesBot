@@ -1563,7 +1563,7 @@ html_template = """<!DOCTYPE html>
     <div class="footer-brand">
       <div style="display:flex; align-items:center; gap:10px;">
         <img src="./brand_logo.svg" style="width:38px; height:38px;" alt="Logo">
-        <h3 style="font-size:19px; font-weight:900; color:var(--text-main);">SmartServices PRO</h3>
+        <h3 style="font-size:19px; font-weight:900; color:var(--text-main);">SMART SERVICE</h3>
       </div>
       <p>
         المنصة الرقمية المتكاملة للاشتراكات والخدمات الأصلية 100%. نظام تسليم آلي فوري مربوط ببوت التيليجرام الرسمي مع ضمان شامل ودعم فني مخصص.
@@ -1596,7 +1596,7 @@ html_template = """<!DOCTYPE html>
     </div>
   </div>
   <div class="footer-bottom">
-    <div>© 2026 SmartServices PRO. جميع الحقوق محفوظة. تم التطوير بأعلى معايير الأمان والسرعة.</div>
+    <div>© 2026 SMART SERVICE. جميع الحقوق محفوظة. تم التطوير بأعلى معايير الأمان والسرعة.</div>
     <div style="display:flex; gap:12px;">
       <a href="https://t.me/TheSmartServices_bot" target="_blank" style="color:var(--accent); text-decoration:none;">@TheSmartServices_bot</a>
       <span>•</span>
