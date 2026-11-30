@@ -3932,45 +3932,44 @@ LANGS = {
 def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
-    markup.row(mk_reply_btn(l['services'], 'menu_services', style="success"))
-    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals', style="primary"), mk_reply_btn(l['account'], 'menu_account', style="primary"))
-    markup.row(mk_reply_btn(l['orders'], 'menu_orders', style="primary"), mk_reply_btn(l['btn_support_full'], 'menu_support', style="primary"))
-    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller', style="primary"))
+    markup.row(mk_reply_btn(l['services'], 'menu_services'))
+    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account'))
+    markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn(l['btn_support_full'], 'menu_support'))
+    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
     return markup
 
 def welcome_inline_markup(lang='ar', user_id=None):
-    l = LANGS.get(lang, LANGS['ar'])
     support_url = "https://t.me/emadabdelhailm"
     mk = InlineKeyboardMarkup()
     if lang == 'en':
         mk.row(mk_inline_btn("🛒 Products", 'menu_services', style="success", callback_data="view_services"))
         mk.row(
-            mk_inline_btn("📦 My Orders", 'menu_orders', style="primary", callback_data="my_orders_cb"),
-            mk_inline_btn("👤 My Account", 'menu_account', style="primary", callback_data="my_account_cb")
+            mk_inline_btn("📦 My Orders", 'menu_orders', style=None, callback_data="my_orders_cb"),
+            mk_inline_btn("👤 My Account", 'menu_account', style=None, callback_data="my_account_cb")
         )
-        mk.row(mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style="primary", callback_data="start_recharge"))
+        mk.row(mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style=None, callback_data="start_recharge"))
         mk.row(
-            mk_inline_btn("📕 Bot Guide", 'menu_guide', style="primary", callback_data="bot_guide_cb"),
-            mk_inline_btn("💬 Support", 'menu_support', style="primary", url=support_url)
+            mk_inline_btn("📕 Bot Guide", 'menu_guide', style=None, callback_data="bot_guide_cb"),
+            mk_inline_btn("💬 Support", 'menu_support', style=None, url=support_url)
         )
         mk.row(
-            mk_inline_btn("🌐 Language • العربية", 'menu_lang', style="primary", callback_data="toggle_lang"),
-            mk_inline_btn("🔹 More", 'menu_more', style="primary", callback_data="more_menu")
+            mk_inline_btn("🌐 Language • العربية", 'menu_lang', style=None, callback_data="toggle_lang"),
+            mk_inline_btn("🔹 More", 'menu_more', style=None, callback_data="more_menu")
         )
     else:
         mk.row(mk_inline_btn("🛒 المنتجات", 'menu_services', style="success", callback_data="view_services"))
         mk.row(
-            mk_inline_btn("📦 طلباتي", 'menu_orders', style="primary", callback_data="my_orders_cb"),
-            mk_inline_btn("👤 حسابي", 'menu_account', style="primary", callback_data="my_account_cb")
+            mk_inline_btn("📦 طلباتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
+            mk_inline_btn("👤 حسابي", 'menu_account', style=None, callback_data="my_account_cb")
         )
-        mk.row(mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style="primary", callback_data="start_recharge"))
+        mk.row(mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style=None, callback_data="start_recharge"))
         mk.row(
-            mk_inline_btn("📕 شرح البوت", 'menu_guide', style="primary", callback_data="bot_guide_cb"),
-            mk_inline_btn("💬 الدعم", 'menu_support', style="primary", url=support_url)
+            mk_inline_btn("📕 شرح البوت", 'menu_guide', style=None, callback_data="bot_guide_cb"),
+            mk_inline_btn("💬 الدعم", 'menu_support', style=None, url=support_url)
         )
         mk.row(
-            mk_inline_btn("🌐 اللغة • English", 'menu_lang', style="primary", callback_data="toggle_lang"),
-            mk_inline_btn("🔹 المزيد", 'menu_more', style="primary", callback_data="more_menu")
+            mk_inline_btn("🌐 اللغة • English", 'menu_lang', style=None, callback_data="toggle_lang"),
+            mk_inline_btn("🔹 المزيد", 'menu_more', style=None, callback_data="more_menu")
         )
     return mk
 
@@ -4767,10 +4766,10 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
     markup.row(
-        mk_inline_btn("🧡 InstaPay", 'pay_instapay', style="primary", callback_data="pay_instapay"),
-        mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style="success", callback_data="pay_egypt")
+        mk_inline_btn("🧡 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
-    markup.row(mk_inline_btn("✖️ إلغاء", style="danger", callback_data="recharge_cancel"))
+    markup.row(mk_inline_btn("✖️ إلغاء", style=None, callback_data="recharge_cancel"))
     return markup
 
 def show_payment_methods(user_id, message_id, amount):
@@ -7284,7 +7283,7 @@ def bot_guide_callback_handler(call):
         )
         mk = InlineKeyboardMarkup().add(
             mk_inline_btn("🛒 Browse Products", 'menu_services', style="success", callback_data="view_services"),
-            mk_inline_btn("🔙 Home", style="primary", callback_data="back_welcome")
+            mk_inline_btn("🔙 Home", style=None, callback_data="back_welcome")
         )
     else:
         txt = (
@@ -7296,7 +7295,7 @@ def bot_guide_callback_handler(call):
         )
         mk = InlineKeyboardMarkup().add(
             mk_inline_btn("🛒 تصفّح المنتجات", 'menu_services', style="success", callback_data="view_services"),
-            mk_inline_btn("🔙 الرئيسية", style="primary", callback_data="back_welcome")
+            mk_inline_btn("🔙 الرئيسية", style=None, callback_data="back_welcome")
         )
     bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
 
@@ -7364,8 +7363,8 @@ def basic_buttons(message):
         lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
         markup = InlineKeyboardMarkup(row_width=2).add(
             mk_inline_btn("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", 'menu_topup', style="success", callback_data="start_recharge"),
-            mk_inline_btn("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", 'menu_referrals', style="primary", callback_data="ref_menu"),
-            mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style="primary", callback_data="my_orders_cb"),
+            mk_inline_btn("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", 'menu_referrals', style=None, callback_data="ref_menu"),
+            mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
             lang_btn,
             mk_inline_btn("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", 'menu_support', style=None, url=support_url)
         )
