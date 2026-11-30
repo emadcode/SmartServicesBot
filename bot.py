@@ -46,7 +46,10 @@ def require_env(name):
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip() or "8987750439:AAGqJCL6nrqaxXLlo8a9MEnuQM-WqpcRtbU"
 API_KEY = os.environ.get("API_KEY", "").strip() or "mgapi_67heSylTJAq26MI52L0Yl_1xr2Tl1oRg0JCihb-MJ78"
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "").strip() or "smart_services_secret_2026"
-BASE_URL = (os.environ.get("BASE_URL", "").strip() or "https://api.mgstore.sbs/api/v1").rstrip('/')
+_RAW_BASE_URL = (os.environ.get("BASE_URL", "").strip() or "https://api.mgstore.sbs/api/v1").rstrip('/')
+if "mgstore" in _RAW_BASE_URL.lower() and "api.mgstore.sbs" not in _RAW_BASE_URL.lower():
+    _RAW_BASE_URL = "https://api.mgstore.sbs/api/v1"
+BASE_URL = _RAW_BASE_URL
 
 # اسم المتجر والدومين العام (يدعم Render / Railway / Koyeb / التشغيل المحلي)
 STORE_NAME = os.environ.get("STORE_NAME", "BOY SMART SERVICE").strip() or "BOY SMART SERVICE"
@@ -89,6 +92,14 @@ def get_public_base_url():
     return f"http://127.0.0.1:{port}"
 
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
+ADMIN_ALERT_CHAT_ID = (os.environ.get("ADMIN_ALERT_CHAT_ID") or os.environ.get("ADMIN_GROUP_ID") or "").strip() or ADMIN_ID
+
+def notify_admin(text, parse_mode="Markdown", reply_markup=None):
+    """إرسال تنبيهات الأدمن إلى شات الأدمن فقط (ولا يُرسل أبداً للعملاء)."""
+    try:
+        bot.send_message(int(ADMIN_ALERT_CHAT_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
+    except Exception:
+        pass
 _ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
 ADMIN_WEB_TOKEN = _ENV_ADMIN_TOKEN or hmac.new(f"{BOT_TOKEN}:{WEBHOOK_SECRET}:{ADMIN_ID}".encode('utf-8'), b"smartservices_admin_v2", 'sha256').hexdigest()[:28]
 ADMIN_ACCESS_PIN = (os.environ.get("ADMIN_ACCESS_PIN") or "").strip() or "798794"
@@ -246,7 +257,7 @@ def get_usd_egp_rate():
 
     # احتياطي من المزود في حال تعذر الاتصال بمصادر الفوركس
     try:
-        res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=6).json()
+        res = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=6).json()
         rate = float(res.get("currency_rate", {}).get("usd_egp") or 0)
         if rate > 10.0:
             _RATE_CACHE["usd_egp"] = round(rate, 2)
@@ -410,10 +421,16 @@ USER_ORDERS = load_json_file(ORDERS_FILE, {})  # طلبات واشتراكات �
 USER_WITHDRAWALS = load_json_file(WITHDRAWALS_FILE, {})  # طلبات السحب
 recent_user_purchases = {}
 
+def get_provider_base_url():
+    """إرجاع رابط API المزود الفعلي (يدعم التحديث الحي من الإعدادات أو البيئة)."""
+    val = (PRICE_SETTINGS.get("provider_api_url") or BASE_URL or "https://api.mgstore.sbs/api/v1").strip().rstrip('/')
+    return val
+
 def get_api_headers():
+    key = (PRICE_SETTINGS.get("provider_api_key") or API_KEY or "").strip()
     return {
-        "Authorization": f"Bearer {API_KEY}",
-        "x-api-key": API_KEY,
+        "Authorization": f"Bearer {key}",
+        "x-api-key": key,
         "Content-Type": "application/json",
         "User-Agent": "SmartServicesBot/2.0"
     }
@@ -563,14 +580,33 @@ def serve_storefront():
     if os.path.exists(docs_index):
         with open(docs_index, 'r', encoding='utf-8') as f:
             html = f.read()
-        # ربط الموقع تلقائياً بنفس رابط السيرفر عند فتحه من /store
+        # ربط الموقع تلقائياً بنفس رابط السيرفر عند فتحه من /store وتصحيح مسارات الملفات والصور
         auto_api = f"const qs = new URLSearchParams(location.search);\nlet API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || location.origin).replace(/\\/+$/, '');"
         html = html.replace(
             "const qs = new URLSearchParams(location.search);\nlet API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\\/+$/, '');",
             auto_api
         )
+        html = (
+            html.replace('./sync.js', '/docs/sync.js')
+                .replace('./products.json', '/api/public/store')
+                .replace('./posters/', '/api/poster/')
+        )
         return html
     return "Storefront not found", 404
+
+@app.route('/posters/<path:filename>')
+def serve_poster_alias(filename):
+    """تقديم صور الخدمات عند طلبها عبر /posters/<file> مباشرة من سيرفر البوت."""
+    safe_name = os.path.basename(filename)
+    local_p = os.path.join(POSTERS_DIR, safe_name)
+    if os.path.exists(local_p):
+        return send_from_directory(POSTERS_DIR, safe_name)
+    docs_posters = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'posters')
+    if os.path.exists(os.path.join(docs_posters, safe_name)):
+        return send_from_directory(docs_posters, safe_name)
+    if safe_name.lower().endswith('.jpg'):
+        return serve_service_poster(safe_name[:-4])
+    return "not found", 404
 
 @app.route('/docs/<path:filename>')
 def serve_docs_asset(filename):
@@ -598,6 +634,86 @@ def add_admin_cors_headers(response):
 
 _BOT_UNAME_CACHE = {"uname": ""}
 
+POSTERS_DIR = os.path.join(DATA_DIR, "posters")
+_POSTER_SYNC_STATE = {"known": set(), "last_run": 0.0, "new_count": 0}
+_PROVIDER_TEXT_PATTERNS = [
+    r'https?://[^\s]*mgstore[^\s]*', r'api\.mgstore\.\w+', r'mg[ \t_\-]?stores?\b', r'@?m_g_stores\b',
+    r'(?:المزود|المورد|مورد|مزود)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
+    r'(?:سعر[ \t]*(?:التكلفة|الجملة|المزود)|cost[ \t]*price|wholesale)[ \t]*[:：]?[ \t]*[\d\.,]*[ \t]*(?:EGP|جنيه|\$)?',
+    r'(?:supplier|provider|vendor)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
+]
+
+def _sanitize_provider_text(text):
+    """إزالة أي ذكر للمزود أو المصدر أو سعر التكلفة من النصوص الظاهرة للعملاء."""
+    if not text:
+        return text
+    out = str(text)
+    for pat in _PROVIDER_TEXT_PATTERNS:
+        out = re.sub(pat, '', out, flags=re.IGNORECASE)
+    out = re.sub(r'[ \t]{2,}', ' ', out)
+    out = re.sub(r'\n{3,}', '\n\n', out)
+    return out.strip()
+
+def ensure_service_poster(service, force=False):
+    """إنشاء/تحديث بوستر الخدمة وحفظه محلياً داخل مجلد البيانات الدائم ليُنشر مع bot-data. يرجع True عند إنشاء ملف جديد."""
+    sid = str(service.get('id') or service.get('product_id') or '').strip()
+    if not sid:
+        return False
+    path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    if os.path.exists(path) and not force:
+        return False
+    try:
+        buf = generate_service_poster_bytes(service)
+        if not buf:
+            return False
+        raw = buf.getvalue() if hasattr(buf, "getvalue") else buf
+        os.makedirs(POSTERS_DIR, exist_ok=True)
+        with open(path, "wb") as pf:
+            pf.write(raw)
+        return True
+    except Exception as e:
+        logger.warning("ensure_service_poster failed for %s: %s", sid, e)
+        return False
+
+def _poster_public_url(sid):
+    """رابط البوستر العام: من فرع bot-data على GitHub عند التشغيل في Actions، وإلا من مجلد docs المحلي."""
+    local_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" and os.path.exists(local_path):
+        return f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
+    return f"./posters/{sid}.jpg"
+
+def sync_service_posters(force_refresh=True):
+    """مزامنة صور الخدمات: جلب أحدث الخدمات من الـ API وتوليد بوستر لكل خدمة جديدة ورفعها تلقائياً."""
+    try:
+        services = get_available_services(force_refresh=force_refresh, include_unavailable=True) or []
+    except Exception:
+        services = []
+    created = 0
+    for s in services:
+        sid = str(s.get('id') or s.get('product_id') or '').strip()
+        if not sid:
+            continue
+        is_new = sid not in _POSTER_SYNC_STATE["known"]
+        if ensure_service_poster(s):
+            created += 1
+        if is_new:
+            _POSTER_SYNC_STATE["known"].add(sid)
+    _POSTER_SYNC_STATE["last_run"] = time.time()
+    _POSTER_SYNC_STATE["new_count"] = created
+    if created:
+        _request_live_bot_data_sync()
+    return created
+
+@app.route('/api/poster/<sid>.jpg')
+def serve_service_poster(sid):
+    safe_sid = re.sub(r'[^A-Za-z0-9_\-]', '', str(sid))
+    path = os.path.join(POSTERS_DIR, f"{safe_sid}.jpg")
+    if not os.path.exists(path):
+        svc = next((x for x in (get_available_services(include_unavailable=True) or []) if str(x.get('id') or x.get('product_id')) == safe_sid), None)
+        if not svc or not ensure_service_poster(svc):
+            return "not found", 404
+    return send_from_directory(POSTERS_DIR, f"{safe_sid}.jpg")
+
 def _build_public_store_payload():
     """بناء بيانات المتجر الكاملة (الخدمات، الضمانات، الصور، الأسعار الحية) للمشاركة بين الـ API وملف النسخ الاحتياطي."""
     if not _BOT_UNAME_CACHE["uname"]:
@@ -615,7 +731,7 @@ def _build_public_store_payload():
         p_egp = calculate_service_price(s)
         _, cat_label = categorize_service(s)
         desc_raw = s.get('description') or s.get('desc') or ''
-        desc_clean = _re.sub(r'<[^>]+>', '', desc_raw).strip()
+        desc_clean = _sanitize_provider_text(_re.sub(r'<[^>]+>', '', desc_raw).strip())
 
         ref = DEFAULT_PRODUCTS_CACHE.get(sid, {})
         _, dur_pill, _, war_ar, _, _ = _extract_poster_meta(s)
@@ -656,18 +772,20 @@ def _build_public_store_payload():
             short_war = '🛡️ ' + (war_final if len(war_final) <= 18 else 'ضمان رسمي')
 
         poster_disk_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
-        if not os.path.exists(poster_disk_path):
+        ensure_service_poster(s)
+        if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+            # نسخة محلية داخل docs/posters لعرض الموقع المحلي
             try:
-                p_buf = generate_service_poster_bytes(s)
-                if p_buf:
+                src_p = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+                if os.path.exists(src_p):
+                    import shutil as _sh
                     os.makedirs(os.path.dirname(poster_disk_path), exist_ok=True)
-                    p_raw = p_buf.getvalue() if hasattr(p_buf, "getvalue") else p_buf
-                    with open(poster_disk_path, "wb") as _pf:
-                        _pf.write(p_raw)
+                    if not os.path.exists(poster_disk_path):
+                        _sh.copy2(src_p, poster_disk_path)
             except Exception:
                 pass
-        poster_rel = f"./posters/{sid}.jpg" if os.path.exists(poster_disk_path) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
-        banner_img = f"./posters/{sid}.jpg" if os.path.exists(poster_disk_path) else (ref.get('banner_img') or s.get('banner_img') or poster_rel)
+        poster_rel = _poster_public_url(sid) if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
+        banner_img = poster_rel if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else (ref.get('banner_img') or s.get('banner_img') or poster_rel)
         logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(sname)
         feature_badge = ref.get('feature_badge') or s.get('feature_badge') or short_war
         features = ref.get('features') or s.get('features') or [
@@ -1246,9 +1364,13 @@ def admin_api_state():
             "is_offer": sid in ACTIVE_OFFERS
         })
     provider_bal = "—"
+    provider_usdt = 0.0
+    provider_connected = False
     try:
-        r = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=6).json()
+        r = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=6).json()
         provider_bal = r.get('balance_egp', r.get('balance', '—'))
+        provider_usdt = r.get('balance_usdt', 0.0)
+        provider_connected = provider_bal != "—"
     except Exception:
         pass
     with DB_LOCK:
@@ -1313,6 +1435,9 @@ def admin_api_state():
         },
         "stats": {
             "provider_balance": provider_bal,
+            "provider_balance_usdt": provider_usdt,
+            "provider_api_connected": provider_connected,
+            "provider_api_url": get_provider_base_url(),
             "users_count": len(users_out),
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
             "orders_count": orders_cnt,
@@ -3278,7 +3403,7 @@ def reseller_api_products():
             "product_id": s.get('product_id') or s.get('id'),
             "name": s.get('name') or s.get('title'),
             "category": s.get('category') or '',
-            "description": s.get('description') or s.get('desc') or '',
+            "description": _sanitize_provider_text(s.get('description') or s.get('desc') or ''),
             "price_egp": reseller_p,
             "price_usd": round(reseller_p / rate, 2) if rate > 0 else 0.0,
             "retail_price_egp": retail,
@@ -3324,49 +3449,64 @@ def reseller_api_orders():
         return jsonify({"error": {"message": f"Insufficient balance ({cur_bal} EGP < {unit_price} EGP)"}}), 402
 
     req_id = str(data.get('request_id') or f"rsl-{uid}-{product_id}-{uuid.uuid4().hex[:10]}")
+    order_finalized = False
     try:
-        prod_val = int(product_id) if product_id.isdigit() else product_id
-        payload = {"product_id": prod_val, "quantity": 1, "request_id": req_id}
-        if customer_input:
-            payload["customer_input"] = str(customer_input)
-        resp = requests.post(f"{BASE_URL}/orders", headers=get_api_headers(), json=payload, timeout=25)
-        api_data = resp.json() if resp.content else {}
-        if not isinstance(api_data, dict):
-            api_data = {}
-    except Exception as e:
-        update_balance(uid, unit_price)
-        return jsonify({"error": {"message": f"Provider connection error: {e}"}}), 502
+        try:
+            prod_val = int(product_id) if product_id.isdigit() else product_id
+            payload = {"product_id": prod_val, "quantity": 1, "request_id": req_id}
+            if customer_input:
+                payload["customer_input"] = str(customer_input)
+            resp = None
+            for _attempt in range(2):
+                resp = requests.post(f"{get_provider_base_url()}/orders", headers=get_api_headers(), json=payload, timeout=25)
+                if resp.status_code not in (500, 502, 503, 504) or _attempt == 1:
+                    break
+                time.sleep(1.5)
+            api_data = resp.json() if resp.content else {}
+            if not isinstance(api_data, dict):
+                api_data = {}
+        except Exception as e:
+            logger.warning("Reseller order connection error: %s", e)
+            notify_admin(f"⚠️ تعذر تنفيذ طلب موزع `{product_id}` للمستخدم `{uid}` (خطأ اتصال): `{safe_md(str(e))}`")
+            return jsonify({"error": {"message": "Service temporarily unavailable, balance refunded. Please retry shortly."}}), 502
 
-    if resp.status_code in [200, 201] and api_data.get('status') != 'failed':
-        _SERVICES_CACHE["last_fetched"] = 0.0
-        s_name = selected.get('name') or f"#{product_id}"
-        with DB_LOCK:
-            if uid in RESELLERS:
-                RESELLERS[uid]['orders_count'] = int(RESELLERS[uid].get('orders_count', 0)) + 1
-                save_json_file(RESELLERS_FILE, RESELLERS)
-            if uid not in USER_ORDERS:
-                USER_ORDERS[uid] = []
-            USER_ORDERS[uid].append({
-                "order_id": req_id,
-                "api_order_id": api_data.get('order_id') or req_id,
-                "service_id": product_id,
-                "service_name": f"[API] {s_name}",
-                "price": unit_price,
-                "delivery": api_data.get('delivery'),
-                "date": time.strftime("%Y-%m-%d %H:%M")
-            })
-            save_json_file(ORDERS_FILE, USER_ORDERS)
-        return jsonify({
-            "status": api_data.get('status', 'completed'),
-            "order_id": api_data.get('order_id') or req_id,
-            "product_id": product_id,
-            "price_egp": unit_price,
-            "discount_percent": disc,
-            "delivery": api_data.get('delivery')
-        }), 200
-    else:
-        update_balance(uid, unit_price)
-        return jsonify({"error": api_data.get('error') or {"message": "Order failed at provider"}}), 400
+        if resp.status_code in [200, 201] and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            s_name = selected.get('name') or f"#{product_id}"
+            with DB_LOCK:
+                if uid in RESELLERS:
+                    RESELLERS[uid]['orders_count'] = int(RESELLERS[uid].get('orders_count', 0)) + 1
+                    save_json_file(RESELLERS_FILE, RESELLERS)
+                if uid not in USER_ORDERS:
+                    USER_ORDERS[uid] = []
+                USER_ORDERS[uid].append({
+                    "order_id": req_id,
+                    "api_order_id": api_data.get('order_id') or req_id,
+                    "service_id": product_id,
+                    "service_name": s_name,
+                    "price": unit_price,
+                    "delivery": api_data.get('delivery'),
+                    "date": time.strftime("%Y-%m-%d %H:%M")
+                })
+                save_json_file(ORDERS_FILE, USER_ORDERS)
+            order_finalized = True
+            return jsonify({
+                "status": api_data.get('status', 'completed'),
+                "order_id": api_data.get('order_id') or req_id,
+                "product_id": product_id,
+                "price_egp": unit_price,
+                "discount_percent": disc,
+                "delivery": api_data.get('delivery')
+            }), 200
+        else:
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            err_detail = api_data.get('error') or api_data.get('message') or (resp.text[:200] if resp.text else '')
+            logger.warning("Reseller order failed upstream: %s", err_detail)
+            notify_admin(f"🚨 تعذر تنفيذ طلب موزع `{product_id}` للمستخدم `{uid}` (`HTTP {resp.status_code}`): `{safe_md(str(err_detail))}`\n💡 تم إرجاع `{unit_price} EGP` لرصيد الموزع.")
+            return jsonify({"error": {"message": "Order could not be completed, balance refunded."}}), 400
+    finally:
+        if not order_finalized:
+            update_balance(uid, unit_price)
 
 # ==========================================
 # 4. صفحات التفعيل وأيقونات الذكاء الاصطناعي
@@ -4516,6 +4656,7 @@ def verify_receipt_with_ai(image_bytes):
     try:
         import base64
         img_b64 = base64.b64encode(image_bytes).decode('utf-8')
+        mime_type = "image/png" if image_bytes[:8] == b'\x89PNG\r\n\x1a\n' else "image/jpeg"
         prompt = (
             "You are a strict fintech receipt & screenshot verification AI for Egypt and crypto payments. "
             "Examine this screenshot carefully (Vodafone Cash, InstaPay, Etisalat Cash, WE Pay, Egyptian Bank transfer, Binance Pay / USDT deposit, or PayPal). "
@@ -4539,7 +4680,7 @@ def verify_receipt_with_ai(image_bytes):
                 "parts": [
                     {
                         "inline_data": {
-                            "mime_type": "image/jpeg",
+                            "mime_type": mime_type,
                             "data": img_b64
                         }
                     },
@@ -4748,6 +4889,24 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 return False
 
         # 3. في حال عدم وضوح الإيصال أو عدم تفعيل الذكاء الاصطناعي
+        if ai_result and isinstance(ai_result, dict) and (not ai_result.get("is_valid_receipt", False) or str(ai_result.get("status", "")).lower() in ("failed", "rejected", "cancelled")):
+            rej_txt = (
+                "❌ **لم يتم قبول الصورة:** الإيصال لا يظهر عملية تحويل مكتملة.\n"
+                "أرسل صورة واضحة لإيصال التحويل المكتمل أو اكتب اسمك / رقم التحويل."
+                if lg == 'ar' else
+                "❌ **Screenshot not accepted:** No completed transfer detected.\n"
+                "Please send a clear completed receipt or enter your name / transfer ID."
+            )
+            rej_mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("✏️ إرسال رقم التحويل / الاسم" if lg == 'ar' else "✏️ Enter Transfer ID / Name", callback_data=f"edit_pay_phone_{req_id}"),
+                InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
+            )
+            try:
+                bot.edit_message_text(rej_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=rej_mk, parse_mode="Markdown")
+            except Exception:
+                bot.send_message(user_id, rej_txt, reply_markup=rej_mk, parse_mode="Markdown")
+            return False
+
         default_amt = expected_amount or 50.0
         if not expected_amount and caption_txt:
             amt_m = re.search(r'(\d+)', caption_txt)
@@ -4768,29 +4927,35 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             }
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-        try:
-            admin_cap = (
-                f"📸 **إشعار: عميل رفع صورة إيصال تعذر تأكيدها تلقائياً:**\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
-                f"💰 المبلغ التقديري: **{int(default_amt)} جنيه**\n"
-                f"💳 وسيلة الدفع: {method_label}\n"
-                f"📝 الوصف: `{safe_md(caption_txt or 'بدون وصف')}`"
-            )
-            bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, parse_mode="Markdown")
-        except Exception:
-            pass
+        if str(user_id) != str(ADMIN_ID):
+            try:
+                admin_cap = (
+                    f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
+                    f"💰 المبلغ التقديري: **{int(default_amt)} جنيه**\n"
+                    f"💳 وسيلة الدفع: {method_label}\n"
+                    f"🧾 رقم الطلب: `{req_id}`"
+                )
+                bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, parse_mode="Markdown")
+            except Exception:
+                pass
 
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
         fail_mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("✏️ إرسال رقم التحويل / الاسم" if lg == 'ar' else "✏️ Enter Transfer ID / Name", callback_data=f"edit_pay_phone_{req_id}"),
+            InlineKeyboardButton("✏️ إرسال الاسم / رقم التحويل" if lg == 'ar' else "✏️ Enter Name / Transfer ID", callback_data=f"edit_pay_phone_{req_id}"),
             InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url),
             InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
         )
         fail_txt = (
-            "⚠️ **لم يتم تأكيد التحويل من الصورة بشكل كافٍ.**\n\n"
-            "📌 أرسل **صورة واضحة لإيصال التحويل المكتمل** أو اكتب **رقم الهاتف / الاسم / رقم العملية** للتحقق، أو تواصل مع الدعم:"
+            f"⏳ **تم استلام الإيصال وجاري التحقق منه...**\n"
+            f"🧾 رقم الطلب: `{req_id}` • 💰 المبلغ: `{int(default_amt)} EGP`\n\n"
+            f"سيتم إضافة الرصيد فور تأكيد التحويل، أو اضغط بالأسفل لإرسال **الاسم / رقم التحويل** للتحقق الفوري:"
+            if lg == 'ar' else
+            f"⏳ **Receipt received — verification in progress...**\n"
+            f"🧾 Request: `{req_id}` • 💰 Amount: `{int(default_amt)} EGP`\n\n"
+            f"Balance will be credited once verified, or tap below to enter your **Name / Transfer ID**:"
         )
         try:
             bot.edit_message_text(fail_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=fail_mk, parse_mode="Markdown")
@@ -4847,43 +5012,40 @@ def choose_payment_gateway(call):
     if call.data == 'pay_instapay':
         text = (
             f"طلب InstaPay جاهز 🧡\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💵  المبلغ:  {int(amount)} EGP\n"
-            f"📲  حوّل إلى:  {target_account}\n"
-            f"استخدم InstaPay للتحويل لنفس الرقم، ثم أرسل **اسمك الكامل** أو **المعرف (بدون شرط @instapay)** أو **صورة إيصال التحويل 📸** هنا."
+            f"━━━━━━━━━━━━\n"
+            f"💵 المبلغ: {int(amount)} EGP\n"
+            f"📲 حوّل إلى: `{target_account}`\n\n"
+            f"أرسل *الاسم* أو *المعرف* أو *صورة الإيصال 📸*"
         )
     elif call.data == 'pay_binance':
         text = (
             f"طلب Binance Pay جاهز 🟡\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💵  المبلغ المطلوب:  {usd_amt} USDT (ما يعادل {int(amount)} EGP)\n"
-            f"📲  معرف Binance Pay (ID):  `{BINANCE_ID}`\n"
-            f"قم بالتحويل عبر تطبيق Binance إلى الـ ID الموضح أعلاه.\n"
-            f"بعد التحويل، أرسل **رقم العملية (TxID / Order ID)** أو معرّف حسابك أو **صورة إيصال التحويل 📸** هنا."
+            f"━━━━━━━━━━━━\n"
+            f"💵 المبلغ: {usd_amt} USDT ({int(amount)} EGP)\n"
+            f"📲 ID: `{BINANCE_ID}`\n\n"
+            f"أرسل *رقم العملية* أو *المعرف* أو *صورة الإيصال 📸*"
         )
     elif call.data == 'pay_paypal':
         text = (
             f"طلب PayPal جاهز 🅿️\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💵  المبلغ المطلوب:  {usd_amt} USD (ما يعادل {int(amount)} EGP)\n"
-            f"📲  حساب PayPal:  `{PAYPAL_ACCOUNT}`\n"
-            f"قم بالتحويل عبر PayPal إلى الحساب الموضح أعلاه.\n"
-            f"بعد التحويل، أرسل بريدك الإلكتروني أو رقم العملية أو **صورة إيصال التحويل 📸** هنا."
+            f"━━━━━━━━━━━━\n"
+            f"💵 المبلغ: {usd_amt} USD ({int(amount)} EGP)\n"
+            f"📲 الحساب: `{PAYPAL_ACCOUNT}`\n\n"
+            f"أرسل *إيميلك* أو *رقم العملية* أو *صورة الإيصال 📸*"
         )
     else:
         text = (
             f"✅ طلب الدفع جاهز\n"
-            f"────────────────────────────────────\n"
-            f"💵 المبلغ: EGP {int(amount)}\n"
-            f"📲 حوّل إلى: {target_account}\n"
-            f"من فضلك قم بدفع {int(amount)} جنيه إلى الرقم {target_account}.\n"
-            f"بعد التحويل، أرسل **رقم الهاتف المحوّل منه** أو **صورة إيصال التحويل (سكرين شوت 📸)** هنا."
+            f"━━━━━━━━━━━━\n"
+            f"💵 المبلغ: {int(amount)} EGP\n"
+            f"📲 حوّل إلى: `{target_account}`\n\n"
+            f"أرسل *رقم الهاتف المحوّل منه* أو *صورة الإيصال 📸*"
         )
     markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
     try:
-        bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup)
+        bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except Exception:
-        bot.send_message(user_id, text, reply_markup=markup)
+        bot.send_message(user_id, text, reply_markup=markup, parse_mode="Markdown")
     bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
 def receive_payment_proof(message):
@@ -6208,7 +6370,7 @@ def admin_callbacks(call):
         try: bot.answer_callback_query(call.id)
         except: pass
         try:
-            res = requests.get(f"{BASE_URL}/balance", headers=get_api_headers(), timeout=10).json()
+            res = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=10).json()
             balance = res.get('balance_egp', res.get('balance', res.get('data', {}).get('balance', 'غير متوفر')))
             rate = res.get('currency_rate', {}).get('usd_egp', '')
             rate_info = f"\n💱 سعر الصرف: 1 USD = {rate} EGP" if rate else ""
@@ -6914,7 +7076,7 @@ def get_available_services(force_refresh=False, include_unavailable=False):
     services = None
     for attempt in range(2):
         try:
-            res = requests.get(f"{BASE_URL}/products?lang=ar", headers=get_api_headers(), timeout=20).json()
+            res = requests.get(f"{get_provider_base_url()}/products?lang=ar", headers=get_api_headers(), timeout=20).json()
             services = res if isinstance(res, list) else res.get('products', res.get('data', res.get('items', [])))
             break
         except Exception as e:
@@ -7723,7 +7885,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         price_disp = f"{price_disp} ({s_price} EGP)"
 
     s_desc = selected.get('description') or selected.get('desc') or ('No description available.' if lang == 'en' else 'لا يوجد وصف متاح.')
-    s_desc_clean = re.sub(r'<[^>]+>', '', s_desc).strip()
+    s_desc_clean = _sanitize_provider_text(re.sub(r'<[^>]+>', '', s_desc).strip())
     icon = get_service_icon(s_name)
     raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
     stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
@@ -7988,162 +8150,170 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
     )
 
     unique_request_id = f"ord-{user_id}-{service_id}-{uuid.uuid4().hex[:12]}"
+    order_finalized = False
 
     try:
-        prod_id_val = int(service_id) if str(service_id).isdigit() else service_id
-        payload = {"product_id": prod_id_val, "quantity": 1, "request_id": unique_request_id}
-        if customer_input:
-            payload["customer_input"] = customer_input
-
-        response = requests.post(
-            f"{BASE_URL}/orders",
-            headers=get_api_headers(),
-            json=payload,
-            timeout=25
-        )
-        api_data = response.json() if response.content else {}
-        if not isinstance(api_data, dict): api_data = {}
-    except Exception as e:
-        update_balance(user_id, price_egp)
-        print(f"Order error: {e}")
-        bot.send_message(
-            user_id,
-            "⚠️ Could not complete your order right now. Full amount has been refunded to your wallet."
-            if lang == 'en'
-            else "⚠️ تعذر إتمام الطلب حالياً. تم إرجاع المبلغ كاملاً إلى محفظتك، يرجى المحاولة لاحقاً."
-        )
-        try: bot.send_message(int(ADMIN_ID), f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم {user_id} لخدمة {service_id}: {e}")
-        except: pass
-        return
-
-    if response.status_code in [200, 201] and api_data.get('status') != 'failed':
-        _SERVICES_CACHE["last_fetched"] = 0.0
-        activation_link = generate_active_service_link(service_name)
-        api_order_id = api_data.get('order_id') or api_data.get('id') or unique_request_id
-        order_status = str(api_data.get('status') or '').lower()
-
-        delivery = api_data.get('delivery')
-        delivery_text = ""
-        if isinstance(delivery, list) and delivery:
-            lines = []
-            for item in delivery:
-                if isinstance(item, dict):
-                    lines.append(" • " + " | ".join(f"{k}: `{v}`" for k, v in item.items()))
-                else:
-                    lines.append(f"• `{item}`")
-            hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
-            delivery_text = f"\n\n{hdr_deliv}" + "\n".join(lines)
-        elif isinstance(delivery, str) and delivery.strip():
-            hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
-            delivery_text = f"\n\n{hdr_deliv}`{delivery.strip()}`"
-        elif order_status in ['pending', 'processing', 'manual'] or selected.get('fulfillment') == 'manual':
-            delivery_text = (
-                "\n\n🛠️ **Status:** Your order has been received and is being activated shortly."
-                if lang == 'en'
-                else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله على بياناتك خلال لحظات."
-            )
-
-        order_item = {
-            "order_id": unique_request_id,
-            "api_order_id": api_order_id,
-            "service_id": service_id,
-            "service_name": service_name,
-            "price": price_egp,
-            "link": activation_link,
-            "delivery": delivery,
-            "date": time.strftime("%Y-%m-%d %H:%M")
-        }
-        with DB_LOCK:
-            uid_str = str(user_id)
-            if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
-            USER_ORDERS[uid_str].append(order_item)
-            save_json_file(ORDERS_FILE, USER_ORDERS)
-
-        user_info = get_user(user_id)
-        if msg_id_to_react:
-            safe_react(user_id, msg_id_to_react, "🎉")
-        send_event_sticker(user_id, 'purchase_success')
-
-        if lang == 'en':
-            success_text = (
-                f"🎉 **Order Completed Successfully!**\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"📦 **Service:** {safe_md(service_name)}\n"
-                f"💰 **Charged:** **{format_price(price_egp, user_curr)}**\n"
-                f"💼 **Remaining Balance:** `{format_price(user_info.get('balance', 0.0), user_curr)}`"
-                f"{delivery_text}\n\n"
-                f"🔗 **Activation Page:**\n`{activation_link}`"
-            )
-            markup = InlineKeyboardMarkup(row_width=1)
-            if activation_link.startswith("https://"):
-                markup.add(InlineKeyboardButton("🚀 Open Activation Page", url=activation_link))
-            markup.add(InlineKeyboardButton("🛍️ Browse More Services", callback_data="view_services"))
-        else:
-            success_text = (
-                f"🎉 **تم الطلب بنجاح!**\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"📦 **الخدمة:** {safe_md(service_name)}\n"
-                f"💰 **المبلغ المخصوم:** **{price_egp} EGP**\n"
-                f"💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`"
-                f"{delivery_text}\n\n"
-                f"🔗 **صفحة التفعيل المباشرة:**\n`{activation_link}`"
-            )
-            markup = InlineKeyboardMarkup(row_width=1)
-            if activation_link.startswith("https://"):
-                markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
-            markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
-        bot.send_message(user_id, success_text, reply_markup=markup, parse_mode="Markdown")
-
         try:
+            prod_id_val = int(service_id) if str(service_id).isdigit() else service_id
+            payload = {"product_id": prod_id_val, "quantity": 1, "request_id": unique_request_id}
+            if customer_input:
+                payload["customer_input"] = customer_input
+
+            response = None
+            for _attempt in range(2):
+                response = requests.post(
+                    f"{get_provider_base_url()}/orders",
+                    headers=get_api_headers(),
+                    json=payload,
+                    timeout=25
+                )
+                if response.status_code not in (500, 502, 503, 504) or _attempt == 1:
+                    break
+                time.sleep(1.5)
+            api_data = response.json() if response.content else {}
+            if not isinstance(api_data, dict): api_data = {}
+        except Exception as e:
+            print(f"Order error: {e}")
             bot.send_message(
-                int(ADMIN_ID),
+                user_id,
+                "⚠️ Could not complete your order right now. Full amount has been refunded to your wallet."
+                if lang == 'en'
+                else "⚠️ تعذر إتمام الطلب حالياً. تم إرجاع المبلغ كاملاً إلى محفظتك، يرجى المحاولة لاحقاً."
+            )
+            notify_admin(f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم `{user_id}` لخدمة `{service_id}`: `{safe_md(str(e))}`")
+            return
+
+        if response.status_code in [200, 201] and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
+            order_finalized = True
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            activation_link = generate_active_service_link(service_name)
+            api_order_id = api_data.get('order_id') or api_data.get('id') or unique_request_id
+            order_status = str(api_data.get('status') or '').lower()
+
+            delivery = api_data.get('delivery')
+            delivery_text = ""
+            if isinstance(delivery, list) and delivery:
+                lines = []
+                for item in delivery:
+                    if isinstance(item, dict):
+                        lines.append(" • " + " | ".join(f"{k}: `{v}`" for k, v in item.items()))
+                    else:
+                        lines.append(f"• `{item}`")
+                hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+                delivery_text = f"\n\n{hdr_deliv}" + "\n".join(lines)
+            elif isinstance(delivery, str) and delivery.strip():
+                hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+                delivery_text = f"\n\n{hdr_deliv}`{delivery.strip()}`"
+            elif order_status in ['pending', 'processing', 'manual'] or selected.get('fulfillment') == 'manual':
+                delivery_text = (
+                    "\n\n🛠️ **Status:** Your order has been received and is being activated shortly."
+                    if lang == 'en'
+                    else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله على بياناتك خلال لحظات."
+                )
+
+            order_item = {
+                "order_id": unique_request_id,
+                "api_order_id": api_order_id,
+                "service_id": service_id,
+                "service_name": service_name,
+                "price": price_egp,
+                "link": activation_link,
+                "delivery": delivery,
+                "date": time.strftime("%Y-%m-%d %H:%M")
+            }
+            with DB_LOCK:
+                uid_str = str(user_id)
+                if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
+                USER_ORDERS[uid_str].append(order_item)
+                save_json_file(ORDERS_FILE, USER_ORDERS)
+
+            user_info = get_user(user_id)
+            if msg_id_to_react:
+                safe_react(user_id, msg_id_to_react, "🎉")
+            send_event_sticker(user_id, 'purchase_success')
+
+            if lang == 'en':
+                success_text = (
+                    f"🎉 **Order Completed Successfully!**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"📦 **Service:** {safe_md(service_name)}\n"
+                    f"💰 **Charged:** **{format_price(price_egp, user_curr)}**\n"
+                    f"💼 **Remaining Balance:** `{format_price(user_info.get('balance', 0.0), user_curr)}`"
+                    f"{delivery_text}\n\n"
+                    f"🔗 **Activation Page:**\n`{activation_link}`"
+                )
+                markup = InlineKeyboardMarkup(row_width=1)
+                if activation_link.startswith("https://"):
+                    markup.add(InlineKeyboardButton("🚀 Open Activation Page", url=activation_link))
+                markup.add(InlineKeyboardButton("🛍️ Browse More Services", callback_data="view_services"))
+            else:
+                success_text = (
+                    f"🎉 **تم الطلب بنجاح!**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"📦 **الخدمة:** {safe_md(service_name)}\n"
+                    f"💰 **المبلغ المخصوم:** **{price_egp} EGP**\n"
+                    f"💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`"
+                    f"{delivery_text}\n\n"
+                    f"🔗 **صفحة التفعيل المباشرة:**\n`{activation_link}`"
+                )
+                markup = InlineKeyboardMarkup(row_width=1)
+                if activation_link.startswith("https://"):
+                    markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
+                markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
+            bot.send_message(user_id, success_text, reply_markup=markup, parse_mode="Markdown")
+
+            notify_admin(
                 f"✅ **عملية شراء ناجحة!**\n\n"
                 f"👤 المستخدم: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
                 f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
                 f"💰 السعر: **{price_egp} EGP**\n"
-                f"🆔 رقم الطلب: `{api_order_id}`",
-                parse_mode="Markdown"
-            )
-        except: pass
-    else:
-        update_balance(user_id, price_egp)
-        user_info = get_user(user_id)
-        err_msg = api_data.get('error', {}).get('message', '') if isinstance(api_data.get('error'), dict) else api_data.get('message', '')
-
-        # رسالة عامة وآمنة للعميل بدون ذكر أي مزود أو أخطاء API داخلية
-        if lang == 'en':
-            bot.send_message(
-                user_id,
-                f"⚠️ **Sorry, this service could not be activated right now.**\n"
-                f"💰 The full amount (**{format_price(price_egp, user_curr)}**) has been refunded to your wallet.\n"
-                f"💼 Current Balance: `{format_price(user_info.get('balance', 0.0), user_curr)}`",
-                reply_markup=main_menu(user_id, lang),
-                parse_mode="Markdown"
+                f"🆔 رقم الطلب: `{api_order_id}`"
             )
         else:
-            bot.send_message(
-                user_id,
-                f"⚠️ **نعتذر منك، الخدمة غير متاحة للتفعيل في الوقت الحالي.**\n"
-                f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
-                f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
-                reply_markup=main_menu(user_id, lang),
-                parse_mode="Markdown"
-            )
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            update_balance(user_id, price_egp)
+            order_finalized = True
+            user_info = get_user(user_id)
+            err_obj = api_data.get('error')
+            err_msg = (
+                err_obj.get('message', '') if isinstance(err_obj, dict)
+                else (str(err_obj) if err_obj else '')
+            ) or api_data.get('message') or api_data.get('detail') or (response.text[:250] if response.text else '')
+            err_low = f"{err_msg} {json.dumps(api_data, ensure_ascii=False)}".lower()
 
-        if response.status_code == 402 or 'insufficient' in str(err_msg).lower():
-            try:
+            # رسالة عامة وآمنة للعميل بدون ذكر أي مزود أو أخطاء API داخلية
+            if lang == 'en':
                 bot.send_message(
-                    int(ADMIN_ID),
-                    f"🚨 **تنبيه هام للأدمن:**\n"
-                    f"حاول المستخدم `{user_id}` طلب خدمة `{service_id}` ولكن رصيدك لدى المزود غير كافٍ.\n"
-                    f"💡 تم إرجاع المبلغ تلقائياً لرصيد المستخدم.",
+                    user_id,
+                    f"⚠️ **Sorry, this service could not be activated right now.**\n"
+                    f"💰 The full amount (**{format_price(price_egp, user_curr)}**) has been refunded to your wallet.\n"
+                    f"💼 Current Balance: `{format_price(user_info.get('balance', 0.0), user_curr)}`",
+                    reply_markup=main_menu(user_id, lang),
                     parse_mode="Markdown"
                 )
-            except: pass
-        elif err_msg:
-            try:
-                bot.send_message(int(ADMIN_ID), f"⚠️ تعذر تنفيذ طلب `{service_id}` للمستخدم `{user_id}`: `{safe_md(err_msg)}`", parse_mode="Markdown")
-            except: pass
+            else:
+                bot.send_message(
+                    user_id,
+                    f"⚠️ **نعتذر منك، الخدمة غير متاحة للتفعيل في الوقت الحالي.**\n"
+                    f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
+                    f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
+                    reply_markup=main_menu(user_id, lang),
+                    parse_mode="Markdown"
+                )
+
+            if response.status_code == 402 or any(k in err_low for k in ('insufficient', 'balance', 'credit', 'رصيد')):
+                notify_admin(
+                    f"🚨 **تنبيه هام للأدمن:**\n"
+                    f"حاول المستخدم `{user_id}` طلب خدمة `{service_id}` ولكن رصيدك لدى المزود غير كافٍ (`HTTP {response.status_code}`).\n"
+                    f"💡 تم إرجاع المبلغ تلقائياً لرصيد المستخدم."
+                )
+            else:
+                notify_admin(
+                    f"⚠️ تعذر تنفيذ طلب `{service_id}` للمستخدم `{user_id}` (`HTTP {response.status_code}`): `{safe_md(err_msg or 'Unknown error')}`"
+                )
+    finally:
+        if not order_finalized:
+            update_balance(user_id, price_egp)
 
 @bot.message_handler(func=lambda msg: bool(msg.text and not msg.text.startswith('/') and _get_pay_sess(msg.chat.id).get('awaiting_proof') and (time.time() - float(_get_pay_sess(msg.chat.id).get('ts', 0) or 0) <= 7200)))
 def resume_awaiting_payment_proof(message):
@@ -8232,6 +8402,13 @@ def _sync_github_bot_data():
             for fn in os.listdir(data_dir):
                 if fn.endswith(".json"):
                     shutil.copy2(os.path.join(data_dir, fn), os.path.join(dst, fn))
+            posters_src = os.path.join(data_dir, "posters")
+            if os.path.isdir(posters_src):
+                posters_dst = os.path.join(dst, "posters")
+                os.makedirs(posters_dst, exist_ok=True)
+                for pf in os.listdir(posters_src):
+                    if pf.lower().endswith(".jpg"):
+                        shutil.copy2(os.path.join(posters_src, pf), os.path.join(posters_dst, pf))
             subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
             subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
             subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
@@ -8283,6 +8460,18 @@ def _install_shutdown_hooks():
     except Exception:
         pass
 
+def _poster_sync_loop():
+    """مزامنة مستمرة لصور الخدمات: كل 10 دقائق يفحص الخدمات الجديدة ويولّد صورها وينشرها للموقع والبوت."""
+    time.sleep(25)
+    while not _SHUTTING_DOWN:
+        try:
+            n = sync_service_posters(force_refresh=True)
+            if n:
+                logger.info("[PosterSync] generated %s new service posters", n)
+        except Exception as _pe:
+            logger.debug("poster sync skipped: %s", _pe)
+        time.sleep(600)
+
 def self_keep_alive_loop():
     """نبض ذاتي دوري لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API وتحديث الأخبار."""
     time.sleep(10)
@@ -8321,6 +8510,7 @@ def start_polling_once():
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     _start_ntfy_payment_listener()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
+    threading.Thread(target=_poster_sync_loop, daemon=True).start()
     threading.Thread(target=self_keep_alive_loop, daemon=True).start()
     threading.Thread(target=polling_loop, daemon=True).start()
 
