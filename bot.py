@@ -8451,8 +8451,8 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
 
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style="success", callback_data=f"buy_{service_id}_{s_price}"),
-        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style="primary", url=support_url),
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}_{s_price}"),
+        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=None, url=support_url),
         mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
     )
 
@@ -8460,52 +8460,67 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         try: bot.delete_message(chat_id, delete_msg_id)
         except Exception: pass
 
-    poster_buf = generate_service_poster_bytes(selected)
-    if poster_buf:
-        try:
-            bot.send_photo(chat_id, poster_buf, caption=f"{icon} {s_name}", reply_markup=promo_markup)
-        except Exception as e:
-            logger.warning("Failed sending generated poster: %s", e)
-            logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
-            try: bot.send_photo(chat_id, logo_url, caption=f"{icon} {s_name}", reply_markup=promo_markup)
-            except Exception: pass
-    else:
-        logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
-        try: bot.send_photo(chat_id, logo_url, caption=f"{icon} {s_name}", reply_markup=promo_markup)
-        except Exception: pass
-
-    if len(s_desc_clean) > 2800:
-        s_desc_clean = s_desc_clean[:2797] + "..."
-
     if lang == 'en':
         offer_line = "🔥 <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
-        detail_text = (
-            f"{icon} <b>{safe_html(s_name)}</b>\n"
-            f"<blockquote>{offer_line}"
-            f"📁 <b>Category:</b> {safe_html(cat_display)}\n"
-            f"💵 <b>Price:</b> <code>{safe_html(price_disp)}</code>\n"
-            f"📌 <b>Delivery:</b> {safe_html(delivery_type)}\n"
-            f"📦 <b>Stock:</b> <code>{safe_html(stock_val)}</code> • 🛒 <b>Sold:</b> <code>{safe_html(sold_count)}</code>\n"
-            f"🛡️ <b>Warranty:</b> {safe_html(war_txt)}</blockquote>\n"
-            f"<blockquote expandable>📝 <b>Details:</b>\n{safe_html(s_desc_clean)}</blockquote>"
+        header_text = (
+            f"✨ <b>{safe_html(s_name)}</b>\n"
+            f"────────────────────────────\n"
+            f"{offer_line}"
+            f"🏷️ Category: {safe_html(cat_display)}\n"
+            f"👤 Seller: {safe_html(ADMIN_USERNAME)}\n"
+            f"💵 Price: <code>{safe_html(price_disp)}</code>\n"
+            f"📌 Type: {safe_html(delivery_type)}\n"
+            f"🎁 Stock: <code>{safe_html(stock_val)}</code>\n"
+            f"📊 Sold: <code>{safe_html(sold_count)}</code>"
         )
     else:
         offer_line = "🔥 <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
-        detail_text = (
-            f"{icon} <b>{safe_html(s_name)}</b>\n"
-            f"<blockquote>{offer_line}"
-            f"📁 <b>الفئة:</b> {safe_html(cat_display)}\n"
-            f"👤 <b>البائع:</b> {safe_html(ADMIN_USERNAME)}\n"
-            f"💵 <b>السعر:</b> <code>{safe_html(price_disp)}</code>\n"
-            f"📌 <b>النوع:</b> {safe_html(delivery_type)}\n"
-            f"📦 <b>المتاح:</b> <code>{safe_html(stock_val)}</code> • 🛒 <b>تم بيع:</b> <code>{safe_html(sold_count)}</code>\n"
-            f"🛡️ <b>الضمان:</b> {safe_html(war_txt)}</blockquote>\n"
-            f"<blockquote expandable>📝 <b>الوصف:</b>\n{safe_html(s_desc_clean)}</blockquote>"
+        header_text = (
+            f"✨ <b>{safe_html(s_name)}</b>\n"
+            f"────────────────────────────\n"
+            f"{offer_line}"
+            f"🏷️ الفئة: {safe_html(cat_display)}\n"
+            f"👤 البائع: {safe_html(ADMIN_USERNAME)}\n"
+            f"💵 السعر: <code>{safe_html(price_disp)}</code>\n"
+            f"📌 النوع: {safe_html(delivery_type)}\n"
+            f"🎁 المتاح: <code>{safe_html(stock_val)}</code>\n"
+            f"📊 تم بيع: <code>{safe_html(sold_count)}</code>"
         )
-    try:
-        bot.send_message(chat_id, detail_text, reply_markup=promo_markup, parse_mode="HTML")
-    except Exception:
-        bot.send_message(chat_id, detail_text[:3900], reply_markup=promo_markup, parse_mode="HTML")
+
+    max_desc_len = max(120, 980 - len(header_text))
+    desc_part = safe_html(s_desc_clean[:max_desc_len - 3] + "..." if len(s_desc_clean) > max_desc_len else s_desc_clean)
+    caption_text = f"{header_text}\n{desc_part}" if desc_part else header_text
+
+    sent_ok = False
+    custom_poster_path = os.path.join(POSTERS_DIR, f"{service_id}.jpg")
+    if selected.get('is_custom') and os.path.exists(custom_poster_path):
+        try:
+            with open(custom_poster_path, 'rb') as pf:
+                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+            sent_ok = True
+        except Exception:
+            pass
+
+    if not sent_ok:
+        poster_buf = generate_service_poster_bytes(selected)
+        if poster_buf:
+            try:
+                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                sent_ok = True
+            except Exception as e:
+                logger.warning("Failed sending generated poster: %s", e)
+
+    if not sent_ok:
+        logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
+        if logo_url and str(logo_url).startswith('http'):
+            try:
+                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                sent_ok = True
+            except Exception:
+                pass
+
+    if not sent_ok:
+        bot.send_message(chat_id, caption_text, reply_markup=promo_markup, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
