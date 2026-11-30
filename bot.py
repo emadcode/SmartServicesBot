@@ -7169,14 +7169,61 @@ def show_user_orders(chat_id):
         markup = InlineKeyboardMarkup(row_width=1)
         for idx, o in enumerate(reversed(orders[-5:]), 1):
             s_label = safe_md(o.get('service_name') or o.get('service_id'))
+            deliv_inline = _format_delivery_text(o.get('delivery'), lang)
             if lang == 'en':
-                text += f"▫️ **Order #{idx}** | Service: `{s_label}` | Price: `{o.get('price')} EGP`\n📅 `{o.get('date')}`\n\n"
+                text += f"▫️ **Order #{idx}** | Service: `{s_label}` | Price: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
             else:
-                text += f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`\n\n"
+                text += f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
+            if not o.get('delivery') and o.get('order_id'):
+                fetch_lbl = f"🔄 Fetch Activation Details #{idx}" if lang == 'en' else f"🔄 جلب بيانات التفعيل للطلب #{idx}"
+                markup.add(InlineKeyboardButton(fetch_lbl, callback_data=f"fetch_order_{o.get('order_id')}"))
             if o.get('link') and str(o.get('link')).startswith("https://"):
                 btn_lbl = f"🚀 Open Activation Link #{idx}" if lang == 'en' else f"🚀 فتح رابط تفعيل طلب #{idx}"
                 markup.add(InlineKeyboardButton(btn_lbl, url=o.get('link')))
         bot.send_message(chat_id, text, reply_markup=markup if markup.keyboard else None, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('fetch_order_'))
+def fetch_order_delivery_cb(call):
+    """جلب بيانات التسليم لطلب سابق من المزود عبر GET /orders/{request_id} بدون خصم أو إعادة شراء."""
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    req_id = call.data[len('fetch_order_'):].strip()
+    try: bot.answer_callback_query(call.id, "⏳ جاري الاستعلام..." if lang == 'ar' else "⏳ Checking...")
+    except: pass
+
+    try:
+        r = requests.get(f"{get_provider_base_url()}/orders/{req_id}", headers=get_api_headers(), timeout=15)
+        if r.status_code == 200 and r.content:
+            data = r.json()
+            st, deliv, api_oid = _extract_order_fields(data)
+            if deliv:
+                with DB_LOCK:
+                    for o in USER_ORDERS.get(str(chat_id), []):
+                        if o.get('order_id') == req_id:
+                            o['delivery'] = deliv
+                            o['status'] = st or 'completed'
+                            if api_oid:
+                                o['api_order_id'] = api_oid
+                    save_json_file(ORDERS_FILE, USER_ORDERS)
+                deliv_txt = _format_delivery_text(deliv, lang)
+                hdr = "✅ **Activation Details Retrieved:**" if lang == 'en' else "✅ **تم استرجاع بيانات التفعيل بنجاح:**"
+                bot.send_message(chat_id, f"{hdr}{deliv_txt}", parse_mode="Markdown")
+                return
+            elif st in ('processing', 'pending', 'accepted', 'queued'):
+                msg = "⏳ Order is still being processed by the supplier. Please try again in a few seconds." if lang == 'en' else "⏳ الطلب ما زال قيد المعالجة لدى المورد، حاول مرة أخرى بعد ثوانٍ."
+                bot.send_message(chat_id, msg)
+                return
+            else:
+                msg = f"ℹ️ Order status: `{st or 'unknown'}` (no delivery payload yet)." if lang == 'en' else f"ℹ️ حالة الطلب: `{st or 'غير معروفة'}` (لا توجد بيانات تسليم بعد)."
+                bot.send_message(chat_id, msg, parse_mode="Markdown")
+                return
+        elif r.status_code == 404:
+            msg = "⚠️ Order record was not found on provider." if lang == 'en' else "⚠️ لم يتم العثور على سجل هذا الطلب لدى المزود."
+            bot.send_message(chat_id, msg)
+            return
+        bot.send_message(chat_id, f"⚠️ Provider returned HTTP {r.status_code}")
+    except Exception as e:
+        bot.send_message(chat_id, f"⚠️ Error checking order: `{safe_md(str(e))}`", parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'my_orders_cb')
 def my_orders_callback_handler(call):
