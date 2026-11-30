@@ -1831,6 +1831,59 @@ def admin_api_custom_service_delete():
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     return jsonify({"status": "ok", "message": "🗑️ تم حذف الخدمة" if existed else "⚠️ الخدمة غير موجودة"})
 
+def _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note="Admin credit"):
+    """إرسال إشعار ثنائي اللغة (عربي + إنجليزي) للمستخدم عند إضافة/تعديل الرصيد من الإدارة مع زر الرئيسية."""
+    try:
+        rate = get_usd_egp_rate() or 54.0
+        prev_v = round(float(prev_bal), 2)
+        delta_v = round(float(delta), 2)
+        new_v = round(float(new_bal), 2)
+        def _fmt_egp(v):
+            return str(int(v)) if v == int(v) else f"{v:.2f}"
+        prev_u = round(prev_v / rate, 2)
+        delta_u = round(abs(delta_v) / rate, 2)
+        new_u = round(new_v / rate, 2)
+
+        if delta_v >= 0:
+            txt = (
+                f"💰 <b>تم إضافة رصيد إلى حسابك</b>\n"
+                f"────────────────────────────\n"
+                f"💵 الرصيد السابق: <code>EGP {_fmt_egp(prev_v)}</code>\n"
+                f"➕ المبلغ المُضاف: <code>EGP {_fmt_egp(delta_v)}</code>\n"
+                f"💵 الرصيد الحالي: <code>EGP {_fmt_egp(new_v)}</code>\n"
+                f"📝 ملاحظة: {safe_html(note)}\n"
+                f"🛍️ يمكنك استخدام رصيدك الآن في المتجر.\n\n"
+                f"──────────────\n\n"
+                f"💰 <b>Balance Added to Your Account</b>\n"
+                f"────────────────────────────\n"
+                f"💵 Previous balance: <code>${prev_u:.2f}</code>\n"
+                f"➕ Amount added: <code>${delta_u:.2f}</code>\n"
+                f"💵 Current balance: <code>${new_u:.2f}</code>\n"
+                f"📝 Note: {safe_html(note)}\n"
+                f"🛍️ You can use your balance now in the shop."
+            )
+        else:
+            ded_v = abs(delta_v)
+            txt = (
+                f"💼 <b>تم تعديل رصيد حسابك</b>\n"
+                f"────────────────────────────\n"
+                f"💵 الرصيد السابق: <code>EGP {_fmt_egp(prev_v)}</code>\n"
+                f"➖ المبلغ المخصوم: <code>EGP {_fmt_egp(ded_v)}</code>\n"
+                f"💵 الرصيد الحالي: <code>EGP {_fmt_egp(new_v)}</code>\n"
+                f"📝 ملاحظة: {safe_html(note)}\n\n"
+                f"──────────────\n\n"
+                f"💼 <b>Account Balance Updated</b>\n"
+                f"────────────────────────────\n"
+                f"💵 Previous balance: <code>${prev_u:.2f}</code>\n"
+                f"➖ Amount deducted: <code>${delta_u:.2f}</code>\n"
+                f"💵 Current balance: <code>${new_u:.2f}</code>\n"
+                f"📝 Note: {safe_html(note)}"
+            )
+        mk = InlineKeyboardMarkup().add(mk_inline_btn("🏠 الرئيسية", style=None, callback_data="back_welcome"))
+        bot.send_message(int(uid), txt, reply_markup=mk, parse_mode="HTML")
+    except Exception:
+        pass
+
 @app.route('/admin/api/user-balance', methods=['POST'])
 @app.route('/admin/api/user/balance', methods=['POST'])
 def admin_api_user_balance():
@@ -1839,17 +1892,16 @@ def admin_api_user_balance():
     data = request.get_json(silent=True) or {}
     uid = str(data.get('user_id') or '').strip()
     delta = float(data.get('delta') if data.get('delta') is not None else data.get('amount', 0))
+    note = str(data.get('note') or 'Admin credit').strip()
     with DB_LOCK:
         db = load_db()
         if uid not in db:
             db[uid] = {"balance": 0.0, "username": "", "created_at": time.time()}
-        db[uid]['balance'] = round(max(0.0, float(db[uid].get('balance', 0.0)) + delta), 2)
+        prev_bal = float(db[uid].get('balance', 0.0))
+        db[uid]['balance'] = round(max(0.0, prev_bal + delta), 2)
         save_db(db)
         new_bal = db[uid]['balance']
-    try:
-        bot.send_message(int(uid), f"💼 **تحديث الرصيد من الإدارة:**\nرصيدك الحالي الآن: **`{new_bal} EGP`**", parse_mode="Markdown")
-    except Exception:
-        pass
+    _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note=note)
     return jsonify({"ok": True, "status": "ok", "new_balance": new_bal, "message": f"✅ الرصيد الجديد: {new_bal} EGP"})
 
 @app.route('/admin/api/deposit', methods=['POST'])
@@ -6057,18 +6109,12 @@ def handle_admin_direct_charge(message):
         bot.send_message(message.chat.id, f"⚠️ لم يتم العثور على مستخدم بالمعرف: `{target_raw}`", parse_mode="Markdown")
         return
 
+    prev_bal = float(get_user(target_uid).get('balance', 0.0))
     update_balance(target_uid, amount)
     user_info = get_user(target_uid)
     new_bal = user_info.get('balance', 0.0)
 
-    try:
-        bot.send_message(
-            int(target_uid),
-            _format_user_deposit_msg(amount, new_bal),
-            reply_markup=main_menu(int(target_uid)),
-            parse_mode="Markdown"
-        )
-    except Exception: pass
+    _send_admin_credit_notice(target_uid, prev_bal, amount, new_bal, note="Admin credit")
 
     if str(target_uid) != str(message.chat.id):
         bot.send_message(
