@@ -52,7 +52,7 @@ if "mgstore" in _RAW_BASE_URL.lower() and "api.mgstore.sbs" not in _RAW_BASE_URL
 BASE_URL = _RAW_BASE_URL
 
 # اسم المتجر والدومين العام (يدعم Render / Railway / Koyeb / التشغيل المحلي)
-STORE_NAME = os.environ.get("STORE_NAME", "BOY SMART SERVICE").strip() or "BOY SMART SERVICE"
+STORE_NAME = os.environ.get("STORE_NAME", "SMART SERVICE").strip() or "SMART SERVICE"
 RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
 
 def get_public_base_url():
@@ -1128,7 +1128,7 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>لوحة تحكم الأدمن - Smart Services</title>
+<title>لوحة تحكم الأدمن - SMART SERVICE</title>
 <style>
   body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f4f7fb; color: #334155; margin: 0; padding: 20px; min-height: 100vh; }
   .wrap { max-width: 1180px; margin: auto; }
@@ -1158,7 +1158,7 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
 </head>
 <body>
 <div class="wrap">
-  <h1>👑 لوحة تحكم الأدمن الشاملة — Smart Services</h1>
+  <h1>👑 لوحة تحكم الأدمن الشاملة — SMART SERVICE</h1>
   <div class="grid" id="stats"></div>
 
   <div class="tabs">
@@ -8376,7 +8376,7 @@ def generate_service_poster_bytes(service):
             img.paste(bl, (48, 36), lmask)
 
         draw.rectangle([122, 44, 125, 90], fill=(203, 213, 225, 255))
-        draw.text((138, 40), "BOY SMART SERVICE", fill=c1, font=_poster_font("bold", 24))
+        draw.text((138, 40), "SMART SERVICE", fill=c1, font=_poster_font("bold", 24))
         draw.text((138, 72), "PREMIUM DIGITAL MARKETPLACE", fill=(100, 116, 139), font=_poster_font("semibold", 11))
 
         f_title = _poster_font("bold", 56 if len(title) <= 15 else 44)
