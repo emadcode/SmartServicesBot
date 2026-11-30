@@ -224,6 +224,18 @@ def mk_reply_btn(text, brand_key=None, style=None):
         return KeyboardButton(text, **extra)
     except TypeError:
         return KeyboardButton(text)
+
+import html as _html
+def safe_html(text):
+    """تهريب أحرف HTML الخاصة لعرض آمن في رسائل تيليجرام."""
+    return _html.escape(str(text or ''), quote=False)
+
+def tg_emoji(brand_key, fallback="✨"):
+    """عرض Custom Emoji متحرك (Telegram Premium) إذا كان مضبوطاً في CUSTOM_EMOJIS وإلا الإيموجي البديل."""
+    eid = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
+    if eid:
+        return f'<tg-emoji emoji-id="{safe_html(eid)}">{safe_html(fallback)}</tg-emoji>'
+    return fallback
 if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
 if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
@@ -3855,12 +3867,11 @@ WELCOME_BANNER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 LANGS = {
     'ar': {
         'welcome_caption': (
-            f"✨ **{STORE_NAME}**\n"
-            "━━━━━━━━━━━━━━━━━━━━━\n"
-            "💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.\n"
+            f"✨ <b>{safe_html(STORE_NAME)}</b>\n"
+            "<blockquote>💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.\n"
             "⚡ تسليم فوري • ضمان شامل • دعم متواصل\n\n"
-            "💼 **رصيدك الحالي:** `{bal}`\n"
-            "👇 **اختر من القائمة بالأسفل:**"
+            "💼 <b>رصيدك الحالي:</b> <code>{bal}</code></blockquote>\n"
+            "👇 <b>اختر من القائمة بالأسفل:</b>"
         ),
         'services': "💎 المنتجات",
         'referrals': "🔹 الدعوات",
@@ -3887,12 +3898,11 @@ LANGS = {
     },
     'en': {
         'welcome_caption': (
-            f"✨ **{STORE_NAME}**\n"
-            "━━━━━━━━━━━━━━━━━━━━━\n"
-            "💎 Genuine Digital Subscriptions & AI Tools.\n"
+            f"✨ <b>{safe_html(STORE_NAME)}</b>\n"
+            "<blockquote>💎 Genuine Digital Subscriptions &amp; AI Tools.\n"
             "⚡ Instant Delivery • Full Warranty • 24/7 Support\n\n"
-            "💼 **Your Balance:** `{bal}`\n"
-            "👇 **Start browsing or top up below:**"
+            "💼 <b>Your Balance:</b> <code>{bal}</code></blockquote>\n"
+            "👇 <b>Start browsing or top up below:</b>"
         ),
         'services': "💎 Products",
         'referrals': "🔹 Referrals",
@@ -3922,9 +3932,9 @@ LANGS = {
 def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
-    markup.row(mk_reply_btn(l['services'], 'menu_services'))
-    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account'))
-    markup.row(mk_reply_btn(l['orders'], 'menu_orders'), mk_reply_btn(l['btn_support_full'], 'menu_support'))
+    markup.row(mk_reply_btn(l['services'], 'menu_services', style="primary"))
+    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account', style="primary"))
+    markup.row(mk_reply_btn(l['orders'], 'menu_orders', style="success"), mk_reply_btn(l['btn_support_full'], 'menu_support'))
     markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
     return markup
 
@@ -3970,15 +3980,17 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     l = LANGS.get(lang, LANGS['ar'])
     _, user_curr = get_user_lang_curr(chat_id)
     bal_disp = format_price(bal, 'USD' if lang == 'en' or user_curr == 'USD' else 'EGP')
-    caption = l['welcome_caption'].format(bal=bal_disp)
+    caption = l['welcome_caption'].format(bal=safe_html(bal_disp))
+    if caption.startswith("✨ "):
+        caption = f"{tg_emoji('menu_services', '✨')} " + caption[2:]
     inline_mk = welcome_inline_markup(lang, user_id=chat_id)
 
     if edit_msg is not None:
         try:
             if getattr(edit_msg, 'photo', None):
-                bot.edit_message_caption(caption=caption, chat_id=chat_id, message_id=edit_msg.message_id, reply_markup=inline_mk, parse_mode="Markdown")
+                bot.edit_message_caption(caption=caption, chat_id=chat_id, message_id=edit_msg.message_id, reply_markup=inline_mk, parse_mode="HTML")
             else:
-                bot.edit_message_text(caption, chat_id, edit_msg.message_id, reply_markup=inline_mk, parse_mode="Markdown")
+                bot.edit_message_text(caption, chat_id, edit_msg.message_id, reply_markup=inline_mk, parse_mode="HTML")
             return
         except Exception:
             pass
@@ -3986,7 +3998,7 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     custom_banner_url = STICKERS.get('welcome_banner_url')
     if custom_banner_url:
         try:
-            bot.send_photo(chat_id, custom_banner_url, caption=caption, reply_markup=inline_mk, parse_mode="Markdown")
+            bot.send_photo(chat_id, custom_banner_url, caption=caption, reply_markup=inline_mk, parse_mode="HTML")
             return
         except Exception:
             pass
@@ -3994,7 +4006,7 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     custom_banner_id = STICKERS.get('welcome_banner_id')
     if custom_banner_id:
         try:
-            bot.send_photo(chat_id, custom_banner_id, caption=caption, reply_markup=inline_mk, parse_mode="Markdown")
+            bot.send_photo(chat_id, custom_banner_id, caption=caption, reply_markup=inline_mk, parse_mode="HTML")
             return
         except Exception:
             pass
@@ -4002,12 +4014,12 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     if os.path.exists(WELCOME_BANNER_PATH):
         try:
             with open(WELCOME_BANNER_PATH, 'rb') as photo_f:
-                bot.send_photo(chat_id, photo_f, caption=caption, reply_markup=inline_mk, parse_mode="Markdown")
+                bot.send_photo(chat_id, photo_f, caption=caption, reply_markup=inline_mk, parse_mode="HTML")
             return
         except Exception as e:
             print(f"Welcome banner send error: {e}")
 
-    bot.send_message(chat_id, caption, reply_markup=inline_mk, parse_mode="Markdown")
+    bot.send_message(chat_id, caption, reply_markup=inline_mk, parse_mode="HTML")
 
 def is_user_in_required_group(user_id):
     """التحقق من انضمام المستخدم إلى الجروب الإلزامي (@gaminipro) قبل قبول الدعوة."""
@@ -4735,32 +4747,30 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
     markup.row(
-        InlineKeyboardButton("🧡 InstaPay", callback_data="pay_instapay"),
-        InlineKeyboardButton("📱 محفظة إلكترونية", callback_data="pay_egypt")
+        mk_inline_btn("🧡 InstaPay", 'pay_instapay', style="primary", callback_data="pay_instapay"),
+        mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style="success", callback_data="pay_egypt")
     )
-    markup.row(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
+    markup.row(mk_inline_btn("✖️ إلغاء", style="danger", callback_data="recharge_cancel"))
     return markup
 
 def show_payment_methods(user_id, message_id, amount):
     text = (
-        f"🇪🇬 اختر طريقة الدفع\n"
-        f"────────────────────────────────────\n"
-        f"💵 المبلغ: EGP {int(amount)}\n"
-        f"كيف تريد الدفع؟"
+        f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
+        f"<blockquote>💵 <b>المبلغ:</b> <code>{int(amount)} EGP</code></blockquote>\n"
+        f"👇 كيف تريد الدفع؟"
     )
     markup = _payment_methods_markup()
-    try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup)
-    except Exception: bot.send_message(user_id, text, reply_markup=markup)
+    try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup, parse_mode="HTML")
+    except Exception: bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
 
 def show_payment_methods_msg(user_id, amount):
     text = (
-        f"🇪🇬 اختر طريقة الدفع\n"
-        f"────────────────────────────────────\n"
-        f"💵 المبلغ: EGP {int(amount)}\n"
-        f"كيف تريد الدفع؟"
+        f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
+        f"<blockquote>💵 <b>المبلغ:</b> <code>{int(amount)} EGP</code></blockquote>\n"
+        f"👇 كيف تريد الدفع؟"
     )
     markup = _payment_methods_markup()
-    bot.send_message(user_id, text, reply_markup=markup)
+    bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
 
 def verify_receipt_with_ai(image_bytes):
     """تحليل وفحص إيصال التحويل بالذكاء الاصطناعي (Gemini 2.0 Flash Vision) لكل من فودافون كاش وإنستاباي وبينانس وبايبال."""
@@ -7176,10 +7186,10 @@ def show_user_orders(chat_id):
                 text += f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
             if not o.get('delivery') and o.get('order_id'):
                 fetch_lbl = f"🔄 Fetch Activation Details #{idx}" if lang == 'en' else f"🔄 جلب بيانات التفعيل للطلب #{idx}"
-                markup.add(InlineKeyboardButton(fetch_lbl, callback_data=f"fetch_order_{o.get('order_id')}"))
+                markup.add(mk_inline_btn(fetch_lbl, 'menu_orders', style="primary", callback_data=f"fetch_order_{o.get('order_id')}"))
             if o.get('link') and str(o.get('link')).startswith("https://"):
                 btn_lbl = f"🚀 Open Activation Link #{idx}" if lang == 'en' else f"🚀 فتح رابط تفعيل طلب #{idx}"
-                markup.add(InlineKeyboardButton(btn_lbl, url=o.get('link')))
+                markup.add(mk_inline_btn(btn_lbl, 'menu_orders', style="success", url=o.get('link')))
         bot.send_message(chat_id, text, reply_markup=markup if markup.keyboard else None, parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('fetch_order_'))
@@ -7265,46 +7275,42 @@ def basic_buttons(message):
         bal = round(float(user.get('balance', 0.0)), 2)
         bal_usd = format_price(bal, 'USD')
         refs_cnt = int(user.get('referrals_count', 0))
-        u_name = f"@{safe_md(user.get('username'))}" if user.get('username') else ("VIP Customer" if lang == 'en' else "عميل مميز")
+        u_name = f"@{safe_html(user.get('username'))}" if user.get('username') else ("VIP Customer" if lang == 'en' else "عميل مميز")
         if lang == 'en':
-            history_section = f"\n\n📊 **Recent Activity:**{last_deposit_text}" if last_deposit_text else ""
+            history_section = f"\n📊 <b>Recent Activity:</b>{safe_html(last_deposit_text)}" if last_deposit_text else ""
             text = (
-                f"👤 **Account & Wallet**\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"🆔 **Account ID:** `{message.chat.id}`\n"
-                f"👤 **User:** {u_name}\n"
-                f"💰 **Balance:** **`{bal} EGP`** (`{bal_usd}`) 🟢\n"
-                f"👥 **Referrals:** `{refs_cnt}`\n"
-                f"📦 **Orders:** `{len(user_orders_list)}`"
-                f"{history_section}\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"👇 **Select an action:**"
+                f"{tg_emoji('menu_account', '👤')} <b>Account &amp; Wallet</b>\n"
+                f"<blockquote>🆔 <b>Account ID:</b> <code>{message.chat.id}</code>\n"
+                f"👤 <b>User:</b> {u_name}\n"
+                f"💰 <b>Balance:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
+                f"👥 <b>Referrals:</b> <code>{refs_cnt}</code>\n"
+                f"📦 <b>Orders:</b> <code>{len(user_orders_list)}</code>"
+                f"{history_section}</blockquote>\n"
+                f"👇 <b>Select an action:</b>"
             )
         else:
-            history_section = f"\n\n📊 **النشاط الأخير:**{last_deposit_text}" if last_deposit_text else ""
+            history_section = f"\n📊 <b>النشاط الأخير:</b>{safe_html(last_deposit_text)}" if last_deposit_text else ""
             text = (
-                f"👤 **بطاقة العضوية والمحفظة**\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"🆔 **معرف الحساب:** `{message.chat.id}`\n"
-                f"👤 **المستخدم:** {u_name}\n"
-                f"💰 **رصيد المحفظة:** **`{bal} EGP`** (`{bal_usd}`) 🟢\n"
-                f"👥 **الدعوات المقبولة:** `{refs_cnt}`\n"
-                f"📦 **إجمالي الطلبات:** `{len(user_orders_list)} طلب`"
-                f"{history_section}\n"
-                f"━━━━━━━━━━━━━━━━━━━━━\n"
-                f"👇 **اختر العملية المطلوبة:**"
+                f"{tg_emoji('menu_account', '👤')} <b>بطاقة العضوية والمحفظة</b>\n"
+                f"<blockquote>🆔 <b>معرف الحساب:</b> <code>{message.chat.id}</code>\n"
+                f"👤 <b>المستخدم:</b> {u_name}\n"
+                f"💰 <b>رصيد المحفظة:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
+                f"👥 <b>الدعوات المقبولة:</b> <code>{refs_cnt}</code>\n"
+                f"📦 <b>إجمالي الطلبات:</b> <code>{len(user_orders_list)} طلب</code>"
+                f"{history_section}</blockquote>\n"
+                f"👇 <b>اختر العملية المطلوبة:</b>"
             )
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-        lang_btn = InlineKeyboardButton("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", callback_data="toggle_lang")
+        lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
         markup = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", callback_data="start_recharge"),
-            InlineKeyboardButton("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", callback_data="ref_menu"),
-            InlineKeyboardButton("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", callback_data="my_orders_cb"),
+            mk_inline_btn("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", 'menu_topup', style="success", callback_data="start_recharge"),
+            mk_inline_btn("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", 'menu_referrals', style="primary", callback_data="ref_menu"),
+            mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style="primary", callback_data="my_orders_cb"),
             lang_btn,
-            InlineKeyboardButton("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", url=support_url)
+            mk_inline_btn("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", 'menu_support', style=None, url=support_url)
         )
-        bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+        bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="HTML")
 
     elif is_btn(message, 'orders') or (message.text and message.text.strip().lower() in ['طلباتي', '/orders', 'my orders']):
         show_user_orders(message.chat.id)
@@ -8200,42 +8206,38 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         try: bot.send_photo(chat_id, logo_url, caption=f"{icon} {s_name}", reply_markup=promo_markup)
         except Exception: pass
 
-    if len(s_desc_clean) > 3100:
-        s_desc_clean = s_desc_clean[:3097] + "..."
+    if len(s_desc_clean) > 2800:
+        s_desc_clean = s_desc_clean[:2797] + "..."
 
     if lang == 'en':
-        offer_line = "🔥 Special Limited-Time Offer!\n" if str(service_id) in ACTIVE_OFFERS else ""
+        offer_line = "🔥 <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
         detail_text = (
-            f"{icon} {s_name}\n"
-            f"────────────────────────────────────\n"
-            f"{offer_line}"
-            f"📁 Category: {cat_display}\n"
-            f"💵 Price: {price_disp}\n"
-            f"📌 Delivery: {delivery_type}\n"
-            f"📦 Stock: {stock_val}\n"
-            f"🛒 Sold: {sold_count}\n"
-            f"🛡️ Warranty: {war_txt}\n"
-            f"📝 Details:\n{s_desc_clean}"
+            f"{icon} <b>{safe_html(s_name)}</b>\n"
+            f"<blockquote>{offer_line}"
+            f"📁 <b>Category:</b> {safe_html(cat_display)}\n"
+            f"💵 <b>Price:</b> <code>{safe_html(price_disp)}</code>\n"
+            f"📌 <b>Delivery:</b> {safe_html(delivery_type)}\n"
+            f"📦 <b>Stock:</b> <code>{safe_html(stock_val)}</code> • 🛒 <b>Sold:</b> <code>{safe_html(sold_count)}</code>\n"
+            f"🛡️ <b>Warranty:</b> {safe_html(war_txt)}</blockquote>\n"
+            f"<blockquote expandable>📝 <b>Details:</b>\n{safe_html(s_desc_clean)}</blockquote>"
         )
     else:
-        offer_line = "🔥 عرض خاص متاح لفترة محدودة!\n" if str(service_id) in ACTIVE_OFFERS else ""
+        offer_line = "🔥 <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
         detail_text = (
-            f"{icon} {s_name}\n"
-            f"────────────────────────────────────\n"
-            f"{offer_line}"
-            f"📁 الفئة: {cat_display}\n"
-            f"👤 البائع: {ADMIN_USERNAME}\n"
-            f"💵 السعر: {price_disp}\n"
-            f"📌 النوع: {delivery_type}\n"
-            f"📦 المتاح: {stock_val}\n"
-            f"🛒 تم بيع: {sold_count}\n"
-            f"🛡️ الضمان: {war_txt}\n"
-            f"📝 الوصف:\n{s_desc_clean}"
+            f"{icon} <b>{safe_html(s_name)}</b>\n"
+            f"<blockquote>{offer_line}"
+            f"📁 <b>الفئة:</b> {safe_html(cat_display)}\n"
+            f"👤 <b>البائع:</b> {safe_html(ADMIN_USERNAME)}\n"
+            f"💵 <b>السعر:</b> <code>{safe_html(price_disp)}</code>\n"
+            f"📌 <b>النوع:</b> {safe_html(delivery_type)}\n"
+            f"📦 <b>المتاح:</b> <code>{safe_html(stock_val)}</code> • 🛒 <b>تم بيع:</b> <code>{safe_html(sold_count)}</code>\n"
+            f"🛡️ <b>الضمان:</b> {safe_html(war_txt)}</blockquote>\n"
+            f"<blockquote expandable>📝 <b>الوصف:</b>\n{safe_html(s_desc_clean)}</blockquote>"
         )
     try:
-        bot.send_message(chat_id, detail_text, reply_markup=promo_markup)
+        bot.send_message(chat_id, detail_text, reply_markup=promo_markup, parse_mode="HTML")
     except Exception:
-        bot.send_message(chat_id, detail_text[:3900], reply_markup=promo_markup)
+        bot.send_message(chat_id, detail_text[:3900], reply_markup=promo_markup, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
