@@ -3932,26 +3932,46 @@ LANGS = {
 def main_menu(user_id, lang='ar'):
     l = LANGS.get(lang, LANGS['ar'])
     markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=False, input_field_placeholder=l['placeholder'])
-    markup.row(mk_reply_btn(l['services'], 'menu_services', style="primary"))
-    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals'), mk_reply_btn(l['account'], 'menu_account', style="primary"))
-    markup.row(mk_reply_btn(l['orders'], 'menu_orders', style="success"), mk_reply_btn(l['btn_support_full'], 'menu_support'))
-    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller'))
+    markup.row(mk_reply_btn(l['services'], 'menu_services', style="success"))
+    markup.row(mk_reply_btn(l['referrals'], 'menu_referrals', style="primary"), mk_reply_btn(l['account'], 'menu_account', style="primary"))
+    markup.row(mk_reply_btn(l['orders'], 'menu_orders', style="primary"), mk_reply_btn(l['btn_support_full'], 'menu_support', style="primary"))
+    markup.row(mk_reply_btn(l['reseller_btn'], 'menu_reseller', style="primary"))
     return markup
 
 def welcome_inline_markup(lang='ar', user_id=None):
     l = LANGS.get(lang, LANGS['ar'])
     support_url = "https://t.me/emadabdelhailm"
     mk = InlineKeyboardMarkup()
-    mk.row(mk_inline_btn(l['btn_browse'], 'menu_services', style="primary", callback_data="view_services"))
-    mk.row(
-        mk_inline_btn(l['btn_topup'], 'menu_topup', style="success", callback_data="start_recharge"),
-        mk_inline_btn(l['btn_orders'], 'menu_orders', style="primary", callback_data="my_orders_cb")
-    )
-    mk.row(
-        mk_inline_btn(l['btn_support_full'], 'menu_support', style=None, url=support_url),
-        mk_inline_btn(l['btn_lang'], 'menu_lang', style=None, callback_data="toggle_lang")
-    )
-    mk.row(mk_inline_btn(l['btn_more'], 'menu_more', style="primary", callback_data="more_menu"))
+    if lang == 'en':
+        mk.row(mk_inline_btn("🛒 Products", 'menu_services', style="success", callback_data="view_services"))
+        mk.row(
+            mk_inline_btn("📦 My Orders", 'menu_orders', style="primary", callback_data="my_orders_cb"),
+            mk_inline_btn("👤 My Account", 'menu_account', style="primary", callback_data="my_account_cb")
+        )
+        mk.row(mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style="primary", callback_data="start_recharge"))
+        mk.row(
+            mk_inline_btn("📕 Bot Guide", 'menu_guide', style="primary", callback_data="bot_guide_cb"),
+            mk_inline_btn("💬 Support", 'menu_support', style="primary", url=support_url)
+        )
+        mk.row(
+            mk_inline_btn("🌐 Language • العربية", 'menu_lang', style="primary", callback_data="toggle_lang"),
+            mk_inline_btn("🔹 More", 'menu_more', style="primary", callback_data="more_menu")
+        )
+    else:
+        mk.row(mk_inline_btn("🛒 المنتجات", 'menu_services', style="success", callback_data="view_services"))
+        mk.row(
+            mk_inline_btn("📦 طلباتي", 'menu_orders', style="primary", callback_data="my_orders_cb"),
+            mk_inline_btn("👤 حسابي", 'menu_account', style="primary", callback_data="my_account_cb")
+        )
+        mk.row(mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style="primary", callback_data="start_recharge"))
+        mk.row(
+            mk_inline_btn("📕 شرح البوت", 'menu_guide', style="primary", callback_data="bot_guide_cb"),
+            mk_inline_btn("💬 الدعم", 'menu_support', style="primary", url=support_url)
+        )
+        mk.row(
+            mk_inline_btn("🌐 اللغة • English", 'menu_lang', style="primary", callback_data="toggle_lang"),
+            mk_inline_btn("🔹 المزيد", 'menu_more', style="primary", callback_data="more_menu")
+        )
     return mk
 
 @bot.callback_query_handler(func=lambda call: call.data == 'open_admin_hub')
@@ -7240,6 +7260,45 @@ def my_orders_callback_handler(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     show_user_orders(call.message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'my_account_cb')
+def my_account_callback_handler(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    fake_msg = type('Msg', (), {'chat': call.message.chat, 'from_user': call.from_user, 'text': 'حسابي'})()
+    basic_buttons(fake_msg)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'bot_guide_cb')
+def bot_guide_callback_handler(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    if lang == 'en':
+        txt = (
+            "📕 <b>How to Use the Bot</b>\n"
+            "<blockquote>1️⃣ Tap <b>🛒 Products</b> to browse categories and prices.\n"
+            "2️⃣ Tap <b>🪙 Top Up Balance</b> to fund your wallet (InstaPay / Wallets).\n"
+            "3️⃣ Choose your service and tap <b>✅ Buy Now</b> for instant activation.\n"
+            "4️⃣ View all activations anytime in <b>📦 My Orders</b>.</blockquote>"
+        )
+        mk = InlineKeyboardMarkup().add(
+            mk_inline_btn("🛒 Browse Products", 'menu_services', style="success", callback_data="view_services"),
+            mk_inline_btn("🔙 Home", style="primary", callback_data="back_welcome")
+        )
+    else:
+        txt = (
+            "📕 <b>شرح استخدام البوت</b>\n"
+            "<blockquote>1️⃣ اضغط <b>🛒 المنتجات</b> لتصفح الأقسام والأسعار.\n"
+            "2️⃣ اضغط <b>🪙 شحن رصيد</b> لشحن محفظتك عبر InstaPay أو المحافظ.\n"
+            "3️⃣ اختر الخدمة واضغط <b>✅ شراء الآن</b> للتفعيل الفوري.\n"
+            "4️⃣ تابع طلباتك وبيانات التفعيل من <b>📦 طلباتي</b>.</blockquote>"
+        )
+        mk = InlineKeyboardMarkup().add(
+            mk_inline_btn("🛒 تصفّح المنتجات", 'menu_services', style="success", callback_data="view_services"),
+            mk_inline_btn("🔙 الرئيسية", style="primary", callback_data="back_welcome")
+        )
+    bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
 
 @bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'طلباتي', '/orders', 'my account', 'my orders']))
 def basic_buttons(message):
