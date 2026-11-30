@@ -1008,14 +1008,12 @@ def public_checkout_api():
             
         # إشعار الأدمن
         try:
-            bot.send_message(
-                int(ADMIN_ID),
+            notify_admin(
                 f"🛍️ *طلب جديد عبر المتجر (دفع من المحفظة)*\n\n"
                 f"📦 *رقم الطلب:* `{order_id}`\n"
                 f"👤 *العميل:* `{telegram_id}`\n"
                 f"🛒 *المنتجات:*\n{items_desc}\n"
-                f"💰 *المبلغ:* `{final_amount} EGP`",
-                parse_mode="Markdown"
+                f"💰 *المبلغ:* `{final_amount} EGP`"
             )
         except Exception as e:
             logger.warning("Failed to notify admin: %s", e)
@@ -3417,6 +3415,112 @@ def reseller_api_products():
         })
     return jsonify({"products": out, "count": len(out), "discount_percent": disc})
 
+def _extract_order_fields(payload):
+    """استخراج الحالة وبيانات التسليم ورقم الطلب من استجابة المزود أياً كان هيكلها."""
+    if not isinstance(payload, dict):
+        return '', None, None
+    data_obj = payload.get('data') if isinstance(payload.get('data'), dict) else {}
+    status = str(payload.get('status') or data_obj.get('status') or '').lower().strip()
+    delivery = payload.get('delivery') if payload.get('delivery') is not None else data_obj.get('delivery')
+    order_id = payload.get('order_id') or payload.get('id') or data_obj.get('order_id') or data_obj.get('id')
+    return status, delivery, order_id
+
+def _format_delivery_text(delivery, lang='ar'):
+    """تنسيق بيانات التسليم (نص، قائمة، أو قاموس) للعرض للعميل."""
+    if isinstance(delivery, list) and delivery:
+        lines = []
+        for item in delivery:
+            if isinstance(item, dict):
+                lines.append(" • " + " | ".join(f"{k}: `{v}`" for k, v in item.items()))
+            else:
+                lines.append(f"• `{item}`")
+        hdr = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+        return f"\n\n{hdr}" + "\n".join(lines)
+    if isinstance(delivery, dict) and delivery:
+        lines = [" • " + " | ".join(f"{k}: `{v}`" for k, v in delivery.items())]
+        hdr = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+        return f"\n\n{hdr}" + "\n".join(lines)
+    if isinstance(delivery, str) and delivery.strip():
+        hdr = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
+        return f"\n\n{hdr}`{delivery.strip()}`"
+    return ""
+
+def _poll_mgstore_order(request_id, initial_data=None, max_wait=28.0, interval=2.5):
+    """الاستعلام الدوري عن حالة الطلب عبر GET /api/v1/orders/{request_id} حتى يكتمل التسليم."""
+    latest = initial_data if isinstance(initial_data, dict) else {}
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        time.sleep(interval)
+        try:
+            r = requests.get(
+                f"{get_provider_base_url()}/orders/{request_id}",
+                headers=get_api_headers(),
+                timeout=15
+            )
+            if r.status_code == 200 and r.content:
+                d = r.json()
+                if isinstance(d, dict):
+                    latest = d
+                    st, deliv, _ = _extract_order_fields(d)
+                    if st in ('failed', 'rejected', 'cancelled', 'error', 'refunded'):
+                        return latest
+                    if st == 'completed' or (deliv is not None and deliv != [] and deliv != ''):
+                        return latest
+        except Exception:
+            pass
+    return latest
+
+def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, price_egp, lang='ar', user_curr='EGP'):
+    """متابعة استعلام الطلب في الخلفية إذا استغرق المورد أكثر من 28 ثانية ثم إرسال بيانات التفعيل أو رد المبلغ."""
+    def _worker():
+        polled = _poll_mgstore_order(request_id, initial_data=None, max_wait=300.0, interval=8.0)
+        st, deliv, api_oid = _extract_order_fields(polled)
+        if st in ('failed', 'rejected', 'cancelled', 'error', 'refunded'):
+            update_balance(user_id, price_egp)
+            user_info = get_user(user_id)
+            with DB_LOCK:
+                for o in USER_ORDERS.get(str(user_id), []):
+                    if o.get('order_id') == request_id:
+                        o['status'] = st
+                save_json_file(ORDERS_FILE, USER_ORDERS)
+            try:
+                msg = (
+                    f"⚠️ **Sorry, order `{request_id}` could not be completed.**\n"
+                    f"💰 **{format_price(price_egp, user_curr)}** has been refunded to your wallet."
+                    if lang == 'en' else
+                    f"⚠️ **نعتذر منك، تعذر إتمام الطلب `{request_id}`.**\n"
+                    f"💰 تم إرجاع المبلغ (**{price_egp} EGP**) إلى محفظتك.\n"
+                    f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`"
+                )
+                bot.send_message(int(user_id), msg, parse_mode="Markdown")
+            except Exception:
+                pass
+            notify_admin(f"⚠️ فشل الطلب `{request_id}` للمستخدم `{user_id}` بعد المعالجة (`{st}`). تم إرجاع `{price_egp} EGP`.")
+            return
+
+        if st == 'completed' or (deliv is not None and deliv != [] and deliv != ''):
+            with DB_LOCK:
+                for o in USER_ORDERS.get(str(user_id), []):
+                    if o.get('order_id') == request_id:
+                        o['delivery'] = deliv
+                        o['status'] = 'completed'
+                        if api_oid:
+                            o['api_order_id'] = api_oid
+                save_json_file(ORDERS_FILE, USER_ORDERS)
+            deliv_txt = _format_delivery_text(deliv, lang)
+            if deliv_txt:
+                try:
+                    hdr = (
+                        f"✅ **Your order is ready!** ({safe_md(service_name)})"
+                        if lang == 'en' else
+                        f"✅ **تم تجهيز طلبك بنجاح!** ({safe_md(service_name)})"
+                    )
+                    bot.send_message(int(user_id), f"{hdr}{deliv_txt}", parse_mode="Markdown")
+                except Exception:
+                    pass
+
+    threading.Thread(target=_worker, daemon=True).start()
+
 @app.route('/api/reseller/v1/orders', methods=['POST'])
 def reseller_api_orders():
     reseller = _authenticate_reseller_request()
@@ -3470,7 +3574,17 @@ def reseller_api_orders():
             notify_admin(f"⚠️ تعذر تنفيذ طلب موزع `{product_id}` للمستخدم `{uid}` (خطأ اتصال): `{safe_md(str(e))}`")
             return jsonify({"error": {"message": "Service temporarily unavailable, balance refunded. Please retry shortly."}}), 502
 
-        if resp.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
+        if resp.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error', 'refunded') and not api_data.get('error'):
+            r_status, r_delivery, r_order_id = _extract_order_fields(api_data)
+            if (resp.status_code == 202 or r_status in ('processing', 'pending', 'accepted', 'queued', '')) and not r_delivery:
+                api_data = _poll_mgstore_order(req_id, initial_data=api_data, max_wait=25.0, interval=2.5)
+                r_status, r_delivery, r_order_id = _extract_order_fields(api_data)
+
+            if r_status in ('failed', 'rejected', 'cancelled', 'error', 'refunded'):
+                _SERVICES_CACHE["last_fetched"] = 0.0
+                notify_admin(f"🚨 فشل طلب موزع `{product_id}` للمستخدم `{uid}` بعد الاستعلام (`{r_status}`).\n💡 تم إرجاع `{unit_price} EGP` لرصيد الموزع.")
+                return jsonify({"error": {"message": "Order could not be completed, balance refunded."}}), 400
+
             _SERVICES_CACHE["last_fetched"] = 0.0
             s_name = selected.get('name') or f"#{product_id}"
             with DB_LOCK:
@@ -3481,22 +3595,23 @@ def reseller_api_orders():
                     USER_ORDERS[uid] = []
                 USER_ORDERS[uid].append({
                     "order_id": req_id,
-                    "api_order_id": api_data.get('order_id') or req_id,
+                    "api_order_id": r_order_id or req_id,
                     "service_id": product_id,
                     "service_name": s_name,
                     "price": unit_price,
-                    "delivery": api_data.get('delivery'),
+                    "delivery": r_delivery,
+                    "status": r_status or 'completed',
                     "date": time.strftime("%Y-%m-%d %H:%M")
                 })
                 save_json_file(ORDERS_FILE, USER_ORDERS)
             order_finalized = True
             return jsonify({
-                "status": api_data.get('status', 'completed'),
-                "order_id": api_data.get('order_id') or req_id,
+                "status": r_status or 'completed',
+                "order_id": r_order_id or req_id,
                 "product_id": product_id,
                 "price_egp": unit_price,
                 "discount_percent": disc,
-                "delivery": api_data.get('delivery')
+                "delivery": r_delivery
             }), 200
         else:
             _SERVICES_CACHE["last_fetched"] = 0.0
@@ -4859,16 +4974,14 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                             pass
 
                     try:
-                        bot.send_message(
-                            int(ADMIN_ID),
+                        notify_admin(
                             f"🤖 **[شحن آلي 100% بالذكاء الاصطناعي — إيصال مصوّر]**\n"
                             f"━━━━━━━━━━━━━━━━━━━━━\n"
                             f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
                             f"💰 المبلغ: **{credited_amt} جنيه**\n"
                             f"🧾 رقم العملية/المرجع: `{tx_id or 'بدون مرجع'}`\n"
                             f"📱 المرسل/الحساب: `{safe_md(sender or 'غير محدد')}`\n"
-                            f"⚡ تم التحقق من الصورة بالذكاء الاصطناعي دون الحاجة لتواجد الهاتف!",
-                            parse_mode="Markdown"
+                            f"⚡ تم التحقق من الصورة بالذكاء الاصطناعي دون الحاجة لتواجد الهاتف!"
                         )
                     except Exception:
                         pass
@@ -4927,35 +5040,43 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             }
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-        if str(user_id) != str(ADMIN_ID):
-            try:
-                admin_cap = (
-                    f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
-                    f"💰 المبلغ التقديري: **{int(default_amt)} جنيه**\n"
-                    f"💳 وسيلة الدفع: {method_label}\n"
-                    f"🧾 رقم الطلب: `{req_id}`"
-                )
-                bot.send_photo(int(ADMIN_ID), photo_id, caption=admin_cap, parse_mode="Markdown")
-            except Exception:
-                pass
+        try:
+            admin_cap = (
+                f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
+                f"💰 المبلغ التقديري: **{int(default_amt)} جنيه**\n"
+                f"💳 وسيلة الدفع: {method_label}\n"
+                f"🧾 رقم الطلب: `{req_id}`"
+            )
+            admin_mk = InlineKeyboardMarkup(row_width=2).add(
+                InlineKeyboardButton(f"✅ قبول ({int(default_amt)} EGP)", callback_data=f"admin_approve_{req_id}"),
+                InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}")
+            )
+            bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+        except Exception:
+            pass
 
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
         fail_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("✏️ إرسال الاسم / رقم التحويل" if lg == 'ar' else "✏️ Enter Name / Transfer ID", callback_data=f"edit_pay_phone_{req_id}"),
-            InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url),
-            InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
+            InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
         )
         fail_txt = (
-            f"⏳ **تم استلام الإيصال وجاري التحقق منه...**\n"
-            f"🧾 رقم الطلب: `{req_id}` • 💰 المبلغ: `{int(default_amt)} EGP`\n\n"
-            f"سيتم إضافة الرصيد فور تأكيد التحويل، أو اضغط بالأسفل لإرسال **الاسم / رقم التحويل** للتحقق الفوري:"
+            f"✅ **تم استلام الإيصال بنجاح!**\n"
+            f"🔍 جاري التحقق من عملية التحويل...\n\n"
+            f"🧾 رقم الطلب: `{req_id}`\n"
+            f"💰 المبلغ: `{int(default_amt)} EGP`\n\n"
+            f"⏳ سيتم إضافة الرصيد فور تأكيد التحويل.\n"
+            f"أو اضغط بالأسفل لإرسال **الاسم / رقم التحويل** للتحقق الفوري:"
             if lg == 'ar' else
-            f"⏳ **Receipt received — verification in progress...**\n"
-            f"🧾 Request: `{req_id}` • 💰 Amount: `{int(default_amt)} EGP`\n\n"
-            f"Balance will be credited once verified, or tap below to enter your **Name / Transfer ID**:"
+            f"✅ **Receipt received successfully!**\n"
+            f"🔍 Verifying your transfer...\n\n"
+            f"🧾 Request: `{req_id}`\n"
+            f"💰 Amount: `{int(default_amt)} EGP`\n\n"
+            f"⏳ Balance will be credited once verified.\n"
+            f"Or tap below to enter your **Name / Transfer ID**:"
         )
         try:
             bot.edit_message_text(fail_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=fail_mk, parse_mode="Markdown")
@@ -5538,6 +5659,108 @@ def handle_admin_claim_pay(call):
     if str(target_uid) != str(call.message.chat.id):
         bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.")
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith('admin_approve_') or call.data.startswith('admin_reject_'))
+def handle_admin_receipt_decision(call):
+    """معالجة قبول أو رفض إيصال التحويل من الأدمن."""
+    if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
+        return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+
+    is_approve = call.data.startswith('admin_approve_')
+    req_id = call.data.replace('admin_approve_', '').replace('admin_reject_', '')
+
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(req_id)
+        if not req or req.get('status') != 'pending':
+            try:
+                bot.edit_message_caption(
+                    caption=f"{'✅' if is_approve else '❌'} تمت معالجة هذا الطلب مسبقاً (`{req_id}`).",
+                    chat_id=call.message.chat.id,
+                    message_id=call.message.message_id,
+                    parse_mode="Markdown"
+                )
+            except:
+                bot.send_message(call.message.chat.id, f"⚠️ تمت معالجة هذا الطلب مسبقاً (`{req_id}`).", parse_mode="Markdown")
+            return
+
+    target_uid = req['user_id']
+    amt = float(req.get('amount', 0))
+    method_label = req.get('method', 'إيصال مصوّر')
+
+    if is_approve:
+        receipt_sig = req_id
+        claimed, credited_amt, _ = _atomic_claim_payment_tx(
+            target_uid,
+            receipt_sig,
+            amt,
+            phone=req.get('phone', 'إيصال'),
+            ref=req_id,
+            tx_date=datetime.now().strftime("%Y-%m-%d %H:%M"),
+            source="AdminApproveReceipt",
+            req_id=req_id,
+            require_unclaimed=False,
+            req_meta=req
+        )
+        if claimed:
+            with DB_LOCK:
+                req['status'] = 'approved'
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+                transactions = load_json_file(TRANSACTIONS_FILE, [])
+                transactions.append({
+                    "id": req_id,
+                    "user_id": str(target_uid),
+                    "type": "deposit",
+                    "amount": credited_amt,
+                    "method": f"Admin Approved ({method_label})",
+                    "tx_id": req_id,
+                    "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "status": "completed"
+                })
+                save_json_file(TRANSACTIONS_FILE, transactions)
+            _del_pay_sess(int(target_uid))
+            _request_live_bot_data_sync()
+
+            user_info = get_user(target_uid)
+            new_bal = user_info.get('balance', 0.0)
+            dep_msg = _format_user_deposit_msg(credited_amt, new_bal, sender=req.get('phone', 'إيصال'), method=method_label)
+            try:
+                bot.send_message(int(target_uid), dep_msg, parse_mode="Markdown")
+            except: pass
+
+            try:
+                bot.edit_message_caption(
+                    caption=f"✅ **تم قبول الإيصال وشحن الرصيد**\n💰 {int(credited_amt)} EGP → المستخدم `{target_uid}`\n🧾 `{req_id}`",
+                    chat_id=call.message.chat.id,
+                    message_id=call.message.message_id,
+                    parse_mode="Markdown"
+                )
+            except: pass
+        else:
+            bot.send_message(call.message.chat.id, f"⚠️ تعذر شحن الرصيد (ربما تم شحنه مسبقاً) `{req_id}`.", parse_mode="Markdown")
+    else:
+        # رفض
+        with DB_LOCK:
+            req['status'] = 'rejected'
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        _del_pay_sess(int(target_uid))
+        try:
+            bot.send_message(
+                int(target_uid),
+                "❌ **لم يتم قبول الإيصال.**\nيرجى إرسال إيصال تحويل واضح ومكتمل أو التواصل مع الدعم.",
+                parse_mode="Markdown",
+                reply_markup=main_menu(int(target_uid))
+            )
+        except: pass
+        try:
+            bot.edit_message_caption(
+                caption=f"❌ **تم رفض الإيصال**\n👤 المستخدم: `{target_uid}`\n🧾 `{req_id}`",
+                chat_id=call.message.chat.id,
+                message_id=call.message.message_id,
+                parse_mode="Markdown"
+            )
+        except: pass
+
 @bot.message_handler(content_types=['photo'])
 def handle_general_photo(message):
     """استقبال صور إيصالات الدفع المباشرة من العملاء وفحصها آلياً بالذكاء الاصطناعي وشحن الرصيد فوراً."""
@@ -5950,7 +6173,7 @@ def process_withdraw_account(message):
         f"📱 حساب الاستلام: `{norm_acc}`"
     )
     try:
-        bot.send_message(int(ADMIN_ID), admin_txt, reply_markup=admin_mk, parse_mode="Markdown")
+        bot.send_message(int(ADMIN_ALERT_CHAT_ID), admin_txt, reply_markup=admin_mk, parse_mode="Markdown")
     except Exception as e:
         print(f"Error alerting admin for withdraw: {e}")
 
@@ -8183,32 +8406,57 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             notify_admin(f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم `{user_id}` لخدمة `{service_id}`: `{safe_md(str(e))}`")
             return
 
-        if response.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error') and not api_data.get('error'):
+        if response.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error', 'refunded') and not api_data.get('error'):
+            order_status, delivery, api_order_id = _extract_order_fields(api_data)
+            if not order_status and response.status_code == 202:
+                order_status = 'processing'
+
+            # عند استلام 202 processing أو عدم وجود بيانات التسليم بعد، ننتظر ونستعلم عبر GET /orders/{request_id}
+            if (response.status_code == 202 or order_status in ('processing', 'pending', 'accepted', 'queued', '')) and not delivery:
+                api_data = _poll_mgstore_order(unique_request_id, initial_data=api_data, max_wait=28.0, interval=2.5)
+                order_status, delivery, polled_oid = _extract_order_fields(api_data)
+                if polled_oid:
+                    api_order_id = polled_oid
+
+            if order_status in ('failed', 'rejected', 'cancelled', 'error', 'refunded'):
+                _SERVICES_CACHE["last_fetched"] = 0.0
+                update_balance(user_id, price_egp)
+                order_finalized = True
+                user_info = get_user(user_id)
+                if lang == 'en':
+                    bot.send_message(
+                        user_id,
+                        f"⚠️ **Sorry, this service could not be activated right now.**\n"
+                        f"💰 The full amount (**{format_price(price_egp, user_curr)}**) has been refunded to your wallet.\n"
+                        f"💼 Current Balance: `{format_price(user_info.get('balance', 0.0), user_curr)}`",
+                        reply_markup=main_menu(user_id, lang),
+                        parse_mode="Markdown"
+                    )
+                else:
+                    bot.send_message(
+                        user_id,
+                        f"⚠️ **نعتذر منك، الخدمة غير متاحة للتفعيل في الوقت الحالي.**\n"
+                        f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
+                        f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
+                        reply_markup=main_menu(user_id, lang),
+                        parse_mode="Markdown"
+                    )
+                notify_admin(f"⚠️ فشل طلب `{service_id}` للمستخدم `{user_id}` بعد الاستعلام (`{order_status}`). تم إرجاع `{price_egp} EGP`.")
+                return
+
             order_finalized = True
             _SERVICES_CACHE["last_fetched"] = 0.0
             activation_link = generate_active_service_link(service_name)
-            api_order_id = api_data.get('order_id') or api_data.get('id') or (api_data.get('data') or {}).get('order_id') or unique_request_id
-            order_status = str(api_data.get('status') or (api_data.get('data') or {}).get('status') or ('processing' if response.status_code == 202 else '')).lower()
+            api_order_id = api_order_id or unique_request_id
 
-            delivery = api_data.get('delivery') or (api_data.get('data') or {}).get('delivery')
-            delivery_text = ""
-            if isinstance(delivery, list) and delivery:
-                lines = []
-                for item in delivery:
-                    if isinstance(item, dict):
-                        lines.append(" • " + " | ".join(f"{k}: `{v}`" for k, v in item.items()))
-                    else:
-                        lines.append(f"• `{item}`")
-                hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
-                delivery_text = f"\n\n{hdr_deliv}" + "\n".join(lines)
-            elif isinstance(delivery, str) and delivery.strip():
-                hdr_deliv = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
-                delivery_text = f"\n\n{hdr_deliv}`{delivery.strip()}`"
-            elif order_status in ['pending', 'processing', 'manual', 'accepted', 'queued'] or selected.get('fulfillment') == 'manual':
+            delivery_text = _format_delivery_text(delivery, lang)
+            still_processing = False
+            if not delivery_text and (order_status in ['pending', 'processing', 'manual', 'accepted', 'queued', ''] or selected.get('fulfillment') == 'manual'):
+                still_processing = True
                 delivery_text = (
-                    "\n\n🛠️ **Status:** Your order has been received and is being activated shortly."
+                    "\n\n🛠️ **Status:** Your order is being processed and activation details will be sent here shortly."
                     if lang == 'en'
-                    else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله على بياناتك خلال لحظات."
+                    else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تجهيزه، وسيتم إرسال بيانات التفعيل هنا فور اكتمالها."
                 )
 
             order_item = {
@@ -8219,6 +8467,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "price": price_egp,
                 "link": activation_link,
                 "delivery": delivery,
+                "status": order_status or 'completed',
                 "date": time.strftime("%Y-%m-%d %H:%M")
             }
             with DB_LOCK:
@@ -8226,6 +8475,9 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
                 USER_ORDERS[uid_str].append(order_item)
                 save_json_file(ORDERS_FILE, USER_ORDERS)
+
+            if still_processing:
+                _continue_mgstore_order_poll(user_id, unique_request_id, service_id, service_name, price_egp, lang, user_curr)
 
             user_info = get_user(user_id)
             if msg_id_to_react:
