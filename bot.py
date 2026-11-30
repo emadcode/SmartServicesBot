@@ -1559,9 +1559,33 @@ def admin_api_user_balance():
     if not _is_admin_web_authorized():
         return jsonify({"ok": False, "status": "error", "error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
-    uid = str(data.get('user_id') or '').strip()
-    delta = float(data.get('delta') if data.get('delta') is not None else data.get('amount', 0))
+    target_raw = str(data.get('user_id') or data.get('target') or '').strip()
+    try:
+        delta = float(data.get('delta') if data.get('delta') is not None else data.get('amount', 0))
+    except Exception:
+        delta = 0.0
     note = str(data.get('note') or 'Admin credit').strip()
+    if not target_raw or delta == 0:
+        return jsonify({"ok": False, "status": "error", "message": "⚠️ أدخل معرف المستخدم والمبلغ بشكل صحيح"}), 400
+
+    uid = None
+    norm_ph = normalize_phone(target_raw)
+    if norm_ph and norm_ph in PHONE_MAP:
+        uid = str(PHONE_MAP[norm_ph])
+    elif target_raw.isdigit():
+        uid = target_raw
+    else:
+        uname_clean = target_raw.lstrip('@').lower()
+        with DB_LOCK:
+            db_lookup = load_db()
+            for k_uid, info in db_lookup.items():
+                if str(info.get('username') or '').lstrip('@').lower() == uname_clean:
+                    uid = str(k_uid)
+                    break
+
+    if not uid:
+        return jsonify({"ok": False, "status": "error", "message": f"⚠️ لم يتم العثور على مستخدم بالمعرف: {target_raw}"}), 404
+
     with DB_LOCK:
         db = load_db()
         if uid not in db:
@@ -1570,8 +1594,20 @@ def admin_api_user_balance():
         db[uid]['balance'] = round(max(0.0, prev_bal + delta), 2)
         save_db(db)
         new_bal = db[uid]['balance']
+        transactions = load_json_file(TRANSACTIONS_FILE, [])
+        transactions.append({
+            "id": f"adm_{uuid.uuid4().hex[:8]}",
+            "user_id": str(uid),
+            "type": "deposit" if delta >= 0 else "deduct",
+            "amount": round(abs(delta), 2),
+            "method": f"Dashboard ({note})",
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "status": "completed"
+        })
+        save_json_file(TRANSACTIONS_FILE, transactions)
+    _request_live_bot_data_sync()
     _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note=note)
-    return jsonify({"ok": True, "status": "ok", "new_balance": new_bal, "message": f"✅ الرصيد الجديد: {new_bal} EGP"})
+    return jsonify({"ok": True, "status": "ok", "user_id": uid, "new_balance": new_bal, "message": f"✅ تم تحديث رصيد {uid} → {new_bal} EGP"})
 
 @app.route('/admin/api/deposit', methods=['POST'])
 def admin_api_deposit():
@@ -1592,6 +1628,19 @@ def admin_api_deposit():
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             update_balance(target_uid, amount)
             new_bal = get_user(target_uid).get('balance', 0.0)
+            transactions = load_json_file(TRANSACTIONS_FILE, [])
+            transactions.append({
+                "id": req_id,
+                "user_id": target_uid,
+                "type": "deposit",
+                "amount": amount,
+                "method": f"Dashboard Approved ({req.get('method', 'Manual')})",
+                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "status": "completed"
+            })
+            save_json_file(TRANSACTIONS_FILE, transactions)
+            _del_pay_sess(int(target_uid))
+            _request_live_bot_data_sync()
             try:
                 bot.send_message(int(target_uid), _format_user_deposit_msg(amount, new_bal), parse_mode="Markdown")
             except Exception:
@@ -8816,12 +8865,13 @@ def _install_shutdown_hooks():
         pass
 
 def _provider_sync_loop():
-    """مزامنة تلقائية كل دقيقة (60 ثانية) مع بوت/API المزود لتحديث الخدمات والأسعار والمخزون والصور."""
+    """مزامنة تلقائية كل دقيقة (60 ثانية) مع بوت/API المزود لتحديث الخدمات والأسعار والمخزون والصور والموقع."""
     time.sleep(5)
     while not _SHUTTING_DOWN:
         try:
             get_available_services(force_refresh=True, include_unavailable=True)
             sync_service_posters(force_refresh=False)
+            _request_live_bot_data_sync()
         except Exception as _se:
             logger.debug("provider 60s sync skipped: %s", _se)
         time.sleep(60)

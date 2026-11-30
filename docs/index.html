@@ -1271,10 +1271,22 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     </div>
   </div>
 
-  <!-- News Section -->
+  <!-- Tech News & Ads Banner Section -->
   <div class="news-section">
-    <h3 style="font-size:20px; font-weight:900; color:var(--text-main); margin-bottom:4px;">📰 أحدث أخبار ومستجدات التقنية والذكاء الاصطناعي</h3>
-    <p style="font-size:13.5px; color:var(--text-muted);">متابعة حية لأسعار الاشتراكات العالمية وأحدث إطلاقات البرمجيات.</p>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <div>
+        <h3 style="font-size:20px; font-weight:900; color:var(--text-main); margin-bottom:4px;">📢 إعلانات وأخبار التكنولوجيا والذكاء الاصطناعي</h3>
+        <p style="font-size:13.5px; color:var(--text-muted); margin:0;">أحدث إطلاقات أدوات الذكاء الاصطناعي، العروض التقنية، وتحديثات الاشتراكات العالمية.</p>
+      </div>
+      <span class="badge" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35);">⚡ تحديث تلقائي لايف</span>
+    </div>
+    <div id="techAdSpot" style="background:linear-gradient(135deg, rgba(14,165,233,0.12), rgba(16,185,129,0.10)); border:1px solid rgba(56,189,248,0.3); border-radius:14px; padding:14px 18px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <span style="font-size:11px; font-weight:800; background:#0284c7; color:#fff; padding:2px 8px; border-radius:99px; margin-left:8px;">📢 إعلان تقني مميز</span>
+        <strong style="color:var(--text-main); font-size:14.5px;">احصل على اشتراكات ChatGPT Plus وClaude وGemini وCursor بأقل سعر مع تسليم فوري 24/7!</strong>
+      </div>
+      <a class="btn btn-primary" href="https://t.me/TheSmartServices_bot" target="_blank" style="padding:7px 14px; font-size:13px;">🚀 اطلب الآن</a>
+    </div>
     <div class="news-grid" id="newsGrid"></div>
   </div>
 

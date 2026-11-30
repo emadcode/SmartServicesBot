@@ -231,6 +231,16 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
 
   <!-- Tab 2: Users & Resellers -->
   <div id="tab-users" class="section card">
+    <div style="background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:14px; margin-bottom:16px;">
+      <h3 style="margin:0 0 8px; color:#38bdf8;">⚡ إضافة أو خصم رصيد لأي شخص مباشرة</h3>
+      <div class="row">
+        <input id="quickBalTarget" type="text" placeholder="ID تيليجرام أو @username أو رقم الهاتف..." style="flex:2; min-width:210px;">
+        <input id="quickBalAmt" type="number" step="0.5" placeholder="المبلغ (EGP)" style="width:130px;">
+        <input id="quickBalNote" type="text" placeholder="ملاحظة (اختياري: Admin credit)" style="flex:1; min-width:160px;">
+        <button class="btn-ok" onclick="quickAdjBal(1)">+ إضافة رصيد</button>
+        <button class="btn-danger" onclick="quickAdjBal(-1)">- خصم رصيد</button>
+      </div>
+    </div>
     <div class="row" style="justify-content:space-between; margin-bottom:12px;">
       <div>
         <h2 style="margin:0;">👥 المستخدمين والأرصدة والموزعين</h2>
@@ -1225,6 +1235,21 @@ async function adjBal(uid, sign) {
     loadState();
   } catch(e) {
     toast('❌ تعذر تعديل الرصيد عبر السيرفر: ' + e.message, true);
+  }
+}
+
+async function quickAdjBal(sign) {
+  const target = (document.getElementById('quickBalTarget')?.value || '').trim();
+  const val = parseFloat(document.getElementById('quickBalAmt')?.value || 0);
+  const note = (document.getElementById('quickBalNote')?.value || '').trim() || 'Admin credit';
+  if (!target || !val || isNaN(val) || val <= 0) return toast('⚠️ أدخل معرف المستخدم (ID / @يوزر / هاتف) والمبلغ بشكل صحيح', true);
+  try {
+    const r = await api('/admin/api/user-balance', { user_id: target, delta: val * sign, note });
+    toast(r.message || `✅ تم تحديث الرصيد: ${r.new_balance ?? ''} EGP`);
+    document.getElementById('quickBalAmt').value = '';
+    loadState();
+  } catch(e) {
+    toast('❌ تعذر تعديل الرصيد: ' + e.message, true);
   }
 }
 
