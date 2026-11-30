@@ -135,10 +135,13 @@ CUSTOM_EMOJIS_FILE = os.path.join(DATA_DIR, 'custom_emojis.json')
 TRANSACTIONS_FILE = os.path.join(DATA_DIR, 'transactions.json')
 USER_SESSIONS_FILE = os.path.join(DATA_DIR, 'user_sessions.json')
 CUSTOM_SERVICES_FILE = os.path.join(DATA_DIR, 'custom_services.json')
+COUPONS_FILE = os.path.join(DATA_DIR, 'coupons.json')
+SUPPORT_TICKETS_FILE = os.path.join(DATA_DIR, 'support_tickets.json')
+AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -177,6 +180,32 @@ RESELLERS = load_json_file(RESELLERS_FILE, {})
 CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
 WEB_ORDERS = load_json_file(WEB_ORDERS_FILE, {})
 CUSTOM_SERVICES = load_json_file(CUSTOM_SERVICES_FILE, {})
+COUPONS = load_json_file(COUPONS_FILE, {
+    "SMART10": {"code": "SMART10", "type": "percent", "value": 10.0, "max_discount": 0.0, "min_order": 0.0, "max_uses": 0, "used_count": 0, "active": True},
+    "WELCOME20": {"code": "WELCOME20", "type": "percent", "value": 20.0, "max_discount": 50.0, "min_order": 0.0, "max_uses": 0, "used_count": 0, "active": True},
+})
+SUPPORT_TICKETS = load_json_file(SUPPORT_TICKETS_FILE, {})
+AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
+
+def _record_audit(actor, action, target="", details=""):
+    """تسجيل العمليات الإدارية والمالية المهمة في سجل التدقيق."""
+    global AUDIT_LOGS
+    entry = {
+        "id": uuid.uuid4().hex[:10],
+        "time": _format_egypt_time(time.time()),
+        "ts": time.time(),
+        "actor": str(actor),
+        "action": str(action),
+        "target": str(target),
+        "details": str(details)[:220],
+    }
+    with DB_LOCK:
+        if not isinstance(AUDIT_LOGS, list):
+            AUDIT_LOGS = []
+        AUDIT_LOGS.insert(0, entry)
+        if len(AUDIT_LOGS) > 300:
+            AUDIT_LOGS = AUDIT_LOGS[:300]
+        save_json_file(AUDIT_LOGS_FILE, AUDIT_LOGS)
 
 DEFAULT_PRODUCTS_CACHE = {}
 try:
@@ -888,6 +917,47 @@ def public_user_summary(uid):
         "recent_orders": recent
     })
 
+def _validate_and_compute_coupon(code, amount, consume=False):
+    """التحقق من صلاحية الكوبون وحساب الخصم بأمان على السيرفر."""
+    c_code = str(code or '').strip().upper()
+    if not c_code:
+        return False, 0.0, "يرجى كتابة كود الخصم", 0
+    with DB_LOCK:
+        c = COUPONS.get(c_code) if isinstance(COUPONS, dict) else None
+        if not c or not c.get('active', True):
+            return False, 0.0, "كود الخصم غير صالح أو معطل", 0
+        min_ord = float(c.get('min_order') or 0.0)
+        if amount < min_ord:
+            return False, 0.0, f"الحد الأدنى لاستخدام الكوبون هو {min_ord} EGP", 0
+        max_uses = int(c.get('max_uses') or 0)
+        used = int(c.get('used_count') or 0)
+        if max_uses > 0 and used >= max_uses:
+            return False, 0.0, "تم استنفاد الحد الأقصى لاستخدام هذا الكوبون", 0
+        exp = str(c.get('expires_at') or '').strip()
+        if exp:
+            try:
+                if time.strftime("%Y-%m-%d") > exp[:10]:
+                    return False, 0.0, "انتهت صلاحية هذا الكوبون", 0
+            except Exception:
+                pass
+        c_type = str(c.get('type') or 'percent').lower()
+        val = float(c.get('value') or 0.0)
+        max_disc = float(c.get('max_discount') or 0.0)
+        if c_type == 'fixed':
+            disc = min(round(val, 2), round(amount, 2))
+            pct = 0
+            msg = f"تم تطبيق خصم ثابت ({disc} EGP)!"
+        else:
+            disc = round(amount * (val / 100.0), 2)
+            if max_disc > 0:
+                disc = min(disc, max_disc)
+            pct = int(round(val))
+            msg = f"تم تطبيق كود الخصم ({pct}% خصم)!"
+        if consume and disc > 0:
+            c['used_count'] = used + 1
+            save_json_file(COUPONS_FILE, COUPONS)
+        return True, disc, msg, pct
+
 @app.route('/api/public/coupon', methods=['POST', 'OPTIONS'])
 def public_coupon_api():
     """التحقق الآني من أكواد الخصم والكوبونات الترويجية لسلة الشراء."""
@@ -896,15 +966,10 @@ def public_coupon_api():
     data = request.get_json(silent=True) or {}
     code = (data.get('code') or '').strip().upper()
     amount = float(data.get('amount') or 0.0)
-    if not code:
-        return jsonify({"valid": False, "message": "يرجى كتابة كود الخصم"}), 400
-    if code in ['SMART10', 'SMART', 'SAVE10']:
-        disc = round(amount * 0.10, 2)
-        return jsonify({"valid": True, "code": code, "discount": disc, "percent": 10, "message": "تم تطبيق كود الخصم (10% خصم إضافي)!"})
-    elif code in ['WELCOME20', 'EMAD20', 'NEW20']:
-        disc = min(round(amount * 0.20, 2), 50.0)
-        return jsonify({"valid": True, "code": code, "discount": disc, "percent": 20, "message": "تم تطبيق كود الترحيب (20% خصم بحد أقصى 50 ج.م)!"})
-    return jsonify({"valid": False, "message": "كود الخصم غير صالح أو منتهي الصلاحية"}), 404
+    ok, disc, msg, pct = _validate_and_compute_coupon(code, amount, consume=False)
+    if ok:
+        return jsonify({"valid": True, "code": code, "discount": disc, "percent": pct, "message": msg})
+    return jsonify({"valid": False, "message": msg}), (400 if not code else 404)
 
 @app.route('/api/public/checkout', methods=['POST', 'OPTIONS'])
 def public_checkout_api():
@@ -954,12 +1019,8 @@ def public_checkout_api():
     customer_contact = (data.get('customer_contact') or '').strip()
     notes = (data.get('notes') or '').strip()
     
-    # حساب الخصم المعتمد
-    discount = 0.0
-    if coupon_code in ['SMART10', 'SMART', 'SAVE10']:
-        discount = round(total_amount * 0.10, 2)
-    elif coupon_code in ['WELCOME20', 'EMAD20', 'NEW20']:
-        discount = min(round(total_amount * 0.20, 2), 50.0)
+    # حساب الخصم المعتمد من الكوبونات
+    _, discount, _, _ = _validate_and_compute_coupon(coupon_code, total_amount, consume=True)
     
     final_amount = max(0.0, round(total_amount - discount, 2))
     order_id = f"ORD-{int(time.time())}-{random.randint(100, 999)}"
@@ -1099,11 +1160,68 @@ def public_checkout_api():
 
 @app.route('/api/public/order/<order_id>', methods=['GET'])
 def public_order_status(order_id):
-    """الاستعلام عن حالة الطلب ومتابعة التجهيز من قبل العميل برقم الطلب."""
-    order = get_web_order(order_id)
+    """الاستعلام عن حالة الطلب ومتابعة التجهيز من قبل العميل برقم الطلب (سواء من الموقع أو البوت)."""
+    oid_clean = str(order_id or '').strip()
+    order = get_web_order(oid_clean)
+    if not order:
+        with DB_LOCK:
+            for uid_k, o_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+                for o in (o_list or []):
+                    if str(o.get('order_id')) == oid_clean or str(o.get('api_order_id')) == oid_clean:
+                        order = {
+                            "order_id": o.get('order_id'),
+                            "telegram_id": uid_k,
+                            "items": [{"id": o.get('service_id'), "name": o.get('service_name'), "quantity": 1, "price": o.get('price')}],
+                            "total_amount": o.get('price'),
+                            "payment_method": "wallet",
+                            "status": o.get('status') or ('completed' if o.get('delivery') else 'processing'),
+                            "date": o.get('date'),
+                        }
+                        break
+                if order:
+                    break
     if not order:
         return jsonify({"found": False, "message": "الطلب غير موجود"}), 404
     return jsonify({"found": True, "order": order})
+
+@app.route('/api/public/tickets', methods=['POST', 'OPTIONS'])
+def public_create_ticket():
+    """إنشاء تذكرة دعم فني جديدة من الموقع."""
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get('user_id') or data.get('telegram_id') or '').strip()
+    subject = str(data.get('subject') or '').strip()[:120]
+    category = str(data.get('category') or 'دعم عام').strip()[:50]
+    msg_txt = str(data.get('message') or '').strip()[:1200]
+    contact = str(data.get('contact') or '').strip()[:80]
+    if not subject or not msg_txt:
+        return jsonify({"ok": False, "message": "يرجى إدخال عنوان التذكرة وتفاصيل المشكلة"}), 400
+    tid = f"TKT-{uuid.uuid4().hex[:6].upper()}"
+    t_obj = {
+        "id": tid,
+        "user_id": uid or contact or "Guest",
+        "subject": subject,
+        "category": category,
+        "status": "open",
+        "created_at": _format_egypt_time(time.time()),
+        "messages": [{"sender": "customer", "text": msg_txt, "time": _format_egypt_time(time.time())}],
+        "reply": ""
+    }
+    with DB_LOCK:
+        if not isinstance(SUPPORT_TICKETS, dict):
+            SUPPORT_TICKETS.clear() if isinstance(SUPPORT_TICKETS, dict) else None
+        SUPPORT_TICKETS[tid] = t_obj
+        save_json_file(SUPPORT_TICKETS_FILE, SUPPORT_TICKETS)
+    notify_admin(f"🎫 **تذكرة دعم جديدة (`{tid}`)**\n👤 العميل: `{safe_md(t_obj['user_id'])}`\n📁 القسم: {safe_md(category)}\n📌 الموضوع: {safe_md(subject)}\n💬 الرسالة: {safe_md(msg_txt[:300])}")
+    return jsonify({"ok": True, "ticket": t_obj, "message": f"✅ تم فتح تذكرة الدعم رقم {tid} بنجاح"})
+
+@app.route('/api/public/tickets/<uid>', methods=['GET'])
+def public_list_tickets(uid):
+    uid_clean = str(uid or '').strip()
+    with DB_LOCK:
+        res = [t for t in (SUPPORT_TICKETS.values() if isinstance(SUPPORT_TICKETS, dict) else []) if str(t.get('user_id')) == uid_clean]
+    return jsonify({"tickets": list(reversed(res))})
 
 @app.route('/admin/api/<path:subpath>', methods=['OPTIONS'])
 def admin_api_options(subpath):
@@ -1212,6 +1330,47 @@ def admin_api_state():
         )[:25]
         phone_feed = list(PHONE_NOTIFICATIONS[:40]) if isinstance(PHONE_NOTIFICATIONS, list) else []
         orders_cnt = sum(len(v) for v in USER_ORDERS.values())
+        all_orders = []
+        seen_oids = set()
+        for oid_w, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else []):
+            seen_oids.add(str(oid_w))
+            all_orders.append({
+                "order_id": str(oid_w),
+                "source": "website",
+                "user_id": str(wo.get("telegram_id") or wo.get("customer_name") or "Guest"),
+                "items_summary": ", ".join(it.get("name", "خدمة") for it in (wo.get("items") or []))[:80] or "طلب متجر",
+                "total": float(wo.get("total_amount") or 0.0),
+                "payment_method": wo.get("payment_method") or "wallet",
+                "status": str(wo.get("status") or "pending"),
+                "date": str(wo.get("date") or "")
+            })
+        for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+            for uo in (u_list or []):
+                oid_u = str(uo.get("order_id") or "")
+                if oid_u and oid_u not in seen_oids:
+                    seen_oids.add(oid_u)
+                    all_orders.append({
+                        "order_id": oid_u,
+                        "source": "bot",
+                        "user_id": str(u_k),
+                        "items_summary": str(uo.get("service_name") or uo.get("service_id") or "خدمة")[:80],
+                        "total": float(uo.get("price") or 0.0),
+                        "payment_method": uo.get("payment_method") or "wallet",
+                        "status": str(uo.get("status") or ("completed" if uo.get("delivery") else "processing")),
+                        "date": str(uo.get("date") or "")
+                    })
+        all_orders.sort(key=lambda x: x.get("date", ""), reverse=True)
+        today_pfx = time.strftime("%Y-%m-%d")
+        month_pfx = time.strftime("%Y-%m")
+        rev_total = round(sum(o["total"] for o in all_orders if o["status"] not in ("failed", "cancelled", "refunded")), 2)
+        rev_today = round(sum(o["total"] for o in all_orders if o["date"].startswith(today_pfx) and o["status"] not in ("failed", "cancelled", "refunded")), 2)
+        rev_month = round(sum(o["total"] for o in all_orders if o["date"].startswith(month_pfx) and o["status"] not in ("failed", "cancelled", "refunded")), 2)
+        ord_completed = sum(1 for o in all_orders if o["status"] == "completed")
+        ord_pending = sum(1 for o in all_orders if o["status"] in ("pending", "awaiting_payment", "payment_review", "processing", "paid"))
+        ord_refunded = sum(1 for o in all_orders if o["status"] in ("refunded", "cancelled", "failed"))
+        coupons_list = list(COUPONS.values()) if isinstance(COUPONS, dict) else []
+        tickets_list = list(reversed(list(SUPPORT_TICKETS.values()))) if isinstance(SUPPORT_TICKETS, dict) else []
+        audit_list = list(AUDIT_LOGS[:40]) if isinstance(AUDIT_LOGS, list) else []
     ledger = _get_payments_ledger_summary()
     with DB_LOCK:
         custom_srv_list = [dict(v) for v in (CUSTOM_SERVICES.values() if isinstance(CUSTOM_SERVICES, dict) else []) if isinstance(v, dict)]
@@ -1219,6 +1378,10 @@ def admin_api_state():
         "services": srv_out,
         "custom_services": custom_srv_list,
         "users": users_out,
+        "orders": all_orders[:150],
+        "coupons": coupons_list,
+        "tickets": tickets_list[:80],
+        "audit_logs": audit_list,
         "pending_deposits": pending_deps,
         "unclaimed_payments": unclaimed_out,
         "phone_notifications": phone_feed,
@@ -1245,7 +1408,13 @@ def admin_api_state():
             "provider_api_url": get_provider_base_url(),
             "users_count": len(users_out),
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
-            "orders_count": orders_cnt,
+            "orders_count": max(orders_cnt, len(all_orders)),
+            "orders_completed": ord_completed,
+            "orders_pending": ord_pending,
+            "orders_refunded": ord_refunded,
+            "revenue_total": rev_total,
+            "revenue_today": rev_today,
+            "revenue_month": rev_month,
             "pending_deposits": len(pending_deps),
             "unclaimed_count": len(unclaimed_out),
             "phone_notifications_count": len(phone_feed),
@@ -1499,6 +1668,118 @@ def admin_api_custom_service_delete():
     _request_live_bot_data_sync()
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     return jsonify({"status": "ok", "message": "🗑️ تم حذف الخدمة" if existed else "⚠️ الخدمة غير موجودة"})
+
+@app.route('/admin/api/coupon', methods=['POST'])
+def admin_api_coupon():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    code = str(data.get('code') or '').strip().upper()
+    if not code:
+        return jsonify({"error": "كود الكوبون مطلوب"}), 400
+    c_obj = {
+        "code": code,
+        "type": "fixed" if str(data.get('type')).lower() == 'fixed' else "percent",
+        "value": round(float(data.get('value') or 0.0), 2),
+        "max_discount": round(float(data.get('max_discount') or 0.0), 2),
+        "min_order": round(float(data.get('min_order') or 0.0), 2),
+        "max_uses": int(data.get('max_uses') or 0),
+        "used_count": int(COUPONS.get(code, {}).get('used_count', 0)) if isinstance(COUPONS, dict) else 0,
+        "expires_at": str(data.get('expires_at') or '').strip(),
+        "active": data.get('active', True) is not False
+    }
+    with DB_LOCK:
+        COUPONS[code] = c_obj
+        save_json_file(COUPONS_FILE, COUPONS)
+    _record_audit("Admin", "coupon_save", code, f"{c_obj['type']}={c_obj['value']}")
+    return jsonify({"status": "ok", "message": f"✅ تم حفظ الكوبون {code}", "coupon": c_obj})
+
+@app.route('/admin/api/coupon/delete', methods=['POST'])
+def admin_api_coupon_delete():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    code = str(data.get('code') or '').strip().upper()
+    with DB_LOCK:
+        existed = COUPONS.pop(code, None) if isinstance(COUPONS, dict) else None
+        save_json_file(COUPONS_FILE, COUPONS)
+    _record_audit("Admin", "coupon_delete", code, "")
+    return jsonify({"status": "ok", "message": f"🗑️ تم حذف الكوبون {code}" if existed else "⚠️ غير موجود"})
+
+@app.route('/admin/api/order-status', methods=['POST'])
+def admin_api_order_status():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    oid = str(data.get('order_id') or '').strip()
+    new_status = str(data.get('status') or '').strip().lower()
+    note = str(data.get('note') or '').strip()
+    valid_statuses = ('pending', 'awaiting_payment', 'payment_review', 'paid', 'processing', 'ready', 'completed', 'failed', 'cancelled', 'refunded')
+    if not oid or new_status not in valid_statuses:
+        return jsonify({"error": "order_id أو الحالة غير صالحة"}), 400
+
+    target_uid = None
+    refund_amt = 0.0
+    prev_status = ""
+    with DB_LOCK:
+        wo = WEB_ORDERS.get(oid) if isinstance(WEB_ORDERS, dict) else None
+        if wo:
+            prev_status = str(wo.get('status') or '')
+            wo['status'] = new_status
+            if note: wo['admin_note'] = note
+            save_web_order(oid, wo)
+            target_uid = str(wo.get('telegram_id') or '')
+            refund_amt = float(wo.get('total_amount') or 0.0)
+        for uk, ulist in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+            for uo in (ulist or []):
+                if str(uo.get('order_id')) == oid:
+                    if not prev_status: prev_status = str(uo.get('status') or '')
+                    uo['status'] = new_status
+                    if not target_uid: target_uid = str(uk)
+                    if not refund_amt: refund_amt = float(uo.get('price') or 0.0)
+                    save_json_file(ORDERS_FILE, USER_ORDERS)
+                    break
+
+    if not prev_status and not target_uid:
+        return jsonify({"error": "الطلب غير موجود"}), 404
+
+    if new_status == 'refunded' and prev_status != 'refunded' and target_uid and target_uid.isdigit() and refund_amt > 0:
+        update_balance(target_uid, refund_amt)
+        _send_admin_credit_notice(target_uid, max(0.0, get_user(target_uid).get('balance', 0.0) - refund_amt), refund_amt, get_user(target_uid).get('balance', 0.0), note=f"Refund {oid}")
+    elif target_uid and target_uid.isdigit():
+        try:
+            bot.send_message(int(target_uid), f"📦 **تحديث حالة الطلب `{oid}`:**\nالحالة الجديدة: **`{new_status}`**" + (f"\n📝 {safe_md(note)}" if note else ""), parse_mode="Markdown")
+        except Exception:
+            pass
+    _record_audit("Admin", "order_status", oid, f"{prev_status} -> {new_status}")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": f"✅ تم تحديث الطلب {oid} إلى {new_status}"})
+
+@app.route('/admin/api/ticket-reply', methods=['POST'])
+def admin_api_ticket_reply():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    tid = str(data.get('ticket_id') or '').strip()
+    reply = str(data.get('reply') or '').strip()
+    new_status = str(data.get('status') or 'closed').strip().lower()
+    with DB_LOCK:
+        t = SUPPORT_TICKETS.get(tid) if isinstance(SUPPORT_TICKETS, dict) else None
+        if not t:
+            return jsonify({"error": "التذكرة غير موجودة"}), 404
+        if reply:
+            t.setdefault('messages', []).append({"sender": "admin", "text": reply, "time": _format_egypt_time(time.time())})
+            t['reply'] = reply
+        t['status'] = new_status
+        save_json_file(SUPPORT_TICKETS_FILE, SUPPORT_TICKETS)
+    uid = str(t.get('user_id') or '')
+    if uid.isdigit() and reply:
+        try:
+            bot.send_message(int(uid), f"🎫 **رد الإدارة على التذكرة `{tid}`:**\n\n{safe_md(reply)}", parse_mode="Markdown")
+        except Exception:
+            pass
+    _record_audit("Admin", "ticket_reply", tid, new_status)
+    return jsonify({"status": "ok", "message": f"✅ تم إرسال الرد على التذكرة {tid}"})
 
 def _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note="Admin credit"):
     """إرسال إشعار ثنائي اللغة (عربي + إنجليزي) للمستخدم عند إضافة/تعديل الرصيد من الإدارة مع زر الرئيسية."""

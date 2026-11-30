@@ -1159,6 +1159,8 @@
     <span class="badge" id="fxBadge">💱 1 USD = 54.82 EGP</span>
     <button class="btn btn-outline" id="currToggleBtn" onclick="toggleCurrency()">💵 عرض بالدولار ($)</button>
     <button class="btn btn-theme" id="themeToggleBtn" onclick="toggleDarkMode()">☀️ الوضع النهاري</button>
+    <button class="btn btn-outline" onclick="openTrackModal()">🔍 تتبع طلب</button>
+    <button class="btn btn-outline" onclick="openTicketModal()">🎫 تذكرة دعم</button>
     <button class="btn btn-outline" onclick="openWalletModal()">💳 محفظتي</button>
     <button class="btn btn-cart" onclick="openCartDrawer()">
       🛒 السلة <span class="cart-badge" id="cartCountBadge">0</span>
@@ -2389,6 +2391,71 @@ async function fetchStoreData() {
       }
     } catch(e) {}
   }
+}
+</script>
+
+<!-- Order Tracking Modal & Support Ticket Modal -->
+<div id="trackModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#0f172a; border:1px solid rgba(56,189,248,0.35); border-radius:18px; max-width:480px; width:100%; padding:24px; color:#f8fafc;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0;">🔍 تتبع حالة الطلب</h3>
+      <button class="btn btn-outline" onclick="document.getElementById('trackModal').style.display='none'">✕</button>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <input id="trackOrderIdInput" type="text" placeholder="أدخل رقم الطلب (مثال: ORD-... أو ord-...)" style="flex:1; padding:10px; border-radius:10px; border:1px solid #334155; background:#1e293b; color:#fff;">
+      <button class="btn btn-primary" onclick="trackOrderNow()">بحث</button>
+    </div>
+    <div id="trackOrderResult" style="font-size:13.5px; color:#cbd5e1;"></div>
+  </div>
+</div>
+
+<div id="ticketModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#0f172a; border:1px solid rgba(16,185,129,0.35); border-radius:18px; max-width:480px; width:100%; padding:24px; color:#f8fafc;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0;">🎫 فتح تذكرة دعم فني</h3>
+      <button class="btn btn-outline" onclick="document.getElementById('ticketModal').style.display='none'">✕</button>
+    </div>
+    <input id="tktUid" type="text" placeholder="رقم حسابك في تيليجرام (Telegram ID) أو وسيلة تواصل" style="width:100%; margin-bottom:10px; padding:10px; border-radius:10px; border:1px solid #334155; background:#1e293b; color:#fff;">
+    <input id="tktSubj" type="text" placeholder="عنوان المشكلة أو الاستفسار *" style="width:100%; margin-bottom:10px; padding:10px; border-radius:10px; border:1px solid #334155; background:#1e293b; color:#fff;">
+    <textarea id="tktMsg" rows="3" placeholder="اشرح التفاصيل هنا..." style="width:100%; margin-bottom:12px; padding:10px; border-radius:10px; border:1px solid #334155; background:#1e293b; color:#fff;"></textarea>
+    <button class="btn btn-primary" style="width:100%;" onclick="submitSupportTicket()">📩 إرسال التذكرة</button>
+    <div id="tktResult" style="margin-top:10px; font-size:13px;"></div>
+  </div>
+</div>
+
+<script>
+function openTrackModal() { document.getElementById('trackModal').style.display = 'flex'; }
+function openTicketModal() { document.getElementById('ticketModal').style.display = 'flex'; }
+async function trackOrderNow() {
+  const oid = (document.getElementById('trackOrderIdInput')?.value || '').trim();
+  const out = document.getElementById('trackOrderResult');
+  if (!oid) return out.innerHTML = '⚠️ أدخل رقم الطلب أولاً.';
+  out.innerHTML = '⏳ جاري البحث...';
+  try {
+    const base = (window.SmartSync && SmartSync.getApiUrl()) || '';
+    const r = await fetch(base + '/api/public/order/' + encodeURIComponent(oid));
+    const d = await r.json();
+    if (!d.found) return out.innerHTML = '❌ لم يتم العثور على الطلب.';
+    const st = (d.order.status || 'pending').toLowerCase();
+    const steps = [['pending','قيد الانتظار'],['paid','تم الدفع'],['processing','جاري التجهيز'],['completed','مكتمل']];
+    const idx = st === 'completed' ? 3 : (st === 'processing' ? 2 : (st === 'paid' ? 1 : 0));
+    const bar = steps.map((s, i) => `<span style="padding:4px 8px; border-radius:8px; font-size:11px; background:${i<=idx?'#059669':'#1e293b'}; color:#fff;">${s[1]}</span>`).join(' → ');
+    out.innerHTML = `<div style="padding:12px; background:#1e293b; border-radius:12px;"><div><b>رقم الطلب:</b> ${d.order.order_id}</div><div><b>الحالة:</b> ${st}</div><div><b>الإجمالي:</b> ${d.order.total_amount} EGP</div><div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">${bar}</div></div>`;
+  } catch(e) { out.innerHTML = '⚠️ تعذر الاتصال بالسيرفر.'; }
+}
+async function submitSupportTicket() {
+  const resEl = document.getElementById('tktResult');
+  const subject = (document.getElementById('tktSubj')?.value || '').trim();
+  const message = (document.getElementById('tktMsg')?.value || '').trim();
+  const user_id = (document.getElementById('tktUid')?.value || '').trim();
+  if (!subject || !message) return resEl.textContent = '⚠️ أدخل العنوان والتفاصيل.';
+  try {
+    const base = (window.SmartSync && SmartSync.getApiUrl()) || '';
+    const r = await fetch(base + '/api/public/tickets', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ user_id, subject, message }) });
+    const d = await r.json();
+    resEl.textContent = d.message || 'تم الإرسال';
+    if (d.ok) { document.getElementById('tktSubj').value=''; document.getElementById('tktMsg').value=''; }
+  } catch(e) { resEl.textContent = '⚠️ تعذر الاتصال بالسيرفر.'; }
 }
 
 // Initialize immediately on load

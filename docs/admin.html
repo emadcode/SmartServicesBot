@@ -133,8 +133,11 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة</button>
     <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
     <button class="tab" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
+    <button class="tab" id="tabBtn-orders" onclick="showTab('orders', this)">📦 الطلبات</button>
+    <button class="tab" id="tabBtn-coupons" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
     <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
     <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
+    <button class="tab" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
     <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
     <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
   </div>
@@ -448,6 +451,67 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </table>
     </div>
   </div>
+
+  <!-- Tab 7: Orders Management -->
+  <div id="tab-orders" class="section card">
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;">📦 إدارة ومتابعة جميع الطلبات (الموقع + البوت)</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;" id="revSummaryLine">إجمالي الإيرادات: —</p>
+      </div>
+      <div class="row">
+        <input id="ordSearch" placeholder="🔍 رقم الطلب أو العميل..." oninput="renderOrders()">
+        <select id="ordStatusFilter" onchange="renderOrders()">
+          <option value="">كل الحالات</option>
+          <option value="completed">completed (مكتمل)</option>
+          <option value="processing">processing (قيد التجهيز)</option>
+          <option value="pending">pending (معلق)</option>
+          <option value="refunded">refunded (مسترد)</option>
+        </select>
+        <button class="btn-ok" onclick="exportOrdersCsv()">📥 تصدير CSV</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto; max-height:560px;">
+      <table>
+        <thead><tr><th>رقم الطلب</th><th>المصدر</th><th>العميل</th><th>المنتج</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th><th>تغيير الحالة</th></tr></thead>
+        <tbody id="ordersBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 8: Coupons Management -->
+  <div id="tab-coupons" class="section card">
+    <h2>🎟️ إدارة أكواد الخصم والكوبونات</h2>
+    <div class="grid" style="margin-bottom:12px;">
+      <div><label>كود الخصم *</label><br><input id="cpCode" type="text" placeholder="SMART15" style="width:92%; text-transform:uppercase;"></div>
+      <div><label>النوع</label><br><select id="cpType" style="width:94%"><option value="percent">نسبة مئوية (%)</option><option value="fixed">مبلغ ثابت (EGP)</option></select></div>
+      <div><label>القيمة *</label><br><input id="cpVal" type="number" step="0.5" placeholder="15" style="width:92%"></div>
+      <div><label>الحد الأقصى للخصم (0=بلا حد)</label><br><input id="cpMaxDisc" type="number" value="0" style="width:92%"></div>
+      <div><label>الحد الأدنى للطلب</label><br><input id="cpMinOrd" type="number" value="0" style="width:92%"></div>
+      <div><label>حد الاستخدام (0=مفتوح)</label><br><input id="cpMaxUses" type="number" value="0" style="width:92%"></div>
+      <div><label>تاريخ الانتهاء (اختياري)</label><br><input id="cpExp" type="date" style="width:92%"></div>
+    </div>
+    <button class="btn-ok" onclick="saveCoupon()">💾 حفظ الكوبون</button>
+    <div style="overflow-x:auto; margin-top:16px;">
+      <table>
+        <thead><tr><th>الكود</th><th>النوع</th><th>القيمة</th><th>الحد الأدنى</th><th>الاستخدام</th><th>الانتهاء</th><th>حذف</th></tr></thead>
+        <tbody id="couponsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 9: Support Tickets & Audit Log -->
+  <div id="tab-tickets" class="section card">
+    <h2>🎫 تذاكر الدعم الفني</h2>
+    <div id="ticketsBody" style="margin-bottom:20px;"></div>
+    <h3>🛡️ سجل التدقيق الإداري (Audit Log)</h3>
+    <div style="overflow-x:auto; max-height:320px;">
+      <table>
+        <thead><tr><th>الوقت</th><th>المنفذ</th><th>الإجراء</th><th>الهدف</th><th>التفاصيل</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <!-- Server Config Modal (Optional for pointing to custom Render/Railway URL) -->
@@ -700,10 +764,119 @@ async function loadState(refresh=false) {
   // 3. Render all UI sections
   renderServices();
   renderCustomServices();
+  renderOrders();
+  renderCoupons();
+  renderTicketsAndAudit();
   renderUsers();
   renderDeposits();
   loadSettingsValues();
   syncMasterControlUI();
+}
+
+function renderOrders() {
+  const st = STATE.stats || {};
+  const revEl = document.getElementById('revSummaryLine');
+  if (revEl) revEl.textContent = `💰 الإيراد الكلي: ${st.revenue_total ?? 0} EGP • اليوم: ${st.revenue_today ?? 0} EGP • الشهر: ${st.revenue_month ?? 0} EGP | مكتمل: ${st.orders_completed ?? 0} • معلق: ${st.orders_pending ?? 0} • مسترد: ${st.orders_refunded ?? 0}`;
+  const q = (document.getElementById('ordSearch')?.value || '').trim().toLowerCase();
+  const sf = (document.getElementById('ordStatusFilter')?.value || '').toLowerCase();
+  const list = (STATE.orders || []).filter(o => (!q || o.order_id.toLowerCase().includes(q) || o.user_id.toLowerCase().includes(q) || (o.items_summary||'').toLowerCase().includes(q)) && (!sf || o.status === sf));
+  const el = document.getElementById('ordersBody');
+  if (!el) return;
+  el.innerHTML = list.length ? list.map(o => `
+    <tr>
+      <td><code>${o.order_id}</code></td>
+      <td>${o.source === 'website' ? '🌐 موقع' : '🤖 بوت'}</td>
+      <td>${o.user_id}</td>
+      <td>${o.items_summary}</td>
+      <td><b>${o.total} EGP</b></td>
+      <td><span class="badge badge-blue">${o.status}</span></td>
+      <td>${o.date || '—'}</td>
+      <td>
+        <select onchange="updateOrderStatus('${o.order_id}', this.value)" style="padding:4px 8px; font-size:12px;">
+          <option value="">تغيير...</option>
+          <option value="processing">processing</option>
+          <option value="completed">completed</option>
+          <option value="refunded">refunded (استرداد)</option>
+          <option value="cancelled">cancelled</option>
+        </select>
+      </td>
+    </tr>
+  `).join('') : '<tr><td colspan="8">لا توجد طلبات مطابقة.</td></tr>';
+}
+async function updateOrderStatus(oid, status) {
+  if (!status) return;
+  const r = await api('/admin/api/order-status', { order_id: oid, status });
+  toast(r.message || 'تم التحديث', !!r.error);
+  loadState(true);
+}
+function exportOrdersCsv() {
+  const rows = [['order_id','source','user_id','items','total_egp','status','date']];
+  (STATE.orders || []).forEach(o => rows.push([o.order_id, o.source, o.user_id, `"${(o.items_summary||'').replace(/"/g,'""')}"`, o.total, o.status, o.date]));
+  const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'smart_service_orders.csv'; a.click();
+}
+function renderCoupons() {
+  const list = STATE.coupons || [];
+  const el = document.getElementById('couponsBody');
+  if (!el) return;
+  el.innerHTML = list.length ? list.map(c => `
+    <tr>
+      <td><b>${c.code}</b></td>
+      <td>${c.type === 'fixed' ? 'ثابت' : 'نسبة %'}</td>
+      <td>${c.value}${c.type === 'fixed' ? ' EGP' : '%'}</td>
+      <td>${c.min_order || 0} EGP</td>
+      <td>${c.used_count || 0} / ${c.max_uses || '∞'}</td>
+      <td>${c.expires_at || 'مفتوح'}</td>
+      <td><button class="btn-danger" onclick="deleteCoupon('${c.code}')">🗑️</button></td>
+    </tr>
+  `).join('') : '<tr><td colspan="7">لا توجد كوبونات.</td></tr>';
+}
+async function saveCoupon() {
+  const code = document.getElementById('cpCode').value.trim().toUpperCase();
+  const value = parseFloat(document.getElementById('cpVal').value || 0);
+  if (!code || value <= 0) return toast('أدخل كود وقيمة الخصم', true);
+  const r = await api('/admin/api/coupon', {
+    code, type: document.getElementById('cpType').value, value,
+    max_discount: parseFloat(document.getElementById('cpMaxDisc').value || 0),
+    min_order: parseFloat(document.getElementById('cpMinOrd').value || 0),
+    max_uses: parseInt(document.getElementById('cpMaxUses').value || '0', 10),
+    expires_at: document.getElementById('cpExp').value
+  });
+  toast(r.message || 'تم الحفظ'); loadState(true);
+}
+async function deleteCoupon(code) {
+  const r = await api('/admin/api/coupon/delete', { code });
+  toast(r.message || 'تم الحذف'); loadState(true);
+}
+function renderTicketsAndAudit() {
+  const tList = STATE.tickets || [];
+  const tEl = document.getElementById('ticketsBody');
+  if (tEl) {
+    tEl.innerHTML = tList.length ? tList.map(t => `
+      <div class="card" style="margin-bottom:10px;">
+        <div class="row" style="justify-content:space-between;">
+          <b>🎫 ${t.id} — ${t.subject} (${t.user_id})</b>
+          <span class="badge badge-blue">${t.status}</span>
+        </div>
+        <p style="margin:6px 0; color:var(--muted);">${(t.messages||[]).map(m => `[${m.sender}] ${m.text}`).join(' | ')}</p>
+        <div class="row">
+          <input id="tRep_${t.id}" type="text" placeholder="اكتب الرد للعميل..." style="flex:1;">
+          <button class="btn-ok" onclick="replyTicket('${t.id}')">📩 إرسال رد وإغلاق</button>
+        </div>
+      </div>
+    `).join('') : '<p style="color:var(--muted);">✅ لا توجد تذاكر دعم مفتوحة.</p>';
+  }
+  const aEl = document.getElementById('auditBody');
+  if (aEl) {
+    const aList = STATE.audit_logs || [];
+    aEl.innerHTML = aList.length ? aList.map(a => `<tr><td>${a.time}</td><td>${a.actor}</td><td><code>${a.action}</code></td><td>${a.target}</td><td>${a.details}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد سجل بعد.</td></tr>';
+  }
+}
+async function replyTicket(tid) {
+  const reply = (document.getElementById('tRep_' + tid)?.value || '').trim();
+  if (!reply) return toast('اكتب الرد أولاً', true);
+  const r = await api('/admin/api/ticket-reply', { ticket_id: tid, reply, status: 'closed' });
+  toast(r.message || 'تم إرسال الرد'); loadState(true);
 }
 
 function renderCustomServices() {
