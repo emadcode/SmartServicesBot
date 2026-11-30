@@ -134,10 +134,11 @@ RESELLERS_FILE = os.path.join(DATA_DIR, 'resellers.json')
 CUSTOM_EMOJIS_FILE = os.path.join(DATA_DIR, 'custom_emojis.json')
 TRANSACTIONS_FILE = os.path.join(DATA_DIR, 'transactions.json')
 USER_SESSIONS_FILE = os.path.join(DATA_DIR, 'user_sessions.json')
+CUSTOM_SERVICES_FILE = os.path.join(DATA_DIR, 'custom_services.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -175,6 +176,7 @@ STICKERS = load_json_file(STICKERS_FILE, {})
 RESELLERS = load_json_file(RESELLERS_FILE, {})
 CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
 WEB_ORDERS = load_json_file(WEB_ORDERS_FILE, {})
+CUSTOM_SERVICES = load_json_file(CUSTOM_SERVICES_FILE, {})
 
 DEFAULT_PRODUCTS_CACHE = {}
 try:
@@ -378,6 +380,8 @@ def calculate_service_price(s):
     cost = float(s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
     if cost <= 0:
         return 0.0
+    if s.get('is_custom'):
+        return round(cost, 2)
 
     profit_pct = float(PRICE_SETTINGS.get('profit_percent', 15.0))
     fixed_add = float(PRICE_SETTINGS.get('fixed_markup', 0.0))
@@ -1157,6 +1161,7 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
 
   <div class="tabs">
     <button class="tab active" onclick="showTab('prices', this)">💰 الأسعار والخدمات</button>
+    <button class="tab" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
     <button class="tab" onclick="showTab('settings', this)">⚙️ الإعدادات والبانر</button>
     <button class="tab" onclick="showTab('users', this)">👥 المستخدمين والأرصدة</button>
     <button class="tab" onclick="showTab('deposits', this)">📥 طلبات الشحن المعلقة</button>
@@ -1174,6 +1179,51 @@ ADMIN_WEB_HTML = """<!DOCTYPE html>
       <table>
         <thead><tr><th>ID</th><th>الخدمة</th><th>القسم</th><th>المخزون</th><th>التكلفة</th><th>سعر البيع</th><th>سعر مخصص</th><th>عرض</th></tr></thead>
         <tbody id="srvBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-add_service" class="section card">
+    <h2>➕ إضافة أو تعديل خدمة مخصصة (تظهر في البوت والموقع)</h2>
+    <input type="hidden" id="csId" value="">
+    <div class="grid">
+      <div><label>📌 اسم الخدمة *</label><br><input id="csName" type="text" placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:92%"></div>
+      <div><label>📁 القسم / الفئة</label><br><input id="csCategory" type="text" placeholder="مثال: أدوات الذكاء الاصطناعي" style="width:92%"></div>
+      <div><label>💵 السعر (EGP) *</label><br><input id="csPrice" type="number" step="0.5" placeholder="150" style="width:92%"></div>
+      <div><label>📦 المخزون</label><br><input id="csStock" type="number" value="99" style="width:92%"></div>
+      <div><label>⚡ نوع التسليم</label><br>
+        <select id="csFulfill" style="width:96%">
+          <option value="instant">فوري تلقائي (Instant)</option>
+          <option value="manual">يدوي من الإدارة (Manual)</option>
+        </select>
+      </div>
+      <div><label>📝 يتطلب بيانات من العميل؟</label><br>
+        <select id="csReqInput" style="width:96%">
+          <option value="0">لا يتطلب</option>
+          <option value="1">نعم (إيميل / يوزر)</option>
+        </select>
+      </div>
+      <div><label>🔑 صيغة بيانات العميل (اختياري)</label><br><input id="csInputFmt" type="text" placeholder="email | password" style="width:92%"></div>
+      <div><label>🖼️ رابط الصورة (URL اختياري)</label><br><input id="csImgUrl" type="text" placeholder="https://..." style="width:92%"></div>
+      <div><label>📤 أو رفع صورة من جهازك</label><br><input id="csImgFile" type="file" accept="image/*" style="width:92%"></div>
+    </div>
+    <div style="margin-top:10px;">
+      <label>🎁 بيانات التسليم التلقائي عند الشراء الفوري (كود / حساب / رابط - اختياري):</label><br>
+      <textarea id="csDelivery" rows="2" placeholder="يُرسل للعميل تلقائياً عند الشراء الفوري..." style="width:98%; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:8px; padding:8px;"></textarea>
+    </div>
+    <div style="margin-top:10px;">
+      <label>📄 تفاصيل ووصف الخدمة:</label><br>
+      <textarea id="csDesc" rows="3" placeholder="اكتب جميع تفاصيل الخدمة والمميزات والضمان..." style="width:98%; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:8px; padding:8px;"></textarea>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <button class="btn-ok" onclick="saveCustomService()">💾 حفظ ونشر الخدمة</button>
+      <button class="btn-muted" onclick="resetCustomForm()">🧹 مسح الحقول</button>
+    </div>
+    <h3 style="margin-top:20px;">📋 الخدمات المضافة يدوياً</h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>ID</th><th>الخدمة</th><th>القسم</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+        <tbody id="csBody"></tbody>
       </table>
     </div>
   </div>
@@ -1246,7 +1296,78 @@ async function loadState(refresh=false) {
   document.getElementById('fixedMarkup').value = STATE.settings.fixed_markup ?? 0;
   document.getElementById('refBonus').value = STATE.settings.referral_bonus ?? 5;
   document.getElementById('bannerUrl').value = STATE.settings.welcome_banner_url ?? '';
-  renderServices(); renderUsers(); renderDeposits();
+  renderServices(); renderCustomServices(); renderUsers(); renderDeposits();
+}
+function renderCustomServices() {
+  const list = STATE.custom_services || [];
+  const el = document.getElementById('csBody');
+  if (!el) return;
+  el.innerHTML = list.length ? list.map(s => `
+    <tr>
+      <td>${s.id}</td>
+      <td>${s.name}</td>
+      <td>${s.category || '—'}</td>
+      <td><b>${s.price_egp} EGP</b></td>
+      <td>${s.stock ?? 99}</td>
+      <td>${s.is_active === false ? '⛔ متوقفة' : '✅ نشطة'}</td>
+      <td>
+        <button onclick='editCustomService(${JSON.stringify(s).replace(/'/g, "&#39;")})'>✏️ تعديل</button>
+        <button class="btn-danger" onclick="deleteCustomService('${s.id}')">🗑️ حذف</button>
+      </td>
+    </tr>
+  `).join('') : '<tr><td colspan="7">لا توجد خدمات مضافة يدوياً بعد.</td></tr>';
+}
+function editCustomService(s) {
+  document.getElementById('csId').value = s.id || '';
+  document.getElementById('csName').value = s.name || '';
+  document.getElementById('csCategory').value = s.category || '';
+  document.getElementById('csPrice').value = s.price_egp || '';
+  document.getElementById('csStock').value = s.stock ?? 99;
+  document.getElementById('csFulfill').value = s.fulfillment || 'instant';
+  document.getElementById('csReqInput').value = s.requires_customer_input ? '1' : '0';
+  document.getElementById('csInputFmt').value = s.customer_input_format || '';
+  document.getElementById('csImgUrl').value = s.image_url || '';
+  document.getElementById('csDelivery').value = s.delivery_content || '';
+  document.getElementById('csDesc').value = s.description || '';
+  toast('تم تحميل بيانات الخدمة للتعديل');
+}
+function resetCustomForm() {
+  ['csId','csName','csCategory','csPrice','csInputFmt','csImgUrl','csDelivery','csDesc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('csStock').value = 99;
+  document.getElementById('csFulfill').value = 'instant';
+  document.getElementById('csReqInput').value = '0';
+  document.getElementById('csImgFile').value = '';
+}
+async function saveCustomService() {
+  const name = document.getElementById('csName').value.trim();
+  const price_egp = parseFloat(document.getElementById('csPrice').value || 0);
+  if (!name || price_egp <= 0) return toast('أدخل اسم الخدمة والسعر بشكل صحيح', true);
+  let image_data = '';
+  const f = document.getElementById('csImgFile').files[0];
+  if (f) {
+    image_data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result || ''); r.readAsDataURL(f); });
+  }
+  const res = await api('/admin/api/custom-service', {
+    id: document.getElementById('csId').value.trim(),
+    name,
+    category: document.getElementById('csCategory').value.trim() || 'خدمات رقمية',
+    price_egp,
+    stock: parseInt(document.getElementById('csStock').value || '99', 10),
+    fulfillment: document.getElementById('csFulfill').value,
+    requires_customer_input: document.getElementById('csReqInput').value === '1',
+    customer_input_format: document.getElementById('csInputFmt').value.trim(),
+    image_url: document.getElementById('csImgUrl').value.trim(),
+    image_data,
+    delivery_content: document.getElementById('csDelivery').value.trim(),
+    description: document.getElementById('csDesc').value.trim()
+  });
+  toast(res.message || 'تم حفظ الخدمة', !!res.error);
+  if (!res.error) { resetCustomForm(); loadState(true); }
+}
+async function deleteCustomService(id) {
+  const res = await api('/admin/api/custom-service/delete', { service_id: id });
+  toast(res.message || 'تم الحذف', !!res.error);
+  loadState(true);
 }
 function renderServices() {
   const q = (document.getElementById('srvSearch').value || '').toLowerCase();
@@ -1421,8 +1542,11 @@ def admin_api_state():
         phone_feed = list(PHONE_NOTIFICATIONS[:40]) if isinstance(PHONE_NOTIFICATIONS, list) else []
         orders_cnt = sum(len(v) for v in USER_ORDERS.values())
     ledger = _get_payments_ledger_summary()
+    with DB_LOCK:
+        custom_srv_list = [dict(v) for v in (CUSTOM_SERVICES.values() if isinstance(CUSTOM_SERVICES, dict) else []) if isinstance(v, dict)]
     return jsonify({
         "services": srv_out,
+        "custom_services": custom_srv_list,
         "users": users_out,
         "pending_deposits": pending_deps,
         "unclaimed_payments": unclaimed_out,
@@ -1627,6 +1751,83 @@ def admin_api_offer():
             msg = "🔥 تم تفعيل العرض"
         save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
     return jsonify({"status": "ok", "message": msg})
+
+@app.route('/admin/api/custom-service', methods=['POST'])
+def admin_api_custom_service():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    name = str(data.get('name') or '').strip()
+    try:
+        price_egp = round(float(data.get('price_egp') or 0), 2)
+    except Exception:
+        price_egp = 0.0
+    if not name or price_egp <= 0:
+        return jsonify({"error": "اسم الخدمة والسعر مطلوبان"}), 400
+
+    sid = str(data.get('id') or '').strip() or f"c_{uuid.uuid4().hex[:8]}"
+    image_url = str(data.get('image_url') or '').strip()
+    image_data = str(data.get('image_data') or '').strip()
+    if image_data and 'base64,' in image_data:
+        try:
+            import base64
+            b64_part = image_data.split('base64,', 1)[1]
+            raw_bytes = base64.b64decode(b64_part)
+            os.makedirs(POSTERS_DIR, exist_ok=True)
+            poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+            with open(poster_path, 'wb') as pf:
+                pf.write(raw_bytes)
+            image_url = f"/api/poster/{sid}.jpg"
+        except Exception as img_err:
+            logger.warning("Failed saving custom service image %s: %s", sid, img_err)
+
+    try:
+        stock_val = int(data.get('stock')) if data.get('stock') is not None and str(data.get('stock')).strip() != '' else 99
+    except Exception:
+        stock_val = 99
+
+    srv_obj = {
+        "id": sid,
+        "product_id": sid,
+        "name": name,
+        "category": str(data.get('category') or 'خدمات رقمية').strip(),
+        "price_egp": price_egp,
+        "stock": stock_val,
+        "fulfillment": "manual" if str(data.get('fulfillment')).lower() == 'manual' else "instant",
+        "delivery_type": "manual" if str(data.get('fulfillment')).lower() == 'manual' else "text",
+        "requires_customer_input": bool(data.get('requires_customer_input')),
+        "customer_input_format": str(data.get('customer_input_format') or '').strip(),
+        "description": str(data.get('description') or '').strip(),
+        "delivery_content": str(data.get('delivery_content') or '').strip(),
+        "image_url": image_url,
+        "is_active": data.get('is_active', True) is not False,
+        "is_custom": True
+    }
+    with DB_LOCK:
+        if not isinstance(CUSTOM_SERVICES, dict):
+            CUSTOM_SERVICES.clear() if isinstance(CUSTOM_SERVICES, dict) else None
+        CUSTOM_SERVICES[sid] = srv_obj
+        save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    _request_live_bot_data_sync()
+    threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    return jsonify({"status": "ok", "message": f"✅ تم حفظ ونشر الخدمة ({name})", "service": srv_obj})
+
+@app.route('/admin/api/custom-service/delete', methods=['POST'])
+def admin_api_custom_service_delete():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get('service_id') or '').strip()
+    if not sid:
+        return jsonify({"error": "service_id required"}), 400
+    with DB_LOCK:
+        existed = CUSTOM_SERVICES.pop(sid, None) if isinstance(CUSTOM_SERVICES, dict) else None
+        save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    _request_live_bot_data_sync()
+    threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    return jsonify({"status": "ok", "message": "🗑️ تم حذف الخدمة" if existed else "⚠️ الخدمة غير موجودة"})
 
 @app.route('/admin/api/user-balance', methods=['POST'])
 @app.route('/admin/api/user/balance', methods=['POST'])
@@ -7383,7 +7584,7 @@ _SERVICES_CACHE = {
     "all_data": load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []),
     "last_fetched": 0.0
 }
-SERVICES_CACHE_TTL = 300.0  # 5 دقائق لتوفير استجابة فورية فائقة السرعة للأزرار
+SERVICES_CACHE_TTL = 60.0  # مزامنة كل دقيقة مع المزود مع استجابة فورية من الكاش للأزرار
 
 def _service_availability(s):
     """فحص حالة توفر الخدمة من الـ API: ('available' | 'out_of_stock' | 'unavailable')."""
@@ -7401,7 +7602,7 @@ def _service_availability(s):
     return 'available'
 
 def get_available_services(force_refresh=False, include_unavailable=False):
-    """جلب وتصنيف الخدمات من API (مع إمكانية تضمين الخدمات المنتهية/غير المتوفرة لإظهارها بلون مميز)."""
+    """جلب وتصنيف الخدمات من API (مع دمج الخدمات المضافة يدوياً والمزامنة كل دقيقة)."""
     now = time.time()
     cache_key = "all_data" if include_unavailable else "data"
     if not force_refresh and _SERVICES_CACHE.get(cache_key) and (now - _SERVICES_CACHE["last_fetched"] < SERVICES_CACHE_TTL):
@@ -7418,9 +7619,18 @@ def get_available_services(force_refresh=False, include_unavailable=False):
             if attempt == 0:
                 time.sleep(1)
 
+    with DB_LOCK:
+        custom_list = [dict(v, is_custom=True) for v in (CUSTOM_SERVICES.values() if isinstance(CUSTOM_SERVICES, dict) else []) if isinstance(v, dict)]
+
     if services is None:
         fallback = _SERVICES_CACHE.get(cache_key) or load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
+        if custom_list:
+            existing_ids = {str(x.get('id') or x.get('product_id')) for x in fallback}
+            merged_fb = list(custom_list) + [x for x in fallback if str(x.get('id') or x.get('product_id')) not in existing_ids]
+            return merged_fb
         return fallback
+
+    services = list(custom_list) + list(services)
 
     available = []
     all_items = []
@@ -7637,12 +7847,12 @@ def show_services_categories(chat_id, message_id=None, page=0):
 
     avail_cnt = len([s for s in services if (s.get('_availability') or _service_availability(s)) == 'available'])
     markup.row(
-        mk_inline_btn("🔄 Refresh" if lang == 'en' else "🔄 تحديث المنتجات", style="primary", callback_data="refresh_services"),
+        mk_inline_btn("🔄 Refresh" if lang == 'en' else "🔄 تحديث المنتجات", style=None, callback_data="refresh_services"),
         mk_inline_btn(f"🛍️ All ({avail_cnt})" if lang == 'en' else f"🛍️ كل الخدمات ({avail_cnt})", style="success", callback_data="srv_page_0")
     )
     markup.row(
-        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", style="primary", callback_data="srv_search"),
-        mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", style="danger", callback_data="back_welcome")
+        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", style=None, callback_data="srv_search"),
+        mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", style=None, callback_data="back_welcome")
     )
 
     text = "🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**"
@@ -8483,6 +8693,60 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
     order_finalized = False
 
     try:
+        # إذا كانت الخدمة مضافة يدوياً من الداشبورد، يتم تنفيذها مباشرة بدون إرسالها إلى API المزود
+        if selected.get('is_custom') or str(service_id) in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+            order_finalized = True
+            with DB_LOCK:
+                c_srv = CUSTOM_SERVICES.get(str(service_id)) if isinstance(CUSTOM_SERVICES, dict) else None
+                if isinstance(c_srv, dict) and c_srv.get('stock') is not None:
+                    try:
+                        c_srv['stock'] = max(0, int(c_srv['stock']) - 1)
+                        save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+                    except Exception:
+                        pass
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            activation_link = generate_active_service_link(service_name)
+            custom_deliv = (selected.get('delivery_content') or '').strip()
+            deliv_txt = _format_delivery_text(custom_deliv, lang) if custom_deliv else (
+                "\n\n🛠️ **Status:** Your order has been received and will be activated by our team shortly."
+                if lang == 'en' else
+                "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله من الإدارة خلال لحظات."
+            )
+            order_item = {
+                "order_id": unique_request_id,
+                "api_order_id": unique_request_id,
+                "service_id": service_id,
+                "service_name": service_name,
+                "price": price_egp,
+                "link": activation_link,
+                "delivery": custom_deliv or None,
+                "status": "completed" if custom_deliv else "processing",
+                "date": time.strftime("%Y-%m-%d %H:%M")
+            }
+            with DB_LOCK:
+                uid_str = str(user_id)
+                if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
+                USER_ORDERS[uid_str].append(order_item)
+                save_json_file(ORDERS_FILE, USER_ORDERS)
+            user_info = get_user(user_id)
+            if msg_id_to_react:
+                safe_react(user_id, msg_id_to_react, "🎉")
+            send_event_sticker(user_id, 'purchase_success')
+            ok_msg = (
+                f"🎉 **Order Completed Successfully!**\n━━━━━━━━━━━━━━━━━━━━━\n📦 **Service:** {safe_md(service_name)}\n💰 **Charged:** **{format_price(price_egp, user_curr)}**\n💼 **Balance:** `{format_price(user_info.get('balance', 0.0), user_curr)}`{deliv_txt}"
+                if lang == 'en' else
+                f"🎉 **تم الطلب بنجاح!**\n━━━━━━━━━━━━━━━━━━━━━\n📦 **الخدمة:** {safe_md(service_name)}\n💰 **المبلغ المخصوم:** **{price_egp} EGP**\n💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`{deliv_txt}"
+            )
+            bot.send_message(user_id, ok_msg, reply_markup=main_menu(user_id, lang), parse_mode="Markdown")
+            cust_in_line = f"\n📝 بيانات العميل: `{safe_md(customer_input)}`" if customer_input else ""
+            notify_admin(
+                f"🛍️ **طلب جديد (خدمة مضافة يدوياً)!**\n\n"
+                f"👤 العميل: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
+                f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
+                f"💰 السعر: **{price_egp} EGP**{cust_in_line}"
+            )
+            return
+
         try:
             prod_id_val = int(service_id) if str(service_id).isdigit() else service_id
             payload = {"product_id": prod_id_val, "quantity": 1, "request_id": unique_request_id}
@@ -8819,6 +9083,17 @@ def _install_shutdown_hooks():
     except Exception:
         pass
 
+def _provider_sync_loop():
+    """مزامنة تلقائية كل دقيقة (60 ثانية) مع بوت/API المزود لتحديث الخدمات والأسعار والمخزون والصور."""
+    time.sleep(5)
+    while not _SHUTTING_DOWN:
+        try:
+            get_available_services(force_refresh=True, include_unavailable=True)
+            sync_service_posters(force_refresh=False)
+        except Exception as _se:
+            logger.debug("provider 60s sync skipped: %s", _se)
+        time.sleep(60)
+
 def _poster_sync_loop():
     """مزامنة مستمرة لصور الخدمات: كل 10 دقائق يفحص الخدمات الجديدة ويولّد صورها وينشرها للموقع والبوت."""
     time.sleep(25)
@@ -8869,6 +9144,7 @@ def start_polling_once():
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     _start_ntfy_payment_listener()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
+    threading.Thread(target=_provider_sync_loop, daemon=True).start()
     threading.Thread(target=_poster_sync_loop, daemon=True).start()
     threading.Thread(target=self_keep_alive_loop, daemon=True).start()
     threading.Thread(target=polling_loop, daemon=True).start()

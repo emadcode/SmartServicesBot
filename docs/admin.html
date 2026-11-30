@@ -127,6 +127,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
   <div class="tabs">
     <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 زر الأدمن (تحكم في كل شيء)</button>
     <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 أسعار الخدمات الحية</button>
+    <button class="tab" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
     <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
     <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
     <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ طرق الدفع والقناة</button>
@@ -386,6 +387,52 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <textarea id="bcText" rows="6" style="width:100%; margin-bottom:12px;" placeholder="اكتب نص الرسالة أو العرض الخاص هنا..."></textarea>
     <button class="btn-ok" onclick="sendBroadcast()">🚀 إرسال الإشعار الآن</button>
   </div>
+
+  <!-- Tab 6: Add Custom Service -->
+  <div id="tab-add_service" class="section card">
+    <h2>➕ إضافة أو تعديل خدمة مخصصة (تظهر في البوت والموقع)</h2>
+    <input type="hidden" id="csId" value="">
+    <div class="grid">
+      <div><label>📌 اسم الخدمة *</label><br><input id="csName" type="text" placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:94%"></div>
+      <div><label>📁 القسم / الفئة</label><br><input id="csCategory" type="text" placeholder="مثال: أدوات الذكاء الاصطناعي" style="width:94%"></div>
+      <div><label>💵 السعر (EGP) *</label><br><input id="csPrice" type="number" step="0.5" placeholder="150" style="width:94%"></div>
+      <div><label>📦 المخزون</label><br><input id="csStock" type="number" value="99" style="width:94%"></div>
+      <div><label>⚡ نوع التسليم</label><br>
+        <select id="csFulfill" style="width:96%">
+          <option value="instant">فوري تلقائي (Instant)</option>
+          <option value="manual">يدوي من الإدارة (Manual)</option>
+        </select>
+      </div>
+      <div><label>📝 يتطلب بيانات من العميل؟</label><br>
+        <select id="csReqInput" style="width:96%">
+          <option value="0">لا يتطلب</option>
+          <option value="1">نعم (إيميل / يوزر)</option>
+        </select>
+      </div>
+      <div><label>🔑 صيغة بيانات العميل (اختياري)</label><br><input id="csInputFmt" type="text" placeholder="email | password" style="width:94%"></div>
+      <div><label>🖼️ رابط الصورة (URL اختياري)</label><br><input id="csImgUrl" type="text" placeholder="https://..." style="width:94%"></div>
+      <div><label>📤 أو رفع صورة من جهازك</label><br><input id="csImgFile" type="file" accept="image/*" style="width:94%"></div>
+    </div>
+    <div style="margin-top:10px;">
+      <label>🎁 بيانات التسليم التلقائي عند الشراء الفوري (كود / حساب / رابط - اختياري):</label><br>
+      <textarea id="csDelivery" rows="2" placeholder="يُرسل للعميل تلقائياً عند الشراء الفوري..." style="width:100%"></textarea>
+    </div>
+    <div style="margin-top:10px;">
+      <label>📄 تفاصيل ووصف الخدمة:</label><br>
+      <textarea id="csDesc" rows="3" placeholder="اكتب جميع تفاصيل الخدمة والمميزات والضمان..." style="width:100%"></textarea>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <button class="btn-ok" onclick="saveCustomService()">💾 حفظ ونشر الخدمة</button>
+      <button class="btn-muted" onclick="resetCustomForm()">🧹 مسح الحقول</button>
+    </div>
+    <h3 style="margin-top:20px;">📋 الخدمات المضافة يدوياً</h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>ID</th><th>الخدمة</th><th>القسم</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+        <tbody id="csBody"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <!-- Server Config Modal (Optional for pointing to custom Render/Railway URL) -->
@@ -596,10 +643,83 @@ async function loadState(refresh=false) {
 
   // 3. Render all UI sections
   renderServices();
+  renderCustomServices();
   renderUsers();
   renderDeposits();
   loadSettingsValues();
   syncMasterControlUI();
+}
+
+function renderCustomServices() {
+  const list = STATE.custom_services || [];
+  const el = document.getElementById('csBody');
+  if (!el) return;
+  el.innerHTML = list.length ? list.map(s => `
+    <tr>
+      <td>${s.id}</td>
+      <td>${s.name}</td>
+      <td>${s.category || '—'}</td>
+      <td><b>${s.price_egp} EGP</b></td>
+      <td>${s.stock ?? 99}</td>
+      <td>${s.is_active === false ? '⛔ متوقفة' : '✅ نشطة'}</td>
+      <td>
+        <button onclick='editCustomService(${JSON.stringify(s).replace(/'/g, "&#39;")})'>✏️ تعديل</button>
+        <button class="btn-danger" onclick="deleteCustomService('${s.id}')">🗑️ حذف</button>
+      </td>
+    </tr>
+  `).join('') : '<tr><td colspan="7">لا توجد خدمات مضافة يدوياً بعد.</td></tr>';
+}
+function editCustomService(s) {
+  document.getElementById('csId').value = s.id || '';
+  document.getElementById('csName').value = s.name || '';
+  document.getElementById('csCategory').value = s.category || '';
+  document.getElementById('csPrice').value = s.price_egp || '';
+  document.getElementById('csStock').value = s.stock ?? 99;
+  document.getElementById('csFulfill').value = s.fulfillment || 'instant';
+  document.getElementById('csReqInput').value = s.requires_customer_input ? '1' : '0';
+  document.getElementById('csInputFmt').value = s.customer_input_format || '';
+  document.getElementById('csImgUrl').value = s.image_url || '';
+  document.getElementById('csDelivery').value = s.delivery_content || '';
+  document.getElementById('csDesc').value = s.description || '';
+  toast('تم تحميل بيانات الخدمة للتعديل');
+}
+function resetCustomForm() {
+  ['csId','csName','csCategory','csPrice','csInputFmt','csImgUrl','csDelivery','csDesc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('csStock').value = 99;
+  document.getElementById('csFulfill').value = 'instant';
+  document.getElementById('csReqInput').value = '0';
+  document.getElementById('csImgFile').value = '';
+}
+async function saveCustomService() {
+  const name = document.getElementById('csName').value.trim();
+  const price_egp = parseFloat(document.getElementById('csPrice').value || 0);
+  if (!name || price_egp <= 0) return toast('أدخل اسم الخدمة والسعر بشكل صحيح', true);
+  let image_data = '';
+  const f = document.getElementById('csImgFile').files[0];
+  if (f) {
+    image_data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result || ''); r.readAsDataURL(f); });
+  }
+  const res = await api('/admin/api/custom-service', {
+    id: document.getElementById('csId').value.trim(),
+    name,
+    category: document.getElementById('csCategory').value.trim() || 'خدمات رقمية',
+    price_egp,
+    stock: parseInt(document.getElementById('csStock').value || '99', 10),
+    fulfillment: document.getElementById('csFulfill').value,
+    requires_customer_input: document.getElementById('csReqInput').value === '1',
+    customer_input_format: document.getElementById('csInputFmt').value.trim(),
+    image_url: document.getElementById('csImgUrl').value.trim(),
+    image_data,
+    delivery_content: document.getElementById('csDelivery').value.trim(),
+    description: document.getElementById('csDesc').value.trim()
+  });
+  toast(res.message || 'تم حفظ الخدمة', !!res.error);
+  if (!res.error) { resetCustomForm(); loadState(true); }
+}
+async function deleteCustomService(id) {
+  const res = await api('/admin/api/custom-service/delete', { service_id: id });
+  toast(res.message || 'تم الحذف', !!res.error);
+  loadState(true);
 }
 
 function renderServices() {
