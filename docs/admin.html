@@ -35,7 +35,11 @@
   .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px; padding: 16px 22px; background: rgba(20, 30, 42, 0.88); border: 1px solid var(--border); border-radius: 16px; backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(0,0,0,0.42); }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 22px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(0,0,0,0.40); transition: border-color 0.22s ease, transform 0.22s ease; }
-  .grid .card:hover { border-color: rgba(22, 199, 154, 0.45); transform: translateY(-2px); }
+  .grid .card { position: relative; overflow: hidden; }
+  .grid .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, #16c79a, #36d6d0, transparent); opacity: 0.55; }
+  .grid .card:hover { border-color: rgba(22, 199, 154, 0.55); transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0,0,0,0.52); }
+  @keyframes livePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.25); } }
+  .live-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#16c79a; box-shadow:0 0 10px #16c79a; animation: livePulse 1.8s infinite; margin-left:5px; }
   .stat-val { font-size: 26px; font-weight: 800; background: linear-gradient(135deg, #16c79a, #36d6d0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   input, textarea, button, select { padding: 10px 14px; border-radius: 11px; border: 1px solid var(--border); background: #101722; color: var(--text); font-size: 14px; font-family: inherit; outline: none; }
@@ -122,11 +126,10 @@
 
   <!-- Key Metrics Grid -->
   <div class="grid" id="stats">
-    <div class="card"><div style="color:var(--muted); font-weight:700;">📦 إجمالي الخدمات</div><div class="stat-val" id="stServicesCount">28</div></div>
-    <div class="card"><div style="color:var(--muted); font-weight:700;">👁️ الزيارات (لايف)</div><div class="stat-val" id="stVisitsLive" style="font-size:18px;">🟢 0 متصل • اليوم: 0</div><div id="stVisitsTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 زيارة</div></div>
-    <div class="card"><div style="color:var(--muted); font-weight:700;">💱 سعر الدولار العالمي (لايف)</div><div class="stat-val" id="stUsdEgp">54.82 EGP</div></div>
-    <div class="card"><div style="color:var(--muted); font-weight:700;">🤖 فحص الإشعارات AI</div><div class="stat-val" style="font-size:19px;">نشط 24/7 ⚡</div></div>
-    <div class="card"><div style="color:var(--muted); font-weight:700;">🔄 مزامنة المتجر والبوت</div><div class="stat-val" style="font-size:19px;">تلقائية فورية 💎</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700; font-size:13px;">📦 إجمالي الخدمات</div><div class="stat-val" id="stServicesCount">28</div><div style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 60 ثانية</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700; font-size:13px;"><span class="live-dot"></span>الزيارات (لايف + الشهر)</div><div class="stat-val" id="stVisitsLive" style="font-size:20px;">0 متصل • 0 هذا الشهر</div><div id="stVisitsTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">اليوم: 0 • الإجمالي: 0 زيارة</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700; font-size:13px;">💰 إيرادات الشهر / الكلي</div><div class="stat-val" id="stRevMonth" style="font-size:20px;">0 EGP</div><div id="stRevTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 EGP • اليوم: 0 EGP</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700; font-size:13px;">💱 سعر الدولار العالمي (لايف)</div><div class="stat-val" id="stUsdEgp">54.82 EGP</div><div style="font-size:11.5px; color:var(--muted); margin-top:4px;">تحديث لحظي لأسعار الصرف</div></div>
   </div>
 <script>
 fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
@@ -2371,8 +2374,12 @@ function renderVisitsWidget() {
   const st = (STATE && STATE.stats) || {};
   const liveEl = document.getElementById('stVisitsLive');
   const totEl = document.getElementById('stVisitsTotal');
-  if (liveEl) liveEl.textContent = `🟢 ${st.visits_online ?? 0} متصل • اليوم: ${st.visits_today ?? 0}`;
-  if (totEl) totEl.textContent = `الإجمالي: ${st.visits_total ?? 0} زيارة`;
+  if (liveEl) liveEl.textContent = `${st.visits_online ?? 0} متصل • ${st.visits_month ?? 0} هذا الشهر`;
+  if (totEl) totEl.textContent = `اليوم: ${st.visits_today ?? 0} • الإجمالي: ${st.visits_total ?? 0} زيارة`;
+  const rm = document.getElementById('stRevMonth');
+  const rt = document.getElementById('stRevTotal');
+  if (rm) rm.textContent = `${st.revenue_month ?? 0} EGP`;
+  if (rt) rt.textContent = `الإجمالي: ${st.revenue_total ?? 0} EGP • اليوم: ${st.revenue_today ?? 0} EGP`;
   renderLiveActivityAndAlerts();
 }
 
@@ -2385,8 +2392,8 @@ setInterval(async () => {
       const d = await r.json();
       const liveEl = document.getElementById('stVisitsLive');
       const totEl = document.getElementById('stVisitsTotal');
-      if (liveEl) liveEl.textContent = `🟢 ${d.online ?? 0} متصل • اليوم: ${d.today ?? 0}`;
-      if (totEl) totEl.textContent = `الإجمالي: ${d.total ?? 0} زيارة`;
+      if (liveEl) liveEl.textContent = `${d.online ?? 0} متصل • ${d.month ?? 0} هذا الشهر`;
+      if (totEl) totEl.textContent = `اليوم: ${d.today ?? 0} • الإجمالي: ${d.total ?? 0} زيارة`;
     }
   } catch (e) {}
 }, 25000);

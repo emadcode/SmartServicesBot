@@ -1502,6 +1502,7 @@ def admin_api_state():
             "orders_refunded": ord_refunded,
             "visits_online": len([k for k, ts in _ACTIVE_VISITORS.items() if time.time() - ts <= 300]),
             "visits_today": int((load_json_file(VISITS_FILE, {}).get("daily") or {}).get(_format_egypt_time(time.time())[:10], 0)),
+            "visits_month": sum(int(v) for k, v in (load_json_file(VISITS_FILE, {}).get("daily") or {}).items() if str(k).startswith(_format_egypt_time(time.time())[:7])),
             "visits_total": int(load_json_file(VISITS_FILE, {}).get("total", 0)),
             "revenue_total": rev_total,
             "revenue_today": rev_today,
@@ -1977,8 +1978,10 @@ def public_record_visit():
             save_json_file(VISITS_FILE, vdata)
         online_cnt = len(_ACTIVE_VISITORS)
         today_cnt = int(vdata["daily"].get(today_key, 0))
+        month_prefix = today_key[:7]
+        month_cnt = sum(int(v) for k, v in vdata["daily"].items() if str(k).startswith(month_prefix))
         total_cnt = int(vdata.get("total", 0))
-    return jsonify({"ok": True, "online": online_cnt, "today": today_cnt, "total": total_cnt})
+    return jsonify({"ok": True, "online": online_cnt, "today": today_cnt, "month": month_cnt, "total": total_cnt})
 
 @app.route('/admin/api/bot-style', methods=['POST'])
 def admin_api_bot_style():
