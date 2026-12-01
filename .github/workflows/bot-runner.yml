@@ -84,10 +84,10 @@ jobs:
             done
           fi
           if [ -z "$PUBLIC_API_URL" ]; then
-            echo "Cloudflare tunnel unavailable; falling back to localhost.run SSH tunnel..."
-            nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -R 80:127.0.0.1:5000 nokey@localhost.run >/tmp/lhr_tunnel.log 2>&1 &
+            echo "Cloudflare tunnel unavailable; starting auto-reconnecting localhost.run SSH tunnel..."
+            nohup bash -c 'while true; do ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -R 80:127.0.0.1:5000 nokey@localhost.run >>/tmp/lhr_tunnel.log 2>&1; sleep 3; done' >/dev/null 2>&1 &
             for i in $(seq 1 15); do
-              FOUND=$(grep -oE 'https://[a-zA-Z0-9.-]+\.lhr\.life' /tmp/lhr_tunnel.log | head -n1 || true)
+              FOUND=$(grep -oE 'https://[a-zA-Z0-9.-]+\.lhr\.life' /tmp/lhr_tunnel.log | tail -n1 || true)
               if [ -n "$FOUND" ]; then
                 PUBLIC_API_URL="$FOUND"
                 break
