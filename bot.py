@@ -1672,8 +1672,12 @@ def admin_api_promo_card():
     now_ts = time.time()
     cairo_now = _format_egypt_time(now_ts)[:16]
     cairo_end = _format_egypt_time(now_ts + max(1.0, duration_hours) * 3600.0)[:16]
-    s_esc = _html.escape(service_name)
-    d_esc = _html.escape(details)
+    def _strip_tags(t):
+        t = re.sub(r'<br\s*/?>', '\n', str(t or ''), flags=re.IGNORECASE)
+        t = re.sub(r'</?(b|strong|i|em|u|s|code|pre|p|div|span)[^>]*>', '', t, flags=re.IGNORECASE)
+        return _html.unescape(t).strip()
+    s_esc = _html.escape(_strip_tags(service_name))
+    d_esc = _html.escape(_strip_tags(details))
 
     parse_mode = "HTML"
     if card_type == 'price_increase':
@@ -1748,14 +1752,14 @@ def admin_api_promo_card():
         parse_mode = None
         lines = [title, ""]
         if service_name:
-            lines.append(f"الخدمة: {service_name}")
+            lines.append(f"الخدمة: {_strip_tags(service_name)}")
         if price_egp is not None and str(price_egp).strip() != "":
             lines.append(f"💰 السعر: {_fmt_p(price_egp)}")
         if stock_text:
-            lines.append(stock_text)
+            lines.append(_strip_tags(stock_text))
         if details:
             lines.append("")
-            lines.append(details)
+            lines.append(_strip_tags(details))
         caption = "\n".join(lines).strip()[:1020]
 
     # تطبيق السعر الجديد أو العرض فوراً في البوت والموقع إذا تم تفعيل الخيار
@@ -4515,7 +4519,7 @@ LANGS = {
             "<blockquote>💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.\n"
             "⚡ تسليم فوري • ضمان شامل • دعم متواصل\n\n"
             "💼 <b>رصيدك الحالي:</b> <code>{bal}</code></blockquote>\n"
-            "👇 <b>اختر من القائمة بالأسفل:</b>"
+            "👇 <b>اختر من القائمة بالأسفل:</b>\n\u200f"
         ),
         'services': "💎 المنتجات",
         'referrals': "🔹 الدعوات",
