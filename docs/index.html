@@ -10,7 +10,7 @@
 <link rel="icon" href="./bs_icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="./sync.js?v=3.1.0"></script>
 <style>
@@ -19,77 +19,91 @@
     --card: #ffffff;
     --card-inner: #f8fafc;
     --border: #e2e8f0;
-    --border-hover: #06b6d4;
-    --accent: #0284c7;
-    --accent-light: #e0f2fe;
-    --accent-hover: #0369a1;
-    --sky: #06b6d4;
-    --violet: #8b5cf6;
-    --text-main: #0f172a;
+    --border-hover: #10b981;
+    --accent: #10b981;
+    --accent-light: #ecfdf5;
+    --accent-hover: #059669;
+    --sky: #22d3ee;
+    --violet: #6366f1;
+    --text-main: #080d18;
     --text-muted: #64748b;
     --success: #10b981;
     --success-bg: #ecfdf5;
-    --offer-badge: #ea580c;
-    --offer-bg: #fff7ed;
-    --radius-lg: 22px;
-    --radius-md: 13px;
-    --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
-    --shadow-md: 0 12px 32px rgba(6, 182, 212, 0.12);
-    --shadow-lg: 0 22px 48px rgba(139, 92, 246, 0.16);
+    --offer-badge: #10b981;
+    --offer-bg: #ecfdf5;
+    --radius-lg: 20px;
+    --radius-md: 12px;
+    --shadow-sm: 0 2px 10px rgba(8, 13, 24, 0.06);
+    --shadow-md: 0 12px 32px rgba(8, 13, 24, 0.10);
+    --shadow-lg: 0 24px 56px rgba(8, 13, 24, 0.14);
   }
 
   body.dark-mode {
-    --bg-page: #050816;
-    --card: rgba(15, 23, 42, 0.78);
-    --card-inner: rgba(10, 15, 30, 0.85);
-    --border: rgba(56, 189, 248, 0.16);
-    --border-hover: #06b6d4;
-    --accent: #06b6d4;
-    --accent-light: rgba(6, 182, 212, 0.14);
-    --accent-hover: #22d3ee;
-    --sky: #38bdf8;
-    --violet: #a78bfa;
+    --bg-page: #05070c;
+    --card: rgba(17, 24, 39, 0.78);
+    --card-inner: rgba(8, 13, 24, 0.88);
+    --border: rgba(203, 213, 225, 0.11);
+    --border-hover: rgba(16, 185, 129, 0.48);
+    --accent: #10b981;
+    --accent-light: rgba(16, 185, 129, 0.12);
+    --accent-hover: #34d399;
+    --sky: #22d3ee;
+    --violet: #cbd5e1;
     --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-    --success: #34d399;
+    --text-muted: #cbd5e1;
+    --success: #10b981;
     --success-bg: rgba(16, 185, 129, 0.14);
-    --offer-badge: #fb923c;
-    --offer-bg: rgba(251, 146, 60, 0.14);
-    --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 14px 36px rgba(6, 182, 212, 0.14);
-    --shadow-lg: 0 24px 54px rgba(139, 92, 246, 0.22);
+    --offer-badge: #22d3ee;
+    --offer-bg: rgba(34, 211, 238, 0.12);
+    --shadow-sm: 0 4px 20px rgba(0, 0, 0, 0.45);
+    --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.68);
   }
 
   * { box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }
   body {
-    font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Cairo', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg-page);
     color: var(--text-main);
     min-height: 100vh;
     overflow-x: hidden;
     position: relative;
+    letter-spacing: -0.01em;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
   body.dark-mode {
+    background-color: #05070c;
     background-image:
-      radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.14) 0%, transparent 40%),
-      radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.14) 0%, transparent 42%),
-      radial-gradient(circle at 50% 90%, rgba(14, 165, 233, 0.08) 0%, transparent 45%);
+      radial-gradient(ellipse 60% 45% at 15% 8%, rgba(16, 185, 129, 0.09) 0%, transparent 60%),
+      radial-gradient(ellipse 55% 45% at 85% 12%, rgba(34, 211, 238, 0.08) 0%, transparent 60%),
+      linear-gradient(180deg, #080d18 0%, #05070c 100%);
     background-attachment: fixed;
   }
   body.dark-mode .card, body.dark-mode .metric-card, body.dark-mode .hero {
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  body.dark-mode .card {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+  }
+  body.dark-mode .card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(16, 185, 129, 0.42);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(16, 185, 129, 0.16);
   }
   .card-banner img, .srv-card img.card-img, .product-img {
     object-fit: contain !important;
     padding: 18px !important;
-    background: radial-gradient(circle at center, rgba(6, 182, 212, 0.12) 0%, rgba(10, 15, 30, 0.92) 78%) !important;
+    background: radial-gradient(circle at center, rgba(34, 211, 238, 0.07) 0%, rgba(8, 13, 24, 0.96) 78%) !important;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card:hover .card-banner img, .srv-card:hover img.card-img {
+    transform: scale(1.04);
   }
   .hero-img {
-    border-radius: 22px !important;
-    border: 1px solid rgba(56, 189, 248, 0.3) !important;
-    box-shadow: 0 20px 50px rgba(6, 182, 212, 0.22), 0 0 30px rgba(139, 92, 246, 0.18) !important;
+    border-radius: 20px !important;
+    border: 1px solid rgba(203, 213, 225, 0.16) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(16, 185, 129, 0.12) !important;
   }
 
   #bg3d {
