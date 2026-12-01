@@ -656,33 +656,32 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       <span id="bsCurrentLabel" style="font-size:13px; color:var(--muted);"></span>
     </div>
 
-    <!-- Visual Preset Gallery + Live Telegram Preview -->
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:18px; align-items:start;">
+    <!-- Visual Preset Gallery + Sticky Live Telegram Phone Preview -->
+    <div style="display:grid; grid-template-columns: minmax(0, 1.45fr) 370px; gap:20px; align-items:start;">
       <div>
-        <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات (اضغط للمعاينة)</h3>
-        <div id="bsPresetCards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:10px;"></div>
+        <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات (اضغط على أي استايل للمعاينة الفورية)</h3>
+        <div id="bsPresetCards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(155px, 1fr)); gap:10px;"></div>
       </div>
-      <div>
-        <h3 style="font-size:15px; color:#16c79a; margin-bottom:10px;">📱 معاينة حية لشكل البوت في تليجرام</h3>
-        <div id="bsLivePreview" style="background:#0e1621; border:1px solid #263545; border-radius:18px; padding:14px; max-width:380px; box-shadow:0 16px 36px rgba(0,0,0,0.5);">
+      <div style="position:sticky; top:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="font-size:15px; color:#16c79a; margin:0;">📱 معاينة لايف للبوت</h3>
+          <div class="row" style="gap:4px;">
+            <button type="button" class="btn-ok" id="bsTabWelcome" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('welcome')">🏠 ترحيب</button>
+            <button type="button" class="btn-muted" id="bsTabService" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('service')">🛍️ خدمة</button>
+            <button type="button" class="btn-muted" id="bsTabOffer" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('offer')">🔥 عرض</button>
+          </div>
+        </div>
+        <div id="bsLivePreview" style="background:#0e1621; border:2px solid #263545; border-radius:24px; padding:14px; width:100%; box-shadow:0 20px 48px rgba(0,0,0,0.55);">
           <div style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:8px; margin-bottom:10px;">
-            <img src="./bot_logo.png" style="width:32px; height:32px; border-radius:50%;" alt="Bot">
+            <img src="./bot_logo.png" style="width:34px; height:34px; border-radius:50%;" alt="Bot">
             <div>
-              <div style="font-weight:800; font-size:13px; color:#f4f7fa;">SMART SERVICE BOT</div>
-              <div style="font-size:11px; color:#36d6d0;">bot • معاينة مباشرة</div>
+              <div style="font-weight:800; font-size:13px; color:#f4f7fa;">SMART SERVICE</div>
+              <div style="font-size:11px; color:#16c79a;">● متصل الآن • معاينة حية</div>
             </div>
           </div>
-          <div style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.06);">
-            <img id="bsPrevBanner" src="./hero_ai.jpg" style="width:100%; height:135px; object-fit:cover; display:block;" alt="Banner">
-            <div style="padding:10px 12px; font-size:12.5px; line-height:1.6; color:#e2e8f0;">
-              <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
-              <div style="border-right:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
-                💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.<br>
-                ⚡ تسليم فوري • ضمان شامل • دعم متواصل<br>
-                💼 رصيدك الحالي: <b>350.0 EGP</b>
-              </div>
-              <div id="bsPrevLayoutTag" style="font-size:11px; color:#96a5b5;">👇 اختر من القائمة بالأسفل:</div>
-            </div>
+          <div style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.07);">
+            <img id="bsPrevBanner" src="./hero_ai.jpg" style="width:100%; height:145px; object-fit:cover; display:block;" alt="Banner">
+            <div id="bsPrevBody" style="padding:10px 12px; font-size:12.5px; line-height:1.6; color:#e2e8f0;"></div>
           </div>
           <div id="bsPrevBtns" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;"></div>
         </div>
@@ -1286,20 +1285,57 @@ function renderServices() {
   }).join('');
 }
 
+const BOT_STYLE_CATALOG = {
+  calm_glass:       { label: '💎 الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '',        card_layout: 'single_photo' },
+  telegram_premium: { label: '✨ تليجرام بريميم الفاخر',       primary_btn: 'primary', secondary_btn: '',        card_layout: 'single_photo' },
+  emerald_pro:      { label: '💚 الأخضر الزمردي (Luxury)',      primary_btn: 'success', secondary_btn: 'success', card_layout: 'single_photo' },
+  royal_blue:       { label: '👑 الأزرق الملكي',               primary_btn: 'primary', secondary_btn: 'primary', card_layout: 'poster_details' },
+  minimal_clean:    { label: '🤍 بسيط وهادئ تماماً',           primary_btn: '',        secondary_btn: '',        card_layout: 'single_photo' },
+  classic_cards:    { label: '🖼️ كلاسيكي (بوستر + تفاصيل)',    primary_btn: 'success', secondary_btn: '',        card_layout: 'poster_details' },
+  luxury_gold:      { label: '🏆 الفاخر الذهبي',               primary_btn: 'success', secondary_btn: 'primary', card_layout: 'single_photo' },
+  midnight_cyber:   { label: '🌌 ميدنايت سايبر',               primary_btn: 'primary', secondary_btn: 'success', card_layout: 'single_photo' },
+  crimson_alert:    { label: '🔥 العروض الساخنة (أحمر بارز)',  primary_btn: 'danger',  secondary_btn: 'success', card_layout: 'single_photo' },
+  ocean_breeze:     { label: '🌊 نسيم المحيط',                 primary_btn: 'primary', secondary_btn: '',        card_layout: 'poster_details' },
+  corporate_pro:    { label: '💼 احترافي للشركات',             primary_btn: 'success', secondary_btn: '',        card_layout: 'single_photo' },
+  vip_compact:      { label: '⚡ VIP سريع ومختصر',             primary_btn: 'danger',  secondary_btn: '',        card_layout: 'single_photo' }
+};
+let _bsPreviewScreen = 'welcome';
+
+function _getMergedStylePresets() {
+  const srv = (STATE && STATE.bot_style_presets) || {};
+  const out = {};
+  const keys = Array.from(new Set([...Object.keys(BOT_STYLE_CATALOG), ...Object.keys(srv)]));
+  keys.forEach(k => {
+    const base = BOT_STYLE_CATALOG[k] || { label: k, primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' };
+    const sv = srv[k];
+    if (sv && typeof sv === 'object') {
+      out[k] = Object.assign({}, base, sv);
+    } else if (typeof sv === 'string') {
+      out[k] = Object.assign({}, base, { label: sv });
+    } else {
+      out[k] = base;
+    }
+  });
+  return out;
+}
+
+function setBotPreviewScreen(scr) {
+  _bsPreviewScreen = scr;
+  ['welcome', 'service', 'offer'].forEach(s => {
+    const b = document.getElementById('bsTab' + s.charAt(0).toUpperCase() + s.slice(1));
+    if (b) b.className = (s === scr) ? 'btn-ok' : 'btn-muted';
+  });
+  updateBotStylePreview();
+}
+
 function renderBotStyle() {
-  const presets = (STATE && STATE.bot_style_presets) || {
-    calm_glass: { label: 'الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' },
-    telegram_premium: { label: 'تليجرام بريميم الفاخر', primary_btn: 'primary', secondary_btn: '', card_layout: 'single_photo' },
-    emerald_pro: { label: 'الأخضر الزمردي', primary_btn: 'success', secondary_btn: 'success', card_layout: 'single_photo' },
-    royal_blue: { label: 'الأزرق الملكي', primary_btn: 'primary', secondary_btn: 'primary', card_layout: 'poster_details' },
-    minimal_clean: { label: 'بسيط وهادئ تماماً', primary_btn: '', secondary_btn: '', card_layout: 'single_photo' },
-    classic_cards: { label: 'كلاسيكي (بوستر + تفاصيل)', primary_btn: 'success', secondary_btn: '', card_layout: 'poster_details' }
-  };
+  const presets = _getMergedStylePresets();
   const cur = (STATE && STATE.bot_style) || {};
+  const activeKey = cur.theme || cur.preset || 'calm_glass';
   const sel = document.getElementById('bsPreset');
   if (sel) {
     sel.innerHTML = Object.keys(presets).map(k => `<option value="${k}">${presets[k].label || k}</option>`).join('');
-    sel.value = cur.theme || cur.preset || 'calm_glass';
+    sel.value = activeKey;
   }
   const pBtn = document.getElementById('bsPrimaryBtn');
   const sBtn = document.getElementById('bsSecondaryBtn');
@@ -1310,10 +1346,9 @@ function renderBotStyle() {
   if (cLay) cLay.value = cur.card_layout || 'single_photo';
   if (bUrl) bUrl.value = cur.welcome_banner_url || '';
   const lbl = document.getElementById('bsCurrentLabel');
-  const activeKey = cur.theme || cur.preset || 'calm_glass';
   if (lbl) lbl.textContent = `الاستايل النشط حالياً: ${(presets[activeKey] && presets[activeKey].label) || activeKey}`;
 
-  // Render visual preset cards
+  // Render visual preset cards with real colors & Arabic labels
   const cardsEl = document.getElementById('bsPresetCards');
   if (cardsEl) {
     const colMap = { success: '#16c79a', primary: '#2563eb', danger: '#ef4444', '': '#334155', null: '#334155' };
@@ -1323,13 +1358,13 @@ function renderBotStyle() {
       const c2 = colMap[p.secondary_btn || ''] || '#334155';
       const isAct = k === activeKey;
       return `
-        <div onclick="selectBotStylePreset('${k}')" style="cursor:pointer; background:${isAct ? 'rgba(22,199,154,0.14)' : '#101722'}; border:1px solid ${isAct ? '#16c79a' : '#263545'}; border-radius:12px; padding:10px; transition:all 0.2s;">
-          <div style="display:flex; gap:5px; margin-bottom:6px;">
-            <span style="flex:1; height:10px; border-radius:4px; background:${c1};"></span>
-            <span style="flex:1; height:10px; border-radius:4px; background:${c2};"></span>
+        <div onclick="selectBotStylePreset('${k}')" style="cursor:pointer; background:${isAct ? 'rgba(22,199,154,0.14)' : '#101722'}; border:1.5px solid ${isAct ? '#16c79a' : '#263545'}; border-radius:12px; padding:11px; transition:all 0.2s;">
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <span style="flex:1.4; height:10px; border-radius:5px; background:${c1};"></span>
+            <span style="flex:1; height:10px; border-radius:5px; background:${c2};"></span>
           </div>
-          <div style="font-size:12px; font-weight:700; color:#f4f7fa; line-height:1.35;">${p.label || k}</div>
-          <div style="font-size:10.5px; color:#96a5b5; margin-top:3px;">${p.card_layout === 'poster_details' ? '🖼️ بوستر + تفاصيل' : '✨ كارت موحد'}</div>
+          <div style="font-size:12.5px; font-weight:700; color:#f4f7fa; line-height:1.4;">${p.label || k}</div>
+          <div style="font-size:10.5px; color:#96a5b5; margin-top:4px;">${p.card_layout === 'poster_details' ? '🖼️ بوستر + تفاصيل' : '✨ كارت موحد'}</div>
         </div>
       `;
     }).join('');
@@ -1349,13 +1384,44 @@ function updateBotStylePreview() {
   const layout = document.getElementById('bsCardLayout')?.value || 'single_photo';
   const bUrl = (document.getElementById('bsBannerUrl')?.value || '').trim();
   const img = document.getElementById('bsPrevBanner');
-  if (img) img.src = bUrl || './hero_ai.jpg';
-  const tag = document.getElementById('bsPrevLayoutTag');
-  if (tag) tag.textContent = layout === 'poster_details' ? '🖼️ وضع العرض: بوستر + رسالة تفاصيل منفصلة' : '✨ وضع العرض: صورة واحدة + كل التفاصيل بالكابشن';
-  const btnBg = (st) => st === 'success' ? '#16a34a' : st === 'primary' ? '#2563eb' : st === 'danger' ? '#dc2626' : '#243447';
+  const bodyEl = document.getElementById('bsPrevBody');
   const btnsEl = document.getElementById('bsPrevBtns');
-  if (btnsEl) {
-    btnsEl.innerHTML = `
+  const btnBg = (st) => st === 'success' ? '#16a34a' : st === 'primary' ? '#2563eb' : st === 'danger' ? '#dc2626' : '#243447';
+
+  if (_bsPreviewScreen === 'service') {
+    if (img) img.src = './posters/12.jpg';
+    if (bodyEl) bodyEl.innerHTML = `
+      <div style="font-weight:800; color:#fff;">🎬 CapCut Pro 1 Month</div>
+      <div style="color:#16c79a; font-weight:800; margin:4px 0;">💰 السعر: 117 EGP</div>
+      <div style="font-size:11.5px; color:#cbd5e1;">✅ حساب شخصي كامل • تسليم فوري<br>🛡️ ضمان كامل طوال مدة الاشتراك</div>
+      <div style="font-size:10.5px; color:#96a5b5; margin-top:5px;">${layout === 'poster_details' ? '🖼️ وضع: بوستر + رسالة تفاصيل منفصلة' : '✨ وضع: كارت موحد (صورة + تفاصيل)'}</div>
+    `;
+    if (btnsEl) btnsEl.innerHTML = `
+      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🛒 شراء الآن (117 EGP)</div>
+      <div style="grid-column:1/-1; text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">🔙 رجوع للخدمات</div>
+    `;
+  } else if (_bsPreviewScreen === 'offer') {
+    if (img) img.src = './posters/8.jpg';
+    if (bodyEl) bodyEl.innerHTML = `
+      <div style="font-weight:800; color:#fbbf24;">🔥 عرض لفترة محدودة | LIMITED-TIME OFFER ⚡</div>
+      <div style="font-weight:700; color:#fff; margin-top:4px;">ChatGPT Plus - 1 Month</div>
+      <div style="font-size:11.5px; margin-top:4px;">💎 سعر العرض: <b style="color:#16c79a;">400 EGP</b><br>↗️ قبل العرض: <s>450 EGP</s><br>🎉 وفّر: <b>50 EGP</b></div>
+    `;
+    if (btnsEl) btnsEl.innerHTML = `
+      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🤖 اشتري الآن / Buy now</div>
+    `;
+  } else {
+    if (img) img.src = bUrl || './hero_ai.jpg';
+    if (bodyEl) bodyEl.innerHTML = `
+      <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
+      <div style="border-right:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
+        💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.<br>
+        ⚡ تسليم فوري • ضمان شامل • دعم متواصل<br>
+        💼 رصيدك الحالي: <b>350.0 EGP</b>
+      </div>
+      <div style="font-size:11px; color:#96a5b5;">👇 اختر من القائمة بالأسفل:</div>
+    `;
+    if (btnsEl) btnsEl.innerHTML = `
       <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🛍️ تصفح الخدمات والاشتراكات</div>
       <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">💳 شحن الرصيد</div>
       <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">📦 طلباتي</div>
@@ -1366,7 +1432,7 @@ function updateBotStylePreview() {
 }
 
 function onBotStylePresetChange() {
-  const presets = (STATE && STATE.bot_style_presets) || {};
+  const presets = _getMergedStylePresets();
   const key = document.getElementById('bsPreset')?.value;
   const p = presets[key];
   if (p) {
