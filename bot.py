@@ -1602,20 +1602,15 @@ def admin_api_broadcast():
     db = load_db()
     uids = list(db.keys())
     def _send_all():
-        sent_ok, failed = 0, 0
-        full_msg = f"📢 إشعار من إدارة {STORE_NAME}:\n\n{msg_txt}"
         for uid in uids:
             try:
                 try:
-                    bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{msg_txt}", parse_mode="Markdown")
+                    bot.send_message(int(uid), msg_txt, parse_mode="Markdown")
                 except Exception:
-                    bot.send_message(int(uid), full_msg)
-                sent_ok += 1
+                    bot.send_message(int(uid), msg_txt)
                 time.sleep(0.04)
             except Exception as e:
-                failed += 1
                 print(f"Broadcast error for {uid}: {e}")
-        notify_admin(f"📢 **تقرير الإشعار الجماعي (من الداشبورد):**\n✅ وصل إلى: `{sent_ok}`\n❌ تعذر: `{failed}`")
     threading.Thread(target=_send_all, daemon=True).start()
     return jsonify({
         "ok": True,
@@ -1623,6 +1618,88 @@ def admin_api_broadcast():
         "sent_count": len(uids),
         "message": f"✅ جاري إرسال الإشعار إلى {len(uids)} مستخدم في البوت"
     })
+
+@app.route('/admin/api/promo-card', methods=['POST'])
+def admin_api_promo_card():
+    """إرسال كارت عرض احترافي (صورة + تفاصيل + زر اشتري الآن) لجميع مستخدمي البوت أو القناة."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get('service_id') or '').strip()
+    title = str(data.get('title') or '📣 عرض خاص | Special Offer').strip()
+    service_name = str(data.get('service_name') or '').strip()
+    price_egp = data.get('price_egp')
+    stock_text = str(data.get('stock_text') or '').strip()
+    details = str(data.get('details') or '').strip()
+    image_url = str(data.get('image_url') or '').strip()
+    image_data = str(data.get('image_data') or '').strip()
+    btn_text = str(data.get('button_text') or '🛒 اشتري الآن / Buy now').strip()
+    btn_url = str(data.get('button_url') or '').strip()
+    target = str(data.get('target') or 'users').strip().lower()
+
+    if not btn_url:
+        btn_url = f"https://t.me/TheSmartServices_bot?start=srv_{sid}" if sid else "https://t.me/TheSmartServices_bot"
+
+    lines = [title, ""]
+    if service_name:
+        lines.append(f"الخدمة: {service_name}")
+    if price_egp is not None and str(price_egp).strip() != "":
+        try:
+            p_val = float(price_egp)
+            fx = get_usd_egp_rate() or 50.0
+            usd_val = round(p_val / fx, 2)
+            lines.append(f"💰 السعر: {p_val:g} EGP - ${usd_val}")
+        except Exception:
+            lines.append(f"💰 السعر: {price_egp} EGP")
+    if stock_text:
+        lines.append(stock_text)
+    if details:
+        lines.append("")
+        lines.append(details)
+    caption = "\n".join(lines).strip()[:1020]
+
+    photo_bytes = None
+    if image_data and 'base64,' in image_data:
+        try:
+            import base64
+            photo_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
+        except Exception:
+            photo_bytes = None
+    local_poster = os.path.join(POSTERS_DIR, f"{sid}.jpg") if sid else ""
+    if not photo_bytes and local_poster and os.path.exists(local_poster):
+        try:
+            with open(local_poster, 'rb') as pf:
+                photo_bytes = pf.read()
+        except Exception:
+            photo_bytes = None
+
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton(btn_text, url=btn_url))
+
+    chat_targets = []
+    if target in ('users', 'both'):
+        chat_targets.extend([int(u) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
+    if target in ('channel', 'both'):
+        ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '').strip()
+        if ch:
+            if ch.startswith('https://t.me/'):
+                ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
+            chat_targets.append(ch)
+
+    def _send_promo():
+        for cid in chat_targets:
+            try:
+                if photo_bytes:
+                    bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, reply_markup=markup)
+                elif image_url and image_url.startswith('http'):
+                    bot.send_photo(cid, image_url, caption=caption, reply_markup=markup)
+                else:
+                    bot.send_message(cid, caption, reply_markup=markup)
+                time.sleep(0.05)
+            except Exception as e:
+                print(f"Promo card error for {cid}: {e}")
+    threading.Thread(target=_send_promo, daemon=True).start()
+    return jsonify({"ok": True, "sent_count": len(chat_targets), "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة بنجاح!"})
 
 @app.route('/admin/api/service-price', methods=['POST'])
 def admin_api_service_price():
@@ -7337,13 +7414,12 @@ def execute_admin_broadcast(message):
         for uid in uids:
             try:
                 if photo_id:
-                    cap = f"📢 إشعار من إدارة {STORE_NAME}:\n\n{txt}" if txt else f"📢 إشعار من إدارة {STORE_NAME}"
-                    bot.send_photo(int(uid), photo_id, caption=cap)
+                    bot.send_photo(int(uid), photo_id, caption=txt or None)
                 else:
                     try:
-                        bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{txt}", parse_mode="Markdown")
+                        bot.send_message(int(uid), txt, parse_mode="Markdown")
                     except Exception:
-                        bot.send_message(int(uid), f"📢 إشعار من إدارة {STORE_NAME}:\n\n{txt}")
+                        bot.send_message(int(uid), txt)
                 sent_ok += 1
                 time.sleep(0.04)
             except Exception:

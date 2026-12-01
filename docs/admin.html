@@ -401,12 +401,70 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <button class="btn-ok" style="margin-top:16px;" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
   </div>
 
-  <!-- Tab 5: Broadcast -->
+  <!-- Tab 5: Broadcast & Promo Card Publisher -->
   <div id="tab-broadcast" class="section card">
-    <h2>📢 إرسال إشعار جماعي للمشتركين</h2>
-    <p style="color:var(--muted); font-size:13.5px; margin-bottom:12px;">أرسل عروضك وتحديثات المتجر لكل العملاء والمشتركين في تيليجرام بنقرة واحدة.</p>
-    <textarea id="bcText" rows="6" style="width:100%; margin-bottom:12px;" placeholder="اكتب نص الرسالة أو العرض الخاص هنا..."></textarea>
+    <h2>📢 إرسال إشعار نصي مباشر للمشتركين</h2>
+    <p style="color:var(--muted); font-size:13.5px; margin-bottom:12px;">يصل للعميل نص رسالتك فقط بدون أي إضافات أو تقارير.</p>
+    <textarea id="bcText" rows="4" style="width:100%; margin-bottom:12px;" placeholder="اكتب نص الرسالة هنا..."></textarea>
     <button class="btn-ok" onclick="sendBroadcast()">🚀 إرسال الإشعار الآن</button>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:24px 0;">
+
+    <h2 style="color:#16c79a;">🔥 نشر كارت عرض احترافي (صورة + تفاصيل + زر اشتري الآن)</h2>
+    <p style="color:var(--muted); font-size:13px; margin-bottom:14px;">اختر خدمة لتعبئة بياناتها تلقائياً أو اكتب عرضك المخصص، وسيصل ككارت احترافي بصورة وزر شراء مباشر.</p>
+    <div class="grid" style="margin-bottom:12px;">
+      <div>
+        <label>📦 اختر خدمة (تعبئة تلقائية)</label>
+        <select id="pcServiceSelect" style="width:100%" onchange="fillPromoFromService()">
+          <option value="">— عرض مخصص —</option>
+        </select>
+      </div>
+      <div>
+        <label>🏷️ عنوان التنبيه / العرض</label>
+        <input id="pcTitle" type="text" value="📣 تنبيه المخزون | Stock Alert" style="width:100%">
+      </div>
+      <div>
+        <label>📌 اسم الخدمة</label>
+        <input id="pcName" type="text" placeholder="مثال: CapCut Pro 1 Month" style="width:100%">
+      </div>
+      <div>
+        <label>💰 السعر (EGP) — يُحسب الدولار تلقائياً</label>
+        <input id="pcPrice" type="number" step="0.5" placeholder="90" style="width:100%">
+      </div>
+      <div>
+        <label>📦 سطر المخزون / العرض (اختياري)</label>
+        <input id="pcStock" type="text" placeholder="➕ المخزون المضاف: +10" style="width:100%">
+      </div>
+      <div>
+        <label>🎯 إرسال إلى</label>
+        <select id="pcTarget" style="width:100%">
+          <option value="users">جميع مستخدمي البوت</option>
+          <option value="channel">قناة التليجرام فقط</option>
+          <option value="both">المستخدمين + القناة معاً</option>
+        </select>
+      </div>
+      <div>
+        <label>🖼️ رابط صورة العرض (URL اختياري)</label>
+        <input id="pcImgUrl" type="text" placeholder="https://..." style="width:100%">
+      </div>
+      <div>
+        <label>📤 أو رفع صورة من جهازك</label>
+        <input id="pcImgFile" type="file" accept="image/*" style="width:100%">
+      </div>
+      <div>
+        <label>🔘 نص زر الشراء</label>
+        <input id="pcBtnText" type="text" value="🛒 اشتري الآن / Buy now" style="width:100%">
+      </div>
+      <div>
+        <label>🔗 رابط الزر (اختياري — افتراضياً رابط الخدمة بالبوت)</label>
+        <input id="pcBtnUrl" type="text" placeholder="https://t.me/TheSmartServices_bot?start=..." style="width:100%">
+      </div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label>📝 تفاصيل ومميزات العرض:</label>
+      <textarea id="pcDetails" rows="6" style="width:100%" placeholder="✅ حساب شخصي كامل بتسليم فوري&#10;✅ ضمان كامل طوال مدة الاشتراك&#10;✅ تسليم فوري بعد الشراء مباشرة"></textarea>
+    </div>
+    <button class="btn-ok" onclick="sendPromoCard()">🔥 نشر كارت العرض الآن</button>
   </div>
 
   <!-- Tab 6: Add Custom Service -->
@@ -929,6 +987,7 @@ async function loadState(refresh=false) {
   renderTicketsAndAudit();
   renderBotStyle();
   renderProviderPulls();
+  populatePromoServiceSelect();
   renderUsers();
   renderDeposits();
   loadSettingsValues();
@@ -1833,6 +1892,59 @@ async function sendBroadcast() {
     if (qb) qb.value = '';
   } catch (e) {
     toast('❌ تعذر إرسال الإشعار من الداشبورد: ' + e.message, true);
+  }
+}
+
+function populatePromoServiceSelect() {
+  const sel = document.getElementById('pcServiceSelect');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— عرض مخصص —</option>' + (STATE.services || []).map(s => `<option value="${s.id}">#${s.id} — ${s.name} (${s.selling_price} EGP)</option>`).join('');
+  if (cur) sel.value = cur;
+}
+
+function fillPromoFromService() {
+  const sid = document.getElementById('pcServiceSelect')?.value;
+  if (!sid) return;
+  const s = (STATE.services || []).find(x => String(x.id) === String(sid));
+  if (!s) return;
+  document.getElementById('pcName').value = s.name || '';
+  document.getElementById('pcPrice').value = s.selling_price || '';
+  document.getElementById('pcStock').value = s.stock ? `⏳ إجمالي المتاح: ${s.stock}` : '';
+  document.getElementById('pcImgUrl').value = s.image_url || '';
+  if (s.description) document.getElementById('pcDetails').value = s.description;
+  document.getElementById('pcBtnUrl').value = `https://t.me/TheSmartServices_bot?start=srv_${s.id}`;
+}
+
+async function sendPromoCard() {
+  const service_id = document.getElementById('pcServiceSelect')?.value || '';
+  const service_name = (document.getElementById('pcName')?.value || '').trim();
+  const title = (document.getElementById('pcTitle')?.value || '').trim();
+  const details = (document.getElementById('pcDetails')?.value || '').trim();
+  if (!service_name && !details) return toast('أدخل اسم الخدمة أو تفاصيل العرض أولاً', true);
+  let image_data = '';
+  const f = document.getElementById('pcImgFile')?.files?.[0];
+  if (f) {
+    image_data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result || ''); r.readAsDataURL(f); });
+  }
+  toast('⏳ جاري نشر كارت العرض الاحترافي...');
+  try {
+    const r = await api('/admin/api/promo-card', {
+      service_id,
+      title,
+      service_name,
+      price_egp: document.getElementById('pcPrice')?.value || '',
+      stock_text: (document.getElementById('pcStock')?.value || '').trim(),
+      details,
+      image_url: (document.getElementById('pcImgUrl')?.value || '').trim(),
+      image_data,
+      button_text: (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim(),
+      button_url: (document.getElementById('pcBtnUrl')?.value || '').trim(),
+      target: document.getElementById('pcTarget')?.value || 'users'
+    });
+    toast(r.message || '🔥 تم نشر كارت العرض بنجاح!');
+  } catch (e) {
+    toast('❌ تعذر نشر كارت العرض: ' + e.message, true);
   }
 }
 
