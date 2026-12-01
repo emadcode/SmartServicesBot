@@ -108,9 +108,16 @@
       <button id="masterAdminBtn" onclick="openMasterAdminTab()" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">👑 نظرة عامة</button>
       <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
       <button onclick="loadState(true)">🔄 تحديث</button>
+      <button class="btn-muted" onclick="enableBrowserNotifications()" title="تفعيل إشعارات المتصفح">🔔 إشعارات</button>
       <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
       <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
     </div>
+  </div>
+
+  <!-- Provider Low-Balance Urgent Alert Banner -->
+  <div id="providerAlertBanner" style="display:none; background:rgba(239,68,68,0.16); border:1.5px solid #ef4444; color:#fecaca; border-radius:14px; padding:14px 18px; margin-bottom:16px; font-weight:700; justify-content:space-between; align-items:center; gap:12px;">
+    <span id="providerAlertText">🚨 تنبيه: رصيد المزود منخفض!</span>
+    <button class="btn-danger" style="padding:5px 10px; font-size:12px;" onclick="document.getElementById('providerAlertBanner').style.display='none'">إخفاء</button>
   </div>
 
   <!-- Key Metrics Grid -->
@@ -194,12 +201,20 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </div>
     </div>
 
-    <div class="card" style="background:rgba(10,16,36,0.75);">
+    <div class="card" style="background:rgba(10,16,36,0.75); margin-bottom:16px;">
       <h3 style="font-size:15px; color:#fbbf24;">📢 إرسال إشعار عاجل لجميع مستخدمي البوت</h3>
       <div class="row" style="gap:8px; margin-top:8px;">
         <input id="masterQuickBroadcast" type="text" placeholder="اكتب عرض أو تنبيه سريع لإرساله عبر البوت..." style="flex:1; min-width:220px;">
         <button onclick="sendMasterBroadcast()">🚀 إرسال الآن</button>
       </div>
+    </div>
+
+    <div class="card" style="background:rgba(10,16,36,0.75);">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h3 style="font-size:15px; color:#36d6d0; margin:0;">📡 نشاط المستخدمين والمشاكل (لايف)</h3>
+        <button class="btn-muted" style="padding:4px 10px; font-size:12px;" onclick="loadState(true)">🔄 تحديث</button>
+      </div>
+      <div id="liveActivityFeed" style="max-height:220px; overflow-y:auto; font-size:12.5px; color:var(--muted);">لا يوجد نشاط مسجل بعد.</div>
     </div>
   </div>
 
@@ -476,9 +491,13 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <label>📤 أو رفع صورة من جهازك</label>
         <input id="pcImgFile" type="file" accept="image/*" style="width:100%" onchange="updatePromoPreview()">
       </div>
-      <div style="grid-column: 1 / -1; display:none; align-items:center; gap:14px; background:#101722; border:1px solid var(--border); border-radius:12px; padding:10px;" id="pcPreviewWrap">
-        <img id="pcPreviewImg" src="" alt="Preview" style="width:120px; height:68px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
-        <div style="font-size:12.5px; color:var(--muted);">✅ <b>صورة العرض جاهزة</b> — سيتم إرسالها مع كارت العرض وزر «اشتري الآن».</div>
+      <div style="grid-column: 1 / -1; background:#0e1621; border:1.5px solid #263545; border-radius:16px; padding:14px; display:none;" id="pcPreviewWrap">
+        <div style="font-size:12px; color:#16c79a; font-weight:800; margin-bottom:8px;">📱 معاينة حية لشكل البوست عند العميل في تليجرام:</div>
+        <div style="background:#182533; border-radius:14px; overflow:hidden; max-width:420px; border:1px solid rgba(255,255,255,0.08);">
+          <img id="pcPreviewImg" src="" alt="Preview" style="width:100%; max-height:210px; object-fit:cover; display:block;">
+          <div id="pcPreviewCaption" style="padding:10px 12px; font-size:12.5px; line-height:1.65; color:#f4f7fa; white-space:pre-line;"></div>
+          <div id="pcPreviewBtn" style="margin:0 10px 10px; text-align:center; padding:8px; border-radius:9px; background:#243447; color:#fff; font-size:12.5px; font-weight:700;">🛒 اشتري الآن / Buy now</div>
+        </div>
       </div>
       <div>
         <label>🔘 نص زر الشراء</label>
@@ -2136,14 +2155,33 @@ function updatePromoPreview() {
       if (sid && !img.src.includes('./posters/')) {
         img.src = `./posters/${sid}.jpg`;
       } else {
-        wrap.style.display = 'none';
+        img.style.display = 'none';
       }
     };
+    img.style.display = 'block';
     img.src = src;
-    wrap.style.display = 'flex';
   } else {
-    wrap.style.display = 'none';
+    img.style.display = 'none';
   }
+  const capEl = document.getElementById('pcPreviewCaption');
+  const btnEl = document.getElementById('pcPreviewBtn');
+  if (capEl) {
+    const t = document.getElementById('pcType')?.value || 'limited_offer';
+    const title = (document.getElementById('pcTitle')?.value || '').trim();
+    const nm = (document.getElementById('pcName')?.value || '').trim();
+    const op = document.getElementById('pcOldPrice')?.value || '';
+    const np = document.getElementById('pcPrice')?.value || '';
+    const det = (document.getElementById('pcDetails')?.value || '').trim();
+    const hrs = document.getElementById('pcDurationHrs')?.value || '4';
+    const lines = [title, nm ? `📌 ${nm}` : ''];
+    if (op) lines.push(`السعر السابق: ${op} EGP`);
+    if (np) lines.push(`💎 السعر الجديد: ${np} EGP`);
+    if (t === 'limited_offer') lines.push(`⏱️ مدة العرض: ${hrs} ساعات (بتوقيت القاهرة)`);
+    if (det) lines.push('', det);
+    capEl.textContent = lines.filter(Boolean).join('\n');
+  }
+  if (btnEl) btnEl.textContent = (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim();
+  wrap.style.display = 'block';
 }
 
 function onPromoTypeChange() {
@@ -2260,12 +2298,52 @@ async function testPaymentWebhook() {
   }
 }
 
+function enableBrowserNotifications() {
+  if (!('Notification' in window)) return toast('المتصفح لا يدعم الإشعارات', true);
+  Notification.requestPermission().then(p => {
+    if (p === 'granted') {
+      toast('🔔 تم تفعيل إشعارات المتصفح بنجاح!');
+      new Notification('SMART SERVICE', { body: 'تم تفعيل تنبيهات الطلبات ورصيد المزود بنجاح!' });
+    } else {
+      toast('⚠️ لم يتم السماح بالإشعارات في المتصفح', true);
+    }
+  });
+}
+
+function renderLiveActivityAndAlerts() {
+  const pa = (STATE && STATE.provider_alert) || {};
+  const banner = document.getElementById('providerAlertBanner');
+  const bTxt = document.getElementById('providerAlertText');
+  if (banner && bTxt) {
+    if (pa.active) {
+      bTxt.textContent = `🚨 ${pa.message || 'تنبيه: رصيد المزود منخفض!'} (${pa.at || ''})`;
+      banner.style.display = 'flex';
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('🚨 تنبيه رصيد المزود', { body: pa.message }); } catch(e) {}
+      }
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+  const feed = document.getElementById('liveActivityFeed');
+  const list = (STATE && STATE.live_activity) || [];
+  if (feed) {
+    feed.innerHTML = list.length ? list.map(a => `
+      <div style="display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-bottom:1px solid rgba(38,53,69,0.5); color:${a.level==='error'?'#f87171':'#cbd5e1'};">
+        <span><b>${a.level==='error'?'⚠️':'🟢'} ${a.action}</b> — <code>${a.user_id}</code>: ${a.details}</span>
+        <span style="color:#96a5b5; white-space:nowrap;">${a.time}</span>
+      </div>
+    `).join('') : '<div style="padding:8px; color:var(--muted);">✅ لا توجد مشاكل حالياً — سيتم عرض أي نشاط أو مشكلة للمستخدمين هنا لحظياً.</div>';
+  }
+}
+
 function renderVisitsWidget() {
   const st = (STATE && STATE.stats) || {};
   const liveEl = document.getElementById('stVisitsLive');
   const totEl = document.getElementById('stVisitsTotal');
   if (liveEl) liveEl.textContent = `🟢 ${st.visits_online ?? 0} متصل • اليوم: ${st.visits_today ?? 0}`;
   if (totEl) totEl.textContent = `الإجمالي: ${st.visits_total ?? 0} زيارة`;
+  renderLiveActivityAndAlerts();
 }
 
 // Auto-refresh live visits every 25s

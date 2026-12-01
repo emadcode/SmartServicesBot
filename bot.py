@@ -144,6 +144,20 @@ AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
 SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
 VISITS_FILE = os.path.join(DATA_DIR, 'site_visits.json')
 _ACTIVE_VISITORS = {}
+_LIVE_ACTIVITY = []
+_PROVIDER_LOW_BALANCE_ALERT = {"active": False, "message": "", "at": ""}
+
+def _log_live_activity(user_id, action, details="", level="info"):
+    """تسجيل نشاط المستخدمين أو أي مشكلة تواجههم لعرضها لايف في الداشبورد."""
+    entry = {
+        "time": _format_egypt_time(time.time())[11:19],
+        "user_id": str(user_id),
+        "action": str(action),
+        "details": str(details)[:160],
+        "level": level,
+    }
+    _LIVE_ACTIVITY.insert(0, entry)
+    del _LIVE_ACTIVITY[60:]
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
@@ -1449,6 +1463,8 @@ def admin_api_state():
         "bot_style": _get_bot_style_cfg(),
         "bot_style_presets": {k: v["label"] for k, v in BOT_STYLE_PRESETS.items()},
         "service_overrides": SERVICE_OVERRIDES if isinstance(SERVICE_OVERRIDES, dict) else {},
+        "provider_alert": _PROVIDER_LOW_BALANCE_ALERT,
+        "live_activity": _LIVE_ACTIVITY[:30],
         "users": users_out,
         "orders": all_orders[:150],
         "coupons": coupons_list,
@@ -9495,6 +9511,13 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 else (str(err_obj) if err_obj else '')
             ) or api_data.get('message') or api_data.get('detail') or (response.text[:250] if response.text else '')
             err_low = f"{err_msg} {json.dumps(api_data, ensure_ascii=False)}".lower()
+            is_low_bal = any(k in err_low for k in ('balance', 'insufficient', 'credit', 'fund', 'رصيد'))
+            if is_low_bal:
+                _PROVIDER_LOW_BALANCE_ALERT["active"] = True
+                _PROVIDER_LOW_BALANCE_ALERT["message"] = f"رصيد المزود غير كافٍ لتنفيذ طلب ({service_name}) — يرجى شحن حساب المزود فوراً!"
+                _PROVIDER_LOW_BALANCE_ALERT["at"] = _format_egypt_time(time.time())[:16]
+                notify_admin(f"🚨 **تنبيه عاجل: رصيد المزود نفد/غير كافٍ!**\nالخدمة: {safe_md(service_name)}\nتم استرداد رصيد العميل تلقائياً دون إظهار أي تفاصيل داخلية له.")
+            _log_live_activity(user_id, "فشل طلب (تم رد الرصيد)", f"{service_name} — {'رصيد المزود غير كافٍ' if is_low_bal else 'خطأ مؤقت'}", level="error")
 
             # رسالة عامة وآمنة للعميل بدون ذكر أي مزود أو أخطاء API داخلية
             if lang == 'en':
