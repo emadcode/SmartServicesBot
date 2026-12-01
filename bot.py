@@ -1906,6 +1906,27 @@ def admin_api_promo_card():
     is_video_data = bool(image_data and image_data.lower().startswith('data:video/'))
     is_video_url = bool(image_url and re.search(r'\.(mp4|webm|mov)(\?|$)', image_url, flags=re.IGNORECASE))
 
+    # طباعة السعر الجديد على صورة العرض بشكل احترافي عند تعديل السعر
+    if photo_bytes and not is_video_data and str(price_egp or '').strip() != "":
+        try:
+            from PIL import Image, ImageDraw
+            p_im = Image.open(io.BytesIO(photo_bytes)).convert("RGBA")
+            pw, ph = p_im.size
+            p_draw = ImageDraw.Draw(p_im)
+            p_val = float(price_egp)
+            badge_txt = f"{p_val:g} EGP"
+            bw, bh = max(170, int(pw * 0.22)), max(52, int(ph * 0.11))
+            bx1, by1 = pw - bw - 24, 22
+            bx2, by2 = pw - 24, by1 + bh
+            bg_col = (220, 38, 38, 235) if card_type == 'price_increase' else (16, 185, 129, 235)
+            p_draw.rounded_rectangle([bx1, by1, bx2, by2], radius=14, fill=bg_col, outline=(255, 255, 255, 210), width=2)
+            p_draw.text(((bx1 + bx2) // 2, (by1 + by2) // 2), badge_txt, fill=(255, 255, 255, 255), font=_poster_font("bold", max(22, int(bh * 0.48))), anchor="mm")
+            out_buf = io.BytesIO()
+            p_im.convert("RGB").save(out_buf, format="JPEG", quality=92)
+            photo_bytes = out_buf.getvalue()
+        except Exception:
+            pass
+
     def _send_promo():
         for cid, mk in chat_targets:
             try:

@@ -499,7 +499,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </div>
       <div>
         <label>💎 السعر الجديد / سعر العرض (EGP)</label>
-        <input id="pcPrice" type="number" step="0.5" placeholder="400" style="width:100%">
+        <input id="pcPrice" type="number" step="0.5" placeholder="400" style="width:100%" oninput="updatePromoPreview()">
       </div>
       <div>
         <label>⏱️ مدة العرض بالساعات (ينتهي تلقائياً ويعود لسعر المزود)</label>
@@ -543,7 +543,8 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         </div>
         <!-- Telegram Chat Body -->
         <div style="padding:14px; background:radial-gradient(circle at 20% 20%, rgba(22,199,154,0.06), transparent 60%), #0e1621;">
-          <div style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.07);">
+          <div style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.07); position:relative;">
+            <span id="pcPreviewPriceBadge" style="display:none; position:absolute; top:10px; right:10px; z-index:5; background:#10b981; color:#fff; font-weight:800; font-size:13px; padding:5px 12px; border-radius:10px; border:1.5px solid rgba(255,255,255,0.8); box-shadow:0 6px 16px rgba(0,0,0,0.45);"></span>
             <img id="pcPreviewImg" src="" alt="Preview" style="width:100%; max-height:220px; object-fit:cover; display:block;">
             <video id="pcPreviewVid" autoplay muted loop playsinline style="width:100%; max-height:220px; object-fit:cover; display:none;"></video>
             <div id="pcPreviewCaption" style="padding:10px 12px 4px; font-size:12.5px; line-height:1.65; color:#f4f7fa; white-space:pre-line;"></div>
@@ -2252,6 +2253,16 @@ function updatePromoPreview() {
     if (t === 'limited_offer') lines.push(`⏱️ مدة العرض: ${hrs} ساعات (بتوقيت القاهرة)`);
     if (det) lines.push('', det);
     capEl.textContent = lines.filter(Boolean).join('\n');
+    const pb = document.getElementById('pcPreviewPriceBadge');
+    if (pb) {
+      if (np) {
+        pb.textContent = `${np} EGP`;
+        pb.style.background = (t === 'price_increase') ? '#dc2626' : '#10b981';
+        pb.style.display = 'inline-block';
+      } else {
+        pb.style.display = 'none';
+      }
+    }
   }
   if (btnEl) btnEl.textContent = (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim();
   wrap.style.display = 'block';
