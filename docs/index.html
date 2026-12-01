@@ -96,6 +96,7 @@
   * { box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }
   body {
     font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
     background: var(--bg-page);
     color: var(--text-main);
     min-height: 100vh;
@@ -2616,7 +2617,33 @@ SmartSync.onMessage((msg) => {
       sel.onchange = () => window.applySiteTheme(sel.value);
       navAct.prepend(sel);
     }
+    if (navAct && !document.getElementById('siteLangBtn')) {
+      const lb = document.createElement('button');
+      lb.id = 'siteLangBtn';
+      lb.className = 'btn btn-outline';
+      lb.type = 'button';
+      lb.onclick = () => {
+        const next = (localStorage.getItem('ss_lang') || 'ar') === 'ar' ? 'en' : 'ar';
+        window.applySiteLang(next);
+      };
+      navAct.prepend(lb);
+    }
+    window.applySiteLang = function(lg) {
+      lg = (lg === 'en') ? 'en' : 'ar';
+      document.documentElement.lang = lg;
+      document.documentElement.dir = (lg === 'en') ? 'ltr' : 'rtl';
+      localStorage.setItem('ss_lang', lg);
+      const lb = document.getElementById('siteLangBtn');
+      if (lb) lb.textContent = lg === 'en' ? '🌐 عربي' : '🌐 EN';
+      const h1 = document.querySelector('.hero h2, .hero-title');
+      const hp = document.querySelector('.hero p, .hero-desc');
+      if (h1) h1.textContent = lg === 'en' ? 'SMART SERVICE Digital Platform' : 'منصة SMART SERVICE الرقمية';
+      if (hp) hp.textContent = lg === 'en'
+        ? 'Subscribe with one click to ChatGPT, Claude, Gemini, Canva, Figma, CapCut, VPN & Developer Tools at live global prices with instant delivery and full warranty.'
+        : 'اشترك بضغطة زر واحدة في شات جي بي تي، كلود، جيميني، كانفا، فيجما، كاب كات، كورسيرا، في بي إن وأدوات المطورين بأسعار عالمية حية. متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.';
+    };
     window.applySiteTheme(localStorage.getItem('ss_theme') || 'midnight');
+    window.applySiteLang(localStorage.getItem('ss_lang') || 'ar');
   });
 })();
 // Live storefront visit & online heartbeat tracker

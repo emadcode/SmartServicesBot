@@ -44,6 +44,7 @@
   * { box-sizing: border-box; }
   body {
     font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
     background: var(--bg1);
     background-image:
       radial-gradient(ellipse 55% 40% at 10% 8%, rgba(22, 199, 154, 0.08) 0%, transparent 55%),
@@ -142,6 +143,7 @@
       <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
       <button onclick="loadState(true)">🔄 تحديث</button>
       <button class="btn-muted" onclick="enableBrowserNotifications()" title="تفعيل إشعارات المتصفح">🔔 إشعارات</button>
+      <button class="btn-muted" id="adminLangBtn" onclick="toggleAdminLang()" title="Switch Language">🌐 EN</button>
       <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد" style="padding:8px 10px; font-size:12.5px; font-weight:700;">
         <option value="midnight">💎 زمردي ليلي</option>
         <option value="arctic">❄️ زجاجي قطبي</option>
@@ -2435,6 +2437,35 @@ setInterval(async () => {
     }
   } catch (e) {}
 }, 25000);
+
+const _ADMIN_I18N = {
+  ar: {
+    'tabBtn-master': '👑 نظرة عامة', 'tabBtn-prices': '💰 الخدمات والأسعار', 'tabBtn-add_service': '➕ إضافة خدمة',
+    'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن',
+    'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
+    'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
+    'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN'
+  },
+  en: {
+    'tabBtn-master': '👑 Overview', 'tabBtn-prices': '💰 Services & Prices', 'tabBtn-add_service': '➕ Add Service',
+    'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits',
+    'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
+    'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
+    'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي'
+  }
+};
+function applyAdminLang(lg) {
+  lg = (lg === 'en') ? 'en' : 'ar';
+  document.documentElement.lang = lg;
+  document.documentElement.dir = (lg === 'en') ? 'ltr' : 'rtl';
+  localStorage.setItem('ss_lang', lg);
+  const map = _ADMIN_I18N[lg];
+  Object.keys(map).forEach(id => { const el = document.getElementById(id); if (el) el.textContent = map[id]; });
+}
+function toggleAdminLang() {
+  applyAdminLang((localStorage.getItem('ss_lang') || 'ar') === 'ar' ? 'en' : 'ar');
+}
+applyAdminLang(localStorage.getItem('ss_lang') || 'ar');
 
 function applyAdminTheme(id) {
   document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light');
