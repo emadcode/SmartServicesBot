@@ -1903,6 +1903,13 @@ def admin_api_promo_card():
                 ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
             chat_targets.append((ch, markup_url))
 
+    custom_chat = str(data.get('custom_chat_id') or '').strip()
+    if custom_chat:
+        if custom_chat.startswith('https://t.me/'):
+            custom_chat = '@' + custom_chat.split('https://t.me/', 1)[1].strip('/')
+        target_cid = int(custom_chat) if custom_chat.lstrip('-').isdigit() else custom_chat
+        chat_targets.append((target_cid, markup_url))
+
     is_video_data = bool(image_data and image_data.lower().startswith('data:video/'))
     is_video_url = bool(image_url and re.search(r'\.(mp4|webm|mov)(\?|$)', image_url, flags=re.IGNORECASE))
 

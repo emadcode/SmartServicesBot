@@ -525,9 +525,14 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <label>🎯 إرسال إلى</label>
         <select id="pcTarget" style="width:100%">
           <option value="users">جميع مستخدمي البوت</option>
-          <option value="channel">قناة التليجرام فقط</option>
+          <option value="channel">قناة التليجرام الأساسية</option>
           <option value="both">المستخدمين + القناة معاً</option>
+          <option value="custom">جروب / قناة محددة فقط (أكتبها بجانبه)</option>
         </select>
+      </div>
+      <div>
+        <label>📣 يوزر أو ID أي جروب/قناة إضافية (اختياري)</label>
+        <input id="pcCustomChat" type="text" placeholder="@mygroup أو -1001234567890" style="width:100%">
       </div>
       <div>
         <label>🖼️ رابط صورة العرض (URL اختياري — أو تُستخدم صورة الخدمة تلقائياً)</label>
@@ -2378,6 +2383,7 @@ async function sendPromoCard() {
       button_text: (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim(),
       button_url: (document.getElementById('pcBtnUrl')?.value || '').trim(),
       target: document.getElementById('pcTarget')?.value || 'users',
+      custom_chat_id: (document.getElementById('pcCustomChat')?.value || '').trim(),
       apply_price_now: !!document.getElementById('pcApplyPrice')?.checked
     });
     toast(r.message || '🔥 تم نشر كارت العرض بنجاح!');
