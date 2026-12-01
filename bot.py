@@ -3871,6 +3871,20 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                 seen_tx_keys.add(tx_id)
                 candidates.append((abs(un_time - target_t), tx_id, un))
 
+        # لو العميل اختار مبلغ مختلف بالخطأ (مثلاً 50 بدل 442) لكن رقم هاتفه مطابق 100% لتحويل وصل خلال آخر 30 دقيقة،
+        # نعتمد التحويل الفعلي ونشحن له المبلغ الحقيقي الوارد في رسالة فودافون كاش/إنستاباي
+        if not candidates and norm_ph_q and len(norm_ph_q) >= 10:
+            for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
+                if tx_id in PROCESSED_TX:
+                    continue
+                un_time = float(un.get('sms_ts') or un.get('time') or 0)
+                if now_t - float(un.get('time', un_time)) > 1800:
+                    continue
+                un_ph = normalize_phone(un.get('phone') or un.get('sender') or '')
+                un_amt = float(un.get('amount', 0) or 0)
+                if un_ph and un_ph == norm_ph_q and un_amt > 0:
+                    candidates.append((abs(un_time - target_t), tx_id, un))
+
         # مراجعة سجل إشعارات الهاتف الأخيرة إذا تأخر العميل أو لم يكن الإشعار مسجلاً في UNCLAIMED
         if not candidates and isinstance(PHONE_NOTIFICATIONS, list):
             for entry in PHONE_NOTIFICATIONS:
