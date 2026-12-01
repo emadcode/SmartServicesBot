@@ -1602,12 +1602,20 @@ def admin_api_broadcast():
     db = load_db()
     uids = list(db.keys())
     def _send_all():
+        sent_ok, failed = 0, 0
+        full_msg = f"📢 إشعار من إدارة {STORE_NAME}:\n\n{msg_txt}"
         for uid in uids:
             try:
-                bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{msg_txt}", parse_mode="Markdown")
+                try:
+                    bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{msg_txt}", parse_mode="Markdown")
+                except Exception:
+                    bot.send_message(int(uid), full_msg)
+                sent_ok += 1
                 time.sleep(0.04)
             except Exception as e:
+                failed += 1
                 print(f"Broadcast error for {uid}: {e}")
+        notify_admin(f"📢 **تقرير الإشعار الجماعي (من الداشبورد):**\n✅ وصل إلى: `{sent_ok}`\n❌ تعذر: `{failed}`")
     threading.Thread(target=_send_all, daemon=True).start()
     return jsonify({
         "ok": True,
@@ -7312,22 +7320,36 @@ def save_reseller_discount(message, target_uid):
         pass
 
 def execute_admin_broadcast(message):
-    """إرسال رسالة جماعية من الأدمن لجميع مستخدمي البوت."""
+    """إرسال رسالة جماعية (نص أو صورة) من الأدمن لجميع مستخدمي البوت."""
     if str(message.chat.id) != str(ADMIN_ID):
         return
-    txt = (message.text or '').strip()
-    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
+    txt = (message.text or message.caption or '').strip()
+    has_photo = bool(getattr(message, 'photo', None))
+    if (not txt and not has_photo) or txt in ['إلغاء', 'الغاء', '/cancel']:
         bot.send_message(message.chat.id, "❌ تم إلغاء الإشعار الجماعي.")
         return
     db = load_db()
-    sent_ok, failed = 0, 0
-    for uid in list(db.keys()):
-        try:
-            bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{txt}", parse_mode="Markdown")
-            sent_ok += 1
-        except Exception:
-            failed += 1
-    bot.send_message(message.chat.id, f"✅ **تم إرسال الإشعار الجماعي!**\n📩 وصل إلى: `{sent_ok}` | تعذر: `{failed}`", parse_mode="Markdown")
+    uids = list(db.keys())
+    photo_id = message.photo[-1].file_id if has_photo else None
+    bot.send_message(message.chat.id, f"⏳ جاري إرسال الإشعار الجماعي إلى `{len(uids)}` مستخدم...", parse_mode="Markdown")
+    def _run_bc():
+        sent_ok, failed = 0, 0
+        for uid in uids:
+            try:
+                if photo_id:
+                    cap = f"📢 إشعار من إدارة {STORE_NAME}:\n\n{txt}" if txt else f"📢 إشعار من إدارة {STORE_NAME}"
+                    bot.send_photo(int(uid), photo_id, caption=cap)
+                else:
+                    try:
+                        bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{txt}", parse_mode="Markdown")
+                    except Exception:
+                        bot.send_message(int(uid), f"📢 إشعار من إدارة {STORE_NAME}:\n\n{txt}")
+                sent_ok += 1
+                time.sleep(0.04)
+            except Exception:
+                failed += 1
+        bot.send_message(message.chat.id, f"✅ **تم إرسال الإشعار الجماعي!**\n📩 وصل إلى: `{sent_ok}` | تعذر: `{failed}`", parse_mode="Markdown")
+    threading.Thread(target=_run_bc, daemon=True).start()
 
 def save_admin_config_value(message, cfg_key):
     """حفظ إعدادات الدفع أو هدية الدعوة المعدلة من لوحة الأدمن."""
