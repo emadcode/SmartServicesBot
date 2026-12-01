@@ -125,11 +125,16 @@ def log_order_to_archive_group(user_id, username, service_name, price_egp, order
         print(f"Orders archive group log error: {e}")
 
 def notify_admin(text, parse_mode="Markdown", reply_markup=None):
-    """إرسال تنبيهات الأدمن إلى شات الأدمن فقط (ولا يُرسل أبداً للعملاء)."""
+    """إرسال تنبيهات الأدمن إلى جروب إشعارات البوت (أو شات الأدمن) فقط ولا يُرسل أبداً للعملاء."""
     try:
-        bot.send_message(int(ADMIN_ALERT_CHAT_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
+        grp = str(PRICE_SETTINGS.get("alerts_log_group") or "").strip()
+        target = (int(grp) if grp.lstrip('-').isdigit() else grp) if grp else int(ADMIN_ALERT_CHAT_ID)
+        bot.send_message(target, text, parse_mode=parse_mode, reply_markup=reply_markup)
     except Exception:
-        pass
+        try:
+            bot.send_message(int(ADMIN_ALERT_CHAT_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
+        except Exception:
+            pass
 _ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
 ADMIN_WEB_TOKEN = _ENV_ADMIN_TOKEN or hmac.new(f"{BOT_TOKEN}:{WEBHOOK_SECRET}:{ADMIN_ID}".encode('utf-8'), b"smartservices_admin_v2", 'sha256').hexdigest()[:28]
 ADMIN_ACCESS_PIN = (os.environ.get("ADMIN_ACCESS_PIN") or "").strip() or "798794"
@@ -4889,6 +4894,18 @@ def _award_referral_on_first_order(user_id):
     except Exception:
         pass
     return True
+
+@bot.message_handler(commands=['set_alerts_group'])
+def set_alerts_group_cmd(message):
+    """ربط الجروب الحالي كجروب إشعارات وتنبيهات البوت (للأدمن فقط)."""
+    if str(message.from_user.id) != str(ADMIN_ID):
+        return
+    gid = str(message.chat.id)
+    with DB_LOCK:
+        PRICE_SETTINGS["alerts_log_group"] = gid
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
+    bot.reply_to(message, f"✅ تم ربط هذا الجروب (`{gid}`) كـ **جروب إشعارات وتنبيهات البوت** بنجاح!\nستصلك هنا كل تنبيهات الشحن، الطلبات، رصيد المزود، وتذاكر الدعم.", parse_mode="Markdown")
 
 @bot.message_handler(commands=['set_orders_group'])
 def set_orders_group_cmd(message):
