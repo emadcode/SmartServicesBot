@@ -56,19 +56,34 @@ STORE_NAME = os.environ.get("STORE_NAME", "SMART SERVICE").strip() or "SMART SER
 RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
 
 def get_public_base_url():
-    """تحديد الدومين الفعلي بصيغة https:// تلقائياً (الاستضافة، أو نفق ngrok المحلي إن وُجد)."""
+    """تحديد الدومين الفعلي بصيغة https:// تلقائياً (الاستضافة، أو نفق Cloudflare/localhost.run الحي، أو ngrok)."""
+    env_candidate = ""
     for env_key in ("PUBLIC_URL", "APP_URL", "RENDER_EXTERNAL_URL"):
         val = os.environ.get(env_key, "").strip().rstrip('/')
         if val and "your-bot-app.onrender.com" not in val:
             if val.startswith("http://") and "127.0.0.1" not in val and "localhost" not in val:
                 val = "https://" + val[7:]
-            return val if val.startswith(("http://", "https://")) else f"https://{val}"
+            val = val if val.startswith(("http://", "https://")) else f"https://{val}"
+            # إذا كان المتغير يشير لدومين دائم مخصص نعيده فوراً؛ أما الأنفاق المؤقتة فنفحص ملفها الحي أولاً
+            if ".trycloudflare.com" not in val and ".lhr.life" not in val:
+                return val
+            env_candidate = val
+            break
     for dom_key in ("RAILWAY_PUBLIC_DOMAIN", "RAILWAY_STATIC_URL", "KOYEB_PUBLIC_DOMAIN"):
         val = os.environ.get(dom_key, "").strip().rstrip('/')
         if val:
             if val.startswith("http://"):
                 val = "https://" + val[7:]
             return val if val.startswith("https://") else f"https://{val}"
+    # قراءة رابط النفق الحي الحالي أولاً (يُحدّث تلقائياً عند إعادة الاتصال)
+    if os.path.exists("/tmp/live_tunnel_url"):
+        try:
+            with open("/tmp/live_tunnel_url", "r", encoding="utf-8", errors="ignore") as _lf:
+                _live = _lf.read().strip().rstrip('/')
+                if _live.startswith("https://"):
+                    return _live
+        except Exception:
+            pass
     # اكتشاف نفق Cloudflare Quick Tunnel أو localhost.run من ملف السجل تلقائياً إن كان يعمل
     for _tlog, _tpat in (
         ("/tmp/cf_tunnel.log", r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
@@ -82,6 +97,8 @@ def get_public_base_url():
                         return _matches[-1].rstrip('/')
             except Exception:
                 pass
+    if env_candidate:
+        return env_candidate
     # اكتشاف نفق ngrok HTTPS المحلي تلقائياً إن كان يعمل
     try:
         tunnels = requests.get("http://127.0.0.1:4040/api/tunnels", timeout=1.5).json().get("tunnels", [])
@@ -97,16 +114,19 @@ def get_public_base_url():
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
 ADMIN_ALERT_CHAT_ID = (os.environ.get("ADMIN_ALERT_CHAT_ID") or os.environ.get("ADMIN_GROUP_ID") or "").strip() or ADMIN_ID
 
+DEFAULT_ORDERS_LOG_GROUP = (os.environ.get("ORDERS_LOG_GROUP") or "-1005703330037").strip()
+
 def log_order_to_archive_group(user_id, username, service_name, price_egp, order_id, delivery_details="", source="Bot"):
     """إرسال نسخة كاملة ومؤرخة من كل طلب ناجح إلى جروب أرشيف المبيعات والضمان الخاص بالأدمن."""
-    grp = str(PRICE_SETTINGS.get("orders_log_group") or os.environ.get("ORDERS_LOG_GROUP") or "").strip()
-    if not grp:
+    grp = str(PRICE_SETTINGS.get("orders_log_group") or DEFAULT_ORDERS_LOG_GROUP or "").strip()
+    if not grp or grp.lower() in ("off", "none", "disabled"):
         return
     try:
         target = int(grp) if grp.lstrip('-').isdigit() else grp
         now_str = _format_egypt_time(time.time())[:16]
         u_tag = f"@{username.lstrip('@')}" if username else "بدون يوزر"
-        det_block = f"\n\n📦 **بيانات التسليم (نفس ما وصل للعميل):**\n{str(delivery_details)[:1200]}" if delivery_details else ""
+        det_clean = _safe_code(str(delivery_details)[:1200]) if delivery_details else ""
+        det_block = f"\n\n📦 **بيانات التسليم (نفس ما وصل للعميل):**\n{det_clean}" if det_clean else ""
         msg = (
             f"🧾 **سجل بيع وضمان جديد ({source})**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
@@ -116,11 +136,18 @@ def log_order_to_archive_group(user_id, username, service_name, price_egp, order
             f"🆔 **رقم الطلب:** `{order_id}`\n"
             f"🕒 **تاريخ الشراء (القاهرة):** `{now_str}`"
             f"{det_block}"
-        )
+        )[:4000]
         try:
             bot.send_message(target, msg, parse_mode="Markdown")
         except Exception:
-            bot.send_message(target, msg.replace("**", "").replace("`", ""))
+            try:
+                bot.send_message(target, msg.replace("**", "").replace("`", "")[:4000])
+            except Exception as e2:
+                print(f"Orders archive group fallback error ({target}): {e2}")
+                try:
+                    bot.send_message(int(ADMIN_ID), msg.replace("**", "").replace("`", "")[:4000])
+                except Exception:
+                    pass
     except Exception as e:
         print(f"Orders archive group log error: {e}")
 
@@ -226,6 +253,11 @@ def save_json_file(filename, data):
 
 CUSTOM_PRICES = load_json_file(PRICES_FILE, {})
 PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'fixed_markup': 0.0})
+if not isinstance(PRICE_SETTINGS, dict):
+    PRICE_SETTINGS = {'profit_percent': 15.0, 'fixed_markup': 0.0}
+if not str(PRICE_SETTINGS.get('orders_log_group') or '').strip():
+    PRICE_SETTINGS['orders_log_group'] = DEFAULT_ORDERS_LOG_GROUP
+PRICE_SETTINGS['maintenance'] = bool(PRICE_SETTINGS.get('maintenance', False))
 ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
 RESELLERS = load_json_file(RESELLERS_FILE, {})
@@ -303,18 +335,22 @@ def save_web_order(order_id, order_data):
     with DB_LOCK:
         WEB_ORDERS[str(order_id)] = order_data
         save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
+    _request_live_bot_data_sync()
     try:
         if isinstance(order_data, dict) and str(order_data.get('status') or '').lower() == 'completed':
             uid = order_data.get('user_id') or order_data.get('telegram_id')
             if uid:
                 _award_referral_on_first_order(uid)
             if not order_data.get('_archive_logged'):
-                order_data['_archive_logged'] = True
+                with DB_LOCK:
+                    order_data['_archive_logged'] = True
+                    WEB_ORDERS[str(order_id)] = order_data
+                    save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
                 log_order_to_archive_group(
                     uid or 'Web',
                     order_data.get('username') or order_data.get('customer_name') or '',
                     order_data.get('items_summary') or order_data.get('service_name') or 'Web Order',
-                    order_data.get('total') or order_data.get('total_egp') or 0,
+                    order_data.get('total') or order_data.get('total_amount') or order_data.get('total_egp') or 0,
                     order_id,
                     delivery_details=order_data.get('delivery_content') or '',
                     source="Website"
@@ -445,6 +481,23 @@ def safe_md(text):
     for ch in ('_', '*', '`', '['):
         s = s.replace(ch, f'\\{ch}')
     return s
+
+def _safe_code(text):
+    """تنظيف النصوص الموضوعة داخل backticks في Markdown."""
+    if text is None:
+        return ""
+    return str(text).replace('`', "'").strip()
+
+def _send_safe_markdown(chat_id, text, reply_markup=None):
+    """إرسال رسالة Markdown مع التراجع التلقائي للنص العادي إذا فشل التحليل أو زاد الطول."""
+    body = str(text or "")
+    if len(body) > 4000:
+        body = body[:3960] + "\n..."
+    try:
+        return bot.send_message(chat_id, body, reply_markup=reply_markup, parse_mode="Markdown")
+    except Exception:
+        plain = body.replace('**', '').replace('`', '').replace('\\_', '_').replace('\\*', '*').replace('\\[', '[')
+        return bot.send_message(chat_id, plain[:4000], reply_markup=reply_markup)
 
 def send_event_sticker(chat_id, event_key):
     """إرسال ستيكر مخصص لحدث معين إن كان مضبوطاً من الأدمن."""
@@ -613,6 +666,11 @@ def save_db(db):
     save_json_file(DB_FILE, db)
     _request_live_bot_data_sync()
 
+def _save_user_orders():
+    with DB_LOCK:
+        save_json_file(ORDERS_FILE, USER_ORDERS)
+    _request_live_bot_data_sync()
+
 def get_user(user_id, username=None):
     with DB_LOCK:
         db = load_db()
@@ -644,23 +702,39 @@ def parse_amount(text):
     return None
 
 def update_balance(user_id, amount):
+    import math
+    try:
+        amt = float(amount)
+    except (TypeError, ValueError):
+        return False
+    if not math.isfinite(amt):
+        return False
     with DB_LOCK:
         db = load_db()
         uid_str = str(user_id)
         if uid_str not in db:
             db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
-        db[uid_str]['balance'] = round(db[uid_str].get('balance', 0.0) + amount, 2)
+        cur_bal = float(db[uid_str].get('balance', 0.0) or 0.0)
+        db[uid_str]['balance'] = max(0.0, round(cur_bal + amt, 2))
         save_db(db)
         return True
 
 def try_deduct(user_id, amount):
     """يخصم المبلغ فقط لو الرصيد يكفي، كله داخل القفل. يرجع True/False."""
+    import math
+    try:
+        amt = float(amount)
+    except (TypeError, ValueError):
+        return False
+    if not math.isfinite(amt) or amt <= 0:
+        return False
     with DB_LOCK:
         db = load_db()
         uid_str = str(user_id)
-        if uid_str not in db or db[uid_str].get('balance', 0.0) < amount:
+        cur_bal = float(db.get(uid_str, {}).get('balance', 0.0) or 0.0)
+        if uid_str not in db or cur_bal < amt:
             return False
-        db[uid_str]['balance'] = round(db[uid_str]['balance'] - amount, 2)
+        db[uid_str]['balance'] = max(0.0, round(cur_bal - amt, 2))
         save_db(db)
         return True
 
@@ -1167,7 +1241,7 @@ def public_checkout_api():
                 "date": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "status": "processing"
             })
-            save_json_file(ORDERS_FILE, USER_ORDERS)
+            _save_user_orders()
             
             save_web_order(order_id, {
                 "order_id": order_id,
@@ -1401,7 +1475,7 @@ def admin_api_state():
         provider_usdt = r.get('balance_usdt', 0.0)
         provider_connected = provider_bal != "—"
     except Exception:
-        pass
+        provider_connected = bool(_SERVICES_CACHE.get("data")) and (time.time() - float(_SERVICES_CACHE.get("last_fetched") or 0) < 300)
     with DB_LOCK:
         db = load_db()
         users_out = [
@@ -1638,8 +1712,10 @@ def admin_api_settings():
         if 'referral_bonus' in data:
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
         if 'orders_log_group' in data:
-            PRICE_SETTINGS['orders_log_group'] = str(data['orders_log_group']).strip()
-        if 'maintenance' in data:
+            _olg = str(data['orders_log_group'] or '').strip()
+            if _olg or data.get('clear_orders_log_group'):
+                PRICE_SETTINGS['orders_log_group'] = _olg
+        if 'maintenance' in data and data.get('maintenance_explicit') is True:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
         for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
             if data.get(k) is not None:
@@ -1657,7 +1733,86 @@ def admin_api_settings():
         else:
             STICKERS.pop('welcome_banner_url', None)
         save_json_file(STICKERS_FILE, STICKERS)
+    _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": "✅ تم حفظ الإعدادات وتحديث البوت فوراً"})
+
+@app.route('/admin/api/maintenance', methods=['POST'])
+def admin_api_maintenance():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    enabled = bool(data.get('maintenance', False))
+    with DB_LOCK:
+        PRICE_SETTINGS['maintenance'] = enabled
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _record_audit("Admin", "maintenance_toggle", "store", f"maintenance={enabled}")
+    _request_live_bot_data_sync()
+    msg = "🔴 تم تفعيل وضع الصيانة المؤقتة." if enabled else "🟢 تم إيقاف وضع الصيانة (المتجر متاح للجميع)."
+    return jsonify({"ok": True, "status": "ok", "maintenance": enabled, "message": msg})
+
+@app.route('/admin/api/self-test', methods=['POST'])
+def admin_api_self_test():
+    """اختبار شامل للاتصال والرصيد والطلبات وجروب الأوردرات — يظهر للأدمن فقط (ADMIN_ID)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    pub_url = get_public_base_url()
+    prov_ok = False
+    prov_bal = "—"
+    prov_count = 0
+    try:
+        rb = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=8).json()
+        prov_bal = rb.get('balance_egp', rb.get('balance', '—'))
+        prov_ok = prov_bal != "—"
+    except Exception:
+        pass
+    try:
+        prov_count = len(get_available_services(force_refresh=True) or [])
+        if prov_count > 0:
+            prov_ok = True
+    except Exception:
+        pass
+    with DB_LOCK:
+        db = load_db()
+        users_cnt = len(db)
+        orders_cnt = sum(len(v) for v in (USER_ORDERS.values() if isinstance(USER_ORDERS, dict) else [])) + len(WEB_ORDERS or {})
+        ord_grp = str(PRICE_SETTINGS.get("orders_log_group") or DEFAULT_ORDERS_LOG_GROUP or "").strip()
+        maint_state = bool(PRICE_SETTINGS.get("maintenance", False))
+
+    report = (
+        "🧪 **نتيجة الاختبار الشامل (خاص بالأدمن فقط)**\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🌐 **رابط السيرفر الحي:** `{pub_url}`\n"
+        f"🔌 **اتصال بوت الأوردرات (المزود):** {'✅ متصل' if prov_ok else '⚠️ غير متصل'} (`{prov_bal} EGP` • `{prov_count}` خدمة)\n"
+        f"🧾 **جروب أرشيف الأوردرات:** `{ord_grp or 'غير محدد'}`\n"
+        f"👥 **المستخدمون:** `{users_cnt}` | 📦 **الطلبات:** `{orders_cnt}`\n"
+        f"🔧 **وضع الصيانة:** {'🔴 مفعل' if maint_state else '🟢 متوقف (المتجر يعمل)'}\n"
+        f"🕒 **الوقت (القاهرة):** `{_format_egypt_time(time.time())[:16]}`"
+    )
+    tg_sent = False
+    try:
+        bot.send_message(int(ADMIN_ID), report, parse_mode="Markdown")
+        tg_sent = True
+    except Exception:
+        try:
+            bot.send_message(int(ADMIN_ID), report.replace("**", "").replace("`", ""))
+            tg_sent = True
+        except Exception:
+            tg_sent = False
+
+    _record_audit("Admin", "self_test", "system", f"prov={prov_ok}, tg={tg_sent}")
+    return jsonify({
+        "ok": True,
+        "public_url": pub_url,
+        "provider_connected": prov_ok,
+        "provider_balance": prov_bal,
+        "services_count": prov_count,
+        "orders_log_group": ord_grp,
+        "users_count": users_cnt,
+        "orders_count": orders_cnt,
+        "maintenance": maint_state,
+        "telegram_admin_notified": tg_sent,
+        "message": f"✅ تم إجراء الاختبار بنجاح ({'وصل الإشعار لحساب الأدمن على تيليجرام' if tg_sent else 'تم الفحص عبر الداشبورد'})"
+    })
 
 @app.route('/admin/api/reseller-discount', methods=['POST'])
 def admin_api_reseller_discount():
@@ -2270,7 +2425,7 @@ def admin_api_order_status():
                     uo['status'] = new_status
                     if not target_uid: target_uid = str(uk)
                     if not refund_amt: refund_amt = float(uo.get('price') or 0.0)
-                    save_json_file(ORDERS_FILE, USER_ORDERS)
+                    _save_user_orders()
                     break
 
     if not prev_status and not target_uid:
@@ -2282,6 +2437,20 @@ def admin_api_order_status():
     elif target_uid and target_uid.isdigit():
         try:
             bot.send_message(int(target_uid), f"📦 **تحديث حالة الطلب `{oid}`:**\nالحالة الجديدة: **`{new_status}`**" + (f"\n📝 {safe_md(note)}" if note else ""), parse_mode="Markdown")
+        except Exception:
+            pass
+    if new_status == 'completed' and prev_status != 'completed':
+        try:
+            s_lbl = (wo.get('items_summary') or wo.get('service_name') or 'Order') if wo else oid
+            log_order_to_archive_group(
+                target_uid or 'Web',
+                (wo.get('username') or wo.get('customer_name') or '') if wo else '',
+                s_lbl,
+                refund_amt,
+                oid,
+                delivery_details=(wo.get('delivery_content') or note or '') if wo else note,
+                source="Dashboard Completed"
+            )
         except Exception:
             pass
     _record_audit("Admin", "order_status", oid, f"{prev_status} -> {new_status}")
@@ -2390,7 +2559,10 @@ def admin_api_user_balance():
     elif target_digits.isdigit():
         uid = target_digits
     else:
-        uname_clean = target_raw.lstrip('@').lower()
+        uname_clean = target_raw
+        if 't.me/' in uname_clean.lower():
+            uname_clean = uname_clean.split('t.me/', 1)[1].split('?')[0].strip('/')
+        uname_clean = uname_clean.lstrip('@').lower()
         with DB_LOCK:
             db_lookup = load_db()
             for k_uid, info in db_lookup.items():
@@ -4240,23 +4412,23 @@ def _extract_order_fields(payload):
     return status, delivery, order_id
 
 def _format_delivery_text(delivery, lang='ar'):
-    """تنسيق بيانات التسليم (نص، قائمة، أو قاموس) للعرض للعميل."""
+    """تنسيق بيانات التسليم (نص، قائمة، أو قاموس) للعرض للعميل بدون كسر Markdown."""
     if isinstance(delivery, list) and delivery:
         lines = []
         for item in delivery:
             if isinstance(item, dict):
-                lines.append(" • " + " | ".join(f"{k}: `{v}`" for k, v in item.items()))
+                lines.append(" • " + " | ".join(f"{safe_md(k)}: `{_safe_code(v)}`" for k, v in item.items()))
             else:
-                lines.append(f"• `{item}`")
+                lines.append(f"• `{_safe_code(item)}`")
         hdr = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
         return f"\n\n{hdr}" + "\n".join(lines)
     if isinstance(delivery, dict) and delivery:
-        lines = [" • " + " | ".join(f"{k}: `{v}`" for k, v in delivery.items())]
+        lines = [" • " + " | ".join(f"{safe_md(k)}: `{_safe_code(v)}`" for k, v in delivery.items())]
         hdr = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
         return f"\n\n{hdr}" + "\n".join(lines)
     if isinstance(delivery, str) and delivery.strip():
         hdr = "🔑 **Activation Details:**\n" if lang == 'en' else "🔑 **بيانات التفعيل:**\n"
-        return f"\n\n{hdr}`{delivery.strip()}`"
+        return f"\n\n{hdr}`{_safe_code(delivery)}`"
     return ""
 
 def _poll_mgstore_order(request_id, initial_data=None, max_wait=28.0, interval=2.5):
@@ -4296,7 +4468,7 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
                 for o in USER_ORDERS.get(str(user_id), []):
                     if o.get('order_id') == request_id:
                         o['status'] = st
-                save_json_file(ORDERS_FILE, USER_ORDERS)
+                _save_user_orders()
             try:
                 msg = (
                     f"⚠️ **Sorry, order `{request_id}` could not be completed.**\n"
@@ -4306,7 +4478,7 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
                     f"💰 تم إرجاع المبلغ (**{price_egp} EGP**) إلى محفظتك.\n"
                     f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`"
                 )
-                bot.send_message(int(user_id), msg, parse_mode="Markdown")
+                _send_safe_markdown(int(user_id), msg)
             except Exception:
                 pass
             notify_admin(f"⚠️ فشل الطلب `{request_id}` للمستخدم `{user_id}` بعد المعالجة (`{st}`). تم إرجاع `{price_egp} EGP`.")
@@ -4320,7 +4492,7 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
                         o['status'] = 'completed'
                         if api_oid:
                             o['api_order_id'] = api_oid
-                save_json_file(ORDERS_FILE, USER_ORDERS)
+                _save_user_orders()
             deliv_txt = _format_delivery_text(deliv, lang)
             if deliv_txt:
                 try:
@@ -4329,9 +4501,17 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
                         if lang == 'en' else
                         f"✅ **تم تجهيز طلبك بنجاح!** ({safe_md(service_name)})"
                     )
-                    bot.send_message(int(user_id), f"{hdr}{deliv_txt}", parse_mode="Markdown")
+                    _send_safe_markdown(int(user_id), f"{hdr}{deliv_txt}")
                 except Exception:
                     pass
+            try:
+                u_uname = (get_user(user_id) or {}).get('username', '')
+                log_order_to_archive_group(
+                    user_id, u_uname, service_name, price_egp, api_oid or request_id,
+                    delivery_details=deliv_txt, source="Telegram Bot (Async)"
+                )
+            except Exception:
+                pass
 
     threading.Thread(target=_worker, daemon=True).start()
 
@@ -4417,8 +4597,17 @@ def reseller_api_orders():
                     "status": r_status or 'completed',
                     "date": time.strftime("%Y-%m-%d %H:%M")
                 })
-                save_json_file(ORDERS_FILE, USER_ORDERS)
+                _save_user_orders()
             order_finalized = True
+            try:
+                u_uname = (get_user(uid) or {}).get('username', '')
+                log_order_to_archive_group(
+                    uid, u_uname, s_name, unit_price, r_order_id or req_id,
+                    delivery_details=_format_delivery_text(r_delivery, 'ar'),
+                    source="Reseller API"
+                )
+            except Exception:
+                pass
             return jsonify({
                 "status": r_status or 'completed',
                 "order_id": r_order_id or req_id,
@@ -7483,6 +7672,7 @@ def admin_callbacks(call):
             PRICE_SETTINGS['maintenance'] = not bool(PRICE_SETTINGS.get('maintenance', False))
             save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
             state_txt = "🔴 تم تفعيل وضع الصيانة." if PRICE_SETTINGS['maintenance'] else "🟢 تم إيقاف وضع الصيانة (البوت متاح للجميع)."
+        _request_live_bot_data_sync()
         bot.send_message(call.message.chat.id, state_txt)
         open_admin_panel(call.message.chat.id)
 
@@ -8058,10 +8248,14 @@ def execute_admin_balance_remove(message, target_uid):
             return
         with DB_LOCK:
             db = load_db()
-            current_balance = db[target_uid].get('balance', 0.0)
+            if target_uid not in db:
+                bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم.")
+                return
+            current_balance = float(db[target_uid].get('balance', 0.0) or 0.0)
             db[target_uid]['balance'] = round(max(0.0, current_balance - amount), 2)
             save_db(db)
-        bot.send_message(ADMIN_ID, f"✅ تم خصم `{amount} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{db[target_uid]['balance']} جنيه`", parse_mode="Markdown")
+            new_bal = db[target_uid]['balance']
+        bot.send_message(ADMIN_ID, f"✅ تم خصم `{amount} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{new_bal} جنيه`", parse_mode="Markdown")
     except:
         bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء خصم الرصيد.")
 
@@ -8069,28 +8263,34 @@ def show_user_orders(chat_id):
     lang, _ = get_user_lang_curr(chat_id)
     uid_str = str(chat_id)
     with DB_LOCK:
-        orders_disk = load_json_file(ORDERS_FILE, USER_ORDERS)
-        orders = orders_disk.get(uid_str, [])
+        orders_disk = load_json_file(ORDERS_FILE, {})
+        mem_orders = USER_ORDERS.get(uid_str, []) if isinstance(USER_ORDERS, dict) else []
+        disk_orders = orders_disk.get(uid_str, []) if isinstance(orders_disk, dict) else []
+        orders = mem_orders if len(mem_orders) >= len(disk_orders) else disk_orders
     if not orders:
         empty_msg = "📦 **You have no orders yet.**" if lang == 'en' else "📦 **ليس لديك أي طلبات اشتراك سابقة حالياً.**"
-        bot.send_message(chat_id, empty_msg, parse_mode="Markdown")
+        _send_safe_markdown(chat_id, empty_msg)
     else:
         text = "📦 **Your Recent Orders & Subscriptions:**\n\n" if lang == 'en' else "📦 **قائمة طلباتك واشتراكاتك السابقة:**\n\n"
         markup = InlineKeyboardMarkup(row_width=1)
         for idx, o in enumerate(reversed(orders[-5:]), 1):
             s_label = safe_md(o.get('service_name') or o.get('service_id'))
             deliv_inline = _format_delivery_text(o.get('delivery'), lang)
+            if len(deliv_inline) > 500:
+                deliv_inline = deliv_inline[:480] + "...`"
             if lang == 'en':
-                text += f"▫️ **Order #{idx}** | Service: `{s_label}` | Price: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
+                entry = f"▫️ **Order #{idx}** | Service: `{s_label}` | Price: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
             else:
-                text += f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
+                entry = f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
+            if len(text) + len(entry) <= 3950:
+                text += entry
             if not o.get('delivery') and o.get('order_id'):
                 fetch_lbl = f"🔄 Fetch Activation Details #{idx}" if lang == 'en' else f"🔄 جلب بيانات التفعيل للطلب #{idx}"
                 markup.add(mk_inline_btn(fetch_lbl, 'menu_orders', style="primary", callback_data=f"fetch_order_{o.get('order_id')}"))
             if o.get('link') and str(o.get('link')).startswith("https://"):
                 btn_lbl = f"🚀 Open Activation Link #{idx}" if lang == 'en' else f"🚀 فتح رابط تفعيل طلب #{idx}"
                 markup.add(mk_inline_btn(btn_lbl, 'menu_orders', style="success", url=o.get('link')))
-        bot.send_message(chat_id, text, reply_markup=markup if markup.keyboard else None, parse_mode="Markdown")
+        _send_safe_markdown(chat_id, text, reply_markup=markup if markup.keyboard else None)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('fetch_order_'))
 def fetch_order_delivery_cb(call):
@@ -8114,7 +8314,7 @@ def fetch_order_delivery_cb(call):
                             o['status'] = st or 'completed'
                             if api_oid:
                                 o['api_order_id'] = api_oid
-                    save_json_file(ORDERS_FILE, USER_ORDERS)
+                    _save_user_orders()
                 deliv_txt = _format_delivery_text(deliv, lang)
                 hdr = "✅ **Activation Details Retrieved:**" if lang == 'en' else "✅ **تم استرجاع بيانات التفعيل بنجاح:**"
                 bot.send_message(chat_id, f"{hdr}{deliv_txt}", parse_mode="Markdown")
@@ -9443,6 +9643,14 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
 
     unique_request_id = f"ord-{user_id}-{service_id}-{uuid.uuid4().hex[:12]}"
     order_finalized = False
+    refunded_once = False
+
+    def _refund_once():
+        nonlocal order_finalized, refunded_once
+        order_finalized = True
+        if not refunded_once:
+            refunded_once = True
+            update_balance(user_id, price_egp)
 
     try:
         # إذا كانت الخدمة مضافة يدوياً من الداشبورد، يتم تنفيذها مباشرة بدون إرسالها إلى API المزود
@@ -9479,7 +9687,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 uid_str = str(user_id)
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
                 USER_ORDERS[uid_str].append(order_item)
-                save_json_file(ORDERS_FILE, USER_ORDERS)
+                _save_user_orders()
             user_info = get_user(user_id)
             if msg_id_to_react:
                 safe_react(user_id, msg_id_to_react, "🎉")
@@ -9489,13 +9697,18 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 if lang == 'en' else
                 f"🎉 **تم الطلب بنجاح!**\n━━━━━━━━━━━━━━━━━━━━━\n📦 **الخدمة:** {safe_md(service_name)}\n💰 **المبلغ المخصوم:** **{price_egp} EGP**\n💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`{deliv_txt}"
             )
-            bot.send_message(user_id, ok_msg, reply_markup=main_menu(user_id, lang), parse_mode="Markdown")
+            _send_safe_markdown(user_id, ok_msg, reply_markup=main_menu(user_id, lang))
             cust_in_line = f"\n📝 بيانات العميل: `{safe_md(customer_input)}`" if customer_input else ""
             notify_admin(
                 f"🛍️ **طلب جديد (خدمة مضافة يدوياً)!**\n\n"
                 f"👤 العميل: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
                 f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
                 f"💰 السعر: **{price_egp} EGP**{cust_in_line}"
+            )
+            log_order_to_archive_group(
+                user_id, username, service_name, price_egp, unique_request_id,
+                delivery_details=f"{deliv_txt}\n🔗 {activation_link}".strip(),
+                source="Telegram Bot (Custom)"
             )
             return
 
@@ -9520,11 +9733,13 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             if not isinstance(api_data, dict): api_data = {}
         except Exception as e:
             print(f"Order error: {e}")
-            bot.send_message(
+            _refund_once()
+            _send_safe_markdown(
                 user_id,
                 "⚠️ Could not complete your order right now. Full amount has been refunded to your wallet."
                 if lang == 'en'
-                else "⚠️ تعذر إتمام الطلب حالياً. تم إرجاع المبلغ كاملاً إلى محفظتك، يرجى المحاولة لاحقاً."
+                else "⚠️ تعذر إتمام الطلب حالياً. تم إرجاع المبلغ كاملاً إلى محفظتك، يرجى المحاولة لاحقاً.",
+                reply_markup=main_menu(user_id, lang)
             )
             notify_admin(f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم `{user_id}` لخدمة `{service_id}`: `{safe_md(str(e))}`")
             return
@@ -9543,8 +9758,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
 
             if order_status in ('failed', 'rejected', 'cancelled', 'error', 'refunded'):
                 _SERVICES_CACHE["last_fetched"] = 0.0
-                update_balance(user_id, price_egp)
-                order_finalized = True
+                _refund_once()
                 user_info = get_user(user_id)
                 if lang == 'en':
                     bot.send_message(
@@ -9597,7 +9811,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 uid_str = str(user_id)
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
                 USER_ORDERS[uid_str].append(order_item)
-                save_json_file(ORDERS_FILE, USER_ORDERS)
+                _save_user_orders()
 
             if lang == 'en':
                 success_text = (
@@ -9605,6 +9819,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     f"📦 **Service:** {safe_md(service_name)}\n"
                     f"🆔 **Order ID:** `{api_order_id}`\n"
                     f"🔗 **Activation Page:**\n`{activation_link}`"
+                    f"{delivery_text}"
                 )
                 markup = InlineKeyboardMarkup(row_width=1)
                 if activation_link.startswith("https://"):
@@ -9616,12 +9831,16 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     f"📦 الخدمة: {safe_md(service_name)}\n"
                     f"🆔 رقم الطلب: `{api_order_id}`\n"
                     f"🔗 **صفحة التفعيل:**\n`{activation_link}`"
+                    f"{delivery_text}"
                 )
                 markup = InlineKeyboardMarkup(row_width=1)
                 if activation_link.startswith("https://"):
                     markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
                 markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
-            bot.send_message(user_id, success_text, reply_markup=markup, parse_mode="Markdown")
+            _send_safe_markdown(user_id, success_text, reply_markup=markup)
+
+            if still_processing and selected.get('fulfillment') != 'manual':
+                _continue_mgstore_order_poll(user_id, unique_request_id, service_id, service_name, price_egp, lang=lang, user_curr=user_curr)
 
             notify_admin(
                 f"✅ **عملية شراء ناجحة!**\n\n"
@@ -9637,8 +9856,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             )
         else:
             _SERVICES_CACHE["last_fetched"] = 0.0
-            update_balance(user_id, price_egp)
-            order_finalized = True
+            _refund_once()
             user_info = get_user(user_id)
             err_obj = api_data.get('error')
             err_msg = (
@@ -9686,7 +9904,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 )
     finally:
         if not order_finalized:
-            update_balance(user_id, price_egp)
+            _refund_once()
 
 @bot.message_handler(func=lambda msg: bool(msg.text and not msg.text.startswith('/') and _get_pay_sess(msg.chat.id).get('awaiting_proof') and (time.time() - float(_get_pay_sess(msg.chat.id).get('ts', 0) or 0) <= 7200)))
 def resume_awaiting_payment_proof(message):
@@ -9741,8 +9959,11 @@ def acquire_single_instance_lock(port=54321):
     except OSError:
         return False
 
+_LAST_SYNCED_API_URL = ""
+
 def _sync_github_bot_data():
     """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub فوراً وبأمان."""
+    global _LAST_SYNCED_API_URL
     if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
         return
     with _GIT_SYNC_LOCK:
@@ -9751,12 +9972,15 @@ def _sync_github_bot_data():
             data_dir = os.path.abspath(DATA_DIR)
             os.makedirs(data_dir, exist_ok=True)
             pub_url = get_public_base_url()
+            api_url_clean = pub_url if pub_url.startswith("https://") else ""
             api_cfg = {
-                "api_url": pub_url if pub_url.startswith("https://") else "",
+                "api_url": api_url_clean,
                 "usd_egp": get_usd_egp_rate(),
                 "updated_at": int(time.time())
             }
             save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+            if api_url_clean:
+                _LAST_SYNCED_API_URL = api_url_clean
             try:
                 save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
             except Exception:
@@ -9793,15 +10017,22 @@ def _sync_github_bot_data():
             logger.debug("bot-data sync skipped: %s", _se)
 
 def _live_bot_data_sync_worker():
-    """مزامنة فورية للبيانات والأرصدة خلال 1.5 ثانية من أي تعديل حتى لا يضيع أي رصيد عند التحديث."""
+    """مزامنة فورية للبيانات والأرصدة خلال 1.5 ثانية من أي تعديل، وفحص تغيّر رابط النفق كل 10 ثوانٍ."""
+    last_full_sync = 0.0
     while not _SHUTTING_DOWN:
-        _GIT_SYNC_EVENT.wait(timeout=30)
+        triggered = _GIT_SYNC_EVENT.wait(timeout=10)
         if _SHUTTING_DOWN:
             break
+        cur_pub = get_public_base_url()
+        url_changed = bool(cur_pub.startswith("https://") and cur_pub != _LAST_SYNCED_API_URL)
+        now_ts = time.time()
+        if not triggered and not url_changed and (now_ts - last_full_sync) < 30:
+            continue
         _GIT_SYNC_EVENT.clear()
-        time.sleep(1.5)
+        time.sleep(1.5 if triggered else 0.2)
         try:
             _sync_github_bot_data()
+            last_full_sync = time.time()
         except Exception:
             pass
 
@@ -9880,20 +10111,23 @@ def _poster_sync_loop():
         time.sleep(600)
 
 def self_keep_alive_loop():
-    """نبض ذاتي دوري لإبقاء البوت نشطاً 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API وتحديث الأخبار."""
+    """نبض ذاتي دوري لإبقاء البوت والنفق نشطين 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API."""
     time.sleep(10)
     try:
         _sync_github_bot_data()
     except Exception:
         pass
+    tick = 0
     while not _SHUTTING_DOWN:
-        time.sleep(540)
+        time.sleep(60)
+        tick += 1
         try:
-            _sync_github_bot_data()
-            fetch_digital_services_news('ar')
             pub = get_public_base_url()
             if pub.startswith("https://"):
-                requests.get(f"{pub}/health", timeout=10)
+                requests.get(f"{pub}/health", timeout=8)
+            if tick % 5 == 0:
+                _sync_github_bot_data()
+                fetch_digital_services_news('ar')
         except Exception:
             pass
 

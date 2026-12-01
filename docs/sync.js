@@ -118,38 +118,66 @@
     async autoDiscoverApi(force = false) {
       if (_discoverPromise && !force) return _discoverPromise;
       _discoverPromise = (async () => {
-        // 1. Check current apiUrl if configured (unless forced refresh)
-        if (apiUrl && !force) {
+        const probeHealth = async (base, timeoutMs = 4500) => {
+          const clean = (base || '').trim().replace(/\/+$/, '');
+          if (!clean || !clean.startsWith('http')) return '';
           try {
             const ctrl = new AbortController();
-            const t = setTimeout(() => ctrl.abort(), 3500);
-            const r = await fetch(`${apiUrl}/health`, { cache: 'no-store', signal: ctrl.signal });
+            const t = setTimeout(() => ctrl.abort(), timeoutMs);
+            const r = await fetch(`${clean}/health`, { cache: 'no-store', signal: ctrl.signal });
             clearTimeout(t);
-            if (r.ok) return apiUrl;
-          } catch (e) {}
+            return r.ok ? clean : '';
+          } catch (e) {
+            return '';
+          }
+        };
+
+        // 1. Check current apiUrl if configured (unless forced refresh)
+        if (apiUrl && !force) {
+          const okCur = await probeHealth(apiUrl, 3500);
+          if (okCur) return okCur;
         }
-        // 2. Discover live Bot API endpoint published by bot_data branch (Cloudflare Tunnel / Render / Custom)
+
+        // 2. Discover live Bot API endpoint from bot-data (raw first, then GitHub API to bypass CDN cache)
+        const candidates = [];
         try {
           const cfgRes = await fetch(`${BOT_DATA_BASE}/api_config.json?v=${Date.now()}`, { cache: 'no-store' });
           if (cfgRes.ok) {
             const cfg = await cfgRes.json();
-            const candidate = (cfg.api_url || '').trim().replace(/\/+$/, '');
-            if (candidate && candidate.startsWith('http')) {
-              try {
-                const ctrl2 = new AbortController();
-                const t2 = setTimeout(() => ctrl2.abort(), 4000);
-                const r2 = await fetch(`${candidate}/health`, { cache: 'no-store', signal: ctrl2.signal });
-                clearTimeout(t2);
-                if (r2.ok) {
-                  apiUrl = candidate;
-                  localStorage.setItem('ss_api_url', apiUrl);
-                  this.broadcast('API_URL_CHANGED', { url: apiUrl });
-                  return apiUrl;
-                }
-              } catch (e2) {}
-            }
+            if (cfg && cfg.api_url) candidates.push(cfg.api_url);
           }
         } catch (e) {}
+
+        for (const cand of candidates) {
+          const live = await probeHealth(cand, 4500);
+          if (live) {
+            apiUrl = live;
+            localStorage.setItem('ss_api_url', apiUrl);
+            this.broadcast('API_URL_CHANGED', { url: apiUrl });
+            return apiUrl;
+          }
+        }
+
+        try {
+          const ghRes = await fetch('https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data', {
+            cache: 'no-store',
+            headers: { 'Accept': 'application/vnd.github+json' }
+          });
+          if (ghRes.ok) {
+            const ghData = await ghRes.json();
+            if (ghData && ghData.content) {
+              const decoded = JSON.parse(atob(String(ghData.content).replace(/\s+/g, '')));
+              const live = await probeHealth(decoded.api_url, 4500);
+              if (live) {
+                apiUrl = live;
+                localStorage.setItem('ss_api_url', apiUrl);
+                this.broadcast('API_URL_CHANGED', { url: apiUrl });
+                return apiUrl;
+              }
+            }
+          }
+        } catch (e2) {}
+
         return apiUrl;
       })();
       try { return await _discoverPromise; } finally { _discoverPromise = null; }

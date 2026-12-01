@@ -70,33 +70,90 @@ jobs:
           PORT: "5000"
           START_BOT: "1"
         run: |
-          PUBLIC_API_URL=""
-          if curl -fsSL --retry 2 -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64; then
-            chmod +x /tmp/cloudflared
-            nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:5000 >/tmp/cf_tunnel.log 2>&1 &
-            for i in $(seq 1 15); do
-              FOUND=$(grep -oE 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' /tmp/cf_tunnel.log | head -n1 || true)
-              if [ -n "$FOUND" ]; then
-                PUBLIC_API_URL="$FOUND"
-                break
+          rm -f /tmp/live_tunnel_url /tmp/cf_tunnel.log /tmp/lhr_tunnel.log
+          curl -fsSL --retry 2 -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x /tmp/cloudflared || rm -f /tmp/cloudflared
+
+          nohup bash -c '
+            monitor_tunnel() {
+              local pid="$1"
+              local url="$2"
+              local fails=0
+              sleep 10
+              while kill -0 "$pid" 2>/dev/null; do
+                if curl -fsS --max-time 8 "${url}/health" >/dev/null 2>&1; then
+                  fails=0
+                else
+                  fails=$((fails + 1))
+                  if [ "$fails" -ge 3 ]; then
+                    echo "[TunnelSupervisor] Health check failed 3x for $url; restarting tunnel..."
+                    kill "$pid" 2>/dev/null || true
+                    break
+                  fi
+                fi
+                sleep 15
+              done
+              wait "$pid" 2>/dev/null || true
+              rm -f /tmp/live_tunnel_url
+            }
+
+            while true; do
+              if [ -x /tmp/cloudflared ]; then
+                for proto in http2 quic; do
+                  : > /tmp/cf_tunnel.log
+                  /tmp/cloudflared tunnel --no-autoupdate --protocol "$proto" --url http://127.0.0.1:5000 >/tmp/cf_tunnel.log 2>&1 &
+                  CF_PID=$!
+                  CF_URL=""
+                  for i in $(seq 1 20); do
+                    if ! kill -0 "$CF_PID" 2>/dev/null; then break; fi
+                    CF_URL=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" /tmp/cf_tunnel.log | tail -n1 || true)
+                    if [ -n "$CF_URL" ]; then
+                      printf "%s" "$CF_URL" > /tmp/live_tunnel_url.tmp && mv /tmp/live_tunnel_url.tmp /tmp/live_tunnel_url
+                      echo "[TunnelSupervisor] Cloudflare ($proto) active: $CF_URL"
+                      break
+                    fi
+                    sleep 1
+                  done
+                  if [ -n "$CF_URL" ]; then
+                    monitor_tunnel "$CF_PID" "$CF_URL"
+                    sleep 2
+                    continue 2
+                  fi
+                  kill "$CF_PID" 2>/dev/null || true
+                  wait "$CF_PID" 2>/dev/null || true
+                done
               fi
-              sleep 1
-            done
-          fi
-          if [ -z "$PUBLIC_API_URL" ]; then
-            echo "Cloudflare tunnel unavailable; starting auto-reconnecting localhost.run SSH tunnel..."
-            nohup bash -c 'while true; do ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -R 80:127.0.0.1:5000 nokey@localhost.run >>/tmp/lhr_tunnel.log 2>&1; sleep 3; done' >/dev/null 2>&1 &
-            for i in $(seq 1 15); do
-              FOUND=$(grep -oE 'https://[a-zA-Z0-9.-]+\.lhr\.life' /tmp/lhr_tunnel.log | tail -n1 || true)
-              if [ -n "$FOUND" ]; then
-                PUBLIC_API_URL="$FOUND"
-                break
+
+              : > /tmp/lhr_tunnel.log
+              ssh -o StrictHostKeyChecking=no -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -R 80:127.0.0.1:5000 nokey@localhost.run >/tmp/lhr_tunnel.log 2>&1 &
+              SSH_PID=$!
+              LHR_URL=""
+              for i in $(seq 1 20); do
+                if ! kill -0 "$SSH_PID" 2>/dev/null; then break; fi
+                LHR_URL=$(grep -oE "https://[a-zA-Z0-9.-]+\.lhr\.life" /tmp/lhr_tunnel.log | tail -n1 || true)
+                if [ -n "$LHR_URL" ]; then
+                  printf "%s" "$LHR_URL" > /tmp/live_tunnel_url.tmp && mv /tmp/live_tunnel_url.tmp /tmp/live_tunnel_url
+                  echo "[TunnelSupervisor] localhost.run active: $LHR_URL"
+                  break
+                fi
+                sleep 1
+              done
+              if [ -n "$LHR_URL" ]; then
+                monitor_tunnel "$SSH_PID" "$LHR_URL"
+              else
+                kill "$SSH_PID" 2>/dev/null || true
+                wait "$SSH_PID" 2>/dev/null || true
               fi
-              sleep 1
+              sleep 3
             done
-          fi
-          export PUBLIC_URL="$PUBLIC_API_URL"
-          echo "Live Bot API PUBLIC_URL=${PUBLIC_URL}"
+          ' >/tmp/tunnel_supervisor.log 2>&1 &
+
+          for i in $(seq 1 25); do
+            if [ -s /tmp/live_tunnel_url ]; then
+              break
+            fi
+            sleep 1
+          done
+          echo "Live Bot API URL=$(cat /tmp/live_tunnel_url 2>/dev/null || echo pending)"
           python bot.py
 
       - name: Backup Bot Database to bot-data Branch

@@ -142,6 +142,7 @@
       <button id="masterAdminBtn" onclick="openMasterAdminTab()" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">👑 نظرة عامة</button>
       <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
       <button id="refreshLiveBtn" onclick="refreshDashboardLive()">🔄 تحديث</button>
+      <button id="adminSelfTestBtn" onclick="runAdminSelfTest()" style="background:linear-gradient(135deg,#8b5cf6,#6366f1);" title="اختبار شامل يظهر للأدمن فقط">🧪 اختبار للأدمن</button>
       <button class="btn-muted" onclick="enableBrowserNotifications()" title="تفعيل إشعارات المتصفح">🔔 إشعارات</button>
       <button class="btn-muted" id="adminLangBtn" onclick="toggleAdminLang()" title="Switch Language">🌐 EN</button>
       <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد" style="padding:8px 10px; font-size:12.5px; font-weight:700;">
@@ -457,7 +458,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     </div>
     <div class="row" style="margin-top:14px;">
       <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-        <input id="maintMode" type="checkbox"> 🔧 تفعيل وضع الصيانة في المتجر
+        <input id="maintMode" type="checkbox" onchange="onMaintCheckboxChange(this)"> 🔧 تفعيل وضع الصيانة في المتجر
       </label>
     </div>
     <button class="btn-ok" style="margin-top:16px;" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
@@ -971,7 +972,8 @@ async function api(path, body=null, _retried=false) {
   } catch (netErr) {
     if (!_retried && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
       const fresh = await SmartSync.autoDiscoverApi(true);
-      if (fresh && fresh !== API_BASE) {
+      const isLive = fresh && (fresh !== API_BASE || await fetch(fresh + '/health', { cache: 'no-store' }).then(r => r.ok).catch(() => false));
+      if (isLive) {
         API_BASE = fresh;
         localStorage.setItem('ss_api_url', API_BASE);
         return await api(path, body, true);
@@ -1057,9 +1059,11 @@ async function unlockWithGateKey() {
   await loadState(false);
 }
 
-async function loadState(refresh=false) {
+let _LIVE_SERVER_OK = false;
+
+async function loadState(refresh=false, silent=false) {
   let serverLoaded = false;
-  if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+  if ((!API_BASE || !_LIVE_SERVER_OK) && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
     try {
       const discovered = await SmartSync.autoDiscoverApi(false);
       if (discovered) API_BASE = discovered;
@@ -1076,11 +1080,13 @@ async function loadState(refresh=false) {
       const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
       STATE = serverState;
       serverLoaded = true;
+      _LIVE_SERVER_OK = true;
       localStorage.setItem('ss_admin_key', ADMIN_KEY);
       unlockAdminDashboard();
       document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
       document.getElementById('serverPingBadge').style.color = '#16c79a';
     } catch (e) {
+      _LIVE_SERVER_OK = false;
       if (String(e.message || '').includes('403') || String(e.message || '').includes('401')) {
         localStorage.removeItem('ss_admin_key');
         ADMIN_KEY = '';
@@ -1157,15 +1163,41 @@ async function loadState(refresh=false) {
 
       // Also hydrate users, orders, revenue, and visits from bot-data snapshot so dashboard never shows 0s
       const bdBase = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
-      const tsQ = '?v=' + Date.now();
-      const [uRes, oRes, vRes] = await Promise.allSettled([
-        fetch(bdBase + '/users_db.json' + tsQ, { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
-        fetch(bdBase + '/user_orders.json' + tsQ, { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
-        fetch(bdBase + '/site_visits.json' + tsQ, { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      const ghApiBase = 'https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data';
+      const fetchBdJson = async (fname) => {
+        try {
+          const r = await fetch(`${bdBase}/${fname}?v=${Date.now()}`, { cache: 'no-store' });
+          if (r.ok) return await r.json();
+        } catch(e) {}
+        try {
+          const g = await fetch(`${ghApiBase}/${fname}?ref=bot-data`, { cache: 'no-store', headers: { 'Accept': 'application/vnd.github+json' } });
+          if (g.ok) {
+            const gd = await g.json();
+            if (gd && gd.content) return JSON.parse(atob(String(gd.content).replace(/\s+/g, '')));
+          }
+        } catch(e2) {}
+        return null;
+      };
+      const [uRaw, oRaw, wRaw, vRaw, psRaw] = await Promise.all([
+        fetchBdJson('users_db.json'),
+        fetchBdJson('user_orders.json'),
+        fetchBdJson('web_orders.json'),
+        fetchBdJson('site_visits.json'),
+        fetchBdJson('price_settings.json')
       ]);
-      const uRaw = uRes.status === 'fulfilled' ? uRes.value : null;
-      const oRaw = oRes.status === 'fulfilled' ? oRes.value : null;
-      const vRaw = vRes.status === 'fulfilled' ? vRes.value : null;
+      if (psRaw && typeof psRaw === 'object') {
+        STATE.settings = Object.assign({}, STATE.settings || {}, {
+          profit_percent: psRaw.profit_percent,
+          fixed_markup: psRaw.fixed_markup,
+          referral_bonus: psRaw.referral_bonus,
+          payment_number: psRaw.payment_number,
+          binance_id: psRaw.binance_id,
+          paypal_account: psRaw.paypal_account,
+          telegram_channel: psRaw.telegram_channel,
+          orders_log_group: psRaw.orders_log_group,
+          maintenance: !!psRaw.maintenance
+        });
+      }
       if (uRaw && typeof uRaw === 'object') {
         STATE.users = Object.keys(uRaw).map(uid => ({
           id: uid,
@@ -1179,20 +1211,48 @@ async function loadState(refresh=false) {
       let revTotal = 0, revMonth = 0, revToday = 0;
       const nowIso = new Date().toISOString();
       const todayPfx = nowIso.slice(0, 10), monthPfx = nowIso.slice(0, 7);
+      const ordList = [];
+      const seenOrdIds = new Set();
+      if (wRaw && typeof wRaw === 'object') {
+        Object.keys(wRaw).forEach(oidW => {
+          const wo = wRaw[oidW] || {};
+          seenOrdIds.add(String(oidW));
+          const amt = Number(wo.total_amount || wo.total || 0);
+          const dt = String(wo.date || '');
+          const st = String(wo.status || 'pending').toLowerCase();
+          if (st !== 'refunded' && st !== 'cancelled' && st !== 'failed') {
+            revTotal += amt;
+            if (dt.startsWith(monthPfx)) revMonth += amt;
+            if (dt.startsWith(todayPfx)) revToday += amt;
+          }
+          ordList.push({
+            order_id: String(oidW),
+            source: 'website',
+            user_id: String(wo.telegram_id || wo.customer_name || 'Guest'),
+            items_summary: Array.isArray(wo.items) ? wo.items.map(it => it.name || 'خدمة').join(', ').slice(0, 80) : (wo.service_name || 'طلب متجر'),
+            total: amt,
+            status: st,
+            date: dt,
+            delivery_content: wo.delivery_content || ''
+          });
+        });
+      }
       if (oRaw && typeof oRaw === 'object') {
-        const ordList = [];
         Object.keys(oRaw).forEach(uid => {
           (Array.isArray(oRaw[uid]) ? oRaw[uid] : []).forEach(o => {
+            const oidU = String(o.order_id || o.id || 'ord');
+            if (seenOrdIds.has(oidU)) return;
+            seenOrdIds.add(oidU);
             const amt = Number(o.price_egp || o.price || o.total || 0);
             const dt = String(o.date || o.created_at || '');
             const st = String(o.status || 'completed').toLowerCase();
-            if (st !== 'refunded' && st !== 'cancelled') {
+            if (st !== 'refunded' && st !== 'cancelled' && st !== 'failed') {
               revTotal += amt;
               if (dt.startsWith(monthPfx)) revMonth += amt;
               if (dt.startsWith(todayPfx)) revToday += amt;
             }
             ordList.push({
-              order_id: String(o.order_id || o.id || 'ord'),
+              order_id: oidU,
               source: 'bot',
               user_id: uid,
               items_summary: o.service_name || o.name || 'خدمة',
@@ -1203,8 +1263,9 @@ async function loadState(refresh=false) {
             });
           });
         });
-        STATE.orders = ordList.reverse();
       }
+      ordList.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      STATE.orders = ordList;
       const vDaily = (vRaw && vRaw.daily) || {};
       const vToday = Number(vDaily[todayPfx] || 0);
       const vMonth = Object.keys(vDaily).filter(k => k.startsWith(monthPfx)).reduce((a, k) => a + Number(vDaily[k] || 0), 0);
@@ -1238,7 +1299,9 @@ async function loadState(refresh=false) {
   renderVisitsWidget();
   renderUsers();
   renderDeposits();
-  loadSettingsValues();
+  if (!silent) {
+    loadSettingsValues();
+  }
   syncMasterControlUI();
 }
 
@@ -2137,7 +2200,7 @@ async function toggleOffer(id) {
 }
 
 function syncMasterControlUI() {
-  const s = (STATE && STATE.settings) || JSON.parse(localStorage.getItem('ss_settings') || '{}');
+  const s = (STATE && STATE.settings) || {};
   const isMaint = !!s.maintenance;
   const chk = document.getElementById('maintMode');
   if (chk) chk.checked = isMaint;
@@ -2146,17 +2209,20 @@ function syncMasterControlUI() {
     btn.className = isMaint ? 'btn-danger' : 'btn-ok';
     btn.textContent = isMaint ? '🔴 وضع الصيانة مفعل (اضغط للتشغيل)' : '🟢 البوت يعمل (اضغط لتفعيل الصيانة)';
   }
+  const ls = JSON.parse(localStorage.getItem('ss_settings') || '{}');
+  const profVal = s.profit_percent !== undefined ? s.profit_percent : ls.profit_percent;
+  const refVal = s.referral_bonus !== undefined ? s.referral_bonus : ls.referral_bonus;
   const mp = document.getElementById('masterProfitPct');
   const mr = document.getElementById('masterRefBonus');
   const sp = document.getElementById('profitPct');
   const sr = document.getElementById('refBonus');
-  if (s.profit_percent !== undefined) {
-    if (mp) mp.value = s.profit_percent;
-    if (sp) sp.value = s.profit_percent;
+  if (profVal !== undefined) {
+    if (mp) mp.value = profVal;
+    if (sp) sp.value = profVal;
   }
-  if (s.referral_bonus !== undefined) {
-    if (mr) mr.value = s.referral_bonus;
-    if (sr) sr.value = s.referral_bonus;
+  if (refVal !== undefined) {
+    if (mr) mr.value = refVal;
+    if (sr) sr.value = refVal;
   }
 }
 
@@ -2234,13 +2300,34 @@ async function handleDep(id, action) {
   }
 }
 
-async function toggleMaintenanceQuick() {
+async function _setMaintenanceMode(nextState) {
   const chk = document.getElementById('maintMode');
-  if (chk) chk.checked = !chk.checked;
-  await saveSettings();
-  if (!STATE.settings) STATE.settings = {};
-  STATE.settings.maintenance = chk ? chk.checked : false;
-  syncMasterControlUI();
+  const prevState = !!((STATE && STATE.settings && STATE.settings.maintenance) || false);
+  if (nextState && !confirm('⚠️ هل أنت متأكد من تفعيل وضع الصيانة المؤقتة للعملاء؟')) {
+    if (chk) chk.checked = prevState;
+    return;
+  }
+  try {
+    const r = await api('/admin/api/maintenance', { maintenance: !!nextState });
+    if (!STATE.settings) STATE.settings = {};
+    STATE.settings.maintenance = !!r.maintenance;
+    if (chk) chk.checked = !!r.maintenance;
+    syncMasterControlUI();
+    toast(r.message || (r.maintenance ? '🔴 تم تفعيل وضع الصيانة' : '🟢 تم إيقاف وضع الصيانة'));
+  } catch (e) {
+    if (chk) chk.checked = prevState;
+    syncMasterControlUI();
+    toast('❌ تعذر تغيير وضع الصيانة (تأكد من اتصال السيرفر الحي): ' + e.message, true);
+  }
+}
+
+async function toggleMaintenanceQuick() {
+  const cur = !!((STATE && STATE.settings && STATE.settings.maintenance) || false);
+  await _setMaintenanceMode(!cur);
+}
+
+async function onMaintCheckboxChange(el) {
+  await _setMaintenanceMode(!!(el && el.checked));
 }
 
 async function quickApplyMasterSettings() {
@@ -2260,6 +2347,7 @@ function sendMasterBroadcast() {
 }
 
 async function saveSettings() {
+  const ordGrpVal = document.getElementById('ordersLogGroup') ? document.getElementById('ordersLogGroup').value.trim() : '';
   const settings = {
     profit_percent: parseFloat(document.getElementById('profitPct').value || 20),
     fixed_markup: parseFloat(document.getElementById('fixedMarkup').value || 0),
@@ -2268,11 +2356,10 @@ async function saveSettings() {
     binance_id: document.getElementById('binId').value.trim(),
     paypal_account: document.getElementById('ppAcc').value.trim(),
     telegram_channel: document.getElementById('tgChan').value.trim(),
-    orders_log_group: document.getElementById('ordersLogGroup') ? document.getElementById('ordersLogGroup').value.trim() : '',
     support_contact: document.getElementById('supportContact').value.trim(),
-    gemini_api_key: document.getElementById('geminiKey') ? document.getElementById('geminiKey').value.trim() : '',
-    maintenance: document.getElementById('maintMode').checked
+    gemini_api_key: document.getElementById('geminiKey') ? document.getElementById('geminiKey').value.trim() : ''
   };
+  if (ordGrpVal) settings.orders_log_group = ordGrpVal;
 
   localStorage.setItem('ss_settings', JSON.stringify(settings));
   STATE.settings = Object.assign({}, STATE.settings || {}, settings);
@@ -2644,6 +2731,29 @@ async function refreshDashboardLive() {
   }
 }
 
+async function runAdminSelfTest() {
+  const btn = document.getElementById('adminSelfTestBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الاختبار...'; }
+  try {
+    const r = await api('/admin/api/self-test', {});
+    toast(r.message || '✅ تم إجراء الاختبار بنجاح (خاص بالأدمن فقط)');
+    alert(
+      `🧪 نتيجة الاختبار الشامل (خاص بالأدمن فقط)\n\n` +
+      `🌐 السيرفر الحي: ${r.public_url || API_BASE}\n` +
+      `🔌 بوت الأوردرات (المزود): ${r.provider_connected ? '✅ متصل' : '⚠️ غير متصل'} (${r.provider_balance ?? '—'} EGP • ${r.services_count ?? 0} خدمة)\n` +
+      `🧾 جروب الأوردرات: ${r.orders_log_group || '—'}\n` +
+      `👥 المستخدمون: ${r.users_count ?? 0} | 📦 الطلبات: ${r.orders_count ?? 0}\n` +
+      `🔧 وضع الصيانة: ${r.maintenance ? '🔴 مفعل' : '🟢 متوقف'}\n` +
+      `📩 إشعار تيليجرام للأدمن: ${r.telegram_admin_notified ? '✅ تم الإرسال لحساب الأدمن فقط' : '⚠️ تعذر الإرسال'}`
+    );
+    loadState(false, true);
+  } catch (e) {
+    toast('❌ فشل اختبار الأدمن: ' + e.message, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🧪 اختبار للأدمن'; }
+  }
+}
+
 function applyAdminTheme(id) {
   document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light');
   if (id === 'arctic') document.body.classList.add('theme-arctic');
@@ -2658,6 +2768,21 @@ applyAdminTheme(localStorage.getItem('ss_theme') || 'midnight');
 
 // Auto-initialize immediately
 loadState();
+
+// Always keep dashboard connected to the live bot & auto-refresh orders/balances
+setInterval(async () => {
+  if (document.hidden || !ADMIN_KEY) return;
+  try {
+    if (!_LIVE_SERVER_OK && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+      const fresh = await SmartSync.autoDiscoverApi(true);
+      if (fresh) {
+        API_BASE = fresh;
+        localStorage.setItem('ss_api_url', API_BASE);
+      }
+    }
+    await loadState(false, true);
+  } catch(e) {}
+}, 25000);
 
 // Ping server in background if configured, without showing scary errors
 if (window.SmartSync && API_BASE) {
