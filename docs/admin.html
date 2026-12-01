@@ -751,6 +751,7 @@ function lockAdminDashboard(msg='') {
   if (wrap) wrap.style.display = 'none';
   if (gate) gate.style.display = 'block';
   if (errEl) {
+    errEl.style.color = '#f87171';
     errEl.textContent = msg;
     errEl.style.display = msg ? 'block' : 'none';
   }
@@ -769,6 +770,19 @@ function unlockAdminDashboard() {
   }
 }
 
+const _PIN_SHA256 = '2b8f6da3b35a6f52535d6f35bb4b27969afddcab9b9ff7b20b3490b89adbd5f9';
+async function _isOfflinePinValid(key) {
+  if (!key) return false;
+  try {
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(key).trim()));
+      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return hex === _PIN_SHA256;
+    }
+  } catch (e) {}
+  return false;
+}
+
 async function unlockWithGateKey() {
   const apiInp = (document.getElementById('gateApiInput')?.value || '').trim().replace(/\/+$/, '');
   if (apiInp) {
@@ -781,6 +795,8 @@ async function unlockWithGateKey() {
   ADMIN_KEY = k;
   localStorage.setItem('ss_admin_key', ADMIN_KEY);
   if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
+  const errEl = document.getElementById('authGateErr');
+  if (errEl) { errEl.style.color = '#36d6d0'; errEl.textContent = '⏳ جاري التحقق والاتصال بالسيرفر...'; errEl.style.display = 'block'; }
   await loadState(true);
 }
 
@@ -788,7 +804,7 @@ async function loadState(refresh=false) {
   let serverLoaded = false;
   if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
     try {
-      const discovered = await SmartSync.autoDiscoverApi();
+      const discovered = await SmartSync.autoDiscoverApi(false);
       if (discovered) API_BASE = discovered;
     } catch(e) {}
   }
@@ -806,7 +822,7 @@ async function loadState(refresh=false) {
       localStorage.setItem('ss_admin_key', ADMIN_KEY);
       unlockAdminDashboard();
       document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
-      document.getElementById('serverPingBadge').style.color = '#059669';
+      document.getElementById('serverPingBadge').style.color = '#16c79a';
     } catch (e) {
       if (String(e.message || '').includes('403') || String(e.message || '').includes('401')) {
         localStorage.removeItem('ss_admin_key');
@@ -825,16 +841,25 @@ async function loadState(refresh=false) {
           }
         } catch(e2) {}
       }
-      const apiBox = document.getElementById('gateApiInput');
-      if (apiBox) apiBox.style.display = 'block';
-      lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت. تأكد من تشغيل البوت أو أدخل رابط السيرفر أعلاه.');
-      return;
+      // If server is temporarily restarting, allow verified PIN into Standalone Mode
+      if (await _isOfflinePinValid(ADMIN_KEY)) {
+        unlockAdminDashboard();
+      } else {
+        const apiBox = document.getElementById('gateApiInput');
+        if (apiBox) apiBox.style.display = 'block';
+        lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت أو كلمة المرور غير صحيحة.');
+        return;
+      }
     }
   } else {
-    const apiBox = document.getElementById('gateApiInput');
-    if (apiBox) apiBox.style.display = 'block';
-    lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — أدخل رابط السيرفر أعلاه.');
-    return;
+    if (await _isOfflinePinValid(ADMIN_KEY)) {
+      unlockAdminDashboard();
+    } else {
+      const apiBox = document.getElementById('gateApiInput');
+      if (apiBox) apiBox.style.display = 'block';
+      lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — أدخل كلمة المرور الصحيحة أو رابط السيرفر.');
+      return;
+    }
   }
 
   // 2. If server was not loaded or is offline, load from products.json and localStorage

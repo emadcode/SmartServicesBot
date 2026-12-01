@@ -115,11 +115,11 @@
       return null;
     },
 
-    async autoDiscoverApi() {
-      if (_discoverPromise) return _discoverPromise;
+    async autoDiscoverApi(force = false) {
+      if (_discoverPromise && !force) return _discoverPromise;
       _discoverPromise = (async () => {
-        // 1. Check current apiUrl if configured
-        if (apiUrl) {
+        // 1. Check current apiUrl if configured (unless forced refresh)
+        if (apiUrl && !force) {
           try {
             const ctrl = new AbortController();
             const t = setTimeout(() => ctrl.abort(), 3500);
