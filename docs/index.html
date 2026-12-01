@@ -2518,5 +2518,26 @@ SmartSync.onMessage((msg) => {
   }
 });
 </script>
+<script>
+// Live storefront visit & online heartbeat tracker
+(function(){
+  let vid = sessionStorage.getItem('ss_vid');
+  if (!vid) { vid = 'v_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem('ss_vid', vid); }
+  async function pingVisit(isPing) {
+    try {
+      let base = (window.SmartSync && SmartSync.getApiUrl()) || localStorage.getItem('ss_api_url') || '';
+      if (!base && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') base = await SmartSync.autoDiscoverApi();
+      if (!base) return;
+      fetch(base.replace(/\/+$/, '') + '/api/public/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vid, ping: !!isPing })
+      }).catch(()=>{});
+    } catch (e) {}
+  }
+  setTimeout(() => pingVisit(false), 1200);
+  setInterval(() => pingVisit(true), 120000);
+})();
+</script>
 </body>
 </html>

@@ -142,6 +142,8 @@ COUPONS_FILE = os.path.join(DATA_DIR, 'coupons.json')
 SUPPORT_TICKETS_FILE = os.path.join(DATA_DIR, 'support_tickets.json')
 AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
 SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
+VISITS_FILE = os.path.join(DATA_DIR, 'site_visits.json')
+_ACTIVE_VISITORS = {}
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
@@ -1482,6 +1484,9 @@ def admin_api_state():
             "orders_completed": ord_completed,
             "orders_pending": ord_pending,
             "orders_refunded": ord_refunded,
+            "visits_online": len([k for k, ts in _ACTIVE_VISITORS.items() if time.time() - ts <= 300]),
+            "visits_today": int((load_json_file(VISITS_FILE, {}).get("daily") or {}).get(_format_egypt_time(time.time())[:10], 0)),
+            "visits_total": int(load_json_file(VISITS_FILE, {}).get("total", 0)),
             "revenue_total": rev_total,
             "revenue_today": rev_today,
             "revenue_month": rev_month,
@@ -1924,6 +1929,33 @@ def admin_api_offer():
     _record_audit("Admin", "offer_toggle", sid, msg)
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": msg})
+
+@app.route('/api/public/visit', methods=['GET', 'POST'])
+def public_record_visit():
+    """تسجيل زيارة للموقع وتحديث عداد المتصلين الآن (لايف)."""
+    data = request.get_json(silent=True) or {}
+    vid = str(data.get('vid') or request.args.get('vid') or request.remote_addr or 'anon').strip()[:64]
+    is_ping = bool(data.get('ping') or request.args.get('ping'))
+    now_ts = time.time()
+    today_key = _format_egypt_time(now_ts)[:10]
+    with DB_LOCK:
+        _ACTIVE_VISITORS[vid] = now_ts
+        # تنظيف الزوار غير النشطين لأكثر من 5 دقائق
+        for k in [k for k, ts in _ACTIVE_VISITORS.items() if now_ts - ts > 300]:
+            _ACTIVE_VISITORS.pop(k, None)
+        vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}})
+        if not isinstance(vdata, dict):
+            vdata = {"total": 0, "daily": {}}
+        if not isinstance(vdata.get("daily"), dict):
+            vdata["daily"] = {}
+        if not is_ping:
+            vdata["total"] = int(vdata.get("total", 0)) + 1
+            vdata["daily"][today_key] = int(vdata["daily"].get(today_key, 0)) + 1
+            save_json_file(VISITS_FILE, vdata)
+        online_cnt = len(_ACTIVE_VISITORS)
+        today_cnt = int(vdata["daily"].get(today_key, 0))
+        total_cnt = int(vdata.get("total", 0))
+    return jsonify({"ok": True, "online": online_cnt, "today": today_cnt, "total": total_cnt})
 
 @app.route('/admin/api/bot-style', methods=['POST'])
 def admin_api_bot_style():

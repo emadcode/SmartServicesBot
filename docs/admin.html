@@ -116,6 +116,7 @@
   <!-- Key Metrics Grid -->
   <div class="grid" id="stats">
     <div class="card"><div style="color:var(--muted); font-weight:700;">📦 إجمالي الخدمات</div><div class="stat-val" id="stServicesCount">28</div></div>
+    <div class="card"><div style="color:var(--muted); font-weight:700;">👁️ الزيارات (لايف)</div><div class="stat-val" id="stVisitsLive" style="font-size:18px;">🟢 0 متصل • اليوم: 0</div><div id="stVisitsTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 زيارة</div></div>
     <div class="card"><div style="color:var(--muted); font-weight:700;">💱 سعر الدولار العالمي (لايف)</div><div class="stat-val" id="stUsdEgp">54.82 EGP</div></div>
     <div class="card"><div style="color:var(--muted); font-weight:700;">🤖 فحص الإشعارات AI</div><div class="stat-val" style="font-size:19px;">نشط 24/7 ⚡</div></div>
     <div class="card"><div style="color:var(--muted); font-weight:700;">🔄 مزامنة المتجر والبوت</div><div class="stat-val" style="font-size:19px;">تلقائية فورية 💎</div></div>
@@ -1053,6 +1054,7 @@ async function loadState(refresh=false) {
   renderBotStyle();
   renderProviderPulls();
   populatePromoServiceSelect();
+  renderVisitsWidget();
   renderUsers();
   renderDeposits();
   loadSettingsValues();
@@ -2247,6 +2249,29 @@ async function testPaymentWebhook() {
     toast('⚠️ تعذر الاتصال المباشر بالـ Webhook، تأكد من رابط السيرفر أو استخدم قناة ntfy.sh', true);
   }
 }
+
+function renderVisitsWidget() {
+  const st = (STATE && STATE.stats) || {};
+  const liveEl = document.getElementById('stVisitsLive');
+  const totEl = document.getElementById('stVisitsTotal');
+  if (liveEl) liveEl.textContent = `🟢 ${st.visits_online ?? 0} متصل • اليوم: ${st.visits_today ?? 0}`;
+  if (totEl) totEl.textContent = `الإجمالي: ${st.visits_total ?? 0} زيارة`;
+}
+
+// Auto-refresh live visits every 25s
+setInterval(async () => {
+  if (!API_BASE || !ADMIN_KEY) return;
+  try {
+    const r = await fetch(API_BASE + '/api/public/visit?ping=1&vid=admin_dash', { cache: 'no-store' });
+    if (r.ok) {
+      const d = await r.json();
+      const liveEl = document.getElementById('stVisitsLive');
+      const totEl = document.getElementById('stVisitsTotal');
+      if (liveEl) liveEl.textContent = `🟢 ${d.online ?? 0} متصل • اليوم: ${d.today ?? 0}`;
+      if (totEl) totEl.textContent = `الإجمالي: ${d.total ?? 0} زيارة`;
+    }
+  } catch (e) {}
+}, 25000);
 
 // Auto-initialize immediately
 loadState();
