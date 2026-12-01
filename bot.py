@@ -125,9 +125,9 @@ def log_order_to_archive_group(user_id, username, service_name, price_egp, order
         print(f"Orders archive group log error: {e}")
 
 def notify_admin(text, parse_mode="Markdown", reply_markup=None):
-    """إرسال تنبيهات الأدمن إلى جروب إشعارات البوت (أو شات الأدمن) فقط ولا يُرسل أبداً للعملاء."""
+    """إرسال تنبيهات الأدمن إلى جروب إشعارات البوت أو جروب الأرشيف (أو شات الأدمن) فقط ولا يُرسل أبداً للعملاء."""
     try:
-        grp = str(PRICE_SETTINGS.get("alerts_log_group") or "").strip()
+        grp = str(PRICE_SETTINGS.get("alerts_log_group") or PRICE_SETTINGS.get("orders_log_group") or "").strip()
         target = (int(grp) if grp.lstrip('-').isdigit() else grp) if grp else int(ADMIN_ALERT_CHAT_ID)
         bot.send_message(target, text, parse_mode=parse_mode, reply_markup=reply_markup)
     except Exception:
