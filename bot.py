@@ -4799,6 +4799,15 @@ def send_welcome(message):
         # حفظ الدعوة المعلقة للمستخدم وتفعيلها عند دخوله القناة المطلوبة
         parts = (message.text or '').split()
         needs_group_verify = False
+        # فتح الخدمة مباشرة عند الضغط على زر "اشتري الآن" من كارت العرض (?start=srv_<id>)
+        if len(parts) > 1 and parts[1].startswith('srv_'):
+            target_sid = parts[1].replace('srv_', '', 1).strip()
+            svcs = get_available_services()
+            selected = next((s for s in svcs if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_sid), None)
+            if selected:
+                send_service_promo_view(user_id, selected, lang=lang)
+                return
+
         if len(parts) > 1 and parts[1].startswith('ref_'):
             ref_uid = parts[1].replace('ref_', '', 1).strip()
             if ref_uid.isdigit() and ref_uid != uid_str:
@@ -9368,9 +9377,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     f"🎉 **Order Completed Successfully!**\n"
                     f"━━━━━━━━━━━━━━━━━━━━━\n"
                     f"📦 **Service:** {safe_md(service_name)}\n"
-                    f"💰 **Charged:** **{format_price(price_egp, user_curr)}**\n"
-                    f"💼 **Remaining Balance:** `{format_price(user_info.get('balance', 0.0), user_curr)}`"
-                    f"{delivery_text}\n\n"
+                    f"🆔 **Order ID:** `{api_order_id}`\n"
                     f"🔗 **Activation Page:**\n`{activation_link}`"
                 )
                 markup = InlineKeyboardMarkup(row_width=1)
