@@ -97,6 +97,33 @@ def get_public_base_url():
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
 ADMIN_ALERT_CHAT_ID = (os.environ.get("ADMIN_ALERT_CHAT_ID") or os.environ.get("ADMIN_GROUP_ID") or "").strip() or ADMIN_ID
 
+def log_order_to_archive_group(user_id, username, service_name, price_egp, order_id, delivery_details="", source="Bot"):
+    """إرسال نسخة كاملة ومؤرخة من كل طلب ناجح إلى جروب أرشيف المبيعات والضمان الخاص بالأدمن."""
+    grp = str(PRICE_SETTINGS.get("orders_log_group") or os.environ.get("ORDERS_LOG_GROUP") or "").strip()
+    if not grp:
+        return
+    try:
+        target = int(grp) if grp.lstrip('-').isdigit() else grp
+        now_str = _format_egypt_time(time.time())[:16]
+        u_tag = f"@{username.lstrip('@')}" if username else "بدون يوزر"
+        det_block = f"\n\n📦 **بيانات التسليم (نفس ما وصل للعميل):**\n{str(delivery_details)[:1200]}" if delivery_details else ""
+        msg = (
+            f"🧾 **سجل بيع وضمان جديد ({source})**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👤 **العميل:** {safe_md(u_tag)} (`{user_id}`)\n"
+            f"🛍️ **الخدمة:** {safe_md(service_name)}\n"
+            f"💰 **السعر:** `{price_egp} EGP`\n"
+            f"🆔 **رقم الطلب:** `{order_id}`\n"
+            f"🕒 **تاريخ الشراء (القاهرة):** `{now_str}`"
+            f"{det_block}"
+        )
+        try:
+            bot.send_message(target, msg, parse_mode="Markdown")
+        except Exception:
+            bot.send_message(target, msg.replace("**", "").replace("`", ""))
+    except Exception as e:
+        print(f"Orders archive group log error: {e}")
+
 def notify_admin(text, parse_mode="Markdown", reply_markup=None):
     """إرسال تنبيهات الأدمن إلى شات الأدمن فقط (ولا يُرسل أبداً للعملاء)."""
     try:
@@ -276,6 +303,17 @@ def save_web_order(order_id, order_data):
             uid = order_data.get('user_id') or order_data.get('telegram_id')
             if uid:
                 _award_referral_on_first_order(uid)
+            if not order_data.get('_archive_logged'):
+                order_data['_archive_logged'] = True
+                log_order_to_archive_group(
+                    uid or 'Web',
+                    order_data.get('username') or order_data.get('customer_name') or '',
+                    order_data.get('items_summary') or order_data.get('service_name') or 'Web Order',
+                    order_data.get('total') or order_data.get('total_egp') or 0,
+                    order_id,
+                    delivery_details=order_data.get('delivery_content') or '',
+                    source="Website"
+                )
     except Exception:
         pass
 
@@ -1483,6 +1521,7 @@ def admin_api_state():
             "binance_id": PRICE_SETTINGS.get("binance_id", BINANCE_ID),
             "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
             "telegram_channel": PRICE_SETTINGS.get("telegram_channel", TELEGRAM_CHANNEL),
+            "orders_log_group": PRICE_SETTINGS.get("orders_log_group", ""),
             "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
             "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET or "smart_services_secret_2026",
@@ -1593,6 +1632,8 @@ def admin_api_settings():
             PRICE_SETTINGS['fixed_markup'] = max(0.0, float(data['fixed_markup']))
         if 'referral_bonus' in data:
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
+        if 'orders_log_group' in data:
+            PRICE_SETTINGS['orders_log_group'] = str(data['orders_log_group']).strip()
         if 'maintenance' in data:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
         for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
@@ -4848,6 +4889,18 @@ def _award_referral_on_first_order(user_id):
     except Exception:
         pass
     return True
+
+@bot.message_handler(commands=['set_orders_group'])
+def set_orders_group_cmd(message):
+    """ربط الجروب الحالي كجروب أرشيف للمبيعات والضمان (للأدمن فقط)."""
+    if str(message.from_user.id) != str(ADMIN_ID):
+        return
+    gid = str(message.chat.id)
+    with DB_LOCK:
+        PRICE_SETTINGS["orders_log_group"] = gid
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
+    bot.reply_to(message, f"✅ تم ربط هذا الجروب (`{gid}`) كـ **جروب أرشيف المبيعات والضمان** بنجاح!\nأي عميل يشتري خدمة ستصلك هنا نفس بيانات التسليم مع تاريخ الشراء بالضبط.", parse_mode="Markdown")
 
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
@@ -9509,6 +9562,11 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
                 f"💰 السعر: **{price_egp} EGP**\n"
                 f"🆔 رقم الطلب: `{api_order_id}`"
+            )
+            log_order_to_archive_group(
+                user_id, username, service_name, price_egp, api_order_id,
+                delivery_details=f"{delivery_text}\n🔗 {activation_link}".strip(),
+                source="Telegram Bot"
             )
         else:
             _SERVICES_CACHE["last_fetched"] = 0.0

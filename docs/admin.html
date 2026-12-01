@@ -440,6 +440,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       <div><label>🟡 معرف Binance Pay</label><input id="binId" type="text" value="477822899" style="width:100%"></div>
       <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" value="ea798794@gmail.com" style="width:100%"></div>
       <div><label>📣 رابط قناة التليجرام</label><input id="tgChan" type="text" value="https://t.me/TheSmartServices_bot" style="width:100%"></div>
+      <div><label>🧾 جروب أرشيف المبيعات والضمان (ID الجروب أو أرسل /set_orders_group داخله)</label><input id="ordersLogGroup" type="text" placeholder="-1001234567890" style="width:100%"></div>
       <div><label>🎧 حساب الدعم الفني للأدمن</label><input id="supportContact" type="text" value="https://t.me/emadabdelhailm" style="width:100%"></div>
       <div style="grid-column: 1 / -1; background:rgba(6, 182, 212, 0.08); padding:14px; border-radius:12px; border:1px solid rgba(56, 189, 248, 0.25);">
         <label style="color:#38bdf8; font-weight:800;">🤖 مفتاح الذكاء الاصطناعي لتحليل جميع الرسائل وإيصالات الدفع آلياً 100% (Gemini API Key - مجاني تماماً)</label>
@@ -1883,6 +1884,7 @@ function loadSettingsValues() {
   if (savedSettings.binance_id) document.getElementById('binId').value = savedSettings.binance_id;
   if (savedSettings.paypal_account) document.getElementById('ppAcc').value = savedSettings.paypal_account;
   if (savedSettings.telegram_channel) document.getElementById('tgChan').value = savedSettings.telegram_channel;
+  if (savedSettings.orders_log_group !== undefined && document.getElementById('ordersLogGroup')) document.getElementById('ordersLogGroup').value = savedSettings.orders_log_group;
   if (savedSettings.support_contact) document.getElementById('supportContact').value = savedSettings.support_contact;
   if (savedSettings.gemini_api_key && document.getElementById('geminiKey')) document.getElementById('geminiKey').value = savedSettings.gemini_api_key;
 }
@@ -2125,6 +2127,7 @@ async function saveSettings() {
     binance_id: document.getElementById('binId').value.trim(),
     paypal_account: document.getElementById('ppAcc').value.trim(),
     telegram_channel: document.getElementById('tgChan').value.trim(),
+    orders_log_group: document.getElementById('ordersLogGroup') ? document.getElementById('ordersLogGroup').value.trim() : '',
     support_contact: document.getElementById('supportContact').value.trim(),
     gemini_api_key: document.getElementById('geminiKey') ? document.getElementById('geminiKey').value.trim() : '',
     maintenance: document.getElementById('maintMode').checked
