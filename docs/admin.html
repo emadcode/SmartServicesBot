@@ -14,10 +14,10 @@
 <script src="./sync.js?v=3.1.0"></script>
 <style>
   :root {
-    --bg1: #080b12; --bg2: #101722; --card: #141e2a;
-    --border: #263545; --accent: #16c79a; --accent2: #12a882;
-    --violet: #36d6d0; --sky: #36d6d0; --text: #f4f7fa; --muted: #96a5b5;
-    --ok: rgba(22, 199, 154, 0.14); --ok-text: #16c79a; --danger: rgba(239, 68, 68, 0.14); --danger-text: #f87171;
+    --bg1: #080d16; --bg2: #101925; --card: #141f2c;
+    --border: #263747; --accent: #10b981; --accent2: #059669;
+    --violet: #22d3ee; --sky: #22d3ee; --text: #f5f7fa; --muted: #94a3b8;
+    --ok: rgba(16, 185, 129, 0.14); --ok-text: #10b981; --danger: rgba(239, 68, 68, 0.14); --danger-text: #f87171;
   }
   body.theme-arctic {
     --bg1: #0b1220; --bg2: #0f172a; --card: rgba(30, 41, 59, 0.72);
@@ -92,6 +92,13 @@
   .modal-overlay { position: fixed; inset: 0; background: rgba(5, 8, 22, 0.78); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 999; }
   .modal-overlay.open { display: flex; }
   .modal-box { background: #0f172a; border: 1px solid var(--border); color: var(--text); border-radius: 20px; width: 90%; max-width: 520px; padding: 26px; box-shadow: 0 24px 50px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }
+  @media (max-width: 768px) {
+    body { padding: 12px 10px; }
+    .topbar { padding: 12px 14px; }
+    .tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+    .tab { white-space: nowrap; flex-shrink: 0; }
+    #tab-botstyle > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  }
 </style>
 </head>
 <body>
