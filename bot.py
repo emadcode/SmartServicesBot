@@ -9376,6 +9376,12 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             else:
                 success_text = (
                     f"🎉 **تم الطلب بنجاح!**\n"
+                    f"📦 الخدمة: {safe_md(service_name)}\n"
+                    f"🆔 رقم الطلب: `{api_order_id}`\n"
+                    f"🔗 **صفحة التفعيل:**\n`{activation_link}`"
+                )
+                markup = InlineKeyboardMarkup(row_width=1)
+                if activation_link.startswith("https://"):
                     markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
                 markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
             bot.send_message(user_id, success_text, reply_markup=markup, parse_mode="Markdown")
