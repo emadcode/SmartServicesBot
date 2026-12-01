@@ -1817,28 +1817,33 @@ def admin_api_promo_card():
                 except Exception:
                     pass
 
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton(btn_text, url=btn_url))
+    markup_url = InlineKeyboardMarkup()
+    markup_url.add(InlineKeyboardButton(btn_text, url=btn_url))
+    markup_cb = InlineKeyboardMarkup()
+    if sid:
+        markup_cb.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{sid}"))
+    else:
+        markup_cb.add(InlineKeyboardButton(btn_text, url=btn_url))
 
     chat_targets = []
     if target in ('users', 'both'):
-        chat_targets.extend([int(u) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
+        chat_targets.extend([(int(u), markup_cb) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
     if target in ('channel', 'both'):
         ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '').strip()
         if ch:
             if ch.startswith('https://t.me/'):
                 ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
-            chat_targets.append(ch)
+            chat_targets.append((ch, markup_url))
 
     def _send_promo():
-        for cid in chat_targets:
+        for cid, mk in chat_targets:
             try:
                 if photo_bytes:
-                    bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=markup)
+                    bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
                 elif image_url and image_url.startswith('http'):
-                    bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=markup)
+                    bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
                 else:
-                    bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=markup)
+                    bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=mk)
                 time.sleep(0.05)
             except Exception as e:
                 print(f"Promo card error for {cid}: {e}")
@@ -4805,7 +4810,7 @@ def send_welcome(message):
             svcs = get_available_services()
             selected = next((s for s in svcs if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_sid), None)
             if selected:
-                send_service_promo_view(user_id, selected, lang=lang)
+                send_service_promo_view(user_id, selected)
                 return
 
         if len(parts) > 1 and parts[1].startswith('ref_'):
@@ -9364,18 +9369,9 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 USER_ORDERS[uid_str].append(order_item)
                 save_json_file(ORDERS_FILE, USER_ORDERS)
 
-            if still_processing:
-                _continue_mgstore_order_poll(user_id, unique_request_id, service_id, service_name, price_egp, lang, user_curr)
-
-            user_info = get_user(user_id)
-            if msg_id_to_react:
-                safe_react(user_id, msg_id_to_react, "🎉")
-            send_event_sticker(user_id, 'purchase_success')
-
             if lang == 'en':
                 success_text = (
                     f"🎉 **Order Completed Successfully!**\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
                     f"📦 **Service:** {safe_md(service_name)}\n"
                     f"🆔 **Order ID:** `{api_order_id}`\n"
                     f"🔗 **Activation Page:**\n`{activation_link}`"
