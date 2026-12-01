@@ -191,18 +191,35 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--border);
-    padding: 12px 24px;
+    padding: 10px 18px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     box-shadow: var(--shadow-sm);
     transition: background-color 0.25s, border-color 0.25s;
   }
+  .brand { flex-shrink: 0; }
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-actions::-webkit-scrollbar { display: none; }
+  .nav-actions .btn, .nav-actions button, .nav-actions a, .nav-actions select {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 7px 10px !important;
+    font-size: 12px !important;
+  }
+  #themeToggleBtn { display: none !important; }
   body.dark-mode .nav {
     background: rgba(10, 15, 29, 0.88);
   }
