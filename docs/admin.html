@@ -525,9 +525,9 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       <div>
         <label>🎯 إرسال إلى</label>
         <select id="pcTarget" style="width:100%">
-          <option value="users">جميع مستخدمي البوت</option>
-          <option value="channel">قناة التليجرام الأساسية</option>
-          <option value="both">المستخدمين + القناة معاً</option>
+          <option value="both" selected>المستخدمين + جروب @gaminipro معاً</option>
+          <option value="channel">جروب/قناة العروض (@gaminipro) فقط</option>
+          <option value="users">جميع مستخدمي البوت فقط</option>
           <option value="custom">جروب / قناة محددة فقط (أكتبها بجانبه)</option>
         </select>
       </div>

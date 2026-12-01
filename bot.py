@@ -2137,7 +2137,7 @@ def admin_api_promo_card():
     if target in ('users', 'both'):
         chat_targets.extend([(int(u), markup_cb) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
     if target in ('channel', 'both'):
-        ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '').strip()
+        ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '@gaminipro').strip()
         if ch:
             if ch.startswith('https://t.me/'):
                 ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
@@ -2148,7 +2148,8 @@ def admin_api_promo_card():
         if custom_chat.startswith('https://t.me/'):
             custom_chat = '@' + custom_chat.split('https://t.me/', 1)[1].strip('/')
         target_cid = int(custom_chat) if custom_chat.lstrip('-').isdigit() else custom_chat
-        chat_targets.append((target_cid, markup_url))
+        if (target_cid, markup_url) not in chat_targets:
+            chat_targets.append((target_cid, markup_url))
 
     def _send_promo():
         for cid, mk in chat_targets:
@@ -2166,6 +2167,8 @@ def admin_api_promo_card():
                 time.sleep(0.05)
             except Exception as e:
                 print(f"Promo card error for {cid}: {e}")
+                if isinstance(cid, str) and (cid.startswith('@') or cid.lstrip('-').isdigit()):
+                    notify_admin(f"⚠️ تعذر نشر كارت العرض في `{cid}`: `{safe_md(str(e))}`")
     threading.Thread(target=_send_promo, daemon=True).start()
     return jsonify({"ok": True, "sent_count": len(chat_targets), "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
 
@@ -2210,6 +2213,81 @@ def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
                 pass
     threading.Thread(target=_worker, daemon=True).start()
 
+def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_obj=None):
+    """نشر العرض تلقائياً في جروب/قناة @gaminipro بصورة وتفاصيل وزر الشراء والمشاركة."""
+    ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '@gaminipro').strip()
+    if not ch:
+        return
+    if ch.startswith('https://t.me/'):
+        ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
+    target_ch = int(ch) if ch.lstrip('-').isdigit() else ch
+
+    def _worker():
+        try:
+            fx = get_usd_egp_rate() or 54.0
+            bot_uname = (_BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot").lstrip("@")
+            btn_url = f"https://t.me/{bot_uname}?start=srv_{sid}"
+            new_usd = round(float(new_price) / fx, 2) if fx > 0 else 0.0
+            old_usd = round(float(old_price) / fx, 2) if fx > 0 else 0.0
+            lines = [
+                "🔥 <b>عرض خاص لفترة محدودة | SPECIAL OFFER</b> ⚡",
+                "",
+                f"<b>{safe_html(s_name)}</b>",
+                "",
+                f"💎 سعر العرض / Offer price: <b>{float(new_price):g} EGP - ${new_usd}</b>",
+            ]
+            if disc_pct > 0 and old_price > new_price:
+                sv = round(float(old_price) - float(new_price), 2)
+                lines.append(f"↗️ قبل العرض / Was: <s>{float(old_price):g} EGP - ${old_usd}</s>")
+                lines.append(f"🎉 وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b> ({int(disc_pct)}%)")
+            if isinstance(service_obj, dict):
+                desc = _sanitize_provider_text(re.sub(r'<[^>]+>', '', service_obj.get('description') or service_obj.get('desc') or '').strip())
+                if desc:
+                    lines.extend(["", safe_html(desc[:500])])
+            lines.extend(["", "👇 اضغط بالأسفل للشراء من البوت مباشرة:"])
+            cap = "\n".join(lines)[:1020]
+
+            photo_bytes = None
+            if isinstance(service_obj, dict):
+                ensure_service_poster(service_obj)
+            poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+            if os.path.exists(poster_path):
+                with open(poster_path, "rb") as pf:
+                    photo_bytes = pf.read()
+
+            promo_id = uuid.uuid4().hex[:10]
+            pub_base = get_public_base_url()
+            share_photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
+            with DB_LOCK:
+                PROMO_CARDS[promo_id] = {
+                    "id": promo_id,
+                    "sid": sid,
+                    "service_name": s_name,
+                    "price_egp": new_price,
+                    "caption": cap,
+                    "parse_mode": "HTML",
+                    "btn_text": "🛒 اشتري الآن / Buy now",
+                    "btn_url": btn_url,
+                    "photo_url": share_photo_url,
+                    "created_at": time.time(),
+                }
+                save_json_file(PROMO_CARDS_FILE, PROMO_CARDS)
+
+            mk = InlineKeyboardMarkup(row_width=1)
+            mk.add(
+                InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url),
+                InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
+            )
+            if photo_bytes:
+                bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk)
+            else:
+                bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk)
+        except Exception as e:
+            print(f"Offer group post error ({target_ch}): {e}")
+            notify_admin(f"⚠️ تعذر نشر العرض تلقائياً في `{target_ch}`: `{safe_md(str(e))}`")
+
+    threading.Thread(target=_worker, daemon=True).start()
+
 @app.route('/admin/api/offer', methods=['POST'])
 def admin_api_offer():
     if not _is_admin_web_authorized():
@@ -2228,17 +2306,19 @@ def admin_api_offer():
             msg = "⚪ تم إلغاء العرض"
         else:
             ACTIVE_OFFERS[sid] = {"discount_percent": round(disc_pct, 1), "activated_at": time.time()} if disc_pct > 0 else True
-            msg = f"🔥 تم تفعيل العرض" + (f" (خصم {int(disc_pct)}%)" if disc_pct > 0 else "") + " وإرسال إشعار للعملاء!"
+            msg = f"🔥 تم تفعيل العرض" + (f" (خصم {int(disc_pct)}%)" if disc_pct > 0 else "") + " ونشره في الجروب وللعملاء!"
         save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
 
-    if not turn_off and notify_users:
+    if not turn_off:
         services = get_available_services(include_unavailable=True)
         sel = next((x for x in services if str(x.get('id') or x.get('product_id')) == sid), None)
         if sel:
             s_name = sel.get('name') or f"Service #{sid}"
             new_p = calculate_service_price(sel)
             old_p = round(new_p / (1.0 - disc_pct / 100.0), 2) if 0 < disc_pct < 95 else new_p
-            _broadcast_offer_personalized(sid, s_name, old_p, new_p, disc_pct)
+            _post_offer_to_group(sid, s_name, old_p, new_p, disc_pct, service_obj=sel)
+            if notify_users:
+                _broadcast_offer_personalized(sid, s_name, old_p, new_p, disc_pct)
 
     _record_audit("Admin", "offer_toggle", sid, msg)
     _request_live_bot_data_sync()
@@ -10081,15 +10161,45 @@ def handle_inline_share_query(inline_query):
     except Exception as _ie:
         logger.warning("Inline query error: %s", _ie)
 
-@bot.message_handler(func=lambda msg: bool(msg.chat and msg.chat.type in ('group', 'supergroup') and msg.text and ('?start=srv_' in msg.text or msg.text.strip().startswith(('/offer', '/share')))))
+@bot.message_handler(func=lambda msg: bool(msg.chat and msg.chat.type in ('group', 'supergroup') and msg.text and ('?start=srv_' in msg.text or 'promo_' in msg.text or 'srv_' in msg.text or msg.text.strip().startswith(('/offer', '/share')))))
 def handle_group_share_link_or_cmd(message):
-    """عند كتابة رابط خدمة أو /offer في جروب، يرد البوت تلقائياً بكارت كامل (صورة + تفاصيل + زر شراء)."""
+    """عند كتابة رابط خدمة أو promo_... أو /offer في جروب، يرد البوت فوراً بكارت كامل (صورة + تفاصيل + زر شراء)."""
     txt = (message.text or "").strip()
+    m_promo = re.search(r'promo_([A-Za-z0-9_\-]+)', txt)
+    if m_promo:
+        pid = m_promo.group(1)
+        pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
+        if pc:
+            mk = InlineKeyboardMarkup(row_width=1)
+            mk.add(
+                InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"),
+                InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
+            )
+            cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+            pmode = pc.get("parse_mode") or None
+            pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
+            purl = (pc.get("photo_url") or "").strip()
+            try:
+                if os.path.exists(pimg_disk):
+                    with open(pimg_disk, "rb") as pf:
+                        bot.send_photo(message.chat.id, pf, caption=cap, parse_mode=pmode, reply_markup=mk)
+                elif purl.startswith("https://"):
+                    bot.send_photo(message.chat.id, purl, caption=cap, parse_mode=pmode, reply_markup=mk)
+                else:
+                    bot.send_message(message.chat.id, cap, parse_mode=pmode, reply_markup=mk)
+                try:
+                    bot.delete_message(message.chat.id, message.message_id)
+                except Exception:
+                    pass
+                return
+            except Exception as _pe:
+                logger.warning("Group promo card error: %s", _pe)
+
     sid = ""
-    m_link = re.search(r'\?start=srv_([A-Za-z0-9_\-]+)', txt)
+    m_link = re.search(r'(?:\?start=)?srv_([A-Za-z0-9_\-]+)', txt)
     if m_link:
         sid = m_link.group(1)
-    else:
+    elif txt.startswith(('/offer', '/share')):
         parts = txt.split(None, 1)
         if len(parts) == 2:
             sid = parts[1].strip().replace("srv_", "", 1)
@@ -10104,11 +10214,15 @@ def handle_group_share_link_or_cmd(message):
     try:
         if os.path.exists(poster_path):
             with open(poster_path, "rb") as pf:
-                bot.send_photo(message.chat.id, pf, caption=cap, parse_mode="HTML", reply_markup=mk, reply_to_message_id=message.message_id)
+                bot.send_photo(message.chat.id, pf, caption=cap, parse_mode="HTML", reply_markup=mk)
         elif photo_url.startswith("https://"):
-            bot.send_photo(message.chat.id, photo_url, caption=cap, parse_mode="HTML", reply_markup=mk, reply_to_message_id=message.message_id)
+            bot.send_photo(message.chat.id, photo_url, caption=cap, parse_mode="HTML", reply_markup=mk)
         else:
-            bot.send_message(message.chat.id, cap, parse_mode="HTML", reply_markup=mk, reply_to_message_id=message.message_id)
+            bot.send_message(message.chat.id, cap, parse_mode="HTML", reply_markup=mk)
+        try:
+            bot.delete_message(message.chat.id, message.message_id)
+        except Exception:
+            pass
     except Exception as _ge:
         logger.warning("Group card send error: %s", _ge)
 
