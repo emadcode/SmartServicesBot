@@ -2021,17 +2021,12 @@ def admin_api_offer():
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": msg})
 
-@app.route('/api/public/visit', methods=['GET', 'POST'])
-def public_record_visit():
-    """تسجيل زيارة للموقع وتحديث عداد المتصلين الآن (لايف)."""
-    data = request.get_json(silent=True) or {}
-    vid = str(data.get('vid') or request.args.get('vid') or request.remote_addr or 'anon').strip()[:64]
-    is_ping = bool(data.get('ping') or request.args.get('ping'))
+def _record_visit_hit(vid, is_ping=False):
+    """تسجيل زيارة من الموقع أو من بوت تليجرام (/start) وتحديث عداد المتصلين لايف."""
     now_ts = time.time()
     today_key = _format_egypt_time(now_ts)[:10]
     with DB_LOCK:
-        _ACTIVE_VISITORS[vid] = now_ts
-        # تنظيف الزوار غير النشطين لأكثر من 5 دقائق
+        _ACTIVE_VISITORS[str(vid)[:64]] = now_ts
         for k in [k for k, ts in _ACTIVE_VISITORS.items() if now_ts - ts > 300]:
             _ACTIVE_VISITORS.pop(k, None)
         vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}})
@@ -2048,7 +2043,15 @@ def public_record_visit():
         month_prefix = today_key[:7]
         month_cnt = sum(int(v) for k, v in vdata["daily"].items() if str(k).startswith(month_prefix))
         total_cnt = int(vdata.get("total", 0))
-    return jsonify({"ok": True, "online": online_cnt, "today": today_cnt, "month": month_cnt, "total": total_cnt})
+    return {"ok": True, "online": online_cnt, "today": today_cnt, "month": month_cnt, "total": total_cnt}
+
+@app.route('/api/public/visit', methods=['GET', 'POST'])
+def public_record_visit():
+    """تسجيل زيارة للموقع وتحديث عداد المتصلين الآن (لايف)."""
+    data = request.get_json(silent=True) or {}
+    vid = str(data.get('vid') or request.args.get('vid') or request.remote_addr or 'anon').strip()[:64]
+    is_ping = bool(data.get('ping') or request.args.get('ping'))
+    return jsonify(_record_visit_hit(vid, is_ping=is_ping))
 
 @app.route('/admin/api/bot-style', methods=['POST'])
 def admin_api_bot_style():
@@ -4945,6 +4948,11 @@ def send_welcome(message):
     try:
         user_id = message.chat.id
         uid_str = str(user_id)
+        try:
+            _record_visit_hit(f"bot_{uid_str}", is_ping=False)
+            _log_live_activity(uid_str, "دخول البوت (/start)", f"@{message.from_user.username or 'user'}", level="info")
+        except Exception:
+            pass
         is_new_user = uid_str not in load_db()
         user = get_user(user_id, message.from_user.username)
         lang = user.get('lang', 'ar')

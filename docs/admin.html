@@ -1103,12 +1103,18 @@ async function loadState(refresh=false) {
     }
   }
 
-  // 2. If server was not loaded or is offline, load from products.json and localStorage
+  // 2. If server was not loaded or is offline, load from live bot-data public_store.json or products.json
   if (!serverLoaded || !STATE.services || !STATE.services.length) {
     try {
-      const fallbackRes = await fetch('./products.json?v=' + Date.now(), { cache: 'no-cache' });
-      const fallbackRaw = await fallbackRes.json();
-      const fallbackProds = Array.isArray(fallbackRaw) ? fallbackRaw : (fallbackRaw.services || []);
+      let fallbackRaw = null;
+      if (window.SmartSync && typeof SmartSync.fetchPublicStoreFallback === 'function') {
+        fallbackRaw = await SmartSync.fetchPublicStoreFallback();
+      }
+      if (!fallbackRaw) {
+        const fallbackRes = await fetch('./products.json?v=' + Date.now(), { cache: 'no-cache' });
+        if (fallbackRes.ok) fallbackRaw = await fallbackRes.json();
+      }
+      const fallbackProds = Array.isArray(fallbackRaw) ? fallbackRaw : ((fallbackRaw && (fallbackRaw.services || fallbackRaw.products)) || []);
       const localPrices = JSON.parse(localStorage.getItem('ss_custom_prices') || '{}');
       const localOffers = JSON.parse(localStorage.getItem('ss_offers') || '{}');
       
