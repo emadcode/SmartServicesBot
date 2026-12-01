@@ -656,7 +656,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
 <script>
 const qs = new URLSearchParams(location.search);
 let API_BASE = (qs.get('api') || (location.pathname.startsWith('/admin') ? location.origin : '') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-let ADMIN_KEY = (qs.get('key') || qs.get('token') || localStorage.getItem('ss_admin_key') || '').trim();
+let ADMIN_KEY = (qs.get('key') || qs.get('token') || sessionStorage.getItem('ss_admin_key') || '').trim();
 let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 
 function openLiveWebsite() {
@@ -670,6 +670,7 @@ function openLiveWebsite() {
 }
 
 function logoutAdmin() {
+  sessionStorage.removeItem('ss_admin_key');
   localStorage.removeItem('ss_admin_key');
   ADMIN_KEY = '';
   const inp = document.getElementById('gateKeyInput');
@@ -733,15 +734,24 @@ function saveServerConfig() {
 }
 
 async function api(path, body=null) {
-  if (!API_BASE) throw new Error('No API configured');
+  if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+    const discovered = await SmartSync.autoDiscoverApi(true);
+    if (discovered) API_BASE = discovered;
+  }
+  if (!API_BASE) throw new Error('لم يتم الاتصال بسيرفر البوت بعد');
   const sep = path.includes('?') ? '&' : '?';
   const url = API_BASE + path + sep + 'key=' + encodeURIComponent(ADMIN_KEY);
   const opts = body
     ? { method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY}, body: JSON.stringify(body) }
     : { headers: {'X-Admin-Key': ADMIN_KEY} };
   const r = await fetch(url, opts);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return await r.json();
+  let data = null;
+  try { data = await r.json(); } catch(e) {}
+  if (!r.ok) {
+    const msg = (data && (data.message || data.error)) || ('HTTP ' + r.status);
+    throw new Error(msg);
+  }
+  return data || {};
 }
 
 function lockAdminDashboard(msg='') {
@@ -793,7 +803,7 @@ async function unlockWithGateKey() {
   const k = (document.getElementById('gateKeyInput')?.value || '').trim();
   if (!k) return lockAdminDashboard('⚠️ أدخل كلمة مرور الأدمن (PIN) أو المفتاح السري أولاً.');
   ADMIN_KEY = k;
-  localStorage.setItem('ss_admin_key', ADMIN_KEY);
+  sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
   if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
   const errEl = document.getElementById('authGateErr');
   if (errEl) { errEl.style.color = '#36d6d0'; errEl.textContent = '⏳ جاري التحقق والاتصال بالسيرفر...'; errEl.style.display = 'block'; }
