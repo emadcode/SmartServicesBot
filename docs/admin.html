@@ -140,6 +140,8 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <button class="tab" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
     <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
     <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
+    <button class="tab" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
+    <button class="tab" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
   </div>
 
   <!-- Tab 0: Master Admin All-In-One Control Hub -->
@@ -512,6 +514,115 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </table>
     </div>
   </div>
+
+  <!-- Tab 10: Bot Style Studio -->
+  <div id="tab-botstyle" class="section card">
+    <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0; color:#a78bfa;">🎨 استوديو استايل ومظهر البوت (Bot Style Studio)</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل في شكل البوت، ألوان الأزرار، تخطيط كروت الخدمات، وبانر الترحيب — بدون أي تأثير على أرصدة العملاء.</p>
+      </div>
+      <span class="badge badge-success">آمن 100% على الأرصدة 🛡️</span>
+    </div>
+    <div class="grid" style="margin-bottom:14px;">
+      <div>
+        <label>🎭 الاستايل الجاهز (Preset)</label>
+        <select id="bsPreset" style="width:100%" onchange="onBotStylePresetChange()"></select>
+      </div>
+      <div>
+        <label>🟢 لون الأزرار الرئيسية</label>
+        <select id="bsPrimaryBtn" style="width:100%">
+          <option value="success">أخضر زمردي (success)</option>
+          <option value="primary">أزرق تليجرام (primary)</option>
+          <option value="danger">أحمر بارز (danger)</option>
+          <option value="">شفاف / افتراضي (none)</option>
+        </select>
+      </div>
+      <div>
+        <label>🔘 لون الأزرار الثانوية</label>
+        <select id="bsSecondaryBtn" style="width:100%">
+          <option value="">شفاف / افتراضي (none)</option>
+          <option value="success">أخضر زمردي (success)</option>
+          <option value="primary">أزرق تليجرام (primary)</option>
+          <option value="danger">أحمر بارز (danger)</option>
+        </select>
+      </div>
+      <div>
+        <label>🖼️ شكل كارت الخدمة في البوت</label>
+        <select id="bsCardLayout" style="width:100%">
+          <option value="single_photo">صورة واحدة + كل التفاصيل بالكابشن (احترافي)</option>
+          <option value="poster_details">بوستر + رسالة تفاصيل منفصلة (كلاسيكي)</option>
+        </select>
+      </div>
+      <div style="grid-column: 1 / -1;">
+        <label>🌄 رابط صورة بانر الترحيب في البوت (اختياري)</label>
+        <input id="bsBannerUrl" type="text" placeholder="https://... (اتركه فارغاً لاستخدام البانر الافتراضي)" style="width:100%">
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn-ok" onclick="saveBotStyle()">💾 حفظ وتطبيق استايل البوت فوراً</button>
+      <span id="bsCurrentLabel" style="font-size:13px; color:var(--muted);"></span>
+    </div>
+  </div>
+
+  <!-- Tab 11: Provider Pulls Ledger -->
+  <div id="tab-provider" class="section card">
+    <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0; color:#38bdf8;">🛒 سجل الخدمات المسحوبة من المزود (Provider Pulls)</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;" id="providerPullsSummary">يعرض جميع الطلبات التي تم سحبها تلقائياً من المزود (MGStore) مع بيانات العميل والسعر والحالة.</p>
+      </div>
+      <button class="btn-muted" onclick="loadState(true)">🔄 تحديث السجل</button>
+    </div>
+    <div style="overflow-x:auto; max-height:560px;">
+      <table>
+        <thead>
+          <tr>
+            <th>رقم الطلب</th>
+            <th>الخدمة المسحوبة</th>
+            <th>السعر (EGP)</th>
+            <th>العميل (ID)</th>
+            <th>الحالة</th>
+            <th>التاريخ</th>
+          </tr>
+        </thead>
+        <tbody id="providerPullsBody">
+          <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--muted);">جاري تحميل سجل المزود...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Service Override Modal (Edit name/category/description/image of any service) -->
+<div class="modal-overlay" id="overrideModal">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0;">✏️ تعديل تفاصيل وصورة الخدمة <span id="ovSidBadge" class="badge badge-blue"></span></h3>
+      <button class="btn-muted" style="padding:4px 10px;" onclick="closeOverrideModal()">✕</button>
+    </div>
+    <input type="hidden" id="ovSid">
+    <div style="margin-bottom:10px;">
+      <label>📌 اسم الخدمة المعروض</label>
+      <input id="ovName" type="text" style="width:100%" placeholder="اسم الخدمة...">
+    </div>
+    <div style="margin-bottom:10px;">
+      <label>📁 القسم / الفئة</label>
+      <input id="ovCategory" type="text" style="width:100%" placeholder="مثال: أدوات الذكاء الاصطناعي">
+    </div>
+    <div style="margin-bottom:10px;">
+      <label>🖼️ رابط الصورة المخصصة (URL)</label>
+      <input id="ovImgUrl" type="text" style="width:100%" placeholder="https://...">
+    </div>
+    <div style="margin-bottom:14px;">
+      <label>📄 وصف وتفاصيل الخدمة</label>
+      <textarea id="ovDesc" rows="4" style="width:100%" placeholder="اكتب تفاصيل الخدمة والضمان وطريقة التفعيل..."></textarea>
+    </div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn-muted" onclick="closeOverrideModal()">إلغاء</button>
+      <button class="btn-ok" onclick="saveServiceOverride()">💾 حفظ التعديلات</button>
+    </div>
+  </div>
 </div>
 
 <!-- Server Config Modal (Optional for pointing to custom Render/Railway URL) -->
@@ -767,6 +878,8 @@ async function loadState(refresh=false) {
   renderOrders();
   renderCoupons();
   renderTicketsAndAudit();
+  renderBotStyle();
+  renderProviderPulls();
   renderUsers();
   renderDeposits();
   loadSettingsValues();
@@ -965,34 +1078,151 @@ function renderServices() {
 
   tbody.innerHTML = list.map(s => {
     const isCustom = s.custom_price !== null && s.custom_price !== undefined;
+    const disc = Number(s.offer_discount || 0);
     return `
       <tr>
         <td><span class="badge badge-muted">#${s.id}</span></td>
         <td>
-          <b style="color:#0f172a;">${s.name}</b>
+          <b style="color:#f8fafc;">${s.name}</b>
+          ${s.description ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px; max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.description}</div>` : ''}
         </td>
         <td><span class="badge badge-blue">${s.category || 'خدمة رقمية'}</span></td>
         <td><span class="badge badge-success">${s.stock ?? 'متوفر'}</span></td>
         <td style="color:var(--muted);">${s.cost} EGP</td>
         <td>
-          <b style="color:${isCustom ? '#0284c7' : '#0f172a'}; font-size:15px;">${s.selling_price} EGP</b>
+          <b style="color:${isCustom ? '#22d3ee' : '#f8fafc'}; font-size:15px;">${s.selling_price} EGP</b>
           ${isCustom ? '<span class="badge badge-warn" style="margin-right:4px;">مخصص</span>' : ''}
+          ${s.is_offer && disc > 0 ? `<span class="badge badge-success" style="margin-right:4px;">خصم ${disc}%</span>` : ''}
         </td>
         <td>
           <div class="row" style="gap:6px;">
             <input id="cp_${s.id}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
             <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${s.id}')">حفظ</button>
             ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${s.id}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
+            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الاسم والوصف والصورة">✏️ تفاصيل</button>
           </div>
         </td>
         <td>
           <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 12px;" onclick="toggleOffer('${s.id}')">
-            ${s.is_offer ? '🔥 عرض مفعل' : 'تفعيل عرض'}
+            ${s.is_offer ? (disc > 0 ? `🔥 عرض -${disc}%` : '🔥 عرض مفعل') : 'تفعيل عرض'}
           </button>
         </td>
       </tr>
     `;
   }).join('');
+}
+
+function renderBotStyle() {
+  const presets = (STATE && STATE.bot_style_presets) || {
+    calm_glass: { label: 'الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' },
+    telegram_premium: { label: 'تليجرام بريميم الفاخر', primary_btn: 'primary', secondary_btn: '', card_layout: 'single_photo' },
+    emerald_pro: { label: 'الأخضر الزمردي', primary_btn: 'success', secondary_btn: 'success', card_layout: 'single_photo' },
+    royal_blue: { label: 'الأزرق الملكي', primary_btn: 'primary', secondary_btn: 'primary', card_layout: 'poster_details' },
+    minimal_clean: { label: 'بسيط وهادئ تماماً', primary_btn: '', secondary_btn: '', card_layout: 'single_photo' },
+    classic_cards: { label: 'كلاسيكي (بوستر + تفاصيل)', primary_btn: 'success', secondary_btn: '', card_layout: 'poster_details' }
+  };
+  const cur = (STATE && STATE.bot_style) || {};
+  const sel = document.getElementById('bsPreset');
+  if (sel) {
+    sel.innerHTML = Object.keys(presets).map(k => `<option value="${k}">${presets[k].label || k}</option>`).join('');
+    sel.value = cur.theme || cur.preset || 'calm_glass';
+  }
+  const pBtn = document.getElementById('bsPrimaryBtn');
+  const sBtn = document.getElementById('bsSecondaryBtn');
+  const cLay = document.getElementById('bsCardLayout');
+  const bUrl = document.getElementById('bsBannerUrl');
+  if (pBtn) pBtn.value = cur.primary_btn || '';
+  if (sBtn) sBtn.value = cur.secondary_btn || '';
+  if (cLay) cLay.value = cur.card_layout || 'single_photo';
+  if (bUrl) bUrl.value = cur.welcome_banner_url || '';
+  const lbl = document.getElementById('bsCurrentLabel');
+  const activeKey = cur.theme || cur.preset || 'calm_glass';
+  if (lbl) lbl.textContent = `الاستايل النشط حالياً: ${(presets[activeKey] && presets[activeKey].label) || activeKey}`;
+}
+
+function onBotStylePresetChange() {
+  const presets = (STATE && STATE.bot_style_presets) || {};
+  const key = document.getElementById('bsPreset')?.value;
+  const p = presets[key];
+  if (!p) return;
+  if (document.getElementById('bsPrimaryBtn')) document.getElementById('bsPrimaryBtn').value = p.primary_btn || '';
+  if (document.getElementById('bsSecondaryBtn')) document.getElementById('bsSecondaryBtn').value = p.secondary_btn || '';
+  if (document.getElementById('bsCardLayout')) document.getElementById('bsCardLayout').value = p.card_layout || 'single_photo';
+}
+
+async function saveBotStyle() {
+  const payload = {
+    bot_theme: document.getElementById('bsPreset')?.value || 'calm_glass',
+    primary_btn_style: document.getElementById('bsPrimaryBtn')?.value || 'none',
+    secondary_btn_style: document.getElementById('bsSecondaryBtn')?.value || 'none',
+    service_card_layout: document.getElementById('bsCardLayout')?.value || 'single_photo',
+    welcome_banner_url: (document.getElementById('bsBannerUrl')?.value || '').trim()
+  };
+  if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الاستايل', true);
+  try {
+    const r = await api('/admin/api/bot-style', payload);
+    toast(r.message || '✅ تم حفظ وتطبيق استايل البوت بنجاح');
+    loadState(true);
+  } catch (e) {
+    toast('❌ تعذر حفظ الاستايل: ' + e.message, true);
+  }
+}
+
+function renderProviderPulls() {
+  const list = (STATE && STATE.provider_pulls) || [];
+  const el = document.getElementById('providerPullsBody');
+  const sumEl = document.getElementById('providerPullsSummary');
+  if (sumEl) {
+    const total = list.reduce((acc, x) => acc + Number(x.selling_price || x.total || 0), 0);
+    sumEl.textContent = `إجمالي الخدمات المسحوبة من المزود: ${list.length} طلب • بقيمة إجمالية: ${total.toFixed(2)} EGP`;
+  }
+  if (!el) return;
+  el.innerHTML = list.length ? list.map(p => `
+    <tr>
+      <td><code>${p.order_id || p.id || '—'}</code></td>
+      <td><b>${p.service_name || p.items_summary || '—'}</b></td>
+      <td><b>${p.selling_price ?? p.total ?? 0} EGP</b></td>
+      <td>${p.user_id || '—'}</td>
+      <td><span class="badge badge-success">${p.status || 'completed'}</span></td>
+      <td>${p.date || '—'}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--muted);">لا توجد سحوبات مسجلة من المزود بعد.</td></tr>';
+}
+
+function openOverrideModal(sid) {
+  const item = (STATE.services || []).find(s => String(s.id) === String(sid));
+  if (!item) return;
+  document.getElementById('ovSid').value = sid;
+  document.getElementById('ovSidBadge').textContent = '#' + sid;
+  document.getElementById('ovName').value = item.name || '';
+  document.getElementById('ovCategory').value = item.category || '';
+  document.getElementById('ovImgUrl').value = item.image_url || '';
+  document.getElementById('ovDesc').value = item.description || '';
+  document.getElementById('overrideModal').classList.add('open');
+}
+
+function closeOverrideModal() {
+  document.getElementById('overrideModal').classList.remove('open');
+}
+
+async function saveServiceOverride() {
+  const service_id = document.getElementById('ovSid').value;
+  const payload = {
+    service_id,
+    name: document.getElementById('ovName').value.trim(),
+    category: document.getElementById('ovCategory').value.trim(),
+    image_url: document.getElementById('ovImgUrl').value.trim(),
+    description: document.getElementById('ovDesc').value.trim()
+  };
+  if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ تعديل الخدمة', true);
+  try {
+    const r = await api('/admin/api/service-override', payload);
+    toast(r.message || '✅ تم حفظ تفاصيل الخدمة بنجاح');
+    closeOverrideModal();
+    loadState(true);
+  } catch (e) {
+    toast('❌ تعذر الحفظ: ' + e.message, true);
+  }
 }
 
 function renderUsers() {
@@ -1354,20 +1584,39 @@ async function resetPrice(id) {
 
 async function toggleOffer(id) {
   const item = (STATE.services || []).find(s => String(s.id) === String(id));
-  if (item) {
-    item.is_offer = !item.is_offer;
-    const offers = JSON.parse(localStorage.getItem('ss_offers') || '{}');
-    offers[id] = item.is_offer;
-    localStorage.setItem('ss_offers', JSON.stringify(offers));
-    if (window.SmartSync) {
-      SmartSync.broadcast('OFFER_TOGGLED', { id, is_offer: item.is_offer });
-    }
-    if (API_BASE) {
-      try { await api('/admin/api/offer', { service_id: id }); } catch(e) {}
-    }
-    toast(item.is_offer ? '🔥 تم تفعيل العرض الخاص' : 'تم إلغاء العرض الخاص');
-    renderServices();
+  if (!item) return;
+  const turningOn = !item.is_offer;
+  let discount_percent = 0;
+  let notify_users = false;
+  if (turningOn) {
+    const raw = prompt(`أدخل نسبة الخصم (%) على "${item.name}" (مثال: 15):`, String(item.offer_discount || 15));
+    if (raw === null) return;
+    discount_percent = Math.max(0, Math.min(90, parseFloat(raw) || 0));
+    notify_users = confirm(`هل تريد إرسال إشعار شخصي باسم كل عميل بالعرض (${discount_percent}% خصم) الآن؟`);
   }
+  item.is_offer = turningOn;
+  item.offer_discount = turningOn ? discount_percent : 0;
+  const offers = JSON.parse(localStorage.getItem('ss_offers') || '{}');
+  offers[id] = turningOn ? { discount_percent } : false;
+  localStorage.setItem('ss_offers', JSON.stringify(offers));
+  if (window.SmartSync) {
+    SmartSync.broadcast('OFFER_TOGGLED', { id, is_offer: turningOn, discount_percent });
+  }
+  if (API_BASE) {
+    try {
+      const r = await api('/admin/api/offer', {
+        service_id: id,
+        action: turningOn ? 'on' : 'off',
+        discount_percent,
+        notify_users
+      });
+      toast(r.message || (turningOn ? `🔥 تم تفعيل العرض بخصم ${discount_percent}%` : 'تم إلغاء العرض الخاص'));
+      loadState(true);
+      return;
+    } catch(e) {}
+  }
+  toast(turningOn ? `🔥 تم تفعيل العرض الخاص (${discount_percent}%)` : 'تم إلغاء العرض الخاص');
+  renderServices();
 }
 
 function syncMasterControlUI() {

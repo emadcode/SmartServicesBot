@@ -138,10 +138,11 @@ CUSTOM_SERVICES_FILE = os.path.join(DATA_DIR, 'custom_services.json')
 COUPONS_FILE = os.path.join(DATA_DIR, 'coupons.json')
 SUPPORT_TICKETS_FILE = os.path.join(DATA_DIR, 'support_tickets.json')
 AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
+SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
 
 # ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json']:
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -186,6 +187,30 @@ COUPONS = load_json_file(COUPONS_FILE, {
 })
 SUPPORT_TICKETS = load_json_file(SUPPORT_TICKETS_FILE, {})
 AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
+SERVICE_OVERRIDES = load_json_file(SERVICE_OVERRIDES_FILE, {})
+
+BOT_STYLE_PRESETS = {
+    "calm_glass": {"label": "الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "telegram_premium": {"label": "تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "emerald_pro": {"label": "الأخضر الزمردي", "primary_btn": "success", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
+    "royal_blue": {"label": "الأزرق الملكي", "primary_btn": "primary", "secondary_btn": "primary", "card_layout": "poster_details", "welcome_mode": "html"},
+    "minimal_clean": {"label": "بسيط وهادئ تماماً", "primary_btn": None, "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "classic_cards": {"label": "كلاسيكي (بوستر + تفاصيل)", "primary_btn": "success", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
+}
+
+def _get_bot_style_cfg():
+    preset_key = str(PRICE_SETTINGS.get("bot_theme") or "calm_glass")
+    base = dict(BOT_STYLE_PRESETS.get(preset_key, BOT_STYLE_PRESETS["calm_glass"]))
+    base["theme"] = preset_key
+    if "primary_btn_style" in PRICE_SETTINGS:
+        v = PRICE_SETTINGS["primary_btn_style"]
+        base["primary_btn"] = None if v in (None, "", "none") else v
+    if "secondary_btn_style" in PRICE_SETTINGS:
+        v = PRICE_SETTINGS["secondary_btn_style"]
+        base["secondary_btn"] = None if v in (None, "", "none") else v
+    if PRICE_SETTINGS.get("service_card_layout"):
+        base["card_layout"] = str(PRICE_SETTINGS["service_card_layout"])
+    return base
 
 def _record_audit(actor, action, target="", details=""):
     """تسجيل العمليات الإدارية والمالية المهمة في سجل التدقيق."""
@@ -410,12 +435,18 @@ def calculate_service_price(s):
     if cost <= 0:
         return 0.0
     if s.get('is_custom'):
-        return round(cost, 2)
+        base_p = round(cost, 2)
+    else:
+        profit_pct = float(PRICE_SETTINGS.get('profit_percent', 15.0))
+        fixed_add = float(PRICE_SETTINGS.get('fixed_markup', 0.0))
+        base_p = round(cost * (1.0 + (profit_pct / 100.0)) + fixed_add, 2)
 
-    profit_pct = float(PRICE_SETTINGS.get('profit_percent', 15.0))
-    fixed_add = float(PRICE_SETTINGS.get('fixed_markup', 0.0))
-    final_price = cost * (1.0 + (profit_pct / 100.0)) + fixed_add
-    return round(final_price, 2)
+    offer_obj = ACTIVE_OFFERS.get(s_id) if isinstance(ACTIVE_OFFERS, dict) else None
+    if isinstance(offer_obj, dict):
+        disc_pct = float(offer_obj.get('discount_percent') or 0.0)
+        if 0 < disc_pct < 95:
+            return round(max(1.0, base_p * (1.0 - disc_pct / 100.0)), 2)
+    return base_p
 
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
@@ -1281,7 +1312,10 @@ def admin_api_state():
             "cost": round(cost, 2),
             "selling_price": calculate_service_price(s),
             "custom_price": CUSTOM_PRICES.get(sid),
-            "is_offer": sid in ACTIVE_OFFERS
+            "is_offer": sid in ACTIVE_OFFERS,
+            "offer_discount": float(ACTIVE_OFFERS.get(sid, {}).get("discount_percent", 0)) if isinstance(ACTIVE_OFFERS.get(sid), dict) else 0,
+            "description": s.get("description") or s.get("desc") or "",
+            "image_url": s.get("image_url") or s.get("banner_img") or ""
         })
     provider_bal = "—"
     provider_usdt = 0.0
@@ -1374,9 +1408,29 @@ def admin_api_state():
     ledger = _get_payments_ledger_summary()
     with DB_LOCK:
         custom_srv_list = [dict(v) for v in (CUSTOM_SERVICES.values() if isinstance(CUSTOM_SERVICES, dict) else []) if isinstance(v, dict)]
+        provider_pulls = []
+        for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+            for uo in (u_list or []):
+                sid_u = str(uo.get("service_id") or "")
+                if sid_u and sid_u not in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+                    provider_pulls.append({
+                        "order_id": str(uo.get("order_id") or ""),
+                        "api_order_id": str(uo.get("api_order_id") or uo.get("order_id") or ""),
+                        "service_id": sid_u,
+                        "service_name": str(uo.get("service_name") or sid_u),
+                        "selling_price": float(uo.get("price") or 0.0),
+                        "user_id": str(u_k),
+                        "status": str(uo.get("status") or ("completed" if uo.get("delivery") else "processing")),
+                        "date": str(uo.get("date") or "")
+                    })
+        provider_pulls.sort(key=lambda x: x.get("date", ""), reverse=True)
     return jsonify({
         "services": srv_out,
         "custom_services": custom_srv_list,
+        "provider_pulls": provider_pulls[:120],
+        "bot_style": _get_bot_style_cfg(),
+        "bot_style_presets": {k: v["label"] for k, v in BOT_STYLE_PRESETS.items()},
+        "service_overrides": SERVICE_OVERRIDES if isinstance(SERVICE_OVERRIDES, dict) else {},
         "users": users_out,
         "orders": all_orders[:150],
         "coupons": coupons_list,
@@ -1576,21 +1630,128 @@ def admin_api_service_price():
         save_json_file(PRICES_FILE, CUSTOM_PRICES)
     return jsonify({"status": "ok", "message": msg})
 
+def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
+    """إرسال إشعار شخصي باسم كل عميل عند تفعيل عرض/خصم على خدمة معينة."""
+    db = load_db()
+    def _worker():
+        disc_line = f"🔥 <b>خصم {int(disc_pct)}% لفترة محدودة!</b>\n" if disc_pct > 0 else "🔥 <b>عرض خاص متاح الآن لفترة محدودة!</b>\n"
+        price_line = f"💵 السعر الآن: <code>{new_price} EGP</code>" + (f" (بدلاً من <s>{old_price} EGP</s>)" if disc_pct > 0 and old_price > new_price else "")
+        mk = InlineKeyboardMarkup().add(mk_inline_btn("🛒 اطلب العرض الآن", style="success", callback_data=f"srv_{sid}"))
+        for uid, info in list(db.items()):
+            try:
+                u_name = (info.get('username') or '').strip()
+                greet = f"👋 أهلاً <b>@{safe_html(u_name)}</b>!" if u_name else "👋 أهلاً بك عميلنا المميز!"
+                txt = (
+                    f"{greet}\n"
+                    f"<blockquote>{disc_line}"
+                    f"✨ <b>الخدمة:</b> {safe_html(s_name)}\n"
+                    f"{price_line}</blockquote>\n"
+                    f"👇 اضغط بالأسفل للاستفادة من العرض قبل انتهائه:"
+                )
+                bot.send_message(int(uid), txt, reply_markup=mk, parse_mode="HTML")
+                time.sleep(0.05)
+            except Exception:
+                pass
+    threading.Thread(target=_worker, daemon=True).start()
+
 @app.route('/admin/api/offer', methods=['POST'])
 def admin_api_offer():
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     sid = str(data.get('service_id') or '').strip()
+    disc_pct = max(0.0, min(90.0, float(data.get('discount_percent') or 0)))
+    notify_users = data.get('notify_users', True) is not False
+    action = str(data.get('action') or '').strip().lower()
+
     with DB_LOCK:
-        if sid in ACTIVE_OFFERS:
+        currently_active = sid in ACTIVE_OFFERS
+        turn_off = (action == 'off') or (currently_active and action != 'on' and disc_pct == 0)
+        if turn_off:
             ACTIVE_OFFERS.pop(sid, None)
             msg = "⚪ تم إلغاء العرض"
         else:
-            ACTIVE_OFFERS[sid] = True
-            msg = "🔥 تم تفعيل العرض"
+            ACTIVE_OFFERS[sid] = {"discount_percent": round(disc_pct, 1), "activated_at": time.time()} if disc_pct > 0 else True
+            msg = f"🔥 تم تفعيل العرض" + (f" (خصم {int(disc_pct)}%)" if disc_pct > 0 else "") + " وإرسال إشعار للعملاء!"
         save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+
+    if not turn_off and notify_users:
+        services = get_available_services(include_unavailable=True)
+        sel = next((x for x in services if str(x.get('id') or x.get('product_id')) == sid), None)
+        if sel:
+            s_name = sel.get('name') or f"Service #{sid}"
+            new_p = calculate_service_price(sel)
+            old_p = round(new_p / (1.0 - disc_pct / 100.0), 2) if 0 < disc_pct < 95 else new_p
+            _broadcast_offer_personalized(sid, s_name, old_p, new_p, disc_pct)
+
+    _record_audit("Admin", "offer_toggle", sid, msg)
+    _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": msg})
+
+@app.route('/admin/api/bot-style', methods=['POST'])
+def admin_api_bot_style():
+    """تحديث استايل وألوان وشكل عرض الخدمات في البوت فوراً من الداشبورد دون المساس بأرصدة العملاء."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    with DB_LOCK:
+        if data.get('bot_theme') in BOT_STYLE_PRESETS:
+            PRICE_SETTINGS['bot_theme'] = data['bot_theme']
+            preset = BOT_STYLE_PRESETS[data['bot_theme']]
+            PRICE_SETTINGS['primary_btn_style'] = preset['primary_btn'] or 'none'
+            PRICE_SETTINGS['secondary_btn_style'] = preset['secondary_btn'] or 'none'
+            PRICE_SETTINGS['service_card_layout'] = preset['card_layout']
+        if 'primary_btn_style' in data:
+            PRICE_SETTINGS['primary_btn_style'] = str(data['primary_btn_style'] or 'none')
+        if 'secondary_btn_style' in data:
+            PRICE_SETTINGS['secondary_btn_style'] = str(data['secondary_btn_style'] or 'none')
+        if 'service_card_layout' in data:
+            PRICE_SETTINGS['service_card_layout'] = str(data['service_card_layout'] or 'single_photo')
+        if data.get('welcome_banner_url') is not None:
+            burl = str(data.get('welcome_banner_url') or '').strip()
+            if burl:
+                STICKERS['welcome_banner_url'] = burl
+                STICKERS.pop('welcome_banner_id', None)
+            else:
+                STICKERS.pop('welcome_banner_url', None)
+            save_json_file(STICKERS_FILE, STICKERS)
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _record_audit("Admin", "bot_style", PRICE_SETTINGS.get('bot_theme', 'custom'), f"layout={PRICE_SETTINGS.get('service_card_layout')}")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": "🎨 تم تطبيق الاستايل والألوان الجديدة على البوت فوراً!", "bot_style": _get_bot_style_cfg()})
+
+@app.route('/admin/api/service-override', methods=['POST'])
+def admin_api_service_override():
+    """تعديل اسم أو وصف أو صورة أو قسم أي خدمة (حتى خدمات المزود) دون المساس بالأرصدة."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get('service_id') or '').strip()
+    if not sid:
+        return jsonify({"error": "service_id required"}), 400
+    ov = dict(SERVICE_OVERRIDES.get(sid, {})) if isinstance(SERVICE_OVERRIDES, dict) else {}
+    for k in ('name', 'category', 'description', 'image_url'):
+        if data.get(k) is not None and str(data.get(k)).strip():
+            ov[k] = str(data.get(k)).strip()
+    image_data = str(data.get('image_data') or '').strip()
+    if image_data and 'base64,' in image_data:
+        try:
+            import base64
+            raw_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
+            os.makedirs(POSTERS_DIR, exist_ok=True)
+            with open(os.path.join(POSTERS_DIR, f"{sid}.jpg"), 'wb') as pf:
+                pf.write(raw_bytes)
+            ov['image_url'] = f"/api/poster/{sid}.jpg"
+            ov['custom_poster'] = True
+        except Exception:
+            pass
+    with DB_LOCK:
+        SERVICE_OVERRIDES[sid] = ov
+        save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    _record_audit("Admin", "service_override", sid, ov.get('name', ''))
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": f"✅ تم تحديث تفاصيل وصورة الخدمة ({sid})"})
 
 @app.route('/admin/api/custom-service', methods=['POST'])
 def admin_api_custom_service():
@@ -4194,36 +4355,39 @@ def main_menu(user_id, lang='ar'):
 
 def welcome_inline_markup(lang='ar', user_id=None):
     support_url = "https://t.me/emadabdelhailm"
+    st_cfg = _get_bot_style_cfg()
+    p_st = st_cfg.get("primary_btn")
+    s_st = st_cfg.get("secondary_btn")
     mk = InlineKeyboardMarkup()
     if lang == 'en':
-        mk.row(mk_inline_btn("🛒 Products", 'menu_services', style="success", callback_data="view_services"))
+        mk.row(mk_inline_btn("🛒 Products", 'menu_services', style=p_st, callback_data="view_services"))
         mk.row(
-            mk_inline_btn("📦 My Orders", 'menu_orders', style=None, callback_data="my_orders_cb"),
-            mk_inline_btn("👤 My Account", 'menu_account', style=None, callback_data="my_account_cb")
+            mk_inline_btn("📦 My Orders", 'menu_orders', style=s_st, callback_data="my_orders_cb"),
+            mk_inline_btn("👤 My Account", 'menu_account', style=s_st, callback_data="my_account_cb")
         )
-        mk.row(mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style=None, callback_data="start_recharge"))
+        mk.row(mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style=s_st, callback_data="start_recharge"))
         mk.row(
-            mk_inline_btn("📕 Bot Guide", 'menu_guide', style=None, callback_data="bot_guide_cb"),
-            mk_inline_btn("💬 Support", 'menu_support', style=None, url=support_url)
+            mk_inline_btn("📕 Bot Guide", 'menu_guide', style=s_st, callback_data="bot_guide_cb"),
+            mk_inline_btn("💬 Support", 'menu_support', style=s_st, url=support_url)
         )
         mk.row(
-            mk_inline_btn("🌐 Language • العربية", 'menu_lang', style=None, callback_data="toggle_lang"),
-            mk_inline_btn("🔹 More", 'menu_more', style=None, callback_data="more_menu")
+            mk_inline_btn("🌐 Language • العربية", 'menu_lang', style=s_st, callback_data="toggle_lang"),
+            mk_inline_btn("🔹 More", 'menu_more', style=s_st, callback_data="more_menu")
         )
     else:
-        mk.row(mk_inline_btn("🛒 المنتجات", 'menu_services', style="success", callback_data="view_services"))
+        mk.row(mk_inline_btn("🛒 المنتجات", 'menu_services', style=p_st, callback_data="view_services"))
         mk.row(
-            mk_inline_btn("📦 طلباتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
-            mk_inline_btn("👤 حسابي", 'menu_account', style=None, callback_data="my_account_cb")
+            mk_inline_btn("📦 طلباتي", 'menu_orders', style=s_st, callback_data="my_orders_cb"),
+            mk_inline_btn("👤 حسابي", 'menu_account', style=s_st, callback_data="my_account_cb")
         )
-        mk.row(mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style=None, callback_data="start_recharge"))
+        mk.row(mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style=s_st, callback_data="start_recharge"))
         mk.row(
-            mk_inline_btn("📕 شرح البوت", 'menu_guide', style=None, callback_data="bot_guide_cb"),
-            mk_inline_btn("💬 الدعم", 'menu_support', style=None, url=support_url)
+            mk_inline_btn("📕 شرح البوت", 'menu_guide', style=s_st, callback_data="bot_guide_cb"),
+            mk_inline_btn("💬 الدعم", 'menu_support', style=s_st, url=support_url)
         )
         mk.row(
-            mk_inline_btn("🌐 اللغة • English", 'menu_lang', style=None, callback_data="toggle_lang"),
-            mk_inline_btn("🔹 المزيد", 'menu_more', style=None, callback_data="more_menu")
+            mk_inline_btn("🌐 اللغة • English", 'menu_lang', style=s_st, callback_data="toggle_lang"),
+            mk_inline_btn("🔹 المزيد", 'menu_more', style=s_st, callback_data="more_menu")
         )
     return mk
 
@@ -7686,12 +7850,17 @@ def get_available_services(force_refresh=False, include_unavailable=False):
         s_id = str(s.get('id') or s.get('product_id'))
         if not s_id or s_id in seen:
             continue
-        price = calculate_service_price(s)
+        s_copy = dict(s)
+        ov = SERVICE_OVERRIDES.get(s_id) if isinstance(SERVICE_OVERRIDES, dict) else None
+        if isinstance(ov, dict):
+            for ok in ('name', 'category', 'description', 'image_url'):
+                if ov.get(ok):
+                    s_copy[ok] = ov[ok]
+        price = calculate_service_price(s_copy)
         if price <= 0:
             continue
         seen.add(s_id)
-        avail = _service_availability(s)
-        s_copy = dict(s)
+        avail = _service_availability(s_copy)
         s_copy['_availability'] = avail
         all_items.append(s_copy)
         if avail == 'available':
