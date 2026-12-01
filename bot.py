@@ -271,6 +271,10 @@ COUPONS = load_json_file(COUPONS_FILE, {
 SUPPORT_TICKETS = load_json_file(SUPPORT_TICKETS_FILE, {})
 AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
 SERVICE_OVERRIDES = load_json_file(SERVICE_OVERRIDES_FILE, {})
+PROMO_CARDS_FILE = os.path.join(DATA_DIR, 'promo_cards.json')
+PROMOS_DIR = os.path.join(DATA_DIR, 'promos')
+os.makedirs(PROMOS_DIR, exist_ok=True)
+PROMO_CARDS = load_json_file(PROMO_CARDS_FILE, {})
 
 BOT_STYLE_PRESETS = {
     "calm_glass": {"label": "💎 الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
@@ -943,6 +947,14 @@ def serve_service_poster(sid):
         if not svc or not ensure_service_poster(svc):
             return "not found", 404
     return send_from_directory(POSTERS_DIR, f"{safe_sid}.jpg")
+
+@app.route('/api/promo-img/<promo_id>.jpg')
+def serve_promo_image(promo_id):
+    safe_pid = re.sub(r'[^A-Za-z0-9_\-]', '', str(promo_id))
+    path = os.path.join(PROMOS_DIR, f"{safe_pid}.jpg")
+    if not os.path.exists(path):
+        return "not found", 404
+    return send_from_directory(PROMOS_DIR, f"{safe_pid}.jpg")
 
 def _build_public_store_payload():
     """بناء بيانات المتجر الكاملة (الخدمات، الضمانات، الصور، الأسعار الحية) للمشاركة بين الـ API وملف النسخ الاحتياطي."""
@@ -2040,31 +2052,6 @@ def admin_api_promo_card():
                 except Exception:
                     pass
 
-    markup_url = InlineKeyboardMarkup()
-    markup_url.add(InlineKeyboardButton(btn_text, url=btn_url))
-    markup_cb = InlineKeyboardMarkup()
-    if sid:
-        markup_cb.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{sid}"))
-    else:
-        markup_cb.add(InlineKeyboardButton(btn_text, url=btn_url))
-
-    chat_targets = []
-    if target in ('users', 'both'):
-        chat_targets.extend([(int(u), markup_cb) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
-    if target in ('channel', 'both'):
-        ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '').strip()
-        if ch:
-            if ch.startswith('https://t.me/'):
-                ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
-            chat_targets.append((ch, markup_url))
-
-    custom_chat = str(data.get('custom_chat_id') or '').strip()
-    if custom_chat:
-        if custom_chat.startswith('https://t.me/'):
-            custom_chat = '@' + custom_chat.split('https://t.me/', 1)[1].strip('/')
-        target_cid = int(custom_chat) if custom_chat.lstrip('-').isdigit() else custom_chat
-        chat_targets.append((target_cid, markup_url))
-
     is_video_data = bool(image_data and image_data.lower().startswith('data:video/'))
     is_video_url = bool(image_url and re.search(r'\.(mp4|webm|mov)(\?|$)', image_url, flags=re.IGNORECASE))
 
@@ -2088,6 +2075,80 @@ def admin_api_promo_card():
             photo_bytes = out_buf.getvalue()
         except Exception:
             pass
+
+    promo_id = uuid.uuid4().hex[:10]
+    share_photo_url = ""
+    if photo_bytes and not is_video_data:
+        try:
+            promo_img_path = os.path.join(PROMOS_DIR, f"{promo_id}.jpg")
+            with open(promo_img_path, "wb") as _pif:
+                _pif.write(photo_bytes)
+            pub_base = get_public_base_url()
+            if pub_base.startswith("https://"):
+                share_photo_url = f"{pub_base}/api/promo-img/{promo_id}.jpg"
+            elif os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
+                share_photo_url = f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/promos/{promo_id}.jpg"
+        except Exception:
+            pass
+    if not share_photo_url and image_url and image_url.startswith("http") and not is_video_url:
+        share_photo_url = image_url
+    if not share_photo_url and sid:
+        pub_base = get_public_base_url()
+        share_photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
+
+    with DB_LOCK:
+        PROMO_CARDS[promo_id] = {
+            "id": promo_id,
+            "sid": sid,
+            "service_name": service_name or title,
+            "price_egp": price_egp,
+            "caption": caption,
+            "parse_mode": parse_mode,
+            "btn_text": btn_text,
+            "btn_url": btn_url,
+            "photo_url": share_photo_url,
+            "created_at": now_ts,
+        }
+        if len(PROMO_CARDS) > 80:
+            oldest = sorted(PROMO_CARDS.items(), key=lambda kv: float(kv[1].get("created_at", 0)))[:-80]
+            for old_k, _ in oldest:
+                PROMO_CARDS.pop(old_k, None)
+        save_json_file(PROMO_CARDS_FILE, PROMO_CARDS)
+    _request_live_bot_data_sync()
+
+    markup_url = InlineKeyboardMarkup(row_width=1)
+    markup_url.add(
+        InlineKeyboardButton(btn_text, url=btn_url),
+        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
+    )
+    markup_cb = InlineKeyboardMarkup(row_width=1)
+    if sid:
+        markup_cb.add(
+            InlineKeyboardButton(btn_text, callback_data=f"srv_{sid}"),
+            InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
+        )
+    else:
+        markup_cb.add(
+            InlineKeyboardButton(btn_text, url=btn_url),
+            InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
+        )
+
+    chat_targets = []
+    if target in ('users', 'both'):
+        chat_targets.extend([(int(u), markup_cb) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
+    if target in ('channel', 'both'):
+        ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '').strip()
+        if ch:
+            if ch.startswith('https://t.me/'):
+                ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
+            chat_targets.append((ch, markup_url))
+
+    custom_chat = str(data.get('custom_chat_id') or '').strip()
+    if custom_chat:
+        if custom_chat.startswith('https://t.me/'):
+            custom_chat = '@' + custom_chat.split('https://t.me/', 1)[1].strip('/')
+        target_cid = int(custom_chat) if custom_chat.lstrip('-').isdigit() else custom_chat
+        chat_targets.append((target_cid, markup_url))
 
     def _send_promo():
         for cid, mk in chat_targets:
@@ -9386,9 +9447,11 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
 
     support_user = ADMIN_USERNAME.strip().lstrip('@')
     support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
+    deep_buy_url = f"https://t.me/{(_BOT_UNAME_CACHE.get('uname') or 'TheSmartServices_bot').lstrip('@')}?start=srv_{service_id}"
 
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
         mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}_{s_price}"),
+        InlineKeyboardButton("📤 Share Offer / مشاركة في جروب" if lang == 'en' else "📤 مشاركة العرض في جروب / Share", switch_inline_query=f"srv_{service_id}"),
         mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=None, url=support_url),
         mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
     )
@@ -9911,6 +9974,144 @@ def resume_awaiting_payment_proof(message):
     """استكمال استلام رقم التحويل تلقائياً حتى لو أُعيد تشغيل البوت أثناء الدفع."""
     receive_payment_proof(message)
 
+def _build_shareable_service_payload(service):
+    """تجهيز بيانات كارت الخدمة القابل للمشاركة في أي جروب أو شات بصورة وزر ينقل للبوت."""
+    sid = str(service.get('id') or service.get('product_id') or '').strip()
+    s_name = service.get('name') or service.get('title') or f"Service #{sid}"
+    p_egp = calculate_service_price(service)
+    fx = get_usd_egp_rate() or 54.0
+    p_usd = round(p_egp / fx, 2) if fx > 0 else 0.0
+    bot_uname = (_BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot").lstrip("@")
+    btn_url = f"https://t.me/{bot_uname}?start=srv_{sid}"
+    desc = _sanitize_provider_text(re.sub(r'<[^>]+>', '', service.get('description') or service.get('desc') or '').strip())
+    import html as _html
+    cap_lines = [
+        f"✨ <b>{_html.escape(s_name)}</b>",
+        "────────────────────────────",
+        f"💎 السعر / Price: <b>{p_egp:g} EGP - ${p_usd}</b>",
+    ]
+    if desc:
+        cap_lines.extend(["", _html.escape(desc[:700])])
+    cap_lines.extend(["", "👇 اضغط بالأسفل للشراء من البوت مباشرة:"])
+    caption = "\n".join(cap_lines)[:1020]
+    ensure_service_poster(service)
+    pub_base = get_public_base_url()
+    photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
+    mk = InlineKeyboardMarkup(row_width=1)
+    mk.add(
+        InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url),
+        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"srv_{sid}")
+    )
+    return sid, s_name, p_egp, photo_url, caption, mk
+
+@bot.inline_handler(func=lambda query: True)
+def handle_inline_share_query(inline_query):
+    """مشاركة كارت العرض أو الخدمة في أي جروب أو محادثة بنفس الصورة والتفاصيل وزر النقل للبوت."""
+    from telebot import types as _tb_types
+    thumb_kw = "thumbnail_url" if "thumbnail_url" in _inspect.signature(_tb_types.InlineQueryResultPhoto.__init__).parameters else "thumb_url"
+    q = (inline_query.query or "").strip()
+    results = []
+    try:
+        if q.startswith("promo_"):
+            pid = q[len("promo_"):].strip()
+            pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
+            if pc:
+                mk = InlineKeyboardMarkup(row_width=1)
+                mk.add(
+                    InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"),
+                    InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
+                )
+                purl = (pc.get("photo_url") or "").strip()
+                cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+                pmode = pc.get("parse_mode") or None
+                if purl.startswith("https://"):
+                    results.append(_tb_types.InlineQueryResultPhoto(
+                        id=f"promo_{pid}",
+                        photo_url=purl,
+                        **{thumb_kw: purl},
+                        title=pc.get("service_name") or "عرض خاص",
+                        description=f"{pc.get('price_egp') or ''} EGP — اضغط للمشاركة",
+                        caption=cap,
+                        parse_mode=pmode,
+                        reply_markup=mk
+                    ))
+                else:
+                    results.append(_tb_types.InlineQueryResultArticle(
+                        id=f"promo_{pid}",
+                        title=pc.get("service_name") or "عرض خاص",
+                        description="اضغط للمشاركة في الجروب بنفس التفاصيل وزر الشراء",
+                        input_message_content=_tb_types.InputTextMessageContent(cap, parse_mode=pmode),
+                        reply_markup=mk
+                    ))
+
+        if not results:
+            services = get_available_services() or []
+            matched = []
+            if q.startswith("srv_"):
+                target_sid = q[len("srv_"):].strip()
+                matched = [s for s in services if str(s.get('id') or s.get('product_id')) == target_sid]
+            elif q:
+                ql = q.lower()
+                matched = [s for s in services if ql in str(s.get('name') or '').lower() or ql == str(s.get('id') or '')]
+            else:
+                matched = services[:10]
+
+            for s in matched[:15]:
+                sid, s_name, p_egp, photo_url, cap, mk = _build_shareable_service_payload(s)
+                if photo_url.startswith("https://"):
+                    results.append(_tb_types.InlineQueryResultPhoto(
+                        id=f"srv_{sid}",
+                        photo_url=photo_url,
+                        **{thumb_kw: photo_url},
+                        title=f"{s_name} • {p_egp:g} EGP",
+                        description="اضغط للمشاركة بنفس الصورة والتفاصيل وزر البوت",
+                        caption=cap,
+                        parse_mode="HTML",
+                        reply_markup=mk
+                    ))
+                else:
+                    results.append(_tb_types.InlineQueryResultArticle(
+                        id=f"srv_{sid}",
+                        title=f"{s_name} • {p_egp:g} EGP",
+                        description="اضغط للمشاركة مع زر البوت",
+                        input_message_content=_tb_types.InputTextMessageContent(cap, parse_mode="HTML"),
+                        reply_markup=mk
+                    ))
+        bot.answer_inline_query(inline_query.id, results, cache_time=10, is_personal=False)
+    except Exception as _ie:
+        logger.warning("Inline query error: %s", _ie)
+
+@bot.message_handler(func=lambda msg: bool(msg.chat and msg.chat.type in ('group', 'supergroup') and msg.text and ('?start=srv_' in msg.text or msg.text.strip().startswith(('/offer', '/share')))))
+def handle_group_share_link_or_cmd(message):
+    """عند كتابة رابط خدمة أو /offer في جروب، يرد البوت تلقائياً بكارت كامل (صورة + تفاصيل + زر شراء)."""
+    txt = (message.text or "").strip()
+    sid = ""
+    m_link = re.search(r'\?start=srv_([A-Za-z0-9_\-]+)', txt)
+    if m_link:
+        sid = m_link.group(1)
+    else:
+        parts = txt.split(None, 1)
+        if len(parts) == 2:
+            sid = parts[1].strip().replace("srv_", "", 1)
+    if not sid:
+        return
+    services = get_available_services(include_unavailable=True) or []
+    srv = next((s for s in services if str(s.get('id') or s.get('product_id')) == sid), None)
+    if not srv:
+        return
+    _, s_name, _, photo_url, cap, mk = _build_shareable_service_payload(srv)
+    poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    try:
+        if os.path.exists(poster_path):
+            with open(poster_path, "rb") as pf:
+                bot.send_photo(message.chat.id, pf, caption=cap, parse_mode="HTML", reply_markup=mk, reply_to_message_id=message.message_id)
+        elif photo_url.startswith("https://"):
+            bot.send_photo(message.chat.id, photo_url, caption=cap, parse_mode="HTML", reply_markup=mk, reply_to_message_id=message.message_id)
+        else:
+            bot.send_message(message.chat.id, cap, parse_mode="HTML", reply_markup=mk, reply_to_message_id=message.message_id)
+    except Exception as _ge:
+        logger.warning("Group card send error: %s", _ge)
+
 @bot.callback_query_handler(func=lambda call: True)
 def default_fallback_callback(call):
     """صمام أمان شامل: الرد الفوري على أي زر مجهول أو منتهي الجلسة لمنع تعليق التحميل نهائياً."""
@@ -9936,7 +10137,7 @@ def polling_loop():
                 none_stop=True,
                 interval=0,
                 timeout=20,
-                allowed_updates=['message', 'callback_query', 'edited_message']
+                allowed_updates=['message', 'callback_query', 'edited_message', 'inline_query']
             )
             delay = 5
         except Exception as e:
@@ -10006,6 +10207,13 @@ def _sync_github_bot_data():
                 for pf in os.listdir(posters_src):
                     if pf.lower().endswith(".jpg"):
                         shutil.copy2(os.path.join(posters_src, pf), os.path.join(posters_dst, pf))
+            promos_src = os.path.join(data_dir, "promos")
+            if os.path.isdir(promos_src):
+                promos_dst = os.path.join(dst, "promos")
+                os.makedirs(promos_dst, exist_ok=True)
+                for pf in os.listdir(promos_src):
+                    if pf.lower().endswith(".jpg"):
+                        shutil.copy2(os.path.join(promos_src, pf), os.path.join(promos_dst, pf))
             subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
             subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
             subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
