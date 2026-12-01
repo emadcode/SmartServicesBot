@@ -417,6 +417,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <label>🎨 نوع الكارت / القالب</label>
         <select id="pcType" style="width:100%" onchange="onPromoTypeChange()">
           <option value="limited_offer">🔥 عرض لفترة محدودة (LIMITED-TIME OFFER)</option>
+          <option value="price_decrease">📉 انخفاض السعر (Price decreased)</option>
           <option value="price_increase">📈 زيادة السعر (Price increased)</option>
           <option value="stock_alert">📣 تنبيه المخزون (Stock Alert)</option>
         </select>
@@ -483,6 +484,11 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <div style="margin-bottom:12px;">
       <label>📝 تفاصيل ومميزات العرض:</label>
       <textarea id="pcDetails" rows="6" style="width:100%" placeholder="✅ حساب شخصي كامل بتسليم فوري&#10;✅ ضمان كامل طوال مدة الاشتراك&#10;✅ تسليم فوري بعد الشراء مباشرة"></textarea>
+    </div>
+    <div class="row" style="margin-bottom:12px;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#16c79a;">
+        <input id="pcApplyPrice" type="checkbox" checked> ⚡ تطبيق السعر الجديد / العرض فوراً داخل البوت والموقع
+      </label>
     </div>
     <button class="btn-ok" onclick="sendPromoCard()">🔥 نشر كارت العرض الآن</button>
   </div>
@@ -1976,6 +1982,9 @@ function onPromoTypeChange() {
   if (t === 'price_increase') {
     if (titleEl) titleEl.value = '📈 زيادة السعر / Price increased';
     if (btnEl) btnEl.value = '🛒 اشتر الآن / Buy Now';
+  } else if (t === 'price_decrease') {
+    if (titleEl) titleEl.value = '📉 انخفاض السعر / Price decreased';
+    if (btnEl) btnEl.value = '🛒 اشتر الآن / Buy Now';
   } else if (t === 'limited_offer') {
     if (titleEl) titleEl.value = '🔥 عرض لفترة محدودة | LIMITED-TIME OFFER ⚡';
     if (btnEl) btnEl.value = '🤖 اشتري الآن / Buy now';
@@ -2013,9 +2022,11 @@ async function sendPromoCard() {
       image_data,
       button_text: (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim(),
       button_url: (document.getElementById('pcBtnUrl')?.value || '').trim(),
-      target: document.getElementById('pcTarget')?.value || 'users'
+      target: document.getElementById('pcTarget')?.value || 'users',
+      apply_price_now: !!document.getElementById('pcApplyPrice')?.checked
     });
     toast(r.message || '🔥 تم نشر كارت العرض بنجاح!');
+    if (document.getElementById('pcApplyPrice')?.checked) loadState(true);
   } catch (e) {
     toast('❌ تعذر نشر كارت العرض: ' + e.message, true);
   }

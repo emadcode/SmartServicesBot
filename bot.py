@@ -1687,6 +1687,30 @@ def admin_api_promo_card():
         if d_esc:
             lines.extend(["", d_esc])
         caption = "\n".join([x for x in lines if x is not None]).strip()[:1020]
+    elif card_type == 'price_decrease':
+        save_line = ""
+        try:
+            op = float(old_price_egp)
+            np = float(price_egp)
+            if op > np:
+                sv = round(op - np, 2)
+                save_line = f"🎉 وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b>"
+        except Exception:
+            pass
+        lines = [
+            "📉 <b>انخفاض السعر / Price decreased</b>",
+            "",
+            f"<b>{s_esc}</b>" if s_esc else "",
+            "",
+            f"السعر السابق / Previous: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
+            f"💎 السعر الجديد / New price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
+            save_line,
+            "",
+            f"🕒 {cairo_now} • القاهرة / Cairo",
+        ]
+        if d_esc:
+            lines.extend(["", d_esc])
+        caption = "\n".join([x for x in lines if x]).strip()[:1020]
     elif card_type == 'limited_offer':
         save_line = ""
         try:
@@ -1730,6 +1754,32 @@ def admin_api_promo_card():
             lines.append(details)
         caption = "\n".join(lines).strip()[:1020]
 
+    # تطبيق السعر الجديد أو العرض فوراً في البوت والموقع إذا تم تفعيل الخيار
+    apply_price_now = bool(data.get('apply_price_now', True))
+    price_updated_msg = ""
+    if apply_price_now and sid and str(price_egp or '').strip() != "":
+        try:
+            new_p = round(float(price_egp), 2)
+            if new_p > 0:
+                with DB_LOCK:
+                    CUSTOM_PRICES[sid] = new_p
+                    save_json_file(PRICES_FILE, CUSTOM_PRICES)
+                    if card_type == 'limited_offer':
+                        disc_pct = 0.0
+                        try:
+                            op = float(old_price_egp)
+                            if op > new_p:
+                                disc_pct = round(((op - new_p) / op) * 100.0, 1)
+                        except Exception:
+                            pass
+                        ACTIVE_OFFERS[sid] = {"discount_percent": disc_pct, "activated_at": time.time()}
+                        save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+                _record_audit("Admin", "promo_price_apply", sid, f"type={card_type}, price={new_p}")
+                _request_live_bot_data_sync()
+                price_updated_msg = f" • وتم تحديث سعر الخدمة فوراً إلى {new_p:g} EGP"
+        except Exception:
+            pass
+
     photo_bytes = None
     if image_data and 'base64,' in image_data:
         try:
@@ -1737,7 +1787,8 @@ def admin_api_promo_card():
             photo_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
         except Exception:
             photo_bytes = None
-    if not photo_bytes and sid:
+    # إذا لم يرفع الأدمن صورة ولم يضع رابط إنترنت مخصص، نستخدم بوستر الخدمة الجاهز تلقائياً
+    if not photo_bytes and not (image_url and image_url.startswith('http')) and sid:
         for _pdir in (POSTERS_DIR, os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters")):
             _cand = os.path.join(_pdir, f"{sid}.jpg")
             if os.path.exists(_cand):
@@ -1774,7 +1825,7 @@ def admin_api_promo_card():
             except Exception as e:
                 print(f"Promo card error for {cid}: {e}")
     threading.Thread(target=_send_promo, daemon=True).start()
-    return jsonify({"ok": True, "sent_count": len(chat_targets), "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة بنجاح!"})
+    return jsonify({"ok": True, "sent_count": len(chat_targets), "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
 
 @app.route('/admin/api/service-price', methods=['POST'])
 def admin_api_service_price():
