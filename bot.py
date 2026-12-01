@@ -69,16 +69,19 @@ def get_public_base_url():
             if val.startswith("http://"):
                 val = "https://" + val[7:]
             return val if val.startswith("https://") else f"https://{val}"
-    # اكتشاف نفق Cloudflare Quick Tunnel من ملف السجل تلقائياً إن كان يعمل
-    cf_log = "/tmp/cf_tunnel.log"
-    if os.path.exists(cf_log):
-        try:
-            with open(cf_log, "r", encoding="utf-8", errors="ignore") as _cf:
-                cf_matches = re.findall(r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com', _cf.read())
-                if cf_matches:
-                    return cf_matches[-1].rstrip('/')
-        except Exception:
-            pass
+    # اكتشاف نفق Cloudflare Quick Tunnel أو localhost.run من ملف السجل تلقائياً إن كان يعمل
+    for _tlog, _tpat in (
+        ("/tmp/cf_tunnel.log", r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
+        ("/tmp/lhr_tunnel.log", r'https://[a-zA-Z0-9.-]+\.lhr\.life'),
+    ):
+        if os.path.exists(_tlog):
+            try:
+                with open(_tlog, "r", encoding="utf-8", errors="ignore") as _cf:
+                    _matches = re.findall(_tpat, _cf.read())
+                    if _matches:
+                        return _matches[-1].rstrip('/')
+            except Exception:
+                pass
     # اكتشاف نفق ngrok HTTPS المحلي تلقائياً إن كان يعمل
     try:
         tunnels = requests.get("http://127.0.0.1:4040/api/tunnels", timeout=1.5).json().get("tunnels", [])
@@ -2011,11 +2014,12 @@ def admin_api_user_balance():
         return jsonify({"ok": False, "status": "error", "message": "⚠️ أدخل معرف المستخدم والمبلغ بشكل صحيح"}), 400
 
     uid = None
+    target_digits = target_raw.lstrip('+').strip()
     norm_ph = normalize_phone(target_raw)
     if norm_ph and norm_ph in PHONE_MAP:
         uid = str(PHONE_MAP[norm_ph])
-    elif target_raw.isdigit():
-        uid = target_raw
+    elif target_digits.isdigit():
+        uid = target_digits
     else:
         uname_clean = target_raw.lstrip('@').lower()
         with DB_LOCK:
