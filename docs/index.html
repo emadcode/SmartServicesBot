@@ -60,6 +60,39 @@
     --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.65);
   }
 
+  body.theme-arctic {
+    --bg-page: #0b1220;
+    --card: rgba(30, 41, 59, 0.56);
+    --card-inner: rgba(15, 23, 42, 0.68);
+    --border: rgba(148, 163, 184, 0.24);
+    --border-hover: rgba(56, 189, 248, 0.55);
+    --accent: #38bdf8;
+    --accent-light: rgba(56, 189, 248, 0.14);
+    --accent-hover: #7dd3fc;
+    --sky: #38bdf8;
+    --text-main: #f8fafc;
+    --text-muted: #cbd5e1;
+    background-image:
+      radial-gradient(ellipse 60% 45% at 20% 10%, rgba(56, 189, 248, 0.14) 0%, transparent 60%),
+      linear-gradient(180deg, #0f172a 0%, #0b1220 100%);
+  }
+  body.theme-obsidian {
+    --bg-page: #060608;
+    --card: rgba(18, 18, 22, 0.92);
+    --card-inner: #0d0d10;
+    --border: rgba(203, 213, 225, 0.14);
+    --border-hover: rgba(226, 232, 240, 0.45);
+    --accent: #e2e8f0;
+    --accent-light: rgba(226, 232, 240, 0.10);
+    --accent-hover: #ffffff;
+    --sky: #cbd5e1;
+    --text-main: #f8fafc;
+    --text-muted: #a1a1aa;
+    background-image:
+      radial-gradient(ellipse 50% 40% at 50% 0%, rgba(203, 213, 225, 0.08) 0%, transparent 60%),
+      linear-gradient(180deg, #0d0d10 0%, #060608 100%);
+  }
+
   * { box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }
   body {
     font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -2519,6 +2552,44 @@ SmartSync.onMessage((msg) => {
 });
 </script>
 <script>
+// 4-Theme Luxury Switcher (Midnight Emerald / Arctic Glass / Obsidian Luxury / Modern Light)
+(function(){
+  const THEMES = [
+    { id: 'midnight', label: '💎 زمردي ليلي' },
+    { id: 'arctic',   label: '❄️ زجاجي قطبي' },
+    { id: 'obsidian', label: '🖤 أوبسيديان فاخر' },
+    { id: 'light',    label: '☀️ نهاري عصري' }
+  ];
+  window.applySiteTheme = function(id) {
+    document.body.classList.remove('dark-mode', 'theme-arctic', 'theme-obsidian');
+    if (id === 'light') {
+      // Modern Light
+    } else if (id === 'arctic') {
+      document.body.classList.add('dark-mode', 'theme-arctic');
+    } else if (id === 'obsidian') {
+      document.body.classList.add('dark-mode', 'theme-obsidian');
+    } else {
+      id = 'midnight';
+      document.body.classList.add('dark-mode');
+    }
+    localStorage.setItem('ss_theme', id);
+    const sel = document.getElementById('siteThemeSelect');
+    if (sel) sel.value = id;
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    const navAct = document.querySelector('.nav-actions');
+    if (navAct && !document.getElementById('siteThemeSelect')) {
+      const sel = document.createElement('select');
+      sel.id = 'siteThemeSelect';
+      sel.title = 'تغيير ثيم الموقع';
+      sel.style.cssText = 'padding:7px 10px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text-main); font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;';
+      sel.innerHTML = THEMES.map(t => `<option value="${t.id}">${t.label}</option>`).join('');
+      sel.onchange = () => window.applySiteTheme(sel.value);
+      navAct.prepend(sel);
+    }
+    window.applySiteTheme(localStorage.getItem('ss_theme') || 'midnight');
+  });
+})();
 // Live storefront visit & online heartbeat tracker
 (function(){
   let vid = sessionStorage.getItem('ss_vid');

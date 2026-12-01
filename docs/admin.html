@@ -19,6 +19,28 @@
     --violet: #36d6d0; --sky: #36d6d0; --text: #f4f7fa; --muted: #96a5b5;
     --ok: rgba(22, 199, 154, 0.14); --ok-text: #16c79a; --danger: rgba(239, 68, 68, 0.14); --danger-text: #f87171;
   }
+  body.theme-arctic {
+    --bg1: #0b1220; --bg2: #0f172a; --card: rgba(30, 41, 59, 0.72);
+    --border: rgba(148, 163, 184, 0.24); --accent: #38bdf8; --accent2: #0284c7;
+    --violet: #7dd3fc; --sky: #38bdf8; --text: #f8fafc; --muted: #cbd5e1;
+  }
+  body.theme-obsidian {
+    --bg1: #060608; --bg2: #0d0d10; --card: #121216;
+    --border: rgba(203, 213, 225, 0.16); --accent: #e2e8f0; --accent2: #cbd5e1;
+    --violet: #cbd5e1; --sky: #e2e8f0; --text: #f8fafc; --muted: #a1a1aa;
+  }
+  body.theme-light {
+    --bg1: #f8fafc; --bg2: #f1f5f9; --card: #ffffff;
+    --border: #e2e8f0; --accent: #10b981; --accent2: #059669;
+    --violet: #0284c7; --sky: #0284c7; --text: #0f172a; --muted: #475569;
+    background-image: none;
+  }
+  body.theme-light h1, body.theme-light h2, body.theme-light h3 { color: #0f172a; }
+  body.theme-light input, body.theme-light textarea, body.theme-light select { background: #ffffff; color: #0f172a; }
+  body.theme-light th { background: #f1f5f9; color: #0284c7; }
+  body.theme-light .topbar { background: rgba(255,255,255,0.92); }
+  body.theme-light .tab { background: #ffffff; color: #475569; }
+  body.theme-light .tab.active { color: #0f172a; }
   * { box-sizing: border-box; }
   body {
     font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
@@ -113,6 +135,12 @@
       <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
       <button onclick="loadState(true)">🔄 تحديث</button>
       <button class="btn-muted" onclick="enableBrowserNotifications()" title="تفعيل إشعارات المتصفح">🔔 إشعارات</button>
+      <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد" style="padding:8px 10px; font-size:12.5px; font-weight:700;">
+        <option value="midnight">💎 زمردي ليلي</option>
+        <option value="arctic">❄️ زجاجي قطبي</option>
+        <option value="obsidian">🖤 أوبسيديان فاخر</option>
+        <option value="light">☀️ نهاري عصري</option>
+      </select>
       <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
       <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
     </div>
@@ -2397,6 +2425,18 @@ setInterval(async () => {
     }
   } catch (e) {}
 }, 25000);
+
+function applyAdminTheme(id) {
+  document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light');
+  if (id === 'arctic') document.body.classList.add('theme-arctic');
+  else if (id === 'obsidian') document.body.classList.add('theme-obsidian');
+  else if (id === 'light') document.body.classList.add('theme-light');
+  else id = 'midnight';
+  localStorage.setItem('ss_theme', id);
+  const sel = document.getElementById('adminThemeSelect');
+  if (sel) sel.value = id;
+}
+applyAdminTheme(localStorage.getItem('ss_theme') || 'midnight');
 
 // Auto-initialize immediately
 loadState();
