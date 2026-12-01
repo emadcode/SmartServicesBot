@@ -1978,14 +1978,9 @@ def _is_channel_chat(cid):
         return False
 
 def _build_channel_safe_markup(btn_text, btn_url, promo_id=None, sid=None):
-    """إنشاء أزرار متوافقة 100% مع القنوات (روابط URL فقط بدون switch_inline_query)."""
-    bot_uname = (_BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot").lstrip("@")
+    """إنشاء أزرار متوافقة 100% مع القنوات (زر الشراء المباشر فقط)."""
     mk = InlineKeyboardMarkup(row_width=1)
-    share_url = f"https://t.me/{bot_uname}?start=promo_{promo_id}" if promo_id else (f"https://t.me/{bot_uname}?start=srv_{sid}" if sid else btn_url)
-    mk.add(
-        InlineKeyboardButton(btn_text, url=btn_url),
-        InlineKeyboardButton("📤 مشاركة العرض / Share", url=share_url)
-    )
+    mk.add(InlineKeyboardButton(btn_text, url=btn_url))
     return mk
 
 @app.route('/admin/api/promo-card', methods=['POST'])
@@ -2238,22 +2233,13 @@ def admin_api_promo_card():
     _request_live_bot_data_sync()
 
     markup_url = InlineKeyboardMarkup(row_width=1)
-    markup_url.add(
-        InlineKeyboardButton(btn_text, url=btn_url),
-        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
-    )
+    markup_url.add(InlineKeyboardButton(btn_text, url=btn_url))
     markup_channel = _build_channel_safe_markup(btn_text, btn_url, promo_id=promo_id, sid=sid)
     markup_cb = InlineKeyboardMarkup(row_width=1)
     if sid:
-        markup_cb.add(
-            InlineKeyboardButton(btn_text, callback_data=f"srv_{sid}"),
-            InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
-        )
+        markup_cb.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{sid}"))
     else:
-        markup_cb.add(
-            InlineKeyboardButton(btn_text, url=btn_url),
-            InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
-        )
+        markup_cb.add(InlineKeyboardButton(btn_text, url=btn_url))
 
     chat_targets = []
     if target in ('users', 'both'):
@@ -2405,10 +2391,7 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
 
             mk_channel = _build_channel_safe_markup("🛒 اشتري الآن / Buy now", btn_url, promo_id=promo_id, sid=sid)
             mk_group = InlineKeyboardMarkup(row_width=1)
-            mk_group.add(
-                InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url),
-                InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
-            )
+            mk_group.add(InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url))
             mk = mk_channel if _is_channel_chat(target_ch) else mk_group
             try:
                 if photo_bytes:
@@ -5590,15 +5573,9 @@ def send_welcome(message):
                 mk = InlineKeyboardMarkup(row_width=1)
                 psid = str(pc.get("sid") or "").strip()
                 if psid:
-                    mk.add(
-                        InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", callback_data=f"srv_{psid}"),
-                        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
-                    )
+                    mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", callback_data=f"srv_{psid}"))
                 else:
-                    mk.add(
-                        InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"),
-                        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
-                    )
+                    mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
                 cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
                 pmode = pc.get("parse_mode") or None
                 pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
@@ -9868,7 +9845,6 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
 
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
         mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}_{s_price}"),
-        InlineKeyboardButton("📤 Share Offer / مشاركة في جروب" if lang == 'en' else "📤 مشاركة العرض في جروب / Share", switch_inline_query=f"srv_{service_id}"),
         mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=None, url=support_url),
         mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
     )
@@ -10421,10 +10397,7 @@ def _build_shareable_service_payload(service):
     pub_base = get_public_base_url()
     photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
     mk = InlineKeyboardMarkup(row_width=1)
-    mk.add(
-        InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url),
-        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"srv_{sid}")
-    )
+    mk.add(InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url))
     return sid, s_name, p_egp, photo_url, caption, mk
 
 @bot.inline_handler(func=lambda query: True)
@@ -10440,10 +10413,7 @@ def handle_inline_share_query(inline_query):
             pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
             if pc:
                 mk = InlineKeyboardMarkup(row_width=1)
-                mk.add(
-                    InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"),
-                    InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
-                )
+                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
                 purl = (pc.get("photo_url") or "").strip()
                 cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
                 pmode = pc.get("parse_mode") or None
@@ -10514,10 +10484,7 @@ def handle_group_share_link_or_cmd(message):
         pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
         if pc:
             mk = InlineKeyboardMarkup(row_width=1)
-            mk.add(
-                InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"),
-                InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
-            )
+            mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
             cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
             pmode = pc.get("parse_mode") or None
             pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
