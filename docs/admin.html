@@ -462,7 +462,10 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <input id="maintMode" type="checkbox" onchange="onMaintCheckboxChange(this)"> 🔧 تفعيل وضع الصيانة في المتجر
       </label>
     </div>
-    <button class="btn-ok" style="margin-top:16px;" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
+    <div class="row" style="margin-top:16px; gap:10px;">
+      <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
+      <button class="btn-muted" onclick="downloadFullBackup()">📦 تحميل نسخة احتياطية كاملة (كود + قاعدة البيانات)</button>
+    </div>
   </div>
 
   <!-- Tab 5: Broadcast & Promo Card Publisher -->
@@ -2378,6 +2381,13 @@ async function saveSettings() {
 
   syncMasterControlUI();
   toast('✅ تم حفظ كافة الإعدادات بنجاح في السحابة!');
+}
+
+function downloadFullBackup() {
+  if (!API_BASE) return toast('⚠️ تأكد من اتصال السيرفر الحي أولاً', true);
+  const url = API_BASE + '/admin/api/backup-now?key=' + encodeURIComponent(ADMIN_KEY);
+  window.open(url, '_blank');
+  toast('📦 جاري تجهيز وتحميل النسخة الاحتياطية الكاملة...');
 }
 
 async function sendBroadcast() {

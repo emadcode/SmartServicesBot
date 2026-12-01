@@ -1834,6 +1834,8 @@ def admin_api_self_test():
         users_cnt = len(db)
         orders_cnt = sum(len(v) for v in (USER_ORDERS.values() if isinstance(USER_ORDERS, dict) else [])) + len(WEB_ORDERS or {})
         ord_grp = str(PRICE_SETTINGS.get("orders_log_group") or DEFAULT_ORDERS_LOG_GROUP or "").strip()
+        offers_grp = str(_get_required_group_target() or "")
+        offers_grp_url = _get_required_group_url()
         maint_state = bool(PRICE_SETTINGS.get("maintenance", False))
 
     report = (
@@ -1841,6 +1843,7 @@ def admin_api_self_test():
         "━━━━━━━━━━━━━━━━━━━━━\n"
         f"🌐 **رابط السيرفر الحي:** `{pub_url}`\n"
         f"🔌 **اتصال بوت الأوردرات (المزود):** {'✅ متصل' if prov_ok else '⚠️ غير متصل'} (`{prov_bal} EGP` • `{prov_count}` خدمة)\n"
+        f"📣 **جروب العروض والاشتراك الإجباري:** `{offers_grp}` ({offers_grp_url})\n"
         f"🧾 **جروب أرشيف الأوردرات:** `{ord_grp or 'غير محدد'}`\n"
         f"👥 **المستخدمون:** `{users_cnt}` | 📦 **الطلبات:** `{orders_cnt}`\n"
         f"🔧 **وضع الصيانة:** {'🔴 مفعل' if maint_state else '🟢 متوقف (المتجر يعمل)'}\n"
@@ -1864,6 +1867,8 @@ def admin_api_self_test():
         "provider_connected": prov_ok,
         "provider_balance": prov_bal,
         "services_count": prov_count,
+        "offers_group": offers_grp,
+        "offers_group_url": offers_grp_url,
         "orders_log_group": ord_grp,
         "users_count": users_cnt,
         "orders_count": orders_cnt,
@@ -1871,6 +1876,49 @@ def admin_api_self_test():
         "telegram_admin_notified": tg_sent,
         "message": f"✅ تم إجراء الاختبار بنجاح ({'وصل الإشعار لحساب الأدمن على تيليجرام' if tg_sent else 'تم الفحص عبر الداشبورد'})"
     })
+
+def _build_full_backup_zip_bytes():
+    """إنشاء أرشيف ZIP كامل يحتوي على كود البوت + الموقع + كل ملفات البيانات والأرصدة والطلبات."""
+    import zipfile
+    buf = io.BytesIO()
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    data_dir = os.path.abspath(DATA_DIR)
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for rel in ("bot.py", "requirements.txt", "README.md"):
+            fp = os.path.join(base_dir, rel)
+            if os.path.isfile(fp):
+                zf.write(fp, arcname=f"code/{rel}")
+        docs_dir = os.path.join(base_dir, "docs")
+        if os.path.isdir(docs_dir):
+            for root, _, files in os.walk(docs_dir):
+                for fn in files:
+                    fp = os.path.join(root, fn)
+                    arc = os.path.relpath(fp, base_dir).replace("\\", "/")
+                    zf.write(fp, arcname=f"code/{arc}")
+        if os.path.isdir(data_dir):
+            for root, _, files in os.walk(data_dir):
+                for fn in files:
+                    if fn.endswith((".json", ".jpg", ".png")):
+                        fp = os.path.join(root, fn)
+                        arc = os.path.relpath(fp, data_dir).replace("\\", "/")
+                        zf.write(fp, arcname=f"bot_data/{arc}")
+    buf.seek(0)
+    return buf
+
+@app.route('/admin/api/backup-now', methods=['GET', 'POST'])
+def admin_api_backup_now():
+    """تحميل/أخذ نسخة احتياطية كاملة (كود البوت + قاعدة البيانات) فوراً من السيرفر."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    from flask import send_file
+    date_tag = _format_egypt_time(time.time())[:10]
+    if request.method == 'POST' and (request.get_json(silent=True) or {}).get('mode') == 'server':
+        _sync_github_bot_data()
+        _record_audit("Admin", "manual_backup", "server", date_tag)
+        return jsonify({"ok": True, "date": date_tag, "message": f"✅ تم حفظ النسخة على السيرفر (فرع bot-data و backups اليومي {date_tag})"})
+    buf = _build_full_backup_zip_bytes()
+    _record_audit("Admin", "download_backup", "zip", date_tag)
+    return send_file(buf, mimetype='application/zip', as_attachment=True, download_name=f"SmartServicesBot-backup-{date_tag}.zip")
 
 @app.route('/admin/api/reseller-discount', methods=['POST'])
 def admin_api_reseller_discount():
