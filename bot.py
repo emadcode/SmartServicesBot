@@ -1961,6 +1961,33 @@ def admin_api_broadcast():
         "message": f"✅ جاري إرسال الإشعار إلى {len(uids)} مستخدم في البوت"
     })
 
+_CHAT_TYPE_CACHE = {}
+
+def _is_channel_chat(cid):
+    """التحقق مما إذا كانت الوجهة قناة (Channel) لأن تيليجرام يمنع أزرار switch_inline_query داخل القنوات."""
+    key = str(cid)
+    if key in _CHAT_TYPE_CACHE:
+        return _CHAT_TYPE_CACHE[key] == 'channel'
+    try:
+        ch = bot.get_chat(cid)
+        ctype = getattr(ch, 'type', '')
+        if ctype:
+            _CHAT_TYPE_CACHE[key] = ctype
+        return ctype == 'channel'
+    except Exception:
+        return False
+
+def _build_channel_safe_markup(btn_text, btn_url, promo_id=None, sid=None):
+    """إنشاء أزرار متوافقة 100% مع القنوات (روابط URL فقط بدون switch_inline_query)."""
+    bot_uname = (_BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot").lstrip("@")
+    mk = InlineKeyboardMarkup(row_width=1)
+    share_url = f"https://t.me/{bot_uname}?start=promo_{promo_id}" if promo_id else (f"https://t.me/{bot_uname}?start=srv_{sid}" if sid else btn_url)
+    mk.add(
+        InlineKeyboardButton(btn_text, url=btn_url),
+        InlineKeyboardButton("📤 مشاركة العرض / Share", url=share_url)
+    )
+    return mk
+
 @app.route('/admin/api/promo-card', methods=['POST'])
 def admin_api_promo_card():
     """إرسال كارت عرض احترافي (تنبيه مخزون / زيادة سعر / عرض لفترة محدودة) بصورة وزر اشتري الآن."""
@@ -2215,6 +2242,7 @@ def admin_api_promo_card():
         InlineKeyboardButton(btn_text, url=btn_url),
         InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
     )
+    markup_channel = _build_channel_safe_markup(btn_text, btn_url, promo_id=promo_id, sid=sid)
     markup_cb = InlineKeyboardMarkup(row_width=1)
     if sid:
         markup_cb.add(
@@ -2229,35 +2257,48 @@ def admin_api_promo_card():
 
     chat_targets = []
     if target in ('users', 'both'):
-        chat_targets.extend([(int(u), markup_cb) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
+        chat_targets.extend([(int(u), markup_cb, markup_channel) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
     if target in ('channel', 'both'):
         ch = _get_required_group_target()
         if ch:
-            chat_targets.append((ch, markup_url))
+            ch_mk = markup_channel if _is_channel_chat(ch) else markup_url
+            chat_targets.append((ch, ch_mk, markup_channel))
 
     custom_chat = str(data.get('custom_chat_id') or '').strip()
     if custom_chat:
         if custom_chat.startswith('https://t.me/'):
             custom_chat = '@' + custom_chat.split('https://t.me/', 1)[1].strip('/')
         target_cid = int(custom_chat) if custom_chat.lstrip('-').isdigit() else custom_chat
-        if (target_cid, markup_url) not in chat_targets:
-            chat_targets.append((target_cid, markup_url))
+        if not any(t[0] == target_cid for t in chat_targets):
+            c_mk = markup_channel if _is_channel_chat(target_cid) else markup_url
+            chat_targets.append((target_cid, c_mk, markup_channel))
+
+    def _dispatch_promo_msg(cid, mk):
+        if photo_bytes and is_video_data:
+            bot.send_video(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
+        elif photo_bytes:
+            bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
+        elif image_url and image_url.startswith('http') and is_video_url:
+            bot.send_video(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
+        elif image_url and image_url.startswith('http'):
+            bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
+        else:
+            bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=mk)
 
     def _send_promo():
-        for cid, mk in chat_targets:
+        for cid, mk, mk_fallback in chat_targets:
             try:
-                if photo_bytes and is_video_data:
-                    bot.send_video(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
-                elif photo_bytes:
-                    bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
-                elif image_url and image_url.startswith('http') and is_video_url:
-                    bot.send_video(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
-                elif image_url and image_url.startswith('http'):
-                    bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
-                else:
-                    bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=mk)
+                _dispatch_promo_msg(cid, mk)
                 time.sleep(0.05)
             except Exception as e:
+                if 'switch_inline_query' in str(e).lower() or 'channel' in str(e).lower():
+                    try:
+                        _CHAT_TYPE_CACHE[str(cid)] = 'channel'
+                        _dispatch_promo_msg(cid, mk_fallback)
+                        time.sleep(0.05)
+                        continue
+                    except Exception as e2:
+                        e = e2
                 print(f"Promo card error for {cid}: {e}")
                 if isinstance(cid, str) and (cid.startswith('@') or cid.lstrip('-').isdigit()):
                     notify_admin(f"⚠️ تعذر نشر كارت العرض في `{cid}`: `{safe_md(str(e))}`")
@@ -2362,15 +2403,27 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
                 }
                 save_json_file(PROMO_CARDS_FILE, PROMO_CARDS)
 
-            mk = InlineKeyboardMarkup(row_width=1)
-            mk.add(
+            mk_channel = _build_channel_safe_markup("🛒 اشتري الآن / Buy now", btn_url, promo_id=promo_id, sid=sid)
+            mk_group = InlineKeyboardMarkup(row_width=1)
+            mk_group.add(
                 InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url),
                 InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{promo_id}")
             )
-            if photo_bytes:
-                bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk)
-            else:
-                bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk)
+            mk = mk_channel if _is_channel_chat(target_ch) else mk_group
+            try:
+                if photo_bytes:
+                    bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk)
+                else:
+                    bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk)
+            except Exception as send_err:
+                if 'switch_inline_query' in str(send_err).lower() or 'channel' in str(send_err).lower():
+                    _CHAT_TYPE_CACHE[str(target_ch)] = 'channel'
+                    if photo_bytes:
+                        bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk_channel)
+                    else:
+                        bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk_channel)
+                else:
+                    raise send_err
         except Exception as e:
             print(f"Offer group post error ({target_ch}): {e}")
             notify_admin(f"⚠️ تعذر نشر العرض تلقائياً في `{target_ch}`: `{safe_md(str(e))}`")
@@ -5528,6 +5581,39 @@ def send_welcome(message):
         if not (len(parts) > 1 and parts[1].lower() == 'admin' and uid_str == str(ADMIN_ID)):
             if not _ensure_required_group_membership(user_id, lang=lang, next_action=pending_next):
                 return
+
+        # فتح كارت العرض مباشرة عند القدوم من زر القناة (?start=promo_<id>)
+        if len(parts) > 1 and parts[1].startswith('promo_'):
+            pid = parts[1].replace('promo_', '', 1).strip()
+            pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
+            if pc:
+                mk = InlineKeyboardMarkup(row_width=1)
+                psid = str(pc.get("sid") or "").strip()
+                if psid:
+                    mk.add(
+                        InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", callback_data=f"srv_{psid}"),
+                        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
+                    )
+                else:
+                    mk.add(
+                        InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"),
+                        InlineKeyboardButton("📤 مشاركة العرض في جروب / Share", switch_inline_query=f"promo_{pid}")
+                    )
+                cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+                pmode = pc.get("parse_mode") or None
+                pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
+                purl = (pc.get("photo_url") or "").strip()
+                try:
+                    if os.path.exists(pimg_disk):
+                        with open(pimg_disk, "rb") as pf:
+                            bot.send_photo(user_id, pf, caption=cap, parse_mode=pmode, reply_markup=mk)
+                    elif purl.startswith("https://"):
+                        bot.send_photo(user_id, purl, caption=cap, parse_mode=pmode, reply_markup=mk)
+                    else:
+                        bot.send_message(user_id, cap, parse_mode=pmode, reply_markup=mk)
+                    return
+                except Exception:
+                    pass
 
         # فتح الخدمة مباشرة عند الضغط على زر "اشتري الآن" من كارت العرض (?start=srv_<id>)
         if len(parts) > 1 and parts[1].startswith('srv_'):
