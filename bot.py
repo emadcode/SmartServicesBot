@@ -255,9 +255,13 @@ def _log_live_activity(user_id, action, details="", level="info"):
     _LIVE_ACTIVITY.insert(0, entry)
     del _LIVE_ACTIVITY[60:]
 
-# ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات
+# ترحيل تلقائي وآمن لأي ملفات موجودة سابقاً في المجلد الرئيسي إلى مجلد البيانات (لا يُنفذ لملفات الأرصدة داخل GitHub Actions)
+_CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
+    _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
     for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json']:
+        if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
+            continue
         _old_f = os.path.join(".", _fname)
         _new_f = os.path.join(DATA_DIR, _fname)
         if os.path.exists(_old_f) and not os.path.exists(_new_f):
@@ -272,18 +276,37 @@ DB_LOCK = threading.RLock()
 
 def load_json_file(filename, default=None):
     if default is None: default = {}
-    if not os.path.exists(filename): return default
-    try:
-        with open(filename, 'r', encoding='utf-8') as f: return json.load(f)
-    except Exception: return default
+    for cand in (filename, filename + '.bak'):
+        if os.path.exists(cand):
+            try:
+                with open(cand, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                if data is not None:
+                    return data
+            except Exception:
+                continue
+    return default
 
 def save_json_file(filename, data):
-    # كتابة آمنة: ملف مؤقت ثم استبدال، حتى لا يتلف الملف لو توقف البرنامج أثناء الكتابة
+    # كتابة آمنة مع نسخة .bak احتياطية ومنع مسح ملف أرصدة/طلبات غير فارغ ببيانات فارغة بالخطأ
     try:
         with DB_LOCK:
+            bname = os.path.basename(filename)
+            if bname in ('users_db.json', 'user_orders.json', 'transactions.json') and isinstance(data, (dict, list)) and len(data) == 0:
+                if os.path.exists(filename) and os.path.getsize(filename) > 10:
+                    logger.warning("Blocked empty overwrite on non-empty critical file: %s", filename)
+                    return
+            if os.path.exists(filename) and os.path.getsize(filename) > 2:
+                try:
+                    import shutil
+                    shutil.copy2(filename, filename + '.bak')
+                except Exception:
+                    pass
             tmp = filename + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=4, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(tmp, filename)
     except Exception as e:
         print(f"Save error ({filename}): {e}")
@@ -10666,8 +10689,47 @@ def _sync_github_bot_data():
             dst = os.path.join(tmp_work, "bot_data")
             os.makedirs(dst, exist_ok=True)
             for fn in os.listdir(data_dir):
-                if fn.endswith(".json"):
-                    shutil.copy2(os.path.join(data_dir, fn), os.path.join(dst, fn))
+                if not fn.endswith(".json"):
+                    continue
+                src_p = os.path.join(data_dir, fn)
+                dst_p = os.path.join(dst, fn)
+                if fn == "users_db.json" and os.path.exists(dst_p):
+                    local_u = load_json_file(src_p, {})
+                    remote_u = load_json_file(dst_p, {})
+                    if isinstance(remote_u, dict) and remote_u:
+                        if not isinstance(local_u, dict) or len(local_u) == 0:
+                            save_json_file(src_p, remote_u)
+                            continue
+                        merged_u = dict(remote_u)
+                        merged_u.update(local_u)
+                        if len(merged_u) > len(local_u):
+                            with DB_LOCK:
+                                save_json_file(src_p, merged_u)
+                        save_json_file(dst_p, merged_u)
+                        continue
+                elif fn == "user_orders.json" and os.path.exists(dst_p):
+                    local_o = load_json_file(src_p, {})
+                    remote_o = load_json_file(dst_p, {})
+                    if isinstance(remote_o, dict) and remote_o and isinstance(local_o, dict):
+                        merged_o = {k: list(v) for k, v in remote_o.items() if isinstance(v, list)}
+                        for uid_k, o_list in local_o.items():
+                            if not isinstance(o_list, list):
+                                continue
+                            cur_list = merged_o.setdefault(uid_k, [])
+                            seen_ids = {str(x.get("order_id")) for x in cur_list if isinstance(x, dict) and x.get("order_id")}
+                            for item in o_list:
+                                oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
+                                if oid and oid in seen_ids:
+                                    idx = next((i for i, x in enumerate(cur_list) if isinstance(x, dict) and str(x.get("order_id")) == oid), None)
+                                    if idx is not None:
+                                        cur_list[idx] = item
+                                else:
+                                    cur_list.append(item)
+                                    if oid:
+                                        seen_ids.add(oid)
+                        save_json_file(dst_p, merged_o)
+                        continue
+                shutil.copy2(src_p, dst_p)
             posters_src = os.path.join(data_dir, "posters")
             if os.path.isdir(posters_src):
                 posters_dst = os.path.join(dst, "posters")
@@ -10688,7 +10750,12 @@ def _sync_github_bot_data():
             diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
             if diff.returncode != 0:
                 subprocess.run(["git", "-C", tmp_work, "commit", "-m", "Instant sync of bot_data balances and tx"], check=False)
-                subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force"], check=False)
+                push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
+                if push_res.returncode != 0:
+                    subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], check=False)
+                    push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
+                    if push_res2.returncode != 0:
+                        subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force-with-lease"], check=False)
         except Exception as _se:
             logger.debug("bot-data sync skipped: %s", _se)
 
