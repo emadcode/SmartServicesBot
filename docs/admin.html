@@ -1821,23 +1821,18 @@ async function saveSettings() {
   toast('✅ تم حفظ كافة الإعدادات بنجاح في السحابة!');
 }
 
-function sendBroadcast() {
+async function sendBroadcast() {
   const txt = document.getElementById('bcText').value.trim();
   if (!txt) return toast('يرجى كتابة نص الرسالة أولاً', true);
-
-  if (API_BASE) {
-    api('/admin/api/broadcast', { message: txt })
-      .then(r => { toast(r.message || '✅ تم إرسال الإشعار بنجاح'); document.getElementById('bcText').value = ''; })
-      .catch(e => {
-        // Fallback open Telegram channel or direct share
-        const url = `https://t.me/share/url?url=${encodeURIComponent('https://emadcode.github.io/SmartServicesBot/')}&text=${encodeURIComponent(txt)}`;
-        window.open(url, '_blank');
-        toast('🚀 تم فتح مشاركة الإشعار عبر تيليجرام');
-      });
-  } else {
-    const url = `https://t.me/share/url?url=${encodeURIComponent('https://emadcode.github.io/SmartServicesBot/')}&text=${encodeURIComponent(txt)}`;
-    window.open(url, '_blank');
-    toast('🚀 تم فتح مشاركة الإشعار عبر تيليجرام');
+  toast('⏳ جاري إرسال الإشعار الجماعي لجميع مستخدمي البوت...');
+  try {
+    const r = await api('/admin/api/broadcast', { message: txt });
+    toast(r.message || '✅ تم إرسال الإشعار الجماعي بنجاح!');
+    document.getElementById('bcText').value = '';
+    const qb = document.getElementById('masterQuickBroadcast');
+    if (qb) qb.value = '';
+  } catch (e) {
+    toast('❌ تعذر إرسال الإشعار من الداشبورد: ' + e.message, true);
   }
 }
 
