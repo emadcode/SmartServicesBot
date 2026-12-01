@@ -10,53 +10,53 @@
 <link rel="icon" href="./bs_icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="./sync.js?v=3.1.0"></script>
 <style>
   :root {
-    --bg1: #05070c; --bg2: #080d18; --card: rgba(17, 24, 39, 0.84);
-    --border: rgba(203, 213, 225, 0.12); --accent: #10b981; --accent2: #059669;
-    --violet: #22d3ee; --sky: #22d3ee; --text: #f8fafc; --muted: #cbd5e1;
-    --ok: rgba(16, 185, 129, 0.14); --ok-text: #34d399; --danger: rgba(239, 68, 68, 0.14); --danger-text: #f87171;
+    --bg1: #080b12; --bg2: #101722; --card: #141e2a;
+    --border: #263545; --accent: #16c79a; --accent2: #12a882;
+    --violet: #36d6d0; --sky: #36d6d0; --text: #f4f7fa; --muted: #96a5b5;
+    --ok: rgba(22, 199, 154, 0.14); --ok-text: #16c79a; --danger: rgba(239, 68, 68, 0.14); --danger-text: #f87171;
   }
   * { box-sizing: border-box; }
   body {
-    font-family: 'Cairo', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
     background: var(--bg1);
     background-image:
-      radial-gradient(ellipse 55% 40% at 10% 8%, rgba(16, 185, 129, 0.09) 0%, transparent 55%),
-      radial-gradient(ellipse 50% 40% at 90% 12%, rgba(34, 211, 238, 0.08) 0%, transparent 55%),
-      linear-gradient(180deg, #080d18 0%, #05070c 100%);
+      radial-gradient(ellipse 55% 40% at 10% 8%, rgba(22, 199, 154, 0.08) 0%, transparent 55%),
+      radial-gradient(ellipse 50% 40% at 90% 12%, rgba(54, 214, 208, 0.07) 0%, transparent 55%),
+      linear-gradient(180deg, #101722 0%, #080b12 100%);
     background-attachment: fixed;
     color: var(--text); margin: 0; padding: 24px 16px; min-height: 100vh;
   }
   .wrap { max-width: 1280px; margin: auto; }
-  h1, h2, h3 { color: #f8fafc; margin: 0 0 12px; font-weight: 800; letter-spacing: -0.01em; }
-  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px; padding: 16px 22px; background: rgba(17, 24, 39, 0.86); border: 1px solid var(--border); border-radius: 18px; backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+  h1, h2, h3 { color: #f4f7fa; margin: 0 0 12px; font-weight: 700; letter-spacing: -0.01em; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px; padding: 16px 22px; background: rgba(20, 30, 42, 0.88); border: 1px solid var(--border); border-radius: 16px; backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(0,0,0,0.42); }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 22px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(0,0,0,0.42); transition: border-color 0.22s ease, transform 0.22s ease; }
-  .grid .card:hover { border-color: rgba(16, 185, 129, 0.42); transform: translateY(-2px); }
-  .stat-val { font-size: 26px; font-weight: 900; background: linear-gradient(135deg, #10b981, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-top: 6px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(0,0,0,0.40); transition: border-color 0.22s ease, transform 0.22s ease; }
+  .grid .card:hover { border-color: rgba(22, 199, 154, 0.45); transform: translateY(-2px); }
+  .stat-val { font-size: 26px; font-weight: 800; background: linear-gradient(135deg, #16c79a, #36d6d0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-top: 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  input, textarea, button, select { padding: 10px 14px; border-radius: 11px; border: 1px solid rgba(203,213,225,0.16); background: rgba(8, 13, 24, 0.92); color: var(--text); font-size: 14px; font-family: inherit; outline: none; }
-  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16,185,129,0.18); }
-  button { background: linear-gradient(135deg, #10b981, #059669); border: none; cursor: pointer; font-weight: 700; color: #fff; transition: all 0.2s; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.22); }
+  input, textarea, button, select { padding: 10px 14px; border-radius: 11px; border: 1px solid var(--border); background: #101722; color: var(--text); font-size: 14px; font-family: inherit; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(22,199,154,0.18); }
+  button { background: linear-gradient(135deg, #16c79a, #12a882); border: none; cursor: pointer; font-weight: 700; color: #080b12; transition: all 0.2s; box-shadow: 0 4px 16px rgba(22, 199, 154, 0.22); }
   button:hover { filter: brightness(1.08); transform: translateY(-1px); }
-  .btn-ok { background: var(--ok); color: var(--ok-text); border: 1px solid rgba(16,185,129,0.35); box-shadow: none; }
-  .btn-ok:hover { background: rgba(16, 185, 129, 0.24); }
+  .btn-ok { background: var(--ok); color: var(--ok-text); border: 1px solid rgba(22,199,154,0.35); box-shadow: none; }
+  .btn-ok:hover { background: rgba(22, 199, 154, 0.24); }
   .btn-danger { background: var(--danger); color: var(--danger-text); border: 1px solid rgba(248,113,113,0.35); box-shadow: none; }
   .btn-danger:hover { background: rgba(239, 68, 68, 0.24); }
-  .btn-muted { background: rgba(17, 24, 39, 0.92); color: #cbd5e1; border: 1px solid var(--border); box-shadow: none; }
-  .btn-muted:hover { background: rgba(31, 41, 55, 0.96); color: #fff; border-color: rgba(203,213,225,0.28); }
+  .btn-muted { background: #101722; color: #96a5b5; border: 1px solid var(--border); box-shadow: none; }
+  .btn-muted:hover { background: #1a2636; color: #f4f7fa; border-color: rgba(54,214,208,0.35); }
   .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
-  .tab { background: rgba(17, 24, 39, 0.78); color: #cbd5e1; border: 1px solid var(--border); border-radius: 12px; box-shadow: none; }
-  .tab.active { background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(34,211,238,0.16)); color: #fff; border-color: rgba(16,185,129,0.55); font-weight: 800; }
+  .tab { background: #101722; color: #96a5b5; border: 1px solid var(--border); border-radius: 12px; box-shadow: none; }
+  .tab.active { background: linear-gradient(135deg, rgba(22,199,154,0.20), rgba(54,214,208,0.14)); color: #f4f7fa; border-color: rgba(22,199,154,0.55); font-weight: 700; }
   .section { display: none; }
   .section.active { display: block; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
-  th, td { padding: 13px 10px; border-bottom: 1px solid rgba(203,213,225,0.08); text-align: right; vertical-align: middle; }
-  th { color: #22d3ee; background: rgba(8, 13, 24, 0.96); position: sticky; top: 0; font-weight: 800; z-index: 10; }
-  tr:hover td { background: rgba(16, 185, 129, 0.05); }
+  th, td { padding: 13px 10px; border-bottom: 1px solid rgba(38,53,69,0.75); text-align: right; vertical-align: middle; }
+  th { color: #36d6d0; background: #101722; position: sticky; top: 0; font-weight: 700; z-index: 10; }
+  tr:hover td { background: rgba(22, 199, 154, 0.05); }
   .toast { position: fixed; bottom: 24px; left: 24px; background: linear-gradient(135deg, #059669, #10b981); color: #fff; padding: 12px 22px; border-radius: 12px; display: none; z-index: 9999; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; font-weight: 700; }
   .badge { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 11px; font-weight: 800; }

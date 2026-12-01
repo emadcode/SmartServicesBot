@@ -10,59 +10,59 @@
 <link rel="icon" href="./bs_icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="./sync.js?v=3.1.0"></script>
 <style>
   :root {
     --bg-page: #f8fafc;
     --card: #ffffff;
-    --card-inner: #f8fafc;
+    --card-inner: #f1f5f9;
     --border: #e2e8f0;
-    --border-hover: #10b981;
-    --accent: #10b981;
-    --accent-light: #ecfdf5;
-    --accent-hover: #059669;
-    --sky: #22d3ee;
-    --violet: #6366f1;
-    --text-main: #080d18;
+    --border-hover: #16c79a;
+    --accent: #16c79a;
+    --accent-light: #e6faf5;
+    --accent-hover: #12a882;
+    --sky: #36d6d0;
+    --violet: #64748b;
+    --text-main: #080b12;
     --text-muted: #64748b;
-    --success: #10b981;
-    --success-bg: #ecfdf5;
-    --offer-badge: #10b981;
-    --offer-bg: #ecfdf5;
-    --radius-lg: 20px;
+    --success: #16c79a;
+    --success-bg: #e6faf5;
+    --offer-badge: #16c79a;
+    --offer-bg: #e6faf5;
+    --radius-lg: 18px;
     --radius-md: 12px;
-    --shadow-sm: 0 2px 10px rgba(8, 13, 24, 0.06);
-    --shadow-md: 0 12px 32px rgba(8, 13, 24, 0.10);
-    --shadow-lg: 0 24px 56px rgba(8, 13, 24, 0.14);
+    --shadow-sm: 0 2px 10px rgba(8, 11, 18, 0.06);
+    --shadow-md: 0 12px 32px rgba(8, 11, 18, 0.10);
+    --shadow-lg: 0 24px 56px rgba(8, 11, 18, 0.14);
   }
 
   body.dark-mode {
-    --bg-page: #05070c;
-    --card: rgba(17, 24, 39, 0.78);
-    --card-inner: rgba(8, 13, 24, 0.88);
-    --border: rgba(203, 213, 225, 0.11);
-    --border-hover: rgba(16, 185, 129, 0.48);
-    --accent: #10b981;
-    --accent-light: rgba(16, 185, 129, 0.12);
-    --accent-hover: #34d399;
-    --sky: #22d3ee;
-    --violet: #cbd5e1;
-    --text-main: #f8fafc;
-    --text-muted: #cbd5e1;
-    --success: #10b981;
-    --success-bg: rgba(16, 185, 129, 0.14);
-    --offer-badge: #22d3ee;
-    --offer-bg: rgba(34, 211, 238, 0.12);
-    --shadow-sm: 0 4px 20px rgba(0, 0, 0, 0.45);
-    --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.55);
-    --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.68);
+    --bg-page: #080b12;
+    --card: rgba(20, 30, 42, 0.86);
+    --card-inner: #101722;
+    --border: #263545;
+    --border-hover: rgba(22, 199, 154, 0.55);
+    --accent: #16c79a;
+    --accent-light: rgba(22, 199, 154, 0.12);
+    --accent-hover: #36d6d0;
+    --sky: #36d6d0;
+    --violet: #96a5b5;
+    --text-main: #f4f7fa;
+    --text-muted: #96a5b5;
+    --success: #16c79a;
+    --success-bg: rgba(22, 199, 154, 0.14);
+    --offer-badge: #36d6d0;
+    --offer-bg: rgba(54, 214, 208, 0.12);
+    --shadow-sm: 0 4px 20px rgba(0, 0, 0, 0.42);
+    --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.52);
+    --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.65);
   }
 
   * { box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }
   body {
-    font-family: 'Cairo', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg-page);
     color: var(--text-main);
     min-height: 100vh;
@@ -72,11 +72,11 @@
     transition: background-color 0.25s ease, color 0.25s ease;
   }
   body.dark-mode {
-    background-color: #05070c;
+    background-color: #080b12;
     background-image:
-      radial-gradient(ellipse 60% 45% at 15% 8%, rgba(16, 185, 129, 0.09) 0%, transparent 60%),
-      radial-gradient(ellipse 55% 45% at 85% 12%, rgba(34, 211, 238, 0.08) 0%, transparent 60%),
-      linear-gradient(180deg, #080d18 0%, #05070c 100%);
+      radial-gradient(ellipse 55% 40% at 15% 6%, rgba(22, 199, 154, 0.08) 0%, transparent 58%),
+      radial-gradient(ellipse 50% 40% at 85% 10%, rgba(54, 214, 208, 0.07) 0%, transparent 58%),
+      linear-gradient(180deg, #101722 0%, #080b12 100%);
     background-attachment: fixed;
   }
   body.dark-mode .card, body.dark-mode .metric-card, body.dark-mode .hero {
@@ -84,26 +84,26 @@
     -webkit-backdrop-filter: blur(18px);
   }
   body.dark-mode .card {
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.26s ease, box-shadow 0.26s ease;
   }
   body.dark-mode .card:hover {
     transform: translateY(-4px);
-    border-color: rgba(16, 185, 129, 0.42);
-    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(16, 185, 129, 0.16);
+    border-color: rgba(22, 199, 154, 0.48);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(22, 199, 154, 0.14);
   }
   .card-banner img, .srv-card img.card-img, .product-img {
     object-fit: contain !important;
     padding: 18px !important;
-    background: radial-gradient(circle at center, rgba(34, 211, 238, 0.07) 0%, rgba(8, 13, 24, 0.96) 78%) !important;
-    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    background: radial-gradient(circle at center, rgba(54, 214, 208, 0.06) 0%, #101722 78%) !important;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .card:hover .card-banner img, .srv-card:hover img.card-img {
     transform: scale(1.04);
   }
   .hero-img {
-    border-radius: 20px !important;
-    border: 1px solid rgba(203, 213, 225, 0.16) !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(16, 185, 129, 0.12) !important;
+    border-radius: 18px !important;
+    border: 1px solid #263545 !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(22, 199, 154, 0.12) !important;
   }
 
   #bg3d {
