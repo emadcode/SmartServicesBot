@@ -8813,6 +8813,47 @@ def _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="fro
     rot = canvas.rotate(ang, expand=True, resample=Image.Resampling.BICUBIC)
     return rot.resize((rot.width // S, rot.height // S), Image.Resampling.LANCZOS)
 
+def _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1):
+    """رسم مجسم لاب توب احترافي عصري بواجهة داكنة للخدمات التي تعمل على اللابتوب/الكمبيوتر."""
+    from PIL import Image, ImageDraw
+    W, H = 560, 400
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    # Screen outer bezel (MacBook Pro style)
+    d.rounded_rectangle([42, 18, 518, 326], radius=18, fill=(15, 23, 42, 255), outline=(148, 163, 184, 180), width=3)
+    # Screen inner dark UI
+    d.rounded_rectangle([54, 30, 506, 314], radius=10, fill=(11, 17, 32, 255))
+    # Top macOS window dots & status bar
+    d.rectangle([54, 30, 506, 54], fill=(17, 24, 39, 255))
+    d.ellipse([66, 38, 74, 46], fill=(239, 68, 68, 255))
+    d.ellipse([80, 38, 88, 46], fill=(245, 158, 11, 255))
+    d.ellipse([94, 38, 102, 46], fill=(16, 185, 129, 255))
+    # Left sidebar inside laptop UI
+    d.rectangle([54, 54, 152, 314], fill=(15, 23, 42, 255))
+    for i in range(6):
+        yy = 72 + i * 32
+        d.rounded_rectangle([66, yy, 138, yy + 14], radius=5, fill=(30, 41, 59, 255) if i > 0 else (*c1, 200))
+    # Main workspace header & pill
+    d.text((174, 72), title[:22], fill=(248, 250, 252, 255), font=_poster_font("bold", 20))
+    d.rounded_rectangle([174, 104, 300, 128], radius=8, fill=(*c1, 230))
+    d.text((237, 116), dur_pill[:14], fill=(255, 255, 255, 255), font=_poster_font("semibold", 12), anchor="mm")
+    # Mini UI cards inside laptop screen
+    for idx, (cx, cy) in enumerate([(174, 144), (336, 144), (174, 212), (336, 212)]):
+        d.rounded_rectangle([cx, cy, cx + 148, cy + 54], radius=9, fill=(20, 30, 48, 255), outline=(51, 65, 85, 180), width=1)
+        d.rounded_rectangle([cx + 12, cy + 14, cx + 96, cy + 24], radius=4, fill=(*c1, 190) if idx == 0 else (100, 116, 139, 170))
+        d.rounded_rectangle([cx + 12, cy + 32, cx + 126, cy + 40], radius=4, fill=(71, 85, 105, 160))
+    # Brand logo badge inside screen top-right
+    try:
+        bm = brand_mark.copy().resize((42, 42), Image.Resampling.LANCZOS)
+        canvas.paste(bm, (446, 68), bm)
+    except Exception:
+        pass
+    # Laptop metallic base / hinge
+    d.polygon([(26, 326), (534, 326), (554, 348), (6, 348)], fill=(203, 213, 225, 255))
+    d.rounded_rectangle([6, 346, 554, 360], radius=6, fill=(148, 163, 184, 255))
+    d.rounded_rectangle([235, 326, 325, 335], radius=4, fill=(100, 116, 139, 255))
+    return canvas
+
 def generate_service_poster_bytes(service):
     """إنشاء بوستر دعائي احترافي خاص بكل خدمة بمجسم آيفون 16 برو ولوجو البوت وتفاصيل الباقة."""
     sid = str(service.get('id') or service.get('product_id') or service.get('name') or 'srv')
@@ -8910,10 +8951,21 @@ def generate_service_poster_bytes(service):
         else:
             brand_mark = Image.new("RGBA", (256, 256), (*c1, 255))
 
-        iphone_back = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="back")
-        iphone_front = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front")
-        img.paste(iphone_back, (645, 22), iphone_back)
-        img.paste(iphone_front, (828, 12), iphone_front)
+        srv_low = f"{service.get('name', '')} {service.get('category', '')}".lower()
+        is_mobile_only = any(k in srv_low for k in ('mobile', 'android', 'ios', 'iphone')) and 'pc' not in srv_low
+        is_laptop_srv = (not is_mobile_only) and any(k in srv_low for k in (
+            'pc', 'windows', 'mac', 'desktop', 'laptop', 'chatgpt', 'claude', 'gemini',
+            'cursor', 'adobe', 'figma', 'canva', 'notion', 'office', '365', 'github',
+            'copilot', 'perplexity', 'midjourney', 'jetbrains', 'render', 'zoom', 'capcut'
+        ))
+        if is_laptop_srv:
+            laptop_img = _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1)
+            img.paste(laptop_img, (612, 85), laptop_img)
+        else:
+            iphone_back = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="back")
+            iphone_front = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front")
+            img.paste(iphone_back, (645, 22), iphone_back)
+            img.paste(iphone_front, (828, 12), iphone_front)
 
         # Floating white corner app badge (2x supersampled with soft shadow, tucked cleanly to corner)
         BS = 2
