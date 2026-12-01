@@ -306,9 +306,14 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <div class="row" style="justify-content:space-between; margin-bottom:12px;">
       <div>
         <h2 style="margin:0;">👥 المستخدمين والأرصدة والموزعين</h2>
-        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تعديل الأرصدة ومنح نسب خصم للموزعين المعتمدين.</p>
+        <p id="usersBalSummary" style="margin:4px 0 0; color:#10b981; font-size:13px; font-weight:700;">جاري حساب إجمالي الأرصدة...</p>
       </div>
-      <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." style="width:240px;" oninput="renderUsers()">
+      <div class="row">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12.5px;">
+          <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> 🟢 برصيد فقط
+        </label>
+        <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." style="width:220px;" oninput="renderUsers()">
+      </div>
     </div>
     <div style="overflow-x:auto; max-height:580px;">
       <table>
@@ -1646,16 +1651,30 @@ async function saveServiceOverride() {
 }
 
 function renderUsers() {
-  const q = (document.getElementById('usrSearch').value || '').trim().toLowerCase();
-  const list = (STATE.users || []).filter(u => !q || String(u.id).includes(q) || (u.username||'').toLowerCase().includes(q));
+  const allUsers = STATE.users || [];
+  const totalBal = allUsers.reduce((acc, u) => acc + Number(u.balance || 0), 0);
+  const withBal = allUsers.filter(u => Number(u.balance || 0) > 0).length;
+  const sumEl = document.getElementById('usersBalSummary');
+  if (sumEl) {
+    sumEl.textContent = `👥 إجمالي العملاء: ${allUsers.length} • 🟢 عملاء لديهم رصيد: ${withBal} • 💼 مجموع أرصدة العملاء: ${totalBal.toFixed(2)} EGP`;
+  }
+  const q = (document.getElementById('usrSearch')?.value || '').trim().toLowerCase();
+  const onlyBal = !!document.getElementById('usrOnlyBal')?.checked;
+  const list = allUsers
+    .filter(u => (!q || String(u.id).includes(q) || (u.username||'').toLowerCase().includes(q)) && (!onlyBal || Number(u.balance || 0) > 0))
+    .sort((a, b) => Number(b.balance || 0) - Number(a.balance || 0));
   const tbody = document.getElementById('usrBody');
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">لا توجد أرصدة مستخدمين حالياً. جميع الطلبات تتم مباشرة عبر التيليجرام.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">لا توجد أرصدة مستخدمين مطابقة حالياً.</td></tr>';
     return;
   }
-  tbody.innerHTML = list.map(u => `
+  tbody.innerHTML = list.map(u => {
+    const bal = Number(u.balance || 0);
+    return `
     <tr>
-      <td>${u.id}</td><td>@${u.username || 'بدون'}</td><td><b>${u.balance} EGP</b></td>
+      <td><code>${u.id}</code></td>
+      <td><b>@${u.username || 'بدون'}</b></td>
+      <td><span class="badge ${bal > 0 ? 'badge-success' : 'badge-blue'}" style="font-size:13px;">${bal.toFixed(2)} EGP</span></td>
       <td>📦 ${u.orders_count || 0}</td><td>🎁 ${u.referrals_count || 0}</td>
       <td>
         <input id="ub_${u.id}" type="number" step="1" placeholder="المبلغ" style="width:78px">
@@ -1667,7 +1686,8 @@ function renderUsers() {
         <button onclick="setResellerDisc('${u.id}')">حفظ</button>
       </td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function renderDeposits() {
