@@ -623,7 +623,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </div>
       <div>
         <label>🟢 لون الأزرار الرئيسية</label>
-        <select id="bsPrimaryBtn" style="width:100%">
+        <select id="bsPrimaryBtn" style="width:100%" onchange="updateBotStylePreview()">
           <option value="success">أخضر زمردي (success)</option>
           <option value="primary">أزرق تليجرام (primary)</option>
           <option value="danger">أحمر بارز (danger)</option>
@@ -632,7 +632,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </div>
       <div>
         <label>🔘 لون الأزرار الثانوية</label>
-        <select id="bsSecondaryBtn" style="width:100%">
+        <select id="bsSecondaryBtn" style="width:100%" onchange="updateBotStylePreview()">
           <option value="">شفاف / افتراضي (none)</option>
           <option value="success">أخضر زمردي (success)</option>
           <option value="primary">أزرق تليجرام (primary)</option>
@@ -641,19 +641,52 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </div>
       <div>
         <label>🖼️ شكل كارت الخدمة في البوت</label>
-        <select id="bsCardLayout" style="width:100%">
+        <select id="bsCardLayout" style="width:100%" onchange="updateBotStylePreview()">
           <option value="single_photo">صورة واحدة + كل التفاصيل بالكابشن (احترافي)</option>
           <option value="poster_details">بوستر + رسالة تفاصيل منفصلة (كلاسيكي)</option>
         </select>
       </div>
       <div style="grid-column: 1 / -1;">
         <label>🌄 رابط صورة بانر الترحيب في البوت (اختياري)</label>
-        <input id="bsBannerUrl" type="text" placeholder="https://... (اتركه فارغاً لاستخدام البانر الافتراضي)" style="width:100%">
+        <input id="bsBannerUrl" type="text" placeholder="https://... (اتركه فارغاً لاستخدام البانر الافتراضي)" style="width:100%" oninput="updateBotStylePreview()">
       </div>
     </div>
-    <div class="row">
+    <div class="row" style="margin-bottom:16px;">
       <button class="btn-ok" onclick="saveBotStyle()">💾 حفظ وتطبيق استايل البوت فوراً</button>
       <span id="bsCurrentLabel" style="font-size:13px; color:var(--muted);"></span>
+    </div>
+
+    <!-- Visual Preset Gallery + Live Telegram Preview -->
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:18px; align-items:start;">
+      <div>
+        <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات (اضغط للمعاينة)</h3>
+        <div id="bsPresetCards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:10px;"></div>
+      </div>
+      <div>
+        <h3 style="font-size:15px; color:#16c79a; margin-bottom:10px;">📱 معاينة حية لشكل البوت في تليجرام</h3>
+        <div id="bsLivePreview" style="background:#0e1621; border:1px solid #263545; border-radius:18px; padding:14px; max-width:380px; box-shadow:0 16px 36px rgba(0,0,0,0.5);">
+          <div style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:8px; margin-bottom:10px;">
+            <img src="./bot_logo.png" style="width:32px; height:32px; border-radius:50%;" alt="Bot">
+            <div>
+              <div style="font-weight:800; font-size:13px; color:#f4f7fa;">SMART SERVICE BOT</div>
+              <div style="font-size:11px; color:#36d6d0;">bot • معاينة مباشرة</div>
+            </div>
+          </div>
+          <div style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.06);">
+            <img id="bsPrevBanner" src="./hero_ai.jpg" style="width:100%; height:135px; object-fit:cover; display:block;" alt="Banner">
+            <div style="padding:10px 12px; font-size:12.5px; line-height:1.6; color:#e2e8f0;">
+              <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
+              <div style="border-right:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
+                💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.<br>
+                ⚡ تسليم فوري • ضمان شامل • دعم متواصل<br>
+                💼 رصيدك الحالي: <b>350.0 EGP</b>
+              </div>
+              <div id="bsPrevLayoutTag" style="font-size:11px; color:#96a5b5;">👇 اختر من القائمة بالأسفل:</div>
+            </div>
+          </div>
+          <div id="bsPrevBtns" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1279,16 +1312,69 @@ function renderBotStyle() {
   const lbl = document.getElementById('bsCurrentLabel');
   const activeKey = cur.theme || cur.preset || 'calm_glass';
   if (lbl) lbl.textContent = `الاستايل النشط حالياً: ${(presets[activeKey] && presets[activeKey].label) || activeKey}`;
+
+  // Render visual preset cards
+  const cardsEl = document.getElementById('bsPresetCards');
+  if (cardsEl) {
+    const colMap = { success: '#16c79a', primary: '#2563eb', danger: '#ef4444', '': '#334155', null: '#334155' };
+    cardsEl.innerHTML = Object.keys(presets).map(k => {
+      const p = presets[k];
+      const c1 = colMap[p.primary_btn || ''] || '#334155';
+      const c2 = colMap[p.secondary_btn || ''] || '#334155';
+      const isAct = k === activeKey;
+      return `
+        <div onclick="selectBotStylePreset('${k}')" style="cursor:pointer; background:${isAct ? 'rgba(22,199,154,0.14)' : '#101722'}; border:1px solid ${isAct ? '#16c79a' : '#263545'}; border-radius:12px; padding:10px; transition:all 0.2s;">
+          <div style="display:flex; gap:5px; margin-bottom:6px;">
+            <span style="flex:1; height:10px; border-radius:4px; background:${c1};"></span>
+            <span style="flex:1; height:10px; border-radius:4px; background:${c2};"></span>
+          </div>
+          <div style="font-size:12px; font-weight:700; color:#f4f7fa; line-height:1.35;">${p.label || k}</div>
+          <div style="font-size:10.5px; color:#96a5b5; margin-top:3px;">${p.card_layout === 'poster_details' ? '🖼️ بوستر + تفاصيل' : '✨ كارت موحد'}</div>
+        </div>
+      `;
+    }).join('');
+  }
+  updateBotStylePreview();
+}
+
+function selectBotStylePreset(key) {
+  const sel = document.getElementById('bsPreset');
+  if (sel) sel.value = key;
+  onBotStylePresetChange();
+}
+
+function updateBotStylePreview() {
+  const pStyle = document.getElementById('bsPrimaryBtn')?.value || '';
+  const sStyle = document.getElementById('bsSecondaryBtn')?.value || '';
+  const layout = document.getElementById('bsCardLayout')?.value || 'single_photo';
+  const bUrl = (document.getElementById('bsBannerUrl')?.value || '').trim();
+  const img = document.getElementById('bsPrevBanner');
+  if (img) img.src = bUrl || './hero_ai.jpg';
+  const tag = document.getElementById('bsPrevLayoutTag');
+  if (tag) tag.textContent = layout === 'poster_details' ? '🖼️ وضع العرض: بوستر + رسالة تفاصيل منفصلة' : '✨ وضع العرض: صورة واحدة + كل التفاصيل بالكابشن';
+  const btnBg = (st) => st === 'success' ? '#16a34a' : st === 'primary' ? '#2563eb' : st === 'danger' ? '#dc2626' : '#243447';
+  const btnsEl = document.getElementById('bsPrevBtns');
+  if (btnsEl) {
+    btnsEl.innerHTML = `
+      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🛍️ تصفح الخدمات والاشتراكات</div>
+      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">💳 شحن الرصيد</div>
+      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">📦 طلباتي</div>
+      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">🔥 العروض</div>
+      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">💬 الدعم</div>
+    `;
+  }
 }
 
 function onBotStylePresetChange() {
   const presets = (STATE && STATE.bot_style_presets) || {};
   const key = document.getElementById('bsPreset')?.value;
   const p = presets[key];
-  if (!p) return;
-  if (document.getElementById('bsPrimaryBtn')) document.getElementById('bsPrimaryBtn').value = p.primary_btn || '';
-  if (document.getElementById('bsSecondaryBtn')) document.getElementById('bsSecondaryBtn').value = p.secondary_btn || '';
-  if (document.getElementById('bsCardLayout')) document.getElementById('bsCardLayout').value = p.card_layout || 'single_photo';
+  if (p) {
+    if (document.getElementById('bsPrimaryBtn')) document.getElementById('bsPrimaryBtn').value = p.primary_btn || '';
+    if (document.getElementById('bsSecondaryBtn')) document.getElementById('bsSecondaryBtn').value = p.secondary_btn || '';
+    if (document.getElementById('bsCardLayout')) document.getElementById('bsCardLayout').value = p.card_layout || 'single_photo';
+  }
+  updateBotStylePreview();
 }
 
 async function saveBotStyle() {
