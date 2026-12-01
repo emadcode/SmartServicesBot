@@ -1665,6 +1665,10 @@ def admin_api_promo_card():
             return f"{val} EGP"
 
     import html as _html
+    def _em(key, fallback):
+        eid = str((CUSTOM_EMOJIS or {}).get(key) or '').strip()
+        return f'<tg-emoji emoji-id="{eid}">{fallback}</tg-emoji>' if eid.isdigit() else fallback
+
     now_ts = time.time()
     cairo_now = _format_egypt_time(now_ts)[:16]
     cairo_end = _format_egypt_time(now_ts + max(1.0, duration_hours) * 3600.0)[:16]
@@ -1674,7 +1678,7 @@ def admin_api_promo_card():
     parse_mode = "HTML"
     if card_type == 'price_increase':
         lines = [
-            "📈 <b>زيادة السعر / Price increased</b>",
+            f"{_em('price_up', '📈')} <b>زيادة السعر / Price increased</b>",
             "",
             f"<b>{s_esc}</b>" if s_esc else "",
             "",
@@ -1682,7 +1686,7 @@ def admin_api_promo_card():
             "",
             f"السعر بعد التغيير / Updated: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
             "",
-            f"🕒 {cairo_now} • القاهرة / Cairo",
+            f"{_em('clock', '🕒')} {cairo_now} • القاهرة / Cairo",
         ]
         if d_esc:
             lines.extend(["", d_esc])
@@ -1694,19 +1698,19 @@ def admin_api_promo_card():
             np = float(price_egp)
             if op > np:
                 sv = round(op - np, 2)
-                save_line = f"🎉 وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b>"
+                save_line = f"{_em('save', '🎉')} وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b>"
         except Exception:
             pass
         lines = [
-            "📉 <b>انخفاض السعر / Price decreased</b>",
+            f"{_em('price_down', '📉')} <b>انخفاض السعر / Price decreased</b>",
             "",
             f"<b>{s_esc}</b>" if s_esc else "",
             "",
             f"السعر السابق / Previous: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
-            f"💎 السعر الجديد / New price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
+            f"{_em('diamond', '💎')} السعر الجديد / New price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
             save_line,
             "",
-            f"🕒 {cairo_now} • القاهرة / Cairo",
+            f"{_em('clock', '🕒')} {cairo_now} • القاهرة / Cairo",
         ]
         if d_esc:
             lines.extend(["", d_esc])
@@ -1718,22 +1722,22 @@ def admin_api_promo_card():
             np = float(price_egp)
             if op > np:
                 sv = round(op - np, 2)
-                save_line = f"🎉 وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b>"
+                save_line = f"{_em('save', '🎉')} وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b>"
         except Exception:
             pass
         lines = [
-            "🔥 <b>عرض لفترة محدودة | LIMITED-TIME OFFER ⚡</b>",
+            f"{_em('fire', '🔥')} <b>عرض لفترة محدودة | LIMITED-TIME OFFER</b> {_em('bolt', '⚡')}",
             "",
             f"<b>{s_esc}</b>" if s_esc else "",
             "",
-            f"💎 سعر العرض / Offer price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
-            f"↗️ قبل العرض / Was: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
+            f"{_em('diamond', '💎')} سعر العرض / Offer price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
+            f"{_em('was', '↗️')} قبل العرض / Was: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
             save_line,
-            f"📅 يبدأ / Starts: {cairo_now}",
-            f"📅 ينتهي / Ends: {cairo_end}",
-            "🕒 بتوقيت القاهرة / Cairo time",
+            f"{_em('cal', '📅')} يبدأ / Starts: {cairo_now}",
+            f"{_em('cal', '📅')} ينتهي / Ends: {cairo_end}",
+            f"{_em('clock', '🕒')} بتوقيت القاهرة / Cairo time",
             "",
-            "✨ لا يشمل الأسعار الخاصة / Custom prices excluded",
+            f"{_em('spark', '✨')} لا يشمل الأسعار الخاصة / Custom prices excluded",
             "",
             "اضغط بالأسفل للشراء / Tap below to buy now.",
         ]
@@ -9372,15 +9376,6 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             else:
                 success_text = (
                     f"🎉 **تم الطلب بنجاح!**\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"📦 **الخدمة:** {safe_md(service_name)}\n"
-                    f"💰 **المبلغ المخصوم:** **{price_egp} EGP**\n"
-                    f"💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`"
-                    f"{delivery_text}\n\n"
-                    f"🔗 **صفحة التفعيل المباشرة:**\n`{activation_link}`"
-                )
-                markup = InlineKeyboardMarkup(row_width=1)
-                if activation_link.startswith("https://"):
                     markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
                 markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
             bot.send_message(user_id, success_text, reply_markup=markup, parse_mode="Markdown")

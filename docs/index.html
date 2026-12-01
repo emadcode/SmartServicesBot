@@ -127,6 +127,19 @@
     0%, 100% { transform: scale(1); opacity: 0.9; }
     50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 12px var(--sky); }
   }
+  @keyframes emojiFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-3px) scale(1.1); }
+  }
+  .anim-emoji, .hero-badge, .srv-feature-tag, .srv-duration-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .anim-emoji {
+    display: inline-block;
+    animation: emojiFloat 2.4s ease-in-out infinite;
+  }
 
   /* Top Modern Navigation */
   .nav {
