@@ -733,7 +733,7 @@ function saveServerConfig() {
   loadState(true);
 }
 
-async function api(path, body=null) {
+async function api(path, body=null, _retried=false) {
   if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
     const discovered = await SmartSync.autoDiscoverApi(true);
     if (discovered) API_BASE = discovered;
@@ -744,7 +744,20 @@ async function api(path, body=null) {
   const opts = body
     ? { method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY}, body: JSON.stringify(body) }
     : { headers: {'X-Admin-Key': ADMIN_KEY} };
-  const r = await fetch(url, opts);
+  let r;
+  try {
+    r = await fetch(url, opts);
+  } catch (netErr) {
+    if (!_retried && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+      const fresh = await SmartSync.autoDiscoverApi(true);
+      if (fresh && fresh !== API_BASE) {
+        API_BASE = fresh;
+        localStorage.setItem('ss_api_url', API_BASE);
+        return await api(path, body, true);
+      }
+    }
+    throw new Error('تعذر الاتصال بسيرفر البوت الحي — تأكد من تشغيل البوت أو اضغط 🔄 تحديث');
+  }
   let data = null;
   try { data = await r.json(); } catch(e) {}
   if (!r.ok) {
