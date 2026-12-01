@@ -1037,17 +1037,23 @@ async function unlockWithGateKey() {
   const k = (document.getElementById('gateKeyInput')?.value || '').trim();
   if (!k) return lockAdminDashboard('⚠️ أدخل كلمة مرور الأدمن (PIN) أو المفتاح السري أولاً.');
   ADMIN_KEY = k;
-  sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
-  if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
-  // Instant unlock for verified PIN, then sync live server state in background without blocking
-  if (await _isOfflinePinValid(k)) {
-    unlockAdminDashboard();
-    toast('✅ تم الدخول بنجاح — جاري مزامنة البيانات الحية...');
-    loadState(false);
+  const errEl = document.getElementById('authGateErr');
+  if (errEl) { errEl.style.color = '#22d3ee'; errEl.textContent = '⏳ جاري التحقق من كلمة المرور...'; errEl.style.display = 'block'; }
+  const pinOk = await _isOfflinePinValid(k);
+  if (pinOk) {
+    sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
+    if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
+    if (errEl) { errEl.style.color = '#10b981'; errEl.textContent = '✅ كلمة المرور صحيحة — جاري فتح لوحة التحكم...'; }
+    setTimeout(() => {
+      unlockAdminDashboard();
+      toast('✅ تم التحقق والدخول بنجاح');
+      loadState(false);
+    }, 350);
     return;
   }
-  const errEl = document.getElementById('authGateErr');
-  if (errEl) { errEl.style.color = '#36d6d0'; errEl.textContent = '⏳ جاري التحقق والاتصال بالسيرفر...'; errEl.style.display = 'block'; }
+  // If not the local PIN, verify against live server (e.g. ADMIN_WEB_TOKEN)
+  sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
+  if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
   await loadState(false);
 }
 
