@@ -5301,9 +5301,11 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     bot.send_message(chat_id, caption, reply_markup=inline_mk, parse_mode="HTML")
 
 _VERIFIED_SUB_FALLBACK = set()
+_LAST_ADMIN_SUB_WARN_TS = 0.0
 
 def is_user_in_required_group(user_id):
-    """التحقق من انضمام المستخدم إلى الجروب الإلزامي المربوط بالبوت."""
+    """التحقق من اشتراك المستخدم في القناة الإلزامية (@gaminipro) المربوطة بالبوت."""
+    global _LAST_ADMIN_SUB_WARN_TS
     req_grp = _get_required_group_target()
     if not req_grp:
         return True, "disabled"
@@ -5313,14 +5315,18 @@ def is_user_in_required_group(user_id):
         return (status in ('member', 'administrator', 'creator')), status
     except Exception as e:
         err_s = str(e).lower()
-        logger.warning(f"Group check notice ({req_grp}, {user_id}): {e}")
-        # إذا كان البوت غير مضاف كمشرف في الجروب يمنع تيليجرام قراءة القائمة (member list is inaccessible)
+        logger.warning(f"Channel check notice ({req_grp}, {user_id}): {e}")
+        # إذا كان البوت غير مضاف كمشرف في القناة يمنع تيليجرام التحقق من المشتركين
         if 'inaccessible' in err_s or 'chat_admin_required' in err_s or 'not enough rights' in err_s:
+            now_ts = time.time()
+            if now_ts - _LAST_ADMIN_SUB_WARN_TS > 21600:
+                _LAST_ADMIN_SUB_WARN_TS = now_ts
+                notify_admin(f"⚠️ **تنبيه مهم:** البوت يحتاج أن يكون **مشرفاً (Admin)** داخل `{req_grp}` ليتمكن من التحقق الإلزامي من اشتراك الأعضاء الجدد!")
             return None, "inaccessible"
         return False, str(e)
 
 def _ensure_required_group_membership(user_id, lang='ar', next_action='home', call_id=None):
-    """شرط إجباري للبدء والشراء في البوت: التأكد من اشتراك العميل في الجروب المربوط بالبوت."""
+    """شرط إجباري للبدء والشراء في البوت: التأكد من اشتراك العميل في القناة المربوطة (@gaminipro)."""
     if str(user_id) == str(ADMIN_ID):
         return True
     req_grp = _get_required_group_target()
@@ -5337,7 +5343,7 @@ def _ensure_required_group_membership(user_id, lang='ar', next_action='home', ca
         try:
             bot.answer_callback_query(
                 call_id,
-                "⚠️ Please join our group first to continue!" if lang == 'en' else "⚠️ يجب الاشتراك في الجروب أولاً لتتمكن من المتابعة والشراء!",
+                "⚠️ Please subscribe to our channel first to continue!" if lang == 'en' else "⚠️ يجب الاشتراك في القناة أولاً لتتمكن من فتح البوت والشراء!",
                 show_alert=True
             )
         except Exception:
@@ -5345,25 +5351,25 @@ def _ensure_required_group_membership(user_id, lang='ar', next_action='home', ca
 
     if lang == 'en':
         txt = (
-            "🔒 **Group Membership Required!**\n\n"
-            "To start using the bot and purchase any service, please join our official offers group first:\n"
+            "🔒 **Channel Subscription Required!**\n\n"
+            "To start using the bot and purchase any service, please subscribe to our official Telegram channel first:\n"
             f"👉 {grp_url}\n\n"
-            "After joining, tap **✅ I Joined — Continue** below."
+            "After subscribing, tap **✅ Subscribed — Continue** below."
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 Join Offers Group First", url=grp_url),
-            InlineKeyboardButton("✅ I Joined — Continue", callback_data=f"verify_sub_{next_action}")
+            InlineKeyboardButton("📢 Subscribe to Channel First", url=grp_url),
+            InlineKeyboardButton("✅ Subscribed — Continue", callback_data=f"verify_sub_{next_action}")
         )
     else:
         txt = (
-            "🔒 **الاشتراك في الجروب مطلوب أولاً!**\n\n"
-            "لبدء استخدام البوت وشراء أي خدمة أو الاستفادة من العروض، يجب الانضمام أولاً إلى جروبنا الرسمي:\n"
+            "🔒 **الاشتراك في القناة مطلوب أولاً!**\n\n"
+            "لبدء استخدام البوت وتصفح أو شراء أي خدمة، يجب الاشتراك أولاً في قناتنا الرسمية:\n"
             f"👉 {grp_url}\n\n"
-            "بعد الانضمام اضغط على زر **✅ اشتركت — متابعة** بالأسفل."
+            "بعد الاشتراك اضغط على زر **✅ اشتركت في القناة — متابعة** بالأسفل."
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 انضم لجروب العروض أولاً", url=grp_url),
-            InlineKeyboardButton("✅ اشتركت — متابعة", callback_data=f"verify_sub_{next_action}")
+            InlineKeyboardButton("📢 اشترك في القناة أولاً", url=grp_url),
+            InlineKeyboardButton("✅ اشتركت في القناة — متابعة", callback_data=f"verify_sub_{next_action}")
         )
     try:
         bot.send_message(int(user_id), txt, reply_markup=mk, parse_mode="Markdown")
@@ -5539,7 +5545,7 @@ def send_welcome(message):
         parts = (message.text or '').split()
         needs_group_verify = False
         pending_next = 'home'
-        if len(parts) > 1 and parts[1].startswith(('srv_', 'buy_')):
+        if len(parts) > 1 and parts[1].startswith(('srv_', 'buy_', 'promo_')):
             pending_next = parts[1].strip()
         elif len(parts) > 1 and parts[1].startswith('ref_'):
             pending_next = 'home'
@@ -5663,6 +5669,32 @@ def handle_verify_required_subscription(call):
         bot.delete_message(user_id, call.message.message_id)
     except Exception:
         pass
+
+    if next_act.startswith('promo_'):
+        pid = next_act.replace('promo_', '', 1).strip()
+        pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
+        if pc:
+            psid = str(pc.get("sid") or "").strip()
+            mk = InlineKeyboardMarkup(row_width=1)
+            if psid:
+                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", callback_data=f"srv_{psid}"))
+            else:
+                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+            cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+            pmode = pc.get("parse_mode") or None
+            pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
+            purl = (pc.get("photo_url") or "").strip()
+            try:
+                if os.path.exists(pimg_disk):
+                    with open(pimg_disk, "rb") as pf:
+                        bot.send_photo(user_id, pf, caption=cap, parse_mode=pmode, reply_markup=mk)
+                elif purl.startswith("https://"):
+                    bot.send_photo(user_id, purl, caption=cap, parse_mode=pmode, reply_markup=mk)
+                else:
+                    bot.send_message(user_id, cap, parse_mode=pmode, reply_markup=mk)
+                return
+            except Exception:
+                pass
 
     if next_act.startswith(('srv_', 'buy_')):
         target_sid = next_act.split('_', 1)[1].strip()
@@ -6045,13 +6077,17 @@ def _ask_avenor_custom_amt(message):
 @bot.message_handler(func=lambda msg: is_btn(msg, 'add_balance') or (msg.text and msg.text.strip().lower() in ['إيداع', 'ايداع', 'شحن', 'شحن الرصيد', '/deposit', '/recharge', '💳 إيداع', '💳 شحن', '⚡ شحن الرصيد', '⚡ شحن المحفظة', '⚡ top up', '⚡ top up balance', 'top up']))
 def start_recharge(message):
     lang, _ = get_user_lang_curr(message.chat.id)
+    if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
+        return
     bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'start_recharge')
 def start_recharge_callback(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action='home', call_id=call.id):
+        return
     try: bot.answer_callback_query(call.id)
     except: pass
-    lang, _ = get_user_lang_curr(call.message.chat.id)
     r_txt = get_recharge_gateway_text(lang)
     r_mk = get_recharge_gateway_markup(lang)
     if not getattr(call.message, 'photo', None):
@@ -9222,10 +9258,16 @@ def handle_cat_page(call):
 
 @bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات', '🛍️ المنتجات المتاحة', '💎 products', '💎 browse services']))
 def list_categories(message):
+    lang, _ = get_user_lang_curr(message.chat.id)
+    if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
+        return
     show_services_categories(message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'view_services')
 def view_services_callback(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action='home', call_id=call.id):
+        return
     try: bot.answer_callback_query(call.id)
     except: pass
     if getattr(call.message, 'photo', None):
@@ -9284,6 +9326,8 @@ def execute_service_search(message):
 def show_category_services(call):
     ckey = call.data.split('_', 1)[1]
     lang, user_curr = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action='home', call_id=call.id):
+        return
     services = get_available_services(include_unavailable=True)
     brands = _get_brand_list(services, lang=lang)
     matched_brand = next((b for b in brands if b['key'] == ckey), None)
