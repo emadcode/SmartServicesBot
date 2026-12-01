@@ -1762,6 +1762,7 @@ def admin_api_promo_card():
             new_p = round(float(price_egp), 2)
             if new_p > 0:
                 with DB_LOCK:
+                    prev_cp = CUSTOM_PRICES.get(sid)
                     CUSTOM_PRICES[sid] = new_p
                     save_json_file(PRICES_FILE, CUSTOM_PRICES)
                     if card_type == 'limited_offer':
@@ -1772,11 +1773,20 @@ def admin_api_promo_card():
                                 disc_pct = round(((op - new_p) / op) * 100.0, 1)
                         except Exception:
                             pass
-                        ACTIVE_OFFERS[sid] = {"discount_percent": disc_pct, "activated_at": time.time()}
+                        exp_ts = now_ts + max(0.5, duration_hours) * 3600.0
+                        ACTIVE_OFFERS[sid] = {
+                            "discount_percent": disc_pct,
+                            "activated_at": now_ts,
+                            "duration_hours": duration_hours,
+                            "expires_at": exp_ts,
+                            "expires_at_cairo": cairo_end,
+                            "prev_custom_price": prev_cp,
+                            "restore_provider_price": (prev_cp is None),
+                        }
                         save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
-                _record_audit("Admin", "promo_price_apply", sid, f"type={card_type}, price={new_p}")
+                _record_audit("Admin", "promo_price_apply", sid, f"type={card_type}, price={new_p}, hrs={duration_hours}")
                 _request_live_bot_data_sync()
-                price_updated_msg = f" • وتم تحديث سعر الخدمة فوراً إلى {new_p:g} EGP"
+                price_updated_msg = f" • وتم تحديث سعر الخدمة فوراً إلى {new_p:g} EGP (ينتهي {cairo_end})" if card_type == 'limited_offer' else f" • وتم تحديث سعر الخدمة فوراً إلى {new_p:g} EGP"
         except Exception:
             pass
 
@@ -9573,11 +9583,33 @@ def _install_shutdown_hooks():
     except Exception:
         pass
 
+def _cleanup_expired_offers():
+    """إنهاء العروض المؤقتة تلقائياً فور انتهاء مدتها وإعادة السعر لمزامنة المزود."""
+    now_ts = time.time()
+    changed = False
+    with DB_LOCK:
+        for sid in list(ACTIVE_OFFERS.keys()):
+            ov = ACTIVE_OFFERS.get(sid)
+            if isinstance(ov, dict) and ov.get("expires_at") and now_ts >= float(ov["expires_at"]):
+                ACTIVE_OFFERS.pop(sid, None)
+                prev_cp = ov.get("prev_custom_price")
+                if prev_cp is not None:
+                    CUSTOM_PRICES[sid] = prev_cp
+                elif ov.get("restore_provider_price"):
+                    CUSTOM_PRICES.pop(sid, None)
+                changed = True
+                logger.info("[OfferTimer] Offer expired for service %s -> restored provider/previous price", sid)
+        if changed:
+            save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+            save_json_file(PRICES_FILE, CUSTOM_PRICES)
+    return changed
+
 def _provider_sync_loop():
     """مزامنة تلقائية كل دقيقة (60 ثانية) مع بوت/API المزود لتحديث الخدمات والأسعار والمخزون والصور والموقع."""
     time.sleep(5)
     while not _SHUTTING_DOWN:
         try:
+            _cleanup_expired_offers()
             get_available_services(force_refresh=True, include_unavailable=True)
             sync_service_posters(force_refresh=False)
             _request_live_bot_data_sync()

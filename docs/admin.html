@@ -445,8 +445,15 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <input id="pcPrice" type="number" step="0.5" placeholder="400" style="width:100%">
       </div>
       <div>
-        <label>⏱️ مدة العرض بالساعات (لقالب العرض المحدود)</label>
-        <input id="pcDurationHrs" type="number" value="24" style="width:100%">
+        <label>⏱️ مدة العرض بالساعات (ينتهي تلقائياً ويعود لسعر المزود)</label>
+        <input id="pcDurationHrs" type="number" step="0.5" value="4" style="width:100%">
+        <div class="row" style="gap:4px; margin-top:5px;">
+          <button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="document.getElementById('pcDurationHrs').value=2">2 س</button>
+          <button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="document.getElementById('pcDurationHrs').value=4">4 س</button>
+          <button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="document.getElementById('pcDurationHrs').value=6">6 س</button>
+          <button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="document.getElementById('pcDurationHrs').value=12">12 س</button>
+          <button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="document.getElementById('pcDurationHrs').value=24">24 س</button>
+        </div>
       </div>
       <div>
         <label>📦 سطر المخزون (لقالب تنبيه المخزون)</label>
