@@ -2491,10 +2491,13 @@ function renderLiveActivityAndAlerts() {
 
 function renderVisitsWidget() {
   const st = (STATE && STATE.stats) || {};
+  const uCount = (STATE && STATE.users) ? STATE.users.length : (st.users_count || 0);
+  const vMonth = Math.max(Number(st.visits_month || 0), uCount);
+  const vTotal = Math.max(Number(st.visits_total || 0), uCount);
   const liveEl = document.getElementById('stVisitsLive');
   const totEl = document.getElementById('stVisitsTotal');
-  if (liveEl) liveEl.textContent = `${st.visits_online ?? 0} متصل • ${st.visits_month ?? 0} هذا الشهر`;
-  if (totEl) totEl.textContent = `اليوم: ${st.visits_today ?? 0} • الإجمالي: ${st.visits_total ?? 0} زيارة`;
+  if (liveEl) liveEl.textContent = `${st.visits_online ?? 0} متصل • ${vMonth} هذا الشهر`;
+  if (totEl) totEl.textContent = `👥 ${uCount} مستخدم • اليوم: ${st.visits_today ?? 0} • الإجمالي: ${vTotal}`;
   const rm = document.getElementById('stRevMonth');
   const rt = document.getElementById('stRevTotal');
   if (rm) rm.textContent = `${st.revenue_month ?? 0} EGP`;
