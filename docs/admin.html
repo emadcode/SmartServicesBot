@@ -792,6 +792,17 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
   </div>
 </div>
 
+<!-- Order Details Audit Modal -->
+<div class="modal-overlay" id="orderDetailModal">
+  <div class="modal-box" style="max-width:580px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0;">🧾 تفاصيل الطلب الكاملة <span id="odIdBadge" class="badge badge-blue"></span></h3>
+      <button class="btn-muted" style="padding:4px 10px;" onclick="document.getElementById('orderDetailModal').classList.remove('open')">✕</button>
+    </div>
+    <div id="orderDetailBody" style="font-size:13.5px; line-height:1.8; color:var(--text);"></div>
+  </div>
+</div>
+
 <!-- Service Override Modal (Edit name/category/description/image of any service) -->
 <div class="modal-overlay" id="overrideModal">
   <div class="modal-box">
@@ -1163,16 +1174,41 @@ function renderOrders() {
       <td><span class="badge badge-blue">${o.status}</span></td>
       <td>${o.date || '—'}</td>
       <td>
-        <select onchange="updateOrderStatus('${o.order_id}', this.value)" style="padding:4px 8px; font-size:12px;">
-          <option value="">تغيير...</option>
-          <option value="processing">processing</option>
-          <option value="completed">completed</option>
-          <option value="refunded">refunded (استرداد)</option>
-          <option value="cancelled">cancelled</option>
-        </select>
+        <div class="row" style="gap:6px;">
+          <button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail('${o.order_id}')">🔍 تفاصيل</button>
+          <select onchange="updateOrderStatus('${o.order_id}', this.value)" style="padding:4px 8px; font-size:12px;">
+            <option value="">تغيير...</option>
+            <option value="processing">processing</option>
+            <option value="completed">completed</option>
+            <option value="refunded">refunded (استرداد)</option>
+            <option value="cancelled">cancelled</option>
+          </select>
+        </div>
       </td>
     </tr>
   `).join('') : '<tr><td colspan="8">لا توجد طلبات مطابقة.</td></tr>';
+}
+
+function openOrderDetail(oid) {
+  const o = (STATE.orders || []).find(x => String(x.order_id) === String(oid));
+  if (!o) return;
+  document.getElementById('odIdBadge').textContent = o.order_id;
+  const body = document.getElementById('orderDetailBody');
+  if (body) {
+    body.innerHTML = `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#101925; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px;">
+        <div><span style="color:var(--muted);">المصدر:</span> <b>${o.source === 'website' ? '🌐 الموقع' : '🤖 البوت'}</b></div>
+        <div><span style="color:var(--muted);">العميل (ID):</span> <code>${o.user_id || '—'}</code></div>
+        <div><span style="color:var(--muted);">الإجمالي:</span> <b style="color:#10b981;">${o.total} EGP</b></div>
+        <div><span style="color:var(--muted);">الحالة:</span> <span class="badge badge-blue">${o.status}</span></div>
+        <div style="grid-column:1/-1;"><span style="color:var(--muted);">التاريخ:</span> <b>${o.date || '—'}</b></div>
+        <div style="grid-column:1/-1;"><span style="color:var(--muted);">المنتج / الخدمة المسحوبة:</span> <b>${o.items_summary || '—'}</b></div>
+        ${o.payment_method ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">طريقة الدفع:</span> <b>${o.payment_method}</b></div>` : ''}
+        ${o.delivery_content ? `<div style="grid-column:1/-1; background:#080d16; padding:10px; border-radius:8px; border:1px solid var(--border);"><span style="color:#22d3ee;">📦 بيانات التسليم:</span><br><code style="white-space:pre-wrap;">${o.delivery_content}</code></div>` : ''}
+      </div>
+    `;
+  }
+  document.getElementById('orderDetailModal').classList.add('open');
 }
 async function updateOrderStatus(oid, status) {
   if (!status) return;
