@@ -965,7 +965,7 @@ async function api(path, body=null, _retried=false) {
   let r;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 7000);
+    const timer = setTimeout(() => ctrl.abort(), 25000);
     r = await fetch(url, { ...opts, signal: ctrl.signal });
     clearTimeout(timer);
   } catch (netErr) {
