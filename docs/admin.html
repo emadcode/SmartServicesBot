@@ -444,12 +444,16 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         </select>
       </div>
       <div>
-        <label>🖼️ رابط صورة العرض (URL اختياري)</label>
-        <input id="pcImgUrl" type="text" placeholder="https://..." style="width:100%">
+        <label>🖼️ رابط صورة العرض (URL اختياري — أو تُستخدم صورة الخدمة تلقائياً)</label>
+        <input id="pcImgUrl" type="text" placeholder="https://..." style="width:100%" oninput="updatePromoPreview()">
       </div>
       <div>
         <label>📤 أو رفع صورة من جهازك</label>
-        <input id="pcImgFile" type="file" accept="image/*" style="width:100%">
+        <input id="pcImgFile" type="file" accept="image/*" style="width:100%" onchange="updatePromoPreview()">
+      </div>
+      <div style="grid-column: 1 / -1; display:none; align-items:center; gap:14px; background:#101722; border:1px solid var(--border); border-radius:12px; padding:10px;" id="pcPreviewWrap">
+        <img id="pcPreviewImg" src="" alt="Preview" style="width:120px; height:68px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
+        <div style="font-size:12.5px; color:var(--muted);">✅ <b>صورة العرض جاهزة</b> — سيتم إرسالها مع كارت العرض وزر «اشتري الآن».</div>
       </div>
       <div>
         <label>🔘 نص زر الشراء</label>
@@ -1905,7 +1909,7 @@ function populatePromoServiceSelect() {
 
 function fillPromoFromService() {
   const sid = document.getElementById('pcServiceSelect')?.value;
-  if (!sid) return;
+  if (!sid) { updatePromoPreview(); return; }
   const s = (STATE.services || []).find(x => String(x.id) === String(sid));
   if (!s) return;
   document.getElementById('pcName').value = s.name || '';
@@ -1914,6 +1918,39 @@ function fillPromoFromService() {
   document.getElementById('pcImgUrl').value = s.image_url || '';
   if (s.description) document.getElementById('pcDetails').value = s.description;
   document.getElementById('pcBtnUrl').value = `https://t.me/TheSmartServices_bot?start=srv_${s.id}`;
+  updatePromoPreview();
+}
+
+function updatePromoPreview() {
+  const wrap = document.getElementById('pcPreviewWrap');
+  const img = document.getElementById('pcPreviewImg');
+  if (!wrap || !img) return;
+  const f = document.getElementById('pcImgFile')?.files?.[0];
+  if (f) {
+    const r = new FileReader();
+    r.onload = () => { img.src = r.result; wrap.style.display = 'flex'; };
+    r.readAsDataURL(f);
+    return;
+  }
+  const urlInp = (document.getElementById('pcImgUrl')?.value || '').trim();
+  const sid = document.getElementById('pcServiceSelect')?.value || '';
+  let src = urlInp;
+  if (!src && sid) {
+    src = API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`;
+  }
+  if (src) {
+    img.onerror = () => {
+      if (sid && !img.src.includes('./posters/')) {
+        img.src = `./posters/${sid}.jpg`;
+      } else {
+        wrap.style.display = 'none';
+      }
+    };
+    img.src = src;
+    wrap.style.display = 'flex';
+  } else {
+    wrap.style.display = 'none';
+  }
 }
 
 async function sendPromoCard() {

@@ -193,12 +193,18 @@ AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
 SERVICE_OVERRIDES = load_json_file(SERVICE_OVERRIDES_FILE, {})
 
 BOT_STYLE_PRESETS = {
-    "calm_glass": {"label": "الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "telegram_premium": {"label": "تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "emerald_pro": {"label": "الأخضر الزمردي", "primary_btn": "success", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
-    "royal_blue": {"label": "الأزرق الملكي", "primary_btn": "primary", "secondary_btn": "primary", "card_layout": "poster_details", "welcome_mode": "html"},
-    "minimal_clean": {"label": "بسيط وهادئ تماماً", "primary_btn": None, "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "classic_cards": {"label": "كلاسيكي (بوستر + تفاصيل)", "primary_btn": "success", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
+    "calm_glass": {"label": "💎 الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "telegram_premium": {"label": "✨ تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "emerald_pro": {"label": "💚 الأخضر الزمردي (Smart Luxury)", "primary_btn": "success", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
+    "royal_blue": {"label": "👑 الأزرق الملكي", "primary_btn": "primary", "secondary_btn": "primary", "card_layout": "poster_details", "welcome_mode": "html"},
+    "minimal_clean": {"label": "🤍 بسيط وهادئ تماماً", "primary_btn": None, "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "classic_cards": {"label": "🖼️ كلاسيكي (بوستر + تفاصيل)", "primary_btn": "success", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
+    "luxury_gold": {"label": "🏆 الفاخر الذهبي (أزرار بارزة)", "primary_btn": "success", "secondary_btn": "primary", "card_layout": "single_photo", "welcome_mode": "html"},
+    "midnight_cyber": {"label": "🌌 ميدنايت سايبر", "primary_btn": "primary", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
+    "crimson_alert": {"label": "🔥 العروض الساخنة (أحمر بارز)", "primary_btn": "danger", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
+    "ocean_breeze": {"label": "🌊 نسيم المحيط (أزرق + شفاف)", "primary_btn": "primary", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
+    "corporate_pro": {"label": "💼 احترافي للشركات (متوازن)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "vip_compact": {"label": "⚡ VIP سريع ومختصر", "primary_btn": "danger", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
 }
 
 def _get_bot_style_cfg():
@@ -249,6 +255,13 @@ def save_web_order(order_id, order_data):
     with DB_LOCK:
         WEB_ORDERS[str(order_id)] = order_data
         save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
+    try:
+        if isinstance(order_data, dict) and str(order_data.get('status') or '').lower() == 'completed':
+            uid = order_data.get('user_id') or order_data.get('telegram_id')
+            if uid:
+                _award_referral_on_first_order(uid)
+    except Exception:
+        pass
 
 def get_web_order(order_id):
     with DB_LOCK:
@@ -1665,13 +1678,16 @@ def admin_api_promo_card():
             photo_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
         except Exception:
             photo_bytes = None
-    local_poster = os.path.join(POSTERS_DIR, f"{sid}.jpg") if sid else ""
-    if not photo_bytes and local_poster and os.path.exists(local_poster):
-        try:
-            with open(local_poster, 'rb') as pf:
-                photo_bytes = pf.read()
-        except Exception:
-            photo_bytes = None
+    if not photo_bytes and sid:
+        for _pdir in (POSTERS_DIR, os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters")):
+            _cand = os.path.join(_pdir, f"{sid}.jpg")
+            if os.path.exists(_cand):
+                try:
+                    with open(_cand, 'rb') as pf:
+                        photo_bytes = pf.read()
+                    break
+                except Exception:
+                    pass
 
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(btn_text, url=btn_url))
@@ -4590,26 +4606,57 @@ def process_pending_referral(user_id, from_verify_btn=False):
         if uid_str not in db or ref_uid not in db or db[uid_str].get('referred_by'):
             return False, "already_done"
         db[uid_str]['referred_by'] = ref_uid
+        db[uid_str]['ref_bonus_paid'] = False
         db[uid_str].pop('pending_ref', None)
+        save_db(db)
+
+    try:
+        bot.send_message(
+            int(ref_uid),
+            f"👋 **انضم صديق جديد عبر رابط دعوتك!**\n\n"
+            f"🎁 ستُضاف هدية **`+{bonus} EGP`** لرصيدك تلقائياً فور إتمامه **أول طلب** داخل البوت أو الموقع.",
+            parse_mode="Markdown"
+        )
+    except Exception:
+        pass
+    return True, "activated"
+
+def _award_referral_on_first_order(user_id):
+    """صرف مكافأة الدعوة (5 جنيه) للداعي تلقائياً عند إتمام العميل المدعو لأول طلب له فقط."""
+    uid_str = str(user_id)
+    bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
+    if bonus <= 0:
+        return False
+    ref_uid = None
+    ref_cnt = 0
+    ref_bal = 0.0
+    with DB_LOCK:
+        db = load_db()
+        u = db.get(uid_str)
+        if not u:
+            return False
+        ref_uid = u.get('referred_by')
+        if not ref_uid or u.get('ref_bonus_paid') or ref_uid not in db or ref_uid == uid_str:
+            return False
+        u['ref_bonus_paid'] = True
         db[ref_uid]['referrals_count'] = int(db[ref_uid].get('referrals_count', 0)) + 1
         db[ref_uid]['referral_earnings'] = round(float(db[ref_uid].get('referral_earnings', 0.0)) + bonus, 2)
         db[ref_uid]['balance'] = round(float(db[ref_uid].get('balance', 0.0)) + bonus, 2)
         save_db(db)
         ref_cnt = db[ref_uid]['referrals_count']
         ref_bal = db[ref_uid]['balance']
-
     try:
         bot.send_message(
             int(ref_uid),
-            f"🎁 **مبروك! تم تفعيل دعوة صديق جديد بنجاح!**\n\n"
-            f"💰 تم إضافة هدية **`+{bonus} EGP`** لرصيدك فوراً!\n"
-            f"👥 إجمالي دعواتك: **{ref_cnt}**\n"
+            f"🎁 **مبروك! أتم صديقك أول طلب له بنجاح!**\n\n"
+            f"💰 تم إضافة هدية الدعوة **`+{bonus} EGP`** لرصيدك فوراً!\n"
+            f"👥 إجمالي دعواتك المكتملة: **{ref_cnt}**\n"
             f"💼 رصيدك الحالي: `{ref_bal} EGP`",
             parse_mode="Markdown"
         )
     except Exception:
         pass
-    return True, "activated"
+    return True
 
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
