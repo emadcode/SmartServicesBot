@@ -1153,7 +1153,72 @@ async function loadState(refresh=false) {
       }
       document.getElementById('stServicesCount').textContent = STATE.services.length;
       document.getElementById('serverPingBadge').textContent = '🟢 متصل بـ GitHub Pages (وضع الإدارة المباشر المستقل)';
-      document.getElementById('serverPingBadge').style.color = '#059669';
+      document.getElementById('serverPingBadge').style.color = '#10b981';
+
+      // Also hydrate users, orders, revenue, and visits from bot-data snapshot so dashboard never shows 0s
+      const bdBase = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
+      const tsQ = '?v=' + Date.now();
+      const [uRes, oRes, vRes] = await Promise.allSettled([
+        fetch(bdBase + '/users_db.json' + tsQ, { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+        fetch(bdBase + '/user_orders.json' + tsQ, { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+        fetch(bdBase + '/site_visits.json' + tsQ, { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      ]);
+      const uRaw = uRes.status === 'fulfilled' ? uRes.value : null;
+      const oRaw = oRes.status === 'fulfilled' ? oRes.value : null;
+      const vRaw = vRes.status === 'fulfilled' ? vRes.value : null;
+      if (uRaw && typeof uRaw === 'object') {
+        STATE.users = Object.keys(uRaw).map(uid => ({
+          id: uid,
+          username: uRaw[uid].username || '',
+          balance: Number(uRaw[uid].balance || 0),
+          orders_count: Number(uRaw[uid].orders_count || 0),
+          referrals_count: Number(uRaw[uid].referrals_count || 0),
+          reseller_discount: Number(uRaw[uid].reseller_discount || 0)
+        }));
+      }
+      let revTotal = 0, revMonth = 0, revToday = 0;
+      const nowIso = new Date().toISOString();
+      const todayPfx = nowIso.slice(0, 10), monthPfx = nowIso.slice(0, 7);
+      if (oRaw && typeof oRaw === 'object') {
+        const ordList = [];
+        Object.keys(oRaw).forEach(uid => {
+          (Array.isArray(oRaw[uid]) ? oRaw[uid] : []).forEach(o => {
+            const amt = Number(o.price_egp || o.price || o.total || 0);
+            const dt = String(o.date || o.created_at || '');
+            const st = String(o.status || 'completed').toLowerCase();
+            if (st !== 'refunded' && st !== 'cancelled') {
+              revTotal += amt;
+              if (dt.startsWith(monthPfx)) revMonth += amt;
+              if (dt.startsWith(todayPfx)) revToday += amt;
+            }
+            ordList.push({
+              order_id: String(o.order_id || o.id || 'ord'),
+              source: 'bot',
+              user_id: uid,
+              items_summary: o.service_name || o.name || 'خدمة',
+              total: amt,
+              status: st,
+              date: dt,
+              delivery_content: o.delivery || o.activation_link || ''
+            });
+          });
+        });
+        STATE.orders = ordList.reverse();
+      }
+      const vDaily = (vRaw && vRaw.daily) || {};
+      const vToday = Number(vDaily[todayPfx] || 0);
+      const vMonth = Object.keys(vDaily).filter(k => k.startsWith(monthPfx)).reduce((a, k) => a + Number(vDaily[k] || 0), 0);
+      const vTotal = Number((vRaw && vRaw.total) || 0);
+      STATE.stats = Object.assign({}, STATE.stats || {}, {
+        users_count: (STATE.users || []).length,
+        revenue_total: Math.round(revTotal * 100) / 100,
+        revenue_month: Math.round(revMonth * 100) / 100,
+        revenue_today: Math.round(revToday * 100) / 100,
+        visits_online: 1,
+        visits_today: vToday,
+        visits_month: vMonth,
+        visits_total: vTotal
+      });
     } catch(err) {
       console.error('Failed to load fallback catalog', err);
     }
