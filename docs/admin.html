@@ -141,7 +141,7 @@
     <div class="row">
       <button id="masterAdminBtn" onclick="openMasterAdminTab()" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">👑 نظرة عامة</button>
       <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
-      <button onclick="loadState(true)">🔄 تحديث</button>
+      <button id="refreshLiveBtn" onclick="refreshDashboardLive()">🔄 تحديث</button>
       <button class="btn-muted" onclick="enableBrowserNotifications()" title="تفعيل إشعارات المتصفح">🔔 إشعارات</button>
       <button class="btn-muted" id="adminLangBtn" onclick="toggleAdminLang()" title="Switch Language">🌐 EN</button>
       <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد" style="padding:8px 10px; font-size:12.5px; font-weight:700;">
@@ -2554,6 +2554,30 @@ function toggleAdminLang() {
   applyAdminLang((localStorage.getItem('ss_lang') || 'ar') === 'ar' ? 'en' : 'ar');
 }
 applyAdminLang(localStorage.getItem('ss_lang') || 'ar');
+
+async function refreshDashboardLive() {
+  const btn = document.getElementById('refreshLiveBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري تنشيط السيرفر...'; }
+  toast('⏳ جاري تنشيط السيرفر وتحديث البيانات الحية...');
+  try {
+    if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+      const fresh = await SmartSync.autoDiscoverApi(true);
+      if (fresh) {
+        API_BASE = fresh;
+        localStorage.setItem('ss_api_url', API_BASE);
+      }
+    }
+    if (API_BASE) {
+      try { await fetch(API_BASE + '/health', { cache: 'no-store' }); } catch(e) {}
+    }
+    await loadState(true);
+    toast('✅ تم تنشيط السيرفر وتحديث جميع البيانات بنجاح!');
+  } catch (e) {
+    toast('⚠️ تعذر تحديث السيرفر حالياً — حاول مرة أخرى خلال لحظات', true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 تحديث'; }
+  }
+}
 
 function applyAdminTheme(id) {
   document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light');
