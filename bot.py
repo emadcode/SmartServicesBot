@@ -1634,14 +1634,17 @@ def admin_api_broadcast():
 
 @app.route('/admin/api/promo-card', methods=['POST'])
 def admin_api_promo_card():
-    """إرسال كارت عرض احترافي (صورة + تفاصيل + زر اشتري الآن) لجميع مستخدمي البوت أو القناة."""
+    """إرسال كارت عرض احترافي (تنبيه مخزون / زيادة سعر / عرض لفترة محدودة) بصورة وزر اشتري الآن."""
     if not _is_admin_web_authorized():
         return jsonify({"ok": False, "error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     sid = str(data.get('service_id') or '').strip()
-    title = str(data.get('title') or '📣 عرض خاص | Special Offer').strip()
+    card_type = str(data.get('card_type') or 'stock_alert').strip().lower()
+    title = str(data.get('title') or '📣 تنبيه المخزون | Stock Alert').strip()
     service_name = str(data.get('service_name') or '').strip()
     price_egp = data.get('price_egp')
+    old_price_egp = data.get('old_price_egp')
+    duration_hours = float(data.get('duration_hours') or 24)
     stock_text = str(data.get('stock_text') or '').strip()
     details = str(data.get('details') or '').strip()
     image_url = str(data.get('image_url') or '').strip()
@@ -1653,23 +1656,79 @@ def admin_api_promo_card():
     if not btn_url:
         btn_url = f"https://t.me/TheSmartServices_bot?start=srv_{sid}" if sid else "https://t.me/TheSmartServices_bot"
 
-    lines = [title, ""]
-    if service_name:
-        lines.append(f"الخدمة: {service_name}")
-    if price_egp is not None and str(price_egp).strip() != "":
+    fx = get_usd_egp_rate() or 50.0
+    def _fmt_p(val):
         try:
-            p_val = float(price_egp)
-            fx = get_usd_egp_rate() or 50.0
-            usd_val = round(p_val / fx, 2)
-            lines.append(f"💰 السعر: {p_val:g} EGP - ${usd_val}")
+            v = float(val)
+            return f"{v:g} EGP - ${round(v / fx, 2)}"
         except Exception:
-            lines.append(f"💰 السعر: {price_egp} EGP")
-    if stock_text:
-        lines.append(stock_text)
-    if details:
-        lines.append("")
-        lines.append(details)
-    caption = "\n".join(lines).strip()[:1020]
+            return f"{val} EGP"
+
+    import html as _html
+    now_ts = time.time()
+    cairo_now = _format_egypt_time(now_ts)[:16]
+    cairo_end = _format_egypt_time(now_ts + max(1.0, duration_hours) * 3600.0)[:16]
+    s_esc = _html.escape(service_name)
+    d_esc = _html.escape(details)
+
+    parse_mode = "HTML"
+    if card_type == 'price_increase':
+        lines = [
+            "📈 <b>زيادة السعر / Price increased</b>",
+            "",
+            f"<b>{s_esc}</b>" if s_esc else "",
+            "",
+            f"السعر السابق / Previous: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
+            "",
+            f"السعر بعد التغيير / Updated: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
+            "",
+            f"🕒 {cairo_now} • القاهرة / Cairo",
+        ]
+        if d_esc:
+            lines.extend(["", d_esc])
+        caption = "\n".join([x for x in lines if x is not None]).strip()[:1020]
+    elif card_type == 'limited_offer':
+        save_line = ""
+        try:
+            op = float(old_price_egp)
+            np = float(price_egp)
+            if op > np:
+                sv = round(op - np, 2)
+                save_line = f"🎉 وفّر / Save: <b>{sv:g} EGP - ${round(sv / fx, 2)}</b>"
+        except Exception:
+            pass
+        lines = [
+            "🔥 <b>عرض لفترة محدودة | LIMITED-TIME OFFER ⚡</b>",
+            "",
+            f"<b>{s_esc}</b>" if s_esc else "",
+            "",
+            f"💎 سعر العرض / Offer price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
+            f"↗️ قبل العرض / Was: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
+            save_line,
+            f"📅 يبدأ / Starts: {cairo_now}",
+            f"📅 ينتهي / Ends: {cairo_end}",
+            "🕒 بتوقيت القاهرة / Cairo time",
+            "",
+            "✨ لا يشمل الأسعار الخاصة / Custom prices excluded",
+            "",
+            "اضغط بالأسفل للشراء / Tap below to buy now.",
+        ]
+        if d_esc:
+            lines.extend(["", d_esc])
+        caption = "\n".join([x for x in lines if x]).strip()[:1020]
+    else:
+        parse_mode = None
+        lines = [title, ""]
+        if service_name:
+            lines.append(f"الخدمة: {service_name}")
+        if price_egp is not None and str(price_egp).strip() != "":
+            lines.append(f"💰 السعر: {_fmt_p(price_egp)}")
+        if stock_text:
+            lines.append(stock_text)
+        if details:
+            lines.append("")
+            lines.append(details)
+        caption = "\n".join(lines).strip()[:1020]
 
     photo_bytes = None
     if image_data and 'base64,' in image_data:
@@ -1706,11 +1765,11 @@ def admin_api_promo_card():
         for cid in chat_targets:
             try:
                 if photo_bytes:
-                    bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, reply_markup=markup)
+                    bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=markup)
                 elif image_url and image_url.startswith('http'):
-                    bot.send_photo(cid, image_url, caption=caption, reply_markup=markup)
+                    bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=markup)
                 else:
-                    bot.send_message(cid, caption, reply_markup=markup)
+                    bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=markup)
                 time.sleep(0.05)
             except Exception as e:
                 print(f"Promo card error for {cid}: {e}")

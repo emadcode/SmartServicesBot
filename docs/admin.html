@@ -414,25 +414,41 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <p style="color:var(--muted); font-size:13px; margin-bottom:14px;">اختر خدمة لتعبئة بياناتها تلقائياً أو اكتب عرضك المخصص، وسيصل ككارت احترافي بصورة وزر شراء مباشر.</p>
     <div class="grid" style="margin-bottom:12px;">
       <div>
-        <label>📦 اختر خدمة (تعبئة تلقائية)</label>
+        <label>🎨 نوع الكارت / القالب</label>
+        <select id="pcType" style="width:100%" onchange="onPromoTypeChange()">
+          <option value="limited_offer">🔥 عرض لفترة محدودة (LIMITED-TIME OFFER)</option>
+          <option value="price_increase">📈 زيادة السعر (Price increased)</option>
+          <option value="stock_alert">📣 تنبيه المخزون (Stock Alert)</option>
+        </select>
+      </div>
+      <div>
+        <label>📦 اختر خدمة (تعبئة تلقائية + الصورة)</label>
         <select id="pcServiceSelect" style="width:100%" onchange="fillPromoFromService()">
           <option value="">— عرض مخصص —</option>
         </select>
       </div>
       <div>
         <label>🏷️ عنوان التنبيه / العرض</label>
-        <input id="pcTitle" type="text" value="📣 تنبيه المخزون | Stock Alert" style="width:100%">
+        <input id="pcTitle" type="text" value="🔥 عرض لفترة محدودة | LIMITED-TIME OFFER ⚡" style="width:100%">
       </div>
       <div>
         <label>📌 اسم الخدمة</label>
-        <input id="pcName" type="text" placeholder="مثال: CapCut Pro 1 Month" style="width:100%">
+        <input id="pcName" type="text" placeholder="مثال: ChatGPT Plus - 1 Month" style="width:100%">
       </div>
       <div>
-        <label>💰 السعر (EGP) — يُحسب الدولار تلقائياً</label>
-        <input id="pcPrice" type="number" step="0.5" placeholder="90" style="width:100%">
+        <label>↗️ السعر السابق / قبل العرض (EGP)</label>
+        <input id="pcOldPrice" type="number" step="0.5" placeholder="450" style="width:100%">
       </div>
       <div>
-        <label>📦 سطر المخزون / العرض (اختياري)</label>
+        <label>💎 السعر الجديد / سعر العرض (EGP)</label>
+        <input id="pcPrice" type="number" step="0.5" placeholder="400" style="width:100%">
+      </div>
+      <div>
+        <label>⏱️ مدة العرض بالساعات (لقالب العرض المحدود)</label>
+        <input id="pcDurationHrs" type="number" value="24" style="width:100%">
+      </div>
+      <div>
+        <label>📦 سطر المخزون (لقالب تنبيه المخزون)</label>
         <input id="pcStock" type="text" placeholder="➕ المخزون المضاف: +10" style="width:100%">
       </div>
       <div>
@@ -1953,8 +1969,25 @@ function updatePromoPreview() {
   }
 }
 
+function onPromoTypeChange() {
+  const t = document.getElementById('pcType')?.value || 'limited_offer';
+  const titleEl = document.getElementById('pcTitle');
+  const btnEl = document.getElementById('pcBtnText');
+  if (t === 'price_increase') {
+    if (titleEl) titleEl.value = '📈 زيادة السعر / Price increased';
+    if (btnEl) btnEl.value = '🛒 اشتر الآن / Buy Now';
+  } else if (t === 'limited_offer') {
+    if (titleEl) titleEl.value = '🔥 عرض لفترة محدودة | LIMITED-TIME OFFER ⚡';
+    if (btnEl) btnEl.value = '🤖 اشتري الآن / Buy now';
+  } else {
+    if (titleEl) titleEl.value = '📣 تنبيه المخزون | Stock Alert';
+    if (btnEl) btnEl.value = '🛒 اشتري الآن / Buy now';
+  }
+}
+
 async function sendPromoCard() {
   const service_id = document.getElementById('pcServiceSelect')?.value || '';
+  const card_type = document.getElementById('pcType')?.value || 'limited_offer';
   const service_name = (document.getElementById('pcName')?.value || '').trim();
   const title = (document.getElementById('pcTitle')?.value || '').trim();
   const details = (document.getElementById('pcDetails')?.value || '').trim();
@@ -1968,9 +2001,12 @@ async function sendPromoCard() {
   try {
     const r = await api('/admin/api/promo-card', {
       service_id,
+      card_type,
       title,
       service_name,
+      old_price_egp: document.getElementById('pcOldPrice')?.value || '',
       price_egp: document.getElementById('pcPrice')?.value || '',
+      duration_hours: parseFloat(document.getElementById('pcDurationHrs')?.value || '24'),
       stock_text: (document.getElementById('pcStock')?.value || '').trim(),
       details,
       image_url: (document.getElementById('pcImgUrl')?.value || '').trim(),
