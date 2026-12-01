@@ -169,6 +169,43 @@ ADMIN_USERNAME = (os.environ.get("ADMIN_USERNAME") or "").strip() or "@emadabdel
 REQUIRED_REF_GROUP = (os.environ.get("REQUIRED_REF_GROUP") or "").strip() or "@gaminipro"
 REQUIRED_REF_GROUP_URL = (os.environ.get("REQUIRED_REF_GROUP_URL") or "").strip() or "https://t.me/gaminipro"
 TELEGRAM_CHANNEL = (os.environ.get("TELEGRAM_CHANNEL") or "").strip() or "@gaminipro"
+
+def _normalize_tg_chat_target(raw):
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    if s.startswith("https://t.me/"):
+        part = s.split("https://t.me/", 1)[1].split("?")[0].strip("/")
+        if part and not part.startswith("+"):
+            return "@" + part.lstrip("@")
+        return ""
+    if s.lstrip("-").isdigit():
+        return int(s)
+    return s if s.startswith("@") else f"@{s}"
+
+def _get_required_group_target():
+    raw = (
+        PRICE_SETTINGS.get("required_group")
+        or PRICE_SETTINGS.get("telegram_channel")
+        or REQUIRED_REF_GROUP
+        or TELEGRAM_CHANNEL
+        or "@gaminipro"
+    )
+    return _normalize_tg_chat_target(raw) or "@gaminipro"
+
+def _get_required_group_url():
+    explicit_url = str(PRICE_SETTINGS.get("required_group_url") or "").strip()
+    if explicit_url.startswith("https://t.me/"):
+        return explicit_url
+    tgt = _get_required_group_target()
+    if isinstance(tgt, str) and tgt.startswith("@"):
+        return f"https://t.me/{tgt[1:]}"
+    ch = str(PRICE_SETTINGS.get("telegram_channel") or "").strip()
+    if ch.startswith("https://t.me/"):
+        return ch
+    if ch.startswith("@"):
+        return f"https://t.me/{ch[1:]}"
+    return REQUIRED_REF_GROUP_URL
 MAIN_BOT_LINK = (os.environ.get("MAIN_BOT_LINK") or "").strip() or "https://api.mgstore.sbs/api/v1"
 
 PAYMENT_NUMBER = (os.environ.get("PAYMENT_NUMBER") or "").strip() or "01028835231"
@@ -1612,6 +1649,8 @@ def admin_api_state():
             "binance_id": PRICE_SETTINGS.get("binance_id", BINANCE_ID),
             "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
             "telegram_channel": PRICE_SETTINGS.get("telegram_channel", TELEGRAM_CHANNEL),
+            "required_group": PRICE_SETTINGS.get("required_group", ""),
+            "required_group_url": _get_required_group_url(),
             "orders_log_group": PRICE_SETTINGS.get("orders_log_group", ""),
             "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
             "avenor_key_id": _get_avenor_cfg()["key_id"],
@@ -1729,14 +1768,21 @@ def admin_api_settings():
                 PRICE_SETTINGS['orders_log_group'] = _olg
         if 'maintenance' in data and data.get('maintenance_explicit') is True:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
-        for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
+        for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'required_group', 'required_group_url', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
             if data.get(k) is not None:
                 v = str(data.get(k)).strip()
                 PRICE_SETTINGS[k] = v
                 if k == 'payment_number': PAYMENT_NUMBER = v
                 elif k == 'binance_id': BINANCE_ID = v
                 elif k == 'paypal_account': PAYPAL_ACCOUNT = v
-                elif k == 'telegram_channel': TELEGRAM_CHANNEL = v
+                elif k == 'telegram_channel':
+                    TELEGRAM_CHANNEL = v
+                    if v and not data.get('required_group'):
+                        PRICE_SETTINGS['required_group'] = v
+                        if v.startswith('https://t.me/'):
+                            PRICE_SETTINGS['required_group_url'] = v
+                        elif v.startswith('@'):
+                            PRICE_SETTINGS['required_group_url'] = f"https://t.me/{v[1:]}"
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
         banner_url = (data.get('welcome_banner_url') or '').strip()
         if banner_url:
@@ -2137,10 +2183,8 @@ def admin_api_promo_card():
     if target in ('users', 'both'):
         chat_targets.extend([(int(u), markup_cb) for u in load_db().keys() if str(u).lstrip('-').isdigit()])
     if target in ('channel', 'both'):
-        ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '@gaminipro').strip()
+        ch = _get_required_group_target()
         if ch:
-            if ch.startswith('https://t.me/'):
-                ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
             chat_targets.append((ch, markup_url))
 
     custom_chat = str(data.get('custom_chat_id') or '').strip()
@@ -2214,13 +2258,10 @@ def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
     threading.Thread(target=_worker, daemon=True).start()
 
 def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_obj=None):
-    """نشر العرض تلقائياً في جروب/قناة @gaminipro بصورة وتفاصيل وزر الشراء والمشاركة."""
-    ch = (PRICE_SETTINGS.get('telegram_channel') or TELEGRAM_CHANNEL or '@gaminipro').strip()
-    if not ch:
+    """نشر العرض تلقائياً في جروب/قناة العروض المربوطة بالبوت بصورة وتفاصيل وزر الشراء والمشاركة."""
+    target_ch = _get_required_group_target()
+    if not target_ch:
         return
-    if ch.startswith('https://t.me/'):
-        ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
-    target_ch = int(ch) if ch.lstrip('-').isdigit() else ch
 
     def _worker():
         try:
@@ -5175,19 +5216,76 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
 
     bot.send_message(chat_id, caption, reply_markup=inline_mk, parse_mode="HTML")
 
+_VERIFIED_SUB_FALLBACK = set()
+
 def is_user_in_required_group(user_id):
-    """التحقق من انضمام المستخدم إلى الجروب الإلزامي (@gaminipro) قبل قبول الدعوة."""
+    """التحقق من انضمام المستخدم إلى الجروب الإلزامي المربوط بالبوت."""
+    req_grp = _get_required_group_target()
+    if not req_grp:
+        return True, "disabled"
     try:
-        member = bot.get_chat_member(REQUIRED_REF_GROUP, int(user_id))
+        member = bot.get_chat_member(req_grp, int(user_id))
         status = getattr(member, 'status', '')
         return (status in ('member', 'administrator', 'creator')), status
     except Exception as e:
         err_s = str(e).lower()
-        logger.warning(f"Group check notice ({REQUIRED_REF_GROUP}, {user_id}): {e}")
-        # إذا كان البوت غير مضاف كمشرف في القناة يمنع تيليجرام قراءة القائمة (member list is inaccessible)
+        logger.warning(f"Group check notice ({req_grp}, {user_id}): {e}")
+        # إذا كان البوت غير مضاف كمشرف في الجروب يمنع تيليجرام قراءة القائمة (member list is inaccessible)
         if 'inaccessible' in err_s or 'chat_admin_required' in err_s or 'not enough rights' in err_s:
             return None, "inaccessible"
         return False, str(e)
+
+def _ensure_required_group_membership(user_id, lang='ar', next_action='home', call_id=None):
+    """شرط إجباري للبدء والشراء في البوت: التأكد من اشتراك العميل في الجروب المربوط بالبوت."""
+    if str(user_id) == str(ADMIN_ID):
+        return True
+    req_grp = _get_required_group_target()
+    if not req_grp:
+        return True
+    joined, _ = is_user_in_required_group(user_id)
+    if joined is True:
+        return True
+    if joined is None and str(user_id) in _VERIFIED_SUB_FALLBACK:
+        return True
+
+    grp_url = _get_required_group_url()
+    if call_id:
+        try:
+            bot.answer_callback_query(
+                call_id,
+                "⚠️ Please join our group first to continue!" if lang == 'en' else "⚠️ يجب الاشتراك في الجروب أولاً لتتمكن من المتابعة والشراء!",
+                show_alert=True
+            )
+        except Exception:
+            pass
+
+    if lang == 'en':
+        txt = (
+            "🔒 **Group Membership Required!**\n\n"
+            "To start using the bot and purchase any service, please join our official offers group first:\n"
+            f"👉 {grp_url}\n\n"
+            "After joining, tap **✅ I Joined — Continue** below."
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📢 Join Offers Group First", url=grp_url),
+            InlineKeyboardButton("✅ I Joined — Continue", callback_data=f"verify_sub_{next_action}")
+        )
+    else:
+        txt = (
+            "🔒 **الاشتراك في الجروب مطلوب أولاً!**\n\n"
+            "لبدء استخدام البوت وشراء أي خدمة أو الاستفادة من العروض، يجب الانضمام أولاً إلى جروبنا الرسمي:\n"
+            f"👉 {grp_url}\n\n"
+            "بعد الانضمام اضغط على زر **✅ اشتركت — متابعة** بالأسفل."
+        )
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📢 انضم لجروب العروض أولاً", url=grp_url),
+            InlineKeyboardButton("✅ اشتركت — متابعة", callback_data=f"verify_sub_{next_action}")
+        )
+    try:
+        bot.send_message(int(user_id), txt, reply_markup=mk, parse_mode="Markdown")
+    except Exception:
+        bot.send_message(int(user_id), txt.replace("**", ""), reply_markup=mk)
+    return False
 
 def process_pending_referral(user_id, from_verify_btn=False):
     """اعتماد الدعوة المعلقة وإضافة هدية 5 جنيه للداعي بعد التأكد من دخول الجروب أو تأكيد الانضمام."""
@@ -5270,6 +5368,50 @@ def _award_referral_on_first_order(user_id):
         pass
     return True
 
+@bot.message_handler(commands=['set_offers_group', 'link_group'])
+def set_offers_group_cmd(message):
+    """ربط الجروب أو القناة الحالية كـ (جروب العروض + الاشتراك الإجباري قبل الشراء) بضغطة واحدة."""
+    if str(message.from_user.id) != str(ADMIN_ID):
+        return
+    args = (message.text or '').split(None, 1)
+    if len(args) == 2 and args[1].strip():
+        raw_target = args[1].strip()
+        target_val = _normalize_tg_chat_target(raw_target)
+        gid_store = str(target_val)
+        grp_url = raw_target if raw_target.startswith("https://t.me/") else (f"https://t.me/{gid_store[1:]}" if gid_store.startswith("@") else _get_required_group_url())
+    else:
+        gid_store = str(message.chat.id)
+        grp_url = ""
+        try:
+            ch_info = bot.get_chat(message.chat.id)
+            if getattr(ch_info, "username", None):
+                gid_store = f"@{ch_info.username}"
+                grp_url = f"https://t.me/{ch_info.username}"
+            elif getattr(ch_info, "invite_link", None):
+                grp_url = ch_info.invite_link
+            else:
+                grp_url = bot.export_chat_invite_link(message.chat.id)
+        except Exception:
+            pass
+    with DB_LOCK:
+        PRICE_SETTINGS["telegram_channel"] = gid_store
+        PRICE_SETTINGS["required_group"] = gid_store
+        if grp_url:
+            PRICE_SETTINGS["required_group_url"] = grp_url
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
+    bot.reply_to(
+        message,
+        f"✅ **تم ربط الجروب بالبوت بنجاح!**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📣 **المعرف:** `{gid_store}`\n"
+        f"🔗 **الرابط:** {grp_url or 'سيظهر تلقائياً عند تعيين يوزر/رابط للجروب'}\n\n"
+        f"🔥 أي عرض تنشره من الآن سينزل هنا تلقائياً بالصورة والزر.\n"
+        f"🔒 لن يتمكن أي عميل من بدء البوت أو شراء خدمة إلا بعد الاشتراك في هذا الجروب.\n"
+        f"⚠️ **مهم:** تأكد أن البوت مضاف كـ **مشرف (Admin)** في الجروب للتحقق من اشتراك الأعضاء تلقائياً.",
+        parse_mode="Markdown"
+    )
+
 @bot.message_handler(commands=['set_alerts_group'])
 def set_alerts_group_cmd(message):
     """ربط الجروب الحالي كجروب إشعارات وتنبيهات البوت (للأدمن فقط)."""
@@ -5312,14 +5454,11 @@ def send_welcome(message):
         # حفظ الدعوة المعلقة للمستخدم وتفعيلها عند دخوله القناة المطلوبة
         parts = (message.text or '').split()
         needs_group_verify = False
-        # فتح الخدمة مباشرة عند الضغط على زر "اشتري الآن" من كارت العرض (?start=srv_<id>)
-        if len(parts) > 1 and parts[1].startswith('srv_'):
-            target_sid = parts[1].replace('srv_', '', 1).strip()
-            svcs = get_available_services()
-            selected = next((s for s in svcs if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_sid), None)
-            if selected:
-                send_service_promo_view(user_id, selected)
-                return
+        pending_next = 'home'
+        if len(parts) > 1 and parts[1].startswith(('srv_', 'buy_')):
+            pending_next = parts[1].strip()
+        elif len(parts) > 1 and parts[1].startswith('ref_'):
+            pending_next = 'home'
 
         if len(parts) > 1 and parts[1].startswith('ref_'):
             ref_uid = parts[1].replace('ref_', '', 1).strip()
@@ -5337,6 +5476,20 @@ def send_welcome(message):
         elif user.get('pending_ref') and not user.get('referred_by'):
             process_pending_referral(user_id, from_verify_btn=False)
 
+        # شرط إجباري لبدء البوت والشراء: الاشتراك في الجروب المربوط
+        if not (len(parts) > 1 and parts[1].lower() == 'admin' and uid_str == str(ADMIN_ID)):
+            if not _ensure_required_group_membership(user_id, lang=lang, next_action=pending_next):
+                return
+
+        # فتح الخدمة مباشرة عند الضغط على زر "اشتري الآن" من كارت العرض (?start=srv_<id>)
+        if len(parts) > 1 and parts[1].startswith('srv_'):
+            target_sid = parts[1].replace('srv_', '', 1).strip()
+            svcs = get_available_services()
+            selected = next((s for s in svcs if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_sid), None)
+            if selected:
+                send_service_promo_view(user_id, selected)
+                return
+
         safe_react(user_id, message.message_id, "🎉")
         send_event_sticker(user_id, 'welcome')
         send_welcome_card(user_id, bal, lang=lang)
@@ -5344,14 +5497,15 @@ def send_welcome(message):
         bot.send_message(user_id, menu_hint, reply_markup=main_menu(user_id, lang), parse_mode="Markdown")
 
         if needs_group_verify:
+            req_url = _get_required_group_url()
             verify_mk = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("📢 انضم للجروب أولاً (@gaminipro)", url=REQUIRED_REF_GROUP_URL),
+                InlineKeyboardButton("📢 انضم للجروب أولاً", url=req_url),
                 InlineKeyboardButton("✅ تحققت من الانضمام (تفعيل الدعوة)", callback_data="verify_ref_join")
             )
             bot.send_message(
                 user_id,
                 f"🎁 **لتفعيل دعوتك واحتساب الهدية لصديقك:**\n"
-                f"يرجى الانضمام إلى قناة المتجر أولاً ثم الضغط على زر التحقق أدناه:\n👉 {REQUIRED_REF_GROUP_URL}",
+                f"يرجى الانضمام إلى جروب المتجر أولاً ثم الضغط على زر التحقق أدناه:\n👉 {req_url}",
                 reply_markup=verify_mk,
                 parse_mode="Markdown"
             )
@@ -5367,6 +5521,50 @@ def send_welcome(message):
             open_admin_panel(user_id)
     except Exception as e:
         print(f"Error: {e}")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('verify_sub_'))
+def handle_verify_required_subscription(call):
+    """التحقق المباشر من اشتراك العميل في الجروب المربوط قبل فتح البوت أو الشراء."""
+    user_id = call.message.chat.id
+    user = get_user(user_id, call.from_user.username)
+    lang = user.get('lang', 'ar')
+    next_act = call.data[len('verify_sub_'):].strip() or 'home'
+    joined, reason = is_user_in_required_group(user_id)
+    if joined is False:
+        try:
+            bot.answer_callback_query(
+                call.id,
+                "❌ You haven't joined the group yet! Join first then tap Continue." if lang == 'en' else "❌ لم تشترك في الجروب بعد! انضم من الزر أولاً ثم اضغط متابعة.",
+                show_alert=True
+            )
+        except Exception:
+            pass
+        return
+    if joined is None:
+        _VERIFIED_SUB_FALLBACK.add(str(user_id))
+    if user.get('pending_ref') and not user.get('referred_by'):
+        process_pending_referral(user_id, from_verify_btn=True)
+    try:
+        bot.answer_callback_query(call.id, "✅ Verified! Welcome!" if lang == 'en' else "✅ تم التحقق من اشتراكك بنجاح!")
+    except Exception:
+        pass
+    try:
+        bot.delete_message(user_id, call.message.message_id)
+    except Exception:
+        pass
+
+    if next_act.startswith(('srv_', 'buy_')):
+        target_sid = next_act.split('_', 1)[1].strip()
+        svcs = get_available_services()
+        sel = next((s for s in svcs if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_sid), None)
+        if sel:
+            send_service_promo_view(user_id, sel)
+            return
+
+    bal = user.get('balance', 0.0)
+    send_welcome_card(user_id, bal, lang=lang)
+    menu_hint = "✨ **القائمة السريعة جاهزة بالأسفل:**" if lang == 'ar' else "✨ **Quick menu is ready below:**"
+    bot.send_message(user_id, menu_hint, reply_markup=main_menu(user_id, lang), parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'verify_ref_join')
 def handle_verify_ref_join(call):
@@ -5584,6 +5782,7 @@ def show_referral_panel(chat_id):
     bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
     bot_uname = _BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot"
     ref_link = f"https://t.me/{bot_uname}?start=ref_{chat_id}"
+    req_grp_url = _get_required_group_url()
     if lang == 'en':
         txt = (
             f"🎁 **Referral Link & Rewards**\n"
@@ -5592,10 +5791,10 @@ def show_referral_panel(chat_id):
             f"👥 **Accepted Invites:** `{ref_count}`\n"
             f"💵 **Total Earnings:** `{ref_earn} EGP`\n\n"
             f"🔗 **Your Referral Link (tap to copy):**\n`{ref_link}`\n\n"
-            f"⚠️ **Requirement:** Friend must join:\n👉 {REQUIRED_REF_GROUP_URL}"
+            f"⚠️ **Requirement:** Friend must join:\n👉 {req_grp_url}"
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 Join Required Group (@gaminipro)", url=REQUIRED_REF_GROUP_URL),
+            InlineKeyboardButton("📢 Join Required Group", url=req_grp_url),
             InlineKeyboardButton("🔄 Refresh Stats", callback_data="ref_menu"),
             InlineKeyboardButton("🛍️ Browse Services", callback_data="view_services")
         )
@@ -5607,10 +5806,10 @@ def show_referral_panel(chat_id):
             f"👥 **عدد الدعوات المقبولة:** `{ref_count}`\n"
             f"💵 **إجمالي أرباح الدعوات:** `{ref_earn} EGP`\n\n"
             f"🔗 **رابط الدعوة الخاص بك (اضغط للنسخ):**\n`{ref_link}`\n\n"
-            f"⚠️ **شرط قبول الدعوة:** لا تُحتسب الهدية إلا بعد انضمام المدعو إلى جروب:\n👉 {REQUIRED_REF_GROUP_URL}"
+            f"⚠️ **شرط قبول الدعوة:** لا تُحتسب الهدية إلا بعد انضمام المدعو إلى جروب:\n👉 {req_grp_url}"
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 رابط الجروب المطلوب (@gaminipro)", url=REQUIRED_REF_GROUP_URL),
+            InlineKeyboardButton("📢 رابط الجروب المطلوب", url=req_grp_url),
             InlineKeyboardButton("🔄 تحديث إحصائيات الدعوات", callback_data="ref_menu"),
             InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
         )
@@ -7661,7 +7860,10 @@ def admin_callbacks(call):
         )
         bot.send_message(
             call.message.chat.id,
-            f"📣 **إدارة ربط القناة والنشر التلقائي:**\n\n📢 القناة الحالية: `{ch}`\n💡 تأكد من رفع البوت كـ **مشرف (Admin)** داخل القناة ليتمكن من النشر.",
+            f"📣 **إدارة جروب العروض والاشتراك الإجباري:**\n\n"
+            f"📢 الجروب/القناة الحالية: `{ch}`\n"
+            f"🔗 الرابط: {_get_required_group_url()}\n"
+            f"💡 لربط أي جروب جديد في ثوانٍ: أضف البوت كـ **مشرف (Admin)** بداخله ثم أرسل `/set_offers_group` داخل الجروب.",
             reply_markup=mk,
             parse_mode="Markdown"
         )
@@ -7690,7 +7892,7 @@ def admin_callbacks(call):
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🛍️ افتح المتجر الآن", url=bot_url),
-            InlineKeyboardButton("📢 انضم للجروب", url=REQUIRED_REF_GROUP_URL)
+            InlineKeyboardButton("📢 انضم للجروب", url=_get_required_group_url())
         )
         try:
             bot.send_message(ch, post_txt, reply_markup=mk, parse_mode="Markdown")
@@ -7704,16 +7906,17 @@ def admin_callbacks(call):
         except Exception:
             bot_uname = "YourBot"
         bot_url = f"https://t.me/{bot_uname}"
+        req_url = _get_required_group_url()
         promo_txt = (
             f"🚀 **انضم الآن إلى مجتمع ومتجر {STORE_NAME}!**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"🤖 اشتراكات ذكاء اصطناعي، تصميم، برمجة، وVPN بأفضل الأسعار وتسليم فوري!\n"
             f"🎁 هدية **5 جنيه** على كل دعوة صديق!\n\n"
-            f"📢 **الجروب الرسمي:** {REQUIRED_REF_GROUP_URL}\n"
+            f"📢 **الجروب الرسمي:** {req_url}\n"
             f"🛍️ **البوت الرسمي:** {bot_url}"
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 انضم للجروب الآن", url=REQUIRED_REF_GROUP_URL),
+            InlineKeyboardButton("📢 انضم للجروب الآن", url=req_url),
             InlineKeyboardButton("🛍️ افتح البوت", url=bot_url)
         )
         bot.send_message(call.message.chat.id, "👇 **منشور جاهز لإعادة التوجيه (Forward) لأي قناة أو جروب آخر:**")
@@ -9606,6 +9809,8 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
 def show_details(call):
     service_id = call.data.split('_')[1]
     lang, _ = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action=f"srv_{service_id}", call_id=call.id):
+        return
     services = get_available_services(include_unavailable=True)
     selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
 
@@ -9689,6 +9894,8 @@ def process_purchase(call):
         return
     service_id = parts[1]
     user_id = call.message.chat.id
+    if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{service_id}", call_id=call.id):
+        return
 
     current_time = time.time()
     if user_id in recent_user_purchases and current_time - recent_user_purchases[user_id] < 3:
@@ -9738,6 +9945,8 @@ def process_purchase(call):
 def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_id_to_react=None):
     lang, user_curr = get_user_lang_curr(user_id)
     service_id = str(selected.get('id') or selected.get('product_id'))
+    if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{service_id}"):
+        return
     service_name = selected.get('name') or selected.get('title') or f"Service #{service_id}"
     price_egp = calculate_service_price(selected)
     if price_egp <= 0:
