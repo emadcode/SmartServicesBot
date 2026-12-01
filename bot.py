@@ -1856,11 +1856,18 @@ def admin_api_promo_card():
                 ch = '@' + ch.split('https://t.me/', 1)[1].strip('/')
             chat_targets.append((ch, markup_url))
 
+    is_video_data = bool(image_data and image_data.lower().startswith('data:video/'))
+    is_video_url = bool(image_url and re.search(r'\.(mp4|webm|mov)(\?|$)', image_url, flags=re.IGNORECASE))
+
     def _send_promo():
         for cid, mk in chat_targets:
             try:
-                if photo_bytes:
+                if photo_bytes and is_video_data:
+                    bot.send_video(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
+                elif photo_bytes:
                     bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
+                elif image_url and image_url.startswith('http') and is_video_url:
+                    bot.send_video(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
                 elif image_url and image_url.startswith('http'):
                     bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
                 else:

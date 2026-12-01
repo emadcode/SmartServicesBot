@@ -488,15 +488,27 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <input id="pcImgUrl" type="text" placeholder="https://..." style="width:100%" oninput="updatePromoPreview()">
       </div>
       <div>
-        <label>📤 أو رفع صورة من جهازك</label>
-        <input id="pcImgFile" type="file" accept="image/*" style="width:100%" onchange="updatePromoPreview()">
+        <label>📤 أو رفع صورة أو فيديو من جهازك</label>
+        <input id="pcImgFile" type="file" accept="image/*,video/*" style="width:100%" onchange="updatePromoPreview()">
       </div>
-      <div style="grid-column: 1 / -1; background:#0e1621; border:1.5px solid #263545; border-radius:16px; padding:14px; display:none;" id="pcPreviewWrap">
-        <div style="font-size:12px; color:#16c79a; font-weight:800; margin-bottom:8px;">📱 معاينة حية لشكل البوست عند العميل في تليجرام:</div>
-        <div style="background:#182533; border-radius:14px; overflow:hidden; max-width:420px; border:1px solid rgba(255,255,255,0.08);">
-          <img id="pcPreviewImg" src="" alt="Preview" style="width:100%; max-height:210px; object-fit:cover; display:block;">
-          <div id="pcPreviewCaption" style="padding:10px 12px; font-size:12.5px; line-height:1.65; color:#f4f7fa; white-space:pre-line;"></div>
-          <div id="pcPreviewBtn" style="margin:0 10px 10px; text-align:center; padding:8px; border-radius:9px; background:#243447; color:#fff; font-size:12.5px; font-weight:700;">🛒 اشتري الآن / Buy now</div>
+      <div style="grid-column: 1 / -1; background:#0e1621; border:2px solid #263545; border-radius:20px; overflow:hidden; display:none; max-width:460px; box-shadow:0 20px 44px rgba(0,0,0,0.55);" id="pcPreviewWrap">
+        <!-- Realistic Telegram Chat Header -->
+        <div style="background:#17212b; padding:10px 14px; display:flex; align-items:center; gap:10px; border-bottom:1px solid rgba(255,255,255,0.06);">
+          <img src="./bot_logo.png" style="width:36px; height:36px; border-radius:50%;" alt="Bot">
+          <div>
+            <div style="font-weight:800; font-size:13.5px; color:#f4f7fa;">SMART SERVICE</div>
+            <div style="font-size:11px; color:#36d6d0;">bot • معاينة شات تليجرام لايف</div>
+          </div>
+        </div>
+        <!-- Telegram Chat Body -->
+        <div style="padding:14px; background:radial-gradient(circle at 20% 20%, rgba(22,199,154,0.06), transparent 60%), #0e1621;">
+          <div style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.07);">
+            <img id="pcPreviewImg" src="" alt="Preview" style="width:100%; max-height:220px; object-fit:cover; display:block;">
+            <video id="pcPreviewVid" autoplay muted loop playsinline style="width:100%; max-height:220px; object-fit:cover; display:none;"></video>
+            <div id="pcPreviewCaption" style="padding:10px 12px 4px; font-size:12.5px; line-height:1.65; color:#f4f7fa; white-space:pre-line;"></div>
+            <div style="text-align:left; padding:0 12px 8px; font-size:10.5px; color:#6c7883;">الآن ✓✓</div>
+          </div>
+          <div id="pcPreviewBtn" style="margin-top:6px; text-align:center; padding:9px; border-radius:10px; background:#243447; color:#fff; font-size:12.5px; font-weight:700;">🛒 اشتري الآن / Buy now</div>
         </div>
       </div>
       <div>
@@ -2136,32 +2148,50 @@ function fillPromoFromService() {
 function updatePromoPreview() {
   const wrap = document.getElementById('pcPreviewWrap');
   const img = document.getElementById('pcPreviewImg');
+  const vid = document.getElementById('pcPreviewVid');
   if (!wrap || !img) return;
   const f = document.getElementById('pcImgFile')?.files?.[0];
   if (f) {
+    const isVid = (f.type || '').startsWith('video/');
     const r = new FileReader();
-    r.onload = () => { img.src = r.result; wrap.style.display = 'flex'; };
-    r.readAsDataURL(f);
-    return;
-  }
-  const urlInp = (document.getElementById('pcImgUrl')?.value || '').trim();
-  const sid = document.getElementById('pcServiceSelect')?.value || '';
-  let src = urlInp;
-  if (!src && sid) {
-    src = API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`;
-  }
-  if (src) {
-    img.onerror = () => {
-      if (sid && !img.src.includes('./posters/')) {
-        img.src = `./posters/${sid}.jpg`;
-      } else {
+    r.onload = () => {
+      if (isVid && vid) {
         img.style.display = 'none';
+        vid.src = r.result;
+        vid.style.display = 'block';
+      } else {
+        if (vid) vid.style.display = 'none';
+        img.src = r.result;
+        img.style.display = 'block';
       }
+      wrap.style.display = 'block';
     };
-    img.style.display = 'block';
-    img.src = src;
+    r.readAsDataURL(f);
   } else {
-    img.style.display = 'none';
+    if (vid) vid.style.display = 'none';
+    const urlInp = (document.getElementById('pcImgUrl')?.value || '').trim();
+    const sid = document.getElementById('pcServiceSelect')?.value || '';
+    let src = urlInp;
+    if (!src && sid) {
+      src = API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`;
+    }
+    if (src && /\.(mp4|webm|mov)(\?|$)/i.test(src) && vid) {
+      img.style.display = 'none';
+      vid.src = src;
+      vid.style.display = 'block';
+    } else if (src) {
+      img.onerror = () => {
+        if (sid && !img.src.includes('./posters/')) {
+          img.src = `./posters/${sid}.jpg`;
+        } else {
+          img.style.display = 'none';
+        }
+      };
+      img.style.display = 'block';
+      img.src = src;
+    } else {
+      img.style.display = 'none';
+    }
   }
   const capEl = document.getElementById('pcPreviewCaption');
   const btnEl = document.getElementById('pcPreviewBtn');
