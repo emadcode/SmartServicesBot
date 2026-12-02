@@ -9501,4 +9501,2687 @@ def admin_callbacks(call):
             f"❌ **فشل / مرفوض:** `{ledger['failed_count']}`\n"
             + ("\n".join(fail_lines) if fail_lines else "لا يوجد.")
         )
-... [truncated for diff preview]
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            InlineKeyboardButton("📥 مراجعة/تأكيد المعلقين", callback_data="adm_pending_recharges"),
+            InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back")
+        )
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_maintenance':
+        with DB_LOCK:
+            PRICE_SETTINGS['maintenance'] = not bool(PRICE_SETTINGS.get('maintenance', False))
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+            state_txt = "🔴 تم تفعيل وضع الصيانة." if PRICE_SETTINGS['maintenance'] else "🟢 تم إيقاف وضع الصيانة (البوت متاح للجميع)."
+        _request_live_bot_data_sync()
+        bot.send_message(call.message.chat.id, state_txt)
+        open_admin_panel(call.message.chat.id)
+
+    elif action == 'adm_wallet':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        try:
+            res = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=10).json()
+            balance = res.get('balance_egp', res.get('balance', res.get('data', {}).get('balance', 'غير متوفر')))
+            rate = res.get('currency_rate', {}).get('usd_egp', '')
+            rate_info = f"\n💱 سعر الصرف: 1 USD = {rate} EGP" if rate else ""
+            bot.send_message(call.message.chat.id, f"💼 رصيد محفظتك الأساسية لدى المزود: **{balance} EGP**{rate_info}", parse_mode="Markdown")
+        except Exception as e:
+            bot.send_message(call.message.chat.id, f"⚠️ خطأ: {e}")
+
+    elif action == 'adm_pending_recharges':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        with DB_LOCK:
+            pending = [(k, v) for k, v in PENDING_PAYMENTS.items() if v.get('status') == 'pending']
+        if not pending:
+            bot.send_message(call.message.chat.id, "✅ لا توجد طلبات شحن معلقة حالياً.")
+            return
+        bot.send_message(call.message.chat.id, f"📥 **يوجد ({len(pending)}) طلبات شحن معلقة:**", parse_mode="Markdown")
+        for req_id, req in pending[:10]:
+            amt = req.get('amount', 0)
+            u_id = req.get('user_id', '')
+            u_name = req.get('username') or 'بدون يوزر'
+            ph = req.get('phone', 'غير مسجل')
+            photo_info = " (مع صورة إيصال 📸)" if req.get('photo_id') else ""
+            mk = InlineKeyboardMarkup(row_width=2).add(
+                InlineKeyboardButton(f"✅ شحن {int(amt)} EGP", callback_data=f"pay_aprv_{req_id}"),
+                InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
+            )
+            txt = f"▪️ المستخدم: @{u_name} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**{photo_info}\n📱 الرقم: `{ph}`"
+            if req.get('photo_id'):
+                try:
+                    bot.send_photo(call.message.chat.id, req['photo_id'], caption=txt, reply_markup=mk, parse_mode="Markdown")
+                    continue
+                except: pass
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+            
+    elif action == 'adm_pending_withdrawals':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        with DB_LOCK:
+            pending = [(k, v) for k, v in USER_WITHDRAWALS.items() if v.get('status') == 'pending']
+        if not pending:
+            bot.send_message(call.message.chat.id, "✅ لا توجد طلبات سحب معلقة حالياً.")
+            return
+        bot.send_message(call.message.chat.id, f"💸 **يوجد ({len(pending)}) طلبات سحب معلقة:**", parse_mode="Markdown")
+        for w_id, req in pending[:10]:
+            amt = req.get('amount', 0)
+            u_id = req.get('user_id', '')
+            u_name = req.get('username') or 'بدون يوزر'
+            acc = req.get('account', 'غير مسجل')
+            mk = InlineKeyboardMarkup(row_width=2).add(
+                InlineKeyboardButton(f"✅ تم التحويل {int(amt)} EGP", callback_data=f"wth_aprv_{w_id}"),
+                InlineKeyboardButton("❌ رفض وإرجاع", callback_data=f"wth_rej_{w_id}")
+            )
+            txt = f"▪️ المستخدم: @{u_name} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**\n📱 الحساب المستلم: `{acc}`"
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_profit_margin':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        cur_pct = PRICE_SETTINGS.get('profit_percent', 15.0)
+        markup = InlineKeyboardMarkup(row_width=3).add(
+            InlineKeyboardButton("+5%", callback_data="set_margin_5"),
+            InlineKeyboardButton("+10%", callback_data="set_margin_10"),
+            InlineKeyboardButton("+15%", callback_data="set_margin_15"),
+            InlineKeyboardButton("+20%", callback_data="set_margin_20"),
+            InlineKeyboardButton("+25%", callback_data="set_margin_25"),
+            InlineKeyboardButton("+30%", callback_data="set_margin_30"),
+            InlineKeyboardButton("+50%", callback_data="set_margin_50"),
+            InlineKeyboardButton("0% (تكلفة)", callback_data="set_margin_0"),
+            InlineKeyboardButton("✏️ نسبة مخصصة", callback_data="set_margin_custom"),
+            InlineKeyboardButton("🔙 رجوع", callback_data="adm_back")
+        )
+        txt = (
+            f"📈 **إدارة هامش ونسبة الربح العام:**\n\n"
+            f"📊 النسبة الحالية المضافة لأسعار المزود: **`+{cur_pct}%`**\n\n"
+            f"💡 **توضيح:**\n"
+            f"يتم تطبيق هذه النسبة تلقائياً على كل الخدمات التي لم تحدد لها سعراً مخصصاً.\n\n"
+            f"👇 اضغط على النسبة المطلوبة لتطبيقها فوراً على كل الخدمات:"
+        )
+        try: bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+        except: bot.send_message(call.message.chat.id, txt, reply_markup=markup, parse_mode="Markdown")
+
+    elif action == 'adm_users_list' or action.startswith('adm_users_p_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        page = int(action.split('_')[-1]) if action.startswith('adm_users_p_') and action.split('_')[-1].isdigit() else 0
+        db = load_db()
+        rows = []
+        for uid_k, info in db.items():
+            u_orders = _get_merged_user_orders(uid_k)
+            rows.append({
+                "uid": str(uid_k),
+                "username": str(info.get('username') or '').strip(),
+                "balance": float(info.get('balance', 0.0) or 0.0),
+                "orders_cnt": len(u_orders),
+            })
+        rows.sort(key=lambda x: (x["orders_cnt"] > 0, x["orders_cnt"], x["balance"]), reverse=True)
+        per_page = 12
+        total_pages = max(1, (len(rows) + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        chunk = rows[page * per_page:(page + 1) * per_page]
+
+        mk = InlineKeyboardMarkup(row_width=1)
+        for r in chunk:
+            uname_lbl = f"@{r['username']}" if r['username'] else r['uid']
+            mk.add(InlineKeyboardButton(
+                f"👤 {uname_lbl} • {r['balance']:g} EGP • 📦 {r['orders_cnt']} طلب",
+                callback_data=f"adm_u_{r['uid']}_0"
+            ))
+        nav_btns = []
+        if page > 0:
+            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_users_p_{page - 1}"))
+        if page < total_pages - 1:
+            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_users_p_{page + 1}"))
+        if nav_btns:
+            mk.row(*nav_btns)
+        mk.add(InlineKeyboardButton("📦 كل الطلبات المنظمة", callback_data="adm_all_orders_0"))
+        mk.add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+
+        txt = (
+            f"👥 <b>قائمة المستخدمين والأرصدة والمشتريات ({len(rows)} مستخدم)</b>\n"
+            f"📄 صفحة {page + 1} من {total_pages} — اختر أي عميل لعرض طلباته ورصيده:"
+        )
+        try:
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
+    elif action.startswith('adm_u_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        parts = action.split('_')
+        target_uid = parts[2] if len(parts) > 2 else ''
+        page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
+        db = load_db()
+        u_info = db.get(str(target_uid), {})
+        uname = str(u_info.get('username') or '').strip()
+        bal = float(u_info.get('balance', 0.0) or 0.0)
+        u_orders = _get_merged_user_orders(target_uid)
+        indexed = list(enumerate(u_orders))
+        indexed.reverse()
+        per_page = 12
+        total_pages = max(1, (len(indexed) + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        chunk = indexed[page * per_page:(page + 1) * per_page]
+
+        mk = InlineKeyboardMarkup(row_width=1)
+        for g_idx, o in chunk:
+            s_nm = str(o.get('service_name') or o.get('service_id') or 'خدمة')[:34]
+            pr = o.get('price') if o.get('price') is not None else 0
+            try:
+                pr_s = f"{float(pr):g}"
+            except Exception:
+                pr_s = str(pr)
+            mk.add(InlineKeyboardButton(
+                f"#{g_idx + 1}  {s_nm} • {pr_s} EGP",
+                callback_data=f"adm_ov_{target_uid}_{g_idx}_{page}"
+            ))
+        nav_btns = []
+        if page > 0:
+            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_u_{target_uid}_{page - 1}"))
+        if page < total_pages - 1:
+            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_u_{target_uid}_{page + 1}"))
+        if nav_btns:
+            mk.row(*nav_btns)
+        mk.row(
+            InlineKeyboardButton("💰 شحن للعميل", callback_data="adm_add_balance"),
+            InlineKeyboardButton("💸 خصم من العميل", callback_data="adm_remove_balance")
+        )
+        mk.add(InlineKeyboardButton("◀️ قائمة المستخدمين", callback_data="adm_users_p_0"))
+
+        import html as _html
+        u_line = f"@{_html.escape(uname)}" if uname else "بدون يوزر"
+        txt = (
+            f"👤 <b>ملف وطلبات العميل</b>\n"
+            f"────────────────────\n"
+            f"🆔 الآيدي: <code>{_html.escape(str(target_uid))}</code> ({u_line})\n"
+            f"💼 الرصيد: <code>{bal:g} EGP</code> • 📦 الطلبات: <code>{len(u_orders)}</code>\n"
+            + (f"📄 صفحة {page + 1} من {total_pages} — اختر أي طلب لعرض بيانات التسليم:" if u_orders else "⚠️ لا توجد طلبات مسجلة لهذا العميل بعد.")
+        )
+        try:
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
+    elif action.startswith('adm_all_orders_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        page = int(action.split('_')[-1]) if action.split('_')[-1].isdigit() else 0
+        db = load_db()
+        rows = _get_all_merged_orders(db)
+        per_page = 12
+        total_pages = max(1, (len(rows) + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        chunk = rows[page * per_page:(page + 1) * per_page]
+
+        mk = InlineKeyboardMarkup(row_width=1)
+        for r in chunk:
+            o = r["order"]
+            s_nm = str(o.get('service_name') or o.get('service_id') or 'خدمة')[:28]
+            pr = o.get('price') if o.get('price') is not None else 0
+            try:
+                pr_s = f"{float(pr):g}"
+            except Exception:
+                pr_s = str(pr)
+            u_tag = f"@{r['username']}" if r['username'] else r['uid']
+            mk.add(InlineKeyboardButton(
+                f"#{r['global_idx'] + 1} {u_tag} | {s_nm} • {pr_s} EGP",
+                callback_data=f"adm_ao_{r['uid']}_{r['global_idx']}_{page}"
+            ))
+        nav_btns = []
+        if page > 0:
+            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_all_orders_{page - 1}"))
+        if page < total_pages - 1:
+            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_all_orders_{page + 1}"))
+        if nav_btns:
+            mk.row(*nav_btns)
+        mk.add(InlineKeyboardButton("👥 قائمة المستخدمين", callback_data="adm_users_p_0"))
+        mk.add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+
+        txt = (
+            f"📦 <b>جميع طلبات البوت ({len(rows)} طلب)</b>\n"
+            f"📄 صفحة {page + 1} من {total_pages} — اختر أي طلب لعرض التفاصيل والبيانات:"
+        )
+        try:
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
+    elif action.startswith('adm_ov_') or action.startswith('adm_ao_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        is_all = action.startswith('adm_ao_')
+        parts = action.split('_')
+        target_uid = parts[2] if len(parts) > 2 else ''
+        g_idx = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else -1
+        ret_page = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 0
+        u_orders = _get_merged_user_orders(target_uid)
+        if g_idx < 0 or g_idx >= len(u_orders):
+            bot.send_message(call.message.chat.id, "⚠️ لم يتم العثور على هذا الطلب.")
+            return
+        db = load_db()
+        u_uname = str((db.get(str(target_uid), {}) or {}).get('username') or '').strip()
+        card_html = _build_order_receipt_html(
+            u_orders[g_idx], seq_num=g_idx + 1, lang='ar',
+            for_admin=True, buyer_uid=target_uid, buyer_uname=u_uname
+        )
+        mk = InlineKeyboardMarkup(row_width=1)
+        if is_all:
+            mk.add(InlineKeyboardButton("◀️ كل الطلبات", callback_data=f"adm_all_orders_{ret_page}"))
+            mk.add(InlineKeyboardButton("👤 ملف العميل", callback_data=f"adm_u_{target_uid}_0"))
+        else:
+            mk.add(InlineKeyboardButton("◀️ طلبات العميل", callback_data=f"adm_u_{target_uid}_{ret_page}"))
+            mk.add(InlineKeyboardButton("👥 قائمة المستخدمين", callback_data="adm_users_p_0"))
+        try:
+            bot.edit_message_text(card_html, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
+        except Exception:
+            bot.send_message(call.message.chat.id, card_html, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
+        
+    elif action == 'adm_add_balance':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر المستخدم أو الـ ID لإضافة الرصيد:", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, ask_username_for_balance)
+
+    elif action == 'adm_remove_balance':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر المستخدم أو الـ ID لخصم الرصيد:", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, ask_username_for_removal)
+
+    elif action == 'adm_edit_prices':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        services = get_available_services()
+        if not services:
+            bot.send_message(call.message.chat.id, "⚠️ لا توجد خدمات متوفرة حالياً.")
+            return
+        markup = InlineKeyboardMarkup(row_width=1)
+        for s in services[:30]:
+            s_id = str(s.get('id') or s.get('product_id'))
+            s_name = s.get('name') or 'خدمة'
+            selling = calculate_service_price(s)
+            custom_tag = " [مخصص]" if s_id in CUSTOM_PRICES else ""
+        bot.send_message(call.message.chat.id, f"✅ **تم تحديث نسبة الربح العامة إلى `+{new_pct}%` بنجاح!**\nجميع أسعار المنتجات تم تحديثها فوراً في البوت.", parse_mode="Markdown")
+        open_admin_panel(call.message.chat.id)
+
+def save_custom_margin(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    try:
+        new_pct = float(message.text.strip().replace('%', ''))
+        PRICE_SETTINGS['profit_percent'] = round(new_pct, 2)
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        bot.send_message(message.chat.id, f"✅ **تم تحديث نسبة الربح العامة إلى `+{new_pct}%` بنجاح!**", parse_mode="Markdown")
+        open_admin_panel(message.chat.id)
+    except:
+        bot.send_message(message.chat.id, "⚠️ قيمة غير صالحة. يرجى إدخال رقم صحيح.")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('price_edit_'))
+def price_edit_callback(call):
+    if str(call.message.chat.id) != str(ADMIN_ID): return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    s_id = call.data.split('_')[2]
+    services = get_available_services()
+    selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(s_id)), None)
+    
+    s_name = selected.get('name') if selected else f"خدمة #{s_id}"
+    cost = float(selected.get('price_egp') or selected.get('price') or 0) if selected else 0.0
+    current_selling = calculate_service_price(selected) if selected else 0.0
+
+    txt = (
+        f"💵 **تعديل سعر خدمة:** `{s_name}`\n\n"
+        f"🛒 سعر التكلفة من المزود: **`{cost} EGP`**\n"
+        f"💎 سعر البيع الحالي للعملاء: **`{current_selling} EGP`**\n\n"
+        f"✏️ **أدخل السعر الجديد بالجنيه (EGP) الذي تريده أن يظهر للعملاء في البوت:**\n"
+        f"💡 (اكتب `0` لإلغاء السعر المخصص والاعتماد على نسبة الربح العامة تلقائياً)"
+    )
+    msg = bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
+    admin_temp_state[call.message.chat.id] = {'edit_price_id': s_id, 'cost': cost}
+    bot.register_next_step_handler(msg, save_new_service_price)
+
+def save_new_service_price(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    state = admin_temp_state.get(message.chat.id)
+    if not state: return
+    try:
+        new_price = float(message.text.strip())
+        s_id = str(state['edit_price_id'])
+        cost = state.get('cost', 0.0)
+        if new_price <= 0:
+            if s_id in CUSTOM_PRICES:
+                del CUSTOM_PRICES[s_id]
+                save_json_file(PRICES_FILE, CUSTOM_PRICES)
+            bot.send_message(message.chat.id, "✅ تم إلغاء السعر المخصص، وسيتم حساب السعر بناءً على نسبة الربح العامة تلقائياً.", parse_mode="Markdown")
+        else:
+            CUSTOM_PRICES[s_id] = round(new_price, 2)
+            save_json_file(PRICES_FILE, CUSTOM_PRICES)
+            profit = round(new_price - cost, 2)
+            profit_info = f"\n💰 صافي ربحك من هذه الخدمة: **`{profit} EGP`**" if cost > 0 else ""
+            bot.send_message(message.chat.id, f"✅ **تم تحديث سعر الخدمة بنجاح إلى `{new_price} EGP`!**{profit_info}", parse_mode="Markdown")
+        open_admin_panel(message.chat.id)
+    except:
+        bot.send_message(message.chat.id, "⚠️ قيمة غير صالحة. يرجى إدخال رقم صحيح.")
+
+def ask_username_for_balance(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    u_input = message.text.strip().replace('@', '').lower()
+    db = load_db()
+    target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
+    if not target_uid:
+        # لو المستخدم لم يضغط start ولكن الأدمن يعرف الـ ID الرقمي له
+        if u_input.isdigit() and len(u_input) >= 6:
+            target_uid = u_input
+        else:
+            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم. يرجى التأكد من اليوزر أو إدخال الـ ID الرقمي.")
+            return
+    msg = bot.send_message(message.chat.id, f"💵 أدخل المبلغ المراد إضافته للمستخدم (`{target_uid}`):", parse_mode="Markdown")
+    bot.register_next_step_handler(msg, lambda m: execute_admin_balance_add(m, target_uid))
+
+def execute_admin_balance_add(message, target_uid):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    try:
+        amount = parse_amount(message.text.strip())
+        if not amount or amount <= 0:
+            bot.send_message(message.chat.id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
+            return
+        update_balance(target_uid, amount)
+        user_info = get_user(target_uid)
+        bot.send_message(ADMIN_ID, f"✅ تمت إضافة `{amount} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{user_info.get('balance', 0)} جنيه`", parse_mode="Markdown")
+        try: bot.send_message(int(target_uid), f"🎁 تم شحن رصيدك بمبلغ **{amount} جنيه** بواسطة الإدارة.", parse_mode="Markdown")
+        except: pass
+    except: bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء إضافة الرصيد.")
+
+def ask_username_for_removal(message):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    u_input = message.text.strip().replace('@', '').lower()
+    db = load_db()
+    target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
+    if not target_uid:
+        bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم.")
+        return
+    msg = bot.send_message(message.chat.id, "💵 أدخل المبلغ المراد خصمه:", parse_mode="Markdown")
+    bot.register_next_step_handler(msg, lambda m: execute_admin_balance_remove(m, target_uid))
+
+def execute_admin_balance_remove(message, target_uid):
+    if str(message.chat.id) != str(ADMIN_ID): return
+    try:
+        amount = parse_amount(message.text.strip())
+        if not amount or amount <= 0:
+            bot.send_message(message.chat.id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
+            return
+        with DB_LOCK:
+            db = load_db()
+            if target_uid not in db:
+                bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم.")
+                return
+            current_balance = float(db[target_uid].get('balance', 0.0) or 0.0)
+            db[target_uid]['balance'] = round(max(0.0, current_balance - amount), 2)
+            save_db(db)
+            new_bal = db[target_uid]['balance']
+        bot.send_message(ADMIN_ID, f"✅ تم خصم `{amount} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{new_bal} جنيه`", parse_mode="Markdown")
+    except:
+        bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء خصم الرصيد.")
+
+def show_user_orders(chat_id, page=0, message_id=None):
+    """عرض قائمة طلبات العميل بشكل أزرار منظمة مع ترقيم الصفحات (مطابق للصور)."""
+    lang, _ = get_user_lang_curr(chat_id)
+    uid_str = str(chat_id)
+    orders = _get_merged_user_orders(uid_str)
+    if not orders:
+        empty_msg = "📦 **You have no orders yet.**" if lang == 'en' else "📦 **ليس لديك أي طلبات اشتراك سابقة حالياً.**"
+        _send_safe_markdown(chat_id, empty_msg)
+        return
+
+    indexed = list(enumerate(orders))
+    indexed.reverse()
+    per_page = 12
+    total_pages = max(1, (len(indexed) + per_page - 1) // per_page)
+    page = max(0, min(int(page or 0), total_pages - 1))
+    chunk = indexed[page * per_page:(page + 1) * per_page]
+
+    markup = InlineKeyboardMarkup(row_width=1)
+    for g_idx, o in chunk:
+        s_name = str(o.get('service_name') or o.get('service_id') or 'Service').strip()
+        if len(s_name) > 36:
+            s_name = s_name[:34] + ".."
+        p_val = o.get('price') if o.get('price') is not None else 0
+        try:
+            p_str = f"{float(p_val):g}"
+        except Exception:
+            p_str = str(p_val)
+        markup.add(InlineKeyboardButton(
+            f"#{g_idx + 1}  {s_name} • {p_str} EGP",
+            callback_data=f"ord_v_{g_idx}_{page}"
+        ))
+
+    nav_btns = []
+    if page > 0:
+        nav_btns.append(InlineKeyboardButton("⬅️ Prev" if lang == 'en' else "⬅️ السابق", callback_data=f"orders_pg_{page - 1}"))
+    if page < total_pages - 1:
+        nav_btns.append(InlineKeyboardButton("Next ➡️" if lang == 'en' else "التالي ➡️", callback_data=f"orders_pg_{page + 1}"))
+    if nav_btns:
+        markup.row(*nav_btns)
+    markup.add(InlineKeyboardButton("🏠 Home" if lang == 'en' else "🏠 الرئيسية", callback_data="back_welcome"))
+
+    header_txt = (
+        f"📦 <b>Your Orders ({len(orders)})</b>\nTap any order to view full delivery details:"
+        if lang == 'en'
+        else f"📦 <b>سجل طلباتك ({len(orders)} طلب)</b>\nاضغط على أي طلب لعرض التفاصيل وبيانات التسليم:"
+    )
+    if message_id:
+        try:
+            bot.edit_message_text(header_txt, chat_id, message_id, reply_markup=markup, parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, header_txt, reply_markup=markup, parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('orders_pg_') or call.data.startswith('ord_v_'))
+def handle_user_orders_navigation(call):
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    data = call.data or ""
+    if data.startswith('orders_pg_'):
+        pg_s = data[len('orders_pg_'):]
+        pg = int(pg_s) if pg_s.isdigit() else 0
+        show_user_orders(chat_id, page=pg, message_id=call.message.message_id)
+        return
+
+    parts = data.split('_')
+    g_idx = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else -1
+    ret_page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
+    orders = _get_merged_user_orders(str(chat_id))
+    if g_idx < 0 or g_idx >= len(orders):
+        bot.send_message(chat_id, "⚠️ Order not found." if lang == 'en' else "⚠️ لم يتم العثور على هذا الطلب.")
+        return
+
+    order_obj = orders[g_idx]
+    card_html = _build_order_receipt_html(order_obj, seq_num=g_idx + 1, lang=lang)
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+    mk = InlineKeyboardMarkup(row_width=1)
+    if not _extract_delivery_plain(order_obj.get('delivery')) and order_obj.get('order_id'):
+        mk.add(InlineKeyboardButton(
+            "🔄 Fetch Delivery Details" if lang == 'en' else "🔄 جلب بيانات التفعيل",
+            callback_data=f"fetch_order_{order_obj.get('order_id')}"
+        ))
+    mk.add(InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url))
+    mk.add(InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data=f"orders_pg_{ret_page}"))
+    try:
+        bot.edit_message_text(card_html, chat_id, call.message.message_id, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
+    except Exception:
+        bot.send_message(chat_id, card_html, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('fetch_order_'))
+def fetch_order_delivery_cb(call):
+    """جلب بيانات التسليم لطلب سابق من المزود عبر GET /orders/{request_id} بدون خصم أو إعادة شراء."""
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    req_id = call.data[len('fetch_order_'):].strip()
+    try: bot.answer_callback_query(call.id, "⏳ جاري الاستعلام..." if lang == 'ar' else "⏳ Checking...")
+    except: pass
+
+    try:
+        r = requests.get(f"{get_provider_base_url()}/orders/{req_id}", headers=get_api_headers(), timeout=15)
+        if r.status_code == 200 and r.content:
+            data = r.json()
+            st, deliv, api_oid = _extract_order_fields(data)
+            if deliv:
+                with DB_LOCK:
+                    updated_ord = None
+                    for o in USER_ORDERS.get(str(chat_id), []):
+                        if o.get('order_id') == req_id:
+                            o['delivery'] = deliv
+                            o['status'] = st or 'completed'
+                            if api_oid:
+                                o['api_order_id'] = api_oid
+                            updated_ord = dict(o)
+                    _save_user_orders()
+                card_html = _build_order_receipt_html(updated_ord or {"order_id": req_id, "api_order_id": api_oid or req_id, "delivery": deliv, "status": st or "completed"}, lang=lang)
+                support_user = ADMIN_USERNAME.strip().lstrip('@')
+                support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+                d_mk = InlineKeyboardMarkup(row_width=1).add(
+                    InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
+                    InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
+                )
+                bot.send_message(chat_id, card_html, reply_markup=d_mk, parse_mode="HTML", disable_web_page_preview=True)
+                return
+            elif st in ('processing', 'pending', 'accepted', 'queued'):
+                msg = "⏳ Order is still being processed by the supplier. Please try again in a few seconds." if lang == 'en' else "⏳ الطلب ما زال قيد المعالجة لدى المورد، حاول مرة أخرى بعد ثوانٍ."
+                bot.send_message(chat_id, msg)
+                return
+            else:
+                msg = f"ℹ️ Order status: `{st or 'unknown'}` (no delivery payload yet)." if lang == 'en' else f"ℹ️ حالة الطلب: `{st or 'غير معروفة'}` (لا توجد بيانات تسليم بعد)."
+                bot.send_message(chat_id, msg, parse_mode="Markdown")
+                return
+        elif r.status_code == 404:
+            msg = "⚠️ Order record was not found on provider." if lang == 'en' else "⚠️ لم يتم العثور على سجل هذا الطلب لدى المزود."
+            bot.send_message(chat_id, msg)
+            return
+        bot.send_message(chat_id, f"⚠️ Provider returned HTTP {r.status_code}")
+    except Exception as e:
+        bot.send_message(chat_id, f"⚠️ Error checking order: `{safe_md(str(e))}`", parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data == 'my_orders_cb')
+def my_orders_callback_handler(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    show_user_orders(call.message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'my_account_cb')
+def my_account_callback_handler(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    fake_msg = type('Msg', (), {'chat': call.message.chat, 'from_user': call.from_user, 'text': 'حسابي'})()
+    basic_buttons(fake_msg)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'bot_guide_cb')
+def bot_guide_callback_handler(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    if lang == 'en':
+        txt = (
+            "📕 <b>How to Use the Bot</b>\n"
+            "<blockquote>1️⃣ Tap <b>🛒 Products</b> to browse categories and prices.\n"
+            "2️⃣ Tap <b>🪙 Top Up Balance</b> to fund your wallet (InstaPay / Wallets).\n"
+            "3️⃣ Choose your service and tap <b>✅ Buy Now</b> for instant activation.\n"
+            "4️⃣ View all activations anytime in <b>📦 My Orders</b>.</blockquote>"
+        )
+        mk = InlineKeyboardMarkup().add(
+            mk_inline_btn("🛒 Browse Products", 'menu_services', style="success", callback_data="view_services"),
+            mk_inline_btn("🔙 Home", style=None, callback_data="back_welcome")
+        )
+    else:
+        txt = (
+            "📕 <b>شرح استخدام البوت</b>\n"
+            "<blockquote>1️⃣ اضغط <b>🛒 المنتجات</b> لتصفح الأقسام والأسعار.\n"
+            "2️⃣ اضغط <b>🪙 شحن رصيد</b> لشحن محفظتك عبر InstaPay أو المحافظ.\n"
+            "3️⃣ اختر الخدمة واضغط <b>✅ شراء الآن</b> للتفعيل الفوري.\n"
+            "4️⃣ تابع طلباتك وبيانات التفعيل من <b>📦 طلباتي</b>.</blockquote>"
+        )
+        mk = InlineKeyboardMarkup().add(
+            mk_inline_btn("🛒 تصفّح المنتجات", 'menu_services', style="success", callback_data="view_services"),
+            mk_inline_btn("🔙 الرئيسية", style=None, callback_data="back_welcome")
+        )
+    bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
+
+@bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'طلباتي', '/orders', 'my account', 'my orders']))
+def basic_buttons(message):
+    uid_str = str(message.chat.id)
+    user = get_user(message.chat.id, message.from_user.username)
+    lang = user.get('lang', 'ar')
+    if is_btn(message, 'account') or (message.text and message.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'my account']):
+        last_deposit_text = ""
+        with DB_LOCK:
+            user_deposits = sorted(
+                [
+                    req for req in PENDING_PAYMENTS.values()
+                    if req.get('user_id') == uid_str
+                    and req.get('status') not in ('superseded', 'superseded_new_gateway', 'superseded_by_new_proof', 'cancelled')
+                ],
+                key=lambda r: float(r.get('time', 0) or 0)
+            )
+            user_withdraws = [req for req in USER_WITHDRAWALS.values() if req.get('user_id') == uid_str]
+            user_orders_list = USER_ORDERS.get(uid_str, [])
+        
+        if user_deposits:
+            last_dep = user_deposits[-1]
+            st = last_dep.get('status')
+            amt = float(last_dep.get('amount_egp') or last_dep.get('amount') or 0)
+            dep_lbl = "Last Top-Up:" if lang == 'en' else "آخر إيداع:"
+            if st in ['approved', 'completed_ai']:
+                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (✅)"
+            elif st == 'pending':
+                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (⏳)"
+            elif st == 'rejected':
+                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (❌)"
+
+        bal = round(float(user.get('balance', 0.0)), 2)
+        bal_usd = format_price(bal, 'USD')
+        refs_cnt = int(user.get('referrals_count', 0))
+        u_name = f"@{safe_html(user.get('username'))}" if user.get('username') else ("VIP Customer" if lang == 'en' else "عميل مميز")
+        if lang == 'en':
+            history_section = f"\n📊 <b>Recent Activity:</b>{safe_html(last_deposit_text)}" if last_deposit_text else ""
+            text = (
+                f"{tg_emoji('menu_account', '👤')} <b>Account &amp; Wallet</b>\n"
+                f"<blockquote>🆔 <b>Account ID:</b> <code>{message.chat.id}</code>\n"
+                f"👤 <b>User:</b> {u_name}\n"
+                f"💰 <b>Balance:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
+                f"👥 <b>Referrals:</b> <code>{refs_cnt}</code>\n"
+                f"📦 <b>Orders:</b> <code>{len(user_orders_list)}</code>"
+                f"{history_section}</blockquote>\n"
+                f"👇 <b>Select an action:</b>"
+            )
+        else:
+            history_section = f"\n📊 <b>النشاط الأخير:</b>{safe_html(last_deposit_text)}" if last_deposit_text else ""
+            text = (
+                f"{tg_emoji('menu_account', '👤')} <b>بطاقة العضوية والمحفظة</b>\n"
+                f"<blockquote>🆔 <b>معرف الحساب:</b> <code>{message.chat.id}</code>\n"
+                f"👤 <b>المستخدم:</b> {u_name}\n"
+                f"💰 <b>رصيد المحفظة:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
+                f"👥 <b>الدعوات المقبولة:</b> <code>{refs_cnt}</code>\n"
+                f"📦 <b>إجمالي الطلبات:</b> <code>{len(user_orders_list)} طلب</code>"
+                f"{history_section}</blockquote>\n"
+                f"👇 <b>اختر العملية المطلوبة:</b>"
+            )
+        support_user = ADMIN_USERNAME.strip().lstrip('@')
+        support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+        lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
+        markup = InlineKeyboardMarkup(row_width=2).add(
+            mk_inline_btn("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", 'menu_topup', style="success", callback_data="start_recharge"),
+            mk_inline_btn("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", 'menu_referrals', style=None, callback_data="ref_menu"),
+            mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
+            lang_btn,
+            mk_inline_btn("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", 'menu_support', style=None, url=support_url)
+        )
+        bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="HTML")
+
+    elif is_btn(message, 'orders') or (message.text and message.text.strip().lower() in ['طلباتي', '/orders', 'my orders']):
+        show_user_orders(message.chat.id)
+
+# ==========================================
+# 8. عرض المنتجات المتاحة فقط وتصنيفاتها
+# ==========================================
+PRODUCTS_CACHE_FILE = os.path.join(DATA_DIR, 'products_cache.json')
+DEFAULT_PRODUCTS_FILE = os.path.join(DATA_DIR, 'default_products.json')
+_SERVICES_CACHE = {
+    "data": load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []),
+    "all_data": load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []),
+    "last_fetched": 0.0
+}
+SERVICES_CACHE_TTL = 60.0  # مزامنة كل دقيقة مع المزود مع استجابة فورية من الكاش للأزرار
+
+def _service_availability(s):
+    """فحص حالة توفر الخدمة من الـ API: ('available' | 'out_of_stock' | 'unavailable')."""
+    if not isinstance(s, dict):
+        return 'unavailable'
+    if s.get('is_active') is False:
+        return 'unavailable'
+    raw_stock = s.get('stock') if s.get('stock') is not None else s.get('quantity')
+    if raw_stock is not None:
+        try:
+            if int(raw_stock) <= 0:
+                return 'out_of_stock'
+        except (ValueError, TypeError):
+            pass
+    return 'available'
+
+def get_available_services(force_refresh=False, include_unavailable=False):
+    """جلب وتصنيف الخدمات من API (مع دمج الخدمات المضافة يدوياً والمزامنة كل دقيقة)."""
+    now = time.time()
+    cache_key = "all_data" if include_unavailable else "data"
+    if not force_refresh and _SERVICES_CACHE.get(cache_key) and (now - _SERVICES_CACHE["last_fetched"] < SERVICES_CACHE_TTL):
+        return _SERVICES_CACHE[cache_key]
+
+    services = None
+    for attempt in range(2):
+        try:
+            res = requests.get(f"{get_provider_base_url()}/products?lang=ar", headers=get_api_headers(), timeout=20).json()
+            services = res if isinstance(res, list) else res.get('products', res.get('data', res.get('items', [])))
+            break
+        except Exception as e:
+            print(f"Error fetching products (attempt {attempt + 1}): {e}")
+            if attempt == 0:
+                time.sleep(1)
+
+    with DB_LOCK:
+        custom_list = [dict(v, is_custom=True) for v in (CUSTOM_SERVICES.values() if isinstance(CUSTOM_SERVICES, dict) else []) if isinstance(v, dict)]
+
+    if services is None:
+        fallback = _SERVICES_CACHE.get(cache_key) or load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
+        custom_ids = {str(k) for k in (CUSTOM_SERVICES.keys() if isinstance(CUSTOM_SERVICES, dict) else [])}
+        fallback = [x for x in fallback if not x.get('is_custom') or str(x.get('id') or x.get('product_id')) in custom_ids]
+        if custom_list:
+            existing_ids = {str(x.get('id') or x.get('product_id')) for x in fallback}
+            merged_fb = list(custom_list) + [x for x in fallback if str(x.get('id') or x.get('product_id')) not in existing_ids]
+            return merged_fb
+        return fallback
+
+    services = list(custom_list) + list(services)
+
+    available = []
+    all_items = []
+    seen = set()
+    for s in services:
+        s_id = str(s.get('id') or s.get('product_id'))
+        if not s_id or s_id in seen:
+            continue
+        s_copy = dict(s)
+        ov = SERVICE_OVERRIDES.get(s_id) if isinstance(SERVICE_OVERRIDES, dict) else None
+        if isinstance(ov, dict):
+            for ok in ('name', 'category', 'description', 'image_url'):
+                if ov.get(ok):
+                    s_copy[ok] = ov[ok]
+        price = calculate_service_price(s_copy)
+        if price <= 0:
+            continue
+        seen.add(s_id)
+        avail = _service_availability(s_copy)
+        s_copy['_availability'] = avail
+        all_items.append(s_copy)
+        if avail == 'available':
+            available.append(s_copy)
+
+    # ترتيب جميع الخدمات: المتاحة أولاً ثم المنتهية ثم غير المتاحة في الـ API
+    rank = {'available': 0, 'out_of_stock': 1, 'unavailable': 2}
+    all_items.sort(key=lambda item: rank.get(item.get('_availability', 'available'), 0))
+
+    if all_items:
+        _SERVICES_CACHE["data"] = available
+        _SERVICES_CACHE["all_data"] = all_items
+        _SERVICES_CACHE["last_fetched"] = now
+        if available:
+            save_json_file(PRODUCTS_CACHE_FILE, available)
+    return _SERVICES_CACHE[cache_key] or (all_items if include_unavailable else available) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
+
+def categorize_service(p):
+    cat = (p.get('category') or '').lower()
+    name = (p.get('name') or '').lower()
+    combined = f"{cat} {name}"
+    if any(k in combined for k in ['vpn', 'surfshark', 'express']):
+        return 'vpn', '🛡️ خدمات VPN وحماية'
+    if any(k in combined for k in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp', 'n8n', 'factory', 'claude api']):
+        return 'dev', '💻 البرمجة وأدوات المطورين'
+    if any(k in combined for k in ['chatgpt', 'claude', 'eleven', 'heygen', 'gpt', 'ai', 'openai', 'gemini', 'grok', 'manus', 'gamma', 'higgsfield', 'kling', 'leonardo', 'muse', 'wispr']):
+        return 'ai', '🤖 الذكاء الاصطناعي'
+    if any(k in combined for k in ['capcut', 'figma', 'adobe', 'canva', 'autodesk', 'تصميم']):
+        return 'design', '🎨 التصميم والمونتاج'
+    if any(k in combined for k in ['coursera', 'udemy', 'edx', 'duolingo', 'تعليم', 'كورس']):
+        return 'edu', '🎓 الكورسات والتعليم'
+    if any(k in combined for k in ['prime', 'video', 'youtube', 'netflix', 'شاهد']):
+        return 'stream', '📺 الترفيه والمشاهدة'
+    if any(k in combined for k in ['ms365', 'outlook', 'mail', 'notion', 'telegram', 'zoom', 'linkedin', 'windows', 'ready accounts']):
+        return 'prod', '💼 الإنتاجية والحسابات'
+    return 'other', '🌐 خدمات أخرى متنوعة'
+
+BRAND_LABELS = {
+    'chatgpt': '🤖 شات GPT',
+    'gemini': '✨ جيمناي',
+    'claude api': '✴️ Claude API',
+    'udemy': '🎓 يوديمي',
+    'canva': '🎨 كانفا',
+    'capcut': '🎬 كاب كات',
+    'notion': '📝 نوشن',
+    'adobe': '🎨 أدوبي',
+    'leonardo ai': '🌌 Leonardo.AI',
+    'duolingo': '🦉 دولينجو',
+    'telegram': '✈️ تيليجرام',
+    'windows': '🪟 مايكروسوفت',
+    'figma': '🎨 فيجما',
+    'autodesk': '📐 Autodesk',
+    'manus': '🪄 مانوس',
+    'n8n': '⚙️ N8N',
+    'replit': '🌀 Replit',
+    'warp': '⚡ Warp',
+    'render': '☁️ Render',
+    'railway': '🚂 Railway',
+    'factory': '🏭 Factory',
+    'lovable': '💖 Lovable',
+    'higgsfield': '🎥 Higgsfield',
+    'eleven labs': '🎙️ ElevenLabs',
+    'ready accounts': '🔐 حسابات جاهزة',
+    'zoom': '📹 Zoom',
+    'vpn': '🛡️ VPN',
+    'coursera': '🎓 Coursera',
+    'edx': '🎓 edX',
+    'grok': '⚡ Grok',
+    'cursor': '💻 Cursor',
+    'codex api': '💻 Codex API',
+    'heygen': '🎬 HeyGen',
+    'kling': '🎞️ Kling',
+    'gamma': '📊 Gamma',
+    'linkedin': '💎 LinkedIn',
+    'mails': '📧 Mails',
+    'muse ai': '🎙️ Muse AI',
+    'prime video': '🍿 Prime Video',
+    'youtube': '📺 YouTube',
+    'wispr flow': '🪄 Wispr Flow',
+}
+
+BRAND_LABELS_EN = {
+    'chatgpt': '🤖 ChatGPT',
+    'gemini': '✨ Gemini',
+    'udemy': '🎓 Udemy',
+    'canva': '🎨 Canva',
+    'capcut': '🎬 CapCut',
+    'notion': '📝 Notion',
+    'adobe': '🎨 Adobe',
+    'duolingo': '🦉 Duolingo',
+    'telegram': '✈️ Telegram',
+    'windows': '🪟 Microsoft',
+    'figma': '🎨 Figma',
+    'manus': '🪄 Manus',
+    'ready accounts': '🔐 Ready Accounts',
+}
+
+CAT_BTN_STYLE = {
+    'ai': 'primary',
+    'design': 'success',
+    'edu': 'success',
+    'dev': None,
+    'vpn': None,
+    'stream': 'primary',
+    'prod': 'success',
+    'other': None,
+}
+
+def _service_btn_style(service):
+    """تحديد لون الزر حسب نوع الخدمة أو عدم توفرها (style='danger' للخدمة المنتهية أو غير الموجودة)."""
+    avail = service.get('_availability') or _service_availability(service)
+    if avail in ('out_of_stock', 'unavailable'):
+        return 'danger', avail
+    cat_key, _ = categorize_service(service)
+    return CAT_BTN_STYLE.get(cat_key, 'primary'), 'available'
+
+def _build_service_button(service, user_curr='EGP', lang='ar'):
+    """إنشاء زر الخدمة بألوان مميزة حسب نوعها وحالة توفرها من الـ API."""
+    s_id = str(service.get('id') or service.get('product_id'))
+    s_name = service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة')
+    icon = get_service_icon(s_name)
+    style, avail = _service_btn_style(service)
+    if avail == 'out_of_stock':
+        out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
+        return mk_inline_btn(f"🔴 {s_name} | {out_lbl}", style="danger", callback_data="out_of_stock")
+    if avail == 'unavailable':
+        unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
+        return mk_inline_btn(f"⛔ {s_name} | {unavail_lbl}", style="danger", callback_data="unavailable_service")
+
+    s_price = calculate_service_price(service)
+    raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
+    stock = raw_stock if raw_stock is not None else '∞'
+    offer_tag = (" 🔥" if lang == 'en' else " 🔥 [عرض]") if s_id in ACTIVE_OFFERS else ""
+    stock_lbl = f"{stock}" if lang == 'en' else f"المخزون: {stock}"
+    btn_text = f"{icon} {s_name}{offer_tag} • {format_price(s_price, user_curr)} ({stock_lbl})"
+    return mk_inline_btn(btn_text, brand_key=categorize_service(service)[0], style=style, callback_data=f"srv_{s_id}")
+
+def _get_brand_list(services, lang='ar'):
+    """تجميع الخدمات حسب القسم/العلامة من API مع تحديد لون كل قسم وحالة التوفر."""
+    brands = {}
+    for s in services:
+        raw_cat = (s.get('category') or '').strip()
+        if not raw_cat:
+            raw_cat = (s.get('name') or ('Other' if lang == 'en' else 'أخرى')).split()[0]
+        key = raw_cat.lower()
+        if key not in brands:
+            if lang == 'en':
+                label = BRAND_LABELS_EN.get(key) or f"{get_service_icon(raw_cat)} {raw_cat.title()}"
+            else:
+                label = BRAND_LABELS.get(key) or f"{get_service_icon(raw_cat)} {raw_cat}"
+            cat_key, _ = categorize_service(s)
+            brands[key] = {'key': key, 'raw': raw_cat, 'label': label, 'cat_key': cat_key, 'items': []}
+        brands[key]['items'].append(s)
+    for b in brands.values():
+        has_avail = any((it.get('_availability') or _service_availability(it)) == 'available' for it in b['items'])
+        b['has_available'] = has_avail
+        b['style'] = CAT_BTN_STYLE.get(b['cat_key'], 'primary') if has_avail else 'danger'
+        if not has_avail:
+            b['label'] = f"⛔ {b['label']}"
+    return list(brands.values())
+
+def show_services_categories(chat_id, message_id=None, page=0):
+    """عرض جميع العلامات التجارية والمنتجات بألوان مميزة وتحديد المنتهي/غير المتاح باللون الأحمر."""
+    lang, _ = get_user_lang_curr(chat_id)
+    services = get_available_services(include_unavailable=True)
+    if not services:
+        msg = "⚠️ No services available right now, please check back soon." if lang == 'en' else "⚠️ لا توجد خدمات متوفرة حالياً، يرجى التحقق لاحقاً."
+        if message_id:
+            try: bot.edit_message_text(msg, chat_id, message_id)
+            except: bot.send_message(chat_id, msg)
+        else:
+            bot.send_message(chat_id, msg)
+        return
+
+    brands = _get_brand_list(services, lang=lang)
+    PAGE_SIZE = 24
+    total_pages = max(1, (len(brands) + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = max(0, min(page, total_pages - 1))
+    page_brands = brands[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
+
+    markup = InlineKeyboardMarkup(row_width=2)
+    for i in range(0, len(page_brands), 2):
+        row_btns = [
+            mk_inline_btn(page_brands[i]['label'], page_brands[i]['key'], style=page_brands[i]['style'], callback_data=f"cat_{page_brands[i]['key']}")
+        ]
+        if i + 1 < len(page_brands):
+            row_btns.append(
+                mk_inline_btn(page_brands[i + 1]['label'], page_brands[i + 1]['key'], style=page_brands[i + 1]['style'], callback_data=f"cat_{page_brands[i + 1]['key']}")
+            )
+        markup.row(*row_btns)
+
+    if total_pages > 1:
+        nav = []
+        if page > 0:
+            nav.append(mk_inline_btn("‹ Prev" if lang == 'en' else "‹ السابق", style=None, callback_data=f"cat_page_{page - 1}"))
+        if page < total_pages - 1:
+            nav.append(mk_inline_btn("Next ›" if lang == 'en' else "التالي ›", style="success", callback_data=f"cat_page_{page + 1}"))
+        if nav:
+            markup.row(*nav)
+
+    avail_cnt = len([s for s in services if (s.get('_availability') or _service_availability(s)) == 'available'])
+    markup.row(
+        mk_inline_btn("🔄 Refresh" if lang == 'en' else "🔄 تحديث المنتجات", style=None, callback_data="refresh_services"),
+        mk_inline_btn(f"🛍️ All ({avail_cnt})" if lang == 'en' else f"🛍️ كل الخدمات ({avail_cnt})", style="success", callback_data="srv_page_0")
+    )
+    markup.row(
+        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", style=None, callback_data="srv_search"),
+        mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", style=None, callback_data="back_welcome")
+    )
+
+    text = "🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**"
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, reply_markup=markup, parse_mode="Markdown")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, reply_markup=markup, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data == 'refresh_services')
+def handle_refresh_services(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    try: bot.answer_callback_query(call.id, "🔄 Products refreshed!" if lang == 'en' else "🔄 تم تحديث قائمة المنتجات!", show_alert=False)
+    except: pass
+    get_available_services(force_refresh=True, include_unavailable=True)
+    mid = None if getattr(call.message, 'photo', None) else call.message.message_id
+    show_services_categories(call.message.chat.id, mid, page=0)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cat_page_'))
+def handle_cat_page(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    page = int(call.data.split('_')[2])
+    show_services_categories(call.message.chat.id, call.message.message_id, page=page)
+
+@bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات', '🛍️ المنتجات المتاحة', '💎 products', '💎 browse services']))
+def list_categories(message):
+    lang, _ = get_user_lang_curr(message.chat.id)
+    if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
+        return
+    show_services_categories(message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'view_services')
+def view_services_callback(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action='home', call_id=call.id):
+        return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    if getattr(call.message, 'photo', None):
+        try: bot.delete_message(call.message.chat.id, call.message.message_id)
+        except: pass
+        show_services_categories(call.message.chat.id, None)
+    else:
+        show_services_categories(call.message.chat.id, call.message.message_id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'srv_search')
+def start_service_search(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    prompt_txt = (
+        "🔍 **Quick Service Search:**\n\nType the name of the service (e.g., `ChatGPT`, `Canva`, `Cursor`):"
+        if lang == 'en'
+        else "🔍 **البحث السريع في الخدمات:**\n\nاكتب اسم الخدمة أو الأداة التي تبحث عنها (مثال: `ChatGPT` أو `Canva` أو `Cursor`):"
+    )
+    msg = bot.send_message(call.message.chat.id, prompt_txt, parse_mode="Markdown")
+    bot.register_next_step_handler(msg, execute_service_search)
+
+def execute_service_search(message):
+    """تنفيذ البحث عن الخدمات بالاسم أو القسم وإظهار النتائج بألوانها المميزة."""
+    if _route_if_menu_or_command(message):
+        return
+    lang, user_curr = get_user_lang_curr(message.chat.id)
+    query = (message.text or '').strip().lower()
+    if not query or query.startswith('/'):
+        bot.send_message(message.chat.id, "⚠️ Search cancelled." if lang == 'en' else "⚠️ تم إلغاء البحث.", reply_markup=main_menu(message.chat.id, lang))
+        return
+    services = get_available_services(include_unavailable=True)
+    matches = [
+        s for s in services
+        if query in (s.get('name') or '').lower()
+        or query in (s.get('category') or '').lower()
+        or query in (s.get('description') or '').lower()
+    ]
+    if not matches:
+        mk = InlineKeyboardMarkup(row_width=1).add(
+            mk_inline_btn("🔍 Search Again" if lang == 'en' else "🔍 بحث مرة أخرى", style="primary", callback_data="srv_search"),
+            mk_inline_btn("🛍️ All Categories" if lang == 'en' else "🛍️ عرض جميع الأقسام", style="success", callback_data="view_services")
+        )
+        not_found = f"⚠️ No services found for `{safe_md(query)}`." if lang == 'en' else f"⚠️ لم يتم العثور على خدمات مطابقة لـ `{safe_md(query)}`."
+        bot.send_message(message.chat.id, not_found, reply_markup=mk, parse_mode="Markdown")
+        return
+
+    markup = InlineKeyboardMarkup(row_width=1)
+    for s in matches[:15]:
+        markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style="danger", callback_data="view_services"))
+    hdr = f"🔍 **Search results for ({safe_md(query)}):** ({len(matches)})" if lang == 'en' else f"🔍 **نتائج البحث عن ({safe_md(query)}):** ({len(matches)} نتيجة)"
+    bot.send_message(message.chat.id, hdr, reply_markup=markup, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cat_'))
+def show_category_services(call):
+    ckey = call.data.split('_', 1)[1]
+    lang, user_curr = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action='home', call_id=call.id):
+        return
+    services = get_available_services(include_unavailable=True)
+    brands = _get_brand_list(services, lang=lang)
+    matched_brand = next((b for b in brands if b['key'] == ckey), None)
+    if matched_brand:
+        filtered = matched_brand['items']
+        clabel = matched_brand['label']
+    else:
+        filtered = [s for s in services if categorize_service(s)[0] == ckey]
+        clabel = categorize_service(filtered[0])[1] if filtered else ckey
+
+    if not filtered:
+        try: bot.answer_callback_query(call.id, "⚠️ No services in this category right now." if lang == 'en' else "⚠️ لا توجد خدمات في هذا القسم حالياً.", show_alert=True)
+        except: pass
+        show_services_categories(call.message.chat.id, call.message.message_id)
+        return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    markup = InlineKeyboardMarkup(row_width=1)
+    for s in filtered:
+        markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
+
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style="danger", callback_data="view_services"))
+
+    text = (
+        f"📁 **{clabel}**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        + ("👇 Select a service to view details & activate:" if lang == 'en' else "👇 اختر الخدمة لمعاينة التفاصيل والشراء الفوري:")
+    )
+    try:
+        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+    except Exception:
+        try:
+            bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+        except Exception:
+            bot.send_message(call.message.chat.id, text.replace('*', '').replace('`', ''), reply_markup=markup)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('srv_page_'))
+def show_all_services_paginated(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    page = int(call.data.split('_')[2])
+    lang, user_curr = get_user_lang_curr(call.message.chat.id)
+    services = get_available_services(include_unavailable=True)
+    if not services:
+        show_services_categories(call.message.chat.id, call.message.message_id)
+        return
+
+    PAGE_SIZE = 6
+    total_pages = (len(services) + PAGE_SIZE - 1) // PAGE_SIZE
+    page = max(0, min(page, total_pages - 1))
+    page_items = services[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
+
+    markup = InlineKeyboardMarkup(row_width=1)
+    for s in page_items:
+        markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
+
+    nav_buttons = []
+    if page > 0:
+        nav_buttons.append(mk_inline_btn("⬅️ Prev" if lang == 'en' else "⬅️ السابق", style="danger", callback_data=f"srv_page_{page - 1}"))
+    nav_buttons.append(mk_inline_btn(f"📄 {page + 1}/{total_pages}", style=None, callback_data="noop"))
+    if page < total_pages - 1:
+        nav_buttons.append(mk_inline_btn("Next ➡️" if lang == 'en' else "التالي ➡️", style="success", callback_data=f"srv_page_{page + 1}"))
+    markup.row(*nav_buttons)
+
+    markup.add(mk_inline_btn("📁 Categories" if lang == 'en' else "📁 الأقسام والأدوات", style="success", callback_data="view_services"))
+
+    text = (
+        f"🛍️ **All Services ({len(services)}):**\n━━━━━━━━━━━━━━━━━━━━━\n📄 Page {page + 1} of {total_pages} • Tap a service:"
+        if lang == 'en'
+        else f"🛍️ **جميع الخدمات ({len(services)} خدمة):**\n━━━━━━━━━━━━━━━━━━━━━\n📄 الصفحة ({page + 1} من {total_pages}) • اضغط على أي خدمة للشراء:"
+    )
+    try:
+        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+    except Exception:
+        try:
+            bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+        except Exception:
+            bot.send_message(call.message.chat.id, text.replace('*', '').replace('`', ''), reply_markup=markup)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'noop')
+def handle_noop(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+
+_POSTER_MEM_CACHE = {}
+
+_POSTER_BRAND_THEMES = {
+    'chatgpt': ('#10a37f', '#065f46', 'chatgpt'),
+    'gpt': ('#10a37f', '#065f46', 'chatgpt'),
+    'openai': ('#10a37f', '#065f46', 'chatgpt'),
+    'claude': ('#d97757', '#9a3412', 'claude'),
+    'anthropic': ('#d97757', '#9a3412', 'claude'),
+    'gemini': ('#2563eb', '#4f46e5', 'gemini'),
+    'capcut': ('#1d4ed8', '#0284c7', 'capcut'),
+    'figma': ('#7c3aed', '#4338ca', 'figma'),
+    'canva': ('#06b6d4', '#0e7490', 'canva'),
+    'autodesk': ('#0284c7', '#0369a1', 'autodesk'),
+    'express': ('#dc2626', '#991b1b', 'express'),
+    'surfshark': ('#0d9488', '#115e59', 'surfshark'),
+    'vpn': ('#2563eb', '#1e40af', 'express'),
+    'netflix': ('#dc2626', '#7f1d1d', 'netflix'),
+    'youtube': ('#ef4444', '#991b1b', 'youtube'),
+    'prime': ('#0284c7', '#0c4a6e', 'prime'),
+    'spotify': ('#16a34a', '#14532d', 'spotify'),
+    'notion': ('#334155', '#0f172a', 'notion'),
+    'ms365': ('#0284c7', '#1e3a8a', 'ms365'),
+    'microsoft': ('#0284c7', '#1e3a8a', 'ms365'),
+    'outlook': ('#0284c7', '#1e3a8a', 'ms365'),
+    'render': ('#4f46e5', '#312e81', 'render'),
+    'zoom': ('#2563eb', '#1d4ed8', 'zoom'),
+    'telegram': ('#0ea5e9', '#0369a1', 'telegram'),
+    'discord': ('#4f46e5', '#3730a3', 'discord'),
+    'coursera': ('#0056d2', '#1e3a8a', 'coursera'),
+    'duolingo': ('#58cc02', '#15803d', 'duolingo'),
+    'udemy': ('#7c3aed', '#4c1d95', 'udemy'),
+    'eleven': ('#334155', '#0f172a', 'eleven'),
+    'heygen': ('#6366f1', '#4338ca', 'heygen'),
+}
+
+def _poster_font(weight, size):
+    from PIL import ImageFont
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    pmap = {
+        "bold": os.path.join(base_dir, "docs", "fonts", "Poppins-Bold.ttf"),
+        "semibold": os.path.join(base_dir, "docs", "fonts", "Poppins-SemiBold.ttf"),
+        "medium": os.path.join(base_dir, "docs", "fonts", "Poppins-Medium.ttf"),
+    }
+    p = pmap.get(weight)
+    if p and os.path.exists(p):
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            pass
+    return ImageFont.load_default(size=size)
+
+def _extract_poster_meta(service):
+    raw_name = service.get('name') or 'Smart Service'
+    low = raw_name.lower()
+    desc = re.sub(r'<[^>]+>', ' ', service.get('description') or '')
+
+    title_clean = re.sub(r'[\u0600-\u06FF]+', ' ', raw_name)
+    title_clean = re.sub(r'\([^\)]*\)', '', title_clean)
+    title_clean = re.sub(r'\|.*$', '', title_clean)
+    title_clean = re.sub(r'[^\x20-\x7E]+', ' ', title_clean)
+    title_clean = re.sub(r'\b(?:1|2|3|6|12|24|30)\s*(?:m|y|d|mo|mos|month|months|year|years|day|days)\b', '', title_clean, flags=re.IGNORECASE)
+    title_clean = re.sub(r'\b(?:1m|2m|3m|6m|12m|1y|2y|1d|30day|25dw|20dw|1mw)\b', '', title_clean, flags=re.IGNORECASE)
+    title_clean = re.sub(r'\s+', ' ', title_clean).strip(" -—|•")
+    if 'capcut' in title_clean.lower():
+        title_clean = re.sub(r'capcut', 'CapCut', title_clean, flags=re.IGNORECASE)
+    if len(title_clean) < 3:
+        title_clean = (service.get('category') or 'Digital Service').strip()
+    if len(title_clean) > 26:
+        title_clean = title_clean[:24].rsplit(' ', 1)[0]
+
+    dur_pill = "Instant Plan"
+    if any(k in low for k in ['2year', '2 year', 'سنتين']):
+        dur_pill = "2 Years"
+    elif any(k in low for k in ['1 year', '1year', '12m', 'سنة', 'سنوي', '١٢ شهر']):
+        dur_pill = "1 Year"
+    elif any(k in low for k in ['6m', '6 month', '6 أشهر', '٦ أشهر', '6 شهور']):
+        dur_pill = "6 Months"
+    elif any(k in low for k in ['3m', '3 month', '3 أشهر', '٣ أشهر']):
+        dur_pill = "3 Months"
+    elif any(k in low for k in ['2m', 'شهرين']):
+        dur_pill = "2 Months"
+    elif any(k in low for k in ['1m', '1 month', '30day', 'شهر']):
+        dur_pill = "1 Month"
+    elif '50$' in low or '$50' in low:
+        dur_pill = "$50 Credit"
+    elif '100$' in low:
+        dur_pill = "$100 API"
+    elif '500$' in low:
+        dur_pill = "$500 API"
+    elif '10m' in low:
+        dur_pill = "10M Tokens"
+    elif '1d' in low:
+        dur_pill = "1 Day Key"
+
+    war_pill = "Verified Account"
+    war_ar = "حسب شروط الباقة"
+    if '(fw)' in low or 'ضمان كامل' in desc or 'طوال مدة' in desc or 'طوال الاشتراك' in desc:
+        war_pill = "Full Warranty"
+        war_ar = "ضمان كامل طوال مدة الاشتراك"
+    elif '25dw' in low or '25 يوم' in raw_name or '25 يوم' in desc:
+        war_pill = "25 Days Warranty"
+        war_ar = "25 يوماً"
+    elif '20dw' in low or '٢٠ يوم' in desc:
+        war_pill = "20 Days Warranty"
+        war_ar = "20 يوماً"
+    elif '1mw' in low or 'شهر واحد' in desc:
+        war_pill = "1 Month Warranty"
+        war_ar = "شهر واحد (30 يوماً)"
+    elif 'link' in low or 'coupon' in low or 'رابط' in raw_name or 'كوبون' in raw_name:
+        war_pill = "Instant Redeem"
+        war_ar = "ضمان التفعيل الفوري عند الاسترداد"
+
+    theme = ('#0284c7', '#1e3a8a', 'default')
+    for k, v in _POSTER_BRAND_THEMES.items():
+        if k in low or k in (service.get('category') or '').lower():
+            theme = v
+            break
+
+    f1 = "Pro Plan Active"
+    f2 = "Full Email Access" if ('بريد' in desc or 'email' in desc.lower()) else "Instant Delivery"
+    f3 = "Official Warranty" if 'Warranty' in war_pill else "24/7 Support"
+    if '2' in desc and ('دخول' in desc or 'sign' in desc.lower() or 'تسجيل' in desc):
+        f3 = "Up to 2 Sign-ins"
+    elif '3' in desc and 'أجهزة' in desc:
+        f3 = "Up to 3 Devices"
+
+    return title_clean, dur_pill, war_pill, war_ar, theme, [f1, f2, f3]
+
+def _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front"):
+    """توليد مجسم آيفون 16 برو واقعي ثنائي التكبير (2x SSAA) مع Dynamic Island وواجهة iOS احترافية."""
+    from PIL import Image, ImageDraw, ImageFilter
+    S = 2
+    PW, PH = 235 * S, 470 * S
+    PAD = 24 * S
+    CW, CH = PW + PAD * 2, PH + PAD * 2
+
+    canvas = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle(
+        [PAD + 6*S, PAD + 14*S, PAD + PW + 6*S, PAD + PH + 14*S],
+        radius=42*S, fill=(2, 6, 23, 145)
+    )
+    sh = sh.filter(ImageFilter.GaussianBlur(14 * S))
+    canvas = Image.alpha_composite(canvas, sh)
+    d = ImageDraw.Draw(canvas)
+
+    x0, y0, x1, y1 = PAD, PAD, PAD + PW, PAD + PH
+    # Hardware side buttons (Titanium)
+    d.rounded_rectangle([x0 - 4*S, y0 + 95*S, x0 + 2*S, y0 + 120*S], radius=2*S, fill=(100, 116, 139, 255))
+    d.rounded_rectangle([x0 - 4*S, y0 + 135*S, x0 + 2*S, y0 + 172*S], radius=2*S, fill=(100, 116, 139, 255))
+    d.rounded_rectangle([x0 - 4*S, y0 + 182*S, x0 + 2*S, y0 + 219*S], radius=2*S, fill=(100, 116, 139, 255))
+    d.rounded_rectangle([x1 - 2*S, y0 + 145*S, x1 + 4*S, y0 + 205*S], radius=2*S, fill=(100, 116, 139, 255))
+
+    # Outer Titanium Frame + Inner Bezel
+    d.rounded_rectangle([x0, y0, x1, y1], radius=42*S, fill=(28, 35, 49, 255), outline=(148, 163, 184, 210), width=3*S)
+    d.rounded_rectangle([x0 + 5*S, y0 + 5*S, x1 - 5*S, y1 - 5*S], radius=38*S, fill=(6, 9, 17, 255), outline=(51, 65, 85, 160), width=1*S)
+
+    sx0, sy0, sx1, sy1 = x0 + 11*S, y0 + 11*S, x1 - 11*S, y1 - 11*S
+    SW, SH = sx1 - sx0, sy1 - sy0
+    screen = Image.new("RGBA", (SW, SH), (10, 15, 30, 255) if variant == "back" else (248, 250, 252, 255))
+    sd = ImageDraw.Draw(screen)
+
+    if variant == "back":
+        for yy in range(135*S):
+            t = yy / (135*S)
+            col = (int(c1[0]*(1-t)+15*t), int(c1[1]*(1-t)+23*t), int(c1[2]*(1-t)+42*t), 255)
+            sd.line([(0, yy), (SW, yy)], fill=col)
+        sd.text((SW//2, 62*S), "WORKSPACE PRO", fill=(255, 255, 255, 225), font=_poster_font("bold", 12*S), anchor="mm")
+        sd.ellipse([SW//2 - 34*S, 84*S, SW//2 + 34*S, 152*S], fill=(248, 250, 252, 245), outline=(*c1, 200), width=3*S)
+        mk = brand_mark.resize((44*S, 44*S), Image.Resampling.LANCZOS)
+        screen.paste(mk, (SW//2 - 22*S, 96*S), mk)
+
+        for ci, label_txt in enumerate(["Verified Pro", "Cloud Sync", "Fast Access"]):
+            cy_card = 174*S + ci * 74*S
+            sd.rounded_rectangle([14*S, cy_card, SW - 14*S, cy_card + 60*S], radius=14*S, fill=(22, 31, 52, 255), outline=(56, 189, 248, 65), width=1*S)
+            sd.rounded_rectangle([24*S, cy_card + 14*S, 54*S, cy_card + 44*S], radius=9*S, fill=(*c1, 220))
+            sd.text((64*S, cy_card + 21*S), label_txt, fill=(241, 245, 249), font=_poster_font("semibold", 11*S))
+            sd.rounded_rectangle([64*S, cy_card + 39*S, 138*S - ci*10*S, cy_card + 45*S], radius=3*S, fill=(100, 116, 139, 140))
+
+        sd.rounded_rectangle([14*S, 400*S, SW - 14*S, 434*S], radius=12*S, fill=(15, 23, 42, 255))
+        for bi in range(8):
+            bh = (10 + ((bi * 7) % 18)) * S
+            bx = 28*S + bi * 20*S
+            sd.rounded_rectangle([bx, 428*S - bh, bx + 10*S, 428*S], radius=3*S, fill=(*c1, 220))
+    else:
+        for yy in range(150*S):
+            r = int(c1[0] * 0.16 + 248 * 0.84)
+            g = int(c1[1] * 0.16 + 250 * 0.84)
+            b = int(c1[2] * 0.16 + 252 * 0.84)
+            sd.line([(0, yy), (SW, yy)], fill=(r, g, b, 255))
+
+        sd.text((22*S, 16*S), "9:41", fill=(15, 23, 42), font=_poster_font("bold", 11*S))
+        sd.rounded_rectangle([SW - 36*S, 16*S, SW - 16*S, 26*S], radius=3*S, outline=(15, 23, 42), width=1*S)
+        sd.rounded_rectangle([SW - 34*S, 18*S, SW - 20*S, 24*S], radius=2*S, fill=(16, 185, 129))
+
+        icon_box_x, icon_box_y = SW//2 - 46*S, 54*S
+        sd.rounded_rectangle([icon_box_x, icon_box_y, icon_box_x + 92*S, icon_box_y + 92*S], radius=24*S, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=2*S)
+        m_icon = brand_mark.resize((64*S, 64*S), Image.Resampling.LANCZOS)
+        screen.paste(m_icon, (icon_box_x + 14*S, icon_box_y + 14*S), m_icon)
+
+        short_t = title if len(title) <= 16 else title[:15]
+        sd.text((SW//2, 168*S), short_t, fill=(15, 23, 42), font=_poster_font("bold", 17*S), anchor="mm")
+
+        sd.rounded_rectangle([SW//2 - 58*S, 186*S, SW//2 + 58*S, 210*S], radius=12*S, fill=(236, 253, 245), outline=(167, 243, 208), width=1*S)
+        sd.text((SW//2, 198*S), "PRO • ACTIVE", fill=(5, 150, 105), font=_poster_font("bold", 10*S), anchor="mm")
+
+        short_war = (
+            "Full" if "Full" in war_pill else
+            "25 Days" if "25" in war_pill else
+            "20 Days" if "20" in war_pill else
+            "1 Month" if "1 Month" in war_pill else
+            "Instant"
+        )
+        rows = [
+            ("Plan", dur_pill),
+            ("Warranty", short_war),
+            ("Delivery", "Instant"),
+        ]
+        sd.rounded_rectangle([14*S, 224*S, SW - 14*S, 368*S], radius=16*S, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=1*S)
+        for ri, (rk, rv) in enumerate(rows):
+            ry = 236*S + ri * 44*S
+            if ri > 0:
+                sd.line([(26*S, ry - 6*S), (SW - 26*S, ry - 6*S)], fill=(241, 245, 249), width=1*S)
+            sd.ellipse([24*S, ry + 6*S, 42*S, ry + 24*S], fill=(*c1, 35))
+            sd.ellipse([29*S, ry + 11*S, 37*S, ry + 19*S], fill=(*c1, 255))
+            sd.text((50*S, ry + 15*S), rk, fill=(100, 116, 139), font=_poster_font("medium", 10*S), anchor="lm")
+            sd.text((SW - 24*S, ry + 15*S), rv, fill=(15, 23, 42), font=_poster_font("bold", 10*S), anchor="rm")
+
+        sd.rounded_rectangle([20*S, 384*S, SW - 20*S, 424*S], radius=14*S, fill=c1)
+        sd.text((SW//2, 404*S), "Instant Access", fill=(255, 255, 255), font=_poster_font("bold", 12*S), anchor="mm")
+
+    # Dynamic Island + Home Indicator
+    di_w, di_h = 66*S, 18*S
+    sd.rounded_rectangle([SW//2 - di_w//2, 10*S, SW//2 + di_w//2, 10*S + di_h], radius=9*S, fill=(5, 7, 13, 255))
+    sd.ellipse([SW//2 + 16*S, 14*S, SW//2 + 24*S, 22*S], fill=(30, 41, 59, 255))
+    hi_col = (241, 245, 249, 150) if variant == "back" else (15, 23, 42, 110)
+    sd.rounded_rectangle([SW//2 - 38*S, SH - 10*S, SW//2 + 38*S, SH - 6*S], radius=2*S, fill=hi_col)
+
+    smask = Image.new("L", (SW, SH), 0)
+    ImageDraw.Draw(smask).rounded_rectangle([0, 0, SW - 1, SH - 1], radius=32*S, fill=255)
+    canvas.paste(screen, (sx0, sy0), smask)
+
+    ang = 11 if variant == "back" else -7
+    rot = canvas.rotate(ang, expand=True, resample=Image.Resampling.BICUBIC)
+    return rot.resize((rot.width // S, rot.height // S), Image.Resampling.LANCZOS)
+
+def _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1):
+    """رسم مجسم لاب توب احترافي عصري بواجهة داكنة للخدمات التي تعمل على اللابتوب/الكمبيوتر."""
+    from PIL import Image, ImageDraw
+    W, H = 560, 400
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    # Screen outer bezel (MacBook Pro style)
+    d.rounded_rectangle([42, 18, 518, 326], radius=18, fill=(15, 23, 42, 255), outline=(148, 163, 184, 180), width=3)
+    # Screen inner dark UI
+    d.rounded_rectangle([54, 30, 506, 314], radius=10, fill=(11, 17, 32, 255))
+    # Top macOS window dots & status bar
+    d.rectangle([54, 30, 506, 54], fill=(17, 24, 39, 255))
+    d.ellipse([66, 38, 74, 46], fill=(239, 68, 68, 255))
+    d.ellipse([80, 38, 88, 46], fill=(245, 158, 11, 255))
+    d.ellipse([94, 38, 102, 46], fill=(16, 185, 129, 255))
+    # Left sidebar inside laptop UI
+    d.rectangle([54, 54, 152, 314], fill=(15, 23, 42, 255))
+    for i in range(6):
+        yy = 72 + i * 32
+        d.rounded_rectangle([66, yy, 138, yy + 14], radius=5, fill=(30, 41, 59, 255) if i > 0 else (*c1, 200))
+    # Main workspace header & pill
+    d.text((174, 72), title[:22], fill=(248, 250, 252, 255), font=_poster_font("bold", 20))
+    d.rounded_rectangle([174, 104, 300, 128], radius=8, fill=(*c1, 230))
+    d.text((237, 116), dur_pill[:14], fill=(255, 255, 255, 255), font=_poster_font("semibold", 12), anchor="mm")
+    # Mini UI cards inside laptop screen
+    for idx, (cx, cy) in enumerate([(174, 144), (336, 144), (174, 212), (336, 212)]):
+        d.rounded_rectangle([cx, cy, cx + 148, cy + 54], radius=9, fill=(20, 30, 48, 255), outline=(51, 65, 85, 180), width=1)
+        d.rounded_rectangle([cx + 12, cy + 14, cx + 96, cy + 24], radius=4, fill=(*c1, 190) if idx == 0 else (100, 116, 139, 170))
+        d.rounded_rectangle([cx + 12, cy + 32, cx + 126, cy + 40], radius=4, fill=(71, 85, 105, 160))
+    # Brand logo badge inside screen top-right
+    try:
+        bm = brand_mark.copy().resize((42, 42), Image.Resampling.LANCZOS)
+        canvas.paste(bm, (446, 68), bm)
+    except Exception:
+        pass
+    # Laptop metallic base / hinge
+    d.polygon([(26, 326), (534, 326), (554, 348), (6, 348)], fill=(203, 213, 225, 255))
+    d.rounded_rectangle([6, 346, 554, 360], radius=6, fill=(148, 163, 184, 255))
+    d.rounded_rectangle([235, 326, 325, 335], radius=4, fill=(100, 116, 139, 255))
+    return canvas
+
+def generate_service_poster_bytes(service):
+    """إنشاء بوستر دعائي احترافي خاص بكل خدمة بمجسم آيفون 16 برو ولوجو البوت وتفاصيل الباقة."""
+    sid = str(service.get('id') or service.get('product_id') or service.get('name') or 'srv')
+    if sid in _POSTER_MEM_CACHE:
+        return io.BytesIO(_POSTER_MEM_CACHE[sid])
+
+    try:
+        from PIL import Image, ImageDraw, ImageFilter
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        W, H = 1200, 675
+        title, dur_pill, war_pill, _, (c1_hex, c2_hex, logo_key), feats = _extract_poster_meta(service)
+        c1 = tuple(int(c1_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+        c2 = tuple(int(c2_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+
+        img = Image.new("RGBA", (W, H), (248, 251, 255, 255))
+        draw = ImageDraw.Draw(img)
+        for y in range(H):
+            t = y / H
+            draw.line([(0, y), (W, y)], fill=(int(248 - t*9), int(251 - t*7), int(255 - t*2), 255))
+
+        grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gdraw = ImageDraw.Draw(grad)
+        for y in range(H):
+            t = y / H
+            r = int(c1[0] * (1 - t) + c2[0] * t)
+            g = int(c1[1] * (1 - t) + c2[1] * t)
+            b = int(c1[2] * (1 - t) + c2[2] * t)
+            gdraw.line([(530, y), (W, y)], fill=(r, g, b, 255))
+
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).polygon([(575, 0), (W, 0), (W, H), (710, H)], fill=255)
+        img.paste(grad, (0, 0), mask)
+        draw.polygon([(542, 0), (577, 0), (712, H), (677, H)], fill=(*c1, 48))
+
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        glow_draw = ImageDraw.Draw(glow)
+        glow_draw.ellipse([750, 45, 1170, 465], fill=(255, 255, 255, 28))
+        glow_draw.ellipse([660, 220, 1020, 580], fill=(255, 255, 255, 16))
+        glow_draw.ellipse([690, 485, 1125, 548], fill=(15, 23, 42, 95))
+        glow = glow.filter(ImageFilter.GaussianBlur(10))
+        img = Image.alpha_composite(img, glow)
+        draw = ImageDraw.Draw(img)
+        draw.arc([700, 494, 1115, 540], start=0, end=360, fill=(255, 255, 255, 75), width=2)
+
+        bot_logo_path = os.path.join(base_dir, "docs", "bs_icon.png")
+        if not os.path.exists(bot_logo_path):
+            bot_logo_path = os.path.join(base_dir, "docs", "bot_logo.png")
+        if os.path.exists(bot_logo_path):
+            bl = Image.open(bot_logo_path).convert("RGBA").resize((62, 62), Image.Resampling.LANCZOS)
+            lmask = Image.new("L", (62, 62), 0)
+            ImageDraw.Draw(lmask).rounded_rectangle([0, 0, 62, 62], radius=14, fill=255)
+            img.paste(bl, (48, 36), lmask)
+
+        draw.rectangle([122, 44, 125, 90], fill=(203, 213, 225, 255))
+        draw.text((138, 40), "SMART SERVICE", fill=c1, font=_poster_font("bold", 24))
+        draw.text((138, 72), "PREMIUM DIGITAL MARKETPLACE", fill=(100, 116, 139), font=_poster_font("semibold", 11))
+
+        f_title = _poster_font("bold", 56 if len(title) <= 15 else 44)
+        words = title.split()
+        lines, cur = [], ""
+        for w in words:
+            test = (cur + " " + w).strip()
+            if len(test) <= 18:
+                cur = test
+            else:
+                if cur: lines.append(cur)
+                cur = w
+        if cur: lines.append(cur)
+        lines = lines[:2]
+
+        ty = 185 if len(lines) == 1 else 155
+        for ln in lines:
+            draw.text((50, ty), ln, fill=(15, 23, 42), font=f_title)
+            ty += 66
+
+        py = ty + 20
+        f_pill = _poster_font("semibold", 19)
+        d_bbox = draw.textbbox((0, 0), dur_pill, font=f_pill)
+        dw = (d_bbox[2] - d_bbox[0]) + 34
+        draw.rounded_rectangle([50, py, 50 + dw, py + 42], radius=10, fill=c1)
+        draw.text((50 + dw // 2, py + 21), dur_pill, fill=(255, 255, 255), font=f_pill, anchor="mm")
+
+        px2 = 50 + dw + 14
+        w_bbox = draw.textbbox((0, 0), war_pill, font=f_pill)
+        ww = (w_bbox[2] - w_bbox[0]) + 42
+        draw.rounded_rectangle([px2, py, px2 + ww, py + 42], radius=10, fill=(236, 253, 245), outline=(167, 243, 208), width=2)
+        draw.text((px2 + ww // 2, py + 21), war_pill, fill=(5, 150, 105), font=f_pill, anchor="mm")
+        draw.rounded_rectangle([50, py + 62, 110, py + 67], radius=3, fill=c1)
+
+        mark_path = os.path.join(base_dir, "docs", "logos", f"{logo_key}_mark.png")
+        if not os.path.exists(mark_path):
+            mark_path = os.path.join(base_dir, "docs", "logos", "default_mark.png")
+        if os.path.exists(mark_path):
+            brand_mark = Image.open(mark_path).convert("RGBA")
+        else:
+            brand_mark = Image.new("RGBA", (256, 256), (*c1, 255))
+
+        srv_low = f"{service.get('name', '')} {service.get('category', '')}".lower()
+        is_mobile_only = any(k in srv_low for k in ('mobile', 'android', 'ios', 'iphone')) and 'pc' not in srv_low
+        is_laptop_srv = (not is_mobile_only) and any(k in srv_low for k in (
+            'pc', 'windows', 'mac', 'desktop', 'laptop', 'chatgpt', 'claude', 'gemini',
+            'cursor', 'adobe', 'figma', 'canva', 'notion', 'office', '365', 'github',
+            'copilot', 'perplexity', 'midjourney', 'jetbrains', 'render', 'zoom', 'capcut'
+        ))
+        if is_laptop_srv:
+            laptop_img = _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1)
+            img.paste(laptop_img, (612, 85), laptop_img)
+        else:
+            iphone_back = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="back")
+            iphone_front = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front")
+            img.paste(iphone_back, (645, 22), iphone_back)
+            img.paste(iphone_front, (828, 12), iphone_front)
+
+        # Floating white corner app badge (2x supersampled with soft shadow, tucked cleanly to corner)
+        BS = 2
+        b_canvas = Image.new("RGBA", (128 * BS, 128 * BS), (0, 0, 0, 0))
+        bsh = Image.new("RGBA", (128 * BS, 128 * BS), (0, 0, 0, 0))
+        ImageDraw.Draw(bsh).rounded_rectangle([14*BS, 18*BS, 114*BS, 118*BS], radius=24*BS, fill=(2, 6, 23, 120))
+        bsh = bsh.filter(ImageFilter.GaussianBlur(7 * BS))
+        b_canvas = Image.alpha_composite(b_canvas, bsh)
+        bbd = ImageDraw.Draw(b_canvas)
+        bbd.rounded_rectangle([12*BS, 12*BS, 112*BS, 112*BS], radius=24*BS, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=2*BS)
+        bm = brand_mark.resize((68*BS, 68*BS), Image.Resampling.LANCZOS)
+        b_canvas.paste(bm, (28*BS, 28*BS), bm)
+        brot = b_canvas.rotate(6, expand=True, resample=Image.Resampling.BICUBIC)
+        brot = brot.resize((brot.width // BS, brot.height // BS), Image.Resampling.LANCZOS)
+        img.paste(brot, (1038, 392), brot)
+
+        bar_x1, bar_y1, bar_x2, bar_y2 = 48, 558, 1152, 636
+        draw.rounded_rectangle([bar_x1, bar_y1, bar_x2, bar_y2], radius=18, fill=(11, 22, 44, 248), outline=(56, 189, 248, 95), width=2)
+        seg_w = (bar_x2 - bar_x1) // 3
+        f_feat = _poster_font("semibold", 20)
+        for idx, feat in enumerate(feats[:3]):
+            sx = bar_x1 + idx * seg_w
+            if idx > 0:
+                draw.line([(sx, bar_y1 + 16), (sx, bar_y2 - 16)], fill=(51, 65, 85, 200), width=2)
+            cx, cy = sx + 44, (bar_y1 + bar_y2) // 2
+            draw.ellipse([cx - 18, cy - 18, cx + 18, cy + 18], fill=c1)
+            if idx == 0:
+                draw.polygon([(cx+2, cy-11), (cx-8, cy+2), (cx-1, cy+2), (cx-4, cy+11), (cx+8, cy-2), (cx+1, cy-2)], fill=(255, 255, 255))
+            elif idx == 1:
+                draw.line([(cx-8, cy), (cx-2, cy+6), (cx+9, cy-6)], fill=(255, 255, 255), width=4, joint='curve')
+            else:
+                draw.polygon([(cx, cy-10), (cx+9, cy-6), (cx+8, cy+4), (cx, cy+11), (cx-8, cy+4), (cx-9, cy-6)], fill=(255, 255, 255))
+            draw.text((cx + 30, cy), feat, fill=(241, 245, 249), font=f_feat, anchor="lm")
+
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=92)
+        raw_bytes = buf.getvalue()
+        _POSTER_MEM_CACHE[sid] = raw_bytes
+        return io.BytesIO(raw_bytes)
+    except Exception as e:
+        logger.warning("Poster generation error: %s", e)
+        return None
+
+def send_service_promo_view(chat_id, selected, delete_msg_id=None):
+    """عرض بوستر الخدمة الاحترافي + أزرار الشراء + بطاقة التفاصيل باللغة المختارة للعميل."""
+    service_id = str(selected.get('id') or selected.get('product_id'))
+    lang, user_curr = get_user_lang_curr(chat_id)
+    s_name = selected.get('name') or selected.get('title') or ('Service' if lang == 'en' else 'خدمة')
+    s_price = calculate_service_price(selected)
+    price_disp = format_price(s_price, user_curr)
+    if user_curr == 'USD':
+        price_disp = f"{price_disp} ({s_price} EGP)"
+
+    s_desc = selected.get('description') or selected.get('desc') or ('No description available.' if lang == 'en' else 'لا يوجد وصف متاح.')
+    s_desc_clean = _sanitize_provider_text(re.sub(r'<[^>]+>', '', s_desc).strip())
+    icon = get_service_icon(s_name)
+    raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
+    stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
+    sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
+    raw_cat = (selected.get('category') or '').strip()
+    cat_key, cat_label = categorize_service(selected)
+    cat_display = raw_cat or cat_label
+
+    is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
+    needs_input = bool(selected.get('requires_customer_input'))
+    if lang == 'en':
+        delivery_type = "Fast Manual Activation (with your details)" if (is_manual and needs_input) else ("Fast Admin Delivery" if is_manual else "Instant Automatic Delivery")
+    else:
+        delivery_type = "تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري")
+    _, _, war_en, war_ar, _, _ = _extract_poster_meta(selected)
+    war_txt = war_en if lang == 'en' else war_ar
+
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
+    deep_buy_url = f"https://t.me/{(_BOT_UNAME_CACHE.get('uname') or 'TheSmartServices_bot').lstrip('@')}?start=srv_{service_id}"
+
+    promo_markup = InlineKeyboardMarkup(row_width=1).add(
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}_{s_price}"),
+        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=None, url=support_url),
+        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
+    )
+
+    if delete_msg_id:
+        try: bot.delete_message(chat_id, delete_msg_id)
+        except Exception: pass
+
+    if lang == 'en':
+        offer_line = "🔥 <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
+        header_text = (
+            f"✨ <b>{safe_html(s_name)}</b>\n"
+            f"────────────────────────────\n"
+            f"{offer_line}"
+            f"🏷️ Category: {safe_html(cat_display)}\n"
+            f"👤 Seller: {safe_html(ADMIN_USERNAME)}\n"
+            f"💵 Price: <code>{safe_html(price_disp)}</code>\n"
+            f"📌 Type: {safe_html(delivery_type)}\n"
+            f"🎁 Stock: <code>{safe_html(stock_val)}</code>\n"
+            f"📊 Sold: <code>{safe_html(sold_count)}</code>"
+        )
+    else:
+        offer_line = "🔥 <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
+        header_text = (
+            f"✨ <b>{safe_html(s_name)}</b>\n"
+            f"────────────────────────────\n"
+            f"{offer_line}"
+            f"🏷️ الفئة: {safe_html(cat_display)}\n"
+            f"👤 البائع: {safe_html(ADMIN_USERNAME)}\n"
+            f"💵 السعر: <code>{safe_html(price_disp)}</code>\n"
+            f"📌 النوع: {safe_html(delivery_type)}\n"
+            f"🎁 المتاح: <code>{safe_html(stock_val)}</code>\n"
+            f"📊 تم بيع: <code>{safe_html(sold_count)}</code>"
+        )
+
+    max_desc_len = max(120, 980 - len(header_text))
+    desc_part = safe_html(s_desc_clean[:max_desc_len - 3] + "..." if len(s_desc_clean) > max_desc_len else s_desc_clean)
+    caption_text = f"{header_text}\n{desc_part}" if desc_part else header_text
+
+    sent_ok = False
+    custom_poster_path = os.path.join(POSTERS_DIR, f"{service_id}.jpg")
+    if selected.get('is_custom') and os.path.exists(custom_poster_path):
+        try:
+            with open(custom_poster_path, 'rb') as pf:
+                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+            sent_ok = True
+        except Exception:
+            pass
+
+    if not sent_ok:
+        poster_buf = generate_service_poster_bytes(selected)
+        if poster_buf:
+            try:
+                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                sent_ok = True
+            except Exception as e:
+                logger.warning("Failed sending generated poster: %s", e)
+
+    if not sent_ok:
+        logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
+        if logo_url and str(logo_url).startswith('http'):
+            try:
+                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                sent_ok = True
+            except Exception:
+                pass
+
+    if not sent_ok:
+        bot.send_message(chat_id, caption_text, reply_markup=promo_markup, parse_mode="HTML")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
+def show_details(call):
+    service_id = call.data.split('_')[1]
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action=f"srv_{service_id}", call_id=call.id):
+        return
+    services = get_available_services(include_unavailable=True)
+    selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
+
+    if not selected or _service_availability(selected) != 'available':
+        try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ هذه الخدمة غير متوفرة حالياً.", show_alert=True)
+        except: pass
+        show_services_categories(call.message.chat.id, call.message.message_id)
+        return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+
+    send_service_promo_view(call.message.chat.id, selected, delete_msg_id=call.message.message_id)
+
+@bot.callback_query_handler(func=lambda call: call.data == 'out_of_stock')
+def handle_out_of_stock(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    try: bot.answer_callback_query(call.id, "⚠️ Sorry, this service is out of stock right now." if lang == 'en' else "⚠️ عذراً، هذه الخدمة نفذت كميتها حالياً.", show_alert=True)
+    except: pass
+
+@bot.callback_query_handler(func=lambda call: call.data == 'unavailable_service')
+def handle_unavailable_service(call):
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    try: bot.answer_callback_query(call.id, "⛔ This service is not available right now." if lang == 'en' else "⛔ هذه الخدمة غير متاحة في المتجر حالياً.", show_alert=True)
+    except: pass
+
+@bot.callback_query_handler(func=lambda call: call.data == 'cancel_order_input')
+def cancel_order_input_cb(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    user_order_input.pop(call.message.chat.id, None)
+    msg_txt = "❌ Order cancelled." if lang == 'en' else "❌ تم إلغاء عملية الشراء."
+    try:
+        bot.edit_message_text(msg_txt, call.message.chat.id, call.message.message_id)
+    except Exception:
+        bot.send_message(call.message.chat.id, msg_txt, reply_markup=main_menu(call.message.chat.id, lang))
+
+def _format_customer_input_hint(fmt, lang='ar'):
+    fmt_l = (fmt or '').lower()
+    if lang == 'en':
+        if 'login' in fmt_l or 'password' in fmt_l:
+            return "📧 Send the **account email & password** for activation (each on a line or `email | password`):"
+        if 'email' in fmt_l:
+            return "📧 Send the **Email address** to activate the subscription on:"
+        return "📝 Send the **required activation details** (such as Email or Username):"
+    if 'login' in fmt_l or 'password' in fmt_l:
+        return "📧 أرسل **إيميل الحساب وكلمة المرور** المطلوب تفعيل الاشتراك عليه (كل بيان في سطر أو بصيغة `email | password`):"
+    if 'email' in fmt_l:
+        return "📧 أرسل **عنوان البريد الإلكتروني (Email)** المطلوب تفعيل الاشتراك عليه:"
+    return "📝 أرسل **البيانات المطلوبة لتفعيل الخدمة** (مثل الإيميل أو اسم المستخدم):"
+
+def receive_order_customer_input(message):
+    user_id = message.chat.id
+    lang, _ = get_user_lang_curr(user_id)
+    pending_order = user_order_input.pop(user_id, None)
+    if not pending_order:
+        return
+    txt = (message.text or '').strip()
+    if not txt or txt.startswith('/'):
+        bot.send_message(user_id, "❌ Order cancelled." if lang == 'en' else "❌ تم إلغاء الطلب.", reply_markup=main_menu(user_id, lang))
+        return
+    execute_mgstore_order(
+        user_id=user_id,
+        username=message.from_user.username,
+        selected=pending_order['service'],
+        customer_input=txt,
+        msg_id_to_react=message.message_id
+    )
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('buy_'))
+def process_purchase(call):
+    lang, user_curr = get_user_lang_curr(call.message.chat.id)
+    if PRICE_SETTINGS.get('maintenance') and str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "🔧 Store is under maintenance, please try again later." if lang == 'en' else "🔧 المتجر في وضع الصيانة المؤقتة حالياً، يرجى المحاولة لاحقاً.", show_alert=True)
+        except: pass
+        return
+    parts = call.data.split('_')
+    if len(parts) < 2:
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        return
+    service_id = parts[1]
+    user_id = call.message.chat.id
+    if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{service_id}", call_id=call.id):
+        return
+
+    current_time = time.time()
+    if user_id in recent_user_purchases and current_time - recent_user_purchases[user_id] < 3:
+        try: bot.answer_callback_query(call.id, "⚠️ Processing your request..." if lang == 'en' else "⚠️ جاري معالجة طلبك بالفعل...", show_alert=True)
+        except: pass
+        return
+    recent_user_purchases[user_id] = current_time
+
+    services = get_available_services()
+    selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
+    if not selected:
+        try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ عذراً، هذه الخدمة غير متوفرة حالياً.", show_alert=True)
+        except: pass
+        show_services_categories(user_id, call.message.message_id)
+        return
+
+    try: bot.answer_callback_query(call.id)
+    except: pass
+
+    if selected.get('requires_customer_input'):
+        price_egp = calculate_service_price(selected)
+        user = get_user(user_id, call.from_user.username)
+        if user.get('balance', 0.0) < price_egp:
+            needed = round(price_egp - user.get('balance', 0.0), 2)
+            markup = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💳 Top Up Now" if lang == 'en' else "💳 شحن الرصيد الآن", callback_data="start_recharge"),
+                InlineKeyboardButton("🛍️ Browse Other Services" if lang == 'en' else "🛍️ تصفح باقي الخدمات", callback_data="view_services")
+            )
+            ins_txt = (
+                f"⚠️ **Insufficient Balance!**\n\n💎 Price: **{format_price(price_egp, user_curr)}**\n💼 Balance: **{format_price(user.get('balance', 0.0), user_curr)}**\n⚡ Needed: **{format_price(needed, user_curr)}**"
+                if lang == 'en'
+                else f"⚠️ **رصيدك الحالي غير كافٍ لشراء هذه الخدمة!**\n\n💎 سعر الخدمة: **{price_egp} EGP**\n💼 رصيدك الحالي: **{user.get('balance', 0.0)} EGP**\n⚡ ينقصك: **{needed} EGP**"
+            )
+            bot.send_message(user_id, ins_txt, reply_markup=markup, parse_mode="Markdown")
+            return
+
+        user_order_input[user_id] = {'service': selected}
+        hint = _format_customer_input_hint(selected.get('customer_input_format'), lang=lang)
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ Cancel Order" if lang == 'en' else "❌ إلغاء الطلب", callback_data="cancel_order_input"))
+        hdr = f"📝 **Activation Details for {safe_md(selected.get('name', 'Service'))}:**" if lang == 'en' else f"📝 **بيانات التفعيل المطلوبة لـ {safe_md(selected.get('name', 'الخدمة'))}:**"
+        msg = bot.send_message(user_id, f"{hdr}\n\n{hint}", reply_markup=mk, parse_mode="Markdown")
+        bot.register_next_step_handler(msg, receive_order_customer_input)
+        return
+
+    execute_mgstore_order(user_id, call.from_user.username, selected)
+
+def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_id_to_react=None):
+    lang, user_curr = get_user_lang_curr(user_id)
+    service_id = str(selected.get('id') or selected.get('product_id'))
+    if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{service_id}"):
+        return
+    service_name = selected.get('name') or selected.get('title') or f"Service #{service_id}"
+    price_egp = calculate_service_price(selected)
+    if price_egp <= 0:
+        bot.send_message(user_id, "⚠️ Unable to verify service price right now." if lang == 'en' else "⚠️ تعذر تحديد سعر الخدمة حالياً، يرجى المحاولة لاحقاً.")
+        return
+
+    user = get_user(user_id, username)
+
+    # 1. التحقق من الرصيد والخصم الذري من رصيد العميل في البوت فقط
+    if not try_deduct(user_id, price_egp):
+        cur_bal = user.get('balance', 0.0)
+        needed = round(price_egp - cur_bal, 2)
+        if lang == 'en':
+            insufficient_msg = (
+                f"⚠️ **Your balance is insufficient to purchase this service!**\n\n"
+                f"💎 Price: **{format_price(price_egp, user_curr)}**\n"
+                f"💼 Current Balance: **{format_price(cur_bal, user_curr)}**\n"
+                f"⚡ Needed: **{format_price(needed, user_curr)}**\n\n"
+                f"👇 Tap below to top up your balance:"
+            )
+            markup = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💳 Top Up Now", callback_data="start_recharge"),
+                InlineKeyboardButton("🛍️ Browse Services", callback_data="view_services")
+            )
+        else:
+            insufficient_msg = (
+                f"⚠️ **رصيدك الحالي غير كافٍ لشراء هذه الخدمة!**\n\n"
+                f"💎 سعر الخدمة: **{price_egp} EGP**\n"
+                f"💼 رصيدك الحالي: **{cur_bal} EGP**\n"
+                f"⚡ ينقصك: **{needed} EGP**\n\n"
+                f"👇 اضغط على الزر أدناه لشحن رصيدك فوراً:"
+            )
+            markup = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💳 شحن الرصيد الآن", callback_data="start_recharge"),
+                InlineKeyboardButton("🛍️ تصفح باقي الخدمات", callback_data="view_services")
+            )
+        bot.send_message(user_id, insufficient_msg, reply_markup=markup, parse_mode="Markdown")
+        return
+
+    # 2. إرسال إشعار فوري للعميل بدون ذكر أي تفاصيل خارجية أو API
+    bot.send_message(
+        user_id,
+        "⏳ **Activating your order now...**" if lang == 'en' else "⏳ **جاري تجهيز وتفعيل طلبك الآن...**",
+        parse_mode="Markdown"
+    )
+
+    unique_request_id = f"ord-{user_id}-{service_id}-{uuid.uuid4().hex[:12]}"
+    order_finalized = False
+    refunded_once = False
+
+    def _refund_once():
+        nonlocal order_finalized, refunded_once
+        order_finalized = True
+        if not refunded_once:
+            refunded_once = True
+            update_balance(user_id, price_egp)
+
+    try:
+        # إذا كانت الخدمة مضافة يدوياً أو مستوردة من API خارجي، يتم تنفيذها بشكل معزول تماماً عن الموزع الأساسي
+        if selected.get('is_custom') or str(service_id) in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+            ext_pid = str(selected.get('ext_provider_id') or '').strip()
+            ext_sid = str(selected.get('ext_service_id') or '').strip()
+            ext_deliv = None
+            ext_oid = unique_request_id
+            ext_status = None
+            if ext_pid and ext_sid and selected.get('ext_auto_order'):
+                with DB_LOCK:
+                    ext_prov = dict(EXTERNAL_PROVIDERS.get(ext_pid, {})) if isinstance(EXTERNAL_PROVIDERS, dict) else {}
+                ok_ext, ret_oid, ret_deliv, ret_st, ext_err = _submit_external_provider_order(
+                    ext_prov, ext_sid, customer_input=customer_input or "", req_id=unique_request_id,
+                    selling_egp=price_egp, cost_egp=float(selected.get('ext_cost_egp') or 0.0),
+                    custom_fields=selected.get('ext_custom_fields')
+                )
+                if not ok_ext:
+                    _refund_once()
+                    _send_safe_markdown(
+                        user_id,
+                        "⚠️ Could not complete your order from external service right now. Full amount has been refunded to your wallet."
+                        if lang == 'en'
+                        else "⚠️ تعذر تنفيذ الطلب حالياً. تم إرجاع المبلغ بالكامل إلى محفظتك، يرجى المحاولة لاحقاً.",
+                        reply_markup=main_menu(user_id, lang)
+                    )
+                    notify_admin(f"⚠️ فشل طلب خدمة API خارجية (`{service_id}`) للمستخدم `{user_id}`: `{safe_md(ext_err)}`")
+                    return
+                ext_oid = ret_oid or unique_request_id
+                ext_deliv = ret_deliv
+                ext_status = ret_st or ("completed" if ext_deliv else "processing")
+
+            order_finalized = True
+            with DB_LOCK:
+                c_srv = CUSTOM_SERVICES.get(str(service_id)) if isinstance(CUSTOM_SERVICES, dict) else None
+                if isinstance(c_srv, dict) and c_srv.get('stock') is not None:
+                    try:
+                        c_srv['stock'] = max(0, int(c_srv['stock']) - 1)
+                        save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+                    except Exception:
+                        pass
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            activation_link = ""
+            custom_deliv = (ext_deliv or selected.get('delivery_content') or '').strip()
+            deliv_txt = _format_delivery_text(custom_deliv, lang) if custom_deliv else (
+                "\n\n🛠️ **Status:** Your order has been received and will be activated shortly."
+                if lang == 'en' else
+                "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله خلال لحظات."
+            )
+            order_item = {
+                "order_id": unique_request_id,
+                "api_order_id": ext_oid,
+                "service_id": service_id,
+                "service_name": service_name,
+                "username": username or user.get("username", ""),
+                "customer_input": customer_input or "",
+                "price": price_egp,
+                "link": activation_link,
+                "delivery": custom_deliv or None,
+                "status": ext_status or ("completed" if custom_deliv else "processing"),
+                "date": _format_egypt_time(time.time())[:16]
+            }
+            with DB_LOCK:
+                uid_str = str(user_id)
+                if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
+                USER_ORDERS[uid_str].append(order_item)
+                seq_num = len(USER_ORDERS[uid_str])
+                _save_user_orders()
+            user_info = get_user(user_id)
+            if msg_id_to_react:
+                safe_react(user_id, msg_id_to_react, "🎉")
+            send_event_sticker(user_id, 'purchase_success')
+            ok_html = _build_order_receipt_html(order_item, seq_num=seq_num, lang=lang)
+            support_user = ADMIN_USERNAME.strip().lstrip('@')
+            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+            ok_mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
+                InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
+            )
+            try:
+                bot.send_message(user_id, ok_html, reply_markup=ok_mk, parse_mode="HTML", disable_web_page_preview=True)
+            except Exception:
+                bot.send_message(user_id, re.sub(r'<[^>]+>', '', ok_html), reply_markup=ok_mk)
+            cust_in_line = f"\n📝 بيانات العميل: `{safe_md(customer_input)}`" if customer_input else ""
+            notify_admin(
+                f"🛍️ **طلب جديد!**\n\n"
+                f"👤 العميل: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
+                f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
+                f"💰 السعر: **{price_egp} EGP**{cust_in_line}"
+            )
+            log_order_to_archive_group(
+                user_id, username, service_name, price_egp, ext_oid or unique_request_id,
+                delivery_details=_extract_delivery_plain(custom_deliv),
+                source="Telegram Bot"
+            )
+            return
+
+        try:
+            prod_id_val = int(service_id) if str(service_id).isdigit() else service_id
+            payload = {"product_id": prod_id_val, "quantity": 1, "request_id": unique_request_id}
+            if customer_input:
+                payload["customer_input"] = customer_input
+
+            response = None
+            for _attempt in range(2):
+                response = requests.post(
+                    f"{get_provider_base_url()}/orders",
+                    headers=get_api_headers(),
+                    json=payload,
+                    timeout=25
+                )
+                if response.status_code not in (500, 502, 503, 504) or _attempt == 1:
+                    break
+                time.sleep(1.5)
+            api_data = response.json() if response.content else {}
+            if not isinstance(api_data, dict): api_data = {}
+        except Exception as e:
+            print(f"Order error: {e}")
+            _refund_once()
+            _send_safe_markdown(
+                user_id,
+                "⚠️ Could not complete your order right now. Full amount has been refunded to your wallet."
+                if lang == 'en'
+                else "⚠️ تعذر إتمام الطلب حالياً. تم إرجاع المبلغ كاملاً إلى محفظتك، يرجى المحاولة لاحقاً.",
+                reply_markup=main_menu(user_id, lang)
+            )
+            notify_admin(f"⚠️ خطأ اتصال أثناء تنفيذ طلب للمستخدم `{user_id}` لخدمة `{service_id}`: `{safe_md(str(e))}`")
+            return
+
+        if response.status_code in (200, 201, 202) and api_data.get('status') not in ('failed', 'rejected', 'cancelled', 'error', 'refunded') and not api_data.get('error'):
+            order_status, delivery, api_order_id = _extract_order_fields(api_data)
+            if not order_status and response.status_code == 202:
+                order_status = 'processing'
+
+            # عند استلام 202 processing أو عدم وجود بيانات التسليم بعد، ننتظر ونستعلم عبر GET /orders/{request_id}
+            if (response.status_code == 202 or order_status in ('processing', 'pending', 'accepted', 'queued', '')) and not delivery:
+                api_data = _poll_mgstore_order(unique_request_id, initial_data=api_data, max_wait=28.0, interval=2.5)
+                order_status, delivery, polled_oid = _extract_order_fields(api_data)
+                if polled_oid:
+                    api_order_id = polled_oid
+
+            if order_status in ('failed', 'rejected', 'cancelled', 'error', 'refunded'):
+                _SERVICES_CACHE["last_fetched"] = 0.0
+                _refund_once()
+                user_info = get_user(user_id)
+                if lang == 'en':
+                    bot.send_message(
+                        user_id,
+                        f"⚠️ **Sorry, this service could not be activated right now.**\n"
+                        f"💰 The full amount (**{format_price(price_egp, user_curr)}**) has been refunded to your wallet.\n"
+                        f"💼 Current Balance: `{format_price(user_info.get('balance', 0.0), user_curr)}`",
+                        reply_markup=main_menu(user_id, lang),
+                        parse_mode="Markdown"
+                    )
+                else:
+                    bot.send_message(
+                        user_id,
+                        f"⚠️ **نعتذر منك، الخدمة غير متاحة للتفعيل في الوقت الحالي.**\n"
+                        f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
+                        f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
+                        reply_markup=main_menu(user_id, lang),
+                        parse_mode="Markdown"
+                    )
+                notify_admin(f"⚠️ فشل طلب `{service_id}` للمستخدم `{user_id}` بعد الاستعلام (`{order_status}`). تم إرجاع `{price_egp} EGP`.")
+                return
+
+            order_finalized = True
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            activation_link = ""
+            api_order_id = api_order_id or unique_request_id
+
+            delivery_text = _format_delivery_text(delivery, lang)
+            still_processing = False
+            if not delivery_text and (order_status in ['pending', 'processing', 'manual', 'accepted', 'queued', ''] or selected.get('fulfillment') == 'manual'):
+                still_processing = True
+                delivery_text = (
+                    "\n\n🛠️ **Status:** Your order is being processed and activation details will be sent here shortly."
+                    if lang == 'en'
+                    else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تجهيزه، وسيتم إرسال بيانات التفعيل هنا فور اكتمالها."
+                )
+
+            order_item = {
+                "order_id": unique_request_id,
+                "api_order_id": api_order_id,
+                "service_id": service_id,
+                "service_name": service_name,
+                "username": username or user.get("username", ""),
+                "customer_input": customer_input or "",
+                "price": price_egp,
+                "link": activation_link,
+                "delivery": delivery,
+                "status": order_status or 'completed',
+                "date": _format_egypt_time(time.time())[:16]
+            }
+            with DB_LOCK:
+                uid_str = str(user_id)
+                if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
+                USER_ORDERS[uid_str].append(order_item)
+                seq_num = len(USER_ORDERS[uid_str])
+                _save_user_orders()
+
+            success_html = _build_order_receipt_html(order_item, seq_num=seq_num, lang=lang)
+            support_user = ADMIN_USERNAME.strip().lstrip('@')
+            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+            markup = InlineKeyboardMarkup(row_width=1)
+            markup.add(InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url))
+            markup.add(InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb"))
+            try:
+                bot.send_message(user_id, success_html, reply_markup=markup, parse_mode="HTML", disable_web_page_preview=True)
+            except Exception:
+                bot.send_message(user_id, re.sub(r'<[^>]+>', '', success_html), reply_markup=markup)
+
+            if still_processing and selected.get('fulfillment') != 'manual':
+                _continue_mgstore_order_poll(user_id, unique_request_id, service_id, service_name, price_egp, lang=lang, user_curr=user_curr)
+
+            notify_admin(
+                f"✅ **عملية شراء ناجحة!**\n\n"
+                f"👤 المستخدم: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
+                f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
+                f"💰 السعر: **{price_egp} EGP**\n"
+                f"🆔 رقم الطلب: `{api_order_id}`"
+            )
+            log_order_to_archive_group(
+                user_id, username, service_name, price_egp, api_order_id,
+                delivery_details=_extract_delivery_plain(delivery),
+                source="Telegram Bot"
+            )
+        else:
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            _refund_once()
+            user_info = get_user(user_id)
+            err_obj = api_data.get('error')
+            err_msg = (
+                err_obj.get('message', '') if isinstance(err_obj, dict)
+                else (str(err_obj) if err_obj else '')
+            ) or api_data.get('message') or api_data.get('detail') or (response.text[:250] if response.text else '')
+            err_low = f"{err_msg} {json.dumps(api_data, ensure_ascii=False)}".lower()
+            is_low_bal = any(k in err_low for k in ('balance', 'insufficient', 'credit', 'fund', 'رصيد'))
+            if is_low_bal:
+                _PROVIDER_LOW_BALANCE_ALERT["active"] = True
+                _PROVIDER_LOW_BALANCE_ALERT["message"] = f"رصيد المزود غير كافٍ لتنفيذ طلب ({service_name}) — يرجى شحن حساب المزود فوراً!"
+                _PROVIDER_LOW_BALANCE_ALERT["at"] = _format_egypt_time(time.time())[:16]
+                notify_admin(f"🚨 **تنبيه عاجل: رصيد المزود نفد/غير كافٍ!**\nالخدمة: {safe_md(service_name)}\nتم استرداد رصيد العميل تلقائياً دون إظهار أي تفاصيل داخلية له.")
+            _log_live_activity(user_id, "فشل طلب (تم رد الرصيد)", f"{service_name} — {'رصيد المزود غير كافٍ' if is_low_bal else 'خطأ مؤقت'}", level="error")
+
+            # رسالة عامة وآمنة للعميل بدون ذكر أي مزود أو أخطاء API داخلية
+            if lang == 'en':
+                bot.send_message(
+                    user_id,
+                    f"⚠️ **Sorry, this service could not be activated right now.**\n"
+                    f"💰 The full amount (**{format_price(price_egp, user_curr)}**) has been refunded to your wallet.\n"
+                    f"💼 Current Balance: `{format_price(user_info.get('balance', 0.0), user_curr)}`",
+                    reply_markup=main_menu(user_id, lang),
+                    parse_mode="Markdown"
+                )
+            else:
+                bot.send_message(
+                    user_id,
+                    f"⚠️ **نعتذر منك، الخدمة غير متاحة للتفعيل في الوقت الحالي.**\n"
+                    f"💰 تم إرجاع المبلغ بالكامل (**{price_egp} EGP**) إلى محفظتك.\n"
+                    f"💼 رصيدك الحالي: `{user_info.get('balance', 0.0)} EGP`",
+                    reply_markup=main_menu(user_id, lang),
+                    parse_mode="Markdown"
+                )
+
+            if response.status_code == 402 or any(k in err_low for k in ('insufficient', 'not enough balance', 'low balance', 'insufficient_balance', 'غير كاف')):
+                notify_admin(
+                    f"🚨 **تنبيه هام للأدمن:**\n"
+                    f"حاول المستخدم `{user_id}` طلب خدمة `{service_id}` ولكن رصيدك لدى المزود غير كافٍ (`HTTP {response.status_code}`).\n"
+                    f"💡 تم إرجاع المبلغ تلقائياً لرصيد المستخدم."
+                )
+            else:
+                notify_admin(
+                    f"⚠️ تعذر تنفيذ طلب `{service_id}` للمستخدم `{user_id}` (`HTTP {response.status_code}`): `{safe_md(err_msg or 'Unknown error')}`"
+                )
+    finally:
+        if not order_finalized:
+            _refund_once()
+
+@bot.message_handler(func=lambda msg: bool(msg.text and not msg.text.startswith('/') and _get_pay_sess(msg.chat.id).get('awaiting_proof') and (time.time() - float(_get_pay_sess(msg.chat.id).get('ts', 0) or 0) <= 7200)))
+def resume_awaiting_payment_proof(message):
+    """استكمال استلام رقم التحويل تلقائياً حتى لو أُعيد تشغيل البوت أثناء الدفع."""
+    receive_payment_proof(message)
+
+def _build_shareable_service_payload(service):
+    """تجهيز بيانات كارت الخدمة القابل للمشاركة في أي جروب أو شات بصورة وزر ينقل للبوت."""
+    sid = str(service.get('id') or service.get('product_id') or '').strip()
+    s_name = service.get('name') or service.get('title') or f"Service #{sid}"
+    p_egp = calculate_service_price(service)
+    fx = get_usd_egp_rate() or 54.0
+    p_usd = round(p_egp / fx, 2) if fx > 0 else 0.0
+    bot_uname = (_BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot").lstrip("@")
+    btn_url = f"https://t.me/{bot_uname}?start=srv_{sid}"
+    desc = _sanitize_provider_text(re.sub(r'<[^>]+>', '', service.get('description') or service.get('desc') or '').strip())
+    import html as _html
+    cap_lines = [
+        f"✨ <b>{_html.escape(s_name)}</b>",
+        "────────────────────────────",
+        f"💎 السعر / Price: <b>{p_egp:g} EGP - ${p_usd}</b>",
+    ]
+    if desc:
+        cap_lines.extend(["", _html.escape(desc[:700])])
+    cap_lines.extend(["", "👇 اضغط بالأسفل للشراء من البوت مباشرة:"])
+    caption = "\n".join(cap_lines)[:1020]
+    ensure_service_poster(service)
+    pub_base = get_public_base_url()
+    photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
+    mk = InlineKeyboardMarkup(row_width=1)
+    mk.add(InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url))
+    return sid, s_name, p_egp, photo_url, caption, mk
+
+@bot.inline_handler(func=lambda query: True)
+def handle_inline_share_query(inline_query):
+    """مشاركة كارت العرض أو الخدمة في أي جروب أو محادثة بنفس الصورة والتفاصيل وزر النقل للبوت."""
+    from telebot import types as _tb_types
+    thumb_kw = "thumbnail_url" if "thumbnail_url" in _inspect.signature(_tb_types.InlineQueryResultPhoto.__init__).parameters else "thumb_url"
+    q = (inline_query.query or "").strip()
+    results = []
+    try:
+        if q.startswith("promo_"):
+            pid = q[len("promo_"):].strip()
+            pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
+            if pc:
+                mk = InlineKeyboardMarkup(row_width=1)
+                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+                purl = (pc.get("photo_url") or "").strip()
+                cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+                pmode = pc.get("parse_mode") or None
+                if purl.startswith("https://"):
+                    results.append(_tb_types.InlineQueryResultPhoto(
+                        id=f"promo_{pid}",
+                        photo_url=purl,
+                        **{thumb_kw: purl},
+                        title=pc.get("service_name") or "عرض خاص",
+                        description=f"{pc.get('price_egp') or ''} EGP — اضغط للمشاركة",
+                        caption=cap,
+                        parse_mode=pmode,
+                        reply_markup=mk
+                    ))
+                else:
+                    results.append(_tb_types.InlineQueryResultArticle(
+                        id=f"promo_{pid}",
+                        title=pc.get("service_name") or "عرض خاص",
+                        description="اضغط للمشاركة في الجروب بنفس التفاصيل وزر الشراء",
+                        input_message_content=_tb_types.InputTextMessageContent(cap, parse_mode=pmode),
+                        reply_markup=mk
+                    ))
+
+        if not results:
+            services = get_available_services() or []
+            matched = []
+            if q.startswith("srv_"):
+                target_sid = q[len("srv_"):].strip()
+                matched = [s for s in services if str(s.get('id') or s.get('product_id')) == target_sid]
+            elif q:
+                ql = q.lower()
+                matched = [s for s in services if ql in str(s.get('name') or '').lower() or ql == str(s.get('id') or '')]
+            else:
+                matched = services[:10]
+
+            for s in matched[:15]:
+                sid, s_name, p_egp, photo_url, cap, mk = _build_shareable_service_payload(s)
+                if photo_url.startswith("https://"):
+                    results.append(_tb_types.InlineQueryResultPhoto(
+                        id=f"srv_{sid}",
+                        photo_url=photo_url,
+                        **{thumb_kw: photo_url},
+                        title=f"{s_name} • {p_egp:g} EGP",
+                        description="اضغط للمشاركة بنفس الصورة والتفاصيل وزر البوت",
+                        caption=cap,
+                        parse_mode="HTML",
+                        reply_markup=mk
+                    ))
+                else:
+                    results.append(_tb_types.InlineQueryResultArticle(
+                        id=f"srv_{sid}",
+                        title=f"{s_name} • {p_egp:g} EGP",
+                        description="اضغط للمشاركة مع زر البوت",
+                        input_message_content=_tb_types.InputTextMessageContent(cap, parse_mode="HTML"),
+                        reply_markup=mk
+                    ))
+        bot.answer_inline_query(inline_query.id, results, cache_time=10, is_personal=False)
+    except Exception as _ie:
+        logger.warning("Inline query error: %s", _ie)
+
+@bot.message_handler(func=lambda msg: bool(msg.chat and msg.chat.type in ('group', 'supergroup') and msg.text and ('?start=srv_' in msg.text or 'promo_' in msg.text or 'srv_' in msg.text or msg.text.strip().startswith(('/offer', '/share')))))
+def handle_group_share_link_or_cmd(message):
+    """عند كتابة رابط خدمة أو promo_... أو /offer في جروب، يرد البوت فوراً بكارت كامل (صورة + تفاصيل + زر شراء)."""
+    txt = (message.text or "").strip()
+    m_promo = re.search(r'promo_([A-Za-z0-9_\-]+)', txt)
+    if m_promo:
+        pid = m_promo.group(1)
+        pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
+        if pc:
+            mk = InlineKeyboardMarkup(row_width=1)
+            mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+            cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+            pmode = pc.get("parse_mode") or None
+            pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
+            purl = (pc.get("photo_url") or "").strip()
+            try:
+                if os.path.exists(pimg_disk):
+                    with open(pimg_disk, "rb") as pf:
+                        bot.send_photo(message.chat.id, pf, caption=cap, parse_mode=pmode, reply_markup=mk)
+                elif purl.startswith("https://"):
+                    bot.send_photo(message.chat.id, purl, caption=cap, parse_mode=pmode, reply_markup=mk)
+                else:
+                    bot.send_message(message.chat.id, cap, parse_mode=pmode, reply_markup=mk)
+                try:
+                    bot.delete_message(message.chat.id, message.message_id)
+                except Exception:
+                    pass
+                return
+            except Exception as _pe:
+                logger.warning("Group promo card error: %s", _pe)
+
+    sid = ""
+    m_link = re.search(r'(?:\?start=)?srv_([A-Za-z0-9_\-]+)', txt)
+    if m_link:
+        sid = m_link.group(1)
+    elif txt.startswith(('/offer', '/share')):
+        parts = txt.split(None, 1)
+        if len(parts) == 2:
+            sid = parts[1].strip().replace("srv_", "", 1)
+    if not sid:
+        return
+    services = get_available_services(include_unavailable=True) or []
+    srv = next((s for s in services if str(s.get('id') or s.get('product_id')) == sid), None)
+    if not srv:
+        return
+    _, s_name, _, photo_url, cap, mk = _build_shareable_service_payload(srv)
+    poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    try:
+        if os.path.exists(poster_path):
+            with open(poster_path, "rb") as pf:
+                bot.send_photo(message.chat.id, pf, caption=cap, parse_mode="HTML", reply_markup=mk)
+        elif photo_url.startswith("https://"):
+            bot.send_photo(message.chat.id, photo_url, caption=cap, parse_mode="HTML", reply_markup=mk)
+        else:
+            bot.send_message(message.chat.id, cap, parse_mode="HTML", reply_markup=mk)
+        try:
+            bot.delete_message(message.chat.id, message.message_id)
+        except Exception:
+            pass
+    except Exception as _ge:
+        logger.warning("Group card send error: %s", _ge)
+
+@bot.callback_query_handler(func=lambda call: True)
+def default_fallback_callback(call):
+    """صمام أمان شامل: الرد الفوري على أي زر مجهول أو منتهي الجلسة لمنع تعليق التحميل نهائياً."""
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+# ==========================================
+# 9. التشغيل
+# ==========================================
+# على Render استخدم (عامل واحد فقط لأن البوت يعمل بالـ polling داخل نفس العملية):
+#   Start Command:  gunicorn -w 1 --threads 4 -b 0.0.0.0:$PORT bot:app
+# (غيّر "bot" لاسم الملف بدون .py). أو: waitress-serve --port=$PORT bot:app
+# أضف gunicorn (أو waitress) و pyTelegramBotAPI و flask و requests في requirements.txt.
+_poll_started = False
+
+def polling_loop():
+    delay = 5
+    while True:
+        try:
+            bot.infinity_polling(
+                none_stop=True,
+                interval=0,
+                timeout=20,
+                allowed_updates=['message', 'callback_query', 'edited_message', 'inline_query']
+            )
+            delay = 5
+        except Exception as e:
+            print(f"Polling error: {e} - retrying in {delay}s")
+            time.sleep(delay)
+            delay = min(delay * 2, 60)
+
+_single_instance_socket = None
+
+def acquire_single_instance_lock(port=54321):
+    global _single_instance_socket
+    if _single_instance_socket is not None:
+        return True
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(("127.0.0.1", port))
+        _single_instance_socket = s
+        return True
+    except OSError:
+        return False
+
+_LAST_SYNCED_API_URL = ""
+
+def _sync_github_bot_data():
+    """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub فوراً وبأمان."""
+    global _LAST_SYNCED_API_URL
+    if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+        return
+    with _GIT_SYNC_LOCK:
+        try:
+            import subprocess, shutil
+            data_dir = os.path.abspath(DATA_DIR)
+            os.makedirs(data_dir, exist_ok=True)
+            pub_url = get_public_base_url()
+            api_url_clean = pub_url if pub_url.startswith("https://") else ""
+            api_url_healthy = False
+            if api_url_clean:
+                try:
+                    hr = requests.get(f"{api_url_clean}/health", timeout=4)
+                    api_url_healthy = (hr.status_code == 200)
+                except Exception:
+                    api_url_healthy = False
+            if api_url_healthy:
+                api_cfg = {
+                    "api_url": api_url_clean,
+                    "usd_egp": get_usd_egp_rate(),
+                    "updated_at": int(time.time())
+                }
+                save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+                _LAST_SYNCED_API_URL = api_url_clean
+            try:
+                save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
+            except Exception:
+                pass
+
+            tmp_work = "/tmp/bot_data_push"
+            if os.path.isdir(tmp_work):
+                shutil.rmtree(tmp_work, ignore_errors=True)
+            subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if not os.path.isdir(tmp_work):
+                subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            dst = os.path.join(tmp_work, "bot_data")
+            os.makedirs(dst, exist_ok=True)
+            for fn in os.listdir(data_dir):
+                if not fn.endswith(".json"):
+                    continue
+                src_p = os.path.join(data_dir, fn)
+                dst_p = os.path.join(dst, fn)
+                if fn == "api_config.json" and not api_url_healthy and os.path.exists(dst_p):
+                    continue
+                if fn == "users_db.json" and os.path.exists(dst_p):
+                    local_u = load_json_file(src_p, {})
+                    remote_u = load_json_file(dst_p, {})
+                    if isinstance(remote_u, dict) and remote_u:
+                        if not isinstance(local_u, dict) or len(local_u) == 0:
+                            save_json_file(src_p, remote_u)
+                            continue
+                        merged_u = dict(remote_u)
+                        merged_u.update(local_u)
+                        if len(merged_u) > len(local_u):
+                            with DB_LOCK:
+                                save_json_file(src_p, merged_u)
+                        save_json_file(dst_p, merged_u)
+                        continue
+                elif fn == "user_orders.json" and os.path.exists(dst_p):
+                    local_o = load_json_file(src_p, {})
+                    remote_o = load_json_file(dst_p, {})
+                    if isinstance(remote_o, dict) and remote_o and isinstance(local_o, dict):
+                        merged_o = {k: list(v) for k, v in remote_o.items() if isinstance(v, list)}
+                        for uid_k, o_list in local_o.items():
+                            if not isinstance(o_list, list):
+                                continue
+                            cur_list = merged_o.setdefault(uid_k, [])
+                            seen_ids = {str(x.get("order_id")) for x in cur_list if isinstance(x, dict) and x.get("order_id")}
+                            for item in o_list:
+                                oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
+                                if oid and oid in seen_ids:
+                                    idx = next((i for i, x in enumerate(cur_list) if isinstance(x, dict) and str(x.get("order_id")) == oid), None)
+                                    if idx is not None:
+                                        cur_list[idx] = item
+                                else:
+                                    cur_list.append(item)
+                                    if oid:
+                                        seen_ids.add(oid)
+                        save_json_file(dst_p, merged_o)
+                        with DB_LOCK:
+                            for m_uid, m_list in merged_o.items():
+                                cur_mem = USER_ORDERS.setdefault(str(m_uid), [])
+                                mem_ids = {str(x.get("order_id")) for x in cur_mem if isinstance(x, dict) and x.get("order_id")}
+                                changed_mem = False
+                                for m_it in m_list:
+                                    m_oid = str(m_it.get("order_id")) if isinstance(m_it, dict) and m_it.get("order_id") else None
+                                    if not m_oid or m_oid not in mem_ids:
+                                        cur_mem.append(m_it)
+                                        if m_oid:
+                                            mem_ids.add(m_oid)
+                                        changed_mem = True
+                                if changed_mem:
+                                    save_json_file(src_p, USER_ORDERS)
+                        continue
+                shutil.copy2(src_p, dst_p)
+            posters_src = os.path.join(data_dir, "posters")
+            if os.path.isdir(posters_src):
+                posters_dst = os.path.join(dst, "posters")
+                os.makedirs(posters_dst, exist_ok=True)
+                for pf in os.listdir(posters_src):
+                    if pf.lower().endswith(".jpg"):
+                        shutil.copy2(os.path.join(posters_src, pf), os.path.join(posters_dst, pf))
+            promos_src = os.path.join(data_dir, "promos")
+            if os.path.isdir(promos_src):
+                promos_dst = os.path.join(dst, "promos")
+                os.makedirs(promos_dst, exist_ok=True)
+                for pf in os.listdir(promos_src):
+                    if pf.lower().endswith(".jpg"):
+                        shutil.copy2(os.path.join(promos_src, pf), os.path.join(promos_dst, pf))
+            subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
+            subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+            subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
+            diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
+            if diff.returncode != 0:
+                subprocess.run(["git", "-C", tmp_work, "commit", "-m", "Instant sync of bot_data balances and tx"], check=False)
+                push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
+                if push_res.returncode != 0:
+                    subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], check=False)
+                    push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
+                    if push_res2.returncode != 0:
+                        subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force-with-lease"], check=False)
+        except Exception as _se:
+            logger.debug("bot-data sync skipped: %s", _se)
+
+def _live_bot_data_sync_worker():
+    """مزامنة فورية للبيانات والأرصدة خلال 1.5 ثانية من أي تعديل، وفحص تغيّر رابط النفق كل 10 ثوانٍ."""
+    last_full_sync = 0.0
+    while not _SHUTTING_DOWN:
+        triggered = _GIT_SYNC_EVENT.wait(timeout=10)
+        if _SHUTTING_DOWN:
+            break
+        cur_pub = get_public_base_url()
+        url_changed = bool(cur_pub.startswith("https://") and cur_pub != _LAST_SYNCED_API_URL)
+        now_ts = time.time()
+        if not triggered and not url_changed and (now_ts - last_full_sync) < 30:
+            continue
+        _GIT_SYNC_EVENT.clear()
+        time.sleep(1.5 if triggered else 0.2)
+        try:
+            _sync_github_bot_data()
+            last_full_sync = time.time()
+        except Exception:
+            pass
+
+def _install_shutdown_hooks():
+    """حفظ الأرصدة والطلبات إلى bot-data فوراً قبل أي إيقاف أو تحديث."""
+    import signal, atexit, sys
+
+    def _flush_exit(signum=None, frame=None):
+        global _SHUTTING_DOWN
+        _SHUTTING_DOWN = True
+        try:
+            bot.stop_polling()
+        except Exception:
+            pass
+        try:
+            _sync_github_bot_data()
+        except Exception:
+            pass
+        if signum is not None:
+            sys.exit(0)
+
+    try:
+        signal.signal(signal.SIGTERM, _flush_exit)
+        signal.signal(signal.SIGINT, _flush_exit)
+    except Exception:
+        pass
+    try:
+        atexit.register(_sync_github_bot_data)
+    except Exception:
+        pass
+
+def _cleanup_expired_offers():
+    """إنهاء العروض المؤقتة تلقائياً فور انتهاء مدتها وإعادة السعر لمزامنة المزود."""
+    now_ts = time.time()
+    changed = False
+    with DB_LOCK:
+        for sid in list(ACTIVE_OFFERS.keys()):
+            ov = ACTIVE_OFFERS.get(sid)
+            if isinstance(ov, dict) and ov.get("expires_at") and now_ts >= float(ov["expires_at"]):
+                ACTIVE_OFFERS.pop(sid, None)
+                prev_cp = ov.get("prev_custom_price")
+                if prev_cp is not None:
+                    CUSTOM_PRICES[sid] = prev_cp
+                elif ov.get("restore_provider_price"):
+                    CUSTOM_PRICES.pop(sid, None)
+                changed = True
+                logger.info("[OfferTimer] Offer expired for service %s -> restored provider/previous price", sid)
+        if changed:
+            save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+            save_json_file(PRICES_FILE, CUSTOM_PRICES)
+    return changed
+
+def _provider_sync_loop():
+    """مزامنة تلقائية كل دقيقة (60 ثانية) مع المزود الأساسي والبوتات الخارجية المضافة لتحديث الخدمات والأسعار والمخزون والصور والموقع."""
+    time.sleep(5)
+    while not _SHUTTING_DOWN:
+        try:
+            _cleanup_expired_offers()
+            _sync_external_providers_services()
+            get_available_services(force_refresh=True, include_unavailable=True)
+            sync_service_posters(force_refresh=False)
+            _request_live_bot_data_sync()
+        except Exception as _se:
+            logger.debug("provider 60s sync skipped: %s", _se)
+        time.sleep(60)
+
+def _poster_sync_loop():
+    """مزامنة مستمرة لصور الخدمات: كل 10 دقائق يفحص الخدمات الجديدة ويولّد صورها وينشرها للموقع والبوت."""
+    time.sleep(25)
+    while not _SHUTTING_DOWN:
+        try:
+            n = sync_service_posters(force_refresh=True)
+            if n:
+                logger.info("[PosterSync] generated %s new service posters", n)
+        except Exception as _pe:
+            logger.debug("poster sync skipped: %s", _pe)
+        time.sleep(600)
+
+def self_keep_alive_loop():
+    """نبض ذاتي دوري لإبقاء البوت والنفق نشطين 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API."""
+    time.sleep(10)
+    try:
+        _sync_github_bot_data()
+    except Exception:
+        pass
+    tick = 0
+    while not _SHUTTING_DOWN:
+        time.sleep(60)
+        tick += 1
+        try:
+            pub = get_public_base_url()
+            if pub.startswith("https://"):
+                requests.get(f"{pub}/health", timeout=8)
+            if tick % 5 == 0:
+                _sync_github_bot_data()
+                fetch_digital_services_news('ar')
+        except Exception:
+            pass
+
+def start_polling_once():
+    global _poll_started
+    if _poll_started: return
+
+    # قفل يمنع تشغيل أكثر من نسخة للبوت على نفس الجهاز لتفادي 409 Conflict وتوقف الأزرار
+    if not acquire_single_instance_lock():
+        print("⚠️ [تنبيه] هناك نسخة أخرى من البوت تعمل بالفعل على جهازك!")
+        print("💡 تم إيقاف النسخة المكررة تلقائياً لضمان استجابة أزرار تليجرام دون تضارب.")
+        return
+
+    _poll_started = True
+    _install_shutdown_hooks()
+    try:
+        bot.delete_webhook(drop_pending_updates=True)
+    except Exception as e:
+        try: bot.remove_webhook()
+        except Exception: pass
+    threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    _start_ntfy_payment_listener()
+    threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
+    threading.Thread(target=_provider_sync_loop, daemon=True).start()
+    threading.Thread(target=_poster_sync_loop, daemon=True).start()
+    threading.Thread(target=self_keep_alive_loop, daemon=True).start()
+    threading.Thread(target=polling_loop, daemon=True).start()
+
+# يبدأ تلقائياً عند التحميل بواسطة gunicorn/waitress. للإيقاف: START_BOT=0
+if os.environ.get("START_BOT", "1") == "1":
+    start_polling_once()
+
+if __name__ == '__main__':
+    if not acquire_single_instance_lock():
+        print("⚠️ [تنبيه] هناك نسخة أخرى من البوت تعمل بالفعل على جهازك!")
+        print("💡 تم إغلاق هذه المحاولة تلقائياً لمنع تضارب الاتصال وتوقف الأزرار.")
+        import sys
+        sys.exit(0)
+    # تشغيل محلي فقط. للإنتاج استخدم gunicorn/waitress كما بالأعلى.
+    port = int(os.environ.get("PORT", 5000))
+    try:
+        from waitress import serve
+        serve(app, host='0.0.0.0', port=port)
+    except ImportError:
+        app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False)
