@@ -716,6 +716,7 @@ _GIT_SYNC_EVENT = threading.Event()
 _SHUTTING_DOWN = False
 _CLAIM_LOCK = threading.Lock()
 _INFLIGHT_PROOF_USERS = set()
+_SEEN_PHOTO_RECEIPT_EVENTS = {}
 
 def _request_live_bot_data_sync():
     """تفعيل مزامنة فورية لقاعدة الأرصدة والطلبات في الخلفية عند أي تغيير."""
@@ -3855,7 +3856,7 @@ def handle_admin_payment_notification_msg(message):
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip() or "ssbot_pay_1941469722_v9k4m2"
 _INGESTED_NTFY_IDS = set()
 
-def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=None):
+def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=None, keep_admin_photo_pending=False):
     """إنهاء أي طلبات شحن معلّقة سابقة لنفس المستخدم قبل بدء طلب أو انتظار جديد."""
     uid_str = str(user_id)
     changed = False
@@ -3864,6 +3865,8 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
             if exclude_req_id and rid == exclude_req_id:
                 continue
             if str(req.get('user_id', '')) == uid_str and req.get('status') == 'pending':
+                if keep_admin_photo_pending and req.get('admin_photo_sent'):
+                    continue
                 req['status'] = reason
                 changed = True
         if changed:
@@ -6426,13 +6429,125 @@ def verify_receipt_with_ai(image_bytes):
         print(f"Gemini Vision receipt error: {e}")
     return None
 
+def _extract_photo_unique_id(message):
+    """استخراج المعرّف الفريد لصورة تليجرام لمنع تكرار معالجة نفس السكرين شوت."""
+    try:
+        photos = getattr(message, 'photo', None) or []
+        if photos:
+            return str(getattr(photos[-1], 'file_unique_id', '') or '').strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _claim_photo_event_once(user_id, message):
+    """منع تكرار معالجة نفس الرسالة أو ألبوم الصور (media_group_id) أكثر من مرة."""
+    if not message:
+        return True
+    now_ts = time.time()
+    msg_id = getattr(message, 'message_id', None)
+    grp_id = getattr(message, 'media_group_id', None)
+    keys = []
+    if msg_id is not None:
+        keys.append(f"msg_{user_id}_{msg_id}")
+    if grp_id:
+        keys.append(f"grp_{user_id}_{grp_id}")
+    if not keys:
+        return True
+    with _CLAIM_LOCK:
+        cutoff = now_ts - 3600
+        for old_k in [k for k, ts in _SEEN_PHOTO_RECEIPT_EVENTS.items() if ts < cutoff]:
+            _SEEN_PHOTO_RECEIPT_EVENTS.pop(old_k, None)
+        for k in keys:
+            if k in _SEEN_PHOTO_RECEIPT_EVENTS:
+                return False
+        for k in keys:
+            _SEEN_PHOTO_RECEIPT_EVENTS[k] = now_ts
+    return True
+
+
+def _find_duplicate_receipt_record(file_unique_id="", img_hash=""):
+    """البحث عن تطابق بصمة الصورة (file_unique_id أو sha256) في السجلات المؤكدة أو المعلقة."""
+    fuid_key = f"fuid_{file_unique_id}" if file_unique_id else ""
+    with DB_LOCK:
+        if (img_hash and img_hash in PROCESSED_TX) or (fuid_key and fuid_key in PROCESSED_TX) or (file_unique_id and file_unique_id in PROCESSED_TX):
+            return ("processed", None, {})
+        for rid, req in PENDING_PAYMENTS.items():
+            if not isinstance(req, dict):
+                continue
+            r_fuid = str(req.get('file_unique_id') or '').strip()
+            r_hash = str(req.get('img_hash') or '').strip()
+            if (file_unique_id and r_fuid and file_unique_id == r_fuid) or (img_hash and r_hash and img_hash == r_hash):
+                return (str(req.get('status') or 'pending'), rid, dict(req))
+    return (None, None, None)
+
+
+def _find_active_admin_pending_receipt(user_id, max_age=900):
+    """التحقق من وجود إيصال مصوّر مرسل للأدمن وما زال بانتظار المراجعة لنفس المستخدم."""
+    uid_str = str(user_id)
+    now_ts = time.time()
+    with DB_LOCK:
+        for rid, req in reversed(list(PENDING_PAYMENTS.items())):
+            if not isinstance(req, dict):
+                continue
+            if str(req.get('user_id', '')) != uid_str:
+                continue
+            if req.get('status') != 'pending' or not req.get('admin_photo_sent'):
+                continue
+            req_t = float(req.get('time') or 0)
+            if req_t > 0 and (now_ts - req_t) <= max_age:
+                return (rid, dict(req))
+    return (None, None)
+
+
+def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
+    """إبلاغ العميل بعدم حاجة إعادة إرسال السكرين شوت دون إرسال أي إشعار مكرر للأدمن."""
+    if dup_kind in ("processed", "approved", "completed", "completed_ai"):
+        txt = (
+            f"⚠️ **This screenshot was already claimed/processed previously**{f' (`{dup_rid}`)' if dup_rid else ''}."
+            if lg == 'en'
+            else f"⚠️ **تم استلام وشحن هذا الإيصال مسبقاً**{f' (`{dup_rid}`)' if dup_rid else ''}.\nلا يمكن استخدام نفس الصورة مرة أخرى."
+        )
+    elif dup_kind == "rejected":
+        txt = (
+            "❌ **This screenshot was previously rejected.** Please send a new clear screenshot of a completed transfer."
+            if lg == 'en'
+            else "❌ **تم رفض هذه الصورة مسبقاً.**\nيرجى إرسال صورة إيصال جديدة واضحة لعملية تحويل مكتملة."
+        )
+    else:
+        txt = (
+            f"⏳ **Your payment screenshot is already under review** (`{dup_rid}`).\nNo need to resend it — you will be notified as soon as it is confirmed."
+            if lg == 'en'
+            else f"⏳ **تم استلام إيصال التحويل بالفعل وهو قيد المراجعة حالياً** (`{dup_rid}`).\nلا حاجة لإعادة إرسال السكرين شوت؛ سيصلك إشعار فور التأكيد."
+        )
+    if wait_msg is not None:
+        try:
+            bot.edit_message_text(txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
+            return
+        except Exception:
+            pass
+    try:
+        bot.send_message(user_id, txt, parse_mode="Markdown")
+    except Exception:
+        pass
+
+
 def process_receipt_image(user_id, photo_id, caption_txt, message, session=None):
-    """تحليل صورة الإيصال بالذكاء الاصطناعي وشحن الرصيد آلياً 100% دون الحاجة لتواجد الهاتف على الشبكة."""
+    """تحليل صورة الإيصال بالذكاء الاصطناعي وشحن الرصيد آلياً 100% ومنع وصول السكرين شوت للأدمن أكثر من مرة."""
     session = session or _get_pay_sess(user_id)
     expected_amount = session.get('amount')
     req_id = f"pay_{uuid.uuid4().hex[:8]}"
     lg, _ = get_user_lang_curr(user_id)
     method_label = session.get('method') or 'إيصال مصوّر (AI Vision)'
+    file_unique_id = _extract_photo_unique_id(message)
+
+    if not _claim_photo_event_once(user_id, message):
+        return False
+
+    dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id)
+    if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
+        _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "")
+        return False
 
     with _CLAIM_LOCK:
         if str(user_id) in _INFLIGHT_PROOF_USERS:
@@ -6444,7 +6559,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             bot.clear_step_handler_by_chat_id(user_id)
         except Exception:
             pass
-        _expire_user_pending_payments(user_id, reason="superseded_by_receipt_photo")
+        _expire_user_pending_payments(user_id, reason="superseded_by_receipt_photo", keep_admin_photo_pending=True)
         wait_txt = (
             "⏳ **Analyzing payment screenshot & verifying transfer via AI...**"
             if lg == 'en'
@@ -6452,13 +6567,17 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         )
         wait_msg = bot.send_message(user_id, wait_txt, parse_mode="Markdown")
 
-        # 1. تنزيل الصورة وفحصها بالذكاء الاصطناعي (Gemini Vision)
+        # 1. تنزيل الصورة وفحص بصمتها قبل وبعد التحليل لمنع التكرار تماماً
         ai_result = None
         img_hash = ""
         try:
             file_info = bot.get_file(photo_id)
             downloaded_bytes = bot.download_file(file_info.file_path)
             img_hash = "img_" + hashlib.sha256(downloaded_bytes).hexdigest()[:18]
+            dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id, img_hash=img_hash)
+            if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
+                _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "", wait_msg=wait_msg)
+                return False
             ai_result = verify_receipt_with_ai(downloaded_bytes)
         except Exception as e:
             print(f"Error fetching/verifying receipt image with AI: {e}")
@@ -6510,9 +6629,15 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     final_amt = round(amt_val, 2)
 
                 receipt_sig = tx_id if (tx_id and len(tx_id) > 4) else (img_hash or hashlib.sha256(f"{user_id}_{final_amt}_{sender}".encode('utf-8')).hexdigest()[:16])
+                fuid_key = f"fuid_{file_unique_id}" if file_unique_id else ""
 
                 with DB_LOCK:
-                    if (tx_id and tx_id in PROCESSED_TX) or (receipt_sig in PROCESSED_TX) or (img_hash and img_hash in PROCESSED_TX):
+                    if (
+                        (tx_id and tx_id in PROCESSED_TX)
+                        or (receipt_sig in PROCESSED_TX)
+                        or (img_hash and img_hash in PROCESSED_TX)
+                        or (fuid_key and fuid_key in PROCESSED_TX)
+                    ):
                         dup_txt = (
                             f"⚠️ **تم استخدام هذا الإيصال وشحنه مسبقاً** (`{tx_id or receipt_sig}`)."
                             if lg == 'ar' else f"⚠️ **This receipt was already claimed** (`{tx_id or receipt_sig}`)."
@@ -6537,13 +6662,17 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
                         "amount": final_amt, "amount_egp": final_amt, "currency": "EGP",
                         "phone": sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
-                        "method": method_label, "time": time.time()
+                        "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
                     }
                 )
                 if claimed:
                     with DB_LOCK:
+                        tx_meta = PROCESSED_TX.get(receipt_sig, {"uid": str(user_id), "amount": credited_amt, "time": time.time()})
                         if img_hash:
-                            PROCESSED_TX[img_hash] = PROCESSED_TX.get(receipt_sig, {"uid": str(user_id), "amount": credited_amt, "time": time.time()})
+                            PROCESSED_TX[img_hash] = tx_meta
+                        if fuid_key:
+                            PROCESSED_TX[fuid_key] = tx_meta
+                        if img_hash or fuid_key:
                             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                         transactions = load_json_file(TRANSACTIONS_FILE, [])
                         transactions.append({
@@ -6557,6 +6686,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                             "status": "completed"
                         })
                         save_json_file(TRANSACTIONS_FILE, transactions)
+                    _expire_user_pending_payments(user_id, reason="superseded_by_ai_credit", exclude_req_id=req_id)
                     _del_pay_sess(user_id)
                     _request_live_bot_data_sync()
 
@@ -6622,6 +6752,21 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 bot.send_message(user_id, rej_txt, reply_markup=rej_mk, parse_mode="Markdown")
             return False
 
+        existing_pending_rid, existing_pending_req = _find_active_admin_pending_receipt(user_id)
+        if existing_pending_rid:
+            support_user = ADMIN_USERNAME.strip().lstrip('@')
+            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+            dup_mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("✏️ إرسال الاسم / رقم التحويل" if lg == 'ar' else "✏️ Enter Name / Transfer ID", callback_data=f"edit_pay_phone_{existing_pending_rid}"),
+                InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
+            )
+            _reply_duplicate_receipt(user_id, lg, "pending", dup_rid=existing_pending_rid, wait_msg=wait_msg)
+            try:
+                bot.edit_message_reply_markup(chat_id=user_id, message_id=wait_msg.message_id, reply_markup=dup_mk)
+            except Exception:
+                pass
+            return False
+
         default_amt = expected_amount or 50.0
         if not expected_amount and caption_txt:
             amt_m = re.search(r'(\d+)', caption_txt)
@@ -6629,18 +6774,30 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 try: default_amt = float(amt_m.group(1))
                 except: pass
 
+        dup_hit = None
         with DB_LOCK:
-            PENDING_PAYMENTS[req_id] = {
-                "user_id": str(user_id),
-                "username": (message.from_user.username if message.from_user else "") or "",
-                "amount": default_amt,
-                "phone": caption_txt or "إيصال سكرين شوت 📸",
-                "photo_id": photo_id,
-                "method": method_label,
-                "status": "pending",
-                "time": time.time()
-            }
-            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id, img_hash=img_hash)
+            if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
+                dup_hit = (dup_kind, dup_rid or "")
+            else:
+                PENDING_PAYMENTS[req_id] = {
+                    "user_id": str(user_id),
+                    "username": (message.from_user.username if message.from_user else "") or "",
+                    "amount": default_amt,
+                    "phone": caption_txt or "إيصال سكرين شوت 📸",
+                    "photo_id": photo_id,
+                    "file_unique_id": file_unique_id,
+                    "img_hash": img_hash,
+                    "admin_photo_sent": True,
+                    "method": method_label,
+                    "status": "pending",
+                    "time": time.time()
+                }
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        if dup_hit:
+            _reply_duplicate_receipt(user_id, lg, dup_hit[0], dup_rid=dup_hit[1], wait_msg=wait_msg)
+            return False
+        _request_live_bot_data_sync()
 
         try:
             admin_cap = (
@@ -6657,7 +6814,10 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             )
             bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
         except Exception:
-            pass
+            with DB_LOCK:
+                if req_id in PENDING_PAYMENTS:
+                    PENDING_PAYMENTS[req_id]["admin_photo_sent"] = False
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
@@ -7307,6 +7467,15 @@ def handle_admin_receipt_decision(call):
         if claimed:
             with DB_LOCK:
                 req['status'] = 'approved'
+                r_img_hash = str(req.get('img_hash') or '').strip()
+                r_fuid = str(req.get('file_unique_id') or '').strip()
+                tx_rec = PROCESSED_TX.get(receipt_sig, {"uid": str(target_uid), "amount": credited_amt, "time": time.time()})
+                if r_img_hash:
+                    PROCESSED_TX[r_img_hash] = tx_rec
+                if r_fuid:
+                    PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
+                if r_img_hash or r_fuid:
+                    save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
                 transactions = load_json_file(TRANSACTIONS_FILE, [])
                 transactions.append({
