@@ -9488,344 +9488,6 @@ def admin_callbacks(call):
             s_name = s.get('name') or 'خدمة'
             selling = calculate_service_price(s)
             custom_tag = " [مخصص]" if s_id in CUSTOM_PRICES else ""
-            markup.add(InlineKeyboardButton(f"✏️ {s_name} | {selling} EGP{custom_tag}", callback_data=f"price_edit_{s_id}"))
-        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
-        bot.send_message(call.message.chat.id, "🛒 **اختر الخدمة لتعديل سعر بيعها أو تحديد سعر مخصص لها:**", reply_markup=markup, parse_mode="Markdown")
-
-    elif action == 'adm_manage_offers':
-        try: bot.answer_callback_query(call.id)
-        except: pass
-        services = get_available_services()
-        markup = InlineKeyboardMarkup(row_width=1)
-        for s in services[:30]:
-            s_id = str(s.get('id') or s.get('product_id'))
-            s_name = s.get('name') or 'خدمة'
-            status = "🟢 مفعل" if s_id in ACTIVE_OFFERS else "⚪ غير مفعل"
-            markup.add(InlineKeyboardButton(f"🎁 {s_name} ({status})", callback_data=f"offer_toggle_{s_id}"))
-        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
-        bot.send_message(call.message.chat.id, "🎁 **إدارة عروض الخدمات (اضغط لتفعيل أو إلغاء العرض):**", reply_markup=markup, parse_mode="Markdown")
-
-    elif action == 'adm_stickers':
-        show_admin_stickers_menu(call.message.chat.id, call.message.message_id)
-
-    elif action == 'adm_notifyhook':
-        hook_url = f"https://ntfy.sh/{NTFY_TOPIC}"
-        txt = (
-            f"🔔 **ربط نفس البوت بتطبيق NotifyHook للشحن التلقائي 100% (مجاني 24/7):**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"🔗 **رابط الـ Webhook (انسخه كما هو في NotifyHook):**\n`{hook_url}`\n\n"
-            f"⚙️ **طريقة الربط في التطبيق:**\n"
-            f"1️⃣ Method: `POST`\n"
-            f"2️⃣ Body: أرسل نص الإشعار مباشرة (نص عادي أو JSON) — لا يعطي Error 400 أبداً!\n"
-            f"3️⃣ فعّل تطبيقات: **الرسائل (SMS)، فودافون كاش، إنستاباي، بايننس، وبايبال**.\n\n"
-            f"⚡ يعمل داخل نفس البوت فوراً بدون أي بوت آخر وبدون أي استضافة مدفوعة!"
-        )
-        bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
-
-    elif action == 'adm_set_banner':
-        msg = bot.send_message(
-            call.message.chat.id,
-            "🖼️ **تغيير صورة البانر الترحيبي (`/start`):**\n\n"
-            "أرسل الآن **صورة** جديدة للبانر، أو أرسل **رابط صورة مباشر (`https://...`)**، أو اكتب `افتراضي` للعودة للصورة الافتراضية:",
-            parse_mode="Markdown"
-        )
-        bot.register_next_step_handler(msg, save_admin_banner)
-
-def save_admin_banner(message):
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    if message.photo:
-        with DB_LOCK:
-            STICKERS['welcome_banner_id'] = message.photo[-1].file_id
-            STICKERS.pop('welcome_banner_url', None)
-            save_json_file(STICKERS_FILE, STICKERS)
-        bot.send_message(message.chat.id, "✅ تم حفظ صورة البانر الجديدة بنجاح! جرب `/start` للمعاينة.", parse_mode="Markdown")
-    elif message.text:
-        txt = message.text.strip()
-        if txt.startswith('http://') or txt.startswith('https://'):
-            with DB_LOCK:
-                STICKERS['welcome_banner_url'] = txt
-                STICKERS.pop('welcome_banner_id', None)
-                save_json_file(STICKERS_FILE, STICKERS)
-            bot.send_message(message.chat.id, "✅ تم حفظ رابط صورة البانر بنجاح! جرب `/start` للمعاينة.", parse_mode="Markdown")
-        elif txt in ['افتراضي', 'reset', 'حذف']:
-            with DB_LOCK:
-                STICKERS.pop('welcome_banner_url', None)
-                STICKERS.pop('welcome_banner_id', None)
-                save_json_file(STICKERS_FILE, STICKERS)
-            bot.send_message(message.chat.id, "✅ تم استعادة صورة البانر الافتراضية.", parse_mode="Markdown")
-        else:
-            bot.send_message(message.chat.id, "⚠️ يرجى إرسال صورة أو رابط `https://...` صالح.")
-
-def save_admin_custom_emoji(message):
-    """استخراج icon_custom_emoji_id من رسالة الأدمن أو رابط حزمة addemoji وحفظها للأزرار."""
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    txt = (message.text or '').strip()
-    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
-        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
-        return
-
-    # الحالة 1: رابط حزمة إيموجي t.me/addemoji/<pack_name>
-    if 'addemoji/' in txt:
-        pack_name = txt.split('addemoji/')[-1].split('?')[0].strip('/').strip()
-        try:
-            sset = bot.get_sticker_set(pack_name)
-            added = 0
-            with DB_LOCK:
-                for st in getattr(sset, 'stickers', []):
-                    eid = getattr(st, 'custom_emoji_id', None)
-                    em = (getattr(st, 'emoji', '') or '').strip()
-                    if eid:
-                        key = f"pack_{pack_name}_{added}".lower()
-                        CUSTOM_EMOJIS[key] = str(eid)
-                        added += 1
-                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
-            bot.send_message(message.chat.id, f"✅ تم سحب `{added}` أيقونة من الحزمة `{safe_md(pack_name)}`!", parse_mode="Markdown")
-        except Exception as e:
-            bot.send_message(message.chat.id, f"⚠️ تعذر قراءة الحزمة: `{safe_md(e)}`", parse_mode="Markdown")
-        return
-
-    # الحالة 2: رسالة تحتوي على إيموجي مخصص + اسم البراند
-    entities = getattr(message, 'entities', None) or []
-    custom_ids = [e.custom_emoji_id for e in entities if getattr(e, 'type', '') == 'custom_emoji' and getattr(e, 'custom_emoji_id', None)]
-    if custom_ids:
-        brand_key = txt.split()[0].strip().lower()
-        with DB_LOCK:
-            CUSTOM_EMOJIS[brand_key] = str(custom_ids[0])
-            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
-        bot.send_message(message.chat.id, f"✅ تم ربط الأيقونة المخصصة بالزر `{safe_md(brand_key)}` (`{custom_ids[0]}`)!", parse_mode="Markdown")
-    else:
-        bot.send_message(message.chat.id, "⚠️ لم يتم العثور على Custom Emoji في الرسالة. أرسل إيموجي مخصص (Premium Emoji) أو رابط `t.me/addemoji/...`.")
-
-def ask_reseller_discount_target(message):
-    """استلام معرف أو يوزر الموزع ثم طلب نسبة الخصم الخاصة به."""
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    u_input = (message.text or '').strip().replace('@', '').lower()
-    if not u_input or u_input in ['إلغاء', 'الغاء', '/cancel']:
-        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
-        return
-    db = load_db()
-    target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
-    if not target_uid:
-        if u_input.isdigit() and len(u_input) >= 5:
-            target_uid = u_input
-        else:
-            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم. تأكد من اليوزر أو الـ ID.")
-            return
-    get_or_create_reseller(target_uid)
-    msg = bot.send_message(
-        message.chat.id,
-        f"🏷️ أدخل **نسبة الخصم الخاصة (%)** للموزع `{target_uid}` (مثلاً: `10` أو `15` أو `0` لإلغاء الخصم):",
-        parse_mode="Markdown"
-    )
-    bot.register_next_step_handler(msg, save_reseller_discount, target_uid)
-
-def save_reseller_discount(message, target_uid):
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    val = parse_amount((message.text or '').strip())
-    if val is None or val < 0 or val > 90:
-        bot.send_message(message.chat.id, "⚠️ يرجى إدخال نسبة خصم صحيحة بين 0 و 90.")
-        return
-    disc = round(float(val), 2)
-    with DB_LOCK:
-        if str(target_uid) not in RESELLERS:
-            get_or_create_reseller(target_uid)
-        RESELLERS[str(target_uid)]['discount_percent'] = disc
-        save_json_file(RESELLERS_FILE, RESELLERS)
-    bot.send_message(message.chat.id, f"✅ تم ضبط خصم الموزع `{target_uid}` على **`{disc}%`** بنجاح!", parse_mode="Markdown")
-    try:
-        bot.send_message(int(target_uid), f"🎉 **تم تفعيل خصم الموزعين الخاص بك: `{disc}%`** على جميع خدمات واجهة الـ API!", parse_mode="Markdown")
-    except Exception:
-        pass
-
-def execute_admin_broadcast(message):
-    """إرسال رسالة جماعية (نص أو صورة) من الأدمن لجميع مستخدمي البوت."""
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    txt = (message.text or message.caption or '').strip()
-    has_photo = bool(getattr(message, 'photo', None))
-    if (not txt and not has_photo) or txt in ['إلغاء', 'الغاء', '/cancel']:
-        bot.send_message(message.chat.id, "❌ تم إلغاء الإشعار الجماعي.")
-        return
-    db = load_db()
-    uids = list(db.keys())
-    photo_id = message.photo[-1].file_id if has_photo else None
-    bot.send_message(message.chat.id, f"⏳ جاري إرسال الإشعار الجماعي إلى `{len(uids)}` مستخدم...", parse_mode="Markdown")
-    def _run_bc():
-        sent_ok, failed = 0, 0
-        for uid in uids:
-            try:
-                if photo_id:
-                    bot.send_photo(int(uid), photo_id, caption=txt or None)
-                else:
-                    try:
-                        bot.send_message(int(uid), txt, parse_mode="Markdown")
-                    except Exception:
-                        bot.send_message(int(uid), txt)
-                sent_ok += 1
-                time.sleep(0.04)
-            except Exception:
-                failed += 1
-        bot.send_message(message.chat.id, f"✅ **تم إرسال الإشعار الجماعي!**\n📩 وصل إلى: `{sent_ok}` | تعذر: `{failed}`", parse_mode="Markdown")
-    threading.Thread(target=_run_bc, daemon=True).start()
-
-def save_admin_config_value(message, cfg_key):
-    """حفظ إعدادات الدفع أو هدية الدعوة المعدلة من لوحة الأدمن."""
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    val = (message.text or '').strip()
-    if not val or val in ['إلغاء', 'الغاء', '/cancel']:
-        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
-        return
-    global PAYMENT_NUMBER, BINANCE_ID, PAYPAL_ACCOUNT, TELEGRAM_CHANNEL
-    with DB_LOCK:
-        if cfg_key == 'referral_bonus':
-            parsed = parse_amount(val)
-            if parsed is None or parsed < 0:
-                bot.send_message(message.chat.id, "⚠️ يرجى إدخال رقم صحيح.")
-                return
-            PRICE_SETTINGS['referral_bonus'] = round(parsed, 2)
-        else:
-            PRICE_SETTINGS[cfg_key] = val
-            if cfg_key == 'payment_number': PAYMENT_NUMBER = val
-            elif cfg_key == 'binance_id': BINANCE_ID = val
-            elif cfg_key == 'paypal_account': PAYPAL_ACCOUNT = val
-            elif cfg_key == 'telegram_channel': TELEGRAM_CHANNEL = val
-        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
-    bot.send_message(message.chat.id, f"✅ تم التحديث بنجاح إلى: `{safe_md(val)}`", parse_mode="Markdown")
-    open_admin_panel(message.chat.id)
-
-STICKER_EVENTS = {
-    'welcome': '👋 الترحيب (/start)',
-    'purchase_success': '🎉 نجاح الشراء',
-    'deposit_approved': '💳 قبول الإيداع',
-    'withdraw_approved': '💸 قبول السحب',
-}
-
-def show_admin_stickers_menu(chat_id, message_id=None):
-    markup = InlineKeyboardMarkup(row_width=1)
-    for key, label in STICKER_EVENTS.items():
-        status = "✅ مضبوط" if STICKERS.get(key) else "⚪ غير مضبوط"
-        markup.add(InlineKeyboardButton(f"{label} ({status})", callback_data=f"stk_set_{key}"))
-    if any(STICKERS.get(k) for k in STICKER_EVENTS):
-        markup.add(InlineKeyboardButton("🗑️ مسح جميع الستيكرز", callback_data="stk_clr_all"))
-    markup.add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
-    txt = (
-        "🎨 **إدارة الستيكرز التفاعلية للبوت**\n"
-        "━━━━━━━━━━━━━━━━━━━━━\n"
-        "اختر الحدث الذي تريد تعيين ستيكر له، أو أرسل أي ستيكر مباشرة في الشات لاستخراج المعرف وتعيينه:"
-    )
-    if message_id:
-        try:
-            bot.edit_message_text(txt, chat_id, message_id, reply_markup=markup, parse_mode="Markdown")
-            return
-        except Exception:
-            pass
-    bot.send_message(chat_id, txt, reply_markup=markup, parse_mode="Markdown")
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith('stk_'))
-def handle_sticker_callbacks(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
-        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
-        except: pass
-        return
-    try: bot.answer_callback_query(call.id)
-    except: pass
-
-    if call.data == 'stk_clr_all':
-        with DB_LOCK:
-            STICKERS.clear()
-            save_json_file(STICKERS_FILE, STICKERS)
-        show_admin_stickers_menu(call.message.chat.id, call.message.message_id)
-        return
-
-    if call.data.startswith('stk_set_'):
-        event_key = call.data.replace('stk_set_', '', 1)
-        label = STICKER_EVENTS.get(event_key, event_key)
-        msg = bot.send_message(
-            call.message.chat.id,
-            f"🎨 **تعيين ستيكر لـ ({label}):**\n\nأرسل الستيكر المطلوب الآن (أو أرسل `حذف` لإزالته):",
-            parse_mode="Markdown"
-        )
-        bot.register_next_step_handler(msg, save_admin_sticker, event_key)
-
-def save_admin_sticker(message, event_key):
-    if str(message.chat.id) != str(ADMIN_ID):
-        return
-    if message.sticker:
-        with DB_LOCK:
-            STICKERS[event_key] = message.sticker.file_id
-            save_json_file(STICKERS_FILE, STICKERS)
-        bot.send_message(message.chat.id, f"✅ تم حفظ الستيكر بنجاح لحدث **{STICKER_EVENTS.get(event_key, event_key)}**!", parse_mode="Markdown")
-        show_admin_stickers_menu(message.chat.id)
-    elif message.text and message.text.strip() in ['حذف', 'مسح', 'إزالة', 'delete']:
-        with DB_LOCK:
-            STICKERS.pop(event_key, None)
-            save_json_file(STICKERS_FILE, STICKERS)
-        bot.send_message(message.chat.id, "✅ تم إزالة الستيكر.", parse_mode="Markdown")
-        show_admin_stickers_menu(message.chat.id)
-    else:
-        bot.send_message(message.chat.id, "⚠️ يرجى إرسال ستيكر (Sticker) صالح أو كتابة `حذف`.", parse_mode="Markdown")
-
-@bot.message_handler(content_types=['sticker'], func=lambda msg: str(msg.chat.id) == str(ADMIN_ID))
-def admin_sticker_inspector(message):
-    fid = message.sticker.file_id
-    bot.reply_to(message, f"🎨 **معرف الستيكر:**\n`{fid}`\n\n💡 لتعيينه، ادخل لوحة التحكم ← إدارة الستيكرز.", parse_mode="Markdown")
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith('offer_toggle_'))
-def handle_offer_toggle(call):
-    """تفعيل أو إلغاء عرض خاص على خدمة محددة من لوحة الأدمن."""
-    if str(call.message.chat.id) != str(ADMIN_ID):
-        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
-        except: pass
-        return
-    s_id = call.data.split('_')[2]
-    with DB_LOCK:
-        if s_id in ACTIVE_OFFERS:
-            ACTIVE_OFFERS.pop(s_id, None)
-            msg_text = "❌ تم إلغاء العرض عن الخدمة."
-        else:
-            ACTIVE_OFFERS[s_id] = True
-            msg_text = "🔥 تم تفعيل العرض على الخدمة بنجاح!"
-        save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
-    try: bot.answer_callback_query(call.id, msg_text, show_alert=True)
-    except: pass
-    services = get_available_services()
-    markup = InlineKeyboardMarkup(row_width=1)
-    for s in services[:30]:
-        sid = str(s.get('id') or s.get('product_id'))
-        sname = s.get('name') or 'خدمة'
-        status = "🟢 مفعل" if sid in ACTIVE_OFFERS else "⚪ غير مفعل"
-        markup.add(InlineKeyboardButton(f"🎁 {sname} ({status})", callback_data=f"offer_toggle_{sid}"))
-    markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
-    try: bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=markup)
-    except: pass
-
-@bot.callback_query_handler(func=lambda call: call.data == 'adm_back')
-def handle_adm_back(call):
-    try: bot.answer_callback_query(call.id)
-    except: pass
-    if str(call.message.chat.id) != str(ADMIN_ID): return
-    try: bot.delete_message(call.message.chat.id, call.message.message_id)
-    except: pass
-    open_admin_panel(call.message.chat.id)
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith('set_margin_'))
-def handle_set_margin(call):
-    try: bot.answer_callback_query(call.id)
-    except: pass
-    if str(call.message.chat.id) != str(ADMIN_ID): return
-    val = call.data.split('_')[2]
-    if val == 'custom':
-        msg = bot.send_message(call.message.chat.id, "✏️ **أدخل نسبة الربح المئوية الجديدة بالأرقام (مثلاً: 25):**", parse_mode="Markdown")
-        bot.register_next_step_handler(msg, save_custom_margin)
-    else:
-        new_pct = float(val)
-        PRICE_SETTINGS['profit_percent'] = new_pct
-        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
         bot.send_message(call.message.chat.id, f"✅ **تم تحديث نسبة الربح العامة إلى `+{new_pct}%` بنجاح!**\nجميع أسعار المنتجات تم تحديثها فوراً في البوت.", parse_mode="Markdown")
         open_admin_panel(call.message.chat.id)
 
@@ -11931,13 +11593,20 @@ def _sync_github_bot_data():
             os.makedirs(data_dir, exist_ok=True)
             pub_url = get_public_base_url()
             api_url_clean = pub_url if pub_url.startswith("https://") else ""
-            api_cfg = {
-                "api_url": api_url_clean,
-                "usd_egp": get_usd_egp_rate(),
-                "updated_at": int(time.time())
-            }
-            save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+            api_url_healthy = False
             if api_url_clean:
+                try:
+                    hr = requests.get(f"{api_url_clean}/health", timeout=4)
+                    api_url_healthy = (hr.status_code == 200)
+                except Exception:
+                    api_url_healthy = False
+            if api_url_healthy:
+                api_cfg = {
+                    "api_url": api_url_clean,
+                    "usd_egp": get_usd_egp_rate(),
+                    "updated_at": int(time.time())
+                }
+                save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
                 _LAST_SYNCED_API_URL = api_url_clean
             try:
                 save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
@@ -11959,6 +11628,8 @@ def _sync_github_bot_data():
                     continue
                 src_p = os.path.join(data_dir, fn)
                 dst_p = os.path.join(dst, fn)
+                if fn == "api_config.json" and not api_url_healthy and os.path.exists(dst_p):
+                    continue
                 if fn == "users_db.json" and os.path.exists(dst_p):
                     local_u = load_json_file(src_p, {})
                     remote_u = load_json_file(dst_p, {})
@@ -11994,6 +11665,20 @@ def _sync_github_bot_data():
                                     if oid:
                                         seen_ids.add(oid)
                         save_json_file(dst_p, merged_o)
+                        with DB_LOCK:
+                            for m_uid, m_list in merged_o.items():
+                                cur_mem = USER_ORDERS.setdefault(str(m_uid), [])
+                                mem_ids = {str(x.get("order_id")) for x in cur_mem if isinstance(x, dict) and x.get("order_id")}
+                                changed_mem = False
+                                for m_it in m_list:
+                                    m_oid = str(m_it.get("order_id")) if isinstance(m_it, dict) and m_it.get("order_id") else None
+                                    if not m_oid or m_oid not in mem_ids:
+                                        cur_mem.append(m_it)
+                                        if m_oid:
+                                            mem_ids.add(m_oid)
+                                        changed_mem = True
+                                if changed_mem:
+                                    save_json_file(src_p, USER_ORDERS)
                         continue
                 shutil.copy2(src_p, dst_p)
             posters_src = os.path.join(data_dir, "posters")
