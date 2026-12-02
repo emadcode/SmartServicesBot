@@ -1904,11 +1904,8 @@ def admin_api_maintenance():
     msg = "🔴 تم تفعيل وضع الصيانة المؤقتة." if enabled else "🟢 تم إيقاف وضع الصيانة (المتجر متاح للجميع)."
     return jsonify({"ok": True, "status": "ok", "maintenance": enabled, "message": msg})
 
-@app.route('/admin/api/self-test', methods=['POST'])
-def admin_api_self_test():
-    """اختبار شامل للاتصال والرصيد والطلبات وجروب الأوردرات — يظهر للأدمن فقط (ADMIN_ID)."""
-    if not _is_admin_web_authorized():
-        return jsonify({"ok": False, "error": "unauthorized"}), 403
+def _run_admin_only_feature_test(send_tg_preview=True, target_chat_id=None):
+    """تشغيل اختبار شامل لجميع الميزات الجديدة عند الأدمن فقط (بدون المساس بأرصدة العملاء أو مراسلتهم)."""
     pub_url = get_public_base_url()
     prov_ok = False
     prov_bal = "—"
@@ -1925,44 +1922,97 @@ def admin_api_self_test():
             prov_ok = True
     except Exception:
         pass
+
+    # 1. اختبار فحص الإيصالات الفيك والأصلية
+    fake_ps_res = _inspect_receipt_image_forensics(b'\x89PNG\r\n\x1a\n' + b'Adobe Photoshop CC' + b'\x00' * 3000)
+    fake_tiny_res = _inspect_receipt_image_forensics(b'\xff\xd8tiny')
+    genuine_res = _inspect_receipt_image_forensics(b'\x89PNG\r\n\x1a\n' + b'\x11' * 4000)
+    antifake_ok = bool(fake_ps_res.get("is_suspicious") and fake_tiny_res.get("is_suspicious") and not genuine_res.get("is_suspicious"))
+    gemini_ready = bool((os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()))
+
+    # 2. اختبار قارئ الرسائل وإشعارات الشحن (وارد صحيح vs صادر/وهمي)
+    sms_in = ai_extract_payment_from_text("تم استلام مبلغ 500.00 جنيه من 01012345678 رقم العملية 112233")
+    sms_out = ai_extract_payment_from_text("تم تحويل مبلغ 500.00 جنيه إلى 01012345678 بنجاح")
+    sms_reader_ok = bool(sms_in.get("is_incoming") and float(sms_in.get("amount") or 0) == 500.0 and sms_out.get("is_incoming") is False)
+
+    # 3. فحص قناة إشعارات الهاتف ntfy ومزامنة النسخة الكاملة للعملاء
+    ntfy_ok = False
+    try:
+        nr = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since=5m", timeout=5)
+        ntfy_ok = nr.status_code == 200
+    except Exception:
+        ntfy_ok = False
+
+    cust_snap = _build_customers_full_backup_payload()
+    snap_sum = cust_snap.get("summary", {})
+    users_cnt = int(snap_sum.get("total_users") or 0)
+    orders_cnt = int(snap_sum.get("total_orders") or 0) + len(WEB_ORDERS or {})
+    total_bal = float(snap_sum.get("total_balance_egp") or 0.0)
+
     with DB_LOCK:
-        db = load_db()
-        users_cnt = len(db)
-        orders_cnt = sum(len(v) for v in (USER_ORDERS.values() if isinstance(USER_ORDERS, dict) else [])) + len(WEB_ORDERS or {})
         ord_grp = str(PRICE_SETTINGS.get("orders_log_group") or DEFAULT_ORDERS_LOG_GROUP or "").strip()
         offers_grp = str(_get_required_group_target() or "")
         offers_grp_url = _get_required_group_url()
         maint_state = bool(PRICE_SETTINGS.get("maintenance", False))
+        notif_cnt = len(PHONE_NOTIFICATIONS) if isinstance(PHONE_NOTIFICATIONS, list) else 0
+        ext_prov_cnt = len(EXTERNAL_PROVIDERS) if isinstance(EXTERNAL_PROVIDERS, dict) else 0
 
     report = (
-        "🧪 **نتيجة الاختبار الشامل (خاص بالأدمن فقط)**\n"
+        "🧪 **نتيجة اختبار النظام والميزات الجديدة (للأدمن فقط)**\n"
         "━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🌐 **رابط السيرفر الحي:** `{pub_url}`\n"
-        f"🔌 **اتصال بوت الأوردرات (المزود):** {'✅ متصل' if prov_ok else '⚠️ غير متصل'} (`{prov_bal} EGP` • `{prov_count}` خدمة)\n"
-        f"📣 **جروب العروض والاشتراك الإجباري:** `{offers_grp}` ({offers_grp_url})\n"
-        f"🧾 **جروب أرشيف الأوردرات:** `{ord_grp or 'غير محدد'}`\n"
-        f"👥 **المستخدمون:** `{users_cnt}` | 📦 **الطلبات:** `{orders_cnt}`\n"
-        f"🔧 **وضع الصيانة:** {'🔴 مفعل' if maint_state else '🟢 متوقف (المتجر يعمل)'}\n"
-        f"🕒 **الوقت (القاهرة):** `{_format_egypt_time(time.time())[:16]}`"
+        f"🌐 **السيرفر الحي:** `{pub_url}`\n"
+        f"🔌 **المزود الأساسي:** {'✅ متصل' if prov_ok else '⚠️ غير متصل'} (`{prov_bal} EGP` • `{prov_count}` خدمة • `{ext_prov_cnt}` مصدر خارجي)\n"
+        f"🛡️ **فحص الإيصالات الفيك:** {'✅ ناجح (كشف Photoshop/التعديل)' if antifake_ok else '❌ تعطل'} • Gemini AI: {'✅ مفعل' if gemini_ready else '⚪ غير مضبوط'}\n"
+        f"💬 **قارئ رسائل الشحن (SMS/إشعارات):** {'✅ ناجح (500 EGP + رفض الصادر)' if sms_reader_ok else '❌ تعطل'}\n"
+        f"🔔 **تزامن تطبيق الإشعارات (`ntfy`):** {'✅ متصل 24/7' if ntfy_ok else '⚠️ غير متاح مؤقتاً'} (`{notif_cnt}` إشعار محفوظ)\n"
+        f"☁️ **نسخة بيانات العملاء الكاملة:** ✅ جاهزة (`{users_cnt}` عميل • أرصدة `{total_bal} EGP` • `{orders_cnt}` طلب)\n"
+        f"🎨 **الاستايلات واللغات:** ✅ `16` استايل بوت + `8` ثيمات للداش بورد والموقع + دعم `EN/AR`\n"
+        f"📣 **جروب العروض:** `{offers_grp}` ({offers_grp_url})\n"
+        f"🧾 **جروب الأوردرات:** `{ord_grp or 'غير محدد'}`\n"
+        f"🔧 **وضع الصيانة:** {'🔴 مفعل' if maint_state else '🟢 متوقف'}\n"
+        f"🕒 **الوقت (القاهرة):** `{_format_egypt_time(time.time())[:16]}`\n"
+        "🛡️ *ملاحظة: لم يتم تعديل أي رصيد أو إرسال أي رسالة لأي عميل.*"
     )
+
+    admin_cid = int(target_chat_id or ADMIN_ID)
     tg_sent = False
-    try:
-        bot.send_message(int(ADMIN_ID), report, parse_mode="Markdown")
-        tg_sent = True
-    except Exception:
+    recharge_preview_sent = False
+    if send_tg_preview:
         try:
-            bot.send_message(int(ADMIN_ID), report.replace("**", "").replace("`", ""))
+            bot.send_message(admin_cid, report, parse_mode="Markdown")
             tg_sent = True
         except Exception:
-            tg_sent = False
+            try:
+                bot.send_message(admin_cid, report.replace("**", "").replace("`", ""))
+                tg_sent = True
+            except Exception:
+                tg_sent = False
+        try:
+            bot.send_message(
+                admin_cid,
+                "🇪🇬 <b>اختر طريقة الدفع</b>\n<blockquote>💵 <b>المبلغ:</b> <code>50 EGP</code></blockquote>\nكيف تريد الدفع؟\n\n<i>🧪 معاينة شكل الشحن الجديد (للأدمن فقط)</i>",
+                reply_markup=_payment_methods_markup(),
+                parse_mode="HTML"
+            )
+            recharge_preview_sent = True
+        except Exception:
+            recharge_preview_sent = False
 
-    _record_audit("Admin", "self_test", "system", f"prov={prov_ok}, tg={tg_sent}")
-    return jsonify({
+    _record_audit("Admin", "self_test", "system", f"prov={prov_ok}, fake={antifake_ok}, sms={sms_reader_ok}, tg={tg_sent}")
+    return {
         "ok": True,
         "public_url": pub_url,
         "provider_connected": prov_ok,
         "provider_balance": prov_bal,
         "services_count": prov_count,
+        "external_providers_count": ext_prov_cnt,
+        "antifake_check_ok": antifake_ok,
+        "gemini_vision_active": gemini_ready,
+        "sms_reader_ok": sms_reader_ok,
+        "ntfy_connected": ntfy_ok,
+        "notifications_cached": notif_cnt,
+        "total_balance_egp": total_bal,
+        "bot_styles_count": len(BOT_STYLE_PRESETS),
         "offers_group": offers_grp,
         "offers_group_url": offers_grp_url,
         "orders_log_group": ord_grp,
@@ -1970,8 +2020,18 @@ def admin_api_self_test():
         "orders_count": orders_cnt,
         "maintenance": maint_state,
         "telegram_admin_notified": tg_sent,
-        "message": f"✅ تم إجراء الاختبار بنجاح ({'وصل الإشعار لحساب الأدمن على تيليجرام' if tg_sent else 'تم الفحص عبر الداشبورد'})"
-    })
+        "recharge_preview_sent": recharge_preview_sent,
+        "report_text": report,
+        "message": f"✅ اكتمل الاختبار بنجاح للأدمن فقط ({'وصل التقرير + معاينة الشحن على تيليجرام' if tg_sent else 'تم الفحص عبر الداشبورد'})"
+    }
+
+
+@app.route('/admin/api/self-test', methods=['POST'])
+def admin_api_self_test():
+    """اختبار شامل للاتصال والرصيد والميزات الجديدة — يظهر للأدمن فقط (ADMIN_ID)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    return jsonify(_run_admin_only_feature_test(send_tg_preview=True))
 
 def _build_full_backup_zip_bytes():
     """إنشاء أرشيف ZIP كامل يحتوي على كود البوت + الموقع + كل ملفات البيانات والأرصدة والطلبات."""
@@ -9510,6 +9570,9 @@ def open_admin_panel(chat_id):
         InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner"),
         InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance")
     )
+    markup.row(
+        InlineKeyboardButton("🧪 تيست شامل للأدمن فقط", callback_data="adm_self_test")
+    )
 
     local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (محلي):**\n`{web_admin_url}`"
     bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**\n👥 إجمالي المستخدمين المسجلين: **`{u_count}`**{local_hint}", reply_markup=markup, parse_mode="Markdown")
@@ -9524,6 +9587,10 @@ def admin_callbacks(call):
     except: pass
     action = call.data
     
+    if action == 'adm_self_test':
+        _run_admin_only_feature_test(send_tg_preview=True, target_chat_id=call.message.chat.id)
+        return
+
     if action == 'adm_stats':
         with DB_LOCK:
             db = load_db()

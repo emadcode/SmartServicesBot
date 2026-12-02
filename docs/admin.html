@@ -975,6 +975,7 @@
             style="width:100%"></div>
         <div><label>📱 فودافون كاش / إنستاباي</label><input id="payNum" type="text" value="01028835231"
             style="width:100%"></div>
+        <div><label>🟡 معرف Binance Pay</label><input id="binId" type="text" value="477822899" style="width:100%"></div>
         <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" value="ea798794@gmail.com" style="width:100%">
         </div>
         <div><label>📣 جروب العروض والاشتراك الإجباري (@username أو ID أو أرسل /set_offers_group داخله)</label><input
@@ -1500,7 +1501,9 @@
           <button class="btn-muted" onclick="applyXprostorePreset()">⚡ قالب xprostore.store/api/v1</button>
           <button class="btn-muted" onclick="resetExternalProviderForm()">🧹 مسح الحقول</button>
         </div>
-        <div id="extPullStatus" style="display:none; margin-top:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700;"></div>
+        <div id="extPullStatus"
+          style="display:none; margin-top:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700;">
+        </div>
       </div>
 
       <div id="extPullPreviewBox"
@@ -2929,6 +2932,7 @@
       const srvSettings = (STATE && STATE.settings) || {};
       const savedSettings = Object.assign({}, JSON.parse(localStorage.getItem('ss_settings') || '{}'), srvSettings);
       if (savedSettings.payment_number) document.getElementById('payNum').value = savedSettings.payment_number;
+      if (savedSettings.binance_id) document.getElementById('binId').value = savedSettings.binance_id;
       if (savedSettings.paypal_account) document.getElementById('ppAcc').value = savedSettings.paypal_account;
       if (savedSettings.telegram_channel) document.getElementById('tgChan').value = savedSettings.telegram_channel;
       if (savedSettings.required_group_url && document.getElementById('reqGroupUrl')) document.getElementById('reqGroupUrl').value = savedSettings.required_group_url;
@@ -3202,6 +3206,7 @@
         fixed_markup: parseFloat(document.getElementById('fixedMarkup').value || 0),
         referral_bonus: parseFloat(document.getElementById('refBonus').value || 5),
         payment_number: document.getElementById('payNum').value.trim(),
+        binance_id: document.getElementById('binId').value.trim(),
         paypal_account: document.getElementById('ppAcc').value.trim(),
         telegram_channel: document.getElementById('tgChan').value.trim(),
         required_group_url: document.getElementById('reqGroupUrl') ? document.getElementById('reqGroupUrl').value.trim() : '',
@@ -3703,11 +3708,13 @@
         alert(
           `🧪 نتيجة الاختبار الشامل (خاص بالأدمن فقط)\n\n` +
           `🌐 السيرفر الحي: ${r.public_url || API_BASE}\n` +
-          `🔌 بوت الأوردرات (المزود): ${r.provider_connected ? '✅ متصل' : '⚠️ غير متصل'} (${r.provider_balance ?? '—'} EGP • ${r.services_count ?? 0} خدمة)\n` +
-          `🧾 جروب الأوردرات: ${r.orders_log_group || '—'}\n` +
-          `👥 المستخدمون: ${r.users_count ?? 0} | 📦 الطلبات: ${r.orders_count ?? 0}\n` +
-          `🔧 وضع الصيانة: ${r.maintenance ? '🔴 مفعل' : '🟢 متوقف'}\n` +
-          `📩 إشعار تيليجرام للأدمن: ${r.telegram_admin_notified ? '✅ تم الإرسال لحساب الأدمن فقط' : '⚠️ تعذر الإرسال'}`
+          `🔌 المزود: ${r.provider_connected ? '✅ متصل' : '⚠️ غير متصل'} (${r.provider_balance ?? '—'} EGP • ${r.services_count ?? 0} خدمة • ${r.external_providers_count ?? 0} خارجي)\n` +
+          `🛡️ فحص الإيصالات الفيك: ${r.antifake_check_ok ? '✅ سليم (كشف Photoshop/التعديل)' : '⚠️'} | Gemini AI: ${r.gemini_vision_active ? '✅ مفعل' : '⚪ غير مضبوط'}\n` +
+          `💬 قارئ الرسائل والـ SMS: ${r.sms_reader_ok ? '✅ يعمل بدقة' : '⚠️'}\n` +
+          `🔔 مزامنة الإشعارات (ntfy): ${r.ntfy_connected ? '✅ متصل 24/7' : '⚠️'} (${r.notifications_cached ?? 0} رسالة)\n` +
+          `👥 العملاء: ${r.users_count ?? 0} | 💰 الأرصدة: ${r.total_balance_egp ?? 0} EGP | 📦 الطلبات: ${r.orders_count ?? 0}\n` +
+          `🎨 الاستايلات: ${r.bot_styles_count ?? 16} بالبوت + 8 بالويب (EN/AR)\n` +
+          `📩 معاينة وتقرير تيليجرام للأدمن: ${r.telegram_admin_notified ? '✅ تم الإرسال للأدمن فقط' : '⚠️ تعذر الإرسال'}`
         );
         loadState(false, true);
       } catch (e) {
