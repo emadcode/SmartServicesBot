@@ -229,6 +229,20 @@ jobs:
                           continue
                       if isinstance(ru, list) and ru and (not isinstance(lu, list) or len(lu) == 0):
                           continue
+                      if fn == "user_orders.json" and isinstance(ru, dict) and isinstance(lu, dict):
+                          merged = {k: list(v) for k, v in ru.items() if isinstance(v, list)}
+                          for uk, ol in lu.items():
+                              if not isinstance(ol, list): continue
+                              cur = merged.setdefault(uk, [])
+                              seen = {str(x.get("order_id")) for x in cur if isinstance(x, dict) and x.get("order_id")}
+                              for item in ol:
+                                  oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
+                                  if not oid or oid not in seen:
+                                      cur.append(item)
+                                      if oid: seen.add(oid)
+                          with open(dp, "w", encoding="utf-8") as f:
+                              json.dump(merged, f, indent=2, ensure_ascii=False)
+                          continue
                       if isinstance(ru, dict) and isinstance(lu, dict):
                           merged = dict(ru)
                           merged.update(lu)

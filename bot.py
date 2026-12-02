@@ -12259,8 +12259,40 @@ def default_fallback_callback(call):
 # أضف gunicorn (أو waitress) و pyTelegramBotAPI و flask و requests في requirements.txt.
 _poll_started = False
 
+_LAST_409_ALERT_TS = 0.0
+
+class _Conflict409LogHandler(logging.Handler):
+    """رصد تعارض 409 (تشغيل نسخة ثانية من البوت بنفس التوكن) وتنبيه الأدمن فوراً."""
+    def emit(self, record):
+        global _LAST_409_ALERT_TS
+        try:
+            msg = str(record.getMessage() or "")
+            if "409" in msg and "getUpdates" in msg:
+                now_t = time.time()
+                if now_t - _LAST_409_ALERT_TS > 600:
+                    _LAST_409_ALERT_TS = now_t
+                    try:
+                        bot.send_message(
+                            int(ADMIN_ID),
+                            "⚠️ **تنبيه هام (تعارض نسخة ثانية 409):**\n"
+                            "هناك نسخة أخرى من البوت تعمل في مكان آخر بنفس التوكن وتتنافس على الرسائل، مما قد يمنع وصول بعض الشحنات أو الأوردرات للداش بورد!\n"
+                            "يرجى إيقاف أي سيرفر/تشغيل آخر وترك هذه النسخة السحابية فقط.",
+                            parse_mode="Markdown"
+                        )
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+
 def polling_loop():
     delay = 5
+    try:
+        tb_log = logging.getLogger("TeleBot")
+        if not any(isinstance(h, _Conflict409LogHandler) for h in tb_log.handlers):
+            tb_log.addHandler(_Conflict409LogHandler())
+    except Exception:
+        pass
     while True:
         try:
             bot.infinity_polling(
@@ -12318,20 +12350,37 @@ def _sync_github_bot_data():
                 except Exception:
                     api_url_healthy = False
             if api_url_healthy:
-                api_cfg = {
-                    "api_url": api_url_clean,
-                    "usd_egp": get_usd_egp_rate(),
-                    "updated_at": int(time.time())
-                }
-                save_json_file(os.path.join(data_dir, "api_config.json"), api_cfg)
+                cfg_p = os.path.join(data_dir, "api_config.json")
+                prev_cfg = load_json_file(cfg_p, {}) or {}
+                cur_rate = get_usd_egp_rate()
+                need_cfg_write = (
+                    not isinstance(prev_cfg, dict)
+                    or prev_cfg.get("api_url") != api_url_clean
+                    or prev_cfg.get("usd_egp") != cur_rate
+                    or (time.time() - float(prev_cfg.get("updated_at") or 0)) > 300
+                )
+                if need_cfg_write:
+                    api_cfg = {
+                        "api_url": api_url_clean,
+                        "usd_egp": cur_rate,
+                        "updated_at": int(time.time())
+                    }
+                    save_json_file(cfg_p, api_cfg)
                 _LAST_SYNCED_API_URL = api_url_clean
             try:
-                save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
+                ps_payload = _build_public_store_payload()
+                ps_path = os.path.join(data_dir, "public_store.json")
+                prev_ps = load_json_file(ps_path, {}) or {}
+                if {k: v for k, v in ps_payload.items() if k != "updated_at"} != {k: v for k, v in (prev_ps if isinstance(prev_ps, dict) else {}).items() if k != "updated_at"}:
+                    save_json_file(ps_path, ps_payload)
             except Exception:
                 pass
             try:
                 cust_backup = _build_customers_full_backup_payload()
-                save_json_file(os.path.join(data_dir, "customers_full_backup.json"), cust_backup)
+                cb_path = os.path.join(data_dir, "customers_full_backup.json")
+                prev_cb = load_json_file(cb_path, {}) or {}
+                if {k: v for k, v in cust_backup.items() if k != "exported_at"} != {k: v for k, v in (prev_cb if isinstance(prev_cb, dict) else {}).items() if k != "exported_at"}:
+                    save_json_file(cb_path, cust_backup)
             except Exception:
                 cust_backup = None
 
@@ -12402,6 +12451,26 @@ def _sync_github_bot_data():
                                 if changed_mem:
                                     save_json_file(src_p, USER_ORDERS)
                         continue
+                elif fn == "transactions.json" and os.path.exists(dst_p):
+                    local_tx = load_json_file(src_p, [])
+                    remote_tx = load_json_file(dst_p, [])
+                    if isinstance(remote_tx, list) and isinstance(local_tx, list):
+                        def _tx_sig(t):
+                            return f"{t.get('id','')}|{t.get('user_id','')}|{t.get('amount','')}|{t.get('date','')}" if isinstance(t, dict) else str(t)
+                        seen_tx = {_tx_sig(t) for t in remote_tx}
+                        merged_tx = list(remote_tx)
+                        added_local = False
+                        for lt in local_tx:
+                            sg = _tx_sig(lt)
+                            if sg not in seen_tx:
+                                merged_tx.append(lt)
+                                seen_tx.add(sg)
+                                added_local = True
+                        if len(merged_tx) > len(local_tx):
+                            save_json_file(src_p, merged_tx)
+                        with open(dst_p, "w", encoding="utf-8") as _f:
+                            json.dump(merged_tx, _f, ensure_ascii=False, indent=2)
+                        continue
                 shutil.copy2(src_p, dst_p)
             posters_src = os.path.join(data_dir, "posters")
             if os.path.isdir(posters_src):
@@ -12422,7 +12491,11 @@ def _sync_github_bot_data():
                     day_tag = _format_egypt_time(time.time())[:10]
                     bkp_day_dir = os.path.join(tmp_work, "backups", day_tag)
                     os.makedirs(bkp_day_dir, exist_ok=True)
-                    save_json_file(os.path.join(bkp_day_dir, "customers_full_backup.json"), cust_backup)
+                    bkp_file = os.path.join(bkp_day_dir, "customers_full_backup.json")
+                    prev_bkp = load_json_file(bkp_file, {}) or {}
+                    if {k: v for k, v in cust_backup.items() if k != "exported_at"} != {k: v for k, v in (prev_bkp if isinstance(prev_bkp, dict) else {}).items() if k != "exported_at"}:
+                        with open(bkp_file, "w", encoding="utf-8") as _bf:
+                            json.dump(cust_backup, _bf, ensure_ascii=False, indent=2)
             except Exception:
                 pass
             subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
@@ -12452,7 +12525,7 @@ def _live_bot_data_sync_worker():
         cur_pub = get_public_base_url()
         url_changed = bool(cur_pub.startswith("https://") and cur_pub != _LAST_SYNCED_API_URL)
         now_ts = time.time()
-        if not triggered and not url_changed and (now_ts - last_full_sync) < 30:
+        if not triggered and not url_changed and (now_ts - last_full_sync) < 300:
             continue
         _GIT_SYNC_EVENT.clear()
         time.sleep(1.5 if triggered else 0.2)
