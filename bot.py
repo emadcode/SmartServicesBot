@@ -7096,7 +7096,6 @@ def get_recharge_gateway_markup(lang='ar'):
             markup.add(InlineKeyboardButton("🟣 Instant Pay AvenorPay (Vodafone Cash / Crypto)", callback_data="recharge_gate_avenor"))
         markup.add(
             InlineKeyboardButton("🇪🇬 Vodafone Cash / InstaPay (Auto EGP)", callback_data="recharge_gate_egp"),
-            InlineKeyboardButton("🟡 Binance Pay (Auto USDT)", callback_data="recharge_gate_binance"),
             InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
             InlineKeyboardButton("🏠 Home", callback_data="back_welcome")
         )
@@ -7105,7 +7104,6 @@ def get_recharge_gateway_markup(lang='ar'):
             markup.add(InlineKeyboardButton("🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)", callback_data="recharge_gate_avenor"))
         markup.add(
             InlineKeyboardButton("🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي EGP)", callback_data="recharge_gate_egp"),
-            InlineKeyboardButton("🟡 Binance Pay (تحقق تلقائي USDT)", callback_data="recharge_gate_binance"),
             InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
             InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
         )
@@ -7228,24 +7226,16 @@ def handle_recharge_gate_egp(call):
     except Exception:
         bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
 
-@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance')
-def handle_recharge_gate_binance(call):
-    try: bot.answer_callback_query(call.id)
+@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance' or call.data.startswith('recharge_usd_binance_') or call.data == 'recharge_custom_binance')
+def handle_binance_disabled(call):
+    try: bot.answer_callback_query(call.id, "⚠️ تم إيقاف الدفع عبر Binance Pay.", show_alert=True)
     except: pass
-    markup = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton("⚡ $1", callback_data="recharge_usd_binance_1"),
-        InlineKeyboardButton("⚡ $5", callback_data="recharge_usd_binance_5"),
-        InlineKeyboardButton("🔥 $10", callback_data="recharge_usd_binance_10"),
-        InlineKeyboardButton("💎 $25", callback_data="recharge_usd_binance_25"),
-        InlineKeyboardButton("👑 $50", callback_data="recharge_usd_binance_50"),
-        InlineKeyboardButton("✏️ مبلغ مخصص ($)", callback_data="recharge_custom_binance"),
-        InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
-    )
-    text = "🟡 **اختر المبلغ المطلوب شحنه بالدولار (USDT - Binance Pay):**"
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    msg_txt = "⚠️ Payment via Binance Pay has been disabled. Please choose another method:" if lang == 'en' else "⚠️ تم إلغاء طريقة الدفع عبر بينانس (Binance Pay). يرجى اختيار وسيلة دفع أخرى:"
     try:
-        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+        bot.edit_message_text(msg_txt, call.message.chat.id, call.message.message_id, reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
     except Exception:
-        bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+        bot.send_message(call.message.chat.id, msg_txt, reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_paypal')
 def handle_recharge_gate_paypal(call):
@@ -7265,31 +7255,6 @@ def handle_recharge_gate_paypal(call):
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except Exception:
         bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith('recharge_usd_binance_'))
-def handle_recharge_usd_binance_amt(call):
-    user_id = call.message.chat.id
-    try: bot.answer_callback_query(call.id)
-    except: pass
-    _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
-    usd_amt = float(call.data.split('_')[3])
-    _set_pay_sess(user_id, {'amount': usd_amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'Binance Pay (بينانس)', 'awaiting_proof': True})
-    rate = get_usd_egp_rate()
-    egp_equiv = int(round(usd_amt * rate))
-    text = (
-        f"طلب Binance Pay جاهز 🟡\n"
-        f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"💵  المبلغ المطلوب:  {usd_amt} USDT (ما يعادل {egp_equiv} EGP)\n"
-        f"📲  معرف Binance Pay (ID):  `{BINANCE_ID}`\n"
-        f"قم بالتحويل عبر تطبيق Binance إلى الـ ID الموضح أعلاه.\n"
-        f"بعد التحويل، أرسل **رقم العملية (TxID / Order ID)** أو معرّف حسابك أو **صورة إيصال التحويل 📸** هنا."
-    )
-    markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
-    try:
-        bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup)
-    except Exception:
-        bot.send_message(user_id, text, reply_markup=markup)
-    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recharge_usd_paypal_'))
 def handle_recharge_usd_paypal_amt(call):
@@ -7316,13 +7281,12 @@ def handle_recharge_usd_paypal_amt(call):
         bot.send_message(user_id, text, reply_markup=markup)
     bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
-@bot.callback_query_handler(func=lambda call: call.data in ['recharge_custom_binance', 'recharge_custom_paypal'])
+@bot.callback_query_handler(func=lambda call: call.data == 'recharge_custom_paypal')
 def handle_custom_usd_prompt(call):
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
-    gate = 'binance' if 'binance' in call.data else 'paypal'
-    user_payment_data[user_id] = {'target_gate': gate}
+    user_payment_data[user_id] = {'target_gate': 'paypal'}
     msg = bot.send_message(user_id, "✏️ **أدخل المبلغ المطلوب بالدولار ($):**\n(مثال: 10 أو 25 أو 50)", parse_mode="Markdown")
     bot.register_next_step_handler(msg, process_custom_usd_amount)
 
@@ -7340,31 +7304,19 @@ def process_custom_usd_amount(message):
             bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين $0.5 و $2000 دولار. يرجى إدخال مبلغ صحيح:")
             bot.register_next_step_handler(message, process_custom_usd_amount)
             return
-        gate = _get_pay_sess(user_id).get('target_gate', 'binance')
         rate = get_usd_egp_rate()
         egp_equiv = int(round(amt * rate))
         _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
         markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
-        if gate == 'binance':
-            _set_pay_sess(user_id, {'amount': amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'Binance Pay (بينانس)', 'awaiting_proof': True})
-            text = (
-                f"طلب Binance Pay جاهز 🟡\n"
-                f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"💵  المبلغ المطلوب:  {amt} USDT (ما يعادل {egp_equiv} EGP)\n"
-                f"📲  معرف Binance Pay (ID):  `{BINANCE_ID}`\n"
-                f"قم بالتحويل عبر تطبيق Binance إلى الـ ID الموضح أعلاه.\n"
-                f"بعد التحويل، أرسل **رقم العملية (TxID / Order ID)** أو معرّف حسابك أو **صورة إيصال التحويل 📸** هنا."
-            )
-        else:
-            _set_pay_sess(user_id, {'amount': amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'PayPal (بايبال)', 'awaiting_proof': True})
-            text = (
-                f"طلب PayPal جاهز 🅿️\n"
-                f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"💵  المبلغ المطلوب:  {amt} USD (ما يعادل {egp_equiv} EGP)\n"
-                f"📲  حساب PayPal:  `{PAYPAL_ACCOUNT}`\n"
-                f"قم بالتحويل عبر PayPal إلى الحساب الموضح أعلاه.\n"
-                f"بعد التحويل، أرسل بريدك الإلكتروني في PayPal أو رقم العملية هنا."
-            )
+        _set_pay_sess(user_id, {'amount': amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'PayPal (بايبال)', 'awaiting_proof': True})
+        text = (
+            f"طلب PayPal جاهز 🅿️\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💵  المبلغ المطلوب:  {amt} USD (ما يعادل {egp_equiv} EGP)\n"
+            f"📲  حساب PayPal:  `{PAYPAL_ACCOUNT}`\n"
+            f"قم بالتحويل عبر PayPal إلى الحساب الموضح أعلاه.\n"
+            f"بعد التحويل، أرسل بريدك الإلكتروني في PayPal أو رقم العملية هنا."
+        )
         bot.send_message(user_id, text, reply_markup=markup)
         bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
     except Exception:
@@ -7926,7 +7878,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         with _CLAIM_LOCK:
             _INFLIGHT_PROOF_USERS.discard(str(user_id))
 
-@bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_binance', 'pay_paypal'])
+@bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_paypal'])
 def choose_payment_gateway(call):
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
@@ -7937,12 +7889,7 @@ def choose_payment_gateway(call):
     amount = prev_sess.get('amount', 50.0)
     amount_explicit = bool(prev_sess.get('amount_explicit') or ('amount' in prev_sess))
 
-    if call.data == 'pay_binance':
-        method_name = "Binance Pay (بينانس)"
-        target_account = BINANCE_ID
-        target_label = "🟡 **معرف Binance Pay / ID (اضغط للنسخ):**"
-        proof_hint = "✏️ أدخل **معرف حسابك في بينانس أو رقم العملية (Order/Tx ID)** للتحقق الآلي:"
-    elif call.data == 'pay_paypal':
+    if call.data == 'pay_paypal':
         method_name = "PayPal (بايبال)"
         target_account = PAYPAL_ACCOUNT
         target_label = "🅿️ **حساب / معرف PayPal (اضغط للنسخ):**"
@@ -7976,14 +7923,6 @@ def choose_payment_gateway(call):
             f"💵 المبلغ: {int(amount)} EGP\n"
             f"📲 حوّل إلى: `{target_account}`\n\n"
             f"أرسل *الاسم* أو *المعرف* أو *صورة الإيصال 📸*"
-        )
-    elif call.data == 'pay_binance':
-        text = (
-            f"طلب Binance Pay جاهز 🟡\n"
-            f"━━━━━━━━━━━━\n"
-            f"💵 المبلغ: {usd_amt} USDT ({int(amount)} EGP)\n"
-            f"📲 ID: `{BINANCE_ID}`\n\n"
-            f"أرسل *رقم العملية* أو *المعرف* أو *صورة الإيصال 📸*"
         )
     elif call.data == 'pay_paypal':
         text = (
@@ -9464,15 +9403,10 @@ def admin_callbacks(call):
 
     elif action == 'adm_payment_settings':
         p_num = PRICE_SETTINGS.get('payment_number', PAYMENT_NUMBER)
-        b_id = PRICE_SETTINGS.get('binance_id', BINANCE_ID)
-        b_api_st = "✅ مضبوط" if (os.environ.get("BINANCE_API_KEY") or PRICE_SETTINGS.get("binance_api_key")) else "⚪ غير مضبوط"
         pp_acc = PRICE_SETTINGS.get('paypal_account', PAYPAL_ACCOUNT)
         ref_b = PRICE_SETTINGS.get('referral_bonus', 5.0)
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton(f"📱 رقم المحافظ / إنستاباي: {p_num}", callback_data="adm_setcfg_payment_number"),
-            InlineKeyboardButton(f"🟡 معرف Binance Pay: {b_id}", callback_data="adm_setcfg_binance_id"),
-            InlineKeyboardButton(f"🔑 Binance API Key ({b_api_st})", callback_data="adm_setcfg_binance_api_key"),
-            InlineKeyboardButton("🔐 Binance API Secret", callback_data="adm_setcfg_binance_api_secret"),
             InlineKeyboardButton(f"🅿️ حساب PayPal: {pp_acc}", callback_data="adm_setcfg_paypal_account"),
             InlineKeyboardButton(f"🎁 هدية الدعوة: {ref_b} EGP", callback_data="adm_setcfg_referral_bonus"),
             InlineKeyboardButton("🟣 إعدادات AvenorPay (API الدفع)", callback_data="adm_avenor_settings"),

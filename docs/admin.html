@@ -908,7 +908,6 @@
             style="width:100%"></div>
         <div><label>📱 فودافون كاش / إنستاباي</label><input id="payNum" type="text" value="01028835231"
             style="width:100%"></div>
-        <div><label>🟡 معرف Binance Pay</label><input id="binId" type="text" value="477822899" style="width:100%"></div>
         <div><label>🅿️ حساب PayPal</label><input id="ppAcc" type="text" value="ea798794@gmail.com" style="width:100%">
         </div>
         <div><label>📣 جروب العروض والاشتراك الإجباري (@username أو ID أو أرسل /set_offers_group داخله)</label><input
@@ -2862,7 +2861,6 @@
       const srvSettings = (STATE && STATE.settings) || {};
       const savedSettings = Object.assign({}, JSON.parse(localStorage.getItem('ss_settings') || '{}'), srvSettings);
       if (savedSettings.payment_number) document.getElementById('payNum').value = savedSettings.payment_number;
-      if (savedSettings.binance_id) document.getElementById('binId').value = savedSettings.binance_id;
       if (savedSettings.paypal_account) document.getElementById('ppAcc').value = savedSettings.paypal_account;
       if (savedSettings.telegram_channel) document.getElementById('tgChan').value = savedSettings.telegram_channel;
       if (savedSettings.required_group_url && document.getElementById('reqGroupUrl')) document.getElementById('reqGroupUrl').value = savedSettings.required_group_url;
@@ -3136,7 +3134,6 @@
         fixed_markup: parseFloat(document.getElementById('fixedMarkup').value || 0),
         referral_bonus: parseFloat(document.getElementById('refBonus').value || 5),
         payment_number: document.getElementById('payNum').value.trim(),
-        binance_id: document.getElementById('binId').value.trim(),
         paypal_account: document.getElementById('ppAcc').value.trim(),
         telegram_channel: document.getElementById('tgChan').value.trim(),
         required_group_url: document.getElementById('reqGroupUrl') ? document.getElementById('reqGroupUrl').value.trim() : '',

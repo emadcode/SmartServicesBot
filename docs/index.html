@@ -1475,7 +1475,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         </div>
         <div class="faq-answer">
           داخل مصر: فودافون كاش وإنستاباي (01028835231).<br>
-          خارج مصر ودولياً: بايننس باي Binance Pay (477822899) وباي بال PayPal (ea798794@gmail.com).
+          خارج مصر ودولياً: باي بال PayPal (ea798794@gmail.com).
         </div>
       </div>
       <div class="faq-item">
@@ -1574,7 +1574,6 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <button class="btn btn-outline pay-opt-btn active" id="payOptWallet" onclick="selectPayMethod('wallet')">⚡ محفظة التيليجرام</button>
         <button class="btn btn-outline pay-opt-btn" id="payOptVodafone" onclick="selectPayMethod('vodafone')">📱 فودافون كاش</button>
         <button class="btn btn-outline pay-opt-btn" id="payOptInstapay" onclick="selectPayMethod('instapay')">🏦 إنستاباي</button>
-        <button class="btn btn-outline pay-opt-btn" id="payOptBinance" onclick="selectPayMethod('binance')">🟡 بايننس باي</button>
       </div>
     </div>
 
@@ -1942,14 +1941,6 @@ function selectPayMethod(method) {
         حول مبلغ <b>${total.toFixed(2)} EGP</b> إلى رقم الهاتف: <code style="background:var(--card); padding:2px 6px; border-radius:4px; font-weight:800; color:var(--accent);">01028835231</code>
         <button class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-right:6px;" onclick="navigator.clipboard.writeText('01028835231'); alert('تم نسخ الرقم!')">نسخ الرقم</button><br>
         ثم أدخل اسم الحساب المحول منه ورقم العملية أدناه.
-      `;
-    } else if (method === 'binance') {
-      const totalUsd = (total / STORE.usd_egp).toFixed(2);
-      gwInstr.innerHTML = `
-        🟡 <b>الدفع عبر بايننس باي (Binance Pay ID):</b><br>
-        حول مبلغ <b>$${totalUsd} USDT</b> إلى Binance Pay ID: <code style="background:var(--card); padding:2px 6px; border-radius:4px; font-weight:800; color:var(--accent);">477822899</code>
-        <button class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-right:6px;" onclick="navigator.clipboard.writeText('477822899'); alert('تم نسخ Binance Pay ID!')">نسخ الآيدي</button><br>
-        ثم أدخل اسم حسابك في بايننس أدناه.
       `;
     }
   }
