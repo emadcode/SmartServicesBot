@@ -5405,6 +5405,131 @@ def _extract_order_fields(payload):
     order_id = payload.get('order_id') or payload.get('id') or data_obj.get('order_id') or data_obj.get('id')
     return status, delivery, order_id
 
+def _extract_delivery_plain(delivery):
+    """استخراج نص بيانات التسليم بشكل صافي ومباشر كما يصل من الموزع بدون روابط إضافية."""
+    if isinstance(delivery, list):
+        lines = []
+        for item in delivery:
+            if isinstance(item, dict):
+                lines.append(" | ".join(f"{k}: {v}" for k, v in item.items() if v is not None))
+            elif item is not None and str(item).strip():
+                lines.append(str(item).strip())
+        return "\n".join(lines).strip()
+    if isinstance(delivery, dict):
+        return " | ".join(f"{k}: {v}" for k, v in delivery.items() if v is not None).strip()
+    return str(delivery or "").strip()
+
+
+def _get_merged_user_orders(uid_str):
+    """جلب طلبات العميل كاملة بدمج الذاكرة مع القرص لمنع فقدان أي طلب."""
+    uid_k = str(uid_str)
+    with DB_LOCK:
+        orders_disk = load_json_file(ORDERS_FILE, {})
+        mem_orders = USER_ORDERS.get(uid_k, []) if isinstance(USER_ORDERS, dict) else []
+        disk_orders = orders_disk.get(uid_k, []) if isinstance(orders_disk, dict) else []
+        merged_by_id = {}
+        ordered_list = []
+        for src_list in (disk_orders, mem_orders):
+            if not isinstance(src_list, list):
+                continue
+            for o in src_list:
+                if not isinstance(o, dict):
+                    continue
+                oid = str(o.get("order_id") or "").strip()
+                if not oid:
+                    ordered_list.append(dict(o))
+                elif oid not in merged_by_id:
+                    merged_by_id[oid] = dict(o)
+                    ordered_list.append(merged_by_id[oid])
+                else:
+                    if o.get("delivery") and not merged_by_id[oid].get("delivery"):
+                        merged_by_id[oid].update(o)
+        return ordered_list
+
+
+def _get_all_merged_orders(db_users=None):
+    """جلب جميع طلبات المستخدمين في البوت مرتبة من الأحدث للأقدم مع حفظ فهرس كل عميل."""
+    with DB_LOCK:
+        orders_disk = load_json_file(ORDERS_FILE, {})
+        all_uids = set()
+        if isinstance(USER_ORDERS, dict):
+            all_uids.update(str(k) for k in USER_ORDERS.keys())
+        if isinstance(orders_disk, dict):
+            all_uids.update(str(k) for k in orders_disk.keys())
+    if db_users is None:
+        db_users = load_db()
+    rows = []
+    for uid_k in all_uids:
+        u_orders = _get_merged_user_orders(uid_k)
+        u_info = db_users.get(uid_k, {}) if isinstance(db_users, dict) else {}
+        for g_idx, o in enumerate(u_orders):
+            rows.append({
+                "uid": uid_k,
+                "username": str(o.get("username") or u_info.get("username") or "").strip(),
+                "global_idx": g_idx,
+                "order": o,
+            })
+    rows.sort(key=lambda r: str((r.get("order") or {}).get("date") or ""), reverse=True)
+    return rows
+
+
+def _build_order_receipt_html(order_obj, seq_num=None, lang='ar', for_admin=False, buyer_uid=None, buyer_uname=""):
+    """تنسيق كارت تفاصيل الطلب والتسليم المطابق لشكل الموزع بدون أي روابط تفعيل إضافية."""
+    import html as _html
+    o = order_obj if isinstance(order_obj, dict) else {}
+    oid_disp = str(o.get('api_order_id') or o.get('order_id') or '—').strip()
+    seq_prefix = f"#{seq_num} • " if seq_num is not None else ""
+    s_name = str(o.get('service_name') or o.get('service_id') or 'Service').strip()
+    price_val = o.get('price') if o.get('price') is not None else o.get('price_egp', 0)
+    try:
+        price_str = f"{float(price_val):g}"
+    except Exception:
+        price_str = str(price_val or 0)
+    deliv_plain = _extract_delivery_plain(o.get('delivery'))
+    status_val = str(o.get('status') or ('completed' if deliv_plain else 'processing')).strip()
+    date_val = str(o.get('date') or _format_egypt_time(time.time())[:16]).strip()
+    cust_in = str(o.get('customer_input') or '').strip()
+
+    if lang == 'en' and not for_admin:
+        lines = [
+            "🧾 <b>Order Details</b>",
+            "────────────────────",
+            f"<code>{_html.escape(seq_prefix + oid_disp)}</code>",
+            f"🛍️ <b>Service:</b> {_html.escape(s_name)}",
+            f"💸 <b>Paid:</b> <code>{_html.escape(price_str)} EGP</code>",
+            f"📌 <b>Status:</b> <code>{_html.escape(status_val)}</code>",
+            f"📆 <b>Delivered:</b> <code>{_html.escape(date_val)}</code>",
+        ]
+        if cust_in:
+            lines.append(f"📝 <b>Input:</b> <code>{_html.escape(cust_in)}</code>")
+        if deliv_plain:
+            lines.append(f"♦️ <b>Delivery Details:</b>\n{_html.escape(deliv_plain)}")
+        else:
+            lines.append("⏳ <b>Status:</b> Preparing your delivery details...")
+    else:
+        lines = [
+            "🧾 <b>تفاصيل الطلب</b>",
+            "────────────────────",
+            f"<code>{_html.escape(seq_prefix + oid_disp)}</code>",
+        ]
+        if for_admin and buyer_uid:
+            u_lbl = f"@{_html.escape(buyer_uname)}" if buyer_uname else "بدون يوزر"
+            lines.append(f"👤 <b>العميل:</b> <code>{_html.escape(str(buyer_uid))}</code> ({u_lbl})")
+        lines.extend([
+            f"🛍️ <b>الخدمة:</b> {_html.escape(s_name)}",
+            f"💸 <b>المدفوع:</b> <code>{_html.escape(price_str)} EGP</code>",
+            f"📌 <b>الحالة:</b> <code>{_html.escape(status_val)}</code>",
+            f"📆 <b>تم التسليم:</b> <code>{_html.escape(date_val)}</code>",
+        ])
+        if cust_in:
+            lines.append(f"📝 <b>بيانات العميل:</b> <code>{_html.escape(cust_in)}</code>")
+        if deliv_plain:
+            lines.append(f"♦️ <b>بيانات التسليم:</b>\n{_html.escape(deliv_plain)}")
+        else:
+            lines.append("⏳ <b>جاري التجهيز:</b> سيتم إرسال بيانات التسليم فور توفرها.")
+    return "\n".join(lines)
+
+
 def _format_delivery_text(delivery, lang='ar'):
     """تنسيق بيانات التسليم (نص، قائمة، أو قاموس) للعرض للعميل بدون كسر Markdown."""
     if isinstance(delivery, list) and delivery:
@@ -5490,12 +5615,24 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
             deliv_txt = _format_delivery_text(deliv, lang)
             if deliv_txt:
                 try:
-                    hdr = (
-                        f"✅ **Your order is ready!** ({safe_md(service_name)})"
-                        if lang == 'en' else
-                        f"✅ **تم تجهيز طلبك بنجاح!** ({safe_md(service_name)})"
+                    with DB_LOCK:
+                        u_ord_obj = next((o for o in reversed(USER_ORDERS.get(str(user_id), [])) if o.get('order_id') == request_id), None)
+                    card_html = _build_order_receipt_html(
+                        u_ord_obj or {
+                            "order_id": request_id, "api_order_id": api_oid or request_id,
+                            "service_name": service_name, "price": price_egp,
+                            "delivery": deliv, "status": "completed",
+                            "date": _format_egypt_time(time.time())[:16]
+                        },
+                        lang=lang
                     )
-                    _send_safe_markdown(int(user_id), f"{hdr}{deliv_txt}")
+                    support_user = ADMIN_USERNAME.strip().lstrip('@')
+                    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+                    d_mk = InlineKeyboardMarkup(row_width=1).add(
+                        InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
+                        InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
+                    )
+                    bot.send_message(int(user_id), card_html, reply_markup=d_mk, parse_mode="HTML", disable_web_page_preview=True)
                 except Exception:
                     pass
             try:
@@ -8752,6 +8889,7 @@ def open_admin_panel(chat_id):
         db = load_db()
         u_count = len(db)
         p_count = len([k for k, v in PENDING_PAYMENTS.items() if v.get('status') == 'pending'])
+    total_ord_cnt = len(_get_all_merged_orders(db))
     pct = PRICE_SETTINGS.get('profit_percent', 15.0)
     maint_icon = "🔴" if PRICE_SETTINGS.get('maintenance') else "🟢"
     base_url = get_public_base_url()
@@ -8773,10 +8911,11 @@ def open_admin_panel(chat_id):
     )
     markup.row(
         InlineKeyboardButton(f"👥 المستخدمين ({u_count})", callback_data="adm_users_list"),
-        InlineKeyboardButton(f"📥 شحن معلق ({p_count})", callback_data="adm_pending_recharges")
+        InlineKeyboardButton(f"📦 الطلبات المنظمة ({total_ord_cnt})", callback_data="adm_all_orders_0")
     )
     markup.row(
-        InlineKeyboardButton("📊 مين دفع ومين لا (سجل الشحن)", callback_data="adm_payments_ledger")
+        InlineKeyboardButton(f"📥 شحن معلق ({p_count})", callback_data="adm_pending_recharges"),
+        InlineKeyboardButton("📊 سجل الشحن", callback_data="adm_payments_ledger")
     )
     markup.row(
         InlineKeyboardButton("💰 شحن لمستخدم", callback_data="adm_add_balance"),
@@ -9147,18 +9286,182 @@ def admin_callbacks(call):
         try: bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
         except: bot.send_message(call.message.chat.id, txt, reply_markup=markup, parse_mode="Markdown")
 
-    elif action == 'adm_users_list':
+    elif action == 'adm_users_list' or action.startswith('adm_users_p_'):
         try: bot.answer_callback_query(call.id)
         except: pass
+        page = int(action.split('_')[-1]) if action.startswith('adm_users_p_') and action.split('_')[-1].isdigit() else 0
         db = load_db()
-        text = f"👥 **قائمة المستخدمين والأرصدة والمشتريات (الإجمالي: {len(db)}):**\n\n"
-        for uid, info in list(db.items())[:80]:
-            uname = safe_md(info.get('username') or 'بدون')
-            ord_cnt = len(USER_ORDERS.get(str(uid), []))
-            text += f"▪️ `{uid}` | @{uname} | **{info.get('balance', 0.0)} EGP** | 📦 `{ord_cnt} طلب`\n"
-        if len(db) > 80:
-            text += f"\n... والمزيد ({len(db) - 80} مستخدم آخر في لوحة الويب)."
-        bot.send_message(call.message.chat.id, text[:4000], parse_mode="Markdown")
+        rows = []
+        for uid_k, info in db.items():
+            u_orders = _get_merged_user_orders(uid_k)
+            rows.append({
+                "uid": str(uid_k),
+                "username": str(info.get('username') or '').strip(),
+                "balance": float(info.get('balance', 0.0) or 0.0),
+                "orders_cnt": len(u_orders),
+            })
+        rows.sort(key=lambda x: (x["orders_cnt"] > 0, x["orders_cnt"], x["balance"]), reverse=True)
+        per_page = 12
+        total_pages = max(1, (len(rows) + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        chunk = rows[page * per_page:(page + 1) * per_page]
+
+        mk = InlineKeyboardMarkup(row_width=1)
+        for r in chunk:
+            uname_lbl = f"@{r['username']}" if r['username'] else r['uid']
+            mk.add(InlineKeyboardButton(
+                f"👤 {uname_lbl} • {r['balance']:g} EGP • 📦 {r['orders_cnt']} طلب",
+                callback_data=f"adm_u_{r['uid']}_0"
+            ))
+        nav_btns = []
+        if page > 0:
+            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_users_p_{page - 1}"))
+        if page < total_pages - 1:
+            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_users_p_{page + 1}"))
+        if nav_btns:
+            mk.row(*nav_btns)
+        mk.add(InlineKeyboardButton("📦 كل الطلبات المنظمة", callback_data="adm_all_orders_0"))
+        mk.add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+
+        txt = (
+            f"👥 <b>قائمة المستخدمين والأرصدة والمشتريات ({len(rows)} مستخدم)</b>\n"
+            f"📄 صفحة {page + 1} من {total_pages} — اختر أي عميل لعرض طلباته ورصيده:"
+        )
+        try:
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
+    elif action.startswith('adm_u_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        parts = action.split('_')
+        target_uid = parts[2] if len(parts) > 2 else ''
+        page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
+        db = load_db()
+        u_info = db.get(str(target_uid), {})
+        uname = str(u_info.get('username') or '').strip()
+        bal = float(u_info.get('balance', 0.0) or 0.0)
+        u_orders = _get_merged_user_orders(target_uid)
+        indexed = list(enumerate(u_orders))
+        indexed.reverse()
+        per_page = 12
+        total_pages = max(1, (len(indexed) + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        chunk = indexed[page * per_page:(page + 1) * per_page]
+
+        mk = InlineKeyboardMarkup(row_width=1)
+        for g_idx, o in chunk:
+            s_nm = str(o.get('service_name') or o.get('service_id') or 'خدمة')[:34]
+            pr = o.get('price') if o.get('price') is not None else 0
+            try:
+                pr_s = f"{float(pr):g}"
+            except Exception:
+                pr_s = str(pr)
+            mk.add(InlineKeyboardButton(
+                f"#{g_idx + 1}  {s_nm} • {pr_s} EGP",
+                callback_data=f"adm_ov_{target_uid}_{g_idx}_{page}"
+            ))
+        nav_btns = []
+        if page > 0:
+            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_u_{target_uid}_{page - 1}"))
+        if page < total_pages - 1:
+            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_u_{target_uid}_{page + 1}"))
+        if nav_btns:
+            mk.row(*nav_btns)
+        mk.row(
+            InlineKeyboardButton("💰 شحن للعميل", callback_data="adm_add_balance"),
+            InlineKeyboardButton("💸 خصم من العميل", callback_data="adm_remove_balance")
+        )
+        mk.add(InlineKeyboardButton("◀️ قائمة المستخدمين", callback_data="adm_users_p_0"))
+
+        import html as _html
+        u_line = f"@{_html.escape(uname)}" if uname else "بدون يوزر"
+        txt = (
+            f"👤 <b>ملف وطلبات العميل</b>\n"
+            f"────────────────────\n"
+            f"🆔 الآيدي: <code>{_html.escape(str(target_uid))}</code> ({u_line})\n"
+            f"💼 الرصيد: <code>{bal:g} EGP</code> • 📦 الطلبات: <code>{len(u_orders)}</code>\n"
+            + (f"📄 صفحة {page + 1} من {total_pages} — اختر أي طلب لعرض بيانات التسليم:" if u_orders else "⚠️ لا توجد طلبات مسجلة لهذا العميل بعد.")
+        )
+        try:
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
+    elif action.startswith('adm_all_orders_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        page = int(action.split('_')[-1]) if action.split('_')[-1].isdigit() else 0
+        db = load_db()
+        rows = _get_all_merged_orders(db)
+        per_page = 12
+        total_pages = max(1, (len(rows) + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        chunk = rows[page * per_page:(page + 1) * per_page]
+
+        mk = InlineKeyboardMarkup(row_width=1)
+        for r in chunk:
+            o = r["order"]
+            s_nm = str(o.get('service_name') or o.get('service_id') or 'خدمة')[:28]
+            pr = o.get('price') if o.get('price') is not None else 0
+            try:
+                pr_s = f"{float(pr):g}"
+            except Exception:
+                pr_s = str(pr)
+            u_tag = f"@{r['username']}" if r['username'] else r['uid']
+            mk.add(InlineKeyboardButton(
+                f"#{r['global_idx'] + 1} {u_tag} | {s_nm} • {pr_s} EGP",
+                callback_data=f"adm_ao_{r['uid']}_{r['global_idx']}_{page}"
+            ))
+        nav_btns = []
+        if page > 0:
+            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_all_orders_{page - 1}"))
+        if page < total_pages - 1:
+            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_all_orders_{page + 1}"))
+        if nav_btns:
+            mk.row(*nav_btns)
+        mk.add(InlineKeyboardButton("👥 قائمة المستخدمين", callback_data="adm_users_p_0"))
+        mk.add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+
+        txt = (
+            f"📦 <b>جميع طلبات البوت ({len(rows)} طلب)</b>\n"
+            f"📄 صفحة {page + 1} من {total_pages} — اختر أي طلب لعرض التفاصيل والبيانات:"
+        )
+        try:
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
+    elif action.startswith('adm_ov_') or action.startswith('adm_ao_'):
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        is_all = action.startswith('adm_ao_')
+        parts = action.split('_')
+        target_uid = parts[2] if len(parts) > 2 else ''
+        g_idx = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else -1
+        ret_page = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 0
+        u_orders = _get_merged_user_orders(target_uid)
+        if g_idx < 0 or g_idx >= len(u_orders):
+            bot.send_message(call.message.chat.id, "⚠️ لم يتم العثور على هذا الطلب.")
+            return
+        db = load_db()
+        u_uname = str((db.get(str(target_uid), {}) or {}).get('username') or '').strip()
+        card_html = _build_order_receipt_html(
+            u_orders[g_idx], seq_num=g_idx + 1, lang='ar',
+            for_admin=True, buyer_uid=target_uid, buyer_uname=u_uname
+        )
+        mk = InlineKeyboardMarkup(row_width=1)
+        if is_all:
+            mk.add(InlineKeyboardButton("◀️ كل الطلبات", callback_data=f"adm_all_orders_{ret_page}"))
+            mk.add(InlineKeyboardButton("👤 ملف العميل", callback_data=f"adm_u_{target_uid}_0"))
+        else:
+            mk.add(InlineKeyboardButton("◀️ طلبات العميل", callback_data=f"adm_u_{target_uid}_{ret_page}"))
+            mk.add(InlineKeyboardButton("👥 قائمة المستخدمين", callback_data="adm_users_p_0"))
+        try:
+            bot.edit_message_text(card_html, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
+        except Exception:
+            bot.send_message(call.message.chat.id, card_html, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
         
     elif action == 'adm_add_balance':
         try: bot.answer_callback_query(call.id)
@@ -9644,58 +9947,98 @@ def execute_admin_balance_remove(message, target_uid):
     except:
         bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء خصم الرصيد.")
 
-def show_user_orders(chat_id):
+def show_user_orders(chat_id, page=0, message_id=None):
+    """عرض قائمة طلبات العميل بشكل أزرار منظمة مع ترقيم الصفحات (مطابق للصور)."""
     lang, _ = get_user_lang_curr(chat_id)
     uid_str = str(chat_id)
-    with DB_LOCK:
-        orders_disk = load_json_file(ORDERS_FILE, {})
-        mem_orders = USER_ORDERS.get(uid_str, []) if isinstance(USER_ORDERS, dict) else []
-        disk_orders = orders_disk.get(uid_str, []) if isinstance(orders_disk, dict) else []
-        merged_by_id = {}
-        ordered_list = []
-        for src_list in (disk_orders, mem_orders):
-            if not isinstance(src_list, list):
-                continue
-            for o in src_list:
-                if not isinstance(o, dict):
-                    continue
-                oid = str(o.get("order_id") or "").strip()
-                if not oid:
-                    ordered_list.append(o)
-                elif oid not in merged_by_id:
-                    merged_by_id[oid] = dict(o)
-                    ordered_list.append(merged_by_id[oid])
-                else:
-                    if o.get("delivery") and not merged_by_id[oid].get("delivery"):
-                        merged_by_id[oid].update(o)
-        orders = ordered_list
+    orders = _get_merged_user_orders(uid_str)
     if not orders:
         empty_msg = "📦 **You have no orders yet.**" if lang == 'en' else "📦 **ليس لديك أي طلبات اشتراك سابقة حالياً.**"
         _send_safe_markdown(chat_id, empty_msg)
-    else:
-        text = "📦 **Your Orders & Activations:**\n\n" if lang == 'en' else "📦 **سجل طلباتك واشتراكاتك المنفذة:**\n\n"
-        markup = InlineKeyboardMarkup(row_width=1)
-        for idx, o in enumerate(reversed(orders[-10:]), 1):
-            s_label = safe_md(o.get('service_name') or o.get('service_id'))
-            st_raw = str(o.get('status') or ('completed' if o.get('delivery') else 'processing')).lower()
-            st_lbl = ('✅ Done' if st_raw in ('completed', 'approved') else ('⏳ Pending' if st_raw in ('processing', 'pending') else st_raw)) if lang == 'en' else ('✅ مكتمل' if st_raw in ('completed', 'approved') else ('⏳ قيد التنفيذ' if st_raw in ('processing', 'pending') else st_raw))
-            deliv_inline = _format_delivery_text(o.get('delivery'), lang)
-            if len(deliv_inline) > 900:
-                deliv_inline = deliv_inline[:880] + "...`"
-            oid_short = safe_md(o.get('api_order_id') or o.get('order_id') or '')
-            if lang == 'en':
-                entry = f"▫️ **Order #{idx}** (`{oid_short}`)\n📦 {s_label} • 💰 `{o.get('price')} EGP` • {st_lbl}\n📅 `{o.get('date')}`{deliv_inline}\n\n"
-            else:
-                entry = f"▫️ **طلب #{idx}** (`{oid_short}`)\n📦 {s_label} • 💰 `{o.get('price')} EGP` • {st_lbl}\n📅 `{o.get('date')}`{deliv_inline}\n\n"
-            if len(text) + len(entry) <= 3950:
-                text += entry
-            if not o.get('delivery') and o.get('order_id'):
-                fetch_lbl = f"🔄 Fetch Activation Details #{idx}" if lang == 'en' else f"🔄 جلب بيانات التفعيل للطلب #{idx}"
-                markup.add(mk_inline_btn(fetch_lbl, 'menu_orders', style="primary", callback_data=f"fetch_order_{o.get('order_id')}"))
-            if o.get('link') and str(o.get('link')).startswith("https://"):
-                btn_lbl = f"🚀 Open Activation Link #{idx}" if lang == 'en' else f"🚀 فتح رابط تفعيل طلب #{idx}"
-                markup.add(mk_inline_btn(btn_lbl, 'menu_orders', style="success", url=o.get('link')))
-        _send_safe_markdown(chat_id, text, reply_markup=markup if markup.keyboard else None)
+        return
+
+    indexed = list(enumerate(orders))
+    indexed.reverse()
+    per_page = 12
+    total_pages = max(1, (len(indexed) + per_page - 1) // per_page)
+    page = max(0, min(int(page or 0), total_pages - 1))
+    chunk = indexed[page * per_page:(page + 1) * per_page]
+
+    markup = InlineKeyboardMarkup(row_width=1)
+    for g_idx, o in chunk:
+        s_name = str(o.get('service_name') or o.get('service_id') or 'Service').strip()
+        if len(s_name) > 36:
+            s_name = s_name[:34] + ".."
+        p_val = o.get('price') if o.get('price') is not None else 0
+        try:
+            p_str = f"{float(p_val):g}"
+        except Exception:
+            p_str = str(p_val)
+        markup.add(InlineKeyboardButton(
+            f"#{g_idx + 1}  {s_name} • {p_str} EGP",
+            callback_data=f"ord_v_{g_idx}_{page}"
+        ))
+
+    nav_btns = []
+    if page > 0:
+        nav_btns.append(InlineKeyboardButton("⬅️ Prev" if lang == 'en' else "⬅️ السابق", callback_data=f"orders_pg_{page - 1}"))
+    if page < total_pages - 1:
+        nav_btns.append(InlineKeyboardButton("Next ➡️" if lang == 'en' else "التالي ➡️", callback_data=f"orders_pg_{page + 1}"))
+    if nav_btns:
+        markup.row(*nav_btns)
+    markup.add(InlineKeyboardButton("🏠 Home" if lang == 'en' else "🏠 الرئيسية", callback_data="back_welcome"))
+
+    header_txt = (
+        f"📦 <b>Your Orders ({len(orders)})</b>\nTap any order to view full delivery details:"
+        if lang == 'en'
+        else f"📦 <b>سجل طلباتك ({len(orders)} طلب)</b>\nاضغط على أي طلب لعرض التفاصيل وبيانات التسليم:"
+    )
+    if message_id:
+        try:
+            bot.edit_message_text(header_txt, chat_id, message_id, reply_markup=markup, parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, header_txt, reply_markup=markup, parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('orders_pg_') or call.data.startswith('ord_v_'))
+def handle_user_orders_navigation(call):
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    data = call.data or ""
+    if data.startswith('orders_pg_'):
+        pg_s = data[len('orders_pg_'):]
+        pg = int(pg_s) if pg_s.isdigit() else 0
+        show_user_orders(chat_id, page=pg, message_id=call.message.message_id)
+        return
+
+    parts = data.split('_')
+    g_idx = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else -1
+    ret_page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
+    orders = _get_merged_user_orders(str(chat_id))
+    if g_idx < 0 or g_idx >= len(orders):
+        bot.send_message(chat_id, "⚠️ Order not found." if lang == 'en' else "⚠️ لم يتم العثور على هذا الطلب.")
+        return
+
+    order_obj = orders[g_idx]
+    card_html = _build_order_receipt_html(order_obj, seq_num=g_idx + 1, lang=lang)
+    support_user = ADMIN_USERNAME.strip().lstrip('@')
+    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+    mk = InlineKeyboardMarkup(row_width=1)
+    if not _extract_delivery_plain(order_obj.get('delivery')) and order_obj.get('order_id'):
+        mk.add(InlineKeyboardButton(
+            "🔄 Fetch Delivery Details" if lang == 'en' else "🔄 جلب بيانات التفعيل",
+            callback_data=f"fetch_order_{order_obj.get('order_id')}"
+        ))
+    mk.add(InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url))
+    mk.add(InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data=f"orders_pg_{ret_page}"))
+    try:
+        bot.edit_message_text(card_html, chat_id, call.message.message_id, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
+    except Exception:
+        bot.send_message(chat_id, card_html, reply_markup=mk, parse_mode="HTML", disable_web_page_preview=True)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('fetch_order_'))
 def fetch_order_delivery_cb(call):
@@ -9713,16 +10056,23 @@ def fetch_order_delivery_cb(call):
             st, deliv, api_oid = _extract_order_fields(data)
             if deliv:
                 with DB_LOCK:
+                    updated_ord = None
                     for o in USER_ORDERS.get(str(chat_id), []):
                         if o.get('order_id') == req_id:
                             o['delivery'] = deliv
                             o['status'] = st or 'completed'
                             if api_oid:
                                 o['api_order_id'] = api_oid
+                            updated_ord = dict(o)
                     _save_user_orders()
-                deliv_txt = _format_delivery_text(deliv, lang)
-                hdr = "✅ **Activation Details Retrieved:**" if lang == 'en' else "✅ **تم استرجاع بيانات التفعيل بنجاح:**"
-                bot.send_message(chat_id, f"{hdr}{deliv_txt}", parse_mode="Markdown")
+                card_html = _build_order_receipt_html(updated_ord or {"order_id": req_id, "api_order_id": api_oid or req_id, "delivery": deliv, "status": st or "completed"}, lang=lang)
+                support_user = ADMIN_USERNAME.strip().lstrip('@')
+                support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+                d_mk = InlineKeyboardMarkup(row_width=1).add(
+                    InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
+                    InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
+                )
+                bot.send_message(chat_id, card_html, reply_markup=d_mk, parse_mode="HTML", disable_web_page_preview=True)
                 return
             elif st in ('processing', 'pending', 'accepted', 'queued'):
                 msg = "⏳ Order is still being processed by the supplier. Please try again in a few seconds." if lang == 'en' else "⏳ الطلب ما زال قيد المعالجة لدى المورد، حاول مرة أخرى بعد ثوانٍ."
@@ -11114,7 +11464,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     except Exception:
                         pass
             _SERVICES_CACHE["last_fetched"] = 0.0
-            activation_link = generate_active_service_link(service_name)
+            activation_link = ""
             custom_deliv = (ext_deliv or selected.get('delivery_content') or '').strip()
             deliv_txt = _format_delivery_text(custom_deliv, lang) if custom_deliv else (
                 "\n\n🛠️ **Status:** Your order has been received and will be activated shortly."
@@ -11138,28 +11488,34 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 uid_str = str(user_id)
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
                 USER_ORDERS[uid_str].append(order_item)
+                seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
             user_info = get_user(user_id)
             if msg_id_to_react:
                 safe_react(user_id, msg_id_to_react, "🎉")
             send_event_sticker(user_id, 'purchase_success')
-            ok_msg = (
-                f"🎉 **Order Completed Successfully!**\n━━━━━━━━━━━━━━━━━━━━━\n📦 **Service:** {safe_md(service_name)}\n💰 **Charged:** **{format_price(price_egp, user_curr)}**\n💼 **Balance:** `{format_price(user_info.get('balance', 0.0), user_curr)}`{deliv_txt}"
-                if lang == 'en' else
-                f"🎉 **تم الطلب بنجاح!**\n━━━━━━━━━━━━━━━━━━━━━\n📦 **الخدمة:** {safe_md(service_name)}\n💰 **المبلغ المخصوم:** **{price_egp} EGP**\n💼 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`{deliv_txt}"
+            ok_html = _build_order_receipt_html(order_item, seq_num=seq_num, lang=lang)
+            support_user = ADMIN_USERNAME.strip().lstrip('@')
+            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+            ok_mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
+                InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
             )
-            _send_safe_markdown(user_id, ok_msg, reply_markup=main_menu(user_id, lang))
+            try:
+                bot.send_message(user_id, ok_html, reply_markup=ok_mk, parse_mode="HTML", disable_web_page_preview=True)
+            except Exception:
+                bot.send_message(user_id, re.sub(r'<[^>]+>', '', ok_html), reply_markup=ok_mk)
             cust_in_line = f"\n📝 بيانات العميل: `{safe_md(customer_input)}`" if customer_input else ""
             notify_admin(
-                f"🛍️ **طلب جديد (خدمة مضافة يدوياً)!**\n\n"
+                f"🛍️ **طلب جديد!**\n\n"
                 f"👤 العميل: @{safe_md(username or 'بدون')} (`{user_id}`)\n"
                 f"📦 الخدمة: {safe_md(service_name)} (`{service_id}`)\n"
                 f"💰 السعر: **{price_egp} EGP**{cust_in_line}"
             )
             log_order_to_archive_group(
-                user_id, username, service_name, price_egp, unique_request_id,
-                delivery_details=f"{deliv_txt}\n🔗 {activation_link}".strip(),
-                source="Telegram Bot (Custom)"
+                user_id, username, service_name, price_egp, ext_oid or unique_request_id,
+                delivery_details=_extract_delivery_plain(custom_deliv),
+                source="Telegram Bot"
             )
             return
 
@@ -11234,7 +11590,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
 
             order_finalized = True
             _SERVICES_CACHE["last_fetched"] = 0.0
-            activation_link = generate_active_service_link(service_name)
+            activation_link = ""
             api_order_id = api_order_id or unique_request_id
 
             delivery_text = _format_delivery_text(delivery, lang)
@@ -11264,33 +11620,19 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 uid_str = str(user_id)
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
                 USER_ORDERS[uid_str].append(order_item)
+                seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
 
-            if lang == 'en':
-                success_text = (
-                    f"🎉 **Order Completed Successfully!**\n"
-                    f"📦 **Service:** {safe_md(service_name)}\n"
-                    f"🆔 **Order ID:** `{api_order_id}`\n"
-                    f"🔗 **Activation Page:**\n`{activation_link}`"
-                    f"{delivery_text}"
-                )
-                markup = InlineKeyboardMarkup(row_width=1)
-                if activation_link.startswith("https://"):
-                    markup.add(InlineKeyboardButton("🚀 Open Activation Page", url=activation_link))
-                markup.add(InlineKeyboardButton("🛍️ Browse More Services", callback_data="view_services"))
-            else:
-                success_text = (
-                    f"🎉 **تم الطلب بنجاح!**\n"
-                    f"📦 الخدمة: {safe_md(service_name)}\n"
-                    f"🆔 رقم الطلب: `{api_order_id}`\n"
-                    f"🔗 **صفحة التفعيل:**\n`{activation_link}`"
-                    f"{delivery_text}"
-                )
-                markup = InlineKeyboardMarkup(row_width=1)
-                if activation_link.startswith("https://"):
-                    markup.add(InlineKeyboardButton("🚀 فتح صفحة التفعيل", url=activation_link))
-                markup.add(InlineKeyboardButton("🛍️ تصفح المزيد من الخدمات", callback_data="view_services"))
-            _send_safe_markdown(user_id, success_text, reply_markup=markup)
+            success_html = _build_order_receipt_html(order_item, seq_num=seq_num, lang=lang)
+            support_user = ADMIN_USERNAME.strip().lstrip('@')
+            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+            markup = InlineKeyboardMarkup(row_width=1)
+            markup.add(InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url))
+            markup.add(InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb"))
+            try:
+                bot.send_message(user_id, success_html, reply_markup=markup, parse_mode="HTML", disable_web_page_preview=True)
+            except Exception:
+                bot.send_message(user_id, re.sub(r'<[^>]+>', '', success_html), reply_markup=markup)
 
             if still_processing and selected.get('fulfillment') != 'manual':
                 _continue_mgstore_order_poll(user_id, unique_request_id, service_id, service_name, price_egp, lang=lang, user_curr=user_curr)
@@ -11304,7 +11646,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             )
             log_order_to_archive_group(
                 user_id, username, service_name, price_egp, api_order_id,
-                delivery_details=f"{delivery_text}\n🔗 {activation_link}".strip(),
+                delivery_details=_extract_delivery_plain(delivery),
                 source="Telegram Bot"
             )
         else:
