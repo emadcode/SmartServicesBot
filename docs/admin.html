@@ -859,6 +859,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
         <button class="btn-ok" id="extPullBtn" onclick="pullExternalProviderServices()">🔍 سحب الخدمات للمعاينة</button>
         <button class="btn-muted" onclick="resetExternalProviderForm()">🧹 مسح الحقول</button>
       </div>
+      <div id="extPullStatus" style="display:none; margin-top:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700;"></div>
     </div>
 
     <div id="extPullPreviewBox" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); border-radius:14px; padding:16px; margin-bottom:18px;">
@@ -1017,7 +1018,7 @@ function toast(msg, err=false) {
   el.textContent = msg;
   el.style.background = err ? '#dc2626' : '#059669';
   el.style.display = 'block';
-  setTimeout(() => el.style.display = 'none', 3000);
+  setTimeout(() => el.style.display = 'none', err ? 5500 : 3000);
 }
 
 function showTab(name, btn) {
@@ -2959,11 +2960,40 @@ function loadExternalProviderIntoForm(pid) {
   pullExternalProviderServices();
 }
 
+function _setExtStatus(msg, isErr=false, isLoading=false) {
+  const st = document.getElementById('extPullStatus');
+  if (!st) return;
+  if (!msg) { st.style.display = 'none'; return; }
+  st.style.display = 'block';
+  if (isErr) {
+    st.style.background = 'rgba(239,68,68,0.16)';
+    st.style.border = '1px solid #ef4444';
+    st.style.color = '#fecaca';
+  } else if (isLoading) {
+    st.style.background = 'rgba(56,189,248,0.14)';
+    st.style.border = '1px solid #38bdf8';
+    st.style.color = '#bae6fd';
+  } else {
+    st.style.background = 'rgba(16,185,129,0.16)';
+    st.style.border = '1px solid #10b981';
+    st.style.color = '#bbf7d0';
+  }
+  st.textContent = msg;
+}
+
 async function pullExternalProviderServices() {
   const btn = document.getElementById('extPullBtn');
-  const api_url = (document.getElementById('extProvUrl')?.value || '').trim();
-  if (!api_url) return toast('أدخل رابط API للبوت الخارجي أولاً', true);
+  let api_url = (document.getElementById('extProvUrl')?.value || '').trim();
+  if (!api_url) {
+    _setExtStatus('⚠️ أدخل رابط الـ API للبوت الخارجي أولاً.', true);
+    return toast('أدخل رابط API للبوت الخارجي أولاً', true);
+  }
+  if (!/^https?:\/\//i.test(api_url)) {
+    api_url = 'https://' + api_url;
+    document.getElementById('extProvUrl').value = api_url;
+  }
   if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري السحب من API...'; }
+  _setExtStatus('⏳ جاري الاتصال بالبوت الخارجي وسحب قائمة الخدمات...', false, true);
   try {
     const res = await api('/admin/api/external-providers/pull', {
       provider_id: (document.getElementById('extProvId')?.value || '').trim(),
@@ -2976,7 +3006,10 @@ async function pullExternalProviderServices() {
       auto_order: document.getElementById('extProvAutoOrder')?.value === '1',
       auto_sync: document.getElementById('extProvAutoSync')?.value === '1'
     });
-    if (res.error) return toast(res.error, true);
+    if (res.error) {
+      _setExtStatus('❌ ' + res.error, true);
+      return toast(res.error, true);
+    }
     document.getElementById('extProvId').value = res.provider_id || '';
     _EXT_PULLED = {
       provider_id: res.provider_id || '',
@@ -2985,14 +3018,23 @@ async function pullExternalProviderServices() {
       auto_order: document.getElementById('extProvAutoOrder')?.value === '1',
       services: res.services || []
     };
-    _EXT_SELECTED_IDS = new Set((_EXT_PULLED.services || []).filter(s => !s.already_added && s.suggested_price_egp > 0).map(s => String(s.ext_id)));
+    _EXT_SELECTED_IDS = new Set((_EXT_PULLED.services || []).filter(s => !s.already_added).map(s => String(s.ext_id)));
     const box = document.getElementById('extPullPreviewBox');
     if (box) box.style.display = 'block';
     document.getElementById('extPullTitle').textContent = `2️⃣ تم سحب ${_EXT_PULLED.services.length} خدمة من (${_EXT_PULLED.provider_name}) — اختر الإضافة لبوتك`;
     document.getElementById('extPullSub').textContent = `Endpoint: ${res.resolved_url || api_url} • لا يؤثر على الموزع الأساسي`;
     renderExternalPullPreview();
+    _setExtStatus(`✅ ${res.message || ('تم سحب ' + _EXT_PULLED.services.length + ' خدمة بنجاح')}. اختر الخدمات من الجدول بالأسفل واضغط ➕ إضافة.`);
     toast(res.message || '✅ تم سحب الخدمات بنجاح');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     loadState(false, true);
+  } catch (err) {
+    let msg = (err && err.message) ? err.message : 'تعذر الاتصال بسيرفر البوت';
+    if (msg.includes('HTTP 404')) {
+      msg = 'سيرفر البوت الحي ما زال يُحدّث النسخة الجديدة (HTTP 404). انتظر 30 ثانية ثم اضغط 🔄 تحديث وأعد المحاولة.';
+    }
+    _setExtStatus('❌ ' + msg, true);
+    toast('❌ ' + msg, true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🔍 سحب الخدمات للمعاينة'; }
   }
@@ -3095,33 +3137,45 @@ async function importSelectedExternalServices(overrideIds = null) {
       renderExternalPullPreview();
       loadState(true);
     }
+  } catch (err) {
+    const m = (err && err.message) || 'تعذر إضافة الخدمات';
+    _setExtStatus('❌ ' + m, true);
+    toast('❌ ' + m, true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '➕ إضافة الخدمات المحددة لبوتي'; }
   }
 }
 
 async function deleteExternalService(serviceId, refreshPreview = false) {
-  const res = await api('/admin/api/external-services/delete', { service_id: serviceId });
-  toast(res.message || 'تم الحذف', !!res.error);
-  if (!res.error) {
-    if (refreshPreview && _EXT_PULLED.services) {
-      _EXT_PULLED.services.forEach(s => { if (s.local_id === serviceId) { s.already_added = false; s.current_selling_price = null; } });
-      renderExternalPullPreview();
+  try {
+    const res = await api('/admin/api/external-services/delete', { service_id: serviceId });
+    toast(res.message || 'تم الحذف', !!res.error);
+    if (!res.error) {
+      if (refreshPreview && _EXT_PULLED.services) {
+        _EXT_PULLED.services.forEach(s => { if (s.local_id === serviceId) { s.already_added = false; s.current_selling_price = null; } });
+        renderExternalPullPreview();
+      }
+      loadState(true);
     }
-    loadState(true);
+  } catch (err) {
+    toast('❌ ' + ((err && err.message) || 'تعذر حذف الخدمة'), true);
   }
 }
 
 async function deleteExternalProvider(providerId) {
   if (!confirm('سيتم حذف هذا المصدر وجميع خدماته المستوردة بدون التأثير على الموزع الأساسي. هل تريد المتابعة؟')) return;
-  const res = await api('/admin/api/external-providers/delete', { provider_id: providerId, delete_services: true });
-  toast(res.message || 'تم حذف المصدر', !!res.error);
-  if (!res.error) {
-    if (_EXT_PULLED.provider_id === providerId) {
-      document.getElementById('extPullPreviewBox').style.display = 'none';
-      _EXT_PULLED.services = [];
+  try {
+    const res = await api('/admin/api/external-providers/delete', { provider_id: providerId, delete_services: true });
+    toast(res.message || 'تم حذف المصدر', !!res.error);
+    if (!res.error) {
+      if (_EXT_PULLED.provider_id === providerId) {
+        document.getElementById('extPullPreviewBox').style.display = 'none';
+        _EXT_PULLED.services = [];
+      }
+      loadState(true);
     }
-    loadState(true);
+  } catch (err) {
+    toast('❌ ' + ((err && err.message) || 'تعذر حذف المصدر'), true);
   }
 }
 
@@ -3132,6 +3186,8 @@ async function syncExternalProvidersNow(providerId = '') {
     const res = await api('/admin/api/external-providers/sync', providerId ? { provider_id: providerId } : {});
     toast(res.message || 'تمت المزامنة', !!res.error);
     if (!res.error) loadState(true);
+  } catch (err) {
+    toast('❌ ' + ((err && err.message) || 'تعذر المزامنة الآن'), true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🔄 مزامنة الكل الآن'; }
   }

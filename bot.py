@@ -2705,20 +2705,50 @@ def _build_ext_headers(api_key=""):
     return hdrs
 
 
-def _extract_raw_catalog_list(data):
+def _extract_raw_catalog_list(data, _depth=0):
     if isinstance(data, list):
         return data
-    if isinstance(data, dict):
-        for k in ("products", "services", "data", "items", "catalog", "results"):
+    if isinstance(data, dict) and _depth < 3:
+        for k in ("products", "services", "data", "items", "catalog", "results", "result", "response", "list", "packages", "offers", "rows"):
+            val = data.get(k)
+            if isinstance(val, list) and val:
+                return val
+            if isinstance(val, dict):
+                nested = _extract_raw_catalog_list(val, _depth + 1)
+                if nested:
+                    return nested
+        for k in ("products", "services", "data", "items", "catalog", "results", "result", "response", "list"):
             val = data.get(k)
             if isinstance(val, list):
                 return val
-            if isinstance(val, dict):
-                return list(val.values())
-        vals = list(data.values())
-        if vals and all(isinstance(v, dict) for v in vals[:5]):
-            return vals
+        out_dicts = []
+        for k, v in data.items():
+            if isinstance(v, dict):
+                item_copy = dict(v)
+                item_copy.setdefault("id", str(k))
+                out_dicts.append(item_copy)
+        if out_dicts:
+            return out_dicts
     return []
+
+
+def _parse_ext_price_and_curr(raw_val):
+    if raw_val is None:
+        return None, ""
+    if isinstance(raw_val, (int, float)):
+        return float(raw_val), ""
+    s = str(raw_val).strip()
+    if not s:
+        return None, ""
+    low = s.lower()
+    detected_curr = "USD" if ("$" in s or "usd" in low or "usdt" in low) else ("EGP" if ("egp" in low or "جنيه" in low or "ج.م" in low) else "")
+    m = re.search(r'(\d[\d,]*\.?\d*|\.\d+)', s)
+    if not m:
+        return None, detected_curr
+    try:
+        return float(m.group(1).replace(",", "")), detected_curr
+    except Exception:
+        return None, detected_curr
 
 
 def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0):
@@ -2729,22 +2759,27 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         if not isinstance(it, dict):
             continue
         ext_id = str(it.get("id") or it.get("service") or it.get("product_id") or it.get("_id") or it.get("code") or it.get("sku") or f"item_{idx + 1}").strip()
-        name = str(it.get("name") or it.get("title") or it.get("service_name") or "").strip()
+        name = str(it.get("name") or it.get("title") or it.get("service_name") or it.get("product_name") or it.get("label") or it.get("package_name") or "").strip()
         if not ext_id or not name or ext_id in seen_ids:
             continue
         seen_ids.add(ext_id)
-        cat = str(it.get("category") or it.get("cat") or it.get("group") or it.get("type") or "خدمات API خارجية").strip()
+        cat_raw = it.get("category") or it.get("cat") or it.get("group") or it.get("type")
+        if isinstance(cat_raw, dict):
+            cat_raw = cat_raw.get("name") or cat_raw.get("title") or ""
+        cat = str(cat_raw or "خدمات API خارجية").strip()
+
         raw_p_val = None
-        for pk in ("price_egp", "selling_price", "price", "rate", "cost", "amount"):
+        detected_price_curr = ""
+        for pk in ("price_egp", "selling_price", "price", "rate", "cost", "cost_price", "reseller_price", "sale_price", "amount", "price_usd"):
             if it.get(pk) is not None and str(it.get(pk)).strip() != "":
-                try:
-                    raw_p_val = float(str(it.get(pk)).replace(",", "").strip())
+                parsed_p, p_curr = _parse_ext_price_and_curr(it.get(pk))
+                if parsed_p is not None:
+                    raw_p_val = parsed_p
+                    detected_price_curr = ("USD" if pk == "price_usd" else "") or p_curr
                     break
-                except Exception:
-                    pass
-        if raw_p_val is None or raw_p_val <= 0:
+        if raw_p_val is None or raw_p_val < 0:
             raw_p_val = 0.0
-        item_curr = str(it.get("currency") or it.get("curr") or "").strip().upper()
+        item_curr = (str(it.get("currency") or it.get("curr") or "").strip().upper()) or detected_price_curr
         if curr_pref in ("USD", "USDT"):
             cost_egp = round(raw_p_val * usd_rate, 2)
             disp_curr = "USD"
@@ -2796,6 +2831,8 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
 def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="auto", timeout=20):
     """سحب قائمة الخدمات من أي بوت أو موقع خارجي عبر API بشكل آمن ومعزول عن الموزع الأساسي."""
     url = str(api_url or "").strip()
+    if url and "://" not in url:
+        url = "https://" + url
     if not _is_safe_external_url(url):
         raise ValueError("رابط API غير صالح أو غير مسموح (يجب أن يبدأ بـ https:// أو http:// لمضيف عام)")
 
@@ -2805,24 +2842,43 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
     mode = str(api_mode or "auto").strip().lower()
     headers = _build_ext_headers(api_key)
     usd_rate = get_usd_egp_rate()
+    path_low = (parsed.path or "").lower()
     attempts = []
 
-    if mode in ("smm", "auto"):
-        attempts.append(("post_form", url, {"key": str(api_key or ""), "action": "services"}))
-        if mode == "smm":
-            attempts.append(("get_params", url, {"key": str(api_key or ""), "action": "services"}))
-
-    if mode in ("rest", "auto"):
+    def _add_rest_attempts():
         attempts.append(("get", url, None))
+        if api_key:
+            attempts.append(("get_params", url, {"key": str(api_key)}))
+            attempts.append(("get_params", url, {"api_key": str(api_key)}))
+            attempts.append(("get_params", url, {"token": str(api_key)}))
         if parsed.path in ("", "/"):
-            for suffix in ("/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services"):
+            for suffix in ("/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2"):
                 attempts.append(("get", base_root + suffix, None))
 
+    def _add_smm_attempts():
+        attempts.append(("post_form", url, {"key": str(api_key or ""), "action": "services"}))
+        attempts.append(("post_json", url, {"key": str(api_key or ""), "api_key": str(api_key or ""), "action": "services"}))
+        attempts.append(("get_params", url, {"key": str(api_key or ""), "action": "services"}))
+
+    if mode == "rest":
+        _add_rest_attempts()
+    elif mode == "smm":
+        _add_smm_attempts()
+    elif any(k in path_low for k in ("/products", "/services", "/catalog", "/reseller")):
+        _add_rest_attempts()
+        _add_smm_attempts()
+    else:
+        _add_smm_attempts()
+        _add_rest_attempts()
+
     last_err = None
+    had_empty_json = False
     for kind, target_url, payload in attempts:
         try:
             if kind == "post_form":
                 resp = requests.post(target_url, data=payload, headers=headers, timeout=timeout)
+            elif kind == "post_json":
+                resp = requests.post(target_url, json=payload, headers=headers, timeout=timeout)
             elif kind == "get_params":
                 resp = requests.get(target_url, params=payload, headers=headers, timeout=timeout)
             else:
@@ -2836,11 +2892,14 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
                 continue
             raw_list = _extract_raw_catalog_list(body)
             items = _normalize_external_catalog_items(raw_list, currency=currency, usd_rate=usd_rate)
-            if items or (isinstance(body, (list, dict)) and kind == "get" and target_url == url):
+            if items:
                 return items, target_url
+            had_empty_json = True
         except Exception as exc:
             last_err = str(exc)
 
+    if had_empty_json and not last_err:
+        raise ValueError("تم الاتصال بالرابط ولكن لم يتم العثور على خدمات في استجابة JSON (تأكد من مسار الـ API أو نوعه)")
     raise ValueError(f"تعذر سحب الخدمات من API: {last_err or 'استجابة غير مدعومة'}")
 
 
