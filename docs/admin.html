@@ -1394,12 +1394,13 @@
           <div><label>🤖 اسم البوت / المصدر</label><br><input id="extProvName" type="text"
               placeholder="مثال: بوت X الرقمي" style="width:94%"></div>
           <div><label>🔗 رابط الـ API (URL) *</label><br><input id="extProvUrl" type="text"
-              placeholder="https://example.com/api/v2 أو /products" style="width:94%; direction:ltr;"></div>
-          <div><label>🔑 API Key / Token (اختياري)</label><br><input id="extProvKey" type="password"
-              placeholder="أدخل مفتاح API إن وجد" style="width:94%; direction:ltr;"></div>
+              placeholder="https://xprostore.store/api/v1 أو /products" style="width:94%; direction:ltr;"></div>
+          <div><label>🔑 API Key / Bearer Token (اختياري)</label><br><input id="extProvKey" type="password"
+              placeholder="bk_... أو مفتاح الـ API" style="width:94%; direction:ltr;"></div>
           <div><label>⚙️ نوع الـ API</label><br>
             <select id="extProvMode" style="width:96%">
-              <option value="auto">تلقائي (Auto: REST أو SMM)</option>
+              <option value="auto">تلقائي (Auto: REST / Bearer v1 / SMM)</option>
+              <option value="bearer_v1">Public API v1 (Bearer + Idempotency — مثل xprostore)</option>
               <option value="rest">REST Store (/products أو /services)</option>
               <option value="smm">SMM Panel (action=services)</option>
             </select>
@@ -1429,6 +1430,7 @@
         <div class="row" style="margin-top:14px;">
           <button class="btn-ok" id="extPullBtn" onclick="pullExternalProviderServices()">🔍 سحب الخدمات
             للمعاينة</button>
+          <button class="btn-muted" onclick="applyXprostorePreset()">⚡ قالب xprostore.store/api/v1</button>
           <button class="btn-muted" onclick="resetExternalProviderForm()">🧹 مسح الحقول</button>
         </div>
         <div id="extPullStatus" style="display:none; margin-top:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700;"></div>
@@ -3610,6 +3612,19 @@
       st.textContent = msg;
     }
 
+    function applyXprostorePreset() {
+      resetExternalProviderForm();
+      if (document.getElementById('extProvName')) document.getElementById('extProvName').value = 'XProStore API';
+      if (document.getElementById('extProvUrl')) document.getElementById('extProvUrl').value = 'https://xprostore.store/api/v1';
+      if (document.getElementById('extProvMode')) document.getElementById('extProvMode').value = 'bearer_v1';
+      if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '1';
+      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '1';
+      const keyEl = document.getElementById('extProvKey');
+      if (keyEl) keyEl.focus();
+      _setExtStatus('⚡ تم تجهيز إعدادات xprostore.store/api/v1 — ألصق Bearer Token (bk_...) ثم اضغط 🔍 سحب الخدمات.');
+      toast('⚡ تم تجهيز قالب xprostore.store/api/v1');
+    }
+
     function resetExternalProviderForm() {
       ['extProvId', 'extProvName', 'extProvUrl', 'extProvKey'].forEach(id => {
         const el = document.getElementById(id);
@@ -3679,7 +3694,8 @@
         const box = document.getElementById('extPullPreviewBox');
         if (box) box.style.display = 'block';
         document.getElementById('extPullTitle').textContent = `2️⃣ تم سحب ${_EXT_PULLED.services.length} خدمة من (${_EXT_PULLED.provider_name}) — اختر الإضافة لبوتك`;
-        document.getElementById('extPullSub').textContent = `Endpoint: ${res.resolved_url || api_url} • لا يؤثر على الموزع الأساسي`;
+        const wTxt = res.wallet_balance ? ` • 💰 رصيد المحفظة: ${res.wallet_balance} ${res.wallet_currency || ''}` : '';
+        document.getElementById('extPullSub').textContent = `Endpoint: ${res.resolved_url || api_url}${wTxt} • معزول عن الموزع الأساسي`;
         renderExternalPullPreview();
         _setExtStatus(`✅ ${res.message || ('تم سحب ' + _EXT_PULLED.services.length + ' خدمة بنجاح')}. اختر الخدمات من الجدول بالأسفل واضغط ➕ إضافة.`);
         toast(res.message || '✅ تم سحب الخدمات بنجاح');
@@ -3853,7 +3869,7 @@
       if (pEl) {
         pEl.innerHTML = provs.length ? provs.map(p => `
       <tr>
-        <td><b>${p.name}</b><div style="font-size:11px; color:var(--muted);">${p.api_mode.toUpperCase()} • ${p.auto_order ? '⚡ طلب API تلقائي' : '🛠️ تسليم إداري'}</div></td>
+        <td><b>${_escExtHtml(p.name)}</b><div style="font-size:11px; color:var(--muted);">${_escExtHtml((p.api_mode || 'auto').toUpperCase())} • ${p.auto_order ? '⚡ طلب API تلقائي' : '🛠️ تسليم إداري'}${p.wallet_balance ? ` • 💰 ${_escExtHtml(p.wallet_balance)} ${_escExtHtml(p.wallet_currency)}` : ''}</div></td>
         <td style="direction:ltr; font-size:12px; max-width:220px; word-break:break-all;">${p.api_url}</td>
         <td><span class="badge badge-blue">${p.imported_count ?? 0} خدمة</span></td>
         <td>${p.auto_sync === false ? '⛔ يدوي' : '🟢 كل 60 ثانية'}</td>
