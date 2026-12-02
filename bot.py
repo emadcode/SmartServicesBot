@@ -2997,7 +2997,8 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
             attempts.append(("get", f"{base_root}{path_clean}/services", None))
             attempts.append(("get", f"{base_root}{path_clean}/products", None))
         if path_low.endswith("/services"):
-            attempts.append(("get_params", url.rstrip("/"), {"limit": 200}))
+            attempts.append(("get_params", f"{base_root}{path_clean}", {"limit": 200}))
+            attempts.append(("get", f"{base_root}{path_clean}", None))
         attempts.append(("get", url, None))
         if clean_key and mode != "bearer_v1":
             attempts.append(("get_params", url, {"key": clean_key}))
@@ -3006,6 +3007,10 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
         if path_clean in ("", "/"):
             for suffix in ("/api/v1/services", "/api/v1/products", "/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2"):
                 attempts.append(("get_params" if suffix.endswith("/services") else "get", base_root + suffix, {"limit": 200} if suffix.endswith("/services") else None))
+        elif path_low not in ("/api/v1", "/v1") and not path_low.endswith(("/services", "/products")):
+            attempts.append(("get_params", f"{base_root}/api/v1/services", {"limit": 200}))
+            attempts.append(("get", f"{base_root}/api/v1/services", None))
+            attempts.append(("get", f"{base_root}/api/v1/products", None))
 
     def _add_smm_attempts():
         attempts.append(("post_form", url, {"key": clean_key, "action": "services"}))
@@ -3083,7 +3088,7 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
             last_err = str(exc)
 
     final_err = structured_err or last_err
-    if had_empty_json and not final_err:
+    if had_empty_json and not structured_err:
         raise ValueError(f"تم الاتصال بالرابط الخارجي ({base_root}) ولكن لم يتم العثور على خدمات في الاستجابة — تأكد من نوع الـ API أو صحة الرابط")
     raise ValueError(f"تعذر سحب الخدمات من البوت الخارجي ({base_root}): {final_err or 'استجابة غير مدعومة'}")
 
