@@ -1099,6 +1099,16 @@ async function api(path, body=null, _retried=false) {
   }
   let data = null;
   try { data = await r.json(); } catch(e) {}
+  if (!r.ok && !_retried && [404, 502, 503, 521, 530].includes(r.status) && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+    try {
+      const fresh = await SmartSync.autoDiscoverApi(true);
+      if (fresh && fresh !== API_BASE) {
+        API_BASE = fresh;
+        localStorage.setItem('ss_api_url', API_BASE);
+        return await api(path, body, true);
+      }
+    } catch(e2) {}
+  }
   if (!r.ok) {
     const msg = (data && (data.message || data.error)) || ('HTTP ' + r.status);
     throw new Error(msg);
