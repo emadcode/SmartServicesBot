@@ -756,17 +756,19 @@ def get_user(user_id, username=None):
 ARABIC_DIGITS_TRANS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
 
 def parse_amount(text):
-    """تحويل أي نص أو رقم (حتى لو بالعربي أو مع رموز عملة) إلى رقم float صحيح."""
-    if text is None: return None
+    """تحويل أي نص أو رقم (حتى لو بالعربي أو مع فواصل الآلاف أو رموز عملة) إلى رقم float صحيح."""
+    if text is None:
+        return None
     import re
-    cleaned = str(text).translate(ARABIC_DIGITS_TRANS).replace(',', '.').strip()
-    match = re.search(r'\d+(?:\.\d+)?', cleaned)
-    if match:
-        try:
-            return float(match.group())
-        except ValueError:
-            return None
-    return None
+    cleaned = str(text).translate(ARABIC_DIGITS_TRANS).replace('٬', ',').replace('،', ',').strip()
+    match = re.search(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?', cleaned)
+    if not match:
+        return None
+    num_str = re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', match.group()).replace(',', '.')
+    try:
+        return float(num_str)
+    except ValueError:
+        return None
 
 def update_balance(user_id, amount):
     import math
@@ -3595,18 +3597,35 @@ def admin_api_deposit():
     data = request.get_json(silent=True) or {}
     req_id = str(data.get('req_id') or '')
     action = data.get('action')
+    override_amt = parse_amount(data.get('amount')) if data.get('amount') is not None else None
+    did_sync = False
+    notify_payload = None
+    resp_body = None
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
         if not req or req.get('status') != 'pending':
             return jsonify({"status": "error", "message": "الطلب غير موجود أو تمت معالجته"}), 400
         target_uid = str(req.get('user_id'))
-        amount = float(req.get('amount', 0))
+        base_amount = float(req.get('amount', 0) or 0)
+        amount = round(float(override_amt), 2) if (override_amt is not None and override_amt > 0) else base_amount
         if action == 'approve':
+            if amount <= 0:
+                return jsonify({"status": "error", "message": "المبلغ غير صالح للشحن"}), 400
+            req['amount'] = amount
             req['status'] = 'approved'
             req['approved_at'] = time.time()
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             update_balance(target_uid, amount)
             new_bal = get_user(target_uid).get('balance', 0.0)
+            tx_rec = {"uid": target_uid, "amount": amount, "time": time.time(), "method": "Dashboard"}
+            PROCESSED_TX[req_id] = tx_rec
+            r_img_hash = str(req.get('img_hash') or '').strip()
+            r_fuid = str(req.get('file_unique_id') or '').strip()
+            if r_img_hash:
+                PROCESSED_TX[r_img_hash] = tx_rec
+            if r_fuid:
+                PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             transactions = load_json_file(TRANSACTIONS_FILE, [])
             transactions.append({
                 "id": req_id,
@@ -3614,26 +3633,32 @@ def admin_api_deposit():
                 "type": "deposit",
                 "amount": amount,
                 "method": f"Dashboard Approved ({req.get('method', 'Manual')})",
-                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "date": _format_egypt_time(),
                 "status": "completed"
             })
             save_json_file(TRANSACTIONS_FILE, transactions)
             _del_pay_sess(int(target_uid))
-            _request_live_bot_data_sync()
-            try:
-                bot.send_message(int(target_uid), _format_user_deposit_msg(amount, new_bal), parse_mode="Markdown")
-            except Exception:
-                pass
-            return jsonify({"status": "ok", "message": f"✅ تم شحن {amount} EGP للمستخدم"})
-        else:
+            did_sync = True
+            notify_payload = (int(target_uid), _format_user_deposit_msg(amount, new_bal))
+            resp_body = {"status": "ok", "amount": amount, "message": f"✅ تم شحن {amount} EGP للمستخدم"}
+        elif action == 'reject':
             req['status'] = 'rejected'
             req['rejected_at'] = time.time()
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-            try:
-                bot.send_message(int(target_uid), f"❌ **تم رفض طلب الشحن ({amount} EGP).** تواصل مع الدعم: {ADMIN_USERNAME}", parse_mode="Markdown")
-            except Exception:
-                pass
-            return jsonify({"status": "ok", "message": "❌ تم رفض الطلب"})
+            _del_pay_sess(int(target_uid))
+            did_sync = True
+            notify_payload = (int(target_uid), f"❌ **تم رفض طلب الشحن ({amount} EGP).** تواصل مع الدعم: {ADMIN_USERNAME}")
+            resp_body = {"status": "ok", "message": "❌ تم رفض الطلب"}
+        else:
+            return jsonify({"status": "error", "message": "إجراء غير مدعوم"}), 400
+    if did_sync:
+        _request_live_bot_data_sync()
+    if notify_payload:
+        try:
+            bot.send_message(notify_payload[0], notify_payload[1], parse_mode="Markdown")
+        except Exception:
+            pass
+    return jsonify(resp_body)
 
 def normalize_arabic_name(text):
     """تطبيع الأسماء العربية والإنجليزية لتسهيل مطابقة أسماء إنستاباي بدقة."""
@@ -3801,13 +3826,18 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
             pass
 
     if amt is None:
-        # البحث عن رقم متبوع بـ جنيه أو ج.م أو جم أو EGP أو USDT أو USD مع تجنب مصاريف الخدمة ورصيدك الحالي
-        for m in re.finditer(r'(?:\$\s*([\d,\.]+)|([\d,\.]+)\s*(?:جنيه|ج\.م|جم|جنية|EGP|LE|USDT|USD|\$))', cleaned, re.IGNORECASE):
+        # البحث عن مبلغ قبل أو بعد رمز العملة (EGP 500 أو 500 EGP أو 500 جنيه) مع تجنب مصاريف الخدمة ورصيدك الحالي
+        amt_pattern = (
+            r'(?:(?:EGP|LE|USDT|USD|\$|جنيه|ج\.م|جم|جنية)\s*([\d,\.]+)'
+            r'|([\d,\.]+)\s*(?:جنيه|ج\.م|جم|جنية|EGP|LE|USDT|USD|\$))'
+        )
+        for m in re.finditer(amt_pattern, cleaned, re.IGNORECASE):
             prefix = cleaned[max(0, m.start()-45):m.start()].lower()
             if 'مصاريف' in prefix or 'رسوم' in prefix or 'رصيد' in prefix or 'fee' in prefix or 'balance' in prefix:
                 continue
             try:
-                num_str = (m.group(1) or m.group(2) or '').replace(',', '')
+                raw_num = (m.group(1) or m.group(2) or '').strip()
+                num_str = re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', raw_num).replace(',', '.')
                 cand_amt = float(num_str)
                 if cand_amt > 0:
                     amt = cand_amt
@@ -4293,6 +4323,8 @@ def ai_payment_webhook():
             app_name=app_name,
             extra_data={"amount": amount, "ref": ref, "received_ts": rec_ts, "date": rec_date}
         )
+        if res.get("status") in ("success", "unclaimed"):
+            _request_live_bot_data_sync()
         status_code = 200 if res.get("status") in ["success", "unclaimed", "already_processed", "ignored", "test_ok"] else 400
         return jsonify(res), status_code
     except Exception as e:
@@ -7252,18 +7284,22 @@ def verify_receipt_with_ai(image_bytes):
             }
         }
 
-        resp = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
-            json=payload,
-            timeout=12
-        )
-        if resp.status_code == 200:
-            cand = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-            m = re.search(r'\{.*\}', cand, re.DOTALL)
-            if m:
-                return json.loads(m.group(0))
-        else:
-            print(f"Gemini Vision API status: {resp.status_code}")
+        for model_name in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+            try:
+                resp = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}",
+                    json=payload,
+                    timeout=18
+                )
+                if resp.status_code == 200:
+                    cand = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    m = re.search(r'\{.*\}', cand, re.DOTALL)
+                    if m:
+                        return json.loads(m.group(0))
+                else:
+                    print(f"Gemini Vision API ({model_name}) status: {resp.status_code}")
+            except Exception as ge:
+                print(f"Gemini Vision ({model_name}) err: {ge}")
     except Exception as e:
         print(f"Gemini Vision receipt error: {e}")
     return None
@@ -7608,10 +7644,9 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
         default_amt = expected_amount or 50.0
         if not expected_amount and caption_txt:
-            amt_m = re.search(r'(\d+)', caption_txt)
-            if amt_m:
-                try: default_amt = float(amt_m.group(1))
-                except: pass
+            cap_parsed = parse_amount(caption_txt)
+            if cap_parsed and 1 <= cap_parsed <= 100000:
+                default_amt = float(cap_parsed)
 
         dup_hit = None
         with DB_LOCK:
@@ -7643,14 +7678,16 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
-                f"💰 المبلغ التقديري: **{int(default_amt)} جنيه**\n"
+                f"💰 المبلغ التقديري: **{default_amt:g} جنيه**\n"
                 f"💳 وسيلة الدفع: {method_label}\n"
                 f"🧾 رقم الطلب: `{req_id}`"
             )
-            admin_mk = InlineKeyboardMarkup(row_width=2).add(
-                InlineKeyboardButton(f"✅ قبول ({int(default_amt)} EGP)", callback_data=f"admin_approve_{req_id}"),
-                InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}")
+            admin_mk = InlineKeyboardMarkup(row_width=2)
+            admin_mk.add(
+                InlineKeyboardButton(f"✅ قبول ({default_amt:g} EGP)", callback_data=f"admin_approve_{req_id}"),
+                InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
             )
+            admin_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
             bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
         except Exception:
             with DB_LOCK:
@@ -8260,6 +8297,87 @@ def handle_admin_claim_pay(call):
     if str(target_uid) != str(call.message.chat.id):
         bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.")
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith('admin_edit_dep_'))
+def handle_admin_edit_deposit_amount(call):
+    """السماح للأدمن بكتابة المبلغ الفعلي المستلم (مثلاً 500 بدل 50) ثم شحن العميل."""
+    if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
+        return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    req_id = call.data.replace('admin_edit_dep_', '', 1)
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(req_id)
+        if not req or req.get('status') != 'pending':
+            bot.send_message(call.message.chat.id, f"⚠️ تمت معالجة هذا الطلب مسبقاً (`{req_id}`).", parse_mode="Markdown")
+            return
+    msg = bot.send_message(
+        call.message.chat.id,
+        f"✏️ أرسل الآن **المبلغ الفعلي المستلم بالجنيه** لطلب `{req_id}` (مثلاً: `500`):\nأو أرسل `إلغاء` للرجوع.",
+        parse_mode="Markdown"
+    )
+    bot.register_next_step_handler(msg, _process_admin_edit_deposit_amount, req_id)
+
+def _process_admin_edit_deposit_amount(message, req_id):
+    txt = (message.text or '').strip()
+    if txt in ('إلغاء', 'الغاء', '/cancel'):
+        bot.send_message(message.chat.id, "تم إلغاء تعديل المبلغ.")
+        return
+    new_amt = parse_amount(txt)
+    if new_amt is None or new_amt <= 0 or new_amt > 200000:
+        msg = bot.send_message(message.chat.id, "⚠️ مبلغ غير صالح. أرسل رقماً صحيحاً مثل `500` أو أرسل `إلغاء`:")
+        bot.register_next_step_handler(msg, _process_admin_edit_deposit_amount, req_id)
+        return
+    new_amt = round(float(new_amt), 2)
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(req_id)
+        if not req or req.get('status') != 'pending':
+            bot.send_message(message.chat.id, f"⚠️ الطلب `{req_id}` غير موجود أو تمت معالجته بالفعل.", parse_mode="Markdown")
+            return
+        req['amount'] = new_amt
+        target_uid = req['user_id']
+        method_label = req.get('method', 'إيصال مصوّر')
+        phone_ref = req.get('phone', 'إيصال')
+        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+
+    claimed, credited_amt, _ = _atomic_claim_payment_tx(
+        target_uid,
+        req_id,
+        new_amt,
+        phone=phone_ref,
+        ref=req_id,
+        tx_date=_format_egypt_time(),
+        source="AdminEditApproveReceipt",
+        req_id=req_id,
+        require_unclaimed=False,
+        req_meta=req
+    )
+    if claimed:
+        with DB_LOCK:
+            req['status'] = 'approved'
+            req['approved_at'] = time.time()
+            r_img_hash = str(req.get('img_hash') or '').strip()
+            r_fuid = str(req.get('file_unique_id') or '').strip()
+            tx_rec = PROCESSED_TX.get(req_id, {"uid": str(target_uid), "amount": credited_amt, "time": time.time()})
+            if r_img_hash:
+                PROCESSED_TX[r_img_hash] = tx_rec
+            if r_fuid:
+                PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        _request_live_bot_data_sync()
+        new_bal = get_user(target_uid).get('balance', 0.0)
+        bot.send_message(
+            message.chat.id,
+            f"✅ تم تعديل المبلغ وشحن `{credited_amt:g} EGP` للعميل `{target_uid}` بنجاح!\n💰 رصيده الجديد: `{new_bal:.2f} EGP`",
+            parse_mode="Markdown"
+        )
+        try:
+            bot.send_message(int(target_uid), _format_user_deposit_msg(credited_amt, new_bal, method_label=method_label), parse_mode="Markdown")
+        except Exception:
+            pass
+    else:
+        bot.send_message(message.chat.id, f"⚠️ هذا الطلب (`{req_id}`) تم شحنه مسبقاً!", parse_mode="Markdown")
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith('admin_approve_') or call.data.startswith('admin_reject_'))
 def handle_admin_receipt_decision(call):
     """معالجة قبول أو رفض إيصال التحويل من الأدمن."""
@@ -8544,7 +8662,7 @@ def handle_set_wallet(message):
 def handle_payment_approval_rejection(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if str(call.message.chat.id) not in (str(ADMIN_ID), str(ADMIN_ALERT_CHAT_ID)):
         try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
         except: pass
         return
@@ -8553,106 +8671,147 @@ def handle_payment_approval_rejection(call):
     action = parts[1]
     req_id = parts[2]
 
+    did_approve = False
+    did_reject = False
+    target_uid = None
+    amount = 0.0
+    new_bal = 0.0
+    u_msg_id = None
+    method_label = "شحن رصيد"
+
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
         if not req:
             bot.send_message(call.message.chat.id, "⚠️ هذا الطلب غير موجود أو قديم.")
             return
-
         if req.get('status') == 'approved':
             bot.send_message(call.message.chat.id, "⚠️ تم قبول هذا الطلب مسبقاً وشحنه!")
             return
-
         if req.get('status') == 'completed_ai':
             bot.send_message(call.message.chat.id, "⚠️ تم شحن هذا الطلب تلقائياً بواسطة نظام الـ AI!")
             return
+        if req.get('status') == 'rejected':
+            bot.send_message(call.message.chat.id, "⚠️ تم رفض هذا الطلب مسبقاً.")
+            return
 
         target_uid = str(req.get('user_id'))
-        amount = float(req.get('amount', 0))
+        amount = float(req.get('amount', 0) or 0)
+        u_msg_id = req.get("user_msg_id")
+        method_label = req.get("method", "شحن رصيد")
 
         if action == 'aprv':
+            if amount <= 0:
+                bot.send_message(call.message.chat.id, "⚠️ مبلغ الطلب غير صالح.")
+                return
             req['status'] = 'approved'
             req['approved_at'] = time.time()
+            tx_rec = {"uid": target_uid, "amount": amount, "time": time.time(), "method": method_label}
+            PROCESSED_TX[req_id] = tx_rec
+            r_img_hash = str(req.get('img_hash') or '').strip()
+            r_fuid = str(req.get('file_unique_id') or '').strip()
+            if r_img_hash:
+                PROCESSED_TX[r_img_hash] = tx_rec
+            if r_fuid:
+                PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
             update_balance(target_uid, amount)
-            user_info = get_user(target_uid)
-            new_bal = user_info.get('balance', 0.0)
-
-            try:
-                if call.message.caption:
-                    bot.edit_message_caption(
-                        chat_id=call.message.chat.id,
-                        message_id=call.message.message_id,
-                        caption=f"{call.message.caption}\n\n✅ **تمت الموافقة وشحن {amount} EGP بنجاح!**",
-                        parse_mode="Markdown"
-                    )
-                else:
-                    bot.edit_message_text(
-                        chat_id=call.message.chat.id,
-                        message_id=call.message.message_id,
-                        text=f"{call.message.text}\n\n✅ **تمت الموافقة وشحن {amount} EGP بنجاح!**",
-                        parse_mode="Markdown"
-                    )
-            except Exception as e:
-                print(f"Edit msg error: {e}")
-
-            u_msg_id = req.get("user_msg_id")
-            edited_in_place = False
-            safe_chat_id = int(target_uid) if str(target_uid).isdigit() else target_uid
-            if u_msg_id:
-                try:
-                    bot.edit_message_text(
-                        chat_id=safe_chat_id,
-                        message_id=u_msg_id,
-                        text=_format_user_deposit_msg(amount, new_bal),
-                        parse_mode="Markdown"
-                    )
-                    edited_in_place = True
-                except Exception as e:
-                    print(f"Could not edit user wait msg in place: {e}")
-
-            if not edited_in_place:
-                try:
-                    bot.send_message(
-                        safe_chat_id,
-                        _format_user_deposit_msg(amount, new_bal),
-                        reply_markup=main_menu(safe_chat_id),
-                        parse_mode="Markdown"
-                    )
-                except Exception as e:
-                    print(f"Notify user error: {e}")
-
+            new_bal = get_user(target_uid).get('balance', 0.0)
+            transactions = load_json_file(TRANSACTIONS_FILE, [])
+            transactions.append({
+                "id": req_id,
+                "user_id": target_uid,
+                "type": "deposit",
+                "amount": amount,
+                "method": f"Telegram Approved ({method_label})",
+                "date": _format_egypt_time(),
+                "status": "completed"
+            })
+            save_json_file(TRANSACTIONS_FILE, transactions)
+            _del_pay_sess(int(target_uid))
+            did_approve = True
         elif action == 'rej':
             req['status'] = 'rejected'
             req['rejected_at'] = time.time()
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            _del_pay_sess(int(target_uid))
+            did_reject = True
 
-            try:
-                if call.message.caption:
-                    bot.edit_message_caption(
-                        chat_id=call.message.chat.id,
-                        message_id=call.message.message_id,
-                        caption=f"{call.message.caption}\n\n❌ **تم رفض هذا الطلب.**",
-                        parse_mode="Markdown"
-                    )
-                else:
-                    bot.edit_message_text(
-                        chat_id=call.message.chat.id,
-                        message_id=call.message.message_id,
-                        text=f"{call.message.text}\n\n❌ **تم رفض هذا الطلب.**",
-                        parse_mode="Markdown"
-                    )
-            except Exception: pass
+    if did_approve or did_reject:
+        _request_live_bot_data_sync()
 
-            try:
-                bot.send_message(
-                    int(target_uid),
-                    f"❌ **تم رفض طلب الشحن الخاص بك.**\n\n"
-                    f"إذا كنت قد قمت بالتحويل بالفعل، يرجى التواصل مع الإدارة: {ADMIN_USERNAME}",
+    if did_approve:
+        try:
+            if call.message.caption:
+                bot.edit_message_caption(
+                    chat_id=call.message.chat.id,
+                    message_id=call.message.message_id,
+                    caption=f"{call.message.caption}\n\n✅ **تمت الموافقة وشحن {amount} EGP بنجاح!**",
                     parse_mode="Markdown"
                 )
-            except Exception: pass
+            else:
+                bot.edit_message_text(
+                    chat_id=call.message.chat.id,
+                    message_id=call.message.message_id,
+                    text=f"{call.message.text}\n\n✅ **تمت الموافقة وشحن {amount} EGP بنجاح!**",
+                    parse_mode="Markdown"
+                )
+        except Exception as e:
+            print(f"Edit msg error: {e}")
+
+        edited_in_place = False
+        safe_chat_id = int(target_uid) if str(target_uid).isdigit() else target_uid
+        if u_msg_id:
+            try:
+                bot.edit_message_text(
+                    chat_id=safe_chat_id,
+                    message_id=u_msg_id,
+                    text=_format_user_deposit_msg(amount, new_bal),
+                    parse_mode="Markdown"
+                )
+                edited_in_place = True
+            except Exception as e:
+                print(f"Could not edit user wait msg in place: {e}")
+
+        if not edited_in_place:
+            try:
+                bot.send_message(
+                    safe_chat_id,
+                    _format_user_deposit_msg(amount, new_bal),
+                    reply_markup=main_menu(safe_chat_id),
+                    parse_mode="Markdown"
+                )
+            except Exception as e:
+                print(f"Notify user error: {e}")
+    elif did_reject:
+        try:
+            if call.message.caption:
+                bot.edit_message_caption(
+                    chat_id=call.message.chat.id,
+                    message_id=call.message.message_id,
+                    caption=f"{call.message.caption}\n\n❌ **تم رفض هذا الطلب.**",
+                    parse_mode="Markdown"
+                )
+            else:
+                bot.edit_message_text(
+                    chat_id=call.message.chat.id,
+                    message_id=call.message.message_id,
+                    text=f"{call.message.text}\n\n❌ **تم رفض هذا الطلب.**",
+                    parse_mode="Markdown"
+                )
+        except Exception:
+            pass
+
+        try:
+            bot.send_message(
+                int(target_uid),
+                f"❌ **تم رفض طلب الشحن الخاص بك.**\n\n"
+                f"إذا كنت قد قمت بالتحويل بالفعل، يرجى التواصل مع الإدارة: {ADMIN_USERNAME}",
+                parse_mode="Markdown"
+            )
+        except Exception:
+            pass
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_cancel')
 def cancel_recharge(call):
