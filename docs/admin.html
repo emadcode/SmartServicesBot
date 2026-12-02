@@ -183,6 +183,7 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة</button>
     <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
     <button class="tab" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
+    <button class="tab" id="tabBtn-extapi" onclick="showTab('extapi', this)">🔌 سحب من بوت API</button>
     <button class="tab" id="tabBtn-orders" onclick="showTab('orders', this)">📦 الطلبات</button>
     <button class="tab" id="tabBtn-coupons" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
     <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
@@ -805,6 +806,116 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
       </table>
     </div>
   </div>
+
+  <!-- Tab 12: External Bot API Importer & 60s Sync -->
+  <div id="tab-extapi" class="section card">
+    <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0; color:#22d3ee;">🔌 سحب وإضافة خدمات من أي بوت عبر API</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">اسحب الخدمات من أي بوت أو موقع خارجي عبر API واختر ما تريد إضافته لبوتك — <b style="color:#4ade80;">معزول 100% عن الموزع الأساسي</b> مع مزامنة تلقائية كل 60 ثانية.</p>
+      </div>
+      <div class="row">
+        <span class="badge badge-success" id="extSyncBadge">⏱️ مزامنة تلقائية كل 60 ثانية</span>
+        <button class="btn-ok" id="extSyncNowBtn" onclick="syncExternalProvidersNow()">🔄 مزامنة الكل الآن</button>
+      </div>
+    </div>
+
+    <div style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); border-radius:14px; padding:16px; margin-bottom:18px;">
+      <h3 style="margin-top:0; color:#38bdf8;">1️⃣ ربط وسحب الخدمات من بوت خارجي</h3>
+      <input type="hidden" id="extProvId" value="">
+      <div class="grid">
+        <div><label>🤖 اسم البوت / المصدر</label><br><input id="extProvName" type="text" placeholder="مثال: بوت X الرقمي" style="width:94%"></div>
+        <div><label>🔗 رابط الـ API (URL) *</label><br><input id="extProvUrl" type="text" placeholder="https://example.com/api/v2 أو /products" style="width:94%; direction:ltr;"></div>
+        <div><label>🔑 API Key / Token (اختياري)</label><br><input id="extProvKey" type="password" placeholder="أدخل مفتاح API إن وجد" style="width:94%; direction:ltr;"></div>
+        <div><label>⚙️ نوع الـ API</label><br>
+          <select id="extProvMode" style="width:96%">
+            <option value="auto">تلقائي (Auto: REST أو SMM)</option>
+            <option value="rest">REST Store (/products أو /services)</option>
+            <option value="smm">SMM Panel (action=services)</option>
+          </select>
+        </div>
+        <div><label>💱 عملة أسعار المصدر</label><br>
+          <select id="extProvCurr" style="width:96%">
+            <option value="auto">تلقائي (حسب استجابة الـ API)</option>
+            <option value="EGP">جنيه مصري (EGP)</option>
+            <option value="USD">دولار أمريكي (USD → تحويل تلقائي)</option>
+          </select>
+        </div>
+        <div><label>📈 نسبة الربح المضافة (%)</label><br><input id="extProvMarkup" type="number" step="1" value="15" style="width:94%"></div>
+        <div><label>🚀 طريقة تنفيذ الطلب</label><br>
+          <select id="extProvAutoOrder" style="width:96%">
+            <option value="0">مراجعة/تسليم من الإدارة (آمن ومعزول)</option>
+            <option value="1">إرسال تلقائي لـ API البوت الخارجي</option>
+          </select>
+        </div>
+        <div><label>🔄 مزامنة كل دقيقة (60 ثانية)</label><br>
+          <select id="extProvAutoSync" style="width:96%">
+            <option value="1">مفعّلة (تحديث الأسعار والمخزون كل دقيقة)</option>
+            <option value="0">يدوية فقط</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button class="btn-ok" id="extPullBtn" onclick="pullExternalProviderServices()">🔍 سحب الخدمات للمعاينة</button>
+        <button class="btn-muted" onclick="resetExternalProviderForm()">🧹 مسح الحقول</button>
+      </div>
+    </div>
+
+    <div id="extPullPreviewBox" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); border-radius:14px; padding:16px; margin-bottom:18px;">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0; color:#4ade80;" id="extPullTitle">2️⃣ اختر الخدمات لإضافتها إلى بوتك</h3>
+          <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;" id="extPullSub"></p>
+        </div>
+        <div class="row">
+          <input id="extPullSearch" type="text" placeholder="🔍 ابحث في الخدمات المسحوبة..." oninput="renderExternalPullPreview()" style="min-width:210px;">
+          <button class="btn-muted" onclick="toggleAllExternalPreview(true)">☑️ تحديد الكل</button>
+          <button class="btn-muted" onclick="toggleAllExternalPreview(false)">⬜ إلغاء الكل</button>
+          <button class="btn-ok" id="extImportBtn" onclick="importSelectedExternalServices()">➕ إضافة الخدمات المحددة لبوتي</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto; max-height:420px;">
+        <table>
+          <thead>
+            <tr>
+              <th>اختيار</th>
+              <th>ID</th>
+              <th>اسم الخدمة والفئة</th>
+              <th>التكلفة بالمصدر</th>
+              <th>سعر البيع في بوتك (EGP)</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="extPullPreviewBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3 style="margin-top:16px; color:#fbbf24;">🌐 البوتات والمصادر المتصلة (مزامنة كل دقيقة)</h3>
+    <div style="overflow-x:auto; margin-bottom:18px;">
+      <table>
+        <thead>
+          <tr><th>المصدر</th><th>الرابط</th><th>الخدمات المضافة</th><th>المزامنة كل دقيقة</th><th>آخر مزامنة</th><th>إجراءات</th></tr>
+        </thead>
+        <tbody id="extProvidersBody">
+          <tr><td colspan="6" style="text-align:center; color:var(--muted);">لم يتم ربط أي بوت خارجي بعد.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:16px; color:#a78bfa;">📦 الخدمات المستوردة والمضافة في بوتك (مستقلة عن الموزع الأساسي)</h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>الخدمة</th><th>المصدر</th><th>التكلفة</th><th>سعر البيع</th><th>المخزون</th><th>آخر مزامنة</th><th>إجراءات</th></tr>
+        </thead>
+        <tbody id="extImportedBody">
+          <tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد خدمات مستوردة من API خارجي بعد.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <!-- Order Details Audit Modal -->
@@ -1294,6 +1405,7 @@ async function loadState(refresh=false, silent=false) {
   // 3. Render all UI sections
   renderServices();
   renderCustomServices();
+  renderExternalApiTab();
   renderOrders();
   renderCoupons();
   renderTicketsAndAudit();
@@ -1527,11 +1639,17 @@ function renderServices() {
   tbody.innerHTML = list.map(s => {
     const isCustom = s.custom_price !== null && s.custom_price !== undefined;
     const disc = Number(s.offer_discount || 0);
+    const extBadge = s.is_external_api
+      ? `<span class="badge badge-blue" style="margin-right:4px;">🔌 ${s.ext_provider_name || 'API خارجي'}</span>`
+      : (s.is_custom ? '<span class="badge badge-warn" style="margin-right:4px;">✏️ مخصصة</span>' : '');
+    const delBtn = (s.is_custom || s.is_external_api)
+      ? `<button class="btn-danger" style="padding:7px 10px;" onclick="deleteExternalService('${s.id}')" title="حذف الخدمة بدون التأثير على الموزع الأساسي">🗑️ حذف</button>`
+      : '';
     return `
       <tr>
         <td><span class="badge badge-muted">#${s.id}</span></td>
         <td>
-          <b style="color:#f8fafc;">${s.name}</b>
+          <b style="color:#f8fafc;">${s.name}</b> ${extBadge}
           ${s.description ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px; max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.description}</div>` : ''}
         </td>
         <td><span class="badge badge-blue">${s.category || 'خدمة رقمية'}</span></td>
@@ -1548,6 +1666,7 @@ function renderServices() {
             <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${s.id}')">حفظ</button>
             ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${s.id}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
             <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الاسم والوصف والصورة">✏️ تفاصيل</button>
+            ${delBtn}
           </div>
         </td>
         <td>
@@ -2694,6 +2813,7 @@ setInterval(async () => {
 const _ADMIN_I18N = {
   ar: {
     'tabBtn-master': '👑 نظرة عامة', 'tabBtn-prices': '💰 الخدمات والأسعار', 'tabBtn-add_service': '➕ إضافة خدمة',
+    'tabBtn-extapi': '🔌 سحب من بوت API',
     'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن',
     'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
     'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
@@ -2701,6 +2821,7 @@ const _ADMIN_I18N = {
   },
   en: {
     'tabBtn-master': '👑 Overview', 'tabBtn-prices': '💰 Services & Prices', 'tabBtn-add_service': '➕ Add Service',
+    'tabBtn-extapi': '🔌 External Bot API',
     'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits',
     'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
     'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
@@ -2796,6 +2917,270 @@ setInterval(async () => {
     await loadState(false, true);
   } catch(e) {}
 }, 25000);
+
+// Auto-sync external API providers every 60 seconds while dashboard is active (backend also syncs 24/7 every 60s)
+setInterval(async () => {
+  if (document.hidden || !ADMIN_KEY || !_LIVE_SERVER_OK) return;
+  const hasAuto = ((STATE && STATE.external_providers) || []).some(p => p.auto_sync !== false);
+  if (!hasAuto) return;
+  try {
+    await api('/admin/api/external-providers/sync', {});
+    await loadState(false, true);
+  } catch(e) {}
+}, 60000);
+
+let _EXT_PULLED = { provider_id: '', provider_name: '', markup_percent: 15, auto_order: false, services: [] };
+let _EXT_SELECTED_IDS = new Set();
+
+function resetExternalProviderForm() {
+  ['extProvId', 'extProvName', 'extProvUrl', 'extProvKey'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  if (document.getElementById('extProvMode')) document.getElementById('extProvMode').value = 'auto';
+  if (document.getElementById('extProvCurr')) document.getElementById('extProvCurr').value = 'auto';
+  if (document.getElementById('extProvMarkup')) document.getElementById('extProvMarkup').value = '15';
+  if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '0';
+  if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '1';
+}
+
+function loadExternalProviderIntoForm(pid) {
+  const p = ((STATE && STATE.external_providers) || []).find(x => x.id === pid);
+  if (!p) return;
+  document.getElementById('extProvId').value = p.id || '';
+  document.getElementById('extProvName').value = p.name || '';
+  document.getElementById('extProvUrl').value = p.api_url || '';
+  document.getElementById('extProvKey').value = '';
+  document.getElementById('extProvMode').value = p.api_mode || 'auto';
+  document.getElementById('extProvCurr').value = p.currency || 'auto';
+  document.getElementById('extProvMarkup').value = p.markup_percent ?? 15;
+  document.getElementById('extProvAutoOrder').value = p.auto_order ? '1' : '0';
+  document.getElementById('extProvAutoSync').value = p.auto_sync === false ? '0' : '1';
+  pullExternalProviderServices();
+}
+
+async function pullExternalProviderServices() {
+  const btn = document.getElementById('extPullBtn');
+  const api_url = (document.getElementById('extProvUrl')?.value || '').trim();
+  if (!api_url) return toast('أدخل رابط API للبوت الخارجي أولاً', true);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري السحب من API...'; }
+  try {
+    const res = await api('/admin/api/external-providers/pull', {
+      provider_id: (document.getElementById('extProvId')?.value || '').trim(),
+      name: (document.getElementById('extProvName')?.value || '').trim(),
+      api_url,
+      api_key: (document.getElementById('extProvKey')?.value || '').trim(),
+      api_mode: document.getElementById('extProvMode')?.value || 'auto',
+      currency: document.getElementById('extProvCurr')?.value || 'auto',
+      markup_percent: parseFloat(document.getElementById('extProvMarkup')?.value || '15'),
+      auto_order: document.getElementById('extProvAutoOrder')?.value === '1',
+      auto_sync: document.getElementById('extProvAutoSync')?.value === '1'
+    });
+    if (res.error) return toast(res.error, true);
+    document.getElementById('extProvId').value = res.provider_id || '';
+    _EXT_PULLED = {
+      provider_id: res.provider_id || '',
+      provider_name: res.provider_name || 'External Bot',
+      markup_percent: parseFloat(document.getElementById('extProvMarkup')?.value || '15'),
+      auto_order: document.getElementById('extProvAutoOrder')?.value === '1',
+      services: res.services || []
+    };
+    _EXT_SELECTED_IDS = new Set((_EXT_PULLED.services || []).filter(s => !s.already_added && s.suggested_price_egp > 0).map(s => String(s.ext_id)));
+    const box = document.getElementById('extPullPreviewBox');
+    if (box) box.style.display = 'block';
+    document.getElementById('extPullTitle').textContent = `2️⃣ تم سحب ${_EXT_PULLED.services.length} خدمة من (${_EXT_PULLED.provider_name}) — اختر الإضافة لبوتك`;
+    document.getElementById('extPullSub').textContent = `Endpoint: ${res.resolved_url || api_url} • لا يؤثر على الموزع الأساسي`;
+    renderExternalPullPreview();
+    toast(res.message || '✅ تم سحب الخدمات بنجاح');
+    loadState(false, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔍 سحب الخدمات للمعاينة'; }
+  }
+}
+
+function toggleAllExternalPreview(checked) {
+  const q = (document.getElementById('extPullSearch')?.value || '').trim().toLowerCase();
+  (_EXT_PULLED.services || []).forEach(s => {
+    const match = !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.ext_id).toLowerCase().includes(q);
+    if (match) {
+      if (checked) _EXT_SELECTED_IDS.add(String(s.ext_id));
+      else _EXT_SELECTED_IDS.delete(String(s.ext_id));
+    }
+  });
+  renderExternalPullPreview();
+}
+
+function toggleExternalPick(extId, isChecked) {
+  if (isChecked) _EXT_SELECTED_IDS.add(String(extId));
+  else _EXT_SELECTED_IDS.delete(String(extId));
+}
+
+function _escExtHtml(v) {
+  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function renderExternalPullPreview() {
+  const tbody = document.getElementById('extPullPreviewBody');
+  if (!tbody) return;
+  const q = (document.getElementById('extPullSearch')?.value || '').trim().toLowerCase();
+  const list = (_EXT_PULLED.services || []).filter(s =>
+    !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.ext_id).toLowerCase().includes(q)
+  );
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد خدمات مطابقة.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(s => {
+    const eid = String(s.ext_id);
+    const eidEsc = _escExtHtml(eid);
+    const checked = _EXT_SELECTED_IDS.has(eid) ? 'checked' : '';
+    const sellVal = s.current_selling_price ?? s.suggested_price_egp ?? s.cost_egp ?? 0;
+    const statusBadge = s.already_added
+      ? '<span class="badge badge-success">✅ مضافة في بوتك</span>'
+      : (s.is_active === false ? '<span class="badge badge-danger">⛔ غير متوفرة</span>' : '<span class="badge badge-blue">🆕 جاهزة للإضافة</span>');
+    const actBtn = s.already_added
+      ? `<button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalService('${_escExtHtml(s.local_id)}', true)">🗑️ حذف</button>`
+      : `<button class="btn-ok" style="padding:5px 10px;" onclick="importSingleExternalService('${eidEsc}')">➕ إضافة</button>`;
+    return `
+      <tr>
+        <td><input type="checkbox" ${checked} onchange="toggleExternalPick('${eidEsc}', this.checked)"></td>
+        <td><code>${eidEsc}</code></td>
+        <td>
+          <b>${_escExtHtml(s.name)}</b>
+          <div style="font-size:11.5px; color:var(--muted);">${_escExtHtml(s.category || '—')}</div>
+        </td>
+        <td>${s.cost_egp || 0} EGP <span style="font-size:11px; color:var(--muted);">(${s.raw_price} ${_escExtHtml(s.currency)})</span></td>
+        <td><input id="extPrice_${eid.replace(/[^a-zA-Z0-9_-]/g, '_')}" type="number" step="0.5" value="${sellVal}" style="width:95px; font-weight:700;"></td>
+        <td>${statusBadge}</td>
+        <td>${actBtn}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function importSingleExternalService(extId) {
+  _EXT_SELECTED_IDS.add(String(extId));
+  await importSelectedExternalServices([String(extId)]);
+}
+
+async function importSelectedExternalServices(overrideIds = null) {
+  const ids = overrideIds || Array.from(_EXT_SELECTED_IDS);
+  if (!ids.length) return toast('اختر خدمة واحدة على الأقل للإضافة', true);
+  const idSet = new Set(ids.map(String));
+  const payloadItems = (_EXT_PULLED.services || [])
+    .filter(s => idSet.has(String(s.ext_id)))
+    .map(s => {
+      const eid = String(s.ext_id);
+      const inp = document.getElementById('extPrice_' + eid.replace(/[^a-zA-Z0-9_-]/g, '_'));
+      const sellPrice = parseFloat((inp && inp.value) || s.suggested_price_egp || s.cost_egp || 0);
+      return { ...s, selling_price: sellPrice };
+    });
+  const btn = document.getElementById('extImportBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الإضافة...'; }
+  try {
+    const res = await api('/admin/api/external-services/import', {
+      provider_id: _EXT_PULLED.provider_id,
+      provider_name: _EXT_PULLED.provider_name,
+      markup_percent: _EXT_PULLED.markup_percent,
+      auto_order: _EXT_PULLED.auto_order,
+      services: payloadItems
+    });
+    toast(res.message || 'تمت الإضافة', !!res.error);
+    if (!res.error) {
+      payloadItems.forEach(it => {
+        const ref = (_EXT_PULLED.services || []).find(x => String(x.ext_id) === String(it.ext_id));
+        if (ref) { ref.already_added = true; ref.current_selling_price = it.selling_price; }
+        _EXT_SELECTED_IDS.delete(String(it.ext_id));
+      });
+      renderExternalPullPreview();
+      loadState(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '➕ إضافة الخدمات المحددة لبوتي'; }
+  }
+}
+
+async function deleteExternalService(serviceId, refreshPreview = false) {
+  const res = await api('/admin/api/external-services/delete', { service_id: serviceId });
+  toast(res.message || 'تم الحذف', !!res.error);
+  if (!res.error) {
+    if (refreshPreview && _EXT_PULLED.services) {
+      _EXT_PULLED.services.forEach(s => { if (s.local_id === serviceId) { s.already_added = false; s.current_selling_price = null; } });
+      renderExternalPullPreview();
+    }
+    loadState(true);
+  }
+}
+
+async function deleteExternalProvider(providerId) {
+  if (!confirm('سيتم حذف هذا المصدر وجميع خدماته المستوردة بدون التأثير على الموزع الأساسي. هل تريد المتابعة؟')) return;
+  const res = await api('/admin/api/external-providers/delete', { provider_id: providerId, delete_services: true });
+  toast(res.message || 'تم حذف المصدر', !!res.error);
+  if (!res.error) {
+    if (_EXT_PULLED.provider_id === providerId) {
+      document.getElementById('extPullPreviewBox').style.display = 'none';
+      _EXT_PULLED.services = [];
+    }
+    loadState(true);
+  }
+}
+
+async function syncExternalProvidersNow(providerId = '') {
+  const btn = document.getElementById('extSyncNowBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري المزامنة...'; }
+  try {
+    const res = await api('/admin/api/external-providers/sync', providerId ? { provider_id: providerId } : {});
+    toast(res.message || 'تمت المزامنة', !!res.error);
+    if (!res.error) loadState(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 مزامنة الكل الآن'; }
+  }
+}
+
+function renderExternalApiTab() {
+  const pEl = document.getElementById('extProvidersBody');
+  const provs = (STATE && STATE.external_providers) || [];
+  if (pEl) {
+    pEl.innerHTML = provs.length ? provs.map(p => `
+      <tr>
+        <td><b>${p.name}</b><div style="font-size:11px; color:var(--muted);">${p.api_mode.toUpperCase()} • ${p.auto_order ? '⚡ طلب API تلقائي' : '🛠️ تسليم إداري'}</div></td>
+        <td style="direction:ltr; font-size:12px; max-width:220px; word-break:break-all;">${p.api_url}</td>
+        <td><span class="badge badge-blue">${p.imported_count ?? 0} خدمة</span></td>
+        <td>${p.auto_sync === false ? '⛔ يدوي' : '🟢 كل 60 ثانية'}</td>
+        <td style="font-size:12px;">${p.last_synced_at || '—'} ${p.last_sync_ok === false ? `<div style="color:#f87171;">⚠️ ${p.last_sync_error || 'خطأ'}</div>` : (p.last_sync_ok ? '<span style="color:#4ade80;">✓</span>' : '')}</td>
+        <td>
+          <div class="row" style="gap:6px;">
+            <button class="btn-ok" style="padding:5px 10px;" onclick="loadExternalProviderIntoForm('${p.id}')">🔍 سحب</button>
+            <button class="btn-muted" style="padding:5px 10px;" onclick="syncExternalProvidersNow('${p.id}')">🔄 مزامنة</button>
+            <button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalProvider('${p.id}')">🗑️ حذف</button>
+          </div>
+        </td>
+      </tr>
+    `).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لم يتم ربط أي بوت خارجي بعد.</td></tr>';
+  }
+
+  const iEl = document.getElementById('extImportedBody');
+  const impList = ((STATE && STATE.custom_services) || []).filter(s => s && s.is_external_api);
+  if (iEl) {
+    iEl.innerHTML = impList.length ? impList.map(s => `
+      <tr>
+        <td><code>${s.id}</code></td>
+        <td><b>${s.name}</b><div style="font-size:11px; color:var(--muted);">${s.category || '—'}</div></td>
+        <td><span class="badge badge-blue">${s.ext_provider_name || s.ext_provider_id || 'API'}</span></td>
+        <td>${s.ext_cost_egp ?? '—'} EGP</td>
+        <td><b style="color:#22d3ee;">${s.price_egp} EGP</b></td>
+        <td>${s.is_active === false ? '<span class="badge badge-danger">⛔ متوقفة</span>' : `<span class="badge badge-success">${s.stock ?? 99}</span>`}</td>
+        <td style="font-size:12px;">${s.last_synced_at || '—'}</td>
+        <td>
+          <div class="row" style="gap:6px;">
+            <button style="padding:5px 10px;" onclick='showTab("add_service", document.getElementById("tabBtn-add_service")); editCustomService(${JSON.stringify(s).replace(/'/g, "&#39;")})'>✏️ تعديل</button>
+            <button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalService('${s.id}')">🗑️ حذف</button>
+          </div>
+        </td>
+      </tr>
+    `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد خدمات مستوردة من API خارجي بعد.</td></tr>';
+  }
+}
 
 // Ping server in background if configured, without showing scary errors
 if (window.SmartSync && API_BASE) {
