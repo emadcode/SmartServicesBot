@@ -1596,34 +1596,57 @@ def admin_api_state():
         seen_oids = set()
         for oid_w, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else []):
             seen_oids.add(str(oid_w))
+            w_deliv = wo.get("delivery_content") or wo.get("delivery") or ""
+            if isinstance(w_deliv, list):
+                w_deliv = "\n".join(str(x) for x in w_deliv if x)
             all_orders.append({
                 "order_id": str(oid_w),
+                "api_order_id": str(wo.get("api_order_id") or oid_w),
                 "source": "website",
                 "user_id": str(wo.get("telegram_id") or wo.get("customer_name") or "Guest"),
-                "items_summary": ", ".join(it.get("name", "خدمة") for it in (wo.get("items") or []))[:80] or "طلب متجر",
+                "username": str(wo.get("customer_name") or ""),
+                "service_id": "",
+                "items_summary": ", ".join(it.get("name", "خدمة") for it in (wo.get("items") or []))[:120] or "طلب متجر",
                 "total": float(wo.get("total_amount") or 0.0),
                 "payment_method": wo.get("payment_method") or "wallet",
                 "status": str(wo.get("status") or "pending"),
-                "date": str(wo.get("date") or "")
+                "date": str(wo.get("date") or ""),
+                "customer_input": str(wo.get("notes") or ""),
+                "delivery_content": str(w_deliv or ""),
+                "link": ""
             })
         for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+            u_uname = str((db.get(str(u_k), {}) or {}).get("username") or "")
             for uo in (u_list or []):
                 oid_u = str(uo.get("order_id") or "")
                 if oid_u and oid_u not in seen_oids:
                     seen_oids.add(oid_u)
+                    d_raw = uo.get("delivery")
+                    if isinstance(d_raw, list):
+                        d_str = "\n".join(str(x) for x in d_raw if x)
+                    elif isinstance(d_raw, dict):
+                        d_str = json.dumps(d_raw, ensure_ascii=False)
+                    else:
+                        d_str = str(d_raw or "").strip()
                     all_orders.append({
                         "order_id": oid_u,
+                        "api_order_id": str(uo.get("api_order_id") or oid_u),
                         "source": "bot",
                         "user_id": str(u_k),
-                        "items_summary": str(uo.get("service_name") or uo.get("service_id") or "خدمة")[:80],
+                        "username": str(uo.get("username") or u_uname),
+                        "service_id": str(uo.get("service_id") or ""),
+                        "items_summary": str(uo.get("service_name") or uo.get("service_id") or "خدمة")[:120],
                         "total": float(uo.get("price") or 0.0),
                         "payment_method": uo.get("payment_method") or "wallet",
-                        "status": str(uo.get("status") or ("completed" if uo.get("delivery") else "processing")),
-                        "date": str(uo.get("date") or "")
+                        "status": str(uo.get("status") or ("completed" if d_str else "processing")),
+                        "date": str(uo.get("date") or ""),
+                        "customer_input": str(uo.get("customer_input") or ""),
+                        "delivery_content": d_str or str(uo.get("link") or ""),
+                        "link": str(uo.get("link") or "")
                     })
         all_orders.sort(key=lambda x: x.get("date", ""), reverse=True)
-        today_pfx = time.strftime("%Y-%m-%d")
-        month_pfx = time.strftime("%Y-%m")
+        today_pfx = _format_egypt_time(time.time())[:10]
+        month_pfx = _format_egypt_time(time.time())[:7]
         rev_total = round(sum(o["total"] for o in all_orders if o["status"] not in ("failed", "cancelled", "refunded")), 2)
         rev_today = round(sum(o["total"] for o in all_orders if o["date"].startswith(today_pfx) and o["status"] not in ("failed", "cancelled", "refunded")), 2)
         rev_month = round(sum(o["total"] for o in all_orders if o["date"].startswith(month_pfx) and o["status"] not in ("failed", "cancelled", "refunded")), 2)
@@ -1662,9 +1685,17 @@ def admin_api_state():
             })
         provider_pulls = []
         for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+            u_uname = str((db.get(str(u_k), {}) or {}).get("username") or "")
             for uo in (u_list or []):
                 sid_u = str(uo.get("service_id") or "")
-                if sid_u and sid_u not in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+                if sid_u:
+                    d_raw = uo.get("delivery")
+                    if isinstance(d_raw, list):
+                        d_str = "\n".join(str(x) for x in d_raw if x)
+                    elif isinstance(d_raw, dict):
+                        d_str = json.dumps(d_raw, ensure_ascii=False)
+                    else:
+                        d_str = str(d_raw or "").strip()
                     provider_pulls.append({
                         "order_id": str(uo.get("order_id") or ""),
                         "api_order_id": str(uo.get("api_order_id") or uo.get("order_id") or ""),
@@ -1672,7 +1703,9 @@ def admin_api_state():
                         "service_name": str(uo.get("service_name") or sid_u),
                         "selling_price": float(uo.get("price") or 0.0),
                         "user_id": str(u_k),
-                        "status": str(uo.get("status") or ("completed" if uo.get("delivery") else "processing")),
+                        "username": str(uo.get("username") or u_uname),
+                        "delivery_content": d_str or str(uo.get("link") or ""),
+                        "status": str(uo.get("status") or ("completed" if d_str else "processing")),
                         "date": str(uo.get("date") or "")
                     })
         provider_pulls.sort(key=lambda x: x.get("date", ""), reverse=True)
@@ -1680,14 +1713,14 @@ def admin_api_state():
         "services": srv_out,
         "custom_services": custom_srv_list,
         "external_providers": ext_prov_out,
-        "provider_pulls": provider_pulls[:120],
+        "provider_pulls": provider_pulls[:200],
         "bot_style": _get_bot_style_cfg(),
         "bot_style_presets": {k: v["label"] for k, v in BOT_STYLE_PRESETS.items()},
         "service_overrides": SERVICE_OVERRIDES if isinstance(SERVICE_OVERRIDES, dict) else {},
         "provider_alert": _PROVIDER_LOW_BALANCE_ALERT,
         "live_activity": _LIVE_ACTIVITY[:30],
         "users": users_out,
-        "orders": all_orders[:150],
+        "orders": all_orders[:300],
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
@@ -2770,12 +2803,12 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
 
         raw_p_val = None
         detected_price_curr = ""
-        for pk in ("price_egp", "selling_price", "price", "rate", "cost", "cost_price", "reseller_price", "sale_price", "amount", "price_usd"):
+        for pk in ("base_price", "wholesale_price", "price_egp", "selling_price", "price", "rate", "cost", "cost_price", "reseller_price", "sale_price", "amount", "price_usd"):
             if it.get(pk) is not None and str(it.get(pk)).strip() != "":
                 parsed_p, p_curr = _parse_ext_price_and_curr(it.get(pk))
                 if parsed_p is not None:
                     raw_p_val = parsed_p
-                    detected_price_curr = ("USD" if pk == "price_usd" else "") or p_curr
+                    detected_price_curr = ("USD" if pk in ("price_usd", "base_price", "wholesale_price") else "") or p_curr
                     break
         if raw_p_val is None or raw_p_val < 0:
             raw_p_val = 0.0
@@ -2786,7 +2819,7 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         elif curr_pref == "EGP":
             cost_egp = round(raw_p_val, 2)
             disp_curr = "EGP"
-        elif item_curr in ("USD", "USDT", "USDC") or ("price_usd" in it and "price_egp" not in it and "price" not in it):
+        elif item_curr in ("USD", "USDT", "USDC") or ("price_usd" in it and "price_egp" not in it and "price" not in it) or ("base_price" in it and "stock_count" in it):
             cost_egp = round(raw_p_val * usd_rate, 2)
             disp_curr = "USD"
         else:
@@ -2795,7 +2828,7 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
 
         status_str = str(it.get("status") or "").strip().lower()
         is_avail = it.get("is_active", True) is not False and it.get("available", True) is not False and status_str not in ("disabled", "unavailable", "inactive", "out_of_stock")
-        raw_stock = it.get("stock") if it.get("stock") is not None else it.get("quantity")
+        raw_stock = it.get("stock_count") if it.get("stock_count") is not None else (it.get("stock") if it.get("stock") is not None else (it.get("quantity") if it.get("quantity") is not None else it.get("qty")))
         if raw_stock is not None:
             try:
                 stock_val = max(0, int(float(raw_stock)))
@@ -2806,7 +2839,11 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         if not is_avail:
             stock_val = 0
 
-        desc = str(it.get("description") or it.get("desc") or it.get("details") or it.get("note") or "").strip()
+        desc_raw = str(it.get("description") or it.get("desc") or it.get("details") or it.get("note") or "").strip()
+        warranty_s = str(it.get("warranty_info") or it.get("warranty") or "").strip()
+        desc = re.sub(r'</?tg-emoji[^>]*>', '', desc_raw).strip()
+        if warranty_s and warranty_s not in desc:
+            desc = (f"{desc}\n🛡️ {warranty_s}" if desc else f"🛡️ {warranty_s}").strip()
         img = str(it.get("image_url") or it.get("image") or it.get("banner_img") or it.get("logo_url") or it.get("icon") or "").strip()
         req_input = bool(it.get("requires_customer_input") or it.get("requires_input") or ("link" in str(it.get("type") or "").lower()))
         min_q = int(it.get("min") or 1) if str(it.get("min") or "").isdigit() else 1
@@ -2852,7 +2889,7 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
             attempts.append(("get_params", url, {"api_key": str(api_key)}))
             attempts.append(("get_params", url, {"token": str(api_key)}))
         if parsed.path in ("", "/"):
-            for suffix in ("/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2"):
+            for suffix in ("/api/v1/products", "/products", "/api/products", "/api/services", "/api/v1/services", "/api/reseller/v1/products", "/services", "/api/v2"):
                 attempts.append(("get", base_root + suffix, None))
 
     def _add_smm_attempts():
@@ -2868,8 +2905,8 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
         _add_rest_attempts()
         _add_smm_attempts()
     else:
-        _add_smm_attempts()
         _add_rest_attempts()
+        _add_smm_attempts()
 
     last_err = None
     had_empty_json = False
@@ -2899,8 +2936,8 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
             last_err = str(exc)
 
     if had_empty_json and not last_err:
-        raise ValueError("تم الاتصال بالرابط ولكن لم يتم العثور على خدمات في استجابة JSON (تأكد من مسار الـ API أو نوعه)")
-    raise ValueError(f"تعذر سحب الخدمات من API: {last_err or 'استجابة غير مدعومة'}")
+        raise ValueError(f"تم الاتصال بالرابط الخارجي ({base_root}) ولكن لم يتم العثور على خدمات في الاستجابة — تأكد من نوع الـ API أو صحة الرابط")
+    raise ValueError(f"تعذر سحب الخدمات من البوت الخارجي ({base_root}): {last_err or 'استجابة غير مدعومة'}")
 
 
 def _make_external_service_id(provider_id, ext_id):
@@ -3004,7 +3041,7 @@ def _sync_external_providers_services(provider_id=None):
     return {"synced_providers": synced_count, "updated_services": updated_services, "errors": errors}
 
 
-def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id=""):
+def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="", selling_egp=0.0, cost_egp=0.0):
     """تنفيذ طلب عبر API البوت الخارجي الخاص بهذه الخدمة فقط بدون المساس بالموزع الأساسي."""
     if not isinstance(prov, dict):
         return False, None, None, "failed", "مزود API الخارجي غير موجود"
@@ -3013,6 +3050,8 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="")
     if not order_url:
         if prov.get("api_mode") == "smm":
             order_url = api_url
+        elif "/api/v1/products" in api_url:
+            order_url = api_url.replace("/api/v1/products", "/api/v1/order/create")
         elif api_url.endswith("/products"):
             order_url = api_url[:-len("/products")] + "/orders"
         elif api_url.endswith("/services"):
@@ -3024,6 +3063,7 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="")
 
     headers = _build_ext_headers(prov.get("api_key") or "")
     mode = str(prov.get("api_mode") or "auto").lower()
+    usd_rate = get_usd_egp_rate() or 50.0
     try:
         if mode == "smm" or (order_url == api_url and mode == "auto"):
             resp = requests.post(
@@ -3038,6 +3078,16 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="")
                 headers=headers,
                 timeout=25
             )
+        elif "/order/create" in order_url or "/api/v1/order" in order_url:
+            sell_usd = round(max(float(cost_egp or 0.0) / usd_rate, float(selling_egp or 0.0) / usd_rate, 0.01), 2)
+            payload = {
+                "product_id": int(ext_sid) if str(ext_sid).isdigit() else ext_sid,
+                "quantity": 1,
+                "selling_price": sell_usd,
+            }
+            if customer_input:
+                payload["customer_input"] = customer_input
+            resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
         else:
             payload = {
                 "product_id": int(ext_sid) if str(ext_sid).isdigit() else ext_sid,
@@ -3054,9 +3104,12 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="")
             data = {}
         if resp.status_code >= 400 or data.get("error"):
             return False, None, None, "failed", str(data.get("error") or data.get("message") or f"HTTP {resp.status_code}")
-        ext_oid = str(data.get("order") or data.get("order_id") or data.get("id") or req_id)
-        deliv = str(data.get("delivery") or data.get("code") or data.get("account") or data.get("result") or "").strip()
-        st = str(data.get("status") or ("completed" if deliv else "processing")).lower()
+        ord_obj = data.get("order") if isinstance(data.get("order"), dict) else {}
+        ext_oid = str(ord_obj.get("order_code") or ord_obj.get("id") or (data.get("order") if not isinstance(data.get("order"), dict) else "") or data.get("order_id") or data.get("id") or req_id)
+        deliv = str(ord_obj.get("delivered_item") or ord_obj.get("delivery") or data.get("delivered_item") or data.get("delivery") or data.get("code") or data.get("account") or data.get("result") or "").strip()
+        st = str(data.get("status") or ord_obj.get("status") or ("completed" if deliv else "processing")).lower()
+        if st == "success":
+            st = "completed"
         return True, ext_oid, (deliv or None), st, ""
     except Exception as exc:
         return False, None, None, "failed", str(exc)
@@ -3099,6 +3152,8 @@ def admin_api_external_providers_pull():
 
     if not provider_id:
         provider_id = f"extp_{uuid.uuid4().hex[:6]}"
+    if not order_url and resolved_url and "/api/v1/products" in resolved_url:
+        order_url = resolved_url.replace("/api/v1/products", "/api/v1/order/create")
 
     prov_obj = {
         "id": provider_id,
@@ -9596,22 +9651,42 @@ def show_user_orders(chat_id):
         orders_disk = load_json_file(ORDERS_FILE, {})
         mem_orders = USER_ORDERS.get(uid_str, []) if isinstance(USER_ORDERS, dict) else []
         disk_orders = orders_disk.get(uid_str, []) if isinstance(orders_disk, dict) else []
-        orders = mem_orders if len(mem_orders) >= len(disk_orders) else disk_orders
+        merged_by_id = {}
+        ordered_list = []
+        for src_list in (disk_orders, mem_orders):
+            if not isinstance(src_list, list):
+                continue
+            for o in src_list:
+                if not isinstance(o, dict):
+                    continue
+                oid = str(o.get("order_id") or "").strip()
+                if not oid:
+                    ordered_list.append(o)
+                elif oid not in merged_by_id:
+                    merged_by_id[oid] = dict(o)
+                    ordered_list.append(merged_by_id[oid])
+                else:
+                    if o.get("delivery") and not merged_by_id[oid].get("delivery"):
+                        merged_by_id[oid].update(o)
+        orders = ordered_list
     if not orders:
         empty_msg = "📦 **You have no orders yet.**" if lang == 'en' else "📦 **ليس لديك أي طلبات اشتراك سابقة حالياً.**"
         _send_safe_markdown(chat_id, empty_msg)
     else:
-        text = "📦 **Your Recent Orders & Subscriptions:**\n\n" if lang == 'en' else "📦 **قائمة طلباتك واشتراكاتك السابقة:**\n\n"
+        text = "📦 **Your Orders & Activations:**\n\n" if lang == 'en' else "📦 **سجل طلباتك واشتراكاتك المنفذة:**\n\n"
         markup = InlineKeyboardMarkup(row_width=1)
-        for idx, o in enumerate(reversed(orders[-5:]), 1):
+        for idx, o in enumerate(reversed(orders[-10:]), 1):
             s_label = safe_md(o.get('service_name') or o.get('service_id'))
+            st_raw = str(o.get('status') or ('completed' if o.get('delivery') else 'processing')).lower()
+            st_lbl = ('✅ Done' if st_raw in ('completed', 'approved') else ('⏳ Pending' if st_raw in ('processing', 'pending') else st_raw)) if lang == 'en' else ('✅ مكتمل' if st_raw in ('completed', 'approved') else ('⏳ قيد التنفيذ' if st_raw in ('processing', 'pending') else st_raw))
             deliv_inline = _format_delivery_text(o.get('delivery'), lang)
-            if len(deliv_inline) > 500:
-                deliv_inline = deliv_inline[:480] + "...`"
+            if len(deliv_inline) > 900:
+                deliv_inline = deliv_inline[:880] + "...`"
+            oid_short = safe_md(o.get('api_order_id') or o.get('order_id') or '')
             if lang == 'en':
-                entry = f"▫️ **Order #{idx}** | Service: `{s_label}` | Price: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
+                entry = f"▫️ **Order #{idx}** (`{oid_short}`)\n📦 {s_label} • 💰 `{o.get('price')} EGP` • {st_lbl}\n📅 `{o.get('date')}`{deliv_inline}\n\n"
             else:
-                entry = f"▫️ **طلب #{idx}** | الخدمة: `{s_label}` | السعر: `{o.get('price')} EGP`\n📅 `{o.get('date')}`{deliv_inline}\n\n"
+                entry = f"▫️ **طلب #{idx}** (`{oid_short}`)\n📦 {s_label} • 💰 `{o.get('price')} EGP` • {st_lbl}\n📅 `{o.get('date')}`{deliv_inline}\n\n"
             if len(text) + len(entry) <= 3950:
                 text += entry
             if not o.get('delivery') and o.get('order_id'):
@@ -11011,7 +11086,8 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 with DB_LOCK:
                     ext_prov = dict(EXTERNAL_PROVIDERS.get(ext_pid, {})) if isinstance(EXTERNAL_PROVIDERS, dict) else {}
                 ok_ext, ret_oid, ret_deliv, ret_st, ext_err = _submit_external_provider_order(
-                    ext_prov, ext_sid, customer_input=customer_input or "", req_id=unique_request_id
+                    ext_prov, ext_sid, customer_input=customer_input or "", req_id=unique_request_id,
+                    selling_egp=price_egp, cost_egp=float(selected.get('ext_cost_egp') or 0.0)
                 )
                 if not ok_ext:
                     _refund_once()
@@ -11050,11 +11126,13 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "api_order_id": ext_oid,
                 "service_id": service_id,
                 "service_name": service_name,
+                "username": username or user.get("username", ""),
+                "customer_input": customer_input or "",
                 "price": price_egp,
                 "link": activation_link,
                 "delivery": custom_deliv or None,
                 "status": ext_status or ("completed" if custom_deliv else "processing"),
-                "date": time.strftime("%Y-%m-%d %H:%M")
+                "date": _format_egypt_time(time.time())[:16]
             }
             with DB_LOCK:
                 uid_str = str(user_id)
@@ -11174,11 +11252,13 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "api_order_id": api_order_id,
                 "service_id": service_id,
                 "service_name": service_name,
+                "username": username or user.get("username", ""),
+                "customer_input": customer_input or "",
                 "price": price_egp,
                 "link": activation_link,
                 "delivery": delivery,
                 "status": order_status or 'completed',
-                "date": time.strftime("%Y-%m-%d %H:%M")
+                "date": _format_egypt_time(time.time())[:16]
             }
             with DB_LOCK:
                 uid_str = str(user_id)
