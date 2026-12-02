@@ -81,16 +81,80 @@
     --card: rgba(18, 18, 22, 0.92);
     --card-inner: #0d0d10;
     --border: rgba(203, 213, 225, 0.14);
-    --border-hover: rgba(226, 232, 240, 0.45);
-    --accent: #e2e8f0;
-    --accent-light: rgba(226, 232, 240, 0.10);
-    --accent-hover: #ffffff;
+    --border-hover: rgba(245, 158, 11, 0.55);
+    --accent: #f59e0b;
+    --accent-light: rgba(245, 158, 11, 0.12);
+    --accent-hover: #fbbf24;
     --sky: #cbd5e1;
     --text-main: #f8fafc;
     --text-muted: #a1a1aa;
     background-image:
-      radial-gradient(ellipse 50% 40% at 50% 0%, rgba(203, 213, 225, 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 50% 0%, rgba(245, 158, 11, 0.10) 0%, transparent 60%),
       linear-gradient(180deg, #0d0d10 0%, #060608 100%);
+  }
+  body.theme-royal_violet {
+    --bg-page: #0b0718;
+    --card: rgba(26, 17, 50, 0.86);
+    --card-inner: #140d29;
+    --border: rgba(167, 139, 250, 0.28);
+    --border-hover: rgba(192, 132, 252, 0.6);
+    --accent: #a855f7;
+    --accent-light: rgba(168, 85, 247, 0.14);
+    --accent-hover: #c084fc;
+    --sky: #e879f9;
+    --text-main: #faf5ff;
+    --text-muted: #c4b5fd;
+    background-image:
+      radial-gradient(ellipse 60% 45% at 25% 5%, rgba(168, 85, 247, 0.16) 0%, transparent 60%),
+      linear-gradient(180deg, #140d29 0%, #0b0718 100%);
+  }
+  body.theme-cyber_neon {
+    --bg-page: #040914;
+    --card: rgba(9, 18, 38, 0.88);
+    --card-inner: #081226;
+    --border: rgba(34, 211, 238, 0.30);
+    --border-hover: rgba(34, 211, 238, 0.7);
+    --accent: #06b6d4;
+    --accent-light: rgba(6, 182, 212, 0.14);
+    --accent-hover: #22d3ee;
+    --sky: #22d3ee;
+    --text-main: #ecfeff;
+    --text-muted: #7dd3fc;
+    background-image:
+      radial-gradient(ellipse 60% 45% at 75% 10%, rgba(34, 211, 238, 0.15) 0%, transparent 60%),
+      linear-gradient(180deg, #081226 0%, #040914 100%);
+  }
+  body.theme-sunset_amber {
+    --bg-page: #160c07;
+    --card: rgba(34, 19, 12, 0.88);
+    --card-inner: #24130a;
+    --border: rgba(251, 146, 60, 0.26);
+    --border-hover: rgba(251, 146, 60, 0.6);
+    --accent: #f97316;
+    --accent-light: rgba(249, 115, 22, 0.14);
+    --accent-hover: #fb923c;
+    --sky: #fbbf24;
+    --text-main: #fff7ed;
+    --text-muted: #fdba74;
+    background-image:
+      radial-gradient(ellipse 55% 45% at 20% 10%, rgba(249, 115, 22, 0.16) 0%, transparent 60%),
+      linear-gradient(180deg, #24130a 0%, #160c07 100%);
+  }
+  body.theme-rose_velvet {
+    --bg-page: #160711;
+    --card: rgba(36, 12, 28, 0.86);
+    --card-inner: #240c1c;
+    --border: rgba(244, 114, 182, 0.28);
+    --border-hover: rgba(244, 114, 182, 0.65);
+    --accent: #ec4899;
+    --accent-light: rgba(236, 72, 153, 0.14);
+    --accent-hover: #f472b6;
+    --sky: #fb7185;
+    --text-main: #fdf2f8;
+    --text-muted: #f9a8d4;
+    background-image:
+      radial-gradient(ellipse 55% 45% at 80% 10%, rgba(236, 72, 153, 0.16) 0%, transparent 60%),
+      linear-gradient(180deg, #240c1c 0%, #160711 100%);
   }
 
   * { box-sizing: border-box; scroll-behavior: smooth; margin: 0; padding: 0; }
@@ -2573,22 +2637,37 @@ SmartSync.onMessage((msg) => {
 });
 </script>
 <script>
-// 4-Theme Luxury Switcher (Midnight Emerald / Arctic Glass / Obsidian Luxury / Modern Light)
+// 8-Theme Luxury Switcher & Full AR/EN Storefront Support
 (function(){
   const THEMES = [
     { id: 'midnight', label: '💎 زمردي ليلي' },
     { id: 'arctic',   label: '❄️ زجاجي قطبي' },
-    { id: 'obsidian', label: '🖤 أوبسيديان فاخر' },
+    { id: 'obsidian', label: '🖤 أوبسيديان ذهبي' },
+    { id: 'royal_violet', label: '👑 بنفسجي ملكي' },
+    { id: 'cyber_neon', label: '⚡ سايبر نيون' },
+    { id: 'sunset_amber', label: '🌅 غروب برتقالي' },
+    { id: 'rose_velvet', label: '🌹 مخملي قرمزي' },
     { id: 'light',    label: '☀️ نهاري عصري' }
   ];
+  const _SITE_TEXT_AR_EN = [
+    ['🔍 تتبع طلب', '🔍 Track Order'],
+    ['🎫 تذكرة دعم', '🎫 Support Ticket'],
+    ['💳 محفظتي', '💳 My Wallet'],
+    ['🎧 الدعم الفني', '🎧 Support'],
+    ['🤖 فتح البوت', '🤖 Open Bot'],
+    ['🛒 تصفح العروض الحصرية', '🛒 Browse Exclusive Deals'],
+    ['🛍️ سلة المشتريات', '🛍️ Shopping Cart'],
+    ['💳 فحص رصيد المحفظة', '💳 Check Wallet Balance'],
+    ['⚡ تسليم آلي فوري', '⚡ Instant Auto Delivery'],
+    ['🛡️ ضمان استبدال حقيقي', '🛡️ Full Replacement Warranty'],
+    ['⚡ المنصة الرقمية الذكية الأولى • شحن آلي 100% بالذكاء الاصطناعي', '⚡ Smart Digital Storefront • 100% AI Auto Top-Up']
+  ];
   window.applySiteTheme = function(id) {
-    document.body.classList.remove('dark-mode', 'theme-arctic', 'theme-obsidian');
+    document.body.classList.remove('dark-mode', 'theme-arctic', 'theme-obsidian', 'theme-royal_violet', 'theme-cyber_neon', 'theme-sunset_amber', 'theme-rose_velvet');
     if (id === 'light') {
       // Modern Light
-    } else if (id === 'arctic') {
-      document.body.classList.add('dark-mode', 'theme-arctic');
-    } else if (id === 'obsidian') {
-      document.body.classList.add('dark-mode', 'theme-obsidian');
+    } else if (['arctic', 'obsidian', 'royal_violet', 'cyber_neon', 'sunset_amber', 'rose_velvet'].includes(id)) {
+      document.body.classList.add('dark-mode', 'theme-' + id);
     } else {
       id = 'midnight';
       document.body.classList.add('dark-mode');
@@ -2632,6 +2711,17 @@ SmartSync.onMessage((msg) => {
       if (hp) hp.textContent = lg === 'en'
         ? 'Subscribe with one click to ChatGPT, Claude, Gemini, Canva, Figma, CapCut, VPN & Developer Tools at live global prices with instant delivery and full warranty.'
         : 'اشترك بضغطة زر واحدة في شات جي بي تي، كلود، جيميني، كانفا، فيجما، كاب كات، كورسيرا، في بي إن وأدوات المطورين بأسعار عالمية حية. متصل لحظياً ببوت التيليجرام بتسليم فوري وضمان كامل طوال مدة اشتراكك.';
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.parentElement || ['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE'].includes(node.parentElement.tagName)) continue;
+        const cur = (node.nodeValue || '').replace(/\s+/g, ' ').trim();
+        if (!cur) continue;
+        for (const [ar, en] of _SITE_TEXT_AR_EN) {
+          if (lg === 'en' && cur === ar) { node.nodeValue = node.nodeValue.replace(cur, en); break; }
+          if (lg === 'ar' && cur === en) { node.nodeValue = node.nodeValue.replace(cur, ar); break; }
+        }
+      }
     };
     window.applySiteTheme(localStorage.getItem('ss_theme') || 'midnight');
     window.applySiteLang(localStorage.getItem('ss_lang') || 'ar');

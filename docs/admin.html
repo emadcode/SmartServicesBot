@@ -51,12 +51,64 @@
       --bg2: #0d0d10;
       --card: #121216;
       --border: rgba(203, 213, 225, 0.16);
-      --accent: #e2e8f0;
-      --accent2: #cbd5e1;
-      --violet: #cbd5e1;
+      --accent: #f59e0b;
+      --accent2: #d97706;
+      --violet: #fbbf24;
       --sky: #e2e8f0;
       --text: #f8fafc;
       --muted: #a1a1aa;
+    }
+
+    body.theme-royal_violet {
+      --bg1: #0b0718;
+      --bg2: #140d29;
+      --card: rgba(26, 17, 50, 0.86);
+      --border: rgba(167, 139, 250, 0.28);
+      --accent: #a855f7;
+      --accent2: #7c3aed;
+      --violet: #c084fc;
+      --sky: #e879f9;
+      --text: #faf5ff;
+      --muted: #c4b5fd;
+    }
+
+    body.theme-cyber_neon {
+      --bg1: #040914;
+      --bg2: #081226;
+      --card: rgba(9, 18, 38, 0.88);
+      --border: rgba(34, 211, 238, 0.30);
+      --accent: #06b6d4;
+      --accent2: #0891b2;
+      --violet: #38bdf8;
+      --sky: #22d3ee;
+      --text: #ecfeff;
+      --muted: #7dd3fc;
+    }
+
+    body.theme-sunset_amber {
+      --bg1: #160c07;
+      --bg2: #24130a;
+      --card: rgba(34, 19, 12, 0.88);
+      --border: rgba(251, 146, 60, 0.26);
+      --accent: #f97316;
+      --accent2: #ea580c;
+      --violet: #fb923c;
+      --sky: #fbbf24;
+      --text: #fff7ed;
+      --muted: #fdba74;
+    }
+
+    body.theme-rose_velvet {
+      --bg1: #160711;
+      --bg2: #240c1c;
+      --card: rgba(36, 12, 28, 0.86);
+      --border: rgba(244, 114, 182, 0.28);
+      --accent: #ec4899;
+      --accent2: #db2777;
+      --violet: #f472b6;
+      --sky: #fb7185;
+      --text: #fdf2f8;
+      --muted: #f9a8d4;
     }
 
     body.theme-light {
@@ -525,10 +577,14 @@
         <button class="btn-muted" id="adminLangBtn" onclick="toggleAdminLang()" title="Switch Language">🌐 EN</button>
         <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد"
           style="padding:8px 10px; font-size:12.5px; font-weight:700;">
-          <option value="midnight">💎 زمردي ليلي</option>
-          <option value="arctic">❄️ زجاجي قطبي</option>
-          <option value="obsidian">🖤 أوبسيديان فاخر</option>
-          <option value="light">☀️ نهاري عصري</option>
+          <option value="midnight">💎 زمردي ليلي (Midnight)</option>
+          <option value="arctic">❄️ زجاجي قطبي (Arctic)</option>
+          <option value="obsidian">🖤 أوبسيديان ذهبي (Obsidian)</option>
+          <option value="royal_violet">👑 بنفسجي ملكي (Royal)</option>
+          <option value="cyber_neon">⚡ سايبر نيون (Cyber)</option>
+          <option value="sunset_amber">🌅 غروب برتقالي (Sunset)</option>
+          <option value="rose_velvet">🌹 مخملي قرمزي (Velvet)</option>
+          <option value="light">☀️ نهاري عصري (Light)</option>
         </select>
         <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
         <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
@@ -734,6 +790,8 @@
             <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> 🟢 برصيد فقط
           </label>
           <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." style="width:220px;" oninput="renderUsers()">
+          <button class="btn-ok" onclick="syncGithubBackupNow()" title="مزامنة البيانات إلى GitHub">☁️ مزامنة GitHub</button>
+          <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">👥 نسخة العملاء JSON</button>
         </div>
       </div>
       <div style="overflow-x:auto; max-height:580px;">
@@ -814,7 +872,16 @@
             value="https://ntfy.sh/ssbot_pay_1941469722_v9k4m2">
           <button class="btn-ok"
             onclick="navigator.clipboard.writeText(document.getElementById('autoHookUrl').value); toast('✅ تم نسخ رابط NotifyHook بنجاح!');">📋
-            نسخ الرابط</button>
+            نسخ ntfy</button>
+          <button class="btn-primary" id="syncNotifyAppBtn" onclick="syncNotificationAppNow()">🔄 مزامنة برنامج الإشعارات</button>
+        </div>
+        <div class="row" style="gap:8px; margin-top:8px;">
+          <input id="directWebhookUrl" readonly
+            style="flex:1; background:rgba(5, 8, 22, 0.85); font-family:monospace; font-size:12px; color:#6ee7b7; border-color:rgba(52,211,153,0.35);"
+            placeholder="رابط Webhook المباشر لـ MacroDroid / SMS Forwarder">
+          <button class="btn-muted"
+            onclick="const v=document.getElementById('directWebhookUrl')?.value; if(v){navigator.clipboard.writeText(v); toast('✅ تم نسخ رابط Webhook المباشر!');}">📋
+            نسخ Webhook</button>
         </div>
         <div style="margin-top:12px; font-size:12.5px; color:var(--muted); line-height:1.7;">
           <b style="color:#6ee7b7;">💡 خطوات الربط السريع في NotifyHook:</b><br>
@@ -935,10 +1002,11 @@
           <input id="maintMode" type="checkbox" onchange="onMaintCheckboxChange(this)"> 🔧 تفعيل وضع الصيانة في المتجر
         </label>
       </div>
-      <div class="row" style="margin-top:16px; gap:10px;">
+      <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap;">
         <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
-        <button class="btn-muted" onclick="downloadFullBackup()">📦 تحميل نسخة احتياطية كاملة (كود + قاعدة
-          البيانات)</button>
+        <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub الآن</button>
+        <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة (.json)</button>
+        <button class="btn-muted" onclick="downloadFullBackup()">📦 تحميل نسخة احتياطية كاملة (.zip)</button>
       </div>
     </div>
 
@@ -3165,6 +3233,44 @@
       toast('📦 جاري تجهيز وتحميل النسخة الاحتياطية الكاملة...');
     }
 
+    function downloadCustomersBackup() {
+      if (!API_BASE) return toast('⚠️ تأكد من اتصال السيرفر الحي أولاً', true);
+      const url = API_BASE + '/admin/api/customers-backup?key=' + encodeURIComponent(ADMIN_KEY);
+      window.open(url, '_blank');
+      toast('👥 جاري تحميل نسخة بيانات العملاء والأرصدة والطلبات كاملة (.json)...');
+    }
+
+    async function syncGithubBackupNow() {
+      if (!API_BASE) return toast('⚠️ تأكد من اتصال السيرفر الحي أولاً', true);
+      const btn = document.getElementById('syncGhBackupBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري المزامنة لـ GitHub...'; }
+      try {
+        const res = await api('/admin/api/backup-now', { mode: 'server' });
+        toast(res.message || '✅ تمت مزامنة البوت ونسخة العملاء إلى GitHub بنجاح!');
+      } catch (e) {
+        toast('❌ تعذرت المزامنة: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '☁️ مزامنة النسخة على GitHub الآن'; }
+      }
+    }
+
+    async function syncNotificationAppNow() {
+      if (!API_BASE) return toast('⚠️ تأكد من اتصال السيرفر الحي أولاً', true);
+      const btn = document.getElementById('syncNotifyAppBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري المزامنة...'; }
+      try {
+        const res = await api('/admin/api/notify-sync', {});
+        if (res.ntfy_url && document.getElementById('autoHookUrl')) document.getElementById('autoHookUrl').value = res.ntfy_url;
+        if (res.webhook_url && document.getElementById('directWebhookUrl')) document.getElementById('directWebhookUrl').value = res.webhook_url;
+        toast(res.message || '✅ تمت مزامنة برنامج الإشعارات!');
+        await loadState(true);
+      } catch (e) {
+        toast('❌ تعذرت مزامنة الإشعارات: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 مزامنة برنامج الإشعارات'; }
+      }
+    }
+
     async function sendBroadcast() {
       const txt = document.getElementById('bcText').value.trim();
       if (!txt) return toast('يرجى كتابة نص الرسالة أولاً', true);
@@ -3473,7 +3579,7 @@
         'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن',
         'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
         'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
-        'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN'
+        'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
       },
       en: {
         'tabBtn-master': '👑 Overview', 'tabBtn-prices': '💰 Services & Prices', 'tabBtn-add_service': '➕ Add Service',
@@ -3481,9 +3587,75 @@
         'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits',
         'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
         'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
-        'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي'
+        'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
       }
     };
+    const _ADMIN_TEXT_AR_TO_EN = [
+      ['🌐 فتح الموقع المربوط', '🌐 Open Live Store'],
+      ['🔔 إشعارات', '🔔 Alerts'],
+      ['⚙️ السيرفر', '⚙️ Server'],
+      ['🔒 قفل', '🔒 Lock'],
+      ['📦 إجمالي الخدمات', '📦 Total Services'],
+      ['مزامنة تلقائية كل 60 ثانية', 'Auto-sync every 60s'],
+      ['💰 إيرادات الشهر / الكلي', '💰 Monthly / Total Revenue'],
+      ['💱 سعر الدولار العالمي (لايف)', '💱 Live USD/EGP Rate'],
+      ['تحديث لحظي لأسعار الصرف', 'Real-time exchange rate'],
+      ['👑 مركز تحكم الأدمن الشامل (إدارة كل شيء من مكان واحد)', '👑 All-In-One Admin Control Hub'],
+      ['تحكم فوري بالبوت، المتجر، أسعار الصرف، الأرصدة، الصيانة، الذكاء الاصطناعي، وبوابات الدفع بنقرة واحدة.', 'Instant control over bot, web store, FX rates, balances, maintenance, AI verification, and payment gateways.'],
+      ['💸 شحن أو خصم رصيد لأي عميل بالآيدي', '💸 Credit or Deduct User Balance by ID'],
+      ['➕ إضافة رصيد', '➕ Add Balance'],
+      ['➖ خصم رصيد', '➖ Deduct Balance'],
+      ['📈 التسعير السريع ومكافأة الدعوات', '📈 Quick Pricing & Referral Bonus'],
+      ['💾 حفظ وتطبيق الربح والدعوات فوراً', '💾 Save & Apply Pricing Instantly'],
+      ['⚡ اختصارات السيطرة الكاملة', '⚡ Quick Control Shortcuts'],
+      ['💰 كل الأسعار', '💰 All Prices'],
+      ['👥 كل الأرصدة', '👥 All Balances'],
+      ['📥 الشحن والـ AI', '📥 Deposits & AI'],
+      ['⚙️ الدفع والقناة', '⚙️ Payments & Group'],
+      ['📢 إشعار جماعي', '📢 Broadcast'],
+      ['🔔 فحص الإشعارات', '🔔 Test Alerts'],
+      ['📢 إرسال إشعار عاجل لجميع مستخدمي البوت', '📢 Urgent Broadcast to All Bot Users'],
+      ['👥 المستخدمين والأرصدة والموزعين', '👥 Users, Balances & Resellers'],
+      ['☁️ مزامنة GitHub', '☁️ GitHub Sync'],
+      ['👥 نسخة العملاء JSON', '👥 Customers JSON'],
+      ['☁️ مزامنة النسخة على GitHub الآن', '☁️ Sync Backup to GitHub Now'],
+      ['👥 تحميل نسخة بيانات العملاء كاملة (.json)', '👥 Download Full Customers Backup (.json)'],
+      ['📦 تحميل نسخة احتياطية كاملة (.zip)', '📦 Download Full Backup (.zip)'],
+      ['💾 حفظ كل الإعدادات في التخزين السحابي', '💾 Save All Settings to Cloud'],
+      ['🔄 مزامنة برنامج الإشعارات', '🔄 Sync Notification App'],
+      ['🔍 فحص ومحلل رسائل الهاتف (هل فعلاً حوّل 10 جنيه أم لا؟)', '🔍 SMS & Notification Reader / Verifier'],
+      ['🔎 تحليل نص الرسالة الآن', '🔎 Analyze Message Text'],
+      ['📡 هل وصل هذا المبلغ من موبايلي فعلاً؟', '📡 Check Live Phone Notifications'],
+      ['📱 سجل إشعارات الهاتف الحية (24/7)', '📱 Live Phone Notification Feed (24/7)'],
+      ['🔄 تحديث من الهاتف', '🔄 Refresh Phone Feed'],
+      ['📋 سجل طلبات الشحن المعلقة:', '📋 Pending Deposit Requests:'],
+      ['📦 إدارة ومتابعة جميع الطلبات (الموقع + البوت)', '📦 Manage All Orders (Web + Bot)'],
+      ['📥 تصدير CSV', '📥 Export CSV'],
+      ['🎟️ إدارة أكواد الخصم والكوبونات', '🎟️ Discount Coupons Management'],
+      ['💾 حفظ الكوبون', '💾 Save Coupon'],
+      ['🎫 تذاكر الدعم الفني', '🎫 Support Tickets'],
+      ['🛡️ سجل التدقيق الإداري (Audit Log)', '🛡️ Admin Audit Log'],
+      ['🎨 استوديو استايل ومظهر البوت (Bot Style Studio)', '🎨 Bot Style & Appearance Studio'],
+      ['🔄 مزامنة الكل الآن', '🔄 Sync All Now'],
+      ['🔍 سحب الخدمات للمعاينة', '🔍 Pull Services Preview'],
+      ['🧹 مسح الحقول', '🧹 Clear Fields']
+    ];
+    function _applyAdminDeepTranslations(lg) {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.parentElement || ['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE'].includes(node.parentElement.tagName)) continue;
+        const cur = (node.nodeValue || '').replace(/\s+/g, ' ').trim();
+        if (!cur) continue;
+        for (const [ar, en] of _ADMIN_TEXT_AR_TO_EN) {
+          if (lg === 'en' && cur === ar) { node.nodeValue = node.nodeValue.replace(cur, en); break; }
+          if (lg === 'ar' && cur === en) { node.nodeValue = node.nodeValue.replace(cur, ar); break; }
+        }
+      }
+      if (document.getElementById('directWebhookUrl') && API_BASE && !document.getElementById('directWebhookUrl').value) {
+        document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=smart_services_secret_2026';
+      }
+    }
     function applyAdminLang(lg) {
       lg = (lg === 'en') ? 'en' : 'ar';
       document.documentElement.lang = lg;
@@ -3491,6 +3663,7 @@
       localStorage.setItem('ss_lang', lg);
       const map = _ADMIN_I18N[lg];
       Object.keys(map).forEach(id => { const el = document.getElementById(id); if (el) el.textContent = map[id]; });
+      _applyAdminDeepTranslations(lg);
     }
     function toggleAdminLang() {
       applyAdminLang((localStorage.getItem('ss_lang') || 'ar') === 'ar' ? 'en' : 'ar');
@@ -3545,11 +3718,12 @@
     }
 
     function applyAdminTheme(id) {
-      document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light');
-      if (id === 'arctic') document.body.classList.add('theme-arctic');
-      else if (id === 'obsidian') document.body.classList.add('theme-obsidian');
-      else if (id === 'light') document.body.classList.add('theme-light');
-      else id = 'midnight';
+      document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light', 'theme-royal_violet', 'theme-cyber_neon', 'theme-sunset_amber', 'theme-rose_velvet');
+      if (['arctic', 'obsidian', 'light', 'royal_violet', 'cyber_neon', 'sunset_amber', 'rose_velvet'].includes(id)) {
+        document.body.classList.add('theme-' + id);
+      } else {
+        id = 'midnight';
+      }
       localStorage.setItem('ss_theme', id);
       const sel = document.getElementById('adminThemeSelect');
       if (sel) sel.value = id;

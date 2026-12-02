@@ -351,6 +351,10 @@ BOT_STYLE_PRESETS = {
     "ocean_breeze": {"label": "🌊 نسيم المحيط (أزرق + شفاف)", "primary_btn": "primary", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
     "corporate_pro": {"label": "💼 احترافي للشركات (متوازن)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
     "vip_compact": {"label": "⚡ VIP سريع ومختصر", "primary_btn": "danger", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "ocean_glass": {"label": "💠 أزرق زجاجي هادئ (Ocean Glass)", "primary_btn": "primary", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
+    "obsidian_gold": {"label": "🖤 أوبسيديان فاخر (Obsidian Pro)", "primary_btn": "success", "secondary_btn": "primary", "card_layout": "single_photo", "welcome_mode": "html"},
+    "sunset_copper": {"label": "🌅 غروب برتقالي (Sunset Ember)", "primary_btn": "danger", "secondary_btn": "primary", "card_layout": "poster_details", "welcome_mode": "html"},
+    "rose_velvet": {"label": "🌹 مخملي أنيق (Rose Velvet)", "primary_btn": "primary", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
 }
 
 def _get_bot_style_cfg():
@@ -1997,20 +2001,92 @@ def _build_full_backup_zip_bytes():
     buf.seek(0)
     return buf
 
+def _build_customers_full_backup_payload():
+    """تجميع نسخة كاملة وشاملة لجميع بيانات العملاء وأرصدتهم وطلباتهم ومعاملاتهم بصيغة JSON."""
+    with DB_LOCK:
+        users_map = dict(load_db() or {})
+        orders_map = {str(k): list(v) for k, v in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []) if isinstance(v, list)}
+        tx_list = list(load_json_file(TRANSACTIONS_FILE, []) or [])
+        pending_map = {str(k): dict(v) for k, v in (PENDING_PAYMENTS.items() if isinstance(PENDING_PAYMENTS, dict) else []) if isinstance(v, dict)}
+        resellers_map = dict(RESELLERS or {}) if isinstance(RESELLERS, dict) else {}
+        processed_cnt = len(PROCESSED_TX) if isinstance(PROCESSED_TX, dict) else 0
+    total_bal = round(sum(float((u or {}).get("balance") or 0) for u in users_map.values() if isinstance(u, dict)), 2)
+    total_orders = sum(len(v) for v in orders_map.values())
+    return {
+        "bot": "SmartServicesBot",
+        "exported_at": _format_egypt_time(time.time()),
+        "github_branch": "bot-data",
+        "summary": {
+            "total_users": len(users_map),
+            "total_balance_egp": total_bal,
+            "total_orders": total_orders,
+            "total_transactions": len(tx_list),
+            "total_resellers": len(resellers_map),
+            "processed_tx_count": processed_cnt,
+        },
+        "users": users_map,
+        "user_orders": orders_map,
+        "transactions": tx_list,
+        "pending_payments": pending_map,
+        "resellers": resellers_map,
+    }
+
+
 @app.route('/admin/api/backup-now', methods=['GET', 'POST'])
 def admin_api_backup_now():
-    """تحميل/أخذ نسخة احتياطية كاملة (كود البوت + قاعدة البيانات) فوراً من السيرفر."""
+    """تحميل/أخذ نسخة احتياطية كاملة (كود البوت + قاعدة البيانات + بيانات العملاء) ومزامنتها على GitHub."""
     if not _is_admin_web_authorized():
         return jsonify({"ok": False, "error": "unauthorized"}), 403
     from flask import send_file
     date_tag = _format_egypt_time(time.time())[:10]
     if request.method == 'POST' and (request.get_json(silent=True) or {}).get('mode') == 'server':
-        _sync_github_bot_data()
+        try:
+            save_json_file(os.path.join(os.path.abspath(DATA_DIR), "customers_full_backup.json"), _build_customers_full_backup_payload())
+        except Exception:
+            pass
+        sync_res = _sync_github_bot_data()
         _record_audit("Admin", "manual_backup", "server", date_tag)
-        return jsonify({"ok": True, "date": date_tag, "message": f"✅ تم حفظ النسخة على السيرفر (فرع bot-data و backups اليومي {date_tag})"})
+        snap = _build_customers_full_backup_payload().get("summary", {})
+        gh_note = (sync_res or {}).get("message") or ""
+        return jsonify({
+            "ok": True,
+            "date": date_tag,
+            "summary": snap,
+            "github_synced": bool((sync_res or {}).get("github_synced")),
+            "message": f"✅ تم حفظ ومزامنة النسخة الكاملة ({snap.get('total_users', 0)} عميل • {snap.get('total_orders', 0)} طلب) {gh_note}".strip()
+        })
     buf = _build_full_backup_zip_bytes()
     _record_audit("Admin", "download_backup", "zip", date_tag)
     return send_file(buf, mimetype='application/zip', as_attachment=True, download_name=f"SmartServicesBot-backup-{date_tag}.zip")
+
+
+@app.route('/admin/api/customers-backup', methods=['GET', 'POST'])
+def admin_api_customers_backup():
+    """تنزيل أو مزامنة نسخة كاملة من بيانات العملاء والأرصدة والطلبات والمدفوعات (.json)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    from io import BytesIO
+    from flask import send_file
+    payload = _build_customers_full_backup_payload()
+    date_tag = _format_egypt_time(time.time())[:10]
+    try:
+        save_json_file(os.path.join(os.path.abspath(DATA_DIR), "customers_full_backup.json"), payload)
+    except Exception:
+        pass
+    if request.method == 'POST':
+        sync_res = _sync_github_bot_data()
+        _record_audit("Admin", "customers_backup_sync", "github", date_tag)
+        return jsonify({
+            "ok": True,
+            "summary": payload["summary"],
+            "github_synced": bool((sync_res or {}).get("github_synced")),
+            "message": f"✅ تم إنشاء ومزامنة نسخة العملاء الكاملة ({payload['summary']['total_users']} عميل • إجمالي الأرصدة {payload['summary']['total_balance_egp']} EGP)"
+        })
+    raw_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    buf = BytesIO(raw_bytes)
+    buf.seek(0)
+    _record_audit("Admin", "download_customers_backup", "json", date_tag)
+    return send_file(buf, mimetype='application/json', as_attachment=True, download_name=f"SmartServicesBot-customers-{date_tag}.json")
 
 @app.route('/admin/api/reseller-discount', methods=['POST'])
 def admin_api_reseller_discount():
@@ -4495,6 +4571,33 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         )
         return {"status": "unclaimed", "amount": amount, "tx_id": tx_id}
 
+@app.route('/admin/api/notify-sync', methods=['GET', 'POST'])
+def admin_api_notify_sync():
+    """مزامنة فورية مع برنامج إشعارات الهاتف (ntfy / NotifyHook / SMS Forwarder) لقراءة رسائل التحويل وشحن الرصيد."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'POST':
+        try:
+            _reconcile_delayed_payments(pull_since="24h", deep_scan=True)
+        except Exception as exc:
+            logger.debug(f"[NotifySync] reconcile err: {exc}")
+        _request_live_bot_data_sync()
+    pub_url = get_public_base_url()
+    with DB_LOCK:
+        notifs = list(PHONE_NOTIFICATIONS[:40]) if isinstance(PHONE_NOTIFICATIONS, list) else []
+    return jsonify({
+        "ok": True,
+        "ntfy_topic": NTFY_TOPIC,
+        "ntfy_url": f"https://ntfy.sh/{NTFY_TOPIC}",
+        "webhook_url": f"{pub_url}/api/v1/webhook/notifyhook?secret=smart_services_secret_2026" if pub_url else "",
+        "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026" if pub_url else "",
+        "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay?secret=smart_services_secret_2026" if pub_url else "",
+        "count": len(notifs),
+        "notifications": notifs,
+        "message": f"✅ تمت مزامنة برنامج الإشعارات ({len(notifs)} رسالة/إشعار)"
+    })
+
+
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
 @app.route('/api/v1/webhook/notifyhook', methods=['POST', 'GET'])
 @app.route('/webhook/notifyhook', methods=['POST', 'GET'])
@@ -4797,23 +4900,26 @@ def handle_channel_payment_notification(message):
                 clean_txt = clean_txt[len(prefix):].strip()
         process_incoming_payment_notification(clean_txt, app_name="إشعار القناة التلقائي")
 
-@bot.message_handler(func=lambda msg: str(msg.chat.id) == str(ADMIN_ID) and (
-    any(kw in (msg.text or '').lower() for kw in ['تم استلام', 'استلمت', 'تم تحويل', 'تم اضافة', 'تم إضافة', 'فودافون كاش', 'انستاباي', 'إنستاباي', 'instapay', 'vf-cash', 'رقم العملية', 'المرجع', 'received', 'credited', 'vodafone', 'cash', 'binance', 'paypal', 'usdt']) or
-    (msg.text or '').strip().startswith(('#اشعار', '#إشعار', '/notify', 'sms:'))
+@bot.message_handler(func=lambda msg: str(msg.chat.id) in (str(ADMIN_ID), str(ADMIN_ALERT_CHAT_ID)) and (
+    any(kw in (msg.text or msg.caption or '').lower() for kw in ['تم استلام', 'استلمت', 'تم تحويل', 'تم اضافة', 'تم إضافة', 'فودافون كاش', 'انستاباي', 'إنستاباي', 'instapay', 'vf-cash', 'رقم العملية', 'المرجع', 'received', 'credited', 'vodafone', 'cash', 'paypal', 'usdt']) or
+    (msg.text or msg.caption or '').strip().startswith(('#اشعار', '#إشعار', '/notify', 'sms:', '/read'))
 ))
 def handle_admin_payment_notification_msg(message):
-    """معالجة فورية لأي إشعار دفع يتم إرساله مباشرة في شات البوت من الهاتف أو الأدمن."""
-    clean_txt = message.text.strip()
-    for prefix in ['#اشعار', '#إشعار', '/notify', 'sms:']:
-        if clean_txt.startswith(prefix):
+    """قراءة ومعالجة فورية لأي رسالة SMS أو إشعار تحويل يُرسل أو يُعاد توجيهه للبوت من الهاتف أو الأدمن."""
+    clean_txt = (message.text or message.caption or '').strip()
+    for prefix in ['#اشعار', '#إشعار', '/notify', 'sms:', '/read']:
+        if clean_txt.lower().startswith(prefix):
             clean_txt = clean_txt[len(prefix):].strip()
-    res = process_incoming_payment_notification(clean_txt, app_name="إشعار الهاتف التلقائي")
+    res = process_incoming_payment_notification(clean_txt, app_name="قارئ رسائل وإشعارات البوت")
+    _request_live_bot_data_sync()
     if res.get("status") == "success":
-        bot.reply_to(message, f"✅ **تم شحن {res.get('amount')} جنيه بنجاح للعميل `{res.get('credited_to')}`!**", parse_mode="Markdown")
+        bot.reply_to(message, f"✅ **تمت قراءة الرسالة وشحن `{res.get('amount')} EGP` بنجاح للعميل `{res.get('credited_to')}`!**", parse_mode="Markdown")
     elif res.get("status") == "already_processed":
-        bot.reply_to(message, "⚠️ هذا التحويل تم تسجيله وشحنه مسبقاً (معاملة مكررة).")
+        bot.reply_to(message, "⚠️ تم قراءة الرسالة: هذا التحويل مسجل ومشحون مسبقاً (معاملة مكررة).")
     elif res.get("status") == "unclaimed":
-        bot.reply_to(message, f"📥 **تم تسجيل استلام {res.get('amount')} جنيه بنجاح** وجاري انتظار مطابقتها مع العميل.")
+        bot.reply_to(message, f"📥 **تمت قراءة الرسالة وتسجيل استلام `{res.get('amount')} EGP` (بانتظار مطابقة العميل في البوت).**", parse_mode="Markdown")
+    elif res.get("status") == "ignored":
+        bot.reply_to(message, f"🚫 تم فحص الرسالة ورفضها تلقائياً (`{res.get('reason', 'not_incoming_deposit')}`).", parse_mode="Markdown")
 
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip() or "ssbot_pay_1941469722_v9k4m2"
 _INGESTED_NTFY_IDS = set()
@@ -7400,26 +7506,91 @@ def _payment_methods_markup():
     return markup
 
 def show_payment_methods(user_id, message_id, amount):
-    text = (
-        f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
-        f"<blockquote>💵 <b>المبلغ:</b> <code>{int(amount)} EGP</code></blockquote>\n"
-        f"👇 كيف تريد الدفع؟"
-    )
+    lg, _ = get_user_lang_curr(user_id)
+    amt_str = f"{float(amount):g} EGP"
+    if lg == 'en':
+        text = (
+            f"🇪🇬 <b>Choose Payment Method</b>\n"
+            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code></blockquote>\n"
+            f"How would you like to pay?"
+        )
+    else:
+        text = (
+            f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
+            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code></blockquote>\n"
+            f"كيف تريد الدفع؟"
+        )
     markup = _payment_methods_markup()
     try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup, parse_mode="HTML")
     except Exception: bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
 
 def show_payment_methods_msg(user_id, amount):
-    text = (
-        f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
-        f"<blockquote>💵 <b>المبلغ:</b> <code>{int(amount)} EGP</code></blockquote>\n"
-        f"👇 كيف تريد الدفع؟"
-    )
+    lg, _ = get_user_lang_curr(user_id)
+    amt_str = f"{float(amount):g} EGP"
+    if lg == 'en':
+        text = (
+            f"🇪🇬 <b>Choose Payment Method</b>\n"
+            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code></blockquote>\n"
+            f"How would you like to pay?"
+        )
+    else:
+        text = (
+            f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
+            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code></blockquote>\n"
+            f"كيف تريد الدفع؟"
+        )
     markup = _payment_methods_markup()
     bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
 
+
+def _inspect_receipt_image_forensics(image_bytes):
+    """فحص مبدئي (Metadata + Signature + Dimensions) لكشف صور الإيصالات المعدّلة ببرنامج تعديل أو المزورة."""
+    if not image_bytes or len(image_bytes) < 2500:
+        return {"is_suspicious": True, "software_detected": "corrupt_or_tiny", "reasons": ["حجم الصورة صغير جداً أو تالف (< 2.5KB)"]}
+    is_img = (
+        image_bytes[:2] == b'\xff\xd8'
+        or image_bytes[:8] == b'\x89PNG\r\n\x1a\n'
+        or (image_bytes[:4] == b'RIFF' and image_bytes[8:12] == b'WEBP')
+        or image_bytes[:3] == b'GIF'
+    )
+    if not is_img:
+        return {"is_suspicious": True, "software_detected": "non_image", "reasons": ["الملف ليس صورة إيصال صالحة"]}
+
+    reasons = []
+    software_detected = ""
+    head_scan = image_bytes[:65536].lower()
+    editor_sigs = (
+        b"adobe photoshop", b"photoshop", b"picsart", b"canva", b"gimp",
+        b"snapseed", b"pixellab", b"photopea", b"coreldraw", b"paint.net",
+        b"remini", b"midjourney", b"dall-e", b"stable diffusion", b"photoroom"
+    )
+    for sig in editor_sigs:
+        if sig in head_scan:
+            software_detected = sig.decode("ascii", "ignore")
+            reasons.append(f"تم رصد توقيع برنامج تعديل/تصميم داخل بيانات الصورة ({software_detected})")
+            break
+
+    try:
+        from PIL import Image
+        from io import BytesIO
+        with Image.open(BytesIO(image_bytes)) as im:
+            w, h = im.size
+            if w < 150 or h < 150:
+                reasons.append(f"أبعاد الصورة منخفضة جداً ({w}x{h})")
+            exif = im.getexif() if hasattr(im, "getexif") else {}
+            sw_val = str((exif or {}).get(305) or "").strip()
+            if sw_val and any(s in sw_val.lower() for s in ("photoshop", "gimp", "canva", "picsart", "pixellab", "snapseed", "photopea", "adobe")):
+                if not software_detected:
+                    software_detected = sw_val
+                    reasons.append(f"EXIF Software tag: {sw_val}")
+    except Exception:
+        pass
+
+    return {"is_suspicious": bool(reasons), "software_detected": software_detected, "reasons": reasons}
+
+
 def verify_receipt_with_ai(image_bytes):
-    """تحليل وفحص إيصال التحويل بالذكاء الاصطناعي (Gemini 2.0 Flash Vision) لكل من فودافون كاش وإنستاباي وبينانس وبايبال."""
+    """تحليل وفحص إيصال التحويل وكشف التزوير أو الفوتوشوب بالذكاء الاصطناعي (Gemini Vision) لكل من فودافون كاش وإنستاباي وبايبال."""
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
     if not gemini_key:
         return None
@@ -7429,17 +7600,22 @@ def verify_receipt_with_ai(image_bytes):
         img_b64 = base64.b64encode(image_bytes).decode('utf-8')
         mime_type = "image/png" if image_bytes[:8] == b'\x89PNG\r\n\x1a\n' else "image/jpeg"
         prompt = (
-            "You are a strict fintech receipt & screenshot verification AI for Egypt and crypto payments. "
-            "Examine this screenshot carefully (Vodafone Cash, InstaPay, Etisalat Cash, WE Pay, Egyptian Bank transfer, Binance Pay / USDT deposit, or PayPal). "
-            "Reject drafts, failed transfers, unconfirmed forms, or fake/non-receipt images (set is_valid_receipt=false or status='failed').\n"
+            "You are an ultra-strict fintech receipt forensic & anti-fraud verification AI for Egyptian wallets (Vodafone Cash, InstaPay, Etisalat Cash, WE Pay, Bank transfer) and PayPal. "
+            "Check BOTH authenticity and transfer completion carefully:\n"
+            "1. Inspect visually for ANY signs of forgery, Photoshop/editing, pasted/overlaid amount or date digits, font/size/alignment mismatch, blurred/cloned patches behind numbers, fake receipt generator/prank UI, or clipped status bars.\n"
+            "2. Reject incomplete drafts, confirmation screens BEFORE sending, failed/pending/cancelled transfers, or non-receipt photos (set is_valid_receipt=false).\n"
             "Extract strictly as valid JSON without markdown:\n"
             "{\n"
-            '  "is_valid_receipt": boolean, // true ONLY if this shows an actual completed payment/transfer receipt\n'
-            '  "status": "success" | "failed" | "pending", // success ONLY if the transfer actually succeeded/completed\n'
+            '  "is_valid_receipt": boolean, // true ONLY if authentic, unedited, completed transfer receipt\n'
+            '  "is_fake_or_edited": boolean, // true if any tampering, edited numbers, fake UI, or suspicious mismatch is detected\n'
+            '  "fraud_confidence": number, // 0 to 100 risk score (0=clearly genuine screenshot, 100=definitely fake/edited)\n'
+            '  "fraud_reason": string, // short explanation in Arabic if suspicious, else ""\n'
+            '  "app_name": string, // e.g. Vodafone Cash, InstaPay, Etisalat Cash, PayPal, Unknown\n'
+            '  "status": "success" | "failed" | "pending", // success ONLY if completed\n'
             '  "amount": number, // exact transferred amount ONLY (never fee or wallet balance)\n'
-            '  "currency": "EGP" | "USD" | "USDT", // currency of the transferred amount\n'
-            '  "recipient": string, // destination phone number, InstaPay account/IPA, Binance ID, or recipient name\n'
-            '  "sender": string, // sender phone number, InstaPay name/IPA, or Binance/PayPal account\n'
+            '  "currency": "EGP" | "USD" | "USDT",\n'
+            '  "recipient": string, // destination phone number, InstaPay account/IPA, or recipient name\n'
+            '  "sender": string, // sender phone number or InstaPay name/IPA\n'
             '  "transaction_id": string, // reference number / Order ID / TxID if visible\n'
             '  "date": string // visible date/time e.g. YYYY-MM-DD HH:MM\n'
             "}\n"
@@ -7460,7 +7636,7 @@ def verify_receipt_with_ai(image_bytes):
             }],
             "generationConfig": {
                 "temperature": 0.1,
-                "maxOutputTokens": 350
+                "maxOutputTokens": 450
             }
         }
 
@@ -7622,8 +7798,9 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         )
         wait_msg = bot.send_message(user_id, wait_txt, parse_mode="Markdown")
 
-        # 1. تنزيل الصورة وفحص بصمتها قبل وبعد التحليل لمنع التكرار تماماً
+        # 1. تنزيل الصورة وفحص بصمتها + فحص تزوير/فوتوشوب قبل وبعد التحليل لمنع التكرار والصور الفيك
         ai_result = None
+        forensic_res = {"is_suspicious": False, "software_detected": "", "reasons": []}
         img_hash = ""
         try:
             file_info = bot.get_file(photo_id)
@@ -7633,9 +7810,58 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
                 _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "", wait_msg=wait_msg)
                 return False
-            ai_result = verify_receipt_with_ai(downloaded_bytes)
+            forensic_res = _inspect_receipt_image_forensics(downloaded_bytes)
+            if not forensic_res.get("is_suspicious"):
+                ai_result = verify_receipt_with_ai(downloaded_bytes)
         except Exception as e:
             print(f"Error fetching/verifying receipt image with AI: {e}")
+
+        # 1.5 رفض تلقائي فوري لأي صورة عليها آثار تعديل أو تزوير (Fake / Photoshop)
+        ai_fake_flag = bool(ai_result and isinstance(ai_result, dict) and (ai_result.get("is_fake_or_edited") or float(ai_result.get("fraud_confidence") or 0) >= 65))
+        if forensic_res.get("is_suspicious") or ai_fake_flag:
+            fake_reasons = list(forensic_res.get("reasons") or [])
+            if ai_result and ai_result.get("fraud_reason"):
+                fake_reasons.append(str(ai_result.get("fraud_reason")))
+            reason_summary = " | ".join(fake_reasons) or "اكتشاف تعديل أو اشتباه تزوير في الإيصال"
+            with DB_LOCK:
+                PENDING_PAYMENTS[req_id] = {
+                    "user_id": str(user_id),
+                    "username": (message.from_user.username if message.from_user else "") or "",
+                    "amount": float(expected_amount or 0),
+                    "phone": f"مرفوض (فيك/معدل): {reason_summary[:80]}",
+                    "photo_id": photo_id,
+                    "file_unique_id": file_unique_id,
+                    "img_hash": img_hash,
+                    "method": method_label,
+                    "status": "rejected",
+                    "fraud_reason": reason_summary,
+                    "time": time.time(),
+                }
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            _record_audit("AntiFakeAI", "rejected_fake_receipt", str(user_id), reason_summary[:180])
+            _request_live_bot_data_sync()
+            fake_user_msg = (
+                "🚫 **تم رفض الصورة تلقائياً!**\n"
+                "نظام الفحص رصد تعديلاً أو اشتباه تزوير في الإيصال المرسل.\n"
+                "يرجى إرسال لقطة الشاشة الأصلية مباشرة من تطبيق الدفع بدون أي تعديل."
+                if lg == 'ar' else
+                "🚫 **Screenshot Automatically Rejected!**\n"
+                "Our anti-fraud scanner detected editing or tampering signs.\n"
+                "Please upload the original unedited receipt directly from your banking/wallet app."
+            )
+            try:
+                bot.edit_message_text(fake_user_msg, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
+            except Exception:
+                bot.send_message(user_id, fake_user_msg, parse_mode="Markdown")
+            try:
+                bot.send_photo(
+                    int(ADMIN_ALERT_CHAT_ID), photo_id,
+                    caption=f"🚨 **تنبيه إيصال مشبوه / مزور (مرفوض تلقائياً)**\n👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n🛡️ السبب: `{safe_md(reason_summary)}`",
+                    parse_mode="Markdown"
+                )
+            except Exception:
+                pass
+            return False
 
         # 2. فحص النتيجة بدقة ومنع التكرار أو الإيصالات المزيفة/القديمة/الموجهة لحساب آخر
         if ai_result and isinstance(ai_result, dict):
@@ -7944,34 +8170,47 @@ def choose_payment_gateway(call):
     usd_amt = max(0.5, usd_amt)
 
     if call.data == 'pay_instapay':
-        text = (
-            f"طلب InstaPay جاهز 🧡\n"
-            f"━━━━━━━━━━━━\n"
-            f"💵 المبلغ: {int(amount)} EGP\n"
-            f"📲 حوّل إلى: `{target_account}`\n\n"
-            f"أرسل *الاسم* أو *المعرف* أو *صورة الإيصال 📸*"
-        )
+        if lg == 'en':
+            text = (
+                f"🧡 <b>InstaPay Request Ready</b>\n"
+                f"<blockquote>💵 <b>Amount:</b> <code>{amount:g} EGP</code>\n"
+                f"📲 <b>Send to:</b> <code>{target_account}</code></blockquote>\n"
+                f"Send your <b>Sender Name</b>, <b>Handle</b>, or <b>Receipt Screenshot 📸</b>:"
+            )
+        else:
+            text = (
+                f"🧡 <b>طلب InstaPay جاهز</b>\n"
+                f"<blockquote>💵 <b>المبلغ:</b> <code>{amount:g} EGP</code>\n"
+                f"📲 <b>حوّل إلى:</b> <code>{target_account}</code></blockquote>\n"
+                f"أرسل <b>الاسم</b> أو <b>المعرف</b> أو <b>صورة الإيصال 📸</b>"
+            )
     elif call.data == 'pay_paypal':
         text = (
-            f"طلب PayPal جاهز 🅿️\n"
-            f"━━━━━━━━━━━━\n"
-            f"💵 المبلغ: {usd_amt} USD ({int(amount)} EGP)\n"
-            f"📲 الحساب: `{PAYPAL_ACCOUNT}`\n\n"
-            f"أرسل *إيميلك* أو *رقم العملية* أو *صورة الإيصال 📸*"
+            f"🅿️ <b>طلب PayPal جاهز</b>\n"
+            f"<blockquote>💵 <b>المبلغ:</b> <code>{usd_amt} USD ({amount:g} EGP)</code>\n"
+            f"📲 <b>الحساب:</b> <code>{PAYPAL_ACCOUNT}</code></blockquote>\n"
+            f"أرسل <b>إيميلك</b> أو <b>رقم العملية</b> أو <b>صورة الإيصال 📸</b>"
         )
     else:
-        text = (
-            f"✅ طلب الدفع جاهز\n"
-            f"━━━━━━━━━━━━\n"
-            f"💵 المبلغ: {int(amount)} EGP\n"
-            f"📲 حوّل إلى: `{target_account}`\n\n"
-            f"أرسل *رقم الهاتف المحوّل منه* أو *صورة الإيصال 📸*"
-        )
-    markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
+        if lg == 'en':
+            text = (
+                f"📱 <b>Wallet Payment Ready</b>\n"
+                f"<blockquote>💵 <b>Amount:</b> <code>{amount:g} EGP</code>\n"
+                f"📲 <b>Send to:</b> <code>{target_account}</code></blockquote>\n"
+                f"Send your <b>Sender Phone Number</b> or <b>Receipt Screenshot 📸</b>:"
+            )
+        else:
+            text = (
+                f"📱 <b>طلب الدفع جاهز</b>\n"
+                f"<blockquote>💵 <b>المبلغ:</b> <code>{amount:g} EGP</code>\n"
+                f"📲 <b>حوّل إلى:</b> <code>{target_account}</code></blockquote>\n"
+                f"أرسل <b>رقم الهاتف المحوّل منه</b> أو <b>صورة الإيصال 📸</b>"
+            )
+    markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel"))
     try:
-        bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+        bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup, parse_mode="HTML")
     except Exception:
-        bot.send_message(user_id, text, reply_markup=markup, parse_mode="Markdown")
+        bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
     bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
 def receive_payment_proof(message):
@@ -11907,7 +12146,13 @@ def _sync_github_bot_data():
     """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub فوراً وبأمان."""
     global _LAST_SYNCED_API_URL
     if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
-        return
+        try:
+            data_dir = os.path.abspath(DATA_DIR)
+            os.makedirs(data_dir, exist_ok=True)
+            save_json_file(os.path.join(data_dir, "customers_full_backup.json"), _build_customers_full_backup_payload())
+        except Exception:
+            pass
+        return {"github_synced": False, "message": "(حفظ محلي فقط — المزامنة السحابية التلقائية تعمل على السيرفر)"}
     with _GIT_SYNC_LOCK:
         try:
             import subprocess, shutil
@@ -11934,6 +12179,11 @@ def _sync_github_bot_data():
                 save_json_file(os.path.join(data_dir, "public_store.json"), _build_public_store_payload())
             except Exception:
                 pass
+            try:
+                cust_backup = _build_customers_full_backup_payload()
+                save_json_file(os.path.join(data_dir, "customers_full_backup.json"), cust_backup)
+            except Exception:
+                cust_backup = None
 
             tmp_work = "/tmp/bot_data_push"
             if os.path.isdir(tmp_work):
@@ -12017,6 +12267,14 @@ def _sync_github_bot_data():
                 for pf in os.listdir(promos_src):
                     if pf.lower().endswith(".jpg"):
                         shutil.copy2(os.path.join(promos_src, pf), os.path.join(promos_dst, pf))
+            try:
+                if cust_backup:
+                    day_tag = _format_egypt_time(time.time())[:10]
+                    bkp_day_dir = os.path.join(tmp_work, "backups", day_tag)
+                    os.makedirs(bkp_day_dir, exist_ok=True)
+                    save_json_file(os.path.join(bkp_day_dir, "customers_full_backup.json"), cust_backup)
+            except Exception:
+                pass
             subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
             subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
             subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
@@ -12029,8 +12287,10 @@ def _sync_github_bot_data():
                     push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
                     if push_res2.returncode != 0:
                         subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force-with-lease"], check=False)
+            return {"github_synced": True, "message": "(تمت المزامنة إلى GitHub فرع bot-data)"}
         except Exception as _se:
             logger.debug("bot-data sync skipped: %s", _se)
+            return {"github_synced": False, "message": f"(تعذرت المزامنة: {_se})"}
 
 def _live_bot_data_sync_worker():
     """مزامنة فورية للبيانات والأرصدة خلال 1.5 ثانية من أي تعديل، وفحص تغيّر رابط النفق كل 10 ثوانٍ."""
