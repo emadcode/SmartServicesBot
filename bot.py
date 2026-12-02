@@ -5724,9 +5724,11 @@ def _start_ntfy_payment_listener():
                                 PRICE_SETTINGS["ntfy_seen_ids"] = list(seen_ids)
                                 save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
                         _ingest_ntfy_event(ev)
+                    _reconcile_delayed_payments()
+                    _request_live_bot_data_sync()
                 elif r.status_code == 200:
                     last_since = str(int(time.time()) - 15)
-                if time.time() - last_reconcile > 60:
+                if time.time() - last_reconcile > 8:
                     last_reconcile = time.time()
                     _reconcile_delayed_payments()
             except Exception as e:
@@ -8078,13 +8080,13 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         if ai_result and isinstance(ai_result, dict) and (not ai_result.get("is_valid_receipt", False) or str(ai_result.get("status", "")).lower() in ("failed", "rejected", "cancelled")):
             rej_txt = (
                 "❌ **لم يتم قبول الصورة:** الإيصال لا يظهر عملية تحويل مكتملة.\n"
-                "أرسل صورة واضحة لإيصال التحويل المكتمل أو اكتب اسمك / رقم التحويل."
+                "أرسل صورة واضحة لإيصال التحويل المكتمل أو اكتب الاسم المحوّل منه."
                 if lg == 'ar' else
                 "❌ **Screenshot not accepted:** No completed transfer detected.\n"
-                "Please send a clear completed receipt or enter your name / transfer ID."
+                "Please send a clear completed receipt or enter your sender name."
             )
             rej_mk = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("✏️ إرسال رقم التحويل / الاسم" if lg == 'ar' else "✏️ Enter Transfer ID / Name", callback_data=f"edit_pay_phone_{req_id}"),
+                InlineKeyboardButton("✏️ إرسال الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Name", callback_data=f"edit_pay_phone_{req_id}"),
                 InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
             )
             try:
@@ -8108,11 +8110,58 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 pass
             return False
 
+        ai_sender = str(ai_result.get("sender") or "").strip() if isinstance(ai_result, dict) else ""
+        ai_tx_id = str(ai_result.get("transaction_id") or "").strip() if isinstance(ai_result, dict) else ""
+        ai_amt = ai_result.get("amount") if isinstance(ai_result, dict) else None
         default_amt = expected_amount or 50.0
+        if not expected_amount and ai_amt:
+            try:
+                if 1 <= float(str(ai_amt).replace(',', '')) <= 100000:
+                    default_amt = float(str(ai_amt).replace(',', ''))
+            except Exception:
+                pass
         if not expected_amount and caption_txt:
             cap_parsed = parse_amount(caption_txt)
             if cap_parsed and 1 <= cap_parsed <= 100000:
                 default_amt = float(cap_parsed)
+
+        proof_ident = caption_txt or ai_sender or ai_tx_id
+        if proof_ident:
+            try:
+                _reconcile_delayed_payments(pull_since="60m")
+                m_tx_id, m_un = _find_matching_unclaimed_tx(proof_ident, default_amt, default_amt, ref_time=time.time(), expected_currency="EGP")
+                if m_un:
+                    m_amt = float(m_un.get("amount") or default_amt)
+                    claimed_u, cred_u, _ = _atomic_claim_payment_tx(
+                        user_id, m_tx_id, m_amt,
+                        phone=proof_ident, ref=m_un.get("ref", ai_tx_id),
+                        tx_date=m_un.get("date", ""), sms_ts=m_un.get("sms_ts") or m_un.get("time"),
+                        source=m_un.get("source", "ReceiptNotifMatch"), req_id=req_id,
+                        require_unclaimed=True,
+                        req_meta={
+                            "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
+                            "amount": m_amt, "amount_egp": m_amt, "currency": "EGP",
+                            "phone": proof_ident, "user_msg_id": wait_msg.message_id,
+                            "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
+                        }
+                    )
+                    if claimed_u:
+                        with DB_LOCK:
+                            tx_m = PROCESSED_TX.get(m_tx_id, {"uid": str(user_id), "amount": cred_u, "time": time.time()})
+                            if img_hash: PROCESSED_TX[img_hash] = tx_m
+                            if file_unique_id: PROCESSED_TX[f"fuid_{file_unique_id}"] = tx_m
+                            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                        _del_pay_sess(user_id)
+                        _request_live_bot_data_sync()
+                        u_bal = get_user(user_id).get('balance', 0.0)
+                        dep_txt = _format_user_deposit_msg(cred_u, u_bal, sender=proof_ident, lang=lg, method=method_label)
+                        try:
+                            bot.edit_message_text(dep_txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
+                        except Exception:
+                            bot.send_message(user_id, dep_txt, parse_mode="Markdown")
+                        return True
+            except Exception:
+                pass
 
         dup_hit = None
         with DB_LOCK:
@@ -8124,7 +8173,13 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     "user_id": str(user_id),
                     "username": (message.from_user.username if message.from_user else "") or "",
                     "amount": default_amt,
-                    "phone": caption_txt or "إيصال سكرين شوت 📸",
+                    "amount_egp": default_amt,
+                    "currency": "EGP",
+                    "phone": proof_ident or "إيصال سكرين شوت 📸",
+                    "sender_name": ai_sender,
+                    "ref": ai_tx_id,
+                    "awaiting_proof_match": bool(proof_ident),
+                    "user_msg_id": wait_msg.message_id,
                     "photo_id": photo_id,
                     "file_unique_id": file_unique_id,
                     "img_hash": img_hash,
@@ -8164,23 +8219,24 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
         fail_mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("✏️ إرسال الاسم / رقم التحويل" if lg == 'ar' else "✏️ Enter Name / Transfer ID", callback_data=f"edit_pay_phone_{req_id}"),
+            InlineKeyboardButton("🔄 فحص الإشعارات الآن" if lg == 'ar' else "🔄 Check Notifications Now", callback_data=f"recheck_pay_{req_id}"),
+            InlineKeyboardButton("✏️ إرسال الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Name", callback_data=f"edit_pay_phone_{req_id}"),
             InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
         )
         fail_txt = (
             f"✅ **تم استلام الإيصال بنجاح!**\n"
-            f"🔍 جاري التحقق من عملية التحويل...\n\n"
+            f"🔍 جاري المطابقة التلقائية مع إشعارات الدفع...\n\n"
             f"🧾 رقم الطلب: `{req_id}`\n"
-            f"💰 المبلغ: `{int(default_amt)} EGP`\n\n"
-            f"⏳ سيتم إضافة الرصيد فور تأكيد التحويل.\n"
-            f"أو اضغط بالأسفل لإرسال **الاسم / رقم التحويل** للتحقق الفوري:"
+            f"💰 المبلغ: `{default_amt:g} EGP`\n\n"
+            f"⏳ سيتم شحن الرصيد فوراً عند وصول الإشعار أو مراجعته.\n"
+            f"أو اضغط بالأسفل لـ **إرسال الاسم المحوّل منه** أو **فحص الإشعارات**:"
             if lg == 'ar' else
             f"✅ **Receipt received successfully!**\n"
-            f"🔍 Verifying your transfer...\n\n"
+            f"🔍 Matching automatically with payment notifications...\n\n"
             f"🧾 Request: `{req_id}`\n"
-            f"💰 Amount: `{int(default_amt)} EGP`\n\n"
-            f"⏳ Balance will be credited once verified.\n"
-            f"Or tap below to enter your **Name / Transfer ID**:"
+            f"💰 Amount: `{default_amt:g} EGP`\n\n"
+            f"⏳ Balance will be credited immediately once verified.\n"
+            f"Or tap below to enter your **Sender Name** or check notifications:"
         )
         try:
             bot.edit_message_text(fail_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=fail_mk, parse_mode="Markdown")
@@ -8215,7 +8271,7 @@ def choose_payment_gateway(call):
         method_name = "InstaPay (إنستاباي)"
         target_account = PAYMENT_NUMBER
         target_label = "📱 **حوّل إلى الرقم التالي (اضغط للنسخ):**"
-        proof_hint = "✏️ أدخل **رقم هاتفك** (أو معرف إنستاباي) الذي قمت بالتحويل منه للتحقق الآلي:"
+        proof_hint = "✏️ أدخل **الاسم المحوّل منه** أو أرسل **صورة الإيصال 📸** للتحقق الآلي:"
     else:
         method_name = "فودافون كاش ومحافظ إلكترونية"
         target_account = PAYMENT_NUMBER
@@ -8239,14 +8295,14 @@ def choose_payment_gateway(call):
                 f"🧡 <b>InstaPay Request Ready</b>\n"
                 f"<blockquote>💵 <b>Amount:</b> <code>{amount:g} EGP</code>\n"
                 f"📲 <b>Send to:</b> <code>{target_account}</code></blockquote>\n"
-                f"Send your <b>Sender Name</b>, <b>Handle</b>, or <b>Receipt Screenshot 📸</b>:"
+                f"Send your <b>Sender Name</b> or <b>Receipt Screenshot 📸</b>:"
             )
         else:
             text = (
                 f"🧡 <b>طلب InstaPay جاهز</b>\n"
                 f"<blockquote>💵 <b>المبلغ:</b> <code>{amount:g} EGP</code>\n"
                 f"📲 <b>حوّل إلى:</b> <code>{target_account}</code></blockquote>\n"
-                f"أرسل <b>الاسم</b> أو <b>المعرف</b> أو <b>صورة الإيصال 📸</b>"
+                f"أرسل <b>الاسم المحوّل منه</b> أو <b>صورة الإيصال 📸</b>"
             )
     elif call.data == 'pay_paypal':
         text = (
@@ -8319,7 +8375,7 @@ def receive_payment_proof(message):
     elif 'InstaPay' in method_str or 'إنستاباي' in method_str:
         norm_phone = phone_raw
         if len(norm_phone) < 3:
-            bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو كتابة اسمك في إنستاباي أو المعرف (3 أحرف على الأقل):")
+            bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو كتابة الاسم المحوّل منه في إنستاباي (3 أحرف على الأقل):")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
     else:
@@ -8483,14 +8539,24 @@ def receive_payment_proof(message):
 
         # بعد مهلة الفحص: تحديث نفس الرسالة فقط بدون إرسال رسائل إضافية مكررة
         lg, _ = get_user_lang_curr(uid)
+        with DB_LOCK:
+            m_str = str((PENDING_PAYMENTS.get(r_id) or {}).get('method') or '').lower()
+        is_insta_r = ('instapay' in m_str or 'إنستاباي' in m_str or 'انستاباي' in m_str)
         not_found_txt = (
-            f"⚠️ **Payment not received yet from `{u_phone}`.**\nMake sure you transferred to `{PAYMENT_NUMBER}`, then tap Check Again."
+            f"⚠️ **Payment notification not matched yet for `{u_phone}`.**\nMake sure you transferred to `{PAYMENT_NUMBER}`, then tap Check Again."
             if lg == 'en'
-            else f"⚠️ **لم يتم العثور على تحويل واصل من الرقم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+            else (
+                f"⚠️ **لم يتم مطابقة إشعار التحويل للاسم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+                if is_insta_r else
+                f"⚠️ **لم يتم العثور على تحويل واصل من الرقم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+            )
         )
         retry_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{r_id}"),
-            InlineKeyboardButton("✏️ Change Number" if lg == 'en' else "✏️ إدخال رقم آخر", callback_data=f"edit_pay_phone_{r_id}"),
+            InlineKeyboardButton(
+                ("✏️ Change Name" if is_insta_r else "✏️ Change Number") if lg == 'en' else ("✏️ إدخال اسم آخر" if is_insta_r else "✏️ إدخال رقم آخر"),
+                callback_data=f"edit_pay_phone_{r_id}"
+            ),
             InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
         )
         try:
@@ -8628,14 +8694,23 @@ def handle_recheck_payment(call):
             except Exception: pass
             return
     else:
+        m_recheck = str((req_obj or {}).get('method') or '').lower()
+        is_insta_rec = ('instapay' in m_recheck or 'إنستاباي' in m_recheck or 'انستاباي' in m_recheck)
         still_txt = (
             f"⏳ **No confirmed transfer received yet from `{phone}` ({_fmt_num(amt_egp or amt or 0)} EGP).**\nOnce transferred to `{PAYMENT_NUMBER}`, tap Check Again."
             if lg == 'en'
-            else f"⏳ **لم يصل تحويل مؤكد من الرقم `{phone}` بمبلغ `{_fmt_num(amt_egp or amt or 0)}` جنيه بعد.**\nتأكد من إتمام التحويل إلى `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+            else (
+                f"⏳ **لم يصل إشعار تحويل باسم `{phone}` بمبلغ `{_fmt_num(amt_egp or amt or 0)}` جنيه بعد.**\nتأكد من إتمام التحويل إلى `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+                if is_insta_rec else
+                f"⏳ **لم يصل تحويل مؤكد من الرقم `{phone}` بمبلغ `{_fmt_num(amt_egp or amt or 0)}` جنيه بعد.**\nتأكد من إتمام التحويل إلى `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+            )
         )
         retry_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{payload}"),
-            InlineKeyboardButton("✏️ Change Number" if lg == 'en' else "✏️ إدخال رقم آخر", callback_data=f"edit_pay_phone_{payload}"),
+            InlineKeyboardButton(
+                ("✏️ Change Name" if is_insta_rec else "✏️ Change Number") if lg == 'en' else ("✏️ إدخال اسم آخر" if is_insta_rec else "✏️ إدخال رقم آخر"),
+                callback_data=f"edit_pay_phone_{payload}"
+            ),
             InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
         )
         try:
@@ -8657,7 +8732,11 @@ def handle_edit_pay_phone(call):
         curr = req_obj.get('currency') or 'EGP'
         method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
     _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': True, 'method': method, 'awaiting_proof': True})
-    prompt_txt = "✏️ Send the transfer phone/name/ID or receipt screenshot 📸:" if lg == 'en' else "✏️ **أرسل الآن رقم الهاتف / الاسم / رقم العملية الصحيح أو صورة إيصال التحويل 📸:**"
+    is_insta_m = ('instapay' in str(method).lower() or 'إنستاباي' in str(method).lower() or 'انستاباي' in str(method).lower())
+    if is_insta_m:
+        prompt_txt = "✏️ Send the **InstaPay Sender Name** or **Receipt Screenshot 📸**:" if lg == 'en' else "✏️ **أرسل الآن الاسم المحوّل منه في إنستاباي أو صورة إيصال التحويل 📸:**"
+    else:
+        prompt_txt = "✏️ Send the transfer phone/name or receipt screenshot 📸:" if lg == 'en' else "✏️ **أرسل الآن رقم الهاتف / الاسم المحوّل منه أو صورة إيصال التحويل 📸:**"
     mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel"))
     try:
         bot.edit_message_text(prompt_txt, user_id, call.message.message_id, reply_markup=mk, parse_mode="Markdown")
