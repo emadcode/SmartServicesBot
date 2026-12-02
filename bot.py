@@ -8194,12 +8194,16 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 @bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_paypal'])
 def choose_payment_gateway(call):
     user_id = call.message.chat.id
+    lg, _ = get_user_lang_curr(user_id)
     try: bot.answer_callback_query(call.id)
     except: pass
     # إلغاء أي طلبات معلقة سابقة فور فتح طلب دفع جديد حتى لا يتم شحن الرصيد قبل إرسال الرقم الجديد
     _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
     prev_sess = _get_pay_sess(user_id)
-    amount = prev_sess.get('amount', 50.0)
+    try:
+        amount = float(prev_sess.get('amount') or 50.0)
+    except Exception:
+        amount = 50.0
     amount_explicit = bool(prev_sess.get('amount_explicit') or ('amount' in prev_sess))
 
     if call.data == 'pay_paypal':
