@@ -112,7 +112,7 @@ def get_public_base_url():
     return f"http://127.0.0.1:{port}"
 
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
-ADMIN_ALERT_CHAT_ID = (os.environ.get("ADMIN_ALERT_CHAT_ID") or os.environ.get("ADMIN_GROUP_ID") or "").strip() or ADMIN_ID
+ADMIN_ALERT_CHAT_ID = ADMIN_ID  # جميع الرسائل والتنبيهات الإدارية تصل لحساب الأدمن فقط
 
 DEFAULT_ORDERS_LOG_GROUP = (os.environ.get("ORDERS_LOG_GROUP") or "-1005703330037").strip()
 
@@ -152,14 +152,13 @@ def log_order_to_archive_group(user_id, username, service_name, price_egp, order
         print(f"Orders archive group log error: {e}")
 
 def notify_admin(text, parse_mode="Markdown", reply_markup=None):
-    """إرسال تنبيهات الأدمن إلى جروب إشعارات البوت أو جروب الأرشيف (أو شات الأدمن) فقط ولا يُرسل أبداً للعملاء."""
+    """إرسال جميع تنبيهات ورسائل النظام إلى حساب الأدمن الشخصي فقط (ADMIN_ID) دون أي جروبات أو عملاء."""
     try:
-        grp = str(PRICE_SETTINGS.get("alerts_log_group") or PRICE_SETTINGS.get("orders_log_group") or "").strip()
-        target = (int(grp) if grp.lstrip('-').isdigit() else grp) if grp else int(ADMIN_ALERT_CHAT_ID)
-        bot.send_message(target, text, parse_mode=parse_mode, reply_markup=reply_markup)
+        bot.send_message(int(ADMIN_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
     except Exception:
         try:
-            bot.send_message(int(ADMIN_ALERT_CHAT_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
+            clean_txt = str(text or "").replace("**", "").replace("`", "")
+            bot.send_message(int(ADMIN_ID), clean_txt, reply_markup=reply_markup)
         except Exception:
             pass
 _ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
@@ -12259,24 +12258,33 @@ def default_fallback_callback(call):
 # أضف gunicorn (أو waitress) و pyTelegramBotAPI و flask و requests في requirements.txt.
 _poll_started = False
 
+_BOT_START_TS = time.time()
 _LAST_409_ALERT_TS = 0.0
+_FIRST_409_AFTER_STARTUP_TS = 0.0
 
 class _Conflict409LogHandler(logging.Handler):
-    """رصد تعارض 409 (تشغيل نسخة ثانية من البوت بنفس التوكن) وتنبيه الأدمن فوراً."""
+    """رصد تعارض 409 المستمر بعد فترة بدء التشغيل وتنبيه الأدمن فقط دون تكرار عند النشر."""
     def emit(self, record):
-        global _LAST_409_ALERT_TS
+        global _LAST_409_ALERT_TS, _FIRST_409_AFTER_STARTUP_TS
         try:
             msg = str(record.getMessage() or "")
             if "409" in msg and "getUpdates" in msg:
                 now_t = time.time()
-                if now_t - _LAST_409_ALERT_TS > 600:
+                # تجاهل التعارض العابر خلال أول 60 ثانية أثناء تبديل نسخة السيرفر على GitHub Actions
+                if now_t - _BOT_START_TS < 60:
+                    return
+                if not _FIRST_409_AFTER_STARTUP_TS or (now_t - _FIRST_409_AFTER_STARTUP_TS) > 120:
+                    _FIRST_409_AFTER_STARTUP_TS = now_t
+                    return
+                if (now_t - _FIRST_409_AFTER_STARTUP_TS) >= 15 and (now_t - _LAST_409_ALERT_TS) > 1800:
                     _LAST_409_ALERT_TS = now_t
+                    _FIRST_409_AFTER_STARTUP_TS = 0.0
                     try:
                         bot.send_message(
                             int(ADMIN_ID),
-                            "⚠️ **تنبيه هام (تعارض نسخة ثانية 409):**\n"
-                            "هناك نسخة أخرى من البوت تعمل في مكان آخر بنفس التوكن وتتنافس على الرسائل، مما قد يمنع وصول بعض الشحنات أو الأوردرات للداش بورد!\n"
-                            "يرجى إيقاف أي سيرفر/تشغيل آخر وترك هذه النسخة السحابية فقط.",
+                            "⚠️ **تنبيه للأدمن فقط (تعارض نسخة ثانية 409):**\n"
+                            "تم رصد استمرار تشغيل نسخة ثانية من البوت بنفس التوكن.\n"
+                            "يرجى إيقاف أي سيرفر أو جهاز آخر حتى تصل كل الشحنات والأوردرات لهذه النسخة السحابية فقط.",
                             parse_mode="Markdown"
                         )
                     except Exception:
