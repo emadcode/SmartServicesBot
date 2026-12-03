@@ -13081,7 +13081,7 @@ def _sync_github_bot_data():
                 # حذف أي بيانات حساسة أو نسخ احتياطية من الفرع العام نهائياً
                 shutil.rmtree(os.path.join(tmp_work, "backups"), ignore_errors=True)
                 for fn_old in list(os.listdir(dst)):
-                    if fn_old.endswith(".json") and fn_old not in _PUBLIC_BOT_DATA_FILES:
+                    if (fn_old.endswith(".json") or fn_old.endswith(".bak")) and fn_old not in _PUBLIC_BOT_DATA_FILES:
                         try:
                             os.remove(os.path.join(dst, fn_old))
                         except Exception:

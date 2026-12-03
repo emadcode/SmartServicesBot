@@ -300,7 +300,7 @@ jobs:
           mkdir -p "$TMP_WORK/bot_data"
           if [ "$PRIV_SYNCED" -eq 1 ]; then
             rm -rf "$TMP_WORK/backups"
-            find "$TMP_WORK/bot_data" -maxdepth 1 -name '*.json' ! -name 'api_config.json' ! -name 'public_store.json' -delete 2>/dev/null || true
+            find "$TMP_WORK/bot_data" -maxdepth 1 \( -name '*.json' -o -name '*.bak' \) ! -name 'api_config.json' ! -name 'public_store.json' -delete 2>/dev/null || true
             cp -f bot_data/api_config.json "$TMP_WORK/bot_data/" 2>/dev/null || true
             cp -f bot_data/public_store.json "$TMP_WORK/bot_data/" 2>/dev/null || true
             for sub in posters promos; do
