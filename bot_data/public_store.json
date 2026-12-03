@@ -62,16 +62,16 @@
             "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
             "category": "ChatGPT",
             "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 500.0,
-            "price_usd": 9.26,
-            "old_price_egp": 675,
+            "price_egp": 480.0,
+            "price_usd": 8.89,
+            "old_price_egp": 648,
             "stock": 8,
             "sold_count": 12,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "25 يوماً",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/26.jpg",
             "feature_badge": "⚡ GPT-4o الذكي",
@@ -731,6 +731,31 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "YOU WILL RECEIVE A PROTON VPN - PLUS 1 MONTH ACCOUNT\nDURATION: 1 MONTH\nFULL WARRANTY (FW)\nREADY-MADE ACCOUNT\nSUPPORTS UP TO 10 DEVICES\n✅PROTON VPN PLUS\n✅DURATION: 1 MONTH\n✅FULL WARRANTY (FW)\n✅READY-MADE ACCOUNT\n✅SUPPORTS UP TO 10 DEVICES\n✅PLUS ACCESS\nFULL\n{{ce:6267008582294705964|✅}}READY MADE ACCOUNT\n{{ce:6267229004311303657|⌛}}10 DEVICES"
+        },
+        {
+            "id": "117",
+            "name": "Wispr Flow Pro 6M (1MW)",
+            "category": "Digital",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 337.75,
+            "price_usd": 6.25,
+            "old_price_egp": 456,
+            "stock": 5,
+            "sold_count": 8,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "6 أشهر",
+            "warranty": "شهر واحد (30 يوماً)",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/117.jpg",
+            "feature_badge": "🛡️ ضمان رسمي",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: شهر واحد (30 يوماً)",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "YOU WILL RECEIVE A WISPR FLOW PRO 6 MONTHS ACCOUNT\nDURATION: 6 MONTHS\nWARRANTY: 1 MONTH\nPLAN: WISPR FLOW PRO\nACCESS TO PRO AI VOICE DICTATION FEATURES\nDO NOT MODIFY ANY BILLNG DETAILS\n✅WISPR FLOW PRO\n✅DURATION: 6 MONTHS\n✅1 MONTH WARRANTY\n✅PRO FEATURES ACCESS\n❌ANY BllING MODIFICATIONS WILL VOID THE WARRANTY\n1-MONTH\n{{ce:6266794310671275367|💬}}READY MADE ACCOUNT\n{{ce:6267225207560214192|✔️}}DURATION: 6 MONTHS\n{{ce:6267039884016358504|⚠️}}ANY BILING MODIFICATIONS WILL VOID THE WARRANTY"
         }
     ],
     "news": [
