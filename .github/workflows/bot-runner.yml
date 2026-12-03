@@ -41,12 +41,26 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Restore Persistent Bot Database (Balances & Referrals)
+      - name: Restore Persistent Bot Database (Private Vault -> Fallback)
+        env:
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
         run: |
           mkdir -p bot_data
           git config user.name "SmartServicesBot"
           git config user.email "bot@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin bot-data >/dev/null 2>&1; then
+          VAULT_OK=0
+          if [ -n "${PRIVATE_DATA_PAT:-}" ]; then
+            rm -rf /tmp/priv_vault_restore
+            if git clone --depth 1 "https://x-access-token:${PRIVATE_DATA_PAT}@github.com/emadcode/SmartServicesBot-Data.git" /tmp/priv_vault_restore >/dev/null 2>&1; then
+              if [ -s /tmp/priv_vault_restore/bot_data/users_db.json ]; then
+                cp -r /tmp/priv_vault_restore/bot_data/* bot_data/ 2>/dev/null || true
+                VAULT_OK=1
+                echo "Restored private database from SmartServicesBot-Data vault."
+              fi
+            fi
+            rm -rf /tmp/priv_vault_restore
+          fi
+          if [ "$VAULT_OK" -ne 1 ] && git ls-remote --exit-code --heads origin bot-data >/dev/null 2>&1; then
             OK=0
             for attempt in 1 2 3 4 5; do
               if git fetch origin bot-data && git checkout origin/bot-data -- bot_data/; then
@@ -59,9 +73,11 @@ jobs:
               echo "ERROR: Failed to restore persistent bot_data/users_db.json; aborting to protect customer balances!"
               exit 1
             fi
+          fi
+          if [ -s bot_data/users_db.json ]; then
             python -c "import json; d=json.load(open('bot_data/users_db.json', encoding='utf-8')); assert isinstance(d, dict) and len(d) > 0, 'users_db empty'; print(f'Verified restored balances for {len(d)} users.')"
           else
-            echo "No existing bot-data branch yet; initializing fresh store."
+            echo "No existing vault/bot-data found; initializing fresh store."
           fi
 
       - name: Run Bot Daemon (with Live Public API Tunnel)
@@ -76,6 +92,7 @@ jobs:
           AVENOR_WEBHOOK_SECRET: ${{ secrets.AVENOR_WEBHOOK_SECRET }}
           BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
           BINANCE_API_SECRET: ${{ secrets.BINANCE_API_SECRET }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
           DATA_DIR: "./bot_data"
           PORT: "5000"
           START_BOT: "1"
@@ -190,74 +207,114 @@ jobs:
             fi
             sleep 1
           done
-          # Re-sync latest bot-data right before launching bot.py so any final SIGTERM flush from a previous run is captured
-          if git ls-remote --exit-code --heads origin bot-data >/dev/null 2>&1; then
+          # Re-sync latest private database right before launching bot.py
+          if [ -n "${PRIVATE_DATA_PAT:-}" ]; then
+            rm -rf /tmp/priv_vault_resync
+            if git clone --depth 1 "https://x-access-token:${PRIVATE_DATA_PAT}@github.com/emadcode/SmartServicesBot-Data.git" /tmp/priv_vault_resync >/dev/null 2>&1; then
+              if [ -s /tmp/priv_vault_resync/bot_data/users_db.json ]; then
+                cp -r /tmp/priv_vault_resync/bot_data/* bot_data/ 2>/dev/null || true
+              fi
+            fi
+            rm -rf /tmp/priv_vault_resync
+          elif git ls-remote --exit-code --heads origin bot-data >/dev/null 2>&1; then
             git fetch origin bot-data && git checkout origin/bot-data -- bot_data/ || true
           fi
           echo "Live Bot API URL=$(cat /tmp/live_tunnel_url 2>/dev/null || echo pending)"
           python bot.py
 
-      - name: Backup Bot Database to bot-data Branch
+      - name: Backup Bot Database to Private Vault & Clean Public Store
         if: always()
+        env:
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
         run: |
           if [ ! -s bot_data/users_db.json ]; then
             echo "Skipping backup: local bot_data/users_db.json missing or empty (protecting remote balances)."
             exit 0
           fi
           mkdir -p bot_data
+          PRIV_SYNCED=0
+          if [ -n "${PRIVATE_DATA_PAT:-}" ]; then
+            PRIV_DIR=/tmp/priv_vault_push
+            rm -rf "$PRIV_DIR"
+            if git clone --depth 1 "https://x-access-token:${PRIVATE_DATA_PAT}@github.com/emadcode/SmartServicesBot-Data.git" "$PRIV_DIR" >/dev/null 2>&1; then
+              mkdir -p "$PRIV_DIR/bot_data"
+              python -c 'import textwrap; exec(textwrap.dedent("""
+              import os, json, shutil
+              src_dir = "bot_data"
+              dst_dir = "/tmp/priv_vault_push/bot_data"
+              for fn in os.listdir(src_dir):
+                  if not fn.endswith(".json"):
+                      continue
+                  sp, dp = os.path.join(src_dir, fn), os.path.join(dst_dir, fn)
+                  if fn in ("users_db.json", "user_orders.json") and os.path.exists(dp):
+                      try:
+                          with open(sp, encoding="utf-8") as f: lu = json.load(f)
+                          with open(dp, encoding="utf-8") as f: ru = json.load(f)
+                          if isinstance(ru, dict) and ru and (not isinstance(lu, dict) or len(lu) == 0): continue
+                          if fn == "user_orders.json" and isinstance(ru, dict) and isinstance(lu, dict):
+                              merged = {k: list(v) for k, v in ru.items() if isinstance(v, list)}
+                              for uk, ol in lu.items():
+                                  if not isinstance(ol, list): continue
+                                  cur = merged.setdefault(uk, [])
+                                  seen = {str(x.get("order_id")) for x in cur if isinstance(x, dict) and x.get("order_id")}
+                                  for item in ol:
+                                      oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
+                                      if not oid or oid not in seen:
+                                          cur.append(item)
+                                          if oid: seen.add(oid)
+                              with open(dp, "w", encoding="utf-8") as f: json.dump(merged, f, indent=2, ensure_ascii=False)
+                              continue
+                          if isinstance(ru, dict) and isinstance(lu, dict):
+                              merged = dict(ru); merged.update(lu)
+                              with open(dp, "w", encoding="utf-8") as f: json.dump(merged, f, indent=4, ensure_ascii=False)
+                              continue
+                      except Exception:
+                          pass
+                  shutil.copy2(sp, dp)
+              """))'
+              for sub in posters promos; do
+                if [ -d "bot_data/$sub" ]; then
+                  mkdir -p "$PRIV_DIR/bot_data/$sub"
+                  cp -r "bot_data/$sub/"* "$PRIV_DIR/bot_data/$sub/" 2>/dev/null || true
+                fi
+              done
+              cd "$PRIV_DIR"
+              git config user.name "SmartServicesBot"
+              git config user.email "bot@users.noreply.github.com"
+              git add -A
+              if ! git diff --cached --quiet; then
+                git commit -m "Auto-backup private balances, orders, and transactions"
+                git push origin HEAD:main >/dev/null 2>&1 || (git pull --rebase origin main >/dev/null 2>&1 && git push origin HEAD:main >/dev/null 2>&1)
+              fi
+              PRIV_SYNCED=1
+              cd - >/dev/null
+            fi
+            rm -rf "$PRIV_DIR"
+          fi
+
           TMP_WORK=/tmp/bot_data_push
           rm -rf "$TMP_WORK"
           git worktree prune 2>/dev/null || true
           git fetch origin bot-data 2>/dev/null || true
           git worktree add --force -B bot-data "$TMP_WORK" origin/bot-data 2>/dev/null || git worktree add --orphan -B bot-data "$TMP_WORK" 2>/dev/null || true
           mkdir -p "$TMP_WORK/bot_data"
-          python -c 'import textwrap; exec(textwrap.dedent("""
-          import os, json, shutil
-          src_dir = "bot_data"
-          dst_dir = "/tmp/bot_data_push/bot_data"
-          for fn in os.listdir(src_dir):
-              if not fn.endswith(".json"):
-                  continue
-              sp, dp = os.path.join(src_dir, fn), os.path.join(dst_dir, fn)
-              if fn in ("users_db.json", "user_orders.json") and os.path.exists(dp):
-                  try:
-                      with open(sp, encoding="utf-8") as f:
-                          lu = json.load(f)
-                      with open(dp, encoding="utf-8") as f:
-                          ru = json.load(f)
-                      if isinstance(ru, dict) and ru and (not isinstance(lu, dict) or len(lu) == 0):
-                          continue
-                      if isinstance(ru, list) and ru and (not isinstance(lu, list) or len(lu) == 0):
-                          continue
-                      if fn == "user_orders.json" and isinstance(ru, dict) and isinstance(lu, dict):
-                          merged = {k: list(v) for k, v in ru.items() if isinstance(v, list)}
-                          for uk, ol in lu.items():
-                              if not isinstance(ol, list): continue
-                              cur = merged.setdefault(uk, [])
-                              seen = {str(x.get("order_id")) for x in cur if isinstance(x, dict) and x.get("order_id")}
-                              for item in ol:
-                                  oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
-                                  if not oid or oid not in seen:
-                                      cur.append(item)
-                                      if oid: seen.add(oid)
-                          with open(dp, "w", encoding="utf-8") as f:
-                              json.dump(merged, f, indent=2, ensure_ascii=False)
-                          continue
-                      if isinstance(ru, dict) and isinstance(lu, dict):
-                          merged = dict(ru)
-                          merged.update(lu)
-                          with open(dp, "w", encoding="utf-8") as f:
-                              json.dump(merged, f, indent=4, ensure_ascii=False)
-                          continue
-                  except Exception:
-                      pass
-              shutil.copy2(sp, dp)
-          """))'
+          if [ "$PRIV_SYNCED" -eq 1 ]; then
+            rm -rf "$TMP_WORK/backups"
+            find "$TMP_WORK/bot_data" -maxdepth 1 -name '*.json' ! -name 'api_config.json' ! -name 'public_store.json' -delete 2>/dev/null || true
+            cp -f bot_data/api_config.json "$TMP_WORK/bot_data/" 2>/dev/null || true
+            cp -f bot_data/public_store.json "$TMP_WORK/bot_data/" 2>/dev/null || true
+            for sub in posters promos; do
+              if [ -d "bot_data/$sub" ]; then
+                mkdir -p "$TMP_WORK/bot_data/$sub"
+                cp -r "bot_data/$sub/"* "$TMP_WORK/bot_data/$sub/" 2>/dev/null || true
+              fi
+            done
+          fi
           cd "$TMP_WORK"
           git config user.name "SmartServicesBot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Auto-backup bot balances, referrals, and transactions"
+            git commit -m "Sync clean public storefront metadata"
             git push origin bot-data || (git pull --rebase origin bot-data && git push origin bot-data)
           fi

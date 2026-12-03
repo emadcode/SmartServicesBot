@@ -12871,9 +12871,16 @@ def acquire_single_instance_lock(port=54321):
         return False
 
 _LAST_SYNCED_API_URL = ""
+_PUBLIC_BOT_DATA_FILES = {"api_config.json", "public_store.json"}
+
+def _get_private_vault_cfg():
+    pat = (os.environ.get("PRIVATE_DATA_PAT") or "").strip()
+    repo = (os.environ.get("PRIVATE_DATA_REPO") or "emadcode/SmartServicesBot-Data").strip()
+    url = f"https://x-access-token:{pat}@github.com/{repo}.git" if pat else ""
+    return pat, repo, url
 
 def _sync_github_bot_data():
-    """مزامنة أرصدة المستخدمين والدعوات والطلبات وبيانات الـ API مع فرع bot-data على GitHub فوراً وبأمان."""
+    """مزامنة البيانات الحساسة والنسخ الاحتياطية إلى المستودع الخاص (SmartServicesBot-Data)، والبيانات العامة للمتجر فقط إلى bot-data."""
     global _LAST_SYNCED_API_URL
     if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
         try:
@@ -12932,6 +12939,134 @@ def _sync_github_bot_data():
             except Exception:
                 cust_backup = None
 
+            def _merge_and_copy_all(dst_root, include_backups=True):
+                dst_data = os.path.join(dst_root, "bot_data")
+                os.makedirs(dst_data, exist_ok=True)
+                for fn in os.listdir(data_dir):
+                    if not fn.endswith(".json"):
+                        continue
+                    src_p = os.path.join(data_dir, fn)
+                    dst_p = os.path.join(dst_data, fn)
+                    if fn == "api_config.json" and not api_url_healthy and os.path.exists(dst_p):
+                        continue
+                    if fn == "users_db.json" and os.path.exists(dst_p):
+                        local_u = load_json_file(src_p, {})
+                        remote_u = load_json_file(dst_p, {})
+                        if isinstance(remote_u, dict) and remote_u:
+                            if not isinstance(local_u, dict) or len(local_u) == 0:
+                                save_json_file(src_p, remote_u)
+                                continue
+                            merged_u = dict(remote_u)
+                            merged_u.update(local_u)
+                            if len(merged_u) > len(local_u):
+                                with DB_LOCK:
+                                    save_json_file(src_p, merged_u)
+                            save_json_file(dst_p, merged_u)
+                            continue
+                    elif fn == "user_orders.json" and os.path.exists(dst_p):
+                        local_o = load_json_file(src_p, {})
+                        remote_o = load_json_file(dst_p, {})
+                        if isinstance(remote_o, dict) and remote_o and isinstance(local_o, dict):
+                            merged_o = {k: list(v) for k, v in remote_o.items() if isinstance(v, list)}
+                            for uid_k, o_list in local_o.items():
+                                if not isinstance(o_list, list):
+                                    continue
+                                cur_list = merged_o.setdefault(uid_k, [])
+                                seen_ids = {str(x.get("order_id")) for x in cur_list if isinstance(x, dict) and x.get("order_id")}
+                                for item in o_list:
+                                    oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
+                                    if oid and oid in seen_ids:
+                                        idx = next((i for i, x in enumerate(cur_list) if isinstance(x, dict) and str(x.get("order_id")) == oid), None)
+                                        if idx is not None:
+                                            cur_list[idx] = item
+                                    else:
+                                        cur_list.append(item)
+                                        if oid:
+                                            seen_ids.add(oid)
+                            save_json_file(dst_p, merged_o)
+                            with DB_LOCK:
+                                for m_uid, m_list in merged_o.items():
+                                    cur_mem = USER_ORDERS.setdefault(str(m_uid), [])
+                                    mem_ids = {str(x.get("order_id")) for x in cur_mem if isinstance(x, dict) and x.get("order_id")}
+                                    changed_mem = False
+                                    for m_it in m_list:
+                                        m_oid = str(m_it.get("order_id")) if isinstance(m_it, dict) and m_it.get("order_id") else None
+                                        if not m_oid or m_oid not in mem_ids:
+                                            cur_mem.append(m_it)
+                                            if m_oid:
+                                                mem_ids.add(m_oid)
+                                            changed_mem = True
+                                    if changed_mem:
+                                        save_json_file(src_p, USER_ORDERS)
+                            continue
+                    elif fn == "transactions.json" and os.path.exists(dst_p):
+                        local_tx = load_json_file(src_p, [])
+                        remote_tx = load_json_file(dst_p, [])
+                        if isinstance(remote_tx, list) and isinstance(local_tx, list):
+                            def _tx_sig(t):
+                                return f"{t.get('id','')}|{t.get('user_id','')}|{t.get('amount','')}|{t.get('date','')}" if isinstance(t, dict) else str(t)
+                            seen_tx = {_tx_sig(t) for t in remote_tx}
+                            merged_tx = list(remote_tx)
+                            for lt in local_tx:
+                                sg = _tx_sig(lt)
+                                if sg not in seen_tx:
+                                    merged_tx.append(lt)
+                                    seen_tx.add(sg)
+                            if len(merged_tx) > len(local_tx):
+                                save_json_file(src_p, merged_tx)
+                            with open(dst_p, "w", encoding="utf-8") as _f:
+                                json.dump(merged_tx, _f, ensure_ascii=False, indent=2)
+                            continue
+                    shutil.copy2(src_p, dst_p)
+                for media_sub in ("posters", "promos"):
+                    msrc = os.path.join(data_dir, media_sub)
+                    if os.path.isdir(msrc):
+                        mdst = os.path.join(dst_data, media_sub)
+                        os.makedirs(mdst, exist_ok=True)
+                        for pf in os.listdir(msrc):
+                            if pf.lower().endswith(".jpg"):
+                                shutil.copy2(os.path.join(msrc, pf), os.path.join(mdst, pf))
+                if include_backups and cust_backup:
+                    try:
+                        day_tag = _format_egypt_time(time.time())[:10]
+                        bkp_day_dir = os.path.join(dst_root, "backups", day_tag)
+                        os.makedirs(bkp_day_dir, exist_ok=True)
+                        bkp_file = os.path.join(bkp_day_dir, "customers_full_backup.json")
+                        prev_bkp = load_json_file(bkp_file, {}) or {}
+                        if {k: v for k, v in cust_backup.items() if k != "exported_at"} != {k: v for k, v in (prev_bkp if isinstance(prev_bkp, dict) else {}).items() if k != "exported_at"}:
+                            with open(bkp_file, "w", encoding="utf-8") as _bf:
+                                json.dump(cust_backup, _bf, ensure_ascii=False, indent=2)
+                    except Exception:
+                        pass
+
+            # 1) إذا كان المستودع الخاص (PRIVATE_DATA_PAT) مضبوطاً: ادفع كل بيانات العملاء والنسخ الاحتياطية إليه فقط
+            priv_pat, priv_repo, priv_url = _get_private_vault_cfg()
+            priv_synced = False
+            if priv_pat and priv_url:
+                priv_dir = "/tmp/bot_private_vault"
+                if not os.path.isdir(os.path.join(priv_dir, ".git")):
+                    shutil.rmtree(priv_dir, ignore_errors=True)
+                    cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if cl.returncode != 0:
+                        shutil.rmtree(priv_dir, ignore_errors=True)
+                else:
+                    subprocess.run(["git", "-C", priv_dir, "remote", "set-url", "origin", priv_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if os.path.isdir(os.path.join(priv_dir, ".git")):
+                    _merge_and_copy_all(priv_dir, include_backups=True)
+                    subprocess.run(["git", "-C", priv_dir, "config", "user.name", "SmartServicesBot"], check=False)
+                    subprocess.run(["git", "-C", priv_dir, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+                    subprocess.run(["git", "-C", priv_dir, "add", "-A"], check=False)
+                    pdiff = subprocess.run(["git", "-C", priv_dir, "diff", "--cached", "--quiet"])
+                    if pdiff.returncode != 0:
+                        subprocess.run(["git", "-C", priv_dir, "commit", "-m", "Private sync of customer balances, orders, and backup"], check=False)
+                        pr1 = subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        if pr1.returncode != 0:
+                            subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    priv_synced = True
+
+            # 2) فرع bot-data العام: يحتوي فقط على واجهة المتجر العامة (public_store.json, api_config.json, posters, promos) عند تفعيل المستودع الخاص
             tmp_work = "/tmp/bot_data_push"
             if os.path.isdir(tmp_work):
                 shutil.rmtree(tmp_work, ignore_errors=True)
@@ -12942,122 +13077,48 @@ def _sync_github_bot_data():
                 subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             dst = os.path.join(tmp_work, "bot_data")
             os.makedirs(dst, exist_ok=True)
-            for fn in os.listdir(data_dir):
-                if not fn.endswith(".json"):
-                    continue
-                src_p = os.path.join(data_dir, fn)
-                dst_p = os.path.join(dst, fn)
-                if fn == "api_config.json" and not api_url_healthy and os.path.exists(dst_p):
-                    continue
-                if fn == "users_db.json" and os.path.exists(dst_p):
-                    local_u = load_json_file(src_p, {})
-                    remote_u = load_json_file(dst_p, {})
-                    if isinstance(remote_u, dict) and remote_u:
-                        if not isinstance(local_u, dict) or len(local_u) == 0:
-                            save_json_file(src_p, remote_u)
-                            continue
-                        merged_u = dict(remote_u)
-                        merged_u.update(local_u)
-                        if len(merged_u) > len(local_u):
-                            with DB_LOCK:
-                                save_json_file(src_p, merged_u)
-                        save_json_file(dst_p, merged_u)
+            if priv_synced:
+                # حذف أي بيانات حساسة أو نسخ احتياطية من الفرع العام نهائياً
+                shutil.rmtree(os.path.join(tmp_work, "backups"), ignore_errors=True)
+                for fn_old in list(os.listdir(dst)):
+                    if fn_old.endswith(".json") and fn_old not in _PUBLIC_BOT_DATA_FILES:
+                        try:
+                            os.remove(os.path.join(dst, fn_old))
+                        except Exception:
+                            pass
+                for pub_fn in _PUBLIC_BOT_DATA_FILES:
+                    sp = os.path.join(data_dir, pub_fn)
+                    dp = os.path.join(dst, pub_fn)
+                    if pub_fn == "api_config.json" and not api_url_healthy and os.path.exists(dp):
                         continue
-                elif fn == "user_orders.json" and os.path.exists(dst_p):
-                    local_o = load_json_file(src_p, {})
-                    remote_o = load_json_file(dst_p, {})
-                    if isinstance(remote_o, dict) and remote_o and isinstance(local_o, dict):
-                        merged_o = {k: list(v) for k, v in remote_o.items() if isinstance(v, list)}
-                        for uid_k, o_list in local_o.items():
-                            if not isinstance(o_list, list):
-                                continue
-                            cur_list = merged_o.setdefault(uid_k, [])
-                            seen_ids = {str(x.get("order_id")) for x in cur_list if isinstance(x, dict) and x.get("order_id")}
-                            for item in o_list:
-                                oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
-                                if oid and oid in seen_ids:
-                                    idx = next((i for i, x in enumerate(cur_list) if isinstance(x, dict) and str(x.get("order_id")) == oid), None)
-                                    if idx is not None:
-                                        cur_list[idx] = item
-                                else:
-                                    cur_list.append(item)
-                                    if oid:
-                                        seen_ids.add(oid)
-                        save_json_file(dst_p, merged_o)
-                        with DB_LOCK:
-                            for m_uid, m_list in merged_o.items():
-                                cur_mem = USER_ORDERS.setdefault(str(m_uid), [])
-                                mem_ids = {str(x.get("order_id")) for x in cur_mem if isinstance(x, dict) and x.get("order_id")}
-                                changed_mem = False
-                                for m_it in m_list:
-                                    m_oid = str(m_it.get("order_id")) if isinstance(m_it, dict) and m_it.get("order_id") else None
-                                    if not m_oid or m_oid not in mem_ids:
-                                        cur_mem.append(m_it)
-                                        if m_oid:
-                                            mem_ids.add(m_oid)
-                                        changed_mem = True
-                                if changed_mem:
-                                    save_json_file(src_p, USER_ORDERS)
-                        continue
-                elif fn == "transactions.json" and os.path.exists(dst_p):
-                    local_tx = load_json_file(src_p, [])
-                    remote_tx = load_json_file(dst_p, [])
-                    if isinstance(remote_tx, list) and isinstance(local_tx, list):
-                        def _tx_sig(t):
-                            return f"{t.get('id','')}|{t.get('user_id','')}|{t.get('amount','')}|{t.get('date','')}" if isinstance(t, dict) else str(t)
-                        seen_tx = {_tx_sig(t) for t in remote_tx}
-                        merged_tx = list(remote_tx)
-                        added_local = False
-                        for lt in local_tx:
-                            sg = _tx_sig(lt)
-                            if sg not in seen_tx:
-                                merged_tx.append(lt)
-                                seen_tx.add(sg)
-                                added_local = True
-                        if len(merged_tx) > len(local_tx):
-                            save_json_file(src_p, merged_tx)
-                        with open(dst_p, "w", encoding="utf-8") as _f:
-                            json.dump(merged_tx, _f, ensure_ascii=False, indent=2)
-                        continue
-                shutil.copy2(src_p, dst_p)
-            posters_src = os.path.join(data_dir, "posters")
-            if os.path.isdir(posters_src):
-                posters_dst = os.path.join(dst, "posters")
-                os.makedirs(posters_dst, exist_ok=True)
-                for pf in os.listdir(posters_src):
-                    if pf.lower().endswith(".jpg"):
-                        shutil.copy2(os.path.join(posters_src, pf), os.path.join(posters_dst, pf))
-            promos_src = os.path.join(data_dir, "promos")
-            if os.path.isdir(promos_src):
-                promos_dst = os.path.join(dst, "promos")
-                os.makedirs(promos_dst, exist_ok=True)
-                for pf in os.listdir(promos_src):
-                    if pf.lower().endswith(".jpg"):
-                        shutil.copy2(os.path.join(promos_src, pf), os.path.join(promos_dst, pf))
-            try:
-                if cust_backup:
-                    day_tag = _format_egypt_time(time.time())[:10]
-                    bkp_day_dir = os.path.join(tmp_work, "backups", day_tag)
-                    os.makedirs(bkp_day_dir, exist_ok=True)
-                    bkp_file = os.path.join(bkp_day_dir, "customers_full_backup.json")
-                    prev_bkp = load_json_file(bkp_file, {}) or {}
-                    if {k: v for k, v in cust_backup.items() if k != "exported_at"} != {k: v for k, v in (prev_bkp if isinstance(prev_bkp, dict) else {}).items() if k != "exported_at"}:
-                        with open(bkp_file, "w", encoding="utf-8") as _bf:
-                            json.dump(cust_backup, _bf, ensure_ascii=False, indent=2)
-            except Exception:
-                pass
+                    if os.path.exists(sp):
+                        shutil.copy2(sp, dp)
+                for media_sub in ("posters", "promos"):
+                    msrc = os.path.join(data_dir, media_sub)
+                    if os.path.isdir(msrc):
+                        mdst = os.path.join(dst, media_sub)
+                        os.makedirs(mdst, exist_ok=True)
+                        for pf in os.listdir(msrc):
+                            if pf.lower().endswith(".jpg"):
+                                shutil.copy2(os.path.join(msrc, pf), os.path.join(mdst, pf))
+            else:
+                _merge_and_copy_all(tmp_work, include_backups=True)
+
             subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
             subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
             subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
             diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
             if diff.returncode != 0:
-                subprocess.run(["git", "-C", tmp_work, "commit", "-m", "Instant sync of bot_data balances and tx"], check=False)
+                msg_c = "Sync public storefront config" if priv_synced else "Instant sync of bot_data balances and tx"
+                subprocess.run(["git", "-C", tmp_work, "commit", "-m", msg_c], check=False)
                 push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
                 if push_res.returncode != 0:
                     subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], check=False)
                     push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
                     if push_res2.returncode != 0:
                         subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force-with-lease"], check=False)
+            if priv_synced:
+                return {"github_synced": True, "message": f"(تمت المزامنة السرية بنجاح إلى المستودع الخاص {priv_repo})"}
             return {"github_synced": True, "message": "(تمت المزامنة إلى GitHub فرع bot-data)"}
         except Exception as _se:
             logger.debug("bot-data sync skipped: %s", _se)
