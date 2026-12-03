@@ -558,31 +558,6 @@
             "description": "حساب Spotify Premium Standard جاهز لمدة 3 أشهر.\nالتسليم على حساب مُجهز مسبقًا.\nالضمان 7 أيام من الاستلام."
         },
         {
-            "id": "109",
-            "name": "Gamma Pro 6M (1MW)",
-            "category": "Gamma",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 1009.32,
-            "price_usd": 18.69,
-            "old_price_egp": 1363,
-            "stock": 3,
-            "sold_count": 19,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "6 أشهر",
-            "warranty": "شهر واحد (30 يوماً)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/109.jpg",
-            "feature_badge": "🛡️ ضمان رسمي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: شهر واحد (30 يوماً)",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب Gamma Pro جاهز لمدة 6 أشهر.\nتستلم البريد الإلكتروني وكلمة المرور ورابط الدخول.\nالضمان لأول 30 يومًا من مدة الاشتراك."
-        },
-        {
             "id": "110",
             "name": "Capcut Pro 1M Individual (FW)",
             "category": "CapCut",
