@@ -58,6 +58,31 @@
             "description": "📌تفاصيل الاشتراك:\n\n📥نرسل دعوة علي حسابك اقبلها \n🕠 لمدة 3 سنوات\n♻️ ضمان 3 سنوات"
         },
         {
+            "id": "ext_extp00e123_229",
+            "name": "👤حساب Outlook جاهز",
+            "category": "اوت لوك",
+            "cat_label": "💼 الإنتاجية والحسابات",
+            "price_egp": 20.0,
+            "price_usd": 0.37,
+            "old_price_egp": 27,
+            "stock": 3533,
+            "sold_count": 12,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "باقة فورية",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/ext_extp00e123_229.jpg",
+            "feature_badge": "⚠️ حسب الوصف",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "📌تفاصيل الحساب:\n\n📦 يتم تسليمك حساب جاهز بشكل فورى\n📥يتم تسليمك الإيميل + الباسورد + التوكن.\n♻️ بدون ضمان\n\n📧 حسابات Outlook وHotmail مع وصول كامل واستقبال أكواد التفعيل OTP.\n\nللحصول علي كود المصادقه\n🔗 https://dongvanfb.net/read_mail_box/"
+        },
+        {
             "id": "8",
             "name": "👨‍⚖ Express Vpn Mobile 1 year",
             "category": "VPN",
