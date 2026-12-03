@@ -1789,18 +1789,18 @@
       return data || {};
     }
 
-      function lockAdminDashboard(msg = '') {
-        if (msg) sessionStorage.removeItem('ss_admin_verified');
-        const gate = document.getElementById('adminAuthGate');
-        const wrap = document.getElementById('adminWrap');
-        const errEl = document.getElementById('authGateErr');
-        if (wrap) wrap.style.display = 'none';
-        if (gate) gate.style.display = 'block';
-        if (errEl) {
-          errEl.style.color = '#f87171';
-          errEl.textContent = msg;
-          errEl.style.display = msg ? 'block' : 'none';
-        }
+    function lockAdminDashboard(msg = '') {
+      if (msg) sessionStorage.removeItem('ss_admin_verified');
+      const gate = document.getElementById('adminAuthGate');
+      const wrap = document.getElementById('adminWrap');
+      const errEl = document.getElementById('authGateErr');
+      if (wrap) wrap.style.display = 'none';
+      if (gate) gate.style.display = 'block';
+      if (errEl) {
+        errEl.style.color = '#f87171';
+        errEl.textContent = msg;
+        errEl.style.display = msg ? 'block' : 'none';
+      }
     }
 
     function unlockAdminDashboard() {
@@ -1839,8 +1839,11 @@
       let serverLoaded = false;
       if ((!API_BASE || !_LIVE_SERVER_OK) && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
-          const discovered = await SmartSync.autoDiscoverApi(false);
-          if (discovered) API_BASE = discovered;
+          const discovered = await SmartSync.autoDiscoverApi(true);
+          if (discovered) {
+            API_BASE = discovered;
+            localStorage.setItem('ss_api_url', API_BASE);
+          }
         } catch (e) { }
       }
 
@@ -1849,89 +1852,70 @@
         return;
       }
 
-        let _LIVE_SERVER_OK = false;
-
-        async function loadState(refresh = false, silent = false) {
-          let serverLoaded = false;
-          if ((!API_BASE || !_LIVE_SERVER_OK) && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-            try {
-              const discovered = await SmartSync.autoDiscoverApi(true);
-              if (discovered) {
-                API_BASE = discovered;
-                localStorage.setItem('ss_api_url', API_BASE);
-              }
-            } catch (e) { }
+      if (API_BASE) {
+        try {
+          const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
+          STATE = serverState;
+          serverLoaded = true;
+          _LIVE_SERVER_OK = true;
+          sessionStorage.setItem('ss_admin_verified', '1');
+          localStorage.setItem('ss_admin_key', ADMIN_KEY);
+          unlockAdminDashboard();
+          document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
+          document.getElementById('serverPingBadge').style.color = '#16c79a';
+          const stSet = (STATE && STATE.settings) || {};
+          if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
+            document.getElementById('autoHookUrl').value = 'https://ntfy.sh/' + stSet.ntfy_topic;
           }
-
-          if (!ADMIN_KEY) {
-            lockAdminDashboard('');
+          if (stSet.webhook_secret && document.getElementById('directWebhookUrl') && API_BASE) {
+            document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSet.webhook_secret);
+          }
+        } catch (e) {
+          _LIVE_SERVER_OK = false;
+          if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
+            lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (5 دقائق) بسبب محاولات متكررة بمفتاح قديم. أرسل /unblock للبوت أو افتح الرابط الجديد من /admin داخل تيليجرام.');
             return;
           }
-
-          if (API_BASE) {
-            try {
-              const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
-              STATE = serverState;
-              serverLoaded = true;
-              _LIVE_SERVER_OK = true;
-              sessionStorage.setItem('ss_admin_verified', '1');
-              localStorage.setItem('ss_admin_key', ADMIN_KEY);
-              unlockAdminDashboard();
-              document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
-              document.getElementById('serverPingBadge').style.color = '#16c79a';
-              const stSet = (STATE && STATE.settings) || {};
-              if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
-                document.getElementById('autoHookUrl').value = 'https://ntfy.sh/' + stSet.ntfy_topic;
-              }
-              if (stSet.webhook_secret && document.getElementById('directWebhookUrl') && API_BASE) {
-                document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSet.webhook_secret);
-              }
-            } catch (e) {
-              _LIVE_SERVER_OK = false;
-              if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
-                lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (5 دقائق) بسبب محاولات متكررة بمفتاح قديم. أرسل /unblock للبوت أو افتح الرابط الجديد من /admin داخل تيليجرام.');
-                return;
-              }
-              if (e.status === 403 || e.status === 401 || /unauthorized|forbidden|403|401/i.test(String(e.message || ''))) {
-                localStorage.removeItem('ss_admin_key');
-                sessionStorage.removeItem('ss_admin_key');
-                sessionStorage.removeItem('ss_admin_verified');
-                if (window.SmartSync) SmartSync.setAdminToken('');
-                ADMIN_KEY = '';
-                lockAdminDashboard('❌ مفتاح الأدمن قديم أو غير صحيح. افتح البوت في تيليجرام وأرسل /admin للحصول على الرابط والمفتاح الجديد.');
-                return;
-              }
-              // Try auto-discovering fresh tunnel URL if cached API_BASE is stale
-              if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-                try {
-                  const fresh = await SmartSync.autoDiscoverApi(true);
-                  if (fresh && fresh !== API_BASE) {
-                    API_BASE = fresh;
-                    localStorage.setItem('ss_api_url', API_BASE);
-                    return await loadState(refresh);
-                  }
-                } catch (e2) { }
-              }
-              // Only allow cached/offline view if this key was already verified against the live server in this browser
-              if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
-                unlockAdminDashboard();
-              } else {
-                const apiBox = document.getElementById('gateApiInput');
-                if (apiBox) apiBox.style.display = 'block';
-                lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.');
-                return;
-              }
-            }
-          } else {
-            if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
-              unlockAdminDashboard();
-            } else {
-              const apiBox = document.getElementById('gateApiInput');
-              if (apiBox) apiBox.style.display = 'block';
-              lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — تأكد من تشغيل السيرفر أو أدخل رابط السيرفر.');
-              return;
-            }
+          if (e.status === 403 || e.status === 401 || /unauthorized|forbidden|403|401/i.test(String(e.message || ''))) {
+            localStorage.removeItem('ss_admin_key');
+            sessionStorage.removeItem('ss_admin_key');
+            sessionStorage.removeItem('ss_admin_verified');
+            if (window.SmartSync) SmartSync.setAdminToken('');
+            ADMIN_KEY = '';
+            lockAdminDashboard('❌ مفتاح الأدمن قديم أو غير صحيح. افتح البوت في تيليجرام وأرسل /admin للحصول على الرابط والمفتاح الجديد.');
+            return;
           }
+          // Try auto-discovering fresh tunnel URL if cached API_BASE is stale
+          if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+            try {
+              const fresh = await SmartSync.autoDiscoverApi(true);
+              if (fresh && fresh !== API_BASE) {
+                API_BASE = fresh;
+                localStorage.setItem('ss_api_url', API_BASE);
+                return await loadState(refresh);
+              }
+            } catch (e2) { }
+          }
+          // Only allow cached/offline view if this key was already verified against the live server in this browser
+          if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
+            unlockAdminDashboard();
+          } else {
+            const apiBox = document.getElementById('gateApiInput');
+            if (apiBox) apiBox.style.display = 'block';
+            lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.');
+            return;
+          }
+        }
+      } else {
+        if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
+          unlockAdminDashboard();
+        } else {
+          const apiBox = document.getElementById('gateApiInput');
+          if (apiBox) apiBox.style.display = 'block';
+          lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — تأكد من تشغيل السيرفر أو أدخل رابط السيرفر.');
+          return;
+        }
+      }
 
       // 2. If server was not loaded or is offline, load from live bot-data public_store.json or products.json
       if (!serverLoaded || !STATE.services || !STATE.services.length) {
@@ -2007,6 +1991,7 @@
         navigator.clipboard.writeText(txt).then(() => toast('📋 تم نسخ بيانات الخدمة المباعة!')).catch(() => toast(txt));
       } else {
         toast('📋 ' + txt.slice(0, 80));
+      }
     }
 
     function renderOrders() {
@@ -2073,8 +2058,6 @@
         ${o.delivery_content ? `<div style="grid-column:1/-1; background:#080d16; padding:10px; border-radius:8px; border:1px solid var(--border);"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="color:#22d3ee;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
       </div>
     `;
-          }
-          document.getElementById('orderDetailModal').classList.add('open');
       }
       document.getElementById('orderDetailModal').classList.add('open');
     }
@@ -2140,12 +2123,6 @@
         </div>
       </div>
     `).join('') : '<p style="color:var(--muted);">✅ لا توجد تذاكر دعم مفتوحة.</p>';
-          }
-          const aEl = document.getElementById('auditBody');
-          if (aEl) {
-            const aList = STATE.audit_logs || [];
-            aEl.innerHTML = aList.length ? aList.map(a => `<tr><td>${a.time}</td><td>${a.actor}</td><td><code>${a.action}</code></td><td>${a.target}</td><td>${a.details}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد سجل بعد.</td></tr>';
-          }
       }
       const aEl = document.getElementById('auditBody');
       if (aEl) {
@@ -2430,7 +2407,7 @@
       <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">🔥 العروض</div>
       <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">💬 الدعم</div>
     `;
-          }
+      }
     }
 
     function onBotStylePresetChange() {
@@ -2460,6 +2437,7 @@
         loadState(true);
       } catch (e) {
         toast('❌ تعذر حفظ الاستايل: ' + e.message, true);
+      }
     }
 
     function renderProviderPulls() {
@@ -2533,6 +2511,7 @@
       const sumEl = document.getElementById('usersBalSummary');
       if (sumEl) {
         sumEl.textContent = `👥 إجمالي العملاء: ${allUsers.length} • 🟢 عملاء لديهم رصيد: ${withBal} • 💼 مجموع أرصدة العملاء: ${totalBal.toFixed(2)} EGP`;
+      }
       const q = (document.getElementById('usrSearch')?.value || '').trim().toLowerCase();
       const onlyBal = !!document.getElementById('usrOnlyBal')?.checked;
       const list = allUsers
@@ -2607,16 +2586,14 @@
       ${(led.failed || []).slice(0, 5).map(e => rowHtml(e, '❌ فشل', 'rgba(239,68,68,0.10)')).join('')}
       ${(!led.paid?.length && !led.unpaid?.length && !led.failed?.length) ? 'لا توجد حركات مسجلة بعد.' : ''}
     `;
-          }
-          renderPhoneFeed();
       }
       renderPhoneFeed();
     }
 
-        function getNtfyTopic() {
-          const s = (STATE && STATE.settings) || {};
-          return s.ntfy_topic || '';
-        }
+    function getNtfyTopic() {
+      const s = (STATE && STATE.settings) || {};
+      return s.ntfy_topic || '';
+    }
 
     function escHtml(s) {
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2815,26 +2792,6 @@
           );
         } else {
           toast(`📡 تم فحص ntfy.sh مباشرة (${parsed.length} إشعار خلال 24 ساعة)`);
-          localStorage.setItem('ss_custom_prices', JSON.stringify(localPrices));
-
-          const item = (STATE.services || []).find(s => String(s.id) === String(id));
-          if (item) {
-            item.custom_price = null;
-            item.selling_price = Math.round(item.cost * 1.25);
-          }
-
-          if (window.SmartSync) {
-            SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: null, prices: localPrices });
-          }
-
-          if (API_BASE) {
-            try {
-              await api('/admin/api/service-price', { service_id: id, price: null });
-            } catch (e) { }
-          }
-
-          toast('🔄 تم استعادة السعر التلقائي للخدمة');
-          renderServices();
         }
       } catch (err) {
         toast('تعذر الاتصال بقناة ntfy.sh حالياً', true);
@@ -2907,6 +2864,7 @@
       if (item) {
         item.custom_price = null;
         item.selling_price = Math.round(item.cost * 1.25);
+      }
 
       if (window.SmartSync) {
         SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: null, prices: localPrices });
@@ -2916,6 +2874,7 @@
         try {
           await api('/admin/api/service-price', { service_id: id, price: null });
         } catch (e) { }
+      }
 
       toast('🔄 تم استعادة السعر التلقائي للخدمة');
       renderServices();
@@ -2967,6 +2926,7 @@
       if (btn) {
         btn.className = isMaint ? 'btn-danger' : 'btn-ok';
         btn.textContent = isMaint ? '🔴 وضع الصيانة مفعل (اضغط للتشغيل)' : '🟢 البوت يعمل (اضغط لتفعيل الصيانة)';
+      }
       const ls = JSON.parse(localStorage.getItem('ss_settings') || '{}');
       const profVal = s.profit_percent !== undefined ? s.profit_percent : ls.profit_percent;
       const refVal = s.referral_bonus !== undefined ? s.referral_bonus : ls.referral_bonus;
@@ -3129,11 +3089,13 @@
       STATE.settings = Object.assign({}, STATE.settings || {}, settings);
       if (window.SmartSync) {
         SmartSync.broadcast('SETTINGS_UPDATED', settings);
+      }
 
       if (API_BASE) {
         try {
           await api('/admin/api/settings', settings);
         } catch (e) { }
+      }
 
       syncMasterControlUI();
       toast('✅ تم حفظ كافة الإعدادات بنجاح في السحابة!');
@@ -3164,6 +3126,7 @@
         toast('❌ تعذرت المزامنة: ' + e.message, true);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '☁️ مزامنة النسخة على GitHub الآن'; }
+      }
     }
 
     async function syncNotificationAppNow() {
@@ -3249,8 +3212,6 @@
         let src = urlInp;
         if (!src && sid) {
           src = API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`;
-          if (btnEl) btnEl.textContent = (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim();
-          wrap.style.display = 'block';
         }
         if (src && /\.(mp4|webm|mov)(\?|$)/i.test(src) && vid) {
           img.style.display = 'none';
@@ -3296,6 +3257,7 @@
             pb.style.display = 'none';
           }
         }
+      }
       if (btnEl) btnEl.textContent = (document.getElementById('pcBtnText')?.value || '🛒 اشتري الآن / Buy now').trim();
       wrap.style.display = 'block';
     }
@@ -3453,7 +3415,7 @@
         <span style="color:#96a5b5; white-space:nowrap;">${a.time}</span>
       </div>
     `).join('') : '<div style="padding:8px; color:var(--muted);">✅ لا توجد مشاكل حالياً — سيتم عرض أي نشاط أو مشكلة للمستخدمين هنا لحظياً.</div>';
-          }
+      }
     }
 
     function renderVisitsWidget() {
