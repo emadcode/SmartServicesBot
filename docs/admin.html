@@ -3565,6 +3565,37 @@
         for (const [ar, en] of _ADMIN_TEXT_AR_TO_EN) {
           if (lg === 'en' && cur === ar) { node.nodeValue = node.nodeValue.replace(cur, en); break; }
           if (lg === 'ar' && cur === en) { node.nodeValue = node.nodeValue.replace(cur, ar); break; }
+        }
+      }
+      const stSec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
+      if (document.getElementById('directWebhookUrl') && API_BASE && stSec && !document.getElementById('directWebhookUrl').value) {
+        document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSec);
+      }
+    }
+    function applyAdminLang(lg) {
+      lg = (lg === 'en') ? 'en' : 'ar';
+      document.documentElement.lang = lg;
+      document.documentElement.dir = (lg === 'en') ? 'ltr' : 'rtl';
+      localStorage.setItem('ss_lang', lg);
+      const map = _ADMIN_I18N[lg];
+      Object.keys(map).forEach(id => { const el = document.getElementById(id); if (el) el.textContent = map[id]; });
+      _applyAdminDeepTranslations(lg);
+    }
+    function toggleAdminLang() {
+      applyAdminLang((localStorage.getItem('ss_lang') || 'ar') === 'ar' ? 'en' : 'ar');
+    }
+    applyAdminLang(localStorage.getItem('ss_lang') || 'ar');
+
+    async function refreshDashboardLive() {
+      const btn = document.getElementById('refreshLiveBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري تنشيط السيرفر...'; }
+      toast('⏳ جاري تنشيط السيرفر وتحديث البيانات الحية...');
+      try {
+        if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+          const fresh = await SmartSync.autoDiscoverApi(true);
+          if (fresh) {
+            API_BASE = fresh;
+            localStorage.setItem('ss_api_url', API_BASE);
           }
         }
         if (API_BASE) {
