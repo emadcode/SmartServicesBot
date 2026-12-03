@@ -3382,7 +3382,9 @@
           toast('ℹ️ السيرفر السحابي غير متصل حالياً — تم تشغيل الفحص المحلي، ويمكنك استخدام ntfy.sh 24/7');
           return;
         }
-        const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026`;
+        const sec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
+        if (!sec) return toast('⚠️ قم بتسجيل الدخول أولاً لجلب مفتاح الـ Webhook السري.', true);
+        const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=${encodeURIComponent(sec)}`;
         try {
           toast('⏳ جاري إرسال فحص تجريبي للـ Webhook...');
           const res = await fetch(hookUrl, {
@@ -3399,25 +3401,6 @@
         } catch (e) {
           toast('⚠️ تعذر الاتصال المباشر بالـ Webhook، تأكد من رابط السيرفر أو استخدم قناة ntfy.sh', true);
         }
-      }
-      const base = API_BASE;
-      const testSms = 'تم استلام مبلغ 10.00 جنيه من 01011112222 على محفظتك 01028835231. مصاريف الخدمة 0 جنيه. رصيدك الحالي هو 150.00 جنيه.';
-      if (!base) {
-        const localRes = localAnalyzeSmsPreview(testSms, 10, '01011112222');
-        showVerifyBox(localRes);
-        toast('ℹ️ السيرفر السحابي غير متصل حالياً — تم تشغيل الفحص المحلي، ويمكنك استخدام ntfy.sh 24/7');
-        return;
-      }
-      const sec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
-      if (!sec) return toast('⚠️ قم بتسجيل الدخول أولاً لجلب مفتاح الـ Webhook السري.', true);
-      const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=${encodeURIComponent(sec)}`;
-      try {
-        toast('⏳ جاري إرسال فحص تجريبي للـ Webhook...');
-        const res = await fetch(hookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: testSms, app: 'AdminTest' })
-        });
       }
 
       function renderLiveActivityAndAlerts() {
