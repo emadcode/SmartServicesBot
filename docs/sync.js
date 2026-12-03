@@ -138,45 +138,35 @@
           if (okCur) return okCur;
         }
 
-        // 2. Discover live Bot API endpoint from bot-data (check both GitHub API and raw, preferring newest updated_at when forced)
+        // 2. Discover live Bot API endpoint from bot-data (always check GitHub API + raw CDN in parallel, preferring newest updated_at)
         const cfgEntries = [];
-        if (force) {
-          try {
-            const ghRes = await fetch(`https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data&_=${Date.now()}`, {
-              cache: 'no-store',
-              headers: { 'Accept': 'application/vnd.github+json' }
-            });
-            if (ghRes.ok) {
-              const ghData = await ghRes.json();
-              if (ghData && ghData.content) {
-                const decoded = JSON.parse(atob(String(ghData.content).replace(/\s+/g, '')));
-                if (decoded && decoded.api_url) cfgEntries.push(decoded);
+        const tsNow = Date.now();
+        await Promise.all([
+          (async () => {
+            try {
+              const ghRes = await fetch(`https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data&_=${tsNow}`, {
+                cache: 'no-store',
+                headers: { 'Accept': 'application/vnd.github+json' }
+              });
+              if (ghRes.ok) {
+                const ghData = await ghRes.json();
+                if (ghData && ghData.content) {
+                  const decoded = JSON.parse(atob(String(ghData.content).replace(/\s+/g, '')));
+                  if (decoded && decoded.api_url) cfgEntries.push(decoded);
+                }
               }
-            }
-          } catch (e2) {}
-        }
-        try {
-          const cfgRes = await fetch(`${BOT_DATA_BASE}/api_config.json?v=${Date.now()}`, { cache: 'no-store' });
-          if (cfgRes.ok) {
-            const cfg = await cfgRes.json();
-            if (cfg && cfg.api_url) cfgEntries.push(cfg);
-          }
-        } catch (e) {}
-        if (!force) {
-          try {
-            const ghRes = await fetch(`https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data&_=${Date.now()}`, {
-              cache: 'no-store',
-              headers: { 'Accept': 'application/vnd.github+json' }
-            });
-            if (ghRes.ok) {
-              const ghData = await ghRes.json();
-              if (ghData && ghData.content) {
-                const decoded = JSON.parse(atob(String(ghData.content).replace(/\s+/g, '')));
-                if (decoded && decoded.api_url) cfgEntries.push(decoded);
+            } catch (e2) {}
+          })(),
+          (async () => {
+            try {
+              const cfgRes = await fetch(`${BOT_DATA_BASE}/api_config.json?v=${tsNow}`, { cache: 'no-store' });
+              if (cfgRes.ok) {
+                const cfg = await cfgRes.json();
+                if (cfg && cfg.api_url) cfgEntries.push(cfg);
               }
-            }
-          } catch (e2) {}
-        }
+            } catch (e) {}
+          })()
+        ]);
 
         cfgEntries.sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0));
         const triedUrls = new Set();
@@ -193,7 +183,10 @@
           }
         }
 
-        return apiUrl;
+        // Old cached apiUrl failed health check; clear stale URL so callers don't retry dead tunnels
+        apiUrl = '';
+        localStorage.removeItem('ss_api_url');
+        return '';
       })();
       try { return await _discoverPromise; } finally { _discoverPromise = null; }
     },

@@ -1590,7 +1590,7 @@ def _is_admin_web_authorized():
         for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN) if secret
     )
     if not ok:
-        _record_sec_auth_failure("admin_panel", ip, max_fails=5, window_sec=300, block_sec=900, detail=request.path)
+        _record_sec_auth_failure("admin_panel", ip, max_fails=8, window_sec=300, block_sec=300, detail=request.path)
     return ok
 
 
@@ -9670,7 +9670,17 @@ def handle_withdrawal_action(call):
 # ==========================================
 # 7. لوحة تحكم الأدمن (مع أزرار تعديل الأسعار والعروض)
 # ==========================================
-@bot.message_handler(func=lambda msg: is_btn(msg, 'admin_panel_btn'))
+@bot.message_handler(commands=['unblock', 'unblock_ips'])
+def handle_admin_unblock_ips(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    with _SEC_RATE_LOCK:
+        cnt = len(_SEC_BLOCKED_IPS)
+        _SEC_BLOCKED_IPS.clear()
+        _SEC_FAIL_COUNTS.clear()
+    bot.reply_to(message, f"🔓 تم فك حظر جميع عناوين الـ IP المؤقتة (`{cnt}` عنوان).", parse_mode="Markdown")
+
+@bot.message_handler(func=lambda msg: is_btn(msg, 'admin_panel_btn') or (msg.text and msg.text.strip().lower() in ['/admin', 'admin', 'لوحة التحكم', 'لوحة الأدمن']))
 def handle_admin_button(message):
     if str(message.chat.id) != str(ADMIN_ID): return
     open_admin_panel(message.chat.id)
