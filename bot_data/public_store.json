@@ -608,31 +608,6 @@
             "description": "كود استرداد Claude API برصيد ٥٠ مليون توكن. مدة الصلاحية الأساسية المذكورة يومان من التفعيل، لكن تنبيه الاستخدام يذكر يومًا واحدًا. يبدأ احتساب المدة عند استرداد الكود فقط.\nيمكن تخزين الكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. الضمان مذكور بأنه كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi"
         },
         {
-            "id": "101",
-            "name": "Claude Api 100M Token 3D",
-            "category": "Claude API",
-            "cat_label": "💻 البرمجة وأدوات المطورين",
-            "price_egp": 442.96,
-            "price_usd": 8.2,
-            "old_price_egp": 598,
-            "stock": 1,
-            "sold_count": 11,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "باقة فورية",
-            "warranty": "ضمان 3 أيام",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/101.jpg",
-            "feature_badge": "🛡️ ضمان 3 أيام",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ ضمان 3 أيام",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "كود استرداد Claude API برصيد ١٠٠ مليون توكن. مدة الصلاحية ٣ أيام تبدأ عند تفعيل الكود فقط.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. ضمان كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi"
-        },
-        {
             "id": "108",
             "name": "Spotify Premium 3M Account (7DW)",
             "category": "Spotify",
