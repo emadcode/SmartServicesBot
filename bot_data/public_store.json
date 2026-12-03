@@ -5,7 +5,7 @@
     "welcome_banner_url": "",
     "payment_number": "01028835231",
     "usd_egp": 54.0,
-    "maintenance": true,
+    "maintenance": false,
     "services": [
         {
             "id": "8",
