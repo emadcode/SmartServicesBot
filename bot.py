@@ -1,6 +1,7 @@
 import os
 import re
 import io
+import html as _html
 import logging
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -762,8 +763,7 @@ def parse_amount(text):
     """تحويل أي نص أو رقم (حتى لو بالعربي أو مع فواصل الآلاف أو رموز عملة) إلى رقم float صحيح."""
     if text is None:
         return None
-    import re
-    cleaned = str(text).translate(ARABIC_DIGITS_TRANS).replace('٬', ',').replace('،', ',').strip()
+    cleaned = str(text).translate(ARABIC_DIGITS_TRANS).replace('\u066b', '.').replace('٬', ',').replace('،', ',').strip()
     match = re.search(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?', cleaned)
     if not match:
         return None
@@ -813,7 +813,6 @@ def try_deduct(user_id, amount):
 def normalize_phone(phone):
     """تطهير وتوحيد رقم الهاتف وتحويل الأرقام العربية ودعم معرفات إنستاباي واستخراج الرقم من أي نص مختلط."""
     if not phone: return ""
-    import re
     cleaned = str(phone).translate(ARABIC_DIGITS_TRANS).strip()
     
     # 1. استخراج رقم مصري (010, 011, 012, 015) بدقة حتى لو كان محاطاً بنصوص أو مبالغ
@@ -4505,7 +4504,6 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     norm_sender_name = normalize_arabic_name(sender)
     norm_raw_text = normalize_arabic_name(raw_text)
     norm_compact = re.sub(r'\s+', ' ', str(raw_text).strip())[:120]
-    import hashlib
     raw_sig = hashlib.sha256(f"{norm_phone or norm_sender_name}|{amount}|{ref}|{norm_compact}".encode('utf-8')).hexdigest()[:16]
     tx_id = str(ref or f"{norm_phone or 'tx'}_{amount}_{raw_sig}")
 
@@ -7464,7 +7462,7 @@ def handle_recharge_usd_paypal_amt(call):
         f"طلب PayPal جاهز 🅿️\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"💵  المبلغ المطلوب:  {usd_amt} USD (ما يعادل {egp_equiv} EGP)\n"
-        f"📲  حساب PayPal:  `{PAYPAL_ACCOUNT}`\n"
+        f"📲  حساب PayPal:  {PAYPAL_ACCOUNT}\n"
         f"قم بالتحويل عبر PayPal إلى الحساب الموضح أعلاه.\n"
         f"بعد التحويل، أرسل بريدك الإلكتروني في PayPal أو رقم العملية هنا."
     )
@@ -7507,7 +7505,7 @@ def process_custom_usd_amount(message):
             f"طلب PayPal جاهز 🅿️\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"💵  المبلغ المطلوب:  {amt} USD (ما يعادل {egp_equiv} EGP)\n"
-            f"📲  حساب PayPal:  `{PAYPAL_ACCOUNT}`\n"
+            f"📲  حساب PayPal:  {PAYPAL_ACCOUNT}\n"
             f"قم بالتحويل عبر PayPal إلى الحساب الموضح أعلاه.\n"
             f"بعد التحويل، أرسل بريدك الإلكتروني في PayPal أو رقم العملية هنا."
         )
@@ -8805,12 +8803,12 @@ def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phon
 def handle_admin_claim_pay(call):
     if str(call.message.chat.id) != str(ADMIN_ID):
         return
-    parts = call.data.split('_')
-    # claim_pay_{tx_id}_{uid}
-    if len(parts) < 4:
+    raw_tail = call.data[len('claim_pay_'):]
+    if '_' not in raw_tail:
         return
-    tx_id = parts[2]
-    target_uid = parts[3]
+    tx_id, target_uid = raw_tail.rsplit('_', 1)
+    if not tx_id or not target_uid:
+        return
     with DB_LOCK:
         un = UNCLAIMED_PAYMENTS.get(tx_id)
         if not un:
@@ -8843,7 +8841,7 @@ def handle_admin_claim_pay(call):
         )
     except Exception: pass
     if str(target_uid) != str(call.message.chat.id):
-        bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.")
+        bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.", parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('admin_edit_dep_'))
 def handle_admin_edit_deposit_amount(call):
@@ -9510,7 +9508,9 @@ def handle_withdrawal_action(call):
     try: bot.answer_callback_query(call.id)
     except: pass
 
-    parts = call.data.split('_')
+    parts = call.data.split('_', 2)
+    if len(parts) < 3:
+        return
     action, w_id = parts[1], parts[2]
 
     with DB_LOCK:
@@ -10084,7 +10084,6 @@ def admin_callbacks(call):
         )
         mk.add(InlineKeyboardButton("◀️ قائمة المستخدمين", callback_data="adm_users_p_0"))
 
-        import html as _html
         u_line = f"@{_html.escape(uname)}" if uname else "بدون يوزر"
         txt = (
             f"👤 <b>ملف وطلبات العميل</b>\n"
@@ -10197,6 +10196,351 @@ def admin_callbacks(call):
             s_name = s.get('name') or 'خدمة'
             selling = calculate_service_price(s)
             custom_tag = " [مخصص]" if s_id in CUSTOM_PRICES else ""
+            markup.add(InlineKeyboardButton(f"✏️ {s_name} | {selling} EGP{custom_tag}", callback_data=f"price_edit_{s_id}"))
+        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
+        bot.send_message(call.message.chat.id, "🛒 **اختر الخدمة لتعديل سعر بيعها أو تحديد سعر مخصص لها:**", reply_markup=markup, parse_mode="Markdown")
+
+    elif action == 'adm_manage_offers':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        services = get_available_services()
+        markup = InlineKeyboardMarkup(row_width=1)
+        for s in services[:30]:
+            s_id = str(s.get('id') or s.get('product_id'))
+            s_name = s.get('name') or 'خدمة'
+            status = "🟢 مفعل" if s_id in ACTIVE_OFFERS else "⚪ غير مفعل"
+            markup.add(InlineKeyboardButton(f"🎁 {s_name} ({status})", callback_data=f"offer_toggle_{s_id}"))
+        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
+        bot.send_message(call.message.chat.id, "🎁 **إدارة عروض الخدمات (اضغط لتفعيل أو إلغاء العرض):**", reply_markup=markup, parse_mode="Markdown")
+
+    elif action == 'adm_stickers':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        show_admin_stickers_menu(call.message.chat.id, call.message.message_id)
+
+    elif action == 'adm_notifyhook':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        base_url = get_public_base_url()
+        hook_url = f"{base_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}"
+        txt = (
+            f"🔔 **ربط البوت بتطبيق NotifyHook للشحن التلقائي:**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🔗 **رابط الـ Webhook (انسخه كما هو في NotifyHook):**\n`{hook_url}`\n\n"
+            f"⚙️ **طريقة الربط في التطبيق:**\n"
+            f"1️⃣ Method: `POST`\n"
+            f"2️⃣ Content-Type: `JSON` أو `Form`\n"
+            f"3️⃣ أرسل نص الإشعار في حقل `text` أو `message` أو `title`.\n\n"
+            f"💡 يدعم تلقائياً إشعارات: **فودافون كاش، إنستاباي، أورنج، اتصالات، وWE Pay**."
+        )
+        bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
+
+    elif action == 'adm_set_banner':
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        msg = bot.send_message(
+            call.message.chat.id,
+            "🖼️ **تغيير صورة البانر الترحيبي (`/start`):**\n\n"
+            "أرسل الآن **صورة** جديدة للبانر، أو أرسل **رابط صورة مباشر (`https://...`)**، أو اكتب `افتراضي` للعودة للصورة الافتراضية:",
+            parse_mode="Markdown"
+        )
+        bot.register_next_step_handler(msg, save_admin_banner)
+
+def save_admin_banner(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    if message.photo:
+        with DB_LOCK:
+            STICKERS['welcome_banner_id'] = message.photo[-1].file_id
+            STICKERS.pop('welcome_banner_url', None)
+            save_json_file(STICKERS_FILE, STICKERS)
+        _request_live_bot_data_sync()
+        bot.send_message(message.chat.id, "✅ تم حفظ صورة البانر الجديدة بنجاح! جرب `/start` للمعاينة.", parse_mode="Markdown")
+    elif message.text:
+        txt = message.text.strip()
+        if txt.startswith('http://') or txt.startswith('https://'):
+            with DB_LOCK:
+                STICKERS['welcome_banner_url'] = txt
+                STICKERS.pop('welcome_banner_id', None)
+                save_json_file(STICKERS_FILE, STICKERS)
+            _request_live_bot_data_sync()
+            bot.send_message(message.chat.id, "✅ تم حفظ رابط صورة البانر بنجاح! جرب `/start` للمعاينة.", parse_mode="Markdown")
+        elif txt in ['افتراضي', 'reset', 'حذف']:
+            with DB_LOCK:
+                STICKERS.pop('welcome_banner_url', None)
+                STICKERS.pop('welcome_banner_id', None)
+                save_json_file(STICKERS_FILE, STICKERS)
+            _request_live_bot_data_sync()
+            bot.send_message(message.chat.id, "✅ تم استعادة صورة البانر الافتراضية.", parse_mode="Markdown")
+        else:
+            bot.send_message(message.chat.id, "⚠️ يرجى إرسال صورة أو رابط `https://...` صالح.", parse_mode="Markdown")
+
+def save_admin_custom_emoji(message):
+    """استخراج icon_custom_emoji_id من رسالة الأدمن أو رابط حزمة addemoji وحفظها للأزرار."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    txt = (message.text or '').strip()
+    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    if 'addemoji/' in txt:
+        pack_name = txt.split('addemoji/')[-1].split('?')[0].strip('/').strip()
+        try:
+            sset = bot.get_sticker_set(pack_name)
+            added = 0
+            with DB_LOCK:
+                for st in getattr(sset, 'stickers', []):
+                    eid = getattr(st, 'custom_emoji_id', None)
+                    if eid:
+                        key = f"pack_{pack_name}_{added}".lower()
+                        CUSTOM_EMOJIS[key] = str(eid)
+                        added += 1
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+            _request_live_bot_data_sync()
+            bot.send_message(message.chat.id, f"✅ تم سحب `{added}` أيقونة من الحزمة `{safe_md(pack_name)}`!", parse_mode="Markdown")
+        except Exception as e:
+            bot.send_message(message.chat.id, f"⚠️ تعذر قراءة الحزمة: `{safe_md(e)}`", parse_mode="Markdown")
+        return
+    entities = getattr(message, 'entities', None) or []
+    custom_ids = [e.custom_emoji_id for e in entities if getattr(e, 'type', '') == 'custom_emoji' and getattr(e, 'custom_emoji_id', None)]
+    if custom_ids:
+        brand_key = txt.split()[0].strip().lower()
+        with DB_LOCK:
+            CUSTOM_EMOJIS[brand_key] = str(custom_ids[0])
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        _request_live_bot_data_sync()
+        bot.send_message(message.chat.id, f"✅ تم ربط الأيقونة المخصصة بالزر `{safe_md(brand_key)}` (`{custom_ids[0]}`)!", parse_mode="Markdown")
+    else:
+        bot.send_message(message.chat.id, "⚠️ لم يتم العثور على Custom Emoji في الرسالة. أرسل إيموجي مخصص (Premium Emoji) أو رابط `t.me/addemoji/...`.", parse_mode="Markdown")
+
+def ask_reseller_discount_target(message):
+    """استلام معرف أو يوزر الموزع ثم طلب نسبة الخصم الخاصة به."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    u_input = (message.text or '').strip().replace('@', '').lower()
+    if not u_input or u_input in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    db = load_db()
+    target_uid = next((uid for uid, info in db.items() if (info.get('username') or '').strip().lower() == u_input or str(uid) == u_input), None)
+    if not target_uid:
+        if u_input.isdigit() and len(u_input) >= 5:
+            target_uid = u_input
+        else:
+            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم. تأكد من اليوزر أو الـ ID.")
+            return
+    get_or_create_reseller(target_uid)
+    msg = bot.send_message(
+        message.chat.id,
+        f"🏷️ أدخل **نسبة الخصم الخاصة (%)** للموزع `{target_uid}` (مثلاً: `10` أو `15` أو `0` لإلغاء الخصم):",
+        parse_mode="Markdown"
+    )
+    bot.register_next_step_handler(msg, save_reseller_discount, target_uid)
+
+def save_reseller_discount(message, target_uid):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    val = parse_amount((message.text or '').strip())
+    if val is None or val < 0 or val > 90:
+        bot.send_message(message.chat.id, "⚠️ يرجى إدخال نسبة خصم صحيحة بين 0 و 90.")
+        return
+    disc = round(float(val), 2)
+    with DB_LOCK:
+        if str(target_uid) not in RESELLERS:
+            get_or_create_reseller(target_uid)
+        RESELLERS[str(target_uid)]['discount_percent'] = disc
+        save_json_file(RESELLERS_FILE, RESELLERS)
+    _request_live_bot_data_sync()
+    bot.send_message(message.chat.id, f"✅ تم ضبط خصم الموزع `{target_uid}` على **`{disc}%`** بنجاح!", parse_mode="Markdown")
+    try:
+        bot.send_message(int(target_uid), f"🎉 **تم تفعيل خصم الموزعين الخاص بك: `{disc}%`** على جميع خدمات واجهة الـ API!", parse_mode="Markdown")
+    except Exception:
+        pass
+
+def execute_admin_broadcast(message):
+    """إرسال رسالة جماعية من الأدمن لجميع مستخدمي البوت."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    txt = (message.text or '').strip()
+    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم إلغاء الإشعار الجماعي.")
+        return
+    db = load_db()
+    sent_ok, failed = 0, 0
+    for uid in list(db.keys()):
+        try:
+            try:
+                bot.send_message(int(uid), f"📢 **إشعار من إدارة {STORE_NAME}:**\n\n{txt}", parse_mode="Markdown")
+            except Exception:
+                bot.send_message(int(uid), f"📢 إشعار من إدارة {STORE_NAME}:\n\n{txt}")
+            sent_ok += 1
+        except Exception:
+            failed += 1
+    bot.send_message(message.chat.id, f"✅ **تم إرسال الإشعار الجماعي!**\n📩 وصل إلى: `{sent_ok}` | تعذر: `{failed}`", parse_mode="Markdown")
+
+def save_admin_config_value(message, cfg_key):
+    """حفظ إعدادات الدفع أو هدية الدعوة المعدلة من لوحة الأدمن."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    val = (message.text or '').strip()
+    if not val or val in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    global PAYMENT_NUMBER, PAYPAL_ACCOUNT, TELEGRAM_CHANNEL
+    with DB_LOCK:
+        if cfg_key == 'referral_bonus':
+            parsed = parse_amount(val)
+            if parsed is None or parsed < 0:
+                bot.send_message(message.chat.id, "⚠️ يرجى إدخال رقم صحيح.")
+                return
+            PRICE_SETTINGS['referral_bonus'] = round(parsed, 2)
+        else:
+            PRICE_SETTINGS[cfg_key] = val
+            if cfg_key == 'payment_number':
+                PAYMENT_NUMBER = val
+            elif cfg_key == 'paypal_account':
+                PAYPAL_ACCOUNT = val
+            elif cfg_key == 'telegram_channel':
+                TELEGRAM_CHANNEL = val
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
+    bot.send_message(message.chat.id, f"✅ تم التحديث بنجاح إلى: `{safe_md(val)}`", parse_mode="Markdown")
+    open_admin_panel(message.chat.id)
+
+STICKER_EVENTS = {
+    'welcome': '👋 الترحيب (/start)',
+    'purchase_success': '🎉 نجاح الشراء',
+    'deposit_approved': '💳 قبول الإيداع',
+    'withdraw_approved': '💸 قبول السحب',
+}
+
+def show_admin_stickers_menu(chat_id, message_id=None):
+    markup = InlineKeyboardMarkup(row_width=1)
+    for key, label in STICKER_EVENTS.items():
+        status = "✅ مضبوط" if STICKERS.get(key) else "⚪ غير مضبوط"
+        markup.add(InlineKeyboardButton(f"{label} ({status})", callback_data=f"stk_set_{key}"))
+    if any(STICKERS.get(k) for k in STICKER_EVENTS):
+        markup.add(InlineKeyboardButton("🗑️ مسح جميع الستيكرز", callback_data="stk_clr_all"))
+    markup.add(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+    txt = (
+        "🎨 **إدارة الستيكرز التفاعلية للبوت**\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        "اختر الحدث الذي تريد تعيين ستيكر له، أو أرسل أي ستيكر مباشرة في الشات لاستخراج المعرف وتعيينه:"
+    )
+    if message_id:
+        try:
+            bot.edit_message_text(txt, chat_id, message_id, reply_markup=markup, parse_mode="Markdown")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, txt, reply_markup=markup, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('stk_'))
+def handle_sticker_callbacks(call):
+    if str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
+        except: pass
+        return
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    if call.data == 'stk_clr_all':
+        with DB_LOCK:
+            STICKERS.clear()
+            save_json_file(STICKERS_FILE, STICKERS)
+        _request_live_bot_data_sync()
+        show_admin_stickers_menu(call.message.chat.id, call.message.message_id)
+        return
+    if call.data.startswith('stk_set_'):
+        event_key = call.data.replace('stk_set_', '', 1)
+        label = STICKER_EVENTS.get(event_key, event_key)
+        msg = bot.send_message(
+            call.message.chat.id,
+            f"🎨 **تعيين ستيكر لـ ({label}):**\n\nأرسل الستيكر المطلوب الآن (أو أرسل `حذف` لإزالته):",
+            parse_mode="Markdown"
+        )
+        bot.register_next_step_handler(msg, save_admin_sticker, event_key)
+
+def save_admin_sticker(message, event_key):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    if message.sticker:
+        with DB_LOCK:
+            STICKERS[event_key] = message.sticker.file_id
+            save_json_file(STICKERS_FILE, STICKERS)
+        _request_live_bot_data_sync()
+        bot.send_message(message.chat.id, "✅ تم حفظ الستيكر بنجاح!", parse_mode="Markdown")
+        show_admin_stickers_menu(message.chat.id)
+    elif message.text and message.text.strip().lower() in ['حذف', 'مسح', 'إزالة', 'delete']:
+        with DB_LOCK:
+            STICKERS.pop(event_key, None)
+            save_json_file(STICKERS_FILE, STICKERS)
+        _request_live_bot_data_sync()
+        bot.send_message(message.chat.id, "✅ تم إزالة الستيكر.", parse_mode="Markdown")
+        show_admin_stickers_menu(message.chat.id)
+    else:
+        bot.send_message(message.chat.id, "⚠️ يرجى إرسال ستيكر (Sticker) صالح أو كتابة `حذف`.", parse_mode="Markdown")
+
+@bot.message_handler(content_types=['sticker'], func=lambda msg: str(msg.chat.id) == str(ADMIN_ID))
+def admin_sticker_inspector(message):
+    fid = message.sticker.file_id
+    bot.reply_to(message, f"🎨 **معرف الستيكر:**\n`{fid}`\n\n💡 لتعيينه، ادخل لوحة التحكم ← إدارة الستيكرز.", parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('offer_toggle_'))
+def handle_offer_toggle(call):
+    """تفعيل أو إلغاء عرض خاص على خدمة محددة من لوحة الأدمن."""
+    if str(call.message.chat.id) != str(ADMIN_ID):
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
+        except: pass
+        return
+    s_id = call.data.replace('offer_toggle_', '', 1)
+    with DB_LOCK:
+        if s_id in ACTIVE_OFFERS:
+            ACTIVE_OFFERS.pop(s_id, None)
+            msg_text = "❌ تم إلغاء العرض عن الخدمة."
+        else:
+            ACTIVE_OFFERS[s_id] = True
+            msg_text = "🔥 تم تفعيل العرض على الخدمة بنجاح!"
+        save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+    _request_live_bot_data_sync()
+    try: bot.answer_callback_query(call.id, msg_text, show_alert=True)
+    except: pass
+    services = get_available_services()
+    markup = InlineKeyboardMarkup(row_width=1)
+    for s in services[:30]:
+        sid = str(s.get('id') or s.get('product_id'))
+        sname = s.get('name') or 'خدمة'
+        status = "🟢 مفعل" if sid in ACTIVE_OFFERS else "⚪ غير مفعل"
+        markup.add(InlineKeyboardButton(f"🎁 {sname} ({status})", callback_data=f"offer_toggle_{sid}"))
+    markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="adm_back"))
+    try: bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=markup)
+    except: pass
+
+@bot.callback_query_handler(func=lambda call: call.data == 'adm_back')
+def handle_adm_back(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    if str(call.message.chat.id) != str(ADMIN_ID): return
+    try: bot.delete_message(call.message.chat.id, call.message.message_id)
+    except: pass
+    open_admin_panel(call.message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('set_margin_'))
+def handle_set_margin(call):
+    try: bot.answer_callback_query(call.id)
+    except: pass
+    if str(call.message.chat.id) != str(ADMIN_ID): return
+    val = call.data.replace('set_margin_', '', 1)
+    if val == 'custom':
+        msg = bot.send_message(call.message.chat.id, "✏️ **أدخل نسبة الربح المئوية الجديدة بالأرقام (مثلاً: 25):**", parse_mode="Markdown")
+        bot.register_next_step_handler(msg, save_custom_margin)
+    else:
+        try:
+            new_pct = float(val)
+        except Exception:
+            return
+        PRICE_SETTINGS['profit_percent'] = new_pct
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        _request_live_bot_data_sync()
         bot.send_message(call.message.chat.id, f"✅ **تم تحديث نسبة الربح العامة إلى `+{new_pct}%` بنجاح!**\nجميع أسعار المنتجات تم تحديثها فوراً في البوت.", parse_mode="Markdown")
         open_admin_panel(call.message.chat.id)
 
@@ -10216,16 +10560,16 @@ def price_edit_callback(call):
     if str(call.message.chat.id) != str(ADMIN_ID): return
     try: bot.answer_callback_query(call.id)
     except: pass
-    s_id = call.data.split('_')[2]
+    s_id = call.data.replace('price_edit_', '', 1)
     services = get_available_services()
     selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(s_id)), None)
     
     s_name = selected.get('name') if selected else f"خدمة #{s_id}"
-    cost = float(selected.get('price_egp') or selected.get('price') or 0) if selected else 0.0
+    cost = float(selected.get('ext_cost_egp') or selected.get('price_egp') or selected.get('price') or 0) if selected else 0.0
     current_selling = calculate_service_price(selected) if selected else 0.0
 
     txt = (
-        f"💵 **تعديل سعر خدمة:** `{s_name}`\n\n"
+        f"💵 **تعديل سعر خدمة:** `{safe_md(s_name)}`\n\n"
         f"🛒 سعر التكلفة من المزود: **`{cost} EGP`**\n"
         f"💎 سعر البيع الحالي للعملاء: **`{current_selling} EGP`**\n\n"
         f"✏️ **أدخل السعر الجديد بالجنيه (EGP) الذي تريده أن يظهر للعملاء في البوت:**\n"
@@ -10260,6 +10604,9 @@ def save_new_service_price(message):
 
 def ask_username_for_balance(message):
     if str(message.chat.id) != str(ADMIN_ID): return
+    if not message.text:
+        bot.send_message(message.chat.id, "⚠️ يرجى إرسال يوزر المستخدم أو الـ ID نصياً.")
+        return
     u_input = message.text.strip().replace('@', '').lower()
     db = load_db()
     target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
@@ -10289,6 +10636,9 @@ def execute_admin_balance_add(message, target_uid):
 
 def ask_username_for_removal(message):
     if str(message.chat.id) != str(ADMIN_ID): return
+    if not message.text:
+        bot.send_message(message.chat.id, "⚠️ يرجى إرسال يوزر المستخدم أو الـ ID نصياً.")
+        return
     u_input = message.text.strip().replace('@', '').lower()
     db = load_db()
     target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
@@ -10890,7 +11240,8 @@ def handle_refresh_services(call):
 def handle_cat_page(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    page = int(call.data.split('_')[2])
+    raw_p = call.data.replace('cat_page_', '', 1)
+    page = int(raw_p) if raw_p.isdigit() else 0
     show_services_categories(call.message.chat.id, call.message.message_id, page=page)
 
 @bot.message_handler(func=lambda msg: is_btn(msg, 'services') or (msg.text and msg.text.strip().lower() in ['المنتجات', 'الخدمات', 'خدمات', '/services', '/products', '🛍️ الخدمات', '🛍️ المنتجات', '🛍️ المنتجات المتاحة', '💎 products', '💎 browse services']))
@@ -11005,7 +11356,8 @@ def show_category_services(call):
 def show_all_services_paginated(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    page = int(call.data.split('_')[2])
+    raw_p = call.data.replace('srv_page_', '', 1)
+    page = int(raw_p) if raw_p.isdigit() else 0
     lang, user_curr = get_user_lang_curr(call.message.chat.id)
     services = get_available_services(include_unavailable=True)
     if not services:
@@ -11598,7 +11950,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
-    service_id = call.data.split('_')[1]
+    service_id = call.data.split('_', 1)[1]
     lang, _ = get_user_lang_curr(call.message.chat.id)
     if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action=f"srv_{service_id}", call_id=call.id):
         return
@@ -11678,12 +12030,11 @@ def process_purchase(call):
         try: bot.answer_callback_query(call.id, "🔧 Store is under maintenance, please try again later." if lang == 'en' else "🔧 المتجر في وضع الصيانة المؤقتة حالياً، يرجى المحاولة لاحقاً.", show_alert=True)
         except: pass
         return
-    parts = call.data.split('_')
-    if len(parts) < 2:
+    if '_' not in call.data or len(call.data) <= 4:
         try: bot.answer_callback_query(call.id)
         except: pass
         return
-    service_id = parts[1]
+    service_id = call.data.split('_', 1)[1]
     user_id = call.message.chat.id
     if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{service_id}", call_id=call.id):
         return
