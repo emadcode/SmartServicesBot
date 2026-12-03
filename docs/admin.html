@@ -1740,34 +1740,50 @@
     </div>
   </div>
 
-  <!-- Service Override Modal (Edit name/category/description/image of any service) -->
+  <!-- Service Override Modal (Edit name/category/description/price/image of any service) -->
   <div class="modal-overlay" id="overrideModal">
-    <div class="modal-box">
+    <div class="modal-box" style="max-width:560px; max-height:92vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h3 style="margin:0;">✏️ تعديل تفاصيل وصورة الخدمة <span id="ovSidBadge" class="badge badge-blue"></span></h3>
+        <h3 style="margin:0;">🖼️ تعديل صورة وتفاصيل الخدمة <span id="ovSidBadge" class="badge badge-blue"></span></h3>
         <button class="btn-muted" style="padding:4px 10px;" onclick="closeOverrideModal()">✕</button>
       </div>
       <input type="hidden" id="ovSid">
-      <div style="margin-bottom:10px;">
-        <label>📌 اسم الخدمة المعروض</label>
-        <input id="ovName" type="text" style="width:100%" placeholder="اسم الخدمة...">
+      <div style="margin-bottom:12px; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:#080d16; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center;">
+        <img id="ovImgPreview" src="./hero_ai.jpg" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="معاينة الصورة">
+      </div>
+      <div class="grid" style="margin-bottom:10px;">
+        <div>
+          <label>📌 اسم الخدمة المعروض</label>
+          <input id="ovName" type="text" style="width:94%" placeholder="اسم الخدمة...">
+        </div>
+        <div>
+          <label>📁 القسم / الفئة</label>
+          <input id="ovCategory" type="text" style="width:94%" placeholder="مثال: أدوات الذكاء الاصطناعي">
+        </div>
+        <div>
+          <label>💰 سعر البيع (EGP — اختياري)</label>
+          <input id="ovPrice" type="number" step="0.5" style="width:94%" placeholder="اتركه كما هو أو اكتب سعراً جديداً">
+        </div>
+        <div>
+          <label>📤 رفع صورة من جهازك</label>
+          <input id="ovImgFile" type="file" accept="image/*" style="width:94%; font-size:12px;" onchange="onOverrideImgFileChange(event)">
+        </div>
       </div>
       <div style="margin-bottom:10px;">
-        <label>📁 القسم / الفئة</label>
-        <input id="ovCategory" type="text" style="width:100%" placeholder="مثال: أدوات الذكاء الاصطناعي">
-      </div>
-      <div style="margin-bottom:10px;">
-        <label>🖼️ رابط الصورة المخصصة (URL)</label>
-        <input id="ovImgUrl" type="text" style="width:100%" placeholder="https://...">
+        <label>🖼️ أو رابط صورة خارجية (URL)</label>
+        <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..." oninput="onOverrideImgUrlInput(this.value)">
       </div>
       <div style="margin-bottom:14px;">
-        <label>📄 وصف وتفاصيل الخدمة</label>
+        <label>📄 وصف وتفاصيل الخدمة للعملاء</label>
         <textarea id="ovDesc" rows="4" style="width:100%"
           placeholder="اكتب تفاصيل الخدمة والضمان وطريقة التفعيل..."></textarea>
       </div>
-      <div class="row" style="justify-content:flex-end;">
-        <button class="btn-muted" onclick="closeOverrideModal()">إلغاء</button>
-        <button class="btn-ok" onclick="saveServiceOverride()">💾 حفظ التعديلات</button>
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button class="btn-danger" style="padding:8px 12px;" onclick="resetServiceOverride()">🔄 استعادة الصورة والأصل</button>
+        <div class="row" style="gap:8px;">
+          <button class="btn-muted" onclick="closeOverrideModal()">إلغاء</button>
+          <button class="btn-ok" id="ovSaveBtn" onclick="saveServiceOverride()">💾 حفظ الصورة والتفاصيل</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2375,8 +2391,13 @@
       <tr>
         <td><span class="badge badge-muted">#${s.id}</span></td>
         <td>
-          <b style="color:#f8fafc;">${s.name}</b> ${extBadge}
-          ${s.description ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px; max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.description}</div>` : ''}
+          <div style="display:flex; align-items:center; gap:8px;">
+            <img src="${s.banner_img || ('./posters/' + s.id + '.jpg')}" style="width:44px; height:26px; border-radius:6px; object-fit:cover; border:1px solid var(--border); flex-shrink:0;" onerror="this.src='./hero_ai.jpg'" alt="">
+            <div>
+              <b style="color:#f8fafc;">${s.name}</b> ${extBadge} ${s.custom_poster ? '<span class="badge badge-blue" style="font-size:10px;">🖼️ صورة مخصصة</span>' : ''}
+              ${s.description ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px; max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.description}</div>` : ''}
+            </div>
+          </div>
         </td>
         <td><span class="badge badge-blue">${s.category || 'خدمة رقمية'}</span></td>
         <td><span class="badge badge-success">${s.stock ?? 'متوفر'}</span></td>
@@ -2391,7 +2412,7 @@
             <input id="cp_${s.id}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
             <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${s.id}')">حفظ</button>
             ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${s.id}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
-            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الاسم والوصف والصورة">✏️ تفاصيل</button>
+            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الصورة والاسم والوصف">🖼️✏️ صورة وتفاصيل</button>
             ${delBtn}
           </div>
         </td>
@@ -2406,18 +2427,22 @@
     }
 
     const BOT_STYLE_CATALOG = {
-      calm_glass: { label: '💎 الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' },
-      telegram_premium: { label: '✨ تليجرام بريميم الفاخر', primary_btn: 'primary', secondary_btn: '', card_layout: 'single_photo' },
-      emerald_pro: { label: '💚 الأخضر الزمردي (Luxury)', primary_btn: 'success', secondary_btn: 'success', card_layout: 'single_photo' },
-      royal_blue: { label: '👑 الأزرق الملكي', primary_btn: 'primary', secondary_btn: 'primary', card_layout: 'poster_details' },
-      minimal_clean: { label: '🤍 بسيط وهادئ تماماً', primary_btn: '', secondary_btn: '', card_layout: 'single_photo' },
-      classic_cards: { label: '🖼️ كلاسيكي (بوستر + تفاصيل)', primary_btn: 'success', secondary_btn: '', card_layout: 'poster_details' },
-      luxury_gold: { label: '🏆 الفاخر الذهبي', primary_btn: 'success', secondary_btn: 'primary', card_layout: 'single_photo' },
-      midnight_cyber: { label: '🌌 ميدنايت سايبر', primary_btn: 'primary', secondary_btn: 'success', card_layout: 'single_photo' },
-      crimson_alert: { label: '🔥 العروض الساخنة (أحمر بارز)', primary_btn: 'danger', secondary_btn: 'success', card_layout: 'single_photo' },
-      ocean_breeze: { label: '🌊 نسيم المحيط', primary_btn: 'primary', secondary_btn: '', card_layout: 'poster_details' },
-      corporate_pro: { label: '💼 احترافي للشركات', primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' },
-      vip_compact: { label: '⚡ VIP سريع ومختصر', primary_btn: 'danger', secondary_btn: '', card_layout: 'single_photo' }
+      telegram_premium: { label: '✨ تليجرام بريميم الفاخر', primary_btn: 'primary', secondary_btn: '', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      calm_glass: { label: '💎 الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '', avail_btn: 'primary', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      emerald_pro: { label: '💚 الأخضر الزمردي (Luxury)', primary_btn: 'success', secondary_btn: 'success', avail_btn: 'success', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'success', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      royal_blue: { label: '👑 الأزرق الملكي', primary_btn: 'primary', secondary_btn: 'primary', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'primary', menu_columns: 2, card_layout: 'poster_details' },
+      minimal_clean: { label: '🤍 بسيط وهادئ تماماً', primary_btn: '', secondary_btn: '', avail_btn: 'none', footer_btn: 'none', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      classic_cards: { label: '🖼️ كلاسيكي (بوستر + تفاصيل)', primary_btn: 'success', secondary_btn: '', avail_btn: 'success', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'poster_details' },
+      luxury_gold: { label: '🏆 الفاخر الذهبي', primary_btn: 'success', secondary_btn: 'primary', avail_btn: 'success', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      midnight_cyber: { label: '🌌 ميدنايت سايبر', primary_btn: 'primary', secondary_btn: 'success', avail_btn: 'primary', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'primary', menu_columns: 2, card_layout: 'single_photo' },
+      crimson_alert: { label: '🔥 العروض الساخنة (أحمر بارز)', primary_btn: 'danger', secondary_btn: 'success', avail_btn: 'danger', footer_btn: 'danger', unavail_btn: 'none', nav_btn: 'none', home_btn: 'success', menu_columns: 2, card_layout: 'single_photo' },
+      ocean_breeze: { label: '🌊 نسيم المحيط', primary_btn: 'primary', secondary_btn: '', avail_btn: 'primary', footer_btn: 'none', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'poster_details' },
+      corporate_pro: { label: '💼 احترافي للشركات', primary_btn: 'success', secondary_btn: '', avail_btn: 'none', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 1, card_layout: 'single_photo' },
+      vip_compact: { label: '⚡ VIP سريع ومختصر', primary_btn: 'danger', secondary_btn: '', avail_btn: 'danger', footer_btn: 'primary', unavail_btn: 'none', nav_btn: 'none', home_btn: 'none', menu_columns: 3, card_layout: 'single_photo' },
+      ocean_glass: { label: '💠 أزرق زجاجي هادئ (Ocean Glass)', primary_btn: 'primary', secondary_btn: '', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'none', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      obsidian_gold: { label: '🖤 أوبسيديان فاخر (Obsidian Pro)', primary_btn: 'success', secondary_btn: 'primary', avail_btn: 'none', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      sunset_copper: { label: '🌅 غروب برتقالي (Sunset Ember)', primary_btn: 'danger', secondary_btn: 'primary', avail_btn: 'danger', footer_btn: 'success', unavail_btn: 'none', nav_btn: 'primary', home_btn: 'none', menu_columns: 2, card_layout: 'poster_details' },
+      rose_velvet: { label: '🌹 مخملي أنيق (Rose Velvet)', primary_btn: 'primary', secondary_btn: 'success', avail_btn: 'success', footer_btn: 'danger', unavail_btn: 'none', nav_btn: 'none', home_btn: 'success', menu_columns: 2, card_layout: 'single_photo' }
     };
     let _bsPreviewScreen = 'menu';
     let _bsPreviewLang = 'ar';
@@ -2599,34 +2624,43 @@
 
       const lbl = document.getElementById('bsCurrentLabel');
       if (lbl) lbl.textContent = `الاستايل النشط حالياً: ${(presets[activeKey] && presets[activeKey].label) || activeKey}`;
+      _renderPresetCards(activeKey);
+      setBotPreviewScreen(_bsPreviewScreen);
+    }
 
+    function _renderPresetCards(activeKey) {
+      const presets = _getMergedStylePresets();
       const cardsEl = document.getElementById('bsPresetCards');
-      if (cardsEl) {
-        const colMap = { success: '#16c79a', primary: '#2b6b84', danger: '#a93737', '': '#233040', null: '#233040' };
-        cardsEl.innerHTML = Object.keys(presets).map(k => {
-          const p = presets[k];
-          const c1 = colMap[p.primary_btn || ''] || '#233040';
-          const c2 = colMap[p.secondary_btn || ''] || '#233040';
-          const isAct = k === activeKey;
-          return `
-        <div onclick="selectBotStylePreset('${k}')" style="cursor:pointer; background:${isAct ? 'rgba(22,199,154,0.14)' : '#101722'}; border:1.5px solid ${isAct ? '#16c79a' : '#263545'}; border-radius:12px; padding:11px; transition:all 0.2s;">
+      if (!cardsEl) return;
+      const colMap = { success: '#16c79a', primary: '#2b6b84', danger: '#a93737', none: '#233040', '': '#233040', null: '#233040' };
+      cardsEl.innerHTML = Object.keys(presets).map(k => {
+        const p = presets[k];
+        const c1 = colMap[p.avail_btn || p.primary_btn || ''] || '#233040';
+        const c2 = colMap[p.footer_btn || p.secondary_btn || ''] || '#233040';
+        const isAct = k === activeKey;
+        return `
+        <div onclick="selectBotStylePreset('${k}')" style="cursor:pointer; background:${isAct ? 'rgba(22,199,154,0.16)' : '#101722'}; border:2px solid ${isAct ? '#16c79a' : '#263545'}; border-radius:12px; padding:11px; transition:all 0.18s;">
           <div style="display:flex; gap:6px; margin-bottom:8px;">
             <span style="flex:1.4; height:10px; border-radius:5px; background:${c1};"></span>
             <span style="flex:1; height:10px; border-radius:5px; background:${c2};"></span>
           </div>
           <div style="font-size:12.5px; font-weight:700; color:#f4f7fa; line-height:1.4;">${p.label || k}</div>
-          <div style="font-size:10.5px; color:#96a5b5; margin-top:4px;">${p.card_layout === 'poster_details' ? '🖼️ بوستر + تفاصيل' : '✨ كارت موحد'}</div>
+          <div style="font-size:10.5px; color:#96a5b5; margin-top:4px;">${p.card_layout === 'poster_details' ? '🖼️ بوستر + تفاصيل' : '✨ كارت موحد'} • ${p.menu_columns || 2} أعمدة</div>
         </div>
       `;
-        }).join('');
-      }
-      setBotPreviewScreen(_bsPreviewScreen);
+      }).join('');
     }
 
     function selectBotStylePreset(key) {
       const sel = document.getElementById('bsPreset');
       if (sel) sel.value = key;
       onBotStylePresetChange();
+      _renderPresetCards(key);
+      const presets = _getMergedStylePresets();
+      const lbl = (presets[key] && presets[key].label) || key;
+      const curLbl = document.getElementById('bsCurrentLabel');
+      if (curLbl) curLbl.textContent = `معاينة: ${lbl} (اضغط 💾 حفظ لتطبيقه على البوت)`;
+      toast(`🎨 تمت معاينة "${lbl}" — اضغط 💾 حفظ للتطبيق على البوت`);
     }
 
     function updateBotStylePreview() {
@@ -2788,11 +2822,19 @@
       const presets = _getMergedStylePresets();
       const key = document.getElementById('bsPreset')?.value;
       const p = presets[key];
+      const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       if (p) {
-        if (document.getElementById('bsPrimaryBtn')) document.getElementById('bsPrimaryBtn').value = p.primary_btn || '';
-        if (document.getElementById('bsSecondaryBtn')) document.getElementById('bsSecondaryBtn').value = p.secondary_btn || '';
-        if (document.getElementById('bsCardLayout')) document.getElementById('bsCardLayout').value = p.card_layout || 'single_photo';
+        setV('bsPrimaryBtn', p.primary_btn || '');
+        setV('bsSecondaryBtn', p.secondary_btn || '');
+        setV('bsCardLayout', p.card_layout || 'single_photo');
+        setV('bsAvailBtn', p.avail_btn || 'none');
+        setV('bsFooterBtn', p.footer_btn || 'none');
+        setV('bsUnavailBtn', p.unavail_btn || 'none');
+        setV('bsNavBtn', p.nav_btn || 'none');
+        setV('bsHomeBtn', p.home_btn || 'none');
+        if (p.menu_columns) setV('bsMenuCols', String(p.menu_columns));
       }
+      _renderPresetCards(key);
       updateBotStylePreview();
     }
 
@@ -2884,15 +2926,47 @@
       }).join('') : '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--muted);">لا توجد سحوبات مسجلة من المزود بعد.</td></tr>';
     }
 
+    let _ovImageData = '';
+
+    function onOverrideImgFileChange(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) { _ovImageData = ''; return; }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        _ovImageData = String(e.target.result || '');
+        const prev = document.getElementById('ovImgPreview');
+        if (prev && _ovImageData) prev.src = _ovImageData;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function onOverrideImgUrlInput(val) {
+      _ovImageData = '';
+      const fEl = document.getElementById('ovImgFile');
+      if (fEl) fEl.value = '';
+      const prev = document.getElementById('ovImgPreview');
+      const u = String(val || '').trim();
+      if (prev && u) prev.src = u;
+    }
+
     function openOverrideModal(sid) {
       const item = (STATE.services || []).find(s => String(s.id) === String(sid));
       if (!item) return;
+      _ovImageData = '';
+      const fEl = document.getElementById('ovImgFile');
+      if (fEl) fEl.value = '';
       document.getElementById('ovSid').value = sid;
       document.getElementById('ovSidBadge').textContent = '#' + sid;
       document.getElementById('ovName').value = item.name || '';
       document.getElementById('ovCategory').value = item.category || '';
+      document.getElementById('ovPrice').value = item.selling_price ?? '';
       document.getElementById('ovImgUrl').value = item.image_url || '';
       document.getElementById('ovDesc').value = item.description || '';
+      const prev = document.getElementById('ovImgPreview');
+      if (prev) {
+        const curImg = item.banner_img || item.image_url || (API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`);
+        prev.src = curImg + (curImg.includes('?') ? '&' : '?') + 't=' + Date.now();
+      }
       document.getElementById('overrideModal').classList.add('open');
     }
 
@@ -2902,21 +2976,40 @@
 
     async function saveServiceOverride() {
       const service_id = document.getElementById('ovSid').value;
+      const btn = document.getElementById('ovSaveBtn');
       const payload = {
         service_id,
         name: document.getElementById('ovName').value.trim(),
         category: document.getElementById('ovCategory').value.trim(),
+        price_egp: document.getElementById('ovPrice').value.trim(),
         image_url: document.getElementById('ovImgUrl').value.trim(),
+        image_data: _ovImageData || '',
         description: document.getElementById('ovDesc').value.trim()
       };
       if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ تعديل الخدمة', true);
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحفظ...'; }
       try {
         const r = await api('/admin/api/service-override', payload);
-        toast(r.message || '✅ تم حفظ تفاصيل الخدمة بنجاح');
+        toast(r.message || '✅ تم حفظ تفاصيل وصورة الخدمة بنجاح');
         closeOverrideModal();
         loadState(true);
       } catch (e) {
         toast('❌ تعذر الحفظ: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 حفظ الصورة والتفاصيل'; }
+      }
+    }
+
+    async function resetServiceOverride() {
+      const service_id = document.getElementById('ovSid').value;
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت', true);
+      try {
+        const r = await api('/admin/api/service-override/reset', { service_id });
+        toast(r.message || '🔄 تم استعادة الصورة والتفاصيل الأصلية');
+        closeOverrideModal();
+        loadState(true);
+      } catch (e) {
+        toast('❌ تعذر الاستعادة: ' + e.message, true);
       }
     }
 
@@ -4367,6 +4460,7 @@
         <td style="font-size:12px;">${s.last_synced_at || '—'}</td>
         <td>
           <div class="row" style="gap:6px;">
+            <button class="btn-ok" style="padding:5px 10px;" onclick="openOverrideModal('${s.id}')">🖼️ صورة وتفاصيل</button>
             <button style="padding:5px 10px;" onclick='showTab("add_service", document.getElementById("tabBtn-add_service")); editCustomService(${JSON.stringify(s).replace(/'/g, "&#39;")})'>✏️ تعديل</button>
             <button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalService('${s.id}')">🗑️ حذف</button>
           </div>

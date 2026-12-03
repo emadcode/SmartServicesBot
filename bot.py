@@ -343,22 +343,22 @@ os.makedirs(PROMOS_DIR, exist_ok=True)
 PROMO_CARDS = load_json_file(PROMO_CARDS_FILE, {})
 
 BOT_STYLE_PRESETS = {
-    "calm_glass": {"label": "💎 الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "telegram_premium": {"label": "✨ تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "emerald_pro": {"label": "💚 الأخضر الزمردي (Smart Luxury)", "primary_btn": "success", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
-    "royal_blue": {"label": "👑 الأزرق الملكي", "primary_btn": "primary", "secondary_btn": "primary", "card_layout": "poster_details", "welcome_mode": "html"},
-    "minimal_clean": {"label": "🤍 بسيط وهادئ تماماً", "primary_btn": None, "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "classic_cards": {"label": "🖼️ كلاسيكي (بوستر + تفاصيل)", "primary_btn": "success", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
-    "luxury_gold": {"label": "🏆 الفاخر الذهبي (أزرار بارزة)", "primary_btn": "success", "secondary_btn": "primary", "card_layout": "single_photo", "welcome_mode": "html"},
-    "midnight_cyber": {"label": "🌌 ميدنايت سايبر", "primary_btn": "primary", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
-    "crimson_alert": {"label": "🔥 العروض الساخنة (أحمر بارز)", "primary_btn": "danger", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
-    "ocean_breeze": {"label": "🌊 نسيم المحيط (أزرق + شفاف)", "primary_btn": "primary", "secondary_btn": None, "card_layout": "poster_details", "welcome_mode": "html"},
-    "corporate_pro": {"label": "💼 احترافي للشركات (متوازن)", "primary_btn": "success", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "vip_compact": {"label": "⚡ VIP سريع ومختصر", "primary_btn": "danger", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "ocean_glass": {"label": "💠 أزرق زجاجي هادئ (Ocean Glass)", "primary_btn": "primary", "secondary_btn": None, "card_layout": "single_photo", "welcome_mode": "html"},
-    "obsidian_gold": {"label": "🖤 أوبسيديان فاخر (Obsidian Pro)", "primary_btn": "success", "secondary_btn": "primary", "card_layout": "single_photo", "welcome_mode": "html"},
-    "sunset_copper": {"label": "🌅 غروب برتقالي (Sunset Ember)", "primary_btn": "danger", "secondary_btn": "primary", "card_layout": "poster_details", "welcome_mode": "html"},
-    "rose_velvet": {"label": "🌹 مخملي أنيق (Rose Velvet)", "primary_btn": "primary", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
+    "telegram_premium": {"label": "✨ تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "calm_glass": {"label": "💎 الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "emerald_pro": {"label": "💚 الأخضر الزمردي (Smart Luxury)", "primary_btn": "success", "secondary_btn": "success", "avail_btn": "success", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "success", "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "royal_blue": {"label": "👑 الأزرق الملكي", "primary_btn": "primary", "secondary_btn": "primary", "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": "primary", "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
+    "minimal_clean": {"label": "🤍 بسيط وهادئ تماماً", "primary_btn": None, "secondary_btn": None, "avail_btn": None, "footer_btn": None, "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "classic_cards": {"label": "🖼️ كلاسيكي (بوستر + تفاصيل)", "primary_btn": "success", "secondary_btn": None, "avail_btn": "success", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
+    "luxury_gold": {"label": "🏆 الفاخر الذهبي (أزرار بارزة)", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": "success", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "midnight_cyber": {"label": "🌌 ميدنايت سايبر", "primary_btn": "primary", "secondary_btn": "success", "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": "primary", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "crimson_alert": {"label": "🔥 العروض الساخنة (أحمر بارز)", "primary_btn": "danger", "secondary_btn": "success", "avail_btn": "danger", "footer_btn": "danger", "unavail_btn": None, "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "ocean_breeze": {"label": "🌊 نسيم المحيط (أزرق + شفاف)", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": None, "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
+    "corporate_pro": {"label": "💼 احترافي للشركات (متوازن)", "primary_btn": "success", "secondary_btn": None, "avail_btn": None, "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 1, "card_layout": "single_photo", "welcome_mode": "html"},
+    "vip_compact": {"label": "⚡ VIP سريع ومختصر", "primary_btn": "danger", "secondary_btn": None, "avail_btn": "danger", "footer_btn": "primary", "unavail_btn": "none", "nav_btn": None, "home_btn": None, "menu_columns": 3, "card_layout": "single_photo", "welcome_mode": "html"},
+    "ocean_glass": {"label": "💠 أزرق زجاجي هادئ (Ocean Glass)", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "none", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "obsidian_gold": {"label": "🖤 أوبسيديان فاخر (Obsidian Pro)", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": None, "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "sunset_copper": {"label": "🌅 غروب برتقالي (Sunset Ember)", "primary_btn": "danger", "secondary_btn": "primary", "avail_btn": "danger", "footer_btn": "success", "unavail_btn": "none", "nav_btn": "primary", "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
+    "rose_velvet": {"label": "🌹 مخملي أنيق (Rose Velvet)", "primary_btn": "primary", "secondary_btn": "success", "avail_btn": "success", "footer_btn": "danger", "unavail_btn": "none", "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
 }
 
 _DEFAULT_LABELS_AR = {
@@ -1132,7 +1132,8 @@ def ensure_service_poster(service, force=False):
     if not sid:
         return False
     path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
-    if os.path.exists(path) and not force:
+    ov_entry = SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None
+    if os.path.exists(path) and (not force or (isinstance(ov_entry, dict) and ov_entry.get("custom_poster"))):
         return False
     if force:
         _POSTER_MEM_CACHE.pop(sid, None)
@@ -1739,7 +1740,9 @@ def admin_api_state():
             "is_offer": sid in ACTIVE_OFFERS,
             "offer_discount": float(ACTIVE_OFFERS.get(sid, {}).get("discount_percent", 0)) if isinstance(ACTIVE_OFFERS.get(sid), dict) else 0,
             "description": s.get("description") or s.get("desc") or "",
-            "image_url": s.get("image_url") or s.get("banner_img") or ""
+            "image_url": s.get("image_url") or s.get("banner_img") or "",
+            "banner_img": (s.get("image_url") if (isinstance(SERVICE_OVERRIDES.get(sid), dict) and str(SERVICE_OVERRIDES[sid].get("image_url") or "").startswith("http")) else _poster_public_url(sid)),
+            "custom_poster": bool(isinstance(SERVICE_OVERRIDES.get(sid), dict) and SERVICE_OVERRIDES[sid].get("custom_poster")),
         })
     provider_bal = "—"
     provider_usdt = 0.0
@@ -1913,7 +1916,7 @@ def admin_api_state():
         "external_providers": ext_prov_out,
         "provider_pulls": provider_pulls[:200],
         "bot_style": _get_bot_style_cfg(),
-        "bot_style_presets": {k: v["label"] for k, v in BOT_STYLE_PRESETS.items()},
+        "bot_style_presets": {k: dict(v) for k, v in BOT_STYLE_PRESETS.items()},
         "bot_categories": [
             {
                 "key": b["key"],
@@ -2928,6 +2931,13 @@ def admin_api_bot_style():
             PRICE_SETTINGS['primary_btn_style'] = preset['primary_btn'] or 'none'
             PRICE_SETTINGS['secondary_btn_style'] = preset['secondary_btn'] or 'none'
             PRICE_SETTINGS['service_card_layout'] = preset['card_layout']
+            PRICE_SETTINGS['avail_btn_style'] = preset.get('avail_btn') or 'none'
+            PRICE_SETTINGS['footer_btn_style'] = preset.get('footer_btn') or 'none'
+            PRICE_SETTINGS['unavail_btn_style'] = preset.get('unavail_btn') or 'none'
+            PRICE_SETTINGS['nav_btn_style'] = preset.get('nav_btn') or 'none'
+            PRICE_SETTINGS['home_btn_style'] = preset.get('home_btn') or 'none'
+            if preset.get('menu_columns'):
+                PRICE_SETTINGS['menu_columns'] = int(preset['menu_columns'])
         if 'primary_btn_style' in data:
             PRICE_SETTINGS['primary_btn_style'] = str(data['primary_btn_style'] or 'none')
         if 'secondary_btn_style' in data:
@@ -2996,7 +3006,7 @@ def admin_api_bot_style():
 
 @app.route('/admin/api/service-override', methods=['POST'])
 def admin_api_service_override():
-    """تعديل اسم أو وصف أو صورة أو قسم أي خدمة (حتى خدمات المزود) دون المساس بالأرصدة."""
+    """تعديل اسم أو وصف أو صورة أو سعر أو قسم أي خدمة (حتى خدمات المزود والمستوردة) دون المساس بالأرصدة."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
@@ -3004,28 +3014,116 @@ def admin_api_service_override():
     if not sid:
         return jsonify({"error": "service_id required"}), 400
     ov = dict(SERVICE_OVERRIDES.get(sid, {})) if isinstance(SERVICE_OVERRIDES, dict) else {}
-    for k in ('name', 'category', 'description', 'image_url'):
+    for k in ('name', 'category', 'description'):
         if data.get(k) is not None and str(data.get(k)).strip():
             ov[k] = str(data.get(k)).strip()
+
     image_data = str(data.get('image_data') or '').strip()
+    img_url_in = str(data.get('image_url') or '').strip()
     if image_data and 'base64,' in image_data:
         try:
             import base64
+            from PIL import Image
             raw_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
+            im = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=92)
+            jpeg_bytes = buf.getvalue()
             os.makedirs(POSTERS_DIR, exist_ok=True)
             with open(os.path.join(POSTERS_DIR, f"{sid}.jpg"), 'wb') as pf:
-                pf.write(raw_bytes)
+                pf.write(jpeg_bytes)
+            if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+                docs_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
+                os.makedirs(os.path.dirname(docs_p), exist_ok=True)
+                with open(docs_p, 'wb') as dpf:
+                    dpf.write(jpeg_bytes)
             ov['image_url'] = f"/api/poster/{sid}.jpg"
             ov['custom_poster'] = True
-        except Exception:
-            pass
+        except Exception as img_e:
+            return jsonify({"error": f"فشل معالجة الصورة المرفوعة: {img_e}"}), 400
+    elif img_url_in:
+        ov['image_url'] = img_url_in
+        if img_url_in.startswith('http') and '/api/poster/' not in img_url_in and _is_safe_external_url(img_url_in):
+            try:
+                from PIL import Image
+                rr = requests.get(img_url_in, headers={"User-Agent": "Mozilla/5.0"}, timeout=12)
+                if rr.status_code == 200 and rr.content:
+                    im = Image.open(io.BytesIO(rr.content)).convert("RGB")
+                    buf = io.BytesIO()
+                    im.save(buf, format="JPEG", quality=92)
+                    os.makedirs(POSTERS_DIR, exist_ok=True)
+                    with open(os.path.join(POSTERS_DIR, f"{sid}.jpg"), 'wb') as pf:
+                        pf.write(buf.getvalue())
+                    ov['custom_poster'] = True
+            except Exception:
+                ov['custom_poster'] = True
+
+    price_in = data.get('price_egp')
     with DB_LOCK:
         SERVICE_OVERRIDES[sid] = ov
         save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
+        if sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+            for ck in ('name', 'category', 'description'):
+                if ov.get(ck):
+                    CUSTOM_SERVICES[sid][ck] = ov[ck]
+            if ov.get('image_url'):
+                CUSTOM_SERVICES[sid]['image_url'] = ov['image_url']
+            if price_in is not None and str(price_in).strip():
+                try:
+                    pv = round(float(price_in), 2)
+                    if pv > 0:
+                        CUSTOM_SERVICES[sid]['price_egp'] = pv
+                        CUSTOM_SERVICES[sid]['ext_custom_price'] = True
+                except Exception:
+                    pass
+            save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+        elif price_in is not None and str(price_in).strip():
+            try:
+                pv = round(float(price_in), 2)
+                if pv > 0:
+                    CUSTOM_PRICES[sid] = pv
+                    save_json_file(PRICES_FILE, CUSTOM_PRICES)
+            except Exception:
+                pass
+
+    _POSTER_MEM_CACHE.pop(sid, None)
     _SERVICES_CACHE["last_fetched"] = 0.0
+    if not ov.get('custom_poster'):
+        try:
+            all_s = get_available_services(force_refresh=True, include_unavailable=True) or []
+            cur_s = next((x for x in all_s if str(x.get('id') or x.get('product_id')) == sid), None)
+            if cur_s:
+                ensure_service_poster(cur_s, force=True)
+        except Exception:
+            pass
     _record_audit("Admin", "service_override", sid, ov.get('name', ''))
     _request_live_bot_data_sync()
-    return jsonify({"status": "ok", "message": f"✅ تم تحديث تفاصيل وصورة الخدمة ({sid})"})
+    return jsonify({"status": "ok", "message": f"✅ تم حفظ وتحديث صورة وتفاصيل الخدمة ({sid}) في البوت والموقع"})
+
+@app.route('/admin/api/service-override/reset', methods=['POST'])
+def admin_api_service_override_reset():
+    """استعادة الصورة والتفاصيل الأصلية للخدمة."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get('service_id') or '').strip()
+    if not sid:
+        return jsonify({"error": "service_id required"}), 400
+    with DB_LOCK:
+        if isinstance(SERVICE_OVERRIDES, dict):
+            SERVICE_OVERRIDES.pop(sid, None)
+            save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
+    _POSTER_MEM_CACHE.pop(sid, None)
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    try:
+        all_s = get_available_services(force_refresh=True, include_unavailable=True) or []
+        cur_s = next((x for x in all_s if str(x.get('id') or x.get('product_id')) == sid), None)
+        if cur_s:
+            ensure_service_poster(cur_s, force=True)
+    except Exception:
+        pass
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": f"🔄 تم استعادة الصورة والتفاصيل الأصلية للخدمة ({sid})"})
 
 @app.route('/admin/api/custom-service', methods=['POST'])
 def admin_api_custom_service():
@@ -12462,11 +12560,20 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     caption_text = f"{header_text}\n{desc_part}" if desc_part else header_text
 
     sent_ok = False
+    ov_entry = SERVICE_OVERRIDES.get(str(service_id)) if isinstance(SERVICE_OVERRIDES, dict) else None
+    has_custom_poster = bool(isinstance(ov_entry, dict) and ov_entry.get('custom_poster'))
     custom_poster_path = os.path.join(POSTERS_DIR, f"{service_id}.jpg")
-    if selected.get('is_custom') and os.path.exists(custom_poster_path):
+    if (selected.get('is_custom') or has_custom_poster) and os.path.exists(custom_poster_path):
         try:
             with open(custom_poster_path, 'rb') as pf:
                 bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+            sent_ok = True
+        except Exception:
+            pass
+
+    if not sent_ok and isinstance(ov_entry, dict) and str(ov_entry.get('image_url') or '').startswith('http'):
+        try:
+            bot.send_photo(chat_id, str(ov_entry.get('image_url')), caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
             sent_ok = True
         except Exception:
             pass
