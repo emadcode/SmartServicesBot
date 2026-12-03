@@ -608,6 +608,31 @@
             "description": "كود استرداد Claude API برصيد ٥٠ مليون توكن. مدة الصلاحية الأساسية المذكورة يومان من التفعيل، لكن تنبيه الاستخدام يذكر يومًا واحدًا. يبدأ احتساب المدة عند استرداد الكود فقط.\nيمكن تخزين الكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. الضمان مذكور بأنه كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi"
         },
         {
+            "id": "104",
+            "name": "Codex Student 2500 Credits 100$ 12M",
+            "category": "Codex",
+            "cat_label": "💻 البرمجة وأدوات المطورين",
+            "price_egp": 692.92,
+            "price_usd": 12.83,
+            "old_price_egp": 935,
+            "stock": 3,
+            "sold_count": 14,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "سنة كاملة (12 شهر)",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/104.jpg",
+            "feature_badge": "⚠️ حسب الوصف",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Codex Student جاهز برصيد 2,500 كريديت للبرمجة، بقيمة 100 دولار وصلاحية 12 شهرًا. الرصيد مخصص لـ Codex فقط.\nالتسليم يشمل البريد وكلمة المرور ومفتاح التحقق بخطوتين. راجع الرصيد في إعدادات الاستخدام، ولو الرصيد لم يُفعّل، راجع عرض الطلاب وشروط الأهلية.\nبدون ضمان. غيّر كلمة المرور والتحقق بخطوتين خلال 30 دقيقة من الشراء. بعد المهلة تكون مسؤولية تأمين الحساب على المشتري."
+        },
+        {
             "id": "105",
             "name": "Gamma Pro 1M (25DW)",
             "category": "Gamma",
