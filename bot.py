@@ -1039,6 +1039,8 @@ def _sanitize_provider_text(text):
     out = re.sub(r'\n{3,}', '\n\n', out)
     return out.strip()
 
+_POSTER_DESIGN_VERSION = "v2_original_logos"
+
 def ensure_service_poster(service, force=False):
     """إنشاء/تحديث بوستر الخدمة وحفظه محلياً داخل مجلد البيانات الدائم ليُنشر مع bot-data. يرجع True عند إنشاء ملف جديد."""
     sid = str(service.get('id') or service.get('product_id') or '').strip()
@@ -1047,6 +1049,8 @@ def ensure_service_poster(service, force=False):
     path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
     if os.path.exists(path) and not force:
         return False
+    if force:
+        _POSTER_MEM_CACHE.pop(sid, None)
     try:
         buf = generate_service_poster_bytes(service)
         if not buf:
@@ -1073,19 +1077,34 @@ def sync_service_posters(force_refresh=True):
         services = get_available_services(force_refresh=force_refresh, include_unavailable=True) or []
     except Exception:
         services = []
+    ver_file = os.path.join(POSTERS_DIR, ".poster_ver")
+    need_upgrade = True
+    try:
+        if os.path.exists(ver_file) and open(ver_file, encoding="utf-8").read().strip() == _POSTER_DESIGN_VERSION:
+            need_upgrade = False
+    except Exception:
+        need_upgrade = True
+
     created = 0
     for s in services:
         sid = str(s.get('id') or s.get('product_id') or '').strip()
         if not sid:
             continue
         is_new = sid not in _POSTER_SYNC_STATE["known"]
-        if ensure_service_poster(s):
+        if ensure_service_poster(s, force=need_upgrade):
             created += 1
         if is_new:
             _POSTER_SYNC_STATE["known"].add(sid)
+    if need_upgrade and services:
+        try:
+            os.makedirs(POSTERS_DIR, exist_ok=True)
+            with open(ver_file, "w", encoding="utf-8") as vf:
+                vf.write(_POSTER_DESIGN_VERSION)
+        except Exception:
+            pass
     _POSTER_SYNC_STATE["last_run"] = time.time()
     _POSTER_SYNC_STATE["new_count"] = created
-    if created:
+    if created or need_upgrade:
         _request_live_bot_data_sync()
     return created
 
@@ -6370,12 +6389,24 @@ BRAND_DOMAINS = {
     'railway': 'railway.com', 'render': 'render.com', 'n8n': 'n8n.io',
     'telegram': 'telegram.org', 'zoom': 'zoom.us', 'netflix': 'netflix.com',
     'youtube': 'youtube.com', 'prime': 'primevideo.com', 'express': 'expressvpn.com',
-    'surfshark': 'surfshark.com', 'vpn': 'expressvpn.com', 'eleven': 'elevenlabs.io',
+    'surfshark': 'surfshark.com', 'nord': 'nordvpn.com', 'proton': 'protonvpn.com',
+    'hma': 'hidemyass.com', 'vpn': 'expressvpn.com', 'eleven': 'elevenlabs.io',
     'heygen': 'heygen.com', 'manus': 'manus.im', 'lovable': 'lovable.dev',
     'leonardo': 'leonardo.ai', 'grok': 'x.ai', 'gamma': 'gamma.app',
     'kling': 'klingai.com', 'higgsfield': 'higgsfield.ai', 'autodesk': 'autodesk.com',
     'linkedin': 'linkedin.com', 'windows': 'microsoft.com', 'ms365': 'microsoft.com',
-    'warp': 'warp.dev',
+    'outlook': 'outlook.live.com', 'gmail': 'mail.google.com', 'icloud': 'icloud.com',
+    'warp': 'warp.dev', 'replit': 'replit.com', 'cursor': 'cursor.com',
+    'adobe': 'adobe.com', 'muse': 'muse.ai', 'kimi': 'deepseek.com', 'deepseek': 'deepseek.com',
+    'wispr': 'wisprflow.ai', 'framer': 'framer.com', 'miro': 'miro.com',
+    'jetbrains': 'jetbrains.com', 'edx': 'edx.org', 'ilovepdf': 'ilovepdf.com',
+    'scribd': 'scribd.com', 'apple': 'tv.apple.com', 'amazon': 'amazon.com',
+    'picsart': 'picsart.com', 'grammarly': 'grammarly.com', 'alight': 'alightmotion.com',
+    'memrise': 'memrise.com', 'esim': 'airalo.com', 'shahid': 'shahid.mbc.net',
+    'perplexity': 'perplexity.ai', 'github': 'github.com', 'copilot': 'github.com',
+    'windsurf': 'codeium.com', 'envato': 'envato.com', 'freepik': 'freepik.com',
+    'steam': 'store.steampowered.com', 'playstation': 'playstation.com', 'xbox': 'xbox.com',
+    'tiktok': 'tiktok.com', 'instagram': 'instagram.com', 'spotify': 'spotify.com',
 }
 
 RAW_ASSET_BASE = "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos"
@@ -6386,59 +6417,104 @@ SERVICE_IMAGES = {
     'chatgpt': f"{JSDELIVR_BASE}/openai.png",
     'gpt': f"{JSDELIVR_BASE}/openai.png",
     'openai': f"{JSDELIVR_BASE}/openai.png",
+    'codex': f"{JSDELIVR_BASE}/openai.png",
     'claude': f"{JSDELIVR_BASE}/anthropic.png",
     'anthropic': f"{JSDELIVR_BASE}/anthropic.png",
     'gemini': f"{JSDELIVR_BASE}/google-gemini.png",
-    'grok': f"{RAW_ASSET_BASE}/chatgpt.png",
-    'cursor': f"{RAW_ASSET_BASE}/notion.png",
+    'grok': f"{RAW_ASSET_BASE}/grok.png",
+    'cursor': f"{RAW_ASSET_BASE}/cursor.png",
+    'perplexity': f"{RAW_ASSET_BASE}/perplexity.png",
+    'kimi': f"{RAW_ASSET_BASE}/kimi.png",
+    'deepseek': f"{RAW_ASSET_BASE}/kimi.png",
+    'gamma': f"{RAW_ASSET_BASE}/gamma.png",
+    'manus': f"{RAW_ASSET_BASE}/manus.png",
+    'wispr': f"{RAW_ASSET_BASE}/wispr.png",
+    'windsurf': f"{RAW_ASSET_BASE}/windsurf.png",
+    'copilot': f"{RAW_ASSET_BASE}/github.png",
+    'github': f"{RAW_ASSET_BASE}/github.png",
 
     # AI Voice & Video
     'eleven': f"{RAW_ASSET_BASE}/eleven.png",
     'elevenlabs': f"{RAW_ASSET_BASE}/eleven.png",
     'heygen': f"{RAW_ASSET_BASE}/heygen.png",
     'midjourney': f"{JSDELIVR_BASE}/midjourney.png",
+    'muse': f"{RAW_ASSET_BASE}/muse.png",
+    'kling': f"{RAW_ASSET_BASE}/kling.png",
+    'higgsfield': f"{RAW_ASSET_BASE}/higgsfield.png",
 
     # Video Editing & Design (الشعارات الأصلية الرسمية للمنتجات)
     'capcut': f"{RAW_ASSET_BASE}/capcut.png",
+    'capcat': f"{RAW_ASSET_BASE}/capcut.png",
     'figma': f"{JSDELIVR_BASE}/figma.png",
     'canva': f"{JSDELIVR_BASE}/canva.png",
+    'adobe': f"{RAW_ASSET_BASE}/adobe.png",
     'autodesk': f"{RAW_ASSET_BASE}/autodesk.png",
+    'picsart': f"{RAW_ASSET_BASE}/picsart.png",
+    'alight': f"{RAW_ASSET_BASE}/alight.png",
+    'framer': f"{RAW_ASSET_BASE}/framer.png",
+    'miro': f"{RAW_ASSET_BASE}/miro.png",
+    'envato': f"{RAW_ASSET_BASE}/envato.png",
+    'freepik': f"{RAW_ASSET_BASE}/freepik.png",
 
-    # VPN & Security (الشعارات الأصلية الرسمية للمنتجات)
-    'express': f"{JSDELIVR_BASE}/expressvpn.png",
+    # Dev & Cloud Infrastructure
+    'replit': f"{RAW_ASSET_BASE}/replit.png",
+    'render': f"{RAW_ASSET_BASE}/render.png",
+    'n8n': f"{RAW_ASSET_BASE}/n8n.png",
+    'lovable': f"{RAW_ASSET_BASE}/lovable.png",
+    'railway': f"{RAW_ASSET_BASE}/railway.png",
+    'jetbrains': f"{RAW_ASSET_BASE}/jetbrains.png",
+    'warp': f"{RAW_ASSET_BASE}/warp.png",
+
+    # VPN, Proxy & eSIM
+    'proton': f"{RAW_ASSET_BASE}/proton.png",
+    'nord': f"{RAW_ASSET_BASE}/nord.png",
     'surfshark': f"{JSDELIVR_BASE}/surfshark.png",
+    'express': f"{JSDELIVR_BASE}/expressvpn.png",
+    'hma': f"{RAW_ASSET_BASE}/hma.png",
+    'esim': f"{RAW_ASSET_BASE}/esim.png",
     'vpn': f"{JSDELIVR_BASE}/expressvpn.png",
 
-    # Streaming & Entertainment (الشعارات الأصلية الرسمية للمنتجات)
+    # Streaming, Music & Social
+    'shahid': f"{RAW_ASSET_BASE}/shahid.png",
     'netflix': f"{JSDELIVR_BASE}/netflix.png",
     'youtube': f"{JSDELIVR_BASE}/youtube.png",
+    'apple': f"{RAW_ASSET_BASE}/apple.png",
     'prime': f"{JSDELIVR_BASE}/prime-video.png",
-    'amazon': f"{JSDELIVR_BASE}/prime-video.png",
+    'amazon': f"{RAW_ASSET_BASE}/amazon.png",
     'spotify': f"{JSDELIVR_BASE}/spotify.png",
-    'shahid': f"{RAW_ASSET_BASE}/netflix.png",
+    'tiktok': f"{RAW_ASSET_BASE}/tiktok.png",
+    'instagram': f"{RAW_ASSET_BASE}/instagram.png",
 
-    # Productivity, Cloud & Workspace (الشعارات الأصلية الرسمية للمنتجات)
+    # Productivity, Cloud & Workspace
     'notion': f"{JSDELIVR_BASE}/notion.png",
+    'outlook': f"{RAW_ASSET_BASE}/outlook.png",
+    'gmail': f"{RAW_ASSET_BASE}/gmail.png",
+    'icloud': f"{RAW_ASSET_BASE}/icloud.png",
     'ms365': f"{JSDELIVR_BASE}/microsoft-office.png",
     'microsoft': f"{JSDELIVR_BASE}/microsoft-office.png",
     'office': f"{JSDELIVR_BASE}/microsoft-office.png",
     'windows': f"{JSDELIVR_BASE}/microsoft-office.png",
-    'outlook': f"{JSDELIVR_BASE}/microsoft-office.png",
-    'render': f"{RAW_ASSET_BASE}/render.png",
+    'ilovepdf': f"{RAW_ASSET_BASE}/ilovepdf.png",
+    'scribd': f"{RAW_ASSET_BASE}/scribd.png",
+    'grammarly': f"{RAW_ASSET_BASE}/grammarly.png",
+    'linkedin': f"{RAW_ASSET_BASE}/linkedin.png",
     'zoom': f"{JSDELIVR_BASE}/zoom.png",
     'telegram': f"{JSDELIVR_BASE}/telegram.png",
     'discord': f"{JSDELIVR_BASE}/discord.png",
 
-    # Learning & Languages (الشعارات الأصلية الرسمية للمنتجات)
+    # Learning & Languages
     'coursera': f"{JSDELIVR_BASE}/coursera.png",
     'duolingo': f"{JSDELIVR_BASE}/duolingo.png",
-    'udemy': f"{JSDELIVR_BASE}/udemy.png",
+    'udemy': f"{RAW_ASSET_BASE}/udemy.png",
+    'edx': f"{RAW_ASSET_BASE}/edx.png",
+    'memrise': f"{RAW_ASSET_BASE}/memrise.png",
 
     # Gaming & Esports
-    'pubg': f"{RAW_ASSET_BASE}/default.png",
-    'free fire': f"{RAW_ASSET_BASE}/default.png",
-    'playstation': f"{RAW_ASSET_BASE}/default.png",
-    'steam': f"{RAW_ASSET_BASE}/default.png",
+    'steam': f"{RAW_ASSET_BASE}/steam.png",
+    'playstation': f"{RAW_ASSET_BASE}/playstation.png",
+    'xbox': f"{RAW_ASSET_BASE}/xbox.png",
+    'pubg': f"{RAW_ASSET_BASE}/steam.png",
+    'free fire': f"{RAW_ASSET_BASE}/steam.png",
 }
 
 DEFAULT_SERVICE_BANNER = f"{RAW_ASSET_BASE}/default.png"
@@ -6446,11 +6522,15 @@ DEFAULT_SERVICE_BANNER = f"{RAW_ASSET_BASE}/default.png"
 _AR_BRAND_LOGO_ALIASES = {
     'كانفا': 'canva', 'شاهد': 'shahid', 'نتفليكس': 'netflix', 'جيميناي': 'gemini', 'جيمناي': 'gemini',
     'شات': 'chatgpt', 'سبوتيفاي': 'spotify', 'ديسكورد': 'discord', 'تيليجرام': 'telegram',
-    'مايكروسوفت': 'microsoft', 'ادوبي': 'figma', 'أدوبي': 'figma', 'كاب كات': 'capcut',
+    'مايكروسوفت': 'microsoft', 'اوفيس': 'microsoft', 'أوفيس': 'microsoft',
+    'اوت لوك': 'outlook', 'جيميل': 'gmail', 'اي كلاود': 'icloud', 'آيكلاود': 'icloud',
+    'ادوبي': 'adobe', 'أدوبي': 'adobe', 'كاب كات': 'capcut',
     'دولينجو': 'duolingo', 'يوتيوب': 'youtube', 'يوديمي': 'udemy', 'فيجما': 'figma',
-    'نوشن': 'notion', 'زوم': 'zoom', 'اسيم': 'express', 'شريحة': 'express', 'esim': 'express',
-    'ميدجورني': 'midjourney', 'كورسيرا': 'coursera', 'كلاود': 'claude', 'انستجرام': 'capcut',
-    'تيك توك': 'capcut', 'واتش': 'netflix',
+    'نوشن': 'notion', 'زوم': 'zoom', 'اسيم': 'esim', 'شريحة': 'esim', 'esim': 'esim',
+    'ميدجورني': 'midjourney', 'كورسيرا': 'coursera', 'كلاود': 'claude',
+    'بروتون': 'proton', 'نورد': 'nord', 'تيك توك': 'tiktok', 'انستجرام': 'instagram',
+    'بيكس ارت': 'picsart', 'جرامرلي': 'grammarly', 'بلايستيشن': 'playstation',
+    'اكس بوكس': 'xbox', 'ستيم': 'steam', 'واتش': 'shahid', 'امازون': 'amazon',
 }
 
 def get_service_logo_url(name):
@@ -9508,68 +9588,6 @@ def cancel_recharge(call):
 # ==========================================
 # 6.2 نظام سحب الرصيد (Withdrawal)
 # ==========================================
-@bot.message_handler(func=lambda msg: msg.text and msg.text.strip().lower() in ['سحب', 'سحب الرصيد', 'طلب سحب', '/withdraw', '💸 سحب', '💸 سحب الرصيد'])
-def start_withdraw_msg(message):
-    initiate_withdraw(message.chat.id)
-
-@bot.callback_query_handler(func=lambda call: call.data == 'start_withdraw')
-def start_withdraw_callback(call):
-    try: bot.answer_callback_query(call.id)
-    except: pass
-    initiate_withdraw(call.message.chat.id)
-
-def initiate_withdraw(user_id):
-    bot.send_message(
-        user_id,
-        "💡 **تم إيقاف خدمة سحب الرصيد.**\nيمكنك استخدام رصيد محفظتك مباشرة لشراء وتفعيل جميع الخدمات الرقمية في المتجر.",
-        reply_markup=main_menu(user_id),
-        parse_mode="Markdown"
-    )
-
-def process_withdraw_amount(message):
-    user_id = message.chat.id
-    if message.text and message.text.strip() in ["❌ إلغاء", "إلغاء", "/cancel"]:
-        bot.clear_step_handler_by_chat_id(user_id)
-        bot.send_message(user_id, "❌ تم إلغاء طلب السحب.", reply_markup=main_menu(user_id))
-        return
-
-    user = get_user(user_id)
-    bal = float(user.get('balance', 0.0))
-    amt = parse_amount(message.text.strip() if message.text else "")
-    if not amt or amt < 10.0 or amt > bal:
-        msg = bot.send_message(
-            user_id,
-            f"⚠️ يرجى إدخال مبلغ صحيح بين `10` و `{bal} EGP`:\n(أو اكتب 'إلغاء' للتراجع)",
-            parse_mode="Markdown"
-        )
-        bot.register_next_step_handler(msg, process_withdraw_amount)
-        return
-
-    user_withdraw_data[user_id] = {'amount': amt}
-    text = (
-        f"📱 **تحويل مبلغ: `{amt} EGP`**\n\n"
-        f"✏️ **أدخل رقم المحفظة (فودافون كاش / أورنج / اتصالات / وي) أو معرف إنستاباي المراد استلام المبلغ عليه:**"
-    )
-    markup = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="withdraw_cancel"))
-    msg = bot.send_message(user_id, text, reply_markup=markup, parse_mode="Markdown")
-    bot.register_next_step_handler(msg, process_withdraw_account)
-
-def process_withdraw_account(message):
-    user_id = message.chat.id
-    if message.text and message.text.strip() in ["❌ إلغاء", "إلغاء", "/cancel"]:
-        if user_id in user_withdraw_data:
-            del user_withdraw_data[user_id]
-        bot.clear_step_handler_by_chat_id(user_id)
-        bot.send_message(user_id, "❌ تم إلغاء طلب السحب.", reply_markup=main_menu(user_id))
-        return
-
-    account_raw = message.text.strip() if message.text else ""
-    norm_acc = normalize_phone(account_raw)
-    if not norm_acc or len(norm_acc) < 4:
-        msg = bot.send_message(user_id, "⚠️ يرجى إدخال رقم هاتف صحيح أو معرف إنستاباي صالح للاستلام:")
-        bot.register_next_step_handler(msg, process_withdraw_account)
-        return
-
     session = user_withdraw_data.get(user_id, {})
     amt = float(session.get('amount', 0.0))
 
@@ -11578,33 +11596,85 @@ _POSTER_BRAND_THEMES = {
     'chatgpt': ('#10a37f', '#065f46', 'chatgpt'),
     'gpt': ('#10a37f', '#065f46', 'chatgpt'),
     'openai': ('#10a37f', '#065f46', 'chatgpt'),
+    'codex': ('#10a37f', '#065f46', 'chatgpt'),
     'claude': ('#d97757', '#9a3412', 'claude'),
     'anthropic': ('#d97757', '#9a3412', 'claude'),
     'gemini': ('#2563eb', '#4f46e5', 'gemini'),
+    'grok': ('#18181b', '#3f3f46', 'grok'),
+    'cursor': ('#0f172a', '#1e293b', 'cursor'),
+    'perplexity': ('#0d9488', '#115e59', 'perplexity'),
+    'kimi': ('#4f46e5', '#312e81', 'kimi'),
+    'deepseek': ('#4f46e5', '#1e1b4b', 'kimi'),
+    'gamma': ('#ec4899', '#7e22ce', 'gamma'),
+    'manus': ('#6366f1', '#312e81', 'manus'),
+    'wispr': ('#6366f1', '#4338ca', 'wispr'),
+    'windsurf': ('#059669', '#065f46', 'windsurf'),
+    'copilot': ('#1e293b', '#0f172a', 'github'),
+    'github': ('#1e293b', '#0f172a', 'github'),
+    'midjourney': ('#1d4ed8', '#1e1b4b', 'midjourney'),
+    'muse': ('#7c3aed', '#4c1d95', 'muse'),
+    'kling': ('#2563eb', '#0f172a', 'kling'),
+    'higgsfield': ('#4f46e5', '#1e1b4b', 'higgsfield'),
+    'eleven': ('#334155', '#0f172a', 'eleven'),
+    'heygen': ('#6366f1', '#4338ca', 'heygen'),
     'capcut': ('#1d4ed8', '#0284c7', 'capcut'),
+    'capcat': ('#1d4ed8', '#0284c7', 'capcut'),
     'figma': ('#7c3aed', '#4338ca', 'figma'),
     'canva': ('#06b6d4', '#0e7490', 'canva'),
+    'adobe': ('#dc2626', '#7f1d1d', 'adobe'),
     'autodesk': ('#0284c7', '#0369a1', 'autodesk'),
-    'express': ('#dc2626', '#991b1b', 'express'),
+    'picsart': ('#c026d3', '#701a75', 'picsart'),
+    'alight': ('#059669', '#064e3b', 'alight'),
+    'framer': ('#0055ff', '#1e3a8a', 'framer'),
+    'miro': ('#f59e0b', '#b45309', 'miro'),
+    'envato': ('#16a34a', '#14532d', 'envato'),
+    'freepik': ('#0284c7', '#1e3a8a', 'freepik'),
+    'replit': ('#ea580c', '#9a3412', 'replit'),
+    'render': ('#4f46e5', '#312e81', 'render'),
+    'n8n': ('#ea580c', '#9a3412', 'n8n'),
+    'lovable': ('#ec4899', '#9d174d', 'lovable'),
+    'railway': ('#7c3aed', '#3b0764', 'railway'),
+    'jetbrains': ('#db2777', '#701a75', 'jetbrains'),
+    'warp': ('#0284c7', '#0f172a', 'warp'),
+    'proton': ('#6d28d9', '#4c1d95', 'proton'),
+    'nord': ('#2563eb', '#1e3a8a', 'nord'),
     'surfshark': ('#0d9488', '#115e59', 'surfshark'),
+    'express': ('#dc2626', '#991b1b', 'express'),
+    'hma': ('#0284c7', '#075985', 'hma'),
+    'esim': ('#0ea5e9', '#0369a1', 'esim'),
     'vpn': ('#2563eb', '#1e40af', 'express'),
+    'shahid': ('#059669', '#064e3b', 'shahid'),
     'netflix': ('#dc2626', '#7f1d1d', 'netflix'),
     'youtube': ('#ef4444', '#991b1b', 'youtube'),
+    'apple': ('#1e293b', '#0f172a', 'apple'),
     'prime': ('#0284c7', '#0c4a6e', 'prime'),
+    'amazon': ('#f59e0b', '#92400e', 'amazon'),
     'spotify': ('#16a34a', '#14532d', 'spotify'),
+    'tiktok': ('#db2777', '#0f172a', 'tiktok'),
+    'instagram': ('#e11d48', '#881337', 'instagram'),
     'notion': ('#334155', '#0f172a', 'notion'),
+    'outlook': ('#0284c7', '#1e3a8a', 'outlook'),
+    'gmail': ('#ef4444', '#991b1b', 'gmail'),
+    'icloud': ('#0ea5e9', '#0369a1', 'icloud'),
     'ms365': ('#0284c7', '#1e3a8a', 'ms365'),
     'microsoft': ('#0284c7', '#1e3a8a', 'ms365'),
-    'outlook': ('#0284c7', '#1e3a8a', 'ms365'),
-    'render': ('#4f46e5', '#312e81', 'render'),
+    'office': ('#0284c7', '#1e3a8a', 'ms365'),
+    'windows': ('#0284c7', '#1e3a8a', 'ms365'),
+    'ilovepdf': ('#dc2626', '#991b1b', 'ilovepdf'),
+    'scribd': ('#0f766e', '#134e4a', 'scribd'),
+    'grammarly': ('#059669', '#065f46', 'grammarly'),
+    'linkedin': ('#0284c7', '#1e3a8a', 'linkedin'),
     'zoom': ('#2563eb', '#1d4ed8', 'zoom'),
     'telegram': ('#0ea5e9', '#0369a1', 'telegram'),
     'discord': ('#4f46e5', '#3730a3', 'discord'),
     'coursera': ('#0056d2', '#1e3a8a', 'coursera'),
     'duolingo': ('#58cc02', '#15803d', 'duolingo'),
     'udemy': ('#7c3aed', '#4c1d95', 'udemy'),
-    'eleven': ('#334155', '#0f172a', 'eleven'),
-    'heygen': ('#6366f1', '#4338ca', 'heygen'),
+    'edx': ('#b91c1c', '#7f1d1d', 'edx'),
+    'memrise': ('#f59e0b', '#b45309', 'memrise'),
+    'steam': ('#1e293b', '#0f172a', 'steam'),
+    'playstation': ('#1d4ed8', '#1e3a8a', 'playstation'),
+    'xbox': ('#16a34a', '#14532d', 'xbox'),
 }
 
 def _poster_font(weight, size):
@@ -11624,15 +11694,18 @@ def _poster_font(weight, size):
     return ImageFont.load_default(size=size)
 
 _AR_POSTER_FALLBACK_TITLES = {
-    'كانفا': ('Canva Pro', 'canva'), 'شاهد': ('Shahid VIP', 'netflix'), 'نتفليكس': ('Netflix Pro', 'netflix'),
-    'واتش': ('Watch IT', 'netflix'), 'جيميناي': ('Google Gemini', 'gemini'), 'جيمناي': ('Google Gemini', 'gemini'),
+    'كانفا': ('Canva Pro', 'canva'), 'شاهد': ('Shahid VIP', 'shahid'), 'نتفليكس': ('Netflix Pro', 'netflix'),
+    'واتش': ('Watch IT', 'shahid'), 'جيميناي': ('Google Gemini', 'gemini'), 'جيمناي': ('Google Gemini', 'gemini'),
     'شات': ('ChatGPT Plus', 'chatgpt'), 'سبوتيفاي': ('Spotify Premium', 'spotify'), 'ديسكورد': ('Discord Nitro', 'discord'),
     'تيليجرام': ('Telegram Premium', 'telegram'), 'مايكروسوفت': ('Microsoft 365', 'ms365'),
-    'ادوبي': ('Adobe Creative', 'figma'), 'أدوبي': ('Adobe Creative', 'figma'), 'كاب كات': ('CapCut Pro', 'capcut'),
+    'اوفيس': ('Microsoft Office', 'ms365'), 'اوت لوك': ('Outlook Account', 'outlook'),
+    'جيميل': ('Gmail Account', 'gmail'), 'اي كلاود': ('iCloud Mail', 'icloud'),
+    'ادوبي': ('Adobe Creative', 'adobe'), 'أدوبي': ('Adobe Creative', 'adobe'), 'كاب كات': ('CapCut Pro', 'capcut'),
     'دولينجو': ('Duolingo Plus', 'duolingo'), 'يوتيوب': ('YouTube Premium', 'youtube'), 'يوديمي': ('Udemy Pro', 'udemy'),
     'فيجما': ('Figma Pro', 'figma'), 'نوشن': ('Notion Plus', 'notion'), 'زوم': ('Zoom Pro', 'zoom'),
-    'اسيم': ('Global eSIM', 'express'), 'شريحة': ('Global eSIM', 'express'), 'esim': ('Global eSIM', 'express'),
+    'اسيم': ('Global eSIM', 'esim'), 'شريحة': ('Global eSIM', 'esim'), 'esim': ('Global eSIM', 'esim'),
     'ميدجورني': ('Midjourney', 'midjourney'), 'كورسيرا': ('Coursera Plus', 'coursera'), 'كلاود': ('Claude Pro', 'claude'),
+    'بروتون': ('Proton VPN', 'proton'), 'نورد': ('Nord VPN', 'nord'),
 }
 
 def _extract_poster_meta(service):
@@ -11645,6 +11718,7 @@ def _extract_poster_meta(service):
 
     title_clean = re.sub(r'[\u0600-\u06FF]+', ' ', raw_name)
     title_clean = re.sub(r'\([^\)]*\)', '', title_clean)
+    title_clean = re.sub(r'\[[^\]]*\]', '', title_clean)
     title_clean = re.sub(r'\|.*$', '', title_clean)
     title_clean = re.sub(r'[^\x20-\x7E]+', ' ', title_clean)
     title_clean = re.sub(r'\b(?:1|2|3|6|12|24|30)\s*(?:m|y|d|mo|mos|month|months|year|years|day|days)\b', '', title_clean, flags=re.IGNORECASE)
@@ -11652,9 +11726,11 @@ def _extract_poster_meta(service):
     title_clean = re.sub(r'\s+', ' ', title_clean).strip(" -—|•[]")
     if 'capcut' in title_clean.lower():
         title_clean = re.sub(r'capcut', 'CapCut', title_clean, flags=re.IGNORECASE)
-    if len(title_clean) < 3:
+    if len(title_clean) < 3 or re.fullmatch(r'(?:vip|pro|plus|account|plan|key|code|subscription|\d+)', title_clean, flags=re.IGNORECASE):
         title_clean = re.sub(r'[^\x20-\x7E]+', ' ', cat_en or cat_ar).strip()
-    if len(title_clean) < 3:
+        if title_clean.lower() == 'shahid':
+            title_clean = 'Shahid VIP'
+    if len(title_clean) < 3 or re.fullmatch(r'(?:vip|pro|plus|account|plan|key|code|subscription|\d+)', title_clean, flags=re.IGNORECASE):
         for ar_k, (en_lbl, _) in _AR_POSTER_FALLBACK_TITLES.items():
             if ar_k in low:
                 title_clean = en_lbl
@@ -11977,13 +12053,44 @@ def generate_service_poster_bytes(service):
         draw.text((px2 + ww // 2, py + 21), war_pill, fill=(5, 150, 105), font=f_pill, anchor="mm")
         draw.rounded_rectangle([50, py + 62, 110, py + 67], radius=3, fill=c1)
 
-        mark_path = os.path.join(base_dir, "docs", "logos", f"{logo_key}_mark.png")
-        if not os.path.exists(mark_path):
-            mark_path = os.path.join(base_dir, "docs", "logos", "default_mark.png")
-        if os.path.exists(mark_path):
-            brand_mark = Image.open(mark_path).convert("RGBA")
-        else:
-            brand_mark = Image.new("RGBA", (256, 256), (*c1, 255))
+        mark_candidates = [
+            os.path.join(base_dir, "docs", "logos", f"{logo_key}_mark.png"),
+            os.path.join(base_dir, "docs", "logos", f"{logo_key}.png"),
+            os.path.join(DATA_DIR, "logos", f"{logo_key}_mark.png"),
+        ]
+        mark_path = next((mp for mp in mark_candidates if os.path.exists(mp)), None)
+        brand_mark = None
+        if mark_path:
+            try:
+                brand_mark = Image.open(mark_path).convert("RGBA")
+            except Exception:
+                brand_mark = None
+        if brand_mark is None:
+            # Dynamic online logo lookup fallback for any brand not yet bundled locally
+            dyn_urls = []
+            img_u = str(service.get('image_url') or '').strip()
+            if img_u.startswith('http'):
+                dyn_urls.append(img_u)
+            if logo_key != 'default':
+                dyn_urls.append(f"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/{logo_key}.png")
+                dom = BRAND_DOMAINS.get(logo_key) or (re.sub(r'[^a-z0-9]', '', title.lower().split()[0]) + ".com" if title else "")
+                if dom:
+                    dyn_urls.append(f"https://www.google.com/s2/favicons?domain={dom}&sz=256")
+            for du in dyn_urls:
+                try:
+                    rr = requests.get(du, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+                    if rr.status_code == 200 and rr.content:
+                        im_dl = Image.open(io.BytesIO(rr.content)).convert("RGBA")
+                        if im_dl.width >= 32 and im_dl.height >= 32:
+                            brand_mark = im_dl.resize((256, 256), Image.Resampling.LANCZOS)
+                            os.makedirs(os.path.join(DATA_DIR, "logos"), exist_ok=True)
+                            brand_mark.save(os.path.join(DATA_DIR, "logos", f"{logo_key}_mark.png"), "PNG")
+                            break
+                except Exception:
+                    pass
+        if brand_mark is None:
+            def_p = os.path.join(base_dir, "docs", "logos", "default_mark.png")
+            brand_mark = Image.open(def_p).convert("RGBA") if os.path.exists(def_p) else Image.new("RGBA", (256, 256), (*c1, 255))
 
         srv_low = f"{service.get('name', '')} {service.get('category', '')}".lower()
         is_mobile_only = any(k in srv_low for k in ('mobile', 'android', 'ios', 'iphone')) and 'pc' not in srv_low
