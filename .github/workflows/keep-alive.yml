@@ -2,18 +2,78 @@ name: Keep Bot Alive 24/7
 
 on:
   schedule:
-    # Ping /health every 10 minutes so Render free hosting never goes to sleep
-    - cron: '*/10 * * * *'
+    # Off-peak every 15 minutes watchdog to auto-restart GitHub runner if ever stopped
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
+permissions:
+  actions: write
+  contents: read
+
 jobs:
-  ping:
+  watchdog:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Bot Health Endpoint
-        run: |
-          TARGET_URL="${BOT_HEALTH_URL:-https://smartservicesbot.onrender.com/health}"
-          echo "Pinging $TARGET_URL to keep server active 24/7..."
-          curl -fsSL --max-time 30 "$TARGET_URL" || echo "Ping failed or server waking up"
+      - name: Ensure Bot Runner Is Active 24/7
         env:
-          BOT_HEALTH_URL: ${{ secrets.BOT_HEALTH_URL }}
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
+        run: |
+          python - <<'PY'
+          import os, json, base64, urllib.request, urllib.error
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          gh_tok = os.environ.get("GH_TOKEN", "")
+          pat_tok = os.environ.get("PRIVATE_DATA_PAT", "")
+
+          def api_req(url, method="GET", payload=None, token=gh_tok):
+              hdrs = {
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "User-Agent": "SmartServicesBot-Watchdog",
+              }
+              data = None
+              if payload is not None:
+                  data = json.dumps(payload).encode("utf-8")
+                  hdrs["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  body = resp.read().decode("utf-8")
+                  return resp.status, (json.loads(body) if body else {})
+
+          runs_url = f"https://api.github.com/repos/{repo}/actions/workflows/bot-runner.yml/runs?per_page=5"
+          _, runs_data = api_req(runs_url)
+          runs = runs_data.get("workflow_runs", [])
+          active = [
+              r for r in runs
+              if r.get("status") in ("in_progress", "queued", "waiting", "pending", "requested")
+          ]
+          if active:
+              cur = active[0]
+              print(f"Bot runner #{cur.get('run_number')} is {cur.get('status')}; checking live /health...")
+              try:
+                  _, cfg_file = api_req(f"https://api.github.com/repos/{repo}/contents/bot_data/api_config.json?ref=bot-data")
+                  cfg = json.loads(base64.b64decode(cfg_file["content"]).decode("utf-8"))
+                  api_url = (cfg.get("api_url") or "").rstrip("/")
+                  if api_url.startswith("https://"):
+                      with urllib.request.urlopen(f"{api_url}/health", timeout=10) as hr:
+                          print(f"Live tunnel /health -> {hr.status}: {hr.read().decode('utf-8', errors='ignore')}")
+              except Exception as he:
+                  print(f"Health probe skipped/transient (runner still active): {he}")
+              raise SystemExit(0)
+
+          print("No active bot-runner found! Dispatching 24/7 runner now...")
+          dispatch_url = f"https://api.github.com/repos/{repo}/actions/workflows/bot-runner.yml/dispatches"
+          for tok_name, tok in [("GITHUB_TOKEN", gh_tok), ("PRIVATE_DATA_PAT", pat_tok)]:
+              if not tok:
+                  continue
+              try:
+                  st, _ = api_req(dispatch_url, method="POST", payload={"ref": "main"}, token=tok)
+                  print(f"Dispatched bot-runner.yml via {tok_name} (status={st}).")
+                  raise SystemExit(0)
+              except urllib.error.HTTPError as he:
+                  print(f"Dispatch via {tok_name} failed ({he.code}): {he.read().decode('utf-8', errors='ignore')}")
+              except Exception as ex:
+                  print(f"Dispatch via {tok_name} error: {ex}")
+          raise SystemExit(1)
+          PY

@@ -2,8 +2,8 @@ name: Telegram Bot 24/7 Runner
 
 on:
   schedule:
-    # Runs every 5 hours to stay perpetually active within GitHub's execution window
-    - cron: '0 */5 * * *'
+    # Off-peak every 5 hours safety schedule (avoiding :00 congestion)
+    - cron: '17 */5 * * *'
   workflow_dispatch:
   push:
     branches:
@@ -18,12 +18,13 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   run-bot:
     name: Run SmartServicesBot 24/7
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 345
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -200,6 +201,7 @@ jobs:
               sleep 4
             done
           ' >/tmp/tunnel_supervisor.log 2>&1 &
+          TUNNEL_SUP_PID=$!
 
           for i in $(seq 1 25); do
             if [ -s /tmp/live_tunnel_url ]; then
@@ -220,7 +222,18 @@ jobs:
             git fetch origin bot-data && git checkout origin/bot-data -- bot_data/ || true
           fi
           echo "Live Bot API URL=$(cat /tmp/live_tunnel_url 2>/dev/null || echo pending)"
-          python bot.py
+          date +%s > /tmp/bot_run_start
+          set +e
+          # Graceful rotation at 5h 10m (18600s) so backup + clean 24/7 handoff complete before 6h GitHub limit
+          timeout --signal=SIGTERM --kill-after=30s 18600s python bot.py
+          BOT_RC=$?
+          set -e
+          kill "$TUNNEL_SUP_PID" 2>/dev/null || true
+          pkill -f "/tmp/cloudflared" 2>/dev/null || true
+          echo "Bot exited with code=$BOT_RC at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          if [ "$BOT_RC" -ne 0 ] && [ "$BOT_RC" -ne 124 ] && [ "$BOT_RC" -ne 143 ]; then
+            exit "$BOT_RC"
+          fi
 
       - name: Backup Bot Database to Private Vault & Clean Public Store
         if: always()
@@ -318,3 +331,91 @@ jobs:
             git commit -m "Sync clean public storefront metadata"
             git push origin bot-data || (git pull --rebase origin bot-data && git push origin bot-data)
           fi
+
+      - name: Hand Off to Next 24/7 Runner
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
+        run: |
+          python - <<'PY'
+          import os, json, time, urllib.request, urllib.error
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          cur_run_id = str(os.environ.get("GITHUB_RUN_ID", ""))
+          gh_tok = os.environ.get("GH_TOKEN", "")
+          pat_tok = os.environ.get("PRIVATE_DATA_PAT", "")
+
+          def api_req(url, method="GET", payload=None, token=gh_tok):
+              hdrs = {
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "User-Agent": "SmartServicesBot-24x7-Handoff",
+              }
+              data = None
+              if payload is not None:
+                  data = json.dumps(payload).encode("utf-8")
+                  hdrs["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  body = resp.read().decode("utf-8")
+                  return resp.status, (json.loads(body) if body else {})
+
+          runs_url = f"https://api.github.com/repos/{repo}/actions/workflows/bot-runner.yml/runs?per_page=8"
+          try:
+              _, runs_data = api_req(runs_url)
+              runs = runs_data.get("workflow_runs", [])
+          except Exception as e:
+              print(f"[Handoff] Could not query active runs: {e}")
+              runs = []
+
+          active_others = [
+              r for r in runs
+              if str(r.get("id")) != cur_run_id
+              and r.get("status") in ("in_progress", "queued", "waiting", "pending", "requested")
+          ]
+          if active_others:
+              print(f"[Handoff] Replacement run #{active_others[0].get('run_number')} already active/queued; skipping dispatch.")
+              raise SystemExit(0)
+
+          # Crash-loop guard: avoid rapid infinite spins if bot failed immediately 3+ times in a row
+          recent_failures = 0
+          for r in runs:
+              if str(r.get("id")) == cur_run_id:
+                  continue
+              if r.get("conclusion") == "failure":
+                  recent_failures += 1
+              else:
+                  break
+          start_ts = 0
+          if os.path.exists("/tmp/bot_run_start"):
+              try:
+                  start_ts = int(open("/tmp/bot_run_start").read().strip())
+              except Exception:
+                  start_ts = 0
+          uptime = (int(time.time()) - start_ts) if start_ts else 0
+          if uptime < 60 and recent_failures >= 3:
+              print(f"[Handoff] Stopping handoff after {recent_failures} consecutive fast failures (uptime={uptime}s).")
+              raise SystemExit(0)
+          if uptime < 60:
+              print(f"[Handoff] Short uptime ({uptime}s); backing off 45s before respawn...")
+              time.sleep(45)
+
+          dispatch_url = f"https://api.github.com/repos/{repo}/actions/workflows/bot-runner.yml/dispatches"
+          dispatched = False
+          for tok_name, tok in [("GITHUB_TOKEN", gh_tok), ("PRIVATE_DATA_PAT", pat_tok)]:
+              if not tok:
+                  continue
+              try:
+                  st, _ = api_req(dispatch_url, method="POST", payload={"ref": "main"}, token=tok)
+                  print(f"[Handoff] Dispatched next 24/7 runner via {tok_name} (status={st}).")
+                  dispatched = True
+                  break
+              except urllib.error.HTTPError as he:
+                  err_body = he.read().decode("utf-8", errors="ignore")
+                  print(f"[Handoff] Dispatch via {tok_name} failed ({he.code}): {err_body}")
+              except Exception as ex:
+                  print(f"[Handoff] Dispatch via {tok_name} error: {ex}")
+          if not dispatched:
+              print("[Handoff] Warning: could not dispatch next runner automatically.")
+          PY
