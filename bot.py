@@ -327,6 +327,32 @@ ACTIVE_OFFERS = load_json_file(OFFERS_FILE, {})
 STICKERS = load_json_file(STICKERS_FILE, {})
 RESELLERS = load_json_file(RESELLERS_FILE, {})
 CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
+if not isinstance(CUSTOM_EMOJIS, dict):
+    CUSTOM_EMOJIS = {}
+
+_FREE_EFFECT_IDS = {
+    "celebrate": "5046509860389126442",  # 🎉 Confetti
+    "fire": "5104841245755180586",       # 🔥 Fire
+    "like": "5107584321108051014",       # 👍 Thumbs Up
+    "heart": "5044134455711629726",      # ❤️ Heart
+}
+_DEFAULT_CUSTOM_EMOJI_SEEDS = {
+    "fire": "5424972470023104089",
+    "check": "5325536405093384220",
+    "rocket": "5389102131527556772",
+}
+_UI_CUSTOM_EMOJI_FALLBACKS = {
+    "spark": "fire",
+    "diamond": "rocket",
+    "bolt": "rocket",
+    "buy": "check",
+    "menu_services": "fire",
+    "all_services": "rocket",
+}
+_INVALID_CUSTOM_EMOJI_IDS = set()
+_VALIDATED_CUSTOM_EMOJIS_AT = 0.0
+for _seed_k, _seed_v in _DEFAULT_CUSTOM_EMOJI_SEEDS.items():
+    CUSTOM_EMOJIS.setdefault(_seed_k, _seed_v)
 WEB_ORDERS = load_json_file(WEB_ORDERS_FILE, {})
 CUSTOM_SERVICES = load_json_file(CUSTOM_SERVICES_FILE, {})
 EXTERNAL_PROVIDERS = load_json_file(EXTERNAL_PROVIDERS_FILE, {})
@@ -430,6 +456,9 @@ def _get_bot_style_cfg():
     base["labels_en"] = lbl_en
     cat_ov = PRICE_SETTINGS.get("category_overrides")
     base["category_overrides"] = dict(cat_ov) if isinstance(cat_ov, dict) else {}
+    base["enable_animated_effects"] = bool(PRICE_SETTINGS.get("enable_animated_effects", True))
+    base["welcome_effect"] = str(PRICE_SETTINGS.get("welcome_effect") or "celebrate")
+    base["order_effect"] = str(PRICE_SETTINGS.get("order_effect") or "celebrate")
     return base
 
 def _record_audit(actor, action, target="", details=""):
@@ -497,12 +526,30 @@ import inspect as _inspect
 _INLINE_BTN_PARAMS = _inspect.signature(InlineKeyboardButton.__init__).parameters
 _REPLY_BTN_PARAMS = _inspect.signature(KeyboardButton.__init__).parameters
 
+def _resolve_custom_emoji_id(brand_key):
+    """إرجاع معرّف الإيموجي المتحرك الصالح للمفتاح المطلوب مع تجاهل المعرفات المرفوضة."""
+    if not brand_key or not isinstance(CUSTOM_EMOJIS, dict):
+        return None
+    k = str(brand_key).strip().lower()
+    if not k:
+        return None
+    if k in CUSTOM_EMOJIS:
+        eid = str(CUSTOM_EMOJIS.get(k) or "").strip()
+    elif k in _UI_CUSTOM_EMOJI_FALLBACKS:
+        fb_key = _UI_CUSTOM_EMOJI_FALLBACKS[k]
+        eid = str(CUSTOM_EMOJIS.get(fb_key) or "").strip()
+    else:
+        eid = ""
+    if not eid or not eid.isdigit() or eid in _INVALID_CUSTOM_EMOJI_IDS:
+        return None
+    return eid
+
 def mk_inline_btn(text, brand_key=None, style="primary", **kwargs):
-    """إنشاء زر إنلاين متوافق مع أي نسخة من pyTelegramBotAPI مع دعم الألوان والأيقونات."""
+    """إنشاء زر إنلاين متوافق مع أي نسخة من pyTelegramBotAPI مع دعم الألوان والأيقونات المتحركة."""
     extra = {}
     if style and 'style' in _INLINE_BTN_PARAMS:
         extra['style'] = style
-    emoji_id = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
+    emoji_id = _resolve_custom_emoji_id(brand_key)
     if emoji_id and 'icon_custom_emoji_id' in _INLINE_BTN_PARAMS:
         extra['icon_custom_emoji_id'] = str(emoji_id)
     try:
@@ -515,7 +562,7 @@ def mk_reply_btn(text, brand_key=None, style=None):
     extra = {}
     if style and 'style' in _REPLY_BTN_PARAMS:
         extra['style'] = style
-    emoji_id = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
+    emoji_id = _resolve_custom_emoji_id(brand_key)
     if emoji_id and 'icon_custom_emoji_id' in _REPLY_BTN_PARAMS:
         extra['icon_custom_emoji_id'] = str(emoji_id)
     try:
@@ -529,11 +576,206 @@ def safe_html(text):
     return _html.escape(str(text or ''), quote=False)
 
 def tg_emoji(brand_key, fallback="✨"):
-    """عرض Custom Emoji متحرك (Telegram Premium) إذا كان مضبوطاً في CUSTOM_EMOJIS وإلا الإيموجي البديل."""
-    eid = CUSTOM_EMOJIS.get(str(brand_key).lower()) if brand_key else None
+    """عرض Custom Emoji متحرك إذا كان مضبوطاً وصالحاً وإلا الإيموجي البديل الآمن لكل العملاء."""
+    eid = _resolve_custom_emoji_id(brand_key)
     if eid:
         return f'<tg-emoji emoji-id="{safe_html(eid)}">{safe_html(fallback)}</tg-emoji>'
     return fallback
+
+def _strip_tg_emoji_tags(text):
+    """تحويل وسوم <tg-emoji> إلى إيموجي عادي عند احتياج التوافق التلقائي."""
+    if text is None:
+        return None
+    return re.sub(r'<tg-emoji[^>]*>(.*?)</tg-emoji>', r'\1', str(text), flags=re.DOTALL)
+
+def _extract_tg_emoji_ids(text):
+    if not text:
+        return []
+    return re.findall(r'<tg-emoji[^>]*\bemoji-id=["\'](\d+)["\']', str(text))
+
+def _strip_markup_custom_emojis(reply_markup):
+    """استنساخ الكيبورد مع إزالة icon_custom_emoji_id إذا رفضه تيليجرام حتى لا تتوقف الرسالة للعميل."""
+    if not reply_markup:
+        return reply_markup
+    try:
+        kb = getattr(reply_markup, 'keyboard', None)
+        if isinstance(reply_markup, InlineKeyboardMarkup) and isinstance(kb, list):
+            clean_mk = InlineKeyboardMarkup(row_width=getattr(reply_markup, 'row_width', 2) or 2)
+            for row in kb:
+                new_row = []
+                for btn in (row or []):
+                    bdict = {}
+                    for attr in ('text', 'url', 'callback_data', 'web_app', 'switch_inline_query',
+                                 'switch_inline_query_current_chat', 'callback_game', 'pay', 'login_url', 'style'):
+                        val = getattr(btn, attr, None)
+                        if val is not None:
+                            bdict[attr] = val
+                    btext = bdict.pop('text', '')
+                    try:
+                        new_row.append(InlineKeyboardButton(btext, **bdict))
+                    except TypeError:
+                        bdict.pop('style', None)
+                        new_row.append(InlineKeyboardButton(btext, **bdict))
+                if new_row:
+                    clean_mk.row(*new_row)
+            return clean_mk
+        if isinstance(reply_markup, ReplyKeyboardMarkup) and isinstance(kb, list):
+            clean_rk = ReplyKeyboardMarkup(
+                resize_keyboard=getattr(reply_markup, 'resize_keyboard', True),
+                one_time_keyboard=getattr(reply_markup, 'one_time_keyboard', False),
+                input_field_placeholder=getattr(reply_markup, 'input_field_placeholder', None),
+            )
+            for row in kb:
+                new_row = []
+                for btn in (row or []):
+                    btext = getattr(btn, 'text', str(btn)) if not isinstance(btn, dict) else btn.get('text', '')
+                    new_row.append(KeyboardButton(btext))
+                if new_row:
+                    clean_rk.row(*new_row)
+            return clean_rk
+    except Exception:
+        pass
+    return reply_markup
+
+def _effect_kwargs_for(chat_id, effect_key="celebrate"):
+    """تفعيل تأثيرات تيليجرام المتحركة المجانية لكل العملاء في المحادثات الخاصة."""
+    if not PRICE_SETTINGS.get("enable_animated_effects", True):
+        return {}
+    try:
+        cid_int = int(str(chat_id).strip())
+        if cid_int <= 0:
+            return {}
+    except Exception:
+        return {}
+    eid = _FREE_EFFECT_IDS.get(str(effect_key or "celebrate").lower()) or _FREE_EFFECT_IDS["celebrate"]
+    return {"message_effect_id": eid}
+
+def _md_title_to_html(text):
+    """تحويل عناوين الأقسام المختصرة (مثل **النص**) إلى HTML مع دعم <tg-emoji>."""
+    s = safe_html(text or "")
+    s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
+    s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
+    return s
+
+def _validate_custom_emojis_startup(bot_instance):
+    """التحقق التلقائي من صلاحية جميع معرفات Custom Emoji في الخلفية عند بدء البوت."""
+    global _VALIDATED_CUSTOM_EMOJIS_AT
+    try:
+        ids = []
+        seen = set()
+        for v in (CUSTOM_EMOJIS or {}).values():
+            sv = str(v or "").strip()
+            if sv.isdigit() and sv not in seen:
+                seen.add(sv)
+                ids.append(sv)
+        if not ids:
+            _VALIDATED_CUSTOM_EMOJIS_AT = time.time()
+            return {"valid": [], "invalid": [], "checked": 0}
+        valid_ids = set()
+        for idx in range(0, len(ids), 100):
+            chunk = ids[idx:idx + 100]
+            try:
+                res = bot_instance.get_custom_emoji_stickers(chunk)
+                for st in (res or []):
+                    ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
+                    if ceid:
+                        valid_ids.add(ceid)
+            except Exception as exc:
+                logger.warning("Custom emoji sticker check batch error: %s", exc)
+                return {"valid": list(valid_ids), "invalid": [], "error": str(exc), "checked": len(ids)}
+        invalid = [x for x in ids if x not in valid_ids]
+        for inv in invalid:
+            _INVALID_CUSTOM_EMOJIS_SAFE_ADD(inv)
+        for v in valid_ids:
+            _INVALID_CUSTOM_EMOJI_IDS.discard(v)
+        _VALIDATED_CUSTOM_EMOJIS_AT = time.time()
+        logger.info("Custom emoji validation complete: %s valid, %s invalid", len(valid_ids), len(invalid))
+        return {"valid": list(valid_ids), "invalid": invalid, "checked": len(ids)}
+    except Exception as exc:
+        logger.warning("Custom emoji startup validation skipped: %s", exc)
+        return {"valid": [], "invalid": [], "error": str(exc)}
+
+def _INVALID_CUSTOM_EMOJIS_SAFE_ADD(eid):
+    s = str(eid or "").strip()
+    if s.isdigit():
+        _INVALID_CUSTOM_EMOJI_IDS.add(s)
+
+def _extract_pack_name(pack_ref):
+    raw = str(pack_ref or "").strip()
+    if not raw:
+        return ""
+    m = re.search(r'(?:t\.me|telegram\.me)/addemoji/([A-Za-z0-9_]+)', raw, re.I)
+    if m:
+        return m.group(1)
+    m2 = re.search(r'(?:t\.me|telegram\.me)/addstickers/([A-Za-z0-9_]+)', raw, re.I)
+    if m2:
+        return m2.group(1)
+    raw = raw.lstrip('@').strip('/')
+    return re.sub(r'[^A-Za-z0-9_]', '', raw)
+
+def _install_safe_emoji_wrappers(bot_instance):
+    """حماية شاملة لكل رسائل البوت: إزالة معرفات Custom Emoji أو message_effect_id المرفوضة تلقائياً دون فشل الإرسال."""
+    if getattr(bot_instance, '_safe_emoji_wrapped', False):
+        return
+    bot_instance._safe_emoji_wrapped = True
+    _target_methods = ('send_message', 'send_photo', 'edit_message_text', 'edit_message_caption', 'send_video')
+    for m_name in _target_methods:
+        orig_fn = getattr(bot_instance, m_name, None)
+        if not callable(orig_fn):
+            continue
+        _sig_params = _inspect.signature(orig_fn).parameters
+        _supports_eff = ('message_effect_id' in _sig_params) or any(
+            p.kind == _inspect.Parameter.VAR_KEYWORD for p in _sig_params.values()
+        )
+
+        def _make_wrapper(fn_ref, method_name, supports_effect):
+            def _wrapped(*args, **kwargs):
+                call_kwargs = dict(kwargs)
+                if 'message_effect_id' in call_kwargs and not supports_effect:
+                    call_kwargs.pop('message_effect_id', None)
+                try:
+                    return fn_ref(*args, **call_kwargs)
+                except TypeError as te:
+                    if 'message_effect_id' in str(te) or 'icon_custom_emoji_id' in str(te):
+                        call_kwargs.pop('message_effect_id', None)
+                        if 'reply_markup' in call_kwargs:
+                            call_kwargs['reply_markup'] = _strip_markup_custom_emojis(call_kwargs['reply_markup'])
+                        return fn_ref(*args, **call_kwargs)
+                    raise
+                except Exception as exc:
+                    err_u = str(exc).upper()
+                    emoji_or_effect_err = any(k in err_u for k in (
+                        'CUSTOM_EMOJI', 'BUTTON_CUSTOM_EMOJI_INVALID', 'DOCUMENT_INVALID',
+                        'EFFECT_ID_INVALID', 'MESSAGE_EFFECT', 'EMOJI_INVALID'
+                    ))
+                    if not emoji_or_effect_err:
+                        raise
+                    for bad_id in _extract_tg_emoji_ids(call_kwargs.get('caption') or (args[1] if len(args) > 1 and method_name == 'send_message' else '')):
+                        _INVALID_CUSTOM_EMOJIS_SAFE_ADD(bad_id)
+                    retry_args = list(args)
+                    retry_kwargs = dict(call_kwargs)
+                    retry_kwargs.pop('message_effect_id', None)
+                    if 'reply_markup' in retry_kwargs:
+                        retry_kwargs['reply_markup'] = _strip_markup_custom_emojis(retry_kwargs['reply_markup'])
+                    if 'caption' in retry_kwargs and isinstance(retry_kwargs['caption'], str):
+                        retry_kwargs['caption'] = _strip_tg_emoji_tags(retry_kwargs['caption'])
+                    if 'text' in retry_kwargs and isinstance(retry_kwargs['text'], str):
+                        retry_kwargs['text'] = _strip_tg_emoji_tags(retry_kwargs['text'])
+                    text_idx = 0 if method_name == 'edit_message_text' else (1 if method_name == 'send_message' else -1)
+                    if text_idx >= 0 and len(retry_args) > text_idx and isinstance(retry_args[text_idx], str):
+                        retry_args[text_idx] = _strip_tg_emoji_tags(retry_args[text_idx])
+                    try:
+                        return fn_ref(*retry_args, **retry_kwargs)
+                    except Exception as retry_exc:
+                        if 'reply_markup' in retry_kwargs:
+                            retry_kwargs['reply_markup'] = _strip_markup_custom_emojis(retry_kwargs['reply_markup'])
+                        if 'EFFECT' in str(retry_exc).upper() or 'CUSTOM_EMOJI' in str(retry_exc).upper():
+                            retry_kwargs.pop('message_effect_id', None)
+                            return fn_ref(*retry_args, **retry_kwargs)
+                        raise
+            return _wrapped
+
+        setattr(bot_instance, m_name, _make_wrapper(orig_fn, m_name, _supports_eff))
 if PRICE_SETTINGS.get('payment_number'): PAYMENT_NUMBER = str(PRICE_SETTINGS['payment_number'])
 if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id'])
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
@@ -711,6 +953,7 @@ def calculate_service_price(s):
     return base_p
 
 bot = telebot.TeleBot(BOT_TOKEN)
+_install_safe_emoji_wrappers(bot)
 app = Flask(__name__)
 
 def _load_persisted_payment_sessions():
@@ -1916,6 +2159,9 @@ def admin_api_state():
         "external_providers": ext_prov_out,
         "provider_pulls": provider_pulls[:200],
         "bot_style": _get_bot_style_cfg(),
+        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        "free_effects": dict(_FREE_EFFECT_IDS),
+        "invalid_custom_emoji_ids": sorted(_INVALID_CUSTOM_EMOJI_IDS),
         "bot_style_presets": {k: dict(v) for k, v in BOT_STYLE_PRESETS.items()},
         "bot_categories": [
             {
@@ -1961,7 +2207,8 @@ def admin_api_state():
             "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
-            "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
+            "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
+            "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True))
         },
         "stats": {
             "provider_balance": provider_bal,
@@ -2947,9 +3194,23 @@ def admin_api_bot_style():
         for sk in ('avail_btn_style', 'unavail_btn_style', 'footer_btn_style', 'nav_btn_style', 'home_btn_style'):
             if sk in data:
                 PRICE_SETTINGS[sk] = str(data[sk] or 'none')
-        for tk in ('unavail_placement', 'categories_title_ar', 'categories_title_en', 'footer_order', 'bot_default_lang', 'force_bot_lang'):
+        for tk in ('unavail_placement', 'categories_title_ar', 'categories_title_en', 'footer_order', 'bot_default_lang', 'force_bot_lang', 'welcome_effect', 'order_effect'):
             if tk in data and data[tk] is not None:
                 PRICE_SETTINGS[tk] = str(data[tk]).strip()
+        if 'enable_animated_effects' in data:
+            PRICE_SETTINGS['enable_animated_effects'] = bool(data['enable_animated_effects'])
+        if isinstance(data.get('custom_emojis'), dict):
+            for ek, ev in data['custom_emojis'].items():
+                k_clean = str(ek or '').strip().lower()
+                v_clean = str(ev or '').strip()
+                if not k_clean:
+                    continue
+                if v_clean and v_clean.isdigit():
+                    CUSTOM_EMOJIS[k_clean] = v_clean
+                    _INVALID_CUSTOM_EMOJI_IDS.discard(v_clean)
+                elif v_clean == "":
+                    CUSTOM_EMOJIS[k_clean] = ""
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         if 'menu_columns' in data:
             try:
                 PRICE_SETTINGS['menu_columns'] = max(1, min(3, int(data['menu_columns'])))
@@ -3003,6 +3264,114 @@ def admin_api_bot_style():
     _record_audit("Admin", "bot_style", PRICE_SETTINGS.get('bot_theme', 'custom'), f"layout={PRICE_SETTINGS.get('service_card_layout')}")
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": "🎨 تم تطبيق الاستايل والألوان الجديدة على البوت فوراً!", "bot_style": _get_bot_style_cfg()})
+
+@app.route('/admin/api/custom-emojis', methods=['GET', 'POST'])
+def admin_api_custom_emojis():
+    """إدارة معرفات الإيموجيات المتحركة المخصصة وتأثيرات تيليجرام المجانية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        with DB_LOCK:
+            if 'enable_animated_effects' in data:
+                PRICE_SETTINGS['enable_animated_effects'] = bool(data['enable_animated_effects'])
+                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+            if isinstance(data.get('custom_emojis'), dict):
+                for ek, ev in data['custom_emojis'].items():
+                    k_clean = str(ek or '').strip().lower()
+                    v_clean = str(ev or '').strip()
+                    if not k_clean:
+                        continue
+                    if v_clean and v_clean.isdigit():
+                        CUSTOM_EMOJIS[k_clean] = v_clean
+                        _INVALID_CUSTOM_EMOJI_IDS.discard(v_clean)
+                    elif v_clean == "":
+                        CUSTOM_EMOJIS[k_clean] = ""
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        _record_audit("Admin", "custom_emojis", str(len(CUSTOM_EMOJIS)), f"effects={PRICE_SETTINGS.get('enable_animated_effects', True)}")
+        _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
+        "free_effects": dict(_FREE_EFFECT_IDS),
+        "invalid_ids": sorted(_INVALID_CUSTOM_EMOJI_IDS),
+    })
+
+@app.route('/admin/api/custom-emojis/import-pack', methods=['POST'])
+def admin_api_import_emoji_pack():
+    """استخراج جميع الإيموجيات المتحركة ومعرفاتها مباشرة من رابط حزمة t.me/addemoji/..."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    pack_name = _extract_pack_name(data.get('pack') or data.get('url') or '')
+    if not pack_name:
+        return jsonify({"error": "يرجى إدخال رابط حزمة صحيح مثل t.me/addemoji/PackName"}), 400
+    try:
+        st_set = bot.get_sticker_set(pack_name)
+        items = []
+        for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
+            ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
+            em = str(getattr(st, 'emoji', '') or '✨').strip()
+            if ceid:
+                items.append({"index": idx, "custom_emoji_id": ceid, "emoji": em})
+        if data.get('auto_apply') and items:
+            ui_slots = ['fire', 'spark', 'check', 'rocket', 'buy', 'menu_services', 'menu_orders', 'menu_account', 'menu_topup', 'support', 'all_services', 'search']
+            with DB_LOCK:
+                for i, slot in enumerate(ui_slots):
+                    pick = items[i % len(items)]
+                    CUSTOM_EMOJIS[slot] = pick['custom_emoji_id']
+                    _INVALID_CUSTOM_EMOJI_IDS.discard(pick['custom_emoji_id'])
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+            _request_live_bot_data_sync()
+        return jsonify({
+            "status": "ok",
+            "pack": pack_name,
+            "title": str(getattr(st_set, 'title', pack_name) or pack_name),
+            "count": len(items),
+            "stickers": items[:80],
+            "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        })
+    except Exception as exc:
+        return jsonify({"error": f"تعذر جلب الحزمة ({pack_name}): {exc}"}), 400
+
+@app.route('/admin/api/custom-emojis/verify', methods=['POST'])
+def admin_api_verify_custom_emojis():
+    """فحص صلاحية الإيموجيات المتحركة مع API تيليجرام وإرسال رسالة اختبار للأدمن فقط."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    res = _validate_custom_emojis_startup(bot)
+    sent_preview = False
+    preview_err = ""
+    if data.get('send_test') and ADMIN_ID:
+        try:
+            test_txt = (
+                f"{tg_emoji('fire', '🔥')} <b>اختبار الإيموجيات المتحركة والتأثيرات</b>\n"
+                f"────────────────────\n"
+                f"{tg_emoji('spark', '✨')} إيموجيات الترويسة والأزرار: <b>جاهزة</b>\n"
+                f"{tg_emoji('check', '✅')} الصالحة في تيليجرام: <code>{len(res.get('valid', []))}</code>\n"
+                f"🎉 التأثير الاحتفالي المجاني: <b>{'مفعّل لكل العملاء' if PRICE_SETTINGS.get('enable_animated_effects', True) else 'معطّل'}</b>"
+            )
+            test_mk = InlineKeyboardMarkup(row_width=2).add(
+                mk_inline_btn("🛒 تجربة زر القسم", 'menu_services', style="primary", callback_data="view_services"),
+                mk_inline_btn("✅ تجربة تأكيد", 'buy', style="success", callback_data="back_welcome"),
+            )
+            bot.send_message(
+                int(ADMIN_ID), test_txt, reply_markup=test_mk, parse_mode="HTML",
+                **_effect_kwargs_for(ADMIN_ID, "celebrate")
+            )
+            sent_preview = True
+        except Exception as exc:
+            preview_err = str(exc)
+    return jsonify({
+        "status": "ok",
+        "valid_count": len(res.get("valid", [])),
+        "invalid_count": len(res.get("invalid", [])),
+        "invalid_ids": res.get("invalid", []),
+        "sent_preview": sent_preview,
+        "preview_error": preview_err,
+    })
 
 @app.route('/admin/api/service-override', methods=['POST'])
 def admin_api_service_override():
@@ -6316,9 +6685,10 @@ def _build_order_receipt_html(order_obj, seq_num=None, lang='ar', for_admin=Fals
     date_val = str(o.get('date') or _format_egypt_time(time.time())[:16]).strip()
     cust_in = str(o.get('customer_input') or '').strip()
 
+    receipt_icon = tg_emoji('check', '🧾') if not for_admin else '🧾'
     if lang == 'en' and not for_admin:
         lines = [
-            "🧾 <b>Order Details</b>",
+            f"{receipt_icon} <b>Order Details</b>",
             "────────────────────",
             f"<code>{_html.escape(seq_prefix + oid_disp)}</code>",
             f"🛍️ <b>Service:</b> {_html.escape(s_name)}",
@@ -6334,7 +6704,7 @@ def _build_order_receipt_html(order_obj, seq_num=None, lang='ar', for_admin=Fals
             lines.append("⏳ <b>Status:</b> Preparing your delivery details...")
     else:
         lines = [
-            "🧾 <b>تفاصيل الطلب</b>",
+            f"{receipt_icon} <b>تفاصيل الطلب</b>",
             "────────────────────",
             f"<code>{_html.escape(seq_prefix + oid_disp)}</code>",
         ]
@@ -7020,6 +7390,8 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     if caption.startswith("✨ "):
         caption = f"{tg_emoji('menu_services', '✨')} " + caption[2:]
     inline_mk = welcome_inline_markup(lang, user_id=chat_id)
+    st_cfg = _get_bot_style_cfg()
+    eff_kw = _effect_kwargs_for(chat_id, st_cfg.get("welcome_effect", "celebrate"))
 
     if edit_msg is not None:
         try:
@@ -7034,7 +7406,7 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     custom_banner_url = STICKERS.get('welcome_banner_url')
     if custom_banner_url:
         try:
-            bot.send_photo(chat_id, custom_banner_url, caption=caption, reply_markup=inline_mk, parse_mode="HTML")
+            bot.send_photo(chat_id, custom_banner_url, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
             return
         except Exception:
             pass
@@ -7042,7 +7414,7 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     custom_banner_id = STICKERS.get('welcome_banner_id')
     if custom_banner_id:
         try:
-            bot.send_photo(chat_id, custom_banner_id, caption=caption, reply_markup=inline_mk, parse_mode="HTML")
+            bot.send_photo(chat_id, custom_banner_id, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
             return
         except Exception:
             pass
@@ -7050,12 +7422,12 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     if os.path.exists(WELCOME_BANNER_PATH):
         try:
             with open(WELCOME_BANNER_PATH, 'rb') as photo_f:
-                bot.send_photo(chat_id, photo_f, caption=caption, reply_markup=inline_mk, parse_mode="HTML")
+                bot.send_photo(chat_id, photo_f, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
             return
         except Exception as e:
             print(f"Welcome banner send error: {e}")
 
-    bot.send_message(chat_id, caption, reply_markup=inline_mk, parse_mode="HTML")
+    bot.send_message(chat_id, caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
 
 _VERIFIED_SUB_FALLBACK = set()
 _LAST_ADMIN_SUB_WARN_TS = 0.0
@@ -11684,21 +12056,21 @@ def show_services_categories(chat_id, message_id=None, page=0):
     if total_pages > 1:
         nav = []
         if page > 0:
-            nav.append(mk_inline_btn(lbls.get("prev", "‹ السابق"), style=nav_st, callback_data=f"cat_page_{page - 1}"))
+            nav.append(mk_inline_btn(lbls.get("prev", "‹ السابق"), 'prev', style=nav_st, callback_data=f"cat_page_{page - 1}"))
         if page < total_pages - 1:
-            nav.append(mk_inline_btn(lbls.get("next", "التالي ›"), style=nav_st, callback_data=f"cat_page_{page + 1}"))
+            nav.append(mk_inline_btn(lbls.get("next", "التالي ›"), 'next', style=nav_st, callback_data=f"cat_page_{page + 1}"))
         if nav:
             markup.row(*nav)
 
     avail_cnt = len([s for s in services if (s.get('_availability') or _service_availability(s)) == 'available'])
     all_lbl = lbls.get("all_services", "🛍️ كل الخدمات ({count})").replace("{count}", str(avail_cnt))
     row_refresh_all = (
-        mk_inline_btn(lbls.get("refresh", "🔄 تحديث المنتجات"), style=footer_st, callback_data="refresh_services"),
-        mk_inline_btn(all_lbl, style=footer_st, callback_data="srv_page_0"),
+        mk_inline_btn(lbls.get("refresh", "🔄 تحديث المنتجات"), 'refresh', style=footer_st, callback_data="refresh_services"),
+        mk_inline_btn(all_lbl, 'all_services', style=footer_st, callback_data="srv_page_0"),
     )
     row_search_home = (
-        mk_inline_btn(lbls.get("search", "🔍 بحث عن خدمة"), style=home_st, callback_data="srv_search"),
-        mk_inline_btn(lbls.get("home", "🏠 الرئيسية"), style=home_st, callback_data="back_welcome"),
+        mk_inline_btn(lbls.get("search", "🔍 بحث عن خدمة"), 'search', style=home_st, callback_data="srv_search"),
+        mk_inline_btn(lbls.get("home", "🏠 الرئيسية"), 'home', style=home_st, callback_data="back_welcome"),
     )
     if cfg.get("footer_order") == "search_first":
         markup.row(*row_search_home)
@@ -11709,13 +12081,20 @@ def show_services_categories(chat_id, message_id=None, page=0):
 
     text = cfg.get("categories_title_en") if lang == 'en' else cfg.get("categories_title_ar")
     text = text or ("🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**")
+    title_html = _md_title_to_html(text)
+    spark_tag = tg_emoji('spark', '')
+    if spark_tag:
+        if title_html.startswith("🛍️"):
+            title_html = f"{tg_emoji('spark', '🛍️')}{title_html[len('🛍️'):]}"
+        else:
+            title_html = f"{spark_tag} {title_html}"
     if message_id:
         try:
-            bot.edit_message_text(text, chat_id, message_id, reply_markup=markup, parse_mode="Markdown")
+            bot.edit_message_text(title_html, chat_id, message_id, reply_markup=markup, parse_mode="HTML")
             return
         except Exception:
             pass
-    bot.send_message(chat_id, text, reply_markup=markup, parse_mode="Markdown")
+    bot.send_message(chat_id, title_html, reply_markup=markup, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'refresh_services')
 def handle_refresh_services(call):
@@ -11785,18 +12164,20 @@ def execute_service_search(message):
         or query in (s.get('description') or '').lower()
     ]
     if not matches:
+        safe_react(message.chat.id, message.message_id, "🤔")
         mk = InlineKeyboardMarkup(row_width=1).add(
-            mk_inline_btn("🔍 Search Again" if lang == 'en' else "🔍 بحث مرة أخرى", style="primary", callback_data="srv_search"),
-            mk_inline_btn("🛍️ All Categories" if lang == 'en' else "🛍️ عرض جميع الأقسام", style="success", callback_data="view_services")
+            mk_inline_btn("🔍 Search Again" if lang == 'en' else "🔍 بحث مرة أخرى", 'search', style="primary", callback_data="srv_search"),
+            mk_inline_btn("🛍️ All Categories" if lang == 'en' else "🛍️ عرض جميع الأقسام", 'all_services', style="success", callback_data="view_services")
         )
         not_found = f"⚠️ No services found for `{safe_md(query)}`." if lang == 'en' else f"⚠️ لم يتم العثور على خدمات مطابقة لـ `{safe_md(query)}`."
         bot.send_message(message.chat.id, not_found, reply_markup=mk, parse_mode="Markdown")
         return
 
+    safe_react(message.chat.id, message.message_id, "⚡")
     markup = InlineKeyboardMarkup(row_width=1)
     for s in matches[:15]:
         markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
-    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style="danger", callback_data="view_services"))
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", 'home', style="danger", callback_data="view_services"))
     hdr = f"🔍 **Search results for ({safe_md(query)}):** ({len(matches)})" if lang == 'en' else f"🔍 **نتائج البحث عن ({safe_md(query)}):** ({len(matches)} نتيجة)"
     bot.send_message(message.chat.id, hdr, reply_markup=markup, parse_mode="Markdown")
 
@@ -12519,19 +12900,21 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     p_btn_st = style_cfg.get("primary_btn")
     s_btn_st = style_cfg.get("secondary_btn")
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=p_btn_st, callback_data=f"buy_{service_id}"),
-        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=s_btn_st, url=support_url),
-        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=s_btn_st, callback_data="view_services")
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", 'buy', style=p_btn_st, callback_data=f"buy_{service_id}"),
+        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url),
+        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", 'all_services', style=s_btn_st, callback_data="view_services")
     )
 
     if delete_msg_id:
         try: bot.delete_message(chat_id, delete_msg_id)
         except Exception: pass
 
+    spark_em = tg_emoji('spark', '✨')
+    fire_em = tg_emoji('fire', '🔥')
     if lang == 'en':
-        offer_line = "🔥 <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
+        offer_line = f"{fire_em} <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
         header_text = (
-            f"✨ <b>{safe_html(s_name)}</b>\n"
+            f"{spark_em} <b>{safe_html(s_name)}</b>\n"
             f"────────────────────────────\n"
             f"{offer_line}"
             f"🏷️ Category: {safe_html(cat_display)}\n"
@@ -12542,9 +12925,9 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
             f"📊 Sold: <code>{safe_html(sold_count)}</code>"
         )
     else:
-        offer_line = "🔥 <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
+        offer_line = f"{fire_em} <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
         header_text = (
-            f"✨ <b>{safe_html(s_name)}</b>\n"
+            f"{spark_em} <b>{safe_html(s_name)}</b>\n"
             f"────────────────────────────\n"
             f"{offer_line}"
             f"🏷️ الفئة: {safe_html(cat_display)}\n"
@@ -12558,6 +12941,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     max_desc_len = max(120, 980 - len(header_text))
     desc_part = safe_html(s_desc_clean[:max_desc_len - 3] + "..." if len(s_desc_clean) > max_desc_len else s_desc_clean)
     caption_text = f"{header_text}\n{desc_part}" if desc_part else header_text
+    promo_eff_kw = _effect_kwargs_for(chat_id, "fire" if str(service_id) in ACTIVE_OFFERS else "like")
 
     sent_ok = False
     ov_entry = SERVICE_OVERRIDES.get(str(service_id)) if isinstance(SERVICE_OVERRIDES, dict) else None
@@ -12566,14 +12950,14 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     if (selected.get('is_custom') or has_custom_poster) and os.path.exists(custom_poster_path):
         try:
             with open(custom_poster_path, 'rb') as pf:
-                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
             sent_ok = True
         except Exception:
             pass
 
     if not sent_ok and isinstance(ov_entry, dict) and str(ov_entry.get('image_url') or '').startswith('http'):
         try:
-            bot.send_photo(chat_id, str(ov_entry.get('image_url')), caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+            bot.send_photo(chat_id, str(ov_entry.get('image_url')), caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
             sent_ok = True
         except Exception:
             pass
@@ -12582,7 +12966,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         poster_buf = generate_service_poster_bytes(selected)
         if poster_buf:
             try:
-                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
                 sent_ok = True
             except Exception as e:
                 logger.warning("Failed sending generated poster: %s", e)
@@ -12591,13 +12975,13 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
         if logo_url and str(logo_url).startswith('http'):
             try:
-                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML")
+                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
                 sent_ok = True
             except Exception:
                 pass
 
     if not sent_ok:
-        bot.send_message(chat_id, caption_text, reply_markup=promo_markup, parse_mode="HTML")
+        bot.send_message(chat_id, caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
@@ -12877,13 +13261,14 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             support_user = ADMIN_USERNAME.strip().lstrip('@')
             support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
             ok_mk = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
-                InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
+                mk_inline_btn("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", 'support', style="primary", url=support_url),
+                mk_inline_btn("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", 'menu_orders', style=None, callback_data="my_orders_cb")
             )
+            ord_eff_kw = _effect_kwargs_for(user_id, _get_bot_style_cfg().get("order_effect", "celebrate"))
             try:
-                bot.send_message(user_id, ok_html, reply_markup=ok_mk, parse_mode="HTML", disable_web_page_preview=True)
+                bot.send_message(user_id, ok_html, reply_markup=ok_mk, parse_mode="HTML", disable_web_page_preview=True, **ord_eff_kw)
             except Exception:
-                bot.send_message(user_id, re.sub(r'<[^>]+>', '', ok_html), reply_markup=ok_mk)
+                bot.send_message(user_id, re.sub(r'<[^>]+>', '', ok_html), reply_markup=ok_mk, **ord_eff_kw)
             cust_in_line = f"\n📝 بيانات العميل: `{safe_md(customer_input)}`" if customer_input else ""
             notify_admin(
                 f"🛍️ **طلب جديد!**\n\n"
@@ -13002,16 +13387,19 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
 
+            if msg_id_to_react:
+                safe_react(user_id, msg_id_to_react, "🎉")
             success_html = _build_order_receipt_html(order_item, seq_num=seq_num, lang=lang)
             support_user = ADMIN_USERNAME.strip().lstrip('@')
             support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
             markup = InlineKeyboardMarkup(row_width=1)
-            markup.add(InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url))
-            markup.add(InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb"))
+            markup.add(mk_inline_btn("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", 'support', style="primary", url=support_url))
+            markup.add(mk_inline_btn("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", 'menu_orders', style=None, callback_data="my_orders_cb"))
+            ord_eff_kw = _effect_kwargs_for(user_id, _get_bot_style_cfg().get("order_effect", "celebrate"))
             try:
-                bot.send_message(user_id, success_html, reply_markup=markup, parse_mode="HTML", disable_web_page_preview=True)
+                bot.send_message(user_id, success_html, reply_markup=markup, parse_mode="HTML", disable_web_page_preview=True, **ord_eff_kw)
             except Exception:
-                bot.send_message(user_id, re.sub(r'<[^>]+>', '', success_html), reply_markup=markup)
+                bot.send_message(user_id, re.sub(r'<[^>]+>', '', success_html), reply_markup=markup, **ord_eff_kw)
 
             if still_processing and selected.get('fulfillment') != 'manual':
                 _continue_mgstore_order_poll(user_id, unique_request_id, service_id, service_name, price_egp, lang=lang, user_curr=user_curr)
@@ -13833,6 +14221,7 @@ def start_polling_once():
         try: bot.remove_webhook()
         except Exception: pass
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    threading.Thread(target=_validate_custom_emojis_startup, args=(bot,), daemon=True).start()
     _start_ntfy_payment_listener()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()

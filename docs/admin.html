@@ -1449,6 +1449,22 @@
             <option value="poster_details">بوستر + رسالة تفاصيل منفصلة (كلاسيكي)</option>
           </select>
         </div>
+        <div>
+          <label>🎉 التأثيرات والريأكشنات المتحركة المجانية لكل العملاء</label>
+          <select id="bsEffectsEnabled" style="width:100%">
+            <option value="1">مفعّلة لكل العملاء (Confetti + Fire + Reactions)</option>
+            <option value="0">معطّلة</option>
+          </select>
+        </div>
+        <div>
+          <label>✨ تأثير رسالة الترحيب والطلبات</label>
+          <select id="bsWelcomeEffect" style="width:100%">
+            <option value="celebrate">🎉 احتفال Confetti</option>
+            <option value="fire">🔥 لهب متحرك Fire</option>
+            <option value="heart">❤️ قلب نابض Heart</option>
+            <option value="like">👍 لايك متحرك Like</option>
+          </select>
+        </div>
         <div style="grid-column: 1 / -1;">
           <label>🌄 رابط صورة بانر الترحيب في البوت (اختياري)</label>
           <input id="bsBannerUrl" type="text" placeholder="https://... (اتركه فارغاً لاستخدام البانر الافتراضي)"
@@ -1504,6 +1520,26 @@
               </tbody>
             </table>
           </div>
+
+          <details open style="margin-bottom:18px; border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:12px 14px; background:rgba(14,22,40,0.65);">
+            <summary style="cursor:pointer; font-weight:700; color:#38bdf8;">✨ محرر الإيموجيات المتحركة المخصصة (Telegram Custom Emojis + استيراد الحزم)</summary>
+            <p style="font-size:12px; color:var(--muted); margin:8px 0 10px;">
+              • <b>التأثيرات المجانية والريأكشنات:</b> تعمل تلقائياً مع 100% من العملاء.<br>
+              • <b>أيقونات Custom Emoji:</b> الصق رابط حزمة <code>t.me/addemoji/...</code> لسحب المعرفات تلقائياً، وفي حال رفض تيليجرام أي معرف يتم استبداله تلقائياً دون أي خطأ.
+            </p>
+            <div class="row" style="gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+              <input id="cePackUrl" type="text" placeholder="رابط حزمة إيموجي مثل: https://t.me/addemoji/..." style="flex:1; min-width:220px; direction:ltr;">
+              <button type="button" class="btn-primary" onclick="importCustomEmojiPack(false)">📥 سحب الحزمة</button>
+              <button type="button" class="btn-ok" onclick="importCustomEmojiPack(true)">⚡ سحب وتطبيق تلقائي</button>
+            </div>
+            <div id="cePackResult" style="display:none; margin-bottom:10px; padding:8px; border-radius:10px; background:rgba(0,0,0,0.28); max-height:140px; overflow-y:auto;"></div>
+            <div id="ceSlotsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+            <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn-ok" onclick="saveCustomEmojis()">💾 حفظ الإيموجيات المتحركة</button>
+              <button type="button" class="btn-muted" onclick="verifyCustomEmojis(true)">🔍 فحص وإرسال تجربة على تيليجرام</button>
+              <span id="ceVerifyStatus" style="font-size:12px; color:var(--muted);"></span>
+            </div>
+          </details>
 
           <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات الجاهزة (اضغط على أي استايل للمعاينة الفورية)</h3>
           <div id="bsPresetCards"
@@ -2597,6 +2633,8 @@
       setVal('bsForceLang', cur.force_lang || '');
       setVal('bsCatTitleAr', cur.categories_title_ar || '🛍️ **اختر الخدمة:**');
       setVal('bsCatTitleEn', cur.categories_title_en || '🛍️ **Choose a Service Category:**');
+      setVal('bsEffectsEnabled', (cur.enable_animated_effects !== false) ? '1' : '0');
+      setVal('bsWelcomeEffect', cur.welcome_effect || 'celebrate');
 
       const la = cur.labels_ar || {};
       const le = cur.labels_en || {};
@@ -2624,6 +2662,7 @@
 
       const lbl = document.getElementById('bsCurrentLabel');
       if (lbl) lbl.textContent = `الاستايل النشط حالياً: ${(presets[activeKey] && presets[activeKey].label) || activeKey}`;
+      renderCustomEmojisEditor();
       _renderPresetCards(activeKey);
       setBotPreviewScreen(_bsPreviewScreen);
     }
@@ -2869,6 +2908,9 @@
         force_bot_lang: document.getElementById('bsForceLang')?.value || '',
         categories_title_ar: (document.getElementById('bsCatTitleAr')?.value || '').trim(),
         categories_title_en: (document.getElementById('bsCatTitleEn')?.value || '').trim(),
+        enable_animated_effects: (document.getElementById('bsEffectsEnabled')?.value || '1') === '1',
+        welcome_effect: document.getElementById('bsWelcomeEffect')?.value || 'celebrate',
+        order_effect: document.getElementById('bsWelcomeEffect')?.value || 'celebrate',
         labels_ar: {
           next: (document.getElementById('bsLblNextAr')?.value || '').trim(),
           prev: (document.getElementById('bsLblPrevAr')?.value || '').trim(),
@@ -2895,6 +2937,126 @@
         loadState(true);
       } catch (e) {
         toast('❌ تعذر حفظ الاستايل: ' + e.message, true);
+      }
+    }
+
+    const _CE_SLOT_LABELS = [
+      { key: 'fire', label: '🔥 عروض ونار (fire)' },
+      { key: 'spark', label: '✨ ترويسات مميزة (spark)' },
+      { key: 'check', label: '✅ فاتورة وتأكيد (check)' },
+      { key: 'rocket', label: '🚀 انطلاق وسرعة (rocket)' },
+      { key: 'buy', label: '💳 زر شراء الآن (buy)' },
+      { key: 'menu_services', label: '🛒 زر المنتجات (menu_services)' },
+      { key: 'menu_orders', label: '📦 زر طلباتي (menu_orders)' },
+      { key: 'menu_account', label: '👤 زر حسابي (menu_account)' },
+      { key: 'menu_topup', label: '🪙 شحن الرصيد (menu_topup)' },
+      { key: 'support', label: '💬 زر الدعم (support)' },
+      { key: 'all_services', label: '🛍️ كل الخدمات (all_services)' },
+      { key: 'search', label: '🔍 زر البحث (search)' },
+    ];
+    let _activeCeSlotKey = 'fire';
+
+    function renderCustomEmojisEditor() {
+      const grid = document.getElementById('ceSlotsGrid');
+      if (!grid) return;
+      const curMap = (STATE && STATE.custom_emojis) || {};
+      const invSet = new Set(((STATE && STATE.invalid_custom_emoji_ids) || []).map(String));
+      const focusedId = document.activeElement ? document.activeElement.id : '';
+      if (!grid.dataset.built) {
+        grid.dataset.built = '1';
+        grid.innerHTML = _CE_SLOT_LABELS.map(item => `
+          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:6px 8px;">
+            <label style="font-size:11px; display:block; margin-bottom:3px; color:#cbd5e1;">${item.label}</label>
+            <input id="ceKey_${item.key}" type="text" placeholder="Emoji ID رقمي" style="width:100%; font-size:11.5px; direction:ltr;"
+              onfocus="_activeCeSlotKey='${item.key}'">
+          </div>
+        `).join('');
+      }
+      _CE_SLOT_LABELS.forEach(item => {
+        const elId = `ceKey_${item.key}`;
+        if (focusedId === elId) return;
+        const inp = document.getElementById(elId);
+        if (inp) {
+          const val = String(curMap[item.key] || '');
+          inp.value = val;
+          inp.style.borderColor = (val && invSet.has(val)) ? '#ef4444' : '';
+        }
+      });
+      const st = document.getElementById('ceVerifyStatus');
+      if (st && !st.dataset.manual) {
+        const cnt = Object.keys(curMap).length;
+        const invCnt = invSet.size;
+        st.textContent = `مضبوط: ${cnt}` + (invCnt ? ` • غير صالح (يتم تجاهله تلقائياً): ${invCnt}` : ' • متوافق مع تيليجرام');
+      }
+    }
+
+    function _collectCustomEmojisMap() {
+      const out = {};
+      _CE_SLOT_LABELS.forEach(item => {
+        const v = String(document.getElementById(`ceKey_${item.key}`)?.value || '').trim();
+        out[item.key] = v;
+      });
+      return out;
+    }
+
+    function selectPackEmojiForSlot(ceid) {
+      const slot = _activeCeSlotKey || 'fire';
+      const inp = document.getElementById(`ceKey_${slot}`);
+      if (inp) {
+        inp.value = ceid;
+        toast(`✨ تم وضع المعرف في خانة (${slot})`);
+      }
+    }
+
+    async function importCustomEmojiPack(autoApply = false) {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لاستيراد حزمة تيليجرام', true);
+      const url = (document.getElementById('cePackUrl')?.value || '').trim();
+      if (!url) return toast('⚠️ الصق رابط حزمة الإيموجي أولاً (t.me/addemoji/...)', true);
+      try {
+        const r = await api('/admin/api/custom-emojis/import-pack', { pack: url, auto_apply: !!autoApply });
+        const box = document.getElementById('cePackResult');
+        const list = r.stickers || [];
+        if (box) {
+          box.style.display = 'block';
+          box.innerHTML = `<div style="font-size:11.5px; color:#38bdf8; margin-bottom:6px;">الحزمة: <b>${r.title || r.pack}</b> (${r.count || list.length} إيموجي) — اضغط على أي إيموجي لوضعه في الخانة المحددة (${_activeCeSlotKey}):</div>` +
+            `<div style="display:flex; flex-wrap:wrap; gap:6px;">` +
+            list.map(st => `<button type="button" class="btn-muted" style="padding:3px 7px; font-size:11.5px;" onclick="selectPackEmojiForSlot('${st.custom_emoji_id}')">${st.emoji || '✨'} <code style="font-size:10px;">${st.custom_emoji_id}</code></button>`).join('') +
+            `</div>`;
+        }
+        toast(autoApply ? `⚡ تم سحب وتطبيق الحزمة (${r.count} إيموجي) بنجاح!` : `📥 تم سحب ${r.count} إيموجي من الحزمة`);
+        if (autoApply) loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
+    async function saveCustomEmojis() {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الإيموجيات', true);
+      try {
+        await api('/admin/api/custom-emojis', {
+          custom_emojis: _collectCustomEmojisMap(),
+          enable_animated_effects: (document.getElementById('bsEffectsEnabled')?.value || '1') === '1',
+        });
+        toast('✅ تم حفظ الإيموجيات المتحركة وتطبيقها على البوت فوراً');
+        loadState(true);
+      } catch (e) {
+        toast('❌ تعذر الحفظ: ' + e.message, true);
+      }
+    }
+
+    async function verifyCustomEmojis(sendTest = false) {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لفحص الإيموجيات', true);
+      try {
+        const r = await api('/admin/api/custom-emojis/verify', { send_test: !!sendTest });
+        const st = document.getElementById('ceVerifyStatus');
+        if (st) {
+          st.dataset.manual = '1';
+          st.textContent = `✅ صالحة: ${r.valid_count} | ⚠️ غير صالحة (تم تجاوزها): ${r.invalid_count}` + (r.sent_preview ? ' • تم إرسال تجربة لحساب الأدمن' : '');
+        }
+        toast(r.sent_preview ? '📨 تم الفحص وإرسال رسالة اختبار متحركة لحساب الأدمن!' : `✅ صالحة: ${r.valid_count} | متجاهلة: ${r.invalid_count}`);
+        loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
       }
     }
 
