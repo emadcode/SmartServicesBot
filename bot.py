@@ -636,7 +636,7 @@ def calculate_service_price(s):
     cost = float(s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
     if cost <= 0:
         return 0.0
-    if s.get('is_custom'):
+    if s.get('is_custom') or s.get('is_external_api') or (s_id and isinstance(CUSTOM_SERVICES, dict) and s_id in CUSTOM_SERVICES):
         base_p = round(cost, 2)
     else:
         profit_pct = float(PRICE_SETTINGS.get('profit_percent', 15.0))
@@ -1179,7 +1179,7 @@ def _build_public_store_payload():
                 pass
         poster_rel = _poster_public_url(sid) if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
         banner_img = poster_rel if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else (ref.get('banner_img') or s.get('banner_img') or poster_rel)
-        logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(sname)
+        logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(f"{sname} {s.get('name_en') or ''} {s.get('category') or ''} {s.get('category_en') or ''}")
         feature_badge = ref.get('feature_badge') or s.get('feature_badge') or short_war
         features = ref.get('features') or s.get('features') or [
             '⚡ تسليم تلقائي فوري' if not is_manual else '🛠️ تنفيذ يدوي سريع',
@@ -3026,13 +3026,17 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             continue
         ext_id = str(it.get("id") or it.get("service") or it.get("product_id") or it.get("_id") or it.get("code") or it.get("sku") or f"item_{idx + 1}").strip()
         name = str(it.get("name") or it.get("name_ar") or it.get("name_en") or it.get("title") or it.get("service_name") or it.get("product_name") or it.get("label") or it.get("package_name") or "").strip()
+        name_en = str(it.get("name_en") or "").strip()
         if not ext_id or not name or ext_id in seen_ids:
             continue
         seen_ids.add(ext_id)
-        cat_raw = it.get("category") or it.get("cat") or it.get("group") or it.get("type")
+        cat_raw_orig = it.get("category") or it.get("cat") or it.get("group") or it.get("type")
+        cat_raw = cat_raw_orig
+        cat_en = ""
         if isinstance(cat_raw, dict):
             c_emoji = str(cat_raw.get("emoji") or "").strip()
-            c_name = str(cat_raw.get("name") or cat_raw.get("name_ar") or cat_raw.get("name_en") or cat_raw.get("title") or "").strip()
+            cat_en = str(cat_raw.get("name_en") or "").strip()
+            c_name = str(cat_raw.get("name") or cat_raw.get("name_ar") or cat_en or cat_raw.get("title") or "").strip()
             cat_raw = f"{c_emoji} {c_name}".strip() if (c_emoji and c_name) else (c_name or c_emoji)
         cat = str(cat_raw or "خدمات API خارجية").strip()
 
@@ -3121,7 +3125,9 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         normalized.append({
             "ext_id": ext_id,
             "name": name,
+            "name_en": name_en,
             "category": cat,
+            "category_en": cat_en,
             "raw_price": round(raw_p_val, 4),
             "currency": disp_curr,
             "cost_egp": cost_egp,
@@ -3356,6 +3362,7 @@ def _sync_external_providers_services(provider_id=None):
                 timeout=15
             )
             by_ext_id = {str(it["ext_id"]): it for it in items}
+            wallet_info = _fetch_external_wallet(api_url, api_key=prov.get("api_key") or "", timeout=8)
             now_str = _format_egypt_time(time.time())
             with DB_LOCK:
                 prov_ref = EXTERNAL_PROVIDERS.get(pid)
@@ -3364,6 +3371,9 @@ def _sync_external_providers_services(provider_id=None):
                     prov_ref["last_sync_ok"] = True
                     prov_ref["last_sync_count"] = len(items)
                     prov_ref["last_sync_error"] = ""
+                    if wallet_info and wallet_info.get("balance") is not None:
+                        prov_ref["wallet_balance"] = wallet_info.get("balance")
+                        prov_ref["wallet_currency"] = wallet_info.get("currency") or prov_ref.get("wallet_currency") or ""
 
                 if isinstance(CUSTOM_SERVICES, dict):
                     for sid, cs in list(CUSTOM_SERVICES.items()):
@@ -3387,6 +3397,11 @@ def _sync_external_providers_services(provider_id=None):
                             if cs.get("is_active") != new_active:
                                 cs["is_active"] = new_active
                                 changed_here = True
+                            for mf in ("name_en", "category_en", "description", "requires_customer_input", "customer_input_format", "ext_custom_fields"):
+                                rval = remote.get(mf)
+                                if rval is not None and rval != "" and cs.get(mf) != rval:
+                                    cs[mf] = rval
+                                    changed_here = True
                             if new_cost > 0 and cs.get("ext_cost_egp") != new_cost:
                                 cs["ext_cost_egp"] = new_cost
                                 if not cs.get("ext_custom_price"):
@@ -3699,7 +3714,9 @@ def admin_api_external_services_import():
                 "id": local_sid,
                 "product_id": local_sid,
                 "name": name,
+                "name_en": str(it.get("name_en") or "").strip(),
                 "category": str(it.get("category") or "خدمات API خارجية").strip(),
+                "category_en": str(it.get("category_en") or "").strip(),
                 "price_egp": selling_egp,
                 "ext_cost_egp": round(cost_egp, 2),
                 "ext_markup_pct": round(default_markup, 2),
@@ -3731,9 +3748,27 @@ def admin_api_external_services_import():
         return jsonify({"error": "لم يتم العثور على خدمات صالحة بسعر صحيح للإضافة"}), 400
 
     _SERVICES_CACHE["last_fetched"] = 0.0
+    def _post_import_poster_and_sync():
+        try:
+            get_available_services(force_refresh=True, include_unavailable=True)
+        except Exception:
+            pass
+        for _sid in added_ids:
+            try:
+                _cs = CUSTOM_SERVICES.get(_sid) if isinstance(CUSTOM_SERVICES, dict) else None
+                if isinstance(_cs, dict):
+                    ensure_service_poster(_cs, force=True)
+            except Exception:
+                pass
+        try:
+            sync_service_posters(force_refresh=False)
+        except Exception:
+            pass
+        _request_live_bot_data_sync()
+
     _request_live_bot_data_sync()
-    threading.Thread(target=lambda: get_available_services(force_refresh=True, include_unavailable=True), daemon=True).start()
-    return jsonify({"status": "ok", "added_count": len(added_ids), "added_ids": added_ids, "message": f"✅ تم إضافة {len(added_ids)} خدمة من ({prov_name}) إلى بوتك بنجاح"})
+    threading.Thread(target=_post_import_poster_and_sync, daemon=True).start()
+    return jsonify({"status": "ok", "added_count": len(added_ids), "added_ids": added_ids, "message": f"✅ تم إضافة {len(added_ids)} خدمة من ({prov_name}) وتجهيز صورها تلقائياً"})
 
 
 @app.route('/admin/api/external-services/delete', methods=['POST'])
@@ -6408,9 +6443,22 @@ SERVICE_IMAGES = {
 
 DEFAULT_SERVICE_BANNER = f"{RAW_ASSET_BASE}/default.png"
 
+_AR_BRAND_LOGO_ALIASES = {
+    'كانفا': 'canva', 'شاهد': 'shahid', 'نتفليكس': 'netflix', 'جيميناي': 'gemini', 'جيمناي': 'gemini',
+    'شات': 'chatgpt', 'سبوتيفاي': 'spotify', 'ديسكورد': 'discord', 'تيليجرام': 'telegram',
+    'مايكروسوفت': 'microsoft', 'ادوبي': 'figma', 'أدوبي': 'figma', 'كاب كات': 'capcut',
+    'دولينجو': 'duolingo', 'يوتيوب': 'youtube', 'يوديمي': 'udemy', 'فيجما': 'figma',
+    'نوشن': 'notion', 'زوم': 'zoom', 'اسيم': 'express', 'شريحة': 'express', 'esim': 'express',
+    'ميدجورني': 'midjourney', 'كورسيرا': 'coursera', 'كلاود': 'claude', 'انستجرام': 'capcut',
+    'تيك توك': 'capcut', 'واتش': 'netflix',
+}
+
 def get_service_logo_url(name):
-    """جلب رابط الشعار الأصلي الرسمي للخدمة بدقة عالية."""
+    """جلب رابط الشعار الأصلي الرسمي للخدمة بدقة عالية (يدعم العربية والإنجليزية)."""
     n = (name or '').lower()
+    for ar_k, en_k in _AR_BRAND_LOGO_ALIASES.items():
+        if ar_k in n and en_k in SERVICE_IMAGES:
+            return SERVICE_IMAGES[en_k]
     for k, url in SERVICE_IMAGES.items():
         if k in n:
             return url
@@ -10873,6 +10921,26 @@ def fetch_order_delivery_cb(call):
     try: bot.answer_callback_query(call.id, "⏳ جاري الاستعلام..." if lang == 'ar' else "⏳ Checking...")
     except: pass
 
+    with DB_LOCK:
+        matched_local_order = next((o for o in USER_ORDERS.get(str(chat_id), []) if o.get('order_id') == req_id), None)
+        matched_sid = str((matched_local_order or {}).get('service_id') or '')
+        is_isolated_ext = matched_sid.startswith(('ext_', 'custom_')) or (isinstance(CUSTOM_SERVICES, dict) and matched_sid in CUSTOM_SERVICES)
+
+    if is_isolated_ext:
+        local_deliv = _extract_delivery_plain((matched_local_order or {}).get('delivery'))
+        if local_deliv:
+            card_html = _build_order_receipt_html(matched_local_order, lang=lang)
+            support_user = ADMIN_USERNAME.strip().lstrip('@')
+            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
+            d_mk = InlineKeyboardMarkup(row_width=1).add(
+                InlineKeyboardButton("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", url=support_url),
+                InlineKeyboardButton("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", callback_data="my_orders_cb")
+            )
+            bot.send_message(chat_id, card_html, reply_markup=d_mk, parse_mode="HTML", disable_web_page_preview=True)
+        else:
+            bot.send_message(chat_id, "⏳ This service order is managed separately from the main supplier and is currently being processed." if lang == 'en' else "⏳ هذا الطلب معزول عن الموزع الأساسي وما زال قيد التفعيل، سيصلك فور اكتماله.")
+        return
+
     try:
         r = requests.get(f"{get_provider_base_url()}/orders/{req_id}", headers=get_api_headers(), timeout=15)
         if r.status_code == 200 and r.content:
@@ -11084,14 +11152,14 @@ def get_available_services(force_refresh=False, include_unavailable=False):
     if services is None:
         fallback = _SERVICES_CACHE.get(cache_key) or load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, [])
         custom_ids = {str(k) for k in (CUSTOM_SERVICES.keys() if isinstance(CUSTOM_SERVICES, dict) else [])}
-        fallback = [x for x in fallback if not x.get('is_custom') or str(x.get('id') or x.get('product_id')) in custom_ids]
-        if custom_list:
-            existing_ids = {str(x.get('id') or x.get('product_id')) for x in fallback}
-            merged_fb = list(custom_list) + [x for x in fallback if str(x.get('id') or x.get('product_id')) not in existing_ids]
-            return merged_fb
-        return fallback
-
-    services = list(custom_list) + list(services)
+        non_custom_fb = [
+            x for x in fallback
+            if not x.get('is_custom') and not x.get('is_external_api')
+            and str(x.get('id') or x.get('product_id')) not in custom_ids
+        ]
+        services = list(custom_list) + non_custom_fb
+    else:
+        services = list(custom_list) + list(services)
 
     available = []
     all_items = []
@@ -11555,9 +11623,24 @@ def _poster_font(weight, size):
             pass
     return ImageFont.load_default(size=size)
 
+_AR_POSTER_FALLBACK_TITLES = {
+    'كانفا': ('Canva Pro', 'canva'), 'شاهد': ('Shahid VIP', 'netflix'), 'نتفليكس': ('Netflix Pro', 'netflix'),
+    'واتش': ('Watch IT', 'netflix'), 'جيميناي': ('Google Gemini', 'gemini'), 'جيمناي': ('Google Gemini', 'gemini'),
+    'شات': ('ChatGPT Plus', 'chatgpt'), 'سبوتيفاي': ('Spotify Premium', 'spotify'), 'ديسكورد': ('Discord Nitro', 'discord'),
+    'تيليجرام': ('Telegram Premium', 'telegram'), 'مايكروسوفت': ('Microsoft 365', 'ms365'),
+    'ادوبي': ('Adobe Creative', 'figma'), 'أدوبي': ('Adobe Creative', 'figma'), 'كاب كات': ('CapCut Pro', 'capcut'),
+    'دولينجو': ('Duolingo Plus', 'duolingo'), 'يوتيوب': ('YouTube Premium', 'youtube'), 'يوديمي': ('Udemy Pro', 'udemy'),
+    'فيجما': ('Figma Pro', 'figma'), 'نوشن': ('Notion Plus', 'notion'), 'زوم': ('Zoom Pro', 'zoom'),
+    'اسيم': ('Global eSIM', 'express'), 'شريحة': ('Global eSIM', 'express'), 'esim': ('Global eSIM', 'express'),
+    'ميدجورني': ('Midjourney', 'midjourney'), 'كورسيرا': ('Coursera Plus', 'coursera'), 'كلاود': ('Claude Pro', 'claude'),
+}
+
 def _extract_poster_meta(service):
-    raw_name = service.get('name') or 'Smart Service'
-    low = raw_name.lower()
+    raw_name = service.get('name_en') or service.get('name') or 'Smart Service'
+    raw_ar = service.get('name') or ''
+    cat_ar = service.get('category') or ''
+    cat_en = service.get('category_en') or ''
+    low = f"{raw_name} {raw_ar} {cat_ar} {cat_en}".lower()
     desc = re.sub(r'<[^>]+>', ' ', service.get('description') or '')
 
     title_clean = re.sub(r'[\u0600-\u06FF]+', ' ', raw_name)
@@ -11566,13 +11649,20 @@ def _extract_poster_meta(service):
     title_clean = re.sub(r'[^\x20-\x7E]+', ' ', title_clean)
     title_clean = re.sub(r'\b(?:1|2|3|6|12|24|30)\s*(?:m|y|d|mo|mos|month|months|year|years|day|days)\b', '', title_clean, flags=re.IGNORECASE)
     title_clean = re.sub(r'\b(?:1m|2m|3m|6m|12m|1y|2y|1d|30day|25dw|20dw|1mw)\b', '', title_clean, flags=re.IGNORECASE)
-    title_clean = re.sub(r'\s+', ' ', title_clean).strip(" -—|•")
+    title_clean = re.sub(r'\s+', ' ', title_clean).strip(" -—|•[]")
     if 'capcut' in title_clean.lower():
         title_clean = re.sub(r'capcut', 'CapCut', title_clean, flags=re.IGNORECASE)
     if len(title_clean) < 3:
-        title_clean = (service.get('category') or 'Digital Service').strip()
+        title_clean = re.sub(r'[^\x20-\x7E]+', ' ', cat_en or cat_ar).strip()
+    if len(title_clean) < 3:
+        for ar_k, (en_lbl, _) in _AR_POSTER_FALLBACK_TITLES.items():
+            if ar_k in low:
+                title_clean = en_lbl
+                break
+    if len(title_clean) < 3:
+        title_clean = 'Digital Service'
     if len(title_clean) > 26:
-        title_clean = title_clean[:24].rsplit(' ', 1)[0]
+        title_clean = title_clean[:24].rsplit(' ', 1)[0] or title_clean[:24]
 
     dur_pill = "Instant Plan"
     if any(k in low for k in ['2year', '2 year', 'سنتين']):
@@ -11617,10 +11707,17 @@ def _extract_poster_meta(service):
         war_ar = "ضمان التفعيل الفوري عند الاسترداد"
 
     theme = ('#0284c7', '#1e3a8a', 'default')
+    matched_theme = False
     for k, v in _POSTER_BRAND_THEMES.items():
-        if k in low or k in (service.get('category') or '').lower():
+        if k in low:
             theme = v
+            matched_theme = True
             break
+    if not matched_theme:
+        for ar_k, (_, tk) in _AR_POSTER_FALLBACK_TITLES.items():
+            if ar_k in low and tk in _POSTER_BRAND_THEMES:
+                theme = _POSTER_BRAND_THEMES[tk]
+                break
 
     f1 = "Pro Plan Active"
     f2 = "Full Email Access" if ('بريد' in desc or 'email' in desc.lower()) else "Instant Delivery"
@@ -13230,18 +13327,29 @@ def _cleanup_expired_offers():
     return changed
 
 def _provider_sync_loop():
-    """مزامنة تلقائية كل دقيقة (60 ثانية) مع المزود الأساسي والبوتات الخارجية المضافة لتحديث الخدمات والأسعار والمخزون والصور والموقع."""
+    """مزامنة تلقائية كل دقيقة (60 ثانية) للبوات الخارجية والموزع الأساسي والصور والموقع بشكل معزول ومستمر."""
     time.sleep(5)
     while not _SHUTTING_DOWN:
+        t0 = time.time()
         try:
             _cleanup_expired_offers()
+        except Exception as _oe:
+            logger.debug("offer cleanup 60s skipped: %s", _oe)
+        try:
             _sync_external_providers_services()
+        except Exception as _ee:
+            logger.debug("external providers 60s sync skipped: %s", _ee)
+        try:
             get_available_services(force_refresh=True, include_unavailable=True)
+        except Exception as _ge:
+            logger.debug("services 60s refresh skipped: %s", _ge)
+        try:
             sync_service_posters(force_refresh=False)
-            _request_live_bot_data_sync()
-        except Exception as _se:
-            logger.debug("provider 60s sync skipped: %s", _se)
-        time.sleep(60)
+        except Exception as _pe:
+            logger.debug("posters 60s sync skipped: %s", _pe)
+        _request_live_bot_data_sync()
+        elapsed = time.time() - t0
+        time.sleep(max(15.0, 60.0 - elapsed))
 
 def _poster_sync_loop():
     """مزامنة مستمرة لصور الخدمات: كل 10 دقائق يفحص الخدمات الجديدة ويولّد صورها وينشرها للموقع والبوت."""
