@@ -3025,14 +3025,14 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         if not isinstance(it, dict):
             continue
         ext_id = str(it.get("id") or it.get("service") or it.get("product_id") or it.get("_id") or it.get("code") or it.get("sku") or f"item_{idx + 1}").strip()
-        name = str(it.get("name") or it.get("title") or it.get("service_name") or it.get("product_name") or it.get("label") or it.get("package_name") or "").strip()
+        name = str(it.get("name") or it.get("name_ar") or it.get("name_en") or it.get("title") or it.get("service_name") or it.get("product_name") or it.get("label") or it.get("package_name") or "").strip()
         if not ext_id or not name or ext_id in seen_ids:
             continue
         seen_ids.add(ext_id)
         cat_raw = it.get("category") or it.get("cat") or it.get("group") or it.get("type")
         if isinstance(cat_raw, dict):
             c_emoji = str(cat_raw.get("emoji") or "").strip()
-            c_name = str(cat_raw.get("name") or cat_raw.get("title") or "").strip()
+            c_name = str(cat_raw.get("name") or cat_raw.get("name_ar") or cat_raw.get("name_en") or cat_raw.get("title") or "").strip()
             cat_raw = f"{c_emoji} {c_name}".strip() if (c_emoji and c_name) else (c_name or c_emoji)
         cat = str(cat_raw or "خدمات API خارجية").strip()
 
@@ -3071,23 +3071,26 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             and status_str not in ("disabled", "unavailable", "inactive", "out_of_stock")
             and stock_status_str != "out_of_stock"
         )
+        is_untracked = (it.get("track_inventory") is False) or (stock_status_str in ("untracked", "unlimited"))
         raw_stock = (
             it.get("available_inventory_count") if it.get("available_inventory_count") is not None
             else (it.get("stock_count") if it.get("stock_count") is not None
             else (it.get("stock") if it.get("stock") is not None
             else (it.get("quantity") if it.get("quantity") is not None else it.get("qty"))))
         )
-        if raw_stock is not None:
+        if not is_avail:
+            stock_val = 0
+        elif is_untracked:
+            stock_val = 99
+        elif raw_stock is not None:
             try:
                 stock_val = max(0, int(float(raw_stock)))
             except Exception:
-                stock_val = 99 if is_avail else 0
+                stock_val = 99
         else:
-            stock_val = 99 if is_avail else 0
-        if not is_avail:
-            stock_val = 0
+            stock_val = 99
 
-        desc_raw = str(it.get("description") or it.get("desc") or it.get("details") or it.get("note") or "").strip()
+        desc_raw = str(it.get("description") or it.get("description_ar") or it.get("description_en") or it.get("desc") or it.get("details") or it.get("note") or "").strip()
         warranty_s = str(it.get("warranty_info") or it.get("warranty") or "").strip()
         desc = re.sub(r'</?tg-emoji[^>]*>', '', desc_raw).strip()
         if warranty_s and warranty_s not in desc:
@@ -3097,10 +3100,10 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         custom_fields = [
             {
                 "key": str(cf.get("key") or "").strip(),
-                "label_ar": str(cf.get("label_ar") or cf.get("label_en") or cf.get("key") or "").strip(),
-                "label_en": str(cf.get("label_en") or cf.get("label_ar") or cf.get("key") or "").strip(),
-                "placeholder_ar": str(cf.get("placeholder_ar") or cf.get("placeholder_en") or "").strip(),
-                "is_required": bool(cf.get("is_required", True)),
+                "label_ar": str(cf.get("label_ar") or cf.get("labelAr") or cf.get("label_en") or cf.get("labelEn") or cf.get("key") or "").strip(),
+                "label_en": str(cf.get("label_en") or cf.get("labelEn") or cf.get("label_ar") or cf.get("labelAr") or cf.get("key") or "").strip(),
+                "placeholder_ar": str(cf.get("placeholder_ar") or cf.get("placeholderAr") or cf.get("placeholder_en") or cf.get("placeholderEn") or "").strip(),
+                "is_required": bool(cf.get("is_required") if "is_required" in cf else cf.get("isRequired", True)),
             }
             for cf in custom_fields_raw
             if isinstance(cf, dict) and str(cf.get("key") or "").strip()
