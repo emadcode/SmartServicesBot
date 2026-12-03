@@ -58,31 +58,6 @@
             "description": "يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح."
         },
         {
-            "id": "21",
-            "name": "Figma Edu 2Year (1MW)",
-            "category": "Figma",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 321.93,
-            "price_usd": 5.96,
-            "old_price_egp": 435,
-            "stock": 1,
-            "sold_count": 7,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "سنتان (24 شهر)",
-            "warranty": "شهر واحد (30 يوماً)",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/21.jpg",
-            "feature_badge": "🎨 تصميم UI/UX",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: شهر واحد (30 يوماً)",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد."
-        },
-        {
             "id": "26",
             "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
             "category": "ChatGPT",
@@ -640,7 +615,7 @@
             "price_egp": 274.47,
             "price_usd": 5.08,
             "old_price_egp": 371,
-            "stock": 13,
+            "stock": 12,
             "sold_count": 20,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
