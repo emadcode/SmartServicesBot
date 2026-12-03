@@ -3896,6 +3896,7 @@
           });
           renderExternalPullPreview();
           loadState(true);
+        }
       } catch (err) {
         const m = (err && err.message) || 'تعذر إضافة الخدمات';
         _setExtStatus('❌ ' + m, true);
@@ -3915,6 +3916,7 @@
             renderExternalPullPreview();
           }
           loadState(true);
+        }
       } catch (err) {
         toast('❌ ' + ((err && err.message) || 'تعذر حذف الخدمة'), true);
       }
@@ -3931,6 +3933,7 @@
             _EXT_PULLED.services = [];
           }
           loadState(true);
+        }
       } catch (err) {
         toast('❌ ' + ((err && err.message) || 'تعذر حذف المصدر'), true);
       }
@@ -3992,7 +3995,6 @@
         </td>
       </tr>
     `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد خدمات مستوردة من API خارجي بعد.</td></tr>';
-            }
       }
     }
 
