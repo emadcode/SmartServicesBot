@@ -1319,22 +1319,49 @@
     <div id="tab-botstyle" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
         <div>
-          <h2 style="margin:0; color:#a78bfa;">🎨 استوديو استايل ومظهر البوت (Bot Style Studio)</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل في شكل البوت، ألوان الأزرار، تخطيط
-            كروت الخدمات، وبانر الترحيب — بدون أي تأثير على أرصدة العملاء.</p>
+          <h2 style="margin:0; color:#a78bfa;">🎨 استوديو تخصيص البوت والقوائم + المعاينة الحية (Live Bot Designer)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل في ألوان قوائم الخدمات، ترتيب الأقسام، أماكن العناصر، اللغة، النصوص، وتصميم الكروت — مع شاشة معاينة تليجرام لايف قبل وبعد الحفظ.</p>
         </div>
         <span class="badge badge-success">آمن 100% على الأرصدة 🛡️</span>
       </div>
+
+      <!-- Visual Preset + Core Card & Menu Styling -->
       <div class="grid" style="margin-bottom:14px;">
         <div>
           <label>🎭 الاستايل الجاهز (Preset)</label>
           <select id="bsPreset" style="width:100%" onchange="onBotStylePresetChange()"></select>
         </div>
         <div>
-          <label>🟢 لون الأزرار الرئيسية</label>
-          <select id="bsPrimaryBtn" style="width:100%" onchange="updateBotStylePreview()">
+          <label>🔵 لون أزرار الخدمات المتوفرة (القائمة)</label>
+          <select id="bsAvailBtn" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="primary">أزرق تليجرام الموحد (primary — مثل الصورة ✨)</option>
             <option value="success">أخضر زمردي (success)</option>
+            <option value="danger">أحمر بارز (danger)</option>
+            <option value="none">داكن / افتراضي (none)</option>
+          </select>
+        </div>
+        <div>
+          <label>🔴 لون الخدمات غير المتوفرة</label>
+          <select id="bsUnavailBtn" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="danger">أحمر تنبيه (danger)</option>
+            <option value="none">داكن / شفاف (none)</option>
             <option value="primary">أزرق تليجرام (primary)</option>
+            <option value="success">أخضر (success)</option>
+          </select>
+        </div>
+        <div>
+          <label>📌 مكان الخدمات غير المتوفرة</label>
+          <select id="bsUnavailPlace" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="bottom">في آخر القائمة دائماً (مُوصى به)</option>
+            <option value="hide">إخفاء غير المتوفر تماماً</option>
+            <option value="inline">عرض بالترتيب العادي</option>
+          </select>
+        </div>
+        <div>
+          <label>🟢 لون زر الشراء الأساسي (بكارت الخدمة)</label>
+          <select id="bsPrimaryBtn" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="primary">أزرق تليجرام (primary)</option>
+            <option value="success">أخضر زمردي (success)</option>
             <option value="danger">أحمر بارز (danger)</option>
             <option value="">شفاف / افتراضي (none)</option>
           </select>
@@ -1343,9 +1370,76 @@
           <label>🔘 لون الأزرار الثانوية</label>
           <select id="bsSecondaryBtn" style="width:100%" onchange="updateBotStylePreview()">
             <option value="">شفاف / افتراضي (none)</option>
-            <option value="success">أخضر زمردي (success)</option>
             <option value="primary">أزرق تليجرام (primary)</option>
+            <option value="success">أخضر زمردي (success)</option>
             <option value="danger">أحمر بارز (danger)</option>
+          </select>
+        </div>
+        <div>
+          <label>🔽 لون أزرار التحديث وكل الخدمات</label>
+          <select id="bsFooterBtn" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="primary">أزرق تليجرام (primary — مثل الصورة)</option>
+            <option value="success">أخضر (success)</option>
+            <option value="none">داكن / افتراضي (none)</option>
+            <option value="danger">أحمر (danger)</option>
+          </select>
+        </div>
+        <div>
+          <label>◀️ لون أزرار التالي / السابق</label>
+          <select id="bsNavBtn" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="none">داكن / افتراضي (none — مثل الصورة)</option>
+            <option value="primary">أزرق تليجرام (primary)</option>
+            <option value="success">أخضر (success)</option>
+            <option value="danger">أحمر (danger)</option>
+          </select>
+        </div>
+        <div>
+          <label>🏠 لون أزرار البحث والرئيسية</label>
+          <select id="bsHomeBtn" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="none">داكن / افتراضي (none — مثل الصورة)</option>
+            <option value="primary">أزرق تليجرام (primary)</option>
+            <option value="success">أخضر (success)</option>
+            <option value="danger">أحمر (danger)</option>
+          </select>
+        </div>
+        <div>
+          <label>📐 عدد الأعمدة في قائمة الخدمات</label>
+          <select id="bsMenuCols" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="2">عمودان في الصف (2 Columns — مثل الصورة)</option>
+            <option value="1">عمود واحد كبير (1 Column)</option>
+            <option value="3">3 أعمدة مضغوطة (3 Columns)</option>
+          </select>
+        </div>
+        <div>
+          <label>📄 عدد الأقسام بكل صفحة</label>
+          <select id="bsPageSize" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="24">24 قسم (الافتراضي)</option>
+            <option value="12">12 قسم</option>
+            <option value="18">18 قسم</option>
+            <option value="30">30 قسم</option>
+            <option value="36">36 قسم</option>
+          </select>
+        </div>
+        <div>
+          <label>🔀 ترتيب صفوف أسفل القائمة</label>
+          <select id="bsFooterOrder" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="refresh_first">التحديث والخدمات أولاً ثم البحث والرئيسية</option>
+            <option value="search_first">البحث والرئيسية أولاً ثم التحديث والخدمات</option>
+          </select>
+        </div>
+        <div>
+          <label>🌐 لغة البوت الافتراضية للمستخدمين الجدد</label>
+          <select id="bsDefaultLang" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="ar">🇸🇦 العربية (Arabic)</option>
+            <option value="en">🇺🇸 الإنجليزية (English)</option>
+          </select>
+        </div>
+        <div>
+          <label>🗣️ فرض لغة محددة للجميع</label>
+          <select id="bsForceLang" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="">حسب اختيار كل عميل (تلقائي)</option>
+            <option value="ar">فرض العربية على الجميع</option>
+            <option value="en">فرض الإنجليزية على الجميع</option>
           </select>
         </div>
         <div>
@@ -1361,48 +1455,95 @@
             style="width:100%" oninput="updateBotStylePreview()">
         </div>
       </div>
+
+      <!-- Menu Texts & Language Labels Editor -->
+      <details style="background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.2); border-radius:12px; padding:12px 14px; margin-bottom:14px;">
+        <summary style="cursor:pointer; font-weight:700; color:#38bdf8; font-size:14px;">✏️ تعديل نصوص وعناوين القوائم والأزرار (عربي + إنجليزي)</summary>
+        <div class="grid" style="margin-top:12px;">
+          <div><label>عنوان القائمة (عربي)</label><input id="bsCatTitleAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>Menu Header (EN)</label><input id="bsCatTitleEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر التالي (عربي)</label><input id="bsLblNextAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>Next Button (EN)</label><input id="bsLblNextEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر السابق (عربي)</label><input id="bsLblPrevAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>Prev Button (EN)</label><input id="bsLblPrevEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر تحديث المنتجات (عربي)</label><input id="bsLblRefreshAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>Refresh Button (EN)</label><input id="bsLblRefreshEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر كل الخدمات (استخدم {count})</label><input id="bsLblAllAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>All Services (EN, use {count})</label><input id="bsLblAllEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر بحث عن خدمة (عربي)</label><input id="bsLblSearchAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>Search Button (EN)</label><input id="bsLblSearchEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر الرئيسية (عربي)</label><input id="bsLblHomeAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
+          <div><label>Home Button (EN)</label><input id="bsLblHomeEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+        </div>
+      </details>
+
       <div class="row" style="margin-bottom:16px;">
-        <button class="btn-ok" onclick="saveBotStyle()">💾 حفظ وتطبيق استايل البوت فوراً</button>
+        <button class="btn-ok" onclick="saveBotStyle()">💾 حفظ وتطبيق كافة التعديلات على البوت فوراً</button>
+        <button class="btn-muted" onclick="resetMenuCustomizations()">↺ استعادة الإعدادات الافتراضية للقائمة</button>
         <span id="bsCurrentLabel" style="font-size:13px; color:var(--muted);"></span>
       </div>
 
-      <!-- Visual Preset Gallery + Sticky Live Telegram Phone Preview -->
-      <div style="display:grid; grid-template-columns: minmax(0, 1.45fr) 370px; gap:20px; align-items:start;">
+      <!-- Visual Preset Gallery + Category Reorder Editor + Sticky Live Telegram Phone Preview -->
+      <div style="display:grid; grid-template-columns: minmax(0, 1.45fr) 390px; gap:20px; align-items:start;">
         <div>
-          <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات (اضغط على أي استايل للمعاينة
-            الفورية)</h3>
+          <h3 style="font-size:15px; color:#36d6d0; margin:0 0 10px;">↕️ محرر ترتيب وألوان وإخفاء كل زر قسم (اضغط الأسهم لتغيير الأماكن)</h3>
+          <div style="overflow-x:auto; max-height:360px; border:1px solid var(--border); border-radius:12px; margin-bottom:18px; background:rgba(10,16,32,0.55);">
+            <table>
+              <thead>
+                <tr>
+                  <th>ترتيب</th>
+                  <th>إظهار</th>
+                  <th>الاسم (عربي)</th>
+                  <th>الاسم (EN)</th>
+                  <th>لون الزر</th>
+                  <th>Emoji ID</th>
+                </tr>
+              </thead>
+              <tbody id="bsCatEditorBody">
+                <tr><td colspan="6" style="text-align:center; color:var(--muted);">جاري تحميل أقسام البوت...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات الجاهزة (اضغط على أي استايل للمعاينة الفورية)</h3>
           <div id="bsPresetCards"
             style="display:grid; grid-template-columns:repeat(auto-fill, minmax(155px, 1fr)); gap:10px;"></div>
         </div>
+
         <div style="position:sticky; top:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h3 style="font-size:15px; color:#16c79a; margin:0;">📱 معاينة لايف للبوت</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+            <h3 style="font-size:15px; color:#16c79a; margin:0;">📱 شاشة معاينة لايف للبوت</h3>
             <div class="row" style="gap:4px;">
-              <button type="button" class="btn-ok" id="bsTabWelcome" style="padding:4px 8px; font-size:11px;"
-                onclick="setBotPreviewScreen('welcome')">🏠 ترحيب</button>
-              <button type="button" class="btn-muted" id="bsTabService" style="padding:4px 8px; font-size:11px;"
-                onclick="setBotPreviewScreen('service')">🛍️ خدمة</button>
-              <button type="button" class="btn-muted" id="bsTabOffer" style="padding:4px 8px; font-size:11px;"
-                onclick="setBotPreviewScreen('offer')">🔥 عرض</button>
+              <button type="button" class="btn-ok" id="bsPrevLangAr" style="padding:3px 8px; font-size:11px;" onclick="setBotPreviewLang('ar')">🇸🇦 عربي</button>
+              <button type="button" class="btn-muted" id="bsPrevLangEn" style="padding:3px 8px; font-size:11px;" onclick="setBotPreviewLang('en')">🇺🇸 EN</button>
             </div>
           </div>
+          <div class="row" style="gap:4px; margin-bottom:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-ok" id="bsTabMenu" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('menu')">📋 القائمة</button>
+            <button type="button" class="btn-muted" id="bsTabService" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('service')">🛍️ خدمة</button>
+            <button type="button" class="btn-muted" id="bsTabWelcome" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('welcome')">🏠 ترحيب</button>
+            <button type="button" class="btn-muted" id="bsTabOffer" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('offer')">🔥 عرض</button>
+          </div>
           <div id="bsLivePreview"
-            style="background:#0e1621; border:2px solid #263545; border-radius:24px; padding:14px; width:100%; box-shadow:0 20px 48px rgba(0,0,0,0.55);">
+            style="background:#0e1621; border:2px solid #263545; border-radius:24px; padding:12px; width:100%; box-shadow:0 20px 48px rgba(0,0,0,0.55);">
             <div
-              style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:8px; margin-bottom:10px;">
-              <img src="./bot_logo.png" style="width:34px; height:34px; border-radius:50%;" alt="Bot">
-              <div>
-                <div style="font-weight:800; font-size:13px; color:#f4f7fa;">SMART SERVICE</div>
-                <div style="font-size:11px; color:#16c79a;">● متصل الآن • معاينة حية</div>
+              style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:8px; margin-bottom:10px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <img src="./bot_logo.png" style="width:32px; height:32px; border-radius:50%;" alt="Bot">
+                <div>
+                  <div style="font-weight:800; font-size:13px; color:#f4f7fa;">SmartServices</div>
+                  <div style="font-size:10.5px; color:#16c79a;">● معاينة تليجرام المباشرة (Live)</div>
+                </div>
               </div>
+              <span id="bsPrevPageBadge" style="font-size:10.5px; color:#94a3b8;">1/2</span>
             </div>
-            <div
+            <div id="bsPrevMediaBox"
               style="background:#182533; border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,0.07);">
               <img id="bsPrevBanner" src="./hero_ai.jpg"
-                style="width:100%; height:145px; object-fit:cover; display:block;" alt="Banner">
-              <div id="bsPrevBody" style="padding:10px 12px; font-size:12.5px; line-height:1.6; color:#e2e8f0;"></div>
+                style="width:100%; height:135px; object-fit:cover; display:block;" alt="Banner">
+              <div id="bsPrevBody" style="padding:9px 12px; font-size:12.5px; line-height:1.55; color:#e2e8f0;"></div>
             </div>
-            <div id="bsPrevBtns" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;"></div>
+            <div id="bsPrevBtns" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:7px;"></div>
           </div>
         </div>
       </div>
@@ -2278,14 +2419,18 @@
       corporate_pro: { label: '💼 احترافي للشركات', primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' },
       vip_compact: { label: '⚡ VIP سريع ومختصر', primary_btn: 'danger', secondary_btn: '', card_layout: 'single_photo' }
     };
-    let _bsPreviewScreen = 'welcome';
+    let _bsPreviewScreen = 'menu';
+    let _bsPreviewLang = 'ar';
+    let _bsPreviewPage = 0;
+    let _bsCatList = [];
+    let _bsCatInitialized = false;
 
     function _getMergedStylePresets() {
       const srv = (STATE && STATE.bot_style_presets) || {};
       const out = {};
       const keys = Array.from(new Set([...Object.keys(BOT_STYLE_CATALOG), ...Object.keys(srv)]));
       keys.forEach(k => {
-        const base = BOT_STYLE_CATALOG[k] || { label: k, primary_btn: 'success', secondary_btn: '', card_layout: 'single_photo' };
+        const base = BOT_STYLE_CATALOG[k] || { label: k, primary_btn: 'primary', secondary_btn: '', card_layout: 'single_photo' };
         const sv = srv[k];
         if (sv && typeof sv === 'object') {
           out[k] = Object.assign({}, base, sv);
@@ -2300,41 +2445,168 @@
 
     function setBotPreviewScreen(scr) {
       _bsPreviewScreen = scr;
-      ['welcome', 'service', 'offer'].forEach(s => {
+      ['menu', 'welcome', 'service', 'offer'].forEach(s => {
         const b = document.getElementById('bsTab' + s.charAt(0).toUpperCase() + s.slice(1));
         if (b) b.className = (s === scr) ? 'btn-ok' : 'btn-muted';
       });
       updateBotStylePreview();
     }
 
+    function setBotPreviewLang(lg) {
+      _bsPreviewLang = lg === 'en' ? 'en' : 'ar';
+      const ba = document.getElementById('bsPrevLangAr');
+      const be = document.getElementById('bsPrevLangEn');
+      if (ba) ba.className = _bsPreviewLang === 'ar' ? 'btn-ok' : 'btn-muted';
+      if (be) be.className = _bsPreviewLang === 'en' ? 'btn-ok' : 'btn-muted';
+      updateBotStylePreview();
+    }
+
+    function _escCatHtml(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderBotCategoryEditor() {
+      const tbody = document.getElementById('bsCatEditorBody');
+      if (!tbody) return;
+      if (!_bsCatList.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد أقسام محملة بعد — اتصل بالسيرفر أو انتظر المزامنة.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = _bsCatList.map((c, idx) => `
+        <tr style="${c.visible === false ? 'opacity:0.45;' : ''}">
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn-muted" style="padding:3px 7px;" onclick="moveBotCategory(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>⬆️</button>
+            <button type="button" class="btn-muted" style="padding:3px 7px;" onclick="moveBotCategory(${idx}, 1)" ${idx === _bsCatList.length - 1 ? 'disabled' : ''}>⬇️</button>
+          </td>
+          <td style="text-align:center;">
+            <input type="checkbox" ${c.visible !== false ? 'checked' : ''} onchange="updateBotCategoryField(${idx}, 'visible', this.checked)">
+          </td>
+          <td><input type="text" value="${_escCatHtml(c.label_ar)}" style="width:130px; font-size:12px;" oninput="updateBotCategoryField(${idx}, 'label_ar', this.value)"></td>
+          <td><input type="text" value="${_escCatHtml(c.label_en)}" style="width:130px; font-size:12px; direction:ltr;" oninput="updateBotCategoryField(${idx}, 'label_en', this.value)"></td>
+          <td>
+            <select style="font-size:12px;" onchange="updateBotCategoryField(${idx}, 'custom_style', this.value)">
+              <option value="" ${!c.custom_style ? 'selected' : ''}>تلقائي</option>
+              <option value="primary" ${c.custom_style === 'primary' ? 'selected' : ''}>أزرق (primary)</option>
+              <option value="success" ${c.custom_style === 'success' ? 'selected' : ''}>أخضر (success)</option>
+              <option value="danger" ${c.custom_style === 'danger' ? 'selected' : ''}>أحمر (danger)</option>
+              <option value="none" ${c.custom_style === 'none' ? 'selected' : ''}>داكن (none)</option>
+            </select>
+          </td>
+          <td><input type="text" value="${_escCatHtml(c.custom_emoji_id || '')}" placeholder="ID رقمي" style="width:90px; font-size:11px; direction:ltr;" oninput="updateBotCategoryField(${idx}, 'custom_emoji_id', this.value)"></td>
+        </tr>
+      `).join('');
+    }
+
+    function moveBotCategory(idx, delta) {
+      const nIdx = idx + delta;
+      if (nIdx < 0 || nIdx >= _bsCatList.length) return;
+      const tmp = _bsCatList[idx];
+      _bsCatList[idx] = _bsCatList[nIdx];
+      _bsCatList[nIdx] = tmp;
+      _bsCatList.forEach((c, i) => { c.order = i + 1; });
+      renderBotCategoryEditor();
+      updateBotStylePreview();
+    }
+
+    function updateBotCategoryField(idx, field, val) {
+      if (!_bsCatList[idx]) return;
+      _bsCatList[idx][field] = val;
+      if (field === 'visible') renderBotCategoryEditor();
+      updateBotStylePreview();
+    }
+
+    function resetMenuCustomizations() {
+      document.getElementById('bsAvailBtn').value = 'primary';
+      document.getElementById('bsUnavailBtn').value = 'danger';
+      document.getElementById('bsUnavailPlace').value = 'bottom';
+      document.getElementById('bsFooterBtn').value = 'primary';
+      document.getElementById('bsNavBtn').value = 'none';
+      document.getElementById('bsHomeBtn').value = 'none';
+      document.getElementById('bsMenuCols').value = '2';
+      document.getElementById('bsPageSize').value = '24';
+      document.getElementById('bsFooterOrder').value = 'refresh_first';
+      document.getElementById('bsCatTitleAr').value = '🛍️ **اختر الخدمة:**';
+      document.getElementById('bsCatTitleEn').value = '🛍️ **Choose a Service Category:**';
+      document.getElementById('bsLblNextAr').value = 'التالي ›';
+      document.getElementById('bsLblNextEn').value = 'Next ›';
+      document.getElementById('bsLblPrevAr').value = '‹ السابق';
+      document.getElementById('bsLblPrevEn').value = '‹ Prev';
+      document.getElementById('bsLblRefreshAr').value = '🔄 تحديث المنتجات';
+      document.getElementById('bsLblRefreshEn').value = '🔄 Refresh';
+      document.getElementById('bsLblAllAr').value = '🛍️ كل الخدمات ({count})';
+      document.getElementById('bsLblAllEn').value = '🛍️ All ({count})';
+      document.getElementById('bsLblSearchAr').value = '🔍 بحث عن خدمة';
+      document.getElementById('bsLblSearchEn').value = '🔍 Search';
+      document.getElementById('bsLblHomeAr').value = '🏠 الرئيسية';
+      document.getElementById('bsLblHomeEn').value = '🏠 Home';
+      _bsCatList.forEach((c, i) => { c.custom_style = ''; c.visible = true; c.order = i + 1; });
+      renderBotCategoryEditor();
+      updateBotStylePreview();
+      toast('↺ تم تجهيز الإعدادات الافتراضية (اضغط 💾 حفظ لتطبيقها)');
+    }
+
     function renderBotStyle() {
       const presets = _getMergedStylePresets();
       const cur = (STATE && STATE.bot_style) || {};
-      const activeKey = cur.theme || cur.preset || 'calm_glass';
+      const activeKey = cur.theme || cur.preset || 'telegram_premium';
       const sel = document.getElementById('bsPreset');
       if (sel) {
         sel.innerHTML = Object.keys(presets).map(k => `<option value="${k}">${presets[k].label || k}</option>`).join('');
         sel.value = activeKey;
       }
-      const pBtn = document.getElementById('bsPrimaryBtn');
-      const sBtn = document.getElementById('bsSecondaryBtn');
-      const cLay = document.getElementById('bsCardLayout');
-      const bUrl = document.getElementById('bsBannerUrl');
-      if (pBtn) pBtn.value = cur.primary_btn || '';
-      if (sBtn) sBtn.value = cur.secondary_btn || '';
-      if (cLay) cLay.value = cur.card_layout || 'single_photo';
-      if (bUrl) bUrl.value = cur.welcome_banner_url || '';
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+      setVal('bsPrimaryBtn', cur.primary_btn || '');
+      setVal('bsSecondaryBtn', cur.secondary_btn || '');
+      setVal('bsCardLayout', cur.card_layout || 'single_photo');
+      setVal('bsBannerUrl', cur.welcome_banner_url || '');
+      setVal('bsAvailBtn', cur.avail_btn_style || 'primary');
+      setVal('bsUnavailBtn', cur.unavail_btn_style || 'danger');
+      setVal('bsUnavailPlace', cur.unavail_placement || 'bottom');
+      setVal('bsFooterBtn', cur.footer_btn_style || 'primary');
+      setVal('bsNavBtn', cur.nav_btn_style || 'none');
+      setVal('bsHomeBtn', cur.home_btn_style || 'none');
+      setVal('bsMenuCols', String(cur.menu_columns || 2));
+      setVal('bsPageSize', String(cur.menu_page_size || 24));
+      setVal('bsFooterOrder', cur.footer_order || 'refresh_first');
+      setVal('bsDefaultLang', cur.default_lang || 'ar');
+      setVal('bsForceLang', cur.force_lang || '');
+      setVal('bsCatTitleAr', cur.categories_title_ar || '🛍️ **اختر الخدمة:**');
+      setVal('bsCatTitleEn', cur.categories_title_en || '🛍️ **Choose a Service Category:**');
+
+      const la = cur.labels_ar || {};
+      const le = cur.labels_en || {};
+      setVal('bsLblNextAr', la.next || 'التالي ›');
+      setVal('bsLblPrevAr', la.prev || '‹ السابق');
+      setVal('bsLblRefreshAr', la.refresh || '🔄 تحديث المنتجات');
+      setVal('bsLblAllAr', la.all_services || '🛍️ كل الخدمات ({count})');
+      setVal('bsLblSearchAr', la.search || '🔍 بحث عن خدمة');
+      setVal('bsLblHomeAr', la.home || '🏠 الرئيسية');
+      setVal('bsLblNextEn', le.next || 'Next ›');
+      setVal('bsLblPrevEn', le.prev || '‹ Prev');
+      setVal('bsLblRefreshEn', le.refresh || '🔄 Refresh');
+      setVal('bsLblAllEn', le.all_services || '🛍️ All ({count})');
+      setVal('bsLblSearchEn', le.search || '🔍 Search');
+      setVal('bsLblHomeEn', le.home || '🏠 Home');
+
+      const srvCats = (STATE && STATE.bot_categories) || [];
+      if (srvCats.length && !_bsCatInitialized) {
+        _bsCatList = srvCats.map(x => Object.assign({}, x));
+        _bsCatInitialized = true;
+      } else if (srvCats.length && !_bsCatList.length) {
+        _bsCatList = srvCats.map(x => Object.assign({}, x));
+      }
+      renderBotCategoryEditor();
+
       const lbl = document.getElementById('bsCurrentLabel');
       if (lbl) lbl.textContent = `الاستايل النشط حالياً: ${(presets[activeKey] && presets[activeKey].label) || activeKey}`;
 
-      // Render visual preset cards with real colors & Arabic labels
       const cardsEl = document.getElementById('bsPresetCards');
       if (cardsEl) {
-        const colMap = { success: '#16c79a', primary: '#2563eb', danger: '#ef4444', '': '#334155', null: '#334155' };
+        const colMap = { success: '#16c79a', primary: '#2b6b84', danger: '#a93737', '': '#233040', null: '#233040' };
         cardsEl.innerHTML = Object.keys(presets).map(k => {
           const p = presets[k];
-          const c1 = colMap[p.primary_btn || ''] || '#334155';
-          const c2 = colMap[p.secondary_btn || ''] || '#334155';
+          const c1 = colMap[p.primary_btn || ''] || '#233040';
+          const c2 = colMap[p.secondary_btn || ''] || '#233040';
           const isAct = k === activeKey;
           return `
         <div onclick="selectBotStylePreset('${k}')" style="cursor:pointer; background:${isAct ? 'rgba(22,199,154,0.14)' : '#101722'}; border:1.5px solid ${isAct ? '#16c79a' : '#263545'}; border-radius:12px; padding:11px; transition:all 0.2s;">
@@ -2348,7 +2620,7 @@
       `;
         }).join('');
       }
-      updateBotStylePreview();
+      setBotPreviewScreen(_bsPreviewScreen);
     }
 
     function selectBotStylePreset(key) {
@@ -2362,50 +2634,152 @@
       const sStyle = document.getElementById('bsSecondaryBtn')?.value || '';
       const layout = document.getElementById('bsCardLayout')?.value || 'single_photo';
       const bUrl = (document.getElementById('bsBannerUrl')?.value || '').trim();
+      const availSt = document.getElementById('bsAvailBtn')?.value || 'primary';
+      const unavailSt = document.getElementById('bsUnavailBtn')?.value || 'danger';
+      const unavailPlace = document.getElementById('bsUnavailPlace')?.value || 'bottom';
+      const footerSt = document.getElementById('bsFooterBtn')?.value || 'primary';
+      const navSt = document.getElementById('bsNavBtn')?.value || 'none';
+      const homeSt = document.getElementById('bsHomeBtn')?.value || 'none';
+      const cols = parseInt(document.getElementById('bsMenuCols')?.value || '2', 10) || 2;
+      const pageSize = parseInt(document.getElementById('bsPageSize')?.value || '24', 10) || 24;
+      const footerOrder = document.getElementById('bsFooterOrder')?.value || 'refresh_first';
+
+      const mediaBox = document.getElementById('bsPrevMediaBox');
       const img = document.getElementById('bsPrevBanner');
       const bodyEl = document.getElementById('bsPrevBody');
       const btnsEl = document.getElementById('bsPrevBtns');
-      const btnBg = (st) => st === 'success' ? '#16a34a' : st === 'primary' ? '#2563eb' : st === 'danger' ? '#dc2626' : '#243447';
+      const pageBadge = document.getElementById('bsPrevPageBadge');
+      const isEn = _bsPreviewLang === 'en';
 
-      if (_bsPreviewScreen === 'service') {
-        if (img) img.src = './posters/12.jpg';
-        if (bodyEl) bodyEl.innerHTML = `
-      <div style="font-weight:800; color:#fff;">🎬 CapCut Pro 1 Month</div>
-      <div style="color:#16c79a; font-weight:800; margin:4px 0;">💰 السعر: 117 EGP</div>
-      <div style="font-size:11.5px; color:#cbd5e1;">✅ حساب شخصي كامل • تسليم فوري<br>🛡️ ضمان كامل طوال مدة الاشتراك</div>
-      <div style="font-size:10.5px; color:#96a5b5; margin-top:5px;">${layout === 'poster_details' ? '🖼️ وضع: بوستر + رسالة تفاصيل منفصلة' : '✨ وضع: كارت موحد (صورة + تفاصيل)'}</div>
+      // Exact Telegram theme button colors matching screenshot
+      const btnBg = (st) => st === 'success' ? '#1e825c' : st === 'primary' ? '#2b6b84' : st === 'danger' ? '#8f343b' : '#233040';
+      const gv = (id, fb) => (document.getElementById(id)?.value || fb).trim();
+
+      if (btnsEl) btnsEl.style.gridTemplateColumns = `repeat(${_bsPreviewScreen === 'menu' ? cols : 2}, 1fr)`;
+
+      if (_bsPreviewScreen === 'menu') {
+        if (img) img.style.display = 'none';
+        if (mediaBox) mediaBox.style.background = '#182533';
+        const hdrRaw = isEn ? gv('bsCatTitleEn', 'Choose a Service Category:') : gv('bsCatTitleAr', 'اختر الخدمة:');
+        const hdrClean = _escCatHtml(hdrRaw.replace(/\*\*/g, ''));
+        if (bodyEl) {
+          bodyEl.style.textAlign = isEn ? 'left' : 'right';
+          bodyEl.innerHTML = `<div style="font-weight:700; color:#fff; font-size:13px;">${hdrClean}</div><div style="font-size:10px; color:#8ea4b8; text-align:${isEn ? 'right' : 'left'}; margin-top:2px;">12:20</div>`;
+        }
+
+        const fallbackSample = [
+          { label_ar: '🤖 شات GPT', label_en: '🤖 ChatGPT', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '🎨 فيجما', label_en: '🎨 Figma', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '📝 نوشن', label_en: '📝 Notion', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '🎓 Coursera', label_en: '🎓 Coursera', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '🎙️ ElevenLabs', label_en: '🎙️ ElevenLabs', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '📐 Autodesk', label_en: '📐 Autodesk', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '✈️ تيليجرام', label_en: '✈️ Telegram', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '🍿 Prime Video', label_en: '🍿 Prime Video', has_available: true, visible: true, custom_style: '' },
+          { label_ar: '🎨 كانفا', label_en: '🎨 Canva', has_available: false, visible: true, custom_style: '' },
+          { label_ar: '💻 Cursor', label_en: '💻 Cursor', has_available: false, visible: true, custom_style: '' },
+        ];
+        let srcCats = (_bsCatList.length ? _bsCatList : fallbackSample).filter(c => c.visible !== false);
+        if (unavailPlace === 'hide') {
+          srcCats = srcCats.filter(c => c.has_available);
+        } else if (unavailPlace === 'bottom') {
+          srcCats = [...srcCats].sort((a, b) => (a.has_available ? 0 : 1) - (b.has_available ? 0 : 1));
+        }
+        const totPages = Math.max(1, Math.ceil(srcCats.length / pageSize));
+        _bsPreviewPage = Math.max(0, Math.min(_bsPreviewPage, totPages - 1));
+        if (pageBadge) pageBadge.textContent = `${_bsPreviewPage + 1}/${totPages}`;
+        const pageItems = srcCats.slice(_bsPreviewPage * pageSize, (_bsPreviewPage + 1) * pageSize);
+
+        let html = pageItems.map(c => {
+          const st = c.has_available ? (c.custom_style || availSt) : unavailSt;
+          const lbl = isEn ? (c.label_en || c.label_ar) : (c.label_ar || c.label_en);
+          const txt = c.has_available ? lbl : `⛔ ${lbl}`;
+          return `<div style="text-align:center; padding:8px 6px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(st)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escCatHtml(txt)}</div>`;
+        }).join('');
+
+        if (totPages > 1) {
+          const navNext = _escCatHtml(isEn ? gv('bsLblNextEn', 'Next ›') : gv('bsLblNextAr', 'التالي ›'));
+          const navPrev = _escCatHtml(isEn ? gv('bsLblPrevEn', '‹ Prev') : gv('bsLblPrevAr', '‹ السابق'));
+          const clickNext = `onclick="_bsPreviewPage=(_bsPreviewPage+1)%${totPages};updateBotStylePreview()"`;
+          const clickPrev = `onclick="_bsPreviewPage=(_bsPreviewPage-1+${totPages})%${totPages};updateBotStylePreview()"`;
+          if (_bsPreviewPage > 0 && _bsPreviewPage < totPages - 1) {
+            html += `<div ${clickPrev} style="cursor:pointer; text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(navSt)}; grid-column:span 1;">${navPrev}</div>`;
+            html += `<div ${clickNext} style="cursor:pointer; text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(navSt)}; grid-column:span 1;">${navNext}</div>`;
+          } else {
+            const singleNav = _bsPreviewPage < totPages - 1 ? `<div ${clickNext} ` : `<div ${clickPrev} `;
+            const singleLbl = _bsPreviewPage < totPages - 1 ? navNext : navPrev;
+            html += `${singleNav}style="cursor:pointer; grid-column:1/-1; text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(navSt)};">${singleLbl}</div>`;
+          }
+        }
+
+        const svcCnt = (STATE && STATE.services && STATE.services.length) || 31;
+        const lRef = _escCatHtml(isEn ? gv('bsLblRefreshEn', '🔄 Refresh') : gv('bsLblRefreshAr', '🔄 تحديث المنتجات'));
+        const lAll = _escCatHtml((isEn ? gv('bsLblAllEn', '🛍️ All ({count})') : gv('bsLblAllAr', '🛍️ كل الخدمات ({count})')).replace('{count}', svcCnt));
+        const lSrch = _escCatHtml(isEn ? gv('bsLblSearchEn', '🔍 Search') : gv('bsLblSearchAr', '🔍 بحث عن خدمة'));
+        const lHome = _escCatHtml(isEn ? gv('bsLblHomeEn', '🏠 Home') : gv('bsLblHomeAr', '🏠 الرئيسية'));
+        const rowRefAll = `
+          <div style="grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+            <div style="text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(footerSt)};">${lRef}</div>
+            <div style="text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(footerSt)};">${lAll}</div>
+          </div>`;
+        const rowSrchHome = `
+          <div style="grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+            <div style="text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(homeSt)};">${lSrch}</div>
+            <div style="text-align:center; padding:8px; border-radius:8px; font-size:11.5px; font-weight:600; color:#fff; background:${btnBg(homeSt)};">${lHome}</div>
+          </div>`;
+        html += (footerOrder === 'search_first') ? (rowSrchHome + rowRefAll) : (rowRefAll + rowSrchHome);
+        if (btnsEl) btnsEl.innerHTML = html;
+      } else if (_bsPreviewScreen === 'service') {
+        if (img) { img.style.display = 'block'; img.src = './posters/12.jpg'; }
+        if (bodyEl) {
+          bodyEl.style.textAlign = isEn ? 'left' : 'right';
+          bodyEl.innerHTML = isEn ? `
+      <div style="font-weight:800; color:#fff;">✨ CapCut Pro 1 Month</div>
+      <div style="color:#16c79a; font-weight:800; margin:4px 0;">💵 Price: 108 EGP</div>
+      <div style="font-size:11.5px; color:#cbd5e1;">👤 Seller: @emadabdelhailm<br>✅ Instant Automatic Delivery</div>
+    ` : `
+      <div style="font-weight:800; color:#fff;">✨ CapCut Pro 1 Month</div>
+      <div style="color:#16c79a; font-weight:800; margin:4px 0;">💵 السعر: 108 EGP</div>
+      <div style="font-size:11.5px; color:#cbd5e1;">👤 البائع: @emadabdelhailm<br>✅ تسليم تلقائي فوري • ضمان كامل</div>
+      <div style="font-size:10.5px; color:#96a5b5; margin-top:4px;">${layout === 'poster_details' ? '🖼️ وضع: بوستر + تفاصيل' : '✨ وضع: كارت موحد'}</div>
     `;
+        }
         if (btnsEl) btnsEl.innerHTML = `
-      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🛒 شراء الآن (117 EGP)</div>
-      <div style="grid-column:1/-1; text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">🔙 رجوع للخدمات</div>
+      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">${isEn ? '✅ Buy Now • 108 EGP' : '✅ شراء الآن • 108 EGP'}</div>
+      <div style="grid-column:1/-1; text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">${isEn ? '🛡️ Support & Warranty' : '🛡️ الدعم والضمان'}</div>
+      <div style="grid-column:1/-1; text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">${isEn ? '🛍️ Back to Store' : '🛍️ العودة للمتجر'}</div>
     `;
       } else if (_bsPreviewScreen === 'offer') {
-        if (img) img.src = './posters/8.jpg';
+        if (img) { img.style.display = 'block'; img.src = './posters/26.jpg'; }
         if (bodyEl) bodyEl.innerHTML = `
       <div style="font-weight:800; color:#fbbf24;">🔥 عرض لفترة محدودة | LIMITED-TIME OFFER ⚡</div>
       <div style="font-weight:700; color:#fff; margin-top:4px;">ChatGPT Plus - 1 Month</div>
-      <div style="font-size:11.5px; margin-top:4px;">💎 سعر العرض: <b style="color:#16c79a;">400 EGP</b><br>↗️ قبل العرض: <s>450 EGP</s><br>🎉 وفّر: <b>50 EGP</b></div>
+      <div style="font-size:11.5px; margin-top:4px;">💎 سعر العرض: <b style="color:#16c79a;">400 EGP</b><br>↗️ قبل العرض: <s>450 EGP</s></div>
     `;
         if (btnsEl) btnsEl.innerHTML = `
       <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🤖 اشتري الآن / Buy now</div>
     `;
       } else {
-        if (img) img.src = bUrl || './hero_ai.jpg';
-        if (bodyEl) bodyEl.innerHTML = `
+        if (img) { img.style.display = 'block'; img.src = bUrl || './hero_ai.jpg'; }
+        if (bodyEl) {
+          bodyEl.style.textAlign = isEn ? 'left' : 'right';
+          bodyEl.innerHTML = isEn ? `
+      <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
+      <div style="border-left:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
+        💎 Original Digital Subscriptions & AI Tools.<br>💼 Balance: <b>350.0 EGP</b>
+      </div>
+    ` : `
       <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
       <div style="border-right:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
         💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.<br>
-        ⚡ تسليم فوري • ضمان شامل • دعم متواصل<br>
         💼 رصيدك الحالي: <b>350.0 EGP</b>
       </div>
-      <div style="font-size:11px; color:#96a5b5;">👇 اختر من القائمة بالأسفل:</div>
     `;
+        }
         if (btnsEl) btnsEl.innerHTML = `
-      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🛍️ تصفح الخدمات والاشتراكات</div>
-      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">💳 شحن الرصيد</div>
-      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">📦 طلباتي</div>
-      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">🔥 العروض</div>
-      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">💬 الدعم</div>
+      <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">${isEn ? '🛍️ Browse Services' : '🛍️ تصفح الخدمات والاشتراكات'}</div>
+      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">${isEn ? '💳 Top Up' : '💳 شحن الرصيد'}</div>
+      <div style="text-align:center; padding:7px; border-radius:9px; font-size:11.5px; font-weight:700; color:#fff; background:${btnBg(sStyle)};">${isEn ? '📦 My Orders' : '📦 طلباتي'}</div>
     `;
       }
     }
@@ -2423,17 +2797,59 @@
     }
 
     async function saveBotStyle() {
+      const catOverrides = {};
+      _bsCatList.forEach((c, idx) => {
+        catOverrides[c.key] = {
+          label_ar: c.label_ar || '',
+          label_en: c.label_en || '',
+          style: c.custom_style || '',
+          order: idx + 1,
+          visible: c.visible !== false,
+          custom_emoji_id: (c.custom_emoji_id || '').trim()
+        };
+      });
       const payload = {
-        bot_theme: document.getElementById('bsPreset')?.value || 'calm_glass',
+        bot_theme: document.getElementById('bsPreset')?.value || 'telegram_premium',
         primary_btn_style: document.getElementById('bsPrimaryBtn')?.value || 'none',
         secondary_btn_style: document.getElementById('bsSecondaryBtn')?.value || 'none',
         service_card_layout: document.getElementById('bsCardLayout')?.value || 'single_photo',
-        welcome_banner_url: (document.getElementById('bsBannerUrl')?.value || '').trim()
+        welcome_banner_url: (document.getElementById('bsBannerUrl')?.value || '').trim(),
+        avail_btn_style: document.getElementById('bsAvailBtn')?.value || 'primary',
+        unavail_btn_style: document.getElementById('bsUnavailBtn')?.value || 'danger',
+        unavail_placement: document.getElementById('bsUnavailPlace')?.value || 'bottom',
+        footer_btn_style: document.getElementById('bsFooterBtn')?.value || 'primary',
+        nav_btn_style: document.getElementById('bsNavBtn')?.value || 'none',
+        home_btn_style: document.getElementById('bsHomeBtn')?.value || 'none',
+        menu_columns: parseInt(document.getElementById('bsMenuCols')?.value || '2', 10),
+        menu_page_size: parseInt(document.getElementById('bsPageSize')?.value || '24', 10),
+        footer_order: document.getElementById('bsFooterOrder')?.value || 'refresh_first',
+        bot_default_lang: document.getElementById('bsDefaultLang')?.value || 'ar',
+        force_bot_lang: document.getElementById('bsForceLang')?.value || '',
+        categories_title_ar: (document.getElementById('bsCatTitleAr')?.value || '').trim(),
+        categories_title_en: (document.getElementById('bsCatTitleEn')?.value || '').trim(),
+        labels_ar: {
+          next: (document.getElementById('bsLblNextAr')?.value || '').trim(),
+          prev: (document.getElementById('bsLblPrevAr')?.value || '').trim(),
+          refresh: (document.getElementById('bsLblRefreshAr')?.value || '').trim(),
+          all_services: (document.getElementById('bsLblAllAr')?.value || '').trim(),
+          search: (document.getElementById('bsLblSearchAr')?.value || '').trim(),
+          home: (document.getElementById('bsLblHomeAr')?.value || '').trim(),
+        },
+        labels_en: {
+          next: (document.getElementById('bsLblNextEn')?.value || '').trim(),
+          prev: (document.getElementById('bsLblPrevEn')?.value || '').trim(),
+          refresh: (document.getElementById('bsLblRefreshEn')?.value || '').trim(),
+          all_services: (document.getElementById('bsLblAllEn')?.value || '').trim(),
+          search: (document.getElementById('bsLblSearchEn')?.value || '').trim(),
+          home: (document.getElementById('bsLblHomeEn')?.value || '').trim(),
+        },
+        category_overrides: catOverrides
       };
       if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الاستايل', true);
       try {
         const r = await api('/admin/api/bot-style', payload);
-        toast(r.message || '✅ تم حفظ وتطبيق استايل البوت بنجاح');
+        toast(r.message || '✅ تم حفظ وتطبيق الاستايل وتخصيصات القوائم بنجاح');
+        _bsCatInitialized = false;
         loadState(true);
       } catch (e) {
         toast('❌ تعذر حفظ الاستايل: ' + e.message, true);

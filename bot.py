@@ -361,9 +361,26 @@ BOT_STYLE_PRESETS = {
     "rose_velvet": {"label": "🌹 مخملي أنيق (Rose Velvet)", "primary_btn": "primary", "secondary_btn": "success", "card_layout": "single_photo", "welcome_mode": "html"},
 }
 
+_DEFAULT_LABELS_AR = {
+    "next": "التالي ›",
+    "prev": "‹ السابق",
+    "refresh": "🔄 تحديث المنتجات",
+    "all_services": "🛍️ كل الخدمات ({count})",
+    "search": "🔍 بحث عن خدمة",
+    "home": "🏠 الرئيسية",
+}
+_DEFAULT_LABELS_EN = {
+    "next": "Next ›",
+    "prev": "‹ Prev",
+    "refresh": "🔄 Refresh",
+    "all_services": "🛍️ All ({count})",
+    "search": "🔍 Search",
+    "home": "🏠 Home",
+}
+
 def _get_bot_style_cfg():
-    preset_key = str(PRICE_SETTINGS.get("bot_theme") or "calm_glass")
-    base = dict(BOT_STYLE_PRESETS.get(preset_key, BOT_STYLE_PRESETS["calm_glass"]))
+    preset_key = str(PRICE_SETTINGS.get("bot_theme") or "telegram_premium")
+    base = dict(BOT_STYLE_PRESETS.get(preset_key, BOT_STYLE_PRESETS["telegram_premium"]))
     base["theme"] = preset_key
     if "primary_btn_style" in PRICE_SETTINGS:
         v = PRICE_SETTINGS["primary_btn_style"]
@@ -373,6 +390,46 @@ def _get_bot_style_cfg():
         base["secondary_btn"] = None if v in (None, "", "none") else v
     if PRICE_SETTINGS.get("service_card_layout"):
         base["card_layout"] = str(PRICE_SETTINGS["service_card_layout"])
+
+    def _norm_st(key, default_val):
+        if key not in PRICE_SETTINGS:
+            return default_val
+        vv = PRICE_SETTINGS.get(key)
+        return None if vv in (None, "", "none") else str(vv)
+
+    base["avail_btn_style"] = _norm_st("avail_btn_style", "primary")
+    base["unavail_btn_style"] = _norm_st("unavail_btn_style", "danger")
+    base["unavail_placement"] = str(PRICE_SETTINGS.get("unavail_placement") or "bottom")
+    base["footer_btn_style"] = _norm_st("footer_btn_style", "primary")
+    base["nav_btn_style"] = _norm_st("nav_btn_style", None)
+    base["home_btn_style"] = _norm_st("home_btn_style", None)
+    try:
+        base["menu_columns"] = max(1, min(3, int(PRICE_SETTINGS.get("menu_columns") or 2)))
+    except Exception:
+        base["menu_columns"] = 2
+    try:
+        base["menu_page_size"] = max(6, min(36, int(PRICE_SETTINGS.get("menu_page_size") or 24)))
+    except Exception:
+        base["menu_page_size"] = 24
+    base["categories_title_ar"] = str(PRICE_SETTINGS.get("categories_title_ar") or "🛍️ **اختر الخدمة:**")
+    base["categories_title_en"] = str(PRICE_SETTINGS.get("categories_title_en") or "🛍️ **Choose a Service Category:**")
+    base["footer_order"] = str(PRICE_SETTINGS.get("footer_order") or "refresh_first")
+    base["default_lang"] = str(PRICE_SETTINGS.get("bot_default_lang") or "ar")
+    base["force_lang"] = str(PRICE_SETTINGS.get("force_bot_lang") or "")
+    lbl_ar = dict(_DEFAULT_LABELS_AR)
+    if isinstance(PRICE_SETTINGS.get("labels_ar"), dict):
+        for lk, lv in PRICE_SETTINGS["labels_ar"].items():
+            if lk in lbl_ar and str(lv or "").strip():
+                lbl_ar[lk] = str(lv).strip()
+    lbl_en = dict(_DEFAULT_LABELS_EN)
+    if isinstance(PRICE_SETTINGS.get("labels_en"), dict):
+        for lk, lv in PRICE_SETTINGS["labels_en"].items():
+            if lk in lbl_en and str(lv or "").strip():
+                lbl_en[lk] = str(lv).strip()
+    base["labels_ar"] = lbl_ar
+    base["labels_en"] = lbl_en
+    cat_ov = PRICE_SETTINGS.get("category_overrides")
+    base["category_overrides"] = dict(cat_ov) if isinstance(cat_ov, dict) else {}
     return base
 
 def _record_audit(actor, action, target="", details=""):
@@ -545,7 +602,10 @@ def format_price(egp_amount, currency='EGP'):
 
 def get_user_lang_curr(user_id):
     u = get_user(user_id)
-    return u.get('lang', 'ar'), u.get('currency', 'EGP')
+    forced = str(PRICE_SETTINGS.get("force_bot_lang") or "").strip().lower()
+    if forced in ("ar", "en"):
+        return forced, u.get('currency', 'EGP')
+    return u.get('lang', PRICE_SETTINGS.get('bot_default_lang') or 'ar'), u.get('currency', 'EGP')
 
 def safe_md(text):
     """تنظيف النصوص الديناميكية من رموز Markdown التي قد تكسر تنسيق رسائل تيليجرام."""
@@ -753,7 +813,10 @@ def get_user(user_id, username=None):
         clean_username = username.strip().replace('@', '').lower() if username else ""
 
         if uid_str not in db:
-            db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': clean_username}
+            def_lang = str(PRICE_SETTINGS.get('bot_default_lang') or 'ar').strip().lower()
+            if def_lang not in ('ar', 'en'):
+                def_lang = 'ar'
+            db[uid_str] = {'balance': 0.0, 'lang': def_lang, 'currency': 'EGP', 'username': clean_username}
             save_db(db)
         else:
             if clean_username and db[uid_str].get('username') != clean_username:
@@ -1022,19 +1085,41 @@ _BOT_UNAME_CACHE = {"uname": ""}
 POSTERS_DIR = os.path.join(DATA_DIR, "posters")
 _POSTER_SYNC_STATE = {"known": set(), "last_run": 0.0, "new_count": 0}
 _PROVIDER_TEXT_PATTERNS = [
-    r'https?://[^\s]*mgstore[^\s]*', r'api\.mgstore\.\w+', r'mg[ \t_\-]?stores?\b', r'@?m_g_stores\b',
-    r'(?:المزود|المورد|مورد|مزود)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
+    r'https?://[^\s]*(?:mgstore|xprostore|bunnytools)[^\s]*',
+    r'(?:api\.)?(?:mgstore|xprostore|bunnytools)\.\w+',
+    r'mg[ \t_\-]?stores?\b', r'xpro[ \t_\-]?stores?\b', r'bunny[ \t_\-]?tools?\b',
+    r'@?(?:m_g_stores|xprostore\w*|bunnytools\w*)\b',
+    r'(?:المزود|المورد|مورد|مزود|الموزع)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
     r'(?:سعر[ \t]*(?:التكلفة|الجملة|المزود)|cost[ \t]*price|wholesale)[ \t]*[:：]?[ \t]*[\d\.,]*[ \t]*(?:EGP|جنيه|\$)?',
-    r'(?:supplier|provider|vendor)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
+    r'(?:supplier|provider|vendor|reseller)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
 ]
 
 def _sanitize_provider_text(text):
-    """إزالة أي ذكر للمزود أو المصدر أو سعر التكلفة من النصوص الظاهرة للعملاء."""
+    """إزالة أي ذكر للمزود أو البوت الخارجي أو روابط التفعيل الخاصة بالمورد وإحلال بيانات بوتنا مكانها."""
     if not text:
         return text
     out = str(text)
     for pat in _PROVIDER_TEXT_PATTERNS:
         out = re.sub(pat, '', out, flags=re.IGNORECASE)
+    own_handles = {
+        ADMIN_USERNAME.strip().lstrip('@').lower(),
+        (_BOT_UNAME_CACHE.get('uname') or 'thesmartservices_bot').strip().lstrip('@').lower(),
+        str(PRICE_SETTINGS.get('required_group') or REQUIRED_REF_GROUP or '').strip().lstrip('@').lower(),
+    }
+    own_handles.discard('')
+    def _mask_handle(m):
+        h = m.group(1)
+        if h.lower() in own_handles:
+            return m.group(0)
+        return ADMIN_USERNAME
+    # Mask foreign Telegram @usernames without touching email addresses (e.g. user@gmail.com)
+    out = re.sub(r'(?<![\w.@])@([A-Za-z][A-Za-z0-9_]{3,})', _mask_handle, out)
+    def _mask_tg_url(m):
+        h = m.group(1)
+        if h.lower() in own_handles:
+            return m.group(0)
+        return f"https://t.me/{ADMIN_USERNAME.strip().lstrip('@')}"
+    out = re.sub(r'https?://(?:t\.me|telegram\.me)/([A-Za-z][A-Za-z0-9_]{3,})(?:\?[^\s]*)?', _mask_tg_url, out, flags=re.IGNORECASE)
     out = re.sub(r'[ \t]{2,}', ' ', out)
     out = re.sub(r'\n{3,}', '\n\n', out)
     return out.strip()
@@ -1829,6 +1914,22 @@ def admin_api_state():
         "provider_pulls": provider_pulls[:200],
         "bot_style": _get_bot_style_cfg(),
         "bot_style_presets": {k: v["label"] for k, v in BOT_STYLE_PRESETS.items()},
+        "bot_categories": [
+            {
+                "key": b["key"],
+                "raw": b.get("raw") or b["key"],
+                "label_ar": b.get("label_ar") or b["label"],
+                "label_en": b.get("label_en") or b["label"],
+                "has_available": b["has_available"],
+                "count": len(b.get("items") or []),
+                "style": b.get("style") or "none",
+                "custom_style": b.get("custom_style") or "",
+                "order": b.get("order", 999),
+                "visible": b.get("visible", True),
+                "custom_emoji_id": str((CUSTOM_EMOJIS or {}).get(b["key"]) or ""),
+            }
+            for b in _get_brand_list(get_available_services(include_unavailable=True), lang='ar', include_hidden=True)
+        ],
         "service_overrides": SERVICE_OVERRIDES if isinstance(SERVICE_OVERRIDES, dict) else {},
         "provider_alert": _PROVIDER_LOW_BALANCE_ALERT,
         "live_activity": _LIVE_ACTIVITY[:30],
@@ -2833,6 +2934,53 @@ def admin_api_bot_style():
             PRICE_SETTINGS['secondary_btn_style'] = str(data['secondary_btn_style'] or 'none')
         if 'service_card_layout' in data:
             PRICE_SETTINGS['service_card_layout'] = str(data['service_card_layout'] or 'single_photo')
+        for sk in ('avail_btn_style', 'unavail_btn_style', 'footer_btn_style', 'nav_btn_style', 'home_btn_style'):
+            if sk in data:
+                PRICE_SETTINGS[sk] = str(data[sk] or 'none')
+        for tk in ('unavail_placement', 'categories_title_ar', 'categories_title_en', 'footer_order', 'bot_default_lang', 'force_bot_lang'):
+            if tk in data and data[tk] is not None:
+                PRICE_SETTINGS[tk] = str(data[tk]).strip()
+        if 'menu_columns' in data:
+            try:
+                PRICE_SETTINGS['menu_columns'] = max(1, min(3, int(data['menu_columns'])))
+            except Exception:
+                pass
+        if 'menu_page_size' in data:
+            try:
+                PRICE_SETTINGS['menu_page_size'] = max(6, min(36, int(data['menu_page_size'])))
+            except Exception:
+                pass
+        if isinstance(data.get('labels_ar'), dict):
+            PRICE_SETTINGS['labels_ar'] = {str(k): str(v) for k, v in data['labels_ar'].items() if str(v or '').strip()}
+        if isinstance(data.get('labels_en'), dict):
+            PRICE_SETTINGS['labels_en'] = {str(k): str(v) for k, v in data['labels_en'].items() if str(v or '').strip()}
+        if isinstance(data.get('category_overrides'), dict):
+            cleaned_ov = {}
+            emojis_changed = False
+            for ck, cv in data['category_overrides'].items():
+                if not isinstance(cv, dict):
+                    continue
+                k_low = str(ck).strip().lower()
+                if not k_low:
+                    continue
+                cleaned_ov[k_low] = {
+                    "label_ar": str(cv.get("label_ar") or "").strip(),
+                    "label_en": str(cv.get("label_en") or "").strip(),
+                    "style": str(cv.get("style") or "").strip(),
+                    "order": int(cv.get("order") or 999) if str(cv.get("order") or "").lstrip('-').isdigit() else 999,
+                    "visible": cv.get("visible", True) is not False,
+                }
+                eid = str(cv.get("custom_emoji_id") or "").strip()
+                if eid.isdigit():
+                    if str(CUSTOM_EMOJIS.get(k_low) or "") != eid:
+                        CUSTOM_EMOJIS[k_low] = eid
+                        emojis_changed = True
+                elif k_low in CUSTOM_EMOJIS and "custom_emoji_id" in cv and not eid:
+                    CUSTOM_EMOJIS.pop(k_low, None)
+                    emojis_changed = True
+            PRICE_SETTINGS['category_overrides'] = cleaned_ov
+            if emojis_changed:
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         if data.get('welcome_banner_url') is not None:
             burl = str(data.get('welcome_banner_url') or '').strip()
             if burl:
@@ -6052,15 +6200,20 @@ def _build_order_receipt_html(order_obj, seq_num=None, lang='ar', for_admin=Fals
     """تنسيق كارت تفاصيل الطلب والتسليم المطابق لشكل الموزع بدون أي روابط تفعيل إضافية."""
     import html as _html
     o = order_obj if isinstance(order_obj, dict) else {}
-    oid_disp = str(o.get('api_order_id') or o.get('order_id') or '—').strip()
+    oid_disp = str(
+        (o.get('api_order_id') or o.get('order_id') or '—')
+        if for_admin else (o.get('order_id') or '—')
+    ).strip()
     seq_prefix = f"#{seq_num} • " if seq_num is not None else ""
-    s_name = str(o.get('service_name') or o.get('service_id') or 'Service').strip()
+    s_name = _sanitize_provider_text(str(o.get('service_name') or o.get('service_id') or 'Service').strip())
     price_val = o.get('price') if o.get('price') is not None else o.get('price_egp', 0)
     try:
         price_str = f"{float(price_val):g}"
     except Exception:
         price_str = str(price_val or 0)
     deliv_plain = _extract_delivery_plain(o.get('delivery'))
+    if deliv_plain and not for_admin:
+        deliv_plain = _sanitize_provider_text(deliv_plain)
     status_val = str(o.get('status') or ('completed' if deliv_plain else 'processing')).strip()
     date_val = str(o.get('date') or _format_egypt_time(time.time())[:16]).strip()
     cust_in = str(o.get('customer_input') or '').strip()
@@ -11296,35 +11449,40 @@ BRAND_LABELS_EN = {
 
 CAT_BTN_STYLE = {
     'ai': 'primary',
-    'design': 'success',
-    'edu': 'success',
-    'dev': None,
-    'vpn': None,
+    'design': 'primary',
+    'edu': 'primary',
+    'dev': 'primary',
+    'vpn': 'primary',
     'stream': 'primary',
-    'prod': 'success',
-    'other': None,
+    'prod': 'primary',
+    'other': 'primary',
 }
 
-def _service_btn_style(service):
-    """تحديد لون الزر حسب نوع الخدمة أو عدم توفرها (style='danger' للخدمة المنتهية أو غير الموجودة)."""
+def _service_btn_style(service, brand_key=None):
+    """تحديد لون الزر حسب إعدادات استايل البوت أو حالة التوفر."""
+    cfg = _get_bot_style_cfg()
     avail = service.get('_availability') or _service_availability(service)
     if avail in ('out_of_stock', 'unavailable'):
-        return 'danger', avail
-    cat_key, _ = categorize_service(service)
-    return CAT_BTN_STYLE.get(cat_key, 'primary'), 'available'
+        return cfg.get("unavail_btn_style"), avail
+    bkey = (brand_key or (service.get('category') or '')).strip().lower()
+    b_ov = (cfg.get("category_overrides") or {}).get(bkey) if bkey else None
+    if isinstance(b_ov, dict) and b_ov.get("style"):
+        st = b_ov["style"]
+        return (None if st == "none" else st), 'available'
+    return cfg.get("avail_btn_style", "primary"), 'available'
 
 def _build_service_button(service, user_curr='EGP', lang='ar'):
-    """إنشاء زر الخدمة بألوان مميزة حسب نوعها وحالة توفرها من الـ API."""
+    """إنشاء زر الخدمة بألوان متناسقة حسب إعدادات الاستايل وحالة توفرها من الـ API."""
     s_id = str(service.get('id') or service.get('product_id'))
     s_name = service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة')
     icon = get_service_icon(s_name)
-    style, avail = _service_btn_style(service)
+    style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
         out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
-        return mk_inline_btn(f"🔴 {s_name} | {out_lbl}", style="danger", callback_data="out_of_stock")
+        return mk_inline_btn(f"🔴 {s_name} | {out_lbl}", style=style, callback_data="out_of_stock")
     if avail == 'unavailable':
         unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
-        return mk_inline_btn(f"⛔ {s_name} | {unavail_lbl}", style="danger", callback_data="unavailable_service")
+        return mk_inline_btn(f"⛔ {s_name} | {unavail_lbl}", style=style, callback_data="unavailable_service")
 
     s_price = calculate_service_price(service)
     raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
@@ -11332,10 +11490,16 @@ def _build_service_button(service, user_curr='EGP', lang='ar'):
     offer_tag = (" 🔥" if lang == 'en' else " 🔥 [عرض]") if s_id in ACTIVE_OFFERS else ""
     stock_lbl = f"{stock}" if lang == 'en' else f"المخزون: {stock}"
     btn_text = f"{icon} {s_name}{offer_tag} • {format_price(s_price, user_curr)} ({stock_lbl})"
-    return mk_inline_btn(btn_text, brand_key=categorize_service(service)[0], style=style, callback_data=f"srv_{s_id}")
+    return mk_inline_btn(btn_text, brand_key=(service.get('category') or categorize_service(service)[0]), style=style, callback_data=f"srv_{s_id}")
 
-def _get_brand_list(services, lang='ar'):
-    """تجميع الخدمات حسب القسم/العلامة من API مع تحديد لون كل قسم وحالة التوفر."""
+def _get_brand_list(services, lang='ar', include_hidden=False):
+    """تجميع الخدمات حسب القسم/العلامة مع تطبيق تخصيص الألوان والترتيب واللغة، ووضع غير المتاح في آخر القائمة."""
+    cfg = _get_bot_style_cfg()
+    cat_ov = cfg.get("category_overrides") or {}
+    avail_st = cfg.get("avail_btn_style", "primary")
+    unavail_st = cfg.get("unavail_btn_style", "danger")
+    unavail_place = cfg.get("unavail_placement", "bottom")
+
     brands = {}
     for s in services:
         raw_cat = (s.get('category') or '').strip()
@@ -11343,24 +11507,52 @@ def _get_brand_list(services, lang='ar'):
             raw_cat = (s.get('name') or ('Other' if lang == 'en' else 'أخرى')).split()[0]
         key = raw_cat.lower()
         if key not in brands:
-            if lang == 'en':
-                label = BRAND_LABELS_EN.get(key) or f"{get_service_icon(raw_cat)} {raw_cat.title()}"
-            else:
-                label = BRAND_LABELS.get(key) or f"{get_service_icon(raw_cat)} {raw_cat}"
+            ov = cat_ov.get(key) if isinstance(cat_ov.get(key), dict) else {}
+            raw_en = (s.get('category_en') or raw_cat).strip()
+            default_ar = BRAND_LABELS.get(key) or f"{get_service_icon(raw_cat)} {raw_cat}"
+            default_en = BRAND_LABELS_EN.get(key) or f"{get_service_icon(raw_cat)} {raw_en.title()}"
+            lbl_ar = (ov.get("label_ar") or "").strip() or default_ar
+            lbl_en = (ov.get("label_en") or "").strip() or default_en
+            label = lbl_en if lang == 'en' else lbl_ar
             cat_key, _ = categorize_service(s)
-            brands[key] = {'key': key, 'raw': raw_cat, 'label': label, 'cat_key': cat_key, 'items': []}
+            brands[key] = {
+                'key': key, 'raw': raw_cat, 'label': label,
+                'label_ar': lbl_ar, 'label_en': lbl_en,
+                'cat_key': cat_key, 'items': [],
+                'order': int(ov.get('order', 999)) if str(ov.get('order', '')).lstrip('-').isdigit() else 999,
+                'visible': ov.get('visible', True) is not False,
+                'custom_style': ov.get('style') or '',
+                '_orig_idx': len(brands),
+            }
         brands[key]['items'].append(s)
+
+    out_brands = []
     for b in brands.values():
+        if not include_hidden and not b['visible']:
+            continue
+        b['items'].sort(key=lambda it: 0 if (it.get('_availability') or _service_availability(it)) == 'available' else 1)
         has_avail = any((it.get('_availability') or _service_availability(it)) == 'available' for it in b['items'])
         b['has_available'] = has_avail
-        b['style'] = CAT_BTN_STYLE.get(b['cat_key'], 'primary') if has_avail else 'danger'
-        if not has_avail:
+        if not has_avail and unavail_place == 'hide' and not include_hidden:
+            continue
+        if has_avail:
+            cst = b['custom_style']
+            b['style'] = (None if cst == 'none' else cst) if cst else avail_st
+        else:
+            b['style'] = unavail_st
             b['label'] = f"⛔ {b['label']}"
-    return list(brands.values())
+        out_brands.append(b)
+
+    if unavail_place == 'inline':
+        out_brands.sort(key=lambda b: (b['order'], b['_orig_idx']))
+    else:
+        out_brands.sort(key=lambda b: (0 if b['has_available'] else 1, b['order'], b['_orig_idx']))
+    return out_brands
 
 def show_services_categories(chat_id, message_id=None, page=0):
-    """عرض جميع العلامات التجارية والمنتجات بألوان مميزة وتحديد المنتهي/غير المتاح باللون الأحمر."""
+    """عرض جميع العلامات التجارية والمنتجات بألوان وتخطيط وترتيب مخصص مع وضع غير المتاح في آخر القائمة."""
     lang, _ = get_user_lang_curr(chat_id)
+    cfg = _get_bot_style_cfg()
     services = get_available_services(include_unavailable=True)
     if not services:
         msg = "⚠️ No services available right now, please check back soon." if lang == 'en' else "⚠️ لا توجد خدمات متوفرة حالياً، يرجى التحقق لاحقاً."
@@ -11372,42 +11564,53 @@ def show_services_categories(chat_id, message_id=None, page=0):
         return
 
     brands = _get_brand_list(services, lang=lang)
-    PAGE_SIZE = 24
+    cols = max(1, min(3, int(cfg.get("menu_columns") or 2)))
+    PAGE_SIZE = max(6, min(36, int(cfg.get("menu_page_size") or 24)))
     total_pages = max(1, (len(brands) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
     page_brands = brands[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
 
-    markup = InlineKeyboardMarkup(row_width=2)
-    for i in range(0, len(page_brands), 2):
+    markup = InlineKeyboardMarkup(row_width=cols)
+    for i in range(0, len(page_brands), cols):
         row_btns = [
-            mk_inline_btn(page_brands[i]['label'], page_brands[i]['key'], style=page_brands[i]['style'], callback_data=f"cat_{page_brands[i]['key']}")
+            mk_inline_btn(page_brands[j]['label'], page_brands[j]['key'], style=page_brands[j]['style'], callback_data=f"cat_{page_brands[j]['key']}")
+            for j in range(i, min(i + cols, len(page_brands)))
         ]
-        if i + 1 < len(page_brands):
-            row_btns.append(
-                mk_inline_btn(page_brands[i + 1]['label'], page_brands[i + 1]['key'], style=page_brands[i + 1]['style'], callback_data=f"cat_{page_brands[i + 1]['key']}")
-            )
         markup.row(*row_btns)
+
+    lbls = cfg["labels_en"] if lang == 'en' else cfg["labels_ar"]
+    nav_st = cfg.get("nav_btn_style")
+    footer_st = cfg.get("footer_btn_style", "primary")
+    home_st = cfg.get("home_btn_style")
 
     if total_pages > 1:
         nav = []
         if page > 0:
-            nav.append(mk_inline_btn("‹ Prev" if lang == 'en' else "‹ السابق", style=None, callback_data=f"cat_page_{page - 1}"))
+            nav.append(mk_inline_btn(lbls.get("prev", "‹ السابق"), style=nav_st, callback_data=f"cat_page_{page - 1}"))
         if page < total_pages - 1:
-            nav.append(mk_inline_btn("Next ›" if lang == 'en' else "التالي ›", style="success", callback_data=f"cat_page_{page + 1}"))
+            nav.append(mk_inline_btn(lbls.get("next", "التالي ›"), style=nav_st, callback_data=f"cat_page_{page + 1}"))
         if nav:
             markup.row(*nav)
 
     avail_cnt = len([s for s in services if (s.get('_availability') or _service_availability(s)) == 'available'])
-    markup.row(
-        mk_inline_btn("🔄 Refresh" if lang == 'en' else "🔄 تحديث المنتجات", style=None, callback_data="refresh_services"),
-        mk_inline_btn(f"🛍️ All ({avail_cnt})" if lang == 'en' else f"🛍️ كل الخدمات ({avail_cnt})", style="success", callback_data="srv_page_0")
+    all_lbl = lbls.get("all_services", "🛍️ كل الخدمات ({count})").replace("{count}", str(avail_cnt))
+    row_refresh_all = (
+        mk_inline_btn(lbls.get("refresh", "🔄 تحديث المنتجات"), style=footer_st, callback_data="refresh_services"),
+        mk_inline_btn(all_lbl, style=footer_st, callback_data="srv_page_0"),
     )
-    markup.row(
-        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", style=None, callback_data="srv_search"),
-        mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", style=None, callback_data="back_welcome")
+    row_search_home = (
+        mk_inline_btn(lbls.get("search", "🔍 بحث عن خدمة"), style=home_st, callback_data="srv_search"),
+        mk_inline_btn(lbls.get("home", "🏠 الرئيسية"), style=home_st, callback_data="back_welcome"),
     )
+    if cfg.get("footer_order") == "search_first":
+        markup.row(*row_search_home)
+        markup.row(*row_refresh_all)
+    else:
+        markup.row(*row_refresh_all)
+        markup.row(*row_search_home)
 
-    text = "🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**"
+    text = cfg.get("categories_title_en") if lang == 'en' else cfg.get("categories_title_ar")
+    text = text or ("🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**")
     if message_id:
         try:
             bot.edit_message_text(text, chat_id, message_id, reply_markup=markup, parse_mode="Markdown")
@@ -11515,6 +11718,12 @@ def show_category_services(call):
         filtered = [s for s in services if categorize_service(s)[0] == ckey]
         clabel = categorize_service(filtered[0])[1] if filtered else ckey
 
+    cfg = _get_bot_style_cfg()
+    if cfg.get("unavail_placement") == "hide":
+        filtered = [s for s in filtered if (s.get('_availability') or _service_availability(s)) == 'available']
+    elif cfg.get("unavail_placement", "bottom") == "bottom":
+        filtered = sorted(filtered, key=lambda s: 0 if (s.get('_availability') or _service_availability(s)) == 'available' else 1)
+
     if not filtered:
         try: bot.answer_callback_query(call.id, "⚠️ No services in this category right now." if lang == 'en' else "⚠️ لا توجد خدمات في هذا القسم حالياً.", show_alert=True)
         except: pass
@@ -11526,7 +11735,7 @@ def show_category_services(call):
     for s in filtered:
         markup.add(_build_service_button(s, user_curr=user_curr, lang=lang))
 
-    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style="danger", callback_data="view_services"))
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style=cfg.get("home_btn_style"), callback_data="view_services"))
 
     text = (
         f"📁 **{clabel}**\n"
@@ -11549,6 +11758,11 @@ def show_all_services_paginated(call):
     page = int(raw_p) if raw_p.isdigit() else 0
     lang, user_curr = get_user_lang_curr(call.message.chat.id)
     services = get_available_services(include_unavailable=True)
+    cfg = _get_bot_style_cfg()
+    if cfg.get("unavail_placement") == "hide":
+        services = [s for s in services if (s.get('_availability') or _service_availability(s)) == 'available']
+    elif cfg.get("unavail_placement", "bottom") == "bottom":
+        services = sorted(services, key=lambda s: 0 if (s.get('_availability') or _service_availability(s)) == 'available' else 1)
     if not services:
         show_services_categories(call.message.chat.id, call.message.message_id)
         return
@@ -11564,13 +11778,13 @@ def show_all_services_paginated(call):
 
     nav_buttons = []
     if page > 0:
-        nav_buttons.append(mk_inline_btn("⬅️ Prev" if lang == 'en' else "⬅️ السابق", style="danger", callback_data=f"srv_page_{page - 1}"))
+        nav_buttons.append(mk_inline_btn("⬅️ Prev" if lang == 'en' else "⬅️ السابق", style=cfg.get("nav_btn_style"), callback_data=f"srv_page_{page - 1}"))
     nav_buttons.append(mk_inline_btn(f"📄 {page + 1}/{total_pages}", style=None, callback_data="noop"))
     if page < total_pages - 1:
-        nav_buttons.append(mk_inline_btn("Next ➡️" if lang == 'en' else "التالي ➡️", style="success", callback_data=f"srv_page_{page + 1}"))
+        nav_buttons.append(mk_inline_btn("Next ➡️" if lang == 'en' else "التالي ➡️", style=cfg.get("nav_btn_style"), callback_data=f"srv_page_{page + 1}"))
     markup.row(*nav_buttons)
 
-    markup.add(mk_inline_btn("📁 Categories" if lang == 'en' else "📁 الأقسام والأدوات", style="success", callback_data="view_services"))
+    markup.add(mk_inline_btn("📁 Categories" if lang == 'en' else "📁 الأقسام والأدوات", style=cfg.get("footer_btn_style", "primary"), callback_data="view_services"))
 
     text = (
         f"🛍️ **All Services ({len(services)}):**\n━━━━━━━━━━━━━━━━━━━━━\n📄 Page {page + 1} of {total_pages} • Tap a service:"
@@ -12174,7 +12388,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     """عرض بوستر الخدمة الاحترافي + أزرار الشراء + بطاقة التفاصيل باللغة المختارة للعميل."""
     service_id = str(selected.get('id') or selected.get('product_id'))
     lang, user_curr = get_user_lang_curr(chat_id)
-    s_name = selected.get('name') or selected.get('title') or ('Service' if lang == 'en' else 'خدمة')
+    s_name = _sanitize_provider_text(selected.get('name') or selected.get('title') or ('Service' if lang == 'en' else 'خدمة'))
     s_price = calculate_service_price(selected)
     price_disp = format_price(s_price, user_curr)
     if user_curr == 'USD':
@@ -12188,7 +12402,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
     raw_cat = (selected.get('category') or '').strip()
     cat_key, cat_label = categorize_service(selected)
-    cat_display = raw_cat or cat_label
+    cat_display = _sanitize_provider_text(raw_cat or cat_label)
 
     is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
     needs_input = bool(selected.get('requires_customer_input'))
@@ -12203,10 +12417,13 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
     deep_buy_url = f"https://t.me/{(_BOT_UNAME_CACHE.get('uname') or 'TheSmartServices_bot').lstrip('@')}?start=srv_{service_id}"
 
+    style_cfg = _get_bot_style_cfg()
+    p_btn_st = style_cfg.get("primary_btn")
+    s_btn_st = style_cfg.get("secondary_btn")
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}"),
-        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=None, url=support_url),
-        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=p_btn_st, callback_data=f"buy_{service_id}"),
+        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=s_btn_st, url=support_url),
+        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=s_btn_st, callback_data="view_services")
     )
 
     if delete_msg_id:
@@ -12520,7 +12737,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                         pass
             _SERVICES_CACHE["last_fetched"] = 0.0
             activation_link = ""
-            custom_deliv = (ext_deliv or selected.get('delivery_content') or '').strip()
+            custom_deliv = _sanitize_provider_text((ext_deliv or selected.get('delivery_content') or '').strip())
             deliv_txt = _format_delivery_text(custom_deliv, lang) if custom_deliv else (
                 "\n\n🛠️ **Status:** Your order has been received and will be activated shortly."
                 if lang == 'en' else
