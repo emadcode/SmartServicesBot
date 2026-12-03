@@ -46,8 +46,11 @@ def require_env(name):
 
 # قراءة المتغيرات الأساسية من البيئة / ملف .env فقط (عدم تضمين توكن البوت داخل الكود العام)
 BOT_TOKEN = require_env("BOT_TOKEN")
-API_KEY = os.environ.get("API_KEY", "").strip() or "mgapi_67heSylTJAq26MI52L0Yl_1xr2Tl1oRg0JCihb-MJ78"
-WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "").strip() or "smart_services_secret_2026"
+API_KEY = os.environ.get("API_KEY", "").strip()
+_RAW_WH_SEC = (os.environ.get("WEBHOOK_SECRET") or "").strip()
+if _RAW_WH_SEC == "smart_services_secret_2026":
+    _RAW_WH_SEC = ""
+WEBHOOK_SECRET = _RAW_WH_SEC or hmac.new(BOT_TOKEN.encode('utf-8'), b"smartservices_webhook_v2", 'sha256').hexdigest()[:24]
 _RAW_BASE_URL = (os.environ.get("BASE_URL", "").strip() or "https://api.mgstore.sbs/api/v1").rstrip('/')
 if "mgstore" in _RAW_BASE_URL.lower() and "api.mgstore.sbs" not in _RAW_BASE_URL.lower():
     _RAW_BASE_URL = "https://api.mgstore.sbs/api/v1"
@@ -165,7 +168,8 @@ def notify_admin(text, parse_mode="Markdown", reply_markup=None):
             pass
 _ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
 ADMIN_WEB_TOKEN = _ENV_ADMIN_TOKEN or hmac.new(f"{BOT_TOKEN}:{WEBHOOK_SECRET}:{ADMIN_ID}".encode('utf-8'), b"smartservices_admin_v2", 'sha256').hexdigest()[:28]
-ADMIN_ACCESS_PIN = (os.environ.get("ADMIN_ACCESS_PIN") or "").strip() or "798794"
+_RAW_ADMIN_PIN = (os.environ.get("ADMIN_ACCESS_PIN") or "").strip()
+ADMIN_ACCESS_PIN = "" if _RAW_ADMIN_PIN == "798794" else _RAW_ADMIN_PIN
 ADMIN_USERNAME = (os.environ.get("ADMIN_USERNAME") or "").strip() or "@emadabdelhailm"
 REQUIRED_REF_GROUP = (os.environ.get("REQUIRED_REF_GROUP") or "").strip() or "@gaminipro"
 REQUIRED_REF_GROUP_URL = (os.environ.get("REQUIRED_REF_GROUP_URL") or "").strip() or "https://t.me/gaminipro"
@@ -915,15 +919,95 @@ def serve_docs_asset(filename):
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs')
     return send_from_directory(docs_dir, filename)
 
+_SEC_RATE_LOCK = threading.Lock()
+_SEC_FAIL_COUNTS = {}
+_SEC_BLOCKED_IPS = {}
+_SEC_ALERT_LAST = {}
+_SEC_PUB_HITS = {}
+_PENDING_WEB_WALLET_CONFIRMS = {}
+
+def _get_client_ip():
+    try:
+        cf_ip = (request.headers.get('CF-Connecting-IP') or '').strip()
+        if cf_ip:
+            return cf_ip[:64]
+        xff = (request.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+        if xff:
+            return xff[:64]
+        return str(request.remote_addr or 'unknown')[:64]
+    except Exception:
+        return 'unknown'
+
+def _is_sec_ip_blocked(ip):
+    now = time.time()
+    with _SEC_RATE_LOCK:
+        until = _SEC_BLOCKED_IPS.get(ip, 0.0)
+        if until > now:
+            return True
+        if ip in _SEC_BLOCKED_IPS:
+            _SEC_BLOCKED_IPS.pop(ip, None)
+        return False
+
+def _record_sec_auth_failure(scope, ip, max_fails=5, window_sec=300, block_sec=900, detail=""):
+    now = time.time()
+    should_alert = False
+    fail_cnt = 0
+    with _SEC_RATE_LOCK:
+        key = (str(scope), str(ip))
+        hits = [t for t in _SEC_FAIL_COUNTS.get(key, []) if now - t <= window_sec]
+        hits.append(now)
+        _SEC_FAIL_COUNTS[key] = hits
+        fail_cnt = len(hits)
+        if fail_cnt >= max_fails:
+            _SEC_BLOCKED_IPS[str(ip)] = now + block_sec
+            _SEC_FAIL_COUNTS[key] = []
+            last_al = _SEC_ALERT_LAST.get(key, 0.0)
+            if now - last_al >= 900:
+                _SEC_ALERT_LAST[key] = now
+                should_alert = True
+    if should_alert:
+        try:
+            threading.Thread(
+                target=notify_admin,
+                args=(
+                    f"🚨 **تنبيه أمني (حظر IP تلقائي):**\n"
+                    f"• النطاق: `{safe_md(scope)}`\n"
+                    f"• العنوان: `{safe_md(ip)}`\n"
+                    f"• المحاولات الفاشلة: `{fail_cnt}` (تم الحظر `{int(block_sec // 60)}` دقيقة)\n"
+                    f"{('• التفاصيل: `' + safe_md(detail) + '`') if detail else ''}",
+                ),
+                daemon=True
+            ).start()
+        except Exception:
+            pass
+
+def _check_public_rate_limit(bucket, ip, max_hits=45, window_sec=60):
+    now = time.time()
+    with _SEC_RATE_LOCK:
+        key = (str(bucket), str(ip))
+        hits = [t for t in _SEC_PUB_HITS.get(key, []) if now - t <= window_sec]
+        if len(hits) >= max_hits:
+            _SEC_PUB_HITS[key] = hits
+            return False
+        hits.append(now)
+        _SEC_PUB_HITS[key] = hits
+        if len(_SEC_PUB_HITS) > 2000:
+            _SEC_PUB_HITS.clear()
+        return True
+
 @app.before_request
 def handle_preflight_cors():
-    """معالجة كافة طلبات OPTIONS التمهيدية للمتصفحات لمنع أي تعليق في الاتصال."""
+    """معالجة كافة طلبات OPTIONS التمهيدية ومنع العناوين المحظورة أمنياً."""
     if request.method == "OPTIONS":
         res = app.make_default_options_response()
         res.headers['Access-Control-Allow-Origin'] = '*'
         res.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
         res.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
         return res
+    p = request.path or ''
+    if p.startswith(('/admin/api/', '/api/v1/webhook/', '/webhook/', '/api/reseller/')):
+        if _is_sec_ip_blocked(_get_client_ip()):
+            return jsonify({"ok": False, "error": "rate_limited", "message": "تم حظر هذا العنوان مؤقتاً بسبب محاولات متكررة غير مصرح بها"}), 429
 
 @app.after_request
 def add_admin_cors_headers(response):
@@ -1146,6 +1230,8 @@ def public_store_api():
 @app.route('/api/public/user/<uid>', methods=['GET'])
 def public_user_summary(uid):
     """ملخص آمن لرصيد وطلبات العميل لعرضه في الموقع المربوط بالبوت."""
+    if not _check_public_rate_limit("pub_user", _get_client_ip(), max_hits=45, window_sec=60):
+        return jsonify({"error": "rate_limited"}), 429
     uid_str = str(uid).strip()
     if not uid_str.isdigit():
         return jsonify({"error": "invalid_id"}), 400
@@ -1162,7 +1248,6 @@ def public_user_summary(uid):
             "service_name": o.get("service_name") or o.get("service_id"),
             "price": o.get("price"),
             "date": o.get("date"),
-            "link": o.get("link")
         }
         for o in reversed(orders[-5:])
     ]
@@ -1232,11 +1317,15 @@ def public_coupon_api():
 
 @app.route('/api/public/checkout', methods=['POST', 'OPTIONS'])
 def public_checkout_api():
-    """تنفيذ عمليات الدفع وطلبات الشراء من سلة الموقع (محفظة أو بوابات دفع)."""
+    """تنفيذ عمليات الدفع وطلبات الشراء من سلة الموقع (مع تأكيد تيليجرام لحماية المحفظة)."""
     if request.method == 'OPTIONS':
         return ('', 204)
+    if not _check_public_rate_limit("pub_checkout", _get_client_ip(), max_hits=15, window_sec=60):
+        return jsonify({"success": False, "error": "rate_limited", "message": "محاولات كثيرة جداً، انتظر دقيقة."}), 429
     data = request.get_json(silent=True) or {}
     payment_method = (data.get('payment_method') or 'wallet').lower()
+    if payment_method == 'binance':
+        return jsonify({"success": False, "error": "disabled_gateway", "message": "تم إيقاف الدفع عبر Binance Pay، يرجى اختيار وسيلة أخرى."}), 400
     items = data.get('items') or []
     if not items or not isinstance(items, list):
         return jsonify({"success": False, "error": "empty_cart", "message": "سلة الشراء فارغة"}), 400
@@ -1288,12 +1377,11 @@ def public_checkout_api():
     if payment_method == 'wallet':
         if not telegram_id or not telegram_id.isdigit():
             return jsonify({"success": False, "error": "invalid_telegram_id", "message": "يرجى كتابة الآيدي الرقمي الصحيح لحسابك في تيليجرام لخصم المبلغ من محفظتك."}), 400
-        
+
         with DB_LOCK:
             db = load_db()
             if telegram_id not in db:
                 return jsonify({"success": False, "error": "user_not_found", "message": "لم يتم العثور على حسابك في قاعدة بيانات البوت. افتح البوت واضغط /start أولاً لتفعيل حسابك ومحفظتك."}), 404
-            
             user = db[telegram_id]
             current_bal = float(user.get('balance', 0.0))
             if current_bal < final_amount:
@@ -1304,72 +1392,54 @@ def public_checkout_api():
                     "current_balance": current_bal,
                     "required_amount": final_amount
                 }), 400
-            
-            # خصم المبلغ ذرياً
-            user['balance'] = round(current_bal - final_amount, 2)
-            save_db(db)
-            
-            # تسجيل الطلب
-            if telegram_id not in USER_ORDERS:
-                USER_ORDERS[telegram_id] = []
-            USER_ORDERS[telegram_id].append({
-                "order_id": order_id,
-                "items": items,
-                "price": final_amount,
-                "payment_method": "wallet",
-                "date": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "status": "processing"
-            })
-            _save_user_orders()
-            
-            save_web_order(order_id, {
+
+        # حماية الرصيد: لا يُخصم من المحفظة عبر HTTP بدون تأكيد صاحب الحساب داخل تيليجرام نفسه
+        with _SEC_RATE_LOCK:
+            now_c = time.time()
+            for old_oid in [k for k, v in _PENDING_WEB_WALLET_CONFIRMS.items() if now_c - float(v.get('created_at', 0)) > 900]:
+                _PENDING_WEB_WALLET_CONFIRMS.pop(old_oid, None)
+            _PENDING_WEB_WALLET_CONFIRMS[order_id] = {
                 "order_id": order_id,
                 "telegram_id": telegram_id,
                 "customer_name": customer_name or user.get('username') or telegram_id,
                 "items": items,
-                "total_amount": final_amount,
-                "payment_method": "wallet",
-                "status": "completed",
-                "date": time.strftime("%Y-%m-%d %H:%M:%S")
-            })
-            
-        # إشعار العميل على تيليجرام
+                "final_amount": final_amount,
+                "notes": notes,
+                "ip": _get_client_ip(),
+                "created_at": now_c,
+            }
+
+        conf_mk = InlineKeyboardMarkup(row_width=2).add(
+            InlineKeyboardButton(f"✅ تأكيد وخصم {final_amount} EGP", callback_data=f"webwlt_ok_{order_id}"),
+            InlineKeyboardButton("❌ إلغاء / لم أطلب أنا", callback_data=f"webwlt_no_{order_id}")
+        )
         try:
             bot.send_message(
                 int(telegram_id),
-                f"🎉 *تم تأكيد طلبك بنجاح عبر المتجر الإلكتروني!*\n\n"
-                f"📦 *رقم الطلب:* `{order_id}`\n"
-                f"🛒 *الخدمات:*\n{items_desc}\n\n"
-                f"💰 *المبلغ المخصوم:* `{final_amount} EGP`\n"
-                f"💳 *رصيد محفظتك المتبقي:* `{user['balance']} EGP`\n\n"
-                f"⚡ *حالة الطلب:* جاري التجهيز والتسليم الفوري.\n"
-                f"🎧 للدعم الفني المباشر: @emadabdelhailm",
+                f"🛡️ **تأكيد أمني لطلب شراء من الموقع (حماية محفظتك):**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📦 **رقم الطلب:** `{order_id}`\n"
+                f"🛒 **المنتجات:**\n{safe_md(items_desc)}\n"
+                f"💰 **المبلغ المطلوب خصمه:** `{final_amount} EGP`\n\n"
+                f"👇 إذا كنت أنت من طلب من الموقع اضغط **تأكيد**، وإلا اضغط **لم أطلب أنا** ولن يُخصم أي مبلغ:",
+                reply_markup=conf_mk,
                 parse_mode="Markdown"
             )
         except Exception as e:
-            logger.warning("Failed to send telegram confirmation to %s: %s", telegram_id, e)
-            
-        # إشعار الأدمن
-        try:
-            notify_admin(
-                f"🛍️ *طلب جديد عبر المتجر (دفع من المحفظة)*\n\n"
-                f"📦 *رقم الطلب:* `{order_id}`\n"
-                f"👤 *العميل:* `{telegram_id}`\n"
-                f"🛒 *المنتجات:*\n{items_desc}\n"
-                f"💰 *المبلغ:* `{final_amount} EGP`"
-            )
-        except Exception as e:
-            logger.warning("Failed to notify admin: %s", e)
-            
+            logger.warning("Failed to send wallet 2FA confirmation to %s: %s", telegram_id, e)
+            with _SEC_RATE_LOCK:
+                _PENDING_WEB_WALLET_CONFIRMS.pop(order_id, None)
+            return jsonify({"success": False, "error": "telegram_unreachable", "message": "تعذر إرسال رسالة التأكيد لحسابك في تيليجرام. افتح البوت واضغط /start ثم أعد المحاولة."}), 400
+
         return jsonify({
             "success": True,
-            "wallet_deducted": True,
+            "wallet_deducted": False,
+            "requires_telegram_confirm": True,
             "order_id": order_id,
-            "balance": user['balance'],
-            "message": "تم خصم المبلغ من محفظتك وتأكيد الطلب بنجاح! تم إرسال إشعار فوري إلى حسابك في تيليجرام."
+            "message": "🛡️ لحماية رصيدك: تم إرسال طلب تأكيد إلى حسابك في تيليجرام. افتح البوت واضغط (تأكيد) لإتمام الخصم والطلب."
         })
     else:
-        # الدفع عبر بوابات الدفع الخارجية (فودافون كاش، إنستاباي، بايننس، باي بال)
+        # الدفع عبر بوابات الدفع الخارجية (فودافون كاش، إنستاباي، باي بال)
         order_record = {
             "order_id": order_id,
             "telegram_id": telegram_id or customer_contact or "Guest",
@@ -1387,21 +1457,20 @@ def public_checkout_api():
         # إشعار الأدمن مع تفاصيل التحويل
         try:
             method_names = {
-                "vodafone": "فودافون كاش (01028835231)",
-                "instapay": "إنستاباي (01028835231)",
-                "binance": "بايننس باي (477822899)",
-                "paypal": "باي بال (ea798794@gmail.com)"
+                "vodafone": f"فودافون كاش ({PAYMENT_NUMBER})",
+                "instapay": f"إنستاباي ({PAYMENT_NUMBER})",
+                "paypal": f"باي بال ({PAYPAL_ACCOUNT})"
             }
-            m_label = method_names.get(payment_method, payment_method)
+            m_label = method_names.get(payment_method, safe_md(payment_method))
             bot.send_message(
                 int(ADMIN_ID),
                 f"🚨 *طلب شراء جديد عبر الموقع (بانتظار التحويل)*\n\n"
                 f"📦 *رقم الطلب:* `{order_id}`\n"
                 f"💳 *طريقة الدفع:* {m_label}\n"
-                f"👤 *العميل:* {customer_name} ({customer_contact})\n"
-                f"🛒 *المنتجات:*\n{items_desc}\n"
+                f"👤 *العميل:* {safe_md(customer_name)} ({safe_md(customer_contact)})\n"
+                f"🛒 *المنتجات:*\n{safe_md(items_desc)}\n"
                 f"💰 *المبلغ المطلوب:* `{final_amount} EGP`\n"
-                f"📝 *ملاحظات التحويل:* {notes or 'لا توجد'}\n\n"
+                f"📝 *ملاحظات التحويل:* {safe_md(notes) if notes else 'لا توجد'}\n\n"
                 f"يرجى مراجعة التحويل والتواصل مع العميل للتسليم.",
                 parse_mode="Markdown"
             )
@@ -1419,17 +1488,28 @@ def public_checkout_api():
 
 @app.route('/api/public/order/<order_id>', methods=['GET'])
 def public_order_status(order_id):
-    """الاستعلام عن حالة الطلب ومتابعة التجهيز من قبل العميل برقم الطلب (سواء من الموقع أو البوت)."""
+    """الاستعلام الآمن عن حالة الطلب فقط (بدون كشف بيانات التسليم أو جهات الاتصال)."""
+    if not _check_public_rate_limit("pub_order", _get_client_ip(), max_hits=45, window_sec=60):
+        return jsonify({"found": False, "error": "rate_limited"}), 429
     oid_clean = str(order_id or '').strip()
-    order = get_web_order(oid_clean)
-    if not order:
+    raw_order = get_web_order(oid_clean)
+    safe_order = None
+    if raw_order:
+        safe_order = {
+            "order_id": raw_order.get("order_id") or oid_clean,
+            "items": [{"id": it.get("id"), "name": it.get("name"), "quantity": it.get("quantity", 1), "price": it.get("price")} for it in (raw_order.get("items") or []) if isinstance(it, dict)],
+            "total_amount": raw_order.get("total_amount"),
+            "payment_method": raw_order.get("payment_method"),
+            "status": raw_order.get("status") or "pending",
+            "date": raw_order.get("date"),
+        }
+    else:
         with DB_LOCK:
             for uid_k, o_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
                 for o in (o_list or []):
                     if str(o.get('order_id')) == oid_clean or str(o.get('api_order_id')) == oid_clean:
-                        order = {
+                        safe_order = {
                             "order_id": o.get('order_id'),
-                            "telegram_id": uid_k,
                             "items": [{"id": o.get('service_id'), "name": o.get('service_name'), "quantity": 1, "price": o.get('price')}],
                             "total_amount": o.get('price'),
                             "payment_method": "wallet",
@@ -1437,17 +1517,19 @@ def public_order_status(order_id):
                             "date": o.get('date'),
                         }
                         break
-                if order:
+                if safe_order:
                     break
-    if not order:
+    if not safe_order:
         return jsonify({"found": False, "message": "الطلب غير موجود"}), 404
-    return jsonify({"found": True, "order": order})
+    return jsonify({"found": True, "order": safe_order})
 
 @app.route('/api/public/tickets', methods=['POST', 'OPTIONS'])
 def public_create_ticket():
     """إنشاء تذكرة دعم فني جديدة من الموقع."""
     if request.method == 'OPTIONS':
         return ('', 204)
+    if not _check_public_rate_limit("pub_ticket", _get_client_ip(), max_hits=10, window_sec=60):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "تم إرسال تذاكر كثيرة، انتظر دقيقة."}), 429
     data = request.get_json(silent=True) or {}
     uid = str(data.get('user_id') or data.get('telegram_id') or '').strip()
     subject = str(data.get('subject') or '').strip()[:120]
@@ -1487,6 +1569,9 @@ def admin_api_options(subpath):
     return ('', 204)
 
 def _is_admin_web_authorized():
+    ip = _get_client_ip()
+    if _is_sec_ip_blocked(ip):
+        return False
     data = request.get_json(silent=True) or {}
     key = (
         request.args.get('key')
@@ -1500,10 +1585,13 @@ def _is_admin_web_authorized():
     if not key:
         return False
     k_str = str(key).strip()
-    return any(
+    ok = any(
         hmac.compare_digest(k_str.encode('utf-8'), secret.encode('utf-8'))
         for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN) if secret
     )
+    if not ok:
+        _record_sec_auth_failure("admin_panel", ip, max_fails=5, window_sec=300, block_sec=900, detail=request.path)
+    return ok
 
 
 @app.route('/admin', methods=['GET'])
@@ -1748,7 +1836,7 @@ def admin_api_state():
             "orders_log_group": PRICE_SETTINGS.get("orders_log_group", ""),
             "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
             "avenor_key_id": _get_avenor_cfg()["key_id"],
-            "webhook_secret": WEBHOOK_SECRET or "smart_services_secret_2026",
+            "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False))
         },
@@ -4646,9 +4734,9 @@ def admin_api_notify_sync():
         "ok": True,
         "ntfy_topic": NTFY_TOPIC,
         "ntfy_url": f"https://ntfy.sh/{NTFY_TOPIC}",
-        "webhook_url": f"{pub_url}/api/v1/webhook/notifyhook?secret=smart_services_secret_2026" if pub_url else "",
-        "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026" if pub_url else "",
-        "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay?secret=smart_services_secret_2026" if pub_url else "",
+        "webhook_url": f"{pub_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}" if pub_url else "",
+        "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash?secret={WEBHOOK_SECRET}" if pub_url else "",
+        "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay?secret={WEBHOOK_SECRET}" if pub_url else "",
         "count": len(notifs),
         "notifications": notifs,
         "message": f"✅ تمت مزامنة برنامج الإشعارات ({len(notifs)} رسالة/إشعار)"
@@ -4686,8 +4774,9 @@ def ai_payment_webhook():
         data.get('key') or ''
     ).strip()
 
-    valid_secrets = [WEBHOOK_SECRET, ADMIN_WEB_TOKEN, "smart_services_secret_2026"]
-    if not any(hmac.compare_digest(secret_provided.encode('utf-8'), s.encode('utf-8')) for s in valid_secrets if s):
+    valid_secrets = [WEBHOOK_SECRET, ADMIN_WEB_TOKEN]
+    if not secret_provided or not any(hmac.compare_digest(secret_provided.encode('utf-8'), s.encode('utf-8')) for s in valid_secrets if s):
+        _record_sec_auth_failure("payment_webhook", _get_client_ip(), max_fails=5, window_sec=300, block_sec=900, detail=request.path)
         return jsonify({"status": "unauthorized", "message": "Invalid secret key"}), 401
 
     try:
@@ -4898,9 +4987,9 @@ def avenor_webhook():
     """استقبال إشعارات الدفع المشفّرة من AvenorPay (payment.paid / payment.failed / expired / cancelled)."""
     cfg = _get_avenor_cfg()
     raw_body = request.get_data() or b""
-    if cfg["webhook_secret"]:
-        if not verify_avenor_webhook(raw_body, request.headers, cfg["webhook_secret"]):
-            return jsonify({"status": "unauthorized", "message": "Invalid AvenorPay signature"}), 401
+    if not cfg["webhook_secret"] or not verify_avenor_webhook(raw_body, request.headers, cfg["webhook_secret"]):
+        _record_sec_auth_failure("avenor_webhook", _get_client_ip(), max_fails=5, window_sec=300, block_sec=900, detail="invalid_or_missing_secret")
+        return jsonify({"status": "unauthorized", "message": "Invalid AvenorPay signature"}), 401
 
     try:
         event = json.loads(raw_body.decode("utf-8"))
@@ -4978,7 +5067,10 @@ def handle_admin_payment_notification_msg(message):
     elif res.get("status") == "ignored":
         bot.reply_to(message, f"🚫 تم فحص الرسالة ورفضها تلقائياً (`{res.get('reason', 'not_incoming_deposit')}`).", parse_mode="Markdown")
 
-NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "ssbot_pay_1941469722_v9k4m2").strip() or "ssbot_pay_1941469722_v9k4m2"
+_RAW_NTFY_TOPIC = (os.environ.get("NTFY_TOPIC") or "").strip()
+if _RAW_NTFY_TOPIC == "ssbot_pay_1941469722_v9k4m2":
+    _RAW_NTFY_TOPIC = ""
+NTFY_TOPIC = _RAW_NTFY_TOPIC or ("sspay_" + hmac.new(f"{BOT_TOKEN}:{ADMIN_ID}".encode('utf-8'), b"ntfy_v2", 'sha256').hexdigest()[:20])
 _INGESTED_NTFY_IDS = set()
 
 def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=None, keep_admin_photo_pending=False):
@@ -5767,6 +5859,7 @@ def _authenticate_reseller_request():
         for uid, r in RESELLERS.items():
             if r.get('active', True) and hmac.compare_digest(str(r.get('api_key', '')), key):
                 return dict(r)
+    _record_sec_auth_failure("reseller_api", _get_client_ip(), max_fails=8, window_sec=300, block_sec=900, detail=request.path)
     return None
 
 def calculate_reseller_price(service_dict, discount_percent=0.0):
@@ -9147,7 +9240,7 @@ def handle_webhook_info(message):
     """عرض معلومات الربط الآلي للإشعارات والويبهوك مع المحافظ الإلكترونية."""
     if str(message.chat.id) != str(ADMIN_ID):
         return
-    secret = WEBHOOK_SECRET or "smart_services_secret_2026"
+    secret = WEBHOOK_SECRET
     render_url = os.environ.get("RENDER_EXTERNAL_URL", "https://smartservicesbot.onrender.com").rstrip('/')
     webhook_url = f"{render_url}/api/v1/webhook/vodafone-cash?secret={secret}"
 
@@ -9649,7 +9742,14 @@ def open_admin_panel(chat_id):
     )
 
     local_hint = "" if web_admin_url.startswith("https://") else f"\n\n🌐 **رابط لوحة الويب (محلي):**\n`{web_admin_url}`"
-    bot.send_message(chat_id, f"👑 **لوحة تحكم الأدمن الشاملة:**\n👥 إجمالي المستخدمين المسجلين: **`{u_count}`**{local_hint}", reply_markup=markup, parse_mode="Markdown")
+    bot.send_message(
+        chat_id,
+        f"👑 **لوحة تحكم الأدمن الشاملة:**\n"
+        f"👥 إجمالي المستخدمين المسجلين: **`{u_count}`**\n"
+        f"🔐 مفتاح دخول لوحة الويب (خاص بك فقط):\n`{ADMIN_WEB_TOKEN}`{local_hint}",
+        reply_markup=markup,
+        parse_mode="Markdown"
+    )
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('adm_') and call.data != 'adm_back')
 def admin_callbacks(call):
@@ -12583,6 +12683,103 @@ def handle_group_share_link_or_cmd(message):
             pass
     except Exception as _ge:
         logger.warning("Group card send error: %s", _ge)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('webwlt_'))
+def handle_web_wallet_confirm(call):
+    """تأكيد أو رفض خصم المحفظة لطلبات الموقع من داخل حساب العميل في تيليجرام فقط."""
+    parts = call.data.split('_', 2)
+    if len(parts) < 3:
+        try: bot.answer_callback_query(call.id)
+        except: pass
+        return
+    act, order_id = parts[1], parts[2]
+    with _SEC_RATE_LOCK:
+        rec = _PENDING_WEB_WALLET_CONFIRMS.get(order_id)
+    if not rec:
+        try: bot.answer_callback_query(call.id, "⚠️ انتهت صلاحية هذا الطلب أو تمت معالجته.", show_alert=True)
+        except: pass
+        return
+    if str(call.message.chat.id) != str(rec['telegram_id']):
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك بهذا الإجراء.", show_alert=True)
+        except: pass
+        return
+
+    with _SEC_RATE_LOCK:
+        rec = _PENDING_WEB_WALLET_CONFIRMS.pop(order_id, None)
+    if not rec:
+        return
+
+    if act == 'no':
+        try: bot.answer_callback_query(call.id, "✅ تم إلغاء الطلب وحماية رصيدك.", show_alert=True)
+        except: pass
+        try:
+            bot.edit_message_text("❌ **تم إلغاء طلب الموقع ولم يتم خصم أي مبلغ من رصيدك.**", call.message.chat.id, call.message.message_id, parse_mode="Markdown")
+        except Exception:
+            pass
+        notify_admin(f"🛡️ **رفض عميل طلب سحب من المحفظة عبر الموقع (`لم أطلب أنا`):**\n👤 العميل: `{rec['telegram_id']}`\n📦 الطلب: `{order_id}` | 💰 `{rec['final_amount']} EGP`\n🌐 IP: `{safe_md(rec.get('ip', ''))}`")
+        return
+
+    if act != 'ok':
+        return
+    tg_id = str(rec['telegram_id'])
+    final_amount = float(rec['final_amount'])
+    items = rec['items']
+    if not try_deduct(tg_id, final_amount):
+        try: bot.answer_callback_query(call.id, "⚠️ رصيدك الحالي غير كافٍ لإتمام الطلب.", show_alert=True)
+        except: pass
+        try:
+            bot.edit_message_text("⚠️ **تعذر إتمام الطلب: رصيدك الحالي غير كافٍ.**", call.message.chat.id, call.message.message_id, parse_mode="Markdown")
+        except Exception:
+            pass
+        return
+
+    with DB_LOCK:
+        user_info = get_user(tg_id)
+        if tg_id not in USER_ORDERS:
+            USER_ORDERS[tg_id] = []
+        USER_ORDERS[tg_id].append({
+            "order_id": order_id,
+            "items": items,
+            "price": final_amount,
+            "payment_method": "wallet",
+            "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "status": "processing"
+        })
+        _save_user_orders()
+        save_web_order(order_id, {
+            "order_id": order_id,
+            "telegram_id": tg_id,
+            "customer_name": rec.get("customer_name") or tg_id,
+            "items": items,
+            "total_amount": final_amount,
+            "payment_method": "wallet",
+            "status": "completed",
+            "date": time.strftime("%Y-%m-%d %H:%M:%S")
+        })
+    _request_live_bot_data_sync()
+    items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
+    try: bot.answer_callback_query(call.id, "✅ تم الخصم وتأكيد الطلب بنجاح!")
+    except: pass
+    try:
+        bot.edit_message_text(
+            f"🎉 **تم تأكيد طلبك وخصم `{final_amount} EGP` بنجاح!**\n\n"
+            f"📦 **رقم الطلب:** `{order_id}`\n"
+            f"🛒 **الخدمات:**\n{safe_md(items_desc)}\n\n"
+            f"💳 **رصيدك المتبقي:** `{user_info.get('balance', 0.0)} EGP`\n"
+            f"⚡ جاري التجهيز والتسليم.",
+            call.message.chat.id,
+            call.message.message_id,
+            parse_mode="Markdown"
+        )
+    except Exception:
+        pass
+    notify_admin(
+        f"🛍️ **طلب مؤكد عبر الموقع (دفع من المحفظة بتأكيد تيليجرام)**\n\n"
+        f"📦 **رقم الطلب:** `{order_id}`\n"
+        f"👤 **العميل:** `{tg_id}`\n"
+        f"🛒 **المنتجات:**\n{safe_md(items_desc)}\n"
+        f"💰 **المبلغ:** `{final_amount} EGP`"
+    )
 
 @bot.callback_query_handler(func=lambda call: True)
 def default_fallback_callback(call):

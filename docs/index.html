@@ -2109,14 +2109,22 @@ async function submitCheckoutOrder() {
   }
 
   btn.disabled = false;
+  const confirmTgOnly = !!(apiResult && apiResult.requires_telegram_confirm);
+  const doneTitle = confirmTgOnly
+    ? '🛡️ تم إرسال طلب تأكيد الدفع لحسابك في تيليجرام!'
+    : (apiResult && apiResult.wallet_deducted ? 'تم الخصم من رصيدك وتنفيذ الطلب!' : 'تم إنشاء طلبك بنجاح!');
+  const doneActionBtn = confirmTgOnly
+    ? `<a class="btn" href="https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}" target="_blank" style="display:block; text-decoration:none; padding:11px; font-size:14px; background:#059669; color:#fff; border-radius:10px; margin-bottom:8px; font-weight:bold;">🤖 افتح البوت الآن واضغط (تأكيد) لإتمام الخصم</a>`
+    : `<a class="btn" href="${tgDirectUrl}" target="_blank" style="display:block; text-decoration:none; padding:11px; font-size:14px; background:#0284c7; color:#fff; border-radius:10px; margin-bottom:8px; font-weight:bold;">📲 إرسال الطلب للأدمن عبر تيليجرام بنقرة واحدة</a>`;
+  const doneHint = confirmTgOnly
+    ? 'لن يتم خصم أي مبلغ من رصيدك قبل ضغطك على زر التأكيد داخل محادثتك الخاصة في تيليجرام.'
+    : 'سيتم تسليم الحساب والتفعيل فور تأكيد التحويل مع الدعم الفني.';
   statusEl.innerHTML = `
     <div style="background:var(--card-inner); border:1px solid #a7f3d0; border-radius:12px; padding:14px; text-align:center; margin-top:8px;">
-      <div style="color:var(--success); font-weight:800; font-size:16px; margin-bottom:4px;">🎉 ${apiResult && apiResult.wallet_deducted ? 'تم الخصم من رصيدك وتنفيذ الطلب!' : 'تم إنشاء طلبك بنجاح!'}</div>
+      <div style="color:var(--success); font-weight:800; font-size:16px; margin-bottom:4px;">🎉 ${doneTitle}</div>
       <div style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">رقم الطلب: <b style="color:var(--accent);">${orderId}</b></div>
-      <a class="btn" href="${tgDirectUrl}" target="_blank" style="display:block; text-decoration:none; padding:11px; font-size:14px; background:#0284c7; color:#fff; border-radius:10px; margin-bottom:8px; font-weight:bold;">
-        📲 إرسال الطلب للأدمن عبر تيليجرام بنقرة واحدة
-      </a>
-      <p style="font-size:12px; color:var(--text-muted); margin:0;">سيتم تسليم الحساب والتفعيل فور تأكيد التحويل مع الدعم الفني.</p>
+      ${doneActionBtn}
+      <p style="font-size:12px; color:var(--text-muted); margin:0;">${doneHint}</p>
     </div>
   `;
   clearCart();

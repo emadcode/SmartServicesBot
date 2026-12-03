@@ -524,12 +524,12 @@
     <img src="./bot_logo.png" style="width:68px; height:68px; border-radius:16px; margin-bottom:12px;" alt="Admin">
     <h2 style="margin:0 0 8px; color:#f8fafc;">🔒 دخول لوحة تحكم الأدمن</h2>
     <p id="authGateDesc" style="color:var(--muted); font-size:13.5px; line-height:1.7; margin:0 0 16px;">
-      أدخل كلمة مرور الأدمن (<b>PIN</b>) أو مفتاح الأدمن السري للتحكم في البوت والموقع:
+      أدخل <b>مفتاح الأدمن السري</b> (المتوفر داخل لوحة البوت على تيليجرام) للتحكم في البوت والموقع:
     </p>
     <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
       style="width:100%; margin-bottom:10px; display:none;">
     <div style="position:relative; margin-bottom:12px;">
-      <input id="gateKeyInput" type="password" placeholder="أدخل الباسورد (PIN) أو مفتاح الأدمن..."
+      <input id="gateKeyInput" type="password" placeholder="أدخل مفتاح الأدمن السري..."
         style="width:100%; padding-left:42px;" onkeydown="if(event.key==='Enter')unlockWithGateKey()">
       <button type="button"
         onclick="const inp=document.getElementById('gateKeyInput'); inp.type=inp.type==='password'?'text':'password';"
@@ -869,7 +869,7 @@
         <div class="row" style="gap:8px; margin-top:8px;">
           <input id="autoHookUrl" readonly
             style="flex:1; background:rgba(5, 8, 22, 0.85); font-family:monospace; font-weight:700; color:#22d3ee; border-color:rgba(34,211,238,0.35);"
-            value="https://ntfy.sh/ssbot_pay_1941469722_v9k4m2">
+            placeholder="يتم جلب رابط ntfy السري تلقائياً بعد تسجيل الدخول...">
           <button class="btn-ok"
             onclick="navigator.clipboard.writeText(document.getElementById('autoHookUrl').value); toast('✅ تم نسخ رابط NotifyHook بنجاح!');">📋
             نسخ ntfy</button>
@@ -1782,12 +1782,15 @@
       }
       if (!r.ok) {
         const msg = (data && (data.message || data.error)) || ('HTTP ' + r.status);
-        throw new Error(msg);
+        const err = new Error(msg);
+        err.status = r.status;
+        throw err;
       }
       return data || {};
     }
 
     function lockAdminDashboard(msg = '') {
+      if (msg) sessionStorage.removeItem('ss_admin_verified');
       const gate = document.getElementById('adminAuthGate');
       const wrap = document.getElementById('adminWrap');
       const errEl = document.getElementById('authGateErr');
@@ -1813,19 +1816,6 @@
       }
     }
 
-    const _PIN_SHA256 = '2b8f6da3b35a6f52535d6f35bb4b27969afddcab9b9ff7b20b3490b89adbd5f9';
-    async function _isOfflinePinValid(key) {
-      if (!key) return false;
-      try {
-        if (window.crypto && crypto.subtle) {
-          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(key).trim()));
-          const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-          return hex === _PIN_SHA256;
-        }
-      } catch (e) { }
-      return false;
-    }
-
     async function unlockWithGateKey() {
       const apiInp = (document.getElementById('gateApiInput')?.value || '').trim().replace(/\/+$/, '');
       if (apiInp) {
@@ -1834,23 +1824,10 @@
         if (window.SmartSync) SmartSync.setApiUrl(API_BASE);
       }
       const k = (document.getElementById('gateKeyInput')?.value || '').trim();
-      if (!k) return lockAdminDashboard('⚠️ أدخل كلمة مرور الأدمن (PIN) أو المفتاح السري أولاً.');
+      if (!k) return lockAdminDashboard('⚠️ أدخل مفتاح الأدمن السري أولاً.');
       ADMIN_KEY = k;
       const errEl = document.getElementById('authGateErr');
-      if (errEl) { errEl.style.color = '#22d3ee'; errEl.textContent = '⏳ جاري التحقق من كلمة المرور...'; errEl.style.display = 'block'; }
-      const pinOk = await _isOfflinePinValid(k);
-      if (pinOk) {
-        sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
-        if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
-        if (errEl) { errEl.style.color = '#10b981'; errEl.textContent = '✅ كلمة المرور صحيحة — جاري فتح لوحة التحكم...'; }
-        setTimeout(() => {
-          unlockAdminDashboard();
-          toast('✅ تم التحقق والدخول بنجاح');
-          loadState(false);
-        }, 350);
-        return;
-      }
-      // If not the local PIN, verify against live server (e.g. ADMIN_WEB_TOKEN)
+      if (errEl) { errEl.style.color = '#22d3ee'; errEl.textContent = '⏳ جاري التحقق من المفتاح مع السيرفر الحي...'; errEl.style.display = 'block'; }
       sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
       if (window.SmartSync) SmartSync.setAdminToken(ADMIN_KEY);
       await loadState(false);
@@ -1878,16 +1855,29 @@
           STATE = serverState;
           serverLoaded = true;
           _LIVE_SERVER_OK = true;
+          sessionStorage.setItem('ss_admin_verified', '1');
           localStorage.setItem('ss_admin_key', ADMIN_KEY);
           unlockAdminDashboard();
           document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
           document.getElementById('serverPingBadge').style.color = '#16c79a';
+          const stSet = (STATE && STATE.settings) || {};
+          if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
+            document.getElementById('autoHookUrl').value = 'https://ntfy.sh/' + stSet.ntfy_topic;
+          }
+          if (stSet.webhook_secret && document.getElementById('directWebhookUrl') && API_BASE) {
+            document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSet.webhook_secret);
+          }
         } catch (e) {
           _LIVE_SERVER_OK = false;
-          if (String(e.message || '').includes('403') || String(e.message || '').includes('401')) {
+          if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
+            lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (15 دقيقة) بسبب محاولات دخول متكررة خاطئة.');
+            return;
+          }
+          if (e.status === 403 || e.status === 401 || /unauthorized|forbidden|403|401/i.test(String(e.message || ''))) {
             localStorage.removeItem('ss_admin_key');
+            sessionStorage.removeItem('ss_admin_verified');
             ADMIN_KEY = '';
-            lockAdminDashboard('❌ كلمة المرور / مفتاح الأدمن غير صحيح.');
+            lockAdminDashboard('❌ مفتاح الأدمن غير صحيح. احصل على المفتاح الصحيح من لوحة البوت في تيليجرام.');
             return;
           }
           // Try auto-discovering fresh tunnel URL if cached API_BASE is stale
@@ -1901,23 +1891,23 @@
               }
             } catch (e2) { }
           }
-          // If server is temporarily restarting, allow verified PIN into Standalone Mode
-          if (await _isOfflinePinValid(ADMIN_KEY)) {
+          // Only allow cached/offline view if this key was already verified against the live server in this browser
+          if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
             unlockAdminDashboard();
           } else {
             const apiBox = document.getElementById('gateApiInput');
             if (apiBox) apiBox.style.display = 'block';
-            lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت أو كلمة المرور غير صحيحة.');
+            lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.');
             return;
           }
         }
       } else {
-        if (await _isOfflinePinValid(ADMIN_KEY)) {
+        if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
           unlockAdminDashboard();
         } else {
           const apiBox = document.getElementById('gateApiInput');
           if (apiBox) apiBox.style.display = 'block';
-          lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — أدخل كلمة المرور الصحيحة أو رابط السيرفر.');
+          lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — تأكد من تشغيل السيرفر أو أدخل رابط السيرفر.');
           return;
         }
       }
@@ -2722,7 +2712,7 @@
 
     function getNtfyTopic() {
       const s = (STATE && STATE.settings) || {};
-      return s.ntfy_topic || 'ssbot_pay_1941469722_v9k4m2';
+      return s.ntfy_topic || '';
     }
 
     function escHtml(s) {
@@ -3488,7 +3478,9 @@
         toast('ℹ️ السيرفر السحابي غير متصل حالياً — تم تشغيل الفحص المحلي، ويمكنك استخدام ntfy.sh 24/7');
         return;
       }
-      const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=smart_services_secret_2026`;
+      const sec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
+      if (!sec) return toast('⚠️ قم بتسجيل الدخول أولاً لجلب مفتاح الـ Webhook السري.', true);
+      const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=${encodeURIComponent(sec)}`;
       try {
         toast('⏳ جاري إرسال فحص تجريبي للـ Webhook...');
         const res = await fetch(hookUrl, {
@@ -3657,8 +3649,9 @@
           if (lg === 'ar' && cur === en) { node.nodeValue = node.nodeValue.replace(cur, ar); break; }
         }
       }
-      if (document.getElementById('directWebhookUrl') && API_BASE && !document.getElementById('directWebhookUrl').value) {
-        document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=smart_services_secret_2026';
+      const stSec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
+      if (document.getElementById('directWebhookUrl') && API_BASE && stSec && !document.getElementById('directWebhookUrl').value) {
+        document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSec);
       }
     }
     function applyAdminLang(lg) {
