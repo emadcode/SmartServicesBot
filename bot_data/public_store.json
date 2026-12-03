@@ -133,31 +133,6 @@
             "description": "اشتراك Coursera Premium بخطة المؤسسات Org+ لمدة ١٢ شهرًا. الوصول إلى Coursera فقط، ولا يشمل الدخول إلى صندوق Gmail.\nستستلم عنوان البريد وكلمة مرور Coursera ومفتاح التحقق بخطوتين. استخدم المفتاح في تطبيق تحقق متوافق لتوليد رمز الدخول. رابط تسجيل الدخول المطلوب:\nhttps://shorturl.at/Yu2ZX\nبعد الشراء، اربط حساب Google الخاص بك، وغيّر كلمة مرور Coursera وأضف التحقق بخطوتين الخاص بك. لا تغيّر البريد الأساسي للحساب.\nالضمان ٢٤ ساعة فقط. الشراء يعني الموافقة على الشروط.\n🎁 العرض المذكور: ٣ أشهر مجانية من Gemini عند إكمال الشهادة المهنية للذكاء الاصطناعي من Google على Coursera."
         },
         {
-            "id": "34",
-            "name": "Notion Business 3m",
-            "category": "Notion",
-            "cat_label": "💼 الإنتاجية والحسابات",
-            "price_egp": 258.65,
-            "price_usd": 4.79,
-            "old_price_egp": 349,
-            "stock": 1,
-            "sold_count": 20,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "3 أشهر",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/notion.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/34.jpg",
-            "feature_badge": "📝 تنظيم أعمال",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "رابط تفعيل Notion Business لمدة ٣ أشهر على حسابك الشخصي في Notion. يتطلب التفعيل بطاقة دفع سارية، ويمكنك استخدام الخطة فور نجاح التفعيل.\nبدون ضمان."
-        },
-        {
             "id": "42",
             "name": "ElevenLabs Creator — 1 Year",
             "category": "Eleven Labs",
