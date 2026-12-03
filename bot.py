@@ -44,8 +44,8 @@ def require_env(name):
         raise SystemExit(f"Missing required environment variable: {name}")
     return value
 
-# قراءة المتغيرات الأساسية مع قيم احتياطية آمنة
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip() or "8987750439:AAGqJCL6nrqaxXLlo8a9MEnuQM-WqpcRtbU"
+# قراءة المتغيرات الأساسية من البيئة / ملف .env فقط (عدم تضمين توكن البوت داخل الكود العام)
+BOT_TOKEN = require_env("BOT_TOKEN")
 API_KEY = os.environ.get("API_KEY", "").strip() or "mgapi_67heSylTJAq26MI52L0Yl_1xr2Tl1oRg0JCihb-MJ78"
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "").strip() or "smart_services_secret_2026"
 _RAW_BASE_URL = (os.environ.get("BASE_URL", "").strip() or "https://api.mgstore.sbs/api/v1").rstrip('/')
