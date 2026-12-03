@@ -7003,8 +7003,7 @@ def send_welcome(message):
             )
         elif len(parts) > 1 and parts[1].startswith('buy_'):
             target_sid = parts[1].replace('buy_', '', 1).strip()
-            services = get_available_services()
-            sel = next((s for s in services if str(s.get('id') or s.get('product_id')) == target_sid), None)
+            sel, _ = _find_service_by_callback_id(target_sid, include_unavailable=False)
             if sel:
                 send_service_promo_view(user_id, sel)
         elif len(parts) > 1 and parts[1].lower() in ('recharge', 'deposit', 'topup'):
@@ -7073,8 +7072,7 @@ def handle_verify_required_subscription(call):
 
     if next_act.startswith(('srv_', 'buy_')):
         target_sid = next_act.split('_', 1)[1].strip()
-        svcs = get_available_services()
-        sel = next((s for s in svcs if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_sid), None)
+        sel, _ = _find_service_by_callback_id(target_sid, include_unavailable=False)
         if sel:
             send_service_promo_view(user_id, sel)
             return
@@ -11945,6 +11943,26 @@ def generate_service_poster_bytes(service):
         logger.warning("Poster generation error: %s", e)
         return None
 
+def _find_service_by_callback_id(raw_id, include_unavailable=False):
+    """تحديد الخدمة من معرف الـ callback مع دعم الصيغ القديمة (buy_id_price) والمعرفات التي تحتوي على _."""
+    sid = str(raw_id or '').strip()
+    if not sid:
+        return None, []
+    services = get_available_services(include_unavailable=include_unavailable) or []
+
+    def _match(target_id):
+        return next(
+            (s for s in services if str(s.get('id') or s.get('product_id') or s.get('service_id')) == target_id),
+            None
+        )
+
+    sel = _match(sid)
+    if not sel and '_' in sid:
+        candidate, suffix = sid.rsplit('_', 1)
+        if re.fullmatch(r'\d+(?:\.\d+)?', suffix):
+            sel = _match(candidate)
+    return sel, services
+
 def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     """عرض بوستر الخدمة الاحترافي + أزرار الشراء + بطاقة التفاصيل باللغة المختارة للعميل."""
     service_id = str(selected.get('id') or selected.get('product_id'))
@@ -11979,7 +11997,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     deep_buy_url = f"https://t.me/{(_BOT_UNAME_CACHE.get('uname') or 'TheSmartServices_bot').lstrip('@')}?start=srv_{service_id}"
 
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}_{s_price}"),
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", style=None, callback_data=f"buy_{service_id}"),
         mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", style=None, url=support_url),
         mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", style=None, callback_data="view_services")
     )
@@ -12056,8 +12074,7 @@ def show_details(call):
     lang, _ = get_user_lang_curr(call.message.chat.id)
     if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action=f"srv_{service_id}", call_id=call.id):
         return
-    services = get_available_services(include_unavailable=True)
-    selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
+    selected, _ = _find_service_by_callback_id(service_id, include_unavailable=True)
 
     if not selected or _service_availability(selected) != 'available':
         try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ هذه الخدمة غير متوفرة حالياً.", show_alert=True)
@@ -12136,9 +12153,9 @@ def process_purchase(call):
         try: bot.answer_callback_query(call.id)
         except: pass
         return
-    service_id = call.data.split('_', 1)[1]
+    raw_service_id = call.data.split('_', 1)[1]
     user_id = call.message.chat.id
-    if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{service_id}", call_id=call.id):
+    if not _ensure_required_group_membership(user_id, lang=lang, next_action=f"buy_{raw_service_id}", call_id=call.id):
         return
 
     current_time = time.time()
@@ -12148,10 +12165,16 @@ def process_purchase(call):
         return
     recent_user_purchases[user_id] = current_time
 
-    services = get_available_services()
-    selected = next((s for s in services if str(s.get('id') or s.get('product_id')) == str(service_id)), None)
+    selected, _ = _find_service_by_callback_id(raw_service_id, include_unavailable=False)
     if not selected:
-        try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ عذراً، هذه الخدمة غير متوفرة حالياً.", show_alert=True)
+        unavail_sel, _ = _find_service_by_callback_id(raw_service_id, include_unavailable=True)
+        is_oos = unavail_sel and _service_availability(unavail_sel) == 'out_of_stock'
+        alert_txt = (
+            ("⚠️ Sorry, this service is out of stock right now." if lang == 'en' else "⚠️ عذراً، هذه الخدمة نفذت كميتها حالياً.")
+            if is_oos else
+            ("⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ عذراً، هذه الخدمة غير متوفرة حالياً.")
+        )
+        try: bot.answer_callback_query(call.id, alert_txt, show_alert=True)
         except: pass
         show_services_categories(user_id, call.message.message_id)
         return
