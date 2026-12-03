@@ -533,6 +533,31 @@
             "description": "كود استرداد Claude API برصيد ٥٠ مليون توكن. مدة الصلاحية الأساسية المذكورة يومان من التفعيل، لكن تنبيه الاستخدام يذكر يومًا واحدًا. يبدأ احتساب المدة عند استرداد الكود فقط.\nيمكن تخزين الكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. الضمان مذكور بأنه كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi"
         },
         {
+            "id": "105",
+            "name": "Gamma Pro 1M (25DW)",
+            "category": "Gamma",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 534.72,
+            "price_usd": 9.9,
+            "old_price_egp": 722,
+            "stock": 3,
+            "sold_count": 15,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "25 يوماً",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/105.jpg",
+            "feature_badge": "🛡️ 25 يوماً",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: 25 يوماً",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Gamma بخطة Pro مفعّلة لمدة شهر.\nتستلم البريد الإلكتروني وكلمة المرور ورابط الدخول لحساب جاهز للاستخدام.\nالضمان 25 يومًا."
+        },
+        {
             "id": "108",
             "name": "Spotify Premium 3M Account (7DW)",
             "category": "Spotify",
