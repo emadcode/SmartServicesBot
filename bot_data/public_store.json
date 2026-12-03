@@ -283,31 +283,6 @@
             "description": "🤖 حساب Muse AI جاهز للاستخدام.\n🔐 ستستلم بيانات تسجيل الدخول للحساب.\n🪙 يتضمن الحساب 1 مليار توكن.\n❌ بدون ضمان وفقًا لل"
         },
         {
-            "id": "60",
-            "name": "ElevenLabs Creator — شهر (رابط)",
-            "category": "Eleven Labs",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 455.62,
-            "price_usd": 8.44,
-            "old_price_egp": 615,
-            "stock": 1,
-            "sold_count": 8,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/60.jpg",
-            "feature_badge": "🎧 ذكاء صوتي شهري",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "رابط تفعيل رسمي لخطة ElevenLabs Creator لمدة شهر على حسابك الشخصي. يتيح تفعيلًا سريعًا وجميع مزايا خطة Creator المذكورة بقيمة ٢٢ USDT.\nمهلة الاحتفاظ بالرابط يوم واحد. لا يوجد ضمان بعد التفعيل."
-        },
-        {
             "id": "61",
             "name": "Render — كوبون رصيد استضافة 50$",
             "category": "Render",
