@@ -2,6 +2,7 @@ import os
 import re
 import io
 import html as _html
+import shutil
 import logging
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -299,7 +300,6 @@ def save_json_file(filename, data):
                     return
             if os.path.exists(filename) and os.path.getsize(filename) > 2:
                 try:
-                    import shutil
                     shutil.copy2(filename, filename + '.bak')
                 except Exception:
                     pass
@@ -6322,14 +6322,6 @@ def get_service_logo_url(name):
         if k in n:
             return SERVICE_IMAGES.get(k, DEFAULT_SERVICE_BANNER)
     return DEFAULT_SERVICE_BANNER
-    n = (name or '').lower()
-    for k, url in SERVICE_IMAGES.items():
-        if k in n:
-            return url
-    for k, dom in BRAND_DOMAINS.items():
-        if k in n:
-            return SERVICE_IMAGES.get(k, DEFAULT_SERVICE_BANNER)
-    return DEFAULT_SERVICE_BANNER
 
 _NEWS_CACHE = {"ar": ([], 0.0), "en": ([], 0.0)}
 
@@ -9940,7 +9932,7 @@ def admin_callbacks(call):
                 InlineKeyboardButton(f"✅ شحن {int(amt)} EGP", callback_data=f"pay_aprv_{req_id}"),
                 InlineKeyboardButton("❌ رفض", callback_data=f"pay_rej_{req_id}")
             )
-            txt = f"▪️ المستخدم: @{u_name} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**{photo_info}\n📱 الرقم: `{ph}`"
+            txt = f"▪️ المستخدم: @{safe_md(u_name)} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**{photo_info}\n📱 الرقم: `{safe_md(ph)}`"
             if req.get('photo_id'):
                 try:
                     bot.send_photo(call.message.chat.id, req['photo_id'], caption=txt, reply_markup=mk, parse_mode="Markdown")
@@ -9966,7 +9958,7 @@ def admin_callbacks(call):
                 InlineKeyboardButton(f"✅ تم التحويل {int(amt)} EGP", callback_data=f"wth_aprv_{w_id}"),
                 InlineKeyboardButton("❌ رفض وإرجاع", callback_data=f"wth_rej_{w_id}")
             )
-            txt = f"▪️ المستخدم: @{u_name} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**\n📱 الحساب المستلم: `{acc}`"
+            txt = f"▪️ المستخدم: @{safe_md(u_name)} (`{u_id}`)\n💰 المبلغ: **{amt} EGP**\n📱 الحساب المستلم: `{safe_md(acc)}`"
             bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
     elif action == 'adm_profit_margin':
