@@ -315,7 +315,7 @@
             "price_egp": 28.0,
             "price_usd": 0.52,
             "old_price_egp": 38,
-            "stock": 384,
+            "stock": 382,
             "sold_count": 7,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -781,6 +781,31 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "فعّل الكود في موعد أقصاه نهاية يوم ٣١ ديسمبر ٢٠٢٦ للاشتراك في شاهد VIP لمدة ٣ شهور.\n١. افتح https://shahid.mbc.net/ar وأنشئ حسابًا أو سجّل الدخول إلى حسابك.\n٢. افتح «اختر باقة» واختر «شاهد VIP».\n٣. عند الدفع، اختر «لدي قسيمة» والصق الكود الموجود في طلبك.\nإذا رُفض الكود، اتصل عبر VPN بخادم في مصر أو السعودية أو قطر أو تونس أو المغرب أو الجزائر، ثم جرّب مرة أخرى."
+        },
+        {
+            "id": "116",
+            "name": "Proton Vpn 1M (FW)",
+            "category": "VPN",
+            "cat_label": "🛡️ خدمات VPN وحماية",
+            "price_egp": 207.24,
+            "price_usd": 3.85,
+            "old_price_egp": 280,
+            "stock": 38,
+            "sold_count": 7,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "ضمان كامل طوال مدة الاشتراك",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/proton.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/116.jpg",
+            "feature_badge": "🛡️ ضمان رسمي",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "YOU WILL RECEIVE A PROTON VPN - PLUS 1 MONTH ACCOUNT\nDURATION: 1 MONTH\nFULL WARRANTY (FW)\nREADY-MADE ACCOUNT\nSUPPORTS UP TO 10 DEVICES\n✅PROTON VPN PLUS\n✅DURATION: 1 MONTH\n✅FULL WARRANTY (FW)\n✅READY-MADE ACCOUNT\n✅SUPPORTS UP TO 10 DEVICES\n✅PLUS ACCESS\nFULL\n{{ce:6267008582294705964|✅}}READY MADE ACCOUNT\n{{ce:6267229004311303657|⌛}}10 DEVICES"
         },
         {
             "id": "117",
