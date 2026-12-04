@@ -783,31 +783,6 @@
             "description": "حساب Grammarly Pro جاهز لمدة 12 شهرًا.\nتستلم البريد الإلكتروني وكلمة المرور وبيانات الوصول إلى بريد الحساب عبر واجهة البريد التي يحددها \nالضمان 10 أيام."
         },
         {
-            "id": "113",
-            "name": "[Slot] Chatgpt Business 1M (25DW)",
-            "category": "ChatGPT",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 692.92,
-            "price_usd": 12.86,
-            "old_price_egp": 935,
-            "stock": 1,
-            "sold_count": 23,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "25 يوماً",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/113.jpg",
-            "feature_badge": "🛡️ 25 يوماً",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: 25 يوماً",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "مقعد قياسي في فريق ChatGPT Business على حساب ChatGPT الخاص بك لمدة 28–30 يومًا.\nالتسليم بدعوة على بريد حسابك. الدعوة تصل خلال 10 إلى 25 دقيقة.\nيشمل ChatGPT Work وCodex عبر التطبيق والويب وسطر الأوامر. الضمان 25 يومًا."
-        },
-        {
             "id": "115",
             "name": "شاهد VIP لمدة ٣ شهور",
             "category": "Shahid",
