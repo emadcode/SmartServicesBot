@@ -415,7 +415,7 @@
             "price_egp": 219.1,
             "price_usd": 4.07,
             "old_price_egp": 296,
-            "stock": 76,
+            "stock": 75,
             "sold_count": 11,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -606,31 +606,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Codex Student جاهز برصيد 2,500 كريديت للبرمجة، بقيمة 100 دولار وصلاحية 12 شهرًا. الرصيد مخصص لـ Codex فقط.\nالتسليم يشمل البريد وكلمة المرور ومفتاح التحقق بخطوتين. راجع الرصيد في إعدادات الاستخدام، ولو الرصيد لم يُفعّل، راجع عرض الطلاب وشروط الأهلية.\nبدون ضمان. غيّر كلمة المرور والتحقق بخطوتين خلال 30 دقيقة من الشراء. بعد المهلة تكون مسؤولية تأمين الحساب على المشتري."
-        },
-        {
-            "id": "105",
-            "name": "Gamma Pro 1M (25DW)",
-            "category": "Gamma",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 534.72,
-            "price_usd": 9.92,
-            "old_price_egp": 722,
-            "stock": 1,
-            "sold_count": 15,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "25 يوماً",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/gamma.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/105.jpg",
-            "feature_badge": "🛡️ 25 يوماً",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: 25 يوماً",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب Gamma بخطة Pro مفعّلة لمدة شهر.\nتستلم البريد الإلكتروني وكلمة المرور ورابط الدخول لحساب جاهز للاستخدام.\nالضمان 25 يومًا."
         },
         {
             "id": "107",
