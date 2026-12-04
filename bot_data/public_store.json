@@ -290,7 +290,7 @@
             "price_egp": 28.0,
             "price_usd": 0.52,
             "old_price_egp": 38,
-            "stock": 244,
+            "stock": 242,
             "sold_count": 7,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -531,6 +531,31 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "رمز استرداد Claude ‏(CDK) بقيمة ١٠٠ دولار، تحوّله إلى مفتاح API لاستخدامه في مشاريعك وتطبيقاتك والتكاملات المتوافقة. التسليم فوري، والوصول إلى الواجهة متاح بعد التسليم. لا تشارك المفتاح مع الآخرين.\nتذكر الباقة ضمانًا كاملًا ومدة ٣٠ يومًا، بينما تذكر الشروط أيضًا أنه لا يوجد ضمان بعد ١٠ أيام. لا يُسترد المبلغ بعد انتهاء الضمان.\nدليل التفعيل: https://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link"
+        },
+        {
+            "id": "98",
+            "name": "Claude 500$ Api 30Day (FW)",
+            "category": "Claude API",
+            "cat_label": "💻 البرمجة وأدوات المطورين",
+            "price_egp": 553.7,
+            "price_usd": 10.27,
+            "old_price_egp": 747,
+            "stock": 10,
+            "sold_count": 8,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "ضمان كامل طوال مدة الاشتراك",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/98.jpg",
+            "feature_badge": "🏢 كلاود للأعمال",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "مفتاح Claude API بقيمة ٥٠٠ دولار. يمكنك استخدامه مع مشاريعك وتطبيقاتك فور التسليم. يشمل الوصول إلى واجهة API وضمانًا كاملًا.\nالملاحظة المرفقة: انتظر.\n\nدليل الاستخدام\nhttps://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link"
         },
         {
             "id": "99",
