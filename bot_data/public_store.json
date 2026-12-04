@@ -8,31 +8,6 @@
     "maintenance": false,
     "services": [
         {
-            "id": "ext_extp00e123_144",
-            "name": "مايكروسوفت اوفيس [365يوم][1M♻️]",
-            "category": "مايكروسوفت",
-            "cat_label": "🌐 خدمات أخرى متنوعة",
-            "price_egp": 100.0,
-            "price_usd": 1.86,
-            "old_price_egp": 135,
-            "stock": 4787,
-            "sold_count": 12,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "حسب شروط الباقة",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/ext_extp00e123_144.jpg",
-            "feature_badge": "🛡️ حسب شروط الباقة",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: حسب شروط الباقة",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "📌تفاصيل الاشتراك:\n\n📦 يتم تسليمك حساب جاهز بشكل فورى\n🕠 لمدة 12 شهر \n♻️ ضمان 1 شهر \n\n📋التطبيقات المضمنة:\nWord\nExcel\nPowerPoint\nOneNote\nForms\n\n☁️التخزين السحابي:\n100 جيجابايت على OneDrive\n\n⚠️ الاشتراك يعمل بنظام Windows فقط"
-        },
-        {
             "id": "ext_extp00e123_68",
             "name": "📥دعوة كانفا برو [3 سنوات][فورية🔥]",
             "category": "كانفا",
