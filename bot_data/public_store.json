@@ -806,6 +806,31 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "YOU WILL RECEIVE A WISPR FLOW PRO 6 MONTHS ACCOUNT\nDURATION: 6 MONTHS\nWARRANTY: 1 MONTH\nPLAN: WISPR FLOW PRO\nACCESS TO PRO AI VOICE DICTATION FEATURES\nDO NOT MODIFY ANY BILLNG DETAILS\n✅WISPR FLOW PRO\n✅DURATION: 6 MONTHS\n✅1 MONTH WARRANTY\n✅PRO FEATURES ACCESS\n❌ANY BllING MODIFICATIONS WILL VOID THE WARRANTY\n1-MONTH\n{{ce:6266794310671275367|💬}}READY MADE ACCOUNT\n{{ce:6267225207560214192|✔️}}DURATION: 6 MONTHS\n{{ce:6267039884016358504|⚠️}}ANY BILING MODIFICATIONS WILL VOID THE WARRANTY"
+        },
+        {
+            "id": "118",
+            "name": "Buff Token Muse AI",
+            "category": "Digital",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 147.91,
+            "price_usd": 2.74,
+            "old_price_egp": 200,
+            "stock": 99,
+            "sold_count": 9,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "باقة فورية",
+            "warranty": "حسب شروط الباقة",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/muse.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/118.jpg",
+            "feature_badge": "🛡️ حسب شروط الباقة",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: حسب شروط الباقة",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": ""
         }
     ],
     "news": [
