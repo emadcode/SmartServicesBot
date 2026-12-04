@@ -15,7 +15,7 @@
             "price_egp": 100.0,
             "price_usd": 1.86,
             "old_price_egp": 135,
-            "stock": 4794,
+            "stock": 4793,
             "sold_count": 12,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -706,6 +706,31 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Gamma بخطة Pro مفعّلة لمدة شهر.\nتستلم البريد الإلكتروني وكلمة المرور ورابط الدخول لحساب جاهز للاستخدام.\nالضمان 25 يومًا."
+        },
+        {
+            "id": "107",
+            "name": "Grok Plus 1 Month (5DW)",
+            "category": "Grok",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 436.63,
+            "price_usd": 8.1,
+            "old_price_egp": 589,
+            "stock": 4,
+            "sold_count": 17,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "ضمان 5 أيام",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grok.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/107.jpg",
+            "feature_badge": "🛡️ ضمان 5 أيام",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ ضمان 5 أيام",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Grok Plus خاص لمدة شهر، يشمل المحادثة والصوت وأدوات Imagine وBuild في الخطة.\nتستلم البريد الإلكتروني وكلمة المرور. حافظ على الاسم والبريد واسم المستخدم وكلمة المرور والحساب المرتبط كما استلمتهم.\nضمان الباقة 5 أيام."
         },
         {
             "id": "108",
