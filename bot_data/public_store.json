@@ -40,7 +40,7 @@
             "price_egp": 20.0,
             "price_usd": 0.37,
             "old_price_egp": 27,
-            "stock": 3238,
+            "stock": 3228,
             "sold_count": 12,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -706,31 +706,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Spotify Premium Standard جاهز لمدة 3 أشهر.\nالتسليم على حساب مُجهز مسبقًا.\nالضمان 7 أيام من الاستلام."
-        },
-        {
-            "id": "110",
-            "name": "Capcut Pro 1M Individual (FW)",
-            "category": "CapCut",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 274.47,
-            "price_usd": 5.09,
-            "old_price_egp": 371,
-            "stock": 1,
-            "sold_count": 20,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "ضمان كامل طوال مدة الاشتراك",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/110.jpg",
-            "feature_badge": "🛡️ ضمان رسمي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "باقة CapCut Pro الفردية لمدة شهر، وتشمل 650 كريديت. هذه باقة فردية مستقلة عن خطط الفريق والتجديد.\nالضمان طوال مدة الاشتراك. مشكلات تجاوز حد الأجهزة خارج تغطية الضمان."
         },
         {
             "id": "111",
