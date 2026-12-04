@@ -233,31 +233,6 @@
             "description": "اشتراك ElevenLabs Creator لمدة سنة\nاحصل على 131,000 كريدت شهريًا مع التفعيل على حسابك الخاص.\n📋 تفاصيل الاشتراك\n✅ خطة ElevenLabs Creator\n📅 مدة الاشتراك: سنة واحدة\n⚡ 131,000 كريدت كل شهر\n👤 التفعيل على حسابك الخاص\n⚠️ شروط الضمان\n❌ لا يوجد ضمان بعد التفعيل."
         },
         {
-            "id": "47",
-            "name": "لوحة Autodesk Admin لـ 3000 دعوة",
-            "category": "Autodesk",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 560.0,
-            "price_usd": 10.39,
-            "old_price_egp": 756,
-            "stock": 1,
-            "sold_count": 14,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "باقة فورية",
-            "warranty": "حسب شروط الباقة",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/autodesk.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/47.jpg",
-            "feature_badge": "📐 كاد وهندسة",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: حسب شروط الباقة",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "✅ حتى 3,000 دعوة\n✅ صلاحية 3 سنوات\n✅ لوحة تحكم Autodesk Admin\n✅ مناسبة لإدارة عدة مستخدمين\n✅ الوصول إلى منتجات Autodesk التعليمية المؤهلة\n\nتعليمات التسليم:\n✅ ضمان شهر من طرفنا\n\n🔐 الخطوة 1 — تسجيل الدخول\nسجّل الدخول إلى حساب Autodesk باستخدام البيانات المرسلة:\nhttps://manage.autodesk.com/\n\nسجّل الدخول إلى Gmail بنفس البريد وكلمة المرور، وعند طلب التحقق بخطوتين اختر تسجيل الدخول عبر بريد الاسترداد.\n\n🛡️ الخطوة 2 — تأمين الحساب\nحدّث بيانات الدخول وأمّن حسابك:\nhttps://profile.autodesk.com/security\n\n🎨 الخطوة 3 — المنتجات\nيمكنك الوصول إلى منتجات Autodesk التعليمية مثل AutoCAD وRevit وMaya وFusion وغير ذلك:\nhttps://www.autodesk.com/education/edu-software/overview\n\n👥 الخطوة 4 — المستخدمون\nأدر المستخدمين والدعوات من لوحة الإدارة:\nhttps://manage.autodesk.com/uma/user-list/users\n\n📋 الخطوة 5 — الاشتراك\nراجع خطتك والتراخيص وحالة الاشتراك:\nhttps://manage.autodesk.com/billing/subscription-management\n\nالتسليم تلقائي بعد تأكيد الدفع."
-        },
-        {
             "id": "50",
             "name": "1000+ رابط جروبات وقنوات بيع وشراء على تيليجرام",
             "category": "Telegram",
