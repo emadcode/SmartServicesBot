@@ -133,6 +133,31 @@
             "description": "يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح."
         },
         {
+            "id": "12",
+            "name": "📱capcut pro 1 month",
+            "category": "Capcut",
+            "cat_label": "🎨 التصميم والمونتاج",
+            "price_egp": 120.0,
+            "price_usd": 2.23,
+            "old_price_egp": 162,
+            "stock": 10,
+            "sold_count": 17,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "ضمان كامل طوال مدة الاشتراك",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/12.jpg",
+            "feature_badge": "🎬 مونتاج 4K",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "🛒 CapCut Pro Team — 30 يومًا\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك."
+        },
+        {
             "id": "26",
             "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
             "category": "ChatGPT",
@@ -790,7 +815,7 @@
             "price_egp": 337.75,
             "price_usd": 6.27,
             "old_price_egp": 456,
-            "stock": 5,
+            "stock": 4,
             "sold_count": 8,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
