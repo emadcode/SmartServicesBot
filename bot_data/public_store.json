@@ -40,7 +40,7 @@
             "price_egp": 20.0,
             "price_usd": 0.37,
             "old_price_egp": 27,
-            "stock": 3222,
+            "stock": 3221,
             "sold_count": 12,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -156,31 +156,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد."
-        },
-        {
-            "id": "26",
-            "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-            "category": "ChatGPT",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 480.0,
-            "price_usd": 8.91,
-            "old_price_egp": 648,
-            "stock": 1,
-            "sold_count": 12,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "25 يوماً",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/26.jpg",
-            "feature_badge": "⚡ GPT-4o الذكي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: 25 يوماً",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم."
         },
         {
             "id": "28",
