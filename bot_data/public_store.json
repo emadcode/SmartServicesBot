@@ -815,7 +815,7 @@
             "price_egp": 147.91,
             "price_usd": 2.74,
             "old_price_egp": 200,
-            "stock": 99,
+            "stock": 999999,
             "sold_count": 9,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
