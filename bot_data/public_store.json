@@ -158,6 +158,31 @@
             "description": "🛒 CapCut Pro Team — 30 يومًا\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك."
         },
         {
+            "id": "21",
+            "name": "Figma Edu 2Year (1MW)",
+            "category": "Figma",
+            "cat_label": "🎨 التصميم والمونتاج",
+            "price_egp": 321.93,
+            "price_usd": 5.97,
+            "old_price_egp": 435,
+            "stock": 16,
+            "sold_count": 7,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "سنتان (24 شهر)",
+            "warranty": "شهر واحد (30 يوماً)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/21.jpg",
+            "feature_badge": "🎨 تصميم UI/UX",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: شهر واحد (30 يوماً)",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد."
+        },
+        {
             "id": "26",
             "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
             "category": "ChatGPT",
