@@ -783,31 +783,6 @@
             "description": "مقعد قياسي في فريق ChatGPT Business على حساب ChatGPT الخاص بك لمدة 28–30 يومًا.\nالتسليم بدعوة على بريد حسابك. الدعوة تصل خلال 10 إلى 25 دقيقة.\nيشمل ChatGPT Work وCodex عبر التطبيق والويب وسطر الأوامر. الضمان 25 يومًا."
         },
         {
-            "id": "114",
-            "name": "Adobe Creative cloud 4M (1MW)",
-            "category": "Digital",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 713.48,
-            "price_usd": 13.24,
-            "old_price_egp": 963,
-            "stock": 1,
-            "sold_count": 5,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "شهر واحد (30 يوماً)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/adobe.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/114.jpg",
-            "feature_badge": "🛡️ ضمان رسمي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: شهر واحد (30 يوماً)",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "YOU WILL RECEIVE AN ADOBE CREATIVE CLOUD ALL APPS ACCOUNT\nDURATION: 4 MONTHS\nPLAN: CREATIVE CLOUD ALL APPS\nREADY-MADE ACCOUNT\n✅ADOBE CREATIVE CLOUD ALL APPS\n✅DURATION: 4 MONTHS\n✅CREATIVE CLOUD PLAN\n✅READY-MADE ACCOUNT\n✅ACCESS TO CREATIVE CLOUD APPLICATIONS\n1-MONTH\n{{ce:6267008582294705964|✅}}READY MADE ACCOUNT\n{{ce:6266794310671275367|💬}}CREATIVE CLOUD PLAN\n{{ce:6267229004311303657|⌛}}DURATION 4-MONTHS"
-        },
-        {
             "id": "115",
             "name": "شاهد VIP لمدة ٣ شهور",
             "category": "Shahid",
