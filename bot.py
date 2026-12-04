@@ -4121,7 +4121,25 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                 payload["client_reference"] = str(req_id)[:64]
             if customer_input:
                 cf_vals = {}
+                cf_plain = {}
                 c_txt = str(customer_input).strip()
+                cf_meta_by_key = {}
+                if isinstance(custom_fields, list):
+                    for cf_item in custom_fields:
+                        if isinstance(cf_item, dict) and str(cf_item.get("key") or "").strip():
+                            cf_meta_by_key[str(cf_item.get("key")).strip()] = cf_item
+
+                def _pack_cf_entry(k_name, val_str):
+                    meta = cf_meta_by_key.get(k_name) or {}
+                    lbl_ar = str(meta.get("label_ar") or meta.get("labelAr") or "بيانات التفعيل").strip() or k_name
+                    lbl_en = str(meta.get("label_en") or meta.get("labelEn") or "Activation Details").strip() or k_name
+                    return {
+                        "key": k_name,
+                        "label_ar": lbl_ar,
+                        "label_en": lbl_en,
+                        "value": str(val_str),
+                    }
+
                 parsed_cf = None
                 if c_txt.startswith("{") and c_txt.endswith("}"):
                     try:
@@ -4131,16 +4149,51 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                     except Exception:
                         parsed_cf = None
                 if parsed_cf is not None:
-                    cf_vals = parsed_cf
+                    for pk, pv in parsed_cf.items():
+                        pk_s = str(pk).strip()
+                        if not pk_s:
+                            continue
+                        if isinstance(pv, dict) and "value" in pv:
+                            cf_vals[pk_s] = {
+                                "key": str(pv.get("key") or pk_s),
+                                "label_ar": str(pv.get("label_ar") or pv.get("labelAr") or pk_s),
+                                "label_en": str(pv.get("label_en") or pv.get("labelEn") or pk_s),
+                                "value": str(pv.get("value") or ""),
+                            }
+                            cf_plain[pk_s] = str(pv.get("value") or "")
+                        else:
+                            cf_vals[pk_s] = _pack_cf_entry(pk_s, pv)
+                            cf_plain[pk_s] = str(pv)
                 elif isinstance(custom_fields, list) and custom_fields:
-                    first_k = str((custom_fields[0] or {}).get("key") or "").strip()
-                    if first_k:
-                        cf_vals[first_k] = c_txt
+                    lines_in = [ln.strip() for ln in c_txt.splitlines() if ln.strip()]
+                    if len(custom_fields) > 1 and len(lines_in) >= len(custom_fields):
+                        for idx_cf, cf_item in enumerate(custom_fields):
+                            fk = str((cf_item or {}).get("key") or "").strip()
+                            if fk:
+                                cf_vals[fk] = _pack_cf_entry(fk, lines_in[idx_cf])
+                                cf_plain[fk] = lines_in[idx_cf]
+                    else:
+                        first_k = str((custom_fields[0] or {}).get("key") or "").strip()
+                        if first_k:
+                            cf_vals[first_k] = _pack_cf_entry(first_k, c_txt)
+                            cf_plain[first_k] = c_txt
                 else:
-                    cf_vals["value"] = c_txt
+                    def_k = "email" if "@" in c_txt else "value"
+                    cf_vals[def_k] = _pack_cf_entry(def_k, c_txt)
+                    cf_plain[def_k] = c_txt
                 if cf_vals:
                     payload["custom_field_values"] = cf_vals
             resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+            if resp.status_code == 422 and customer_input and cf_plain:
+                try:
+                    _err_j = resp.json() if resp.content else {}
+                    _det_s = json.dumps(_err_j, ensure_ascii=False).lower()
+                    if "custom_field_values" in _det_s and "string" in _det_s and "required_with" not in _det_s:
+                        headers["Idempotency-Key"] = _generate_ulid_26(seed=f"{req_id}_str")
+                        payload["custom_field_values"] = cf_plain
+                        resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+                except Exception:
+                    pass
         elif is_bunny_v1:
             sell_usd = round(max(float(cost_egp or 0.0) / usd_rate, float(selling_egp or 0.0) / usd_rate, 0.01), 2)
             payload = {
@@ -4167,11 +4220,17 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
             data = {}
         err_raw = data.get("error")
         if resp.status_code >= 400 or err_raw:
-            err_msg = (
-                f"{err_raw.get('message') or err_raw.get('code')}"
-                if isinstance(err_raw, dict)
-                else str(err_raw or data.get("message") or f"HTTP {resp.status_code}")
-            )
+            if isinstance(err_raw, dict):
+                base_msg = str(err_raw.get('message') or err_raw.get('code') or f"HTTP {resp.status_code}")
+                det = err_raw.get('details')
+                if isinstance(det, dict) and det:
+                    fields = det.get('fields') if isinstance(det.get('fields'), dict) else det
+                    det_txt = "; ".join(f"{k}: {v}" for k, v in list(fields.items())[:5])
+                    err_msg = f"{base_msg} ({det_txt})" if det_txt else base_msg
+                else:
+                    err_msg = base_msg
+            else:
+                err_msg = str(err_raw or data.get("message") or f"HTTP {resp.status_code}")
             return False, None, None, "failed", err_msg
         d_obj = data.get("data") if isinstance(data.get("data"), dict) else {}
         ord_obj = data.get("order") if isinstance(data.get("order"), dict) else d_obj
