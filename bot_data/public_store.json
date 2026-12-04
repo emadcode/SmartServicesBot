@@ -358,6 +358,31 @@
             "description": "🎙️ حساب جاهز بخطة ElevenLabs Creator لمدة 3 أشهر (حساب جديد).\n📧 يتضمن وصولًا كاملًا إلى البريد الإلكتروني.\n⚡ يشمل 131,000 كريدت شهريًا.\n🔐 ستُرسل بيانات الدخول بعد الشراء؛ استخدم الحساب الجاهز مباشرةً ولا تحتاج إلى إنشاء حساب بنفسك.\n❌ بدون ضمان وفقًا لل"
         },
         {
+            "id": "68",
+            "name": "Adobe Creative Cloud — 3 أشهر",
+            "category": "Adobe",
+            "cat_label": "🎨 التصميم والمونتاج",
+            "price_egp": 534.72,
+            "price_usd": 9.92,
+            "old_price_egp": 722,
+            "stock": 9,
+            "sold_count": 16,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "3 أشهر",
+            "warranty": "20 يوماً",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/adobe.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/68.jpg",
+            "feature_badge": "🛡️ 20 يوماً",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: 20 يوماً",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "الضمان ٢٠ يومًا."
+        },
+        {
             "id": "74",
             "name": "Surfshark VPN — حساب شهرين",
             "category": "VPN",
@@ -740,7 +765,7 @@
             "price_egp": 207.24,
             "price_usd": 3.85,
             "old_price_egp": 280,
-            "stock": 35,
+            "stock": 34,
             "sold_count": 7,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
