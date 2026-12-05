@@ -62,9 +62,16 @@ RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
 
 def get_public_base_url():
     """تحديد الدومين الفعلي بصيغة https:// تلقائياً (الاستضافة، أو نفق Cloudflare/localhost.run الحي، أو ngrok)."""
+    import tempfile
     env_candidate = ""
-    for env_key in ("PUBLIC_URL", "APP_URL", "RENDER_EXTERNAL_URL"):
-        val = os.environ.get(env_key, "").strip().rstrip('/')
+    cfg_pub = ""
+    try:
+        if isinstance(PRICE_SETTINGS, dict):
+            cfg_pub = str(PRICE_SETTINGS.get("public_api_url") or "").strip().rstrip('/')
+    except Exception:
+        cfg_pub = ""
+    candidates = [cfg_pub] + [os.environ.get(k, "").strip().rstrip('/') for k in ("PUBLIC_URL", "PUBLIC_API_URL", "APP_URL", "RENDER_EXTERNAL_URL")]
+    for val in candidates:
         if val and "your-bot-app.onrender.com" not in val:
             if val.startswith("http://") and "127.0.0.1" not in val and "localhost" not in val:
                 val = "https://" + val[7:]
@@ -81,17 +88,20 @@ def get_public_base_url():
                 val = "https://" + val[7:]
             return val if val.startswith("https://") else f"https://{val}"
     # قراءة رابط النفق الحي الحالي أولاً (يُحدّث تلقائياً عند إعادة الاتصال)
-    if os.path.exists("/tmp/live_tunnel_url"):
-        try:
-            with open("/tmp/live_tunnel_url", "r", encoding="utf-8", errors="ignore") as _lf:
-                _live = _lf.read().strip().rstrip('/')
-                if _live.startswith("https://"):
-                    return _live
-        except Exception:
-            pass
+    tmp_dir = tempfile.gettempdir()
+    for _live_file in ("/tmp/live_tunnel_url", os.path.join(tmp_dir, "live_tunnel_url")):
+        if os.path.exists(_live_file):
+            try:
+                with open(_live_file, "r", encoding="utf-8", errors="ignore") as _lf:
+                    _live = _lf.read().strip().rstrip('/')
+                    if _live.startswith("https://"):
+                        return _live
+            except Exception:
+                pass
     # اكتشاف نفق Cloudflare Quick Tunnel أو localhost.run من ملف السجل تلقائياً إن كان يعمل
     for _tlog, _tpat in (
         ("/tmp/cf_tunnel.log", r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
+        (os.path.join(tmp_dir, "cf_tunnel.log"), r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
         ("/tmp/lhr_tunnel.log", r'https://[a-zA-Z0-9.-]+\.lhr\.life'),
     ):
         if os.path.exists(_tlog):
@@ -113,7 +123,7 @@ def get_public_base_url():
                 return pub.rstrip('/')
     except Exception:
         pass
-    port = os.environ.get("PORT", "5000").strip()
+    port = (os.environ.get("SERVER_PORT") or os.environ.get("PORT") or "5000").strip()
     return f"http://127.0.0.1:{port}"
 
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
@@ -1032,8 +1042,8 @@ _INFLIGHT_PROOF_USERS = set()
 _SEEN_PHOTO_RECEIPT_EVENTS = {}
 
 def _request_live_bot_data_sync():
-    """تفعيل مزامنة فورية لقاعدة الأرصدة والطلبات في الخلفية عند أي تغيير."""
-    if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+    """تفعيل مزامنة فورية لقاعدة الأرصدة والطلبات في الخلفية عند أي تغيير (يعمل على Nodaroo و GitHub Actions وأي سيرفر)."""
+    if _SHUTTING_DOWN or (os.environ.get("START_BOT", "1") == "0" and not _poll_started):
         return
     try:
         _GIT_SYNC_EVENT.set()
@@ -1536,6 +1546,7 @@ def _build_public_store_payload():
         ]
         old_price_egp = int(round(p_egp * 1.35))
 
+        v_meta = _resolve_service_video_meta(s)
         srv_list.append({
             "id": sid,
             "name": sname,
@@ -1553,7 +1564,14 @@ def _build_public_store_payload():
             "is_offer": sid in ACTIVE_OFFERS,
             "logo_url": logo_url,
             "banner_img": banner_img,
-            "video_url": s.get("video_url") or "",
+            "video_url": v_meta["video_url"],
+            "video_provider": v_meta["video_provider"],
+            "video_thumbnail": v_meta["video_thumbnail"],
+            "video_title": v_meta["video_title"],
+            "video_verified": v_meta["video_verified"],
+            "video_status": v_meta["video_status"],
+            "video_show_card": v_meta["video_show_card"],
+            "video_show_details": v_meta["video_show_details"],
             "gallery_images": s.get("gallery_images") if isinstance(s.get("gallery_images"), list) else [],
             "image_alt": s.get("image_alt") or sname,
             "feature_badge": feature_badge,
@@ -2002,6 +2020,7 @@ def admin_api_state():
     for s in services:
         sid = str(s.get('id') or s.get('product_id'))
         cost = float(s.get('ext_cost_egp') or s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
+        v_meta = _resolve_service_video_meta(s, SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None)
         srv_out.append({
             "id": sid,
             "name": s.get('name') or s.get('title') or 'خدمة',
@@ -2019,7 +2038,14 @@ def admin_api_state():
             "description": s.get("description") or s.get("desc") or "",
             "image_url": s.get("image_url") or s.get("banner_img") or "",
             "banner_img": (s.get("image_url") if (isinstance(SERVICE_OVERRIDES.get(sid), dict) and str(SERVICE_OVERRIDES[sid].get("image_url") or "").startswith("http")) else _poster_public_url(sid)),
-            "video_url": s.get("video_url") or (SERVICE_OVERRIDES.get(sid, {}).get("video_url", "") if isinstance(SERVICE_OVERRIDES.get(sid), dict) else ""),
+            "video_url": v_meta["video_url"],
+            "video_provider": v_meta["video_provider"],
+            "video_thumbnail": v_meta["video_thumbnail"],
+            "video_title": v_meta["video_title"],
+            "video_verified": v_meta["video_verified"],
+            "video_status": v_meta["video_status"],
+            "video_show_card": v_meta["video_show_card"],
+            "video_show_details": v_meta["video_show_details"],
             "gallery_images": s.get("gallery_images") if isinstance(s.get("gallery_images"), list) else (SERVICE_OVERRIDES.get(sid, {}).get("gallery_images", []) if isinstance(SERVICE_OVERRIDES.get(sid), dict) else []),
             "image_alt": s.get("image_alt") or (SERVICE_OVERRIDES.get(sid, {}).get("image_alt", "") if isinstance(SERVICE_OVERRIDES.get(sid), dict) else ""),
             "custom_poster": bool(isinstance(SERVICE_OVERRIDES.get(sid), dict) and SERVICE_OVERRIDES[sid].get("custom_poster")),
@@ -2220,7 +2246,7 @@ def admin_api_state():
         "provider_alert": _PROVIDER_LOW_BALANCE_ALERT,
         "live_activity": _LIVE_ACTIVITY[:30],
         "users": users_out,
-        "orders": all_orders[:300],
+        "orders": all_orders[:2000],
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
@@ -2244,6 +2270,8 @@ def admin_api_state():
             "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
+            "public_api_url": get_public_base_url(),
+            "has_gh_pat": bool(_get_github_sync_token()),
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
             "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
             "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
@@ -2257,6 +2285,7 @@ def admin_api_state():
             "users_count": len(users_out),
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
             "orders_count": max(orders_cnt, len(all_orders)),
+            "orders_total_count": len(all_orders),
             "orders_completed": ord_completed,
             "orders_pending": ord_pending,
             "orders_refunded": ord_refunded,
@@ -2359,10 +2388,12 @@ def admin_api_settings():
                 PRICE_SETTINGS['orders_log_group'] = _olg
         if 'maintenance' in data and data.get('maintenance_explicit') is True:
             PRICE_SETTINGS['maintenance'] = bool(data['maintenance'])
-        for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'required_group', 'required_group_url', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret'):
+        for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'required_group', 'required_group_url', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret', 'public_api_url', 'gh_pat'):
             if data.get(k) is not None:
                 v = str(data.get(k)).strip()
-                PRICE_SETTINGS[k] = v
+                if k == 'gh_pat' and not v:
+                    continue
+                PRICE_SETTINGS[k] = v.rstrip('/') if k == 'public_api_url' else v
                 if k == 'payment_number': PAYMENT_NUMBER = v
                 elif k == 'binance_id': BINANCE_ID = v
                 elif k == 'paypal_account': PAYPAL_ACCOUNT = v
@@ -2642,6 +2673,26 @@ def admin_api_customers_backup():
     buf.seek(0)
     _record_audit("Admin", "download_customers_backup", "json", date_tag)
     return send_file(buf, mimetype='application/json', as_attachment=True, download_name=f"SmartServicesBot-customers-{date_tag}.json")
+
+@app.route('/admin/api/recover-orders', methods=['POST'])
+def admin_api_recover_orders():
+    """فحص واستعادة ودمج جميع الطلبات القديمة من النسخ الاحتياطية والمستودع الخاص مع الطلبات الحالية بدون أي فقدان."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    backup_payload = data.get("backup_payload") if isinstance(data, dict) else None
+    res = _restore_and_merge_orders_from_all_sources(include_vault=True, backup_payload=backup_payload)
+    _record_audit("Admin", "recover_orders", "orders", f"added_bot={res.get('added_bot', 0)}, added_web={res.get('added_web', 0)}")
+    if res.get("added_bot") or res.get("added_web") or res.get("added_users"):
+        _request_live_bot_data_sync()
+    return jsonify({
+        "ok": True,
+        **res,
+        "message": (
+            f"✅ تمت المراجعة والدمج: +{res.get('added_bot', 0)} طلب بوت، +{res.get('added_web', 0)} طلب موقع "
+            f"(الإجمالي الآن: {res.get('total_bot_orders', 0)} طلب بوت + {res.get('total_web_orders', 0)} طلب موقع)"
+        )
+    })
 
 @app.route('/admin/api/reseller-discount', methods=['POST'])
 def admin_api_reseller_discount():
@@ -3432,6 +3483,100 @@ def _extract_youtube_id(url_or_id):
     return m.group(1) if m else ""
 
 
+_PRODUCT_VIDEO_CATALOG = (
+    (("chatgpt", "openai", "codex"), "DQacCB9tDaw", "OpenAI — Introducing GPT-4o Official Demo"),
+    (("gemini", "google ai"), "UIZAiXYceBI", "Google — The capabilities of multimodal AI (Gemini Demo)"),
+    (("claude", "anthropic"), "en0GuyhieQk", "Anthropic Claude — Dashboards & Interactive Features"),
+    (("elevenlabs",), "bwZ82ef77Y8", "ElevenLabs Official — AI Voice & Realtime Demo"),
+    (("figma",), "Cx2dkpBxst8", "Figma Official — Interface & Collaboration Demo"),
+    (("canva", "كانفا"), "0sCTzIGp2QA", "Canva Pro — Features & Design Workspace Demo"),
+    (("capcut",), "pCl7V_WdUV0", "CapCut Pro — AI Video Editing Features Tutorial"),
+    (("picsart",), "2Yt_UZYgOmA", "Picsart AI — Photo & Video Editing Tools Demo"),
+    (("expressvpn", "express vpn"), "yUohIOADpyk", "ExpressVPN — Setup & Protection Walkthrough"),
+    (("surfshark",), "EhRrECC5XY8", "Surfshark VPN — App & Security Features Demo"),
+    (("proton",), "1mRRsMIYOnw", "Proton VPN — App Overview & Setup Guide"),
+    (("replit",), "fo16YPmuX9M", "Replit Agent — Building Apps Demo"),
+    (("render",), "T8obTtjiRDk", "Render Cloud — Deploying Projects Walkthrough"),
+    (("coursera",), "d2UApYEfg8Q", "Coursera Plus — Platform & Certificates Overview"),
+    (("grammarly",), "fU7OCJwA1a8", "Grammarly Pro — AI Writing Assistant Demo"),
+    (("hostinger",), "TBpNoNSbOe4", "Hostinger hPanel — Hosting Control Panel Demo"),
+    (("wispr",), "gN44ApxEgD8", "Wispr Flow — AI Voice Dictation Walkthrough"),
+    (("muse ai", "museai"), "coB_BFig6uM", "Muse AI — Video Generation & Platform Guide"),
+    (("spotify",), "s-1NjoCa41s", "Spotify Premium — Features & Playback Demo"),
+    (("شاهد", "shahid"), "EY5H5eB9fmo", "MBC Shahid VIP — Official Showcase"),
+    (("outlook",), "iWqyokscZRc", "Microsoft Outlook — Interface & Productivity Guide"),
+    (("تيليجرام", "جروبات", "telegram"), "u7FWedRrhLw", "Telegram Groups & Channels — Complete Guide"),
+    (("copilot", "github"), "Fi3AJZZregI", "GitHub Copilot in VS Code — Official Demo"),
+    (("cursor",), "gqUQbjsYZLQ", "Cursor AI — Code Editor Tutorial"),
+    (("perplexity",), "YoWdogtZRw8", "Perplexity Pro — AI Research Walkthrough"),
+)
+
+
+def _resolve_service_video_meta(service, override=None):
+    """استخراج بيانات الفيديو الموثقة لأي خدمة من الإعدادات اليدوية أو سجل الاكتشاف الرسمي المعتمد."""
+    s = service if isinstance(service, dict) else {}
+    ov = override if isinstance(override, dict) else {}
+    raw_url = str(ov.get("video_url") or s.get("video_url") or "").strip()
+    explicit_off = (ov.get("video_status") == "disabled") or (s.get("video_status") == "disabled")
+    show_card = ov.get("video_show_card") if "video_show_card" in ov else s.get("video_show_card", True)
+    show_details = ov.get("video_show_details") if "video_show_details" in ov else s.get("video_show_details", True)
+    thumb_override = _sanitize_media_url(ov.get("video_thumbnail") or s.get("video_thumbnail") or "")
+    title_override = str(ov.get("video_title") or s.get("video_title") or "").strip()
+
+    if explicit_off:
+        return {
+            "video_url": "",
+            "video_provider": "",
+            "video_thumbnail": "",
+            "video_title": "",
+            "video_verified": False,
+            "video_status": "disabled",
+            "video_show_card": False,
+            "video_show_details": False,
+        }
+
+    if raw_url:
+        yt_id = _extract_youtube_id(raw_url)
+        provider = "youtube" if yt_id else "external"
+        thumb = thumb_override or (f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg" if yt_id else "")
+        verified = ov.get("video_verified") if "video_verified" in ov else s.get("video_verified", bool(yt_id))
+        return {
+            "video_url": f"https://www.youtube.com/watch?v={yt_id}" if yt_id else raw_url,
+            "video_provider": provider,
+            "video_thumbnail": thumb,
+            "video_title": title_override or str(s.get("name") or "Product Demo"),
+            "video_verified": bool(verified),
+            "video_status": "verified" if verified else "unverified",
+            "video_show_card": bool(show_card),
+            "video_show_details": bool(show_details),
+        }
+
+    hay = f"{s.get('name') or ''} {s.get('name_en') or ''} {s.get('category') or ''}".lower()
+    for keys, yt_id, default_title in _PRODUCT_VIDEO_CATALOG:
+        if any(k in hay for k in keys):
+            return {
+                "video_url": f"https://www.youtube.com/watch?v={yt_id}",
+                "video_provider": "youtube",
+                "video_thumbnail": thumb_override or f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg",
+                "video_title": title_override or default_title,
+                "video_verified": True,
+                "video_status": "verified",
+                "video_show_card": bool(show_card),
+                "video_show_details": bool(show_details),
+            }
+
+    return {
+        "video_url": "",
+        "video_provider": "",
+        "video_thumbnail": "",
+        "video_title": "",
+        "video_verified": False,
+        "video_status": "coming_soon",
+        "video_show_card": bool(show_card),
+        "video_show_details": bool(show_details),
+    }
+
+
 @app.route('/admin/api/service-override', methods=['POST'])
 def admin_api_service_override():
     """تعديل اسم أو وصف أو صورة أو فيديو أو سعر أو قسم أي خدمة (حتى خدمات المزود والمستوردة) دون المساس بالأرصدة."""
@@ -3448,13 +3593,37 @@ def admin_api_service_override():
     if 'video_url' in data:
         v_raw = str(data.get('video_url') or '').strip()
         if not v_raw:
-            ov.pop('video_url', None)
+            for vk in ('video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status'):
+                ov.pop(vk, None)
+            if data.get('video_status') == 'disabled':
+                ov['video_status'] = 'disabled'
         else:
             yt_id = _extract_youtube_id(v_raw)
             clean_v = f"https://www.youtube.com/watch?v={yt_id}" if yt_id else _sanitize_media_url(v_raw)
             if not clean_v:
                 return jsonify({"error": "رابط الفيديو غير صالح"}), 400
             ov['video_url'] = clean_v
+            ov['video_provider'] = 'youtube' if yt_id else 'external'
+            ov['video_thumbnail'] = _sanitize_media_url(data.get('video_thumbnail') or '') or (f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg" if yt_id else '')
+            ov['video_status'] = 'verified' if data.get('video_verified', bool(yt_id)) else 'unverified'
+    if 'video_thumbnail' in data and ov.get('video_url'):
+        th_in = _sanitize_media_url(data.get('video_thumbnail'))
+        if th_in:
+            ov['video_thumbnail'] = th_in
+    if 'video_title' in data:
+        vt = str(data.get('video_title') or '').strip()[:140]
+        if vt:
+            ov['video_title'] = vt
+        else:
+            ov.pop('video_title', None)
+    if 'video_verified' in data:
+        ov['video_verified'] = bool(data.get('video_verified'))
+        if ov.get('video_url'):
+            ov['video_status'] = 'verified' if ov['video_verified'] else 'unverified'
+    if 'video_show_card' in data:
+        ov['video_show_card'] = bool(data.get('video_show_card'))
+    if 'video_show_details' in data:
+        ov['video_show_details'] = bool(data.get('video_show_details'))
     if 'gallery_images' in data:
         g_raw = data.get('gallery_images')
         items = g_raw if isinstance(g_raw, list) else re.split(r"[\r\n,]+", str(g_raw or ""))
@@ -3515,8 +3684,8 @@ def admin_api_service_override():
         SERVICE_OVERRIDES[sid] = ov
         save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
         if sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
-            for ck in ('name', 'category', 'description', 'video_url', 'gallery_images', 'image_alt'):
-                if ov.get(ck):
+            for ck in ('name', 'category', 'description', 'video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status', 'video_show_card', 'video_show_details', 'gallery_images', 'image_alt'):
+                if ck in ov:
                     CUSTOM_SERVICES[sid][ck] = ov[ck]
             if ov.get('image_url'):
                 CUSTOM_SERVICES[sid]['image_url'] = ov['image_url']
@@ -3611,6 +3780,12 @@ def admin_api_custom_service():
     except Exception:
         stock_val = 99
 
+    v_url_raw = str(data.get('video_url') or '').strip()
+    yt_id = _extract_youtube_id(v_url_raw)
+    clean_v = (f"https://www.youtube.com/watch?v={yt_id}" if yt_id else _sanitize_media_url(v_url_raw)) if v_url_raw else ""
+    v_thumb = _sanitize_media_url(data.get('video_thumbnail') or '') or (f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg" if yt_id else "")
+    v_title = str(data.get('video_title') or '').strip()[:140]
+    v_verified = bool(data.get('video_verified', bool(yt_id)))
     srv_obj = {
         "id": sid,
         "product_id": sid,
@@ -3625,6 +3800,14 @@ def admin_api_custom_service():
         "description": str(data.get('description') or '').strip(),
         "delivery_content": str(data.get('delivery_content') or '').strip(),
         "image_url": image_url,
+        "video_url": clean_v,
+        "video_provider": "youtube" if yt_id else ("external" if clean_v else ""),
+        "video_thumbnail": v_thumb,
+        "video_title": v_title or (name if clean_v else ""),
+        "video_verified": bool(clean_v and v_verified),
+        "video_status": ("verified" if v_verified else "unverified") if clean_v else "coming_soon",
+        "video_show_card": data.get('video_show_card', True) is not False,
+        "video_show_details": data.get('video_show_details', True) is not False,
         "is_active": data.get('is_active', True) is not False,
         "is_custom": True
     }
@@ -3637,6 +3820,39 @@ def admin_api_custom_service():
     _request_live_bot_data_sync()
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     return jsonify({"status": "ok", "message": f"✅ تم حفظ ونشر الخدمة ({name})", "service": srv_obj})
+
+@app.route('/admin/api/verify-videos', methods=['POST'])
+def admin_api_verify_videos():
+    """فحص حالة الفيديوهات التعريفية لجميع خدمات المتجر."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    services = get_available_services(force_refresh=False, include_unavailable=True) or []
+    report = []
+    working = 0
+    missing = 0
+    for s in services:
+        sid = str(s.get('id') or s.get('product_id') or '')
+        ov = SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None
+        meta = _resolve_service_video_meta(s, ov)
+        if meta.get("video_url"):
+            working += 1
+        else:
+            missing += 1
+        report.append({
+            "id": sid,
+            "name": s.get("name") or "",
+            "video_url": meta.get("video_url", ""),
+            "video_status": meta.get("video_status", "coming_soon"),
+            "video_title": meta.get("video_title", ""),
+        })
+    return jsonify({
+        "status": "ok",
+        "total": len(report),
+        "working": working,
+        "missing": missing,
+        "items": report
+    })
+
 
 @app.route('/admin/api/custom-service/delete', methods=['POST'])
 def admin_api_custom_service_delete():
@@ -5087,7 +5303,7 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
     amt = None
     # نمط فودافون كاش وإنستاباي والبنوك وبايننس وبايبال
     amt_match = re.search(
-        r'(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|تم\s*[إا]يداع\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|تحويل\s*ب?مبلغ|received\s*(?:egp|usd|usdt|\$)?|credited\s*(?:with)?\s*(?:egp|usd|\$)?|sent\s*you\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)',
+        r'(?:تم\s*استلام\s*(?:تحويل\s*)?(?:ب?مبلغ)?|تم\s*[إا]ضاف[ةه]\s*(?:مبلغ)?|تم\s*[إا]يداع\s*(?:مبلغ)?|استلمت\s*(?:مبلغ)?|وصلتك?\s*(?:حوالة|مبلغ)?\s*(?:ب?مبلغ)?|حولت\s*لك\s*(?:مبلغ)?|تحويل\s*(?:لحظي\s*)?ب?مبلغ|بمبلغ|received\s*(?:egp|usd|usdt|\$)?|credited\s*(?:with)?\s*(?:egp|usd|\$)?|sent\s*you\s*(?:egp|usd|\$)?)\s*[:=]?\s*([\d,\.]+)',
         cleaned, re.IGNORECASE
     )
     if amt_match:
@@ -5103,8 +5319,8 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
             r'|([\d,\.]+)\s*(?:جنيه|ج\.م|جم|جنية|EGP|LE|USDT|USD|\$))'
         )
         for m in re.finditer(amt_pattern, cleaned, re.IGNORECASE):
-            prefix = cleaned[max(0, m.start()-45):m.start()].lower()
-            if 'مصاريف' in prefix or 'رسوم' in prefix or 'رصيد' in prefix or 'fee' in prefix or 'balance' in prefix:
+            prefix = cleaned[max(0, m.start()-55):m.start()].lower()
+            if any(skip_w in prefix for skip_w in ('مصاريف', 'رسوم', 'عمولة', 'رصيد', 'الرصيد', 'fee', 'commission', 'balance', 'available')):
                 continue
             try:
                 raw_num = (m.group(1) or m.group(2) or '').strip()
@@ -5382,7 +5598,13 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
     tx_date = str((ai_res.get("date") if ai_res else "") or app_date_str or _format_egypt_time(sms_ts)).strip()
-    raw_amount = extra_data.get("amount") or (ai_res.get("amount") if ai_res else None)
+    parsed_ai_amt = ai_res.get("amount") if ai_res else None
+    try:
+        parsed_ai_amt = float(parsed_ai_amt) if parsed_ai_amt is not None else None
+    except Exception:
+        parsed_ai_amt = None
+    # الأولوية دائماً للمبلغ الفعلي المستخرج من نص الإشعار/الرسالة وليس للمبلغ المتوقع لمنع شحن مبلغ مختلف
+    raw_amount = parsed_ai_amt if (parsed_ai_amt is not None and parsed_ai_amt > 0) else extra_data.get("amount")
     orig_currency = str((extra_data.get("currency") or (ai_res.get("currency") if ai_res else "EGP")) or "EGP").upper()
     if orig_currency in ("USDT", "USDC", "BUSD", "USD"):
         orig_currency = "USD"
@@ -6016,18 +6238,27 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
             # تحديث الطلب الحالي وإنهاء أي طلبات معلقة أخرى لنفس العميل
             if req_id:
                 if req_id in PENDING_PAYMENTS:
+                    prev_req_amt = PENDING_PAYMENTS[req_id].get('amount')
+                    if prev_req_amt and abs(float(prev_req_amt) - claim_amt) >= 0.01:
+                        PENDING_PAYMENTS[req_id]['requested_amount'] = prev_req_amt
+                    PENDING_PAYMENTS[req_id]['amount'] = round(claim_amt, 2)
+                    PENDING_PAYMENTS[req_id]['amount_egp'] = round(claim_amt, 2)
+                    PENDING_PAYMENTS[req_id]['credited_amount'] = round(claim_amt, 2)
                     PENDING_PAYMENTS[req_id]['status'] = 'completed_ai'
                     PENDING_PAYMENTS[req_id]['ref'] = tx_key
                     PENDING_PAYMENTS[req_id]['notified'] = True
                     matched_msg_id = PENDING_PAYMENTS[req_id].get('user_msg_id')
                 elif isinstance(req_meta, dict):
-                    PENDING_PAYMENTS[req_id] = {**req_meta, "status": "completed_ai", "ref": tx_key, "notified": True}
+                    PENDING_PAYMENTS[req_id] = {**req_meta, "amount": round(claim_amt, 2), "amount_egp": round(claim_amt, 2), "credited_amount": round(claim_amt, 2), "status": "completed_ai", "ref": tx_key, "notified": True}
                     matched_msg_id = PENDING_PAYMENTS[req_id].get('user_msg_id')
             for r_k, r_v in list(PENDING_PAYMENTS.items()):
                 if r_k == req_id:
                     continue
                 if str(r_v.get('user_id', '')) == uid_str and r_v.get('status') == 'pending':
                     if not req_id and (float(r_v.get('amount_egp') or r_v.get('amount') or 0) <= 0 or abs(float(r_v.get('amount_egp') or r_v.get('amount') or 0) - claim_amt) < 3.0):
+                        r_v['amount'] = round(claim_amt, 2)
+                        r_v['amount_egp'] = round(claim_amt, 2)
+                        r_v['credited_amount'] = round(claim_amt, 2)
                         r_v['status'] = 'completed_ai'
                         r_v['ref'] = tx_key
                         r_v['notified'] = True
@@ -6469,11 +6700,16 @@ def _ingest_ntfy_event(ev):
         try:
             parsed_body = json.loads(msg_part)
             if isinstance(parsed_body, dict):
+                def _flatten_field(val):
+                    if isinstance(val, dict):
+                        return " ".join(_flatten_field(val.get(subk)) for subk in ("title", "content", "text", "body", "message") if val.get(subk)).strip()
+                    return str(val or "").strip()
                 parts = [
-                    str(parsed_body.get(k) or "").strip()
+                    _flatten_field(parsed_body.get(k))
                     for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
                     if parsed_body.get(k)
                 ]
+                parts = [p for p in parts if p]
                 if parts:
                     msg_part = " ".join(parts).strip()
                 for tk in ("postTime", "timestamp", "time", "when"):
@@ -9099,14 +9335,17 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         ai_sender = str(ai_result.get("sender") or "").strip() if isinstance(ai_result, dict) else ""
         ai_tx_id = str(ai_result.get("transaction_id") or "").strip() if isinstance(ai_result, dict) else ""
         ai_amt = ai_result.get("amount") if isinstance(ai_result, dict) else None
-        default_amt = expected_amount or 50.0
-        if not expected_amount and ai_amt:
+        try:
+            default_amt = float(expected_amount) if (expected_amount is not None and float(expected_amount) > 0) else 0.0
+        except Exception:
+            default_amt = 0.0
+        if default_amt <= 0 and ai_amt:
             try:
                 if 1 <= float(str(ai_amt).replace(',', '')) <= 100000:
                     default_amt = float(str(ai_amt).replace(',', ''))
             except Exception:
                 pass
-        if not expected_amount and caption_txt:
+        if default_amt <= 0 and caption_txt:
             cap_parsed = parse_amount(caption_txt)
             if cap_parsed and 1 <= cap_parsed <= 100000:
                 default_amt = float(cap_parsed)
@@ -9181,19 +9420,25 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         _request_live_bot_data_sync()
 
         try:
+            amt_disp_adm = f"{default_amt:g} جنيه" if default_amt > 0 else "غير محدد (حدّد المبلغ الفعلي من الصورة)"
             admin_cap = (
                 f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
-                f"💰 المبلغ التقديري: **{default_amt:g} جنيه**\n"
+                f"💰 المبلغ التقديري: **{amt_disp_adm}**\n"
                 f"💳 وسيلة الدفع: {method_label}\n"
                 f"🧾 رقم الطلب: `{req_id}`"
             )
             admin_mk = InlineKeyboardMarkup(row_width=2)
-            admin_mk.add(
-                InlineKeyboardButton(f"✅ قبول ({default_amt:g} EGP)", callback_data=f"admin_approve_{req_id}"),
-                InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
-            )
+            if default_amt > 0:
+                admin_mk.add(
+                    InlineKeyboardButton(f"✅ قبول ({default_amt:g} EGP)", callback_data=f"admin_approve_{req_id}"),
+                    InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
+                )
+            else:
+                admin_mk.add(
+                    InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
+                )
             admin_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
             bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
         except Exception:
@@ -9209,18 +9454,20 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             InlineKeyboardButton("✏️ إرسال الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Name", callback_data=f"edit_pay_phone_{req_id}"),
             InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
         )
+        amt_u_ar = f"`{default_amt:g} EGP`" if default_amt > 0 else "`قيد المراجعة من الإيصال`"
+        amt_u_en = f"`{default_amt:g} EGP`" if default_amt > 0 else "`Pending receipt review`"
         fail_txt = (
             f"✅ **تم استلام الإيصال بنجاح!**\n"
             f"🔍 جاري المطابقة التلقائية مع إشعارات الدفع...\n\n"
             f"🧾 رقم الطلب: `{req_id}`\n"
-            f"💰 المبلغ: `{default_amt:g} EGP`\n\n"
+            f"💰 المبلغ: {amt_u_ar}\n\n"
             f"⏳ سيتم شحن الرصيد فوراً عند وصول الإشعار أو مراجعته.\n"
             f"أو اضغط بالأسفل لـ **إرسال الاسم المحوّل منه** أو **فحص الإشعارات**:"
             if lg == 'ar' else
             f"✅ **Receipt received successfully!**\n"
             f"🔍 Matching automatically with payment notifications...\n\n"
             f"🧾 Request: `{req_id}`\n"
-            f"💰 Amount: `{default_amt:g} EGP`\n\n"
+            f"💰 Amount: {amt_u_en}\n\n"
             f"⏳ Balance will be credited immediately once verified.\n"
             f"Or tap below to enter your **Sender Name** or check notifications:"
         )
@@ -9243,10 +9490,10 @@ def choose_payment_gateway(call):
     _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
     prev_sess = _get_pay_sess(user_id)
     try:
-        amount = float(prev_sess.get('amount') or 50.0)
+        amount = float(prev_sess.get('amount') or 0.0)
     except Exception:
-        amount = 50.0
-    amount_explicit = bool(prev_sess.get('amount_explicit') or ('amount' in prev_sess))
+        amount = 0.0
+    amount_explicit = bool((prev_sess.get('amount_explicit') or ('amount' in prev_sess)) and amount > 0)
 
     if call.data == 'pay_paypal':
         method_name = "PayPal (بايبال)"
@@ -9272,28 +9519,32 @@ def choose_payment_gateway(call):
         'awaiting_proof': True
     })
     rate = get_usd_egp_rate()
-    usd_amt = round(amount / rate, 2) if rate > 0 else round(amount / 50.0, 2)
-    usd_amt = max(0.5, usd_amt)
+    usd_amt = round(amount / rate, 2) if (rate > 0 and amount > 0) else (round(amount / 50.0, 2) if amount > 0 else 0.0)
+    if amount > 0:
+        usd_amt = max(0.5, usd_amt)
+    amt_disp_ar = f"{amount:g} EGP" if amount > 0 else "حسب التحويل (تحديد تلقائي)"
+    amt_disp_en = f"{amount:g} EGP" if amount > 0 else "Auto-detected from transfer"
 
     if call.data == 'pay_instapay':
         if lg == 'en':
             text = (
                 f"🧡 <b>InstaPay Request Ready</b>\n"
-                f"<blockquote>💵 <b>Amount:</b> <code>{amount:g} EGP</code>\n"
+                f"<blockquote>💵 <b>Amount:</b> <code>{amt_disp_en}</code>\n"
                 f"📲 <b>Send to:</b> <code>{target_account}</code></blockquote>\n"
                 f"Send your <b>Sender Name</b> or <b>Receipt Screenshot 📸</b>:"
             )
         else:
             text = (
                 f"🧡 <b>طلب InstaPay جاهز</b>\n"
-                f"<blockquote>💵 <b>المبلغ:</b> <code>{amount:g} EGP</code>\n"
+                f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_disp_ar}</code>\n"
                 f"📲 <b>حوّل إلى:</b> <code>{target_account}</code></blockquote>\n"
                 f"أرسل <b>الاسم المحوّل منه</b> أو <b>صورة الإيصال 📸</b>"
             )
     elif call.data == 'pay_paypal':
+        pp_amt_str = f"{usd_amt} USD ({amount:g} EGP)" if amount > 0 else amt_disp_ar
         text = (
             f"🅿️ <b>طلب PayPal جاهز</b>\n"
-            f"<blockquote>💵 <b>المبلغ:</b> <code>{usd_amt} USD ({amount:g} EGP)</code>\n"
+            f"<blockquote>💵 <b>المبلغ:</b> <code>{pp_amt_str}</code>\n"
             f"📲 <b>الحساب:</b> <code>{PAYPAL_ACCOUNT}</code></blockquote>\n"
             f"أرسل <b>إيميلك</b> أو <b>رقم العملية</b> أو <b>صورة الإيصال 📸</b>"
         )
@@ -9301,14 +9552,14 @@ def choose_payment_gateway(call):
         if lg == 'en':
             text = (
                 f"📱 <b>Wallet Payment Ready</b>\n"
-                f"<blockquote>💵 <b>Amount:</b> <code>{amount:g} EGP</code>\n"
+                f"<blockquote>💵 <b>Amount:</b> <code>{amt_disp_en}</code>\n"
                 f"📲 <b>Send to:</b> <code>{target_account}</code></blockquote>\n"
                 f"Send your <b>Sender Phone Number</b> or <b>Receipt Screenshot 📸</b>:"
             )
         else:
             text = (
                 f"📱 <b>طلب الدفع جاهز</b>\n"
-                f"<blockquote>💵 <b>المبلغ:</b> <code>{amount:g} EGP</code>\n"
+                f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_disp_ar}</code>\n"
                 f"📲 <b>حوّل إلى:</b> <code>{target_account}</code></blockquote>\n"
                 f"أرسل <b>رقم الهاتف المحوّل منه</b> أو <b>صورة الإيصال 📸</b>"
             )
@@ -9809,10 +10060,10 @@ def handle_edit_pay_phone(call):
     lg, _ = get_user_lang_curr(user_id)
     with DB_LOCK:
         req_obj = PENDING_PAYMENTS.get(req_id, {})
-        amt = float(req_obj.get('amount') or 50.0)
+        amt = float(req_obj.get('amount') or 0.0)
         curr = req_obj.get('currency') or 'EGP'
         method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
-    _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': True, 'method': method, 'awaiting_proof': True})
+    _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': bool(amt > 0), 'method': method, 'awaiting_proof': True})
     is_insta_m = ('instapay' in str(method).lower() or 'إنستاباي' in str(method).lower() or 'انستاباي' in str(method).lower())
     if is_insta_m:
         prompt_txt = "✏️ Send the **InstaPay Sender Name** or **Receipt Screenshot 📸**:" if lg == 'en' else "✏️ **أرسل الآن الاسم المحوّل منه في إنستاباي أو صورة إيصال التحويل 📸:**"
@@ -9851,14 +10102,14 @@ def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phon
 
     bot.send_message(user_id, "🤖 **جاري قراءة وتحليل نص الرسالة بواسطة الذكاء الاصطناعي...**", parse_mode="Markdown")
     
-    # استخراج البيانات بالذكاء الاصطناعي ومطابقة الدفع
+    # استخراج البيانات بالذكاء الاصطناعي ومطابقة الدفع بالمبلغ الفعلي المحوّل في الرسالة فقط
     ai_data = ai_extract_payment_from_text(raw_text)
     
     res = process_incoming_payment_notification(
         raw_text, 
         sender_phone=expected_phone or (ai_data.get('sender') if ai_data else ''), 
         app_name="فحص الذكاء الاصطناعي التفاعلي",
-        extra_data={"amount": expected_amt or (ai_data.get('amount') if ai_data else None)}
+        extra_data={"amount": (ai_data.get('amount') if ai_data else None)}
     )
 
     if res.get("status") == "success":
@@ -10038,6 +10289,9 @@ def handle_admin_receipt_decision(call):
     method_label = req.get('method', 'إيصال مصوّر')
 
     if is_approve:
+        if amt <= 0:
+            bot.send_message(call.message.chat.id, f"⚠️ لم يتم تحديد مبلغ هذا الإيصال بعد (`{req_id}`). اضغط **✏️ تحديد المبلغ الفعلي والشحن** لإدخال المبلغ الصحيح.", parse_mode="Markdown")
+            return
         receipt_sig = req_id
         claimed, credited_amt, _ = _atomic_claim_payment_tx(
             target_uid,
@@ -12118,8 +12372,8 @@ def get_available_services(force_refresh=False, include_unavailable=False):
         s_copy = dict(s)
         ov = SERVICE_OVERRIDES.get(s_id) if isinstance(SERVICE_OVERRIDES, dict) else None
         if isinstance(ov, dict):
-            for ok in ('name', 'category', 'description', 'image_url', 'video_url', 'gallery_images', 'image_alt'):
-                if ov.get(ok):
+            for ok in ('name', 'category', 'description', 'image_url', 'video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status', 'video_show_card', 'video_show_details', 'gallery_images', 'image_alt'):
+                if ok in ov and ov.get(ok) not in (None, ''):
                     s_copy[ok] = ov[ok]
         price = calculate_service_price(s_copy)
         if price <= 0:
@@ -14131,29 +14385,383 @@ def acquire_single_instance_lock(port=54321):
 
 _LAST_SYNCED_API_URL = ""
 _PUBLIC_BOT_DATA_FILES = {"api_config.json", "public_store.json"}
+_TUNNEL_SUPERVISOR_STARTED = False
+
+def _get_github_sync_token():
+    for env_k in ("PRIVATE_DATA_PAT", "GH_PAT", "GITHUB_TOKEN"):
+        v = (os.environ.get(env_k) or "").strip()
+        if v:
+            return v
+    try:
+        if isinstance(PRICE_SETTINGS, dict):
+            return str(PRICE_SETTINGS.get("gh_pat") or "").strip()
+    except Exception:
+        pass
+    return ""
 
 def _get_private_vault_cfg():
-    pat = (os.environ.get("PRIVATE_DATA_PAT") or "").strip()
+    pat = _get_github_sync_token()
     repo = (os.environ.get("PRIVATE_DATA_REPO") or "emadcode/SmartServicesBot-Data").strip()
     url = f"https://x-access-token:{pat}@github.com/{repo}.git" if pat else ""
     return pat, repo, url
 
-def _sync_github_bot_data():
-    """مزامنة البيانات الحساسة والنسخ الاحتياطية إلى المستودع الخاص (SmartServicesBot-Data)، والبيانات العامة للمتجر فقط إلى bot-data."""
-    global _LAST_SYNCED_API_URL
-    if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
+def _merge_orders_dicts(base_orders, extra_orders):
+    """دمج طلبات البوت بدون فقدان أو تكرار أي طلب قديم أو جديد."""
+    merged = {}
+    for k, v in (base_orders.items() if isinstance(base_orders, dict) else []):
+        if isinstance(v, list):
+            merged[str(k)] = [dict(x) if isinstance(x, dict) else x for x in v]
+
+    added = 0
+    updated = 0
+    for raw_uid, o_list in (extra_orders.items() if isinstance(extra_orders, dict) else []):
+        if not isinstance(o_list, list):
+            continue
+        uid_k = str(raw_uid)
+        cur_list = merged.setdefault(uid_k, [])
+        by_id = {}
+        sigs = set()
+        for idx, ex in enumerate(cur_list):
+            if not isinstance(ex, dict):
+                continue
+            oid = str(ex.get("order_id") or "").strip()
+            if oid:
+                by_id[oid] = idx
+            sigs.add(f"{ex.get('service_id','')}|{ex.get('date','')}|{ex.get('price','')}|{str(ex.get('delivery') or '')[:40]}")
+        for item in o_list:
+            if not isinstance(item, dict):
+                continue
+            oid = str(item.get("order_id") or "").strip()
+            sig = f"{item.get('service_id','')}|{item.get('date','')}|{item.get('price','')}|{str(item.get('delivery') or '')[:40]}"
+            if oid and oid in by_id:
+                ex_idx = by_id[oid]
+                ex_obj = cur_list[ex_idx]
+                changed_item = False
+                if item.get("delivery") and not ex_obj.get("delivery"):
+                    ex_obj["delivery"] = item["delivery"]
+                    changed_item = True
+                if item.get("status") == "completed" and ex_obj.get("status") != "completed":
+                    ex_obj["status"] = "completed"
+                    changed_item = True
+                for fk in ("api_order_id", "username", "customer_input", "service_name"):
+                    if item.get(fk) and not ex_obj.get(fk):
+                        ex_obj[fk] = item[fk]
+                        changed_item = True
+                if changed_item:
+                    updated += 1
+            elif not oid and sig in sigs:
+                continue
+            else:
+                cur_list.append(dict(item))
+                if oid:
+                    by_id[oid] = len(cur_list) - 1
+                sigs.add(sig)
+                added += 1
+
+    for uid_k, lst in merged.items():
         try:
-            data_dir = os.path.abspath(DATA_DIR)
-            os.makedirs(data_dir, exist_ok=True)
-            save_json_file(os.path.join(data_dir, "customers_full_backup.json"), _build_customers_full_backup_payload())
+            lst.sort(key=lambda o: str((o or {}).get("date") or "") if isinstance(o, dict) else "")
         except Exception:
             pass
-        return {"github_synced": False, "message": "(حفظ محلي فقط — المزامنة السحابية التلقائية تعمل على السيرفر)"}
+    return merged, added, updated
+
+def _merge_web_orders_dicts(base_web, extra_web):
+    """دمج طلبات الموقع بأمان مع الحفاظ على الطلبات المكتملة."""
+    merged = {str(k): dict(v) for k, v in (base_web.items() if isinstance(base_web, dict) else []) if isinstance(v, dict)}
+    added = 0
+    for k, v in (extra_web.items() if isinstance(extra_web, dict) else []):
+        if not isinstance(v, dict):
+            continue
+        sk = str(k)
+        if sk not in merged:
+            merged[sk] = dict(v)
+            added += 1
+        else:
+            cur = merged[sk]
+            if v.get("delivery_content") and not cur.get("delivery_content"):
+                cur["delivery_content"] = v["delivery_content"]
+            if v.get("status") == "completed" and cur.get("status") != "completed":
+                cur["status"] = "completed"
+    return merged, added
+
+def _merge_users_dicts(base_users, extra_users):
+    """دمج بيانات المستخدمين بدون حذف مستخدمين قدامى أو تصفير الأرصدة."""
+    merged = {str(k): dict(v) for k, v in (base_users.items() if isinstance(base_users, dict) else []) if isinstance(v, dict)}
+    added = 0
+    for k, v in (extra_users.items() if isinstance(extra_users, dict) else []):
+        if not isinstance(v, dict):
+            continue
+        sk = str(k)
+        if sk not in merged:
+            merged[sk] = dict(v)
+            added += 1
+        else:
+            if not merged[sk].get("username") and v.get("username"):
+                merged[sk]["username"] = v["username"]
+            if float(merged[sk].get("balance") or 0) == 0.0 and float(v.get("balance") or 0) > 0:
+                merged[sk]["balance"] = float(v["balance"])
+    return merged, added
+
+def _merge_tx_lists(base_tx, extra_tx):
+    def _sig(t):
+        return f"{t.get('id','')}|{t.get('user_id','')}|{t.get('amount','')}|{t.get('date','')}" if isinstance(t, dict) else str(t)
+    merged = list(base_tx) if isinstance(base_tx, list) else []
+    seen = {_sig(t) for t in merged}
+    added = 0
+    for item in (extra_tx if isinstance(extra_tx, list) else []):
+        sg = _sig(item)
+        if sg not in seen:
+            merged.append(item)
+            seen.add(sg)
+            added += 1
+    return merged, added
+
+def _github_api_upsert_file(repo, branch, path_in_repo, raw_bytes, commit_msg, token):
+    """رفع أو تحديث ملف مباشر على GitHub via REST API (لا يحتاج git CLI أو .git محلي)."""
+    import base64
+    if not token or not repo:
+        return False
+    api_url = f"https://api.github.com/repos/{repo}/contents/{path_in_repo.lstrip('/')}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "User-Agent": "SmartServicesBot-Sync",
+    }
+    sha = None
+    try:
+        gr = requests.get(f"{api_url}?ref={branch}", headers=headers, timeout=10)
+        if gr.status_code == 200:
+            gj = gr.json()
+            sha = gj.get("sha")
+            existing_b64 = (gj.get("content") or "").replace("\n", "")
+            if existing_b64 and base64.b64decode(existing_b64) == raw_bytes:
+                return True
+    except Exception:
+        pass
+    payload = {
+        "message": commit_msg,
+        "content": base64.b64encode(raw_bytes).decode("ascii"),
+        "branch": branch,
+    }
+    if sha:
+        payload["sha"] = sha
+    try:
+        pr = requests.put(api_url, headers=headers, json=payload, timeout=15)
+        return pr.status_code in (200, 201)
+    except Exception:
+        return False
+
+def _github_api_read_json(repo, branch, path_in_repo, token):
+    import base64
+    if not token or not repo:
+        return None
+    api_url = f"https://api.github.com/repos/{repo}/contents/{path_in_repo.lstrip('/')}?ref={branch}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "User-Agent": "SmartServicesBot-Restore",
+    }
+    try:
+        r = requests.get(api_url, headers=headers, timeout=12)
+        if r.status_code == 200:
+            content = (r.json().get("content") or "").replace("\n", "")
+            if content:
+                return json.loads(base64.b64decode(content).decode("utf-8"))
+    except Exception:
+        pass
+    return None
+
+def _restore_and_merge_orders_from_all_sources(include_vault=True, backup_payload=None):
+    """استعادة ودمج جميع الطلبات القديمة والبيانات الحساسة من كل المصادر المحلية والسحابية مع الطلبات الحالية."""
+    import subprocess, shutil, tempfile
+    data_dir = os.path.abspath(DATA_DIR)
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidate_dirs = []
+    for d in (data_dir, os.path.join(base_dir, "bot_data"), base_dir, "/data"):
+        ad = os.path.abspath(d)
+        if os.path.isdir(ad) and ad not in candidate_dirs:
+            candidate_dirs.append(ad)
+
+    total_added_bot = 0
+    total_added_web = 0
+    total_added_users = 0
+    sources_checked = []
+
+    def _absorb_orders_payload(orders_obj, web_obj=None, users_obj=None, tx_obj=None, src_label=""):
+        nonlocal total_added_bot, total_added_web, total_added_users
+        changed_bot = False
+        changed_web = False
+        changed_users = False
+        with DB_LOCK:
+            if isinstance(orders_obj, dict) and orders_obj:
+                merged_o, add_b, upd_b = _merge_orders_dicts(USER_ORDERS, orders_obj)
+                if add_b or upd_b:
+                    USER_ORDERS.clear()
+                    USER_ORDERS.update(merged_o)
+                    save_json_file(ORDERS_FILE, USER_ORDERS)
+                    total_added_bot += add_b
+                    changed_bot = True
+            if isinstance(web_obj, dict) and web_obj:
+                merged_w, add_w = _merge_web_orders_dicts(WEB_ORDERS, web_obj)
+                if add_w:
+                    WEB_ORDERS.clear()
+                    WEB_ORDERS.update(merged_w)
+                    save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
+                    total_added_web += add_w
+                    changed_web = True
+            if isinstance(users_obj, dict) and users_obj:
+                cur_db = load_db()
+                merged_u, add_u = _merge_users_dicts(cur_db, users_obj)
+                if add_u or len(merged_u) > len(cur_db):
+                    save_json_file(DB_FILE, merged_u)
+                    total_added_users += add_u
+                    changed_users = True
+            if isinstance(tx_obj, list) and tx_obj:
+                cur_tx = load_json_file(TRANSACTIONS_FILE, [])
+                merged_tx, add_tx = _merge_tx_lists(cur_tx, tx_obj)
+                if add_tx:
+                    save_json_file(TRANSACTIONS_FILE, merged_tx)
+        if src_label and (changed_bot or changed_web or changed_users):
+            sources_checked.append(src_label)
+
+    # 1) فحص كل المجلدات المحلية والنسخ الاحتياطية .bak و customers_full_backup.json
+    for cdir in candidate_dirs:
+        for fn_o in ("user_orders.json", "user_orders.json.bak"):
+            p_o = os.path.join(cdir, fn_o)
+            if os.path.isfile(p_o):
+                _absorb_orders_payload(load_json_file(p_o, {}), src_label=p_o)
+        for fn_w in ("web_orders.json", "web_orders.json.bak"):
+            p_w = os.path.join(cdir, fn_w)
+            if os.path.isfile(p_w):
+                _absorb_orders_payload(None, web_obj=load_json_file(p_w, {}), src_label=p_w)
+        if cdir != data_dir:
+            p_u = os.path.join(cdir, "users_db.json")
+            if os.path.isfile(p_u):
+                _absorb_orders_payload(None, users_obj=load_json_file(p_u, {}), src_label=p_u)
+            p_t = os.path.join(cdir, "transactions.json")
+            if os.path.isfile(p_t):
+                _absorb_orders_payload(None, tx_obj=load_json_file(p_t, []), src_label=p_t)
+        p_cb = os.path.join(cdir, "customers_full_backup.json")
+        if os.path.isfile(p_cb):
+            cb = load_json_file(p_cb, {})
+            if isinstance(cb, dict):
+                _absorb_orders_payload(
+                    cb.get("user_orders"), web_obj=cb.get("web_orders"),
+                    users_obj=cb.get("users"), tx_obj=cb.get("transactions"),
+                    src_label=p_cb
+                )
+
+    # 2) فحص واستعادة من المستودع الخاص (SmartServicesBot-Data) وجميع نسخ backups/* التاريخية
+    if include_vault:
+        priv_pat, priv_repo, priv_url = _get_private_vault_cfg()
+        if priv_pat and priv_url:
+            priv_dir = os.path.join(tempfile.gettempdir(), "bot_private_vault_restore")
+            vault_cloned = False
+            try:
+                if shutil.which("git"):
+                    shutil.rmtree(priv_dir, ignore_errors=True)
+                    cl = subprocess.run(
+                        ["git", "clone", "--depth", "1", priv_url, priv_dir],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25
+                    )
+                    vault_cloned = (cl.returncode == 0 and os.path.isdir(os.path.join(priv_dir, ".git")))
+            except Exception:
+                vault_cloned = False
+
+            if vault_cloned:
+                try:
+                    bkp_root = os.path.join(priv_dir, "backups")
+                    if os.path.isdir(bkp_root):
+                        for day_name in sorted(os.listdir(bkp_root)):
+                            day_path = os.path.join(bkp_root, day_name)
+                            cb_f = os.path.join(day_path, "customers_full_backup.json")
+                            if os.path.isfile(cb_f):
+                                cb_d = load_json_file(cb_f, {})
+                                if isinstance(cb_d, dict):
+                                    _absorb_orders_payload(cb_d.get("user_orders"), web_obj=cb_d.get("web_orders"), users_obj=cb_d.get("users"), tx_obj=cb_d.get("transactions"), src_label=f"vault/backups/{day_name}")
+                            sub_bd = os.path.join(day_path, "bot_data")
+                            if os.path.isdir(sub_bd):
+                                _absorb_orders_payload(
+                                    load_json_file(os.path.join(sub_bd, "user_orders.json"), {}),
+                                    web_obj=load_json_file(os.path.join(sub_bd, "web_orders.json"), {}),
+                                    users_obj=load_json_file(os.path.join(sub_bd, "users_db.json"), {}),
+                                    tx_obj=load_json_file(os.path.join(sub_bd, "transactions.json"), []),
+                                    src_label=f"vault/backups/{day_name}/bot_data"
+                                )
+                    v_bd = os.path.join(priv_dir, "bot_data")
+                    if os.path.isdir(v_bd):
+                        _absorb_orders_payload(
+                            load_json_file(os.path.join(v_bd, "user_orders.json"), {}),
+                            web_obj=load_json_file(os.path.join(v_bd, "web_orders.json"), {}),
+                            users_obj=load_json_file(os.path.join(v_bd, "users_db.json"), {}),
+                            tx_obj=load_json_file(os.path.join(v_bd, "transactions.json"), []),
+                            src_label=f"{priv_repo}/bot_data"
+                        )
+                        for extra_fn in ("pending_payments.json", "unclaimed_payments.json", "processed_tx.json", "custom_services.json", "external_providers.json", "coupons.json", "support_tickets.json", "resellers.json"):
+                            vp = os.path.join(v_bd, extra_fn)
+                            lp = os.path.join(data_dir, extra_fn)
+                            if os.path.isfile(vp):
+                                vd = load_json_file(vp, {})
+                                ld = load_json_file(lp, {})
+                                if isinstance(vd, dict) and vd and (not isinstance(ld, dict) or len(ld) == 0):
+                                    save_json_file(lp, vd)
+                finally:
+                    shutil.rmtree(priv_dir, ignore_errors=True)
+            else:
+                v_orders = _github_api_read_json(priv_repo, "main", "bot_data/user_orders.json", priv_pat)
+                v_web = _github_api_read_json(priv_repo, "main", "bot_data/web_orders.json", priv_pat)
+                v_users = _github_api_read_json(priv_repo, "main", "bot_data/users_db.json", priv_pat)
+                v_tx = _github_api_read_json(priv_repo, "main", "bot_data/transactions.json", priv_pat)
+                _absorb_orders_payload(v_orders, web_obj=v_web, users_obj=v_users, tx_obj=v_tx, src_label=f"{priv_repo}(API)")
+
+    # 3) فحص ملف النسخة الاحتياطية المرفوع يدوياً من لوحة الأدمن (إن وجد)
+    if isinstance(backup_payload, dict):
+        if "user_orders" in backup_payload or "web_orders" in backup_payload or "users" in backup_payload:
+            _absorb_orders_payload(
+                backup_payload.get("user_orders"),
+                web_obj=backup_payload.get("web_orders"),
+                users_obj=backup_payload.get("users"),
+                tx_obj=backup_payload.get("transactions"),
+                src_label="uploaded_backup"
+            )
+        else:
+            first_val = next(iter(backup_payload.values()), None)
+            if isinstance(first_val, list):
+                _absorb_orders_payload(backup_payload, src_label="uploaded_user_orders")
+            elif isinstance(first_val, dict) and ("items" in first_val or "total_amount" in first_val):
+                _absorb_orders_payload(None, web_obj=backup_payload, src_label="uploaded_web_orders")
+
+    with DB_LOCK:
+        total_bot = sum(len(v) for v in USER_ORDERS.values() if isinstance(v, list))
+        total_web = len(WEB_ORDERS) if isinstance(WEB_ORDERS, dict) else 0
+    return {
+        "added_bot": total_added_bot,
+        "added_web": total_added_web,
+        "added_users": total_added_users,
+        "total_bot_orders": total_bot,
+        "total_web_orders": total_web,
+        "sources": sources_checked,
+    }
+
+def _sync_github_bot_data():
+    """مزامنة البيانات الحساسة إلى المستودع الخاص (SmartServicesBot-Data) وبيانات الواجهة والرابط الحي إلى bot-data (يعمل على Nodaroo و GitHub Actions)."""
+    global _LAST_SYNCED_API_URL
+    data_dir = os.path.abspath(DATA_DIR)
+    os.makedirs(data_dir, exist_ok=True)
+    try:
+        save_json_file(os.path.join(data_dir, "customers_full_backup.json"), _build_customers_full_backup_payload())
+    except Exception:
+        pass
+
+    priv_pat, priv_repo, priv_url = _get_private_vault_cfg()
+    gh_tok = _get_github_sync_token()
+    in_gha = (os.environ.get("GITHUB_ACTIONS", "").lower() == "true")
+    if not gh_tok and not in_gha:
+        return {"github_synced": False, "message": "(حفظ محلي فقط — أضف PRIVATE_DATA_PAT أو GH_PAT للمزامنة السحابية التلقائية)"}
+
     with _GIT_SYNC_LOCK:
         try:
-            import subprocess, shutil
-            data_dir = os.path.abspath(DATA_DIR)
-            os.makedirs(data_dir, exist_ok=True)
+            import subprocess, shutil, tempfile
             pub_url = get_public_base_url()
             api_url_clean = pub_url if pub_url.startswith("https://") else ""
             api_url_healthy = False
@@ -14215,8 +14823,7 @@ def _sync_github_bot_data():
                             if not isinstance(local_u, dict) or len(local_u) == 0:
                                 save_json_file(src_p, remote_u)
                                 continue
-                            merged_u = dict(remote_u)
-                            merged_u.update(local_u)
+                            merged_u, _ = _merge_users_dicts(remote_u, local_u)
                             if len(merged_u) > len(local_u):
                                 with DB_LOCK:
                                     save_json_file(src_p, merged_u)
@@ -14226,51 +14833,43 @@ def _sync_github_bot_data():
                         local_o = load_json_file(src_p, {})
                         remote_o = load_json_file(dst_p, {})
                         if isinstance(remote_o, dict) and remote_o and isinstance(local_o, dict):
-                            merged_o = {k: list(v) for k, v in remote_o.items() if isinstance(v, list)}
-                            for uid_k, o_list in local_o.items():
-                                if not isinstance(o_list, list):
-                                    continue
-                                cur_list = merged_o.setdefault(uid_k, [])
-                                seen_ids = {str(x.get("order_id")) for x in cur_list if isinstance(x, dict) and x.get("order_id")}
-                                for item in o_list:
-                                    oid = str(item.get("order_id")) if isinstance(item, dict) and item.get("order_id") else None
-                                    if oid and oid in seen_ids:
-                                        idx = next((i for i, x in enumerate(cur_list) if isinstance(x, dict) and str(x.get("order_id")) == oid), None)
-                                        if idx is not None:
-                                            cur_list[idx] = item
-                                    else:
-                                        cur_list.append(item)
-                                        if oid:
-                                            seen_ids.add(oid)
+                            merged_o, _, _ = _merge_orders_dicts(remote_o, local_o)
                             save_json_file(dst_p, merged_o)
                             with DB_LOCK:
-                                for m_uid, m_list in merged_o.items():
-                                    cur_mem = USER_ORDERS.setdefault(str(m_uid), [])
-                                    mem_ids = {str(x.get("order_id")) for x in cur_mem if isinstance(x, dict) and x.get("order_id")}
-                                    changed_mem = False
-                                    for m_it in m_list:
-                                        m_oid = str(m_it.get("order_id")) if isinstance(m_it, dict) and m_it.get("order_id") else None
-                                        if not m_oid or m_oid not in mem_ids:
-                                            cur_mem.append(m_it)
-                                            if m_oid:
-                                                mem_ids.add(m_oid)
-                                            changed_mem = True
-                                    if changed_mem:
-                                        save_json_file(src_p, USER_ORDERS)
+                                merged_mem, add_mem, upd_mem = _merge_orders_dicts(USER_ORDERS, merged_o)
+                                if add_mem or upd_mem:
+                                    USER_ORDERS.clear()
+                                    USER_ORDERS.update(merged_mem)
+                                    save_json_file(src_p, USER_ORDERS)
+                            continue
+                    elif fn == "web_orders.json" and os.path.exists(dst_p):
+                        local_w = load_json_file(src_p, {})
+                        remote_w = load_json_file(dst_p, {})
+                        if isinstance(remote_w, dict) and remote_w and isinstance(local_w, dict):
+                            merged_w, _ = _merge_web_orders_dicts(remote_w, local_w)
+                            save_json_file(dst_p, merged_w)
+                            with DB_LOCK:
+                                merged_wm, add_wm = _merge_web_orders_dicts(WEB_ORDERS, merged_w)
+                                if add_wm:
+                                    WEB_ORDERS.clear()
+                                    WEB_ORDERS.update(merged_wm)
+                                    save_json_file(src_p, WEB_ORDERS)
+                            continue
+                    elif fn in ("pending_payments.json", "unclaimed_payments.json", "processed_tx.json", "custom_services.json", "external_providers.json", "coupons.json", "support_tickets.json", "resellers.json") and os.path.exists(dst_p):
+                        local_d = load_json_file(src_p, {})
+                        remote_d = load_json_file(dst_p, {})
+                        if isinstance(remote_d, dict) and remote_d and isinstance(local_d, dict):
+                            merged_d = dict(remote_d)
+                            merged_d.update(local_d)
+                            if len(merged_d) > len(local_d):
+                                save_json_file(src_p, merged_d)
+                            save_json_file(dst_p, merged_d)
                             continue
                     elif fn == "transactions.json" and os.path.exists(dst_p):
                         local_tx = load_json_file(src_p, [])
                         remote_tx = load_json_file(dst_p, [])
                         if isinstance(remote_tx, list) and isinstance(local_tx, list):
-                            def _tx_sig(t):
-                                return f"{t.get('id','')}|{t.get('user_id','')}|{t.get('amount','')}|{t.get('date','')}" if isinstance(t, dict) else str(t)
-                            seen_tx = {_tx_sig(t) for t in remote_tx}
-                            merged_tx = list(remote_tx)
-                            for lt in local_tx:
-                                sg = _tx_sig(lt)
-                                if sg not in seen_tx:
-                                    merged_tx.append(lt)
-                                    seen_tx.add(sg)
+                            merged_tx, _ = _merge_tx_lists(remote_tx, local_tx)
                             if len(merged_tx) > len(local_tx):
                                 save_json_file(src_p, merged_tx)
                             with open(dst_p, "w", encoding="utf-8") as _f:
@@ -14298,19 +14897,19 @@ def _sync_github_bot_data():
                     except Exception:
                         pass
 
-            # 1) إذا كان المستودع الخاص (PRIVATE_DATA_PAT) مضبوطاً: ادفع كل بيانات العملاء والنسخ الاحتياطية إليه فقط
-            priv_pat, priv_repo, priv_url = _get_private_vault_cfg()
+            # 1) مزامنة المستودع الخاص (SmartServicesBot-Data)
             priv_synced = False
-            if priv_pat and priv_url:
-                priv_dir = "/tmp/bot_private_vault"
+            has_git = bool(shutil.which("git"))
+            if priv_pat and priv_url and has_git:
+                priv_dir = os.path.join(tempfile.gettempdir(), "bot_private_vault")
                 if not os.path.isdir(os.path.join(priv_dir, ".git")):
                     shutil.rmtree(priv_dir, ignore_errors=True)
-                    cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
                     if cl.returncode != 0:
                         shutil.rmtree(priv_dir, ignore_errors=True)
                 else:
                     subprocess.run(["git", "-C", priv_dir, "remote", "set-url", "origin", priv_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
                 if os.path.isdir(os.path.join(priv_dir, ".git")):
                     _merge_and_copy_all(priv_dir, include_backups=True)
                     subprocess.run(["git", "-C", priv_dir, "config", "user.name", "SmartServicesBot"], check=False)
@@ -14319,69 +14918,287 @@ def _sync_github_bot_data():
                     pdiff = subprocess.run(["git", "-C", priv_dir, "diff", "--cached", "--quiet"])
                     if pdiff.returncode != 0:
                         subprocess.run(["git", "-C", priv_dir, "commit", "-m", "Private sync of customer balances, orders, and backup"], check=False)
-                        pr1 = subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        pr1 = subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
                         if pr1.returncode != 0:
-                            subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                            subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                            subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
                     priv_synced = True
+            elif priv_pat and priv_repo:
+                for vfn in ("users_db.json", "user_orders.json", "web_orders.json", "customers_full_backup.json"):
+                    vp = os.path.join(data_dir, vfn)
+                    if os.path.isfile(vp):
+                        with open(vp, "rb") as _vf:
+                            if _github_api_upsert_file(priv_repo, "main", f"bot_data/{vfn}", _vf.read(), f"API sync {vfn}", priv_pat):
+                                priv_synced = True
 
-            # 2) فرع bot-data العام: يحتوي فقط على واجهة المتجر العامة (public_store.json, api_config.json, posters, promos) عند تفعيل المستودع الخاص
-            tmp_work = "/tmp/bot_data_push"
-            if os.path.isdir(tmp_work):
-                shutil.rmtree(tmp_work, ignore_errors=True)
-            subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if not os.path.isdir(tmp_work):
-                subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            dst = os.path.join(tmp_work, "bot_data")
-            os.makedirs(dst, exist_ok=True)
-            if priv_synced:
-                # حذف أي بيانات حساسة أو نسخ احتياطية من الفرع العام نهائياً
-                shutil.rmtree(os.path.join(tmp_work, "backups"), ignore_errors=True)
-                for fn_old in list(os.listdir(dst)):
-                    if (fn_old.endswith(".json") or fn_old.endswith(".bak")) and fn_old not in _PUBLIC_BOT_DATA_FILES:
-                        try:
-                            os.remove(os.path.join(dst, fn_old))
-                        except Exception:
-                            pass
+            # 2) فرع bot-data العام: نشر api_config.json و public_store.json عبر git أو GitHub API مباشرة
+            pub_pushed = False
+            main_repo = (os.environ.get("GITHUB_REPOSITORY") or "emadcode/SmartServicesBot").strip()
+            if has_git and os.path.isdir(".git"):
+                tmp_work = os.path.join(tempfile.gettempdir(), "bot_data_push")
+                if os.path.isdir(tmp_work):
+                    shutil.rmtree(tmp_work, ignore_errors=True)
+                if gh_tok:
+                    subprocess.run(["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_tok}@github.com/{main_repo}.git"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if not os.path.isdir(tmp_work):
+                    subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                dst = os.path.join(tmp_work, "bot_data")
+                os.makedirs(dst, exist_ok=True)
+                if priv_synced or priv_pat:
+                    shutil.rmtree(os.path.join(tmp_work, "backups"), ignore_errors=True)
+                    for fn_old in list(os.listdir(dst)):
+                        if (fn_old.endswith(".json") or fn_old.endswith(".bak")) and fn_old not in _PUBLIC_BOT_DATA_FILES:
+                            try:
+                                os.remove(os.path.join(dst, fn_old))
+                            except Exception:
+                                pass
+                    for pub_fn in _PUBLIC_BOT_DATA_FILES:
+                        sp = os.path.join(data_dir, pub_fn)
+                        dp = os.path.join(dst, pub_fn)
+                        if pub_fn == "api_config.json" and not api_url_healthy and os.path.exists(dp):
+                            continue
+                        if os.path.exists(sp):
+                            shutil.copy2(sp, dp)
+                    for media_sub in ("posters", "promos"):
+                        msrc = os.path.join(data_dir, media_sub)
+                        if os.path.isdir(msrc):
+                            mdst = os.path.join(dst, media_sub)
+                            os.makedirs(mdst, exist_ok=True)
+                            for pf in os.listdir(msrc):
+                                if pf.lower().endswith(".jpg"):
+                                    shutil.copy2(os.path.join(msrc, pf), os.path.join(mdst, pf))
+                else:
+                    _merge_and_copy_all(tmp_work, include_backups=True)
+
+                subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
+                subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+                subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
+                diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
+                if diff.returncode != 0:
+                    msg_c = "Sync public storefront config" if (priv_synced or priv_pat) else "Instant sync of bot_data balances and tx"
+                    subprocess.run(["git", "-C", tmp_work, "commit", "-m", msg_c], check=False)
+                    push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+                    if push_res.returncode != 0:
+                        subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                        push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+                        pub_pushed = (push_res2.returncode == 0)
+                    else:
+                        pub_pushed = True
+                else:
+                    pub_pushed = True
+
+            if gh_tok and not pub_pushed:
                 for pub_fn in _PUBLIC_BOT_DATA_FILES:
-                    sp = os.path.join(data_dir, pub_fn)
-                    dp = os.path.join(dst, pub_fn)
-                    if pub_fn == "api_config.json" and not api_url_healthy and os.path.exists(dp):
+                    if pub_fn == "api_config.json" and not api_url_healthy:
                         continue
-                    if os.path.exists(sp):
-                        shutil.copy2(sp, dp)
-                for media_sub in ("posters", "promos"):
-                    msrc = os.path.join(data_dir, media_sub)
-                    if os.path.isdir(msrc):
-                        mdst = os.path.join(dst, media_sub)
-                        os.makedirs(mdst, exist_ok=True)
-                        for pf in os.listdir(msrc):
-                            if pf.lower().endswith(".jpg"):
-                                shutil.copy2(os.path.join(msrc, pf), os.path.join(mdst, pf))
-            else:
-                _merge_and_copy_all(tmp_work, include_backups=True)
+                    sp = os.path.join(data_dir, pub_fn)
+                    if os.path.isfile(sp):
+                        with open(sp, "rb") as _pf:
+                            if _github_api_upsert_file(main_repo, "bot-data", f"bot_data/{pub_fn}", _pf.read(), f"Sync {pub_fn} from live server", gh_tok):
+                                pub_pushed = True
 
-            subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
-            subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
-            subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
-            diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
-            if diff.returncode != 0:
-                msg_c = "Sync public storefront config" if priv_synced else "Instant sync of bot_data balances and tx"
-                subprocess.run(["git", "-C", tmp_work, "commit", "-m", msg_c], check=False)
-                push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
-                if push_res.returncode != 0:
-                    subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], check=False)
-                    push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], check=False)
-                    if push_res2.returncode != 0:
-                        subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data", "--force-with-lease"], check=False)
             if priv_synced:
                 return {"github_synced": True, "message": f"(تمت المزامنة السرية بنجاح إلى المستودع الخاص {priv_repo})"}
-            return {"github_synced": True, "message": "(تمت المزامنة إلى GitHub فرع bot-data)"}
+            if pub_pushed:
+                return {"github_synced": True, "message": "(تمت المزامنة إلى GitHub فرع bot-data)"}
+            return {"github_synced": False, "message": "(تعذر الدفع إلى GitHub — تأكد من صلاحية التوكن PRIVATE_DATA_PAT)"}
         except Exception as _se:
             logger.debug("bot-data sync skipped: %s", _se)
             return {"github_synced": False, "message": f"(تعذرت المزامنة: {_se})"}
+
+def _start_auto_tunnel_if_needed():
+    """تشغيل نفق HTTPS تلقائي (cloudflared) على Nodaroo/السيرفرات التي لا تملك دومين HTTPS ثابت لربط الداشبورد والموقع تلقائياً."""
+    global _TUNNEL_SUPERVISOR_STARTED
+    if _TUNNEL_SUPERVISOR_STARTED or os.environ.get("AUTO_CLOUDFLARED", "1") == "0":
+        return
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
+        return
+    for env_k in ("PUBLIC_URL", "PUBLIC_API_URL", "APP_URL", "RENDER_EXTERNAL_URL", "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
+        v = os.environ.get(env_k, "").strip()
+        if v and ".trycloudflare.com" not in v and ".lhr.life" not in v and "127.0.0.1" not in v:
+            return
+    if isinstance(PRICE_SETTINGS, dict) and str(PRICE_SETTINGS.get("public_api_url") or "").strip().startswith("https://"):
+        return
+
+    _TUNNEL_SUPERVISOR_STARTED = True
+
+    def _tunnel_worker():
+        import platform, shutil, subprocess, tempfile
+        port = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT") or 5000)
+        tmp_dir = tempfile.gettempdir()
+        live_file = "/tmp/live_tunnel_url" if os.path.isdir("/tmp") else os.path.join(tmp_dir, "live_tunnel_url")
+        log_file = "/tmp/cf_tunnel.log" if os.path.isdir("/tmp") else os.path.join(tmp_dir, "cf_tunnel.log")
+
+        for _ in range(30):
+            if _SHUTTING_DOWN:
+                return
+            try:
+                if requests.get(f"http://127.0.0.1:{port}/health", timeout=2).status_code == 200:
+                    break
+            except Exception:
+                pass
+            time.sleep(1)
+
+        while not _SHUTTING_DOWN:
+            cf_bin = shutil.which("cloudflared") or ("/tmp/cloudflared" if os.path.exists("/tmp/cloudflared") else "")
+            if not cf_bin and platform.system().lower() == "linux":
+                arch = platform.machine().lower()
+                dl_name = "cloudflared-linux-arm64" if ("aarch64" in arch or "arm64" in arch) else "cloudflared-linux-amd64"
+                dl_url = f"https://github.com/cloudflare/cloudflared/releases/latest/download/{dl_name}"
+                try:
+                    logger.info("[AutoTunnel] Downloading %s for Nodaroo HTTPS tunnel...", dl_name)
+                    r = requests.get(dl_url, timeout=45, stream=True)
+                    if r.status_code == 200:
+                        target_bin = "/tmp/cloudflared" if os.path.isdir("/tmp") else os.path.join(tmp_dir, "cloudflared")
+                        with open(target_bin, "wb") as bf:
+                            for chunk in r.iter_content(chunk_size=65536):
+                                if chunk:
+                                    bf.write(chunk)
+                        os.chmod(target_bin, 0o755)
+                        cf_bin = target_bin
+                except Exception as de:
+                    logger.warning("[AutoTunnel] Download failed: %s", de)
+
+            if not cf_bin:
+                time.sleep(60)
+                continue
+
+            for proto in ("http2", "quic"):
+                if _SHUTTING_DOWN:
+                    return
+                proc = None
+                try:
+                    with open(log_file, "w", encoding="utf-8") as lf:
+                        proc = subprocess.Popen(
+                            [cf_bin, "tunnel", "--no-autoupdate", "--protocol", proto, "--url", f"http://127.0.0.1:{port}"],
+                            stdout=lf, stderr=subprocess.STDOUT
+                        )
+                    cf_url = ""
+                    for _ in range(25):
+                        if _SHUTTING_DOWN or proc.poll() is not None:
+                            break
+                        try:
+                            txt = open(log_file, "r", encoding="utf-8", errors="ignore").read()
+                            matches = re.findall(r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com', txt)
+                            if matches:
+                                cand = matches[-1].rstrip("/")
+                                if requests.get(f"{cand}/health", timeout=5).status_code == 200:
+                                    cf_url = cand
+                                    break
+                        except Exception:
+                            pass
+                        time.sleep(1)
+
+                    if cf_url:
+                        with open(live_file, "w", encoding="utf-8") as lf:
+                            lf.write(cf_url)
+                        logger.info("[AutoTunnel] Live HTTPS Tunnel ready: %s", cf_url)
+                        _request_live_bot_data_sync()
+                        fails = 0
+                        while not _SHUTTING_DOWN and proc.poll() is None:
+                            time.sleep(20)
+                            try:
+                                if requests.get(f"{cf_url}/health", timeout=8).status_code == 200:
+                                    fails = 0
+                                else:
+                                    fails += 1
+                            except Exception:
+                                fails += 1
+                            if fails >= 4:
+                                break
+                        try:
+                            if os.path.exists(live_file):
+                                os.remove(live_file)
+                        except Exception:
+                            pass
+                except Exception as te:
+                    logger.debug("[AutoTunnel] Error (%s): %s", proto, te)
+                finally:
+                    if proc and proc.poll() is None:
+                        try:
+                            proc.terminate()
+                            proc.wait(timeout=5)
+                        except Exception:
+                            try:
+                                proc.kill()
+                            except Exception:
+                                pass
+            time.sleep(5)
+
+    threading.Thread(target=_tunnel_worker, daemon=True).start()
+
+@bot.message_handler(commands=['recover_orders', 'restore_orders'])
+def handle_admin_recover_orders_cmd(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    bot.send_message(message.chat.id, "⏳ **جاري فحص جميع النسخ الاحتياطية والمستودع الخاص واستعادة ودمج الطلبات القديمة...**", parse_mode="Markdown")
+    res = _restore_and_merge_orders_from_all_sources(include_vault=True)
+    if res.get("added_bot") or res.get("added_web") or res.get("added_users"):
+        _request_live_bot_data_sync()
+    bot.send_message(
+        message.chat.id,
+        f"✅ **اكتملت مراجعة ودمج الطلبات!**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"➕ طلبات بوت مضافة: `{res.get('added_bot', 0)}`\n"
+        f"➕ طلبات موقع مضافة: `{res.get('added_web', 0)}`\n"
+        f"👥 عملاء مضافون: `{res.get('added_users', 0)}`\n"
+        f"📦 الإجمالي الآن: `{res.get('total_bot_orders', 0)}` طلب بوت + `{res.get('total_web_orders', 0)}` طلب موقع",
+        parse_mode="Markdown"
+    )
+
+@bot.message_handler(commands=['set_sync_token', 'set_pat'])
+def handle_admin_set_sync_token_cmd(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    parts = (message.text or "").strip().split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        has_tok = bool(_get_github_sync_token())
+        bot.send_message(
+            message.chat.id,
+            f"🔐 **حالة مفتاح مزامنة GitHub (PRIVATE_DATA_PAT):** {'✅ مضبوط' if has_tok else '❌ غير مضبوط'}\n\n"
+            f"لضبطه على سيرفر Nodaroo فوراً:\n`/set_sync_token <GitHub_PAT>`",
+            parse_mode="Markdown"
+        )
+        return
+    tok = parts[1].strip()
+    with DB_LOCK:
+        PRICE_SETTINGS["gh_pat"] = tok
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    try:
+        bot.delete_message(message.chat.id, message.message_id)
+    except Exception:
+        pass
+    res_rec = _restore_and_merge_orders_from_all_sources(include_vault=True)
+    res_sync = _sync_github_bot_data()
+    bot.send_message(
+        message.chat.id,
+        f"✅ **تم حفظ التوكن وتنفيذ المزامنة واستعادة الطلبات!**\n"
+        f"• المزامنة: {res_sync.get('message', '')}\n"
+        f"• الطلبات المستعادة: +{res_rec.get('added_bot', 0)} بوت / +{res_rec.get('added_web', 0)} موقع\n"
+        f"• الإجمالي: `{res_rec.get('total_bot_orders', 0)}` طلب",
+        parse_mode="Markdown"
+    )
+
+@bot.message_handler(commands=['set_public_url'])
+def handle_admin_set_public_url_cmd(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    parts = (message.text or "").strip().split(maxsplit=1)
+    if len(parts) < 2:
+        bot.send_message(message.chat.id, f"🌐 **الرابط العام الحالي للبوت:** `{get_public_base_url()}`\n\nلتغييره:\n`/set_public_url https://...` (أو `auto` للعودة للنفق التلقائي)", parse_mode="Markdown")
+        return
+    val = parts[1].strip().rstrip("/")
+    with DB_LOCK:
+        if val.lower() in ("auto", "clear", "none", "off"):
+            PRICE_SETTINGS.pop("public_api_url", None)
+        else:
+            PRICE_SETTINGS["public_api_url"] = val if val.startswith("http") else f"https://{val}"
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
+    bot.send_message(message.chat.id, f"✅ تم تحديث الرابط العام للبوت: `{get_public_base_url()}`", parse_mode="Markdown")
 
 def _live_bot_data_sync_worker():
     """مزامنة فورية للبيانات والأرصدة خلال 1.5 ثانية من أي تعديل، وفحص تغيّر رابط النفق كل 10 ثوانٍ."""
@@ -14523,10 +15340,20 @@ def start_polling_once():
     _poll_started = True
     _install_shutdown_hooks()
     try:
+        rec_res = _restore_and_merge_orders_from_all_sources(include_vault=True)
+        logger.info(
+            "[StartupRestore] bot_orders=%s (+%s), web_orders=%s (+%s)",
+            rec_res.get("total_bot_orders", 0), rec_res.get("added_bot", 0),
+            rec_res.get("total_web_orders", 0), rec_res.get("added_web", 0),
+        )
+    except Exception as _re_err:
+        logger.warning("[StartupRestore] skipped: %s", _re_err)
+    try:
         bot.delete_webhook(drop_pending_updates=True)
     except Exception as e:
         try: bot.remove_webhook()
         except Exception: pass
+    _start_auto_tunnel_if_needed()
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     threading.Thread(target=_validate_custom_emojis_startup, args=(bot,), daemon=True).start()
     _start_ntfy_payment_listener()

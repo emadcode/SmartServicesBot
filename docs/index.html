@@ -116,6 +116,10 @@
   .gallery-thumbs img.active { border-color: var(--accent-2); }
   .compat-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
   .compat-pill { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+  .card-watch-btn { position: absolute; bottom: 8px; left: 8px; z-index: 3; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.55); background: rgba(7, 8, 13, 0.84); color: #f8fafc; font-size: 11px; font-weight: 800; font-family: inherit; cursor: pointer; backdrop-filter: blur(8px); transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease; }
+  .card-watch-btn:hover { transform: translateY(-1px) scale(1.04); background: var(--accent); border-color: var(--accent-2); color: #fff; }
+  .card-vid-soon { position: absolute; bottom: 8px; left: 8px; z-index: 3; padding: 4px 9px; border-radius: 999px; background: rgba(7, 8, 13, 0.72); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.14); font-size: 10.5px; font-weight: 700; backdrop-filter: blur(6px); }
+  .compat-pill { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
 
   /* Admin-Controlled Themes */
   body.theme-salla_clean {
@@ -1206,6 +1210,30 @@
   <div class="modal-box" id="srvModalContent"></div>
 </div>
 
+<!-- Dedicated Product Demo Video Player Modal -->
+<div id="videoPlayerModalOverlay" class="modal-overlay" onclick="if(event.target===this) closeVideoModal()">
+  <div class="modal-box" style="max-width:760px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <img id="vpLogo" src="./bot_logo.png" onerror="this.src='./bot_logo.png'" style="width:34px; height:34px; border-radius:9px; background:#fff; padding:4px; object-fit:contain; flex-shrink:0;" alt="">
+        <div style="min-width:0;">
+          <h3 id="vpTitle" style="margin:0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🎬 عرض توضيحي للمنتج</h3>
+          <div id="vpSubtitle" style="font-size:12px; color:var(--muted);"></div>
+        </div>
+      </div>
+      <button class="btn btn-ghost" style="padding:6px 12px; flex-shrink:0;" onclick="closeVideoModal()" aria-label="إغلاق مشغل الفيديو">✕</button>
+    </div>
+    <div id="videoPlayerStage" class="media-stage" style="margin-bottom:12px;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <span id="vpSourceBadge" style="font-size:12px; color:var(--accent-2); font-weight:700;"></span>
+      <div style="display:flex; gap:8px;">
+        <button id="vpDetailsBtn" class="btn btn-ghost">📋 تفاصيل المنتج</button>
+        <button id="vpCartBtn" class="btn">🛒 أضف للسلة</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Track Order Modal -->
 <div id="trackModal" class="modal-overlay" onclick="if(event.target===this) this.style.display='none'">
   <div class="modal-box">
@@ -1761,13 +1789,20 @@ function renderServices() {
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const wished = WISHLIST.includes(String(s.id));
     const banner = s.banner_img || `./posters/${s.id}.jpg`;
+    const cardDemo = (s.video_show_card !== false) ? getServiceVideoDemo(s) : null;
+    const cardVideoControl = (s.video_show_card === false)
+      ? ''
+      : (cardDemo
+          ? `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ شاهد العرض</button>`
+          : `<span class="card-vid-soon">🎬 الفيديو قريباً</span>`);
     return `
       <div class="p-card" onclick="openSrvModal('${s.id}')">
         <div class="p-media">
-          <img src="${banner}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${s.id}.jpg';}else{this.onerror=null;this.src='./hero_ai.jpg';}" alt="${s.name}" loading="lazy">
+          <img src="${banner}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${s.id}.jpg';}else{this.onerror=null;this.src='./hero_ai.jpg';}" alt="${s.image_alt || s.name}" loading="lazy">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist('${s.id}', event)">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${s.feature_badge || '⚡ مميز'}</span>
           <span class="p-dur">⏱️ ${s.duration || 'فوري'}</span>
+          ${cardVideoControl}
         </div>
         <div class="p-body">
           <div class="p-meta">
@@ -1811,12 +1846,31 @@ function renderNews() {
 }
 
 const OFFICIAL_DEMO_VIDEOS = [
-  { keys: ['chatgpt', 'openai', 'codex'], id: 'DQacCB9tDaw', channel: 'OpenAI', label: '🎬 فيديو تعريفي رسمي — OpenAI' },
-  { keys: ['gemini', 'google ai'], id: 'UIZAiXYceBI', channel: 'Google', label: '🎬 فيديو تعريفي رسمي — Google' },
+  { keys: ['chatgpt', 'openai', 'codex'], id: 'DQacCB9tDaw', channel: 'OpenAI', label: '🎬 فيديو تعريفي رسمي — OpenAI GPT-4o' },
+  { keys: ['gemini', 'google ai'], id: 'UIZAiXYceBI', channel: 'Google', label: '🎬 فيديو تعريفي رسمي — Google Gemini' },
+  { keys: ['claude', 'anthropic'], id: 'en0GuyhieQk', channel: 'Anthropic Claude', label: '🎬 فيديو تعريفي رسمي — Claude AI' },
+  { keys: ['elevenlabs'], id: 'bwZ82ef77Y8', channel: 'ElevenLabs', label: '🎬 فيديو تعريفي رسمي — ElevenLabs' },
   { keys: ['figma'], id: 'Cx2dkpBxst8', channel: 'Figma', label: '🎬 فيديو تعريفي رسمي — Figma' },
-  { keys: ['copilot', 'github'], id: 'Fi3AJZZregI', channel: 'Visual Studio Code', label: '🎬 فيديو تعريفي رسمي — VS Code' },
-  { keys: ['cursor'], id: 'gqUQbjsYZLQ', channel: 'YouTube Demo', label: '🎬 عرض توضيحي — Cursor AI' },
-  { keys: ['perplexity'], id: 'YoWdogtZRw8', channel: 'YouTube Demo', label: '🎬 عرض توضيحي — Perplexity' }
+  { keys: ['canva', 'كانفا'], id: '0sCTzIGp2QA', channel: 'Canva Tutorial', label: '🎬 عرض توضيحي — Canva Pro' },
+  { keys: ['capcut'], id: 'pCl7V_WdUV0', channel: 'CapCut Pro Guide', label: '🎬 عرض توضيحي — CapCut Pro' },
+  { keys: ['picsart'], id: '2Yt_UZYgOmA', channel: 'Picsart AI Guide', label: '🎬 عرض توضيحي — Picsart AI' },
+  { keys: ['expressvpn', 'express vpn'], id: 'yUohIOADpyk', channel: 'ExpressVPN Guide', label: '🎬 عرض توضيحي — ExpressVPN' },
+  { keys: ['surfshark'], id: 'EhRrECC5XY8', channel: 'Surfshark Guide', label: '🎬 عرض توضيحي — Surfshark VPN' },
+  { keys: ['proton'], id: '1mRRsMIYOnw', channel: 'Proton VPN Guide', label: '🎬 عرض توضيحي — Proton VPN' },
+  { keys: ['replit'], id: 'fo16YPmuX9M', channel: 'Replit Agent', label: '🎬 عرض توضيحي — Replit Agent' },
+  { keys: ['render'], id: 'T8obTtjiRDk', channel: 'Render Hosting', label: '🎬 عرض توضيحي — Render Cloud' },
+  { keys: ['coursera'], id: 'd2UApYEfg8Q', channel: 'Coursera Plus', label: '🎬 عرض توضيحي — Coursera Plus' },
+  { keys: ['grammarly'], id: 'fU7OCJwA1a8', channel: 'Grammarly Guide', label: '🎬 عرض توضيحي — Grammarly Pro' },
+  { keys: ['hostinger'], id: 'TBpNoNSbOe4', channel: 'Hostinger Guide', label: '🎬 عرض توضيحي — Hostinger hPanel' },
+  { keys: ['wispr'], id: 'gN44ApxEgD8', channel: 'Wispr Flow', label: '🎬 عرض توضيحي — Wispr Flow AI' },
+  { keys: ['muse ai', 'museai'], id: 'coB_BFig6uM', channel: 'Muse AI', label: '🎬 عرض توضيحي — Muse AI' },
+  { keys: ['spotify'], id: 's-1NjoCa41s', channel: 'Spotify Premium', label: '🎬 عرض توضيحي — Spotify Premium' },
+  { keys: ['شاهد', 'shahid'], id: 'EY5H5eB9fmo', channel: 'MBC Shahid', label: '🎬 عرض رسمي — MBC Shahid VIP' },
+  { keys: ['outlook'], id: 'iWqyokscZRc', channel: 'Microsoft Outlook', label: '🎬 عرض توضيحي — Microsoft Outlook' },
+  { keys: ['تيليجرام', 'جروبات', 'telegram'], id: 'u7FWedRrhLw', channel: 'Telegram Guide', label: '🎬 شرح القنوات والجروبات — Telegram' },
+  { keys: ['copilot', 'github'], id: 'Fi3AJZZregI', channel: 'Visual Studio Code', label: '🎬 فيديو تعريفي رسمي — GitHub Copilot' },
+  { keys: ['cursor'], id: 'gqUQbjsYZLQ', channel: 'Cursor AI', label: '🎬 عرض توضيحي — Cursor AI' },
+  { keys: ['perplexity'], id: 'YoWdogtZRw8', channel: 'Perplexity', label: '🎬 عرض توضيحي — Perplexity Pro' }
 ];
 
 function extractYouTubeId(input) {
@@ -1828,13 +1882,92 @@ function extractYouTubeId(input) {
 }
 
 function getServiceVideoDemo(s) {
-  if (s && s.video_url) {
+  if (!s || s.video_status === 'disabled') return null;
+  if (s.video_url) {
     const customId = extractYouTubeId(s.video_url);
-    if (customId) return { id: customId, channel: 'Smart Service', label: '🎬 فيديو تعريفي مرفق (YouTube)' };
+    if (customId) {
+      return {
+        id: customId,
+        thumb: s.video_thumbnail || `https://i.ytimg.com/vi/${customId}/hqdefault.jpg`,
+        channel: s.video_provider || 'YouTube',
+        label: s.video_title || '🎬 فيديو تعريفي مخصص (YouTube)',
+        verified: s.video_verified !== false
+      };
+    }
+    if (/^https?:\/\//i.test(s.video_url)) {
+      return {
+        id: '',
+        externalUrl: s.video_url,
+        thumb: s.video_thumbnail || s.banner_img || './hero_ai.jpg',
+        channel: s.video_provider || 'External',
+        label: s.video_title || '🎬 فيديو تعريفي للمنتج',
+        verified: !!s.video_verified
+      };
+    }
   }
   const hay = ((s && s.name) || '') + ' ' + ((s && s.category) || '');
   const low = hay.toLowerCase();
-  return OFFICIAL_DEMO_VIDEOS.find(v => v.keys.some(k => low.includes(k))) || null;
+  const match = OFFICIAL_DEMO_VIDEOS.find(v => v.keys.some(k => low.includes(k)));
+  if (!match) return null;
+  return {
+    id: match.id,
+    thumb: s.video_thumbnail || `https://i.ytimg.com/vi/${match.id}/hqdefault.jpg`,
+    channel: match.channel,
+    label: s.video_title || match.label,
+    verified: true
+  };
+}
+
+function openVideoModal(id, ev) {
+  if (ev) ev.stopPropagation();
+  const s = (STORE.services || []).find(x => String(x.id) === String(id));
+  if (!s) return;
+  const demo = getServiceVideoDemo(s);
+  const logoEl = document.getElementById('vpLogo');
+  const titleEl = document.getElementById('vpTitle');
+  const subEl = document.getElementById('vpSubtitle');
+  const badgeEl = document.getElementById('vpSourceBadge');
+  const stage = document.getElementById('videoPlayerStage');
+  const detBtn = document.getElementById('vpDetailsBtn');
+  const cartBtn = document.getElementById('vpCartBtn');
+  if (logoEl) logoEl.src = s.logo_url || './bot_logo.png';
+  if (titleEl) titleEl.textContent = s.name;
+  if (subEl) subEl.textContent = `${fmtPrice(s.price_egp)} • ⏱️ ${s.duration || 'فوري'}`;
+  if (detBtn) detBtn.onclick = () => { closeVideoModal(); openSrvModal(s.id); };
+  if (cartBtn) cartBtn.onclick = () => { addToCart(s.id); closeVideoModal(); openCartDrawer(); };
+  if (!demo) {
+    if (badgeEl) badgeEl.textContent = '🎬 الفيديو قريباً';
+    stage.innerHTML = `<img src="${escapeAttr(s.banner_img || './hero_ai.jpg')}" style="width:100%;height:100%;object-fit:cover;opacity:0.45;" onerror="this.src='./hero_ai.jpg'" alt="${escapeAttr(s.name)}"><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:rgba(7,8,13,0.62);color:#f8fafc;"><b>🎬 الفيديو قريباً</b><span style="font-size:12.5px;color:#cbd5e1;margin-top:6px;">نعمل على تجهيز فيديو تعريفي رسمي لهذا المنتج</span></div>`;
+  } else if (demo.id) {
+    if (badgeEl) badgeEl.textContent = (demo.verified ? '✅ فيديو موثق • ' : '🎬 ') + demo.label;
+    stage.innerHTML = `
+      <span class="media-badge">${escapeHtml(demo.label)}</span>
+      <button type="button" class="yt-thumb-btn" onclick="playModalVideoEmbed('${escapeAttr(demo.id)}', '${escapeAttr(demo.label)}', '${escapeAttr(s.banner_img || './hero_ai.jpg')}')">
+        <img src="${escapeAttr(demo.thumb)}" alt="${escapeAttr(s.name)}" loading="lazy" onerror="this.src='${escapeAttr(s.banner_img || './hero_ai.jpg')}'">
+        <span class="yt-play-circle">▶</span>
+      </button>
+    `;
+  } else {
+    if (badgeEl) badgeEl.textContent = demo.label;
+    stage.innerHTML = `<video src="${escapeAttr(demo.externalUrl)}" controls playsinline poster="${escapeAttr(demo.thumb)}" style="width:100%;height:100%;background:#000;"></video>`;
+  }
+  document.getElementById('videoPlayerModalOverlay').classList.add('open');
+}
+
+function playModalVideoEmbed(ytId, label, fallbackImg) {
+  const stage = document.getElementById('videoPlayerStage');
+  if (!stage || !ytId) return;
+  stage.innerHTML = `
+    <span class="media-badge">${escapeHtml(label || '🎬 فيديو تعريفي')}</span>
+    <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0" title="Product Demo Player" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" style="width:100%;height:100%;border:0;display:block;" onerror="this.outerHTML='<img src=\\'${escapeAttr(fallbackImg || './hero_ai.jpg')}\\' style=\\'width:100%;height:100%;object-fit:cover;\\'>'"></iframe>
+  `;
+}
+
+function closeVideoModal() {
+  const ov = document.getElementById('videoPlayerModalOverlay');
+  if (ov) ov.classList.remove('open');
+  const stage = document.getElementById('videoPlayerStage');
+  if (stage) stage.innerHTML = '';
 }
 
 function getSupportedDevices(s) {
@@ -1936,7 +2069,7 @@ function openSrvModal(id) {
   const warrantyPolicy = s.warranty_policy || (isCdkOrNoWar ? 'ضمان تفعيل لمرة واحدة فقط — لا يوجد ضمان بعد التفعيل الناجح' : (s.warranty || 'حسب شروط الباقة الموضحة في الوصف'));
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم');
   const mainImg = s.banner_img || `./posters/${s.id}.jpg`;
-  const demo = getServiceVideoDemo(s);
+  const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const devices = getSupportedDevices(s);
   document.getElementById('srvModalContent').innerHTML = `
@@ -2125,7 +2258,10 @@ const _STORE_I18N_PAIRS = [
   ['🖼️ معرض المنتج', '🖼️ Product Gallery'],
   ['🖼️ الصورة', '🖼️ Image'],
   ['🎬 فيديو تعريفي', '🎬 Demo Video'],
-  ['💻 الأجهزة المدعومة:', '💻 Supported Devices:']
+  ['💻 الأجهزة المدعومة:', '💻 Supported Devices:'],
+  ['▶ شاهد العرض', '▶ Watch Demo'],
+  ['🎬 الفيديو قريباً', '🎬 Video Coming Soon'],
+  ['📋 تفاصيل المنتج', '📋 Product Details']
 ];
 
 function applySiteLang(lg) {
@@ -2240,6 +2376,7 @@ async function fetchStoreData() {
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  closeVideoModal();
   closeSrvModal();
   closeCheckoutModal();
   closeWalletModal();

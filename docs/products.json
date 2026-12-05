@@ -22,7 +22,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 13,
     "stock": 29,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=yUohIOADpyk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/yUohIOADpyk/hqdefault.jpg",
+    "video_title": "ExpressVPN — Setup & Protection Walkthrough",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/9.jpg",
@@ -47,7 +55,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 14,
     "stock": 21,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=yUohIOADpyk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/yUohIOADpyk/hqdefault.jpg",
+    "video_title": "ExpressVPN — Setup & Protection Walkthrough",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/12.jpg",
@@ -72,7 +88,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 17,
     "stock": 6,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/pCl7V_WdUV0/hqdefault.jpg",
+    "video_title": "CapCut Pro — AI Video Editing Features Tutorial",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/21.jpg",
@@ -97,7 +121,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 7,
     "stock": 3,
-    "warranty": "شهر واحد (30 يوماً)"
+    "warranty": "شهر واحد (30 يوماً)",
+    "video_url": "https://www.youtube.com/watch?v=Cx2dkpBxst8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/Cx2dkpBxst8/hqdefault.jpg",
+    "video_title": "Figma Official — Interface & Collaboration Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/26.jpg",
@@ -122,7 +154,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 12,
     "stock": 12,
-    "warranty": "25 يوماً"
+    "warranty": "25 يوماً",
+    "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
+    "video_title": "OpenAI — Introducing GPT-4o Official Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/28.jpg",
@@ -147,7 +187,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 14,
     "stock": 13,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/pCl7V_WdUV0/hqdefault.jpg",
+    "video_title": "CapCut Pro — AI Video Editing Features Tutorial",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/33.jpg",
@@ -172,7 +220,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 19,
     "stock": 102,
-    "warranty": "ضمان 24 ساعة للتشغيل"
+    "warranty": "ضمان 24 ساعة للتشغيل",
+    "video_url": "https://www.youtube.com/watch?v=d2UApYEfg8Q",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/d2UApYEfg8Q/hqdefault.jpg",
+    "video_title": "Coursera Plus — Platform & Certificates Overview",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/42.jpg",
@@ -197,7 +253,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 9,
     "stock": 10,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=bwZ82ef77Y8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/bwZ82ef77Y8/hqdefault.jpg",
+    "video_title": "ElevenLabs Official — AI Voice & Realtime Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/50.jpg",
@@ -222,7 +286,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 17,
     "stock": 10,
-    "warranty": "ضمان التفعيل الفوري عند الاسترداد"
+    "warranty": "ضمان التفعيل الفوري عند الاسترداد",
+    "video_url": "https://www.youtube.com/watch?v=u7FWedRrhLw",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/u7FWedRrhLw/hqdefault.jpg",
+    "video_title": "Telegram Groups & Channels — Complete Guide",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/59.jpg",
@@ -247,7 +319,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 7,
     "stock": 281,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=coB_BFig6uM",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/coB_BFig6uM/hqdefault.jpg",
+    "video_title": "Muse AI — Video Generation & Platform Guide",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/60.jpg",
@@ -272,7 +352,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 8,
     "stock": 7,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=bwZ82ef77Y8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/bwZ82ef77Y8/hqdefault.jpg",
+    "video_title": "ElevenLabs Official — AI Voice & Realtime Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/61.jpg",
@@ -297,7 +385,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 9,
     "stock": 9,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=T8obTtjiRDk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/T8obTtjiRDk/hqdefault.jpg",
+    "video_title": "Render Cloud — Deploying Projects Walkthrough",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/74.jpg",
@@ -322,7 +418,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 22,
     "stock": 1,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=EhRrECC5XY8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/EhRrECC5XY8/hqdefault.jpg",
+    "video_title": "Surfshark VPN — App & Security Features Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/77.jpg",
@@ -347,7 +451,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 6,
     "stock": 4,
-    "warranty": "ضمان 3 أيام"
+    "warranty": "ضمان 3 أيام",
+    "video_url": "https://www.youtube.com/watch?v=fo16YPmuX9M",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/fo16YPmuX9M/hqdefault.jpg",
+    "video_title": "Replit Agent — Building Apps Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/82.jpg",
@@ -372,7 +484,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 11,
     "stock": 75,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=EhRrECC5XY8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/EhRrECC5XY8/hqdefault.jpg",
+    "video_title": "Surfshark VPN — App & Security Features Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/91.jpg",
@@ -397,7 +517,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 20,
     "stock": 11,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/pCl7V_WdUV0/hqdefault.jpg",
+    "video_title": "CapCut Pro — AI Video Editing Features Tutorial",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/97.jpg",
@@ -422,7 +550,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 7,
     "stock": 9,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
+    "video_title": "Anthropic Claude — Dashboards & Interactive Features",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/98.jpg",
@@ -447,7 +583,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 8,
     "stock": 7,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
+    "video_title": "Anthropic Claude — Dashboards & Interactive Features",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/99.jpg",
@@ -472,7 +616,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 9,
     "stock": 3,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
+    "video_title": "Anthropic Claude — Dashboards & Interactive Features",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/100.jpg",
@@ -497,7 +649,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 10,
     "stock": 2,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
+    "video_title": "Anthropic Claude — Dashboards & Interactive Features",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/101.jpg",
@@ -522,7 +682,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 11,
     "stock": 3,
-    "warranty": "ضمان 3 أيام"
+    "warranty": "ضمان 3 أيام",
+    "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
+    "video_title": "Anthropic Claude — Dashboards & Interactive Features",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/102.jpg",
@@ -547,7 +715,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 12,
     "stock": 5,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
+    "video_title": "OpenAI — Introducing GPT-4o Official Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/104.jpg",
@@ -572,7 +748,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 14,
     "stock": 4,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
+    "video_title": "OpenAI — Introducing GPT-4o Official Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/108.jpg",
@@ -597,7 +781,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 18,
     "stock": 7,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=s-1NjoCa41s",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/s-1NjoCa41s/hqdefault.jpg",
+    "video_title": "Spotify Premium — Features & Playback Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/110.jpg",
@@ -622,7 +814,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 20,
     "stock": 21,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/pCl7V_WdUV0/hqdefault.jpg",
+    "video_title": "CapCut Pro — AI Video Editing Features Tutorial",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/111.jpg",
@@ -647,7 +847,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 21,
     "stock": 9,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=fU7OCJwA1a8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/fU7OCJwA1a8/hqdefault.jpg",
+    "video_title": "Grammarly Pro — AI Writing Assistant Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/115.jpg",
@@ -672,7 +880,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 6,
     "stock": 18,
-    "warranty": "حسب شروط الباقة"
+    "warranty": "حسب شروط الباقة",
+    "video_url": "https://www.youtube.com/watch?v=EY5H5eB9fmo",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/EY5H5eB9fmo/hqdefault.jpg",
+    "video_title": "MBC Shahid VIP — Official Showcase",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/116.jpg",
@@ -697,7 +913,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 7,
     "stock": 31,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=1mRRsMIYOnw",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/1mRRsMIYOnw/hqdefault.jpg",
+    "video_title": "Proton VPN — App Overview & Setup Guide",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/117.jpg",
@@ -722,7 +946,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 8,
     "stock": 1,
-    "warranty": "شهر واحد (30 يوماً)"
+    "warranty": "شهر واحد (30 يوماً)",
+    "video_url": "https://www.youtube.com/watch?v=gN44ApxEgD8",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/gN44ApxEgD8/hqdefault.jpg",
+    "video_title": "Wispr Flow — AI Voice Dictation Walkthrough",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/119.jpg",
@@ -747,7 +979,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 10,
     "stock": 1658,
-    "warranty": "بدون ضمان (حسب وصف الخدمة)"
+    "warranty": "بدون ضمان (حسب وصف الخدمة)",
+    "video_url": "https://www.youtube.com/watch?v=coB_BFig6uM",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/coB_BFig6uM/hqdefault.jpg",
+    "video_title": "Muse AI — Video Generation & Platform Guide",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/121.jpg",
@@ -772,7 +1012,15 @@
     "seller": "@emadabdelhailm",
     "sold_count": 12,
     "stock": 14,
-    "warranty": "ضمان كامل طوال مدة الاشتراك"
+    "warranty": "ضمان كامل طوال مدة الاشتراك",
+    "video_url": "https://www.youtube.com/watch?v=TBpNoNSbOe4",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/TBpNoNSbOe4/hqdefault.jpg",
+    "video_title": "Hostinger hPanel — Hosting Control Panel Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   },
   {
     "banner_img": "./posters/122.jpg",
@@ -797,6 +1045,14 @@
     "seller": "@emadabdelhailm",
     "sold_count": 13,
     "stock": 2,
-    "warranty": "شهر واحد (30 يوماً)"
+    "warranty": "شهر واحد (30 يوماً)",
+    "video_url": "https://www.youtube.com/watch?v=2Yt_UZYgOmA",
+    "video_provider": "youtube",
+    "video_thumbnail": "https://i.ytimg.com/vi/2Yt_UZYgOmA/hqdefault.jpg",
+    "video_title": "Picsart AI — Photo & Video Editing Tools Demo",
+    "video_verified": true,
+    "video_status": "verified",
+    "video_show_card": true,
+    "video_show_details": true
   }
 ]

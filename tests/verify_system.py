@@ -29,6 +29,29 @@ def check_backend_compile_and_helpers():
     assert bot._extract_youtube_id("bad") == ""
     assert bot._sanitize_media_url("https://example.com/a.jpg") == "https://example.com/a.jpg"
     assert bot._sanitize_media_url("javascript:alert(1)") == ""
+    vm_ok = bot._resolve_service_video_meta({"name": "ChatGPT Plus - 1 Month", "category": "AI"})
+    assert vm_ok["video_verified"] and vm_ok["video_provider"] == "youtube" and "DQacCB9tDaw" in vm_ok["video_url"]
+    vm_ar = bot._resolve_service_video_meta({"name": "دعوة كانفا برو", "category": "التصميم"})
+    assert vm_ar["video_verified"] and "0sCTzIGp2QA" in vm_ar["video_url"]
+    vm_soon = bot._resolve_service_video_meta({"name": "Unknown Custom Tool XYZ", "category": "Other"})
+    assert not vm_soon["video_verified"] and vm_soon["video_status"] == "coming_soon"
+    products_doc = json.load(open(os.path.join(ROOT, "docs/products.json"), encoding="utf-8"))
+    assert len(products_doc) > 0 and all(p.get("video_url") and p.get("video_status") == "verified" for p in products_doc), "All docs/products.json items must have verified video metadata"
+
+    # Deposit 30 vs 50 regression assertions
+    parsed_30 = bot.ai_extract_payment_from_text("VF-Cash\nتم استلام مبلغ 30.00 جنيه من رقم 01012345678 على رقم محفظتك 01028835231.\nرصيدك الحالي: 50.00 جنيه\nرقم العملية: 55667788")
+    assert parsed_30 and parsed_30.get("is_incoming") is True and float(parsed_30.get("amount") or 0) == 30.0
+
+    # Orders merge regression assertions (old + new deduplicated, preserving delivery)
+    old_o = {"1001": [{"order_id": "ord-old-1", "service_id": "8", "service_name": "ChatGPT", "price": 50, "status": "processing", "date": "2026-11-28 10:00"}]}
+    new_o = {"1001": [
+        {"order_id": "ord-old-1", "service_id": "8", "service_name": "ChatGPT", "price": 50, "delivery": "key-abc", "status": "completed", "date": "2026-11-28 10:00"},
+        {"order_id": "ord-new-2", "service_id": "9", "service_name": "Canva", "price": 30, "status": "completed", "date": "2026-12-05 14:00"},
+    ]}
+    merged_o, add_cnt, upd_cnt = bot._merge_orders_dicts(old_o, new_o)
+    assert len(merged_o["1001"]) == 2 and add_cnt == 1 and upd_cnt == 1
+    assert merged_o["1001"][0]["delivery"] == "key-abc"
+
     print("[PASS] Backend py_compile + helper unit tests")
 
 
@@ -68,7 +91,8 @@ def check_frontend_files():
         "openPolicyModal", "applySiteLang", "og:title", "application/ld+json",
         "hubTabOrders", "srvSearchSuggest", "chkStep3",
         "userModeBtn", "mobileNavDrawer", "loadMoreBtn", "prefers-reduced-motion",
-        "OFFICIAL_DEMO_VIDEOS", "playSrvDemoVideo", "viewModeToggle", "recentlyViewedWrap", "setViewMode"
+        "OFFICIAL_DEMO_VIDEOS", "playSrvDemoVideo", "viewModeToggle", "recentlyViewedWrap", "setViewMode",
+        "videoPlayerModalOverlay", "openVideoModal", "closeVideoModal", "card-watch-btn"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):
@@ -77,8 +101,10 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
+    sync_r = subprocess.run(["node", "--check", os.path.join(ROOT, "docs/sync.js")], capture_output=True, text=True)
+    assert sync_r.returncode == 0, f"JS syntax error in docs/sync.js: {sync_r.stderr}"
     print("[PASS] Frontend JS syntax, DOM ID uniqueness, API hooks, and secret scan")
 
 

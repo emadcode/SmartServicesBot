@@ -1528,6 +1528,14 @@
             style="width:94%"></div>
         <div><label>📤 أو رفع صورة من جهازك</label><br><input id="csImgFile" type="file" accept="image/*"
             style="width:94%"></div>
+        <div><label>🎬 رابط فيديو العرض التعريفي (YouTube URL) *</label><br><input id="csVideoUrl" type="text"
+            placeholder="https://www.youtube.com/watch?v=..." oninput="onCsVideoInput()" style="width:94%; direction:ltr;"></div>
+        <div><label>🏷️ عنوان الفيديو التعريفي</label><br><input id="csVideoTitle" type="text"
+            placeholder="عنوان قصير للفيديو..." style="width:94%"></div>
+      </div>
+      <div id="csVideoWarn" style="margin-top:8px; padding:8px 12px; border-radius:10px; font-size:12.5px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24;">⚠️ تنبيه: لم تتم إضافة فيديو تعريفي لهذا المنتج بعد — يُنصح بإضافة رابط YouTube رسمي قبل النشر.</div>
+      <div style="margin-top:8px;">
+        <label class="row" style="gap:8px; cursor:pointer;"><input id="csVideoVerified" type="checkbox" checked> ✅ تم التحقق من صلاحية ومطابقة الفيديو للمنتج</label>
       </div>
       <div style="margin-top:10px;">
         <label>🎁 بيانات التسليم التلقائي عند الشراء الفوري (كود / حساب / رابط - اختياري):</label><br>
@@ -1578,6 +1586,9 @@
             <option value="pending">pending (معلق)</option>
             <option value="refunded">refunded (مسترد)</option>
           </select>
+          <button class="btn-muted" id="recoverOrdersBtn" onclick="recoverOldOrders()" title="استعادة ودمج الطلبات القديمة من النسخ الاحتياطية">🔄 دمج الطلبات القديمة</button>
+          <button class="btn-muted" onclick="document.getElementById('ordersBackupFile').click()" title="استيراد ملف نسخ احتياطي JSON">📂 استيراد نسخة</button>
+          <input id="ordersBackupFile" type="file" accept=".json" style="display:none" onchange="importOrdersBackupFile(event)">
           <button class="btn-ok" onclick="exportOrdersCsv()">📥 تصدير CSV</button>
         </div>
       </div>
@@ -2154,9 +2165,27 @@
         <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..." oninput="onOverrideImgUrlInput(this.value)">
       </div>
       <div style="margin-bottom:10px;">
-        <label>🎬 رابط فيديو تعريفي (YouTube URL أو Video ID)</label>
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <label>🎬 رابط فيديو تعريفي (YouTube URL أو Video ID)</label>
+          <button type="button" class="btn-danger" style="padding:3px 9px; font-size:11.5px;" onclick="clearOverrideVideo()">🗑️ إزالة الفيديو</button>
+        </div>
         <input id="ovVideoUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://www.youtube.com/watch?v=... أو YouTube ID" oninput="onOverrideVideoInput(this.value)">
         <div id="ovVideoPreviewWrap" style="margin-top:6px; font-size:12px; color:var(--muted);"></div>
+      </div>
+      <div class="grid" style="margin-bottom:10px;">
+        <div>
+          <label>🏷️ عنوان الفيديو التعريفي</label>
+          <input id="ovVideoTitle" type="text" style="width:94%" placeholder="مثال: Official Product Demo">
+        </div>
+        <div>
+          <label>🖼️ صورة مصغرة مخصصة للفيديو (Thumbnail)</label>
+          <input id="ovVideoThumb" type="text" style="width:94%; direction:ltr;" placeholder="اختياري — يتولد تلقائياً من YouTube">
+        </div>
+      </div>
+      <div class="row" style="gap:14px; flex-wrap:wrap; margin-bottom:10px; font-size:12.5px;">
+        <label style="cursor:pointer;"><input id="ovVideoVerified" type="checkbox"> ✅ فيديو موثق (Verified)</label>
+        <label style="cursor:pointer;"><input id="ovVideoShowCard" type="checkbox" checked> إظهار زر الفيديو على الكارت</label>
+        <label style="cursor:pointer;"><input id="ovVideoShowDetails" type="checkbox" checked> إظهار الفيديو في صفحة التفاصيل</label>
       </div>
       <div style="margin-bottom:10px;">
         <label>🖼️ صور المعرض الإضافية (رابط في كل سطر — حتى 6 صور)</label>
@@ -2309,7 +2338,7 @@
         clearTimeout(timer);
       } catch (netErr) {
         if (!_retried && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-          const fresh = await SmartSync.autoDiscoverApi(true);
+          const fresh = await SmartSync.autoDiscoverApi('skip_current');
           const isLive = fresh && (fresh !== API_BASE || await fetch(fresh + '/health', { cache: 'no-store' }).then(r => r.ok).catch(() => false));
           if (isLive) {
             API_BASE = fresh;
@@ -2323,7 +2352,7 @@
       try { data = await r.json(); } catch (e) { }
       if (!r.ok && !_retried && [404, 502, 503, 521, 530].includes(r.status) && !data && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
-          const fresh = await SmartSync.autoDiscoverApi(true);
+          const fresh = await SmartSync.autoDiscoverApi('skip_current');
           if (fresh && fresh !== API_BASE) {
             API_BASE = fresh;
             localStorage.setItem('ss_api_url', API_BASE);
@@ -2388,7 +2417,7 @@
 
     async function loadState(refresh = false, silent = false) {
       let serverLoaded = false;
-      if ((!API_BASE || !_LIVE_SERVER_OK) && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+      if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
           const discovered = await SmartSync.autoDiscoverApi(true);
           if (discovered) {
@@ -2439,7 +2468,7 @@
           // Try auto-discovering fresh tunnel URL if cached API_BASE is stale
           if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
             try {
-              const fresh = await SmartSync.autoDiscoverApi(true);
+              const fresh = await SmartSync.autoDiscoverApi('skip_current');
               if (fresh && fresh !== API_BASE) {
                 API_BASE = fresh;
                 localStorage.setItem('ss_api_url', API_BASE);
@@ -2679,6 +2708,36 @@
       toast(r.message || 'تم التحديث', !!r.error);
       loadState(true);
     }
+    async function recoverOldOrders() {
+      const btn = document.getElementById('recoverOrdersBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الاستعادة...'; }
+      try {
+        const res = await api('/admin/api/recover-orders', {});
+        toast(res.message || '✅ تم فحص ودمج الطلبات بنجاح');
+        await loadState(true, true);
+      } catch (e) {
+        toast('❌ تعذر استعادة الطلبات: ' + (e.message || e), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 دمج الطلبات القديمة'; }
+      }
+    }
+
+    async function importOrdersBackupFile(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      try {
+        const txt = await file.text();
+        const parsed = JSON.parse(txt);
+        const res = await api('/admin/api/recover-orders', { backup_payload: parsed });
+        toast(res.message || '✅ تم استيراد ودمج الطلبات بنجاح');
+        await loadState(true, true);
+      } catch (e) {
+        toast('❌ ملف النسخة غير صالح أو تعذر الدمج: ' + (e.message || e), true);
+      } finally {
+        if (ev && ev.target) ev.target.value = '';
+      }
+    }
+
     function exportOrdersCsv() {
       const rows = [['order_id', 'source', 'user_id', 'items', 'total_egp', 'status', 'date']];
       (STATE.orders || []).forEach(o => rows.push([o.order_id, o.source, o.user_id, `"${(o.items_summary || '').replace(/"/g, '""')}"`, o.total, o.status, o.date]));
@@ -2778,21 +2837,45 @@
       document.getElementById('csReqInput').value = s.requires_customer_input ? '1' : '0';
       document.getElementById('csInputFmt').value = s.customer_input_format || '';
       document.getElementById('csImgUrl').value = s.image_url || '';
+      document.getElementById('csVideoUrl').value = s.video_url || '';
+      document.getElementById('csVideoTitle').value = s.video_title || '';
+      document.getElementById('csVideoVerified').checked = s.video_verified !== false;
+      onCsVideoInput();
       document.getElementById('csDelivery').value = s.delivery_content || '';
       document.getElementById('csDesc').value = s.description || '';
       toast('تم تحميل بيانات الخدمة للتعديل');
     }
+    function onCsVideoInput() {
+      const val = (document.getElementById('csVideoUrl')?.value || '').trim();
+      const warn = document.getElementById('csVideoWarn');
+      if (!warn) return;
+      if (!val) {
+        warn.style.display = 'block';
+        warn.innerHTML = '⚠️ تنبيه: لم تتم إضافة فيديو تعريفي لهذا المنتج بعد — يُنصح بإضافة رابط YouTube رسمي قبل النشر.';
+      } else if (_parseOvYtId(val) || /^https?:\/\//i.test(val)) {
+        warn.style.display = 'none';
+      } else {
+        warn.style.display = 'block';
+        warn.innerHTML = '⚠️ صيغة رابط الفيديو غير مكتملة — أدخل رابط YouTube أو Video ID مكوناً من 11 حرفاً.';
+      }
+    }
     function resetCustomForm() {
-      ['csId', 'csName', 'csCategory', 'csPrice', 'csInputFmt', 'csImgUrl', 'csDelivery', 'csDesc'].forEach(id => document.getElementById(id).value = '');
+      ['csId', 'csName', 'csCategory', 'csPrice', 'csInputFmt', 'csImgUrl', 'csVideoUrl', 'csVideoTitle', 'csDelivery', 'csDesc'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('csStock').value = 99;
       document.getElementById('csFulfill').value = 'instant';
       document.getElementById('csReqInput').value = '0';
+      document.getElementById('csVideoVerified').checked = true;
       document.getElementById('csImgFile').value = '';
+      onCsVideoInput();
     }
     async function saveCustomService() {
       const name = document.getElementById('csName').value.trim();
       const price_egp = parseFloat(document.getElementById('csPrice').value || 0);
       if (!name || price_egp <= 0) return toast('أدخل اسم الخدمة والسعر بشكل صحيح', true);
+      const video_url = (document.getElementById('csVideoUrl')?.value || '').trim();
+      if (!video_url && !confirm('⚠️ لم تتم إضافة فيديو تعريفي لهذا المنتج الجديد. هل تريد المتابعة وحفظه بحالة «الفيديو قريباً»؟')) {
+        return;
+      }
       let image_data = '';
       const f = document.getElementById('csImgFile').files[0];
       if (f) {
@@ -2808,6 +2891,9 @@
         requires_customer_input: document.getElementById('csReqInput').value === '1',
         customer_input_format: document.getElementById('csInputFmt').value.trim(),
         image_url: document.getElementById('csImgUrl').value.trim(),
+        video_url,
+        video_title: (document.getElementById('csVideoTitle')?.value || '').trim(),
+        video_verified: !!document.getElementById('csVideoVerified')?.checked,
         image_data,
         delivery_content: document.getElementById('csDelivery').value.trim(),
         description: document.getElementById('csDesc').value.trim()
@@ -3543,6 +3629,11 @@
       document.getElementById('ovPrice').value = item.selling_price ?? '';
       document.getElementById('ovImgUrl').value = item.image_url || '';
       document.getElementById('ovVideoUrl').value = item.video_url || '';
+      document.getElementById('ovVideoTitle').value = item.video_title || '';
+      document.getElementById('ovVideoThumb').value = item.video_thumbnail || '';
+      document.getElementById('ovVideoVerified').checked = item.video_verified !== false && !!item.video_url;
+      document.getElementById('ovVideoShowCard').checked = item.video_show_card !== false;
+      document.getElementById('ovVideoShowDetails').checked = item.video_show_details !== false;
       document.getElementById('ovGalleryUrls').value = Array.isArray(item.gallery_images) ? item.gallery_images.join('\n') : '';
       document.getElementById('ovImgAlt').value = item.image_alt || '';
       document.getElementById('ovDesc').value = item.description || '';
@@ -3554,6 +3645,14 @@
         prev.src = curImg + (curImg.includes('?') ? '&' : '?') + 't=' + Date.now();
       }
       document.getElementById('overrideModal').classList.add('open');
+    }
+
+    function clearOverrideVideo() {
+      document.getElementById('ovVideoUrl').value = '';
+      document.getElementById('ovVideoTitle').value = '';
+      document.getElementById('ovVideoThumb').value = '';
+      document.getElementById('ovVideoVerified').checked = false;
+      onOverrideVideoInput('');
     }
 
     function _parseOvYtId(val) {
@@ -3606,6 +3705,12 @@
         price_egp: document.getElementById('ovPrice').value.trim(),
         image_url: document.getElementById('ovImgUrl').value.trim(),
         video_url: vUrl,
+        video_title: (document.getElementById('ovVideoTitle')?.value || '').trim(),
+        video_thumbnail: (document.getElementById('ovVideoThumb')?.value || '').trim(),
+        video_verified: !!document.getElementById('ovVideoVerified')?.checked,
+        video_show_card: !!document.getElementById('ovVideoShowCard')?.checked,
+        video_show_details: !!document.getElementById('ovVideoShowDetails')?.checked,
+        video_status: vUrl ? (document.getElementById('ovVideoVerified')?.checked ? 'verified' : 'unverified') : 'disabled',
         gallery_images,
         image_alt: (document.getElementById('ovImgAlt').value || '').trim(),
         image_data: _ovImageData || '',
@@ -5288,10 +5393,15 @@
       }
     }
 
-    // Ping server in background if configured, without clobbering live status
-    if (window.SmartSync && API_BASE) {
+    // Ping server in background (auto-discovers tunnel even if API_BASE starts empty)
+    if (window.SmartSync) {
       SmartSync.pingServer((p) => {
         const b = document.getElementById('serverPingBadge');
+        if (p.online && SmartSync.getApiUrl()) {
+          API_BASE = SmartSync.getApiUrl();
+          localStorage.setItem('ss_api_url', API_BASE);
+          if (ADMIN_KEY && !_LIVE_SERVER_OK) loadState(false, true);
+        }
         if (!b || _LIVE_SERVER_OK) return;
         if (p.online) {
           b.textContent = `🟢 متصل بسيرفر البوت السحابي (${p.latency}ms)`;
