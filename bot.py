@@ -4183,12 +4183,12 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                     cf_plain[def_k] = c_txt
                 if cf_vals:
                     payload["custom_field_values"] = cf_vals
-            resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+            resp = requests.post(order_url, json=payload, headers=headers, timeout=(12, 75))
             if resp.status_code == 500 and customer_input and isinstance(payload.get("custom_field_values"), dict):
                 try:
                     headers["Idempotency-Key"] = _generate_ulid_26(seed=f"{req_id}_arr")
                     payload["custom_field_values"] = list(cf_vals.values())
-                    resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+                    resp = requests.post(order_url, json=payload, headers=headers, timeout=(12, 75))
                 except Exception:
                     pass
             if resp.status_code == 422 and customer_input and cf_plain:
@@ -4198,7 +4198,7 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                     if "custom_field_values" in _det_s and "string" in _det_s and "required_with" not in _det_s:
                         headers["Idempotency-Key"] = _generate_ulid_26(seed=f"{req_id}_str")
                         payload["custom_field_values"] = cf_plain
-                        resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+                        resp = requests.post(order_url, json=payload, headers=headers, timeout=(12, 75))
                 except Exception:
                     pass
         elif is_bunny_v1:
