@@ -360,31 +360,6 @@
             "description": "كود كوبون تسترده على Render.com لتحصل على رصيد استضافة بقيمة ٥٠ دولارًا.\nلا يوجد ضمان بعد استرداد الكوبون."
         },
         {
-            "id": "63",
-            "name": "ElevenLabs Creator — حساب 3 أشهر",
-            "category": "Eleven Labs",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 474.6,
-            "price_usd": 8.8,
-            "old_price_egp": 641,
-            "stock": 1,
-            "sold_count": 11,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "3 أشهر",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/63.jpg",
-            "feature_badge": "🎙️ باقة 3 أشهر",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "🎙️ حساب جاهز بخطة ElevenLabs Creator لمدة 3 أشهر (حساب جديد).\n📧 يتضمن وصولًا كاملًا إلى البريد الإلكتروني.\n⚡ يشمل 131,000 كريدت شهريًا.\n🔐 ستُرسل بيانات الدخول بعد الشراء؛ استخدم الحساب الجاهز مباشرةً ولا تحتاج إلى إنشاء حساب بنفسك.\n❌ بدون ضمان وفقًا لل"
-        },
-        {
             "id": "74",
             "name": "Surfshark VPN — حساب شهرين",
             "category": "VPN",
@@ -692,7 +667,7 @@
             "price_egp": 274.47,
             "price_usd": 5.09,
             "old_price_egp": 371,
-            "stock": 23,
+            "stock": 21,
             "sold_count": 20,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
