@@ -270,6 +270,61 @@
     body.theme-pearl_pro select { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
     body.theme-pearl_pro th { background: #eef2ff; color: #3730a3; }
 
+    body.theme-salla_merchant {
+      --bg1: #f4f7f9;
+      --bg2: #e9f5f3;
+      --bg-grad: linear-gradient(180deg, #eaf6f4 0%, #f4f7f9 42%, #f8fafc 100%);
+      --card: #ffffff;
+      --border: #dce7ec;
+      --accent: #00b894;
+      --accent2: #004d5a;
+      --violet: #004d5a;
+      --sky: #00a896;
+      --text: #0f172a;
+      --muted: #526478;
+      --ok: rgba(0, 184, 148, 0.14);
+      --ok-text: #00896f;
+      --danger: rgba(239, 68, 68, 0.12);
+      --danger-text: #dc2626;
+    }
+    body.theme-salla_merchant h1,
+    body.theme-salla_merchant h2,
+    body.theme-salla_merchant h3 { color: #004d5a; }
+    body.theme-salla_merchant .topbar { background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 24px rgba(0, 77, 90, 0.08); }
+    body.theme-salla_merchant .card { box-shadow: 0 4px 20px rgba(0, 77, 90, 0.06); }
+    body.theme-salla_merchant .tab { background: #ffffff; color: #334155; border-color: #dce7ec; }
+    body.theme-salla_merchant .tab.active { background: #004d5a; color: #ffffff; border-color: #004d5a; }
+    body.theme-salla_merchant input,
+    body.theme-salla_merchant textarea,
+    body.theme-salla_merchant select { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
+    body.theme-salla_merchant th { background: #e6f7f4; color: #004d5a; }
+
+    body.theme-eneba_merchant {
+      --bg1: #110929;
+      --bg2: #1c1042;
+      --bg-grad: radial-gradient(ellipse 65% 45% at 15% 0%, rgba(139, 92, 246, 0.28) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 85% 10%, rgba(250, 204, 21, 0.14) 0%, transparent 55%), linear-gradient(180deg, #1b0f40 0%, #0e0722 100%);
+      --card: rgba(29, 18, 64, 0.88);
+      --border: rgba(167, 139, 250, 0.26);
+      --accent: #facc15;
+      --accent2: #eab308;
+      --violet: #c084fc;
+      --sky: #38bdf8;
+      --text: #ffffff;
+      --muted: #c4b5fd;
+    }
+    body.theme-eneba_merchant button:not(.btn-danger):not(.btn-muted):not(.tab) { color: #130b2c; }
+    body.theme-eneba_merchant .tab.active { background: #facc15; color: #130b2c; border-color: #facc15; }
+
+    #stats .card {
+      position: relative;
+      overflow: hidden;
+      border-right: 3px solid var(--accent);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    #stats .card:hover {
+      transform: translateY(-3px);
+    }
+
     /* === World-Class Dashboard UI Shapes & Layout Modes === */
     body.ui-bento_3d .card,
     body.ui-bento_3d .topbar {
@@ -834,6 +889,8 @@
         <button class="btn-muted" id="adminLangBtn" onclick="toggleAdminLang()" title="Switch Language">🌐 EN</button>
         <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد"
           style="padding:8px 10px; font-size:12.5px; font-weight:700;">
+          <option value="salla_merchant">🏪 سلة / شوبيفاي للتجار (Salla)</option>
+          <option value="eneba_merchant">🟣 متجر Eneba / G2G (داكن)</option>
           <option value="linear_pro">🌌 Linear التنفيذي (Pro)</option>
           <option value="apple_vision">🍎 زجاجي أبل (Apple Vision)</option>
           <option value="stripe_fintech">💳 سترايب المالي (Stripe)</option>
@@ -4542,6 +4599,8 @@
     }
 
     const _ADMIN_THEMES_CATALOG = [
+      { id: 'salla_merchant', name: '🏪 سلة / شوبيفاي للتجار', desc: 'تصميم متاجر سلة وشوبيفاي العالمي', sw: ['#f4f7f9', '#004d5a', '#00b894'] },
+      { id: 'eneba_merchant', name: '🟣 متجر Eneba / G2G', desc: 'لوحة بائعين رقميين بنفسجي وذهبي', sw: ['#110929', '#facc15', '#c084fc'] },
       { id: 'linear_pro', name: '🌌 Linear التنفيذي', desc: 'أرقى ثيم SaaS عالمي', sw: ['#07080d', '#6366f1', '#a5b4fc'] },
       { id: 'apple_vision', name: '🍎 Apple Vision', desc: 'زجاجي ضبابي فاخر', sw: ['#10182b', '#38bdf8', '#c4b5fd'] },
       { id: 'stripe_fintech', name: '💳 Stripe Fintech', desc: 'أزرق مالي متدرج', sw: ['#0a2540', '#00d4ff', '#635bff'] },
@@ -4649,7 +4708,7 @@
     }
 
     applyAdminTheme(localStorage.getItem('ss_theme') || 'linear_pro');
-    applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'bento_3d');
+    applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro');
 
     // Auto-initialize immediately
     loadState();
