@@ -404,6 +404,218 @@
     }
     .mobile-ux-dock .dock-ic { font-size: 18px; line-height: 1; }
   }
+
+  /* === 2026 Premium SaaS Marketplace Components (Offers, Best Sellers, Wishlist, Sorting, Skeletons, Related) === */
+  #bg3d { display: none !important; }
+  .section-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 28px 0 14px;
+  }
+  .section-head-row h3 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+  }
+  .section-head-row p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .spotlight-rail {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 16px;
+    margin-bottom: 26px;
+  }
+  .spotlight-mini {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .spotlight-mini:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 14px 32px rgba(0,0,0,0.28);
+  }
+  .spotlight-mini img {
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    background: #fff;
+    padding: 6px;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .catalog-toolbar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    box-shadow: var(--shadow-sm);
+  }
+  .toolbar-select {
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card-inner);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+  }
+  .quick-filter-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .qf-pill {
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card-inner);
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .qf-pill.active, .qf-pill:hover {
+    background: var(--accent);
+    color: #080b12;
+    border-color: var(--accent);
+  }
+  .wish-btn {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(8, 11, 18, 0.72);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 4;
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+  .wish-btn:hover { transform: scale(1.12); background: rgba(239, 68, 68, 0.85); }
+  .wish-btn.wished { background: rgba(239, 68, 68, 0.92); border-color: #fda4af; }
+  .save-pct-badge {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fb7185;
+    margin-right: 6px;
+  }
+  .avail-dot-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+  }
+  .avail-dot-pill.out {
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.28);
+  }
+  .skeleton-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+  .skel-box {
+    background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.04) 75%);
+    background-size: 200% 100%;
+    animation: skelShimmer 1.4s infinite linear;
+  }
+  @keyframes skelShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  .related-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .related-chip {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+    text-align: right;
+  }
+  .related-chip:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .pro-footer {
+    margin-top: 40px;
+    padding: 32px 24px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 24px;
+  }
+  .pro-footer h4 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+  .pro-footer a, .pro-footer button.ft-link {
+    display: block;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 13px;
+    text-decoration: none;
+    cursor: pointer;
+    text-align: right;
+    transition: color 0.18s;
+  }
+  .pro-footer a:hover, .pro-footer button.ft-link:hover { color: var(--accent); }
   body.theme-cyber_neon {
     --bg-page: #040914;
     --card: rgba(9, 18, 38, 0.88);
@@ -1707,10 +1919,45 @@ fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json()).then(d=>{
     </div>
   </div>
 
-  <!-- Search & Action Bar -->
-  <div id="catalogSection" class="card-bar" style="background:transparent; border:none; box-shadow:none; padding:0;">
-    <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Capcut, VPN, Cursor, Figma...)" oninput="renderServices()">
-    <button class="btn btn-outline" onclick="fetchStoreData()">🔄 مزامنة الأسعار الحية</button>
+  <!-- Curated Special Offers & Best-Selling Merchandising Sections (Live Data) -->
+  <div id="offersSectionWrap" style="display:none;">
+    <div class="section-head-row">
+      <div>
+        <h3>🔥 العروض الحصرية والخصومات</h3>
+        <p>أقوى الباقات بخصومات حقيقية لفترة محدودة وتفعيل فوري</p>
+      </div>
+      <button class="qf-pill" onclick="setQuickFilter('offers'); scrollToCatalog();">عرض كل العروض ←</button>
+    </div>
+    <div class="spotlight-rail" id="offersShowcase"></div>
+  </div>
+
+  <div id="bestSellersWrap" style="display:none;">
+    <div class="section-head-row">
+      <div>
+        <h3>🏆 الأكثر مبيعاً وطلباً</h3>
+        <p>الخدمات الرقمية الأكثر اختياراً من عملاء SMART SERVICE</p>
+      </div>
+      <button class="qf-pill" onclick="setSortMode('popular'); scrollToCatalog();">تصفح الأكثر طلباً ←</button>
+    </div>
+    <div class="spotlight-rail" id="bestSellersGrid"></div>
+  </div>
+
+  <!-- Search, Sort & Smart Filter Bar -->
+  <div id="catalogSection" class="catalog-toolbar">
+    <input id="srvSearchInput" class="search-input" style="min-width:220px;" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor, Figma, Hostinger...)" oninput="renderServices()">
+    <select id="srvSortSelect" class="toolbar-select" onchange="setSortMode(this.value)" aria-label="ترتيب الخدمات">
+      <option value="popular">🏆 الأكثر مبيعاً</option>
+      <option value="price_asc">💵 السعر: الأقل أولاً</option>
+      <option value="price_desc">💎 السعر: الأعلى أولاً</option>
+      <option value="newest">✨ المضافة حديثاً</option>
+    </select>
+    <div class="quick-filter-pills" id="srvQuickFilter">
+      <button type="button" class="qf-pill active" data-qf="all" onclick="setQuickFilter('all')">الكل</button>
+      <button type="button" class="qf-pill" data-qf="avail" onclick="setQuickFilter('avail')">🟢 متوفر</button>
+      <button type="button" class="qf-pill" data-qf="offers" onclick="setQuickFilter('offers')">🔥 عروض</button>
+      <button type="button" class="qf-pill" data-qf="wishlist" onclick="setQuickFilter('wishlist')">❤️ المفضلة (<span id="wishCountTxt">0</span>)</button>
+    </div>
+    <button class="btn btn-outline" onclick="fetchStoreData()">🔄 تحديث الأسعار</button>
   </div>
 
   <!-- Category Filter Pills -->
@@ -2511,74 +2758,99 @@ function toggleFaq(el) {
   item.classList.toggle('open');
 }
 
-// Theme
-function toggleDarkMode() {
-  const isDark = document.body.classList.toggle('dark-mode');
-  localStorage.setItem('ss_dark_mode', isDark ? '1' : '0');
-  document.getElementById('themeToggleBtn').textContent = isDark ? '☀️ الوضع النهاري' : '🌙 الوضع الليلي';
+// Theme (Admin-controlled only via /api/public/store)
+function toggleDarkMode() {}
+
+// Lightweight 60fps ambient performance mode (Three.js background disabled for instant load)
+(function initThreeJS() { /* Replaced by CSS ambient mesh for blazing speed */ })();
+
+let CURRENT_SORT = 'popular';
+let CURRENT_QF = 'all';
+let WISHLIST = [];
+try { WISHLIST = JSON.parse(localStorage.getItem('ss_wishlist') || '[]').map(String); } catch(e) { WISHLIST = []; }
+
+function updateWishlistBadge() {
+  const el = document.getElementById('wishCountTxt');
+  if (el) el.textContent = String(WISHLIST.length);
 }
-if (localStorage.getItem('ss_dark_mode') === '0') {
-  document.body.classList.remove('dark-mode');
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) btn.textContent = '🌙 الوضع الليلي';
-} else {
-  document.body.classList.add('dark-mode');
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) btn.textContent = '☀️ الوضع النهاري';
-}
-
-// Three.js 3D Background
-(function initThreeJS() {
-  try {
-    const canvas = document.getElementById('bg3d');
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.z = 24;
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-    const geo = new THREE.IcosahedronGeometry(7.5, 1);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.22 });
-    const mesh = new THREE.Mesh(geo, mat);
-    scene.add(mesh);
-
-    const pCount = 200;
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount * 3; i++) {
-      pPos[i] = (Math.random() - 0.5) * 55;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0x0284c7, size: 0.22, transparent: true, opacity: 0.45 });
-    const particles = new THREE.Points(pGeo, pMat);
-    scene.add(particles);
-
-    let mouseX = 0, mouseY = 0;
-    window.addEventListener('mousemove', (e) => {
-      mouseX = (e.clientX / window.innerWidth - 0.5) * 0.5;
-      mouseY = (e.clientY / window.innerHeight - 0.5) * 0.5;
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    function animate() {
-      requestAnimationFrame(animate);
-      mesh.rotation.x += 0.002;
-      mesh.rotation.y += 0.0035 + mouseX * 0.02;
-      particles.rotation.y += 0.0006;
-      particles.rotation.x = mouseY * 0.1;
-      renderer.render(scene, camera);
-    }
-    animate();
-  } catch(e) {
-    console.warn('ThreeJS background not supported', e);
+function toggleWishlist(id, ev) {
+  if (ev) ev.stopPropagation();
+  const sid = String(id);
+  const idx = WISHLIST.indexOf(sid);
+  if (idx >= 0) {
+    WISHLIST.splice(idx, 1);
+    showToast('🤍 تمت الإزالة من المفضلة');
+  } else {
+    WISHLIST.push(sid);
+    showToast('❤️ تمت الإضافة إلى المفضلة');
   }
-})();
+  localStorage.setItem('ss_wishlist', JSON.stringify(WISHLIST));
+  updateWishlistBadge();
+  renderServices();
+}
+function setSortMode(mode) {
+  CURRENT_SORT = mode || 'popular';
+  const sel = document.getElementById('srvSortSelect');
+  if (sel) sel.value = CURRENT_SORT;
+  renderServices();
+}
+function setQuickFilter(qf) {
+  CURRENT_QF = qf || 'all';
+  document.querySelectorAll('#srvQuickFilter .qf-pill').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-qf') === CURRENT_QF);
+  });
+  renderServices();
+}
+function resetStoreFilters() {
+  CURRENT_CAT = 'ALL';
+  CURRENT_QF = 'all';
+  CURRENT_SORT = 'popular';
+  const si = document.getElementById('srvSearchInput');
+  if (si) si.value = '';
+  setSortMode('popular');
+  setQuickFilter('all');
+  renderCategories();
+  renderServices();
+}
+function renderSpotlightSections() {
+  const all = STORE.services || [];
+  const fmtP = (s) => CURRENCY === 'USD' ? `$${(s.price_usd || s.price_egp / STORE.usd_egp).toFixed(2)}` : `${s.price_egp} EGP`;
+  const offers = all.filter(s => s.is_offer || (s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp))).slice(0, 4);
+  const offWrap = document.getElementById('offersSectionWrap');
+  const offEl = document.getElementById('offersShowcase');
+  if (offWrap && offEl && offers.length) {
+    offWrap.style.display = 'block';
+    offEl.innerHTML = offers.map(s => {
+      const pct = s.old_price_egp && s.old_price_egp > s.price_egp ? Math.round((1 - s.price_egp / s.old_price_egp) * 100) : 20;
+      return `
+        <div class="spotlight-mini" onclick="openSrvModal('${s.id}')">
+          <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${s.name}">
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:13px; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">⏱️ ${s.duration || 'فوري'} • <span class="save-pct-badge">وفر ${pct}%</span></div>
+            <div style="font-size:14px; font-weight:900; color:var(--accent); margin-top:4px;">${fmtP(s)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  const best = [...all].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0)).slice(0, 4);
+  const bWrap = document.getElementById('bestSellersWrap');
+  const bEl = document.getElementById('bestSellersGrid');
+  if (bWrap && bEl && best.length) {
+    bWrap.style.display = 'block';
+    bEl.innerHTML = best.map(s => `
+      <div class="spotlight-mini" onclick="openSrvModal('${s.id}')">
+        <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${s.name}">
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:13px; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">🔥 ${s.sold_count || 12}+ عملية شراء</div>
+          <div style="font-size:14px; font-weight:900; color:var(--accent); margin-top:4px;">${fmtP(s)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+}
 
 function toggleCurrency() {
   CURRENCY = CURRENCY === 'EGP' ? 'USD' : 'EGP';
@@ -2608,66 +2880,98 @@ function selectCategory(c) {
 }
 
 function renderServices() {
+  updateWishlistBadge();
+  renderSpotlightSections();
   const query = (document.getElementById('srvSearchInput').value || '').trim().toLowerCase();
-  const list = STORE.services.filter(s => {
+  let list = STORE.services.filter(s => {
     const matchesCat = (CURRENT_CAT === 'ALL' || s.cat_label === CURRENT_CAT);
     const matchesQuery = !query || s.name.toLowerCase().includes(query) || (s.category || '').toLowerCase().includes(query) || (s.description || '').toLowerCase().includes(query);
-    return matchesCat && matchesQuery;
+    const isAvail = (s.stock === undefined || s.stock === null || Number(s.stock) > 0);
+    const matchesQf = (
+      CURRENT_QF === 'all' ||
+      (CURRENT_QF === 'avail' && isAvail) ||
+      (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp)))) ||
+      (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)))
+    );
+    return matchesCat && matchesQuery && matchesQf;
   });
+
+  if (CURRENT_SORT === 'price_asc') {
+    list = [...list].sort((a, b) => Number(a.price_egp || 0) - Number(b.price_egp || 0));
+  } else if (CURRENT_SORT === 'price_desc') {
+    list = [...list].sort((a, b) => Number(b.price_egp || 0) - Number(a.price_egp || 0));
+  } else if (CURRENT_SORT === 'newest') {
+    list = [...list].reverse();
+  } else {
+    list = [...list].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
+  }
 
   const botBase = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}`;
   const grid = document.getElementById('servicesGrid');
 
   if (!list.length) {
-    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:30px; color:var(--text-muted);">لا توجد خدمات مطابقة لبحثك.</div>';
+    grid.innerHTML = `
+      <div style="grid-column:1/-1; text-align:center; padding:42px 20px; background:var(--card); border:1px solid var(--border); border-radius:22px;">
+        <div style="font-size:36px; margin-bottom:8px;">🔍</div>
+        <div style="font-size:16px; font-weight:800; color:var(--text-main); margin-bottom:6px;">لا توجد خدمات مطابقة للفلتر الحالي</div>
+        <div style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">جرب البحث بكلمة أخرى أو إعادة ضبط الفلاتر لعرض جميع الخدمات.</div>
+        <button class="btn" onclick="resetStoreFilters()">↺ عرض جميع الخدمات</button>
+      </div>
+    `;
     return;
   }
 
   grid.innerHTML = list.map((s, idx) => {
-    const priceText = CURRENCY === 'USD' ? `$${(s.price_usd || s.price_egp / STORE.usd_egp).toFixed(2)} USD` : `${s.price_egp} EGP`;
-    const oldPriceText = CURRENCY === 'USD' ? `$${((s.old_price_egp || s.price_egp * 1.3) / STORE.usd_egp).toFixed(2)}` : `${s.old_price_egp || Math.round(s.price_egp * 1.3)} EGP`;
+    const pEgp = Number(s.price_egp || 0);
+    const oEgp = Number(s.old_price_egp || Math.round(pEgp * 1.3));
+    const savePct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
+    const priceText = CURRENCY === 'USD' ? `$${(s.price_usd || pEgp / STORE.usd_egp).toFixed(2)} USD` : `${pEgp} EGP`;
+    const oldPriceText = CURRENCY === 'USD' ? `$${(oEgp / STORE.usd_egp).toFixed(2)}` : `${oEgp} EGP`;
     const buyUrl = `${botBase}?start=buy_${s.id}`;
     const logoSrc = s.logo_url || './bot_logo.png';
     const bannerImg = s.banner_img || `./posters/${s.id}.jpg`;
     const featureBadge = s.feature_badge || '🔥 عرض حصري';
     const duration = s.duration || 'حسب الباقة';
     const warrantyTxt = s.warranty || 'حسب شروط الخدمة';
-    const deliveryTxt = s.delivery_type || 'تسليم من الإدارة';
-    const featuresList = (s.features || ["🛡️ " + warrantyTxt, "📌 " + deliveryTxt]).slice(0, 3);
-    
+    const deliveryTxt = s.delivery_type || 'تسليم فوري';
+    const isAvail = (s.stock === undefined || s.stock === null || Number(s.stock) > 0);
+    const isWished = WISHLIST.includes(String(s.id));
+    const featuresList = (s.features || ["🛡️ " + warrantyTxt, "📌 " + deliveryTxt]).slice(0, 2);
+
     return `
-      <div class="srv-card" style="animation-delay:${Math.min(idx * 25, 300)}ms" onclick="openSrvModal('${s.id}')">
+      <div class="srv-card" style="animation-delay:${Math.min(idx * 25, 280)}ms" onclick="openSrvModal('${s.id}')">
         <div class="srv-banner-wrap">
           <img class="srv-banner-top" src="${bannerImg}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${s.id}.jpg';}else{this.onerror=null;this.src='./hero_ai.jpg';}" alt="${s.name}" loading="lazy">
+          <button type="button" class="wish-btn ${isWished ? 'wished' : ''}" onclick="toggleWishlist('${s.id}', event)" title="أضف للمفضلة">${isWished ? '❤️' : '🤍'}</button>
           <span class="srv-feature-tag">${featureBadge}</span>
           <span class="srv-duration-tag">⏱️ ${duration}</span>
         </div>
         <div class="srv-body">
           <div class="srv-head">
             <img class="srv-logo" src="${logoSrc}" onerror="this.src='./bot_logo.png'" alt="${s.name}">
-            <div style="flex:1;">
+            <div style="flex:1; min-width:0;">
               <div class="srv-tags">
                 <span class="srv-cat">${s.cat_label || 'خدمة رقمية'}</span>
-                <span class="badge" style="background:rgba(56,189,248,0.12); color:var(--accent); border-color:rgba(56,189,248,0.3);">🛡️ ${warrantyTxt}</span>
+                <span class="avail-dot-pill ${isAvail ? '' : 'out'}">${isAvail ? '● متوفر' : '● نفذت'}</span>
               </div>
             </div>
           </div>
           <div class="srv-title">${s.name}</div>
           <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px; line-height:1.5;">
-            ${featuresList.slice(0, 2).map(f => `<div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${f}</div>`).join('')}
+            ${featuresList.map(f => `<div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${f}</div>`).join('')}
           </div>
         </div>
         <div class="srv-footer">
           <div class="srv-price-row">
             <div>
-              <div class="price-old">${oldPriceText}</div>
+              <div class="price-old">${oldPriceText} ${savePct > 4 ? `<span class="save-pct-badge">-${savePct}%</span>` : ''}</div>
               <div class="price-current">${priceText}</div>
             </div>
-            <span class="badge" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;">📌 ${deliveryTxt}</span>
+            <span class="badge" style="background:var(--success-bg); color:var(--success); border-color:transparent;">⚡ ${deliveryTxt}</span>
           </div>
           <div class="srv-action-btns">
             <button class="btn btn-cart" onclick="addToCart('${s.id}', event)">🛒 أضف للسلة</button>
-            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${s.id}')">👁️ تفاصيل العرض</button>
+            <button class="btn btn-outline" onclick="event.stopPropagation(); openSrvModal('${s.id}')">👁️ التفاصيل</button>
           </div>
         </div>
       </div>
@@ -2754,12 +3058,39 @@ function openSrvModal(id) {
       <span class="badge" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0; font-size:12.5px;">📌 ${deliveryTxt}</span>
     </div>
 
+    <div style="background:var(--card-inner); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px;">
+      <h4 style="font-size:13.5px; color:var(--accent); margin:0 0 8px 0;">📋 خطوات التفعيل السريعة وسياسة الضمان:</h4>
+      <div style="font-size:12.5px; color:var(--text-muted); line-height:1.7;">
+        1️⃣ اضغط <b>أضف للسلة</b> أو <b>شراء فوري عبر البوت</b>.<br>
+        2️⃣ اختر وسيلة الدفع (رصيد المحفظة / فودافون كاش / إنستاباي).<br>
+        3️⃣ تصلك بيانات التفعيل فوراً مع ضمان كامل (${warrantyTxt}) واستبدال مجاني في حال أي خلل.
+      </div>
+    </div>
+
+    ${(() => {
+      const rel = (STORE.services || []).filter(x => String(x.id) !== String(s.id) && (x.cat_label === s.cat_label || x.category === s.category)).slice(0, 3);
+      if (!rel.length) return '';
+      return `
+        <div style="margin-bottom:14px;">
+          <h4 style="font-size:13.5px; color:var(--text-main); margin:0 0 6px 0;">✨ خدمات مشابهة قد تهمك:</h4>
+          <div class="related-strip">
+            ${rel.map(r => `
+              <div class="related-chip" onclick="openSrvModal('${r.id}')">
+                <div style="font-size:12px; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.name}</div>
+                <div style="font-size:12px; font-weight:800; color:var(--accent); margin-top:4px;">${r.price_egp} EGP</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    })()}
+
     <div style="display:flex; flex-direction:column; gap:8px;">
       <button class="btn btn-cart" style="padding:12px; font-size:15px;" onclick="addToCart('${s.id}'); closeSrvModal(); openCartDrawer();">🛒 أضف للسلة ومتابعة الشراء</button>
       <a class="btn" style="padding:10px; font-size:14px;" href="${buyUrl}" target="_blank">⚡ شراء فوري عبر البوت مباشرة</a>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
         <a class="btn btn-support" href="${sellerUrl}" target="_blank">🎧 استفسار من الدعم</a>
-        <button class="btn btn-outline" onclick="navigator.clipboard.writeText('${buyUrl}'); alert('تم نسخ رابط الخدمة!')">📋 نسخ الرابط</button>
+        <button class="btn btn-outline" onclick="navigator.clipboard.writeText('${buyUrl}'); showToast('📋 تم نسخ رابط الخدمة!')">📋 نسخ الرابط</button>
       </div>
     </div>
   `;
