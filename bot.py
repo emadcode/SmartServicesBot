@@ -4184,6 +4184,13 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                 if cf_vals:
                     payload["custom_field_values"] = cf_vals
             resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+            if resp.status_code == 500 and customer_input and isinstance(payload.get("custom_field_values"), dict):
+                try:
+                    headers["Idempotency-Key"] = _generate_ulid_26(seed=f"{req_id}_arr")
+                    payload["custom_field_values"] = list(cf_vals.values())
+                    resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+                except Exception:
+                    pass
             if resp.status_code == 422 and customer_input and cf_plain:
                 try:
                     _err_j = resp.json() if resp.content else {}
