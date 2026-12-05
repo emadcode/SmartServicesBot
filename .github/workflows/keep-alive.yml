@@ -1,9 +1,6 @@
 name: Keep Bot Alive 24/7
 
 on:
-  schedule:
-    # Off-peak every 15 minutes watchdog to auto-restart GitHub runner if ever stopped
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:
