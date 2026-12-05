@@ -42,9 +42,12 @@ def check_frontend_files():
             ids = re.findall(r"""\bid=['"]([^'"]+)['"]""", txt)
             dups = {k: v for k, v in Counter(ids).items() if v > 1}
             assert not dups, f"Duplicate DOM IDs in {rel}: {dups}"
-            scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", txt, flags=re.I)
-            for idx, sc in enumerate(scripts):
+            scripts = re.findall(r"<script(\s[^>]*)?>([\s\S]*?)</script>", txt, flags=re.I)
+            for idx, (attrs, sc) in enumerate(scripts):
                 if not sc.strip():
+                    continue
+                if attrs and "application/ld+json" in attrs.lower():
+                    json.loads(sc)
                     continue
                 with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
                     tf.write(sc)
@@ -53,8 +56,18 @@ def check_frontend_files():
                 os.unlink(tp)
                 assert r.returncode == 0, f"JS syntax error in {rel} script #{idx}: {r.stderr}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
-    for token in ("/api/public/store", "/api/public/checkout", "/api/public/coupon", "/api/public/order/", "/api/public/tickets", "srvMaxPrice", "srvDurFilter", "openPolicyModal", "applySiteLang"):
+    for token in (
+        "/api/public/store", "/api/public/checkout", "/api/public/coupon",
+        "/api/public/order/", "/api/public/tickets", "srvMaxPrice", "srvDurFilter",
+        "openPolicyModal", "applySiteLang", "og:title", "application/ld+json",
+        "hubTabOrders", "srvSearchSuggest", "chkStep3"
+    ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
+    for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):
+        seo_path = os.path.join(ROOT, seo_rel)
+        assert os.path.isfile(seo_path) and os.path.getsize(seo_path) > 20, f"Missing/empty SEO file: {seo_rel}"
+    bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
+    assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
     for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"

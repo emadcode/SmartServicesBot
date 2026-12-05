@@ -4,6 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="SMART SERVICE — متجر الاشتراكات الرقمية وأدوات الذكاء الاصطناعي والبرمجة والتصميم مع تسليم فوري عبر تيليجرام.">
+<link rel="canonical" href="https://emadcode.github.io/SmartServicesBot/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMART SERVICE">
+<meta property="og:title" content="SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية">
+<meta property="og:description" content="اشتراكات AI وأدوات برمجة وتصميم واستضافة بأسعار تنافسية وتسليم فوري ومضمون عبر تيليجرام.">
+<meta property="og:url" content="https://emadcode.github.io/SmartServicesBot/">
+<meta property="og:image" content="https://emadcode.github.io/SmartServicesBot/bs_icon.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#07080d">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Store","name":"SMART SERVICE","url":"https://emadcode.github.io/SmartServicesBot/","logo":"https://emadcode.github.io/SmartServicesBot/bs_icon.png","description":"Digital subscriptions marketplace for AI tools, coding, design, and hosting with Telegram delivery.","currenciesAccepted":"EGP, USD"}
+</script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -33,6 +45,22 @@
     --radius-lg: 18px;
     --radius-md: 12px;
   }
+
+  .search-wrap { position: relative; flex: 1; min-width: 220px; }
+  .search-wrap .search-input { width: 100%; }
+  .search-suggest { position: absolute; top: calc(100% + 6px); inset-inline: 0; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); z-index: 40; display: none; overflow: hidden; }
+  .search-suggest.open { display: block; }
+  .suggest-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  .suggest-item:last-child { border-bottom: none; }
+  .suggest-item:hover { background: var(--surface-2); }
+  .checkout-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .chk-step { text-align: center; font-size: 11.5px; font-weight: 700; padding: 7px 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+  .chk-step.active { border-color: var(--accent); color: var(--text); background: var(--accent-glow); }
+  .chk-step.done { border-color: var(--success); color: var(--success); background: var(--success-bg); }
+  .hub-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .hub-tab { flex: 1; border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .hub-tab.active { background: var(--accent-glow); border-color: var(--accent); color: var(--text); }
+  .order-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 7px; font-size: 12.5px; }
 
   /* Admin-Controlled Themes */
   body.theme-salla_clean {
@@ -898,7 +926,10 @@
   </div>
 
   <div class="toolbar">
-    <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor, Hostinger...)" oninput="renderServices()">
+    <div class="search-wrap">
+      <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor, Hostinger...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="setTimeout(()=>hideSearchSuggestions(),180)">
+      <div id="srvSearchSuggest" class="search-suggest"></div>
+    </div>
     <select id="srvDurFilter" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب المدة"><option value="all">⏱️ كل المدد</option><option value="month">شهر</option><option value="3m">3 أشهر</option><option value="6m">6 أشهر</option><option value="year">سنة فأكثر</option></select>
     <select id="srvMaxPrice" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب السعر"><option value="0">💰 كل الأسعار</option><option value="100">أقل من 100 EGP</option><option value="300">أقل من 300 EGP</option><option value="600">أقل من 600 EGP</option><option value="1000">أقل من 1000 EGP</option></select>
     <select id="srvSortSelect" class="select-ctrl" onchange="setSortMode(this.value)">
@@ -1021,6 +1052,11 @@
       <h3 style="margin:0;">💳 إتمام الطلب</h3>
       <button class="btn btn-ghost" onclick="closeCheckoutModal()">✕</button>
     </div>
+    <div class="checkout-steps">
+      <div id="chkStep1" class="chk-step done">1. السلة</div>
+      <div id="chkStep2" class="chk-step active">2. الدفع والبيانات</div>
+      <div id="chkStep3" class="chk-step">3. التأكيد</div>
+    </div>
     <div id="checkoutSummaryItems" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
     <div style="font-size:18px; font-weight:800; color:var(--accent-2); margin-bottom:12px;">الإجمالي المطلوب: <span id="checkoutTotalTxt">0 EGP</span></div>
     <div class="pay-method-grid">
@@ -1043,23 +1079,35 @@
   </div>
 </div>
 
-<!-- Fintech Wallet Modal -->
+<!-- Customer Account & Wallet Hub Modal -->
 <div id="walletModalOverlay" class="modal-overlay" onclick="if(event.target===this) closeWalletModal()">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h3 style="margin:0;">💳 المحفظة الذكية</h3>
+      <h3 style="margin:0;">👤 حسابي والمحفظة الذكية</h3>
       <button class="btn btn-ghost" onclick="closeWalletModal()">✕</button>
     </div>
     <div class="fintech-card">
-      <div style="font-size:12px; opacity:0.8;">SMART SERVICE FINTECH WALLET</div>
+      <div style="font-size:12px; opacity:0.8;">SMART SERVICE ACCOUNT &amp; WALLET</div>
       <div style="font-size:20px; font-weight:800; margin:6px 0;">استعلم عن رصيدك وطلباتك</div>
-      <div style="font-size:12px; opacity:0.85;">مربوطة لحظياً بحسابك في بوت تيليجرام</div>
+      <div style="font-size:12px; opacity:0.85;">مربوط لحظياً بحسابك في بوت تيليجرام</div>
     </div>
     <div style="display:flex; gap:8px; margin-bottom:12px;">
       <input id="modalUserTelegramId" class="search-input" placeholder="أدخل Telegram ID (مثال: 1941469722)">
       <button class="btn" onclick="checkModalWallet()">فحص</button>
     </div>
+    <div class="hub-tabs">
+      <button id="hubTabWallet" type="button" class="hub-tab active" onclick="switchHubTab('wallet')">💼 المحفظة</button>
+      <button id="hubTabOrders" type="button" class="hub-tab" onclick="switchHubTab('orders')">📦 طلباتي الأخيرة</button>
+      <button id="hubTabSupport" type="button" class="hub-tab" onclick="switchHubTab('support')">🎫 الدعم والتتبع</button>
+    </div>
     <div id="modalWalletResult" style="font-size:13.5px; color:var(--muted);"></div>
+    <div id="modalOrdersResult" style="display:none; font-size:13px; color:var(--muted);">أدخل Telegram ID واضغط «فحص» لعرض آخر طلباتك.</div>
+    <div id="modalSupportResult" style="display:none; font-size:13px; color:var(--muted);">
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn btn-ghost" style="width:100%;" onclick="closeWalletModal();openTrackModal();">🔍 تتبع حالة طلب برقم الطلب</button>
+        <button class="btn btn-ghost" style="width:100%;" onclick="closeWalletModal();openTicketModal();">🎫 فتح تذكرة دعم فني جديدة</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1263,6 +1311,12 @@ function openCheckoutModal() {
   closeCartDrawer();
   document.getElementById('checkoutSummaryItems').innerHTML = CART.map(c => `• ${c.name} (×${c.qty || 1})`).join('<br>');
   document.getElementById('checkoutTotalTxt').textContent = document.getElementById('cartGrandTotalTxt').textContent;
+  const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
+  if (s2) { s2.className = 'chk-step active'; }
+  if (s3) { s3.className = 'chk-step'; }
+  const savedUid = localStorage.getItem('ss_last_uid') || '';
+  const chkUid = document.getElementById('checkoutTelegramId');
+  if (chkUid && !chkUid.value && savedUid) chkUid.value = savedUid;
   document.getElementById('checkoutModalOverlay').classList.add('open');
 }
 function closeCheckoutModal() { document.getElementById('checkoutModalOverlay').classList.remove('open'); }
@@ -1301,6 +1355,9 @@ async function submitCheckoutOrder() {
     if (res.ok && data.order_id) {
       CART = [];
       saveCart();
+      const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
+      if (s2) s2.className = 'chk-step done';
+      if (s3) s3.className = 'chk-step done';
       st.style.color = '#10b981';
       st.innerHTML = `✅ تم استلام طلبك رقم: <b>${data.order_id}</b>`;
       showToast('تم إرسال طلبك بنجاح!', '🎉');
@@ -1316,20 +1373,60 @@ async function submitCheckoutOrder() {
   }
 }
 
-function openWalletModal() { document.getElementById('walletModalOverlay').classList.add('open'); }
+function openWalletModal() {
+  const savedUid = localStorage.getItem('ss_last_uid') || '';
+  const inp = document.getElementById('modalUserTelegramId');
+  if (inp && !inp.value && savedUid) { inp.value = savedUid; checkModalWallet(); }
+  document.getElementById('walletModalOverlay').classList.add('open');
+}
 function closeWalletModal() { document.getElementById('walletModalOverlay').classList.remove('open'); }
+function switchHubTab(tab) {
+  ['wallet', 'orders', 'support'].forEach(t => {
+    const btn = document.getElementById('hubTab' + t.charAt(0).toUpperCase() + t.slice(1));
+    if (btn) btn.classList.toggle('active', t === tab);
+  });
+  document.getElementById('modalWalletResult').style.display = tab === 'wallet' ? 'block' : 'none';
+  document.getElementById('modalOrdersResult').style.display = tab === 'orders' ? 'block' : 'none';
+  document.getElementById('modalSupportResult').style.display = tab === 'support' ? 'block' : 'none';
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function escapeAttr(s) {
+  return escapeHtml(s).replace(/'/g, '&#39;');
+}
+
+function renderSearchSuggestions() {
+  const box = document.getElementById('srvSearchSuggest');
+  const inp = document.getElementById('srvSearchInput');
+  if (!box || !inp) return;
+  const q = (inp.value || '').trim().toLowerCase();
+  if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
+  const matches = (STORE.services || []).filter(s => ((s.name || '') + ' ' + (s.category || '')).toLowerCase().includes(q)).slice(0, 6);
+  if (!matches.length) { box.classList.remove('open'); box.innerHTML = ''; return; }
+  box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal('${escapeAttr(s.id)}');hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${formatPrice(s.price_egp, s.price_usd)}</b></div>`).join('');
+  box.classList.add('open');
+}
+function hideSearchSuggestions() {
+  const box = document.getElementById('srvSearchSuggest');
+  if (box) box.classList.remove('open');
+}
 
 async function checkModalWallet() {
   const uid = (document.getElementById('modalUserTelegramId').value || '').trim();
   const resEl = document.getElementById('modalWalletResult');
+  const ordEl = document.getElementById('modalOrdersResult');
   const rechargeUrl = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=recharge`;
   if (!uid) { resEl.textContent = '⚠️ أدخل Telegram ID أولاً.'; return; }
+  localStorage.setItem('ss_last_uid', uid);
   resEl.textContent = '⏳ جاري الاستعلام...';
   try {
     const res = await SmartSync.fetchApi(`/api/public/user/${encodeURIComponent(uid)}`);
     const data = await res.json();
     if (!data.found) {
       resEl.innerHTML = `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">افتح البوت</a>`;
+      if (ordEl) ordEl.innerHTML = 'لا توجد طلبات مسجلة لهذا الحساب.';
       return;
     }
     resEl.innerHTML = `
@@ -1340,6 +1437,12 @@ async function checkModalWallet() {
         <a class="btn" style="width:100%;" href="${rechargeUrl}" target="_blank">💳 شحن الرصيد عبر البوت</a>
       </div>
     `;
+    if (ordEl) {
+      const rec = Array.isArray(data.recent_orders) ? data.recent_orders : [];
+      ordEl.innerHTML = rec.length
+        ? rec.map(o => `<div class="order-mini-row"><div><b>${escapeHtml(o.service_name || 'طلب')}</b><div style="font-size:11px;color:var(--muted);">${escapeHtml(o.date || '')}</div></div><b style="color:var(--accent-2);">${escapeHtml(String(o.price || ''))} EGP</b></div>`).join('')
+        : 'لا توجد طلبات مسجلة حتى الآن.';
+    }
   } catch(e) {
     resEl.innerHTML = `⚠️ تعذر الاتصال بالسيرفر حالياً.`;
   }
@@ -1724,7 +1827,16 @@ const _STORE_I18N_PAIRS = [
   ['3 خطوات بسيطة من الاختيار حتى التفعيل', '3 simple steps from selection to activation'],
   ['اختر الخدمة والباقة', 'Choose Your Product'],
   ['ادفع بالطريقة الأنسب', 'Pay Securely'],
-  ['استلم التفعيل عبر تيليجرام', 'Receive via Telegram']
+  ['استلم التفعيل عبر تيليجرام', 'Receive via Telegram'],
+  ['👤 حسابي والمحفظة الذكية', '👤 My Account & Smart Wallet'],
+  ['💼 المحفظة', '💼 Wallet'],
+  ['📦 طلباتي الأخيرة', '📦 Recent Orders'],
+  ['🎫 الدعم والتتبع', '🎫 Support & Tracking'],
+  ['1. السلة', '1. Cart'],
+  ['2. الدفع والبيانات', '2. Payment & Info'],
+  ['3. التأكيد', '3. Confirmation'],
+  ['🔍 تتبع حالة طلب برقم الطلب', '🔍 Track Order by Order ID'],
+  ['🎫 فتح تذكرة دعم فني جديدة', '🎫 Open New Support Ticket']
 ];
 
 function applySiteLang(lg) {

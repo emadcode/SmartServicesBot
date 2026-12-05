@@ -14496,8 +14496,8 @@ if __name__ == '__main__':
         print("💡 تم إغلاق هذه المحاولة تلقائياً لمنع تضارب الاتصال وتوقف الأزرار.")
         import sys
         sys.exit(0)
-    # تشغيل محلي فقط. للإنتاج استخدم gunicorn/waitress كما بالأعلى.
-    port = int(os.environ.get("PORT", 5000))
+    # تشغيل محلي أو على Pterodactyl/Nodaroo. يدعم SERVER_PORT و PORT تلقائياً.
+    port = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT") or 5000)
     try:
         from waitress import serve
         serve(app, host='0.0.0.0', port=port)
