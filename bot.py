@@ -7094,6 +7094,7 @@ BRAND_DOMAINS = {
     'windsurf': 'codeium.com', 'envato': 'envato.com', 'freepik': 'freepik.com',
     'steam': 'store.steampowered.com', 'playstation': 'playstation.com', 'xbox': 'xbox.com',
     'tiktok': 'tiktok.com', 'instagram': 'instagram.com', 'spotify': 'spotify.com',
+    'hostinger': 'hostinger.com', 'هوستنجر': 'hostinger.com',
 }
 
 RAW_ASSET_BASE = "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos"
@@ -7142,6 +7143,8 @@ SERVICE_IMAGES = {
     'miro': f"{RAW_ASSET_BASE}/miro.png",
     'envato': f"{RAW_ASSET_BASE}/envato.png",
     'freepik': f"{RAW_ASSET_BASE}/freepik.png",
+    'hostinger': f"{RAW_ASSET_BASE}/hostinger.png",
+    'هوستنجر': f"{RAW_ASSET_BASE}/hostinger.png",
 
     # Dev & Cloud Infrastructure
     'replit': f"{RAW_ASSET_BASE}/replit.png",
@@ -12544,6 +12547,7 @@ _POSTER_BRAND_THEMES = {
     'freepik': ('#0284c7', '#1e3a8a', 'freepik'),
     'replit': ('#ea580c', '#9a3412', 'replit'),
     'render': ('#4f46e5', '#312e81', 'render'),
+    'hostinger': ('#673de6', '#3b1c8c', 'hostinger'),
     'n8n': ('#ea580c', '#9a3412', 'n8n'),
     'lovable': ('#ec4899', '#9d174d', 'lovable'),
     'railway': ('#7c3aed', '#3b0764', 'railway'),

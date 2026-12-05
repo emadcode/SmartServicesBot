@@ -156,6 +156,263 @@
       color: #0f172a;
     }
 
+    /* === World-Class Executive Themes (Linear, Vercel, Apple Vision, Stripe, Dubai Gold, Pearl SaaS) === */
+    body.theme-linear_pro {
+      --bg1: #07080d;
+      --bg2: #0e101a;
+      --bg-grad: radial-gradient(ellipse 65% 45% at 15% 0%, rgba(99, 102, 241, 0.20) 0%, transparent 55%), radial-gradient(ellipse 55% 40% at 85% 5%, rgba(168, 85, 247, 0.14) 0%, transparent 55%), linear-gradient(180deg, #0d0f18 0%, #07080d 100%);
+      --card: rgba(16, 19, 30, 0.84);
+      --border: rgba(129, 140, 248, 0.22);
+      --accent: #6366f1;
+      --accent2: #4f46e5;
+      --violet: #a5b4fc;
+      --sky: #818cf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    body.theme-vercel_mono {
+      --bg1: #000000;
+      --bg2: #0a0a0a;
+      --bg-grad: radial-gradient(ellipse 60% 35% at 50% 0%, rgba(255, 255, 255, 0.08) 0%, transparent 60%), linear-gradient(180deg, #090909 0%, #000000 100%);
+      --card: #0c0c0d;
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #ffffff;
+      --accent2: #d4d4d8;
+      --violet: #e4e4e7;
+      --sky: #a1a1aa;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+    }
+    body.theme-vercel_mono button:not(.btn-danger):not(.btn-muted):not(.tab) {
+      color: #09090b;
+    }
+    body.theme-vercel_mono .tab.active {
+      background: #ffffff;
+      color: #09090b;
+      border-color: #ffffff;
+    }
+
+    body.theme-apple_vision {
+      --bg1: #0c1222;
+      --bg2: #172038;
+      --bg-grad: radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.26) 0%, transparent 45%), radial-gradient(circle at 86% 14%, rgba(167, 139, 250, 0.26) 0%, transparent 48%), radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.18) 0%, transparent 50%), linear-gradient(145deg, #10182b 0%, #090e1a 100%);
+      --card: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.20);
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --violet: #c4b5fd;
+      --sky: #7dd3fc;
+      --text: #ffffff;
+      --muted: #cbd5e1;
+    }
+    body.theme-apple_vision .card,
+    body.theme-apple_vision .topbar {
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 42px rgba(0, 0, 0, 0.38);
+    }
+
+    body.theme-stripe_fintech {
+      --bg1: #061428;
+      --bg2: #0a2540;
+      --bg-grad: radial-gradient(ellipse 70% 45% at 20% 0%, rgba(0, 212, 255, 0.18) 0%, transparent 55%), radial-gradient(ellipse 60% 45% at 85% 15%, rgba(99, 91, 255, 0.22) 0%, transparent 55%), linear-gradient(180deg, #0a2540 0%, #051122 100%);
+      --card: rgba(13, 39, 68, 0.82);
+      --border: rgba(0, 212, 255, 0.22);
+      --accent: #00d4ff;
+      --accent2: #635bff;
+      --violet: #7a73ff;
+      --sky: #00d4ff;
+      --text: #f0f9ff;
+      --muted: #93c5fd;
+    }
+
+    body.theme-luxury_gold {
+      --bg1: #080705;
+      --bg2: #14110b;
+      --bg-grad: radial-gradient(ellipse 60% 40% at 15% 5%, rgba(234, 179, 8, 0.18) 0%, transparent 55%), radial-gradient(ellipse 50% 35% at 85% 10%, rgba(245, 158, 11, 0.13) 0%, transparent 55%), linear-gradient(180deg, #13100a 0%, #070604 100%);
+      --card: rgba(22, 18, 11, 0.90);
+      --border: rgba(234, 179, 8, 0.28);
+      --accent: #eab308;
+      --accent2: #ca8a04;
+      --violet: #fde047;
+      --sky: #fbbf24;
+      --text: #fefce8;
+      --muted: #d6c394;
+    }
+
+    body.theme-pearl_pro {
+      --bg1: #f4f6fb;
+      --bg2: #eef2ff;
+      --bg-grad: radial-gradient(ellipse 60% 40% at 10% 0%, rgba(99, 102, 241, 0.10) 0%, transparent 55%), linear-gradient(180deg, #eef2ff 0%, #f8fafc 100%);
+      --card: #ffffff;
+      --border: #dbe3f0;
+      --accent: #4f46e5;
+      --accent2: #4338ca;
+      --violet: #6366f1;
+      --sky: #0284c7;
+      --text: #0f172a;
+      --muted: #475569;
+      --ok: rgba(16, 185, 129, 0.14);
+      --ok-text: #059669;
+      --danger: rgba(239, 68, 68, 0.12);
+      --danger-text: #dc2626;
+    }
+    body.theme-pearl_pro h1,
+    body.theme-pearl_pro h2,
+    body.theme-pearl_pro h3 { color: #0f172a; }
+    body.theme-pearl_pro .topbar { background: rgba(255, 255, 255, 0.94); box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08); }
+    body.theme-pearl_pro .card { box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06); }
+    body.theme-pearl_pro .tab { background: #ffffff; color: #475569; border-color: #dbe3f0; }
+    body.theme-pearl_pro .tab.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+    body.theme-pearl_pro input,
+    body.theme-pearl_pro textarea,
+    body.theme-pearl_pro select { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
+    body.theme-pearl_pro th { background: #eef2ff; color: #3730a3; }
+
+    /* === World-Class Dashboard UI Shapes & Layout Modes === */
+    body.ui-bento_3d .card,
+    body.ui-bento_3d .topbar {
+      border-radius: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    body.ui-bento_3d #stats .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    }
+    body.ui-bento_3d .tab {
+      border-radius: 999px;
+      padding: 9px 18px;
+    }
+    body.ui-bento_3d .stat-val {
+      background: linear-gradient(135deg, var(--text), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    @media (min-width: 1024px) {
+      body.ui-sidebar_pro .wrap {
+        max-width: 1460px;
+        display: grid;
+        grid-template-columns: 238px minmax(0, 1fr);
+        gap: 18px 22px;
+        align-items: start;
+      }
+      body.ui-sidebar_pro .wrap > .topbar,
+      body.ui-sidebar_pro .wrap > #providerAlertBanner,
+      body.ui-sidebar_pro .wrap > #stats {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+      }
+      body.ui-sidebar_pro .wrap > .tabs {
+        grid-column: 1;
+        position: sticky;
+        top: 18px;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 12px;
+        gap: 6px;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+      }
+      body.ui-sidebar_pro .wrap > .tabs .tab {
+        width: 100%;
+        text-align: right;
+        justify-content: flex-start;
+        border-radius: 11px;
+        padding: 10px 14px;
+      }
+      body.ui-sidebar_pro .wrap > .section {
+        grid-column: 2;
+      }
+    }
+
+    body.ui-neo_minimal .card,
+    body.ui-neo_minimal .topbar,
+    body.ui-neo_minimal .tab,
+    body.ui-neo_minimal button,
+    body.ui-neo_minimal input,
+    body.ui-neo_minimal select {
+      border-radius: 6px !important;
+      backdrop-filter: none !important;
+      box-shadow: none !important;
+    }
+    body.ui-neo_minimal .card {
+      border-width: 1.5px;
+    }
+
+    body.ui-neon_hud .card,
+    body.ui-neon_hud .topbar {
+      border-radius: 18px;
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.14), inset 0 0 18px rgba(34, 211, 238, 0.05);
+    }
+    body.ui-neon_hud .tab.active {
+      box-shadow: 0 0 18px var(--accent);
+    }
+
+    body.ui-compact_pro .wrap {
+      max-width: 1500px;
+    }
+    body.ui-compact_pro .card {
+      padding: 13px 15px;
+      border-radius: 12px;
+    }
+    body.ui-compact_pro .topbar {
+      padding: 11px 16px;
+      margin-bottom: 14px;
+    }
+    body.ui-compact_pro .grid {
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    body.ui-compact_pro td,
+    body.ui-compact_pro th {
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .studio-tile {
+      cursor: pointer;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      text-align: right;
+    }
+    .studio-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .studio-tile.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+      background: rgba(99, 102, 241, 0.10);
+    }
+    .studio-swatches {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+    .studio-swatches span {
+      width: 22px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
     * {
       box-sizing: border-box;
     }
@@ -164,10 +421,10 @@
       font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
       font-variant-numeric: lining-nums tabular-nums;
       background: var(--bg1);
-      background-image:
+      background-image: var(--bg-grad,
         radial-gradient(ellipse 55% 40% at 10% 8%, rgba(22, 199, 154, 0.08) 0%, transparent 55%),
         radial-gradient(ellipse 50% 40% at 90% 12%, rgba(54, 214, 208, 0.07) 0%, transparent 55%),
-        linear-gradient(180deg, #101722 0%, #080b12 100%);
+        linear-gradient(180deg, var(--bg2) 0%, var(--bg1) 100%));
       background-attachment: fixed;
       color: var(--text);
       margin: 0;
@@ -577,6 +834,12 @@
         <button class="btn-muted" id="adminLangBtn" onclick="toggleAdminLang()" title="Switch Language">🌐 EN</button>
         <select id="adminThemeSelect" onchange="applyAdminTheme(this.value)" title="تغيير ثيم الداشبورد"
           style="padding:8px 10px; font-size:12.5px; font-weight:700;">
+          <option value="linear_pro">🌌 Linear التنفيذي (Pro)</option>
+          <option value="apple_vision">🍎 زجاجي أبل (Apple Vision)</option>
+          <option value="stripe_fintech">💳 سترايب المالي (Stripe)</option>
+          <option value="vercel_mono">▲ فيرسل أسود حاد (Vercel)</option>
+          <option value="luxury_gold">🏆 دبي الذهبي (Dubai Gold)</option>
+          <option value="pearl_pro">🤍 لؤلؤي عصري (Pearl SaaS)</option>
           <option value="midnight">💎 زمردي ليلي (Midnight)</option>
           <option value="arctic">❄️ زجاجي قطبي (Arctic)</option>
           <option value="obsidian">🖤 أوبسيديان ذهبي (Obsidian)</option>
@@ -584,8 +847,18 @@
           <option value="cyber_neon">⚡ سايبر نيون (Cyber)</option>
           <option value="sunset_amber">🌅 غروب برتقالي (Sunset)</option>
           <option value="rose_velvet">🌹 مخملي قرمزي (Velvet)</option>
-          <option value="light">☀️ نهاري عصري (Light)</option>
+          <option value="light">☀️ نهاري كلاسيكي (Light)</option>
         </select>
+        <select id="adminShapeSelect" onchange="applyAdminUiShape(this.value)" title="شكل وتخطيط الداشبورد"
+          style="padding:8px 10px; font-size:12.5px; font-weight:700;">
+          <option value="bento_3d">🧊 بينتو فاخر 3D (Bento)</option>
+          <option value="sidebar_pro">🧭 قائمة جانبية (Pro Sidebar)</option>
+          <option value="classic">✨ كلاسيكي متوازن</option>
+          <option value="neo_minimal">▲ حاد للشركات (Vercel Sharp)</option>
+          <option value="neon_hud">🚀 مستقبلي متوهج (Neon HUD)</option>
+          <option value="compact_pro">📊 مضغوط للبيانات (Dense)</option>
+        </select>
+        <button class="btn-primary" onclick="openDashStudioModal()" title="معرض استايلات وأشكال الداشبورد">🎨 مظهر الداشبورد</button>
         <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
         <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
       </div>
@@ -4268,18 +4541,115 @@
       }
     }
 
+    const _ADMIN_THEMES_CATALOG = [
+      { id: 'linear_pro', name: '🌌 Linear التنفيذي', desc: 'أرقى ثيم SaaS عالمي', sw: ['#07080d', '#6366f1', '#a5b4fc'] },
+      { id: 'apple_vision', name: '🍎 Apple Vision', desc: 'زجاجي ضبابي فاخر', sw: ['#10182b', '#38bdf8', '#c4b5fd'] },
+      { id: 'stripe_fintech', name: '💳 Stripe Fintech', desc: 'أزرق مالي متدرج', sw: ['#0a2540', '#00d4ff', '#635bff'] },
+      { id: 'vercel_mono', name: '▲ Vercel Stealth', desc: 'أسود خالص وتباين حاد', sw: ['#000000', '#ffffff', '#71717a'] },
+      { id: 'luxury_gold', name: '🏆 دبي الذهبي', desc: 'أسود ملكي مع ذهب 24K', sw: ['#080705', '#eab308', '#fde047'] },
+      { id: 'pearl_pro', name: '🤍 Pearl SaaS', desc: 'نهاري أبيض احترافي', sw: ['#f4f6fb', '#4f46e5', '#0284c7'] },
+      { id: 'midnight', name: '💎 زمردي ليلي', desc: 'الزمردي الكلاسيكي', sw: ['#080d16', '#10b981', '#22d3ee'] },
+      { id: 'arctic', name: '❄️ زجاجي قطبي', desc: 'سماوي هادئ ومريح', sw: ['#0b1220', '#38bdf8', '#7dd3fc'] },
+      { id: 'obsidian', name: '🖤 أوبسيديان ذهبي', desc: 'داكن بلمسة كهرمانية', sw: ['#060608', '#f59e0b', '#fbbf24'] },
+      { id: 'royal_violet', name: '👑 بنفسجي ملكي', desc: 'بنفسجي عميق فاخر', sw: ['#0b0718', '#a855f7', '#e879f9'] },
+      { id: 'cyber_neon', name: '⚡ سايبر نيون', desc: 'سيان نيون تقني', sw: ['#040914', '#06b6d4', '#22d3ee'] },
+      { id: 'sunset_amber', name: '🌅 غروب برتقالي', desc: 'دافئ وجريء', sw: ['#160c07', '#f97316', '#fbbf24'] },
+      { id: 'rose_velvet', name: '🌹 مخملي قرمزي', desc: 'وردي داكن أنيق', sw: ['#160711', '#ec4899', '#fb7185'] },
+      { id: 'light', name: '☀️ نهاري كلاسيكي', desc: 'فاتح واضح وبسيط', sw: ['#f8fafc', '#0284c7', '#10b981'] }
+    ];
+    const _ADMIN_SHAPES_CATALOG = [
+      { id: 'bento_3d', name: '🧊 بينتو فاخر 3D', desc: 'كروت مستديرة 24px + ارتفاع تفاعلي + أرقام متدرجة' },
+      { id: 'sidebar_pro', name: '🧭 قائمة جانبية Pro', desc: 'تخطيط جانبي احترافي مثل Stripe و Linear' },
+      { id: 'classic', name: '✨ كلاسيكي متوازن', desc: 'توزيع أفقي زجاجي أنيق ومألوف' },
+      { id: 'neo_minimal', name: '▲ حاد للشركات', desc: 'زوايا حادة 6px وتصميم فلات سريع مثل Vercel' },
+      { id: 'neon_hud', name: '🚀 مستقبلي متوهج', desc: 'إطارات نيون مضيئة وتوهج تقني لمركز القيادة' },
+      { id: 'compact_pro', name: '📊 مضغوط للبيانات', desc: 'مساحة أعرض وجداول مكثفة لإدارة أكبر عدد بيانات' }
+    ];
+
     function applyAdminTheme(id) {
-      document.body.classList.remove('theme-arctic', 'theme-obsidian', 'theme-light', 'theme-royal_violet', 'theme-cyber_neon', 'theme-sunset_amber', 'theme-rose_velvet');
-      if (['arctic', 'obsidian', 'light', 'royal_violet', 'cyber_neon', 'sunset_amber', 'rose_velvet'].includes(id)) {
+      const allIds = _ADMIN_THEMES_CATALOG.map(t => t.id);
+      allIds.forEach(t => document.body.classList.remove('theme-' + t));
+      if (allIds.includes(id) && id !== 'midnight') {
         document.body.classList.add('theme-' + id);
-      } else {
-        id = 'midnight';
+      } else if (!allIds.includes(id)) {
+        id = 'linear_pro';
+        document.body.classList.add('theme-linear_pro');
       }
       localStorage.setItem('ss_theme', id);
       const sel = document.getElementById('adminThemeSelect');
       if (sel) sel.value = id;
+      _syncDashStudioActive();
     }
-    applyAdminTheme(localStorage.getItem('ss_theme') || 'midnight');
+
+    function applyAdminUiShape(shapeId) {
+      const allShapes = _ADMIN_SHAPES_CATALOG.map(s => s.id);
+      allShapes.forEach(s => document.body.classList.remove('ui-' + s));
+      if (!allShapes.includes(shapeId)) shapeId = 'bento_3d';
+      if (shapeId !== 'classic') {
+        document.body.classList.add('ui-' + shapeId);
+      }
+      localStorage.setItem('ss_ui_shape', shapeId);
+      const sel = document.getElementById('adminShapeSelect');
+      if (sel) sel.value = shapeId;
+      _syncDashStudioActive();
+    }
+
+    function _syncDashStudioActive() {
+      const curT = localStorage.getItem('ss_theme') || 'linear_pro';
+      const curS = localStorage.getItem('ss_ui_shape') || 'bento_3d';
+      document.querySelectorAll('[data-studio-theme]').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-studio-theme') === curT);
+      });
+      document.querySelectorAll('[data-studio-shape]').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-studio-shape') === curS);
+      });
+    }
+
+    function openDashStudioModal() {
+      let modal = document.getElementById('dashStudioModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'dashStudioModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.78);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+        modal.innerHTML = `
+          <div class="card" style="max-width:860px;width:100%;max-height:88vh;overflow-y:auto;position:relative;">
+            <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+              <div>
+                <h2 style="margin:0;">🎨 استوديو مظهر وتخطيط الداشبورد العالمي</h2>
+                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted);">اختر الثيم وشكل التخطيط المناسب لك — يتم التطبيق والحفظ فوراً</p>
+              </div>
+              <button class="btn-danger" onclick="document.getElementById('dashStudioModal').style.display='none'">✖ إغلاق</button>
+            </div>
+            <h3 style="font-size:14px;color:var(--accent);margin:12px 0 6px;">🧭 شكل وتخطيط الواجهة (6 أشكال احترافية)</h3>
+            <div class="studio-grid">
+              ${_ADMIN_SHAPES_CATALOG.map(s => `
+                <div class="studio-tile" data-studio-shape="${s.id}" onclick="applyAdminUiShape('${s.id}')">
+                  <div style="font-weight:800;font-size:13px;margin-bottom:4px;">${s.name}</div>
+                  <div style="font-size:11px;color:var(--muted);line-height:1.45;">${s.desc}</div>
+                </div>
+              `).join('')}
+            </div>
+            <h3 style="font-size:14px;color:var(--accent);margin:18px 0 6px;">🎨 الثيمات والألوان العالمية (14 ثيم)</h3>
+            <div class="studio-grid">
+              ${_ADMIN_THEMES_CATALOG.map(t => `
+                <div class="studio-tile" data-studio-theme="${t.id}" onclick="applyAdminTheme('${t.id}')">
+                  <div class="studio-swatches">${t.sw.map(c => `<span style="background:${c}"></span>`).join('')}</div>
+                  <div style="font-weight:800;font-size:12.5px;margin-bottom:2px;">${t.name}</div>
+                  <div style="font-size:11px;color:var(--muted);">${t.desc}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+      _syncDashStudioActive();
+    }
+
+    applyAdminTheme(localStorage.getItem('ss_theme') || 'linear_pro');
+    applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'bento_3d');
 
     // Auto-initialize immediately
     loadState();
