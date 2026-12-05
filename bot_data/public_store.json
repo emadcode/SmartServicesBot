@@ -435,31 +435,6 @@
             "description": "🛡️ الضمان ٣ أيام.\nاشتراك Replit Core لمدة شهر، مع بيانات الدخول بالبريد وكلمة المرور."
         },
         {
-            "id": "78",
-            "name": "Zoom Pro 1M 25DW",
-            "category": "Zoom",
-            "cat_label": "💼 الإنتاجية والحسابات",
-            "price_egp": 337.75,
-            "price_usd": 6.26,
-            "old_price_egp": 456,
-            "stock": 1,
-            "sold_count": 7,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "25 يوماً",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/zoom.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/78.jpg",
-            "feature_badge": "📹 اجتماعات بدون حدود",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: 25 يوماً",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "اشتراك Zoom Pro لمدة ٢٨ يومًا، وتذكر الشروط أن المدة قد تصل إلى ٢٩ يومًا. يسع الاجتماع ١٠٠ مشارك ويستمر حتى ٣٠ ساعة. الضمان ٢٥ يومًا.\nالتسليم فوري ويشمل البريد وكلمة المرور والوصول إلى البريد عبر الويب. لا تغيّر كلمة المرور أثناء الاشتراك، وأبلغ المتجر إذا غيّرتها.\nإذا ظهر خيار تخطّي إعداد التحقق بخطوتين فيمكن متابعته. في صفحة الرمز، الرقم 333333 ليس رمز الدخول؛ اضغط عليه لعرض الرمز الفعلي المكوّن من ٦ أرقام. إذا أُغلق الحساب مؤقتًا، انتظر ٣٠ دقيقة."
-        },
-        {
             "id": "82",
             "name": "SurfShark Vpn 2M Coupon",
             "category": "VPN",
