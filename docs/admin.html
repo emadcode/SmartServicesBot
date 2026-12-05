@@ -184,9 +184,11 @@
       --text: #fafafa;
       --muted: #a1a1aa;
     }
+
     body.theme-vercel_mono button:not(.btn-danger):not(.btn-muted):not(.tab) {
       color: #09090b;
     }
+
     body.theme-vercel_mono .tab.active {
       background: #ffffff;
       color: #09090b;
@@ -206,6 +208,7 @@
       --text: #ffffff;
       --muted: #cbd5e1;
     }
+
     body.theme-apple_vision .card,
     body.theme-apple_vision .topbar {
       backdrop-filter: blur(28px) saturate(165%);
@@ -258,17 +261,46 @@
       --danger: rgba(239, 68, 68, 0.12);
       --danger-text: #dc2626;
     }
+
     body.theme-pearl_pro h1,
     body.theme-pearl_pro h2,
-    body.theme-pearl_pro h3 { color: #0f172a; }
-    body.theme-pearl_pro .topbar { background: rgba(255, 255, 255, 0.94); box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08); }
-    body.theme-pearl_pro .card { box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06); }
-    body.theme-pearl_pro .tab { background: #ffffff; color: #475569; border-color: #dbe3f0; }
-    body.theme-pearl_pro .tab.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+    body.theme-pearl_pro h3 {
+      color: #0f172a;
+    }
+
+    body.theme-pearl_pro .topbar {
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    body.theme-pearl_pro .card {
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    body.theme-pearl_pro .tab {
+      background: #ffffff;
+      color: #475569;
+      border-color: #dbe3f0;
+    }
+
+    body.theme-pearl_pro .tab.active {
+      background: #4f46e5;
+      color: #ffffff;
+      border-color: #4f46e5;
+    }
+
     body.theme-pearl_pro input,
     body.theme-pearl_pro textarea,
-    body.theme-pearl_pro select { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
-    body.theme-pearl_pro th { background: #eef2ff; color: #3730a3; }
+    body.theme-pearl_pro select {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    body.theme-pearl_pro th {
+      background: #eef2ff;
+      color: #3730a3;
+    }
 
     body.theme-salla_merchant {
       --bg1: #f4f7f9;
@@ -287,17 +319,46 @@
       --danger: rgba(239, 68, 68, 0.12);
       --danger-text: #dc2626;
     }
+
     body.theme-salla_merchant h1,
     body.theme-salla_merchant h2,
-    body.theme-salla_merchant h3 { color: #004d5a; }
-    body.theme-salla_merchant .topbar { background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 24px rgba(0, 77, 90, 0.08); }
-    body.theme-salla_merchant .card { box-shadow: 0 4px 20px rgba(0, 77, 90, 0.06); }
-    body.theme-salla_merchant .tab { background: #ffffff; color: #334155; border-color: #dce7ec; }
-    body.theme-salla_merchant .tab.active { background: #004d5a; color: #ffffff; border-color: #004d5a; }
+    body.theme-salla_merchant h3 {
+      color: #004d5a;
+    }
+
+    body.theme-salla_merchant .topbar {
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 6px 24px rgba(0, 77, 90, 0.08);
+    }
+
+    body.theme-salla_merchant .card {
+      box-shadow: 0 4px 20px rgba(0, 77, 90, 0.06);
+    }
+
+    body.theme-salla_merchant .tab {
+      background: #ffffff;
+      color: #334155;
+      border-color: #dce7ec;
+    }
+
+    body.theme-salla_merchant .tab.active {
+      background: #004d5a;
+      color: #ffffff;
+      border-color: #004d5a;
+    }
+
     body.theme-salla_merchant input,
     body.theme-salla_merchant textarea,
-    body.theme-salla_merchant select { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
-    body.theme-salla_merchant th { background: #e6f7f4; color: #004d5a; }
+    body.theme-salla_merchant select {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    body.theme-salla_merchant th {
+      background: #e6f7f4;
+      color: #004d5a;
+    }
 
     body.theme-eneba_merchant {
       --bg1: #110929;
@@ -312,8 +373,16 @@
       --text: #ffffff;
       --muted: #c4b5fd;
     }
-    body.theme-eneba_merchant button:not(.btn-danger):not(.btn-muted):not(.tab) { color: #130b2c; }
-    body.theme-eneba_merchant .tab.active { background: #facc15; color: #130b2c; border-color: #facc15; }
+
+    body.theme-eneba_merchant button:not(.btn-danger):not(.btn-muted):not(.tab) {
+      color: #130b2c;
+    }
+
+    body.theme-eneba_merchant .tab.active {
+      background: #facc15;
+      color: #130b2c;
+      border-color: #facc15;
+    }
 
     #stats .card {
       position: relative;
@@ -321,6 +390,7 @@
       border-right: 3px solid var(--accent);
       transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
+
     #stats .card:hover {
       transform: translateY(-3px);
     }
@@ -332,15 +402,18 @@
       border-top: 1px solid rgba(255, 255, 255, 0.18);
       transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
     }
+
     body.ui-bento_3d #stats .card:hover {
       transform: translateY(-4px);
       border-color: var(--accent);
       box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
     }
+
     body.ui-bento_3d .tab {
       border-radius: 999px;
       padding: 9px 18px;
     }
+
     body.ui-bento_3d .stat-val {
       background: linear-gradient(135deg, var(--text), var(--accent));
       -webkit-background-clip: text;
@@ -355,13 +428,15 @@
         gap: 18px 22px;
         align-items: start;
       }
-      body.ui-sidebar_pro .wrap > .topbar,
-      body.ui-sidebar_pro .wrap > #providerAlertBanner,
-      body.ui-sidebar_pro .wrap > #stats {
+
+      body.ui-sidebar_pro .wrap>.topbar,
+      body.ui-sidebar_pro .wrap>#providerAlertBanner,
+      body.ui-sidebar_pro .wrap>#stats {
         grid-column: 1 / -1;
         margin-bottom: 0;
       }
-      body.ui-sidebar_pro .wrap > .tabs {
+
+      body.ui-sidebar_pro .wrap>.tabs {
         grid-column: 1;
         position: sticky;
         top: 18px;
@@ -374,14 +449,16 @@
         gap: 6px;
         box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
       }
-      body.ui-sidebar_pro .wrap > .tabs .tab {
+
+      body.ui-sidebar_pro .wrap>.tabs .tab {
         width: 100%;
         text-align: right;
         justify-content: flex-start;
         border-radius: 11px;
         padding: 10px 14px;
       }
-      body.ui-sidebar_pro .wrap > .section {
+
+      body.ui-sidebar_pro .wrap>.section {
         grid-column: 2;
       }
     }
@@ -396,6 +473,7 @@
       backdrop-filter: none !important;
       box-shadow: none !important;
     }
+
     body.ui-neo_minimal .card {
       border-width: 1.5px;
     }
@@ -406,6 +484,7 @@
       border: 1px solid var(--accent);
       box-shadow: 0 0 24px rgba(34, 211, 238, 0.14), inset 0 0 18px rgba(34, 211, 238, 0.05);
     }
+
     body.ui-neon_hud .tab.active {
       box-shadow: 0 0 18px var(--accent);
     }
@@ -413,18 +492,22 @@
     body.ui-compact_pro .wrap {
       max-width: 1500px;
     }
+
     body.ui-compact_pro .card {
       padding: 13px 15px;
       border-radius: 12px;
     }
+
     body.ui-compact_pro .topbar {
       padding: 11px 16px;
       margin-bottom: 14px;
     }
+
     body.ui-compact_pro .grid {
       gap: 10px;
       margin-bottom: 14px;
     }
+
     body.ui-compact_pro td,
     body.ui-compact_pro th {
       padding: 7px 9px;
@@ -437,6 +520,7 @@
       gap: 10px;
       margin-top: 10px;
     }
+
     .studio-tile {
       cursor: pointer;
       border: 1.5px solid var(--border);
@@ -446,20 +530,24 @@
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
       text-align: right;
     }
+
     .studio-tile:hover {
       transform: translateY(-2px);
       border-color: var(--accent);
     }
+
     .studio-tile.active {
       border-color: var(--accent);
       box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
       background: rgba(99, 102, 241, 0.10);
     }
+
     .studio-swatches {
       display: flex;
       gap: 5px;
       margin-bottom: 7px;
     }
+
     .studio-swatches span {
       width: 22px;
       height: 10px;
@@ -477,9 +565,9 @@
       font-variant-numeric: lining-nums tabular-nums;
       background: var(--bg1);
       background-image: var(--bg-grad,
-        radial-gradient(ellipse 55% 40% at 10% 8%, rgba(22, 199, 154, 0.08) 0%, transparent 55%),
-        radial-gradient(ellipse 50% 40% at 90% 12%, rgba(54, 214, 208, 0.07) 0%, transparent 55%),
-        linear-gradient(180deg, var(--bg2) 0%, var(--bg1) 100%));
+          radial-gradient(ellipse 55% 40% at 10% 8%, rgba(22, 199, 154, 0.08) 0%, transparent 55%),
+          radial-gradient(ellipse 50% 40% at 90% 12%, rgba(54, 214, 208, 0.07) 0%, transparent 55%),
+          linear-gradient(180deg, var(--bg2) 0%, var(--bg1) 100%));
       background-attachment: fixed;
       color: var(--text);
       margin: 0;
@@ -915,7 +1003,8 @@
           <option value="neon_hud">🚀 مستقبلي متوهج (Neon HUD)</option>
           <option value="compact_pro">📊 مضغوط للبيانات (Dense)</option>
         </select>
-        <button class="btn-primary" onclick="openDashStudioModal()" title="التحكم في مظهر الداشبورد والموقع العام (للأدمن فقط)">🎨 مظهر الداشبورد والموقع</button>
+        <button class="btn-primary" onclick="openDashStudioModal()"
+          title="التحكم في مظهر الداشبورد والموقع العام (للأدمن فقط)">🎨 مظهر الداشبورد والموقع</button>
         <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
         <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
       </div>
@@ -1000,15 +1089,19 @@
       <div id="adminAnalyticsChartWrap" class="card" style="margin-bottom:18px; padding:16px 18px;">
         <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0; font-size:15px; color:var(--accent);">📈 تحليلات المبيعات والطلبات الحية (آخر 7 أيام)</h3>
-            <div id="adminAnalyticsSub" style="font-size:12px; color:var(--muted); margin-top:2px;">بيانات مباشرة من قاعدة بيانات البوت</div>
+            <h3 style="margin:0; font-size:15px; color:var(--accent);">📈 تحليلات المبيعات والطلبات الحية (آخر 7 أيام)
+            </h3>
+            <div id="adminAnalyticsSub" style="font-size:12px; color:var(--muted); margin-top:2px;">بيانات مباشرة من
+              قاعدة بيانات البوت</div>
           </div>
           <div class="row" style="gap:8px;">
             <span class="badge badge-blue" id="analyticsTotalOrd">0 طلب</span>
             <span class="badge badge-success" id="analyticsTotalRev">0 EGP</span>
           </div>
         </div>
-        <div id="adminRevenueSvgBox" style="width:100%; min-height:135px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px;">جاري رسم المخطط الحي...</div>
+        <div id="adminRevenueSvgBox"
+          style="width:100%; min-height:135px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px;">
+          جاري رسم المخطط الحي...</div>
       </div>
 
       <div class="grid" style="margin-bottom:18px;">
@@ -1134,8 +1227,10 @@
             <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> 🟢 برصيد فقط
           </label>
           <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." style="width:220px;" oninput="renderUsers()">
-          <button class="btn-ok" onclick="syncGithubBackupNow()" title="مزامنة البيانات إلى GitHub">☁️ مزامنة GitHub</button>
-          <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">👥 نسخة العملاء JSON</button>
+          <button class="btn-ok" onclick="syncGithubBackupNow()" title="مزامنة البيانات إلى GitHub">☁️ مزامنة
+            GitHub</button>
+          <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">👥 نسخة العملاء
+            JSON</button>
         </div>
       </div>
       <div style="overflow-x:auto; max-height:580px;">
@@ -1217,7 +1312,8 @@
           <button class="btn-ok"
             onclick="navigator.clipboard.writeText(document.getElementById('autoHookUrl').value); toast('✅ تم نسخ رابط NotifyHook بنجاح!');">📋
             نسخ ntfy</button>
-          <button class="btn-primary" id="syncNotifyAppBtn" onclick="syncNotificationAppNow()">🔄 مزامنة برنامج الإشعارات</button>
+          <button class="btn-primary" id="syncNotifyAppBtn" onclick="syncNotificationAppNow()">🔄 مزامنة برنامج
+            الإشعارات</button>
         </div>
         <div class="row" style="gap:8px; margin-top:8px;">
           <input id="directWebhookUrl" readonly
@@ -1349,8 +1445,10 @@
       </div>
       <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap;">
         <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
-        <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub الآن</button>
-        <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة (.json)</button>
+        <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub
+          الآن</button>
+        <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة
+          (.json)</button>
         <button class="btn-muted" onclick="downloadFullBackup()">📦 تحميل نسخة احتياطية كاملة (.zip)</button>
       </div>
     </div>
@@ -1675,7 +1773,8 @@
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
         <div>
           <h2 style="margin:0; color:#a78bfa;">🎨 استوديو تخصيص البوت والقوائم + المعاينة الحية (Live Bot Designer)</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل في ألوان قوائم الخدمات، ترتيب الأقسام، أماكن العناصر، اللغة، النصوص، وتصميم الكروت — مع شاشة معاينة تليجرام لايف قبل وبعد الحفظ.</p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل في ألوان قوائم الخدمات، ترتيب
+            الأقسام، أماكن العناصر، اللغة، النصوص، وتصميم الكروت — مع شاشة معاينة تليجرام لايف قبل وبعد الحفظ.</p>
         </div>
         <span class="badge badge-success">آمن 100% على الأرصدة 🛡️</span>
       </div>
@@ -1828,23 +1927,39 @@
       </div>
 
       <!-- Menu Texts & Language Labels Editor -->
-      <details style="background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.2); border-radius:12px; padding:12px 14px; margin-bottom:14px;">
-        <summary style="cursor:pointer; font-weight:700; color:#38bdf8; font-size:14px;">✏️ تعديل نصوص وعناوين القوائم والأزرار (عربي + إنجليزي)</summary>
+      <details
+        style="background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.2); border-radius:12px; padding:12px 14px; margin-bottom:14px;">
+        <summary style="cursor:pointer; font-weight:700; color:#38bdf8; font-size:14px;">✏️ تعديل نصوص وعناوين القوائم
+          والأزرار (عربي + إنجليزي)</summary>
         <div class="grid" style="margin-top:12px;">
-          <div><label>عنوان القائمة (عربي)</label><input id="bsCatTitleAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>Menu Header (EN)</label><input id="bsCatTitleEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
-          <div><label>زر التالي (عربي)</label><input id="bsLblNextAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>Next Button (EN)</label><input id="bsLblNextEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
-          <div><label>زر السابق (عربي)</label><input id="bsLblPrevAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>Prev Button (EN)</label><input id="bsLblPrevEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
-          <div><label>زر تحديث المنتجات (عربي)</label><input id="bsLblRefreshAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>Refresh Button (EN)</label><input id="bsLblRefreshEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
-          <div><label>زر كل الخدمات (استخدم {count})</label><input id="bsLblAllAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>All Services (EN, use {count})</label><input id="bsLblAllEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
-          <div><label>زر بحث عن خدمة (عربي)</label><input id="bsLblSearchAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>Search Button (EN)</label><input id="bsLblSearchEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
-          <div><label>زر الرئيسية (عربي)</label><input id="bsLblHomeAr" type="text" style="width:94%" oninput="updateBotStylePreview()"></div>
-          <div><label>Home Button (EN)</label><input id="bsLblHomeEn" type="text" style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>عنوان القائمة (عربي)</label><input id="bsCatTitleAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>Menu Header (EN)</label><input id="bsCatTitleEn" type="text" style="width:94%; direction:ltr;"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>زر التالي (عربي)</label><input id="bsLblNextAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>Next Button (EN)</label><input id="bsLblNextEn" type="text" style="width:94%; direction:ltr;"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>زر السابق (عربي)</label><input id="bsLblPrevAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>Prev Button (EN)</label><input id="bsLblPrevEn" type="text" style="width:94%; direction:ltr;"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>زر تحديث المنتجات (عربي)</label><input id="bsLblRefreshAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>Refresh Button (EN)</label><input id="bsLblRefreshEn" type="text"
+              style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر كل الخدمات (استخدم {count})</label><input id="bsLblAllAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>All Services (EN, use {count})</label><input id="bsLblAllEn" type="text"
+              style="width:94%; direction:ltr;" oninput="updateBotStylePreview()"></div>
+          <div><label>زر بحث عن خدمة (عربي)</label><input id="bsLblSearchAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>Search Button (EN)</label><input id="bsLblSearchEn" type="text" style="width:94%; direction:ltr;"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>زر الرئيسية (عربي)</label><input id="bsLblHomeAr" type="text" style="width:94%"
+              oninput="updateBotStylePreview()"></div>
+          <div><label>Home Button (EN)</label><input id="bsLblHomeEn" type="text" style="width:94%; direction:ltr;"
+              oninput="updateBotStylePreview()"></div>
         </div>
       </details>
 
@@ -1857,8 +1972,10 @@
       <!-- Visual Preset Gallery + Category Reorder Editor + Sticky Live Telegram Phone Preview -->
       <div style="display:grid; grid-template-columns: minmax(0, 1.45fr) 390px; gap:20px; align-items:start;">
         <div>
-          <h3 style="font-size:15px; color:#36d6d0; margin:0 0 10px;">↕️ محرر ترتيب وألوان وإخفاء كل زر قسم (اضغط الأسهم لتغيير الأماكن)</h3>
-          <div style="overflow-x:auto; max-height:360px; border:1px solid var(--border); border-radius:12px; margin-bottom:18px; background:rgba(10,16,32,0.55);">
+          <h3 style="font-size:15px; color:#36d6d0; margin:0 0 10px;">↕️ محرر ترتيب وألوان وإخفاء كل زر قسم (اضغط الأسهم
+            لتغيير الأماكن)</h3>
+          <div
+            style="overflow-x:auto; max-height:360px; border:1px solid var(--border); border-radius:12px; margin-bottom:18px; background:rgba(10,16,32,0.55);">
             <table>
               <thead>
                 <tr>
@@ -1871,49 +1988,68 @@
                 </tr>
               </thead>
               <tbody id="bsCatEditorBody">
-                <tr><td colspan="6" style="text-align:center; color:var(--muted);">جاري تحميل أقسام البوت...</td></tr>
+                <tr>
+                  <td colspan="6" style="text-align:center; color:var(--muted);">جاري تحميل أقسام البوت...</td>
+                </tr>
               </tbody>
             </table>
           </div>
 
-          <details open style="margin-bottom:18px; border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:12px 14px; background:rgba(14,22,40,0.65);">
-            <summary style="cursor:pointer; font-weight:700; color:#38bdf8;">✨ محرر الإيموجيات المتحركة المخصصة (Telegram Custom Emojis + استيراد الحزم)</summary>
+          <details open
+            style="margin-bottom:18px; border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:12px 14px; background:rgba(14,22,40,0.65);">
+            <summary style="cursor:pointer; font-weight:700; color:#38bdf8;">✨ محرر الإيموجيات المتحركة المخصصة
+              (Telegram Custom Emojis + استيراد الحزم)</summary>
             <p style="font-size:12px; color:var(--muted); margin:8px 0 10px;">
               • <b>التأثيرات المجانية والريأكشنات:</b> تعمل تلقائياً مع 100% من العملاء.<br>
-              • <b>أيقونات Custom Emoji:</b> الصق رابط حزمة <code>t.me/addemoji/...</code> لسحب المعرفات تلقائياً، وفي حال رفض تيليجرام أي معرف يتم استبداله تلقائياً دون أي خطأ.
+              • <b>أيقونات Custom Emoji:</b> الصق رابط حزمة <code>t.me/addemoji/...</code> لسحب المعرفات تلقائياً، وفي
+              حال رفض تيليجرام أي معرف يتم استبداله تلقائياً دون أي خطأ.
             </p>
             <div class="row" style="gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-              <input id="cePackUrl" type="text" placeholder="رابط حزمة إيموجي مثل: https://t.me/addemoji/..." style="flex:1; min-width:220px; direction:ltr;">
+              <input id="cePackUrl" type="text" placeholder="رابط حزمة إيموجي مثل: https://t.me/addemoji/..."
+                style="flex:1; min-width:220px; direction:ltr;">
               <button type="button" class="btn-primary" onclick="importCustomEmojiPack(false)">📥 سحب الحزمة</button>
               <button type="button" class="btn-ok" onclick="importCustomEmojiPack(true)">⚡ سحب وتطبيق تلقائي</button>
             </div>
-            <div id="cePackResult" style="display:none; margin-bottom:10px; padding:8px; border-radius:10px; background:rgba(0,0,0,0.28); max-height:140px; overflow-y:auto;"></div>
-            <div id="ceSlotsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+            <div id="cePackResult"
+              style="display:none; margin-bottom:10px; padding:8px; border-radius:10px; background:rgba(0,0,0,0.28); max-height:140px; overflow-y:auto;">
+            </div>
+            <div id="ceSlotsGrid"
+              style="display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:8px; margin-bottom:10px;">
+            </div>
             <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
               <button type="button" class="btn-ok" onclick="saveCustomEmojis()">💾 حفظ الإيموجيات المتحركة</button>
-              <button type="button" class="btn-muted" onclick="verifyCustomEmojis(true)">🔍 فحص وإرسال تجربة على تيليجرام</button>
+              <button type="button" class="btn-muted" onclick="verifyCustomEmojis(true)">🔍 فحص وإرسال تجربة على
+                تيليجرام</button>
               <span id="ceVerifyStatus" style="font-size:12px; color:var(--muted);"></span>
             </div>
           </details>
 
-          <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات الجاهزة (اضغط على أي استايل للمعاينة الفورية)</h3>
+          <h3 style="font-size:15px; color:#36d6d0; margin-bottom:10px;">🎭 معرض الاستايلات الجاهزة (اضغط على أي استايل
+            للمعاينة الفورية)</h3>
           <div id="bsPresetCards"
             style="display:grid; grid-template-columns:repeat(auto-fill, minmax(155px, 1fr)); gap:10px;"></div>
         </div>
 
         <div style="position:sticky; top:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
             <h3 style="font-size:15px; color:#16c79a; margin:0;">📱 شاشة معاينة لايف للبوت</h3>
             <div class="row" style="gap:4px;">
-              <button type="button" class="btn-ok" id="bsPrevLangAr" style="padding:3px 8px; font-size:11px;" onclick="setBotPreviewLang('ar')">🇸🇦 عربي</button>
-              <button type="button" class="btn-muted" id="bsPrevLangEn" style="padding:3px 8px; font-size:11px;" onclick="setBotPreviewLang('en')">🇺🇸 EN</button>
+              <button type="button" class="btn-ok" id="bsPrevLangAr" style="padding:3px 8px; font-size:11px;"
+                onclick="setBotPreviewLang('ar')">🇸🇦 عربي</button>
+              <button type="button" class="btn-muted" id="bsPrevLangEn" style="padding:3px 8px; font-size:11px;"
+                onclick="setBotPreviewLang('en')">🇺🇸 EN</button>
             </div>
           </div>
           <div class="row" style="gap:4px; margin-bottom:8px; flex-wrap:wrap;">
-            <button type="button" class="btn-ok" id="bsTabMenu" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('menu')">📋 القائمة</button>
-            <button type="button" class="btn-muted" id="bsTabService" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('service')">🛍️ خدمة</button>
-            <button type="button" class="btn-muted" id="bsTabWelcome" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('welcome')">🏠 ترحيب</button>
-            <button type="button" class="btn-muted" id="bsTabOffer" style="padding:4px 8px; font-size:11px;" onclick="setBotPreviewScreen('offer')">🔥 عرض</button>
+            <button type="button" class="btn-ok" id="bsTabMenu" style="padding:4px 8px; font-size:11px;"
+              onclick="setBotPreviewScreen('menu')">📋 القائمة</button>
+            <button type="button" class="btn-muted" id="bsTabService" style="padding:4px 8px; font-size:11px;"
+              onclick="setBotPreviewScreen('service')">🛍️ خدمة</button>
+            <button type="button" class="btn-muted" id="bsTabWelcome" style="padding:4px 8px; font-size:11px;"
+              onclick="setBotPreviewScreen('welcome')">🏠 ترحيب</button>
+            <button type="button" class="btn-muted" id="bsTabOffer" style="padding:4px 8px; font-size:11px;"
+              onclick="setBotPreviewScreen('offer')">🔥 عرض</button>
           </div>
           <div id="bsLivePreview"
             style="background:#0e1621; border:2px solid #263545; border-radius:24px; padding:12px; width:100%; box-shadow:0 20px 48px rgba(0,0,0,0.55);">
@@ -2139,8 +2275,10 @@
         <button class="btn-muted" style="padding:4px 10px;" onclick="closeOverrideModal()">✕</button>
       </div>
       <input type="hidden" id="ovSid">
-      <div style="margin-bottom:12px; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:#080d16; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center;">
-        <img id="ovImgPreview" src="./hero_ai.jpg" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="معاينة الصورة">
+      <div
+        style="margin-bottom:12px; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:#080d16; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center;">
+        <img id="ovImgPreview" src="./hero_ai.jpg" style="width:100%; height:100%; object-fit:cover; display:block;"
+          onerror="this.src='./hero_ai.jpg'" alt="معاينة الصورة">
       </div>
       <div class="grid" style="margin-bottom:10px;">
         <div>
@@ -2153,23 +2291,27 @@
         </div>
         <div>
           <label>💰 سعر البيع (EGP — اختياري)</label>
-          <input id="ovPrice" type="number" step="0.5" style="width:94%" placeholder="اتركه كما هو أو اكتب سعراً جديداً">
+          <input id="ovPrice" type="number" step="0.5" style="width:94%"
+            placeholder="اتركه كما هو أو اكتب سعراً جديداً">
         </div>
         <div>
           <label>📤 رفع صورة من جهازك</label>
-          <input id="ovImgFile" type="file" accept="image/*" style="width:94%; font-size:12px;" onchange="onOverrideImgFileChange(event)">
+          <input id="ovImgFile" type="file" accept="image/*" style="width:94%; font-size:12px;"
+            onchange="onOverrideImgFileChange(event)">
         </div>
       </div>
       <div style="margin-bottom:10px;">
         <label>🖼️ أو رابط صورة خارجية (URL)</label>
-        <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..." oninput="onOverrideImgUrlInput(this.value)">
+        <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..."
+          oninput="onOverrideImgUrlInput(this.value)">
       </div>
       <div style="margin-bottom:10px;">
         <div class="row" style="justify-content:space-between; align-items:center;">
           <label>🎬 رابط فيديو تعريفي (YouTube URL أو Video ID)</label>
           <button type="button" class="btn-danger" style="padding:3px 9px; font-size:11.5px;" onclick="clearOverrideVideo()">🗑️ إزالة الفيديو</button>
         </div>
-        <input id="ovVideoUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://www.youtube.com/watch?v=... أو YouTube ID" oninput="onOverrideVideoInput(this.value)">
+        <input id="ovVideoUrl" type="text" style="width:100%; direction:ltr;"
+          placeholder="https://www.youtube.com/watch?v=... أو YouTube ID" oninput="onOverrideVideoInput(this.value)">
         <div id="ovVideoPreviewWrap" style="margin-top:6px; font-size:12px; color:var(--muted);"></div>
       </div>
       <div class="grid" style="margin-bottom:10px;">
@@ -2189,7 +2331,9 @@
       </div>
       <div style="margin-bottom:10px;">
         <label>🖼️ صور المعرض الإضافية (رابط في كل سطر — حتى 6 صور)</label>
-        <textarea id="ovGalleryUrls" rows="2" style="width:100%; direction:ltr;" placeholder="https://.../shot1.jpg&#10;https://.../shot2.jpg" oninput="onOverrideGalleryInput(this.value)"></textarea>
+        <textarea id="ovGalleryUrls" rows="2" style="width:100%; direction:ltr;"
+          placeholder="https://.../shot1.jpg&#10;https://.../shot2.jpg"
+          oninput="onOverrideGalleryInput(this.value)"></textarea>
         <div id="ovGalleryPreview" style="display:flex; gap:6px; overflow-x:auto; margin-top:6px;"></div>
       </div>
       <div style="margin-bottom:10px;">
@@ -2202,7 +2346,8 @@
           placeholder="اكتب تفاصيل الخدمة والضمان وطريقة التفعيل..."></textarea>
       </div>
       <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
-        <button class="btn-danger" style="padding:8px 12px;" onclick="resetServiceOverride()">🔄 استعادة الصورة والأصل</button>
+        <button class="btn-danger" style="padding:8px 12px;" onclick="resetServiceOverride()">🔄 استعادة الصورة
+          والأصل</button>
         <div class="row" style="gap:8px;">
           <button class="btn-muted" onclick="closeOverrideModal()">إلغاء</button>
           <button class="btn-ok" id="ovSaveBtn" onclick="saveServiceOverride()">💾 حفظ الصورة والتفاصيل</button>

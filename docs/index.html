@@ -2397,6 +2397,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   await fetchStoreData();
   renderRecentlyViewed();
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
+  if (window.SmartSync && typeof SmartSync.onMessage === 'function') {
+    SmartSync.onMessage((msg) => {
+      if (msg && msg.type === 'API_URL_CHANGED' && msg.payload && msg.payload.url) {
+        fetchStoreData();
+      }
+    });
+  }
+  setInterval(() => {
+    if (!document.hidden && window.SmartSync && !SmartSync.getApiUrl()) {
+      fetchStoreData();
+    }
+  }, 45000);
 });
 </script>
 </body>

@@ -92,15 +92,34 @@
       return prices;
     },
 
-    async fetchApi(path, options = {}) {
+    async fetchApi(path, options = {}, _retried = false) {
+      if (!apiUrl) {
+        await this.autoDiscoverApi();
+      }
       if (!apiUrl) throw new Error('No API configured');
-      const url = `${apiUrl}${path.startsWith('/') ? path : '/' + path}`;
-      const headers = {
+      const buildHeaders = () => ({
         'Content-Type': 'application/json',
         'X-Admin-Key': adminToken,
         ...(options.headers || {})
+      });
+      const doReq = () => {
+        const url = `${apiUrl}${path.startsWith('/') ? path : '/' + path}`;
+        return fetch(url, { ...options, headers: buildHeaders() });
       };
-      return fetch(url, { ...options, headers });
+      try {
+        const res = await doReq();
+        if (!res.ok && !_retried && [502, 503, 521, 530].includes(res.status)) {
+          const fresh = await this.autoDiscoverApi('skip_current');
+          if (fresh) return this.fetchApi(path, options, true);
+        }
+        return res;
+      } catch (err) {
+        if (!_retried) {
+          const fresh = await this.autoDiscoverApi('skip_current');
+          if (fresh) return this.fetchApi(path, options, true);
+        }
+        throw err;
+      }
     },
 
     async fetchPublicStoreFallback() {
@@ -118,7 +137,7 @@
     async autoDiscoverApi(force = false) {
       if (_discoverPromise && !force) return _discoverPromise;
       _discoverPromise = (async () => {
-        const probeHealth = async (base, timeoutMs = 4500) => {
+        const probeHealth = async (base, timeoutMs = 5000) => {
           const clean = (base || '').trim().replace(/\/+$/, '');
           if (!clean || !clean.startsWith('http')) return '';
           try {
@@ -132,9 +151,9 @@
           }
         };
 
-        // 1. Check current apiUrl if configured (unless forced refresh)
-        if (apiUrl && !force) {
-          const okCur = await probeHealth(apiUrl, 3500);
+        // 1. Check current apiUrl first if configured (unless explicitly skipping current)
+        if (apiUrl && force !== 'skip_current') {
+          const okCur = await probeHealth(apiUrl, 4500);
           if (okCur) return okCur;
         }
 
