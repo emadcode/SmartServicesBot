@@ -2153,6 +2153,20 @@
         <label>🖼️ أو رابط صورة خارجية (URL)</label>
         <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..." oninput="onOverrideImgUrlInput(this.value)">
       </div>
+      <div style="margin-bottom:10px;">
+        <label>🎬 رابط فيديو تعريفي (YouTube URL أو Video ID)</label>
+        <input id="ovVideoUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://www.youtube.com/watch?v=... أو YouTube ID" oninput="onOverrideVideoInput(this.value)">
+        <div id="ovVideoPreviewWrap" style="margin-top:6px; font-size:12px; color:var(--muted);"></div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>🖼️ صور المعرض الإضافية (رابط في كل سطر — حتى 6 صور)</label>
+        <textarea id="ovGalleryUrls" rows="2" style="width:100%; direction:ltr;" placeholder="https://.../shot1.jpg&#10;https://.../shot2.jpg" oninput="onOverrideGalleryInput(this.value)"></textarea>
+        <div id="ovGalleryPreview" style="display:flex; gap:6px; overflow-x:auto; margin-top:6px;"></div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>🏷️ النص البديل للصورة (Alt Text للـ SEO)</label>
+        <input id="ovImgAlt" type="text" style="width:100%;" placeholder="وصف مختصر لصورة الخدمة لمحركات البحث...">
+      </div>
       <div style="margin-bottom:14px;">
         <label>📄 وصف وتفاصيل الخدمة للعملاء</label>
         <textarea id="ovDesc" rows="4" style="width:100%"
@@ -3528,13 +3542,48 @@
       document.getElementById('ovCategory').value = item.category || '';
       document.getElementById('ovPrice').value = item.selling_price ?? '';
       document.getElementById('ovImgUrl').value = item.image_url || '';
+      document.getElementById('ovVideoUrl').value = item.video_url || '';
+      document.getElementById('ovGalleryUrls').value = Array.isArray(item.gallery_images) ? item.gallery_images.join('\n') : '';
+      document.getElementById('ovImgAlt').value = item.image_alt || '';
       document.getElementById('ovDesc').value = item.description || '';
+      onOverrideVideoInput(document.getElementById('ovVideoUrl').value);
+      onOverrideGalleryInput(document.getElementById('ovGalleryUrls').value);
       const prev = document.getElementById('ovImgPreview');
       if (prev) {
         const curImg = item.banner_img || item.image_url || (API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`);
         prev.src = curImg + (curImg.includes('?') ? '&' : '?') + 't=' + Date.now();
       }
       document.getElementById('overrideModal').classList.add('open');
+    }
+
+    function _parseOvYtId(val) {
+      const v = String(val || '').trim();
+      if (!v) return '';
+      if (/^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+      const m = v.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    function onOverrideVideoInput(val) {
+      const box = document.getElementById('ovVideoPreviewWrap');
+      if (!box) return;
+      const v = String(val || '').trim();
+      if (!v) { box.innerHTML = ''; return; }
+      const yid = _parseOvYtId(v);
+      if (yid) {
+        box.innerHTML = `<div style="display:flex;align-items:center;gap:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:6px 8px;"><img src="https://i.ytimg.com/vi/${yid}/hqdefault.jpg" style="width:74px;height:42px;border-radius:6px;object-fit:cover;" alt=""><div><b style="color:#10b981;">✅ YouTube ID صالح: ${yid}</b><div style="font-size:11px;color:var(--muted);">سيتم عرضه في نافذة تفاصيل الخدمة</div></div></div>`;
+      } else if (/^https?:\/\//i.test(v)) {
+        box.innerHTML = '<span style="color:#38bdf8;">🔗 رابط فيديو خارجي صالح</span>';
+      } else {
+        box.innerHTML = '<span style="color:#f43f5e;">⚠️ أدخل رابط YouTube أو Video ID مكون من 11 حرفاً أو رابط https:// صالح</span>';
+      }
+    }
+
+    function onOverrideGalleryInput(val) {
+      const box = document.getElementById('ovGalleryPreview');
+      if (!box) return;
+      const urls = String(val || '').split(/[\r\n,]+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s) || s.startsWith('./')).slice(0, 6);
+      box.innerHTML = urls.map(u => `<img src="${u}" style="width:64px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" onerror="this.style.opacity='0.35'" alt="">`).join('');
     }
 
     function closeOverrideModal() {
@@ -3544,12 +3593,21 @@
     async function saveServiceOverride() {
       const service_id = document.getElementById('ovSid').value;
       const btn = document.getElementById('ovSaveBtn');
+      const vUrl = (document.getElementById('ovVideoUrl').value || '').trim();
+      if (vUrl && !_parseOvYtId(vUrl) && !/^https?:\/\//i.test(vUrl)) {
+        return toast('⚠️ رابط الفيديو غير صالح — أدخل رابط YouTube أو https:// صحيح', true);
+      }
+      const gallery_images = (document.getElementById('ovGalleryUrls').value || '')
+        .split(/[\r\n,]+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s) || s.startsWith('./')).slice(0, 6);
       const payload = {
         service_id,
         name: document.getElementById('ovName').value.trim(),
         category: document.getElementById('ovCategory').value.trim(),
         price_egp: document.getElementById('ovPrice').value.trim(),
         image_url: document.getElementById('ovImgUrl').value.trim(),
+        video_url: vUrl,
+        gallery_images,
+        image_alt: (document.getElementById('ovImgAlt').value || '').trim(),
         image_data: _ovImageData || '',
         description: document.getElementById('ovDesc').value.trim()
       };

@@ -23,6 +23,12 @@ def check_backend_compile_and_helpers():
     assert bot._effect_kwargs_for(-100999, "celebrate") == {}
     assert bot._looks_like_wallet_sms("تم استلام مبلغ 50 جنيه من رقم 01285317443")
     assert not bot._looks_like_wallet_sms("/start")
+    assert bot._extract_youtube_id("https://www.youtube.com/watch?v=UIZAiXYceBI") == "UIZAiXYceBI"
+    assert bot._extract_youtube_id("https://youtu.be/DQacCB9tDaw") == "DQacCB9tDaw"
+    assert bot._extract_youtube_id("Cx2dkpBxst8") == "Cx2dkpBxst8"
+    assert bot._extract_youtube_id("bad") == ""
+    assert bot._sanitize_media_url("https://example.com/a.jpg") == "https://example.com/a.jpg"
+    assert bot._sanitize_media_url("javascript:alert(1)") == ""
     print("[PASS] Backend py_compile + helper unit tests")
 
 
@@ -61,7 +67,8 @@ def check_frontend_files():
         "/api/public/order/", "/api/public/tickets", "srvMaxPrice", "srvDurFilter",
         "openPolicyModal", "applySiteLang", "og:title", "application/ld+json",
         "hubTabOrders", "srvSearchSuggest", "chkStep3",
-        "userModeBtn", "mobileNavDrawer", "loadMoreBtn", "prefers-reduced-motion"
+        "userModeBtn", "mobileNavDrawer", "loadMoreBtn", "prefers-reduced-motion",
+        "OFFICIAL_DEMO_VIDEOS", "playSrvDemoVideo", "viewModeToggle", "recentlyViewedWrap", "setViewMode"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):
@@ -70,7 +77,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     print("[PASS] Frontend JS syntax, DOM ID uniqueness, API hooks, and secret scan")
 

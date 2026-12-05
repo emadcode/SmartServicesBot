@@ -89,6 +89,31 @@
   .mobile-nav-panel { width: min(300px, 84vw); height: 100%; background: var(--bg-elevated); border-inline-end: 1px solid var(--border); padding: 18px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
   .mobile-nav-panel button, .mobile-nav-panel a { width: 100%; text-align: start; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
   @media (max-width: 960px) { .mobile-menu-btn { display: inline-flex; } }
+  .view-toggle { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+  .vt-btn { border: none; background: transparent; color: var(--muted); border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 14px; font-weight: 700; transition: all 0.15s; }
+  .vt-btn.active { background: var(--accent); color: #fff; }
+  .products-grid.list-view { grid-template-columns: 1fr; }
+  .products-grid.list-view .p-card { display: grid; grid-template-columns: 220px 1fr auto; align-items: stretch; }
+  .products-grid.list-view .p-media { height: 100%; min-height: 140px; border-radius: 0; }
+  .products-grid.list-view .p-foot { border-top: none; border-inline-start: 1px solid var(--border); min-width: 205px; display: flex; flex-direction: column; justify-content: center; }
+  @media (max-width: 720px) {
+    .products-grid.list-view .p-card { grid-template-columns: 1fr; }
+    .products-grid.list-view .p-foot { border-inline-start: none; border-top: 1px solid var(--border); }
+  }
+  .media-stage { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; margin-bottom: 10px; background: #05070e; border: 1px solid var(--border); }
+  .media-badge { position: absolute; top: 10px; right: 10px; z-index: 3; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(7,8,13,0.78); color: #f8fafc; backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.14); }
+  .media-switch-bar { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .media-tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .media-tab-btn.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent-2); }
+  .yt-thumb-btn { position: relative; width: 100%; height: 100%; border: none; padding: 0; cursor: pointer; background: #000; display: block; }
+  .yt-thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.88; }
+  .yt-play-circle { position: absolute; inset: 0; margin: auto; width: 62px; height: 62px; border-radius: 50%; background: rgba(124, 58, 237, 0.92); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transition: transform 0.18s; }
+  .yt-thumb-btn:hover .yt-play-circle { transform: scale(1.08); }
+  .gallery-thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+  .gallery-thumbs img { width: 72px; height: 44px; object-fit: cover; border-radius: 8px; border: 2px solid var(--border); cursor: pointer; flex-shrink: 0; }
+  .gallery-thumbs img.active { border-color: var(--accent-2); }
+  .compat-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
+  .compat-pill { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
 
   /* Admin-Controlled Themes */
   body.theme-salla_clean {
@@ -991,6 +1016,10 @@
       <button type="button" class="qf-btn" data-qf="offers" onclick="setQuickFilter('offers')">🔥 عروض</button>
       <button type="button" class="qf-btn" data-qf="wishlist" onclick="setQuickFilter('wishlist')">❤️ المفضلة (<span id="wishCountTxt">0</span>)</button>
     </div>
+    <div class="view-toggle" id="viewModeToggle" role="group" aria-label="طريقة العرض">
+      <button type="button" id="viewGridBtn" class="vt-btn active" onclick="setViewMode('grid')" aria-label="عرض شبكي">⊞</button>
+      <button type="button" id="viewListBtn" class="vt-btn" onclick="setViewMode('list')" aria-label="عرض قائمة">☰</button>
+    </div>
     <button class="btn btn-ghost" onclick="fetchStoreData()">🔄 تحديث</button>
   </div>
 
@@ -998,6 +1027,14 @@
   <div class="products-grid" id="servicesGrid"></div>
   <div id="catalogLoadMoreWrap" style="text-align:center; margin-top:18px; display:none;">
     <button id="loadMoreBtn" class="btn btn-ghost" onclick="loadMoreServices()">⬇️ عرض المزيد من الخدمات</button>
+  </div>
+
+  <!-- Recently Viewed Strip -->
+  <div id="recentlyViewedWrap" style="display:none; margin-top:26px;">
+    <div class="sec-head">
+      <div><h2>🕒 شاهدتها مؤخراً</h2><p>عودة سريعة لأحدث المنتجات التي تصفحتها</p></div>
+    </div>
+    <div class="rail-grid" id="recentlyViewedGrid"></div>
   </div>
 
   <!-- How Ordering Works -->
@@ -1770,30 +1807,172 @@ function renderNews() {
   `).join('');
 }
 
+const OFFICIAL_DEMO_VIDEOS = [
+  { keys: ['chatgpt', 'openai', 'codex'], id: 'DQacCB9tDaw', channel: 'OpenAI', label: '🎬 فيديو تعريفي رسمي — OpenAI' },
+  { keys: ['gemini', 'google ai'], id: 'UIZAiXYceBI', channel: 'Google', label: '🎬 فيديو تعريفي رسمي — Google' },
+  { keys: ['figma'], id: 'Cx2dkpBxst8', channel: 'Figma', label: '🎬 فيديو تعريفي رسمي — Figma' },
+  { keys: ['copilot', 'github'], id: 'Fi3AJZZregI', channel: 'Visual Studio Code', label: '🎬 فيديو تعريفي رسمي — VS Code' },
+  { keys: ['cursor'], id: 'gqUQbjsYZLQ', channel: 'YouTube Demo', label: '🎬 عرض توضيحي — Cursor AI' },
+  { keys: ['perplexity'], id: 'YoWdogtZRw8', channel: 'YouTube Demo', label: '🎬 عرض توضيحي — Perplexity' }
+];
+
+function extractYouTubeId(input) {
+  const val = String(input || '').trim();
+  if (!val) return '';
+  if (/^[A-Za-z0-9_-]{11}$/.test(val)) return val;
+  const m = val.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+function getServiceVideoDemo(s) {
+  if (s && s.video_url) {
+    const customId = extractYouTubeId(s.video_url);
+    if (customId) return { id: customId, channel: 'Smart Service', label: '🎬 فيديو تعريفي مرفق (YouTube)' };
+  }
+  const hay = ((s && s.name) || '') + ' ' + ((s && s.category) || '');
+  const low = hay.toLowerCase();
+  return OFFICIAL_DEMO_VIDEOS.find(v => v.keys.some(k => low.includes(k))) || null;
+}
+
+function getSupportedDevices(s) {
+  const txt = (((s && s.name) || '') + ' ' + ((s && s.category) || '')).toLowerCase();
+  if (/mobile|android|ios/.test(txt) && !/pc|windows/.test(txt)) return ['Android', 'iOS'];
+  if (/pc|windows/.test(txt) && !/mobile/.test(txt)) return ['Windows', 'macOS'];
+  if (/capcut/.test(txt)) return ['iOS', 'Android', 'Windows', 'macOS'];
+  if (/spotify|شاهد|netflix/.test(txt)) return ['Smart TV', 'iOS', 'Android', 'Web'];
+  return ['Web', 'Windows', 'macOS', 'iOS', 'Android'];
+}
+
+function setViewMode(mode) {
+  const isList = mode === 'list';
+  localStorage.setItem('ss_view_mode', isList ? 'list' : 'grid');
+  const grid = document.getElementById('servicesGrid');
+  if (grid) grid.classList.toggle('list-view', isList);
+  const gBtn = document.getElementById('viewGridBtn');
+  const lBtn = document.getElementById('viewListBtn');
+  if (gBtn) gBtn.classList.toggle('active', !isList);
+  if (lBtn) lBtn.classList.toggle('active', isList);
+}
+
+function trackRecentlyViewed(sid) {
+  try {
+    let arr = JSON.parse(localStorage.getItem('ss_recently_viewed') || '[]').map(String);
+    arr = [String(sid), ...arr.filter(x => x !== String(sid))].slice(0, 6);
+    localStorage.setItem('ss_recently_viewed', JSON.stringify(arr));
+    renderRecentlyViewed();
+  } catch(e) {}
+}
+
+function renderRecentlyViewed() {
+  const wrap = document.getElementById('recentlyViewedWrap');
+  const grid = document.getElementById('recentlyViewedGrid');
+  if (!wrap || !grid) return;
+  let ids = [];
+  try { ids = JSON.parse(localStorage.getItem('ss_recently_viewed') || '[]'); } catch(e) {}
+  const items = ids.map(id => (STORE.services || []).find(s => String(s.id) === String(id))).filter(Boolean).slice(0, 4);
+  if (!items.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  grid.innerHTML = items.map(s => `
+    <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
+      <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(s.name)}" loading="lazy">
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
+        <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(s.duration || 'فوري')}</div>
+        <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setSrvStageImage(url, label, thumbEl) {
+  const stage = document.getElementById('srvMediaStage');
+  if (!stage) return;
+  stage.innerHTML = `
+    <span class="media-badge">${escapeHtml(label || '🖼️ معاينة المنتج')}</span>
+    <img src="${escapeAttr(url)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="">
+    <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
+  `;
+  document.querySelectorAll('#srvGalleryThumbs img').forEach(img => img.classList.toggle('active', img === thumbEl));
+  const imgBtn = document.getElementById('srvTabImgBtn');
+  const vidBtn = document.getElementById('srvTabVidBtn');
+  if (imgBtn) imgBtn.classList.add('active');
+  if (vidBtn) vidBtn.classList.remove('active');
+}
+
+function showSrvDemoThumb(ytId, label) {
+  const stage = document.getElementById('srvMediaStage');
+  if (!stage || !ytId) return;
+  stage.innerHTML = `
+    <span class="media-badge">${escapeHtml(label || '🎬 فيديو تعريفي رسمي')}</span>
+    <button type="button" class="yt-thumb-btn" onclick="playSrvDemoVideo('${escapeAttr(ytId)}', '${escapeAttr(label || '🎬 فيديو تعريفي')}')">
+      <img src="https://i.ytimg.com/vi/${escapeAttr(ytId)}/hqdefault.jpg" alt="Video preview" loading="lazy" onerror="this.src='./hero_ai.jpg'">
+      <span class="yt-play-circle">▶</span>
+    </button>
+    <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
+  `;
+  const imgBtn = document.getElementById('srvTabImgBtn');
+  const vidBtn = document.getElementById('srvTabVidBtn');
+  if (imgBtn) imgBtn.classList.remove('active');
+  if (vidBtn) vidBtn.classList.add('active');
+}
+
+function playSrvDemoVideo(ytId, label) {
+  const stage = document.getElementById('srvMediaStage');
+  if (!stage || !ytId) return;
+  stage.innerHTML = `
+    <span class="media-badge">${escapeHtml(label || '🎬 فيديو تعريفي')}</span>
+    <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0" title="Product Demo Video" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" style="width:100%;height:100%;border:0;display:block;"></iframe>
+    <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
+  `;
+}
+
 function openSrvModal(id) {
   const s = STORE.services.find(x => String(x.id) === String(id));
   if (!s) return;
+  trackRecentlyViewed(s.id);
   const buyUrl = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=buy_${s.id}`;
   const rel = (STORE.services || []).filter(x => String(x.id) !== String(s.id) && x.cat_label === s.cat_label).slice(0, 3);
   const isCdkOrNoWar = /cdk|بدون ضمان|لا يوجد ضمان|activation only/i.test((s.name || '') + ' ' + (s.description || '') + ' ' + (s.warranty || ''));
   const warrantyPolicy = s.warranty_policy || (isCdkOrNoWar ? 'ضمان تفعيل لمرة واحدة فقط — لا يوجد ضمان بعد التفعيل الناجح' : (s.warranty || 'حسب شروط الباقة الموضحة في الوصف'));
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم');
+  const mainImg = s.banner_img || `./posters/${s.id}.jpg`;
+  const demo = getServiceVideoDemo(s);
+  const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images : [])].filter((v, i, a) => v && a.indexOf(v) === i);
+  const devices = getSupportedDevices(s);
   document.getElementById('srvModalContent').innerHTML = `
-    <div style="position:relative; border-radius:16px; overflow:hidden; aspect-ratio:16/9; margin-bottom:14px;">
-      <img src="${s.banner_img || `./posters/${s.id}.jpg`}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='./hero_ai.jpg'">
-      <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
+    <div id="srvMediaStage" class="media-stage">
+      <span class="media-badge">🖼️ معاينة المنتج</span>
+      <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="${escapeAttr(s.image_alt || s.name)}">
+      <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
     </div>
-    <h3 style="margin:0 0 8px;">${s.name}</h3>
-    <div style="font-size:20px; font-weight:800; color:var(--accent-2); margin-bottom:12px;">${fmtPrice(s.price_egp)}</div>
-    <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; font-size:13px; color:var(--muted); line-height:1.7; white-space:pre-line; margin-bottom:12px;">${s.description || 'اشتراك رسمي مضمون مع تسليم فوري.'}</div>
+    ${(demo || gallery.length > 1) ? `
+      <div class="media-switch-bar">
+        <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage('${escapeAttr(mainImg)}', '🖼️ معاينة المنتج')">🖼️ الصورة</button>
+        ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showSrvDemoThumb('${escapeAttr(demo.id)}', '${escapeAttr(demo.label)}')">🎬 فيديو تعريفي</button>` : ''}
+      </div>
+    ` : ''}
+    ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage('${escapeAttr(g)}', '🖼️ معرض المنتج', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+      <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" style="width:36px; height:36px; border-radius:10px; background:#fff; padding:4px; object-fit:contain;" alt="${escapeAttr(s.name)}">
+      <div>
+        <h3 style="margin:0;">${escapeHtml(s.name)}</h3>
+        <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(s.duration || 'فوري')} • ⚡ ${escapeHtml(s.delivery_type || 'تسليم فوري')}</div>
+      </div>
+    </div>
+    <div style="font-size:20px; font-weight:800; color:var(--accent-2); margin-bottom:10px;">${fmtPrice(s.price_egp)}</div>
+    <div class="compat-pills">
+      <span style="font-size:12px; font-weight:700; color:var(--text);">💻 الأجهزة المدعومة:</span>
+      ${devices.map(d => `<span class="compat-pill">${escapeHtml(d)}</span>`).join('')}
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; font-size:13px; color:var(--muted); line-height:1.7; white-space:pre-line; margin-bottom:12px;">${escapeHtml(s.description || 'اشتراك رسمي مضمون مع تسليم فوري.')}</div>
     <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; font-size:12.5px; color:var(--muted); line-height:1.7; margin-bottom:14px;">
-      🛡️ <b>سياسة الضمان:</b> ${warrantyPolicy}<br>
-      ↩️ <b>سياسة الاسترجاع:</b> ${refundPolicy}<br>
-      ⚡ <b>التسليم:</b> ${s.delivery_type || 'تسليم فوري'}
+      🛡️ <b>سياسة الضمان:</b> ${escapeHtml(warrantyPolicy)}<br>
+      ↩️ <b>سياسة الاسترجاع:</b> ${escapeHtml(refundPolicy)}<br>
+      ⚡ <b>التسليم:</b> ${escapeHtml(s.delivery_type || 'تسليم فوري')}
     </div>
-    ${rel.length ? `<div style="margin-bottom:14px;"><b style="font-size:13px;">✨ خدمات مشابهة:</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${r.id}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.name}</div><div style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
+    ${rel.length ? `<div style="margin-bottom:14px;"><b style="font-size:13px;">✨ خدمات مشابهة:</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${escapeAttr(r.id)}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <button class="btn" onclick="addToCart('${s.id}'); closeSrvModal(); openCartDrawer();">🛒 أضف للسلة ومتابعة الشراء</button>
+      <button class="btn" onclick="addToCart('${escapeAttr(s.id)}'); closeSrvModal(); openCartDrawer();">🛒 أضف للسلة ومتابعة الشراء</button>
       <a class="btn btn-ghost" href="${buyUrl}" target="_blank">⚡ شراء فوري عبر البوت مباشرة</a>
     </div>
   `;
@@ -1937,7 +2116,14 @@ const _STORE_I18N_PAIRS = [
   ['2. الدفع والبيانات', '2. Payment & Info'],
   ['3. التأكيد', '3. Confirmation'],
   ['🔍 تتبع حالة طلب برقم الطلب', '🔍 Track Order by Order ID'],
-  ['🎫 فتح تذكرة دعم فني جديدة', '🎫 Open New Support Ticket']
+  ['🎫 فتح تذكرة دعم فني جديدة', '🎫 Open New Support Ticket'],
+  ['🕒 شاهدتها مؤخراً', '🕒 Recently Viewed'],
+  ['عودة سريعة لأحدث المنتجات التي تصفحتها', 'Quick access to services you checked recently'],
+  ['🖼️ معاينة المنتج', '🖼️ Product Preview'],
+  ['🖼️ معرض المنتج', '🖼️ Product Gallery'],
+  ['🖼️ الصورة', '🖼️ Image'],
+  ['🎬 فيديو تعريفي', '🎬 Demo Video'],
+  ['💻 الأجهزة المدعومة:', '💻 Supported Devices:']
 ];
 
 function applySiteLang(lg) {
@@ -2053,7 +2239,10 @@ async function fetchStoreData() {
 document.addEventListener('DOMContentLoaded', async () => {
   const savedMode = localStorage.getItem('ss_user_mode');
   if (savedMode) applyUserMode(savedMode);
+  const savedView = localStorage.getItem('ss_view_mode');
+  if (savedView) setViewMode(savedView);
   await fetchStoreData();
+  renderRecentlyViewed();
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
 });
 </script>

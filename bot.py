@@ -1553,6 +1553,9 @@ def _build_public_store_payload():
             "is_offer": sid in ACTIVE_OFFERS,
             "logo_url": logo_url,
             "banner_img": banner_img,
+            "video_url": s.get("video_url") or "",
+            "gallery_images": s.get("gallery_images") if isinstance(s.get("gallery_images"), list) else [],
+            "image_alt": s.get("image_alt") or sname,
             "feature_badge": feature_badge,
             "features": features,
             "description": desc_clean
@@ -2016,6 +2019,9 @@ def admin_api_state():
             "description": s.get("description") or s.get("desc") or "",
             "image_url": s.get("image_url") or s.get("banner_img") or "",
             "banner_img": (s.get("image_url") if (isinstance(SERVICE_OVERRIDES.get(sid), dict) and str(SERVICE_OVERRIDES[sid].get("image_url") or "").startswith("http")) else _poster_public_url(sid)),
+            "video_url": s.get("video_url") or (SERVICE_OVERRIDES.get(sid, {}).get("video_url", "") if isinstance(SERVICE_OVERRIDES.get(sid), dict) else ""),
+            "gallery_images": s.get("gallery_images") if isinstance(s.get("gallery_images"), list) else (SERVICE_OVERRIDES.get(sid, {}).get("gallery_images", []) if isinstance(SERVICE_OVERRIDES.get(sid), dict) else []),
+            "image_alt": s.get("image_alt") or (SERVICE_OVERRIDES.get(sid, {}).get("image_alt", "") if isinstance(SERVICE_OVERRIDES.get(sid), dict) else ""),
             "custom_poster": bool(isinstance(SERVICE_OVERRIDES.get(sid), dict) and SERVICE_OVERRIDES[sid].get("custom_poster")),
         })
     provider_bal = "—"
@@ -3406,9 +3412,29 @@ def admin_api_verify_custom_emojis():
         "preview_error": preview_err,
     })
 
+def _sanitize_media_url(url):
+    u = str(url or "").strip()
+    if not u:
+        return ""
+    low = u.lower()
+    if low.startswith(("https://", "http://", "./", "/api/", "/posters/")):
+        return u[:500]
+    return ""
+
+
+def _extract_youtube_id(url_or_id):
+    val = str(url_or_id or "").strip()
+    if not val:
+        return ""
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", val):
+        return val
+    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})", val)
+    return m.group(1) if m else ""
+
+
 @app.route('/admin/api/service-override', methods=['POST'])
 def admin_api_service_override():
-    """تعديل اسم أو وصف أو صورة أو سعر أو قسم أي خدمة (حتى خدمات المزود والمستوردة) دون المساس بالأرصدة."""
+    """تعديل اسم أو وصف أو صورة أو فيديو أو سعر أو قسم أي خدمة (حتى خدمات المزود والمستوردة) دون المساس بالأرصدة."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
@@ -3419,6 +3445,30 @@ def admin_api_service_override():
     for k in ('name', 'category', 'description'):
         if data.get(k) is not None and str(data.get(k)).strip():
             ov[k] = str(data.get(k)).strip()
+    if 'video_url' in data:
+        v_raw = str(data.get('video_url') or '').strip()
+        if not v_raw:
+            ov.pop('video_url', None)
+        else:
+            yt_id = _extract_youtube_id(v_raw)
+            clean_v = f"https://www.youtube.com/watch?v={yt_id}" if yt_id else _sanitize_media_url(v_raw)
+            if not clean_v:
+                return jsonify({"error": "رابط الفيديو غير صالح"}), 400
+            ov['video_url'] = clean_v
+    if 'gallery_images' in data:
+        g_raw = data.get('gallery_images')
+        items = g_raw if isinstance(g_raw, list) else re.split(r"[\r\n,]+", str(g_raw or ""))
+        clean_gal = [u for u in (_sanitize_media_url(x) for x in items) if u][:6]
+        if clean_gal:
+            ov['gallery_images'] = clean_gal
+        else:
+            ov.pop('gallery_images', None)
+    if 'image_alt' in data:
+        alt_txt = str(data.get('image_alt') or '').strip()[:160]
+        if alt_txt:
+            ov['image_alt'] = alt_txt
+        else:
+            ov.pop('image_alt', None)
 
     image_data = str(data.get('image_data') or '').strip()
     img_url_in = str(data.get('image_url') or '').strip()
@@ -3465,7 +3515,7 @@ def admin_api_service_override():
         SERVICE_OVERRIDES[sid] = ov
         save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
         if sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
-            for ck in ('name', 'category', 'description'):
+            for ck in ('name', 'category', 'description', 'video_url', 'gallery_images', 'image_alt'):
                 if ov.get(ck):
                     CUSTOM_SERVICES[sid][ck] = ov[ck]
             if ov.get('image_url'):
@@ -12068,7 +12118,7 @@ def get_available_services(force_refresh=False, include_unavailable=False):
         s_copy = dict(s)
         ov = SERVICE_OVERRIDES.get(s_id) if isinstance(SERVICE_OVERRIDES, dict) else None
         if isinstance(ov, dict):
-            for ok in ('name', 'category', 'description', 'image_url'):
+            for ok in ('name', 'category', 'description', 'image_url', 'video_url', 'gallery_images', 'image_alt'):
                 if ov.get(ok):
                     s_copy[ok] = ov[ok]
         price = calculate_service_price(s_copy)
