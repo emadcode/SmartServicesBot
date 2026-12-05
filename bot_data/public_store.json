@@ -290,7 +290,7 @@
             "price_egp": 28.0,
             "price_usd": 0.52,
             "old_price_egp": 38,
-            "stock": 271,
+            "stock": 270,
             "sold_count": 7,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -806,31 +806,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "YOU WILL RECEIVE A WISPR FLOW PRO 6 MONTHS ACCOUNT\nDURATION: 6 MONTHS\nWARRANTY: 1 MONTH\nPLAN: WISPR FLOW PRO\nACCESS TO PRO AI VOICE DICTATION FEATURES\nDO NOT MODIFY ANY BILLNG DETAILS\n✅WISPR FLOW PRO\n✅DURATION: 6 MONTHS\n✅1 MONTH WARRANTY\n✅PRO FEATURES ACCESS\n❌ANY BllING MODIFICATIONS WILL VOID THE WARRANTY\n1-MONTH\n{{ce:6266794310671275367|💬}}READY MADE ACCOUNT\n{{ce:6267225207560214192|✔️}}DURATION: 6 MONTHS\n{{ce:6267039884016358504|⚠️}}ANY BILING MODIFICATIONS WILL VOID THE WARRANTY"
-        },
-        {
-            "id": "119",
-            "name": "MUSE AI 1B TOKEN (NW)",
-            "category": "Digital",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 147.13,
-            "price_usd": 2.73,
-            "old_price_egp": 199,
-            "stock": 1,
-            "sold_count": 10,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "باقة فورية",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/muse.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/119.jpg",
-            "feature_badge": "⚠️ حسب الوصف",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "MUSE AI 1 BILLION TOKEN - NON WARRANTY\n- Format: mail | link mail box\n- Mail site: https://otp.haiproxy.top\n- Log into muse.ai by the mail, and otp will be sent to mail box."
         },
         {
             "id": "120",
