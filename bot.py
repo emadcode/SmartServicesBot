@@ -1566,6 +1566,8 @@ def _build_public_store_payload():
         "payment_number": PAYMENT_NUMBER,
         "usd_egp": rate,
         "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
+        "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
+        "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
         "services": srv_list,
         "news": news_items
     }
@@ -1574,6 +1576,35 @@ def _build_public_store_payload():
 def public_store_api():
     """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت مع كامل الصور والعلامات التجارية."""
     return jsonify(_build_public_store_payload())
+
+@app.route('/admin/api/site-appearance', methods=['POST'])
+def admin_api_site_appearance():
+    """تغيير ثيم وشكل (UI/UX) الموقع العام من الأدمن فقط وتطبيقه فوراً على جميع الزوار."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    allowed_themes = {
+        "eneba_pro", "salla_clean", "apple_store", "luxury_gold",
+        "midnight", "arctic", "obsidian", "royal_violet",
+        "cyber_neon", "sunset_amber", "rose_velvet", "light"
+    }
+    allowed_layouts = {"bento_showcase", "marketplace_pro", "spatial_glass", "salla_pro"}
+    with DB_LOCK:
+        st = str(data.get("site_theme") or "").strip()
+        sl = str(data.get("site_layout") or "").strip()
+        if st in allowed_themes:
+            PRICE_SETTINGS["site_theme"] = st
+        if sl in allowed_layouts:
+            PRICE_SETTINGS["site_layout"] = sl
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _record_audit("Admin", "site_appearance", PRICE_SETTINGS.get("site_theme", "eneba_pro"), f"layout={PRICE_SETTINGS.get('site_layout', 'bento_showcase')}")
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
+        "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
+        "message": "✅ تم تحديث مظهر وتصميم الموقع لجميع الزوار بنجاح!"
+    })
 
 @app.route('/api/public/user/<uid>', methods=['GET'])
 def public_user_summary(uid):
@@ -2208,7 +2239,9 @@ def admin_api_state():
             "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
-            "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True))
+            "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
+            "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
+            "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase")
         },
         "stats": {
             "provider_balance": provider_bal,

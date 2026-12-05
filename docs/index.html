@@ -276,6 +276,134 @@
     font-size: 12px;
     font-weight: 700;
   }
+
+  /* === Non-Traditional Modern UI/UX Store Layouts (Admin-Controlled Only) === */
+  body.layout-bento_showcase .nav {
+    max-width: 1320px;
+    margin: 14px auto 0;
+    border-radius: 22px;
+    border: 1px solid var(--border);
+    padding: 12px 22px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.28);
+  }
+  body.layout-bento_showcase .hero {
+    border-radius: 30px;
+    padding: 36px 34px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+  }
+  body.layout-bento_showcase .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 82% 20%, var(--accent-light), transparent 52%);
+    pointer-events: none;
+  }
+  body.layout-bento_showcase .hero-img {
+    border-radius: 22px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  body.layout-bento_showcase .srv-card {
+    border-radius: 26px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.25s ease;
+  }
+  body.layout-bento_showcase .srv-card:hover {
+    transform: translateY(-9px) scale(1.01);
+    box-shadow: 0 26px 56px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--accent);
+  }
+  body.layout-bento_showcase .srv-card:hover .srv-banner-top {
+    transform: scale(1.07);
+  }
+  body.layout-bento_showcase .metric-card {
+    border-radius: 22px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  body.layout-marketplace_pro .container { max-width: 1420px; }
+  body.layout-marketplace_pro .hero {
+    padding: 22px 26px;
+    border-radius: 18px;
+  }
+  body.layout-marketplace_pro .grid {
+    grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+    gap: 16px;
+  }
+  body.layout-marketplace_pro .srv-card {
+    border-radius: 14px;
+    border-width: 1.5px;
+  }
+  body.layout-marketplace_pro .srv-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--accent);
+  }
+  body.layout-marketplace_pro .srv-body { padding: 13px 14px; }
+
+  body.layout-spatial_glass .nav,
+  body.layout-spatial_glass .hero,
+  body.layout-spatial_glass .srv-card,
+  body.layout-spatial_glass .metric-card,
+  body.layout-spatial_glass .payment-trust-strip {
+    border-radius: 28px;
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 22px 54px rgba(0, 0, 0, 0.34);
+  }
+  body.layout-spatial_glass .grid { gap: 26px; }
+
+  body.layout-salla_pro .srv-card {
+    border-radius: 18px;
+  }
+  body.layout-salla_pro .cat-pill {
+    border-radius: 12px;
+    font-weight: 800;
+  }
+
+  /* Mobile App-Like Floating Quick Dock */
+  .mobile-ux-dock {
+    display: none;
+  }
+  @media (max-width: 768px) {
+    body { padding-bottom: 78px; }
+    .mobile-ux-dock {
+      display: flex;
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 95;
+      background: var(--card);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 10px;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+    .mobile-ux-dock button,
+    .mobile-ux-dock a {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-decoration: none;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 12px;
+    }
+    .mobile-ux-dock .dock-ic { font-size: 18px; line-height: 1; }
+  }
   body.theme-cyber_neon {
     --bg-page: #040914;
     --card: rgba(9, 18, 38, 0.88);
@@ -1461,7 +1589,7 @@
   }
 </style>
 </head>
-<body class="dark-mode theme-eneba_pro">
+<body class="dark-mode theme-eneba_pro layout-bento_showcase">
 <canvas id="bg3d"></canvas>
 
 <!-- Famous Digital Store Announcement Bar -->
@@ -1493,7 +1621,6 @@
   <div class="nav-actions">
     <span class="badge" id="fxBadge">💱 1 USD = 54.82 EGP</span>
     <button class="btn btn-outline" id="currToggleBtn" onclick="toggleCurrency()">💵 عرض بالدولار ($)</button>
-    <button class="btn btn-theme" id="themeToggleBtn" onclick="toggleDarkMode()">☀️ الوضع النهاري</button>
     <button class="btn btn-outline" onclick="openTrackModal()">🔍 تتبع طلب</button>
     <button class="btn btn-outline" onclick="openTicketModal()">🎫 تذكرة دعم</button>
     <button class="btn btn-outline" onclick="openWalletModal()">💳 محفظتي</button>
@@ -2673,6 +2800,12 @@ function _applyLiveStorePayload(live, localPrices) {
       const fxEl = document.getElementById('fxBadge');
       if (fxEl) fxEl.textContent = `💱 1 USD = ${STORE.usd_egp} EGP`;
     }
+    if (live.site_theme && typeof window.applySiteTheme === 'function') {
+      window.applySiteTheme(live.site_theme);
+    }
+    if (live.site_layout && typeof window.applySiteLayout === 'function') {
+      window.applySiteLayout(live.site_layout);
+    }
   }
 }
 
@@ -2879,21 +3012,18 @@ SmartSync.onMessage((msg) => {
       id = 'eneba_pro';
       document.body.classList.add('dark-mode', 'theme-eneba_pro');
     }
-    localStorage.setItem('ss_theme', id);
-    const sel = document.getElementById('siteThemeSelect');
-    if (sel) sel.value = id;
+    localStorage.setItem('ss_site_theme_server', id);
+  };
+  window.applySiteLayout = function(layoutId) {
+    document.body.classList.remove('layout-bento_showcase', 'layout-marketplace_pro', 'layout-spatial_glass', 'layout-salla_pro');
+    if (!['bento_showcase', 'marketplace_pro', 'spatial_glass', 'salla_pro'].includes(layoutId)) {
+      layoutId = 'bento_showcase';
+    }
+    document.body.classList.add('layout-' + layoutId);
+    localStorage.setItem('ss_site_layout_server', layoutId);
   };
   document.addEventListener('DOMContentLoaded', () => {
     const navAct = document.querySelector('.nav-actions');
-    if (navAct && !document.getElementById('siteThemeSelect')) {
-      const sel = document.createElement('select');
-      sel.id = 'siteThemeSelect';
-      sel.title = 'تغيير ثيم الموقع';
-      sel.style.cssText = 'padding:7px 10px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text-main); font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;';
-      sel.innerHTML = THEMES.map(t => `<option value="${t.id}">${t.label}</option>`).join('');
-      sel.onchange = () => window.applySiteTheme(sel.value);
-      navAct.prepend(sel);
-    }
     if (navAct && !document.getElementById('siteLangBtn')) {
       const lb = document.createElement('button');
       lb.id = 'siteLangBtn';
@@ -2930,7 +3060,8 @@ SmartSync.onMessage((msg) => {
         }
       }
     };
-    window.applySiteTheme(localStorage.getItem('ss_theme') || 'eneba_pro');
+    window.applySiteTheme(localStorage.getItem('ss_site_theme_server') || 'eneba_pro');
+    window.applySiteLayout(localStorage.getItem('ss_site_layout_server') || 'bento_showcase');
     window.applySiteLang(localStorage.getItem('ss_lang') || 'ar');
   });
 })();
@@ -2954,5 +3085,13 @@ SmartSync.onMessage((msg) => {
   setInterval(() => pingVisit(true), 120000);
 })();
 </script>
+<!-- Mobile App-Like Floating Quick Dock -->
+<nav class="mobile-ux-dock" aria-label="التنقل السريع">
+  <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})"><span class="dock-ic">🏠</span><span>الرئيسية</span></button>
+  <button type="button" onclick="scrollToCatalog()"><span class="dock-ic">🛍️</span><span>الخدمات</span></button>
+  <button type="button" onclick="openCartDrawer()"><span class="dock-ic">🛒</span><span>السلة</span></button>
+  <button type="button" onclick="openWalletModal()"><span class="dock-ic">💳</span><span>محفظتي</span></button>
+  <a href="https://t.me/TheSmartServices_bot" target="_blank"><span class="dock-ic">🤖</span><span>البوت</span></a>
+</nav>
 </body>
 </html>

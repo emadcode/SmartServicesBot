@@ -915,7 +915,7 @@
           <option value="neon_hud">🚀 مستقبلي متوهج (Neon HUD)</option>
           <option value="compact_pro">📊 مضغوط للبيانات (Dense)</option>
         </select>
-        <button class="btn-primary" onclick="openDashStudioModal()" title="معرض استايلات وأشكال الداشبورد">🎨 مظهر الداشبورد</button>
+        <button class="btn-primary" onclick="openDashStudioModal()" title="التحكم في مظهر الداشبورد والموقع العام (للأدمن فقط)">🎨 مظهر الداشبورد والموقع</button>
         <button class="btn-muted" onclick="openServerConfig()">⚙️ السيرفر</button>
         <button class="btn-danger" onclick="logoutAdmin()">🔒 قفل</button>
       </div>
@@ -4664,6 +4664,40 @@
       });
     }
 
+    const _SITE_THEMES_ADMIN = [
+      { id: 'eneba_pro', label: '🟣 متجر Eneba / G2G (بنفسجي وذهبي)' },
+      { id: 'salla_clean', label: '🏪 متجر سلة / زد (أبيض وأخضر فاخر)' },
+      { id: 'apple_store', label: '🍎 Apple Vision Glass (زجاجي ضبابي)' },
+      { id: 'luxury_gold', label: '🏆 متجر VIP الذهبي (أونيكس وذهب)' },
+      { id: 'midnight', label: '💎 زمردي ليلي (Midnight)' },
+      { id: 'arctic', label: '❄️ زجاجي قطبي (Arctic)' },
+      { id: 'obsidian', label: '🖤 أوبسيديان ذهبي (Obsidian)' },
+      { id: 'royal_violet', label: '👑 بنفسجي ملكي (Royal)' },
+      { id: 'cyber_neon', label: '⚡ سايبر نيون (Cyber)' },
+      { id: 'sunset_amber', label: '🌅 غروب برتقالي (Sunset)' },
+      { id: 'rose_velvet', label: '🌹 مخملي قرمزي (Velvet)' },
+      { id: 'light', label: '☀️ نهاري كلاسيكي (Light)' }
+    ];
+    const _SITE_LAYOUTS_ADMIN = [
+      { id: 'bento_showcase', label: '🧊 Bento UI/UX فاخر غير تقليدي (الافتراضي + شريط موبايل)' },
+      { id: 'marketplace_pro', label: '⚡ سوق رقمي سريع (Eneba / G2G — 4 أعمدة)' },
+      { id: 'spatial_glass', label: '🍎 زجاجي فضائي (Apple VisionOS Blur)' },
+      { id: 'salla_pro', label: '🏪 متجر سلة / زد الاحترافي' }
+    ];
+
+    async function savePublicSiteAppearance() {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ مظهر الموقع', true);
+      const site_theme = document.getElementById('adminPublicSiteTheme')?.value || 'eneba_pro';
+      const site_layout = document.getElementById('adminPublicSiteLayout')?.value || 'bento_showcase';
+      try {
+        const res = await api('/admin/api/site-appearance', { site_theme, site_layout });
+        toast(res.message || '✅ تم تحديث مظهر وتصميم الموقع لجميع الزوار!');
+        loadState(true);
+      } catch (e) {
+        toast('❌ تعذر الحفظ: ' + e.message, true);
+      }
+    }
+
     function openDashStudioModal() {
       let modal = document.getElementById('dashStudioModal');
       if (!modal) {
@@ -4672,15 +4706,34 @@
         modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.78);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
         modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
         modal.innerHTML = `
-          <div class="card" style="max-width:860px;width:100%;max-height:88vh;overflow-y:auto;position:relative;">
+          <div class="card" style="max-width:880px;width:100%;max-height:88vh;overflow-y:auto;position:relative;">
             <div class="row" style="justify-content:space-between;margin-bottom:12px;">
               <div>
-                <h2 style="margin:0;">🎨 استوديو مظهر وتخطيط الداشبورد العالمي</h2>
-                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted);">اختر الثيم وشكل التخطيط المناسب لك — يتم التطبيق والحفظ فوراً</p>
+                <h2 style="margin:0;">🎨 استوديو مظهر الداشبورد والموقع العام (للأدمن فقط)</h2>
+                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted);">تحكم كامل في شكل الموقع لكل الزوار + تخصيص لوحة تحكم الأدمن</p>
               </div>
               <button class="btn-danger" onclick="document.getElementById('dashStudioModal').style.display='none'">✖ إغلاق</button>
             </div>
-            <h3 style="font-size:14px;color:var(--accent);margin:12px 0 6px;">🧭 شكل وتخطيط الواجهة (6 أشكال احترافية)</h3>
+            <div style="border:1.5px solid var(--accent); border-radius:16px; padding:14px 16px; margin-bottom:16px; background:rgba(99,102,241,0.08);">
+              <h3 style="font-size:14.5px; color:var(--accent); margin:0 0 8px;">🌐 شكل (UI/UX) وثيم الموقع العام لجميع الزوار (الأدمن فقط)</h3>
+              <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">الزوار لا يستطيعون تغيير شكل الموقع — الاختيار هنا يُطبَّق تلقائياً على جميع العملاء في الموقع.</p>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:10px;">
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🧩 نظام التصميم (UI/UX Layout)</label>
+                  <select id="adminPublicSiteLayout" style="width:100%; padding:9px;">
+                    ${_SITE_LAYOUTS_ADMIN.map(l => `<option value="${l.id}">${l.label}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🎨 ثيم وألوان الموقع للعملاء</label>
+                  <select id="adminPublicSiteTheme" style="width:100%; padding:9px;">
+                    ${_SITE_THEMES_ADMIN.map(t => `<option value="${t.id}">${t.label}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <button class="btn-ok" type="button" onclick="savePublicSiteAppearance()">💾 حفظ وتطبيق على الموقع لجميع الزوار فوراً</button>
+            </div>
+            <h3 style="font-size:14px;color:var(--accent);margin:12px 0 6px;">🧭 شكل وتخطيط الداشبورد (6 أشكال احترافية)</h3>
             <div class="studio-grid">
               ${_ADMIN_SHAPES_CATALOG.map(s => `
                 <div class="studio-tile" data-studio-shape="${s.id}" onclick="applyAdminUiShape('${s.id}')">
@@ -4689,7 +4742,7 @@
                 </div>
               `).join('')}
             </div>
-            <h3 style="font-size:14px;color:var(--accent);margin:18px 0 6px;">🎨 الثيمات والألوان العالمية (14 ثيم)</h3>
+            <h3 style="font-size:14px;color:var(--accent);margin:18px 0 6px;">🎨 ثيمات وألوان الداشبورد (16 ثيم)</h3>
             <div class="studio-grid">
               ${_ADMIN_THEMES_CATALOG.map(t => `
                 <div class="studio-tile" data-studio-theme="${t.id}" onclick="applyAdminTheme('${t.id}')">
@@ -4703,6 +4756,11 @@
         `;
         document.body.appendChild(modal);
       }
+      const stSet = (STATE && STATE.settings) || {};
+      const stSel = document.getElementById('adminPublicSiteTheme');
+      const slSel = document.getElementById('adminPublicSiteLayout');
+      if (stSel) stSel.value = stSet.site_theme || 'eneba_pro';
+      if (slSel) slSel.value = stSet.site_layout || 'bento_showcase';
       modal.style.display = 'flex';
       _syncDashStudioActive();
     }
