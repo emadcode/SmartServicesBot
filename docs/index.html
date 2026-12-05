@@ -899,6 +899,7 @@
 
   <div class="toolbar">
     <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor, Hostinger...)" oninput="renderServices()">
+    <select id="srvDurFilter" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب المدة"><option value="all">⏱️ كل المدد</option><option value="month">شهر</option><option value="3m">3 أشهر</option><option value="6m">6 أشهر</option><option value="year">سنة فأكثر</option></select>
     <select id="srvMaxPrice" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب السعر"><option value="0">💰 كل الأسعار</option><option value="100">أقل من 100 EGP</option><option value="300">أقل من 300 EGP</option><option value="600">أقل من 600 EGP</option><option value="1000">أقل من 1000 EGP</option></select>
     <select id="srvSortSelect" class="select-ctrl" onchange="setSortMode(this.value)">
       <option value="popular">🏆 الأكثر مبيعاً</option>
@@ -917,6 +918,16 @@
 
   <div class="cats-pills" id="categoryContainer"></div>
   <div class="products-grid" id="servicesGrid"></div>
+
+  <!-- How Ordering Works -->
+  <div class="sec-head">
+    <div><h2>🧭 كيف يعمل الطلب؟</h2><p>3 خطوات بسيطة من الاختيار حتى التفعيل</p></div>
+  </div>
+  <div class="info-grid">
+    <div class="info-card"><div style="font-size:22px; font-weight:800; color:var(--accent-2);">01</div><h4>اختر الخدمة والباقة</h4><p>تصفح الكتالوج، راجع تفاصيل المنتج وسياسة الضمان الخاصة به، ثم أضفه للسلة أو اطلبه عبر البوت.</p></div>
+    <div class="info-card"><div style="font-size:22px; font-weight:800; color:var(--accent-2);">02</div><h4>ادفع بالطريقة الأنسب</h4><p>استخدم رصيد محفظتك للتنفيذ الفوري، أو حوّل عبر فودافون كاش / إنستاباي مع رقم طلب مرجعي.</p></div>
+    <div class="info-card"><div style="font-size:22px; font-weight:800; color:var(--accent-2);">03</div><h4>استلم التفعيل عبر تيليجرام</h4><p>تصلك بيانات الاشتراك أو التفعيل مع متابعة فورية لحالة الطلب من الموقع أو البوت.</p></div>
+  </div>
 
   <!-- Why Choose Us -->
   <div class="sec-head">
@@ -1484,7 +1495,10 @@ function renderServices() {
     const mQf = CURRENT_QF === 'all' || (CURRENT_QF === 'avail' && avail) || (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp > s.price_egp))) || (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)));
     const maxP = Number((document.getElementById('srvMaxPrice') || {}).value || 0);
     const mPrice = !maxP || Number(s.price_egp || 0) <= maxP;
-    return mCat && mQ && mQf && mPrice;
+    const durF = (document.getElementById('srvDurFilter') || {}).value || 'all';
+    const dStr = ((s.duration || '') + ' ' + (s.name || '')).toLowerCase();
+    const mDur = durF === 'all' || (durF === 'month' && /1m|1 month|شهر|30/.test(dStr)) || (durF === '3m' && /3m|3 month|3 أشهر/.test(dStr)) || (durF === '6m' && /6m|6 month|6 أشهر/.test(dStr)) || (durF === 'year' && /12m|1y|3y|year|سنة|سنوات|سنوي/.test(dStr));
+    return mCat && mQ && mQf && mPrice && mDur;
   });
   if (CURRENT_SORT === 'price_asc') list = [...list].sort((a, b) => Number(a.price_egp) - Number(b.price_egp));
   else if (CURRENT_SORT === 'price_desc') list = [...list].sort((a, b) => Number(b.price_egp) - Number(a.price_egp));
@@ -1700,7 +1714,17 @@ const _STORE_I18N_PAIRS = [
   ['أقل من 1000 EGP', 'Under 1000 EGP'],
   ['💵 السعر: الأقل أولاً', '💵 Price: Low to High'],
   ['💎 السعر: الأعلى أولاً', '💎 Price: High to Low'],
-  ['✨ المضافة حديثاً', '✨ Newest First']
+  ['✨ المضافة حديثاً', '✨ Newest First'],
+  ['⏱️ كل المدد', '⏱️ All Durations'],
+  ['شهر', '1 Month'],
+  ['3 أشهر', '3 Months'],
+  ['6 أشهر', '6 Months'],
+  ['سنة فأكثر', '1 Year+'],
+  ['🧭 كيف يعمل الطلب؟', '🧭 How Ordering Works'],
+  ['3 خطوات بسيطة من الاختيار حتى التفعيل', '3 simple steps from selection to activation'],
+  ['اختر الخدمة والباقة', 'Choose Your Product'],
+  ['ادفع بالطريقة الأنسب', 'Pay Securely'],
+  ['استلم التفعيل عبر تيليجرام', 'Receive via Telegram']
 ];
 
 function applySiteLang(lg) {
