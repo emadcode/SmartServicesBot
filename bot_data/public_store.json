@@ -408,6 +408,31 @@
             "description": "حساب Surfshark VPN جاهز باشتراك مفعّل لمدة شهرين. يشمل الوصول إلى البريد المؤقت عبر Generator.email لإدارة الحساب، ودعوات غير محدودة طوال مدة الاشتراك.\nجاهز للاستخدام بعد التسليم، مع ضمان كامل طوال الاشتراك."
         },
         {
+            "id": "76",
+            "name": "Gemini Plus 12M Link",
+            "category": "Gemini",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 110.15,
+            "price_usd": 2.04,
+            "old_price_egp": 149,
+            "stock": 49,
+            "sold_count": 5,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "سنة كاملة (12 شهر)",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/google-gemini.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/76.jpg",
+            "feature_badge": "✨ جيمناي المتطور",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "احصل على اشتراك Gemini Plus لمدة 12 شهر من خلال عرض تفعيل رسمي من Google! 🎉\n\n✨ مميزات الباقة\n✅ اشتراك لمدة 12 شهر\n🤖 وصول مميّز إلى Gemini AI\n☁️ مساحة تخزين 400 جيجابايت على Google\n👨‍👩‍👧‍👦 مشاركة عائلية حتى 5 حسابات\n🎁 250 رصيد Google Flow كل شهر\n\n💳 المتطلبات\nهتحتاج بطاقة ائتمان أو خصم سارية للتفعيل.\n\n⚙️ خطوات التفعيل\n1. اتصل ببروكسي هندي 🇮🇳\n2. غيّر بلد ملف الدفعات في Google Payments إلى الهند.\n3. أضف وسيلة دفع سارية وفعّل العرض.\n\nتعليمات التسليم\n⚠️ مهم قبل ما تفتح الرابط\n\n🔗 كل رابط بيُستخدم مرة واحدة بس.\n\n🆕 استخدم حساب Google جديد ما سبقش له الاشتراك في Google AI Premium.\n\n🚫 ما تجرّبش الرابط على حسابات عشوائية.\n\n⚠️ بمجرد ما تضغط «بدء الفترة التجريبية» أو «اشتراك»، الرابط بيرتبط بالحساب ده بشكل دائم، حتى لو التفعيل فشل.\n\n❌ لو ظهرت لك رسالة «هذا الحساب غير مؤهّل»، توقّف. هتحتاج رابط جديد وحساب تاني مؤهّل.\n\n⚠️ لو أي خطوة مش واضحة، اسألنا قبل الشراء.\n\n🔄 سياسة الاستبدال\n\n• الرابط اللي اتستخدم للتجربة أو مع حساب غلط ما ينفعش يتبدّل مجانًا.\n• الاشتراك نفسه من غير ضمان."
+        },
+        {
             "id": "77",
             "name": "Replit Core 1M (3DW)",
             "category": "Replit",
@@ -765,7 +790,7 @@
             "price_egp": 147.13,
             "price_usd": 2.73,
             "old_price_egp": 199,
-            "stock": 1025,
+            "stock": 1024,
             "sold_count": 10,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
