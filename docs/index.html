@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="SMART SERVICE — متجر الاشتراكات الرقمية وأدوات الذكاء الاصطناعي والبرمجة والتصميم مع تسليم فوري عبر تيليجرام.">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -839,9 +840,9 @@
         </div>
       </div>
       <div class="hero-stats">
-        <div class="h-stat"><b>+1,500</b><span>عميل يثق بنا</span></div>
-        <div class="h-stat"><b>4.9 / 5</b><span>تقييم الخدمة</span></div>
-        <div class="h-stat"><b>24 / 7</b><span>تسليم آلي فوري</span></div>
+        <div class="h-stat"><b id="statServicesCount">35+</b><span>خدمة رقمية متاحة</span></div>
+        <div class="h-stat"><b>⚡ فوري</b><span>تسليم آلي عبر البوت</span></div>
+        <div class="h-stat"><b>🛡️ موثق</b><span>ضمان حسب كل باقة</span></div>
       </div>
     </div>
 
@@ -956,9 +957,13 @@
       <button class="ft-btn" onclick="openTicketModal()">فتح تذكرة دعم</button>
     </div>
     <div>
-      <h4>التواصل والدعم</h4>
+      <h4>السياسات والدعم</h4>
+      <button class="ft-btn" onclick="openPolicyModal('terms')">📜 الشروط والأحكام</button>
+      <button class="ft-btn" onclick="openPolicyModal('privacy')">🔒 سياسة الخصوصية</button>
+      <button class="ft-btn" onclick="openPolicyModal('refund')">↩️ سياسة الاسترجاع</button>
+      <button class="ft-btn" onclick="openPolicyModal('warranty')">🛡️ سياسة الضمان</button>
       <a href="https://t.me/TheSmartServices_bot" target="_blank">🤖 بوت تيليجرام الرسمي</a>
-      <a href="https://t.me/emadabdelhailm" target="_blank">💬 الدعم الفني المباشر</a>
+      <a href="https://t.me/emadabdelhailm" target="_blank">💬 تواصل معنا (الدعم)</a>
     </div>
   </footer>
 </main>
@@ -1076,6 +1081,17 @@
     <textarea id="tktMsg" class="search-input" style="width:100%; min-height:90px; margin-bottom:10px;" placeholder="اكتب التفاصيل..."></textarea>
     <div id="tktResult" style="font-size:13px; margin-bottom:10px;"></div>
     <button class="btn" style="width:100%;" onclick="submitSupportTicket()">📩 إرسال التذكرة</button>
+  </div>
+</div>
+
+<!-- Policy Modal (Terms / Privacy / Refund / Warranty) -->
+<div id="policyModalOverlay" class="modal-overlay" onclick="if(event.target===this) this.classList.remove('open')">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 id="policyModalTitle" style="margin:0;">📜 السياسات</h3>
+      <button class="btn btn-ghost" onclick="document.getElementById('policyModalOverlay').classList.remove('open')">✕</button>
+    </div>
+    <div id="policyModalBody" style="font-size:13.5px; color:var(--muted); line-height:1.8;"></div>
   </div>
 </div>
 
@@ -1532,6 +1548,9 @@ function openSrvModal(id) {
   if (!s) return;
   const buyUrl = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=buy_${s.id}`;
   const rel = (STORE.services || []).filter(x => String(x.id) !== String(s.id) && x.cat_label === s.cat_label).slice(0, 3);
+  const isCdkOrNoWar = /cdk|بدون ضمان|لا يوجد ضمان|activation only/i.test((s.name || '') + ' ' + (s.description || '') + ' ' + (s.warranty || ''));
+  const warrantyPolicy = s.warranty_policy || (isCdkOrNoWar ? 'ضمان تفعيل لمرة واحدة فقط — لا يوجد ضمان بعد التفعيل الناجح' : (s.warranty || 'حسب شروط الباقة الموضحة في الوصف'));
+  const refundPolicy = s.refund_policy || (isCdkOrNoWar ? 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم');
   document.getElementById('srvModalContent').innerHTML = `
     <div style="position:relative; border-radius:16px; overflow:hidden; aspect-ratio:16/9; margin-bottom:14px;">
       <img src="${s.banner_img || `./posters/${s.id}.jpg`}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='./hero_ai.jpg'">
@@ -1540,8 +1559,10 @@ function openSrvModal(id) {
     <h3 style="margin:0 0 8px;">${s.name}</h3>
     <div style="font-size:20px; font-weight:800; color:var(--accent-2); margin-bottom:12px;">${fmtPrice(s.price_egp)}</div>
     <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; font-size:13px; color:var(--muted); line-height:1.7; white-space:pre-line; margin-bottom:12px;">${s.description || 'اشتراك رسمي مضمون مع تسليم فوري.'}</div>
-    <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; font-size:12.5px; color:var(--muted); margin-bottom:14px;">
-      🛡️ <b>الضمان:</b> ${s.warranty || 'حسب شروط الباقة'} • ⚡ <b>التسليم:</b> ${s.delivery_type || 'تسليم فوري'}
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; font-size:12.5px; color:var(--muted); line-height:1.7; margin-bottom:14px;">
+      🛡️ <b>سياسة الضمان:</b> ${warrantyPolicy}<br>
+      ↩️ <b>سياسة الاسترجاع:</b> ${refundPolicy}<br>
+      ⚡ <b>التسليم:</b> ${s.delivery_type || 'تسليم فوري'}
     </div>
     ${rel.length ? `<div style="margin-bottom:14px;"><b style="font-size:13px;">✨ خدمات مشابهة:</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${r.id}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.name}</div><div style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
     <div style="display:flex; flex-direction:column; gap:8px;">
@@ -1570,17 +1591,35 @@ function toggleSiteLang() {
   document.getElementById('siteLangBtn').textContent = cur === 'en' ? '🌐 عربي' : '🌐 EN';
 }
 
+function openPolicyModal(type) {
+  const map = {
+    terms: ['📜 الشروط والأحكام', '• جميع الخدمات والاشتراكات تُقدَّم للاستخدام الشخصي وفق وصف كل باقة.<br>• يرجى قراءة وصف المنتج وسياسة الضمان الخاصة به قبل إتمام الشراء.'],
+    privacy: ['🔒 سياسة الخصوصية', '• يتم استخدام معرف تيليجرام (Telegram ID) وبيانات التواصل فقط لتسليم الطلبات والتحقق من المحفظة.<br>• لا نشارك بيانات العملاء مع أي طرف ثالث.'],
+    refund: ['↩️ سياسة الاسترجاع', '• يتم رد المبلغ كاملاً إلى محفظتك تلقائياً في حال تعذر تنفيذ الطلب.<br>• الأكواد الرقمية ومنتجات التفعيل الفوري (مثل CDK) غير قابلة للاسترجاع بعد التسليم والتفعيل بنجاح.'],
+    warranty: ['🛡️ سياسة الضمان', '• تختلف مدة وشروط الضمان من خدمة لأخرى حسب الموضح في صفحة تفاصيل كل منتج.<br>• منتجات التفعيل لمرة واحدة (CDK) تشمل ضمان التفعيل الأول فقط.']
+  };
+  const [t, b] = map[type] || map.terms;
+  document.getElementById('policyModalTitle').textContent = t;
+  document.getElementById('policyModalBody').innerHTML = b;
+  document.getElementById('policyModalOverlay').classList.add('open');
+}
+
 function _applyLiveStorePayload(live) {
   if (!live) return;
   const list = Array.isArray(live) ? live : (live.services || []);
-  if (list.length) STORE.services = list;
+  if (list.length) {
+    STORE.services = list;
+    const sc = document.getElementById('statServicesCount');
+    if (sc) sc.textContent = list.length + '+';
+  }
   if (!Array.isArray(live)) {
     if (live.news && live.news.length) STORE.news = live.news;
     if (live.bot_username) STORE.bot_username = live.bot_username;
     if (live.usd_egp) {
       STORE.usd_egp = live.usd_egp;
       const fxEl = document.getElementById('fxBadge');
-      if (fxEl) fxEl.textContent = `💱 1 USD = ${STORE.usd_egp} EGP`;
+      const nowT = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      if (fxEl) fxEl.textContent = `💱 1 USD = ${STORE.usd_egp} EGP • ${nowT}`;
     }
     if (live.site_theme) window.applySiteTheme(live.site_theme);
     if (live.site_layout) window.applySiteLayout(live.site_layout);
