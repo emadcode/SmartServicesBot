@@ -60,7 +60,8 @@ def check_frontend_files():
         "/api/public/store", "/api/public/checkout", "/api/public/coupon",
         "/api/public/order/", "/api/public/tickets", "srvMaxPrice", "srvDurFilter",
         "openPolicyModal", "applySiteLang", "og:title", "application/ld+json",
-        "hubTabOrders", "srvSearchSuggest", "chkStep3"
+        "hubTabOrders", "srvSearchSuggest", "chkStep3",
+        "userModeBtn", "mobileNavDrawer", "loadMoreBtn", "prefers-reduced-motion"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):

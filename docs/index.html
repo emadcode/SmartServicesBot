@@ -62,6 +62,34 @@
   .hub-tab.active { background: var(--accent-glow); border-color: var(--accent); color: var(--text); }
   .order-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 7px; font-size: 12.5px; }
 
+  /* User Light Mode Override + Accessibility + Skeletons + Mobile Drawer */
+  body.user-light-mode {
+    --bg: #f8fafc;
+    --bg-elevated: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: rgba(124, 58, 237, 0.45);
+    --text: #0f172a;
+    --muted: #475569;
+  }
+  body.user-light-mode .navbar { background: rgba(255, 255, 255, 0.9); }
+  body.user-light-mode .mobile-dock { background: rgba(255, 255, 255, 0.94); }
+  body.user-light-mode .p-card { box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06); }
+  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+  .skel-card { border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); overflow: hidden; padding: 14px; }
+  .skel-bar { border-radius: 8px; background: linear-gradient(90deg, var(--surface-2) 25%, rgba(148,163,184,0.18) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: skelShimmer 1.3s infinite linear; }
+  @keyframes skelShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .mobile-menu-btn { display: none; }
+  .mobile-nav-drawer { display: none; position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px); }
+  .mobile-nav-drawer.open { display: flex; justify-content: flex-start; }
+  .mobile-nav-panel { width: min(300px, 84vw); height: 100%; background: var(--bg-elevated); border-inline-end: 1px solid var(--border); padding: 18px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .mobile-nav-panel button, .mobile-nav-panel a { width: 100%; text-align: start; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  @media (max-width: 960px) { .mobile-menu-btn { display: inline-flex; } }
+
   /* Admin-Controlled Themes */
   body.theme-salla_clean {
     --bg: #f8fafc;
@@ -845,13 +873,32 @@
 
     <div class="nav-actions">
       <span class="pill-badge" id="fxBadge">💱 1 USD = 54.82 EGP</span>
-      <button class="btn btn-ghost" id="currToggleBtn" onclick="toggleCurrency()">💵 $</button>
-      <button class="btn btn-ghost" id="siteLangBtn" onclick="toggleSiteLang()">🌐 EN</button>
-      <button class="btn btn-cart" onclick="openCartDrawer()">🛒 <span class="cart-count" id="cartCountBadge">0</span></button>
+      <button class="btn btn-ghost" id="currToggleBtn" onclick="toggleCurrency()" aria-label="تبديل العملة">💵 $</button>
+      <button class="btn btn-ghost" id="userModeBtn" onclick="toggleUserMode()" aria-label="تبديل الوضع الليلي والنهاري">☀️</button>
+      <button class="btn btn-ghost" id="siteLangBtn" onclick="toggleSiteLang()" aria-label="تبديل اللغة">🌐 EN</button>
+      <button class="btn btn-cart" onclick="openCartDrawer()" aria-label="سلة المشتريات">🛒 <span class="cart-count" id="cartCountBadge">0</span></button>
+      <button class="btn btn-ghost mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav(true)" aria-label="القائمة">☰</button>
       <a class="btn" id="mainBotLink" href="https://t.me/TheSmartServices_bot" target="_blank">🤖 فتح البوت</a>
     </div>
   </div>
 </header>
+
+<div id="mobileNavDrawer" class="mobile-nav-drawer" onclick="if(event.target===this) toggleMobileNav(false)">
+  <div class="mobile-nav-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <b>SMART SERVICE</b>
+      <button style="width:auto; padding:6px 10px;" onclick="toggleMobileNav(false)" aria-label="إغلاق">✕</button>
+    </div>
+    <button onclick="toggleMobileNav(false); window.scrollTo({top:0,behavior:'smooth'});">🏠 الرئيسية</button>
+    <button onclick="toggleMobileNav(false); scrollToCatalog();">🛍️ جميع المنتجات</button>
+    <button onclick="toggleMobileNav(false); document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'});">🗂️ الفئات</button>
+    <button onclick="toggleMobileNav(false); setQuickFilter('offers'); scrollToCatalog();">🔥 العروض</button>
+    <button onclick="toggleMobileNav(false); openTrackModal();">📦 تتبع طلب</button>
+    <button onclick="toggleMobileNav(false); openWalletModal();">👤 حسابي والمحفظة</button>
+    <button onclick="toggleMobileNav(false); openTicketModal();">🎫 الدعم الفني</button>
+    <a href="https://t.me/TheSmartServices_bot" target="_blank">🤖 فتح بوت تيليجرام</a>
+  </div>
+</div>
 
 <main class="page">
   <!-- Split Hero + Featured AI Bento -->
@@ -949,6 +996,9 @@
 
   <div class="cats-pills" id="categoryContainer"></div>
   <div class="products-grid" id="servicesGrid"></div>
+  <div id="catalogLoadMoreWrap" style="text-align:center; margin-top:18px; display:none;">
+    <button id="loadMoreBtn" class="btn btn-ghost" onclick="loadMoreServices()">⬇️ عرض المزيد من الخدمات</button>
+  </div>
 
   <!-- How Ordering Works -->
   <div class="sec-head">
@@ -1577,12 +1627,51 @@ function renderSpotlights() {
         <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'">
         <div style="flex:1; min-width:0;">
           <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</div>
-          <div style="font-size:12px; color:var(--muted);">🔥 ${s.sold_count || 12}+ مبيعات</div>
+          <div style="font-size:12px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? `🔥 ${s.sold_count} مبيعات` : '⭐ الأكثر طلباً'}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
       </div>
     `).join('');
   }
+}
+
+let CATALOG_LIMIT = 12;
+let _LAST_FILTER_KEY = '';
+
+function loadMoreServices() {
+  CATALOG_LIMIT += 12;
+  renderServices();
+}
+
+function renderLoadingSkeletons() {
+  const grid = document.getElementById('servicesGrid');
+  if (!grid || (STORE.services && STORE.services.length)) return;
+  grid.innerHTML = Array.from({ length: 6 }).map(() => `
+    <div class="skel-card">
+      <div class="skel-bar" style="height:130px; margin-bottom:12px;"></div>
+      <div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div>
+      <div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div>
+      <div class="skel-bar" style="height:36px; width:100%;"></div>
+    </div>
+  `).join('');
+}
+
+function toggleMobileNav(open) {
+  const el = document.getElementById('mobileNavDrawer');
+  if (el) el.classList.toggle('open', !!open);
+}
+
+function applyUserMode(mode) {
+  const isLight = mode === 'light';
+  document.body.classList.toggle('user-light-mode', isLight);
+  localStorage.setItem('ss_user_mode', isLight ? 'light' : 'dark');
+  const btn = document.getElementById('userModeBtn');
+  if (btn) btn.textContent = isLight ? '🌙' : '☀️';
+}
+
+function toggleUserMode() {
+  const next = document.body.classList.contains('user-light-mode') ? 'dark' : 'light';
+  applyUserMode(next);
 }
 
 function renderServices() {
@@ -1591,6 +1680,10 @@ function renderServices() {
   renderHeroBento();
   renderSpotlights();
   const q = (document.getElementById('srvSearchInput').value || '').trim().toLowerCase();
+  const maxPVal = (document.getElementById('srvMaxPrice') || {}).value || '0';
+  const durVal = (document.getElementById('srvDurFilter') || {}).value || 'all';
+  const fKey = `${CURRENT_CAT}|${CURRENT_QF}|${CURRENT_SORT}|${q}|${maxPVal}|${durVal}`;
+  if (fKey !== _LAST_FILTER_KEY) { CATALOG_LIMIT = 12; _LAST_FILTER_KEY = fKey; }
   let list = (STORE.services || []).filter(s => {
     const mCat = CURRENT_CAT === 'ALL' || s.cat_label === CURRENT_CAT;
     const mQ = !q || s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || (s.description || '').toLowerCase().includes(q);
@@ -1609,11 +1702,19 @@ function renderServices() {
   else list = [...list].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
 
   const grid = document.getElementById('servicesGrid');
+  const lmWrap = document.getElementById('catalogLoadMoreWrap');
   if (!list.length) {
+    if (lmWrap) lmWrap.style.display = 'none';
     grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:38px; background:var(--surface); border:1px solid var(--border); border-radius:18px;">لا توجد خدمات مطابقة.<br><br><button class="btn" onclick="CURRENT_CAT='ALL';CURRENT_QF='all';document.getElementById('srvSearchInput').value='';renderCategories();renderServices();">عرض كل الخدمات</button></div>`;
     return;
   }
-  grid.innerHTML = list.map(s => {
+  const visibleList = list.slice(0, CATALOG_LIMIT);
+  if (lmWrap) {
+    lmWrap.style.display = list.length > CATALOG_LIMIT ? 'block' : 'none';
+    const lmBtn = document.getElementById('loadMoreBtn');
+    if (lmBtn) lmBtn.textContent = `⬇️ عرض المزيد (${list.length - visibleList.length})`;
+  }
+  grid.innerHTML = visibleList.map(s => {
     const pEgp = Number(s.price_egp || 0);
     const oEgp = Number(s.old_price_egp || Math.round(pEgp * 1.3));
     const pct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
@@ -1923,6 +2024,7 @@ function _applyLiveStorePayload(live) {
 }
 
 async function fetchStoreData() {
+  renderLoadingSkeletons();
   renderCategories();
   renderServices();
   renderNews();
@@ -1949,6 +2051,8 @@ async function fetchStoreData() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const savedMode = localStorage.getItem('ss_user_mode');
+  if (savedMode) applyUserMode(savedMode);
   await fetchStoreData();
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
 });
