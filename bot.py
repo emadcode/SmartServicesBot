@@ -6434,7 +6434,7 @@ def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
     if pull_since or deep_scan:
         since_param = "all" if deep_scan else pull_since
         try:
-            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={since_param}", timeout=8)
+            r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={since_param}", timeout=4)
             if r.status_code == 200 and r.text.strip():
                 for line in r.text.strip().splitlines():
                     try:
@@ -9394,7 +9394,7 @@ def receive_payment_proof(message):
     logger.info(f"[AutoRecharge] Silent registration: User {user_id} (@{message.from_user.username}), Phone {norm_phone}, Amount {amount}")
 
     def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
-        for step_idx in range(20):
+        for step_idx in range(5):
             time.sleep(3)
             if step_idx % 2 == 0:
                 _reconcile_delayed_payments(pull_since="30m")
@@ -9430,22 +9430,24 @@ def receive_payment_proof(message):
                 except Exception: pass
                 return
 
-        # بعد مهلة الفحص: تحديث نفس الرسالة فقط بدون إرسال رسائل إضافية مكررة
+        # بعد مهلة الفحص السريعة (15 ثانية): إظهار خيارات فورية (تحقق / صورة إيصال / مراجعة الإدارة)
         lg, _ = get_user_lang_curr(uid)
         with DB_LOCK:
             m_str = str((PENDING_PAYMENTS.get(r_id) or {}).get('method') or '').lower()
         is_insta_r = ('instapay' in m_str or 'إنستاباي' in m_str or 'انستاباي' in m_str)
         not_found_txt = (
-            f"⚠️ **Payment notification not matched yet for `{u_phone}`.**\nMake sure you transferred to `{PAYMENT_NUMBER}`, then tap Check Again."
+            f"⚠️ **Payment notification not matched yet for `{u_phone}`.**\nMake sure you transferred to `{PAYMENT_NUMBER}`, or send your receipt screenshot / request instant admin review:"
             if lg == 'en'
             else (
-                f"⚠️ **لم يتم مطابقة إشعار التحويل للاسم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+                f"⚠️ **لم يتم مطابقة إشعار التحويل للاسم `{u_phone}` تلقائياً حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}`، أو أرسل **صورة الإيصال** / اطلب **مراجعة فورية من الإدارة**:"
                 if is_insta_r else
-                f"⚠️ **لم يتم العثور على تحويل واصل من الرقم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
+                f"⚠️ **لم يتم العثور على إشعار تحويل تلقائي من الرقم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}`، أو أرسل **صورة الإيصال** / اطلب **مراجعة فورية من الإدارة**:"
             )
         )
         retry_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{r_id}"),
+            InlineKeyboardButton("📸 Send Receipt Screenshot" if lg == 'en' else "📸 إرسال صورة الإيصال (شحن سريع)", callback_data=f"send_pay_receipt_{r_id}"),
+            InlineKeyboardButton("📩 Request Instant Admin Approval" if lg == 'en' else "📩 طلب مراجعة وشحن فوري من الإدارة", callback_data=f"notify_pay_admin_{r_id}"),
             InlineKeyboardButton(
                 ("✏️ Change Name" if is_insta_r else "✏️ Change Number") if lg == 'en' else ("✏️ إدخال اسم آخر" if is_insta_r else "✏️ إدخال رقم آخر"),
                 callback_data=f"edit_pay_phone_{r_id}"
@@ -9600,6 +9602,8 @@ def handle_recheck_payment(call):
         )
         retry_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{payload}"),
+            InlineKeyboardButton("📸 Send Receipt Screenshot" if lg == 'en' else "📸 إرسال صورة الإيصال (شحن سريع)", callback_data=f"send_pay_receipt_{payload}"),
+            InlineKeyboardButton("📩 Request Instant Admin Approval" if lg == 'en' else "📩 طلب مراجعة وشحن فوري من الإدارة", callback_data=f"notify_pay_admin_{payload}"),
             InlineKeyboardButton(
                 ("✏️ Change Name" if is_insta_rec else "✏️ Change Number") if lg == 'en' else ("✏️ إدخال اسم آخر" if is_insta_rec else "✏️ إدخال رقم آخر"),
                 callback_data=f"edit_pay_phone_{payload}"
@@ -9610,6 +9614,97 @@ def handle_recheck_payment(call):
             bot.edit_message_text(chat_id=user_id, message_id=user_msg_id, text=still_txt, reply_markup=retry_mk, parse_mode="Markdown")
         except Exception:
             pass
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('send_pay_receipt_'))
+def handle_send_pay_receipt_cb(call):
+    """فتح وضع استقبال صورة الإيصال للطلب المعلق للشحن السريع بالذكاء الاصطناعي أو بمراجعة الإدارة."""
+    user_id = call.message.chat.id
+    req_id = call.data[len('send_pay_receipt_'):]
+    lg, _ = get_user_lang_curr(user_id)
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(req_id)
+    if not req or str(req.get('user_id', '')) != str(user_id):
+        try: bot.answer_callback_query(call.id, "⚠️ الطلب غير موجود أو منتهي الصلاحية.", show_alert=True)
+        except Exception: pass
+        return
+    _set_pay_sess(user_id, {
+        "amount": float(req.get('amount') or req.get('amount_egp') or 0),
+        "currency": req.get('currency') or 'EGP',
+        "method": req.get('method') or 'فودافون كاش',
+        "phone": req.get('phone') or '',
+        "req_id": req_id,
+    })
+    try: bot.answer_callback_query(call.id, "📸 أرسل صورة الإيصال الآن")
+    except Exception: pass
+    prompt_txt = (
+        f"📸 **Send your transfer screenshot now** for `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)} EGP`.\nIt will be verified and credited immediately."
+        if lg == 'en'
+        else f"📸 **أرسل صورة إيصال التحويل (سكرين شوت) الآن** لمبلغ `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)}` جنيه.\nسيتم فحصها وإضافة الرصيد لحسابك فوراً."
+    )
+    bot.send_message(user_id, prompt_txt, parse_mode="Markdown")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('notify_pay_admin_'))
+def handle_notify_pay_admin_cb(call):
+    """إرسال طلب الشحن المعلق فوراً للأدمن مع أزرار موافقة/رفض بضغطة واحدة."""
+    user_id = call.message.chat.id
+    req_id = call.data[len('notify_pay_admin_'):]
+    lg, _ = get_user_lang_curr(user_id)
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(req_id)
+        if not req or str(req.get('user_id', '')) != str(user_id):
+            try: bot.answer_callback_query(call.id, "⚠️ الطلب غير موجود أو منتهي الصلاحية.", show_alert=True)
+            except Exception: pass
+            return
+        if req.get('status') != 'pending':
+            try: bot.answer_callback_query(call.id, "✅ تمت معالجة هذا الطلب بالفعل.", show_alert=True)
+            except Exception: pass
+            return
+        already_sent = bool(req.get('admin_notified'))
+        if not already_sent:
+            req['admin_notified'] = True
+            req['admin_notified_at'] = time.time()
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+
+    if already_sent:
+        try: bot.answer_callback_query(call.id, "⏳ تم إرسال طلبك للإدارة بالفعل، جاري المراجعة.", show_alert=True)
+        except Exception: pass
+        return
+
+    amt_val = float(req.get('amount_egp') or req.get('amount') or 0)
+    u_phone = str(req.get('phone') or '—')
+    u_name = str(req.get('username') or (call.from_user.username if call.from_user else '') or 'بدون')
+    method_lbl = str(req.get('method') or 'تحويل محفظة')
+
+    adm_mk = InlineKeyboardMarkup(row_width=2).add(
+        InlineKeyboardButton(f"✅ موافقة وشحن {_fmt_num(amt_val)} EGP", callback_data=f"admin_approve_{req_id}"),
+        InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}")
+    )
+    adm_txt = (
+        f"💳 **طلب مراجعة شحن رصيد (بانتظار التأكيد)**\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"👤 العميل: @{safe_md(u_name)} (`{user_id}`)\n"
+        f"📱 الرقم / المرسل: `{safe_md(u_phone)}`\n"
+        f"💰 المبلغ المطلوب: **{_fmt_num(amt_val)} EGP**\n"
+        f"🏦 الطريقة: {safe_md(method_lbl)}\n"
+        f"🧾 رقم الطلب: `{req_id}`\n\n"
+        f"اضغط **موافقة** لشحن الرصيد فوراً بعد التأكد من وصول التحويل:"
+    )
+    notify_admin(adm_txt, reply_markup=adm_mk, parse_mode="Markdown")
+    try: bot.answer_callback_query(call.id, "✅ تم إرسال طلبك للإدارة للمراجعة الفورية!", show_alert=True)
+    except Exception: pass
+    sent_txt = (
+        f"✅ **Sent to Admin for instant review!**\n• Amount: `{_fmt_num(amt_val)} EGP`\n• Sender: `{safe_md(u_phone)}`\n\nYou will be notified immediately once approved."
+        if lg == 'en'
+        else f"✅ **تم إرسال طلبك للإدارة للمراجعة الفورية!**\n• المبلغ: `{_fmt_num(amt_val)}` جنيه\n• الرقم المحوّل منه: `{safe_md(u_phone)}`\n\nسيصلك إشعار فوري بمجرد إضافة الرصيد، ويمكنك أيضاً إرسال صورة الإيصال الآن:"
+    )
+    wait_mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("📸 إرسال صورة الإيصال أيضاً" if lg != 'en' else "📸 Attach Receipt Screenshot", callback_data=f"send_pay_receipt_{req_id}"),
+        InlineKeyboardButton("🔄 تحقق مرة أخرى" if lg != 'en' else "🔄 Check Again", callback_data=f"recheck_pay_{req_id}")
+    )
+    try:
+        bot.edit_message_text(chat_id=user_id, message_id=call.message.message_id, text=sent_txt, reply_markup=wait_mk, parse_mode="Markdown")
+    except Exception:
+        pass
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('edit_pay_phone_'))
 def handle_edit_pay_phone(call):
@@ -9846,7 +9941,7 @@ def handle_admin_receipt_decision(call):
             return
 
     target_uid = req['user_id']
-    amt = float(req.get('amount', 0))
+    amt = float(req.get('amount_egp') or req.get('amount') or 0)
     method_label = req.get('method', 'إيصال مصوّر')
 
     if is_approve:
@@ -9894,17 +9989,25 @@ def handle_admin_receipt_decision(call):
             user_info = get_user(target_uid)
             new_bal = user_info.get('balance', 0.0)
             dep_msg = _format_user_deposit_msg(credited_amt, new_bal, sender=req.get('phone', 'إيصال'), method=method_label)
-            try:
-                bot.send_message(int(target_uid), dep_msg, parse_mode="Markdown")
-            except: pass
+            u_mid = req.get('user_msg_id')
+            edited_u = False
+            if u_mid:
+                try:
+                    bot.edit_message_text(chat_id=int(target_uid), message_id=int(u_mid), text=dep_msg, parse_mode="Markdown")
+                    edited_u = True
+                except Exception:
+                    pass
+            if not edited_u:
+                try:
+                    bot.send_message(int(target_uid), dep_msg, parse_mode="Markdown")
+                except: pass
 
+            done_adm_txt = f"✅ **تم قبول الطلب وشحن الرصيد**\n💰 {_fmt_num(credited_amt)} EGP → المستخدم `{target_uid}`\n🧾 `{req_id}`"
             try:
-                bot.edit_message_caption(
-                    caption=f"✅ **تم قبول الإيصال وشحن الرصيد**\n💰 {int(credited_amt)} EGP → المستخدم `{target_uid}`\n🧾 `{req_id}`",
-                    chat_id=call.message.chat.id,
-                    message_id=call.message.message_id,
-                    parse_mode="Markdown"
-                )
+                if getattr(call.message, 'photo', None):
+                    bot.edit_message_caption(caption=done_adm_txt, chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode="Markdown")
+                else:
+                    bot.edit_message_text(done_adm_txt, chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode="Markdown")
             except: pass
         else:
             bot.send_message(call.message.chat.id, f"⚠️ تعذر شحن الرصيد (ربما تم شحنه مسبقاً) `{req_id}`.", parse_mode="Markdown")
@@ -9922,13 +10025,12 @@ def handle_admin_receipt_decision(call):
                 reply_markup=main_menu(int(target_uid))
             )
         except: pass
+        rej_adm_txt = f"❌ **تم رفض الطلب**\n👤 المستخدم: `{target_uid}`\n🧾 `{req_id}`"
         try:
-            bot.edit_message_caption(
-                caption=f"❌ **تم رفض الإيصال**\n👤 المستخدم: `{target_uid}`\n🧾 `{req_id}`",
-                chat_id=call.message.chat.id,
-                message_id=call.message.message_id,
-                parse_mode="Markdown"
-            )
+            if getattr(call.message, 'photo', None):
+                bot.edit_message_caption(caption=rej_adm_txt, chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode="Markdown")
+            else:
+                bot.edit_message_text(rej_adm_txt, chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode="Markdown")
         except: pass
 
 @bot.message_handler(content_types=['photo'])
@@ -10046,32 +10148,84 @@ def handle_set_gemini_key(message):
         parse_mode="Markdown"
     )
 
-@bot.message_handler(commands=['webhook_info', 'webhook', 'auto_pay'])
+@bot.message_handler(commands=['webhook_info', 'webhook', 'auto_pay', 'sms_setup', 'ntfy'])
 def handle_webhook_info(message):
-    """عرض معلومات الربط الآلي للإشعارات والويبهوك مع المحافظ الإلكترونية."""
+    """عرض البدائل المجانية 100% مدى الحياة للربط الآلي للمحفظة بدون أي تطبيق مدفوع أو فترة تجريبية."""
     if str(message.chat.id) != str(ADMIN_ID):
         return
-    secret = WEBHOOK_SECRET
-    render_url = os.environ.get("RENDER_EXTERNAL_URL", "https://smartservicesbot.onrender.com").rstrip('/')
-    webhook_url = f"{render_url}/api/v1/webhook/vodafone-cash?secret={secret}"
+    ntfy_url = f"https://ntfy.sh/{NTFY_TOPIC}"
 
     bot.send_message(
         message.chat.id,
-        f"⚡ **روابط ومعلومات الربط الآلي التلقائي للمحفظة (`{PAYMENT_NUMBER}`):**\n"
+        f"⚡ **بدائل الشحن التلقائي المجانية 100% مدى الحياة (بدون فترة تجريبية) للمحفظة (`{PAYMENT_NUMBER}`):**\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"1️⃣ **الخيار الأول: فحص سكرين شوت الإيصال بالذكاء الاصطناعي (بدون تطبيقات):**\n"
-        f"• اضبط المفتاح عبر الأمر: `/set_gemini <مفتاحك>`\n"
-        f"• العميل يرسل صورة التحويل -> البوت يقرأها ويشحن الرصيد فوراً!\n\n"
-        f"2️⃣ **الخيار الثاني: تحويل رسائل SMS الخاصة بالمحفظة تلقائياً:**\n"
-        f"• ثبّت تطبيق **NotifyHook** أو **MacroDroid** أو **SMS Forwarder** على الهاتف الذي به شريحة المحفظة `{PAYMENT_NUMBER}`.\n"
-        f"• الصلاحيات المطلوبة للتطبيقات: **الوصول للإشعارات (Notification Access)** + **قراءة SMS** + **استثناء البطارية (Unrestricted)**.\n"
-        f"• في **MacroDroid** استخدم الأقواس المربعة `[sms_number]` و `[sms_message]` (وليس `{{sms_number}}`).\n"
-        f"• اضبط الرابط الهدف (POST Webhook):\n"
-        f"`{webhook_url}`\n\n"
-        f"🔑 كلمة السر (Secret): `{secret}`\n\n"
-        f"🎯 بمجرد وصول أي رسالة من Vodafone Cash أو InstaPay، يقوم التطبيق بإرسالها فوراً لسيرفر البوت ويتم شحن رصيد العميل في أقل من نصف ثانية!",
+        f"1️⃣ **تطبيق Automate (LlamaLab) — مجاني للأبد من Google Play (الأسهل):**\n"
+        f"• نزّل **Automate** من Google Play (مجاني تماماً حتى 30 بلوك والربط يحتاج 3 بلوكات فقط).\n"
+        f"• أنشئ Flow بسيط من 3 بلوكات:\n"
+        f"  1) `SMS received` (أو `Notification posted` لإنستاباي) → احفظ النص في متغير `msg`.\n"
+        f"  2) `HTTP request` → Method: `POST` | Request URL:\n"
+        f"`{ntfy_url}`\n"
+        f"     Request body: `msg` (نص الرسالة).\n"
+        f"  3) وصّل `OK` مرة أخرى للبلوك الأول ليظل يعمل 24/7.\n"
+        f"• *الرابط أعلاه ثابت مدى الحياة ولا يتغير أبداً!*\n\n"
+        f"2️⃣ **أو تطبيق SmsForwarder (مفتوح المصدر 100% مجاني بدون اشتراك من GitHub):**\n"
+        f"• أضف قناة Webhook (POST) لنفس الرابط الثابت:\n"
+        f"`{ntfy_url}`\n\n"
+        f"3️⃣ **بدون أي تطبيق نهائياً — التوجيه المباشر هنا في تيليجرام:**\n"
+        f"• انسخ أو وجّه أي رسالة تحويل (فودافون كاش / إنستاباي) وأرسلها هنا للبوت مباشرة (أو عبر `/sms <نص الرسالة>`).\n"
+        f"• البوت سيقرأها تلقائياً ويطابق الرقم والمبلغ ويشحن رصيد العميل فوراً!\n\n"
+        f"4️⃣ **فحص صور الإيصالات بالذكاء الاصطناعي مجاناً (بدون تطبيق هاتف):**\n"
+        f"• فعّل مفتاح مجاني عبر `/set_gemini <مفتاحك>` ليقبل البوت صور الإيصالات ويشحن تلقائياً.",
         parse_mode="Markdown"
     )
+
+@bot.message_handler(commands=['sms'])
+def handle_admin_sms_cmd(message):
+    """تمرير نص رسالة تحويل فودافون كاش/إنستاباي مباشرة من الأدمن ليتم قراءتها وشحن العميل تلقائياً."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    parts = (message.text or '').strip().split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        bot.send_message(message.chat.id, "📩 أرسل نص رسالة التحويل بعد الأمر، مثال:\n`/sms تم استلام مبلغ 50 جنيه من رقم 01012345678`", parse_mode="Markdown")
+        return
+    raw_sms = parts[1].strip()
+    res = process_incoming_payment_notification(raw_sms, app_name="AdminTelegramSMS")
+    credited_n = _reconcile_delayed_payments()
+    st = res.get("status", "")
+    amt = res.get("amount") or 0
+    snd = res.get("sender") or res.get("phone") or "—"
+    if st == "credited" or credited_n > 0:
+        bot.send_message(message.chat.id, f"✅ **تم قراءة الرسالة وشحن رصيد العميل تلقائياً!**\n💰 المبلغ: `{amt} EGP`\n📱 المرسل: `{safe_md(snd)}`", parse_mode="Markdown")
+    elif st == "unclaimed":
+        bot.send_message(message.chat.id, f"📥 **تم تسجيل التحويل في قائمة الجاهز للشحن الفوري!**\n💰 المبلغ: `{amt} EGP`\n📱 المرسل: `{safe_md(snd)}`\nبمجرد أن يضغط العميل «تحقق مرة أخرى» سيُضاف رصيده فوراً.", parse_mode="Markdown")
+    else:
+        bot.send_message(message.chat.id, f"ℹ️ نتيجة الفحص (`{st}`): {safe_md(res.get('message') or 'لم يتم رصد مبلغ/رقم تحويل واضح')}", parse_mode="Markdown")
+
+def _looks_like_wallet_sms(text):
+    t = (text or "").strip().lower()
+    if len(t) < 12 or t.startswith('/'):
+        return False
+    has_kw = any(k in t for k in (
+        "تم استلام", "تم تحويل", "تم ايداع", "تم إيداع", "فودافون كاش", "vodafone cash",
+        "instapay", "انستاباي", "إنستاباي", "etisalat cash", "orange cash", "we pay",
+        "received", "transferred", "egp", "جنيه", "ج.م", "رقم العملية", "مرجع"
+    ))
+    has_num = bool(re.search(r'\d', t))
+    return has_kw and has_num
+
+@bot.message_handler(func=lambda msg: str(msg.chat.id) == str(ADMIN_ID) and bool(msg.text) and not _get_pay_sess(msg.chat.id) and _looks_like_wallet_sms(msg.text))
+def handle_admin_pasted_wallet_sms(message):
+    """قراءة رسائل فودافون كاش / إنستاباي المنسوخة أو الموجهة من الأدمن مباشرة للبوت وشحن العميل فوراً."""
+    raw_sms = (message.text or "").strip()
+    res = process_incoming_payment_notification(raw_sms, app_name="AdminTelegramSMS")
+    credited_n = _reconcile_delayed_payments()
+    st = res.get("status", "")
+    amt = res.get("amount") or 0
+    snd = res.get("sender") or res.get("phone") or "—"
+    if st == "credited" or credited_n > 0:
+        bot.reply_to(message, f"✅ **تمت قراءة رسالة التحويل وشحن رصيد العميل فوراً!**\n💰 المبلغ: `{amt} EGP`\n📱 المرسل: `{safe_md(snd)}`", parse_mode="Markdown")
+    elif st == "unclaimed":
+        bot.reply_to(message, f"📥 **تم تسجيل التحويل بنجاح (`{amt} EGP` من `{safe_md(snd)}`)**\nسيُضاف الرصيد للعميل تلقائياً فور ضغطه «تحقق مرة أخرى» أو إدخال رقمه.", parse_mode="Markdown")
 
 @bot.message_handler(commands=['set_wallet', 'wallet'])
 def handle_set_wallet(message):
