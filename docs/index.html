@@ -46,7 +46,7 @@
     --radius-md: 12px;
   }
 
-  .search-wrap { position: relative; flex: 1; min-width: 220px; }
+  .search-wrap { position: relative; flex: 1 1 280px; min-width: 260px; }
   .search-wrap .search-input { width: 100%; }
   .search-suggest { position: absolute; top: calc(100% + 6px); inset-inline: 0; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); z-index: 40; display: none; overflow: hidden; }
   .search-suggest.open { display: block; }
@@ -93,11 +93,13 @@
   .vt-btn { border: none; background: transparent; color: var(--muted); border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 14px; font-weight: 700; transition: all 0.15s; }
   .vt-btn.active { background: var(--accent); color: #fff; }
   .products-grid.list-view { grid-template-columns: 1fr; }
-  .products-grid.list-view .p-card { display: grid; grid-template-columns: 220px 1fr auto; align-items: stretch; }
-  .products-grid.list-view .p-media { height: 100%; min-height: 140px; border-radius: 0; }
+  .products-grid.list-view .p-card { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; align-items: stretch; overflow: hidden; }
+  .products-grid.list-view .p-media { width: 220px; height: 100%; min-height: 148px; border-radius: 0; overflow: hidden; }
+  .products-grid.list-view .p-body { min-width: 0; }
   .products-grid.list-view .p-foot { border-top: none; border-inline-start: 1px solid var(--border); min-width: 205px; display: flex; flex-direction: column; justify-content: center; }
   @media (max-width: 720px) {
     .products-grid.list-view .p-card { grid-template-columns: 1fr; }
+    .products-grid.list-view .p-media { width: 100%; }
     .products-grid.list-view .p-foot { border-inline-start: none; border-top: 1px solid var(--border); }
   }
   .media-stage { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; margin-bottom: 10px; background: #05070e; border: 1px solid var(--border); }
@@ -690,7 +692,8 @@
     display: flex; flex-direction: column; gap: 10px;
   }
   .p-price-row { display: flex; justify-content: space-between; align-items: center; }
-  .p-old { font-size: 12px; color: var(--muted); text-decoration: line-through; }
+  .p-old { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .p-old-val { text-decoration: line-through; }
   .p-save {
     font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px;
     background: rgba(244, 63, 94, 0.16); color: #fb7185; margin-right: 4px;
@@ -1492,7 +1495,7 @@ function renderSearchSuggestions() {
   if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
   const matches = (STORE.services || []).filter(s => ((s.name || '') + ' ' + (s.category || '')).toLowerCase().includes(q)).slice(0, 6);
   if (!matches.length) { box.classList.remove('open'); box.innerHTML = ''; return; }
-  box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal('${escapeAttr(s.id)}');hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${formatPrice(s.price_egp, s.price_usd)}</b></div>`).join('');
+  box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal('${escapeAttr(s.id)}');hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${fmtPrice(s.price_egp)}</b></div>`).join('');
   box.classList.add('open');
 }
 function hideSearchSuggestions() {
@@ -1626,7 +1629,7 @@ function renderCategories() {
   }
   const vGrid = document.getElementById('visualCatsGrid');
   if (vGrid) {
-    vGrid.innerHTML = cats.slice(0, 8).map(c => `
+    vGrid.innerHTML = cats.slice(0, 12).map(c => `
       <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${c}'); scrollToCatalog();">
         <div class="cat-card-ic">${c === 'ALL' ? '✨' : (c.split(' ')[0] || '📦')}</div>
         <div class="cat-card-title">${c === 'ALL' ? 'كل الخدمات' : c.replace(/^[^\s]+\s/, '')}</div>
@@ -1778,7 +1781,7 @@ function renderServices() {
         <div class="p-foot">
           <div class="p-price-row">
             <div>
-              <div class="p-old">${fmtPrice(oEgp)} ${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>
+              <div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>
               <div class="p-cur">${fmtPrice(pEgp)}</div>
             </div>
             <span style="font-size:11.5px; color:var(--success); font-weight:700;">⚡ ${s.delivery_type || 'تسليم فوري'}</span>
@@ -1889,8 +1892,7 @@ function setSrvStageImage(url, label, thumbEl) {
   if (!stage) return;
   stage.innerHTML = `
     <span class="media-badge">${escapeHtml(label || '🖼️ معاينة المنتج')}</span>
-    <img src="${escapeAttr(url)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="">
-    <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
+    <img src="${escapeAttr(url)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="${escapeAttr(label || 'Product preview')}">
   `;
   document.querySelectorAll('#srvGalleryThumbs img').forEach(img => img.classList.toggle('active', img === thumbEl));
   const imgBtn = document.getElementById('srvTabImgBtn');
@@ -1908,7 +1910,6 @@ function showSrvDemoThumb(ytId, label) {
       <img src="https://i.ytimg.com/vi/${escapeAttr(ytId)}/hqdefault.jpg" alt="Video preview" loading="lazy" onerror="this.src='./hero_ai.jpg'">
       <span class="yt-play-circle">▶</span>
     </button>
-    <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
   `;
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
@@ -1922,7 +1923,6 @@ function playSrvDemoVideo(ytId, label) {
   stage.innerHTML = `
     <span class="media-badge">${escapeHtml(label || '🎬 فيديو تعريفي')}</span>
     <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0" title="Product Demo Video" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" style="width:100%;height:100%;border:0;display:block;"></iframe>
-    <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
   `;
 }
 
@@ -1940,10 +1940,19 @@ function openSrvModal(id) {
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const devices = getSupportedDevices(s);
   document.getElementById('srvModalContent').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" style="width:36px; height:36px; border-radius:10px; background:#fff; padding:4px; object-fit:contain; flex-shrink:0;" alt="${escapeAttr(s.name)}">
+        <div style="min-width:0;">
+          <h3 style="margin:0; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</h3>
+          <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(s.duration || 'فوري')} • ⚡ ${escapeHtml(s.delivery_type || 'تسليم فوري')}</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost" style="padding:6px 12px; flex-shrink:0;" onclick="closeSrvModal()" aria-label="إغلاق">✕</button>
+    </div>
     <div id="srvMediaStage" class="media-stage">
       <span class="media-badge">🖼️ معاينة المنتج</span>
       <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="${escapeAttr(s.image_alt || s.name)}">
-      <button class="btn btn-ghost" style="position:absolute; top:10px; left:10px; z-index:4; padding:4px 10px;" onclick="closeSrvModal()">✕</button>
     </div>
     ${(demo || gallery.length > 1) ? `
       <div class="media-switch-bar">
@@ -1952,13 +1961,6 @@ function openSrvModal(id) {
       </div>
     ` : ''}
     ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage('${escapeAttr(g)}', '🖼️ معرض المنتج', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-      <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" style="width:36px; height:36px; border-radius:10px; background:#fff; padding:4px; object-fit:contain;" alt="${escapeAttr(s.name)}">
-      <div>
-        <h3 style="margin:0;">${escapeHtml(s.name)}</h3>
-        <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(s.duration || 'فوري')} • ⚡ ${escapeHtml(s.delivery_type || 'تسليم فوري')}</div>
-      </div>
-    </div>
     <div style="font-size:20px; font-weight:800; color:var(--accent-2); margin-bottom:10px;">${fmtPrice(s.price_egp)}</div>
     <div class="compat-pills">
       <span style="font-size:12px; font-weight:700; color:var(--text);">💻 الأجهزة المدعومة:</span>
@@ -2235,6 +2237,20 @@ async function fetchStoreData() {
     } catch(e) {}
   }
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeSrvModal();
+  closeCheckoutModal();
+  closeWalletModal();
+  if (typeof closePolicyModal === 'function') closePolicyModal();
+  closeCartDrawer();
+  toggleMobileNav(false);
+  ['trackModal', 'ticketModal'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+});
 
 document.addEventListener('DOMContentLoaded', async () => {
   const savedMode = localStorage.getItem('ss_user_mode');
