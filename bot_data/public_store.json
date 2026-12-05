@@ -6,6 +6,8 @@
     "payment_number": "01028835231",
     "usd_egp": 53.92,
     "maintenance": false,
+    "site_theme": "eneba_pro",
+    "site_layout": "bento_showcase",
     "services": [
         {
             "id": "ext_extp00e123_68",
