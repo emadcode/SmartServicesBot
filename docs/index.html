@@ -899,6 +899,7 @@
 
   <div class="toolbar">
     <input id="srvSearchInput" class="search-input" placeholder="🔍 ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor, Hostinger...)" oninput="renderServices()">
+    <select id="srvMaxPrice" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب السعر"><option value="0">💰 كل الأسعار</option><option value="100">أقل من 100 EGP</option><option value="300">أقل من 300 EGP</option><option value="600">أقل من 600 EGP</option><option value="1000">أقل من 1000 EGP</option></select>
     <select id="srvSortSelect" class="select-ctrl" onchange="setSortMode(this.value)">
       <option value="popular">🏆 الأكثر مبيعاً</option>
       <option value="price_asc">💵 السعر: الأقل أولاً</option>
@@ -1481,7 +1482,9 @@ function renderServices() {
     const mQ = !q || s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || (s.description || '').toLowerCase().includes(q);
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const mQf = CURRENT_QF === 'all' || (CURRENT_QF === 'avail' && avail) || (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp > s.price_egp))) || (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)));
-    return mCat && mQ && mQf;
+    const maxP = Number((document.getElementById('srvMaxPrice') || {}).value || 0);
+    const mPrice = !maxP || Number(s.price_egp || 0) <= maxP;
+    return mCat && mQ && mQf && mPrice;
   });
   if (CURRENT_SORT === 'price_asc') list = [...list].sort((a, b) => Number(a.price_egp) - Number(b.price_egp));
   else if (CURRENT_SORT === 'price_desc') list = [...list].sort((a, b) => Number(b.price_egp) - Number(a.price_egp));
