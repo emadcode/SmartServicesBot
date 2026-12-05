@@ -392,7 +392,7 @@
             "price_egp": 110.15,
             "price_usd": 2.04,
             "old_price_egp": 149,
-            "stock": 17,
+            "stock": 16,
             "sold_count": 5,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -608,6 +608,31 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "كود استرداد Claude API برصيد ١٠٠ مليون توكن. مدة الصلاحية ٣ أيام تبدأ عند تفعيل الكود فقط.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. ضمان كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi"
+        },
+        {
+            "id": "102",
+            "name": "حساب ChatGPT Go لمدة ٣ شهور — ضمان ٢٥ يوم",
+            "category": "ChatGPT",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 490.0,
+            "price_usd": 9.09,
+            "old_price_egp": 662,
+            "stock": 5,
+            "sold_count": 12,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "تسليم تلقائي فوري",
+            "duration": "باقة فورية",
+            "warranty": "حسب شروط الباقة",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/102.jpg",
+            "feature_badge": "🛡️ حسب شروط الباقة",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: حسب شروط الباقة",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب ChatGPT Go جاهز لمدة ٣ شهور، بضمان ٢٥ يوم من تاريخ الشراء. هتستلم البريد الإلكتروني وكلمة المرور وبيانات التحقق بخطوتين. بعد تسجيل الدخول تقدر تستخدم الحساب ضمن حدود باقة Go."
         },
         {
             "id": "104",
