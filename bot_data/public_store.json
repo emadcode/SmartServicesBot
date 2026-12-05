@@ -558,31 +558,6 @@
             "description": "مفتاح Claude API بقيمة ٥٠٠ دولار. يمكنك استخدامه مع مشاريعك وتطبيقاتك فور التسليم. يشمل الوصول إلى واجهة API وضمانًا كاملًا.\nالملاحظة المرفقة: انتظر.\n\nدليل الاستخدام\nhttps://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link"
         },
         {
-            "id": "99",
-            "name": "Claude Api 10M Token 1D",
-            "category": "Claude API",
-            "cat_label": "💻 البرمجة وأدوات المطورين",
-            "price_egp": 150.29,
-            "price_usd": 2.79,
-            "old_price_egp": 203,
-            "stock": 1,
-            "sold_count": 9,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "10 ملايين توكن",
-            "warranty": "ضمان كامل طوال مدة الاشتراك",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/99.jpg",
-            "feature_badge": "⚡ 10M توكن سريع",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "كود استرداد Claude API برصيد ١٠ ملايين توكن. صلاحيته يوم واحد يبدأ عند التفعيل فقط، مع ضمان كامل لذلك اليوم.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi"
-        },
-        {
             "id": "100",
             "name": "Claude Api 50M Token 2D",
             "category": "Claude API",
