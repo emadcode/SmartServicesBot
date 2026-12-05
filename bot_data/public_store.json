@@ -392,7 +392,7 @@
             "price_egp": 110.15,
             "price_usd": 2.04,
             "old_price_egp": 149,
-            "stock": 22,
+            "stock": 19,
             "sold_count": 5,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -708,31 +708,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Grammarly Pro جاهز لمدة 12 شهرًا.\nتستلم البريد الإلكتروني وكلمة المرور وبيانات الوصول إلى بريد الحساب عبر واجهة البريد التي يحددها \nالضمان 10 أيام."
-        },
-        {
-            "id": "114",
-            "name": "Adobe Creative cloud 4M (1MW)",
-            "category": "Digital",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 750.0,
-            "price_usd": 13.91,
-            "old_price_egp": 1013,
-            "stock": 1,
-            "sold_count": 5,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "شهر واحد (30 يوماً)",
-            "is_offer": true,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/adobe.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/114.jpg",
-            "feature_badge": "🛡️ ضمان رسمي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: شهر واحد (30 يوماً)",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "هتستلم حساب Adobe Creative Cloud جاهزًا للاستخدام لمدة ٤ شهور. خطة All Apps تشمل تطبيقات Creative Cloud، وضمان الحساب لمدة شهر واحد."
         },
         {
             "id": "115",
