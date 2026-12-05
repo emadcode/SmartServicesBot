@@ -4591,7 +4591,40 @@
       ['🎨 استوديو استايل ومظهر البوت (Bot Style Studio)', '🎨 Bot Style & Appearance Studio'],
       ['🔄 مزامنة الكل الآن', '🔄 Sync All Now'],
       ['🔍 سحب الخدمات للمعاينة', '🔍 Pull Services Preview'],
-      ['🧹 مسح الحقول', '🧹 Clear Fields']
+      ['🧹 مسح الحقول', '🧹 Clear Fields'],
+      ['🎨 مظهر الداشبورد والموقع', '🎨 Dashboard & Site Look'],
+      ['🧪 اختبار للأدمن', '🧪 Admin Test'],
+      ['🤖 فتح /admin بالبوت', '🤖 Open /admin in Bot'],
+      ['🟢 البوت يعمل (اضغط لتفعيل الصيانة)', '🟢 Bot Online (Click for Maintenance)'],
+      ['📈 تحليلات المبيعات والطلبات الحية (آخر 7 أيام)', '📈 Live Sales & Orders Analytics (Last 7 Days)'],
+      ['بيانات مباشرة من قاعدة بيانات البوت', 'Real-time data from bot database'],
+      ['🎨 استوديو تخصيص البوت والقوائم + المعاينة الحية (Live Bot Designer)', '🎨 Live Bot Designer & Menu Customizer'],
+      ['💾 حفظ وتطبيق كافة التعديلات على البوت فوراً', '💾 Save & Apply All Bot Changes'],
+      ['↺ استعادة الإعدادات الافتراضية للقائمة', '↺ Reset Menu Defaults'],
+      ['↕️ محرر ترتيب وألوان وإخفاء كل زر قسم (اضغط الأسهم لتغيير الأماكن)', '↕️ Category Order, Color & Visibility Editor'],
+      ['✨ محرر الإيموجيات المتحركة المخصصة (Telegram Custom Emojis + استيراد الحزم)', '✨ Animated Custom Emojis Studio & Pack Importer'],
+      ['📥 سحب الحزمة', '📥 Import Pack'],
+      ['⚡ سحب وتطبيق تلقائي', '⚡ Import & Auto-Apply'],
+      ['💾 حفظ الإيموجيات المتحركة', '💾 Save Animated Emojis'],
+      ['🔍 فحص وإرسال تجربة على تيليجرام', '🔍 Verify & Send Telegram Test'],
+      ['🎭 معرض الاستايلات الجاهزة (اضغط على أي استايل للمعاينة الفورية)', '🎭 Preset Themes Gallery (Click to Preview)'],
+      ['📱 شاشة معاينة لايف للبوت', '📱 Live Telegram Bot Preview'],
+      ['🔌 سحب وإضافة خدمات من أي بوت عبر API', '🔌 External Bot API Importer & 60s Sync'],
+      ['🎨 استوديو مظهر الداشبورد والموقع العام (للأدمن فقط)', '🎨 Dashboard & Public Storefront Appearance Studio'],
+      ['تحكم كامل في شكل الموقع لكل الزوار + تخصيص لوحة تحكم الأدمن', 'Full control over the public storefront & admin dashboard look'],
+      ['🌐 شكل (UI/UX) وثيم الموقع العام لجميع الزوار (الأدمن فقط)', '🌐 Public Storefront UI/UX & Theme (Admin Only)'],
+      ['الزوار لا يستطيعون تغيير شكل الموقع — الاختيار هنا يُطبَّق تلقائياً على جميع العملاء في الموقع.', 'Visitors cannot change the site look — changes saved here apply to all customers automatically.'],
+      ['🧩 نظام التصميم (UI/UX Layout)', '🧩 Storefront UI/UX Layout'],
+      ['🎨 ثيم وألوان الموقع للعملاء', '🎨 Public Storefront Theme'],
+      ['💾 حفظ وتطبيق على الموقع لجميع الزوار فوراً', '💾 Save & Apply to All Visitors'],
+      ['🧭 شكل وتخطيط الداشبورد (6 أشكال احترافية)', '🧭 Dashboard Layout Shapes (6 Pro Layouts)'],
+      ['🎨 ثيمات وألوان الداشبورد (16 ثيم)', '🎨 Dashboard Color Themes (16 Themes)'],
+      ['✖ إغلاق', '✖ Close'],
+      ['ترتيب', 'Order'],
+      ['إظهار', 'Show'],
+      ['الاسم (عربي)', 'Name (AR)'],
+      ['الاسم (EN)', 'Name (EN)'],
+      ['لون الزر', 'Button Color']
     ];
     function _applyAdminDeepTranslations(lg) {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
@@ -4838,6 +4871,9 @@
       if (slSel) slSel.value = stSet.site_layout || 'bento_showcase';
       modal.style.display = 'flex';
       _syncDashStudioActive();
+      if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof _applyAdminDeepTranslations === 'function') {
+        _applyAdminDeepTranslations('en');
+      }
     }
 
     applyAdminTheme(localStorage.getItem('ss_theme') || 'linear_pro');

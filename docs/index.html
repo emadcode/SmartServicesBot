@@ -1536,6 +1536,9 @@ function renderServices() {
       </div>
     `;
   }).join('');
+  if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof applySiteLang === 'function') {
+    applySiteLang('en');
+  }
 }
 
 function renderNews() {
@@ -1589,22 +1592,173 @@ window.applySiteLayout = function(l) {
   document.body.classList.add('layout-' + (l || 'bento_showcase'));
 };
 
+const _STORE_I18N_PAIRS = [
+  ['⚡ تسليم تلقائي فوري 24/7', '⚡ Instant 24/7 Digital Delivery'],
+  ['🛡️ ضمان موثق حسب شروط كل باقة', '🛡️ Verified Product-Specific Warranty'],
+  ['💳 فودافون كاش • إنستاباي • Binance Pay', '💳 Vodafone Cash • InstaPay • Binance Pay'],
+  ['متصل بالبوت • 24/7', 'Bot Connected • 24/7'],
+  ['المنتجات', 'Products'],
+  ['العروض', 'Offers'],
+  ['تتبع طلب', 'Track Order'],
+  ['تذكرة دعم', 'Support Ticket'],
+  ['المحفظة', 'Wallet'],
+  ['🤖 فتح البوت', '🤖 Open Bot'],
+  ['✨ الجيل الجديد من المتاجر الرقمية • شحن وتفعيل آلي 24/7', '✨ Next-Gen Digital Marketplace • Automated 24/7 Delivery'],
+  ['عالمك الرقمي، في مكان واحد.', 'Your Digital World, All in One Place.'],
+  ['اكتشف أدوات الذكاء الاصطناعي المميزة، اشتراكات البرامج، والخدمات الرقمية بتجربة تسوق بسيطة وآمنة، مع تسليم مباشر عبر بوت تيليجرام.', 'Discover premium AI tools, software subscriptions, and digital services with a simple, secure shopping experience and direct Telegram delivery.'],
+  ['🚀 تصفح الخدمات الآن', '🚀 Shop Now'],
+  ['🗂️ استكشف الفئات', '🗂️ Explore Categories'],
+  ['💳 محفظتي', '💳 My Wallet'],
+  ['🎧 الدعم الفني', '🎧 Support'],
+  ['خدمة رقمية متاحة', 'Digital Services'],
+  ['⚡ فوري', '⚡ Instant'],
+  ['تسليم آلي عبر البوت', 'Auto Bot Delivery'],
+  ['🛡️ موثق', '🛡️ Verified'],
+  ['ضمان حسب كل باقة', 'Per-Product Warranty'],
+  ['⚡ الأكثر طلباً الآن', '⚡ Trending Now'],
+  ['مباشر من السيرفر', 'Live Catalog'],
+  ['🗂️ تصفح حسب الفئة', '🗂️ Browse by Category'],
+  ['اختر القسم المناسب للوصول السريع إلى أدواتك واشتراكاتك', 'Explore curated categories for AI, developer, design, and software tools'],
+  ['🔥 عروض وخصومات حصرية', '🔥 Exclusive Offers & Discounts'],
+  ['وفر حتى 70% على باقات الذكاء الاصطناعي والتصميم والبرمجة', 'Save up to 70% on premium AI, design, and developer subscriptions'],
+  ['عرض الخصومات الحالية ←', 'View Current Deals →'],
+  ['🔥 عروض لفترة محدودة', '🔥 Limited-Time Offers'],
+  ['أفضل الأسعار المحدثة لحظياً', 'Best live-updated prices'],
+  ['🏆 الأكثر مبيعاً', '🏆 Best Sellers'],
+  ['الأكثر طلباً من عملاء المتجر', 'Most popular subscriptions'],
+  ['🛍️ جميع الخدمات والاشتراكات', '🛍️ All Services & Subscriptions'],
+  ['ابحث، رتب، أو فلتر حسب التوفر والعروض', 'Search, sort, or filter by price, availability, and offers'],
+  ['الكل', 'All'],
+  ['🟢 متوفر', '🟢 In Stock'],
+  ['🔥 عروض', '🔥 Offers'],
+  ['🔄 تحديث', '🔄 Refresh'],
+  ['🌟 لماذا تختار SMART SERVICE؟', '🌟 Why Choose SMART SERVICE?'],
+  ['معايير احترافية في الأمان والسرعة والضمان', 'Built for speed, reliability, and transparent service terms'],
+  ['تسليم فوري 24/7', 'Instant 24/7 Delivery'],
+  ['ربط مباشر مع بوت تيليجرام لتفعيل واستلام بياناتك خلال ثوانٍ.', 'Direct Telegram bot integration delivers your access details in seconds.'],
+  ['ضمان واضح لكل خدمة', 'Transparent Product Warranty'],
+  ['مدة وشروط الضمان والاسترجاع موضحة لكل باقة قبل إتمام الشراء.', 'Clear warranty duration and refund terms displayed per product before checkout.'],
+  ['طرق دفع مرنة', 'Flexible Payment Options'],
+  ['فودافون كاش، إنستاباي، Binance Pay، وPayPal بسهولة تامة.', 'Vodafone Cash, InstaPay, Binance Pay, and PayPal supported seamlessly.'],
+  ['دعم فني مباشر', 'Direct Customer Support'],
+  ['فريق دعم سريع الاستجابة لحل أي استفسار قبل وبعد الشراء.', 'Responsive support team ready to assist before and after purchase.'],
+  ['📢 آخر أخبار وتحديثات الذكاء الاصطناعي', '📢 Latest AI & Tech Updates'],
+  ['تحديثات حية لأدوات الإنتاجية والاشتراكات', 'Live updates on AI tools and digital subscriptions'],
+  ['❓ الأسئلة الشائعة', '❓ Frequently Asked Questions'],
+  ['إجابات سريعة لأهم استفسارات العملاء', 'Quick answers to common customer questions'],
+  ['كيف أستلم الاشتراك بعد الدفع؟', 'How do I receive my subscription after payment?'],
+  ['بمجرد إتمام الطلب من الموقع أو البوت، تصلك رسالة فورية بتفاصيل الحساب أو رابط التفعيل عبر بوت تيليجرام.', 'Once your order is confirmed on the site or bot, your account details or activation link are delivered via our Telegram bot.'],
+  ['هل يوجد ضمان على الاشتراكات؟', 'Do subscriptions include a warranty?'],
+  ['نعم، كل خدمة موضح بها مدة الضمان الرسمية، وفي حال واجهتك أي مشكلة يتم الاستبدال أو الدعم فوراً.', 'Warranty terms vary per product and are clearly shown on every product card; activation-only items (like CDK) cover first activation.'],
+  ['ما هي وسائل الشحن والدفع المتاحة؟', 'What payment methods are supported?'],
+  ['نوفر الشحن التلقائي عبر فودافون كاش وإنستاباي وBinance Pay وPayPal.', 'We support Vodafone Cash, InstaPay, Binance Pay, PayPal, and Wallet Balance.'],
+  ['منصتك الموثوقة للاشتراكات الرقمية وأدوات الذكاء الاصطناعي والبرمجة والتصميم بأفضل سعر وتسليم فوري.', 'Your trusted digital marketplace for AI tools, developer platforms, design suites, and software subscriptions.'],
+  ['روابط سريعة', 'Quick Links'],
+  ['تصفح الخدمات', 'Browse Products'],
+  ['تتبع حالة طلب', 'Track Order'],
+  ['محفظتي ورصيدي', 'My Wallet'],
+  ['فتح تذكرة دعم', 'Open Support Ticket'],
+  ['السياسات والدعم', 'Policies & Support'],
+  ['📜 الشروط والأحكام', '📜 Terms & Conditions'],
+  ['🔒 سياسة الخصوصية', '🔒 Privacy Policy'],
+  ['↩️ سياسة الاسترجاع', '↩️ Refund Policy'],
+  ['🛡️ سياسة الضمان', '🛡️ Warranty Policy'],
+  ['🤖 بوت تيليجرام الرسمي', '🤖 Official Telegram Bot'],
+  ['💬 تواصل معنا (الدعم)', '💬 Contact Support'],
+  ['الرئيسية', 'Home'],
+  ['الخدمات', 'Products'],
+  ['السلة', 'Cart'],
+  ['محفظتي', 'Wallet'],
+  ['البوت', 'Bot'],
+  ['إتمام الشراء الآن ←', 'Proceed to Checkout →'],
+  ['المجموع الفرعي', 'Subtotal'],
+  ['الخصم', 'Discount'],
+  ['الإجمالي', 'Total'],
+  ['تطبيق', 'Apply'],
+  ['💳 إتمام الطلب', '💳 Checkout'],
+  ['💼 رصيد المحفظة', '💼 Wallet Balance'],
+  ['📱 فودافون كاش', '📱 Vodafone Cash'],
+  ['🏦 إنستاباي', '🏦 InstaPay'],
+  ['✅ تأكيد وإرسال الطلب', '✅ Confirm & Place Order'],
+  ['💳 المحفظة الذكية', '💳 Smart Wallet'],
+  ['استعلم عن رصيدك وطلباتك', 'Check your balance & orders'],
+  ['مربوطة لحظياً بحسابك في بوت تيليجرام', 'Synced live with your Telegram Bot account'],
+  ['فحص', 'Check'],
+  ['🔍 تتبع حالة الطلب', '🔍 Track Order Status'],
+  ['تتبع', 'Track'],
+  ['🎫 فتح تذكرة دعم', '🎫 Open Support Ticket'],
+  ['📩 إرسال التذكرة', '📩 Submit Ticket'],
+  ['🛒 أضف للسلة', '🛒 Add to Cart'],
+  ['التفاصيل', 'Details'],
+  ['● متوفر', '● In Stock'],
+  ['● نفذت', '● Out of Stock'],
+  ['كل الخدمات', 'All Services'],
+  ['💰 كل الأسعار', '💰 All Prices'],
+  ['أقل من 100 EGP', 'Under 100 EGP'],
+  ['أقل من 300 EGP', 'Under 300 EGP'],
+  ['أقل من 600 EGP', 'Under 600 EGP'],
+  ['أقل من 1000 EGP', 'Under 1000 EGP'],
+  ['💵 السعر: الأقل أولاً', '💵 Price: Low to High'],
+  ['💎 السعر: الأعلى أولاً', '💎 Price: High to Low'],
+  ['✨ المضافة حديثاً', '✨ Newest First']
+];
+
+function applySiteLang(lg) {
+  lg = lg === 'en' ? 'en' : 'ar';
+  localStorage.setItem('ss_lang', lg);
+  document.documentElement.lang = lg;
+  document.documentElement.dir = lg === 'en' ? 'ltr' : 'rtl';
+  const lb = document.getElementById('siteLangBtn');
+  if (lb) lb.textContent = lg === 'en' ? '🌐 عربي' : '🌐 EN';
+  const h1 = document.querySelector('.hero-title');
+  if (h1) {
+    h1.innerHTML = lg === 'en'
+      ? '<span class="hero-grad">Your Digital World,</span> All in One Place.'
+      : '<span class="hero-grad">عالمك الرقمي،</span> في مكان واحد.';
+  }
+  const si = document.getElementById('srvSearchInput');
+  if (si) si.placeholder = lg === 'en' ? '🔍 Search products (ChatGPT, Canva, Gemini, Cursor, Hostinger...)' : '🔍 ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor, Hostinger...)';
+  const cp = document.getElementById('couponCodeInput');
+  if (cp) cp.placeholder = lg === 'en' ? 'Promo code (optional)' : 'كود الخصم (اختياري)';
+  const wid = document.getElementById('modalUserTelegramId');
+  if (wid) wid.placeholder = lg === 'en' ? 'Enter your Telegram ID (e.g. 1941469722)' : 'أدخل Telegram ID (مثال: 1941469722)';
+  const tid = document.getElementById('trackOrderIdInput');
+  if (tid) tid.placeholder = lg === 'en' ? 'Enter Order ID (e.g. WEB-123456)' : 'أدخل رقم الطلب (مثال: WEB-123456)';
+
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!node.parentElement || ['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE'].includes(node.parentElement.tagName)) continue;
+    const cur = (node.nodeValue || '').replace(/\s+/g, ' ').trim();
+    if (!cur) continue;
+    for (const [ar, en] of _STORE_I18N_PAIRS) {
+      if (lg === 'en' && cur === ar) { node.nodeValue = node.nodeValue.replace(cur, en); break; }
+      if (lg === 'ar' && cur === en) { node.nodeValue = node.nodeValue.replace(cur, ar); break; }
+    }
+  }
+}
+
 function toggleSiteLang() {
-  const cur = localStorage.getItem('ss_lang') === 'en' ? 'ar' : 'en';
-  localStorage.setItem('ss_lang', cur);
-  document.documentElement.lang = cur;
-  document.documentElement.dir = cur === 'en' ? 'ltr' : 'rtl';
-  document.getElementById('siteLangBtn').textContent = cur === 'en' ? '🌐 عربي' : '🌐 EN';
+  const next = (localStorage.getItem('ss_lang') || 'ar') === 'en' ? 'ar' : 'en';
+  applySiteLang(next);
 }
 
 function openPolicyModal(type) {
-  const map = {
+  const isEn = (localStorage.getItem('ss_lang') || 'ar') === 'en';
+  const mapAr = {
     terms: ['📜 الشروط والأحكام', '• جميع الخدمات والاشتراكات تُقدَّم للاستخدام الشخصي وفق وصف كل باقة.<br>• يرجى قراءة وصف المنتج وسياسة الضمان الخاصة به قبل إتمام الشراء.'],
     privacy: ['🔒 سياسة الخصوصية', '• يتم استخدام معرف تيليجرام (Telegram ID) وبيانات التواصل فقط لتسليم الطلبات والتحقق من المحفظة.<br>• لا نشارك بيانات العملاء مع أي طرف ثالث.'],
     refund: ['↩️ سياسة الاسترجاع', '• يتم رد المبلغ كاملاً إلى محفظتك تلقائياً في حال تعذر تنفيذ الطلب.<br>• الأكواد الرقمية ومنتجات التفعيل الفوري (مثل CDK) غير قابلة للاسترجاع بعد التسليم والتفعيل بنجاح.'],
     warranty: ['🛡️ سياسة الضمان', '• تختلف مدة وشروط الضمان من خدمة لأخرى حسب الموضح في صفحة تفاصيل كل منتج.<br>• منتجات التفعيل لمرة واحدة (CDK) تشمل ضمان التفعيل الأول فقط.']
   };
-  const [t, b] = map[type] || map.terms;
+  const mapEn = {
+    terms: ['📜 Terms & Conditions', '• All digital subscriptions and services are provided for personal use according to each product description.<br>• Please review product details and warranty conditions before completing your purchase.'],
+    privacy: ['🔒 Privacy Policy', '• Your Telegram ID and contact details are used solely to deliver orders and verify wallet balances.<br>• We never sell or share customer data with third parties.'],
+    refund: ['↩️ Refund Policy', '• Full refunds are credited automatically to your wallet if an order cannot be fulfilled.<br>• Digital activation codes and one-time activation items (such as CDK) are non-refundable once delivered and activated successfully.'],
+    warranty: ['🛡️ Warranty Policy', '• Warranty duration and terms vary per product as displayed on each product details card.<br>• Activation-only products (such as CDK) cover initial activation only.']
+  };
+  const m = isEn ? mapEn : mapAr;
+  const [t, b] = m[type] || m.terms;
   document.getElementById('policyModalTitle').textContent = t;
   document.getElementById('policyModalBody').innerHTML = b;
   document.getElementById('policyModalOverlay').classList.add('open');
@@ -1658,7 +1812,10 @@ async function fetchStoreData() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', fetchStoreData);
+document.addEventListener('DOMContentLoaded', async () => {
+  await fetchStoreData();
+  applySiteLang(localStorage.getItem('ss_lang') || 'ar');
+});
 </script>
 </body>
 </html>
