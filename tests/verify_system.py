@@ -451,6 +451,99 @@ def check_recharge_and_receipt_regression():
         bot._request_live_bot_data_sync = orig_sync_req
 
 
+def check_visits_branding_and_styles():
+    """Verify bot visit tracking, bot/group branding APIs, design packs, frames, and stickers."""
+    import base64
+    from types import SimpleNamespace
+    import bot
+    orig_sync_req = bot._request_live_bot_data_sync
+    bot._request_live_bot_data_sync = lambda: None
+    orig_set_name = getattr(bot.bot, "set_my_name", None)
+    orig_set_desc = getattr(bot.bot, "set_my_description", None)
+    orig_set_sdesc = getattr(bot.bot, "set_my_short_description", None)
+    orig_set_chat_title = getattr(bot.bot, "set_chat_title", None)
+    orig_set_chat_desc = getattr(bot.bot, "set_chat_description", None)
+    orig_set_chat_photo = getattr(bot.bot, "set_chat_photo", None)
+    orig_get_avail = bot.get_available_services
+    calls = {"my_name": [], "chat_title": [], "chat_photo": []}
+    try:
+        bot.bot.set_my_name = lambda name="": calls["my_name"].append(name) or True
+        bot.bot.set_my_description = lambda description="": True
+        bot.bot.set_my_short_description = lambda short_description="": True
+        bot.bot.set_chat_title = lambda cid, title="": calls["chat_title"].append((cid, title)) or True
+        bot.bot.set_chat_description = lambda cid, description="": True
+        bot.bot.set_chat_photo = lambda cid, photo=None: calls["chat_photo"].append((cid, hasattr(photo, "read"))) or True
+        bot.get_available_services = lambda *a, **kw: [{"id": "1", "name": "ChatGPT Plus", "category": "AI", "stock": 5, "price_egp": 250.0}]
+
+        # 1. Bot visit tracking via middleware helper & _record_visit_hit
+        u_obj = SimpleNamespace(id=9900011, username="visit_tester", first_name="Visit", last_name="Tester", language_code="ar", is_bot=False)
+        bot._BOT_VISIT_DEDUP_TS.pop("9900011", None)
+        bot._track_tg_update_visit(u_obj, action="/start (direct)", source="direct", force_count=True)
+        v_hit = bot._record_visit_hit("web_abc", is_ping=False, source="web")
+        assert v_hit["bot_total"] >= 1 and v_hit["bot_today"] >= 1, f"Unexpected bot visit stats: {v_hit}"
+
+        client = bot.app.test_client()
+        hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+
+        # 2. Bot & group branding update (including base64 photo upload + custom welcome text)
+        tiny_png_b64 = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\x00" * 24).decode("ascii")
+        rb = client.post("/admin/api/bot-branding", headers=hdrs, json={
+            "store_name": "TEST BRAND STORE",
+            "bot_name": "SmartTestBot",
+            "bot_short_description": "Best AI & Digital Store",
+            "bot_description": "Instant digital delivery 24/7",
+            "welcome_custom_text": "أهلاً {bal} في متجر الاختبار",
+            "bot_logo_data": tiny_png_b64,
+            "welcome_banner_data": tiny_png_b64,
+            "required_group": "@gaminipro",
+            "group_title": "Gamini Pro Official",
+            "group_description": "Official offers & updates",
+            "group_photo_data": tiny_png_b64,
+        })
+        assert rb.status_code == 200 and rb.get_json().get("status") == "ok", f"Branding POST failed: {rb.get_data(as_text=True)}"
+        assert calls["my_name"] == ["SmartTestBot"]
+        assert len(calls["chat_title"]) == 1 and calls["chat_title"][0][1] == "Gamini Pro Official"
+        assert len(calls["chat_photo"]) == 1 and calls["chat_photo"][0][1] is True
+        assert bot._get_store_name() == "TEST BRAND STORE"
+        assert client.get("/api/public/asset/welcome_banner").status_code == 200
+        assert client.get("/api/public/asset/bot_logo").status_code == 200
+
+        # 3. Complete Design Pack + Card Frame + Stickers + Dash Theme/Shape persistence
+        rs = client.post("/admin/api/bot-style", headers=hdrs, json={"design_pack": "pack_vip_gold"})
+        assert rs.status_code == 200
+        bs_cfg = rs.get_json().get("bot_style") or {}
+        assert bs_cfg.get("theme") == "luxury_gold" and bs_cfg.get("bot_card_frame") == "vip_gold", f"Design pack not applied: {bs_cfg}"
+
+        rstk = client.post("/admin/api/stickers", headers=hdrs, json={"stickers": {"welcome": "CAACAgIAAxkBAAIBTestSticker"}})
+        assert rstk.status_code == 200 and rstk.get_json()["stickers"].get("welcome") == "CAACAgIAAxkBAAIBTestSticker"
+
+        r_app = client.post("/admin/api/site-appearance", headers=hdrs, json={"dash_theme": "emerald_matrix", "dash_shape": "glass_cockpit"})
+        assert r_app.status_code == 200 and r_app.get_json().get("dash_theme") == "emerald_matrix"
+
+        # 4. /admin/api/state includes bot_visits stats, recent visitors, frames, design packs & stickers
+        st_res = client.get("/admin/api/state", headers=hdrs)
+        assert st_res.status_code == 200
+        st_json = st_res.get_json()
+        assert st_json["stats"]["bot_visits_total"] >= 1
+        assert len(st_json.get("bot_recent_visits") or []) >= 1
+        assert st_json["bot_recent_visits"][0]["user_id"] == "9900011"
+        assert "vip_gold" in (st_json.get("bot_card_frames") or {})
+        assert "pack_vip_gold" in (st_json.get("bot_design_packs") or {})
+        assert st_json["stickers"].get("welcome") == "CAACAgIAAxkBAAIBTestSticker"
+        assert st_json["settings"]["dash_theme"] == "emerald_matrix"
+        assert st_json["settings"]["dash_shape"] == "glass_cockpit"
+        print("[PASS] Bot visit tracking, bot/group branding, frames, design packs & stickers tests")
+    finally:
+        bot._request_live_bot_data_sync = orig_sync_req
+        bot.get_available_services = orig_get_avail
+        if orig_set_name is not None: bot.bot.set_my_name = orig_set_name
+        if orig_set_desc is not None: bot.bot.set_my_description = orig_set_desc
+        if orig_set_sdesc is not None: bot.bot.set_my_short_description = orig_set_sdesc
+        if orig_set_chat_title is not None: bot.bot.set_chat_title = orig_set_chat_title
+        if orig_set_chat_desc is not None: bot.bot.set_chat_description = orig_set_chat_desc
+        if orig_set_chat_photo is not None: bot.bot.set_chat_photo = orig_set_chat_photo
+
+
 def check_frontend_files():
     secret_patterns = (
         r"ghp_[A-Za-z0-9]{20,}",
@@ -497,7 +590,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     sync_r = subprocess.run(["node", "--check", os.path.join(ROOT, "docs/sync.js")], capture_output=True, text=True)
     assert sync_r.returncode == 0, f"JS syntax error in docs/sync.js: {sync_r.stderr}"
@@ -507,6 +600,7 @@ def check_frontend_files():
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
+    check_visits_branding_and_styles()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

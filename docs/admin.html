@@ -489,6 +489,43 @@
       box-shadow: 0 0 18px var(--accent);
     }
 
+    body.theme-emerald_matrix {
+      --bg1: #04120c;
+      --bg2: #082015;
+      --bg-grad: radial-gradient(ellipse 65% 45% at 20% 0%, rgba(16, 185, 129, 0.22) 0%, transparent 55%), linear-gradient(180deg, #071b12 0%, #030e09 100%);
+      --card: rgba(7, 29, 20, 0.86);
+      --border: rgba(52, 211, 153, 0.26);
+      --accent: #10b981;
+      --accent2: #059669;
+      --violet: #34d399;
+      --sky: #2dd4bf;
+      --text: #ecfdf5;
+      --muted: #a7f3d0;
+    }
+
+    body.theme-crimson_pro {
+      --bg1: #16060b;
+      --bg2: #280a13;
+      --bg-grad: radial-gradient(ellipse 65% 45% at 80% 0%, rgba(244, 63, 94, 0.22) 0%, transparent 55%), linear-gradient(180deg, #220810 0%, #110408 100%);
+      --card: rgba(34, 10, 18, 0.88);
+      --border: rgba(251, 113, 133, 0.28);
+      --accent: #f43f5e;
+      --accent2: #e11d48;
+      --violet: #fb7185;
+      --sky: #fda4af;
+      --text: #fff1f2;
+      --muted: #fecdd3;
+    }
+
+    body.ui-glass_cockpit .card,
+    body.ui-glass_cockpit .topbar {
+      border-radius: 20px;
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
     body.ui-compact_pro .wrap {
       max-width: 1500px;
     }
@@ -961,6 +998,7 @@
               style="display:inline-block; width:9px; height:9px; border-radius:50%; background:#34d399; box-shadow:0 0 8px #34d399;"></span>
             <span id="serverPingBadge" style="font-size:12.5px; font-weight:700; color:#34d399;">🟢 متصل سحابياً •
               التحليل الآلي بالذكاء الاصطناعي نشط</span>
+            <button type="button" id="reconnectServerBtn" class="btn-muted" onclick="reconnectBotServer(true)" style="padding:3px 9px; font-size:11px; margin-right:6px;" title="إعادة فحص والاتصال الفوري بسيرفر البوت">🔄 اتصال</button>
           </div>
         </div>
       </div>
@@ -992,12 +1030,15 @@
           <option value="cyber_neon">⚡ سايبر نيون (Cyber)</option>
           <option value="sunset_amber">🌅 غروب برتقالي (Sunset)</option>
           <option value="rose_velvet">🌹 مخملي قرمزي (Velvet)</option>
+          <option value="emerald_matrix">🔋 زمردي ماتريكس (Matrix)</option>
+          <option value="crimson_pro">❤️ ياقوتي فاخر (Crimson VIP)</option>
           <option value="light">☀️ نهاري كلاسيكي (Light)</option>
         </select>
         <select id="adminShapeSelect" onchange="applyAdminUiShape(this.value)" title="شكل وتخطيط الداشبورد"
           style="padding:8px 10px; font-size:12.5px; font-weight:700;">
           <option value="bento_3d">🧊 بينتو فاخر 3D (Bento)</option>
           <option value="sidebar_pro">🧭 قائمة جانبية (Pro Sidebar)</option>
+          <option value="glass_cockpit">🪩 قمرة زجاجية (Glass Cockpit)</option>
           <option value="classic">✨ كلاسيكي متوازن</option>
           <option value="neo_minimal">▲ حاد للشركات (Vercel Sharp)</option>
           <option value="neon_hud">🚀 مستقبلي متوهج (Neon HUD)</option>
@@ -1026,11 +1067,9 @@
         <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 60 ثانية</div>
       </div>
       <div class="card">
-        <div style="color:var(--muted); font-weight:700; font-size:13px;"><span class="live-dot"></span>الزيارات (لايف +
-          الشهر)</div>
-        <div class="stat-val" id="stVisitsLive" style="font-size:20px;">0 متصل • 0 هذا الشهر</div>
-        <div id="stVisitsTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">اليوم: 0 • الإجمالي: 0
-          زيارة</div>
+        <div style="color:var(--muted); font-weight:700; font-size:13px;"><span class="live-dot"></span>الزيارات (البوت + الموقع)</div>
+        <div class="stat-val" id="stVisitsLive" style="font-size:19px;">🤖 0 متصل • 🌐 0</div>
+        <div id="stVisitsTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">البوت اليوم: 0 (الإجمالي: 0) • الموقع: 0</div>
       </div>
       <div class="card">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">💰 إيرادات الشهر / الكلي</div>
@@ -1149,6 +1188,37 @@
           <input id="masterQuickBroadcast" type="text" placeholder="اكتب عرض أو تنبيه سريع لإرساله عبر البوت..."
             style="flex:1; min-width:220px;">
           <button onclick="sendMasterBroadcast()">🚀 إرسال الآن</button>
+        </div>
+      </div>
+
+      <div class="card" style="background:rgba(10,16,36,0.75); margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 style="font-size:15px; color:#38bdf8; margin:0;">🤖 رصد زيارات البوت الحية (Bot Visitors Monitor)</h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">يرصد أي دخول على البوت (/start) أو تفاعل مع الأزرار والقوائم لحظياً</div>
+          </div>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-success" id="botVisitsOnlineBadge">🟢 متصل الآن: 0</span>
+            <span class="badge badge-blue" id="botVisitsTodayBadge">اليوم: 0</span>
+            <span class="badge" style="background:rgba(167,139,250,0.18); color:#c4b5fd;" id="botVisitsMonthBadge">الشهر: 0</span>
+            <span class="badge" style="background:rgba(251,191,36,0.16); color:#fbbf24;" id="botVisitsTotalBadge">الإجمالي: 0</span>
+          </div>
+        </div>
+        <div style="overflow-x:auto; max-height:240px;">
+          <table>
+            <thead>
+              <tr>
+                <th>العميل</th>
+                <th>Telegram ID</th>
+                <th>النشاط / المصدر</th>
+                <th>اللغة</th>
+                <th>الوقت</th>
+              </tr>
+            </thead>
+            <tbody id="botVisitsTableBody">
+              <tr><td colspan="5" style="text-align:center; color:var(--muted);">جاري رصد زيارات البوت...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1779,11 +1849,97 @@
         <span class="badge badge-success">آمن 100% على الأرصدة 🛡️</span>
       </div>
 
+      <!-- Bot & Group Branding Manager: Photo, Group Photo, Name, Bio & Details -->
+      <details
+        style="margin-bottom:16px; border:1.5px solid rgba(16,185,129,0.35); border-radius:14px; padding:14px 16px; background:rgba(16,185,129,0.06);">
+        <summary style="cursor:pointer; font-weight:800; color:#34d399; font-size:15px;">🖼️ تعديل صور وتفاصيل البوت والجروب المربوط (Bot &amp; Group Branding Studio)</summary>
+        <p style="font-size:12px; color:var(--muted); margin:8px 0 12px;">
+          • <b>تعديل مباشر عبر تيليجرام API:</b> اسم البوت، الوصف، البايو، صورة بانر الترحيب، شعار المتجر، واسم/وصف/صورة الجروب المربوط (بشرط أن يكون البوت أدمن في الجروب).<br>
+          • <i>ملاحظة تيليجرام:</i> صورة بروفايل البوت الأساسية (@BotFather avatar) يفرض تيليجرام تغييرها من <code>/setuserpic</code> في @BotFather، بينما الشعار والبانر وصورة الجروب هنا يتحدثون فوراً.
+        </p>
+        <div class="grid" style="margin-bottom:10px;">
+          <div>
+            <label>🏷️ اسم المتجر في الرسائل والموقع</label>
+            <input id="brandStoreName" type="text" placeholder="SMART SERVICE" style="width:100%" oninput="updateBotStylePreview()">
+          </div>
+          <div>
+            <label>🤖 اسم البوت الظاهر في تيليجرام (Bot Name)</label>
+            <input id="brandBotName" type="text" placeholder="Smart Services Bot" style="width:100%">
+          </div>
+          <div>
+            <label>💬 حساب الدعم الفني (Support URL/@user)</label>
+            <input id="brandSupportContact" type="text" placeholder="https://t.me/..." style="width:100%">
+          </div>
+          <div>
+            <label>📝 البايو المختصر للبوت (About / Short Bio)</label>
+            <input id="brandBotShortDesc" type="text" maxlength="120" placeholder="متجر الاشتراكات الرقمية وأدوات الذكاء الاصطناعي" style="width:100%">
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label>📖 وصف البوت الكامل (ما يظهر قبل بدء المحادثة — What can this bot do?)</label>
+            <textarea id="brandBotDesc" rows="2" maxlength="512" placeholder="اكتب وصف البوت الذي يظهر للعملاء الجدد..." style="width:100%"></textarea>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label>✨ نص رسالة الترحيب المخصص داخل البوت (اتركه فارغاً للنص الافتراضي — استخدم {bal} لمكان الرصيد)</label>
+            <textarea id="brandWelcomeText" rows="2" placeholder="مثال: أهلاً بك في متجرنا ✨ رصيدك الحالي: {bal}" style="width:100%" oninput="updateBotStylePreview()"></textarea>
+          </div>
+          <div>
+            <label>🎨 شعار البوت / المتجر (رابط أو رفع صورة)</label>
+            <input id="brandBotLogoUrl" type="text" placeholder="./bot_logo.png أو https://..." style="width:100%; margin-bottom:6px;">
+            <input id="brandBotLogoFile" type="file" accept="image/*" style="width:100%; font-size:11.5px;">
+          </div>
+          <div>
+            <label>🌄 رفع صورة جديدة لبانر الترحيب في البوت (jpg/png)</label>
+            <input id="brandBannerFile" type="file" accept="image/*" style="width:100%; font-size:11.5px; margin-top:4px;">
+            <div style="font-size:11px; color:var(--muted); margin-top:4px;">أو الصق رابطاً في خانة «رابط صورة بانر الترحيب» بالأسفل.</div>
+          </div>
+          <div>
+            <label>📣 معرف الجروب / القناة المربوطة (@username أو ID)</label>
+            <input id="brandGroupTarget" type="text" placeholder="@gaminipro أو -100..." style="width:100%">
+          </div>
+          <div>
+            <label>🏷️ عنوان / اسم الجروب المربوط (Group Title)</label>
+            <input id="brandGroupTitle" type="text" placeholder="اسم الجروب على تيليجرام..." style="width:100%">
+          </div>
+          <div>
+            <label>📄 وصف الجروب / القناة (Group Description)</label>
+            <input id="brandGroupDesc" type="text" placeholder="وصف الجروب على تيليجرام..." style="width:100%">
+          </div>
+          <div>
+            <label>🖼️ رفع صورة جديدة للجروب المربوط (تُرفع مباشرة على تيليجرام)</label>
+            <input id="brandGroupPhotoFile" type="file" accept="image/*" style="width:100%; font-size:11.5px;">
+          </div>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn-ok" id="saveBrandingBtn" onclick="saveBotBranding()">💾 حفظ وتطبيق صور وتفاصيل البوت والجروب فوراً</button>
+          <button type="button" class="btn-muted" onclick="restoreDefaultBotBanner()">↺ استعادة البانر الافتراضي</button>
+          <span id="brandingSaveStatus" style="font-size:12px; color:var(--muted);"></span>
+        </div>
+      </details>
+
+      <!-- One-Click Ready Bot Design Packs -->
+      <div style="margin-bottom:14px; border:1px solid rgba(168,85,247,0.3); border-radius:12px; padding:12px 14px; background:rgba(168,85,247,0.06);">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <h3 style="margin:0; font-size:14.5px; color:#c084fc;">🚀 باقات تصميم واستايلات البوت المتكاملة (تطبيق بنقرة واحدة)</h3>
+          <span style="font-size:11.5px; color:var(--muted);">تجمع الثيم + إطار الرسالة + الإيموجيات + التأثير</span>
+        </div>
+        <div id="bsDesignPacksGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:8px;"></div>
+      </div>
+
       <!-- Visual Preset + Core Card & Menu Styling -->
       <div class="grid" style="margin-bottom:14px;">
         <div>
           <label>🎭 الاستايل الجاهز (Preset)</label>
           <select id="bsPreset" style="width:100%" onchange="onBotStylePresetChange()"></select>
+        </div>
+        <div>
+          <label>🖼️ إطار رسالة الترحيب والكروت (Message Frame)</label>
+          <select id="bsCardFrame" style="width:100%" onchange="updateBotStylePreview()">
+            <option value="clean_glass">💎 زجاجي أنيق (Clean Glass)</option>
+            <option value="vip_gold">👑 إطار VIP الذهبي</option>
+            <option value="cyber_neon">⚡ إطار سايبر نيون</option>
+            <option value="royal_classic">🏰 كلاسيكي ملكي</option>
+            <option value="minimal_pro">🤍 بسيط ونظيف (Minimal)</option>
+          </select>
         </div>
         <div>
           <label>🔵 لون أزرار الخدمات المتوفرة (القائمة)</label>
@@ -2021,6 +2177,26 @@
               <button type="button" class="btn-muted" onclick="verifyCustomEmojis(true)">🔍 فحص وإرسال تجربة على
                 تيليجرام</button>
               <span id="ceVerifyStatus" style="font-size:12px; color:var(--muted);"></span>
+            </div>
+          </details>
+
+          <details open id="bsStickersEditorBox"
+            style="margin-bottom:18px; border:1px solid rgba(251,191,36,0.3); border-radius:12px; padding:12px 14px; background:rgba(24,20,10,0.55);">
+            <summary style="cursor:pointer; font-weight:700; color:#fbbf24;">🎭 محرر الستيكرز التفاعلية للبوت (Stickers + استيراد حزم)</summary>
+            <p style="font-size:12px; color:var(--muted); margin:8px 0 10px;">
+              • عيّن ستيكر لكل حدث مهم في البوت (الترحيب، نجاح الشراء، قبول الإيداع، قبول السحب) أو استورد حزمة ستيكرز كاملة بنقرة واحدة عبر رابط <code>t.me/addstickers/...</code>.
+            </p>
+            <div class="row" style="gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+              <input id="stkPackUrl" type="text" placeholder="رابط حزمة ستيكرز مثل: https://t.me/addstickers/..."
+                style="flex:1; min-width:220px; direction:ltr;">
+              <button type="button" class="btn-primary" onclick="importStickerPack(false)">📥 جلب الحزمة</button>
+              <button type="button" class="btn-ok" onclick="importStickerPack(true)">⚡ جلب وتوزيع تلقائي على الأحداث</button>
+            </div>
+            <div id="stkPackResult" style="display:none; margin-bottom:10px; padding:8px; border-radius:10px; background:rgba(0,0,0,0.28); max-height:140px; overflow-y:auto;"></div>
+            <div id="stkSlotsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+            <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn-ok" onclick="saveBotStickers()">💾 حفظ الستيكرز على البوت</button>
+              <button type="button" class="btn-danger" onclick="clearAllBotStickers()">🗑️ مسح كل الستيكرز</button>
             </div>
           </details>
 
@@ -2559,88 +2735,133 @@
     }
 
     let _LIVE_SERVER_OK = false;
+    let _HAS_LIVE_STATE = false;
+    let _IS_LOAD_IN_FLIGHT = false;
+    let _UI_THEME_SYNCED_FROM_SERVER = false;
+
+    async function reconnectBotServer(manual = false) {
+      const b = document.getElementById('serverPingBadge');
+      const btn = document.getElementById('reconnectServerBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+      if (b) { b.textContent = '⏳ جاري البحث والاتصال بالسيرفر الحي...'; b.style.color = '#38bdf8'; }
+      try {
+        if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+          const fresh = await SmartSync.autoDiscoverApi(true);
+          if (fresh) {
+            API_BASE = fresh;
+            localStorage.setItem('ss_api_url', API_BASE);
+            const gInp = document.getElementById('gateApiInput');
+            if (gInp) gInp.value = API_BASE;
+          }
+        }
+        await loadState(!!manual, !manual);
+        if (manual && _LIVE_SERVER_OK) toast('🟢 تم الاتصال بسيرفر البوت بنجاح!');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 اتصال'; }
+      }
+    }
 
     async function loadState(refresh = false, silent = false) {
+      if (_IS_LOAD_IN_FLIGHT && !refresh) return;
+      _IS_LOAD_IN_FLIGHT = true;
       let serverLoaded = false;
-      if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-        try {
-          const discovered = await SmartSync.autoDiscoverApi(true);
-          if (discovered) {
-            API_BASE = discovered;
-            localStorage.setItem('ss_api_url', API_BASE);
-          }
-        } catch (e) { }
-      }
+      try {
+        if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+          try {
+            const discovered = await SmartSync.autoDiscoverApi(true);
+            if (discovered) {
+              API_BASE = discovered;
+              localStorage.setItem('ss_api_url', API_BASE);
+            }
+          } catch (e) { }
+        }
 
-      if (!ADMIN_KEY) {
-        lockAdminDashboard('');
-        return;
-      }
+        if (!ADMIN_KEY) {
+          lockAdminDashboard('');
+          return;
+        }
 
-      if (API_BASE) {
-        try {
-          const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
-          STATE = serverState;
-          serverLoaded = true;
-          _LIVE_SERVER_OK = true;
-          sessionStorage.setItem('ss_admin_verified', '1');
-          localStorage.setItem('ss_admin_key', ADMIN_KEY);
-          unlockAdminDashboard();
-          document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
-          document.getElementById('serverPingBadge').style.color = '#16c79a';
-          const stSet = (STATE && STATE.settings) || {};
-          if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
-            document.getElementById('autoHookUrl').value = 'https://ntfy.sh/' + stSet.ntfy_topic;
+        if (API_BASE) {
+          try {
+            const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
+            STATE = serverState;
+            serverLoaded = true;
+            _HAS_LIVE_STATE = true;
+            _LIVE_SERVER_OK = true;
+            sessionStorage.setItem('ss_admin_verified', '1');
+            localStorage.setItem('ss_admin_key', ADMIN_KEY);
+            unlockAdminDashboard();
+            document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
+            document.getElementById('serverPingBadge').style.color = '#16c79a';
+            const stSet = (STATE && STATE.settings) || {};
+            if (!_UI_THEME_SYNCED_FROM_SERVER) {
+              _UI_THEME_SYNCED_FROM_SERVER = true;
+              if (stSet.dash_theme) applyAdminTheme(stSet.dash_theme, false);
+              if (stSet.dash_shape) applyAdminUiShape(stSet.dash_shape, false);
+            }
+            if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
+              document.getElementById('autoHookUrl').value = 'https://ntfy.sh/' + stSet.ntfy_topic;
+            }
+            if (stSet.webhook_secret && document.getElementById('directWebhookUrl') && API_BASE) {
+              document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSet.webhook_secret);
+            }
+          } catch (e) {
+            _LIVE_SERVER_OK = false;
+            if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
+              lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (5 دقائق) بسبب محاولات متكررة بمفتاح قديم. أرسل /unblock للبوت أو افتح الرابط الجديد من /admin داخل تيليجرام.');
+              return;
+            }
+            if (e.status === 403 || e.status === 401 || /unauthorized|forbidden|403|401/i.test(String(e.message || ''))) {
+              localStorage.removeItem('ss_admin_key');
+              sessionStorage.removeItem('ss_admin_key');
+              sessionStorage.removeItem('ss_admin_verified');
+              if (window.SmartSync) SmartSync.setAdminToken('');
+              ADMIN_KEY = '';
+              lockAdminDashboard('❌ مفتاح الأدمن قديم أو غير صحيح. افتح البوت في تيليجرام وأرسل /admin للحصول على الرابط والمفتاح الجديد.');
+              return;
+            }
+            if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+              try {
+                const fresh = await SmartSync.autoDiscoverApi('skip_current');
+                if (fresh && fresh !== API_BASE) {
+                  API_BASE = fresh;
+                  localStorage.setItem('ss_api_url', API_BASE);
+                  _IS_LOAD_IN_FLIGHT = false;
+                  return await loadState(refresh, silent);
+                }
+              } catch (e2) { }
+            }
+            if (_HAS_LIVE_STATE && STATE && Array.isArray(STATE.services)) {
+              unlockAdminDashboard();
+              const b = document.getElementById('serverPingBadge');
+              if (b) { b.textContent = '🟡 انقطاع عابر — يتم الاحتفاظ بالبيانات وإعادة الاتصال تلقائياً...'; b.style.color = '#f59e0b'; }
+              return;
+            }
+            if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
+              unlockAdminDashboard();
+            } else {
+              const apiBox = document.getElementById('gateApiInput');
+              if (apiBox) apiBox.style.display = 'block';
+              lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.');
+              return;
+            }
           }
-          if (stSet.webhook_secret && document.getElementById('directWebhookUrl') && API_BASE) {
-            document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSet.webhook_secret);
-          }
-        } catch (e) {
-          _LIVE_SERVER_OK = false;
-          if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
-            lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (5 دقائق) بسبب محاولات متكررة بمفتاح قديم. أرسل /unblock للبوت أو افتح الرابط الجديد من /admin داخل تيليجرام.');
+        } else {
+          if (_HAS_LIVE_STATE && STATE && Array.isArray(STATE.services)) {
+            unlockAdminDashboard();
+            const b = document.getElementById('serverPingBadge');
+            if (b) { b.textContent = '🟡 جاري إعادة اكتشاف رابط السيرفر الحي...'; b.style.color = '#f59e0b'; }
             return;
           }
-          if (e.status === 403 || e.status === 401 || /unauthorized|forbidden|403|401/i.test(String(e.message || ''))) {
-            localStorage.removeItem('ss_admin_key');
-            sessionStorage.removeItem('ss_admin_key');
-            sessionStorage.removeItem('ss_admin_verified');
-            if (window.SmartSync) SmartSync.setAdminToken('');
-            ADMIN_KEY = '';
-            lockAdminDashboard('❌ مفتاح الأدمن قديم أو غير صحيح. افتح البوت في تيليجرام وأرسل /admin للحصول على الرابط والمفتاح الجديد.');
-            return;
-          }
-          // Try auto-discovering fresh tunnel URL if cached API_BASE is stale
-          if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-            try {
-              const fresh = await SmartSync.autoDiscoverApi('skip_current');
-              if (fresh && fresh !== API_BASE) {
-                API_BASE = fresh;
-                localStorage.setItem('ss_api_url', API_BASE);
-                return await loadState(refresh);
-              }
-            } catch (e2) { }
-          }
-          // Only allow cached/offline view if this key was already verified against the live server in this browser
           if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
             unlockAdminDashboard();
           } else {
             const apiBox = document.getElementById('gateApiInput');
             if (apiBox) apiBox.style.display = 'block';
-            lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.');
+            lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — تأكد من تشغيل السيرفر أو أدخل رابط السيرفر.');
             return;
           }
         }
-      } else {
-        if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
-          unlockAdminDashboard();
-        } else {
-          const apiBox = document.getElementById('gateApiInput');
-          if (apiBox) apiBox.style.display = 'block';
-          lockAdminDashboard('⚠️ لم يتم العثور على رابط سيرفر البوت — تأكد من تشغيل السيرفر أو أدخل رابط السيرفر.');
-          return;
-        }
-      }
 
       // 2. If server was not loaded or is offline, load from live bot-data public_store.json or products.json
       if (!serverLoaded || !STATE.services || !STATE.services.length) {
@@ -2703,6 +2924,9 @@
         loadSettingsValues();
       }
       syncMasterControlUI();
+      } finally {
+        _IS_LOAD_IN_FLIGHT = false;
+      }
     }
 
     function renderAdminAnalyticsChart() {
@@ -3285,6 +3509,22 @@
       setVal('bsCatTitleEn', cur.categories_title_en || '🛍️ **Choose a Service Category:**');
       setVal('bsEffectsEnabled', (cur.enable_animated_effects !== false) ? '1' : '0');
       setVal('bsWelcomeEffect', cur.welcome_effect || 'celebrate');
+      setVal('bsCardFrame', cur.bot_card_frame || 'clean_glass');
+
+      // Populate Bot & Group Branding fields
+      const stSet = (STATE && STATE.settings) || {};
+      setVal('brandStoreName', cur.store_name || stSet.store_name || '');
+      setVal('brandBotName', stSet.bot_name || '');
+      setVal('brandSupportContact', stSet.support_contact || '');
+      setVal('brandBotShortDesc', stSet.bot_short_description || '');
+      setVal('brandBotDesc', stSet.bot_description || '');
+      setVal('brandWelcomeText', cur.welcome_custom_text || stSet.welcome_custom_text || '');
+      setVal('brandBotLogoUrl', stSet.bot_logo_url || '');
+      setVal('brandGroupTarget', stSet.required_group || stSet.telegram_channel || '');
+      setVal('brandGroupTitle', stSet.group_title || '');
+      setVal('brandGroupDesc', stSet.group_description || '');
+      _renderDesignPacksGrid(cur);
+      _renderBotStickersEditor();
 
       const la = cur.labels_ar || {};
       const le = cur.labels_en || {};
@@ -3483,16 +3723,24 @@
       <div style="grid-column:1/-1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:#fff; background:${btnBg(pStyle)};">🤖 اشتري الآن / Buy now</div>
     `;
       } else {
-        if (img) { img.style.display = 'block'; img.src = bUrl || './hero_ai.jpg'; }
+        const frameKey = document.getElementById('bsCardFrame')?.value || 'clean_glass';
+        const storeLbl = _escCatHtml(gv('brandStoreName', 'SMART SERVICE'));
+        const custTxt = gv('brandWelcomeText', '');
+        const hdrPrefix = frameKey === 'vip_gold' ? '╔══ 👑 ' : frameKey === 'cyber_neon' ? '┏━━ ⚡ ' : frameKey === 'royal_classic' ? '❖ ' : frameKey === 'minimal_pro' ? '🔹 ' : '✨ ';
+        const hdrSuffix = frameKey === 'vip_gold' ? ' ══╗' : frameKey === 'cyber_neon' ? ' ━━┓' : frameKey === 'royal_classic' ? ' ❖' : '';
+        const divider = frameKey === 'vip_gold' ? '<div style="font-size:10px;color:#fbbf24;margin-top:4px;">◈━━━━━━━━━━━━━━━━◈</div>' : frameKey === 'cyber_neon' ? '<div style="font-size:10px;color:#38bdf8;margin-top:4px;">▰▱▰▱▰▱▰▱▰▱</div>' : frameKey === 'royal_classic' ? '<div style="font-size:10px;color:#a78bfa;margin-top:4px;">━━━━━━━━━━━━━━━━━</div>' : '';
+        const bannerSrc = bUrl || (API_BASE && (STATE && STATE.settings && STATE.settings.has_custom_banner) ? (API_BASE + '/api/public/asset/welcome_banner?t=' + Date.now()) : './hero_ai.jpg');
+        if (img) { img.style.display = 'block'; img.src = bannerSrc; }
         if (bodyEl) {
           bodyEl.style.textAlign = isEn ? 'left' : 'right';
+          const bodyMsg = custTxt ? _escCatHtml(custTxt).replace('{bal}', '<b>350.0 EGP</b>') : (isEn ? '💎 Original Digital Subscriptions & AI Tools.<br>💼 Balance: <b>350.0 EGP</b>' : '💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.<br>💼 الرصيد الحالي: <b>350.0 EGP</b>');
           bodyEl.innerHTML = isEn ? `
-      <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
+      <div style="font-weight:800; color:#fff;">${hdrPrefix}${storeLbl}${hdrSuffix}</div>
       <div style="border-left:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
-        💎 Original Digital Subscriptions & AI Tools.<br>💼 Balance: <b>350.0 EGP</b>
-      </div>
+        ${bodyMsg}
+      </div>${divider}
     ` : `
-      <div style="font-weight:800; color:#fff;">✨ SMART SERVICE</div>
+      <div style="font-weight:800; color:#fff;">${hdrPrefix}${storeLbl}${hdrSuffix}</div>
       <div style="border-right:3px solid #16c79a; background:rgba(22,199,154,0.08); padding:6px 8px; border-radius:6px; margin:6px 0; font-size:11.5px;">
         💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.<br>
         💼 رصيدك الحالي: <b>350.0 EGP</b>
@@ -3561,6 +3809,8 @@
         enable_animated_effects: (document.getElementById('bsEffectsEnabled')?.value || '1') === '1',
         welcome_effect: document.getElementById('bsWelcomeEffect')?.value || 'celebrate',
         order_effect: document.getElementById('bsWelcomeEffect')?.value || 'celebrate',
+        bot_card_frame: document.getElementById('bsCardFrame')?.value || 'clean_glass',
+        welcome_custom_text: (document.getElementById('brandWelcomeText')?.value || '').trim(),
         labels_ar: {
           next: (document.getElementById('bsLblNextAr')?.value || '').trim(),
           prev: (document.getElementById('bsLblPrevAr')?.value || '').trim(),
@@ -3587,6 +3837,216 @@
         loadState(true);
       } catch (e) {
         toast('❌ تعذر حفظ الاستايل: ' + e.message, true);
+      }
+    }
+
+    function _renderDesignPacksGrid(cur) {
+      const box = document.getElementById('bsDesignPacksGrid');
+      if (!box) return;
+      const packs = (STATE && STATE.bot_design_packs) || {
+        pack_vip_gold: { label: '👑 باقة الفخامة الذهبية VIP', desc: 'إطار ذهبي ملكي + أزرار بارزة + تأثير احتفالي', bot_theme: 'luxury_gold', bot_card_frame: 'vip_gold', welcome_effect: 'celebrate' },
+        pack_cyber_neon: { label: '⚡ باقة سايبر نيون المستقبلية', desc: 'إطار نيون تقني + 3 أعمدة + تأثير لهب', bot_theme: 'neon_arcade', bot_card_frame: 'cyber_neon', welcome_effect: 'fire' },
+        pack_crystal_glass: { label: '💎 باقة الزجاج الفاخر Clean', desc: 'تصميم تليجرام الرسمي الزجاجي الهادئ', bot_theme: 'telegram_premium', bot_card_frame: 'clean_glass', welcome_effect: 'celebrate' },
+        pack_royal_diamond: { label: '💠 باقة الألماس الملكي', desc: 'إطار ملكي + أزرار زرقاء متناسقة', bot_theme: 'royal_diamond', bot_card_frame: 'royal_classic', welcome_effect: 'heart' },
+        pack_flash_deals: { label: '🔥 باقة العروض النارية', desc: 'تباين قوي للعروض والخصومات + لهب متحرك', bot_theme: 'crimson_alert', bot_card_frame: 'cyber_neon', welcome_effect: 'fire' }
+      };
+      const curTheme = (cur && cur.theme) || '';
+      const curFrame = (cur && cur.bot_card_frame) || 'clean_glass';
+      box.innerHTML = Object.keys(packs).map(pk => {
+        const p = packs[pk];
+        const isAct = curTheme === p.bot_theme && curFrame === p.bot_card_frame;
+        return `
+          <div onclick="applyBotDesignPack('${pk}')" style="cursor:pointer; padding:10px 12px; border-radius:11px; border:1.5px solid ${isAct ? '#c084fc' : 'var(--border)'}; background:${isAct ? 'rgba(168,85,247,0.16)' : 'rgba(10,16,32,0.55)'};">
+            <div style="font-weight:800; font-size:12.5px; color:#f8fafc;">${_escCatHtml(p.label)}</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.45;">${_escCatHtml(p.desc || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function applyBotDesignPack(packKey) {
+      const packs = (STATE && STATE.bot_design_packs) || {};
+      const p = packs[packKey];
+      if (p) {
+        if (document.getElementById('bsPreset') && p.bot_theme) {
+          document.getElementById('bsPreset').value = p.bot_theme;
+          onBotStylePresetChange();
+        }
+        if (document.getElementById('bsCardFrame') && p.bot_card_frame) {
+          document.getElementById('bsCardFrame').value = p.bot_card_frame;
+        }
+        if (document.getElementById('bsWelcomeEffect') && p.welcome_effect) {
+          document.getElementById('bsWelcomeEffect').value = p.welcome_effect;
+        }
+        updateBotStylePreview();
+      }
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الباقة', true);
+      try {
+        const r = await api('/admin/api/bot-style', { design_pack: packKey });
+        toast(r.message || '🚀 تم تطبيق باقة التصميم المتكاملة على البوت فوراً!');
+        loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
+    function _readFileAsDataUrl(fileInputId) {
+      return new Promise((resolve) => {
+        const inp = document.getElementById(fileInputId);
+        const f = inp && inp.files && inp.files[0];
+        if (!f) return resolve('');
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(f);
+      });
+    }
+
+    async function saveBotBranding() {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لتطبيق التعديلات', true);
+      const btn = document.getElementById('saveBrandingBtn');
+      const stEl = document.getElementById('brandingSaveStatus');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الرفع والتطبيق على تيليجرام...'; }
+      try {
+        const [logoData, bannerData, grpPhotoData] = await Promise.all([
+          _readFileAsDataUrl('brandBotLogoFile'),
+          _readFileAsDataUrl('brandBannerFile'),
+          _readFileAsDataUrl('brandGroupPhotoFile'),
+        ]);
+        const payload = {
+          store_name: (document.getElementById('brandStoreName')?.value || '').trim(),
+          bot_name: (document.getElementById('brandBotName')?.value || '').trim(),
+          support_contact: (document.getElementById('brandSupportContact')?.value || '').trim(),
+          bot_short_description: (document.getElementById('brandBotShortDesc')?.value || '').trim(),
+          bot_description: (document.getElementById('brandBotDesc')?.value || '').trim(),
+          welcome_custom_text: (document.getElementById('brandWelcomeText')?.value || '').trim(),
+          bot_logo_url: (document.getElementById('brandBotLogoUrl')?.value || '').trim(),
+          welcome_banner_url: (document.getElementById('bsBannerUrl')?.value || '').trim(),
+          required_group: (document.getElementById('brandGroupTarget')?.value || '').trim(),
+          group_title: (document.getElementById('brandGroupTitle')?.value || '').trim(),
+          group_description: (document.getElementById('brandGroupDesc')?.value || '').trim(),
+          apply_telegram: true,
+        };
+        if (logoData) payload.bot_logo_data = logoData;
+        if (bannerData) payload.welcome_banner_data = bannerData;
+        if (grpPhotoData) payload.group_photo_data = grpPhotoData;
+        const r = await api('/admin/api/bot-branding', payload);
+        const warnTxt = (r.warnings && r.warnings.length) ? (' • ملاحظات: ' + r.warnings.join(' | ')) : '';
+        if (stEl) stEl.textContent = (r.message || '✅ تم الحفظ') + warnTxt;
+        toast(r.message || '✅ تم حفظ صور وتفاصيل البوت والجروب!');
+        ['brandBotLogoFile', 'brandBannerFile', 'brandGroupPhotoFile'].forEach(fid => {
+          const el = document.getElementById(fid);
+          if (el) el.value = '';
+        });
+        loadState(true);
+      } catch (e) {
+        toast('❌ تعذر الحفظ: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 حفظ وتطبيق صور وتفاصيل البوت والجروب فوراً'; }
+      }
+    }
+
+    async function restoreDefaultBotBanner() {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت', true);
+      try {
+        const r = await api('/admin/api/bot-branding', { clear_welcome_banner: true });
+        if (document.getElementById('bsBannerUrl')) document.getElementById('bsBannerUrl').value = '';
+        toast(r.message || '↺ تمت استعادة بانر الترحيب الافتراضي');
+        loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
+    function _renderBotStickersEditor() {
+      const grid = document.getElementById('stkSlotsGrid');
+      if (!grid) return;
+      const curSt = (STATE && STATE.stickers) || {};
+      const evMap = (STATE && STATE.sticker_events) || {
+        welcome: '👋 الترحيب (/start)',
+        purchase_success: '🎉 نجاح الشراء',
+        deposit_approved: '💳 قبول الإيداع',
+        withdraw_approved: '💸 قبول السحب'
+      };
+      grid.innerHTML = Object.keys(evMap).map(k => {
+        const val = _escCatHtml(curSt[k] || '');
+        return `
+          <div style="border:1px solid var(--border); border-radius:10px; padding:8px; background:rgba(0,0,0,0.22);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <label style="margin:0; font-size:12px;">${_escCatHtml(evMap[k])}</label>
+              <button type="button" class="btn-muted" style="padding:2px 7px; font-size:10.5px;" onclick="testBotSticker('${k}')">🧪 تجربة</button>
+            </div>
+            <input id="stkKey_${k}" type="text" value="${val}" placeholder="Sticker file_id..." style="width:100%; direction:ltr; font-family:monospace; font-size:11px;">
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function importStickerPack(autoApply = false) {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لاستيراد حزمة الستيكرز', true);
+      const url = (document.getElementById('stkPackUrl')?.value || '').trim();
+      if (!url) return toast('⚠️ الصق رابط حزمة الستيكرز أولاً (t.me/addstickers/...)', true);
+      try {
+        const r = await api('/admin/api/stickers/import-pack', { pack: url, auto_apply: !!autoApply });
+        const box = document.getElementById('stkPackResult');
+        const list = r.stickers_list || [];
+        if (box) {
+          box.style.display = 'block';
+          box.innerHTML = `<div style="font-size:11.5px; color:#fbbf24; margin-bottom:6px;">الحزمة: <b>${_escCatHtml(r.title || r.pack)}</b> (${r.count || list.length} ستيكر):</div>` +
+            `<div style="display:flex; flex-wrap:wrap; gap:6px;">` +
+            list.map((st, idx) => `<button type="button" class="btn-muted" style="padding:3px 8px; font-size:11.5px;" onclick="assignStickerToWelcome('${_escCatHtml(st.file_id)}')">${st.emoji || '🎨'} #${idx + 1}</button>`).join('') +
+            `</div>`;
+        }
+        toast(autoApply ? `⚡ تم استيراد وتوزيع ${r.count} ستيكر تلقائياً على أحداث البوت!` : `📥 تم جلب ${r.count} ستيكر — اضغط على أي ستيكر لاختياره`);
+        if (autoApply) loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
+    function assignStickerToWelcome(fid) {
+      const inp = document.getElementById('stkKey_welcome');
+      if (inp) {
+        inp.value = fid;
+        toast('🎭 تم وضع الستيكر في خانة الترحيب — اضغط 💾 حفظ الستيكرز');
+      }
+    }
+
+    async function saveBotStickers() {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الستيكرز', true);
+      const evMap = (STATE && STATE.sticker_events) || { welcome: '', purchase_success: '', deposit_approved: '', withdraw_approved: '' };
+      const stickers = {};
+      Object.keys(evMap).forEach(k => {
+        stickers[k] = (document.getElementById(`stkKey_${k}`)?.value || '').trim();
+      });
+      try {
+        const r = await api('/admin/api/stickers', { stickers });
+        toast(r.message || '✅ تم حفظ الستيكرز على البوت!');
+        loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
+    async function clearAllBotStickers() {
+      if (!API_BASE) return;
+      try {
+        await api('/admin/api/stickers', { clear_all: true });
+        toast('🗑️ تم مسح جميع ستيكرز الأحداث');
+        loadState(true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
+    async function testBotSticker(evKey) {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت', true);
+      const fid = (document.getElementById(`stkKey_${evKey}`)?.value || '').trim();
+      try {
+        const r = await api('/admin/api/stickers/test', { event: evKey, file_id: fid });
+        toast(r.message || '✅ تم إرسال الستيكر لحساب الأدمن على تيليجرام');
+      } catch (e) {
+        toast('❌ ' + e.message, true);
       }
     }
 
@@ -4805,12 +5265,36 @@
     function renderVisitsWidget() {
       const st = (STATE && STATE.stats) || {};
       const uCount = (STATE && STATE.users) ? STATE.users.length : (st.users_count || 0);
-      const vMonth = Math.max(Number(st.visits_month || 0), uCount);
+      const bOnline = st.bot_visits_online ?? 0;
+      const bToday = st.bot_visits_today ?? 0;
+      const bMonth = st.bot_visits_month ?? 0;
+      const bTotal = st.bot_visits_total ?? 0;
       const vTotal = Math.max(Number(st.visits_total || 0), uCount);
       const liveEl = document.getElementById('stVisitsLive');
       const totEl = document.getElementById('stVisitsTotal');
-      if (liveEl) liveEl.textContent = `${st.visits_online ?? 0} متصل • ${vMonth} هذا الشهر`;
-      if (totEl) totEl.textContent = `👥 ${uCount} مستخدم • اليوم: ${st.visits_today ?? 0} • الإجمالي: ${vTotal}`;
+      if (liveEl) liveEl.textContent = `🤖 ${bOnline} بالبوت • 🌐 ${st.visits_online ?? 0} بالموقع`;
+      if (totEl) totEl.textContent = `🤖 البوت اليوم: ${bToday} (إجمالي ${bTotal}) • 🌐 الموقع: ${vTotal} • 👥 ${uCount} مستخدم`;
+
+      const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      setTxt('botVisitsOnlineBadge', `🟢 متصل بالبوت الآن: ${bOnline}`);
+      setTxt('botVisitsTodayBadge', `اليوم: ${bToday}`);
+      setTxt('botVisitsMonthBadge', `الشهر: ${bMonth}`);
+      setTxt('botVisitsTotalBadge', `الإجمالي: ${bTotal}`);
+
+      const btBody = document.getElementById('botVisitsTableBody');
+      if (btBody) {
+        const rec = (STATE && STATE.bot_recent_visits) || [];
+        btBody.innerHTML = rec.length ? rec.slice(0, 35).map(v => `
+          <tr>
+            <td><b>${_escCatHtml(v.name || 'مستخدم')}</b>${v.username ? ` <span style="color:#38bdf8;">@${_escCatHtml(v.username)}</span>` : ''}</td>
+            <td><code>${_escCatHtml(v.user_id || '')}</code></td>
+            <td><span class="badge badge-blue">${_escCatHtml(v.action || v.entry || '/start')}</span></td>
+            <td>${_escCatHtml(v.lang || 'ar')}</td>
+            <td style="font-size:11.5px; color:var(--muted);">${_escCatHtml(v.time || '—')}</td>
+          </tr>
+        `).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لم يتم رصد زيارات بوت بعد — أي شخص يضغط /start أو أي زر بالبوت سيظهر هنا فوراً.</td></tr>';
+      }
+
       const rm = document.getElementById('stRevMonth');
       const rt = document.getElementById('stRevTotal');
       if (rm) rm.textContent = `${st.revenue_month ?? 0} EGP`;
@@ -4827,8 +5311,8 @@
           const d = await r.json();
           const liveEl = document.getElementById('stVisitsLive');
           const totEl = document.getElementById('stVisitsTotal');
-          if (liveEl) liveEl.textContent = `${d.online ?? 0} متصل • ${d.month ?? 0} هذا الشهر`;
-          if (totEl) totEl.textContent = `اليوم: ${d.today ?? 0} • الإجمالي: ${d.total ?? 0} زيارة`;
+          if (liveEl) liveEl.textContent = `🤖 ${d.bot_online ?? 0} بالبوت • 🌐 ${d.online ?? 0} بالموقع`;
+          if (totEl) totEl.textContent = `🤖 البوت اليوم: ${d.bot_today ?? 0} (إجمالي ${d.bot_total ?? 0}) • 🌐 الموقع: ${d.total ?? 0}`;
         }
       } catch (e) { }
     }, 25000);
@@ -5030,18 +5514,21 @@
       { id: 'cyber_neon', name: '⚡ سايبر نيون', desc: 'سيان نيون تقني', sw: ['#040914', '#06b6d4', '#22d3ee'] },
       { id: 'sunset_amber', name: '🌅 غروب برتقالي', desc: 'دافئ وجريء', sw: ['#160c07', '#f97316', '#fbbf24'] },
       { id: 'rose_velvet', name: '🌹 مخملي قرمزي', desc: 'وردي داكن أنيق', sw: ['#160711', '#ec4899', '#fb7185'] },
+      { id: 'emerald_matrix', name: '🔋 زمردي ماتريكس', desc: 'أخضر تقني داكن وعالي التباين', sw: ['#04120c', '#10b981', '#2dd4bf'] },
+      { id: 'crimson_pro', name: '❤️ ياقوتي VIP', desc: 'أحمر ملكي عصري', sw: ['#16060b', '#f43f5e', '#fb7185'] },
       { id: 'light', name: '☀️ نهاري كلاسيكي', desc: 'فاتح واضح وبسيط', sw: ['#f8fafc', '#0284c7', '#10b981'] }
     ];
     const _ADMIN_SHAPES_CATALOG = [
       { id: 'bento_3d', name: '🧊 بينتو فاخر 3D', desc: 'كروت مستديرة 24px + ارتفاع تفاعلي + أرقام متدرجة' },
       { id: 'sidebar_pro', name: '🧭 قائمة جانبية Pro', desc: 'تخطيط جانبي احترافي مثل Stripe و Linear' },
+      { id: 'glass_cockpit', name: '🪩 قمرة زجاجية', desc: 'زجاج ضبابي فضائي بإضاءة حواف ناعمة' },
       { id: 'classic', name: '✨ كلاسيكي متوازن', desc: 'توزيع أفقي زجاجي أنيق ومألوف' },
       { id: 'neo_minimal', name: '▲ حاد للشركات', desc: 'زوايا حادة 6px وتصميم فلات سريع مثل Vercel' },
       { id: 'neon_hud', name: '🚀 مستقبلي متوهج', desc: 'إطارات نيون مضيئة وتوهج تقني لمركز القيادة' },
       { id: 'compact_pro', name: '📊 مضغوط للبيانات', desc: 'مساحة أعرض وجداول مكثفة لإدارة أكبر عدد بيانات' }
     ];
 
-    function applyAdminTheme(id) {
+    function applyAdminTheme(id, persistToServer = true) {
       const allIds = _ADMIN_THEMES_CATALOG.map(t => t.id);
       allIds.forEach(t => document.body.classList.remove('theme-' + t));
       if (allIds.includes(id) && id !== 'midnight') {
@@ -5054,9 +5541,12 @@
       const sel = document.getElementById('adminThemeSelect');
       if (sel) sel.value = id;
       _syncDashStudioActive();
+      if (persistToServer && API_BASE && ADMIN_KEY && _LIVE_SERVER_OK) {
+        api('/admin/api/site-appearance', { dash_theme: id }).catch(() => {});
+      }
     }
 
-    function applyAdminUiShape(shapeId) {
+    function applyAdminUiShape(shapeId, persistToServer = true) {
       const allShapes = _ADMIN_SHAPES_CATALOG.map(s => s.id);
       allShapes.forEach(s => document.body.classList.remove('ui-' + s));
       if (!allShapes.includes(shapeId)) shapeId = 'bento_3d';
@@ -5067,6 +5557,9 @@
       const sel = document.getElementById('adminShapeSelect');
       if (sel) sel.value = shapeId;
       _syncDashStudioActive();
+      if (persistToServer && API_BASE && ADMIN_KEY && _LIVE_SERVER_OK) {
+        api('/admin/api/site-appearance', { dash_shape: shapeId }).catch(() => {});
+      }
     }
 
     function _syncDashStudioActive() {
@@ -5184,25 +5677,28 @@
       }
     }
 
-    applyAdminTheme(localStorage.getItem('ss_theme') || 'linear_pro');
-    applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro');
+    applyAdminTheme(localStorage.getItem('ss_theme') || 'linear_pro', false);
+    applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
 
     // Auto-initialize immediately
     loadState();
 
-    // Always keep dashboard connected to the live bot & auto-refresh orders/balances
+    // Always keep dashboard connected to the live bot & auto-refresh orders/balances (even recovers across tunnel changes or gate lock)
     setInterval(async () => {
-      const gateEl = document.getElementById('adminAuthGate');
-      if (document.hidden || !ADMIN_KEY || (gateEl && gateEl.style.display !== 'none')) return;
+      if (document.hidden) return;
       try {
         if (!_LIVE_SERVER_OK && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-          const fresh = await SmartSync.autoDiscoverApi(true);
+          const fresh = await SmartSync.autoDiscoverApi('skip_current');
           if (fresh) {
             API_BASE = fresh;
             localStorage.setItem('ss_api_url', API_BASE);
+            const gInp = document.getElementById('gateApiInput');
+            if (gInp) gInp.value = API_BASE;
           }
         }
-        await loadState(false, true);
+        if (ADMIN_KEY) {
+          await loadState(false, true);
+        }
       } catch (e) { }
     }, 12000);
 

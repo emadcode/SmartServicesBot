@@ -70,6 +70,29 @@ BASE_URL = _RAW_BASE_URL
 STORE_NAME = os.environ.get("STORE_NAME", "SMART SERVICE").strip() or "SMART SERVICE"
 RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
 
+def _get_store_name():
+    try:
+        v = str((PRICE_SETTINGS or {}).get("store_name") or "").strip()
+        if v:
+            return v
+    except Exception:
+        pass
+    return STORE_NAME
+
+def _get_support_url():
+    try:
+        raw = str((PRICE_SETTINGS or {}).get("support_username") or (PRICE_SETTINGS or {}).get("support_contact") or "").strip()
+        if raw:
+            if raw.startswith("https://t.me/"):
+                return raw
+            if raw.startswith("@"):
+                return f"https://t.me/{raw[1:]}"
+            if re.fullmatch(r"[A-Za-z0-9_]{3,}", raw):
+                return f"https://t.me/{raw}"
+    except Exception:
+        pass
+    return f"https://t.me/{ADMIN_USERNAME.lstrip('@')}"
+
 def get_public_base_url():
     """تحديد الدومين الفعلي بصيغة https:// تلقائياً (الاستضافة، أو نفق Cloudflare/localhost.run الحي، أو ngrok)."""
     import tempfile
@@ -267,7 +290,11 @@ SUPPORT_TICKETS_FILE = os.path.join(DATA_DIR, 'support_tickets.json')
 AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
 SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
 VISITS_FILE = os.path.join(DATA_DIR, 'site_visits.json')
+CUSTOM_WELCOME_BANNER_PATH = os.path.join(DATA_DIR, 'welcome_banner_custom.jpg')
+CUSTOM_BOT_LOGO_PATH = os.path.join(DATA_DIR, 'bot_logo_custom.png')
 _ACTIVE_VISITORS = {}
+_ACTIVE_BOT_VISITORS = {}
+_BOT_VISIT_DEDUP_TS = {}
 _LIVE_ACTIVITY = []
 _PROVIDER_LOW_BALANCE_ALERT = {"active": False, "message": "", "at": ""}
 
@@ -407,6 +434,61 @@ BOT_STYLE_PRESETS = {
     "obsidian_gold": {"label": "🖤 أوبسيديان فاخر (Obsidian Pro)", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": None, "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
     "sunset_copper": {"label": "🌅 غروب برتقالي (Sunset Ember)", "primary_btn": "danger", "secondary_btn": "primary", "avail_btn": "danger", "footer_btn": "success", "unavail_btn": "none", "nav_btn": "primary", "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
     "rose_velvet": {"label": "🌹 مخملي أنيق (Rose Velvet)", "primary_btn": "primary", "secondary_btn": "success", "avail_btn": "success", "footer_btn": "danger", "unavail_btn": "none", "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "royal_diamond": {"label": "💠 الماس الملكي (Royal Diamond)", "primary_btn": "primary", "secondary_btn": "primary", "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": "primary", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "neon_arcade": {"label": "🕹️ أركيد نيون (Neon Gaming)", "primary_btn": "success", "secondary_btn": "danger", "avail_btn": "success", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": "success", "home_btn": None, "menu_columns": 3, "card_layout": "single_photo", "welcome_mode": "html"},
+    "soft_pastel": {"label": "🪷 باستيل ناعم (Soft Clean)", "primary_btn": None, "secondary_btn": None, "avail_btn": "primary", "footer_btn": None, "unavail_btn": "none", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
+    "emerald_vip": {"label": "🍀 زمردي VIP متكامل", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": "success", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
+}
+
+BOT_CARD_FRAMES = {
+    "clean_glass": {"label": "💎 زجاجي أنيق (الافتراضي)", "top": "✨ <b>{title}</b>", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "👇 <b>{cta}</b>"},
+    "vip_gold": {"label": "👑 إطار VIP الذهبي", "top": "╔══ 👑 <b>{title}</b> ══╗", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "◈━━━━━━━━━━━━━━━━◈\n👇 <b>{cta}</b>"},
+    "cyber_neon": {"label": "⚡ إطار سايبر نيون", "top": "┏━━ ⚡ <b>{title}</b> ━━┓", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "▰▱▰▱▰▱▰▱▰▱\n🚀 <b>{cta}</b>"},
+    "royal_classic": {"label": "🏰 كلاسيكي ملكي", "top": "❖ <b>{title}</b> ❖", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "━━━━━━━━━━━━━━━━━\n👇 <b>{cta}</b>"},
+    "minimal_pro": {"label": "🤍 بسيط ونظيف (Minimal)", "top": "🔹 <b>{title}</b>", "open_quote": "", "close_quote": "", "footer": "💬 <b>{cta}</b>"},
+}
+
+BOT_DESIGN_PACKS = {
+    "pack_vip_gold": {
+        "label": "👑 باقة الفخامة الذهبية VIP",
+        "desc": "إطار ذهبي ملكي + أزرار خضراء وزرقاء + تأثير احتفالي",
+        "bot_theme": "luxury_gold",
+        "bot_card_frame": "vip_gold",
+        "welcome_effect": "celebrate",
+        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
+    },
+    "pack_cyber_neon": {
+        "label": "⚡ باقة سايبر نيون المستقبلية",
+        "desc": "إطار نيون تقني + 3 أعمدة للألعاب والخدمات + تأثير لهب",
+        "bot_theme": "neon_arcade",
+        "bot_card_frame": "cyber_neon",
+        "welcome_effect": "fire",
+        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
+    },
+    "pack_crystal_glass": {
+        "label": "💎 باقة الزجاج الفاخر Clean",
+        "desc": "تصميم تليجرام الرسمي الزجاجي الهادئ + كارت موحد",
+        "bot_theme": "telegram_premium",
+        "bot_card_frame": "clean_glass",
+        "welcome_effect": "celebrate",
+        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
+    },
+    "pack_royal_diamond": {
+        "label": "💠 باقة الألماس الملكي",
+        "desc": "إطار ملكي + أزرار زرقاء متناسقة + تأثير قلب متحرك",
+        "bot_theme": "royal_diamond",
+        "bot_card_frame": "royal_classic",
+        "welcome_effect": "heart",
+        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
+    },
+    "pack_flash_deals": {
+        "label": "🔥 باقة العروض النارية",
+        "desc": "تباين قوي للعروض والخصومات + تأثير لهب متحرك",
+        "bot_theme": "crimson_alert",
+        "bot_card_frame": "cyber_neon",
+        "welcome_effect": "fire",
+        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
+    },
 }
 
 _DEFAULT_LABELS_AR = {
@@ -481,6 +563,9 @@ def _get_bot_style_cfg():
     base["enable_animated_effects"] = bool(PRICE_SETTINGS.get("enable_animated_effects", True))
     base["welcome_effect"] = str(PRICE_SETTINGS.get("welcome_effect") or "celebrate")
     base["order_effect"] = str(PRICE_SETTINGS.get("order_effect") or "celebrate")
+    base["bot_card_frame"] = str(PRICE_SETTINGS.get("bot_card_frame") or "clean_glass")
+    base["welcome_custom_text"] = str(PRICE_SETTINGS.get("welcome_custom_text") or "").strip()
+    base["store_name"] = _get_store_name()
     return base
 
 def _record_audit(actor, action, target="", details=""):
@@ -974,9 +1059,67 @@ def calculate_service_price(s):
             return round(max(1.0, base_p * (1.0 - disc_pct / 100.0)), 2)
     return base_p
 
+from telebot import apihelper as _telebot_apihelper
+try:
+    _telebot_apihelper.ENABLE_MIDDLEWARE = True
+except Exception:
+    pass
 bot = telebot.TeleBot(BOT_TOKEN)
 _install_safe_emoji_wrappers(bot)
 app = Flask(__name__)
+
+def _track_tg_update_visit(from_user, action="interaction", source="bot", force_count=False):
+    """رصد تلقائي لأي زيارة أو تفاعل داخل بوت تيليجرام دون تكرار العد لنفس الجلسة."""
+    if not from_user or getattr(from_user, 'is_bot', False):
+        return
+    uid = getattr(from_user, 'id', None)
+    if not uid:
+        return
+    uid_str = str(uid)
+    now_t = time.time()
+    last_t = float(_BOT_VISIT_DEDUP_TS.get(uid_str) or 0.0)
+    should_count = bool(force_count or (now_t - last_t >= 180.0))
+    if should_count:
+        _BOT_VISIT_DEDUP_TS[uid_str] = now_t
+    uname = str(getattr(from_user, 'username', '') or '').strip().lstrip('@')
+    fname = " ".join(p for p in [str(getattr(from_user, 'first_name', '') or '').strip(), str(getattr(from_user, 'last_name', '') or '').strip()] if p).strip()
+    lang_code = str(getattr(from_user, 'language_code', '') or '').strip()
+    try:
+        _record_visit_hit(
+            f"bot_{uid_str}",
+            is_ping=not should_count,
+            source="bot",
+            meta={
+                "user_id": uid_str,
+                "username": uname,
+                "name": fname or uname or f"User {uid_str}",
+                "lang": lang_code or "ar",
+                "action": str(action or "visit")[:64],
+                "entry": str(source or "bot")[:48],
+            },
+        )
+    except Exception:
+        pass
+
+if hasattr(bot, 'middleware_handler'):
+    @bot.middleware_handler(update_types=['message', 'callback_query'])
+    def _global_bot_visit_middleware(bot_instance, update):
+        try:
+            u = getattr(update, 'from_user', None)
+            if not u:
+                return
+            if hasattr(update, 'data'):
+                act = f"cb:{str(update.data or '')[:40]}"
+                src = "button"
+            else:
+                txt = str(getattr(update, 'text', '') or '').strip()
+                if txt.startswith('/start'):
+                    return  # send_welcome records /start with exact ref source
+                act = txt[:40] if txt else ("photo" if getattr(update, 'photo', None) else "message")
+                src = "message"
+            _track_tg_update_visit(u, action=act, source=src, force_count=False)
+        except Exception:
+            pass
 
 def _load_persisted_payment_sessions():
     raw = load_json_file(USER_SESSIONS_FILE, {})
@@ -1260,6 +1403,22 @@ def serve_poster_alias(filename):
         return send_from_directory(docs_posters, safe_name)
     if safe_name.lower().endswith('.jpg'):
         return serve_service_poster(safe_name[:-4])
+    return "not found", 404
+
+@app.route('/api/public/asset/<kind>', methods=['GET'])
+def serve_public_branding_asset(kind):
+    """تقديم بانر الترحيب أو شعار المتجر المخصصين مباشرة من التخزين الآمن."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    if kind == 'welcome_banner':
+        if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
+            return send_from_directory(os.path.dirname(CUSTOM_WELCOME_BANNER_PATH), os.path.basename(CUSTOM_WELCOME_BANNER_PATH))
+        if os.path.exists(WELCOME_BANNER_PATH):
+            return send_from_directory(os.path.dirname(WELCOME_BANNER_PATH), os.path.basename(WELCOME_BANNER_PATH))
+        return send_from_directory(os.path.join(base_dir, 'docs'), 'hero_ai.jpg')
+    if kind == 'bot_logo':
+        if os.path.exists(CUSTOM_BOT_LOGO_PATH):
+            return send_from_directory(os.path.dirname(CUSTOM_BOT_LOGO_PATH), os.path.basename(CUSTOM_BOT_LOGO_PATH))
+        return send_from_directory(os.path.join(base_dir, 'docs'), 'bot_logo.png')
     return "not found", 404
 
 @app.route('/docs/<path:filename>')
@@ -1612,11 +1771,19 @@ def _build_public_store_payload():
             "description": desc_clean
         })
     news_items = fetch_digital_services_news('ar')
+    custom_banner_out = STICKERS.get("welcome_banner_url", "")
+    if not custom_banner_out and os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
+        custom_banner_out = "/api/public/asset/welcome_banner"
+    bot_logo_out = str(PRICE_SETTINGS.get("bot_logo_url") or "").strip()
+    if not bot_logo_out and os.path.exists(CUSTOM_BOT_LOGO_PATH):
+        bot_logo_out = "/api/public/asset/bot_logo"
     return {
-        "store_name": STORE_NAME,
+        "store_name": _get_store_name(),
         "bot_username": _BOT_UNAME_CACHE["uname"],
-        "group_url": REQUIRED_REF_GROUP_URL,
-        "welcome_banner_url": STICKERS.get("welcome_banner_url", ""),
+        "group_url": _get_required_group_url() or REQUIRED_REF_GROUP_URL,
+        "welcome_banner_url": custom_banner_out,
+        "bot_logo_url": bot_logo_out,
+        "support_contact": _get_support_url(),
         "payment_number": PAYMENT_NUMBER,
         "usd_egp": rate,
         "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
@@ -1633,7 +1800,7 @@ def public_store_api():
 
 @app.route('/admin/api/site-appearance', methods=['POST'])
 def admin_api_site_appearance():
-    """تغيير ثيم وشكل (UI/UX) الموقع العام من الأدمن فقط وتطبيقه فوراً على جميع الزوار."""
+    """تغيير ثيم وشكل (UI/UX) الموقع العام ولوحة الأدمن وتطبيقه فوراً."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
@@ -1646,18 +1813,26 @@ def admin_api_site_appearance():
     with DB_LOCK:
         st = str(data.get("site_theme") or "").strip()
         sl = str(data.get("site_layout") or "").strip()
+        dt = str(data.get("dash_theme") or "").strip()
+        ds = str(data.get("dash_shape") or "").strip()
         if st in allowed_themes:
             PRICE_SETTINGS["site_theme"] = st
         if sl in allowed_layouts:
             PRICE_SETTINGS["site_layout"] = sl
+        if dt:
+            PRICE_SETTINGS["dash_theme"] = dt[:40]
+        if ds:
+            PRICE_SETTINGS["dash_shape"] = ds[:40]
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
-    _record_audit("Admin", "site_appearance", PRICE_SETTINGS.get("site_theme", "eneba_pro"), f"layout={PRICE_SETTINGS.get('site_layout', 'bento_showcase')}")
+    _record_audit("Admin", "site_appearance", PRICE_SETTINGS.get("site_theme", "eneba_pro"), f"layout={PRICE_SETTINGS.get('site_layout', 'bento_showcase')}, dash={PRICE_SETTINGS.get('dash_theme', '')}")
     _request_live_bot_data_sync()
     return jsonify({
         "status": "ok",
         "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
         "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
-        "message": "✅ تم تحديث مظهر وتصميم الموقع لجميع الزوار بنجاح!"
+        "dash_theme": str(PRICE_SETTINGS.get("dash_theme") or ""),
+        "dash_shape": str(PRICE_SETTINGS.get("dash_shape") or ""),
+        "message": "✅ تم تحديث المظهر وحفظه سحابياً بنجاح!"
     })
 
 @app.route('/api/public/user/<uid>', methods=['GET'])
@@ -2255,6 +2430,10 @@ def admin_api_state():
         "external_providers": ext_prov_out,
         "provider_pulls": provider_pulls[:200],
         "bot_style": _get_bot_style_cfg(),
+        "bot_card_frames": {k: {"label": v["label"]} for k, v in BOT_CARD_FRAMES.items()},
+        "bot_design_packs": {k: {"label": v["label"], "desc": v["desc"], "bot_theme": v["bot_theme"], "bot_card_frame": v["bot_card_frame"], "welcome_effect": v["welcome_effect"]} for k, v in BOT_DESIGN_PACKS.items()},
+        "stickers": {str(k): str(v) for k, v in (STICKERS or {}).items() if str(v or "").strip()},
+        "sticker_events": dict(STICKER_EVENTS),
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
         "free_effects": dict(_FREE_EFFECT_IDS),
         "invalid_custom_emoji_ids": sorted(_INVALID_CUSTOM_EMOJI_IDS),
@@ -2287,11 +2466,23 @@ def admin_api_state():
         "unclaimed_payments": unclaimed_out,
         "phone_notifications": phone_feed,
         "payments_ledger": ledger,
+        "bot_recent_visits": list((load_json_file(VISITS_FILE, {}).get("bot_recent") or []))[:60],
         "settings": {
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
             "fixed_markup": PRICE_SETTINGS.get("fixed_markup", 0.0),
             "referral_bonus": PRICE_SETTINGS.get("referral_bonus", 5.0),
             "welcome_banner_url": STICKERS.get("welcome_banner_url", ""),
+            "has_custom_banner": os.path.exists(CUSTOM_WELCOME_BANNER_PATH) or bool(STICKERS.get("welcome_banner_id")),
+            "bot_logo_url": PRICE_SETTINGS.get("bot_logo_url", ""),
+            "store_name": _get_store_name(),
+            "support_contact": _get_support_url(),
+            "bot_name": PRICE_SETTINGS.get("bot_name", ""),
+            "bot_description": PRICE_SETTINGS.get("bot_description", ""),
+            "bot_short_description": PRICE_SETTINGS.get("bot_short_description", ""),
+            "welcome_custom_text": PRICE_SETTINGS.get("welcome_custom_text", ""),
+            "group_title": PRICE_SETTINGS.get("group_title", ""),
+            "group_description": PRICE_SETTINGS.get("group_description", ""),
+            "bot_card_frame": str(PRICE_SETTINGS.get("bot_card_frame") or "clean_glass"),
             "payment_number": PRICE_SETTINGS.get("payment_number", PAYMENT_NUMBER),
             "binance_id": PRICE_SETTINGS.get("binance_id", BINANCE_ID),
             "paypal_account": PRICE_SETTINGS.get("paypal_account", PAYPAL_ACCOUNT),
@@ -2308,7 +2499,9 @@ def admin_api_state():
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
             "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
             "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
-            "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase")
+            "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
+            "dash_theme": str(PRICE_SETTINGS.get("dash_theme") or ""),
+            "dash_shape": str(PRICE_SETTINGS.get("dash_shape") or "")
         },
         "stats": {
             "provider_balance": provider_bal,
@@ -2326,6 +2519,10 @@ def admin_api_state():
             "visits_today": int((load_json_file(VISITS_FILE, {}).get("daily") or {}).get(_format_egypt_time(time.time())[:10], 0)),
             "visits_month": sum(int(v) for k, v in (load_json_file(VISITS_FILE, {}).get("daily") or {}).items() if str(k).startswith(_format_egypt_time(time.time())[:7])),
             "visits_total": int(load_json_file(VISITS_FILE, {}).get("total", 0)),
+            "bot_visits_online": len([k for k, ts in _ACTIVE_BOT_VISITORS.items() if time.time() - ts <= 300]),
+            "bot_visits_today": int((load_json_file(VISITS_FILE, {}).get("bot_daily") or {}).get(_format_egypt_time(time.time())[:10], 0)),
+            "bot_visits_month": sum(int(v) for k, v in (load_json_file(VISITS_FILE, {}).get("bot_daily") or {}).items() if str(k).startswith(_format_egypt_time(time.time())[:7])),
+            "bot_visits_total": int(load_json_file(VISITS_FILE, {}).get("bot_total", 0)),
             "revenue_total": rev_total,
             "revenue_today": rev_today,
             "revenue_month": rev_month,
@@ -3256,29 +3453,87 @@ def admin_api_offer():
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": msg})
 
-def _record_visit_hit(vid, is_ping=False):
-    """تسجيل زيارة من الموقع أو من بوت تليجرام (/start) وتحديث عداد المتصلين لايف."""
+def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
+    """تسجيل زيارة من الموقع أو من بوت تليجرام وتحديث عدادات المتصلين وسجل الزوار المباشر."""
     now_ts = time.time()
     today_key = _format_egypt_time(now_ts)[:10]
+    vid_str = str(vid)[:64]
+    is_bot_src = (source == "bot") or vid_str.startswith("bot_")
     with DB_LOCK:
-        _ACTIVE_VISITORS[str(vid)[:64]] = now_ts
+        _ACTIVE_VISITORS[vid_str] = now_ts
         for k in [k for k, ts in _ACTIVE_VISITORS.items() if now_ts - ts > 300]:
             _ACTIVE_VISITORS.pop(k, None)
-        vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}})
+        if is_bot_src:
+            _ACTIVE_BOT_VISITORS[vid_str] = now_ts
+            for k in [k for k, ts in _ACTIVE_BOT_VISITORS.items() if now_ts - ts > 300]:
+                _ACTIVE_BOT_VISITORS.pop(k, None)
+        vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}, "bot_total": 0, "bot_daily": {}, "bot_recent": []})
         if not isinstance(vdata, dict):
-            vdata = {"total": 0, "daily": {}}
+            vdata = {"total": 0, "daily": {}, "bot_total": 0, "bot_daily": {}, "bot_recent": []}
         if not isinstance(vdata.get("daily"), dict):
             vdata["daily"] = {}
+        if not isinstance(vdata.get("bot_daily"), dict):
+            vdata["bot_daily"] = {}
+        if not isinstance(vdata.get("bot_recent"), list):
+            vdata["bot_recent"] = []
+        dirty = False
         if not is_ping:
             vdata["total"] = int(vdata.get("total", 0)) + 1
             vdata["daily"][today_key] = int(vdata["daily"].get(today_key, 0)) + 1
+            if is_bot_src:
+                vdata["bot_total"] = int(vdata.get("bot_total", 0)) + 1
+                vdata["bot_daily"][today_key] = int(vdata["bot_daily"].get(today_key, 0)) + 1
+            dirty = True
+        if is_bot_src and isinstance(meta, dict):
+            uid_meta = str(meta.get("user_id") or vid_str.replace("bot_", ""))
+            act_meta = str(meta.get("action") or "visit")[:64]
+            rec_list = [r for r in vdata["bot_recent"] if isinstance(r, dict)]
+            if rec_list and str(rec_list[0].get("user_id")) == uid_meta and (now_ts - float(rec_list[0].get("ts") or 0)) < 90:
+                rec_list[0].update({
+                    "username": str(meta.get("username") or rec_list[0].get("username") or ""),
+                    "name": str(meta.get("name") or rec_list[0].get("name") or ""),
+                    "lang": str(meta.get("lang") or rec_list[0].get("lang") or "ar"),
+                    "action": act_meta,
+                    "time": _format_egypt_time(now_ts)[5:19],
+                    "ts": now_ts,
+                })
+                if dirty:
+                    vdata["bot_recent"] = rec_list[:60]
+            elif not is_ping or not rec_list or str(rec_list[0].get("user_id")) != uid_meta:
+                rec_list.insert(0, {
+                    "user_id": uid_meta,
+                    "username": str(meta.get("username") or ""),
+                    "name": str(meta.get("name") or f"User {uid_meta}"),
+                    "lang": str(meta.get("lang") or "ar"),
+                    "action": act_meta,
+                    "entry": str(meta.get("entry") or "bot")[:48],
+                    "time": _format_egypt_time(now_ts)[5:19],
+                    "ts": now_ts,
+                })
+                vdata["bot_recent"] = rec_list[:60]
+                dirty = True
+        if dirty:
             save_json_file(VISITS_FILE, vdata)
         online_cnt = len(_ACTIVE_VISITORS)
         today_cnt = int(vdata["daily"].get(today_key, 0))
         month_prefix = today_key[:7]
         month_cnt = sum(int(v) for k, v in vdata["daily"].items() if str(k).startswith(month_prefix))
         total_cnt = int(vdata.get("total", 0))
-    return {"ok": True, "online": online_cnt, "today": today_cnt, "month": month_cnt, "total": total_cnt}
+        bot_online_cnt = len(_ACTIVE_BOT_VISITORS)
+        bot_today_cnt = int(vdata["bot_daily"].get(today_key, 0))
+        bot_month_cnt = sum(int(v) for k, v in vdata["bot_daily"].items() if str(k).startswith(month_prefix))
+        bot_total_cnt = int(vdata.get("bot_total", 0))
+    return {
+        "ok": True,
+        "online": online_cnt,
+        "today": today_cnt,
+        "month": month_cnt,
+        "total": total_cnt,
+        "bot_online": bot_online_cnt,
+        "bot_today": bot_today_cnt,
+        "bot_month": bot_month_cnt,
+        "bot_total": bot_total_cnt,
+    }
 
 @app.route('/api/public/visit', methods=['GET', 'POST'])
 def public_record_visit():
@@ -3295,6 +3550,16 @@ def admin_api_bot_style():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     with DB_LOCK:
+        if data.get('design_pack') in BOT_DESIGN_PACKS:
+            dp = BOT_DESIGN_PACKS[data['design_pack']]
+            data.setdefault('bot_theme', dp['bot_theme'])
+            data.setdefault('bot_card_frame', dp['bot_card_frame'])
+            data.setdefault('welcome_effect', dp['welcome_effect'])
+            if isinstance(dp.get('custom_emojis'), dict):
+                for ek, ev in dp['custom_emojis'].items():
+                    if str(ev or '').isdigit():
+                        CUSTOM_EMOJIS[str(ek)] = str(ev)
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         if data.get('bot_theme') in BOT_STYLE_PRESETS:
             PRICE_SETTINGS['bot_theme'] = data['bot_theme']
             preset = BOT_STYLE_PRESETS[data['bot_theme']]
@@ -3317,7 +3582,7 @@ def admin_api_bot_style():
         for sk in ('avail_btn_style', 'unavail_btn_style', 'footer_btn_style', 'nav_btn_style', 'home_btn_style'):
             if sk in data:
                 PRICE_SETTINGS[sk] = str(data[sk] or 'none')
-        for tk in ('unavail_placement', 'categories_title_ar', 'categories_title_en', 'footer_order', 'bot_default_lang', 'force_bot_lang', 'welcome_effect', 'order_effect'):
+        for tk in ('unavail_placement', 'categories_title_ar', 'categories_title_en', 'footer_order', 'bot_default_lang', 'force_bot_lang', 'welcome_effect', 'order_effect', 'bot_card_frame', 'welcome_custom_text'):
             if tk in data and data[tk] is not None:
                 PRICE_SETTINGS[tk] = str(data[tk]).strip()
         if 'enable_animated_effects' in data:
@@ -3495,6 +3760,268 @@ def admin_api_verify_custom_emojis():
         "sent_preview": sent_preview,
         "preview_error": preview_err,
     })
+
+def _decode_branding_image_bytes(data_or_url):
+    """فك صورة Base64 أو تحميلها من رابط HTTPS بصيغة بايتات جاهزة للحفظ أو الإرسال لتيليجرام."""
+    import base64
+    raw = str(data_or_url or "").strip()
+    if not raw:
+        return None, ""
+    if raw.startswith("data:image/"):
+        try:
+            header, b64_part = raw.split(",", 1)
+            img_bytes = base64.b64decode(b64_part)
+            if len(img_bytes) > 6 * 1024 * 1024:
+                return None, "حجم الصورة يتجاوز 6MB"
+            return img_bytes, ""
+        except Exception as e:
+            return None, f"تعذر فك الصورة: {e}"
+    if raw.startswith(("https://", "http://")):
+        try:
+            resp = requests.get(raw, timeout=12)
+            if resp.ok and resp.content and len(resp.content) <= 6 * 1024 * 1024:
+                return resp.content, ""
+            return None, f"تعذر تحميل الصورة ({resp.status_code})"
+        except Exception as e:
+            return None, f"خطأ تحميل الرابط: {e}"
+    return None, "صيغة صورة غير مدعومة"
+
+@app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
+def admin_api_bot_branding():
+    """إدارة وتحديث صور وتفاصيل البوت والجروب/القناة المربوطة مباشرة من الداشبورد."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    if request.method == 'GET':
+        tg_info = {}
+        try:
+            me = bot.get_me()
+            tg_info["bot_username"] = f"@{me.username}" if getattr(me, 'username', None) else ""
+            tg_info["tg_first_name"] = getattr(me, 'first_name', '') or ""
+        except Exception:
+            pass
+        try:
+            grp_tgt = _get_required_group_target()
+            if grp_tgt:
+                ch = bot.get_chat(grp_tgt)
+                tg_info["group_title"] = getattr(ch, 'title', '') or ""
+                tg_info["group_description"] = getattr(ch, 'description', '') or ""
+        except Exception:
+            pass
+        return jsonify({
+            "status": "ok",
+            "store_name": _get_store_name(),
+            "support_contact": _get_support_url(),
+            "bot_name": PRICE_SETTINGS.get("bot_name", "") or tg_info.get("tg_first_name", ""),
+            "bot_description": PRICE_SETTINGS.get("bot_description", ""),
+            "bot_short_description": PRICE_SETTINGS.get("bot_short_description", ""),
+            "welcome_custom_text": PRICE_SETTINGS.get("welcome_custom_text", ""),
+            "welcome_banner_url": STICKERS.get("welcome_banner_url", ""),
+            "has_custom_banner": os.path.exists(CUSTOM_WELCOME_BANNER_PATH) or bool(STICKERS.get("welcome_banner_id")),
+            "bot_logo_url": PRICE_SETTINGS.get("bot_logo_url", ""),
+            "has_custom_logo": os.path.exists(CUSTOM_BOT_LOGO_PATH),
+            "required_group": PRICE_SETTINGS.get("required_group", ""),
+            "required_group_url": _get_required_group_url(),
+            "orders_log_group": PRICE_SETTINGS.get("orders_log_group", ""),
+            "group_title": PRICE_SETTINGS.get("group_title", "") or tg_info.get("group_title", ""),
+            "group_description": PRICE_SETTINGS.get("group_description", "") or tg_info.get("group_description", ""),
+            "tg_info": tg_info,
+        })
+
+    data = request.get_json(silent=True) or {}
+    tg_results = []
+    warnings = []
+    with DB_LOCK:
+        for k in ('store_name', 'bot_name', 'bot_description', 'bot_short_description', 'welcome_custom_text', 'group_title', 'group_description'):
+            if k in data and data[k] is not None:
+                PRICE_SETTINGS[k] = str(data[k]).strip()
+        if data.get('support_contact') is not None:
+            PRICE_SETTINGS['support_username'] = str(data.get('support_contact') or '').strip()
+        if data.get('bot_logo_url') is not None:
+            PRICE_SETTINGS['bot_logo_url'] = _sanitize_media_url(data.get('bot_logo_url'))
+        if data.get('required_group') is not None and str(data.get('required_group') or '').strip():
+            PRICE_SETTINGS['required_group'] = str(data.get('required_group')).strip()
+        if data.get('required_group_url') is not None:
+            PRICE_SETTINGS['required_group_url'] = str(data.get('required_group_url') or '').strip()
+        if data.get('orders_log_group') is not None:
+            PRICE_SETTINGS['orders_log_group'] = str(data.get('orders_log_group') or '').strip()
+
+        if data.get('clear_welcome_banner'):
+            STICKERS.pop('welcome_banner_url', None)
+            STICKERS.pop('welcome_banner_id', None)
+            if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
+                try: os.remove(CUSTOM_WELCOME_BANNER_PATH)
+                except Exception: pass
+            save_json_file(STICKERS_FILE, STICKERS)
+            tg_results.append("تمت استعادة بانر الترحيب الافتراضي")
+        elif data.get('welcome_banner_data'):
+            img_b, err_b = _decode_branding_image_bytes(data.get('welcome_banner_data'))
+            if img_b:
+                with open(CUSTOM_WELCOME_BANNER_PATH, 'wb') as f:
+                    f.write(img_b)
+                STICKERS.pop('welcome_banner_url', None)
+                STICKERS.pop('welcome_banner_id', None)
+                save_json_file(STICKERS_FILE, STICKERS)
+                tg_results.append("تم حفظ صورة بانر الترحيب الجديدة")
+            elif err_b:
+                warnings.append(f"بانر الترحيب: {err_b}")
+        elif data.get('welcome_banner_url') is not None:
+            burl = str(data.get('welcome_banner_url') or '').strip()
+            if burl:
+                STICKERS['welcome_banner_url'] = burl
+                STICKERS.pop('welcome_banner_id', None)
+                tg_results.append("تم حفظ رابط بانر الترحيب")
+            else:
+                STICKERS.pop('welcome_banner_url', None)
+            save_json_file(STICKERS_FILE, STICKERS)
+
+        if data.get('bot_logo_data'):
+            logo_b, err_l = _decode_branding_image_bytes(data.get('bot_logo_data'))
+            if logo_b:
+                with open(CUSTOM_BOT_LOGO_PATH, 'wb') as f:
+                    f.write(logo_b)
+                PRICE_SETTINGS['bot_logo_url'] = '/api/public/asset/bot_logo'
+                tg_results.append("تم تحديث شعار البوت والمتجر")
+            elif err_l:
+                warnings.append(f"شعار البوت: {err_l}")
+
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+
+    if data.get('apply_telegram', True):
+        if data.get('bot_name'):
+            try:
+                bot.set_my_name(name=str(data['bot_name']).strip()[:64])
+                tg_results.append("تم تحديث اسم البوت في تيليجرام")
+            except Exception as e:
+                warnings.append(f"اسم البوت على تيليجرام: {e}")
+        if 'bot_description' in data and str(data.get('bot_description') or '').strip():
+            try:
+                bot.set_my_description(description=str(data['bot_description']).strip()[:512])
+                tg_results.append("تم تحديث وصف البوت")
+            except Exception as e:
+                warnings.append(f"وصف البوت على تيليجرام: {e}")
+        if 'bot_short_description' in data and str(data.get('bot_short_description') or '').strip():
+            try:
+                bot.set_my_short_description(short_description=str(data['bot_short_description']).strip()[:120])
+                tg_results.append("تم تحديث البايو المختصر للبوت")
+            except Exception as e:
+                warnings.append(f"بايو البوت المختصر: {e}")
+
+        grp_tgt = _get_required_group_target()
+        if grp_tgt:
+            if 'group_title' in data and str(data.get('group_title') or '').strip():
+                try:
+                    bot.set_chat_title(grp_tgt, str(data['group_title']).strip()[:128])
+                    tg_results.append(f"تم تحديث اسم الجروب/القناة ({grp_tgt})")
+                except Exception as e:
+                    warnings.append(f"اسم الجروب ({grp_tgt}): {e}")
+            if 'group_description' in data and str(data.get('group_description') or '').strip():
+                try:
+                    bot.set_chat_description(grp_tgt, str(data['group_description']).strip()[:255])
+                    tg_results.append(f"تم تحديث وصف الجروب/القناة ({grp_tgt})")
+                except Exception as e:
+                    warnings.append(f"وصف الجروب: {e}")
+            grp_photo_src = data.get('group_photo_data') or data.get('group_photo_url')
+            if grp_photo_src:
+                g_bytes, g_err = _decode_branding_image_bytes(grp_photo_src)
+                if g_bytes:
+                    try:
+                        bot.set_chat_photo(grp_tgt, io.BytesIO(g_bytes))
+                        tg_results.append(f"تم تحديث صورة الجروب/القناة ({grp_tgt}) على تيليجرام!")
+                    except Exception as e:
+                        warnings.append(f"صورة الجروب ({grp_tgt}): {e}")
+                elif g_err:
+                    warnings.append(f"صورة الجروب: {g_err}")
+
+    _record_audit("Admin", "bot_branding", _get_store_name(), "; ".join(tg_results[:3]) or "saved")
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "applied": tg_results,
+        "warnings": warnings,
+        "message": ("✅ " + " • ".join(tg_results)) if tg_results else "✅ تم حفظ تفاصيل وتعديلات البوت والجروب بنجاح!",
+    })
+
+@app.route('/admin/api/stickers', methods=['GET', 'POST'])
+def admin_api_stickers():
+    """عرض وتحديث وحذف ستيكرز الأحداث التفاعلية للبوت مباشرة من الداشبورد."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        with DB_LOCK:
+            if data.get('clear_all'):
+                for k in list(STICKER_EVENTS.keys()):
+                    STICKERS.pop(k, None)
+            elif isinstance(data.get('stickers'), dict):
+                for ek, ev in data['stickers'].items():
+                    k_clean = str(ek or '').strip()
+                    v_clean = str(ev or '').strip()
+                    if not k_clean:
+                        continue
+                    if v_clean:
+                        STICKERS[k_clean] = v_clean
+                    else:
+                        STICKERS.pop(k_clean, None)
+            save_json_file(STICKERS_FILE, STICKERS)
+        _record_audit("Admin", "stickers_update", str(len(STICKERS)), "from dashboard")
+        _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "stickers": {str(k): str(v) for k, v in (STICKERS or {}).items() if str(v or "").strip()},
+        "events": dict(STICKER_EVENTS),
+        "message": "✅ تم تحديث الستيكرز في البوت بنجاح!"
+    })
+
+@app.route('/admin/api/stickers/import-pack', methods=['POST'])
+def admin_api_import_sticker_pack():
+    """جلب ستيكرز من حزمة t.me/addstickers/... وتوزيعها تلقائياً على أحداث البوت."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    pack_name = _extract_pack_name(data.get('pack') or data.get('url') or '')
+    if not pack_name:
+        return jsonify({"error": "أدخل رابط حزمة ستيكر صحيح مثل t.me/addstickers/PackName"}), 400
+    try:
+        st_set = bot.get_sticker_set(pack_name)
+        items = []
+        for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
+            fid = str(getattr(st, 'file_id', '') or '').strip()
+            em = str(getattr(st, 'emoji', '') or '🎨').strip()
+            if fid:
+                items.append({"index": idx, "file_id": fid, "emoji": em})
+        if data.get('auto_apply') and items:
+            ev_keys = list(STICKER_EVENTS.keys())
+            with DB_LOCK:
+                for i, ek in enumerate(ev_keys):
+                    STICKERS[ek] = items[i % len(items)]["file_id"]
+                save_json_file(STICKERS_FILE, STICKERS)
+            _request_live_bot_data_sync()
+        return jsonify({
+            "status": "ok",
+            "pack": pack_name,
+            "title": str(getattr(st_set, 'title', pack_name) or pack_name),
+            "count": len(items),
+            "stickers_list": items[:40],
+            "stickers": {str(k): str(v) for k, v in (STICKERS or {}).items() if str(v or "").strip()},
+        })
+    except Exception as exc:
+        return jsonify({"error": f"تعذر جلب حزمة الستيكرز ({pack_name}): {exc}"}), 400
+
+@app.route('/admin/api/stickers/test', methods=['POST'])
+def admin_api_test_sticker():
+    """إرسال ستيكر تجريبي لحساب الأدمن للتأكد من مظهره على تيليجرام."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    ev_key = str(data.get('event') or 'welcome').strip()
+    fid = str(data.get('file_id') or STICKERS.get(ev_key) or '').strip()
+    if not fid:
+        return jsonify({"error": "لا يوجد file_id مضبوط لهذا الحدث"}), 400
+    try:
+        bot.send_sticker(int(ADMIN_ID), fid)
+        return jsonify({"status": "ok", "message": "✅ تم إرسال الستيكر لحساب الأدمن على تيليجرام"})
+    except Exception as exc:
+        return jsonify({"error": f"تعذر إرسال الستيكر: {exc}"}), 400
 
 def _sanitize_media_url(url):
     u = str(url or "").strip()
@@ -7907,7 +8434,7 @@ def main_menu(user_id, lang='ar'):
     return markup
 
 def welcome_inline_markup(lang='ar', user_id=None):
-    support_url = "https://t.me/emadabdelhailm"
+    support_url = _get_support_url()
     st_cfg = _get_bot_style_cfg()
     p_st = st_cfg.get("primary_btn")
     s_st = st_cfg.get("secondary_btn")
@@ -7957,12 +8484,13 @@ def handle_open_admin_hub_cb(call):
 @bot.message_handler(func=lambda msg: is_btn(msg, 'support_btn') or any(k in (msg.text or '').lower() for k in ['دعم', 'الدعم', 'support']) or (msg.text or '').strip() == '/support')
 def direct_support_handler(message):
     lang, _ = get_user_lang_curr(message.chat.id)
+    support_url = _get_support_url()
     mk = InlineKeyboardMarkup()
     if lang == 'en':
-        mk.add(InlineKeyboardButton("🎧 Contact Support on Telegram", url="https://t.me/emadabdelhailm"))
+        mk.add(InlineKeyboardButton("🎧 Contact Support on Telegram", url=support_url))
         txt = "👋 **Technical Support:**\n\nWe are here 24/7 to help you with subscriptions, activation, and top-ups.\nTap below to start a direct chat:"
     else:
-        mk.add(InlineKeyboardButton("🎧 تواصل مع الدعم الفني عبر تيليجرام", url="https://t.me/emadabdelhailm"))
+        mk.add(InlineKeyboardButton("🎧 تواصل مع الدعم الفني عبر تيليجرام", url=support_url))
         txt = "👋 **أهلاً بك في قسم الدعم الفني:**\n\nنحن متواجدون لمساعدتك فوراً في أي استفسار أو مشكلة تتعلق بالاشتراكات وتفعيل الخدمات والشحن 24/7.\nاضغط على الزر أدناه لبدء المحادثة المباشرة:"
     bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
@@ -7970,11 +8498,34 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     l = LANGS.get(lang, LANGS['ar'])
     _, user_curr = get_user_lang_curr(chat_id)
     bal_disp = format_price(bal, 'USD' if lang == 'en' or user_curr == 'USD' else 'EGP')
-    caption = l['welcome_caption'].format(bal=safe_html(bal_disp))
-    if caption.startswith("✨ "):
-        caption = f"{tg_emoji('menu_services', '✨')} " + caption[2:]
-    inline_mk = welcome_inline_markup(lang, user_id=chat_id)
     st_cfg = _get_bot_style_cfg()
+    frame_cfg = BOT_CARD_FRAMES.get(st_cfg.get("bot_card_frame") or "clean_glass", BOT_CARD_FRAMES["clean_glass"])
+    store_title = safe_html(_get_store_name())
+    custom_welcome = str(st_cfg.get("welcome_custom_text") or "").strip()
+    if custom_welcome:
+        body_txt = safe_html(custom_welcome).replace("{bal}", f"<code>{safe_html(bal_disp)}</code>")
+        if "{bal}" not in custom_welcome:
+            bal_line = f"\n\n💼 <b>{'Your Balance' if lang == 'en' else 'رصيدك الحالي'}:</b> <code>{safe_html(bal_disp)}</code>"
+            body_txt += bal_line
+        top_hdr = frame_cfg["top"].format(title=store_title).replace("✨", tg_emoji('menu_services', '✨'), 1)
+        cta_txt = "Start browsing or top up below:" if lang == 'en' else "اختر من القائمة بالأسفل:"
+        caption = f"{top_hdr}\n{frame_cfg['open_quote']}{body_txt}{frame_cfg['close_quote']}\n{frame_cfg['footer'].format(cta=cta_txt)}"
+    elif st_cfg.get("bot_card_frame", "clean_glass") != "clean_glass":
+        default_body = (
+            f"💎 Genuine Digital Subscriptions &amp; AI Tools.\n⚡ Instant Delivery • Full Warranty • 24/7 Support\n\n💼 <b>Your Balance:</b> <code>{safe_html(bal_disp)}</code>"
+            if lang == 'en' else
+            f"💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.\n⚡ تسليم فوري • ضمان شامل • دعم متواصل\n\n💼 <b>رصيدك الحالي:</b> <code>{safe_html(bal_disp)}</code>"
+        )
+        top_hdr = frame_cfg["top"].format(title=store_title)
+        cta_txt = "Start browsing or top up below:" if lang == 'en' else "اختر من القائمة بالأسفل:"
+        caption = f"{top_hdr}\n{frame_cfg['open_quote']}{default_body}{frame_cfg['close_quote']}\n{frame_cfg['footer'].format(cta=cta_txt)}"
+    else:
+        caption = l['welcome_caption'].format(bal=safe_html(bal_disp))
+        if STORE_NAME != _get_store_name():
+            caption = caption.replace(safe_html(STORE_NAME), store_title)
+        if caption.startswith("✨ "):
+            caption = f"{tg_emoji('menu_services', '✨')} " + caption[2:]
+    inline_mk = welcome_inline_markup(lang, user_id=chat_id)
     eff_kw = _effect_kwargs_for(chat_id, st_cfg.get("welcome_effect", "celebrate"))
 
     if edit_msg is not None:
@@ -7983,6 +8534,14 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
                 bot.edit_message_caption(caption=caption, chat_id=chat_id, message_id=edit_msg.message_id, reply_markup=inline_mk, parse_mode="HTML")
             else:
                 bot.edit_message_text(caption, chat_id, edit_msg.message_id, reply_markup=inline_mk, parse_mode="HTML")
+            return
+        except Exception:
+            pass
+
+    if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
+        try:
+            with open(CUSTOM_WELCOME_BANNER_PATH, 'rb') as photo_f:
+                bot.send_photo(chat_id, photo_f, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
             return
         except Exception:
             pass
@@ -8244,9 +8803,11 @@ def send_welcome(message):
     try:
         user_id = message.chat.id
         uid_str = str(user_id)
+        parts = (message.text or '').split()
+        _start_src = parts[1].strip()[:40] if len(parts) > 1 else 'direct'
         try:
-            _record_visit_hit(f"bot_{uid_str}", is_ping=False)
-            _log_live_activity(uid_str, "دخول البوت (/start)", f"@{message.from_user.username or 'user'}", level="info")
+            _track_tg_update_visit(message.from_user, action=f"/start ({_start_src})", source=_start_src, force_count=True)
+            _log_live_activity(uid_str, "دخول البوت (/start)", f"@{message.from_user.username or 'user'} • {_start_src}", level="info")
         except Exception:
             pass
         is_new_user = uid_str not in load_db()
@@ -8255,7 +8816,6 @@ def send_welcome(message):
         bal = user.get('balance', 0.0)
 
         # حفظ الدعوة المعلقة للمستخدم وتفعيلها عند دخوله القناة المطلوبة
-        parts = (message.text or '').split()
         needs_group_verify = False
         pending_next = 'home'
         if len(parts) > 1 and parts[1].startswith(('srv_', 'buy_', 'promo_')):
