@@ -1358,6 +1358,21 @@ def is_btn(msg, key):
 def health_check():
     return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time()}
 
+def _rewrite_docs_relative_assets(html_text):
+    """توحيد مسارات ملفات docs/ عند تقديم index.html أو admin.html مباشرة من سيرفر Flask."""
+    return (
+        str(html_text or '')
+            .replace('./sync.js', '/docs/sync.js')
+            .replace('./products.json', '/api/public/store')
+            .replace('./posters/', '/api/poster/')
+            .replace('./bot_logo.png', '/docs/bot_logo.png')
+            .replace('./bs_icon.png', '/docs/bs_icon.png')
+            .replace('./hero_ai.jpg', '/docs/hero_ai.jpg')
+            .replace('./banner.jpg', '/docs/banner.jpg')
+            .replace('./admin.html', '/admin')
+            .replace('./index.html', '/store')
+    )
+
 @app.route('/store')
 @app.route('/site')
 def serve_storefront():
@@ -1372,17 +1387,7 @@ def serve_storefront():
             "const qs = new URLSearchParams(location.search);\nlet API_BASE = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\\/+$/, '');",
             auto_api
         )
-        html = (
-            html.replace('./sync.js', '/docs/sync.js')
-                .replace('./products.json', '/api/public/store')
-                .replace('./posters/', '/api/poster/')
-                .replace('./bot_logo.png', '/docs/bot_logo.png')
-                .replace('./bs_icon.png', '/docs/bs_icon.png')
-                .replace('./hero_ai.jpg', '/docs/hero_ai.jpg')
-                .replace('./banner.jpg', '/docs/banner.jpg')
-                .replace('./admin.html', '/admin')
-        )
-        return html
+        return _rewrite_docs_relative_assets(html)
     return "Storefront not found", 404
 
 @app.route('/posters/<path:filename>')
@@ -2202,14 +2207,7 @@ def admin_web_dashboard():
     docs_admin = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'admin.html')
     if os.path.exists(docs_admin):
         with open(docs_admin, 'r', encoding='utf-8') as f:
-            html = f.read()
-        html = (
-            html.replace('./sync.js', '/docs/sync.js')
-                .replace('./products.json', '/api/public/store')
-                .replace('./bot_logo.png', '/docs/bot_logo.png')
-                .replace('./index.html', '/store')
-        )
-        return html
+            return _rewrite_docs_relative_assets(f.read())
     return "<h3>⚠️ ملف لوحة التحكم docs/admin.html غير موجود.</h3>", 404
 
 @app.route('/admin/api/state', methods=['GET'])

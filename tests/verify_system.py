@@ -567,6 +567,8 @@ def check_visits_branding_and_styles():
             assert st_json["settings"]["dash_shape"] == "glass_cockpit"
             r_grp = client.get("/admin/api/group-report?refresh=1", headers=hdrs)
             assert r_grp.status_code == 200 and r_grp.get_json()["group_report"]["member_count"] == 542
+            adm_page = client.get("/admin").get_data(as_text=True)
+            assert "/docs/hero_ai.jpg" in adm_page and "/api/poster/" in adm_page, "Expected rewritten /admin asset paths"
 
             # 5. Legacy visits + existing DB users merge seamlessly with new hits
             db_pre = bot.load_db()
