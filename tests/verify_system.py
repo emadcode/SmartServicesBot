@@ -557,7 +557,24 @@ def check_visits_branding_and_styles():
             assert st_json["settings"]["dash_shape"] == "glass_cockpit"
             r_grp = client.get("/admin/api/group-report?refresh=1", headers=hdrs)
             assert r_grp.status_code == 200 and r_grp.get_json()["group_report"]["member_count"] == 542
-            print("[PASS] Bot/Web separated visits, group members, joins/leaves, branding & styles tests")
+
+            # 5. Legacy visits + existing DB users merge seamlessly with new hits
+            db_pre = bot.load_db()
+            for idx_old in range(5):
+                db_pre[f"88000{idx_old}"] = {"balance": 10.0, "lang": "ar", "username": f"old_user_{idx_old}"}
+            bot.save_db(db_pre)
+            leg_v = bot.load_json_file(bot.VISITS_FILE, {})
+            leg_v.pop("bot_legacy_base", None)
+            leg_v.pop("web_legacy_base", None)
+            leg_v["total"] = int(leg_v.get("total", 0)) + 25
+            leg_v["daily"]["2026-12-05"] = 12
+            bot.save_json_file(bot.VISITS_FILE, leg_v)
+            st_merged = client.get("/admin/api/state", headers=hdrs).get_json()
+            assert st_merged["stats"]["bot_visits_total"] >= len(db_pre), f"Expected legacy users merged into bot total: {st_merged['stats']}"
+            assert st_merged["stats"]["web_visits_total"] >= 13, f"Expected legacy web visits merged: {st_merged['stats']}"
+            assert st_merged["stats"]["visits_total"] == st_merged["stats"]["bot_visits_total"] + st_merged["stats"]["web_visits_total"]
+            assert any(r.get("entry") == "سابق" for r in st_merged.get("bot_recent_visits") or [])
+            print("[PASS] Bot/Web separated visits, legacy merge, group members, joins/leaves, branding & styles tests")
         finally:
             if orig_get_cnt is not None: bot.bot.get_chat_member_count = orig_get_cnt
             if orig_get_chat is not None: bot.bot.get_chat = orig_get_chat

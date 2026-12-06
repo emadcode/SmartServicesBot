@@ -2577,18 +2577,12 @@ def admin_api_state():
                         "date": str(uo.get("date") or "")
                     })
         provider_pulls.sort(key=lambda x: x.get("date", ""), reverse=True)
-    _visits_snap = load_json_file(VISITS_FILE, {})
+    with DB_LOCK:
+        _visits_snap, _v_sum = _merge_legacy_and_compute_visits(db_snap=db, persist_if_migrated=True)
     _grp_report = _get_live_group_report(force_refresh=bool(force))
     _gdata_snap = _load_group_stats()
-    _today_eg = _format_egypt_time(time.time())[:10]
-    _month_eg = _today_eg[:7]
     _bot_daily = _visits_snap.get("bot_daily") if isinstance(_visits_snap.get("bot_daily"), dict) else {}
     _web_daily = _visits_snap.get("web_daily") if isinstance(_visits_snap.get("web_daily"), dict) else {}
-    _all_daily = _visits_snap.get("daily") if isinstance(_visits_snap.get("daily"), dict) else {}
-    # عند الترقية لأول مرة: إذا لم يوجد web_daily بعد نحسب الفرق الآمن عن bot_daily
-    _web_today_val = int(_web_daily.get(_today_eg, max(0, int(_all_daily.get(_today_eg, 0)) - int(_bot_daily.get(_today_eg, 0)))))
-    _web_month_val = sum(int(v) for k, v in _web_daily.items() if str(k).startswith(_month_eg)) if _web_daily else max(0, sum(int(v) for k, v in _all_daily.items() if str(k).startswith(_month_eg)) - sum(int(v) for k, v in _bot_daily.items() if str(k).startswith(_month_eg)))
-    _web_total_val = int(_visits_snap.get("web_total", max(0, int(_visits_snap.get("total", 0)) - int(_visits_snap.get("bot_total", 0)))))
     from datetime import timedelta
     _daily_rows = []
     _base_dt = datetime.utcnow() + timedelta(hours=2)
@@ -2598,11 +2592,34 @@ def admin_api_state():
             "date": _dk,
             "label": _dk[5:],
             "bot_visits": int(_bot_daily.get(_dk, 0)),
-            "web_visits": int(_web_daily.get(_dk, max(0, int(_all_daily.get(_dk, 0)) - int(_bot_daily.get(_dk, 0))))),
+            "web_visits": int(_web_daily.get(_dk, 0)),
             "new_users": int(_gdata_snap["new_users_daily"].get(_dk, 0)),
             "group_joins": int(_gdata_snap["joins_daily"].get(_dk, 0)),
             "group_leaves": int(_gdata_snap["leaves_daily"].get(_dk, 0)),
         })
+    # دمج قائمة الزوار الجدد في البوت مع أحدث الأعضاء المسجلين سابقاً لتظهر الزيارات القديمة + الجديدة معاً
+    _bot_recent_merged = list((_visits_snap.get("bot_recent") or []))[:60]
+    _seen_bot_uids = {str(r.get("user_id")) for r in _bot_recent_merged if isinstance(r, dict)}
+    if len(_bot_recent_merged) < 35 and isinstance(db, dict):
+        _legacy_entries = []
+        for _luid, _linfo in db.items():
+            _luid_s = str(_luid)
+            if _luid_s in _seen_bot_uids or not isinstance(_linfo, dict):
+                continue
+            _u_ords = USER_ORDERS.get(_luid_s, []) if isinstance(USER_ORDERS, dict) else []
+            _last_dt = str((_u_ords[-1].get("date") if _u_ords else "") or _linfo.get("joined_at") or "")
+            _legacy_entries.append({
+                "user_id": _luid_s,
+                "username": str(_linfo.get("username") or "").lstrip("@"),
+                "name": (f"@{str(_linfo.get('username')).lstrip('@')}" if _linfo.get("username") else f"عضو #{_luid_s[-4:]}"),
+                "lang": str(_linfo.get("lang") or "ar"),
+                "action": "زيارة/مستخدم سابق" if not _u_ords else f"طلب سابق ({len(_u_ords)})",
+                "entry": "سابق",
+                "time": _last_dt[5:16] if len(_last_dt) >= 16 else (_last_dt or "سابقاً"),
+                "ts": 0,
+            })
+        _legacy_entries.sort(key=lambda x: x["time"], reverse=True)
+        _bot_recent_merged.extend(_legacy_entries[: max(0, 35 - len(_bot_recent_merged))])
     return jsonify({
         "services": srv_out,
         "custom_services": custom_srv_list,
@@ -2645,7 +2662,7 @@ def admin_api_state():
         "unclaimed_payments": unclaimed_out,
         "phone_notifications": phone_feed,
         "payments_ledger": ledger,
-        "bot_recent_visits": list((_visits_snap.get("bot_recent") or []))[:60],
+        "bot_recent_visits": _bot_recent_merged,
         "web_recent_visits": list((_visits_snap.get("web_recent") or []))[:60],
         "group_report": _grp_report,
         "daily_traffic_report": _daily_rows,
@@ -2697,18 +2714,20 @@ def admin_api_state():
             "orders_completed": ord_completed,
             "orders_pending": ord_pending,
             "orders_refunded": ord_refunded,
-            "visits_online": len([k for k, ts in _ACTIVE_VISITORS.items() if time.time() - ts <= 300]),
-            "visits_today": int(_all_daily.get(_today_eg, 0)),
-            "visits_month": sum(int(v) for k, v in _all_daily.items() if str(k).startswith(_month_eg)),
-            "visits_total": int(_visits_snap.get("total", 0)),
-            "web_visits_online": len([k for k, ts in _ACTIVE_WEB_VISITORS.items() if time.time() - ts <= 300]),
-            "web_visits_today": _web_today_val,
-            "web_visits_month": _web_month_val,
-            "web_visits_total": _web_total_val,
-            "bot_visits_online": len([k for k, ts in _ACTIVE_BOT_VISITORS.items() if time.time() - ts <= 300]),
-            "bot_visits_today": int(_bot_daily.get(_today_eg, 0)),
-            "bot_visits_month": sum(int(v) for k, v in _bot_daily.items() if str(k).startswith(_month_eg)),
-            "bot_visits_total": int(_visits_snap.get("bot_total", 0)),
+            "visits_online": _v_sum["online"],
+            "visits_today": _v_sum["today"],
+            "visits_month": _v_sum["month"],
+            "visits_total": _v_sum["total"],
+            "web_visits_online": _v_sum["web_online"],
+            "web_visits_today": _v_sum["web_today"],
+            "web_visits_month": _v_sum["web_month"],
+            "web_visits_total": _v_sum["web_total"],
+            "web_legacy_base": _v_sum["web_legacy_base"],
+            "bot_visits_online": _v_sum["bot_online"],
+            "bot_visits_today": _v_sum["bot_today"],
+            "bot_visits_month": _v_sum["bot_month"],
+            "bot_visits_total": _v_sum["bot_total"],
+            "bot_legacy_base": _v_sum["bot_legacy_base"],
             "group_member_count": _grp_report.get("member_count"),
             "group_joins_today": _grp_report.get("joined_today", 0),
             "group_leaves_today": _grp_report.get("left_today", 0),
@@ -3646,11 +3665,98 @@ def admin_api_offer():
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": msg})
 
-def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
-    """تسجيل زيارة مفصولة للموقع أو لبوت تليجرام مع تحديث عدادات اليوم والشهر وسجل الزوار المباشر."""
+def _merge_legacy_and_compute_visits(vdata=None, db_snap=None, persist_if_migrated=False):
+    """دمج الزيارات القديمة (المخزنة سابقاً وأعضاء البوت القدامى) مع الزيارات الجديدة المفصولة بدقة دون تكرار."""
     now_ts = time.time()
     today_key = _format_egypt_time(now_ts)[:10]
     month_prefix = today_key[:7]
+    if vdata is None:
+        vdata = load_json_file(VISITS_FILE, {})
+    if not isinstance(vdata, dict):
+        vdata = {}
+    for dk in ("daily", "bot_daily", "web_daily"):
+        if not isinstance(vdata.get(dk), dict):
+            vdata[dk] = {}
+    for lk in ("bot_recent", "web_recent"):
+        if not isinstance(vdata.get(lk), list):
+            vdata[lk] = []
+    for ik in ("total", "bot_total", "web_total"):
+        vdata[ik] = int(vdata.get(ik) or 0)
+
+    if db_snap is None:
+        db_snap = load_db()
+    db_count = len(db_snap) if isinstance(db_snap, dict) else 0
+    migrated = False
+
+    # 1) ترحيل الزيارات القديمة في daily قبل فصل البوت عن الموقع (مرة واحدة بدون حذف أو فقد أي يوم سابق)
+    for dk, raw_cnt in list(vdata["daily"].items()):
+        tot_d = int(raw_cnt or 0)
+        b_d = int(vdata["bot_daily"].get(dk, 0))
+        w_d = int(vdata["web_daily"].get(dk, 0))
+        unsplit = tot_d - (b_d + w_d)
+        if unsplit > 0:
+            vdata["web_daily"][dk] = w_d + unsplit
+            vdata["web_total"] += unsplit
+            migrated = True
+
+    # 2) ضبط خط الأساس للزيارات القديمة للبوت والموقع مرة واحدة فقط حتى تُجمع القديمة + الجديدة تصاعدياً للأبد
+    if "bot_legacy_base" not in vdata:
+        new_today_db = sum(1 for u in (db_snap.values() if isinstance(db_snap, dict) else []) if isinstance(u, dict) and str(u.get("joined_at") or "").startswith(today_key))
+        # كل عميل قديم في users_db زار البوت مرة واحدة على الأقل قبل التحديث
+        est_old_users = max(0, db_count - new_today_db)
+        vdata["bot_legacy_base"] = max(0, est_old_users - max(0, vdata["bot_total"] - new_today_db))
+        migrated = True
+
+    if "web_legacy_base" not in vdata:
+        known_daily_web = sum(int(v) for v in vdata["web_daily"].values())
+        if vdata["web_total"] < known_daily_web:
+            vdata["web_total"] = known_daily_web
+        unsplit_tot = max(0, vdata["total"] - vdata["bot_total"] - vdata["web_total"])
+        vdata["web_legacy_base"] = unsplit_tot
+        migrated = True
+
+    if migrated and persist_if_migrated:
+        try:
+            save_json_file(VISITS_FILE, vdata)
+        except Exception:
+            pass
+
+    bot_legacy = int(vdata.get("bot_legacy_base") or 0)
+    web_legacy = int(vdata.get("web_legacy_base") or 0)
+    bot_today = int(vdata["bot_daily"].get(today_key, 0))
+    bot_month = sum(int(v) for k, v in vdata["bot_daily"].items() if str(k).startswith(month_prefix))
+    bot_total_all = bot_legacy + int(vdata.get("bot_total") or 0)
+
+    web_today = int(vdata["web_daily"].get(today_key, 0))
+    web_month = sum(int(v) for k, v in vdata["web_daily"].items() if str(k).startswith(month_prefix))
+    web_total_all = web_legacy + max(int(vdata.get("web_total") or 0), sum(int(v) for v in vdata["web_daily"].values()))
+
+    combined_total = bot_total_all + web_total_all
+    combined_today = bot_today + web_today
+    combined_month = bot_month + web_month
+
+    return vdata, {
+        "online": len([k for k, ts in _ACTIVE_VISITORS.items() if now_ts - ts <= 300]),
+        "today": combined_today,
+        "month": combined_month,
+        "total": combined_total,
+        "bot_online": len([k for k, ts in _ACTIVE_BOT_VISITORS.items() if now_ts - ts <= 300]),
+        "bot_today": bot_today,
+        "bot_month": bot_month,
+        "bot_total": bot_total_all,
+        "bot_legacy_base": bot_legacy,
+        "web_online": len([k for k, ts in _ACTIVE_WEB_VISITORS.items() if now_ts - ts <= 300]),
+        "web_today": web_today,
+        "web_month": web_month,
+        "web_total": web_total_all,
+        "web_legacy_base": web_legacy,
+    }
+
+
+def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
+    """تسجيل زيارة مفصولة للموقع أو لبوت تليجرام مع جمع الزيارات القديمة والجديدة بدقة."""
+    now_ts = time.time()
+    today_key = _format_egypt_time(now_ts)[:10]
     vid_str = str(vid)[:64]
     is_admin_probe = vid_str == "admin_dash"
     is_bot_src = (source == "bot") or vid_str.startswith("bot_")
@@ -3668,18 +3774,7 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
             for k in [k for k, ts in _ACTIVE_WEB_VISITORS.items() if now_ts - ts > 300]:
                 _ACTIVE_WEB_VISITORS.pop(k, None)
 
-        vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}, "bot_total": 0, "bot_daily": {}, "bot_recent": [], "web_total": 0, "web_daily": {}, "web_recent": []})
-        if not isinstance(vdata, dict):
-            vdata = {}
-        for dk in ("daily", "bot_daily", "web_daily"):
-            if not isinstance(vdata.get(dk), dict):
-                vdata[dk] = {}
-        for lk in ("bot_recent", "web_recent"):
-            if not isinstance(vdata.get(lk), list):
-                vdata[lk] = []
-        for ik in ("total", "bot_total", "web_total"):
-            vdata[ik] = int(vdata.get(ik) or 0)
-
+        vdata, _ = _merge_legacy_and_compute_visits(persist_if_migrated=False)
         dirty = False
         if not is_ping and not is_admin_probe:
             vdata["total"] += 1
@@ -3745,33 +3840,8 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
 
         if dirty:
             save_json_file(VISITS_FILE, vdata)
-        online_cnt = len(_ACTIVE_VISITORS)
-        today_cnt = int(vdata["daily"].get(today_key, 0))
-        month_cnt = sum(int(v) for k, v in vdata["daily"].items() if str(k).startswith(month_prefix))
-        total_cnt = int(vdata.get("total", 0))
-        web_online_cnt = len(_ACTIVE_WEB_VISITORS)
-        web_today_cnt = int(vdata["web_daily"].get(today_key, 0))
-        web_month_cnt = sum(int(v) for k, v in vdata["web_daily"].items() if str(k).startswith(month_prefix))
-        web_total_cnt = int(vdata.get("web_total", 0))
-        bot_online_cnt = len(_ACTIVE_BOT_VISITORS)
-        bot_today_cnt = int(vdata["bot_daily"].get(today_key, 0))
-        bot_month_cnt = sum(int(v) for k, v in vdata["bot_daily"].items() if str(k).startswith(month_prefix))
-        bot_total_cnt = int(vdata.get("bot_total", 0))
-    return {
-        "ok": True,
-        "online": online_cnt,
-        "today": today_cnt,
-        "month": month_cnt,
-        "total": total_cnt,
-        "web_online": web_online_cnt,
-        "web_today": web_today_cnt,
-        "web_month": web_month_cnt,
-        "web_total": web_total_cnt,
-        "bot_online": bot_online_cnt,
-        "bot_today": bot_today_cnt,
-        "bot_month": bot_month_cnt,
-        "bot_total": bot_total_cnt,
-    }
+        _, summary = _merge_legacy_and_compute_visits(vdata=vdata, persist_if_migrated=False)
+    return {"ok": True, **summary}
 
 @app.route('/api/public/visit', methods=['GET', 'POST'])
 def public_record_visit():
