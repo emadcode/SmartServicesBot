@@ -1,9 +1,56 @@
+"""
+SmartServicesBot — Unified Telegram Storefront + Flask Admin/Public Server (`bot.py`)
+====================================================================================
+فهرس الملف السريع (Section Index):
+  0. الوحدات المنفصلة (smart_core/): storage.py | text_utils.py | catalogs.py
+  1. إعدادات البوت، التخزين، وحفظ البيانات السحابي (Lines ~35-1350)
+  2. قاعدة البيانات الآمنة للأرصدة والمستخدمين (Lines ~1350-1520)
+  3. مسبار الـ AI للدفع، لوحة الأدمن API (/admin/api/*)، والزيارات/الجروب (Lines ~1520-6800)
+  4. AvenorPay & Reseller API (Lines ~6800-8385)
+  5. قاموس الواجهة، البانر، البراند، والأزرار الرئيسية (Lines ~8385-9570)
+  6. نظام شحن الرصيد، فحص الإيصالات، والسحب (Lines ~9570-12165)
+  7. لوحة تحكم الأدمن عبر تيليجرام، البوسترات، والمنتجات (Lines ~12165-15550)
+  8. حلقة التشغيل والتزامن (polling_loop + tunnel supervisor) (Lines ~15550+)
+"""
+
 import os
 import re
 import io
 import html as _html
 import shutil
 import logging
+
+from smart_core.storage import DB_LOCK, load_json_file, save_json_file
+from smart_core.text_utils import (
+    ARABIC_DIGITS_TRANS,
+    BLOCKED_WALLET_HINTS,
+    is_blocked_payment_source,
+    normalize_arabic_name,
+    normalize_phone,
+    parse_amount,
+    safe_html,
+    safe_md,
+    _extract_youtube_id,
+    _fmt_num,
+    _format_egypt_time,
+    _parse_sms_datetime_ts,
+    _safe_code,
+    _sanitize_media_url,
+)
+from smart_core.catalogs import (
+    AR_BRAND_LOGO_ALIASES as _AR_BRAND_LOGO_ALIASES,
+    BOT_CARD_FRAMES,
+    BOT_DESIGN_PACKS,
+    BOT_STYLE_PRESETS,
+    DEFAULT_CUSTOM_EMOJI_SEEDS as _DEFAULT_CUSTOM_EMOJI_SEEDS,
+    DEFAULT_LABELS_AR as _DEFAULT_LABELS_AR,
+    DEFAULT_LABELS_EN as _DEFAULT_LABELS_EN,
+    FREE_EFFECT_IDS as _FREE_EFFECT_IDS,
+    POSTER_BRAND_THEMES as _POSTER_BRAND_THEMES,
+    PRODUCT_VIDEO_CATALOG as _PRODUCT_VIDEO_CATALOG,
+    STICKER_EVENTS,
+    UI_CUSTOM_EMOJI_FALLBACKS as _UI_CUSTOM_EMOJI_FALLBACKS,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("SmartServicesBot")
@@ -468,45 +515,6 @@ if os.path.abspath(DATA_DIR) != os.path.abspath("."):
             except Exception as _e:
                 print(f"Migration error for {_fname}: {_e}")
 
-# قفل واحد لكل عمليات القراءة/الكتابة (يمنع تضارب تحديث الأرصدة)
-DB_LOCK = threading.RLock()
-
-def load_json_file(filename, default=None):
-    if default is None: default = {}
-    for cand in (filename, filename + '.bak'):
-        if os.path.exists(cand):
-            try:
-                with open(cand, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                if data is not None:
-                    return data
-            except Exception:
-                continue
-    return default
-
-def save_json_file(filename, data):
-    # كتابة آمنة مع نسخة .bak احتياطية ومنع مسح ملف أرصدة/طلبات غير فارغ ببيانات فارغة بالخطأ
-    try:
-        with DB_LOCK:
-            bname = os.path.basename(filename)
-            if bname in ('users_db.json', 'user_orders.json', 'transactions.json') and isinstance(data, (dict, list)) and len(data) == 0:
-                if os.path.exists(filename) and os.path.getsize(filename) > 10:
-                    logger.warning("Blocked empty overwrite on non-empty critical file: %s", filename)
-                    return
-            if os.path.exists(filename) and os.path.getsize(filename) > 2:
-                try:
-                    shutil.copy2(filename, filename + '.bak')
-                except Exception:
-                    pass
-            tmp = filename + '.tmp'
-            with open(tmp, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=4, ensure_ascii=False)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, filename)
-    except Exception as e:
-        print(f"Save error ({filename}): {e}")
-
 CUSTOM_PRICES = load_json_file(PRICES_FILE, {})
 PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'fixed_markup': 0.0})
 if not isinstance(PRICE_SETTINGS, dict):
@@ -521,25 +529,6 @@ CUSTOM_EMOJIS = load_json_file(CUSTOM_EMOJIS_FILE, {})
 if not isinstance(CUSTOM_EMOJIS, dict):
     CUSTOM_EMOJIS = {}
 
-_FREE_EFFECT_IDS = {
-    "celebrate": "5046509860389126442",  # 🎉 Confetti
-    "fire": "5104841245755180586",       # 🔥 Fire
-    "like": "5107584321108051014",       # 👍 Thumbs Up
-    "heart": "5044134455711629726",      # ❤️ Heart
-}
-_DEFAULT_CUSTOM_EMOJI_SEEDS = {
-    "fire": "5424972470023104089",
-    "check": "5325536405093384220",
-    "rocket": "5389102131527556772",
-}
-_UI_CUSTOM_EMOJI_FALLBACKS = {
-    "spark": "fire",
-    "diamond": "rocket",
-    "bolt": "rocket",
-    "buy": "check",
-    "menu_services": "fire",
-    "all_services": "rocket",
-}
 _INVALID_CUSTOM_EMOJI_IDS = set()
 _VALIDATED_CUSTOM_EMOJIS_AT = 0.0
 for _seed_k, _seed_v in _DEFAULT_CUSTOM_EMOJI_SEEDS.items():
@@ -558,97 +547,6 @@ PROMO_CARDS_FILE = os.path.join(DATA_DIR, 'promo_cards.json')
 PROMOS_DIR = os.path.join(DATA_DIR, 'promos')
 os.makedirs(PROMOS_DIR, exist_ok=True)
 PROMO_CARDS = load_json_file(PROMO_CARDS_FILE, {})
-
-BOT_STYLE_PRESETS = {
-    "telegram_premium": {"label": "✨ تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "calm_glass": {"label": "💎 الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "emerald_pro": {"label": "💚 الأخضر الزمردي (Smart Luxury)", "primary_btn": "success", "secondary_btn": "success", "avail_btn": "success", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "success", "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "royal_blue": {"label": "👑 الأزرق الملكي", "primary_btn": "primary", "secondary_btn": "primary", "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": "primary", "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
-    "minimal_clean": {"label": "🤍 بسيط وهادئ تماماً", "primary_btn": None, "secondary_btn": None, "avail_btn": None, "footer_btn": None, "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "classic_cards": {"label": "🖼️ كلاسيكي (بوستر + تفاصيل)", "primary_btn": "success", "secondary_btn": None, "avail_btn": "success", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
-    "luxury_gold": {"label": "🏆 الفاخر الذهبي (أزرار بارزة)", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": "success", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "midnight_cyber": {"label": "🌌 ميدنايت سايبر", "primary_btn": "primary", "secondary_btn": "success", "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": "primary", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "crimson_alert": {"label": "🔥 العروض الساخنة (أحمر بارز)", "primary_btn": "danger", "secondary_btn": "success", "avail_btn": "danger", "footer_btn": "danger", "unavail_btn": None, "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "ocean_breeze": {"label": "🌊 نسيم المحيط (أزرق + شفاف)", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": None, "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
-    "corporate_pro": {"label": "💼 احترافي للشركات (متوازن)", "primary_btn": "success", "secondary_btn": None, "avail_btn": None, "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 1, "card_layout": "single_photo", "welcome_mode": "html"},
-    "vip_compact": {"label": "⚡ VIP سريع ومختصر", "primary_btn": "danger", "secondary_btn": None, "avail_btn": "danger", "footer_btn": "primary", "unavail_btn": "none", "nav_btn": None, "home_btn": None, "menu_columns": 3, "card_layout": "single_photo", "welcome_mode": "html"},
-    "ocean_glass": {"label": "💠 أزرق زجاجي هادئ (Ocean Glass)", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "none", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "obsidian_gold": {"label": "🖤 أوبسيديان فاخر (Obsidian Pro)", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": None, "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "sunset_copper": {"label": "🌅 غروب برتقالي (Sunset Ember)", "primary_btn": "danger", "secondary_btn": "primary", "avail_btn": "danger", "footer_btn": "success", "unavail_btn": "none", "nav_btn": "primary", "home_btn": None, "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
-    "rose_velvet": {"label": "🌹 مخملي أنيق (Rose Velvet)", "primary_btn": "primary", "secondary_btn": "success", "avail_btn": "success", "footer_btn": "danger", "unavail_btn": "none", "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "royal_diamond": {"label": "💠 الماس الملكي (Royal Diamond)", "primary_btn": "primary", "secondary_btn": "primary", "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "primary", "home_btn": "primary", "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "neon_arcade": {"label": "🕹️ أركيد نيون (Neon Gaming)", "primary_btn": "success", "secondary_btn": "danger", "avail_btn": "success", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": "success", "home_btn": None, "menu_columns": 3, "card_layout": "single_photo", "welcome_mode": "html"},
-    "soft_pastel": {"label": "🪷 باستيل ناعم (Soft Clean)", "primary_btn": None, "secondary_btn": None, "avail_btn": "primary", "footer_btn": None, "unavail_btn": "none", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
-    "emerald_vip": {"label": "🍀 زمردي VIP متكامل", "primary_btn": "success", "secondary_btn": "primary", "avail_btn": "success", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": "success", "menu_columns": 2, "card_layout": "poster_details", "welcome_mode": "html"},
-}
-
-BOT_CARD_FRAMES = {
-    "clean_glass": {"label": "💎 زجاجي أنيق (الافتراضي)", "top": "✨ <b>{title}</b>", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "👇 <b>{cta}</b>"},
-    "vip_gold": {"label": "👑 إطار VIP الذهبي", "top": "╔══ 👑 <b>{title}</b> ══╗", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "◈━━━━━━━━━━━━━━━━◈\n👇 <b>{cta}</b>"},
-    "cyber_neon": {"label": "⚡ إطار سايبر نيون", "top": "┏━━ ⚡ <b>{title}</b> ━━┓", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "▰▱▰▱▰▱▰▱▰▱\n🚀 <b>{cta}</b>"},
-    "royal_classic": {"label": "🏰 كلاسيكي ملكي", "top": "❖ <b>{title}</b> ❖", "open_quote": "<blockquote>", "close_quote": "</blockquote>", "footer": "━━━━━━━━━━━━━━━━━\n👇 <b>{cta}</b>"},
-    "minimal_pro": {"label": "🤍 بسيط ونظيف (Minimal)", "top": "🔹 <b>{title}</b>", "open_quote": "", "close_quote": "", "footer": "💬 <b>{cta}</b>"},
-}
-
-BOT_DESIGN_PACKS = {
-    "pack_vip_gold": {
-        "label": "👑 باقة الفخامة الذهبية VIP",
-        "desc": "إطار ذهبي ملكي + أزرار خضراء وزرقاء + تأثير احتفالي",
-        "bot_theme": "luxury_gold",
-        "bot_card_frame": "vip_gold",
-        "welcome_effect": "celebrate",
-        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
-    },
-    "pack_cyber_neon": {
-        "label": "⚡ باقة سايبر نيون المستقبلية",
-        "desc": "إطار نيون تقني + 3 أعمدة للألعاب والخدمات + تأثير لهب",
-        "bot_theme": "neon_arcade",
-        "bot_card_frame": "cyber_neon",
-        "welcome_effect": "fire",
-        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
-    },
-    "pack_crystal_glass": {
-        "label": "💎 باقة الزجاج الفاخر Clean",
-        "desc": "تصميم تليجرام الرسمي الزجاجي الهادئ + كارت موحد",
-        "bot_theme": "telegram_premium",
-        "bot_card_frame": "clean_glass",
-        "welcome_effect": "celebrate",
-        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
-    },
-    "pack_royal_diamond": {
-        "label": "💠 باقة الألماس الملكي",
-        "desc": "إطار ملكي + أزرار زرقاء متناسقة + تأثير قلب متحرك",
-        "bot_theme": "royal_diamond",
-        "bot_card_frame": "royal_classic",
-        "welcome_effect": "heart",
-        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
-    },
-    "pack_flash_deals": {
-        "label": "🔥 باقة العروض النارية",
-        "desc": "تباين قوي للعروض والخصومات + تأثير لهب متحرك",
-        "bot_theme": "crimson_alert",
-        "bot_card_frame": "cyber_neon",
-        "welcome_effect": "fire",
-        "custom_emojis": dict(_DEFAULT_CUSTOM_EMOJI_SEEDS),
-    },
-}
-
-_DEFAULT_LABELS_AR = {
-    "next": "التالي ›",
-    "prev": "‹ السابق",
-    "refresh": "🔄 تحديث المنتجات",
-    "all_services": "🛍️ كل الخدمات ({count})",
-    "search": "🔍 بحث عن خدمة",
-    "home": "🏠 الرئيسية",
-}
-_DEFAULT_LABELS_EN = {
-    "next": "Next ›",
-    "prev": "‹ Prev",
-    "refresh": "🔄 Refresh",
-    "all_services": "🛍️ All ({count})",
-    "search": "🔍 Search",
-    "home": "🏠 Home",
-}
 
 def _get_bot_style_cfg():
     preset_key = str(PRICE_SETTINGS.get("bot_theme") or "telegram_premium")
@@ -818,11 +716,6 @@ def mk_reply_btn(text, brand_key=None, style=None):
         return KeyboardButton(text, **extra)
     except TypeError:
         return KeyboardButton(text)
-
-import html as _html
-def safe_html(text):
-    """تهريب أحرف HTML الخاصة لعرض آمن في رسائل تيليجرام."""
-    return _html.escape(str(text or ''), quote=False)
 
 def tg_emoji(brand_key, fallback="✨"):
     """عرض Custom Emoji متحرك إذا كان مضبوطاً وصالحاً وإلا الإيموجي البديل الآمن لكل العملاء."""
@@ -1097,21 +990,6 @@ def get_user_lang_curr(user_id):
     if forced in ("ar", "en"):
         return forced, u.get('currency', 'EGP')
     return u.get('lang', PRICE_SETTINGS.get('bot_default_lang') or 'ar'), u.get('currency', 'EGP')
-
-def safe_md(text):
-    """تنظيف النصوص الديناميكية من رموز Markdown التي قد تكسر تنسيق رسائل تيليجرام."""
-    if text is None:
-        return ""
-    s = str(text)
-    for ch in ('_', '*', '`', '['):
-        s = s.replace(ch, f'\\{ch}')
-    return s
-
-def _safe_code(text):
-    """تنظيف النصوص الموضوعة داخل backticks في Markdown."""
-    if text is None:
-        return ""
-    return str(text).replace('`', "'").strip()
 
 def _send_safe_markdown(chat_id, text, reply_markup=None):
     """إرسال رسالة Markdown مع التراجع التلقائي للنص العادي إذا فشل التحليل أو زاد الطول."""
@@ -1406,22 +1284,6 @@ def get_user(user_id, username=None):
                 save_db(db)
         return dict(db[uid_str])
 
-ARABIC_DIGITS_TRANS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
-
-def parse_amount(text):
-    """تحويل أي نص أو رقم (حتى لو بالعربي أو مع فواصل الآلاف أو رموز عملة) إلى رقم float صحيح."""
-    if text is None:
-        return None
-    cleaned = str(text).translate(ARABIC_DIGITS_TRANS).replace('\u066b', '.').replace('٬', ',').replace('،', ',').strip()
-    match = re.search(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?', cleaned)
-    if not match:
-        return None
-    num_str = re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', match.group()).replace(',', '.')
-    try:
-        return float(num_str)
-    except ValueError:
-        return None
-
 def update_balance(user_id, amount):
     import math
     try:
@@ -1458,27 +1320,6 @@ def try_deduct(user_id, amount):
         db[uid_str]['balance'] = max(0.0, round(cur_bal - amt, 2))
         save_db(db)
         return True
-
-def normalize_phone(phone):
-    """تطهير وتوحيد رقم الهاتف وتحويل الأرقام العربية ودعم معرفات إنستاباي واستخراج الرقم من أي نص مختلط."""
-    if not phone: return ""
-    cleaned = str(phone).translate(ARABIC_DIGITS_TRANS).strip()
-    
-    # 1. استخراج رقم مصري (010, 011, 012, 015) بدقة حتى لو كان محاطاً بنصوص أو مبالغ
-    match = re.search(r'(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned)
-    if match:
-        return '0' + match.group(1)
-        
-    # 2. إذا كان معرف إنستاباي (IPA مثل name@instapay)
-    if '@instapay' in cleaned.lower():
-        return cleaned.lower()
-
-    # 3. محاولة تنظيف الأرقام فقط كبديل
-    digits = ''.join(ch for ch in cleaned if ch.isdigit())
-    if digits.startswith('0020'): digits = digits[4:]
-    elif digits.startswith('20') and len(digits) == 12: digits = digits[2:]
-    if len(digits) == 10 and digits.startswith('1'): digits = '0' + digits
-    return digits or cleaned.lower()
 
 def find_user_by_phone(phone):
     key = normalize_phone(phone)
@@ -4346,55 +4187,6 @@ def admin_api_test_sticker():
     except Exception as exc:
         return jsonify({"error": f"تعذر إرسال الستيكر: {exc}"}), 400
 
-def _sanitize_media_url(url):
-    u = str(url or "").strip()
-    if not u:
-        return ""
-    low = u.lower()
-    if low.startswith(("https://", "http://", "./", "/api/", "/posters/")):
-        return u[:500]
-    return ""
-
-
-def _extract_youtube_id(url_or_id):
-    val = str(url_or_id or "").strip()
-    if not val:
-        return ""
-    if re.fullmatch(r"[A-Za-z0-9_-]{11}", val):
-        return val
-    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})", val)
-    return m.group(1) if m else ""
-
-
-_PRODUCT_VIDEO_CATALOG = (
-    (("chatgpt", "openai", "codex"), "DQacCB9tDaw", "OpenAI — Introducing GPT-4o Official Demo"),
-    (("gemini", "google ai"), "UIZAiXYceBI", "Google — The capabilities of multimodal AI (Gemini Demo)"),
-    (("claude", "anthropic"), "en0GuyhieQk", "Anthropic Claude — Dashboards & Interactive Features"),
-    (("elevenlabs",), "bwZ82ef77Y8", "ElevenLabs Official — AI Voice & Realtime Demo"),
-    (("figma",), "Cx2dkpBxst8", "Figma Official — Interface & Collaboration Demo"),
-    (("canva", "كانفا"), "0sCTzIGp2QA", "Canva Pro — Features & Design Workspace Demo"),
-    (("capcut",), "pCl7V_WdUV0", "CapCut Pro — AI Video Editing Features Tutorial"),
-    (("picsart",), "2Yt_UZYgOmA", "Picsart AI — Photo & Video Editing Tools Demo"),
-    (("expressvpn", "express vpn"), "yUohIOADpyk", "ExpressVPN — Setup & Protection Walkthrough"),
-    (("surfshark",), "EhRrECC5XY8", "Surfshark VPN — App & Security Features Demo"),
-    (("proton",), "1mRRsMIYOnw", "Proton VPN — App Overview & Setup Guide"),
-    (("replit",), "fo16YPmuX9M", "Replit Agent — Building Apps Demo"),
-    (("render",), "T8obTtjiRDk", "Render Cloud — Deploying Projects Walkthrough"),
-    (("coursera",), "d2UApYEfg8Q", "Coursera Plus — Platform & Certificates Overview"),
-    (("grammarly",), "fU7OCJwA1a8", "Grammarly Pro — AI Writing Assistant Demo"),
-    (("hostinger",), "TBpNoNSbOe4", "Hostinger hPanel — Hosting Control Panel Demo"),
-    (("wispr",), "gN44ApxEgD8", "Wispr Flow — AI Voice Dictation Walkthrough"),
-    (("muse ai", "museai"), "coB_BFig6uM", "Muse AI — Video Generation & Platform Guide"),
-    (("spotify",), "s-1NjoCa41s", "Spotify Premium — Features & Playback Demo"),
-    (("شاهد", "shahid"), "EY5H5eB9fmo", "MBC Shahid VIP — Official Showcase"),
-    (("outlook",), "iWqyokscZRc", "Microsoft Outlook — Interface & Productivity Guide"),
-    (("تيليجرام", "جروبات", "telegram"), "u7FWedRrhLw", "Telegram Groups & Channels — Complete Guide"),
-    (("copilot", "github"), "Fi3AJZZregI", "GitHub Copilot in VS Code — Official Demo"),
-    (("cursor",), "gqUQbjsYZLQ", "Cursor AI — Code Editor Tutorial"),
-    (("perplexity",), "YoWdogtZRw8", "Perplexity Pro — AI Research Walkthrough"),
-)
-
-
 def _resolve_service_video_meta(service, override=None):
     """استخراج بيانات الفيديو الموثقة لأي خدمة من الإعدادات اليدوية أو سجل الاكتشاف الرسمي المعتمد."""
     s = service if isinstance(service, dict) else {}
@@ -6050,24 +5842,6 @@ def admin_api_deposit():
             pass
     return jsonify(resp_body)
 
-def normalize_arabic_name(text):
-    """تطبيع الأسماء العربية والإنجليزية لتسهيل مطابقة أسماء إنستاباي بدقة."""
-    if not text:
-        return ""
-    s = str(text).strip().lower()
-    s = re.sub(r'[\u064B-\u065F\u0670]', '', s)  # إزالة التشكيل
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
-    s = s.replace('ة', 'ه').replace('ى', 'ي').replace('ئ', 'ي').replace('ؤ', 'و')
-    s = re.sub(r'\s+', ' ', s).strip()
-    return s
-
-def _fmt_num(val):
-    try:
-        v = round(float(val or 0), 2)
-        return str(int(v)) if v.is_integer() else str(v)
-    except Exception:
-        return str(val or 0)
-
 def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar', method=''):
     """رسالة تأكيد الاستلام للعميل: تعرض المبلغ المستلم وتأكيد التحقق من الاسم/الرقم/العملية ورصيده الحالي في البوت."""
     amt_s = _fmt_num(amount_val)
@@ -6097,66 +5871,6 @@ def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar', me
             lines.append(f"📱 تم التحقق من الرقم: `{sender_clean}` ✅")
     lines.append(f"💼 رصيدك الحالي في البوت: **{bal_s} جنيه**")
     return "\n".join(lines)
-
-BLOCKED_WALLET_HINTS = (
-    'orangecash', 'orange cash', 'اورنج كاش', 'اورنچ كاش', 'اورانج كاش',
-    'ta7weesha', 'تحويشة', 'myo.orange.eg', 'messages is doing work'
-)
-
-def is_blocked_payment_source(raw_text, app_name=""):
-    """منع معالجة إشعارات أورنج كاش وتطبيقات النظام غير المالية تماماً."""
-    combined = normalize_arabic_name(f"{app_name} {raw_text}")
-    return any(normalize_arabic_name(h) in combined for h in BLOCKED_WALLET_HINTS)
-
-def _parse_sms_datetime_ts(date_str="", raw_text=""):
-    """تحليل التاريخ والوقت داخل نص الرسالة بتوقيت مصر (UTC+2) للتحقق من الحداثة والترتيب الزمني."""
-    from datetime import timezone, timedelta
-    eg_tz = timezone(timedelta(hours=2))
-    src = f"{date_str or ''} {raw_text or ''}".translate(ARABIC_DIGITS_TRANS).strip()
-    if not src:
-        return None
-    d_m = re.search(r'(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})', src)
-    t_m = re.search(r'(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(ص|م|am|pm)?', src, re.IGNORECASE)
-    if not d_m:
-        return None
-    try:
-        a, b, c = int(d_m.group(1)), int(d_m.group(2)), int(d_m.group(3))
-        if a > 1900:
-            y, m, d = a, b, c
-        elif c > 1900:
-            d, m, y = a, b, c
-        elif 24 <= a <= 39 and 1 <= b <= 12 and 1 <= c <= 31:
-            # صيغة فودافون كاش YY-MM-DD مثل 26-11-29
-            y, m, d = 2000 + a, b, c
-        elif 24 <= c <= 39 and 1 <= b <= 12 and 1 <= a <= 31:
-            d, m, y = a, b, 2000 + c
-        else:
-            return None
-        hh = int(t_m.group(1)) if t_m else 12
-        mm = int(t_m.group(2)) if t_m else 0
-        ss = int(t_m.group(3) or 0) if t_m else 0
-        ampm = (t_m.group(4) or '').lower() if t_m else ''
-        if ampm in ('pm', 'م') and hh < 12:
-            hh += 12
-        elif ampm in ('am', 'ص') and hh == 12:
-            hh = 0
-        return datetime(y, m, d, hh, mm, ss, tzinfo=eg_tz).timestamp()
-    except Exception:
-        return None
-
-def _format_egypt_time(ts=None):
-    """تحويل التوقيت إلى توقيت مصر المحلي (UTC+2) بدقة."""
-    from datetime import timezone, timedelta
-    eg_tz = timezone(timedelta(hours=2))
-    if ts is not None:
-        try:
-            t_val = float(ts)
-            if t_val > 1e11:
-                t_val /= 1000.0
-            return datetime.fromtimestamp(t_val, tz=eg_tz).strftime("%Y-%m-%d %H:%M:%S")
-        except Exception:
-            pass
-    return datetime.now(tz=eg_tz).strftime("%Y-%m-%d %H:%M:%S")
 
 _AI_PARSE_CACHE = {}
 
@@ -8573,20 +8287,6 @@ SERVICE_IMAGES = {
 }
 
 DEFAULT_SERVICE_BANNER = f"{RAW_ASSET_BASE}/default.png"
-
-_AR_BRAND_LOGO_ALIASES = {
-    'كانفا': 'canva', 'شاهد': 'shahid', 'نتفليكس': 'netflix', 'جيميناي': 'gemini', 'جيمناي': 'gemini',
-    'شات': 'chatgpt', 'سبوتيفاي': 'spotify', 'ديسكورد': 'discord', 'تيليجرام': 'telegram',
-    'مايكروسوفت': 'microsoft', 'اوفيس': 'microsoft', 'أوفيس': 'microsoft',
-    'اوت لوك': 'outlook', 'جيميل': 'gmail', 'اي كلاود': 'icloud', 'آيكلاود': 'icloud',
-    'ادوبي': 'adobe', 'أدوبي': 'adobe', 'كاب كات': 'capcut',
-    'دولينجو': 'duolingo', 'يوتيوب': 'youtube', 'يوديمي': 'udemy', 'فيجما': 'figma',
-    'نوشن': 'notion', 'زوم': 'zoom', 'اسيم': 'esim', 'شريحة': 'esim', 'esim': 'esim',
-    'ميدجورني': 'midjourney', 'كورسيرا': 'coursera', 'كلاود': 'claude',
-    'بروتون': 'proton', 'نورد': 'nord', 'تيك توك': 'tiktok', 'انستجرام': 'instagram',
-    'بيكس ارت': 'picsart', 'جرامرلي': 'grammarly', 'بلايستيشن': 'playstation',
-    'اكس بوكس': 'xbox', 'ستيم': 'steam', 'واتش': 'shahid', 'امازون': 'amazon',
-}
 
 def get_service_logo_url(name):
     """جلب رابط الشعار الأصلي الرسمي للخدمة بدقة عالية (يدعم العربية والإنجليزية)."""
@@ -13004,13 +12704,6 @@ def save_admin_config_value(message, cfg_key):
     bot.send_message(message.chat.id, f"✅ تم التحديث بنجاح إلى: `{safe_md(val)}`", parse_mode="Markdown")
     open_admin_panel(message.chat.id)
 
-STICKER_EVENTS = {
-    'welcome': '👋 الترحيب (/start)',
-    'purchase_success': '🎉 نجاح الشراء',
-    'deposit_approved': '💳 قبول الإيداع',
-    'withdraw_approved': '💸 قبول السحب',
-}
-
 def show_admin_stickers_menu(chat_id, message_id=None):
     markup = InlineKeyboardMarkup(row_width=1)
     for key, label in STICKER_EVENTS.items():
@@ -14089,92 +13782,6 @@ def handle_noop(call):
     except: pass
 
 _POSTER_MEM_CACHE = {}
-
-_POSTER_BRAND_THEMES = {
-    'chatgpt': ('#10a37f', '#065f46', 'chatgpt'),
-    'gpt': ('#10a37f', '#065f46', 'chatgpt'),
-    'openai': ('#10a37f', '#065f46', 'chatgpt'),
-    'codex': ('#10a37f', '#065f46', 'chatgpt'),
-    'claude': ('#d97757', '#9a3412', 'claude'),
-    'anthropic': ('#d97757', '#9a3412', 'claude'),
-    'gemini': ('#2563eb', '#4f46e5', 'gemini'),
-    'grok': ('#18181b', '#3f3f46', 'grok'),
-    'cursor': ('#0f172a', '#1e293b', 'cursor'),
-    'perplexity': ('#0d9488', '#115e59', 'perplexity'),
-    'kimi': ('#4f46e5', '#312e81', 'kimi'),
-    'deepseek': ('#4f46e5', '#1e1b4b', 'kimi'),
-    'gamma': ('#ec4899', '#7e22ce', 'gamma'),
-    'manus': ('#6366f1', '#312e81', 'manus'),
-    'wispr': ('#6366f1', '#4338ca', 'wispr'),
-    'windsurf': ('#059669', '#065f46', 'windsurf'),
-    'copilot': ('#1e293b', '#0f172a', 'github'),
-    'github': ('#1e293b', '#0f172a', 'github'),
-    'midjourney': ('#1d4ed8', '#1e1b4b', 'midjourney'),
-    'muse': ('#7c3aed', '#4c1d95', 'muse'),
-    'kling': ('#2563eb', '#0f172a', 'kling'),
-    'higgsfield': ('#4f46e5', '#1e1b4b', 'higgsfield'),
-    'eleven': ('#334155', '#0f172a', 'eleven'),
-    'heygen': ('#6366f1', '#4338ca', 'heygen'),
-    'capcut': ('#1d4ed8', '#0284c7', 'capcut'),
-    'capcat': ('#1d4ed8', '#0284c7', 'capcut'),
-    'figma': ('#7c3aed', '#4338ca', 'figma'),
-    'canva': ('#06b6d4', '#0e7490', 'canva'),
-    'adobe': ('#dc2626', '#7f1d1d', 'adobe'),
-    'autodesk': ('#0284c7', '#0369a1', 'autodesk'),
-    'picsart': ('#c026d3', '#701a75', 'picsart'),
-    'alight': ('#059669', '#064e3b', 'alight'),
-    'framer': ('#0055ff', '#1e3a8a', 'framer'),
-    'miro': ('#f59e0b', '#b45309', 'miro'),
-    'envato': ('#16a34a', '#14532d', 'envato'),
-    'freepik': ('#0284c7', '#1e3a8a', 'freepik'),
-    'replit': ('#ea580c', '#9a3412', 'replit'),
-    'render': ('#4f46e5', '#312e81', 'render'),
-    'hostinger': ('#673de6', '#3b1c8c', 'hostinger'),
-    'n8n': ('#ea580c', '#9a3412', 'n8n'),
-    'lovable': ('#ec4899', '#9d174d', 'lovable'),
-    'railway': ('#7c3aed', '#3b0764', 'railway'),
-    'jetbrains': ('#db2777', '#701a75', 'jetbrains'),
-    'warp': ('#0284c7', '#0f172a', 'warp'),
-    'proton': ('#6d28d9', '#4c1d95', 'proton'),
-    'nord': ('#2563eb', '#1e3a8a', 'nord'),
-    'surfshark': ('#0d9488', '#115e59', 'surfshark'),
-    'express': ('#dc2626', '#991b1b', 'express'),
-    'hma': ('#0284c7', '#075985', 'hma'),
-    'esim': ('#0ea5e9', '#0369a1', 'esim'),
-    'vpn': ('#2563eb', '#1e40af', 'express'),
-    'shahid': ('#059669', '#064e3b', 'shahid'),
-    'netflix': ('#dc2626', '#7f1d1d', 'netflix'),
-    'youtube': ('#ef4444', '#991b1b', 'youtube'),
-    'apple': ('#1e293b', '#0f172a', 'apple'),
-    'prime': ('#0284c7', '#0c4a6e', 'prime'),
-    'amazon': ('#f59e0b', '#92400e', 'amazon'),
-    'spotify': ('#16a34a', '#14532d', 'spotify'),
-    'tiktok': ('#db2777', '#0f172a', 'tiktok'),
-    'instagram': ('#e11d48', '#881337', 'instagram'),
-    'notion': ('#334155', '#0f172a', 'notion'),
-    'outlook': ('#0284c7', '#1e3a8a', 'outlook'),
-    'gmail': ('#ef4444', '#991b1b', 'gmail'),
-    'icloud': ('#0ea5e9', '#0369a1', 'icloud'),
-    'ms365': ('#0284c7', '#1e3a8a', 'ms365'),
-    'microsoft': ('#0284c7', '#1e3a8a', 'ms365'),
-    'office': ('#0284c7', '#1e3a8a', 'ms365'),
-    'windows': ('#0284c7', '#1e3a8a', 'ms365'),
-    'ilovepdf': ('#dc2626', '#991b1b', 'ilovepdf'),
-    'scribd': ('#0f766e', '#134e4a', 'scribd'),
-    'grammarly': ('#059669', '#065f46', 'grammarly'),
-    'linkedin': ('#0284c7', '#1e3a8a', 'linkedin'),
-    'zoom': ('#2563eb', '#1d4ed8', 'zoom'),
-    'telegram': ('#0ea5e9', '#0369a1', 'telegram'),
-    'discord': ('#4f46e5', '#3730a3', 'discord'),
-    'coursera': ('#0056d2', '#1e3a8a', 'coursera'),
-    'duolingo': ('#58cc02', '#15803d', 'duolingo'),
-    'udemy': ('#7c3aed', '#4c1d95', 'udemy'),
-    'edx': ('#b91c1c', '#7f1d1d', 'edx'),
-    'memrise': ('#f59e0b', '#b45309', 'memrise'),
-    'steam': ('#1e293b', '#0f172a', 'steam'),
-    'playstation': ('#1d4ed8', '#1e3a8a', 'playstation'),
-    'xbox': ('#16a34a', '#14532d', 'xbox'),
-}
 
 def _poster_font(weight, size):
     from PIL import ImageFont

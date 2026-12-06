@@ -2734,10 +2734,26 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    /* ============================================================================
+     * SmartServicesBot Admin Dashboard — Organized JS Section Map
+     * ----------------------------------------------------------------------------
+     *  1. Auth, API Wrapper & Reconnect Resilience   (api, loadState, reconnectBotServer)
+     *  2. Charts, Separated Visits & Group Report    (renderVisitsWidget, refreshGroupReport)
+     *  3. Services, Overrides & Custom Pricing       (renderServices, overrideModal)
+     *  4. Users, Orders & Ledger                     (renderUsers, renderOrders)
+     *  5. Deposits, SMS/OCR Verification & Gateway   (renderDeposits, verifySms)
+     *  6. Bot Branding, Frames, Styles & Stickers    (saveBotBranding, saveBotStyle, saveBotStickers)
+     *  7. External Providers Auto-Sync (60s loop)    (renderExternalApiTab)
+     * ============================================================================ */
     const qs = new URLSearchParams(location.search);
     let API_BASE = (qs.get('api') || (location.pathname.startsWith('/admin') ? location.origin : '') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
     let ADMIN_KEY = (qs.get('key') || qs.get('token') || sessionStorage.getItem('ss_admin_key') || '').trim();
     let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
+
+    function setElText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
 
     function openLiveWebsite() {
       if (location.pathname.startsWith('/admin')) {
@@ -5452,7 +5468,7 @@
     function renderVisitsWidget() {
       const st = (STATE && STATE.stats) || {};
       const grp = (STATE && STATE.group_report) || {};
-      const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      const setTxt = setElText;
 
       // 1. Separated Bot Visits
       const bOnline = st.bot_visits_online ?? 0;
@@ -5588,11 +5604,10 @@
         const r = await fetch(API_BASE + '/api/public/visit?ping=1&vid=admin_dash', { cache: 'no-store' });
         if (r.ok) {
           const d = await r.json();
-          const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-          setTxt('stBotVisitsLive', `${d.bot_online ?? 0} متصل الآن`);
-          setTxt('stBotVisitsTotal', `اليوم: ${d.bot_today ?? 0} • الشهر: ${d.bot_month ?? 0} • الإجمالي: ${d.bot_total ?? 0}`);
-          setTxt('stWebVisitsLive', `${d.web_online ?? 0} متصل الآن`);
-          setTxt('stWebVisitsTotal', `اليوم: ${d.web_today ?? 0} • الشهر: ${d.web_month ?? 0} • الإجمالي: ${d.web_total ?? 0}`);
+          setElText('stBotVisitsLive', `${d.bot_online ?? 0} متصل الآن`);
+          setElText('stBotVisitsTotal', `اليوم: ${d.bot_today ?? 0} • الشهر: ${d.bot_month ?? 0} • الإجمالي: ${d.bot_total ?? 0}`);
+          setElText('stWebVisitsLive', `${d.web_online ?? 0} متصل الآن`);
+          setElText('stWebVisitsTotal', `اليوم: ${d.web_today ?? 0} • الشهر: ${d.web_month ?? 0} • الإجمالي: ${d.web_total ?? 0}`);
         }
       } catch (e) { }
     }, 25000);

@@ -20,10 +20,20 @@ os.environ.setdefault("PAYMENT_NUMBER", "01028835231")
 
 
 def check_backend_compile_and_helpers():
-    bot_path = os.path.join(ROOT, "bot.py")
-    py_compile.compile(bot_path, doraise=True)
+    for pyf in (
+        "bot.py",
+        "smart_core/__init__.py",
+        "smart_core/storage.py",
+        "smart_core/text_utils.py",
+        "smart_core/catalogs.py",
+    ):
+        py_compile.compile(os.path.join(ROOT, pyf), doraise=True)
+    assert os.path.exists(os.path.join(ROOT, "ARCHITECTURE.md")), "Missing ARCHITECTURE.md developer guide"
     os.environ["START_BOT"] = "0"
     import bot
+    import smart_core.catalogs as _sc_cat
+    assert bot.BOT_STYLE_PRESETS is _sc_cat.BOT_STYLE_PRESETS
+    assert bot.normalize_phone("+201028835231") == "01028835231"
 
     assert bot._extract_pack_name("https://t.me/addemoji/TestPack") == "TestPack"
     assert bot._strip_tg_emoji_tags('<tg-emoji emoji-id="5424972470023104089">🔥</tg-emoji> Hi') == "🔥 Hi"
