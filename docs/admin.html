@@ -1135,6 +1135,7 @@
       <button class="tab" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
       <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
       <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
+      <button class="tab" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
       <button class="tab" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
       <button class="tab" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
     </div>
@@ -1869,6 +1870,94 @@
         </label>
       </div>
       <button class="btn-ok" onclick="sendPromoCard()">🔥 نشر كارت العرض الآن</button>
+    </div>
+
+    <!-- Tab 8b: Ad & Publishing Campaigns Tracker (Bot Link + Group Link) -->
+    <div id="tab-campaigns" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0;">📣 حملات النشر والانتشار (برابط البوت + رابط الجروب)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">أنشئ حملة لكل فئة أو جروب، فيتولّد لك <b>نص إعلان جاهز يحتوي على رابط البوت المتتبَّع (?start=) + رابط جروبك الرسمي</b> وتحسب الداش بورد الزوار والمبيعات من كل حملة لحظياً.</p>
+        </div>
+        <button class="btn-muted" onclick="generateCampaignTemplate(true)">✨ توليد إعلان جاهز بالرابطين</button>
+      </div>
+
+      <div class="grid" style="margin-bottom:10px;">
+        <div>
+          <label>🏷️ اسم الحملة (أو اسم الجروب المعلَن فيه) *</label>
+          <input id="campName" type="text" placeholder="مثال: حملة جروبات الذكاء الاصطناعي" style="width:100%" oninput="onCampaignFieldInput()">
+        </div>
+        <div>
+          <label>🔗 معرّف رابط التتبع (Start Slug — اختياري)</label>
+          <input id="campSlug" type="text" placeholder="مثال: ai_egypt (حروف إنجليزية وأرقام فقط)" style="width:100%; direction:ltr;" oninput="onCampaignFieldInput()">
+        </div>
+        <div>
+          <label>📂 الفئة المستهدفة</label>
+          <select id="campCategory" style="width:100%" onchange="generateCampaignTemplate(false)">
+            <option value="ai">🤖 ذكاء اصطناعي وبرمجة (ChatGPT / Claude / Replit)</option>
+            <option value="design">🎬 مونتاج وتصميم (CapCut / Figma / ElevenLabs)</option>
+            <option value="freelance">🎓 عمل حر وكورسات (Coursera / Grammarly)</option>
+            <option value="tech">⚡ خدمات عامة وستريمنج (Telegram / VPN / Spotify)</option>
+          </select>
+        </div>
+        <div>
+          <label>💬 رابط جروبك المرفق بالإعلان (يُوضع مع البوت) *</label>
+          <input id="campGroupUrl" type="text" placeholder="https://t.me/gaminipro" style="width:100%; direction:ltr;" oninput="onCampaignFieldInput()">
+        </div>
+        <div>
+          <label>🎯 الجروب/القناة المعلَن فيها (للمتابعة والأرشفة — اختياري)</label>
+          <input id="campTargetGroup" type="text" placeholder="@channel_name أو رابط الجروب..." style="width:100%">
+        </div>
+        <div class="row" style="gap:8px; align-items:flex-end;">
+          <div style="flex:1;">
+            <label>🎁 كود خصم للحملة (اختياري)</label>
+            <input id="campCouponCode" type="text" placeholder="مثال: AI10" style="width:100%; direction:ltr; text-transform:uppercase;" oninput="onCampaignFieldInput()">
+          </div>
+          <div style="width:92px;">
+            <label>خصم %</label>
+            <input id="campCouponVal" type="number" value="10" min="1" max="90" style="width:100%;">
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:10px; gap:14px; flex-wrap:wrap;">
+        <label style="cursor:pointer; font-size:12.5px; color:#34d399;">
+          <input id="campAutoCoupon" type="checkbox" checked> 🎟️ إنشاء الكوبون تلقائياً إذا لم يكن موجوداً
+        </label>
+        <span id="campLinksPreviewBadge" style="font-size:12px; color:#38bdf8; direction:ltr;"></span>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label>📝 نص الإعلان الجاهز للنشر (شامل رابط البوت + رابط الجروب):</label>
+        <textarea id="campAdText" rows="8" style="width:100%; line-height:1.65;"
+          placeholder="اضغط «✨ توليد إعلان جاهز بالرابطين» أو اكتب إعلانك هنا..."></textarea>
+      </div>
+
+      <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:18px;">
+        <button class="btn-ok" id="saveCampBtn" onclick="savePromoCampaign()">💾 حفظ الحملة وتوليد الروابط</button>
+        <button class="btn-primary" onclick="copyCampaignAdText()">📋 نسخ الإعلان كاملاً (بالرابطين)</button>
+        <button class="btn-muted" id="pubCampBtn" onclick="publishPromoCampaign()">📣 نشر في جروبي المربوط الآن</button>
+      </div>
+
+      <h3 style="margin:0 0 8px; font-size:15px; color:#38bdf8;">📊 أداء الحملات والنتائج الحية (زيارات + مبيعات)</h3>
+      <div style="overflow-x:auto; max-height:420px;">
+        <table>
+          <thead>
+            <tr>
+              <th>الحملة والفئة</th>
+              <th>رابط التتبع بالبوت + رابط الجروب</th>
+              <th>👁️ زيارات / عملاء</th>
+              <th>🛍️ مبيعات الحملة</th>
+              <th>الإجراءات السريعة</th>
+            </tr>
+          </thead>
+          <tbody id="campaignsTableBody">
+            <tr>
+              <td colspan="5" style="text-align:center; color:var(--muted);">لم يتم إنشاء حملات نشر بعد — أنشئ أول حملة بالأعلى!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Tab 6: Add Custom Service -->
@@ -3186,6 +3275,7 @@
         renderBotStyle();
         renderProviderPulls();
         populatePromoServiceSelect();
+        renderCampaigns();
         renderVisitsWidget();
         renderAdminAnalyticsChart();
         renderUsers();
@@ -5445,6 +5535,192 @@
       }
     }
 
+    function _getCampBotLink(slug) {
+      const u = ((STATE && STATE.settings && STATE.settings.bot_username) || 'TheSmartServices_bot').replace(/^@/, '');
+      const s = String(slug || '').trim().replace(/[^A-Za-z0-9_-]/g, '_').replace(/^_+|_+$/g, '') || 'promo';
+      return `https://t.me/${u}?start=${s}`;
+    }
+
+    function _syncCampLinksBadge() {
+      const slugRaw = (document.getElementById('campSlug')?.value || '').trim() || 'camp';
+      const bLink = _getCampBotLink(slugRaw);
+      const gLink = (document.getElementById('campGroupUrl')?.value || '').trim() || ((STATE && STATE.settings && STATE.settings.required_group_url) || 'https://t.me/gaminipro');
+      const bd = document.getElementById('campLinksPreviewBadge');
+      if (bd) bd.textContent = `Bot: ${bLink}  |  Group: ${gLink}`;
+    }
+
+    function onCampaignFieldInput() {
+      _syncCampLinksBadge();
+    }
+
+    function generateCampaignTemplate(forceOverwrite = false) {
+      const nameEl = document.getElementById('campName');
+      const slugEl = document.getElementById('campSlug');
+      const catEl = document.getElementById('campCategory');
+      const grpEl = document.getElementById('campGroupUrl');
+      const coupEl = document.getElementById('campCouponCode');
+      const txtEl = document.getElementById('campAdText');
+      if (!txtEl) return;
+      const defaultGrp = (STATE && STATE.settings && STATE.settings.required_group_url) || 'https://t.me/gaminipro';
+      if (grpEl && !grpEl.value.trim()) grpEl.value = defaultGrp;
+      const cat = (catEl && catEl.value) || 'ai';
+      if (slugEl && !slugEl.value.trim()) {
+        slugEl.value = `${cat}_camp`;
+      }
+      if (!forceOverwrite && txtEl.value.trim().length > 20) {
+        _syncCampLinksBadge();
+        return;
+      }
+      const slug = (slugEl && slugEl.value.trim()) || `${cat}_camp`;
+      const bLink = _getCampBotLink(slug);
+      const gLink = (grpEl && grpEl.value.trim()) || defaultGrp;
+      const cCode = (coupEl && coupEl.value.trim().toUpperCase()) || '';
+      const intros = {
+        ai: '🤖 **عايز ChatGPT Plus أو Claude أو ElevenLabs بأقل سعر في مصر؟**',
+        design: '🎬 **لمصممي الفيديو والـ UI/UX — اشتراكات CapCut Pro وFigma الرسمية!**',
+        freelance: '🎓 **للطلاب والفريلانسرز — اشتراكات Coursera Plus وGrammarly المميزة!**',
+        tech: '⚡ **اشحن واشتري اشتراكاتك الرقمية (Telegram Premium / VPN / Spotify) في ثوانٍ!**'
+      };
+      const cName = (nameEl && nameEl.value.trim()) || '';
+      const head = intros[cat] || `✨ **${cName || 'عروض الخدمات الرقمية المميزة'}**`;
+      const coupLine = cCode ? `\n🎁 كود خصم خاص بالمتابعين: \`${cCode}\`` : '';
+      txtEl.value =
+        `${head}\n\n` +
+        `✅ تسليم فوري وتلقائي 24 ساعة بالبوت\n` +
+        `💳 الدفع بسهولة (فودافون كاش • إنستاباي • Binance)\n` +
+        `🛡️ ضمان كامل طوال مدة الاشتراك + دعم فني مباشر${coupLine}\n\n` +
+        `🤖 **افتح البوت وشاهد الأسعار الفورية الآن:**\n${bLink}\n\n` +
+        `💬 **وانضم لجروبنا الرسمي للمتابعة والعروض اليومية:**\n${gLink}`;
+      _syncCampLinksBadge();
+    }
+
+    function renderCampaigns() {
+      const grpEl = document.getElementById('campGroupUrl');
+      if (grpEl && !grpEl.value.trim() && STATE && STATE.settings && STATE.settings.required_group_url) {
+        grpEl.value = STATE.settings.required_group_url;
+      }
+      _syncCampLinksBadge();
+      const body = document.getElementById('campaignsTableBody');
+      if (!body) return;
+      const list = (STATE && STATE.promo_campaigns) || [];
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لم يتم إنشاء حملات نشر بعد — أنشئ أول حملة بالأعلى!</td></tr>';
+        return;
+      }
+      const catNames = { ai: '🤖 ذكاء اصطناعي', design: '🎬 تصميم ومونتاج', freelance: '🎓 عمل حر', tech: '⚡ خدمات رقمية' };
+      body.innerHTML = list.map(c => {
+        const slugEsc = _escCatHtml(c.slug || '');
+        const bLink = c.bot_link || _getCampBotLink(c.slug);
+        const gLink = c.group_link || ((STATE && STATE.settings && STATE.settings.required_group_url) || 'https://t.me/gaminipro');
+        return `
+        <tr>
+          <td>
+            <b>${_escCatHtml(c.name || c.slug)}</b>
+            <div style="font-size:11.5px; color:#38bdf8;">${catNames[c.category] || _escCatHtml(c.category || 'عام')}${c.coupon_code ? ` • 🎟️ <code>${_escCatHtml(c.coupon_code)}</code>` : ''}</div>
+            ${c.target_channel ? `<div style="font-size:11px; color:var(--muted);">🎯 ${_escCatHtml(c.target_channel)}</div>` : ''}
+          </td>
+          <td style="font-size:11.5px; direction:ltr; text-align:right;">
+            <div>🤖 <a href="${_escCatHtml(bLink)}" target="_blank" rel="noopener" style="color:#38bdf8;">${_escCatHtml(bLink)}</a></div>
+            <div>💬 <a href="${_escCatHtml(gLink)}" target="_blank" rel="noopener" style="color:#34d399;">${_escCatHtml(gLink)}</a></div>
+          </td>
+          <td><b>${c.visits ?? 0}</b> زيارة • <b style="color:#fbbf24;">${c.unique_users ?? 0}</b> عميل</td>
+          <td><b style="color:#10b981;">${c.orders_count ?? 0}</b> طلب (${c.revenue_egp ?? 0} EGP)</td>
+          <td>
+            <div class="row" style="gap:5px; flex-wrap:wrap;">
+              <button class="btn-primary" style="padding:4px 8px; font-size:11.5px;" onclick="copySavedCampaignAd('${slugEsc}')">📋 نسخ الإعلان</button>
+              <button class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="loadCampaignToForm('${slugEsc}')">✏️</button>
+              <button class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="publishPromoCampaign('${slugEsc}')">📣 نشر</button>
+              <button class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deletePromoCampaign('${slugEsc}')">🗑️</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function loadCampaignToForm(slug) {
+      const c = ((STATE && STATE.promo_campaigns) || []).find(x => String(x.slug) === String(slug));
+      if (!c) return;
+      if (document.getElementById('campName')) document.getElementById('campName').value = c.name || '';
+      if (document.getElementById('campSlug')) document.getElementById('campSlug').value = c.slug || '';
+      if (document.getElementById('campCategory')) document.getElementById('campCategory').value = c.category || 'ai';
+      if (document.getElementById('campGroupUrl')) document.getElementById('campGroupUrl').value = c.group_link || '';
+      if (document.getElementById('campTargetGroup')) document.getElementById('campTargetGroup').value = c.target_channel || '';
+      if (document.getElementById('campCouponCode')) document.getElementById('campCouponCode').value = c.coupon_code || '';
+      if (document.getElementById('campAdText')) document.getElementById('campAdText').value = c.ad_text || '';
+      _syncCampLinksBadge();
+      toast(`✏️ تم تحميل حملة «${c.name || slug}» للتعديل أو النسخ`);
+    }
+
+    function copyCampaignAdText() {
+      const txtEl = document.getElementById('campAdText');
+      if (!txtEl || !txtEl.value.trim()) generateCampaignTemplate(true);
+      const txt = (txtEl && txtEl.value.trim()) || '';
+      if (!txt) return toast('⚠️ اكتب نص الحملة أولاً', true);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => toast('📋 تم نسخ الإعلان كاملاً (برابط البوت + رابط الجروب)!')).catch(() => toast('📋 تم النسخ'));
+      }
+    }
+
+    function copySavedCampaignAd(slug) {
+      const c = ((STATE && STATE.promo_campaigns) || []).find(x => String(x.slug) === String(slug));
+      if (!c || !c.ad_text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(c.ad_text).then(() => toast(`📋 تم نسخ نص حملة «${c.name || slug}» بالرابطين!`));
+      }
+    }
+
+    async function savePromoCampaign() {
+      const name = (document.getElementById('campName')?.value || '').trim();
+      if (!name) return toast('⚠️ اكتب اسم الحملة أولاً', true);
+      const slug = (document.getElementById('campSlug')?.value || '').trim();
+      const category = (document.getElementById('campCategory')?.value || 'ai');
+      const group_link = (document.getElementById('campGroupUrl')?.value || '').trim();
+      const target_channel = (document.getElementById('campTargetGroup')?.value || '').trim();
+      const coupon_code = (document.getElementById('campCouponCode')?.value || '').trim().toUpperCase();
+      const discount_percent = parseFloat(document.getElementById('campCouponVal')?.value || '10') || 10;
+      const auto_coupon = !!document.getElementById('campAutoCoupon')?.checked;
+      const ad_text = (document.getElementById('campAdText')?.value || '').trim();
+      const btn = document.getElementById('saveCampBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api('/admin/api/campaigns/save', {
+          name, slug, category, group_link, target_channel, coupon_code, discount_percent, auto_coupon, ad_text
+        });
+        toast(res.message || '✅ تم حفظ الحملة', !!res.error);
+        if (!res.error) {
+          if (res.slug && document.getElementById('campSlug')) document.getElementById('campSlug').value = res.slug;
+          if (res.campaign && res.campaign.ad_text && document.getElementById('campAdText')) {
+            document.getElementById('campAdText').value = res.campaign.ad_text;
+          }
+          await loadState(true, true);
+        }
+      } catch (e) {
+        toast('❌ ' + (e.message || e), true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function publishPromoCampaign(slugOpt) {
+      const slug = slugOpt || (document.getElementById('campSlug')?.value || '').trim();
+      const ad_text = slugOpt ? '' : (document.getElementById('campAdText')?.value || '').trim();
+      const group_link = (document.getElementById('campGroupUrl')?.value || '').trim();
+      if (!slug && !ad_text) return toast('⚠️ احفظ الحملة أو اكتب النص أولاً', true);
+      try {
+        const res = await api('/admin/api/campaigns/publish', { slug, ad_text, group_link });
+        toast(res.message || '📣 تم النشر في الجروب المربوط', !!res.error);
+      } catch (e) {
+        toast('❌ ' + (e.message || e), true);
+      }
+    }
+
+    async function deletePromoCampaign(slug) {
+      if (!slug) return;
+      const res = await api('/admin/api/campaigns/delete', { slug });
+      toast(res.message || '🗑️ تم الحذف', !!res.error);
+      await loadState(true, true);
+    }
+
     async function sendPromoCard() {
       const service_id = document.getElementById('pcServiceSelect')?.value || '';
       const card_type = document.getElementById('pcType')?.value || 'limited_offer';
@@ -5817,7 +6093,7 @@
         'tabBtn-extapi': '🔌 سحب من بوت API',
         'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن',
         'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
-        'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
+        'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
         'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
       },
       en: {
@@ -5825,7 +6101,7 @@
         'tabBtn-extapi': '🔌 External Bot API',
         'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits',
         'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
-        'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
+        'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
         'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
       }
     };

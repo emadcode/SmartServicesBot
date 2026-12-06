@@ -767,7 +767,53 @@ def check_arabic_ocr_and_live_sales():
             assert dis_r.status_code == 200 and bot._PROVIDER_LOW_BALANCE_ALERT["active"] is False
         finally:
             bot.requests.get = orig_req_get
-        print("[PASS] Arabic/English OCR, phone-first matching, active live sales & provider balance sync tests")
+
+        # 6. Promo Campaigns (save with bot+group link, coupon, attribution, sale, publish, delete)
+        orig_bot_send = bot.bot.send_message
+        try:
+            bot._BOT_UNAME_CACHE["uname"] = "TheSmartServices_bot"
+            camp_r = client.post(
+                "/admin/api/campaigns/save",
+                json={
+                    "name": "حملة الذكاء الاصطناعي",
+                    "slug": "ai_test_camp",
+                    "category": "ai",
+                    "group_link": "https://t.me/gaminipro",
+                    "target_channel": "@ai_egypt_group",
+                    "coupon_code": "AITEST15",
+                    "discount_percent": 15,
+                    "auto_coupon": True,
+                },
+                headers=hdrs,
+            )
+            assert camp_r.status_code == 200
+            c_data = camp_r.get_json()
+            assert c_data.get("status") == "ok" and c_data.get("slug") == "ai_test_camp"
+            assert "https://t.me/TheSmartServices_bot?start=ai_test_camp" in c_data["campaign"]["ad_text"]
+            assert "https://t.me/gaminipro" in c_data["campaign"]["ad_text"]
+            assert "AITEST15" in bot.COUPONS and float(bot.COUPONS["AITEST15"]["value"]) == 15.0
+
+            # Simulate user joining via ?start=ai_test_camp then completing a purchase
+            uid_camp = "77445511"
+            bot.get_user(uid_camp, "camp_buyer")
+            bot._record_campaign_attribution(uid_camp, "ai_test_camp", is_new_user=True)
+            bot._record_campaign_sale(uid_camp, 240.0)
+            st_c = client.get("/admin/api/state", headers=hdrs).get_json()
+            found_c = next((c for c in (st_c.get("promo_campaigns") or []) if c.get("slug") == "ai_test_camp"), None)
+            assert found_c is not None and found_c["visits"] >= 1 and found_c["unique_users"] >= 1
+            assert found_c["orders_count"] >= 1 and found_c["revenue_egp"] >= 240.0
+
+            sent_pub = []
+            bot.bot.send_message = lambda cid, txt, **kw: sent_pub.append((cid, txt, kw.get("reply_markup")))
+            pub_r = client.post("/admin/api/campaigns/publish", json={"slug": "ai_test_camp"}, headers=hdrs)
+            assert pub_r.status_code == 200 and sent_pub
+            assert "https://t.me/gaminipro" in sent_pub[0][1]
+
+            del_c = client.post("/admin/api/campaigns/delete", json={"slug": "ai_test_camp"}, headers=hdrs)
+            assert del_c.status_code == 200 and "ai_test_camp" not in bot.PROMO_CAMPAIGNS
+        finally:
+            bot.bot.send_message = orig_bot_send
+        print("[PASS] Arabic/English OCR, phone-first matching, live sales, provider sync & promo campaigns tests")
     finally:
         bot.bot.send_photo = orig_send_photo
         bot.bot.send_message = orig_send_msg
@@ -825,7 +871,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"

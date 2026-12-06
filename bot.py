@@ -506,7 +506,7 @@ def _log_live_activity(user_id, action, details="", level="info"):
 _CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json', 'custom_services.json', 'external_providers.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
     _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json']:
         if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
             continue
         _old_f = os.path.join(".", _fname)
@@ -583,9 +583,100 @@ SUPPORT_TICKETS = load_json_file(SUPPORT_TICKETS_FILE, {})
 AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
 SERVICE_OVERRIDES = load_json_file(SERVICE_OVERRIDES_FILE, {})
 PROMO_CARDS_FILE = os.path.join(DATA_DIR, 'promo_cards.json')
+PROMO_CAMPAIGNS_FILE = os.path.join(DATA_DIR, 'promo_campaigns.json')
 PROMOS_DIR = os.path.join(DATA_DIR, 'promos')
 os.makedirs(PROMOS_DIR, exist_ok=True)
 PROMO_CARDS = load_json_file(PROMO_CARDS_FILE, {})
+PROMO_CAMPAIGNS = load_json_file(PROMO_CAMPAIGNS_FILE, {})
+if not isinstance(PROMO_CAMPAIGNS, dict):
+    PROMO_CAMPAIGNS = {}
+
+
+def _get_bot_username_safe():
+    if not _BOT_UNAME_CACHE.get("uname"):
+        try:
+            _BOT_UNAME_CACHE["uname"] = str(bot.get_me().username or "").strip()
+        except Exception:
+            pass
+    return _BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot"
+
+
+def _sanitize_campaign_slug(raw_slug, fallback="camp"):
+    s = re.sub(r"[^A-Za-z0-9_-]", "_", str(raw_slug or "").strip()).strip("_")
+    return (s or fallback)[:40]
+
+
+def _build_default_campaign_ad_text(name, category, bot_link, group_link, coupon_code=""):
+    cat_intros = {
+        "ai": "🤖 **عايز ChatGPT Plus أو Claude أو ElevenLabs بأقل سعر في مصر؟**",
+        "design": "🎬 **لمصممي الفيديو والـ UI/UX — اشتراكات CapCut Pro وFigma الرسمية!**",
+        "freelance": "🎓 **للطلاب والفريلانسرز — اشتراكات Coursera Plus وGrammarly المميزة!**",
+        "tech": "⚡ **اشحن واشتري اشتراكاتك الرقمية (Telegram Premium / VPN / Spotify) في ثوانٍ!**",
+    }
+    headline = cat_intros.get(str(category or "").lower(), f"✨ **{name or 'عروض الخدمات الرقمية المميزة'}**")
+    coupon_line = f"\n🎁 كود خصم خاص بالمتابعين: `{coupon_code}`" if coupon_code else ""
+    return (
+        f"{headline}\n\n"
+        f"✅ تسليم فوري وتلقائي 24 ساعة بالبوت\n"
+        f"💳 الدفع بسهولة (فودافون كاش • إنستاباي • Binance)\n"
+        f"🛡️ ضمان كامل طوال مدة الاشتراك + دعم فني مباشر{coupon_line}\n\n"
+        f"🤖 **افتح البوت وشاهد الأسعار الفورية الآن:**\n"
+        f"{bot_link}\n\n"
+        f"💬 **وانضم لجروبنا الرسمي للمتابعة والعروض اليومية:**\n"
+        f"{group_link}"
+    )
+
+
+def _record_campaign_attribution(uid_str, start_src, is_new_user=False):
+    """تسجيل دخول العميل عبر رابط الحملة الإعلانية لحساب الزيارات والمبيعات العائدة من كل حملة."""
+    src_raw = str(start_src or "").strip()
+    if not src_raw or src_raw == "direct" or src_raw.startswith(("srv_", "buy_", "promo_", "ref_", "admin")):
+        return
+    slug = _sanitize_campaign_slug(src_raw, "")
+    if not slug:
+        return
+    with DB_LOCK:
+        camp = PROMO_CAMPAIGNS.get(slug)
+        if camp is None:
+            for k_c, v_c in PROMO_CAMPAIGNS.items():
+                if str(k_c).lower() == slug.lower():
+                    slug, camp = k_c, v_c
+                    break
+        if isinstance(camp, dict):
+            camp["visits"] = int(camp.get("visits") or 0) + 1
+            uids = list(camp.get("unique_user_ids") or [])
+            if uid_str not in uids:
+                uids.append(uid_str)
+                camp["unique_user_ids"] = uids[-1000:]
+                camp["unique_users"] = max(int(camp.get("unique_users") or 0) + 1, len(uids))
+            save_json_file(PROMO_CAMPAIGNS_FILE, PROMO_CAMPAIGNS)
+        db = load_db()
+        if uid_str in db and isinstance(db[uid_str], dict):
+            if is_new_user or not db[uid_str].get("ad_source"):
+                db[uid_str]["ad_source"] = slug
+            db[uid_str]["last_ad_source"] = slug
+            save_db(db)
+
+
+def _record_campaign_sale(uid_str, price_egp):
+    """ربط أي عملية شراء مكتملة بالحملة الإعلانية التي أتى منها العميل."""
+    try:
+        amt = round(float(price_egp or 0.0), 2)
+    except Exception:
+        amt = 0.0
+    if amt <= 0:
+        return
+    with DB_LOCK:
+        db = load_db()
+        u_obj = db.get(str(uid_str), {}) if isinstance(db, dict) else {}
+        src_slug = str(u_obj.get("ad_source") or u_obj.get("last_ad_source") or "").strip()
+        if not src_slug:
+            return
+        camp = PROMO_CAMPAIGNS.get(src_slug)
+        if isinstance(camp, dict):
+            camp["orders_count"] = int(camp.get("orders_count") or 0) + 1
+            camp["revenue_egp"] = round(float(camp.get("revenue_egp") or 0.0) + amt, 2)
+            save_json_file(PROMO_CAMPAIGNS_FILE, PROMO_CAMPAIGNS)
 
 def _get_bot_style_cfg():
     preset_key = str(PRICE_SETTINGS.get("bot_theme") or "telegram_premium")
@@ -2620,6 +2711,24 @@ def admin_api_state():
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
+        "promo_campaigns": [
+            {
+                **cv,
+                "slug": ck,
+                "bot_link": f"https://t.me/{_get_bot_username_safe()}?start={ck}",
+                "group_link": cv.get("group_link") or _get_required_group_url(),
+                "unique_users": int(cv.get("unique_users") or len(cv.get("unique_user_ids") or [])),
+                "visits": int(cv.get("visits") or 0),
+                "orders_count": int(cv.get("orders_count") or 0),
+                "revenue_egp": round(float(cv.get("revenue_egp") or 0.0), 2),
+            }
+            for ck, cv in sorted(
+                (PROMO_CAMPAIGNS.items() if isinstance(PROMO_CAMPAIGNS, dict) else []),
+                key=lambda kv: float((kv[1] or {}).get("created_at") or 0),
+                reverse=True,
+            )
+            if isinstance(cv, dict)
+        ],
         "pending_deposits": pending_deps,
         "unclaimed_payments": unclaimed_out,
         "phone_notifications": phone_feed,
@@ -2636,6 +2745,7 @@ def admin_api_state():
             "has_custom_banner": os.path.exists(CUSTOM_WELCOME_BANNER_PATH) or bool(STICKERS.get("welcome_banner_id")),
             "bot_logo_url": PRICE_SETTINGS.get("bot_logo_url", ""),
             "store_name": _get_store_name(),
+            "bot_username": _get_bot_username_safe(),
             "support_contact": _get_support_url(),
             "bot_name": PRICE_SETTINGS.get("bot_name", ""),
             "bot_description": PRICE_SETTINGS.get("bot_description", ""),
@@ -3471,6 +3581,114 @@ def admin_api_promo_card():
     threading.Thread(target=_send_promo, daemon=True).start()
     return jsonify({"ok": True, "sent_count": len(chat_targets), "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
 
+
+@app.route('/admin/api/campaigns/save', methods=['POST'])
+def admin_api_campaigns_save():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()[:80]
+    if not name:
+        return jsonify({"error": "يرجى كتابة اسم الحملة"}), 400
+    raw_slug = str(data.get("slug") or "").strip()
+    slug = _sanitize_campaign_slug(raw_slug or f"camp_{int(time.time()) % 100000}", f"camp_{int(time.time()) % 100000}")
+    category = str(data.get("category") or "ai").strip().lower()
+    group_link = str(data.get("group_link") or _get_required_group_url()).strip()
+    if group_link and group_link.startswith("@"):
+        group_link = f"https://t.me/{group_link[1:]}"
+    target_channel = str(data.get("target_channel") or "").strip()[:120]
+    coupon_code = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("coupon_code") or "").strip().upper())[:24]
+    bot_link = f"https://t.me/{_get_bot_username_safe()}?start={slug}"
+    ad_text = str(data.get("ad_text") or "").strip()
+    if not ad_text:
+        ad_text = _build_default_campaign_ad_text(name, category, bot_link, group_link, coupon_code=coupon_code)
+
+    with DB_LOCK:
+        existing = PROMO_CAMPAIGNS.get(slug) if isinstance(PROMO_CAMPAIGNS.get(slug), dict) else {}
+        PROMO_CAMPAIGNS[slug] = {
+            "slug": slug,
+            "name": name,
+            "category": category,
+            "group_link": group_link,
+            "target_channel": target_channel,
+            "coupon_code": coupon_code,
+            "ad_text": ad_text,
+            "visits": int(existing.get("visits") or 0),
+            "unique_users": int(existing.get("unique_users") or 0),
+            "unique_user_ids": list(existing.get("unique_user_ids") or []),
+            "orders_count": int(existing.get("orders_count") or 0),
+            "revenue_egp": round(float(existing.get("revenue_egp") or 0.0), 2),
+            "created_at": float(existing.get("created_at") or time.time()),
+            "updated_at": time.time(),
+        }
+        save_json_file(PROMO_CAMPAIGNS_FILE, PROMO_CAMPAIGNS)
+        if data.get("auto_coupon") and coupon_code and coupon_code not in COUPONS:
+            try:
+                disc_v = max(1.0, min(90.0, float(data.get("discount_percent") or 10.0)))
+            except Exception:
+                disc_v = 10.0
+            COUPONS[coupon_code] = {
+                "code": coupon_code, "type": "percent", "value": disc_v,
+                "max_discount": 100.0, "min_order": 0.0, "max_uses": 0, "used_count": 0, "active": True
+            }
+            save_json_file(COUPONS_FILE, COUPONS)
+    _record_audit("Admin", "save_campaign", slug, f"{name} | {group_link}")
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "slug": slug,
+        "bot_link": bot_link,
+        "group_link": group_link,
+        "campaign": PROMO_CAMPAIGNS[slug],
+        "message": f"✅ تم حفظ الحملة ({name}) وتجهيز رابط التتبع + رابط الجروب!"
+    })
+
+
+@app.route('/admin/api/campaigns/delete', methods=['POST'])
+def admin_api_campaigns_delete():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    slug = str(data.get("slug") or "").strip()
+    with DB_LOCK:
+        existed = slug in PROMO_CAMPAIGNS
+        if existed:
+            PROMO_CAMPAIGNS.pop(slug, None)
+            save_json_file(PROMO_CAMPAIGNS_FILE, PROMO_CAMPAIGNS)
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": f"🗑️ تم حذف الحملة {slug}" if existed else "⚠️ الحملة غير موجودة"})
+
+
+@app.route('/admin/api/campaigns/publish', methods=['POST'])
+def admin_api_campaigns_publish():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    slug = str(data.get("slug") or "").strip()
+    with DB_LOCK:
+        camp = dict(PROMO_CAMPAIGNS.get(slug) or {}) if slug else {}
+    ad_text = str(data.get("ad_text") or camp.get("ad_text") or "").strip()
+    group_link = str(data.get("group_link") or camp.get("group_link") or _get_required_group_url()).strip()
+    bot_link = f"https://t.me/{_get_bot_username_safe()}?start={slug or 'promo'}"
+    target_chat = _normalize_tg_chat_target(data.get("target_chat")) or _get_required_group_target()
+    if not ad_text:
+        return jsonify({"error": "يرجى كتابة نص الحملة أولاً"}), 400
+    if not target_chat:
+        return jsonify({"error": "لا يوجد جروب/قناة مربوطة — تأكد من إعداد الجروب في الداش بورد"}), 400
+    mk = InlineKeyboardMarkup(row_width=1)
+    mk.add(InlineKeyboardButton("🤖 فتح البوت والخدمات الآن", url=bot_link))
+    if group_link.startswith("https://t.me/"):
+        mk.add(InlineKeyboardButton("💬 الانضمام لجروبنا الرسمي", url=group_link))
+    try:
+        try:
+            bot.send_message(target_chat, ad_text, reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
+        except Exception:
+            bot.send_message(target_chat, re.sub(r"[*_`]", "", ad_text), reply_markup=mk, disable_web_page_preview=True)
+        _record_audit("Admin", "publish_campaign", slug or "ad", f"-> {target_chat}")
+        return jsonify({"status": "ok", "target": str(target_chat), "message": f"📣 تم نشر الحملة مع رابط البوت ورابط الجروب في {target_chat} بنجاح!"})
+    except Exception as e:
+        return jsonify({"error": f"تعذر النشر في {target_chat} (تأكد أن البوت مشرف فيه): {e}"}), 400
+
 @app.route('/admin/api/service-price', methods=['POST'])
 def admin_api_service_price():
     if not _is_admin_web_authorized():
@@ -4097,6 +4315,7 @@ def admin_api_bot_branding():
         return jsonify({
             "status": "ok",
             "store_name": _get_store_name(),
+            "bot_username": _get_bot_username_safe(),
             "support_contact": _get_support_url(),
             "bot_name": PRICE_SETTINGS.get("bot_name", "") or tg_info.get("tg_first_name", ""),
             "bot_description": PRICE_SETTINGS.get("bot_description", ""),
@@ -5776,6 +5995,7 @@ def admin_api_orders_add_manual():
     }
     save_web_order(oid, order_obj)
     _log_live_activity(uid_s, "🛍️ عملية بيع", f"{service_name} — {price_val:g} EGP (تسجيل يدوي)", level="info")
+    _record_campaign_sale(uid_s, price_val)
     _record_audit("Admin", "add_manual_order", oid, f"{service_name} ({price_val:g} EGP)")
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "order_id": oid, "message": f"✅ تم تسجيل عملية البيع ({oid}) وظهورها في الداش بورد"})
@@ -9057,6 +9277,10 @@ def send_welcome(message):
             pass
         is_new_user = uid_str not in load_db()
         user = get_user(user_id, message.from_user.username)
+        try:
+            _record_campaign_attribution(uid_str, _start_src, is_new_user=is_new_user)
+        except Exception:
+            pass
         lang = user.get('lang', 'ar')
         bal = user.get('balance', 0.0)
 
@@ -14990,6 +15214,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
+            _record_campaign_sale(uid_str, price_egp)
             _request_live_bot_data_sync()
             user_info = get_user(user_id)
             if msg_id_to_react:
@@ -15126,6 +15351,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 _save_user_orders()
 
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
+            _record_campaign_sale(uid_str, price_egp)
             _request_live_bot_data_sync()
             if msg_id_to_react:
                 safe_react(user_id, msg_id_to_react, "🎉")
