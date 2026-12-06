@@ -1136,6 +1136,7 @@
       <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
       <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
       <button class="tab" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
+      <button class="tab" id="tabBtn-finance" onclick="showTab('finance', this)">💎 الاشتراكات والمالية</button>
       <button class="tab" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
       <button class="tab" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
     </div>
@@ -2198,6 +2199,79 @@
             </tr>
           </thead>
           <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab 9b: Subscriptions, Wallet Transactions, Abandoned Carts, Reviews & Reports -->
+    <div id="tab-finance" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0;">💎 الاشتراكات، المعاملات المالية، السلات المتروكة والتقارير</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">متابعة حية لكل المعاملات، تذكير تجديد الاشتراكات، استرجاع السلات المتروكة، وإدارة التقييمات الموثقة.</p>
+        </div>
+        <div class="row" style="gap:6px; flex-wrap:wrap;">
+          <button class="btn-ok" style="padding:6px 10px; font-size:12px;" onclick="exportWalletTxCsv()">📥 تصدير المعاملات CSV</button>
+          <button class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="exportSubscriptionsCsv()">📥 تصدير الاشتراكات CSV</button>
+        </div>
+      </div>
+
+      <div id="adminReportsGrid" class="grid" style="margin-bottom:16px;">
+        <div class="card" style="background:rgba(16,185,129,0.08); margin-bottom:0;">
+          <div style="font-size:12px; color:var(--muted);">📊 توزيع الطلبات (بوت / موقع)</div>
+          <div id="repOrdersDist" style="font-size:19px; font-weight:800; color:#34d399;">0 (0 / 0)</div>
+        </div>
+        <div class="card" style="background:rgba(56,189,248,0.08); margin-bottom:0;">
+          <div style="font-size:12px; color:var(--muted);">🛡️ بصمات صور الإيصالات الممنوع تكرارها</div>
+          <div id="repBlockedHashes" style="font-size:19px; font-weight:800; color:#38bdf8;">0</div>
+        </div>
+        <div class="card" style="background:rgba(245,158,11,0.08); margin-bottom:0;">
+          <div style="font-size:12px; color:var(--muted);">🔁 اشتراكات نشطة / تنتهي قريباً</div>
+          <div id="repSubsSummary" style="font-size:19px; font-weight:800; color:#fbbf24;">0</div>
+        </div>
+        <div class="card" style="background:rgba(168,85,247,0.08); margin-bottom:0;">
+          <div style="font-size:12px; color:var(--muted);">🛒 سلات متروكة بانتظار الاسترجاع</div>
+          <div id="repAbandonedSummary" style="font-size:19px; font-weight:800; color:#c084fc;">0</div>
+        </div>
+      </div>
+
+      <h3 style="color:#fbbf24; margin:12px 0 8px;">🔁 الاشتراكات وتنبيهات التجديد</h3>
+      <div style="overflow-x:auto; max-height:280px; margin-bottom:18px;">
+        <table>
+          <thead>
+            <tr><th>العميل</th><th>الاشتراك</th><th>الانتهاء</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr>
+          </thead>
+          <tbody id="adminSubsTableBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد اشتراكات مسجلة بعد.</td></tr></tbody>
+        </table>
+      </div>
+
+      <h3 style="color:#c084fc; margin:12px 0 8px;">🛒 السلات المتروكة (Abandoned Carts)</h3>
+      <div style="overflow-x:auto; max-height:240px; margin-bottom:18px;">
+        <table>
+          <thead>
+            <tr><th>العميل</th><th>المنتجات بالسلة</th><th>الإجمالي</th><th>آخر تحديث</th><th>استرجاع عبر تيليجرام</th></tr>
+          </thead>
+          <tbody id="adminAbandonedCartsBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سلات متروكة حالياً.</td></tr></tbody>
+        </table>
+      </div>
+
+      <h3 style="color:#38bdf8; margin:12px 0 8px;">💳 سجل معاملات المحافظ المالي (Wallet Transactions Ledger)</h3>
+      <div style="overflow-x:auto; max-height:280px; margin-bottom:18px;">
+        <table>
+          <thead>
+            <tr><th>المعرّف</th><th>العميل</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th></tr>
+          </thead>
+          <tbody id="adminWalletTxBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد معاملات مسجلة بعد.</td></tr></tbody>
+        </table>
+      </div>
+
+      <h3 style="color:#34d399; margin:12px 0 8px;">⭐ تقييمات العملاء الموثقة (Verified Reviews)</h3>
+      <div style="overflow-x:auto; max-height:240px;">
+        <table>
+          <thead>
+            <tr><th>العميل</th><th>الخدمة #</th><th>التقييم</th><th>التعليق</th><th>التاريخ</th><th>إدارة</th></tr>
+          </thead>
+          <tbody id="adminReviewsBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد تقييمات عملاء بعد.</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -3329,6 +3403,7 @@
         renderAdminAnalyticsChart();
         renderUsers();
         renderDeposits();
+        renderFinanceAndReports();
         if (!silent) {
           loadSettingsValues();
         }
@@ -4847,6 +4922,101 @@
       }).join('');
     }
 
+    function renderFinanceAndReports() {
+      const rep = (STATE && STATE.reports) || {};
+      const subs = (STATE && STATE.subscriptions) || [];
+      const carts = (STATE && STATE.abandoned_carts) || [];
+      const txs = (STATE && STATE.wallet_transactions) || [];
+      const revs = (STATE && STATE.product_reviews) || [];
+      setElText('repOrdersDist', `${rep.orders_total ?? 0} (${rep.bot_orders ?? 0} بوت / ${rep.web_orders ?? 0} موقع)`);
+      setElText('repBlockedHashes', String(rep.blocked_duplicate_hashes ?? 0));
+      const soonCnt = subs.filter(s => s.status === 'expiring_soon' || s.status === 'expired').length;
+      setElText('repSubsSummary', `${subs.length} إجمالي • ${soonCnt} يحتاج تجديد`);
+      setElText('repAbandonedSummary', String(carts.length));
+
+      const sBody = document.getElementById('adminSubsTableBody');
+      if (sBody) {
+        sBody.innerHTML = subs.length ? subs.slice(0, 60).map(s => {
+          const stClr = s.status === 'expired' ? '#f87171' : (s.status === 'expiring_soon' ? '#fbbf24' : '#34d399');
+          return `<tr>
+            <td><code>${_escCatHtml(s.user_id)}</code>${s.username ? ` <span style="color:#38bdf8;">@${_escCatHtml(s.username)}</span>` : ''}</td>
+            <td><b>${_escCatHtml(s.service_name)}</b></td>
+            <td>${_escCatHtml(s.expires_at)}</td>
+            <td style="color:${stClr}; font-weight:700;">${s.days_left} يوم</td>
+            <td><span class="badge" style="color:${stClr};">${_escCatHtml(s.status)}</span></td>
+            <td><button class="btn-muted" style="padding:4px 9px; font-size:11.5px;" onclick="remindSubscription('${_escCatHtml(s.user_id)}', '${_escCatHtml(s.order_id)}', '${_escCatHtml(s.service_name)}', '${_escCatHtml(s.expires_at)}', '${_escCatHtml(s.service_id)}')">🔔 تذكير تجديد</button></td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد اشتراكات بمدة زمنية مسجلة بعد.</td></tr>';
+      }
+
+      const cBody = document.getElementById('adminAbandonedCartsBody');
+      if (cBody) {
+        cBody.innerHTML = carts.length ? carts.slice(0, 40).map(c => `<tr>
+          <td><code>${_escCatHtml(c.cart_key)}</code>${c.customer_name ? ` (${_escCatHtml(c.customer_name)})` : ''}</td>
+          <td>${(c.items || []).map(i => `${_escCatHtml(i.name)} ×${i.qty || 1}`).join('، ')}</td>
+          <td><b>${c.subtotal ?? 0} EGP</b></td>
+          <td>${_escCatHtml(c.updated_at || '')}</td>
+          <td><button class="btn-ok" style="padding:4px 9px; font-size:11.5px;" onclick="remindAbandonedCart('${_escCatHtml(c.cart_key)}')">🛒 إرسال تذكير</button></td>
+        </tr>`).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سلات متروكة حالياً.</td></tr>';
+      }
+
+      const wBody = document.getElementById('adminWalletTxBody');
+      if (wBody) {
+        wBody.innerHTML = txs.length ? txs.slice(0, 80).map(t => `<tr>
+          <td><code>${_escCatHtml(t.id || '')}</code></td>
+          <td><code>${_escCatHtml(t.user_id || '')}</code></td>
+          <td><span class="badge ${t.type === 'deposit' ? 'badge-success' : 'badge-warn'}">${_escCatHtml(t.type || 'tx')}</span></td>
+          <td><b>${t.amount ?? 0} EGP</b></td>
+          <td>${_escCatHtml(t.method || '')}</td>
+          <td>${_escCatHtml(t.date || '')}</td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد معاملات محفظة مسجلة بعد.</td></tr>';
+      }
+
+      const rBody = document.getElementById('adminReviewsBody');
+      if (rBody) {
+        rBody.innerHTML = revs.length ? revs.slice(0, 50).map(r => `<tr>
+          <td>${_escCatHtml(r.author || r.user_id || '')}</td>
+          <td><code>#${_escCatHtml(r.service_id || '')}</code></td>
+          <td style="color:#fbbf24;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating || 5))))}</td>
+          <td>${_escCatHtml(r.comment || '')}</td>
+          <td>${_escCatHtml(r.created_at || '')}</td>
+          <td><button class="btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteAdminReview('${_escCatHtml(r.id)}', '${_escCatHtml(r.service_id || '')}')">🗑️</button></td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد تقييمات عملاء مسجلة بعد.</td></tr>';
+      }
+    }
+
+    async function remindSubscription(user_id, order_id, service_name, expires_at, service_id) {
+      const res = await api('/admin/api/subscriptions/remind', { user_id, order_id, service_name, expires_at, service_id });
+      toast(res.message || '🔔 تم الإرسال', !!res.error);
+      if (!res.error) await loadState(true, true);
+    }
+
+    async function remindAbandonedCart(cart_key) {
+      const res = await api('/admin/api/abandoned-cart/remind', { cart_key });
+      toast(res.message || '🛒 تم الإرسال', !!res.error);
+      if (!res.error) await loadState(true, true);
+    }
+
+    async function deleteAdminReview(review_id, service_id) {
+      const res = await api('/admin/api/reviews/delete', { review_id, service_id });
+      toast(res.message || '🗑️ تم الحذف', !!res.error);
+      if (!res.error) await loadState(true, true);
+    }
+
+    function exportWalletTxCsv() {
+      const rows = [['id', 'user_id', 'type', 'amount_egp', 'method', 'date', 'status']];
+      ((STATE && STATE.wallet_transactions) || []).forEach(t => rows.push([t.id, t.user_id, t.type, t.amount, `"${(t.method || '').replace(/"/g, '""')}"`, t.date, t.status]));
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wallet_transactions.csv'; a.click();
+    }
+
+    function exportSubscriptionsCsv() {
+      const rows = [['order_id', 'user_id', 'service_name', 'price_egp', 'started_at', 'expires_at', 'days_left', 'status']];
+      ((STATE && STATE.subscriptions) || []).forEach(s => rows.push([s.order_id, s.user_id, `"${(s.service_name || '').replace(/"/g, '""')}"`, s.price_egp, s.started_at, s.expires_at, s.days_left, s.status]));
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'subscriptions.csv'; a.click();
+    }
+
     function renderDeposits() {
       const list = STATE.pending_deposits || [];
       const container = document.getElementById('depBody');
@@ -6301,7 +6471,7 @@
         'tabBtn-extapi': '🔌 سحب من بوت API',
         'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن',
         'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
-        'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
+        'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-finance': '💎 الاشتراكات والمالية', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
         'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
       },
       en: {
@@ -6309,7 +6479,7 @@
         'tabBtn-extapi': '🔌 External Bot API',
         'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits',
         'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
-        'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
+        'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-finance': '💎 Subscriptions & Finance', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
         'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
       }
     };

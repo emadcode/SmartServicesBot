@@ -54,6 +54,17 @@ from smart_core.catalogs import (
     SUGGESTED_PROMO_GROUPS,
     UI_CUSTOM_EMOJI_FALLBACKS as _UI_CUSTOM_EMOJI_FALLBACKS,
 )
+from smart_core.ecommerce import (
+    build_live_bundles,
+    build_user_subscriptions,
+    calculate_loyalty_award,
+    calculate_loyalty_redemption,
+    can_user_review_service,
+    compute_bundle_discount,
+    compute_order_timeline,
+    parse_duration_days,
+    render_order_invoice_html,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("SmartServicesBot")
@@ -341,6 +352,9 @@ AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
 SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
 VISITS_FILE = os.path.join(DATA_DIR, 'site_visits.json')
 GROUP_STATS_FILE = os.path.join(DATA_DIR, 'group_stats.json')
+REVIEWS_FILE = os.path.join(DATA_DIR, 'product_reviews.json')
+ABANDONED_CARTS_FILE = os.path.join(DATA_DIR, 'abandoned_carts.json')
+SUBSCRIPTIONS_STATE_FILE = os.path.join(DATA_DIR, 'subscriptions_state.json')
 CUSTOM_WELCOME_BANNER_PATH = os.path.join(DATA_DIR, 'welcome_banner_custom.jpg')
 CUSTOM_BOT_LOGO_PATH = os.path.join(DATA_DIR, 'bot_logo_custom.png')
 _ACTIVE_VISITORS = {}
@@ -507,7 +521,7 @@ def _log_live_activity(user_id, action, details="", level="info"):
 _CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json', 'custom_services.json', 'external_providers.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
     _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json', 'product_reviews.json', 'abandoned_carts.json', 'subscriptions_state.json']:
         if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
             continue
         _old_f = os.path.join(".", _fname)
@@ -597,6 +611,31 @@ if not isinstance(PROMO_GROUPS_STATE, dict):
     PROMO_GROUPS_STATE = {"statuses": {}, "custom_groups": []}
 PROMO_GROUPS_STATE.setdefault("statuses", {})
 PROMO_GROUPS_STATE.setdefault("custom_groups", [])
+PRODUCT_REVIEWS = load_json_file(REVIEWS_FILE, {})
+if not isinstance(PRODUCT_REVIEWS, dict):
+    PRODUCT_REVIEWS = {}
+ABANDONED_CARTS = load_json_file(ABANDONED_CARTS_FILE, {})
+if not isinstance(ABANDONED_CARTS, dict):
+    ABANDONED_CARTS = {}
+SUBSCRIPTIONS_STATE = load_json_file(SUBSCRIPTIONS_STATE_FILE, {"reminded": {}})
+if not isinstance(SUBSCRIPTIONS_STATE, dict):
+    SUBSCRIPTIONS_STATE = {"reminded": {}}
+SUBSCRIPTIONS_STATE.setdefault("reminded", {})
+
+
+def _award_loyalty_points(uid_str, paid_egp, reason="order"):
+    """منح نقاط ولاء حقيقية للعميل عند إتمام شراء فعلي."""
+    pts = calculate_loyalty_award(paid_egp)
+    if pts <= 0 or not str(uid_str or "").strip().isdigit():
+        return 0
+    u_k = str(uid_str).strip()
+    with DB_LOCK:
+        db = load_db()
+        if u_k not in db or not isinstance(db[u_k], dict):
+            return 0
+        db[u_k]["loyalty_points"] = int(db[u_k].get("loyalty_points") or 0) + pts
+        save_db(db)
+    return pts
 
 
 def _norm_tg_handle_key(raw_handle):
@@ -2043,9 +2082,20 @@ def _build_public_store_payload():
             "image_alt": s.get("image_alt") or sname,
             "feature_badge": feature_badge,
             "features": features,
-            "description": desc_clean
+            "description": desc_clean,
+            "reviews_count": len(PRODUCT_REVIEWS.get(sid) or []) if isinstance(PRODUCT_REVIEWS.get(sid), list) else 0,
+            "rating_avg": (
+                round(
+                    sum(float(rv.get("rating") or 5) for rv in PRODUCT_REVIEWS[sid] if isinstance(rv, dict))
+                    / max(1, len(PRODUCT_REVIEWS[sid])),
+                    1,
+                )
+                if isinstance(PRODUCT_REVIEWS.get(sid), list) and PRODUCT_REVIEWS[sid]
+                else 0.0
+            ),
         })
     news_items = fetch_digital_services_news('ar')
+    live_bundles = build_live_bundles(srv_list)
     custom_banner_out = STICKERS.get("welcome_banner_url", "")
     if not custom_banner_out and os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
         custom_banner_out = "/api/public/asset/welcome_banner"
@@ -2064,6 +2114,8 @@ def _build_public_store_payload():
         "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
         "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
         "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
+        "loyalty_rate": {"earn_per_egp": 10, "redeem_egp_per_point": 0.25},
+        "bundles": live_bundles,
         "services": srv_list,
         "news": news_items
     }
@@ -2112,7 +2164,7 @@ def admin_api_site_appearance():
 
 @app.route('/api/public/user/<uid>', methods=['GET'])
 def public_user_summary(uid):
-    """ملخص آمن لرصيد وطلبات العميل لعرضه في الموقع المربوط بالبوت."""
+    """ملخص آمن للعميل (المحفظة، النقاط، سجل الطلبات، الاشتراكات، المعاملات، والإحالات) بدون كشف أسرار التسليم."""
     if not _check_public_rate_limit("pub_user", _get_client_ip(), max_hits=45, window_sec=60):
         return jsonify({"error": "rate_limited"}), 429
     uid_str = str(uid).strip()
@@ -2122,26 +2174,100 @@ def public_user_summary(uid):
         db = load_db()
         if uid_str not in db:
             return jsonify({"found": False}), 404
-        u = db[uid_str]
-        orders = USER_ORDERS.get(uid_str, [])
+        u = dict(db[uid_str] or {})
+        orders = list(USER_ORDERS.get(uid_str, []))
+        web_matching = [
+            dict(wo, order_id=str(wo.get("order_id") or oid_w))
+            for oid_w, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else [])
+            if isinstance(wo, dict) and str(wo.get("telegram_id") or "") == uid_str
+        ]
+        all_txs = load_json_file(TRANSACTIONS_FILE, [])
+        user_txs = [
+            {
+                "id": str(t.get("id") or ""),
+                "type": str(t.get("type") or "deposit"),
+                "amount": round(float(t.get("amount") or 0.0), 2),
+                "method": str(t.get("method") or ""),
+                "date": str(t.get("date") or ""),
+                "status": str(t.get("status") or "completed"),
+            }
+            for t in reversed(all_txs if isinstance(all_txs, list) else [])
+            if isinstance(t, dict) and str(t.get("user_id") or "") == uid_str
+        ][:25]
+        user_tickets = [
+            {
+                "id": str(t.get("id") or ""),
+                "subject": str(t.get("subject") or ""),
+                "status": str(t.get("status") or "open"),
+                "created_at": str(t.get("created_at") or ""),
+                "reply": str(t.get("reply") or ""),
+            }
+            for t in reversed(list(SUPPORT_TICKETS.values()) if isinstance(SUPPORT_TICKETS, dict) else [])
+            if isinstance(t, dict) and str(t.get("user_id") or "") == uid_str
+        ][:15]
+        subs = build_user_subscriptions(
+            USER_ORDERS, WEB_ORDERS, get_available_services(), SUBSCRIPTIONS_STATE, target_uid=uid_str
+        )
     bal_egp = round(float(u.get('balance', 0.0)), 2)
+    loyalty_pts = int(u.get('loyalty_points') or 0)
     rate = get_usd_egp_rate()
-    recent = [
-        {
-            "service_name": o.get("service_name") or o.get("service_id"),
-            "price": o.get("price"),
-            "date": o.get("date"),
-        }
-        for o in reversed(orders[-5:])
-    ]
+    combined_orders = []
+    seen_oids = set()
+    for o in reversed(orders):
+        oid = str(o.get("order_id") or o.get("api_order_id") or "")
+        if oid in seen_oids and oid:
+            continue
+        if oid:
+            seen_oids.add(oid)
+        st_s = str(o.get("status") or ("completed" if o.get("delivery") else "processing"))
+        combined_orders.append({
+            "order_id": oid,
+            "service_id": str(o.get("service_id") or ""),
+            "service_name": o.get("service_name") or o.get("service_id") or "طلب خدمة",
+            "price": round(float(o.get("price") or 0.0), 2),
+            "date": str(o.get("date") or ""),
+            "status": st_s,
+            "source": "bot",
+            "timeline": compute_order_timeline(st_s),
+        })
+    for wo in reversed(web_matching):
+        oid = str(wo.get("order_id") or "")
+        if oid in seen_oids:
+            continue
+        seen_oids.add(oid)
+        st_s = str(wo.get("status") or "pending_verification")
+        combined_orders.append({
+            "order_id": oid,
+            "service_id": str(((wo.get("items") or [{}])[0]).get("id") or ""),
+            "service_name": ", ".join(it.get("name", "خدمة") for it in (wo.get("items") or []))[:90] or "طلب متجر",
+            "price": round(float(wo.get("total_amount") or 0.0), 2),
+            "date": str(wo.get("date") or ""),
+            "status": st_s,
+            "source": "website",
+            "timeline": compute_order_timeline(st_s),
+        })
+    combined_orders.sort(key=lambda x: x.get("date", ""), reverse=True)
+    user_notifs = [
+        {"action": a.get("action"), "details": a.get("details"), "time": a.get("time"), "level": a.get("level")}
+        for a in (_LIVE_ACTIVITY or [])
+        if str(a.get("user_id") or "") == uid_str
+    ][:12]
     return jsonify({
         "found": True,
         "user_id": uid_str,
         "balance_egp": bal_egp,
         "balance_usd": round(bal_egp / rate, 2) if rate > 0 else 0.0,
+        "loyalty_points": loyalty_pts,
+        "loyalty_value_egp": round(loyalty_pts * 0.25, 2),
+        "referral_bonus_egp": float(PRICE_SETTINGS.get("referral_bonus", 5.0)),
+        "referral_link": f"https://t.me/{_get_bot_username_safe()}?start=ref_{uid_str}",
         "referrals_count": int(u.get("referrals_count", 0)),
-        "orders_count": len(orders),
-        "recent_orders": recent
+        "orders_count": len(combined_orders),
+        "recent_orders": combined_orders[:20],
+        "transactions": user_txs,
+        "subscriptions": subs,
+        "tickets": user_tickets,
+        "notifications": user_notifs,
     })
 
 def _validate_and_compute_coupon(code, amount, consume=False):
@@ -2228,10 +2354,18 @@ def public_checkout_api():
 
     computed_total = 0.0
     sanitized_items = []
+    srv_catalog_for_bundles = []
+    for _cs in catalog_services:
+        _csid = str(_cs.get('product_id') or _cs.get('id'))
+        srv_catalog_for_bundles.append({
+            "id": _csid, "name": srv_name_map.get(_csid, ""),
+            "price_egp": srv_price_map.get(_csid, 0.0),
+            "category": _cs.get("category") or "", "available": True,
+        })
     for it in items:
         it_id = str(it.get('id') or '').strip()
         try:
-            qty = int(it.get('quantity') or 1)
+            qty = int(it.get('quantity') or it.get('qty') or 1)
         except Exception:
             qty = 1
         if qty < 1 or qty > 50 or it_id not in srv_price_map:
@@ -2249,13 +2383,30 @@ def public_checkout_api():
     customer_name = (data.get('customer_name') or '').strip()
     customer_contact = (data.get('customer_contact') or '').strip()
     notes = (data.get('notes') or '').strip()
-    
-    # حساب الخصم المعتمد من الكوبونات
-    _, discount, _, _ = _validate_and_compute_coupon(coupon_code, total_amount, consume=True)
-    
+    use_loyalty = bool(data.get('use_loyalty_points', False))
+
+    # حساب الخصم المعتمد (كوبون + خصم الباقة التلقائي + نقاط الولاء على السيرفر)
+    live_bundles = build_live_bundles(srv_catalog_for_bundles)
+    bundle_disc, bundle_title = compute_bundle_discount(items, live_bundles)
+    _, coupon_disc, _, _ = _validate_and_compute_coupon(coupon_code, max(0.0, total_amount - bundle_disc), consume=True)
+    loyalty_pts_used = 0
+    loyalty_disc = 0.0
+    if use_loyalty and telegram_id.isdigit():
+        with DB_LOCK:
+            u_loy = load_db().get(telegram_id, {}) or {}
+            avail_pts = int(u_loy.get("loyalty_points") or 0)
+        loyalty_pts_used, loyalty_disc = calculate_loyalty_redemption(avail_pts, max(0.0, total_amount - bundle_disc - coupon_disc))
+
+    discount = round(bundle_disc + coupon_disc + loyalty_disc, 2)
     final_amount = max(0.0, round(total_amount - discount, 2))
     order_id = f"ORD-{int(time.time())}-{random.randint(100, 999)}"
     items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
+    # حذف السلة المتروكة المرتبطة بالعميل فور إرسال الطلب
+    for _ck in (telegram_id, customer_contact):
+        if _ck and _ck in ABANDONED_CARTS:
+            with DB_LOCK:
+                ABANDONED_CARTS.pop(_ck, None)
+                save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
     
     if payment_method == 'wallet':
         if not telegram_id or not telegram_id.isdigit():
@@ -2286,6 +2437,8 @@ def public_checkout_api():
                 "telegram_id": telegram_id,
                 "customer_name": customer_name or user.get('username') or telegram_id,
                 "items": items,
+                "discount_amount": discount,
+                "loyalty_pts_used": loyalty_pts_used,
                 "final_amount": final_amount,
                 "notes": notes,
                 "ip": _get_client_ip(),
@@ -2319,21 +2472,29 @@ def public_checkout_api():
             "wallet_deducted": False,
             "requires_telegram_confirm": True,
             "order_id": order_id,
+            "total_amount": final_amount,
+            "discount_amount": discount,
+            "bundle_applied": bundle_title,
+            "loyalty_pts_used": loyalty_pts_used,
             "message": "🛡️ لحماية رصيدك: تم إرسال طلب تأكيد إلى حسابك في تيليجرام. افتح البوت واضغط (تأكيد) لإتمام الخصم والطلب."
         })
     else:
-        # الدفع عبر بوابات الدفع الخارجية (فودافون كاش، إنستاباي، باي بال)
+        # الدفع عبر بوابات الدفع الخارجية (لا يُعتمد أي طلب أو إيصال إلا بالتحقق الفعلي على السيرفر)
+        if not customer_name or not customer_contact:
+            return jsonify({"success": False, "error": "missing_contact", "message": "يرجى كتابة الاسم ورقم المحفظة / التواصل لإثبات التحويل."}), 400
         order_record = {
             "order_id": order_id,
             "telegram_id": telegram_id or customer_contact or "Guest",
             "customer_name": customer_name or "عميل المتجر",
             "customer_contact": customer_contact,
             "items": items,
+            "discount_amount": discount,
+            "bundle_applied": bundle_title,
             "total_amount": final_amount,
             "payment_method": payment_method,
             "notes": notes,
             "status": "pending_verification",
-            "date": time.strftime("%Y-%m-%d %H:%M:%S")
+            "date": _format_egypt_time(time.time())[:19]
         }
         save_web_order(order_id, order_record)
         
@@ -2404,7 +2565,156 @@ def public_order_status(order_id):
                     break
     if not safe_order:
         return jsonify({"found": False, "message": "الطلب غير موجود"}), 404
+    safe_order["timeline"] = compute_order_timeline(safe_order.get("status"))
     return jsonify({"found": True, "order": safe_order})
+
+
+@app.route('/api/public/invoice/<order_id>', methods=['GET'])
+def public_order_invoice(order_id):
+    """إصدار فاتورة إلكترونية للطلب بعد التحقق الآمن من صاحب الطلب (uid أو contact أو صلاحية الأدمن)."""
+    oid_clean = str(order_id or "").strip()
+    req_uid = str(request.args.get("uid") or "").strip()
+    req_contact = str(request.args.get("contact") or "").strip()
+    is_adm = _is_admin_web_authorized()
+    inv = None
+    raw_w = get_web_order(oid_clean)
+    if raw_w:
+        owner_uid = str(raw_w.get("telegram_id") or "").strip()
+        owner_cnt = str(raw_w.get("customer_contact") or "").strip()
+        if not (is_adm or (req_uid and req_uid == owner_uid) or (req_contact and req_contact == owner_cnt)):
+            return jsonify({"error": "unauthorized", "message": "أدخل Telegram ID أو وسيلة التواصل المطابقة لعرض الفاتورة"}), 403
+        inv = {
+            "order_id": raw_w.get("order_id") or oid_clean,
+            "store_name": _get_store_name(),
+            "customer_label": raw_w.get("customer_name") or owner_uid,
+            "date": raw_w.get("date") or "",
+            "payment_method": raw_w.get("payment_method") or "wallet",
+            "status": raw_w.get("status") or "pending",
+            "items": raw_w.get("items") or [],
+            "discount_amount": float(raw_w.get("discount_amount") or 0.0),
+            "total_amount": float(raw_w.get("total_amount") or 0.0),
+        }
+    else:
+        with DB_LOCK:
+            for uid_k, olist in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+                for o in (olist or []):
+                    if isinstance(o, dict) and (str(o.get("order_id")) == oid_clean or str(o.get("api_order_id")) == oid_clean):
+                        if not (is_adm or (req_uid and req_uid == str(uid_k))):
+                            return jsonify({"error": "unauthorized", "message": "أدخل Telegram ID المطابق لعرض الفاتورة"}), 403
+                        inv = {
+                            "order_id": o.get("order_id") or oid_clean,
+                            "store_name": _get_store_name(),
+                            "customer_label": f"@{o.get('username')}" if o.get("username") else str(uid_k),
+                            "date": o.get("date") or "",
+                            "payment_method": o.get("payment_method") or "wallet",
+                            "status": o.get("status") or "completed",
+                            "items": o.get("items") or [{"name": o.get("service_name") or "خدمة رقمية", "quantity": 1, "price": o.get("price") or 0.0}],
+                            "discount_amount": float(o.get("discount_amount") or 0.0),
+                            "total_amount": float(o.get("price") or 0.0),
+                        }
+                        break
+                if inv:
+                    break
+    if not inv:
+        return jsonify({"error": "not_found", "message": "الفاتورة غير موجودة"}), 404
+    if str(request.args.get("format") or "").lower() == "html":
+        return render_order_invoice_html(inv), 200, {"Content-Type": "text/html; charset=utf-8"}
+    return jsonify({"status": "ok", "invoice": inv})
+
+
+@app.route('/api/public/reviews/<service_id>', methods=['GET'])
+def public_get_reviews(service_id):
+    sid_clean = str(service_id or "").strip()
+    with DB_LOCK:
+        if sid_clean == "all":
+            revs = [
+                dict(rv, service_id=sk)
+                for sk, sl in (PRODUCT_REVIEWS.items() if isinstance(PRODUCT_REVIEWS, dict) else [])
+                for rv in (sl if isinstance(sl, list) else []) if isinstance(rv, dict)
+            ]
+        else:
+            revs = [dict(rv) for rv in (PRODUCT_REVIEWS.get(sid_clean) or []) if isinstance(rv, dict)]
+    revs.sort(key=lambda x: float(x.get("ts") or 0), reverse=True)
+    avg = round(sum(float(r.get("rating") or 5) for r in revs) / len(revs), 1) if revs else 0.0
+    return jsonify({"service_id": sid_clean, "count": len(revs), "avg_rating": avg, "reviews": revs[:50]})
+
+
+@app.route('/api/public/reviews', methods=['POST', 'OPTIONS'])
+def public_submit_review():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    if not _check_public_rate_limit("pub_review", _get_client_ip(), max_hits=10, window_sec=60):
+        return jsonify({"ok": False, "message": "محاولات كثيرة، انتظر دقيقة."}), 429
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get("telegram_id") or data.get("user_id") or "").strip()
+    sid = str(data.get("service_id") or "").strip()
+    comment = str(data.get("comment") or "").strip()[:500]
+    try:
+        rating = max(1, min(5, int(data.get("rating") or 5)))
+    except Exception:
+        rating = 5
+    if not uid or not sid or not comment:
+        return jsonify({"ok": False, "message": "يرجى كتابة Telegram ID واختيار التقييم والتعليق"}), 400
+    with DB_LOCK:
+        verified, ord_id = can_user_review_service(uid, sid, USER_ORDERS, WEB_ORDERS)
+        if not verified:
+            return jsonify({"ok": False, "error": "unverified_buyer", "message": "التقييم متاح فقط للعملاء الذين اشتروا هذه الخدمة فعلياً."}), 403
+        u_obj = load_db().get(uid, {}) or {}
+        uname = str(u_obj.get("username") or "").lstrip("@")
+        author_label = f"@{uname[:2]}***" if len(uname) >= 3 else f"عميل #{uid[-4:]}"
+        revs = list(PRODUCT_REVIEWS.get(sid) or [])
+        revs = [r for r in revs if str(r.get("user_id") or "") != uid]
+        rev_item = {
+            "id": f"rev_{uuid.uuid4().hex[:8]}",
+            "user_id": uid,
+            "author": author_label,
+            "rating": rating,
+            "comment": comment,
+            "order_id": ord_id,
+            "verified": True,
+            "created_at": _format_egypt_time(time.time())[:16],
+            "ts": time.time(),
+        }
+        revs.insert(0, rev_item)
+        PRODUCT_REVIEWS[sid] = revs[:100]
+        save_json_file(REVIEWS_FILE, PRODUCT_REVIEWS)
+    _request_live_bot_data_sync()
+    return jsonify({"ok": True, "review": rev_item, "message": "✅ تم نشر تقييمك الموثق بنجاح! شكراً لمشاركتك."})
+
+
+@app.route('/api/public/abandoned-cart', methods=['POST', 'OPTIONS'])
+def public_abandoned_cart_save():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    data = request.get_json(silent=True) or {}
+    tg_id = str(data.get("telegram_id") or "").strip()[:32]
+    contact = str(data.get("customer_contact") or "").strip()[:64]
+    key = tg_id or contact
+    items = data.get("items") or []
+    if not key or not isinstance(items, list):
+        return jsonify({"ok": True, "skipped": True})
+    if not items:
+        with DB_LOCK:
+            if key in ABANDONED_CARTS:
+                ABANDONED_CARTS.pop(key, None)
+                save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
+        return jsonify({"ok": True, "cleared": True})
+    subtotal = round(sum(float(i.get("price_egp") or i.get("price") or 0) * int(i.get("qty") or i.get("quantity") or 1) for i in items if isinstance(i, dict)), 2)
+    with DB_LOCK:
+        prev = ABANDONED_CARTS.get(key) if isinstance(ABANDONED_CARTS.get(key), dict) else {}
+        ABANDONED_CARTS[key] = {
+            "cart_key": key,
+            "telegram_id": tg_id,
+            "customer_contact": contact,
+            "customer_name": str(data.get("customer_name") or "").strip()[:60],
+            "items": [{"id": str(i.get("id") or ""), "name": str(i.get("name") or "خدمة")[:80], "qty": int(i.get("qty") or i.get("quantity") or 1), "price": float(i.get("price_egp") or i.get("price") or 0)} for i in items[:15] if isinstance(i, dict)],
+            "subtotal": subtotal,
+            "updated_at": _format_egypt_time(time.time())[:16],
+            "ts": time.time(),
+            "reminded_at": prev.get("reminded_at") or "",
+        }
+        save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
+    return jsonify({"ok": True, "cart_key": key})
 
 @app.route('/api/public/tickets', methods=['POST', 'OPTIONS'])
 def public_create_ticket():
@@ -2773,6 +3083,31 @@ def admin_api_state():
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
+        "wallet_transactions": [
+            dict(t) for t in reversed(load_json_file(TRANSACTIONS_FILE, []) if isinstance(load_json_file(TRANSACTIONS_FILE, []), list) else [])
+            if isinstance(t, dict)
+        ][:120],
+        "subscriptions": build_user_subscriptions(USER_ORDERS, WEB_ORDERS, srv_out, SUBSCRIPTIONS_STATE),
+        "abandoned_carts": sorted(
+            [dict(v) for v in (ABANDONED_CARTS.values() if isinstance(ABANDONED_CARTS, dict) else []) if isinstance(v, dict)],
+            key=lambda x: float(x.get("ts") or 0),
+            reverse=True,
+        )[:60],
+        "product_reviews": [
+            dict(rv, service_id=sk)
+            for sk, sl in (PRODUCT_REVIEWS.items() if isinstance(PRODUCT_REVIEWS, dict) else [])
+            for rv in (sl if isinstance(sl, list) else []) if isinstance(rv, dict)
+        ][:80],
+        "bundles": build_live_bundles(srv_out),
+        "reports": {
+            "orders_total": len(all_orders),
+            "bot_orders": sum(1 for o in all_orders if o.get("source") == "bot"),
+            "web_orders": sum(1 for o in all_orders if o.get("source") == "website"),
+            "revenue_total": rev_total,
+            "revenue_month": rev_month,
+            "revenue_today": rev_today,
+            "blocked_duplicate_hashes": len([k for k in PROCESSED_TX.keys() if str(k).startswith("fuid_") or len(str(k)) == 64]),
+        },
         "suggested_groups": _build_suggested_groups_list(),
         "promo_campaigns": [
             {
@@ -6246,6 +6581,94 @@ def admin_api_provider_dismiss_alert():
     _PROVIDER_LOW_BALANCE_ALERT["needed_egp"] = 0.0
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": "✅ تم إخفاء تنبيه نفاد الرصيد"})
+
+
+@app.route('/admin/api/subscriptions/remind', methods=['POST'])
+def admin_api_subscriptions_remind():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get("user_id") or "").strip()
+    oid = str(data.get("order_id") or "").strip()
+    sname = str(data.get("service_name") or "اشتراكك").strip()
+    exp = str(data.get("expires_at") or "").strip()
+    sid = str(data.get("service_id") or "").strip()
+    if not uid.isdigit():
+        return jsonify({"error": "معرف تيليجرام غير صالح لإرسال التذكير"}), 400
+    renew_url = f"https://t.me/{_get_bot_username_safe()}?start=buy_{sid}" if sid else f"https://t.me/{_get_bot_username_safe()}"
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔄 تجديد الاشتراك الآن", url=renew_url))
+    txt = (
+        f"🔔 **تذكير بتجديد اشتراكك — {safe_md(_get_store_name())}**\n\n"
+        f"📦 الخدمة: **{safe_md(sname)}**\n"
+        + (f"📅 ينتهي/انتهى في: `{safe_md(exp)}`\n\n" if exp else "\n")
+        + "اضغط بالأسفل للتجديد الفوري بدون انقطاع في الخدمة:"
+    )
+    try:
+        bot.send_message(int(uid), txt, reply_markup=mk, parse_mode="Markdown")
+        now_s = _format_egypt_time(time.time())[:16]
+        with DB_LOCK:
+            SUBSCRIPTIONS_STATE.setdefault("reminded", {})[oid or f"{uid}_{sid}"] = now_s
+            save_json_file(SUBSCRIPTIONS_STATE_FILE, SUBSCRIPTIONS_STATE)
+        _record_audit("Admin", "subscription_remind", oid or uid, sname)
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "reminded_at": now_s, "message": f"🔔 تم إرسال تذكير التجديد للعميل {uid} بنجاح"})
+    except Exception as e:
+        return jsonify({"error": f"تعذر إرسال التذكير على تيليجرام: {e}"}), 400
+
+
+@app.route('/admin/api/abandoned-cart/remind', methods=['POST'])
+def admin_api_abandoned_cart_remind():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    cart_key = str(data.get("cart_key") or "").strip()
+    coupon_hint = str(data.get("coupon_code") or "").strip().upper()
+    with DB_LOCK:
+        cart = dict(ABANDONED_CARTS.get(cart_key) or {})
+    tg_id = str(cart.get("telegram_id") or "").strip()
+    if not tg_id.isdigit():
+        return jsonify({"error": "لا يوجد Telegram ID لهذه السلة — تواصل عبر وسيلة التواصل المسجلة"}), 400
+    items_txt = "\n".join(f"• {it.get('name')} (x{it.get('qty', 1)})" for it in (cart.get("items") or []))
+    c_line = f"\n🎁 استخدم كود الخصم `{coupon_hint}` قبل إتمام الطلب!" if coupon_hint else ""
+    txt = (
+        f"🛒 **سلّتك لا تزال بانتظارك في {safe_md(_get_store_name())}!**\n\n"
+        f"{safe_md(items_txt)}\n"
+        f"💰 الإجمالي: `{cart.get('subtotal', 0)} EGP`{c_line}\n\n"
+        f"أكمل طلبك الآن من البوت أو المتجر واستلم فوراً:"
+    )
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("⚡ إكمال الطلب بالبوت", url=f"https://t.me/{_get_bot_username_safe()}"))
+    try:
+        bot.send_message(int(tg_id), txt, reply_markup=mk, parse_mode="Markdown")
+        now_s = _format_egypt_time(time.time())[:16]
+        with DB_LOCK:
+            if cart_key in ABANDONED_CARTS:
+                ABANDONED_CARTS[cart_key]["reminded_at"] = now_s
+                save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "message": f"🛒 تم إرسال تذكير السلة المتروكة للعميل {tg_id}!"})
+    except Exception as e:
+        return jsonify({"error": f"تعذر الإرسال للعميل: {e}"}), 400
+
+
+@app.route('/admin/api/reviews/delete', methods=['POST'])
+def admin_api_reviews_delete():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    rev_id = str(data.get("review_id") or "").strip()
+    sid = str(data.get("service_id") or "").strip()
+    removed = False
+    with DB_LOCK:
+        targets = [sid] if (sid and sid in PRODUCT_REVIEWS) else list(PRODUCT_REVIEWS.keys())
+        for k in targets:
+            before = len(PRODUCT_REVIEWS.get(k) or [])
+            PRODUCT_REVIEWS[k] = [r for r in (PRODUCT_REVIEWS.get(k) or []) if str((r or {}).get("id")) != rev_id]
+            if len(PRODUCT_REVIEWS[k]) < before:
+                removed = True
+        if removed:
+            save_json_file(REVIEWS_FILE, PRODUCT_REVIEWS)
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": "🗑️ تم حذف التقييم" if removed else "⚠️ التقييم غير موجود"})
 
 @app.route('/admin/api/ticket-reply', methods=['POST'])
 def admin_api_ticket_reply():
@@ -10755,23 +11178,8 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                             }
                         )
                     if not claimed:
-                        claimed, credited_amt, _ = _atomic_claim_payment_tx(
-                            user_id,
-                            receipt_sig,
-                            final_amt,
-                            phone=_sender_ph or sender or tx_id or 'receipt',
-                            ref=tx_id,
-                            tx_date=date_str or datetime.now().strftime("%Y-%m-%d %H:%M"),
-                            source="GeminiReceiptAI",
-                            req_id=req_id,
-                            require_unclaimed=False,
-                            req_meta={
-                                "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
-                                "amount": final_amt, "amount_egp": final_amt, "currency": "EGP",
-                                "phone": _sender_ph or sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
-                                "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
-                            }
-                        )
+                        # أمان المدفوعات: لا يتم شحن رصيد من صورة الإيصال وحدها دون إشعار تحويل فعلي على السيرفر أو مراجعة الأدمن
+                        logger.info(f"[PaymentSecurity] Screenshot parsed ({final_amt} EGP, uid={user_id}) awaiting server-side payment match or admin verification.")
                 else:
                     claimed, credited_amt = False, 0.0
                 if claimed:
@@ -15418,6 +15826,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
+            _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
             _record_campaign_sale(uid_str, price_egp)
             _request_live_bot_data_sync()
             user_info = get_user(user_id)
@@ -15555,6 +15964,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 _save_user_orders()
 
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
+            _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
             _record_campaign_sale(uid_str, price_egp)
             _request_live_bot_data_sync()
             if msg_id_to_react:
@@ -15859,14 +16269,21 @@ def handle_web_wallet_confirm(call):
 
     with DB_LOCK:
         user_info = get_user(tg_id)
+        loy_pts_used = int(rec.get("loyalty_pts_used") or 0)
+        if loy_pts_used > 0:
+            db_l = load_db()
+            if tg_id in db_l:
+                db_l[tg_id]["loyalty_points"] = max(0, int(db_l[tg_id].get("loyalty_points") or 0) - loy_pts_used)
+                save_db(db_l)
         if tg_id not in USER_ORDERS:
             USER_ORDERS[tg_id] = []
         USER_ORDERS[tg_id].append({
             "order_id": order_id,
             "items": items,
+            "discount_amount": float(rec.get("discount_amount") or 0.0),
             "price": final_amount,
             "payment_method": "wallet",
-            "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "date": _format_egypt_time(time.time())[:19],
             "status": "processing"
         })
         _save_user_orders()
@@ -15875,11 +16292,14 @@ def handle_web_wallet_confirm(call):
             "telegram_id": tg_id,
             "customer_name": rec.get("customer_name") or tg_id,
             "items": items,
+            "discount_amount": float(rec.get("discount_amount") or 0.0),
             "total_amount": final_amount,
             "payment_method": "wallet",
             "status": "completed",
-            "date": time.strftime("%Y-%m-%d %H:%M:%S")
+            "date": _format_egypt_time(time.time())[:19]
         })
+    _award_loyalty_points(tg_id, final_amount, reason=f"web_{order_id}")
+    _record_campaign_sale(tg_id, final_amount)
     _request_live_bot_data_sync()
     items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
     try: bot.answer_callback_query(call.id, "✅ تم الخصم وتأكيد الطلب بنجاح!")

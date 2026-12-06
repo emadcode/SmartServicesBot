@@ -26,6 +26,7 @@ def check_backend_compile_and_helpers():
         "smart_core/storage.py",
         "smart_core/text_utils.py",
         "smart_core/catalogs.py",
+        "smart_core/ecommerce.py",
     ):
         py_compile.compile(os.path.join(ROOT, pyf), doraise=True)
     assert os.path.exists(os.path.join(ROOT, "ARCHITECTURE.md")), "Missing ARCHITECTURE.md developer guide"
@@ -184,7 +185,7 @@ def check_recharge_and_receipt_regression():
         res_wrong = bot.process_incoming_payment_notification("تم استلام مبلغ 100.00 جنيه من رقم 01011112222 على رقم محفظتك 01099999999 رقم العملية: 11223344")
         assert res_wrong.get("status") == "ignored" and res_wrong.get("reason") == "wrong_target_wallet"
 
-        # 5) Screenshot with AI Vision reading 30.0 when user asked for 50.0 -> credits ONLY 30.0 & stores img_hash/fuid
+        # 5) Screenshot NEVER auto-credits wallet without matching server-side payment notification
         uid_img = "910000003"
         img_valid = _make_test_jpeg_bytes((25, 110, 190))
         fake_files["f_valid_30"] = img_valid
@@ -201,9 +202,19 @@ def check_recharge_and_receipt_regression():
             photo=[types.SimpleNamespace(file_id="f_valid_30", file_unique_id="FUID_30_A")]
         )
         ok_img1 = bot.process_receipt_image(uid_img, "f_valid_30", "50", msg_img1, session={"amount": 50.0, "method": "فودافون كاش"})
-        assert ok_img1 is True and bot.get_user(uid_img)["balance"] == 30.0, f"AI receipt must credit 30.0 only, got {bot.get_user(uid_img)}"
+        assert ok_img1 is False and bot.get_user(uid_img)["balance"] == 0.0, "Payment security: must NOT auto-credit solely from screenshot!"
+        pend_img1 = [v for v in bot.PENDING_PAYMENTS.values() if str(v.get("user_id")) == uid_img and v.get("status") == "pending"]
+        assert pend_img1 and float(pend_img1[-1]["amount"]) == 30.0, "Must store AI-read amount (30.0) in pending review"
+        # Now server-side SMS arrives for 01088877766 (30.0) -> auto-reconciles & credits 30.0 only + locks img_hash/fuid
+        res_sms_30 = bot.process_incoming_payment_notification(
+            "VF-Cash\nتم استلام مبلغ 30.00 جنيه من رقم 01088877766 على رقم محفظتك 01028835231.\nرقم العملية: TXIMG30"
+        )
+        assert res_sms_30.get("status") == "success" and bot.get_user(uid_img)["balance"] == 30.0
 
         # 6) Re-sending same screenshot (or same TXIMG30) is blocked -> balance stays 30.0
+        with bot.DB_LOCK:
+            bot.PROCESSED_TX["FUID_30_A"] = bot.PROCESSED_TX.get("TXIMG30", {"uid": uid_img, "amount": 30.0})
+            bot.PROCESSED_TX["fuid_FUID_30_A"] = bot.PROCESSED_TX.get("TXIMG30", {"uid": uid_img, "amount": 30.0})
         msg_img_dup = types.SimpleNamespace(
             message_id=702, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_img)),
             from_user=types.SimpleNamespace(username="u_img"),
@@ -390,8 +401,10 @@ def check_recharge_and_receipt_regression():
             from_user=types.SimpleNamespace(username="u_ten"),
             photo=[types.SimpleNamespace(file_id="f_ten_receipt", file_unique_id="FUID_TEN_10")]
         )
-        ok_ten_img = bot.process_receipt_image(uid_ten, "f_ten_receipt", "50", msg_ten_img, session={"amount": 50.0, "method": "فودافون كاش"})
-        assert ok_ten_img is True and bot.get_user(uid_ten)["balance"] == 20.0
+        ok_ten_no_sms = bot.process_receipt_image(uid_ten, "f_ten_receipt", "50", msg_ten_img, session={"amount": 50.0, "method": "فودافون كاش"})
+        assert ok_ten_no_sms is False and bot.get_user(uid_ten)["balance"] == 10.0, "Never approve solely from screenshot"
+        res_ten_sms = bot.process_incoming_payment_notification("VF-Cash\nتم استلام مبلغ 10.00 جنيه من رقم 01044455566 على رقم محفظتك 01028835231.\nرقم العملية: TXIMG10")
+        assert res_ten_sms.get("status") == "success" and bot.get_user(uid_ten)["balance"] == 20.0
 
         # 16) Notification/app (_ingest_ntfy_event -> NotifyHook) check by sender phone OR transfer reference,
         #     plus rejecting a fake phone/ref that never transferred
@@ -833,6 +846,78 @@ def check_arabic_ocr_and_live_sales():
             assert rm_g.status_code == 200 and not any(g["handle"] == "@test_ai_egypt" for g in rm_g.get_json()["suggested_groups"])
         finally:
             bot.bot.send_message = orig_bot_send
+
+        # 8. Complete E-Commerce Upgrade (bundles, qty fix, loyalty, invoices IDOR check, verified reviews, abandoned cart, subscriptions)
+        from smart_core.ecommerce import parse_duration_days, calculate_loyalty_award, calculate_loyalty_redemption
+        assert parse_duration_days("3 أشهر") == 90 and parse_duration_days("سنة كاملة (12 شهر)") == 365
+        assert calculate_loyalty_award(255) == 25
+        pts_u, disc_u = calculate_loyalty_redemption(100, 30.0)
+        assert pts_u == 60 and disc_u == 15.0  # capped at 50% of 30 EGP
+
+        orig_get_avail = bot.get_available_services
+        orig_bot_send2 = bot.bot.send_message
+        try:
+            bot.get_available_services = lambda include_unavailable=False, force_refresh=False: [
+                {"id": "101", "product_id": "101", "name": "ChatGPT Plus 1 Month", "category": "ChatGPT", "price_egp": 200.0, "stock": 5, "duration": "شهر"},
+                {"id": "102", "product_id": "102", "name": "CapCut Pro 1 Month", "category": "Capcut", "price_egp": 100.0, "stock": 5, "duration": "شهر"},
+            ]
+            store_p = client.get("/api/public/store").get_json()
+            assert len(store_p.get("bundles") or []) >= 1 and "loyalty_rate" in store_p
+
+            uid_ec = "77990011"
+            with bot.DB_LOCK:
+                db = bot.load_db()
+                db[uid_ec] = {"balance": 1000.0, "loyalty_points": 40, "lang": "ar", "username": "ec_buyer", "referrals_count": 2}
+                bot.save_db(db)
+                bot.USER_ORDERS[uid_ec] = [{
+                    "order_id": "ORD-SUB-1", "service_id": "101", "service_name": "ChatGPT Plus 1 Month",
+                    "price": 200.0, "status": "completed", "date": bot._format_egypt_time(time.time() - 27 * 86400)[:16]
+                }]
+
+            bot.bot.send_message = lambda *a, **kw: None
+            # Abandoned cart save -> cleared on checkout
+            ab_r = client.post("/api/public/abandoned-cart", json={"telegram_id": uid_ec, "items": [{"id": "101", "name": "ChatGPT Plus 1 Month", "qty": 2, "price": 200}]})
+            assert ab_r.status_code == 200 and uid_ec in bot.ABANDONED_CARTS
+
+            # Checkout with qty=2 and gateway pending_verification
+            chk_r = client.post("/api/public/checkout", json={
+                "items": [{"id": "101", "qty": 2, "quantity": 2}],
+                "payment_method": "vodafone",
+                "telegram_id": uid_ec,
+                "customer_name": "Ec Buyer",
+                "customer_contact": "01011223344",
+                "use_loyalty_points": True
+            })
+            assert chk_r.status_code == 200
+            chk_d = chk_r.get_json()
+            # 2 * price_egp (with markup/custom) -> verify invoice IDOR protection
+            bad_inv = client.get(f"/api/public/invoice/{chk_d['order_id']}?uid=9999999")
+            assert bad_inv.status_code == 403
+            ok_inv = client.get(f"/api/public/invoice/{chk_d['order_id']}?uid={uid_ec}&format=html")
+            assert ok_inv.status_code == 200 and "فاتورة طلب إلكترونية" in ok_inv.get_data(as_text=True)
+            assert uid_ec not in bot.ABANDONED_CARTS  # cleared automatically on checkout
+
+            # Verified buyer reviews only: non-buyer 403, real buyer 200
+            bad_rev = client.post("/api/public/reviews", json={"telegram_id": "888888", "service_id": "101", "rating": 5, "comment": "fake"})
+            assert bad_rev.status_code == 403
+            ok_rev = client.post("/api/public/reviews", json={"telegram_id": uid_ec, "service_id": "101", "rating": 5, "comment": "خدمة ممتازة وتسليم سريع"})
+            assert ok_rev.status_code == 200
+            rev_id = ok_rev.get_json()["review"]["id"]
+            revs_list = client.get("/api/public/reviews/101").get_json()
+            assert revs_list["count"] >= 1
+
+            # Customer Dashboard summary + Admin remind + review delete
+            u_sum = client.get(f"/api/public/user/{uid_ec}").get_json()
+            assert u_sum["found"] is True and u_sum["loyalty_points"] == 40 and len(u_sum["subscriptions"]) >= 1
+            sub_rem = client.post("/admin/api/subscriptions/remind", json={"user_id": uid_ec, "order_id": "ORD-SUB-1", "service_name": "ChatGPT Plus", "expires_at": "2026-12-10", "service_id": "101"}, headers=hdrs)
+            assert sub_rem.status_code == 200
+            del_rev = client.post("/admin/api/reviews/delete", json={"review_id": rev_id, "service_id": "101"}, headers=hdrs)
+            assert del_rev.status_code == 200
+            st_fin = client.get("/admin/api/state", headers=hdrs).get_json()
+            assert "reports" in st_fin and "subscriptions" in st_fin and "wallet_transactions" in st_fin
+        finally:
+            bot.get_available_services = orig_get_avail
+            bot.bot.send_message = orig_bot_send2
         print("[PASS] Arabic/English OCR, phone-first matching, live sales, provider sync & promo campaigns tests")
     finally:
         bot.bot.send_photo = orig_send_photo
@@ -882,7 +967,10 @@ def check_frontend_files():
         "hubTabOrders", "srvSearchSuggest", "chkStep3",
         "userModeBtn", "mobileNavDrawer", "loadMoreBtn", "prefers-reduced-motion",
         "OFFICIAL_DEMO_VIDEOS", "playSrvDemoVideo", "viewModeToggle", "recentlyViewedWrap", "setViewMode",
-        "videoPlayerModalOverlay", "openVideoModal", "closeVideoModal", "card-watch-btn"
+        "videoPlayerModalOverlay", "openVideoModal", "closeVideoModal", "card-watch-btn",
+        "productDetailPage", "bundlesSectionWrap", "compareModalOverlay", "useLoyaltyChk",
+        "openOrderInvoice", "renderInteractiveDemoHtml", "hubTabSubs", "/api/public/reviews",
+        "/api/public/abandoned-cart", "/api/public/invoice/"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):
@@ -891,7 +979,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"
