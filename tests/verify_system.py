@@ -376,7 +376,42 @@ def check_recharge_and_receipt_regression():
         ok_ten_img = bot.process_receipt_image(uid_ten, "f_ten_receipt", "50", msg_ten_img, session={"amount": 50.0, "method": "فودافون كاش"})
         assert ok_ten_img is True and bot.get_user(uid_ten)["balance"] == 20.0
 
-        print("[PASS] Recharge, AI receipt OCR, anti-spoofing & anti-double-credit regression tests (15/15)")
+        # 16) Notification/app (_ingest_ntfy_event -> NotifyHook) check by sender phone OR transfer reference,
+        #     plus rejecting a fake phone/ref that never transferred
+        uid_ntfy_ok = "910000011"
+        uid_ntfy_fake = "910000012"
+        bot.save_db({
+            uid_ntfy_ok: {"balance": 0.0, "lang": "ar", "currency": "EGP", "username": "u_ntfy_ok"},
+            uid_ntfy_fake: {"balance": 0.0, "lang": "ar", "currency": "EGP", "username": "u_ntfy_fake"},
+        })
+        ntfy_payload = json.dumps({
+            "title": "Vodafone Cash",
+            "content": "تم استلام مبلغ 10.00 جنيه من رقم 01285317443 المسجل بإسم عماد على رقم محفظتك 01028835231.\nرصيدك الحالي: 2605.54 جنيه\nرقم العملية: 026533974402"
+        }, ensure_ascii=False)
+        ing_res = bot._ingest_ntfy_event({"id": "ev_live_test_1", "time": time.time(), "title": "", "message": ntfy_payload})
+        assert ing_res and ing_res.get("status") == "unclaimed" and float(ing_res.get("amount") or 0) == 10.0
+
+        # Check verify_transfer_proof_from_notifications BEFORE claiming: real phone & real ref -> found=True; fake -> found=False
+        chk_real_ph = bot.verify_transfer_proof_from_notifications("01285317443", sync_ntfy=False)
+        chk_real_ref = bot.verify_transfer_proof_from_notifications("026533974402", sync_ntfy=False)
+        chk_fake = bot.verify_transfer_proof_from_notifications("01099988877", sync_ntfy=False)
+        assert chk_real_ph["found"] and chk_real_ph["status"] == "unclaimed" and chk_real_ph["amount"] == 10.0
+        assert chk_real_ref["found"] and chk_real_ref["status"] == "unclaimed" and chk_real_ref["amount"] == 10.0
+        assert (not chk_fake["found"]) and chk_fake["status"] == "not_found" and chk_fake["amount"] == 0.0
+
+        # Fake user submits phone that NEVER transferred -> balance MUST remain 0.0
+        bot.process_custom_amount(types.SimpleNamespace(message_id=960, chat=types.SimpleNamespace(id=int(uid_ntfy_fake)), from_user=types.SimpleNamespace(username="u_ntfy_fake"), text="10"))
+        bot.receive_payment_proof(types.SimpleNamespace(message_id=961, chat=types.SimpleNamespace(id=int(uid_ntfy_fake)), from_user=types.SimpleNamespace(username="u_ntfy_fake"), text="01099988877", photo=None, caption=""))
+        assert bot.get_user(uid_ntfy_fake)["balance"] == 0.0, "Fake sender phone without notification must get 0.0"
+
+        # Real user submits transaction reference number 026533974402 -> matched against notification -> credits 10.0 ONLY
+        bot.process_custom_amount(types.SimpleNamespace(message_id=962, chat=types.SimpleNamespace(id=int(uid_ntfy_ok)), from_user=types.SimpleNamespace(username="u_ntfy_ok"), text="50"))
+        bot.receive_payment_proof(types.SimpleNamespace(message_id=963, chat=types.SimpleNamespace(id=int(uid_ntfy_ok)), from_user=types.SimpleNamespace(username="u_ntfy_ok"), text="026533974402", photo=None, caption=""))
+        assert bot.get_user(uid_ntfy_ok)["balance"] == 10.0, "Transfer ref match must credit exact 10.0 from SMS notification"
+        chk_after = bot.verify_transfer_proof_from_notifications("01285317443", sync_ntfy=False)
+        assert chk_after["found"] and chk_after["status"] == "already_credited" and chk_after["uid"] == uid_ntfy_ok
+
+        print("[PASS] Recharge, AI receipt OCR, ntfy ref/phone check & anti-double-credit tests (16/16)")
     finally:
         fake_bot.send_message = orig_send
         fake_bot.edit_message_text = orig_edit

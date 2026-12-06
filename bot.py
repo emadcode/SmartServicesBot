@@ -6441,11 +6441,14 @@ def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw
     u_ph = normalize_phone(phone_val or '') or str(phone_val or '')
     raw_norm_digits = ''.join(ch for ch in str(raw_text_val or '').translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
     ident_ok = False
+    ident_str = str(ident or '').strip()
+    ident_digits = ''.join(ch for ch in ident_str.translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
     if ident:
         ident_ok = (
-            (norm_ph_q and u_ph and (u_ph == norm_ph_q or (len(norm_ph_q) >= 10 and norm_ph_q[-10:] in u_ph)))
+            (norm_ph_q and len(norm_ph_q) >= 10 and u_ph and (u_ph == norm_ph_q or norm_ph_q[-10:] in u_ph))
             or (norm_ph_q and len(norm_ph_q) >= 10 and norm_ph_q[-10:] in raw_norm_digits)
-            or (ref_val and len(ident) >= 4 and str(ref_val).lower() == ident.lower())
+            or (ref_val and len(ident_str) >= 5 and str(ref_val).strip().lower() == ident_str.lower())
+            or (len(ident_digits) >= 6 and (not admin_ph or ident_digits != admin_ph) and ident_digits in raw_norm_digits)
             or _name_matches_tx(ident, sender_val, raw_text_val)
         )
     exp_curr = str(expected_currency or 'EGP').upper()
@@ -6706,18 +6709,23 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                 seen_tx_keys.add(tx_id)
                 candidates.append((abs(un_time - target_t), tx_id, un))
 
-        # لو العميل اختار مبلغ مختلف بالخطأ (مثلاً 50 بدل 442) لكن رقم هاتفه مطابق 100% لتحويل وصل خلال آخر 30 دقيقة،
-        # نعتمد التحويل الفعلي ونشحن له المبلغ الحقيقي الوارد في رسالة فودافون كاش/إنستاباي
-        if not candidates and norm_ph_q and len(norm_ph_q) >= 10:
+        # لو العميل اختار مبلغ مختلف بالخطأ (مثلاً 50 بدل 10) لكن رقم هاتفه أو رقم العملية (المرجع) مطابق 100% لتحويل وارد،
+        # نعتمد التحويل الفعلي ونشحن له المبلغ الحقيقي الوارد في رسالة فودافون كاش/إنستاباي فقط
+        if not candidates and ident:
+            ident_clean_ref = re.sub(r'[^A-Za-z0-9_-]', '', ident.translate(ARABIC_DIGITS_TRANS)).lower()
+            is_ref_query = bool(len(ident_clean_ref) >= 6 and (not norm_ph_q or not (norm_ph_q.isdigit() and len(norm_ph_q) == 11 and norm_ph_q.startswith('01'))))
             for tx_id, un in list(UNCLAIMED_PAYMENTS.items()):
                 if tx_id in PROCESSED_TX:
                     continue
                 un_time = float(un.get('sms_ts') or un.get('time') or 0)
-                if now_t - float(un.get('time', un_time)) > 1800:
+                un_amt = float(un.get('amount', 0) or 0)
+                if un_amt <= 0:
                     continue
                 un_ph = normalize_phone(un.get('phone') or un.get('sender') or '')
-                un_amt = float(un.get('amount', 0) or 0)
-                if un_ph and un_ph == norm_ph_q and un_amt > 0:
+                un_ref = re.sub(r'[^A-Za-z0-9_-]', '', str(un.get('ref') or tx_id or '')).lower()
+                if norm_ph_q and len(norm_ph_q) >= 10 and (now_t - float(un.get('time', un_time)) <= 1800) and un_ph == norm_ph_q:
+                    candidates.append((abs(un_time - target_t), tx_id, un))
+                elif is_ref_query and un_ref and un_ref == ident_clean_ref and (now_t - float(un.get('time', un_time)) <= 86400):
                     candidates.append((abs(un_time - target_t), tx_id, un))
 
         # مراجعة سجل إشعارات الهاتف الأخيرة إذا تأخر العميل أو لم يكن الإشعار مسجلاً في UNCLAIMED
@@ -6849,6 +6857,91 @@ def _ingest_ntfy_event(ev):
         app_name=app_pkg,
         extra_data={"received_ts": app_ts, "date": rec_date}
     )
+
+def verify_transfer_proof_from_notifications(ident, expected_amount=None, sync_ntfy=True):
+    """التحقق عبر الإشعارات والبرنامج (ntfy / NotifyHook / UNCLAIMED / PROCESSED_TX) هل رقم التحويل أو المرجع حوّل فعلاً أم لا."""
+    q_raw = str(ident or '').strip()
+    if not q_raw:
+        return {"found": False, "status": "invalid", "amount": 0.0, "verdict_ar": "⚠️ أدخل رقم الهاتف المحوّل منه أو رقم العملية."}
+    if sync_ntfy:
+        try:
+            _reconcile_delayed_payments(pull_since="all", deep_scan=True)
+        except Exception:
+            pass
+    exp_egp = float(expected_amount or 0)
+    tx_key, un = _find_matching_unclaimed_tx(q_raw, exp_egp, exp_egp, ref_time=time.time(), expected_currency='EGP')
+    if un:
+        u_amt = float(un.get('amount') or 0)
+        return {
+            "found": True,
+            "status": "unclaimed",
+            "tx_id": tx_key,
+            "amount": u_amt,
+            "sender": un.get('sender') or un.get('phone') or q_raw,
+            "ref": un.get('ref') or tx_key,
+            "date": un.get('date') or '',
+            "source": un.get('source') or 'NotifyHook',
+            "verdict_ar": f"✅ مؤكد من الإشعارات: هذا الرقم حوّل فعلاً مبلغ {u_amt:g} EGP (مرجع: {un.get('ref') or tx_key}) — جاهز للشحن."
+        }
+    norm_ph = normalize_phone(q_raw)
+    q_digits = ''.join(ch for ch in q_raw.translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
+    with DB_LOCK:
+        for p_k, p_v in reversed(list(PROCESSED_TX.items())):
+            if not isinstance(p_v, dict):
+                continue
+            p_ph = normalize_phone(p_v.get('phone') or '')
+            p_ref = str(p_v.get('ref') or '').strip()
+            matched = (
+                str(p_k).strip().lower() == q_raw.lower()
+                or (p_ref and p_ref.lower() == q_raw.lower())
+                or (norm_ph and len(norm_ph) >= 10 and p_ph == norm_ph)
+                or (len(q_digits) >= 6 and p_ref and q_digits == ''.join(ch for ch in p_ref if ch.isdigit()))
+            )
+            if matched:
+                p_amt = float(p_v.get('amount') or 0)
+                return {
+                    "found": True,
+                    "status": "already_credited",
+                    "tx_id": str(p_k),
+                    "amount": p_amt,
+                    "uid": str(p_v.get('uid') or ''),
+                    "sender": p_ph or q_raw,
+                    "ref": p_ref or str(p_k),
+                    "date": str(p_v.get('date') or ''),
+                    "source": str(p_v.get('source') or 'ProcessedTX'),
+                    "verdict_ar": f"ℹ️ هذا التحويل وصل فعلاً ({p_amt:g} EGP) وتم شحنه مسبقاً للمستخدم `{p_v.get('uid')}`."
+                }
+        if isinstance(PHONE_NOTIFICATIONS, list):
+            for entry in PHONE_NOTIFICATIONS:
+                if entry.get('status') != 'credited':
+                    continue
+                e_snd = normalize_phone(entry.get('sender') or '')
+                e_ref = str(entry.get('ref') or '').strip()
+                e_raw = str(entry.get('raw_text') or '')
+                if (
+                    (norm_ph and len(norm_ph) >= 10 and e_snd == norm_ph)
+                    or (e_ref and e_ref.lower() == q_raw.lower())
+                    or (len(q_digits) >= 6 and q_digits in ''.join(c for c in e_raw.translate(ARABIC_DIGITS_TRANS) if c.isdigit()))
+                ):
+                    p_amt = float(entry.get('amount') or 0)
+                    return {
+                        "found": True,
+                        "status": "already_credited",
+                        "tx_id": str(entry.get('id') or e_ref),
+                        "amount": p_amt,
+                        "uid": str(entry.get('matched_uid') or ''),
+                        "sender": e_snd or q_raw,
+                        "ref": e_ref or str(entry.get('id') or ''),
+                        "date": str(entry.get('time_str') or ''),
+                        "source": str(entry.get('source') or 'PhoneLog'),
+                        "verdict_ar": f"ℹ️ هذا التحويل وصل فعلاً ({p_amt:g} EGP) وتم شحنه مسبقاً للمستخدم `{entry.get('matched_uid')}`."
+                    }
+    return {
+        "found": False,
+        "status": "not_found",
+        "amount": 0.0,
+        "verdict_ar": f"❌ لم يصل أي إشعار تحويل لهذا الرقم/المرجع (`{q_raw}`) عبر برنامج الإشعارات."
+    }
 
 def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
     """مراجعة العمليات المتأخرة بالتاريخ والوقت وسحب إشعارات ntfy الفائتة عند الحاجة."""
@@ -8912,14 +9005,14 @@ def show_payment_methods(user_id, message_id, amount):
             f"🇪🇬 <b>Transfer Details</b>\n"
             f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code>\n"
             f"📲 <b>Send to:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>Send the phone number you transferred from</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
+            f"✍️ <b>Send the sender phone number or transfer ref ID</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
         )
     else:
         text = (
             f"🇪🇬 <b>تفاصيل التحويل للمحفظة / إنستاباي</b>\n"
             f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code>\n"
             f"📲 <b>حوّل إلى:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> أو أرسل <b>صورة الإيصال 📸</b> مباشرة (أو اختر الطريقة بالأسفل):"
+            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> (أو <b>رقم العملية/المرجع</b>) أو أرسل <b>صورة الإيصال 📸</b> مباشرة:"
         )
     markup = _payment_methods_markup()
     try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup, parse_mode="HTML")
@@ -8941,14 +9034,14 @@ def show_payment_methods_msg(user_id, amount):
             f"🇪🇬 <b>Transfer Details</b>\n"
             f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code>\n"
             f"📲 <b>Send to:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>Send the phone number you transferred from</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
+            f"✍️ <b>Send the sender phone number or transfer ref ID</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
         )
     else:
         text = (
             f"🇪🇬 <b>تفاصيل التحويل للمحفظة / إنستاباي</b>\n"
             f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code>\n"
             f"📲 <b>حوّل إلى:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> أو أرسل <b>صورة الإيصال 📸</b> مباشرة (أو اختر الطريقة بالأسفل):"
+            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> (أو <b>رقم العملية/المرجع</b>) أو أرسل <b>صورة الإيصال 📸</b> مباشرة:"
         )
     markup = _payment_methods_markup()
     bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
@@ -9774,19 +9867,29 @@ def receive_payment_proof(message):
             bot.send_message(user_id, "⚠️ يرجى إدخال معرف التحويل / الإيميل بشكل صحيح:")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
-    elif 'InstaPay' in method_str or 'إنستاباي' in method_str:
+    elif 'InstaPay' in method_str and 'فودافون' not in method_str:
         norm_phone = phone_raw
         if len(norm_phone) < 3:
             bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو كتابة الاسم المحوّل منه في إنستاباي (3 أحرف على الأقل):")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
     else:
-        norm_phone = normalize_phone(phone_raw)
-        if not norm_phone or not norm_phone.isdigit() or len(norm_phone) != 11 or not norm_phone.startswith('01'):
-            bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو رقم هاتف مصري صحيح من 11 رقم (مثال: `010xxxxxxxx`):", parse_mode="Markdown")
+        norm_cand = normalize_phone(phone_raw)
+        clean_ref = re.sub(r'[^A-Za-z0-9_-]', '', phone_raw.translate(ARABIC_DIGITS_TRANS))
+        is_valid_eg_phone = bool(norm_cand and norm_cand.isdigit() and len(norm_cand) == 11 and norm_cand.startswith('01'))
+        is_valid_tx_ref = bool(clean_ref and 6 <= len(clean_ref) <= 24 and any(c.isdigit() for c in clean_ref))
+        is_valid_ipa_or_name = bool(('فودافون كاش / إنستاباي' in method_str or '@' in phone_raw) and len(phone_raw) >= 4 and not phone_raw.replace('.', '').isdigit())
+        if is_valid_eg_phone:
+            norm_phone = norm_cand
+        elif is_valid_tx_ref:
+            norm_phone = clean_ref
+        elif is_valid_ipa_or_name:
+            norm_phone = phone_raw
+        else:
+            bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو رقم الهاتف المحوّل منه (`010xxxxxxxx`) أو رقم العملية (6 أرقام فأكثر):", parse_mode="Markdown")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
-        if norm_phone == normalize_phone(PAYMENT_NUMBER or ''):
+        if normalize_phone(norm_phone) == normalize_phone(PAYMENT_NUMBER or ''):
             bot.send_message(user_id, "⚠️ أدخل **رقم هاتفك أنت** الذي قمت بالتحويل منه (وليس رقم محفظة البوت).", parse_mode="Markdown")
             bot.register_next_step_handler(message, receive_payment_proof)
             return
@@ -9851,8 +9954,9 @@ def receive_payment_proof(message):
             tx_id, un = found_unclaimed
             claim_amt = float(un.get('amount', expected_egp))
             req_unclaimed = un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
+            tx_sender_ph = normalize_phone(un.get('phone') or un.get('sender') or '') or norm_phone
             claimed, credited_amt, _ = _atomic_claim_payment_tx(
-                user_id, tx_id, claim_amt, phone=norm_phone, ref=un.get('ref', ''),
+                user_id, tx_id, claim_amt, phone=tx_sender_ph, ref=un.get('ref', ''),
                 tx_date=un.get('date', ''), sms_ts=un.get('sms_ts') or un.get('time'),
                 source=un.get('source', 'InstantClaim'), req_id=req_id, require_unclaimed=req_unclaimed,
                 req_meta={
@@ -10611,6 +10715,17 @@ def handle_general_photo(message):
 
     caption_txt = (message.caption or "").strip()
     process_receipt_image(user_id, photo_id, caption_txt, message, None)
+
+@bot.message_handler(commands=['check_transfer', 'verify_tx'])
+def handle_admin_check_transfer_cmd(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    parts = (message.text or '').strip().split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        bot.send_message(message.chat.id, "🔎 أرسل رقم الهاتف أو رقم العملية لفحص الإشعارات، مثال:\n`/check_transfer 01285317443`\n`/check_transfer 026533974402`", parse_mode="Markdown")
+        return
+    res = verify_transfer_proof_from_notifications(parts[1].strip(), sync_ntfy=True)
+    bot.send_message(message.chat.id, res.get("verdict_ar") or "❌ غير موجود", parse_mode="Markdown")
 
 @bot.message_handler(commands=['charge', 'add', 'add_balance', 'pay'])
 def handle_admin_direct_charge(message):
