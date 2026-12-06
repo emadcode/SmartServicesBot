@@ -263,7 +263,83 @@ def check_recharge_and_receipt_regression():
         bot.handle_admin_claim_pay(call_cl)
         assert bot.get_user(uid_claim)["balance"] == 45.0
 
-        print("[PASS] Recharge, AI receipt OCR, anti-spoofing & anti-double-credit regression tests (10/10)")
+        # 11) notify_pay_admin_ preemptively matches unclaimed 30.0 SMS even when user asked 50.0 -> credits 30.0 only
+        uid_ntf = "910000006"
+        res_u_30 = bot.process_incoming_payment_notification("VF-Cash\nتم استلام مبلغ 30.00 جنيه من رقم 01033344455 على رقم محفظتك 01028835231.\nرقم العملية: 44332211")
+        assert res_u_30.get("status") == "unclaimed"
+        with bot.DB_LOCK:
+            bot.PENDING_PAYMENTS["pay_ntf_50"] = {
+                "user_id": uid_ntf, "amount": 50.0, "amount_egp": 50.0, "currency": "EGP",
+                "phone": "01033344455", "method": "فودافون كاش", "status": "pending", "time": time.time()
+            }
+        sent_log.clear()
+        call_ntf = types.SimpleNamespace(
+            id="cb_ntf1", data="notify_pay_admin_pay_ntf_50",
+            from_user=types.SimpleNamespace(username="u_ntf"),
+            message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(uid_ntf)), message_id=801)
+        )
+        bot.handle_notify_pay_admin_cb(call_ntf)
+        assert bot.get_user(uid_ntf)["balance"] == 30.0
+
+        # 12) notify_pay_admin_ duplicate warning when user already received 30.0 recently -> blocks 1-click approve button
+        with bot.DB_LOCK:
+            bot.PENDING_PAYMENTS["pay_ntf_dup"] = {
+                "user_id": uid_ntf, "amount": 30.0, "amount_egp": 30.0, "currency": "EGP",
+                "phone": "01033344455", "method": "فودافون كاش", "status": "pending", "time": time.time()
+            }
+        sent_log.clear()
+        call_ntf_dup = types.SimpleNamespace(
+            id="cb_ntf2", data="notify_pay_admin_pay_ntf_dup",
+            from_user=types.SimpleNamespace(username="u_ntf"),
+            message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(uid_ntf)), message_id=802)
+        )
+        bot.handle_notify_pay_admin_cb(call_ntf_dup)
+        adm_alerts = [m for m in sent_log if m[0] == str(bot.ADMIN_ALERT_CHAT_ID) or m[0] == str(bot.ADMIN_ID)]
+        assert adm_alerts and "تنبيه تكرار محتمل" in adm_alerts[-1][1]
+        ntf_kb = [btn.callback_data for row in adm_alerts[-1][2].keyboard for btn in row if btn.callback_data]
+        assert not any(c.startswith("admin_approve_") for c in ntf_kb) and bot.get_user(uid_ntf)["balance"] == 30.0
+
+        # 13) pay_aprv_ supersedes other pending reqs of same user AND /admin/api/deposit atomic idempotency
+        uid_aprv = "910000007"
+        uid_dash = "910000009"
+        with bot.DB_LOCK:
+            bot.PENDING_PAYMENTS["pay_aprv_once"] = {
+                "user_id": uid_aprv, "amount": 30.0, "amount_egp": 30.0, "currency": "EGP",
+                "phone": "01099887766", "method": "فودافون كاش", "status": "pending", "time": time.time()
+            }
+            bot.PENDING_PAYMENTS["pay_aprv_stale"] = {
+                "user_id": uid_aprv, "amount": 30.0, "amount_egp": 30.0, "currency": "EGP",
+                "phone": "01099887766", "method": "فودافون كاش", "status": "pending", "time": time.time()
+            }
+            bot.PENDING_PAYMENTS["pay_dash_once"] = {
+                "user_id": uid_dash, "amount": 25.0, "amount_egp": 25.0, "currency": "EGP",
+                "phone": "01011223344", "method": "إنستاباي", "status": "pending", "time": time.time()
+            }
+        call_pa = types.SimpleNamespace(id="cb_pa", data="pay_aprv_pay_aprv_once", message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(bot.ADMIN_ID)), message_id=903, text="req", caption=""))
+        bot.handle_payment_approval_rejection(call_pa)
+        bot.handle_payment_approval_rejection(call_pa)
+        assert bot.get_user(uid_aprv)["balance"] == 30.0
+        assert bot.PENDING_PAYMENTS["pay_aprv_stale"]["status"] == "superseded"
+        with bot.app.test_client() as cli:
+            hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+            r_d1 = cli.post("/admin/api/deposit", json={"req_id": "pay_dash_once", "action": "approve"}, headers=hdrs)
+            r_d2 = cli.post("/admin/api/deposit", json={"req_id": "pay_dash_once", "action": "approve"}, headers=hdrs)
+            assert r_d1.status_code == 200, f"Expected r_d1=200, got {r_d1.status_code}: {r_d1.get_json()}"
+            assert r_d2.status_code == 400, f"Expected r_d2=400, got {r_d2.status_code}: {r_d2.get_json()}"
+        assert bot.get_user(uid_dash)["balance"] == 25.0
+
+        # 14) AvenorPay _credit_avenor_order actual paid_amt cap + replay block
+        uid_avn = "910000008"
+        with bot.DB_LOCK:
+            bot.PENDING_PAYMENTS["AVN-910000008-1"] = {
+                "user_id": uid_avn, "amount": 50.0, "amount_egp": 50.0, "status": "pending", "time": time.time()
+            }
+        c_avn1, _, amt_avn1, _ = bot._credit_avenor_order("AVN-910000008-1", inv_id="inv1", event_id="ev1", paid_amt=30.0)
+        c_avn2, _, _, _ = bot._credit_avenor_order("AVN-910000008-1", inv_id="inv1", event_id="ev2", paid_amt=30.0)
+        assert c_avn1 is True and amt_avn1 == 30.0 and c_avn2 is False
+        assert bot.get_user(uid_avn)["balance"] == 30.0
+
+        print("[PASS] Recharge, AI receipt OCR, anti-spoofing & anti-double-credit regression tests (14/14)")
     finally:
         fake_bot.send_message = orig_send
         fake_bot.edit_message_text = orig_edit

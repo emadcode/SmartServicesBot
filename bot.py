@@ -5107,39 +5107,12 @@ def admin_api_deposit():
         target_uid = str(req.get('user_id'))
         base_amount = float(req.get('amount', 0) or 0)
         amount = round(float(override_amt), 2) if (override_amt is not None and override_amt > 0) else base_amount
+        req_snapshot = dict(req)
         if action == 'approve':
             if amount <= 0:
                 return jsonify({"status": "error", "message": "المبلغ غير صالح للشحن"}), 400
-            req['amount'] = amount
-            req['status'] = 'approved'
-            req['approved_at'] = time.time()
-            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-            update_balance(target_uid, amount)
-            new_bal = get_user(target_uid).get('balance', 0.0)
-            tx_rec = {"uid": target_uid, "amount": amount, "time": time.time(), "method": "Dashboard"}
-            PROCESSED_TX[req_id] = tx_rec
-            r_img_hash = str(req.get('img_hash') or '').strip()
-            r_fuid = str(req.get('file_unique_id') or '').strip()
-            if r_img_hash:
-                PROCESSED_TX[r_img_hash] = tx_rec
-            if r_fuid:
-                PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
-            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-            transactions = load_json_file(TRANSACTIONS_FILE, [])
-            transactions.append({
-                "id": req_id,
-                "user_id": target_uid,
-                "type": "deposit",
-                "amount": amount,
-                "method": f"Dashboard Approved ({req.get('method', 'Manual')})",
-                "date": _format_egypt_time(),
-                "status": "completed"
-            })
-            save_json_file(TRANSACTIONS_FILE, transactions)
-            _del_pay_sess(int(target_uid))
-            did_sync = True
-            notify_payload = (int(target_uid), _format_user_deposit_msg(amount, new_bal))
-            resp_body = {"status": "ok", "amount": amount, "message": f"✅ تم شحن {amount} EGP للمستخدم"}
+            if req_id in PROCESSED_TX or (req.get('ref') and str(req.get('ref')) in PROCESSED_TX):
+                return jsonify({"status": "error", "message": "تم شحن هذه المعاملة مسبقاً"}), 400
         elif action == 'reject':
             req['status'] = 'rejected'
             req['rejected_at'] = time.time()
@@ -5150,6 +5123,53 @@ def admin_api_deposit():
             resp_body = {"status": "ok", "message": "❌ تم رفض الطلب"}
         else:
             return jsonify({"status": "error", "message": "إجراء غير مدعوم"}), 400
+
+    if action == 'approve':
+        claimed, credited_amt, _ = _atomic_claim_payment_tx(
+            target_uid,
+            req_id,
+            amount,
+            phone=req_snapshot.get('phone', 'Dashboard'),
+            ref=str(req_snapshot.get('ref') or req_id),
+            tx_date=_format_egypt_time(),
+            source="DashboardApprove",
+            req_id=req_id,
+            require_unclaimed=False,
+            req_meta=req_snapshot
+        )
+        if not claimed:
+            return jsonify({"status": "error", "message": "تعذر الشحن — المعاملة معالجة أو مكررة مسبقاً"}), 400
+        with DB_LOCK:
+            if req_id in PENDING_PAYMENTS:
+                PENDING_PAYMENTS[req_id]['status'] = 'approved'
+                PENDING_PAYMENTS[req_id]['approved_at'] = time.time()
+                r_img_hash = str(PENDING_PAYMENTS[req_id].get('img_hash') or '').strip()
+                r_fuid = str(PENDING_PAYMENTS[req_id].get('file_unique_id') or '').strip()
+                tx_rec = PROCESSED_TX.get(req_id, {"uid": target_uid, "amount": credited_amt, "time": time.time(), "method": "Dashboard"})
+                if r_img_hash:
+                    PROCESSED_TX[r_img_hash] = tx_rec
+                if r_fuid:
+                    PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
+                if r_img_hash or r_fuid:
+                    save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            new_bal = get_user(target_uid).get('balance', 0.0)
+            transactions = load_json_file(TRANSACTIONS_FILE, [])
+            transactions.append({
+                "id": req_id,
+                "user_id": target_uid,
+                "type": "deposit",
+                "amount": credited_amt,
+                "method": f"Dashboard Approved ({req_snapshot.get('method', 'Manual')})",
+                "tx_id": req_id,
+                "date": _format_egypt_time(),
+                "status": "completed"
+            })
+            save_json_file(TRANSACTIONS_FILE, transactions)
+            _del_pay_sess(int(target_uid))
+        did_sync = True
+        notify_payload = (int(target_uid), _format_user_deposit_msg(credited_amt, new_bal))
+        resp_body = {"status": "ok", "amount": credited_amt, "message": f"✅ تم شحن {credited_amt} EGP للمستخدم"}
     if did_sync:
         _request_live_bot_data_sync()
     if notify_payload:
@@ -6007,35 +6027,56 @@ def check_avenor_invoice_status(order_id):
     except Exception as e:
         return None, str(e)
 
-def _credit_avenor_order(order_id, inv_id="", event_id=""):
-    """اعتماد وشحن فاتورة AvenorPay مرة واحدة فقط بدون أي تكرار."""
+def _credit_avenor_order(order_id, inv_id="", event_id="", paid_amt=None):
+    """اعتماد وشحن فاتورة AvenorPay مرة واحدة فقط بدون أي تكرار وبالمبلغ المدفوع فعلياً."""
     dedup_key = f"avenor_{event_id or inv_id or order_id}"
-    with DB_LOCK:
-        if dedup_key in PROCESSED_TX or f"avenor_ord_{order_id}" in PROCESSED_TX:
-            return False, "already_processed", 0.0, None
-        req = PENDING_PAYMENTS.get(order_id)
-        if not req:
-            parts = str(order_id).split("-")
-            target_uid = parts[1] if len(parts) >= 2 and parts[1].isdigit() else None
-            amt_egp = 0.0
-        else:
-            if req.get("status") in ("approved", "completed_ai"):
-                return False, "already_processed", 0.0, req.get("user_id")
-            target_uid = str(req.get("user_id"))
-            amt_egp = round(float(req.get("amount_egp") or req.get("amount") or 0), 2)
+    with _CLAIM_LOCK:
+        with DB_LOCK:
+            if dedup_key in PROCESSED_TX or f"avenor_ord_{order_id}" in PROCESSED_TX:
+                return False, "already_processed", 0.0, None
+            req = PENDING_PAYMENTS.get(order_id)
+            if not req:
+                parts = str(order_id).split("-")
+                target_uid = parts[1] if len(parts) >= 2 and parts[1].isdigit() else None
+                amt_egp = 0.0
+            else:
+                if req.get("status") in ("approved", "completed_ai"):
+                    return False, "already_processed", 0.0, req.get("user_id")
+                target_uid = str(req.get("user_id"))
+                amt_egp = round(float(req.get("amount_egp") or req.get("amount") or 0), 2)
+            if paid_amt is not None:
+                try:
+                    p_val = round(float(paid_amt), 2)
+                    if p_val > 0 and (amt_egp <= 0 or p_val < amt_egp):
+                        amt_egp = p_val
+                except Exception:
+                    pass
 
-    if not target_uid or amt_egp <= 0:
-        return False, "unmatched", 0.0, target_uid
+            if not target_uid or amt_egp <= 0:
+                return False, "unmatched", 0.0, target_uid
 
-    update_balance(target_uid, amt_egp)
-    with DB_LOCK:
-        PROCESSED_TX[dedup_key] = {"uid": target_uid, "amount": amt_egp, "ref": order_id, "source": "AvenorPay", "time": time.time()}
-        PROCESSED_TX[f"avenor_ord_{order_id}"] = PROCESSED_TX[dedup_key]
-        save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-        if order_id in PENDING_PAYMENTS:
-            PENDING_PAYMENTS[order_id]["status"] = "completed_ai"
-            PENDING_PAYMENTS[order_id]["ref"] = inv_id or order_id
-        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            PROCESSED_TX[dedup_key] = {"uid": target_uid, "amount": amt_egp, "ref": order_id, "source": "AvenorPay", "time": time.time()}
+            PROCESSED_TX[f"avenor_ord_{order_id}"] = PROCESSED_TX[dedup_key]
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            if order_id in PENDING_PAYMENTS:
+                PENDING_PAYMENTS[order_id]["status"] = "completed_ai"
+                PENDING_PAYMENTS[order_id]["amount"] = amt_egp
+                PENDING_PAYMENTS[order_id]["amount_egp"] = amt_egp
+                PENDING_PAYMENTS[order_id]["ref"] = inv_id or order_id
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            update_balance(target_uid, amt_egp)
+            transactions = load_json_file(TRANSACTIONS_FILE, [])
+            transactions.append({
+                "id": inv_id or order_id,
+                "user_id": target_uid,
+                "type": "deposit",
+                "amount": amt_egp,
+                "method": "AvenorPay",
+                "tx_id": order_id,
+                "date": _format_egypt_time(),
+                "status": "completed"
+            })
+            save_json_file(TRANSACTIONS_FILE, transactions)
     return True, "credited", amt_egp, target_uid
 
 @app.route('/api/v1/webhook/avenor', methods=['POST'])
@@ -6059,7 +6100,8 @@ def avenor_webhook():
     inv_id = str(data.get("invoice_id") or data.get("id") or "")
 
     if ev_type == "payment.paid" and order_id:
-        credited, st, amt_egp, target_uid = _credit_avenor_order(order_id, inv_id=inv_id, event_id=ev_id)
+        paid_raw = data.get("paid_amount_egp") or data.get("amount_paid") or data.get("amount_egp")
+        credited, st, amt_egp, target_uid = _credit_avenor_order(order_id, inv_id=inv_id, event_id=ev_id, paid_amt=paid_raw)
         if credited and target_uid:
             u_info = get_user(target_uid)
             try:
@@ -10092,19 +10134,65 @@ def handle_notify_pay_admin_cb(call):
     u_name = str(req.get('username') or (call.from_user.username if call.from_user else '') or 'بدون')
     method_lbl = str(req.get('method') or 'تحويل محفظة')
 
-    adm_mk = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton(f"✅ موافقة وشحن {_fmt_num(amt_val)} EGP", callback_data=f"admin_approve_{req_id}"),
-        InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}")
-    )
+    # فحص استباقي: ربما وصل إشعار التحويل فعلاً في UNCLAIMED — عندها يُشحن المبلغ الفعلي آلياً فوراً بدون تدخل الأدمن
+    try:
+        m_tx_id, m_un = _find_matching_unclaimed_tx(
+            u_phone, amt_val, float(req.get('amount') or 0),
+            ref_time=req.get('time'), expected_currency=str(req.get('currency') or 'EGP')
+        )
+        if m_un:
+            m_amt = float(m_un.get('amount') or 0)
+            req_un = m_un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
+            claimed_u, cred_u, _ = _atomic_claim_payment_tx(
+                user_id, m_tx_id, m_amt, phone=u_phone, ref=m_un.get('ref', ''),
+                tx_date=m_un.get('date', ''), sms_ts=m_un.get('sms_ts') or m_un.get('time'),
+                source=m_un.get('source', 'NotifyAutoMatch'), req_id=req_id, require_unclaimed=req_un
+            )
+            if claimed_u:
+                _del_pay_sess(int(user_id))
+                _request_live_bot_data_sync()
+                u_bal = get_user(user_id).get('balance', 0.0)
+                dep_txt = _format_user_deposit_msg(cred_u, u_bal, sender=u_phone, lang=lg, method=method_lbl)
+                try:
+                    bot.answer_callback_query(call.id, f"✅ تم تأكيد وشحن {cred_u:g} EGP تلقائياً!", show_alert=True)
+                except Exception:
+                    pass
+                try:
+                    bot.edit_message_text(chat_id=user_id, message_id=call.message.message_id, text=dep_txt, parse_mode="Markdown")
+                except Exception:
+                    pass
+                return
+    except Exception:
+        pass
+
+    recent_prev = _find_recent_user_processed_tx(user_id, max_age=900)
+    dup_warn = ""
+    if recent_prev:
+        dup_warn = (
+            f"\n🚨 **تنبيه تكرار محتمل:** تم شحن `{recent_prev.get('amount', 0):g}` ج لهذا العميل قبل "
+            f"`{recent_prev.get('age_sec', 0)}` ثانية (`{safe_md(str(recent_prev.get('source') or ''))}`) — تأكد أنه تحويل جديد!"
+        )
+
+    adm_mk = InlineKeyboardMarkup(row_width=2)
+    if amt_val > 0 and not recent_prev:
+        adm_mk.add(
+            InlineKeyboardButton(f"✅ موافقة ({_fmt_num(amt_val)} EGP)", callback_data=f"admin_approve_{req_id}"),
+            InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
+        )
+    else:
+        adm_mk.add(
+            InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
+        )
+    adm_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
     adm_txt = (
-        f"💳 **طلب مراجعة شحن رصيد (بانتظار التأكيد)**\n"
+        f"💳 **طلب مراجعة شحن رصيد (لم يصل إشعار آلي بعد)**\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"👤 العميل: @{safe_md(u_name)} (`{user_id}`)\n"
         f"📱 الرقم / المرسل: `{safe_md(u_phone)}`\n"
-        f"💰 المبلغ المطلوب: **{_fmt_num(amt_val)} EGP**\n"
+        f"💰 المبلغ المطلوب من العميل: **{_fmt_num(amt_val)} EGP** *(تأكد من وصول نفس المبلغ في محفظتك)*\n"
         f"🏦 الطريقة: {safe_md(method_lbl)}\n"
-        f"🧾 رقم الطلب: `{req_id}`\n\n"
-        f"اضغط **موافقة** لشحن الرصيد فوراً بعد التأكد من وصول التحويل:"
+        f"🧾 رقم الطلب: `{req_id}`{dup_warn}\n\n"
+        f"اضغط **تعديل المبلغ** إذا وصل مبلغ أقل/أكثر، أو **موافقة** بعد التأكد:"
     )
     notify_admin(adm_txt, reply_markup=adm_mk, parse_mode="Markdown")
     try: bot.answer_callback_query(call.id, "✅ تم إرسال طلبك للإدارة للمراجعة الفورية!", show_alert=True)
@@ -10621,7 +10709,7 @@ def handle_admin_sms_cmd(message):
     st = res.get("status", "")
     amt = res.get("amount") or 0
     snd = res.get("sender") or res.get("phone") or "—"
-    if st == "credited" or credited_n > 0:
+    if st in ("success", "credited") or credited_n > 0:
         bot.send_message(message.chat.id, f"✅ **تم قراءة الرسالة وشحن رصيد العميل تلقائياً!**\n💰 المبلغ: `{amt} EGP`\n📱 المرسل: `{safe_md(snd)}`", parse_mode="Markdown")
     elif st == "unclaimed":
         bot.send_message(message.chat.id, f"📥 **تم تسجيل التحويل في قائمة الجاهز للشحن الفوري!**\n💰 المبلغ: `{amt} EGP`\n📱 المرسل: `{safe_md(snd)}`\nبمجرد أن يضغط العميل «تحقق مرة أخرى» سيُضاف رصيده فوراً.", parse_mode="Markdown")
@@ -10649,7 +10737,7 @@ def handle_admin_pasted_wallet_sms(message):
     st = res.get("status", "")
     amt = res.get("amount") or 0
     snd = res.get("sender") or res.get("phone") or "—"
-    if st == "credited" or credited_n > 0:
+    if st in ("success", "credited") or credited_n > 0:
         bot.reply_to(message, f"✅ **تمت قراءة رسالة التحويل وشحن رصيد العميل فوراً!**\n💰 المبلغ: `{amt} EGP`\n📱 المرسل: `{safe_md(snd)}`", parse_mode="Markdown")
     elif st == "unclaimed":
         bot.reply_to(message, f"📥 **تم تسجيل التحويل بنجاح (`{amt} EGP` من `{safe_md(snd)}`)**\nسيُضاف الرصيد للعميل تلقائياً فور ضغطه «تحقق مرة أخرى» أو إدخال رقمه.", parse_mode="Markdown")
@@ -10702,6 +10790,7 @@ def handle_payment_approval_rejection(call):
     u_msg_id = None
     method_label = "شحن رصيد"
 
+    req_snapshot = None
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
         if not req:
@@ -10718,48 +10807,68 @@ def handle_payment_approval_rejection(call):
             return
 
         target_uid = str(req.get('user_id'))
-        amount = float(req.get('amount', 0) or 0)
+        amount = float(req.get('amount_egp') or req.get('amount') or 0)
         u_msg_id = req.get("user_msg_id")
         method_label = req.get("method", "شحن رصيد")
+        req_snapshot = dict(req)
 
         if action == 'aprv':
             if amount <= 0:
                 bot.send_message(call.message.chat.id, "⚠️ مبلغ الطلب غير صالح.")
                 return
-            req['status'] = 'approved'
-            req['approved_at'] = time.time()
-            tx_rec = {"uid": target_uid, "amount": amount, "time": time.time(), "method": method_label}
-            PROCESSED_TX[req_id] = tx_rec
-            r_img_hash = str(req.get('img_hash') or '').strip()
-            r_fuid = str(req.get('file_unique_id') or '').strip()
-            if r_img_hash:
-                PROCESSED_TX[r_img_hash] = tx_rec
-            if r_fuid:
-                PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
-            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-
-            update_balance(target_uid, amount)
-            new_bal = get_user(target_uid).get('balance', 0.0)
-            transactions = load_json_file(TRANSACTIONS_FILE, [])
-            transactions.append({
-                "id": req_id,
-                "user_id": target_uid,
-                "type": "deposit",
-                "amount": amount,
-                "method": f"Telegram Approved ({method_label})",
-                "date": _format_egypt_time(),
-                "status": "completed"
-            })
-            save_json_file(TRANSACTIONS_FILE, transactions)
-            _del_pay_sess(int(target_uid))
-            did_approve = True
         elif action == 'rej':
             req['status'] = 'rejected'
             req['rejected_at'] = time.time()
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             _del_pay_sess(int(target_uid))
             did_reject = True
+
+    if action == 'aprv':
+        claimed, credited_amt, _ = _atomic_claim_payment_tx(
+            target_uid,
+            req_id,
+            amount,
+            phone=req_snapshot.get('phone', 'طلب'),
+            ref=str(req_snapshot.get('ref') or req_id),
+            tx_date=_format_egypt_time(),
+            source="TelegramApproved",
+            req_id=req_id,
+            require_unclaimed=False,
+            req_meta=req_snapshot
+        )
+        if not claimed:
+            bot.send_message(call.message.chat.id, f"⚠️ تعذر الشحن — الطلب `{req_id}` تمت معالجته أو شحنه مسبقاً!", parse_mode="Markdown")
+            return
+        with DB_LOCK:
+            if req_id in PENDING_PAYMENTS:
+                PENDING_PAYMENTS[req_id]['status'] = 'approved'
+                PENDING_PAYMENTS[req_id]['approved_at'] = time.time()
+                r_img_hash = str(PENDING_PAYMENTS[req_id].get('img_hash') or '').strip()
+                r_fuid = str(PENDING_PAYMENTS[req_id].get('file_unique_id') or '').strip()
+                tx_rec = PROCESSED_TX.get(req_id, {"uid": target_uid, "amount": credited_amt, "time": time.time(), "method": method_label})
+                if r_img_hash:
+                    PROCESSED_TX[r_img_hash] = tx_rec
+                if r_fuid:
+                    PROCESSED_TX[f"fuid_{r_fuid}"] = tx_rec
+                if r_img_hash or r_fuid:
+                    save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            new_bal = get_user(target_uid).get('balance', 0.0)
+            transactions = load_json_file(TRANSACTIONS_FILE, [])
+            transactions.append({
+                "id": req_id,
+                "user_id": target_uid,
+                "type": "deposit",
+                "amount": credited_amt,
+                "method": f"Telegram Approved ({method_label})",
+                "tx_id": req_id,
+                "date": _format_egypt_time(),
+                "status": "completed"
+            })
+            save_json_file(TRANSACTIONS_FILE, transactions)
+            _del_pay_sess(int(target_uid))
+        amount = credited_amt
+        did_approve = True
 
     if did_approve or did_reject:
         _request_live_bot_data_sync()
