@@ -811,6 +811,25 @@ def check_arabic_ocr_and_live_sales():
 
             del_c = client.post("/admin/api/campaigns/delete", json={"slug": "ai_test_camp"}, headers=hdrs)
             assert del_c.status_code == 200 and "ai_test_camp" not in bot.PROMO_CAMPAIGNS
+
+            # 7. Suggested Groups Hub actions (add_custom, mark_joined, mark_posted, post_via_bot, remove_custom)
+            st_sg = client.get("/admin/api/state", headers=hdrs).get_json()
+            assert len(st_sg.get("suggested_groups") or []) >= 10
+            add_g = client.post(
+                "/admin/api/campaigns/group-action",
+                json={"action": "add_custom", "handle": "@test_ai_egypt", "title": "جروب اختبار AI", "category": "ai"},
+                headers=hdrs,
+            )
+            assert add_g.status_code == 200 and any(g["handle"] == "@test_ai_egypt" for g in add_g.get_json()["suggested_groups"])
+            mj_g = client.post("/admin/api/campaigns/group-action", json={"action": "mark_joined", "handle": "@test_ai_egypt"}, headers=hdrs)
+            assert mj_g.status_code == 200 and next(g for g in mj_g.get_json()["suggested_groups"] if g["handle"] == "@test_ai_egypt")["status"] == "joined"
+            mp_g = client.post("/admin/api/campaigns/group-action", json={"action": "mark_posted", "handle": "@test_ai_egypt"}, headers=hdrs)
+            assert mp_g.status_code == 200 and "grp_test_ai_egypt" in bot.PROMO_CAMPAIGNS
+            sent_pub.clear()
+            pb_g = client.post("/admin/api/campaigns/group-action", json={"action": "post_via_bot", "handle": "@gaminipro"}, headers=hdrs)
+            assert pb_g.status_code == 200 and pb_g.get_json().get("posted_by_bot") is True and sent_pub
+            rm_g = client.post("/admin/api/campaigns/group-action", json={"action": "remove_custom", "handle": "@test_ai_egypt"}, headers=hdrs)
+            assert rm_g.status_code == 200 and not any(g["handle"] == "@test_ai_egypt" for g in rm_g.get_json()["suggested_groups"])
         finally:
             bot.bot.send_message = orig_bot_send
         print("[PASS] Arabic/English OCR, phone-first matching, live sales, provider sync & promo campaigns tests")
@@ -871,7 +890,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"

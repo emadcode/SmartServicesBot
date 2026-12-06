@@ -51,6 +51,7 @@ from smart_core.catalogs import (
     POSTER_BRAND_THEMES as _POSTER_BRAND_THEMES,
     PRODUCT_VIDEO_CATALOG as _PRODUCT_VIDEO_CATALOG,
     STICKER_EVENTS,
+    SUGGESTED_PROMO_GROUPS,
     UI_CUSTOM_EMOJI_FALLBACKS as _UI_CUSTOM_EMOJI_FALLBACKS,
 )
 
@@ -506,7 +507,7 @@ def _log_live_activity(user_id, action, details="", level="info"):
 _CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json', 'custom_services.json', 'external_providers.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
     _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json']:
         if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
             continue
         _old_f = os.path.join(".", _fname)
@@ -584,12 +585,71 @@ AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
 SERVICE_OVERRIDES = load_json_file(SERVICE_OVERRIDES_FILE, {})
 PROMO_CARDS_FILE = os.path.join(DATA_DIR, 'promo_cards.json')
 PROMO_CAMPAIGNS_FILE = os.path.join(DATA_DIR, 'promo_campaigns.json')
+PROMO_GROUPS_STATE_FILE = os.path.join(DATA_DIR, 'promo_groups_state.json')
 PROMOS_DIR = os.path.join(DATA_DIR, 'promos')
 os.makedirs(PROMOS_DIR, exist_ok=True)
 PROMO_CARDS = load_json_file(PROMO_CARDS_FILE, {})
 PROMO_CAMPAIGNS = load_json_file(PROMO_CAMPAIGNS_FILE, {})
 if not isinstance(PROMO_CAMPAIGNS, dict):
     PROMO_CAMPAIGNS = {}
+PROMO_GROUPS_STATE = load_json_file(PROMO_GROUPS_STATE_FILE, {"statuses": {}, "custom_groups": []})
+if not isinstance(PROMO_GROUPS_STATE, dict):
+    PROMO_GROUPS_STATE = {"statuses": {}, "custom_groups": []}
+PROMO_GROUPS_STATE.setdefault("statuses", {})
+PROMO_GROUPS_STATE.setdefault("custom_groups", [])
+
+
+def _norm_tg_handle_key(raw_handle):
+    s = str(raw_handle or "").strip()
+    if "t.me/" in s:
+        s = s.split("t.me/", 1)[1].split("?", 1)[0].split("/", 1)[0]
+    s = s.lstrip("@").strip()
+    return f"@{s}" if s else ""
+
+
+def _build_suggested_groups_list():
+    bot_uname = _get_bot_username_safe()
+    own_grp_url = _get_required_group_url()
+    own_handle = _norm_tg_handle_key(own_grp_url)
+    statuses = PROMO_GROUPS_STATE.get("statuses") or {}
+    customs = PROMO_GROUPS_STATE.get("custom_groups") or []
+    combined = []
+    seen = set()
+    for item in (list(customs) + list(SUGGESTED_PROMO_GROUPS)):
+        if not isinstance(item, dict):
+            continue
+        hk = _norm_tg_handle_key(item.get("handle") or item.get("url"))
+        if not hk or hk.lower() in seen:
+            continue
+        seen.add(hk.lower())
+        st = statuses.get(hk) or statuses.get(hk.lower()) or {}
+        slug = _sanitize_campaign_slug(f"grp_{hk.lstrip('@').lower()}", "grp_promo")
+        cat = str(item.get("category") or "ai").lower()
+        bot_link = f"https://t.me/{bot_uname}?start={slug}"
+        url = str(item.get("url") or f"https://t.me/{hk.lstrip('@')}").strip()
+        is_own = bool(item.get("is_own")) or (own_handle and hk.lower() == own_handle.lower())
+        ad_text = _build_default_campaign_ad_text(
+            item.get("title") or hk, cat, bot_link, own_grp_url, coupon_code=""
+        )
+        combined.append({
+            "handle": hk,
+            "title": str(item.get("title") or hk),
+            "category": cat,
+            "url": url,
+            "recommended_services": str(item.get("recommended_services") or "ChatGPT • CapCut • الخدمات الرقمية"),
+            "why": str(item.get("why") or ""),
+            "is_own": is_own,
+            "is_custom": bool(item.get("is_custom")),
+            "slug": slug,
+            "bot_link": bot_link,
+            "own_group_link": own_grp_url,
+            "ad_text": ad_text,
+            "status": str(st.get("status") or ("bot_ready" if is_own else "pending")),
+            "bot_admin": bool(st.get("bot_admin") or is_own),
+            "member_count": st.get("member_count"),
+            "updated_at": st.get("updated_at") or "",
+        })
+    return combined
 
 
 def _get_bot_username_safe():
@@ -2711,6 +2771,7 @@ def admin_api_state():
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
+        "suggested_groups": _build_suggested_groups_list(),
         "promo_campaigns": [
             {
                 **cv,
@@ -3688,6 +3749,147 @@ def admin_api_campaigns_publish():
         return jsonify({"status": "ok", "target": str(target_chat), "message": f"📣 تم نشر الحملة مع رابط البوت ورابط الجروب في {target_chat} بنجاح!"})
     except Exception as e:
         return jsonify({"error": f"تعذر النشر في {target_chat} (تأكد أن البوت مشرف فيه): {e}"}), 400
+
+
+@app.route('/admin/api/campaigns/group-action', methods=['POST'])
+def admin_api_campaigns_group_action():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    action = str(data.get("action") or "").strip().lower()
+    raw_handle = str(data.get("handle") or data.get("url") or "").strip()
+    hk = _norm_tg_handle_key(raw_handle)
+    if not hk and action not in ("add_custom",):
+        return jsonify({"error": "معرّف الجروب غير صالح"}), 400
+    now_eg = _format_egypt_time(time.time())[:16]
+
+    if action == "add_custom":
+        if not hk:
+            return jsonify({"error": "اكتب معرّف أو رابط الجروب (مثال: @group_name أو https://t.me/group_name)"}), 400
+        title = str(data.get("title") or hk).strip()[:80]
+        cat = str(data.get("category") or "ai").strip().lower()
+        why = str(data.get("why") or "جروب مضاف يدوياً للترويج والنشر.").strip()[:180]
+        url = raw_handle if raw_handle.startswith("https://t.me/") else f"https://t.me/{hk.lstrip('@')}"
+        with DB_LOCK:
+            customs = list(PROMO_GROUPS_STATE.get("custom_groups") or [])
+            customs = [g for g in customs if _norm_tg_handle_key((g or {}).get("handle")).lower() != hk.lower()]
+            customs.insert(0, {
+                "handle": hk, "title": title, "category": cat, "url": url,
+                "recommended_services": str(data.get("recommended_services") or "ChatGPT • CapCut • الخدمات الرقمية"),
+                "why": why, "is_custom": True
+            })
+            PROMO_GROUPS_STATE["custom_groups"] = customs[:80]
+            save_json_file(PROMO_GROUPS_STATE_FILE, PROMO_GROUPS_STATE)
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "suggested_groups": _build_suggested_groups_list(), "message": f"✅ تمت إضافة {hk} إلى الجروبات المقترحة!"})
+
+    if action == "remove_custom":
+        with DB_LOCK:
+            customs = list(PROMO_GROUPS_STATE.get("custom_groups") or [])
+            PROMO_GROUPS_STATE["custom_groups"] = [g for g in customs if _norm_tg_handle_key((g or {}).get("handle")).lower() != hk.lower()]
+            save_json_file(PROMO_GROUPS_STATE_FILE, PROMO_GROUPS_STATE)
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "suggested_groups": _build_suggested_groups_list(), "message": f"🗑️ تمت إزالة {hk}"})
+
+    if action in ("mark_joined", "mark_posted"):
+        new_st = "joined" if action == "mark_joined" else "posted"
+        with DB_LOCK:
+            st_map = PROMO_GROUPS_STATE.setdefault("statuses", {})
+            cur = dict(st_map.get(hk) or {})
+            cur["status"] = new_st
+            cur["updated_at"] = now_eg
+            st_map[hk] = cur
+            save_json_file(PROMO_GROUPS_STATE_FILE, PROMO_GROUPS_STATE)
+            if action == "mark_posted":
+                slug = _sanitize_campaign_slug(str(data.get("slug") or f"grp_{hk.lstrip('@').lower()}"), "grp_promo")
+                if slug not in PROMO_CAMPAIGNS:
+                    own_grp_url = _get_required_group_url()
+                    bot_link = f"https://t.me/{_get_bot_username_safe()}?start={slug}"
+                    PROMO_CAMPAIGNS[slug] = {
+                        "slug": slug,
+                        "name": str(data.get("title") or f"نشر في {hk}"),
+                        "category": str(data.get("category") or "ai"),
+                        "group_link": own_grp_url,
+                        "target_channel": hk,
+                        "coupon_code": "",
+                        "ad_text": str(data.get("ad_text") or _build_default_campaign_ad_text(hk, "ai", bot_link, own_grp_url)),
+                        "visits": 0, "unique_users": 0, "unique_user_ids": [],
+                        "orders_count": 0, "revenue_egp": 0.0,
+                        "created_at": time.time(), "updated_at": time.time(),
+                    }
+                    save_json_file(PROMO_CAMPAIGNS_FILE, PROMO_CAMPAIGNS)
+        _request_live_bot_data_sync()
+        lbl = "✅ تم تسجيل الانضمام" if new_st == "joined" else "📣 تم تسجيل النشر وحفظ رابط التتبع"
+        return jsonify({"status": "ok", "suggested_groups": _build_suggested_groups_list(), "message": f"{lbl} ({hk})"})
+
+    if action in ("check_bot_access", "post_via_bot"):
+        tgt = _normalize_tg_chat_target(hk)
+        bot_can_post = False
+        m_cnt = None
+        err_note = ""
+        try:
+            chat_obj = bot.get_chat(tgt)
+            try:
+                m_cnt = int(bot.get_chat_member_count(tgt))
+            except Exception:
+                m_cnt = None
+            me = bot.get_me()
+            member = bot.get_chat_member(tgt, me.id)
+            m_status = str(getattr(member, "status", "") or "").lower()
+            bot_can_post = m_status in ("creator", "administrator") or (
+                str(getattr(chat_obj, "type", "")).lower() in ("group", "supergroup") and m_status == "member"
+            )
+        except Exception as ce:
+            err_note = str(ce)
+
+        with DB_LOCK:
+            st_map = PROMO_GROUPS_STATE.setdefault("statuses", {})
+            cur = dict(st_map.get(hk) or {})
+            cur["bot_admin"] = bool(bot_can_post)
+            if m_cnt is not None:
+                cur["member_count"] = m_cnt
+            cur["updated_at"] = now_eg
+            st_map[hk] = cur
+            save_json_file(PROMO_GROUPS_STATE_FILE, PROMO_GROUPS_STATE)
+
+        if action == "check_bot_access":
+            _request_live_bot_data_sync()
+            msg = (
+                f"✅ البوت متصل في {hk}" + (f" ({m_cnt} عضو)" if m_cnt else "") + (" وجاهز للنشر المباشر!" if bot_can_post else " — يحتاج صلاحية النشر/أدمن")
+                if not err_note else
+                f"ℹ️ البوت ليس مضافاً داخل {hk} بعد — اضغط «انضم في تيليجرام» ثم انسخ الإعلان والصقه هناك بضغطة زر."
+            )
+            return jsonify({"status": "ok", "bot_admin": bot_can_post, "member_count": m_cnt, "suggested_groups": _build_suggested_groups_list(), "message": msg})
+
+        # post_via_bot
+        slug = _sanitize_campaign_slug(str(data.get("slug") or f"grp_{hk.lstrip('@').lower()}"), "grp_promo")
+        own_grp_url = str(data.get("own_group_link") or _get_required_group_url()).strip()
+        bot_link = f"https://t.me/{_get_bot_username_safe()}?start={slug}"
+        ad_text = str(data.get("ad_text") or _build_default_campaign_ad_text(hk, str(data.get("category") or "ai"), bot_link, own_grp_url)).strip()
+        mk = InlineKeyboardMarkup(row_width=1)
+        mk.add(InlineKeyboardButton("🤖 فتح البوت والخدمات الآن", url=bot_link))
+        if own_grp_url.startswith("https://t.me/"):
+            mk.add(InlineKeyboardButton("💬 الانضمام لجروبنا الرسمي", url=own_grp_url))
+        try:
+            bot.send_message(tgt, ad_text, reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
+            with DB_LOCK:
+                st_map = PROMO_GROUPS_STATE.setdefault("statuses", {})
+                cur = dict(st_map.get(hk) or {})
+                cur.update({"status": "posted", "bot_admin": True, "updated_at": now_eg})
+                st_map[hk] = cur
+                save_json_file(PROMO_GROUPS_STATE_FILE, PROMO_GROUPS_STATE)
+            _request_live_bot_data_sync()
+            return jsonify({"status": "ok", "posted_by_bot": True, "suggested_groups": _build_suggested_groups_list(), "message": f"📣 تم النشر مباشرة بالبوت في {hk} مع رابط البوت ورابط جروبك!"})
+        except Exception as pe:
+            return jsonify({
+                "status": "needs_manual",
+                "needs_manual": True,
+                "error": f"لا يملك البوت صلاحية النشر التلقائي في {hk} لأن مالك الجروب لم يضف البوت كأدمن. تم تجهيز الإعلان لنسخه ونشره فوراً بعد الانضمام ({pe})",
+                "ad_text": ad_text,
+                "url": f"https://t.me/{hk.lstrip('@')}",
+            }), 200
+
+    return jsonify({"error": "action غير معروف"}), 400
 
 @app.route('/admin/api/service-price', methods=['POST'])
 def admin_api_service_price():

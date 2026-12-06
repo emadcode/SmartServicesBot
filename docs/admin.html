@@ -1958,6 +1958,49 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Suggested Groups & Channels Hub (Join + Post directly or Copy+Open) -->
+      <div id="suggestedGroupsSection"
+        style="margin-top:22px; padding:16px; border-radius:14px; border:1.5px solid rgba(56,189,248,0.35); background:rgba(15,23,42,0.72);">
+        <div class="row" style="justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0; font-size:16px; color:#38bdf8;">🌟 الجروبات والقنوات المقترحة للنشر والانضمام (أفضل الفئات لخدماتك)</h3>
+            <p style="margin:4px 0 0; font-size:12.5px; color:var(--muted);">
+              انضم بضغطة زر ثم جهّز/انشر الإعلان برابط البوت + رابط جروبك مباشرة (القنوات التي تملكها أو أضافت البوت كأدمن تنشر تلقائياً من الداش بورد، والجروبات الخارجية ينسخ لك الإعلان ويفتحها للصق الفوري).
+            </p>
+          </div>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <a href="https://tgstat.com" target="_blank" rel="noopener" class="btn-muted" style="text-decoration:none; padding:5px 10px; font-size:12px;">🌐 دليل TGStat</a>
+            <a href="https://telega.io" target="_blank" rel="noopener" class="btn-muted" style="text-decoration:none; padding:5px 10px; font-size:12px;">📣 منصة Telega.io</a>
+            <a href="https://combot.org/telegram/top/groups" target="_blank" rel="noopener" class="btn-muted" style="text-decoration:none; padding:5px 10px; font-size:12px;">👥 Combot Groups</a>
+          </div>
+        </div>
+
+        <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <input id="sgSearch" type="text" placeholder="🔍 ابحث في المقترحات..." style="min-width:190px;" oninput="renderSuggestedGroups()">
+          <select id="sgCatFilter" onchange="renderSuggestedGroups()">
+            <option value="">كل التصنيفات</option>
+            <option value="ai">🤖 ذكاء اصطناعي وبرمجة</option>
+            <option value="design">🎬 مونتاج وتصميم</option>
+            <option value="freelance">🎓 عمل حر وكورسات</option>
+            <option value="tech">⚡ خدمات عامة / جروبي</option>
+          </select>
+          <input id="sgCustomHandle" type="text" placeholder="➕ @username أو رابط جروب جديد..." style="min-width:210px; direction:ltr;">
+          <input id="sgCustomTitle" type="text" placeholder="اسم الجروب (اختياري)" style="min-width:160px;">
+          <select id="sgCustomCat">
+            <option value="ai">🤖 ذكاء اصطناعي</option>
+            <option value="design">🎬 تصميم ومونتاج</option>
+            <option value="freelance">🎓 عمل حر</option>
+            <option value="tech">⚡ خدمات</option>
+          </select>
+          <button class="btn-ok" id="addCustomGroupBtn" onclick="addCustomPromoGroup()">➕ إضافة للقائمة</button>
+        </div>
+
+        <div id="suggestedGroupsGrid"
+          style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px;">
+          <div style="color:var(--muted); font-size:13px;">جاري تحميل الجروبات المقترحة...</div>
+        </div>
+      </div>
     </div>
 
     <!-- Tab 6: Add Custom Service -->
@@ -3276,6 +3319,7 @@
         renderProviderPulls();
         populatePromoServiceSelect();
         renderCampaigns();
+        renderSuggestedGroups();
         renderVisitsWidget();
         renderAdminAnalyticsChart();
         renderUsers();
@@ -5719,6 +5763,158 @@
       const res = await api('/admin/api/campaigns/delete', { slug });
       toast(res.message || '🗑️ تم الحذف', !!res.error);
       await loadState(true, true);
+    }
+
+    function renderSuggestedGroups() {
+      const box = document.getElementById('suggestedGroupsGrid');
+      if (!box) return;
+      const all = (STATE && STATE.suggested_groups) || [];
+      const q = (document.getElementById('sgSearch')?.value || '').trim().toLowerCase();
+      const cf = (document.getElementById('sgCatFilter')?.value || '').toLowerCase();
+      const list = all.filter(g => {
+        const matchQ = !q || String(g.handle || '').toLowerCase().includes(q) || String(g.title || '').toLowerCase().includes(q) || String(g.recommended_services || '').toLowerCase().includes(q);
+        const matchC = !cf || String(g.category || '') === cf;
+        return matchQ && matchC;
+      });
+      if (!list.length) {
+        box.innerHTML = '<div style="color:var(--muted); font-size:13px;">لا توجد جروبات مطابقة للبحث.</div>';
+        return;
+      }
+      const catBadges = { ai: '🤖 ذكاء اصطناعي', design: '🎬 تصميم ومونتاج', freelance: '🎓 عمل حر', tech: '⚡ خدمات / رسمي' };
+      const stLabels = {
+        posted: '<span class="badge" style="background:rgba(16,185,129,0.22); color:#34d399; border:1px solid rgba(16,185,129,0.4);">📣 تم النشر</span>',
+        joined: '<span class="badge" style="background:rgba(56,189,248,0.2); color:#38bdf8; border:1px solid rgba(56,189,248,0.4);">✅ تم الانضمام</span>',
+        bot_ready: '<span class="badge" style="background:rgba(168,85,247,0.22); color:#c084fc; border:1px solid rgba(168,85,247,0.4);">🤖 البوت أدمن هنا</span>',
+        pending: '<span class="badge badge-muted">⏳ جاهز للانضمام</span>'
+      };
+      box.innerHTML = list.map(g => {
+        const hkEsc = _escCatHtml(g.handle || '');
+        const urlEsc = _escCatHtml(g.url || '');
+        const stHtml = stLabels[g.status] || stLabels.pending;
+        const mInfo = (g.member_count !== undefined && g.member_count !== null) ? ` • 👥 ${g.member_count} عضو` : '';
+        return `
+        <div style="border:1px solid rgba(56,189,248,0.22); background:rgba(8,13,26,0.75); border-radius:12px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+          <div>
+            <div class="row" style="justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:4px;">
+              <div>
+                <b style="font-size:13.5px; color:#f8fafc;">${_escCatHtml(g.title || g.handle)}</b>
+                <div style="font-size:12px; color:#38bdf8; direction:ltr; text-align:right;">${hkEsc}${mInfo}</div>
+              </div>
+              <div style="text-align:left;">${stHtml}</div>
+            </div>
+            <div style="font-size:11px; color:#fbbf24; margin-bottom:4px;">${catBadges[g.category] || '📌 عام'} • 🎯 ${_escCatHtml(g.recommended_services || '')}</div>
+            <div style="font-size:11.5px; color:var(--muted); line-height:1.45;">${_escCatHtml(g.why || '')}</div>
+          </div>
+          <div class="row" style="gap:6px; flex-wrap:wrap; margin-top:4px;">
+            <button class="btn-primary" style="padding:5px 9px; font-size:11.5px; flex:1;" onclick="joinSuggestedGroup('${hkEsc}', '${urlEsc}')">🔗 انضمام في تيليجرام</button>
+            <button class="btn-ok" style="padding:5px 9px; font-size:11.5px; flex:1;" onclick="copyAndOpenSuggestedGroup('${hkEsc}')">🚀 نسخ الإعلان وفتح</button>
+            <button class="btn-muted" style="padding:5px 8px; font-size:11.5px;" onclick="postToSuggestedGroupViaBot('${hkEsc}')" title="نشر مباشرة عبر البوت إذا كان أدمن">🤖 نشر مباشر</button>
+            <button class="btn-muted" style="padding:5px 8px; font-size:11.5px;" onclick="checkSuggestedGroupAccess('${hkEsc}')" title="فحص هل البوت أدمن في الجروب">🔍</button>
+            ${g.is_custom ? `<button class="btn-danger" style="padding:5px 8px; font-size:11.5px;" onclick="removeCustomPromoGroup('${hkEsc}')">🗑️</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function joinSuggestedGroup(handle, url) {
+      if (url) window.open(url, '_blank', 'noopener');
+      try {
+        const res = await api('/admin/api/campaigns/group-action', { action: 'mark_joined', handle });
+        if (STATE && res.suggested_groups) {
+          STATE.suggested_groups = res.suggested_groups;
+          renderSuggestedGroups();
+        }
+        toast(res.message || `✅ تم فتح ${handle} للانضمام`);
+      } catch (e) { }
+    }
+
+    async function copyAndOpenSuggestedGroup(handle) {
+      const g = ((STATE && STATE.suggested_groups) || []).find(x => String(x.handle) === String(handle));
+      if (!g) return;
+      const adTxt = g.ad_text || '';
+      if (document.getElementById('campName')) document.getElementById('campName').value = `نشر في ${g.title || g.handle}`;
+      if (document.getElementById('campSlug')) document.getElementById('campSlug').value = g.slug || '';
+      if (document.getElementById('campCategory')) document.getElementById('campCategory').value = g.category || 'ai';
+      if (document.getElementById('campGroupUrl')) document.getElementById('campGroupUrl').value = g.own_group_link || '';
+      if (document.getElementById('campTargetGroup')) document.getElementById('campTargetGroup').value = g.handle || '';
+      if (document.getElementById('campAdText')) document.getElementById('campAdText').value = adTxt;
+      _syncCampLinksBadge();
+      if (adTxt && navigator.clipboard && navigator.clipboard.writeText) {
+        try { await navigator.clipboard.writeText(adTxt); } catch (e) { }
+      }
+      if (g.url) window.open(g.url, '_blank', 'noopener');
+      try {
+        const res = await api('/admin/api/campaigns/group-action', {
+          action: 'mark_posted', handle: g.handle, slug: g.slug, title: g.title, category: g.category, ad_text: adTxt
+        });
+        if (STATE && res.suggested_groups) {
+          STATE.suggested_groups = res.suggested_groups;
+          renderSuggestedGroups();
+        }
+        toast(`🚀 تم نسخ الإعلان (شامل رابط البوت + رابط جروبك) وفتح ${g.handle} للصق مباشرة!`);
+        loadState(true, true);
+      } catch (e) {
+        toast('📋 تم نسخ الإعلان وفتح الجروب للصق');
+      }
+    }
+
+    async function postToSuggestedGroupViaBot(handle) {
+      const g = ((STATE && STATE.suggested_groups) || []).find(x => String(x.handle) === String(handle));
+      const res = await api('/admin/api/campaigns/group-action', {
+        action: 'post_via_bot',
+        handle,
+        slug: g ? g.slug : '',
+        category: g ? g.category : 'ai',
+        ad_text: (g && g.ad_text) || ''
+      });
+      if (res && res.needs_manual) {
+        if (res.ad_text && navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(res.ad_text); } catch (e) { }
+        }
+        toast('ℹ️ ' + res.error, true);
+        if (res.url) window.open(res.url, '_blank', 'noopener');
+        return;
+      }
+      toast(res.message || `📣 تم النشر بالبوت في ${handle}`, !!res.error);
+      if (STATE && res.suggested_groups) {
+        STATE.suggested_groups = res.suggested_groups;
+        renderSuggestedGroups();
+      }
+    }
+
+    async function checkSuggestedGroupAccess(handle) {
+      const res = await api('/admin/api/campaigns/group-action', { action: 'check_bot_access', handle });
+      toast(res.message || 'تم الفحص', !!res.error);
+      if (STATE && res.suggested_groups) {
+        STATE.suggested_groups = res.suggested_groups;
+        renderSuggestedGroups();
+      }
+    }
+
+    async function addCustomPromoGroup() {
+      const handle = (document.getElementById('sgCustomHandle')?.value || '').trim();
+      const title = (document.getElementById('sgCustomTitle')?.value || '').trim();
+      const category = document.getElementById('sgCustomCat')?.value || 'ai';
+      if (!handle) return toast('⚠️ اكتب @username أو رابط الجروب أولاً', true);
+      const res = await api('/admin/api/campaigns/group-action', { action: 'add_custom', handle, title, category });
+      toast(res.message || '✅ تمت الإضافة', !!res.error);
+      if (!res.error) {
+        if (document.getElementById('sgCustomHandle')) document.getElementById('sgCustomHandle').value = '';
+        if (document.getElementById('sgCustomTitle')) document.getElementById('sgCustomTitle').value = '';
+        if (STATE && res.suggested_groups) {
+          STATE.suggested_groups = res.suggested_groups;
+          renderSuggestedGroups();
+        }
+      }
+    }
+
+    async function removeCustomPromoGroup(handle) {
+      const res = await api('/admin/api/campaigns/group-action', { action: 'remove_custom', handle });
+      toast(res.message || '🗑️ تم الحذف', !!res.error);
+      if (STATE && res.suggested_groups) {
+        STATE.suggested_groups = res.suggested_groups;
+        renderSuggestedGroups();
+      }
     }
 
     async function sendPromoCard() {
