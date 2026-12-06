@@ -339,7 +339,44 @@ def check_recharge_and_receipt_regression():
         assert c_avn1 is True and amt_avn1 == 30.0 and c_avn2 is False
         assert bot.get_user(uid_avn)["balance"] == 30.0
 
-        print("[PASS] Recharge, AI receipt OCR, anti-spoofing & anti-double-credit regression tests (14/14)")
+        # 15) Exact user-requested flow: send "10" -> prompts for sender phone -> send "01044455566" -> credits 10 ONLY;
+        #     plus receipt photo with Arabic numerals "١٠" & spaced wallet "010 2883 5231" -> credits 10 ONLY
+        uid_ten = "910000010"
+        bot.save_db({uid_ten: {"balance": 0.0, "lang": "ar", "currency": "EGP", "username": "u_ten"}})
+        sent_log.clear()
+        msg_10 = types.SimpleNamespace(
+            message_id=950, chat=types.SimpleNamespace(id=int(uid_ten)),
+            from_user=types.SimpleNamespace(username="u_ten"), text="10"
+        )
+        bot.process_custom_amount(msg_10)
+        assert bot._get_pay_sess(uid_ten)["amount"] == 10.0 and bot._get_pay_sess(uid_ten)["awaiting_proof"] is True
+        assert any("اكتب الآن رقم الهاتف" in m[1] for m in sent_log if m[0] == uid_ten)
+        res_u_ten = bot.process_incoming_payment_notification("VF-Cash\nتم استلام مبلغ 10.00 جنيه من رقم 01044455566 على رقم محفظتك 01028835231.\nرقم العملية: 10101010")
+        assert res_u_ten.get("status") == "unclaimed"
+        msg_ph10 = types.SimpleNamespace(
+            message_id=951, chat=types.SimpleNamespace(id=int(uid_ten)),
+            from_user=types.SimpleNamespace(username="u_ten"), text="01044455566", photo=None, caption=""
+        )
+        bot.receive_payment_proof(msg_ph10)
+        assert bot.get_user(uid_ten)["balance"] == 10.0
+
+        img_ten = _make_test_jpeg_bytes((15, 145, 95))
+        fake_files["f_ten_receipt"] = img_ten
+        bot.verify_receipt_with_ai = lambda b: {
+            "is_valid_receipt": True, "is_fake_or_edited": False, "fraud_confidence": 2,
+            "status": "success", "amount": "١٠", "currency": "EGP",
+            "recipient": "010 2883 5231", "sender": "01044455566", "transaction_id": "TXIMG10",
+            "date": time.strftime("%Y-%m-%d %H:%M")
+        }
+        msg_ten_img = types.SimpleNamespace(
+            message_id=952, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_ten)),
+            from_user=types.SimpleNamespace(username="u_ten"),
+            photo=[types.SimpleNamespace(file_id="f_ten_receipt", file_unique_id="FUID_TEN_10")]
+        )
+        ok_ten_img = bot.process_receipt_image(uid_ten, "f_ten_receipt", "50", msg_ten_img, session={"amount": 50.0, "method": "فودافون كاش"})
+        assert ok_ten_img is True and bot.get_user(uid_ten)["balance"] == 20.0
+
+        print("[PASS] Recharge, AI receipt OCR, anti-spoofing & anti-double-credit regression tests (15/15)")
     finally:
         fake_bot.send_message = orig_send
         fake_bot.edit_message_text = orig_edit

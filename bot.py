@@ -1000,17 +1000,30 @@ def _save_payment_sessions():
         pass
 
 def _get_pay_sess(user_id):
-    return dict(user_payment_data.get(user_id) or user_payment_data.get(str(user_id)) or {})
+    k_str = str(user_id)
+    k_int = int(k_str) if k_str.lstrip('-').isdigit() else None
+    return dict(
+        user_payment_data.get(user_id)
+        or user_payment_data.get(k_str)
+        or (user_payment_data.get(k_int) if k_int is not None else None)
+        or {}
+    )
 
 def _set_pay_sess(user_id, data):
     val = dict(data or {})
     val.setdefault('ts', time.time())
-    user_payment_data[user_id] = val
+    k_str = str(user_id)
+    user_payment_data[k_str] = val
+    if k_str.lstrip('-').isdigit():
+        user_payment_data[int(k_str)] = val
     _save_payment_sessions()
 
 def _del_pay_sess(user_id):
+    k_str = str(user_id)
     user_payment_data.pop(user_id, None)
-    user_payment_data.pop(str(user_id), None)
+    user_payment_data.pop(k_str, None)
+    if k_str.lstrip('-').isdigit():
+        user_payment_data.pop(int(k_str), None)
     _save_payment_sessions()
 user_order_input = {}
 admin_temp_state = {}
@@ -8575,7 +8588,7 @@ def handle_referrals_msg(message):
 RECHARGE_GATEWAY_TEXT = (
     "⚡ **شحن الرصيد التلقائي (24/7)**\n"
     "────────────────────────────────────\n"
-    "اختر طريقة الدفع — يتم تأكيد وصول التحويل وشحن محفظتك آلياً فور الاستلام:"
+    "اختر طريقة الدفع أو **اكتب المبلغ الذي شحنته بالأرقام مباشرة (مثال: 10)** أو أرسل **صورة الإيصال 📸**:"
 )
 
 def get_recharge_gateway_text(lang='ar'):
@@ -8583,7 +8596,7 @@ def get_recharge_gateway_text(lang='ar'):
         return (
             "⚡ **Automatic Wallet Top-Up (24/7)**\n"
             "────────────────────────────────────\n"
-            "Choose your payment method — balance is credited automatically once received:"
+            "Choose a payment method, or **send the exact amount you transferred (e.g. 10)** or upload your **receipt screenshot 📸**:"
         )
     return RECHARGE_GATEWAY_TEXT
 
@@ -8675,6 +8688,7 @@ def start_recharge(message):
     if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
         return
     bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
+    bot.register_next_step_handler_by_chat_id(message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'start_recharge')
 def start_recharge_callback(call):
@@ -8688,10 +8702,12 @@ def start_recharge_callback(call):
     if not getattr(call.message, 'photo', None):
         try:
             bot.edit_message_text(r_txt, call.message.chat.id, call.message.message_id, reply_markup=r_mk, parse_mode="Markdown")
+            bot.register_next_step_handler_by_chat_id(call.message.chat.id, process_custom_amount)
             return
         except Exception:
             pass
     bot.send_message(call.message.chat.id, r_txt, reply_markup=r_mk, parse_mode="Markdown")
+    bot.register_next_step_handler_by_chat_id(call.message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_egp')
 def handle_recharge_gate_egp(call):
@@ -8701,6 +8717,7 @@ def handle_recharge_gate_egp(call):
     if lang == 'en':
         markup = InlineKeyboardMarkup(row_width=2).add(
             InlineKeyboardButton("⚡ 5 EGP", callback_data="recharge_amt_5"),
+            InlineKeyboardButton("⚡ 10 EGP", callback_data="recharge_amt_10"),
             InlineKeyboardButton("⚡ 50 EGP", callback_data="recharge_amt_50"),
             InlineKeyboardButton("🔥 100 EGP", callback_data="recharge_amt_100"),
             InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
@@ -8708,10 +8725,11 @@ def handle_recharge_gate_egp(call):
             InlineKeyboardButton("✏️ Custom Amount", callback_data="recharge_custom"),
             InlineKeyboardButton("🔙 Back", callback_data="start_recharge")
         )
-        text = "🇪🇬 **Select top-up amount in EGP:**"
+        text = "🇪🇬 **Select or type the top-up amount in EGP (e.g. `10`):**"
     else:
         markup = InlineKeyboardMarkup(row_width=2).add(
             InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
+            InlineKeyboardButton("⚡ 10 جنيه", callback_data="recharge_amt_10"),
             InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
             InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
             InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
@@ -8719,11 +8737,12 @@ def handle_recharge_gate_egp(call):
             InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
             InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
         )
-        text = "🇪🇬 **اختر المبلغ المطلوب شحنه بالجنيه المصري:**"
+        text = "🇪🇬 **اختر المبلغ أو اكتبه الآن بالأرقام (مثال: `10`):**"
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except Exception:
         bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+    bot.register_next_step_handler_by_chat_id(call.message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance' or call.data.startswith('recharge_usd_binance_') or call.data == 'recharge_custom_binance')
 def handle_binance_disabled(call):
@@ -8840,26 +8859,33 @@ def recharge_amount_handler(call):
         show_payment_methods(user_id, call.message.message_id, amt)
 
 def process_custom_amount(message):
-    """استلام المبلغ المخصص للشحن والتحقق من صحته (بين 5 و 50,000 جنيه)."""
+    """استلام المبلغ المخصص للشحن أو صورة الإيصال مباشرة (بين 5 و 50,000 جنيه)."""
     user_id = message.chat.id
     if _route_if_menu_or_command(message):
+        return
+    if getattr(message, 'photo', None):
+        process_receipt_image(user_id, message.photo[-1].file_id, (message.caption or "").strip(), message, session=None)
         return
     if message.text and message.text.strip() in ["❌ إلغاء", "إلغاء", "/cancel", "✖️ إلغاء"]:
         bot.clear_step_handler_by_chat_id(user_id)
         bot.send_message(user_id, "❌ تم إلغاء الشحن.", reply_markup=main_menu(user_id))
         return
     try:
-        amt = parse_amount(message.text.strip())
+        amt = parse_amount((message.text or "").strip())
         if not amt or amt < 5 or amt > 50000:
-            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 5 و 50,000 جنيه. يرجى إدخال مبلغ صحيح:")
+            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 5 و 50,000 جنيه. اكتب الرقم فقط (مثال: `10`) أو أرسل صورة الإيصال 📸:", parse_mode="Markdown")
             bot.register_next_step_handler(message, process_custom_amount)
             return
-        _set_pay_sess(user_id, {'amount': amt, 'currency': 'EGP', 'amount_explicit': True})
-        prep_msg = bot.send_message(user_id, f"⏳ جاري تجهيز طلب دفع مبلغ {int(amt)} جنيه...")
-        time.sleep(0.4)
-        show_payment_methods(user_id, prep_msg.message_id, amt)
+        _set_pay_sess(user_id, {
+            'amount': amt,
+            'currency': 'EGP',
+            'amount_explicit': True,
+            'method': 'فودافون كاش / إنستاباي',
+            'awaiting_proof': True,
+        })
+        show_payment_methods_msg(user_id, amt)
     except Exception:
-        bot.send_message(user_id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
+        bot.send_message(user_id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام (مثال: `10`) أو إرسال صورة الإيصال 📸:", parse_mode="Markdown")
         bot.register_next_step_handler(message, process_custom_amount)
 
 def _payment_methods_markup():
@@ -8874,39 +8900,59 @@ def _payment_methods_markup():
 def show_payment_methods(user_id, message_id, amount):
     lg, _ = get_user_lang_curr(user_id)
     amt_str = f"{float(amount):g} EGP"
+    _set_pay_sess(user_id, {
+        'amount': float(amount),
+        'currency': 'EGP',
+        'amount_explicit': True,
+        'method': 'فودافون كاش / إنستاباي',
+        'awaiting_proof': True,
+    })
     if lg == 'en':
         text = (
-            f"🇪🇬 <b>Choose Payment Method</b>\n"
-            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code></blockquote>\n"
-            f"How would you like to pay?"
+            f"🇪🇬 <b>Transfer Details</b>\n"
+            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code>\n"
+            f"📲 <b>Send to:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
+            f"✍️ <b>Send the phone number you transferred from</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
         )
     else:
         text = (
-            f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
-            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code></blockquote>\n"
-            f"كيف تريد الدفع؟"
+            f"🇪🇬 <b>تفاصيل التحويل للمحفظة / إنستاباي</b>\n"
+            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code>\n"
+            f"📲 <b>حوّل إلى:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
+            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> أو أرسل <b>صورة الإيصال 📸</b> مباشرة (أو اختر الطريقة بالأسفل):"
         )
     markup = _payment_methods_markup()
     try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup, parse_mode="HTML")
     except Exception: bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
+    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
 def show_payment_methods_msg(user_id, amount):
     lg, _ = get_user_lang_curr(user_id)
     amt_str = f"{float(amount):g} EGP"
+    _set_pay_sess(user_id, {
+        'amount': float(amount),
+        'currency': 'EGP',
+        'amount_explicit': True,
+        'method': 'فودافون كاش / إنستاباي',
+        'awaiting_proof': True,
+    })
     if lg == 'en':
         text = (
-            f"🇪🇬 <b>Choose Payment Method</b>\n"
-            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code></blockquote>\n"
-            f"How would you like to pay?"
+            f"🇪🇬 <b>Transfer Details</b>\n"
+            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code>\n"
+            f"📲 <b>Send to:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
+            f"✍️ <b>Send the phone number you transferred from</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
         )
     else:
         text = (
-            f"🇪🇬 <b>اختر طريقة الدفع</b>\n"
-            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code></blockquote>\n"
-            f"كيف تريد الدفع؟"
+            f"🇪🇬 <b>تفاصيل التحويل للمحفظة / إنستاباي</b>\n"
+            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code>\n"
+            f"📲 <b>حوّل إلى:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
+            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> أو أرسل <b>صورة الإيصال 📸</b> مباشرة (أو اختر الطريقة بالأسفل):"
         )
     markup = _payment_methods_markup()
     bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
+    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
 
 
 def _inspect_receipt_image_forensics(image_bytes):
@@ -9006,7 +9052,7 @@ def verify_receipt_with_ai(image_bytes):
             }
         }
 
-        for model_name in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+        for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
             try:
                 resp = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}",
@@ -9244,13 +9290,17 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
             admin_wallet = normalize_phone(PAYMENT_NUMBER or "01028835231")
             norm_recip = normalize_phone(recipient)
+            recip_digits = re.sub(r'\D', '', recipient.translate(ARABIC_DIGITS_TRANS))
             recip_low = recipient.lower()
             binance_id_s = str(BINANCE_ID or "").strip()
             paypal_s = str(PAYPAL_ACCOUNT or "").strip().lower()
             last8 = admin_wallet[-8:] if len(admin_wallet) >= 8 else admin_wallet
+            last4 = admin_wallet[-4:] if len(admin_wallet) >= 4 else ""
+            is_masked_wallet = bool(last4 and ('*' in recipient or 'x' in recip_low) and recip_digits.endswith(last4))
             is_matching_wallet = (
                 not recipient
-                or (admin_wallet and (admin_wallet in norm_recip or (last8 and last8 in recipient)))
+                or (admin_wallet and (admin_wallet in norm_recip or (last8 and (last8 in recipient or last8 in recip_digits))))
+                or is_masked_wallet
                 or "عماد" in recipient
                 or "emad" in recip_low
                 or (binance_id_s and binance_id_s in recipient)
@@ -9265,7 +9315,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     is_date_ok = False
 
             try:
-                amt_val = float(str(amt).replace(',', '')) if amt is not None else 0.0
+                amt_val = float(parse_amount(str(amt)) or 0.0) if amt is not None else 0.0
             except Exception:
                 amt_val = 0.0
 
