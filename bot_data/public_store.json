@@ -3,6 +3,8 @@
     "bot_username": "TheSmartServices_bot",
     "group_url": "https://t.me/gaminipro",
     "welcome_banner_url": "",
+    "bot_logo_url": "",
+    "support_contact": "https://t.me/emadabdelhailm",
     "payment_number": "01028835231",
     "usd_egp": 53.92,
     "maintenance": false,
