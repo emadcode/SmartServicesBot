@@ -14773,11 +14773,16 @@ def _sync_github_bot_data():
             api_url_clean = pub_url if pub_url.startswith("https://") else ""
             api_url_healthy = False
             if api_url_clean:
-                try:
-                    hr = requests.get(f"{api_url_clean}/health", timeout=4)
-                    api_url_healthy = (hr.status_code == 200)
-                except Exception:
-                    api_url_healthy = False
+                for _attempt in range(2):
+                    try:
+                        hr = requests.get(f"{api_url_clean}/health", timeout=8)
+                        if hr.status_code == 200:
+                            api_url_healthy = True
+                            break
+                    except Exception:
+                        time.sleep(1)
+                if not api_url_healthy:
+                    logger.warning("[Sync] health probe failed for %s", api_url_clean)
             if api_url_healthy:
                 cfg_p = os.path.join(data_dir, "api_config.json")
                 prev_cfg = load_json_file(cfg_p, {}) or {}
@@ -14913,30 +14918,41 @@ def _sync_github_bot_data():
             priv_synced = False
             has_git = bool(shutil.which("git"))
             if priv_pat and priv_url and has_git:
-                priv_dir = os.path.join(work_tmp, "bot_private_vault")
-                if not os.path.isdir(os.path.join(priv_dir, ".git")):
-                    shutil.rmtree(priv_dir, ignore_errors=True)
-                    cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-                    if cl.returncode != 0:
+                try:
+                    priv_dir = os.path.join(work_tmp, "bot_private_vault")
+                    if not os.path.isdir(os.path.join(priv_dir, ".git")):
                         shutil.rmtree(priv_dir, ignore_errors=True)
-                else:
-                    subprocess.run(["git", "-C", priv_dir, "remote", "set-url", "origin", priv_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-                if os.path.isdir(os.path.join(priv_dir, ".git")):
-                    _merge_and_copy_all(priv_dir, include_backups=True)
-                    subprocess.run(["git", "-C", priv_dir, "config", "user.name", "SmartServicesBot"], check=False)
-                    subprocess.run(["git", "-C", priv_dir, "config", "user.email", "bot@users.noreply.github.com"], check=False)
-                    subprocess.run(["git", "-C", priv_dir, "add", "-A"], check=False)
-                    pdiff = subprocess.run(["git", "-C", priv_dir, "diff", "--cached", "--quiet"])
-                    if pdiff.returncode != 0:
-                        subprocess.run(["git", "-C", priv_dir, "commit", "-m", "Private sync of customer balances, orders, and backup"], check=False)
-                        pr1 = subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-                        if pr1.returncode != 0:
-                            subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-                            subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-                    priv_synced = True
-            elif priv_pat and priv_repo:
-                for vfn in ("users_db.json", "user_orders.json", "web_orders.json", "customers_full_backup.json"):
+                        cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], capture_output=True, text=True, timeout=30)
+                        if cl.returncode != 0:
+                            logger.warning("[Sync] private git clone failed (rc=%s): %s", cl.returncode, (cl.stderr or "")[:180])
+                            shutil.rmtree(priv_dir, ignore_errors=True)
+                    else:
+                        subprocess.run(["git", "-C", priv_dir, "remote", "set-url", "origin", priv_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                    if os.path.isdir(os.path.join(priv_dir, ".git")):
+                        _merge_and_copy_all(priv_dir, include_backups=True)
+                        subprocess.run(["git", "-C", priv_dir, "config", "user.name", "SmartServicesBot"], check=False)
+                        subprocess.run(["git", "-C", priv_dir, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+                        subprocess.run(["git", "-C", priv_dir, "add", "-A"], check=False)
+                        pdiff = subprocess.run(["git", "-C", priv_dir, "diff", "--cached", "--quiet"])
+                        if pdiff.returncode != 0:
+                            subprocess.run(["git", "-C", priv_dir, "commit", "-m", "Private sync of customer balances, orders, and backup"], check=False)
+                            pr1 = subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], capture_output=True, text=True, timeout=30)
+                            if pr1.returncode != 0:
+                                subprocess.run(["git", "-C", priv_dir, "pull", "--rebase", "origin", "main"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                                pr2 = subprocess.run(["git", "-C", priv_dir, "push", "origin", "HEAD:main"], capture_output=True, text=True, timeout=30)
+                                if pr2.returncode == 0:
+                                    priv_synced = True
+                                else:
+                                    logger.warning("[Sync] private git push failed (rc=%s): %s", pr2.returncode, (pr2.stderr or "")[:180])
+                            else:
+                                priv_synced = True
+                        else:
+                            priv_synced = True
+                except Exception as _pge:
+                    logger.warning("[Sync] private git error: %s", _pge)
+            if priv_pat and priv_repo and not priv_synced:
+                for vfn in ("users_db.json", "user_orders.json", "web_orders.json", "transactions.json", "customers_full_backup.json"):
                     vp = os.path.join(data_dir, vfn)
                     if os.path.isfile(vp):
                         with open(vp, "rb") as _vf:
@@ -14948,59 +14964,71 @@ def _sync_github_bot_data():
             main_repo = (os.environ.get("GITHUB_REPOSITORY") or "emadcode/SmartServicesBot").strip()
             if has_git and os.path.isdir(".git"):
                 tmp_work = os.path.join(work_tmp, "bot_data_push")
-                if os.path.isdir(tmp_work):
-                    shutil.rmtree(tmp_work, ignore_errors=True)
-                if gh_tok:
-                    subprocess.run(["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_tok}@github.com/{main_repo}.git"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-                subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                if not os.path.isdir(tmp_work):
-                    subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                dst = os.path.join(tmp_work, "bot_data")
-                os.makedirs(dst, exist_ok=True)
-                if priv_synced or priv_pat:
-                    shutil.rmtree(os.path.join(tmp_work, "backups"), ignore_errors=True)
-                    for fn_old in list(os.listdir(dst)):
-                        if (fn_old.endswith(".json") or fn_old.endswith(".bak")) and fn_old not in _PUBLIC_BOT_DATA_FILES:
-                            try:
-                                os.remove(os.path.join(dst, fn_old))
-                            except Exception:
-                                pass
-                    for pub_fn in _PUBLIC_BOT_DATA_FILES:
-                        sp = os.path.join(data_dir, pub_fn)
-                        dp = os.path.join(dst, pub_fn)
-                        if pub_fn == "api_config.json" and not api_url_healthy and os.path.exists(dp):
-                            continue
-                        if os.path.exists(sp):
-                            shutil.copy2(sp, dp)
-                    for media_sub in ("posters", "promos"):
-                        msrc = os.path.join(data_dir, media_sub)
-                        if os.path.isdir(msrc):
-                            mdst = os.path.join(dst, media_sub)
-                            os.makedirs(mdst, exist_ok=True)
-                            for pf in os.listdir(msrc):
-                                if pf.lower().endswith(".jpg"):
-                                    shutil.copy2(os.path.join(msrc, pf), os.path.join(mdst, pf))
-                else:
-                    _merge_and_copy_all(tmp_work, include_backups=True)
+                try:
+                    if os.path.isdir(tmp_work):
+                        shutil.rmtree(tmp_work, ignore_errors=True)
+                    if gh_tok:
+                        subprocess.run(["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_tok}@github.com/{main_repo}.git"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                    subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if not os.path.isdir(tmp_work):
+                        subprocess.run(["git", "worktree", "add", "--orphan", "-B", "bot-data", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if os.path.isdir(tmp_work):
+                        dst = os.path.join(tmp_work, "bot_data")
+                        os.makedirs(dst, exist_ok=True)
+                        if priv_synced or priv_pat:
+                            shutil.rmtree(os.path.join(tmp_work, "backups"), ignore_errors=True)
+                            for fn_old in list(os.listdir(dst)):
+                                if (fn_old.endswith(".json") or fn_old.endswith(".bak")) and fn_old not in _PUBLIC_BOT_DATA_FILES:
+                                    try:
+                                        os.remove(os.path.join(dst, fn_old))
+                                    except Exception:
+                                        pass
+                            for pub_fn in _PUBLIC_BOT_DATA_FILES:
+                                sp = os.path.join(data_dir, pub_fn)
+                                dp = os.path.join(dst, pub_fn)
+                                if pub_fn == "api_config.json" and not api_url_healthy and os.path.exists(dp):
+                                    continue
+                                if os.path.exists(sp):
+                                    shutil.copy2(sp, dp)
+                            for media_sub in ("posters", "promos"):
+                                msrc = os.path.join(data_dir, media_sub)
+                                if os.path.isdir(msrc):
+                                    mdst = os.path.join(dst, media_sub)
+                                    os.makedirs(mdst, exist_ok=True)
+                                    for pf in os.listdir(msrc):
+                                        if pf.lower().endswith(".jpg"):
+                                            shutil.copy2(os.path.join(msrc, pf), os.path.join(mdst, pf))
+                        else:
+                            _merge_and_copy_all(tmp_work, include_backups=True)
 
-                subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
-                subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
-                subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
-                diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
-                if diff.returncode != 0:
-                    msg_c = "Sync public storefront config" if (priv_synced or priv_pat) else "Instant sync of bot_data balances and tx"
-                    subprocess.run(["git", "-C", tmp_work, "commit", "-m", msg_c], check=False)
-                    push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-                    if push_res.returncode != 0:
-                        subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-                        push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-                        pub_pushed = (push_res2.returncode == 0)
-                    else:
-                        pub_pushed = True
-                else:
-                    pub_pushed = True
+                        subprocess.run(["git", "-C", tmp_work, "config", "user.name", "SmartServicesBot"], check=False)
+                        subprocess.run(["git", "-C", tmp_work, "config", "user.email", "bot@users.noreply.github.com"], check=False)
+                        subprocess.run(["git", "-C", tmp_work, "add", "-A"], check=False)
+                        diff = subprocess.run(["git", "-C", tmp_work, "diff", "--cached", "--quiet"])
+                        if diff.returncode != 0:
+                            msg_c = "Sync public storefront config" if (priv_synced or priv_pat) else "Instant sync of bot_data balances and tx"
+                            subprocess.run(["git", "-C", tmp_work, "commit", "-m", msg_c], check=False)
+                            push_res = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], capture_output=True, text=True, timeout=30)
+                            if push_res.returncode != 0:
+                                subprocess.run(["git", "-C", tmp_work, "pull", "--rebase", "origin", "bot-data"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+                                push_res2 = subprocess.run(["git", "-C", tmp_work, "push", "origin", "bot-data"], capture_output=True, text=True, timeout=30)
+                                pub_pushed = (push_res2.returncode == 0)
+                                if not pub_pushed:
+                                    logger.warning("[Sync] bot-data git push failed (rc=%s): %s", push_res2.returncode, (push_res2.stderr or "")[:180])
+                            else:
+                                pub_pushed = True
+                        else:
+                            pub_pushed = True
+                except Exception as _bge:
+                    logger.warning("[Sync] bot-data git error: %s", _bge)
+                finally:
+                    try:
+                        subprocess.run(["git", "worktree", "remove", "--force", tmp_work], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    except Exception:
+                        pass
+                    shutil.rmtree(tmp_work, ignore_errors=True)
 
             if gh_tok and not pub_pushed:
                 for pub_fn in _PUBLIC_BOT_DATA_FILES:
@@ -15012,13 +15040,14 @@ def _sync_github_bot_data():
                             if _github_api_upsert_file(main_repo, "bot-data", f"bot_data/{pub_fn}", _pf.read(), f"Sync {pub_fn} from live server", gh_tok):
                                 pub_pushed = True
 
+            logger.info("[Sync] priv_synced=%s, pub_pushed=%s, api_url_healthy=%s, api_url=%s", priv_synced, pub_pushed, api_url_healthy, api_url_clean)
             if priv_synced:
                 return {"github_synced": True, "message": f"(تمت المزامنة السرية بنجاح إلى المستودع الخاص {priv_repo})"}
             if pub_pushed:
                 return {"github_synced": True, "message": "(تمت المزامنة إلى GitHub فرع bot-data)"}
             return {"github_synced": False, "message": "(تعذر الدفع إلى GitHub — تأكد من صلاحية التوكن PRIVATE_DATA_PAT)"}
         except Exception as _se:
-            logger.debug("bot-data sync skipped: %s", _se)
+            logger.warning("[Sync] bot-data sync failed: %s", _se)
             return {"github_synced": False, "message": f"(تعذرت المزامنة: {_se})"}
 
 def _start_auto_tunnel_if_needed():
