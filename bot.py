@@ -487,7 +487,8 @@ def _get_live_group_report(force_refresh=False):
             "recent_events": list(gdata.get("recent_events") or [])[:40],
             "recent_new_users": list(gdata.get("new_users_recent") or [])[:40],
         }
-_PROVIDER_LOW_BALANCE_ALERT = {"active": False, "message": "", "at": ""}
+_PROVIDER_LOW_BALANCE_ALERT = {"active": False, "message": "", "at": "", "alert_balance": None, "needed_egp": 0.0}
+_PROVIDER_BAL_STATE = {"balance_egp": None, "balance_usdt": 0.0, "connected": False, "last_checked": 0.0, "last_topup": None}
 
 def _log_live_activity(user_id, action, details="", level="info"):
     """تسجيل نشاط المستخدمين أو أي مشكلة تواجههم لعرضها لايف في الداشبورد."""
@@ -1000,15 +1001,99 @@ def get_usd_egp_rate():
 
     return _RATE_CACHE["usd_egp"]
 
-# تشغيل مراقب تحديث سعر الصرف لايف 24 ساعة في الخلفية
+def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topup=True):
+    """مزامنة رصيد المزود تلقائياً ورصد أي إضافة رصيد جديدة مع مسح تنبيه نفاد الرصيد فور توفره."""
+    now = time.time()
+    if not force and (now - float(_PROVIDER_BAL_STATE.get("last_checked") or 0.0)) < 20.0:
+        return dict(_PROVIDER_BAL_STATE)
+    try:
+        r = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=6).json()
+        raw_bal = r.get('balance_egp', r.get('balance', None))
+        if raw_bal is None or str(raw_bal).strip() in ('', '—'):
+            _PROVIDER_BAL_STATE["last_checked"] = now
+            return dict(_PROVIDER_BAL_STATE)
+        new_bal = round(float(parse_amount(str(raw_bal)) or 0.0), 2)
+        new_usdt = round(float(parse_amount(str(r.get('balance_usdt') or 0)) or 0.0), 4)
+        prev_bal = _PROVIDER_BAL_STATE.get("balance_egp")
+        _PROVIDER_BAL_STATE["balance_egp"] = new_bal
+        _PROVIDER_BAL_STATE["balance_usdt"] = new_usdt
+        _PROVIDER_BAL_STATE["connected"] = True
+        _PROVIDER_BAL_STATE["last_checked"] = now
+
+        topup_diff = 0.0
+        if prev_bal is not None and (new_bal - float(prev_bal)) >= 1.0:
+            topup_diff = round(new_bal - float(prev_bal), 2)
+        elif _PROVIDER_LOW_BALANCE_ALERT.get("active"):
+            ab = _PROVIDER_LOW_BALANCE_ALERT.get("alert_balance")
+            needed = float(_PROVIDER_LOW_BALANCE_ALERT.get("needed_egp") or 0.0)
+            if ab is not None and (new_bal - float(ab)) >= 1.0:
+                topup_diff = round(new_bal - float(ab), 2)
+            elif (needed > 0 and new_bal >= needed) or (clear_if_funded and new_bal >= 1.0):
+                topup_diff = new_bal
+
+        alert_should_clear = False
+        if _PROVIDER_LOW_BALANCE_ALERT.get("active"):
+            ab = _PROVIDER_LOW_BALANCE_ALERT.get("alert_balance")
+            needed = float(_PROVIDER_LOW_BALANCE_ALERT.get("needed_egp") or 0.0)
+            if (
+                topup_diff > 0
+                or (ab is not None and new_bal > float(ab) + 1.0)
+                or (needed > 0 and new_bal >= needed)
+                or (clear_if_funded and new_bal >= 1.0)
+            ):
+                alert_should_clear = True
+
+        if alert_should_clear:
+            _PROVIDER_LOW_BALANCE_ALERT["active"] = False
+            _PROVIDER_LOW_BALANCE_ALERT["message"] = ""
+            _PROVIDER_LOW_BALANCE_ALERT["at"] = ""
+            _PROVIDER_LOW_BALANCE_ALERT["alert_balance"] = None
+            _PROVIDER_LOW_BALANCE_ALERT["needed_egp"] = 0.0
+
+        if topup_diff > 0 or alert_should_clear:
+            _SERVICES_CACHE["last_fetched"] = 0.0
+            now_eg = _format_egypt_time(now)[:16]
+            _PROVIDER_BAL_STATE["last_topup"] = {
+                "diff": topup_diff,
+                "balance": new_bal,
+                "at": now_eg,
+                "ts": now,
+                "id": f"ptop_{int(now)}_{int(new_bal)}",
+            }
+            _log_live_activity(
+                "Provider",
+                "💰 شحن رصيد المزود",
+                f"تمت المزامنة التلقائية — الرصيد الحالي: {new_bal:g} EGP (+{topup_diff:g} EGP)",
+                level="info",
+            )
+            _request_live_bot_data_sync()
+            if notify_topup:
+                try:
+                    notify_admin(
+                        f"✅ **تمت مزامنة شحن رصيد المزود تلقائياً!**\n"
+                        f"💰 الزيادة المرصودة: `+{topup_diff:g} EGP`\n"
+                        f"💳 رصيد المزود الحالي: **{new_bal:g} EGP**"
+                    )
+                except Exception:
+                    pass
+    except Exception:
+        _PROVIDER_BAL_STATE["last_checked"] = now
+    return dict(_PROVIDER_BAL_STATE)
+
+
+# تشغيل مراقب تحديث سعر الصرف ورصيد المزود لايف 24 ساعة في الخلفية
 def _start_live_rate_refresher():
     def _refresher():
+        tick = 0
         while True:
             try:
-                get_usd_egp_rate()
+                if tick % 6 == 0:
+                    get_usd_egp_rate()
+                _sync_provider_balance_state(force=True, notify_topup=True)
             except Exception:
                 pass
-            time.sleep(300) # تحديث لايف كل 5 دقائق على مدار الساعة
+            tick += 1
+            time.sleep(45) # مزامنة حية لرصيد المزود كل 45 ثانية وتحديث الصرف كل 4.5 دقائق
     threading.Thread(target=_refresher, daemon=True).start()
 
 _start_live_rate_refresher()
@@ -2288,16 +2373,10 @@ def admin_api_state():
             "image_alt": s.get("image_alt") or (SERVICE_OVERRIDES.get(sid, {}).get("image_alt", "") if isinstance(SERVICE_OVERRIDES.get(sid), dict) else ""),
             "custom_poster": bool(isinstance(SERVICE_OVERRIDES.get(sid), dict) and SERVICE_OVERRIDES[sid].get("custom_poster")),
         })
-    provider_bal = "—"
-    provider_usdt = 0.0
-    provider_connected = False
-    try:
-        r = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=6).json()
-        provider_bal = r.get('balance_egp', r.get('balance', '—'))
-        provider_usdt = r.get('balance_usdt', 0.0)
-        provider_connected = provider_bal != "—"
-    except Exception:
-        provider_connected = bool(_SERVICES_CACHE.get("data")) and (time.time() - float(_SERVICES_CACHE.get("last_fetched") or 0) < 300)
+    p_sync = _sync_provider_balance_state(force=False, notify_topup=True)
+    provider_bal = p_sync.get("balance_egp") if p_sync.get("balance_egp") is not None else "—"
+    provider_usdt = p_sync.get("balance_usdt", 0.0)
+    provider_connected = bool(p_sync.get("connected")) or (bool(_SERVICES_CACHE.get("data")) and (time.time() - float(_SERVICES_CACHE.get("last_fetched") or 0) < 300))
     with DB_LOCK:
         db = load_db()
         users_out = [
@@ -2589,6 +2668,8 @@ def admin_api_state():
             "provider_balance": provider_bal,
             "provider_balance_usdt": provider_usdt,
             "provider_api_connected": provider_connected,
+            "provider_recent_topup": _PROVIDER_BAL_STATE.get("last_topup"),
+            "provider_last_sync": _format_egypt_time(_PROVIDER_BAL_STATE.get("last_checked") or time.time())[11:19] if _PROVIDER_BAL_STATE.get("last_checked") else "",
             "provider_api_url": get_provider_base_url(),
             "users_count": len(users_out),
             "total_user_balance": round(sum(u["balance"] for u in users_out), 2),
@@ -5698,6 +5779,49 @@ def admin_api_orders_add_manual():
     _record_audit("Admin", "add_manual_order", oid, f"{service_name} ({price_val:g} EGP)")
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "order_id": oid, "message": f"✅ تم تسجيل عملية البيع ({oid}) وظهورها في الداش بورد"})
+
+
+@app.route('/admin/api/provider/sync-balance', methods=['POST'])
+def admin_api_provider_sync_balance():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    clear_if_funded = bool(data.get("clear_if_funded", True))
+    st = _sync_provider_balance_state(force=True, clear_if_funded=clear_if_funded, notify_topup=True)
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    if isinstance(EXTERNAL_PROVIDERS, dict) and EXTERNAL_PROVIDERS:
+        try:
+            _sync_external_providers_services()
+        except Exception:
+            pass
+    _request_live_bot_data_sync()
+    bal_disp = st.get("balance_egp")
+    return jsonify({
+        "status": "ok",
+        "provider_balance": bal_disp if bal_disp is not None else "—",
+        "provider_balance_usdt": st.get("balance_usdt", 0.0),
+        "provider_connected": bool(st.get("connected")),
+        "provider_alert": dict(_PROVIDER_LOW_BALANCE_ALERT),
+        "provider_recent_topup": st.get("last_topup"),
+        "message": (
+            f"✅ تمت المزامنة بنجاح! رصيد المزود الحالي: {bal_disp} EGP"
+            if bal_disp is not None else
+            "⚠️ تعذر قراءة رصيد المزود حالياً — تحقق من رابط أو مفتاح API المزود"
+        )
+    })
+
+
+@app.route('/admin/api/provider/dismiss-alert', methods=['POST'])
+def admin_api_provider_dismiss_alert():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    _PROVIDER_LOW_BALANCE_ALERT["active"] = False
+    _PROVIDER_LOW_BALANCE_ALERT["message"] = ""
+    _PROVIDER_LOW_BALANCE_ALERT["at"] = ""
+    _PROVIDER_LOW_BALANCE_ALERT["alert_balance"] = None
+    _PROVIDER_LOW_BALANCE_ALERT["needed_egp"] = 0.0
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "message": "✅ تم إخفاء تنبيه نفاد الرصيد"})
 
 @app.route('/admin/api/ticket-reply', methods=['POST'])
 def admin_api_ticket_reply():
@@ -15047,6 +15171,8 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 _PROVIDER_LOW_BALANCE_ALERT["active"] = True
                 _PROVIDER_LOW_BALANCE_ALERT["message"] = f"رصيد المزود غير كافٍ لتنفيذ طلب ({service_name}) — يرجى شحن حساب المزود فوراً!"
                 _PROVIDER_LOW_BALANCE_ALERT["at"] = _format_egypt_time(time.time())[:16]
+                _PROVIDER_LOW_BALANCE_ALERT["needed_egp"] = float(price_egp or 0.0)
+                _PROVIDER_LOW_BALANCE_ALERT["alert_balance"] = _PROVIDER_BAL_STATE.get("balance_egp")
                 notify_admin(f"🚨 **تنبيه عاجل: رصيد المزود نفد/غير كافٍ!**\nالخدمة: {safe_md(service_name)}\nتم استرداد رصيد العميل تلقائياً دون إظهار أي تفاصيل داخلية له.")
             _log_live_activity(user_id, "فشل طلب (تم رد الرصيد)", f"{service_name} — {'رصيد المزود غير كافٍ' if is_low_bal else 'خطأ مؤقت'}", level="error")
 

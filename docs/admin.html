@@ -1055,10 +1055,14 @@
 
     <!-- Provider Low-Balance Urgent Alert Banner -->
     <div id="providerAlertBanner"
-      style="display:none; background:rgba(239,68,68,0.16); border:1.5px solid #ef4444; color:#fecaca; border-radius:14px; padding:14px 18px; margin-bottom:16px; font-weight:700; justify-content:space-between; align-items:center; gap:12px;">
+      style="display:none; background:rgba(239,68,68,0.16); border:1.5px solid #ef4444; color:#fecaca; border-radius:14px; padding:14px 18px; margin-bottom:16px; font-weight:700; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
       <span id="providerAlertText">🚨 تنبيه: رصيد المزود منخفض!</span>
-      <button class="btn-danger" style="padding:5px 10px; font-size:12px;"
-        onclick="document.getElementById('providerAlertBanner').style.display='none'">إخفاء</button>
+      <div class="row" style="gap:8px;">
+        <button class="btn-ok" id="syncProviderBalBannerBtn" style="padding:5px 12px; font-size:12px;"
+          onclick="syncProviderBalance(true)">🔄 ضفت رصيد / مزامنة الآن</button>
+        <button class="btn-danger" style="padding:5px 10px; font-size:12px;"
+          onclick="dismissProviderAlert()">إخفاء</button>
+      </div>
     </div>
 
     <!-- Key Metrics Grid -->
@@ -1093,6 +1097,15 @@
         <div class="stat-val" id="stRevMonth" style="font-size:20px;">0 EGP</div>
         <div id="stRevTotal" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 EGP • اليوم: 0
           EGP</div>
+      </div>
+      <div class="card" style="border-right-color:#22d3ee;">
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <div style="color:var(--muted); font-weight:700; font-size:13px;">💳 رصيد المزود (تلقائي)</div>
+          <button class="btn-muted" id="syncProviderCardBtn" style="padding:2px 8px; font-size:11px;"
+            onclick="syncProviderBalance(true)" title="فحص ومزامنة رصيد المزود الآن">🔄 مزامنة</button>
+        </div>
+        <div class="stat-val" id="stProviderBal" style="font-size:20px; color:#22d3ee;">— EGP</div>
+        <div id="stProviderBalSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 45 ثانية</div>
       </div>
       <div class="card">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">💱 سعر الدولار العالمي (لايف)</div>
@@ -5542,20 +5555,70 @@
       });
     }
 
+    async function syncProviderBalance(clearIfFunded = true) {
+      const btnB = document.getElementById('syncProviderBalBannerBtn');
+      const btnC = document.getElementById('syncProviderCardBtn');
+      if (btnB) { btnB.disabled = true; btnB.textContent = '⏳ جاري المزامنة...'; }
+      if (btnC) { btnC.disabled = true; btnC.textContent = '⏳'; }
+      try {
+        const res = await api('/admin/api/provider/sync-balance', { clear_if_funded: !!clearIfFunded });
+        toast(res.message || '✅ تمت مزامنة رصيد المزود', !!res.error);
+        await loadState(true, true);
+      } catch (e) {
+        toast('❌ ' + (e.message || e), true);
+      } finally {
+        if (btnB) { btnB.disabled = false; btnB.textContent = '🔄 ضفت رصيد / مزامنة الآن'; }
+        if (btnC) { btnC.disabled = false; btnC.textContent = '🔄 مزامنة'; }
+      }
+    }
+
+    async function dismissProviderAlert() {
+      const banner = document.getElementById('providerAlertBanner');
+      if (banner) banner.style.display = 'none';
+      try {
+        await api('/admin/api/provider/dismiss-alert', {});
+        if (STATE && STATE.provider_alert) STATE.provider_alert.active = false;
+      } catch (e) { }
+    }
+
     function renderLiveActivityAndAlerts() {
       const pa = (STATE && STATE.provider_alert) || {};
+      const st = (STATE && STATE.stats) || {};
       const banner = document.getElementById('providerAlertBanner');
       const bTxt = document.getElementById('providerAlertText');
       if (banner && bTxt) {
         if (pa.active) {
           bTxt.textContent = `🚨 ${pa.message || 'تنبيه: رصيد المزود منخفض!'} (${pa.at || ''})`;
           banner.style.display = 'flex';
-          if ('Notification' in window && Notification.permission === 'granted') {
-            try { new Notification('🚨 تنبيه رصيد المزود', { body: pa.message }); } catch (e) { }
+          const paKey = `${pa.at || ''}|${pa.message || ''}`;
+          if (window._LAST_PA_NOTIFIED_KEY !== paKey) {
+            window._LAST_PA_NOTIFIED_KEY = paKey;
+            if ('Notification' in window && Notification.permission === 'granted') {
+              try { new Notification('🚨 تنبيه رصيد المزود', { body: pa.message }); } catch (e) { }
+            }
           }
         } else {
           banner.style.display = 'none';
         }
+      }
+      const pBalEl = document.getElementById('stProviderBal');
+      const pSubEl = document.getElementById('stProviderBalSub');
+      if (pBalEl) {
+        const pb = st.provider_balance;
+        pBalEl.textContent = (pb !== undefined && pb !== null && pb !== '—') ? `${pb} EGP` : '— EGP';
+        pBalEl.style.color = st.provider_api_connected ? '#10b981' : '#f59e0b';
+      }
+      if (pSubEl) {
+        const usdtPart = (st.provider_balance_usdt && Number(st.provider_balance_usdt) > 0) ? ` • ${st.provider_balance_usdt} USDT` : '';
+        const syncPart = st.provider_last_sync ? ` • فحص ${st.provider_last_sync}` : ' • تلقائي كل 45ث';
+        pSubEl.textContent = (st.provider_api_connected ? '🟢 متصل' : '🟡 قيد الاتصال') + usdtPart + syncPart;
+      }
+      const topup = st.provider_recent_topup;
+      if (topup && topup.id) {
+        if (window._LAST_PROV_TOPUP_ID && window._LAST_PROV_TOPUP_ID !== topup.id) {
+          toast(`💰 تمت مزامنة شحن رصيد المزود (+${topup.diff ?? 0} EGP)! الرصيد الآن: ${topup.balance ?? 0} EGP`);
+        }
+        window._LAST_PROV_TOPUP_ID = topup.id;
       }
       const salesFeed = document.getElementById('liveSalesFeed');
       const ordersList = (STATE && STATE.orders) || [];

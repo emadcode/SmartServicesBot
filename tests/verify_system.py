@@ -739,7 +739,35 @@ def check_arabic_ocr_and_live_sales():
         st_post = client.get("/admin/api/state", headers=hdrs).get_json()
         assert any(o.get("items_summary") == "Manual Sale Test" and float(o.get("total") or 0) == 320.0 for o in st_post.get("orders") or [])
         assert any("Manual Sale Test" in (a.get("details") or "") for a in st_post.get("live_activity") or [])
-        print("[PASS] Arabic/English OCR, phone-first matching, and active live dashboard sales tests")
+
+        # 5. Provider balance top-up auto-sync & low-balance alert auto-clear
+        orig_req_get = bot.requests.get
+        try:
+            bot._PROVIDER_BAL_STATE["balance_egp"] = 12.0
+            bot._PROVIDER_BAL_STATE["last_checked"] = 0.0
+            bot._PROVIDER_LOW_BALANCE_ALERT.update({
+                "active": True,
+                "message": "رصيد المزود غير كافٍ (ChatGPT)",
+                "at": "2026-12-06 16:23",
+                "alert_balance": 12.0,
+                "needed_egp": 195.0,
+            })
+            bot.requests.get = lambda *a, **kw: types.SimpleNamespace(
+                status_code=200,
+                json=lambda: {"balance_egp": 512.0, "balance_usdt": 9.5}
+            )
+            st_sync = bot._sync_provider_balance_state(force=True, notify_topup=False)
+            assert st_sync["balance_egp"] == 512.0
+            assert bot._PROVIDER_LOW_BALANCE_ALERT["active"] is False, "Expected low balance alert to clear automatically after top-up!"
+            assert (st_sync.get("last_topup") or {}).get("diff") == 500.0
+            sync_r = client.post("/admin/api/provider/sync-balance", json={"clear_if_funded": True}, headers=hdrs)
+            assert sync_r.status_code == 200 and sync_r.get_json().get("provider_balance") == 512.0
+            bot._PROVIDER_LOW_BALANCE_ALERT["active"] = True
+            dis_r = client.post("/admin/api/provider/dismiss-alert", json={}, headers=hdrs)
+            assert dis_r.status_code == 200 and bot._PROVIDER_LOW_BALANCE_ALERT["active"] is False
+        finally:
+            bot.requests.get = orig_req_get
+        print("[PASS] Arabic/English OCR, phone-first matching, active live sales & provider balance sync tests")
     finally:
         bot.bot.send_photo = orig_send_photo
         bot.bot.send_message = orig_send_msg
@@ -797,7 +825,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"
