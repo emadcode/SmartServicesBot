@@ -1,7 +1,10 @@
 import os
+import io
 import re
 import sys
+import time
 import json
+import types
 import py_compile
 import tempfile
 import subprocess
@@ -9,6 +12,11 @@ from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+_TEST_TMP_DIR = tempfile.TemporaryDirectory(prefix="ssbot_verify_")
+os.environ["DATA_DIR"] = _TEST_TMP_DIR.name
+os.environ.setdefault("BOT_TOKEN", "12345678:TEST_TOKEN_DO_NOT_USE")
+os.environ.setdefault("ADMIN_ID", "1941469722")
+os.environ.setdefault("PAYMENT_NUMBER", "01028835231")
 
 
 def check_backend_compile_and_helpers():
@@ -53,6 +61,221 @@ def check_backend_compile_and_helpers():
     assert merged_o["1001"][0]["delivery"] == "key-abc"
 
     print("[PASS] Backend py_compile + helper unit tests")
+
+
+def _make_test_jpeg_bytes(seed_color=(20, 80, 160), size=(600, 900)):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", size, seed_color)
+    dr = ImageDraw.Draw(im)
+    for y in range(40, size[1] - 40, 35):
+        dr.rectangle([40, y, size[0] - 40, y + 18], fill=((seed_color[0] + y) % 255, (seed_color[1] + y * 2) % 255, 210))
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=92)
+    raw = buf.getvalue()
+    assert len(raw) >= 3000, f"Expected >= 3KB jpeg, got {len(raw)}"
+    return raw
+
+
+def check_recharge_and_receipt_regression():
+    """End-to-end isolated regression tests for SMS recharge, AI receipt OCR, anti-spoofing, and anti-double-credit."""
+    import bot
+    with bot.DB_LOCK:
+        bot.PENDING_PAYMENTS.clear()
+        bot.PROCESSED_TX.clear()
+        bot.UNCLAIMED_PAYMENTS.clear()
+        bot.PHONE_MAP.clear()
+        bot.PHONE_NOTIFICATIONS.clear()
+        bot.save_db({})
+        bot.save_json_file(bot.TRANSACTIONS_FILE, [])
+
+    sent_log = []
+    photo_log = []
+    fake_bot = bot.bot
+    orig_send = fake_bot.send_message
+    orig_edit = fake_bot.edit_message_text
+    orig_send_photo = fake_bot.send_photo
+    orig_edit_cap = fake_bot.edit_message_caption
+    orig_ans = fake_bot.answer_callback_query
+    orig_get_file = fake_bot.get_file
+    orig_dl_file = fake_bot.download_file
+    orig_clear_step = fake_bot.clear_step_handler_by_chat_id
+    orig_ai_verify = bot.verify_receipt_with_ai
+    orig_reconcile = bot._reconcile_delayed_payments
+    orig_sync_req = bot._request_live_bot_data_sync
+
+    fake_files = {}
+    _mid = [100]
+
+    def _next_msg(chat_id, text="", reply_markup=None):
+        _mid[0] += 1
+        sent_log.append((str(chat_id), text, reply_markup))
+        return types.SimpleNamespace(message_id=_mid[0], chat=types.SimpleNamespace(id=int(chat_id)), text=text)
+
+    fake_bot.send_message = lambda chat_id, text, **kw: _next_msg(chat_id, text, kw.get("reply_markup"))
+    fake_bot.edit_message_text = lambda text="", chat_id=0, message_id=0, **kw: sent_log.append((str(chat_id), text, kw.get("reply_markup")))
+    fake_bot.send_photo = lambda chat_id, photo, caption="", **kw: photo_log.append((str(chat_id), caption, kw.get("reply_markup")))
+    fake_bot.edit_message_caption = lambda caption="", chat_id=0, message_id=0, **kw: sent_log.append((str(chat_id), caption, kw.get("reply_markup")))
+    fake_bot.answer_callback_query = lambda *a, **kw: None
+    fake_bot.clear_step_handler_by_chat_id = lambda *a, **kw: None
+    fake_bot.get_file = lambda fid: types.SimpleNamespace(file_path=str(fid))
+    fake_bot.download_file = lambda fp: fake_files[str(fp)]
+    bot._request_live_bot_data_sync = lambda: None
+
+    try:
+        uid_sms = "910000001"
+        bot.save_db({uid_sms: {"balance": 0.0, "lang": "ar", "currency": "EGP", "username": "u_sms"}})
+        # 1) User requested 50 EGP in menu, submitted phone 01012345678, actually sent 30 EGP SMS (balance in SMS = 5000)
+        with bot.DB_LOCK:
+            bot.PENDING_PAYMENTS["pay_req_50_vs_30"] = {
+                "user_id": uid_sms, "amount": 50.0, "amount_egp": 50.0, "currency": "EGP",
+                "phone": "01012345678", "awaiting_proof_match": True, "user_msg_id": 501,
+                "method": "فودافون كاش", "status": "pending", "time": time.time() - 10
+            }
+        res1 = bot.process_incoming_payment_notification(
+            "VF-Cash\nتم استلام مبلغ 30.00 جنيه من رقم 01012345678 على رقم محفظتك 01028835231.\nرصيدك الحالي: 5000.00 جنيه\nرقم العملية: 99887766"
+        )
+        assert res1.get("status") == "success" and float(res1.get("amount") or 0) == 30.0, f"Expected 30.0 credit, got {res1}"
+        assert bot.get_user(uid_sms)["balance"] == 30.0, "Customer must ONLY get 30.0 (never 50.0 or 5000.0)"
+        assert bot.PENDING_PAYMENTS["pay_req_50_vs_30"]["requested_amount"] == 50.0
+        assert bot.PENDING_PAYMENTS["pay_req_50_vs_30"]["credited_amount"] == 30.0
+
+        # 2) Duplicate SMS / replay attack with same ref or same phone+amount within 120s must be blocked
+        res2 = bot.process_incoming_payment_notification(
+            "VF-Cash\nتم استلام مبلغ 30.00 جنيه من رقم 01012345678 على رقم محفظتك 01028835231.\nرصيدك الحالي: 5030.00 جنيه\nرقم العملية: 99887766"
+        )
+        assert res2.get("status") == "already_processed" and bot.get_user(uid_sms)["balance"] == 30.0
+
+        # 3) Delayed reconcile: SMS arrives FIRST (30.0), user creates pending req asking for 50.0 -> reconcile credits ONLY 30.0
+        bot._reconcile_delayed_payments = lambda pull_since=None, deep_scan=False: orig_reconcile(pull_since=None, deep_scan=False)
+        uid_del = "910000002"
+        res_un = bot.process_incoming_payment_notification(
+            "VF-Cash\nتم استلام مبلغ 30.00 جنيه من رقم 01055566677 على رقم محفظتك 01028835231.\nرصيدك الحالي: 6000.00 جنيه\nرقم العملية: 77441122"
+        )
+        assert res_un.get("status") == "unclaimed" and float(res_un.get("amount") or 0) == 30.0
+        with bot.DB_LOCK:
+            bot.PENDING_PAYMENTS["pay_del_req"] = {
+                "user_id": uid_del, "amount": 50.0, "amount_egp": 50.0, "currency": "EGP",
+                "phone": "01055566677", "awaiting_proof_match": True, "user_msg_id": 502,
+                "method": "فودافون كاش", "status": "pending", "time": time.time()
+            }
+        cnt_rec = bot._reconcile_delayed_payments(pull_since=None)
+        assert cnt_rec == 1 and bot.get_user(uid_del)["balance"] == 30.0
+
+        # 4) Outgoing & wrong wallet target notifications must be ignored
+        res_out = bot.process_incoming_payment_notification("تم تحويل مبلغ 100.00 جنيه إلى رقم 01099999999 بنجاح")
+        assert res_out.get("status") == "ignored"
+        res_wrong = bot.process_incoming_payment_notification("تم استلام مبلغ 100.00 جنيه من رقم 01011112222 على رقم محفظتك 01099999999 رقم العملية: 11223344")
+        assert res_wrong.get("status") == "ignored" and res_wrong.get("reason") == "wrong_target_wallet"
+
+        # 5) Screenshot with AI Vision reading 30.0 when user asked for 50.0 -> credits ONLY 30.0 & stores img_hash/fuid
+        uid_img = "910000003"
+        img_valid = _make_test_jpeg_bytes((25, 110, 190))
+        fake_files["f_valid_30"] = img_valid
+        bot._reconcile_delayed_payments = lambda *a, **kw: 0
+        bot.verify_receipt_with_ai = lambda b: {
+            "is_valid_receipt": True, "is_fake_or_edited": False, "fraud_confidence": 5,
+            "status": "success", "amount": 30.0, "currency": "EGP",
+            "recipient": "01028835231", "sender": "01088877766", "transaction_id": "TXIMG30",
+            "date": time.strftime("%Y-%m-%d %H:%M")
+        }
+        msg_img1 = types.SimpleNamespace(
+            message_id=701, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_img)),
+            from_user=types.SimpleNamespace(username="u_img"),
+            photo=[types.SimpleNamespace(file_id="f_valid_30", file_unique_id="FUID_30_A")]
+        )
+        ok_img1 = bot.process_receipt_image(uid_img, "f_valid_30", "50", msg_img1, session={"amount": 50.0, "method": "فودافون كاش"})
+        assert ok_img1 is True and bot.get_user(uid_img)["balance"] == 30.0, f"AI receipt must credit 30.0 only, got {bot.get_user(uid_img)}"
+
+        # 6) Re-sending same screenshot (or same TXIMG30) is blocked -> balance stays 30.0
+        msg_img_dup = types.SimpleNamespace(
+            message_id=702, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_img)),
+            from_user=types.SimpleNamespace(username="u_img"),
+            photo=[types.SimpleNamespace(file_id="f_valid_30", file_unique_id="FUID_30_A")]
+        )
+        bot.process_receipt_image(uid_img, "f_valid_30", "", msg_img_dup, session={"amount": 50.0, "method": "فودافون كاش"})
+        assert bot.get_user(uid_img)["balance"] == 30.0
+
+        # 7) 8216860097 Scenario: user already credited 30.0 via SMS/admin, then sends a NEW screenshot 20s later without distinct tx_id
+        img_second = _make_test_jpeg_bytes((40, 130, 80))
+        fake_files["f_second_same_amt"] = img_second
+        bot.verify_receipt_with_ai = lambda b: {
+            "is_valid_receipt": True, "is_fake_or_edited": False, "fraud_confidence": 5,
+            "status": "success", "amount": 30.0, "currency": "EGP",
+            "recipient": "01028835231", "sender": "01088877766", "transaction_id": "",
+            "date": time.strftime("%Y-%m-%d %H:%M")
+        }
+        photo_log.clear()
+        msg_img_repeat = types.SimpleNamespace(
+            message_id=703, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_img)),
+            from_user=types.SimpleNamespace(username="u_img"),
+            photo=[types.SimpleNamespace(file_id="f_second_same_amt", file_unique_id="FUID_30_B")]
+        )
+        bot.process_receipt_image(uid_img, "f_second_same_amt", "", msg_img_repeat, session={"amount": 30.0, "method": "فودافون كاش"})
+        assert bot.get_user(uid_img)["balance"] == 30.0, "Must NOT auto-double-credit when same user received 30.0 moments ago without new tx_id"
+        assert photo_log and "تنبيه تكرار محتمل" in photo_log[-1][1]
+        kb_data = [btn.callback_data for row in photo_log[-1][2].keyboard for btn in row if btn.callback_data]
+        assert not any(c.startswith("admin_approve_") for c in kb_data), f"Must not show 1-click approve on possible duplicate: {kb_data}"
+
+        # 8) Caption / requested-amount spoofing when AI is off (None): user selects 500 + caption "500" -> NO 500 pre-fill, admin_approve blocked!
+        uid_spoof = "910000004"
+        img_noai = _make_test_jpeg_bytes((90, 60, 140))
+        fake_files["f_noai_500"] = img_noai
+        bot.verify_receipt_with_ai = lambda b: None
+        photo_log.clear()
+        msg_spoof = types.SimpleNamespace(
+            message_id=704, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_spoof)),
+            from_user=types.SimpleNamespace(username="u_spoof"),
+            photo=[types.SimpleNamespace(file_id="f_noai_500", file_unique_id="FUID_SPOOF")]
+        )
+        bot.process_receipt_image(uid_spoof, "f_noai_500", "500", msg_spoof, session={"amount": 500.0, "method": "فودافون كاش"})
+        assert photo_log, "Admin photo review must be sent"
+        spoof_kb = [btn.callback_data for row in photo_log[-1][2].keyboard for btn in row if btn.callback_data]
+        assert not any(c.startswith("admin_approve_") for c in spoof_kb), f"Caption/requested 500 must NEVER create 1-click admin_approve_500 button: {spoof_kb}"
+        edit_cb = [c for c in spoof_kb if c.startswith("admin_edit_dep_")][0]
+        spoof_req_id = edit_cb.replace("admin_edit_dep_", "")
+        assert float(bot.PENDING_PAYMENTS[spoof_req_id]["amount"]) == 0.0
+        # Calling admin_approve directly on 0-amount request must refuse to credit
+        call_bad = types.SimpleNamespace(id="cb1", data=f"admin_approve_{spoof_req_id}", message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(bot.ADMIN_ID)), message_id=901, photo=True))
+        bot.handle_admin_receipt_decision(call_bad)
+        assert bot.get_user(uid_spoof)["balance"] == 0.0
+        # Admin enters actual amount 30 via _process_admin_edit_deposit_amount -> credits 30 ONLY
+        adm_msg = types.SimpleNamespace(chat=types.SimpleNamespace(id=int(bot.ADMIN_ID)), text="30")
+        bot._process_admin_edit_deposit_amount(adm_msg, spoof_req_id)
+        assert bot.get_user(uid_spoof)["balance"] == 30.0
+
+        # 9) Fake / Photoshopped receipt rejected automatically
+        img_fake = _make_test_jpeg_bytes((10, 20, 30)) + b"Adobe Photoshop CC fake"
+        fake_files["f_fake"] = img_fake
+        msg_fake = types.SimpleNamespace(
+            message_id=705, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_spoof)),
+            from_user=types.SimpleNamespace(username="u_spoof"),
+            photo=[types.SimpleNamespace(file_id="f_fake", file_unique_id="FUID_FAKE")]
+        )
+        ok_fake = bot.process_receipt_image(uid_spoof, "f_fake", "", msg_fake, session={"amount": 100.0, "method": "فودافون كاش"})
+        assert ok_fake is False and bot.get_user(uid_spoof)["balance"] == 30.0
+
+        # 10) Admin claim_pay atomic idempotency (second click must NOT double credit)
+        uid_claim = "910000005"
+        res_cl_un = bot.process_incoming_payment_notification("VF-Cash\nتم استلام مبلغ 45.00 جنيه من رقم 01077788899 على رقم محفظتك 01028835231.\nرقم العملية: 66554433")
+        assert res_cl_un.get("status") == "unclaimed"
+        call_cl = types.SimpleNamespace(id="cb_cl", data=f"claim_pay_{res_cl_un['tx_id']}_{uid_claim}", message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(bot.ADMIN_ID)), message_id=902))
+        bot.handle_admin_claim_pay(call_cl)
+        bot.handle_admin_claim_pay(call_cl)
+        assert bot.get_user(uid_claim)["balance"] == 45.0
+
+        print("[PASS] Recharge, AI receipt OCR, anti-spoofing & anti-double-credit regression tests (10/10)")
+    finally:
+        fake_bot.send_message = orig_send
+        fake_bot.edit_message_text = orig_edit
+        fake_bot.send_photo = orig_send_photo
+        fake_bot.edit_message_caption = orig_edit_cap
+        fake_bot.answer_callback_query = orig_ans
+        fake_bot.get_file = orig_get_file
+        fake_bot.download_file = orig_dl_file
+        fake_bot.clear_step_handler_by_chat_id = orig_clear_step
+        bot.verify_receipt_with_ai = orig_ai_verify
+        bot._reconcile_delayed_payments = orig_reconcile
+        bot._request_live_bot_data_sync = orig_sync_req
 
 
 def check_frontend_files():
@@ -110,5 +333,7 @@ def check_frontend_files():
 
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
+    check_recharge_and_receipt_regression()
     check_frontend_files()
+    _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

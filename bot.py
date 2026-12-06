@@ -5675,12 +5675,13 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                     matched_req_id = rid
                     break
 
-        # 2. مطابقة برقم الهاتف المسجل في الطلب المعلق مع توافق المبلغ وأقرب وقت
+        # 2. مطابقة برقم الهاتف المسجل في الطلب المعلق مع اعتماد المبلغ الفعلي من الإشعار دائماً (حتى لو طلب العميل مبلغاً مختلفاً)
         if not target_uid and norm_phone:
             for rid, req in pending_items:
                 if normalize_phone(req.get('phone', '')) == norm_phone:
                     r_amt = float(req.get('amount_egp') or req.get('amount') or 0)
-                    if r_amt <= 0 or abs(r_amt - amount) < 3.0:
+                    r_age = abs(tx_ts_val - float(req.get('time') or 0))
+                    if r_amt <= 0 or abs(r_amt - amount) < 3.0 or r_age <= 1800:
                         target_uid = req.get('user_id')
                         matched_req_id = rid
                         break
@@ -6158,6 +6159,33 @@ def _is_active_proof_pending_req(req, now_t=None):
     if not ph or ph == "إيصال سكرين شوت 📸":
         return False
     return bool(req.get('awaiting_proof_match') or req.get('user_msg_id'))
+
+def _find_recent_user_processed_tx(user_id, amount=None, max_age=900, now_t=None):
+    """البحث عن عملية شحن حديثة لنفس المستخدم لمنع الشحن المكرر عبر إشعار + صورة لنفس التحويل."""
+    uid_str = str(user_id or '').strip()
+    if not uid_str:
+        return None
+    now_v = float(now_t or time.time())
+    best = None
+    with DB_LOCK:
+        for p_key, p_val in PROCESSED_TX.items():
+            if not isinstance(p_val, dict):
+                continue
+            if str(p_val.get('uid') or '').strip() != uid_str:
+                continue
+            prev_t = float(p_val.get('time') or 0)
+            age_s = abs(now_v - prev_t)
+            if prev_t <= 0 or age_s > max_age:
+                continue
+            try:
+                prev_amt = float(p_val.get('amount') or 0)
+            except Exception:
+                prev_amt = 0.0
+            if amount is not None and abs(prev_amt - float(amount or 0)) >= 1.0:
+                continue
+            if best is None or prev_t > float(best.get('time') or 0):
+                best = {"tx_key": p_key, "amount": prev_amt, "age_sec": int(age_s), **p_val}
+    return best
 
 def _is_recent_duplicate_tx_locked(phone, amount, ref="", now_t=None):
     """منع تكرار نفس التحويل خلال 120 ثانية إذا وصل إشعار آخر من تطبيق آخر بدون رقم مرجع مختلف."""
@@ -9208,6 +9236,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 receipt_sig = tx_id if (tx_id and len(tx_id) > 4) else (img_hash or hashlib.sha256(f"{user_id}_{final_amt}_{sender}".encode('utf-8')).hexdigest()[:16])
                 fuid_key = f"fuid_{file_unique_id}" if file_unique_id else ""
 
+                recent_same_credit = None
                 with DB_LOCK:
                     if (
                         (tx_id and tx_id in PROCESSED_TX)
@@ -9224,24 +9253,28 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         except Exception:
                             bot.send_message(user_id, dup_txt, parse_mode="Markdown")
                         return True
-
-                claimed, credited_amt, _ = _atomic_claim_payment_tx(
-                    user_id,
-                    receipt_sig,
-                    final_amt,
-                    phone=sender or tx_id or 'receipt',
-                    ref=tx_id,
-                    tx_date=date_str or datetime.now().strftime("%Y-%m-%d %H:%M"),
-                    source="GeminiReceiptAI",
-                    req_id=req_id,
-                    require_unclaimed=False,
-                    req_meta={
-                        "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
-                        "amount": final_amt, "amount_egp": final_amt, "currency": "EGP",
-                        "phone": sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
-                        "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
-                    }
-                )
+                if not tx_id:
+                    recent_same_credit = _find_recent_user_processed_tx(user_id, amount=final_amt, max_age=600)
+                if not recent_same_credit:
+                    claimed, credited_amt, _ = _atomic_claim_payment_tx(
+                        user_id,
+                        receipt_sig,
+                        final_amt,
+                        phone=sender or tx_id or 'receipt',
+                        ref=tx_id,
+                        tx_date=date_str or datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        source="GeminiReceiptAI",
+                        req_id=req_id,
+                        require_unclaimed=False,
+                        req_meta={
+                            "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
+                            "amount": final_amt, "amount_egp": final_amt, "currency": "EGP",
+                            "phone": sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
+                            "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
+                        }
+                    )
+                else:
+                    claimed, credited_amt = False, 0.0
                 if claimed:
                     with DB_LOCK:
                         tx_meta = PROCESSED_TX.get(receipt_sig, {"uid": str(user_id), "amount": credited_amt, "time": time.time()})
@@ -9347,20 +9380,22 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         ai_sender = str(ai_result.get("sender") or "").strip() if isinstance(ai_result, dict) else ""
         ai_tx_id = str(ai_result.get("transaction_id") or "").strip() if isinstance(ai_result, dict) else ""
         ai_amt = ai_result.get("amount") if isinstance(ai_result, dict) else None
+        ai_curr = str(ai_result.get("currency") or "EGP").upper() if isinstance(ai_result, dict) else "EGP"
         try:
-            default_amt = float(expected_amount) if (expected_amount is not None and float(expected_amount) > 0) else 0.0
+            req_expected_amt = float(expected_amount) if (expected_amount is not None and float(expected_amount) > 0) else 0.0
         except Exception:
-            default_amt = 0.0
-        if default_amt <= 0 and ai_amt:
+            req_expected_amt = 0.0
+        # لا يُسمح باعتماد المبلغ المطلوب من القائمة أو التعليق النصي كزر موافقة فوري؛ يُعتمد فقط المبلغ المقروء فعلياً من الإيصال عبر AI
+        default_amt = 0.0
+        if ai_amt:
             try:
-                if 1 <= float(str(ai_amt).replace(',', '')) <= 100000:
-                    default_amt = float(str(ai_amt).replace(',', ''))
+                parsed_ai_v = float(str(ai_amt).replace(',', ''))
+                if ai_curr in ('USD', 'USDT', 'USDC', 'BUSD'):
+                    parsed_ai_v = round(parsed_ai_v * get_usd_egp_rate(), 2)
+                if 1 <= parsed_ai_v <= 200000:
+                    default_amt = round(parsed_ai_v, 2)
             except Exception:
                 pass
-        if default_amt <= 0 and caption_txt:
-            cap_parsed = parse_amount(caption_txt)
-            if cap_parsed and 1 <= cap_parsed <= 100000:
-                default_amt = float(cap_parsed)
 
         proof_ident = caption_txt or ai_sender or ai_tx_id
         if proof_ident:
@@ -9378,6 +9413,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         req_meta={
                             "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
                             "amount": m_amt, "amount_egp": m_amt, "currency": "EGP",
+                            "requested_amount": req_expected_amt or None,
                             "phone": proof_ident, "user_msg_id": wait_msg.message_id,
                             "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
                         }
@@ -9388,6 +9424,18 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                             if img_hash: PROCESSED_TX[img_hash] = tx_m
                             if file_unique_id: PROCESSED_TX[f"fuid_{file_unique_id}"] = tx_m
                             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                            txs_l = load_json_file(TRANSACTIONS_FILE, [])
+                            txs_l.append({
+                                "id": m_un.get("ref") or m_tx_id,
+                                "user_id": str(user_id),
+                                "type": "deposit",
+                                "amount": cred_u,
+                                "method": f"Receipt Match ({method_label})",
+                                "tx_id": m_tx_id,
+                                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                "status": "completed"
+                            })
+                            save_json_file(TRANSACTIONS_FILE, txs_l)
                         _del_pay_sess(user_id)
                         _request_live_bot_data_sync()
                         u_bal = get_user(user_id).get('balance', 0.0)
@@ -9411,6 +9459,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     "username": (message.from_user.username if message.from_user else "") or "",
                     "amount": default_amt,
                     "amount_egp": default_amt,
+                    "requested_amount": req_expected_amt if req_expected_amt > 0 else 0.0,
                     "currency": "EGP",
                     "phone": proof_ident or "إيصال سكرين شوت 📸",
                     "sender_name": ai_sender,
@@ -9431,18 +9480,30 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             return False
         _request_live_bot_data_sync()
 
+        recent_prev = _find_recent_user_processed_tx(user_id, max_age=900)
         try:
-            amt_disp_adm = f"{default_amt:g} جنيه" if default_amt > 0 else "غير محدد (حدّد المبلغ الفعلي من الصورة)"
+            amt_disp_adm = f"{default_amt:g} جنيه (مقروء من الصورة)" if default_amt > 0 else "غير محدد (راجع الصورة وأدخل المبلغ الفعلي)"
+            warn_lines = []
+            if req_expected_amt > 0 and default_amt > 0 and abs(req_expected_amt - default_amt) >= 0.01:
+                warn_lines.append(f"⚠️ **اختلاف مبلغ:** العميل طلب `{req_expected_amt:g}` ج لكن الصورة تظهر **`{default_amt:g}` ج** فقط!")
+            elif req_expected_amt > 0 and default_amt <= 0:
+                warn_lines.append(f"📝 **طلب العميل المبدئي في القائمة:** `{req_expected_amt:g}` ج *(راجع الرقم داخل الصورة ولا تعتمد الطلب)*")
+            if recent_prev:
+                warn_lines.append(
+                    f"🚨 **تنبيه تكرار محتمل:** تم شحن `{recent_prev.get('amount', 0):g}` ج لهذا العميل قبل "
+                    f"`{recent_prev.get('age_sec', 0)}` ثانية (`{safe_md(str(recent_prev.get('source') or ''))}`) — تأكد أنه تحويل مختلف!"
+                )
+            warn_block = ("\n" + "\n".join(warn_lines)) if warn_lines else ""
             admin_cap = (
                 f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
                 f"💰 المبلغ التقديري: **{amt_disp_adm}**\n"
                 f"💳 وسيلة الدفع: {method_label}\n"
-                f"🧾 رقم الطلب: `{req_id}`"
+                f"🧾 رقم الطلب: `{req_id}`{warn_block}"
             )
             admin_mk = InlineKeyboardMarkup(row_width=2)
-            if default_amt > 0:
+            if default_amt > 0 and not recent_prev:
                 admin_mk.add(
                     InlineKeyboardButton(f"✅ قبول ({default_amt:g} EGP)", callback_data=f"admin_approve_{req_id}"),
                     InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
@@ -10162,22 +10223,29 @@ def handle_admin_claim_pay(call):
             bot.send_message(call.message.chat.id, "⚠️ هذا التحويل تمت معالجته مسبقاً أو غير موجود.")
             return
         amt = float(un.get('amount', 0))
-        update_balance(target_uid, amt)
-        PROCESSED_TX[tx_id] = {
-            "uid": str(target_uid),
-            "amount": amt,
-            "phone": un.get('phone', ''),
-            "ref": un.get('ref', ''),
-            "source": 'AdminClaim',
-            "time": time.time()
-        }
-        save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-        UNCLAIMED_PAYMENTS.pop(tx_id, None)
-        save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
-        for req_id, req in list(PENDING_PAYMENTS.items()):
-            if req.get('user_id') == str(target_uid) and req.get('status') == 'pending':
-                req['status'] = 'approved'
-        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    claimed, credited_amt, _ = _atomic_claim_payment_tx(
+        target_uid, tx_id, amt,
+        phone=un.get('phone', ''), ref=un.get('ref', ''),
+        tx_date=un.get('date', ''), sms_ts=un.get('sms_ts') or un.get('time'),
+        source='AdminClaim', require_unclaimed=True
+    )
+    if not claimed:
+        bot.send_message(call.message.chat.id, "⚠️ هذا التحويل تمت معالجته مسبقاً أو قيد التكرار.")
+        return
+    with DB_LOCK:
+        transactions = load_json_file(TRANSACTIONS_FILE, [])
+        transactions.append({
+            "id": un.get('ref') or tx_id,
+            "user_id": str(target_uid),
+            "type": "deposit",
+            "amount": credited_amt,
+            "method": f"Admin Claim ({un.get('source', 'Unclaimed')})",
+            "tx_id": tx_id,
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "status": "completed"
+        })
+        save_json_file(TRANSACTIONS_FILE, transactions)
+    amt = credited_amt
 
     user_info = get_user(target_uid)
     try:
@@ -10237,7 +10305,7 @@ def _process_admin_edit_deposit_amount(message, req_id):
         req_id,
         new_amt,
         phone=phone_ref,
-        ref=req_id,
+        ref=str(req.get('ref') or req_id),
         tx_date=_format_egypt_time(),
         source="AdminEditApproveReceipt",
         req_id=req_id,
@@ -10310,7 +10378,7 @@ def handle_admin_receipt_decision(call):
             receipt_sig,
             amt,
             phone=req.get('phone', 'إيصال'),
-            ref=req_id,
+            ref=str(req.get('ref') or req_id),
             tx_date=datetime.now().strftime("%Y-%m-%d %H:%M"),
             source="AdminApproveReceipt",
             req_id=req_id,
