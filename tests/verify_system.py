@@ -608,6 +608,149 @@ def check_visits_branding_and_styles():
         if orig_set_chat_photo is not None: bot.bot.set_chat_photo = orig_set_chat_photo
 
 
+def check_arabic_ocr_and_live_sales():
+    import bot
+    from smart_core.text_utils import _normalize_ai_receipt_dict, _parse_receipt_ocr_text
+
+    # 1. Bilingual OCR & Arabic-Indic numeral receipt parsing (Ana Vodafone screenshot regression)
+    ar_ocr_sample = (
+        "لقد تم الدفع بنجاح!\n"
+        "٧٧٠ جنيه\n"
+        "اجمالي المبلغ\n"
+        "من\n"
+        "٠١٠٦٨١٥٠٨٩٤\n"
+        "إلي\n"
+        "٠١٠٢٨٨٣٥٢٣١\n"
+        "عماد ع******** ا*** م***\n"
+        "الرسوم ٠ جنيه\n"
+        "الإجمالي ٧٧٠ جنيه\n"
+    )
+    parsed_ar = _parse_receipt_ocr_text(ar_ocr_sample, admin_wallet="01028835231")
+    assert parsed_ar is not None
+    assert parsed_ar["amount"] == 770.0, f"Expected 770.0 from Arabic numerals, got {parsed_ar}"
+    assert parsed_ar["sender"] == "01068150894", f"Expected sender 01068150894, got {parsed_ar}"
+    assert parsed_ar["recipient"] == "01028835231", f"Expected recipient 01028835231, got {parsed_ar}"
+    assert parsed_ar["status"] == "success" and parsed_ar["is_valid_receipt"] is True
+    assert parsed_ar["ai_source"] == "ocr_fallback"
+
+    en_ocr_sample = (
+        "Transfer Successful!\n"
+        "Total Amount: 1,250.50 EGP\n"
+        "From: 01099887766\n"
+        "To: 01028835231\n"
+        "Fees: 0 EGP\n"
+        "Ref: VFC998877\n"
+    )
+    parsed_en = _parse_receipt_ocr_text(en_ocr_sample, admin_wallet="01028835231")
+    assert parsed_en["amount"] == 1250.5, f"Expected 1250.5, got {parsed_en}"
+    assert parsed_en["sender"] == "01099887766"
+    assert parsed_en["transaction_id"] == "VFC998877"
+
+    norm_ai = _normalize_ai_receipt_dict({"amount": "٧٧٠", "sender": "٠١٠٦٨١٥٠٨٩٤", "recipient": "٠١٠٢٨٨٣٥٢٣١"})
+    assert norm_ai["amount"] == 770.0 and norm_ai["sender"] == "01068150894"
+
+    # 2. Phone-first matching across 6h window + masked SMS phone
+    assert bot._match_tx_ident_and_amt(
+        "01068150894", "01068150894", "01068150894", 770, 770,
+        "0106***0894", "", "", "تم استلام 770 جنيه من 0106***0894", 770.0
+    ) is True
+
+    # 3. process_receipt_image phone-first match (even with non-numeric caption) & admin amount prefill
+    class _MsgObj:
+        def __init__(self, uid, uname="tester", mid=90):
+            self.chat = types.SimpleNamespace(id=uid)
+            self.from_user = types.SimpleNamespace(id=uid, username=uname, first_name=uname)
+            self.message_id = mid
+            self.photo = [types.SimpleNamespace(file_id="ph_ocr_1", file_unique_id="u_ocr_1")]
+            self.media_group_id = None
+
+    sent_photos = []
+    orig_send_photo = bot.bot.send_photo
+    orig_send_msg = bot.bot.send_message
+    orig_edit_msg = bot.bot.edit_message_text
+    orig_get_file = bot.bot.get_file
+    orig_dl_file = bot.bot.download_file
+    orig_verify_ai = bot.verify_receipt_with_ai
+    orig_reconcile = bot._reconcile_delayed_payments
+    orig_sync_req = bot._request_live_bot_data_sync
+
+    try:
+        bot.bot.send_message = lambda chat_id, text, **kw: types.SimpleNamespace(message_id=501)
+        bot.bot.edit_message_text = lambda *a, **kw: None
+        bot.bot.get_file = lambda fid: types.SimpleNamespace(file_path="photos/fake.jpg")
+        bot.bot.download_file = lambda p: b"\x89PNG\r\n\x1a\n" + (b"A" * 4096)
+        bot.bot.send_photo = lambda cid, ph, caption="", **kw: sent_photos.append(caption)
+        bot._reconcile_delayed_payments = lambda *a, **kw: None
+        bot._request_live_bot_data_sync = lambda: None
+        bot.verify_receipt_with_ai = lambda img_b: dict(parsed_ar)
+
+        # Case A: OCR fallback WITHOUT notification yet -> PENDING_PAYMENTS must prefill 770 & 01068150894
+        uid_ocr_a = 8810101
+        bot.get_user(uid_ocr_a)
+        msg_a = _MsgObj(uid_ocr_a)
+        res_a = bot.process_receipt_image(uid_ocr_a, "ph_a1", "لو سمحت شحن", msg_a, session={"amount": 770, "method": "فودافون كاش"})
+        assert res_a is False
+        assert any("770 جنيه" in c and "01068150894" in c for c in sent_photos), f"Expected 770 & phone in admin caption: {sent_photos}"
+        pend_a = [v for v in bot.PENDING_PAYMENTS.values() if str(v.get("user_id")) == str(uid_ocr_a)]
+        assert pend_a and pend_a[-1]["amount"] == 770.0 and pend_a[-1]["phone"] == "01068150894"
+
+        # Case B: OCR fallback WITH matching unclaimed phone notification -> instant auto-credit (+770 EGP)!
+        uid_ocr_b = 8810102
+        bot.get_user(uid_ocr_b)
+        bal_before = float(bot.get_user(uid_ocr_b).get("balance") or 0)
+        with bot.DB_LOCK:
+            bot.UNCLAIMED_PAYMENTS["vfc_ocr_test_770"] = {
+                "tx_id": "vfc_ocr_test_770",
+                "amount": 770.0,
+                "phone": "01068150894",
+                "sender": "01068150894",
+                "ref": "REF770TEST",
+                "source": "PhoneSMS",
+                "time": time.time() - 7200,  # 2h ago (> 30m old window, within new 6h window)
+                "text": "تم استلام 770 جنيه من 01068150894",
+            }
+        msg_b = _MsgObj(uid_ocr_b)
+        msg_b.photo = [types.SimpleNamespace(file_id="ph_ocr_2", file_unique_id="u_ocr_2")]
+        bot.bot.download_file = lambda p: b"\x89PNG\r\n\x1a\n" + (b"B" * 4096)
+        res_b = bot.process_receipt_image(uid_ocr_b, "ph_b2", "تمام حولت", msg_b, session={"amount": 770, "method": "فودافون كاش"})
+        assert res_b is True, "Expected phone-matched OCR receipt to auto-credit!"
+        bal_after = float(bot.get_user(uid_ocr_b).get("balance") or 0)
+        assert abs((bal_after - bal_before) - 770.0) < 0.01, f"Expected +770 credit, got {bal_after - bal_before}"
+
+        # 4. Dashboard live sales catch-all: USER_ORDERS missing order_id + /admin/api/orders/add-manual
+        with bot.DB_LOCK:
+            bot.USER_ORDERS.setdefault("991122", []).append({
+                "service_name": "ChatGPT Plus SilentOrderTest",
+                "price": 195,
+                "status": "completed",
+                "date": bot._format_egypt_time(time.time())[:16],
+            })
+        client = bot.app.test_client()
+        hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+        st_pre = client.get("/admin/api/state", headers=hdrs).get_json()
+        assert any(o.get("items_summary") == "ChatGPT Plus SilentOrderTest" for o in st_pre.get("orders") or []), "Order missing order_id was dropped!"
+
+        man_resp = client.post(
+            "/admin/api/orders/add-manual",
+            json={"service_name": "Manual Sale Test", "price": 320, "user_id": "554433"},
+            headers=hdrs,
+        )
+        assert man_resp.status_code == 200 and man_resp.get_json().get("status") == "ok"
+        st_post = client.get("/admin/api/state", headers=hdrs).get_json()
+        assert any(o.get("items_summary") == "Manual Sale Test" and float(o.get("total") or 0) == 320.0 for o in st_post.get("orders") or [])
+        assert any("Manual Sale Test" in (a.get("details") or "") for a in st_post.get("live_activity") or [])
+        print("[PASS] Arabic/English OCR, phone-first matching, and active live dashboard sales tests")
+    finally:
+        bot.bot.send_photo = orig_send_photo
+        bot.bot.send_message = orig_send_msg
+        bot.bot.edit_message_text = orig_edit_msg
+        bot.bot.get_file = orig_get_file
+        bot.bot.download_file = orig_dl_file
+        bot.verify_receipt_with_ai = orig_verify_ai
+        bot._reconcile_delayed_payments = orig_reconcile
+        bot._request_live_bot_data_sync = orig_sync_req
+
+
 def check_frontend_files():
     secret_patterns = (
         r"ghp_[A-Za-z0-9]{20,}",
@@ -654,7 +797,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"
@@ -667,6 +810,7 @@ if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
     check_visits_branding_and_styles()
+    check_arabic_ocr_and_live_sales()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

@@ -33,6 +33,8 @@ from smart_core.text_utils import (
     _extract_youtube_id,
     _fmt_num,
     _format_egypt_time,
+    _normalize_ai_receipt_dict,
+    _parse_receipt_ocr_text,
     _parse_sms_datetime_ts,
     _safe_code,
     _sanitize_media_url,
@@ -2358,9 +2360,15 @@ def admin_api_state():
             })
         for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
             u_uname = str((db.get(str(u_k), {}) or {}).get("username") or "")
-            for uo in (u_list or []):
-                oid_u = str(uo.get("order_id") or "")
-                if oid_u and oid_u not in seen_oids:
+            for idx_u, uo in enumerate(u_list or []):
+                if not isinstance(uo, dict):
+                    continue
+                oid_u = str(uo.get("order_id") or uo.get("api_order_id") or f"uord_{u_k}_{idx_u}").strip()
+                if not oid_u:
+                    oid_u = f"uord_{u_k}_{idx_u}"
+                if oid_u in seen_oids:
+                    oid_u = f"{oid_u}_{idx_u}"
+                if oid_u not in seen_oids:
                     seen_oids.add(oid_u)
                     d_raw = uo.get("delivery")
                     if isinstance(d_raw, list):
@@ -5647,6 +5655,50 @@ def admin_api_order_status():
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": f"✅ تم تحديث الطلب {oid} إلى {new_status}"})
 
+
+@app.route('/admin/api/orders/add-manual', methods=['POST'])
+def admin_api_orders_add_manual():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    service_name = str(data.get('service_name') or data.get('items_summary') or '').strip()
+    try:
+        price_val = round(float(parse_amount(str(data.get('price') if data.get('price') is not None else data.get('total') or 0)) or 0.0), 2)
+    except Exception:
+        price_val = 0.0
+    if not service_name or price_val < 0:
+        return jsonify({"error": "يرجى كتابة اسم الخدمة وسعر صحيح"}), 400
+    uid_s = str(data.get('user_id') or data.get('telegram_id') or 'Manual').strip() or 'Manual'
+    uname_s = str(data.get('username') or data.get('customer_name') or '').strip().lstrip('@')
+    status_s = str(data.get('status') or 'completed').strip().lower()
+    if status_s not in ('pending', 'processing', 'ready', 'completed', 'paid'):
+        status_s = 'completed'
+    src_s = str(data.get('source') or 'manual').strip() or 'manual'
+    deliv_s = str(data.get('delivery_content') or data.get('note') or '').strip()
+    c_input = str(data.get('customer_input') or '').strip()
+    oid = str(data.get('order_id') or f"MAN-{int(time.time())}-{random.randint(100, 999)}").strip()
+    now_str = _format_egypt_time(time.time())[:16]
+    order_obj = {
+        "order_id": oid,
+        "api_order_id": oid,
+        "telegram_id": uid_s,
+        "customer_name": uname_s or uid_s,
+        "username": uname_s,
+        "items": [{"id": str(data.get('service_id') or 'manual'), "name": service_name, "price": price_val}],
+        "items_summary": service_name,
+        "total_amount": price_val,
+        "payment_method": src_s,
+        "status": status_s,
+        "date": now_str,
+        "notes": c_input,
+        "delivery_content": deliv_s,
+    }
+    save_web_order(oid, order_obj)
+    _log_live_activity(uid_s, "🛍️ عملية بيع", f"{service_name} — {price_val:g} EGP (تسجيل يدوي)", level="info")
+    _record_audit("Admin", "add_manual_order", oid, f"{service_name} ({price_val:g} EGP)")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "order_id": oid, "message": f"✅ تم تسجيل عملية البيع ({oid}) وظهورها في الداش بورد"})
+
 @app.route('/admin/api/ticket-reply', methods=['POST'])
 def admin_api_ticket_reply():
     if not _is_admin_web_authorized():
@@ -7049,9 +7101,17 @@ def _match_tx_ident_and_amt(ident, norm_q, norm_ph_q, expected_egp, expected_raw
     ident_ok = False
     ident_str = str(ident or '').strip()
     ident_digits = ''.join(ch for ch in ident_str.translate(ARABIC_DIGITS_TRANS) if ch.isdigit())
+    raw_ph_str = str(phone_val or '').translate(ARABIC_DIGITS_TRANS)
+    is_masked_ph = False
+    if norm_ph_q and len(norm_ph_q) == 11 and raw_ph_str and ('*' in raw_ph_str or 'x' in raw_ph_str.lower()):
+        m_last4 = re.search(r'(\d{4})\s*$', re.sub(r'[^0-9xX*]', '', raw_ph_str))
+        m_pre3 = re.search(r'(01\d)', raw_ph_str)
+        if m_last4 and norm_ph_q.endswith(m_last4.group(1)) and (not m_pre3 or norm_ph_q.startswith(m_pre3.group(1))):
+            is_masked_ph = True
     if ident:
         ident_ok = (
             (norm_ph_q and len(norm_ph_q) >= 10 and u_ph and (u_ph == norm_ph_q or norm_ph_q[-10:] in u_ph))
+            or is_masked_ph
             or (norm_ph_q and len(norm_ph_q) >= 10 and norm_ph_q[-10:] in raw_norm_digits)
             or (ref_val and len(ident_str) >= 5 and str(ref_val).strip().lower() == ident_str.lower())
             or (len(ident_digits) >= 6 and (not admin_ph or ident_digits != admin_ph) and ident_digits in raw_norm_digits)
@@ -7329,7 +7389,7 @@ def _find_matching_unclaimed_tx(ident, expected_egp=0.0, expected_raw_amt=0.0, r
                     continue
                 un_ph = normalize_phone(un.get('phone') or un.get('sender') or '')
                 un_ref = re.sub(r'[^A-Za-z0-9_-]', '', str(un.get('ref') or tx_id or '')).lower()
-                if norm_ph_q and len(norm_ph_q) >= 10 and (now_t - float(un.get('time', un_time)) <= 1800) and un_ph == norm_ph_q:
+                if norm_ph_q and len(norm_ph_q) >= 10 and (now_t - float(un.get('time', un_time)) <= 21600) and un_ph == norm_ph_q:
                     candidates.append((abs(un_time - target_t), tx_id, un))
                 elif is_ref_query and un_ref and un_ref == ident_clean_ref and (now_t - float(un.get('time', un_time)) <= 86400):
                     candidates.append((abs(un_time - target_t), tx_id, un))
@@ -7987,6 +8047,8 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
                         if api_oid:
                             o['api_order_id'] = api_oid
                 _save_user_orders()
+            _log_live_activity(str(user_id), "🛍️ عملية بيع مكتملة", f"{service_name} — {price_egp} EGP", level="info")
+            _request_live_bot_data_sync()
             deliv_txt = _format_delivery_text(deliv, lang)
             if deliv_txt:
                 try:
@@ -8101,9 +8163,11 @@ def reseller_api_orders():
                     "price": unit_price,
                     "delivery": r_delivery,
                     "status": r_status or 'completed',
-                    "date": time.strftime("%Y-%m-%d %H:%M")
+                    "date": _format_egypt_time(time.time())[:16]
                 })
                 _save_user_orders()
+            _log_live_activity(str(uid), "🛍️ عملية بيع موزع", f"{s_name} — {unit_price} EGP", level="info")
+            _request_live_bot_data_sync()
             order_finalized = True
             try:
                 u_uname = (get_user(uid) or {}).get('username', '')
@@ -9719,76 +9783,107 @@ def _inspect_receipt_image_forensics(image_bytes):
     return {"is_suspicious": bool(reasons), "software_detected": software_detected, "reasons": reasons}
 
 
-def verify_receipt_with_ai(image_bytes):
-    """تحليل وفحص إيصال التحويل وكشف التزوير أو الفوتوشوب بالذكاء الاصطناعي (Gemini Vision) لكل من فودافون كاش وإنستاباي وبايبال."""
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
-    if not gemini_key:
+def _ocr_extract_receipt_fallback(image_bytes):
+    """قراءة بديلة مجانية للإيصال بالعربي والإنجليزي عبر Tesseract OCR عند تعذر Gemini Vision."""
+    try:
+        import pytesseract
+        from PIL import Image, ImageOps
+    except Exception:
+        return None
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            gray = ImageOps.grayscale(img)
+            w, h = gray.size
+            if w > 0 and w < 1400:
+                scale = max(2, int(round(1600 / max(w, 1))))
+                gray = gray.resize((w * scale, h * scale))
+            gray = ImageOps.autocontrast(gray)
+            txt = pytesseract.image_to_string(gray, lang="ara+eng", config="--psm 6")
+        if not txt or len(txt.strip()) < 6:
+            return None
+        return _parse_receipt_ocr_text(txt, admin_wallet=PAYMENT_NUMBER or "")
+    except Exception as oe:
+        logger.debug(f"OCR receipt fallback skipped/failed: {oe}")
         return None
 
-    try:
-        import base64
-        img_b64 = base64.b64encode(image_bytes).decode('utf-8')
-        mime_type = "image/png" if image_bytes[:8] == b'\x89PNG\r\n\x1a\n' else "image/jpeg"
-        prompt = (
-            "You are an ultra-strict fintech receipt forensic & anti-fraud verification AI for Egyptian wallets (Vodafone Cash, InstaPay, Etisalat Cash, WE Pay, Bank transfer) and PayPal. "
-            "Check BOTH authenticity and transfer completion carefully:\n"
-            "1. Inspect visually for ANY signs of forgery, Photoshop/editing, pasted/overlaid amount or date digits, font/size/alignment mismatch, blurred/cloned patches behind numbers, fake receipt generator/prank UI, or clipped status bars.\n"
-            "2. Reject incomplete drafts, confirmation screens BEFORE sending, failed/pending/cancelled transfers, or non-receipt photos (set is_valid_receipt=false).\n"
-            "Extract strictly as valid JSON without markdown:\n"
-            "{\n"
-            '  "is_valid_receipt": boolean, // true ONLY if authentic, unedited, completed transfer receipt\n'
-            '  "is_fake_or_edited": boolean, // true if any tampering, edited numbers, fake UI, or suspicious mismatch is detected\n'
-            '  "fraud_confidence": number, // 0 to 100 risk score (0=clearly genuine screenshot, 100=definitely fake/edited)\n'
-            '  "fraud_reason": string, // short explanation in Arabic if suspicious, else ""\n'
-            '  "app_name": string, // e.g. Vodafone Cash, InstaPay, Etisalat Cash, PayPal, Unknown\n'
-            '  "status": "success" | "failed" | "pending", // success ONLY if completed\n'
-            '  "amount": number, // exact transferred amount ONLY (never fee or wallet balance)\n'
-            '  "currency": "EGP" | "USD" | "USDT",\n'
-            '  "recipient": string, // destination phone number, InstaPay account/IPA, or recipient name\n'
-            '  "sender": string, // sender phone number or InstaPay name/IPA\n'
-            '  "transaction_id": string, // reference number / Order ID / TxID if visible\n'
-            '  "date": string // visible date/time e.g. YYYY-MM-DD HH:MM\n'
-            "}\n"
-            "Respond ONLY with raw JSON."
-        )
 
-        payload = {
-            "contents": [{
-                "parts": [
-                    {
-                        "inline_data": {
-                            "mime_type": mime_type,
-                            "data": img_b64
-                        }
-                    },
-                    {"text": prompt}
-                ]
-            }],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": 450
+def verify_receipt_with_ai(image_bytes):
+    """تحليل وفحص إيصال التحويل بالأرقام العربية والإنجليزية وكشف التزوير عبر Gemini Vision مع بديل OCR مجاني."""
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+    if gemini_key:
+        try:
+            import base64
+            img_b64 = base64.b64encode(image_bytes).decode('utf-8')
+            mime_type = "image/png" if image_bytes[:8] == b'\x89PNG\r\n\x1a\n' else "image/jpeg"
+            prompt = (
+                "You are an ultra-strict fintech receipt forensic & anti-fraud verification AI for Egyptian wallets (Vodafone Cash / Ana Vodafone, InstaPay, Etisalat Cash, WE Pay, Bank transfer) and PayPal. "
+                "Check BOTH authenticity and transfer completion carefully:\n"
+                "1. Inspect visually for ANY signs of forgery, Photoshop/editing, pasted/overlaid amount or date digits, font/size/alignment mismatch, blurred/cloned patches behind numbers, fake receipt generator/prank UI, or clipped status bars.\n"
+                "2. Reject incomplete drafts, confirmation screens BEFORE sending, failed/pending/cancelled transfers, or non-receipt photos (set is_valid_receipt=false).\n"
+                "3. IMPORTANT DIGIT RULE: Egyptian receipts often show Eastern Arabic-Indic digits like ٧٧٠ جنيه or من: ٠١٠٦٨١٥٠٨٩٤. "
+                "You MUST translate ALL Eastern Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) into Western ASCII digits (0123456789) in every JSON field! Output standard JSON numeric values like 770 (never ٧٧٠) and strings like \"01068150894\".\n"
+                "4. Read the transferred principal amount ('الإجمالي' / 'اجمالي المبلغ' / top bold amount, NOT 'الرسوم' fees = 0). Label 'من' = sender phone/account, 'إلي'/'إلى' = recipient.\n"
+                "Extract strictly as valid JSON without markdown:\n"
+                "{\n"
+                '  "is_valid_receipt": boolean, // true ONLY if authentic, unedited, completed transfer receipt\n'
+                '  "is_fake_or_edited": boolean, // true if any tampering, edited numbers, fake UI, or suspicious mismatch is detected\n'
+                '  "fraud_confidence": number, // 0 to 100 risk score (0=clearly genuine screenshot, 100=definitely fake/edited)\n'
+                '  "fraud_reason": string, // short explanation in Arabic if suspicious, else ""\n'
+                '  "app_name": string, // e.g. Vodafone Cash, InstaPay, Etisalat Cash, PayPal, Unknown\n'
+                '  "status": "success" | "failed" | "pending", // success ONLY if completed\n'
+                '  "amount": number, // exact transferred amount in ASCII digits (never fee or wallet balance)\n'
+                '  "currency": "EGP" | "USD" | "USDT",\n'
+                '  "recipient": string, // destination phone number, InstaPay account/IPA, or recipient name\n'
+                '  "sender": string, // sender phone number or InstaPay name/IPA\n'
+                '  "transaction_id": string, // reference number / Order ID / TxID if visible\n'
+                '  "date": string // visible date/time e.g. YYYY-MM-DD HH:MM\n'
+                "}\n"
+                "Respond ONLY with raw JSON."
+            )
+
+            payload = {
+                "contents": [{
+                    "parts": [
+                        {
+                            "inline_data": {
+                                "mime_type": mime_type,
+                                "data": img_b64
+                            }
+                        },
+                        {"text": prompt}
+                    ]
+                }],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "maxOutputTokens": 500,
+                    "responseMimeType": "application/json"
+                }
             }
-        }
 
-        for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
-            try:
-                resp = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}",
-                    json=payload,
-                    timeout=18
-                )
-                if resp.status_code == 200:
-                    cand = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    m = re.search(r'\{.*\}', cand, re.DOTALL)
-                    if m:
-                        return json.loads(m.group(0))
-                else:
-                    print(f"Gemini Vision API ({model_name}) status: {resp.status_code}")
-            except Exception as ge:
-                print(f"Gemini Vision ({model_name}) err: {ge}")
-    except Exception as e:
-        print(f"Gemini Vision receipt error: {e}")
-    return None
+            for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+                try:
+                    resp = requests.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}",
+                        json=payload,
+                        timeout=18
+                    )
+                    if resp.status_code == 200:
+                        cand = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                        cand_ascii = str(cand or "").translate(ARABIC_DIGITS_TRANS)
+                        m = re.search(r'\{.*\}', cand_ascii, re.DOTALL)
+                        if m:
+                            parsed_ai = _normalize_ai_receipt_dict(json.loads(m.group(0)))
+                            if parsed_ai is not None:
+                                parsed_ai["ai_source"] = "gemini"
+                                return parsed_ai
+                    else:
+                        print(f"Gemini Vision API ({model_name}) status: {resp.status_code}")
+                except Exception as ge:
+                    print(f"Gemini Vision ({model_name}) err: {ge}")
+        except Exception as e:
+            print(f"Gemini Vision receipt error: {e}")
+
+    return _ocr_extract_receipt_fallback(image_bytes)
 
 def _extract_photo_unique_id(message):
     """استخراج المعرّف الفريد لصورة تليجرام لمنع تكرار معالجة نفس السكرين شوت."""
@@ -9995,6 +10090,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
         # 2. فحص النتيجة بدقة ومنع التكرار أو الإيصالات المزيفة/القديمة/الموجهة لحساب آخر
         if ai_result and isinstance(ai_result, dict):
+            ai_source = str(ai_result.get("ai_source") or "gemini").lower()
             is_valid = bool(ai_result.get("is_valid_receipt", False))
             status = str(ai_result.get("status", "")).lower()
             amt = ai_result.get("amount")
@@ -10037,7 +10133,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             except Exception:
                 amt_val = 0.0
 
-            if is_valid and is_success_status and is_matching_wallet and is_date_ok and amt_val > 0:
+            if is_valid and is_success_status and is_matching_wallet and is_date_ok and amt_val > 0 and ai_source != "ocr_fallback":
                 if ai_curr in ('USD', 'USDT', 'USDC', 'BUSD'):
                     final_amt = round(amt_val * get_usd_egp_rate(), 2)
                 else:
@@ -10065,24 +10161,65 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         return True
                 if not tx_id:
                     recent_same_credit = _find_recent_user_processed_tx(user_id, amount=final_amt, max_age=600)
+                claimed, credited_amt = False, 0.0
                 if not recent_same_credit:
-                    claimed, credited_amt, _ = _atomic_claim_payment_tx(
-                        user_id,
-                        receipt_sig,
-                        final_amt,
-                        phone=sender or tx_id or 'receipt',
-                        ref=tx_id,
-                        tx_date=date_str or datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        source="GeminiReceiptAI",
-                        req_id=req_id,
-                        require_unclaimed=False,
-                        req_meta={
-                            "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
-                            "amount": final_amt, "amount_egp": final_amt, "currency": "EGP",
-                            "phone": sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
-                            "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
-                        }
-                    )
+                    matched_sms_id, matched_sms_un = None, None
+                    _sender_ph = normalize_phone(sender)
+                    _cap_ph = normalize_phone(caption_txt)
+                    _sess_ph = normalize_phone((session or {}).get("phone") or "")
+                    _phone_cands = []
+                    for _pc in (_sender_ph, _cap_ph, _sess_ph, sender, tx_id, caption_txt):
+                        _pcs = str(_pc or "").strip()
+                        if _pcs and _pcs not in _phone_cands and normalize_phone(_pcs) != admin_wallet:
+                            _phone_cands.append(_pcs)
+                    if _phone_cands:
+                        try:
+                            _reconcile_delayed_payments(pull_since="60m")
+                            for _pc in _phone_cands:
+                                _tid_m, _un_m = _find_matching_unclaimed_tx(_pc, final_amt, amt_val, ref_time=time.time(), expected_currency=ai_curr)
+                                if _un_m:
+                                    matched_sms_id, matched_sms_un = _tid_m, _un_m
+                                    break
+                        except Exception:
+                            pass
+                    if matched_sms_un:
+                        _sms_amt = float(matched_sms_un.get("amount") or final_amt)
+                        claimed, credited_amt, _ = _atomic_claim_payment_tx(
+                            user_id,
+                            matched_sms_id,
+                            _sms_amt,
+                            phone=normalize_phone(matched_sms_un.get("phone") or matched_sms_un.get("sender") or "") or _sender_ph or sender or tx_id or "receipt",
+                            ref=matched_sms_un.get("ref") or tx_id,
+                            tx_date=matched_sms_un.get("date") or date_str or datetime.now().strftime("%Y-%m-%d %H:%M"),
+                            sms_ts=matched_sms_un.get("sms_ts") or matched_sms_un.get("time"),
+                            source=matched_sms_un.get("source", "Gemini+NotifMatch"),
+                            req_id=req_id,
+                            require_unclaimed=True,
+                            req_meta={
+                                "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
+                                "amount": _sms_amt, "amount_egp": _sms_amt, "currency": "EGP",
+                                "phone": _sender_ph or sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
+                                "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
+                            }
+                        )
+                    if not claimed:
+                        claimed, credited_amt, _ = _atomic_claim_payment_tx(
+                            user_id,
+                            receipt_sig,
+                            final_amt,
+                            phone=_sender_ph or sender or tx_id or 'receipt',
+                            ref=tx_id,
+                            tx_date=date_str or datetime.now().strftime("%Y-%m-%d %H:%M"),
+                            source="GeminiReceiptAI",
+                            req_id=req_id,
+                            require_unclaimed=False,
+                            req_meta={
+                                "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
+                                "amount": final_amt, "amount_egp": final_amt, "currency": "EGP",
+                                "phone": _sender_ph or sender or tx_id or "إيصال مصوّر 📸", "user_msg_id": wait_msg.message_id,
+                                "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
+                            }
+                        )
                 else:
                     claimed, credited_amt = False, 0.0
                 if claimed:
@@ -10195,28 +10332,52 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             req_expected_amt = float(expected_amount) if (expected_amount is not None and float(expected_amount) > 0) else 0.0
         except Exception:
             req_expected_amt = 0.0
-        # لا يُسمح باعتماد المبلغ المطلوب من القائمة أو التعليق النصي كزر موافقة فوري؛ يُعتمد فقط المبلغ المقروء فعلياً من الإيصال عبر AI
+        # يُعتمد المبلغ المقروء من الإيصال (Gemini أو OCR العربي/الإنجليزي) مع تحويل الأرقام العربية
         default_amt = 0.0
-        if ai_amt:
+        if ai_amt is not None and str(ai_amt).strip():
             try:
-                parsed_ai_v = float(str(ai_amt).replace(',', ''))
-                if ai_curr in ('USD', 'USDT', 'USDC', 'BUSD'):
-                    parsed_ai_v = round(parsed_ai_v * get_usd_egp_rate(), 2)
-                if 1 <= parsed_ai_v <= 200000:
-                    default_amt = round(parsed_ai_v, 2)
+                parsed_ai_v = parse_amount(str(ai_amt))
+                if parsed_ai_v is not None:
+                    if ai_curr in ('USD', 'USDT', 'USDC', 'BUSD'):
+                        parsed_ai_v = round(float(parsed_ai_v) * get_usd_egp_rate(), 2)
+                    if 1 <= float(parsed_ai_v) <= 200000:
+                        default_amt = round(float(parsed_ai_v), 2)
             except Exception:
                 pass
 
-        proof_ident = caption_txt or ai_sender or ai_tx_id
-        if proof_ident:
+        # بناء قائمة مرشحين بالترتيب: أرقام الهواتف الحقيقية أولاً (مع استبعاد رقم محفظة البوت)
+        _adm_norm_w = normalize_phone(PAYMENT_NUMBER or "01028835231")
+        _sess_ph = str((session or {}).get("phone") or "").strip()
+        _ident_cands = []
+        for _raw_c in (ai_sender, _sess_ph, caption_txt, ai_tx_id):
+            _rc = str(_raw_c or "").strip().translate(ARABIC_DIGITS_TRANS)
+            if not _rc:
+                continue
+            _nph = normalize_phone(_rc)
+            if _nph and _nph == _adm_norm_w:
+                continue
+            if _nph and _nph.isdigit() and len(_nph) >= 10 and _nph not in _ident_cands:
+                _ident_cands.insert(0, _nph)
+            elif _rc not in _ident_cands:
+                _ident_cands.append(_rc)
+
+        proof_ident = _ident_cands[0] if _ident_cands else ""
+        if _ident_cands:
             try:
                 _reconcile_delayed_payments(pull_since="60m")
-                m_tx_id, m_un = _find_matching_unclaimed_tx(proof_ident, default_amt, default_amt, ref_time=time.time(), expected_currency="EGP")
+                m_tx_id, m_un = None, None
+                matched_ident = proof_ident
+                for _cand_id in _ident_cands:
+                    _tid_c, _un_c = _find_matching_unclaimed_tx(_cand_id, default_amt, default_amt, ref_time=time.time(), expected_currency="EGP")
+                    if _un_c:
+                        m_tx_id, m_un, matched_ident = _tid_c, _un_c, _cand_id
+                        break
                 if m_un:
-                    m_amt = float(m_un.get("amount") or default_amt)
+                    m_amt = float(m_un.get("amount") or default_amt or 0)
                     claimed_u, cred_u, _ = _atomic_claim_payment_tx(
                         user_id, m_tx_id, m_amt,
-                        phone=proof_ident, ref=m_un.get("ref", ai_tx_id),
+                        phone=normalize_phone(m_un.get("phone") or m_un.get("sender") or "") or matched_ident,
+                        ref=m_un.get("ref", ai_tx_id),
                         tx_date=m_un.get("date", ""), sms_ts=m_un.get("sms_ts") or m_un.get("time"),
                         source=m_un.get("source", "ReceiptNotifMatch"), req_id=req_id,
                         require_unclaimed=True,
@@ -10224,7 +10385,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                             "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
                             "amount": m_amt, "amount_egp": m_amt, "currency": "EGP",
                             "requested_amount": req_expected_amt or None,
-                            "phone": proof_ident, "user_msg_id": wait_msg.message_id,
+                            "phone": matched_ident, "user_msg_id": wait_msg.message_id,
                             "method": method_label, "file_unique_id": file_unique_id, "img_hash": img_hash, "time": time.time()
                         }
                     )
@@ -10249,7 +10410,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         _del_pay_sess(user_id)
                         _request_live_bot_data_sync()
                         u_bal = get_user(user_id).get('balance', 0.0)
-                        dep_txt = _format_user_deposit_msg(cred_u, u_bal, sender=proof_ident, lang=lg, method=method_label)
+                        dep_txt = _format_user_deposit_msg(cred_u, u_bal, sender=matched_ident, lang=lg, method=method_label)
                         try:
                             bot.edit_message_text(dep_txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
                         except Exception:
@@ -10304,12 +10465,14 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     f"`{recent_prev.get('age_sec', 0)}` ثانية (`{safe_md(str(recent_prev.get('source') or ''))}`) — تأكد أنه تحويل مختلف!"
                 )
             warn_block = ("\n" + "\n".join(warn_lines)) if warn_lines else ""
+            sender_disp = f"\n📱 الرقم/المرسل المقروء: `{safe_md(proof_ident)}`" if proof_ident else ""
+            ref_disp = f"\n🔢 رقم المرجع المقروء: `{safe_md(ai_tx_id)}`" if ai_tx_id else ""
             admin_cap = (
                 f"📸 **إيصال تحويل بانتظار المراجعة:**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
                 f"💰 المبلغ التقديري: **{amt_disp_adm}**\n"
-                f"💳 وسيلة الدفع: {method_label}\n"
+                f"💳 وسيلة الدفع: {method_label}{sender_disp}{ref_disp}\n"
                 f"🧾 رقم الطلب: `{req_id}`{warn_block}"
             )
             admin_mk = InlineKeyboardMarkup(row_width=2)
@@ -10334,25 +10497,27 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
         fail_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("🔄 فحص الإشعارات الآن" if lg == 'ar' else "🔄 Check Notifications Now", callback_data=f"recheck_pay_{req_id}"),
-            InlineKeyboardButton("✏️ إرسال الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Name", callback_data=f"edit_pay_phone_{req_id}"),
+            InlineKeyboardButton("✏️ إرسال الرقم / الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Phone / Name", callback_data=f"edit_pay_phone_{req_id}"),
             InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
         )
         amt_u_ar = f"`{default_amt:g} EGP`" if default_amt > 0 else "`قيد المراجعة من الإيصال`"
         amt_u_en = f"`{default_amt:g} EGP`" if default_amt > 0 else "`Pending receipt review`"
+        ph_u_ar = f"\n📱 الرقم المقروء: `{safe_md(proof_ident)}`" if proof_ident else ""
+        ph_u_en = f"\n📱 Extracted Sender: `{safe_md(proof_ident)}`" if proof_ident else ""
         fail_txt = (
             f"✅ **تم استلام الإيصال بنجاح!**\n"
             f"🔍 جاري المطابقة التلقائية مع إشعارات الدفع...\n\n"
             f"🧾 رقم الطلب: `{req_id}`\n"
-            f"💰 المبلغ: {amt_u_ar}\n\n"
+            f"💰 المبلغ: {amt_u_ar}{ph_u_ar}\n\n"
             f"⏳ سيتم شحن الرصيد فوراً عند وصول الإشعار أو مراجعته.\n"
-            f"أو اضغط بالأسفل لـ **إرسال الاسم المحوّل منه** أو **فحص الإشعارات**:"
+            f"أو اضغط بالأسفل لـ **إرسال الرقم / الاسم المحوّل منه** أو **فحص الإشعارات**:"
             if lg == 'ar' else
             f"✅ **Receipt received successfully!**\n"
             f"🔍 Matching automatically with payment notifications...\n\n"
             f"🧾 Request: `{req_id}`\n"
-            f"💰 Amount: {amt_u_en}\n\n"
+            f"💰 Amount: {amt_u_en}{ph_u_en}\n\n"
             f"⏳ Balance will be credited immediately once verified.\n"
-            f"Or tap below to enter your **Sender Name** or check notifications:"
+            f"Or tap below to enter your **Sender Phone / Name** or check notifications:"
         )
         try:
             bot.edit_message_text(fail_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=fail_mk, parse_mode="Markdown")
@@ -14700,6 +14865,8 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 USER_ORDERS[uid_str].append(order_item)
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
+            _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
+            _request_live_bot_data_sync()
             user_info = get_user(user_id)
             if msg_id_to_react:
                 safe_react(user_id, msg_id_to_react, "🎉")
@@ -14834,6 +15001,8 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
 
+            _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
+            _request_live_bot_data_sync()
             if msg_id_to_react:
                 safe_react(user_id, msg_id_to_react, "🎉")
             success_html = _build_order_receipt_html(order_item, seq_num=seq_num, lang=lang)

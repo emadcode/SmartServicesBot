@@ -162,3 +162,151 @@ def _extract_youtube_id(url_or_id):
         return val
     m = re.search(r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})", val)
     return m.group(1) if m else ""
+
+
+def _normalize_ai_receipt_dict(raw_obj):
+    """تطبيع مخرجات قراءة الإيصال وتحويل الأرقام العربية إلى إنجليزية بشكل موثوق."""
+    if not isinstance(raw_obj, dict):
+        return None
+    out = dict(raw_obj)
+    for k in ("sender", "recipient", "transaction_id", "date", "currency", "app_name", "status", "fraud_reason"):
+        if out.get(k) is not None:
+            s = str(out[k]).translate(ARABIC_DIGITS_TRANS).strip()
+            if k in ("sender", "recipient") and re.search(r"(?:(?:\+|00)?20|0)?1[0125]\d{8}", s) and "@" not in s:
+                s = normalize_phone(s)
+            out[k] = s
+    amt_raw = out.get("amount")
+    if amt_raw is not None and not isinstance(amt_raw, (int, float)):
+        parsed = parse_amount(str(amt_raw))
+        out["amount"] = parsed if parsed is not None else 0
+    return out
+
+
+def _parse_receipt_ocr_text(raw_text, admin_wallet=""):
+    """تحليل نص إيصال مستخرج عبر OCR ودعم الأرقام العربية والإنجليزية (فودافون كاش/إنستاباي/إلخ)."""
+    txt = str(raw_text or "").translate(ARABIC_DIGITS_TRANS)
+    txt = txt.replace("\u066b", ".").replace("٬", ",").replace("،", ",")
+    if not txt.strip():
+        return None
+
+    low = txt.lower()
+    norm_low = normalize_arabic_name(txt)
+    norm_admin = normalize_phone(admin_wallet) if admin_wallet else ""
+    lines = [ln.strip() for ln in re.split(r"[\r\n]+", txt) if ln.strip()]
+
+    # 1. استخراج أرقام الموبايل المصرية مع تمييز المرسل (من) والمستلم (إلى)
+    phone_pat = re.compile(r"(?<!\d)(?:(?:\+|00)?20|0)?(1[0125]\d{8})(?!\d)")
+    found_phones = []
+    for m in phone_pat.finditer(txt):
+        p = "0" + m.group(1)
+        if p not in found_phones:
+            found_phones.append(p)
+
+    sender = ""
+    recipient = ""
+    for idx, ln in enumerate(lines):
+        ln_norm = normalize_arabic_name(ln)
+        ctx = ln + (" " + lines[idx + 1] if idx + 1 < len(lines) else "")
+        pm = phone_pat.search(ln) or (phone_pat.search(lines[idx + 1]) if idx + 1 < len(lines) else None)
+        if not pm:
+            continue
+        ph = "0" + pm.group(1)
+        is_from = bool(re.search(r"(?:^|\s)(من|المرسل|محول من|from|sender)(?:\s|:|$)", ln_norm))
+        is_to = bool(re.search(r"(?:^|\s)(الي|إلى|إلي|الى|المستلم|to|recipient)(?:\s|:|$)", ln_norm))
+        if is_to and not recipient:
+            recipient = ph
+        elif is_from and not sender:
+            sender = ph
+        elif norm_admin and ph == norm_admin and not recipient:
+            recipient = ph
+
+    if norm_admin and norm_admin in found_phones and not recipient:
+        recipient = norm_admin
+    if not sender:
+        for ph in found_phones:
+            if ph != recipient and (not norm_admin or ph != norm_admin):
+                sender = ph
+                break
+
+    # 2. استخراج المبلغ المحول فقط مع تجاهل سطور الرسوم والرصيد
+    fee_or_bal_kw = ("رسوم", "الرسوم", "fee", "fees", "رصيد", "الرصيد", "متبقي", "balance", "charge")
+    total_or_amt_kw = ("اجمالي", "الإجمالي", "الاجمالي", "المبلغ", "تم تحويل", "تم الدفع", "تحويل مبلغ", "amount", "total", "sent", "paid")
+    candidates = []
+    for idx, ln in enumerate(lines):
+        ln_norm = normalize_arabic_name(ln)
+        if any(k in ln_norm for k in fee_or_bal_kw):
+            continue
+        # إزالة أرقام الموبايل وتواريخ YYYY/MM/DD قبل استخراج الأرقام المالية
+        scrubbed = phone_pat.sub(" ", ln)
+        scrubbed = re.sub(r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b", " ", scrubbed)
+        scrubbed = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", scrubbed)
+        has_curr = bool(re.search(r"(جنيه|ج\.م|جم|egp|usd|usdt|\ble\b|\$)", scrubbed, re.IGNORECASE))
+        has_total = any(k in ln_norm for k in total_or_amt_kw)
+        prev_norm = normalize_arabic_name(lines[idx - 1]) if idx > 0 else ""
+        next_norm = normalize_arabic_name(lines[idx + 1]) if idx + 1 < len(lines) else ""
+        ctx_total = has_total or any(k in prev_norm or k in next_norm for k in ("اجمالي المبلغ", "الاجمالي", "تم الدفع", "amount", "total"))
+        for nm in re.finditer(r"\b\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\b", scrubbed):
+            val = parse_amount(nm.group(0))
+            if val is None or val < 1 or val > 250000:
+                continue
+            score = 0
+            if has_curr:
+                score += 3
+            if ctx_total:
+                score += 2
+            if "الاجمالي" in ln_norm or "اجمالي" in ln_norm:
+                score += 2
+            candidates.append((score, float(val)))
+
+    amt_val = 0.0
+    if candidates:
+        candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        amt_val = round(candidates[0][1], 2)
+
+    # 3. استخراج رقم المرجع وحالة العملية واسم التطبيق
+    tx_id = ""
+    ref_m = re.search(r"(?:مرجع|المرجع|رقم العملية|رقم الطلب|ref(?:erence)?|trx(?:\s*id)?|tx\s*id|order\s*id)\s*[:#]?\s*([A-Za-z0-9_-]{6,26})", txt, re.IGNORECASE)
+    if ref_m:
+        cand_ref = ref_m.group(1)
+        if cand_ref not in found_phones:
+            tx_id = cand_ref
+
+    is_failed = any(k in norm_low or k in low for k in ("فشل", "ملغي", "ملغى", "مرفوض", "failed", "cancelled", "declined", "rejected"))
+    is_success = any(k in norm_low or k in low for k in (
+        "تم الدفع بنجاح", "تم التحويل بنجاح", "تم بنجاح", "عمليه ناجحه", "عملية ناجحة",
+        "بنجاح", "successful", "completed", "paid successfully", "transfer successful"
+    ))
+
+    app_name = "Unknown"
+    if "instapay" in low or "انستاباي" in norm_low:
+        app_name = "InstaPay"
+    elif "vodafone" in low or "فودافون" in norm_low or "كاش" in norm_low:
+        app_name = "Vodafone Cash"
+    elif "etisalat" in low or "اتصالات" in norm_low:
+        app_name = "Etisalat Cash"
+    elif "we pay" in low:
+        app_name = "WE Pay"
+    elif "paypal" in low:
+        app_name = "PayPal"
+    elif "binance" in low:
+        app_name = "Binance"
+
+    curr = "USD" if any(k in low for k in ("usd", "usdt", "$")) else "EGP"
+    if amt_val <= 0 and not sender and not tx_id:
+        return None
+
+    return _normalize_ai_receipt_dict({
+        "is_valid_receipt": bool((is_success or (amt_val > 0 and (sender or recipient))) and not is_failed),
+        "is_fake_or_edited": False,
+        "fraud_confidence": 0,
+        "fraud_reason": "",
+        "app_name": app_name,
+        "status": "failed" if is_failed else ("success" if is_success else "pending"),
+        "amount": amt_val,
+        "currency": curr,
+        "recipient": recipient,
+        "sender": sender,
+        "transaction_id": tx_id,
+        "date": "",
+        "ai_source": "ocr_fallback",
+    })
