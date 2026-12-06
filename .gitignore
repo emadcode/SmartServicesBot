@@ -1,5 +1,6 @@
 # Python bytecode and cache
 __pycache__/
+.cache/
 *.py[cod]
 *$py.class
 *.so
@@ -12,6 +13,8 @@ venv/
 ENV/
 
 # Local databases and sensitive state
+bot_data/
+customers_full_backup.json
 users_db.json
 custom_prices.json
 active_offers.json

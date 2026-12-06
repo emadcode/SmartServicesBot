@@ -89,7 +89,8 @@ def get_public_base_url():
             return val if val.startswith("https://") else f"https://{val}"
     # قراءة رابط النفق الحي الحالي أولاً (يُحدّث تلقائياً عند إعادة الاتصال)
     tmp_dir = tempfile.gettempdir()
-    for _live_file in ("/tmp/live_tunnel_url", os.path.join(tmp_dir, "live_tunnel_url")):
+    cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
+    for _live_file in (os.path.join(cache_dir, "live_tunnel_url"), "/tmp/live_tunnel_url", os.path.join(tmp_dir, "live_tunnel_url")):
         if os.path.exists(_live_file):
             try:
                 with open(_live_file, "r", encoding="utf-8", errors="ignore") as _lf:
@@ -100,6 +101,7 @@ def get_public_base_url():
                 pass
     # اكتشاف نفق Cloudflare Quick Tunnel أو localhost.run من ملف السجل تلقائياً إن كان يعمل
     for _tlog, _tpat in (
+        (os.path.join(cache_dir, "cf_tunnel.log"), r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
         ("/tmp/cf_tunnel.log", r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
         (os.path.join(tmp_dir, "cf_tunnel.log"), r'https://[a-zA-Z0-9.-]+\.trycloudflare\.com'),
         ("/tmp/lhr_tunnel.log", r'https://[a-zA-Z0-9.-]+\.lhr\.life'),
@@ -14655,7 +14657,12 @@ def _restore_and_merge_orders_from_all_sources(include_vault=True, backup_payloa
     if include_vault:
         priv_pat, priv_repo, priv_url = _get_private_vault_cfg()
         if priv_pat and priv_url:
-            priv_dir = os.path.join(tempfile.gettempdir(), "bot_private_vault_restore")
+            work_tmp = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
+            try:
+                os.makedirs(work_tmp, exist_ok=True)
+            except Exception:
+                work_tmp = tempfile.gettempdir()
+            priv_dir = os.path.join(work_tmp, "bot_private_vault_restore")
             vault_cloned = False
             try:
                 if shutil.which("git"):
@@ -14898,10 +14905,15 @@ def _sync_github_bot_data():
                         pass
 
             # 1) مزامنة المستودع الخاص (SmartServicesBot-Data)
+            work_tmp = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
+            try:
+                os.makedirs(work_tmp, exist_ok=True)
+            except Exception:
+                work_tmp = tempfile.gettempdir()
             priv_synced = False
             has_git = bool(shutil.which("git"))
             if priv_pat and priv_url and has_git:
-                priv_dir = os.path.join(tempfile.gettempdir(), "bot_private_vault")
+                priv_dir = os.path.join(work_tmp, "bot_private_vault")
                 if not os.path.isdir(os.path.join(priv_dir, ".git")):
                     shutil.rmtree(priv_dir, ignore_errors=True)
                     cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
@@ -14935,7 +14947,7 @@ def _sync_github_bot_data():
             pub_pushed = False
             main_repo = (os.environ.get("GITHUB_REPOSITORY") or "emadcode/SmartServicesBot").strip()
             if has_git and os.path.isdir(".git"):
-                tmp_work = os.path.join(tempfile.gettempdir(), "bot_data_push")
+                tmp_work = os.path.join(work_tmp, "bot_data_push")
                 if os.path.isdir(tmp_work):
                     shutil.rmtree(tmp_work, ignore_errors=True)
                 if gh_tok:
@@ -15028,9 +15040,20 @@ def _start_auto_tunnel_if_needed():
     def _tunnel_worker():
         import platform, shutil, subprocess, tempfile
         port = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT") or 5000)
-        tmp_dir = tempfile.gettempdir()
-        live_file = "/tmp/live_tunnel_url" if os.path.isdir("/tmp") else os.path.join(tmp_dir, "live_tunnel_url")
-        log_file = "/tmp/cf_tunnel.log" if os.path.isdir("/tmp") else os.path.join(tmp_dir, "cf_tunnel.log")
+        cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
+        try:
+            os.makedirs(cache_dir, exist_ok=True)
+        except Exception:
+            cache_dir = tempfile.gettempdir()
+        # تحرير مساحة /tmp من أي مخلفات ممتلئة على حاويات Nodaroo
+        for _stale in ("/tmp/cloudflared", "/tmp/cloudflared.tmp"):
+            try:
+                if os.path.exists(_stale):
+                    os.remove(_stale)
+            except Exception:
+                pass
+        live_file = os.path.join(cache_dir, "live_tunnel_url")
+        log_file = os.path.join(cache_dir, "cf_tunnel.log")
 
         for _ in range(30):
             if _SHUTTING_DOWN:
@@ -15043,24 +15066,33 @@ def _start_auto_tunnel_if_needed():
             time.sleep(1)
 
         while not _SHUTTING_DOWN:
-            cf_bin = shutil.which("cloudflared") or ("/tmp/cloudflared" if os.path.exists("/tmp/cloudflared") else "")
+            cached_bin = os.path.join(cache_dir, "cloudflared")
+            cf_bin = shutil.which("cloudflared") or (cached_bin if os.path.isfile(cached_bin) and os.path.getsize(cached_bin) > 1000000 else "")
             if not cf_bin and platform.system().lower() == "linux":
                 arch = platform.machine().lower()
                 dl_name = "cloudflared-linux-arm64" if ("aarch64" in arch or "arm64" in arch) else "cloudflared-linux-amd64"
                 dl_url = f"https://github.com/cloudflare/cloudflared/releases/latest/download/{dl_name}"
+                part_bin = cached_bin + ".part"
                 try:
-                    logger.info("[AutoTunnel] Downloading %s for Nodaroo HTTPS tunnel...", dl_name)
-                    r = requests.get(dl_url, timeout=45, stream=True)
+                    logger.info("[AutoTunnel] Downloading %s to %s for Nodaroo HTTPS tunnel...", dl_name, cached_bin)
+                    r = requests.get(dl_url, timeout=60, stream=True)
                     if r.status_code == 200:
-                        target_bin = "/tmp/cloudflared" if os.path.isdir("/tmp") else os.path.join(tmp_dir, "cloudflared")
-                        with open(target_bin, "wb") as bf:
+                        with open(part_bin, "wb") as bf:
                             for chunk in r.iter_content(chunk_size=65536):
                                 if chunk:
                                     bf.write(chunk)
-                        os.chmod(target_bin, 0o755)
-                        cf_bin = target_bin
+                        if os.path.getsize(part_bin) > 1000000:
+                            os.chmod(part_bin, 0o755)
+                            os.replace(part_bin, cached_bin)
+                            cf_bin = cached_bin
                 except Exception as de:
                     logger.warning("[AutoTunnel] Download failed: %s", de)
+                finally:
+                    try:
+                        if os.path.exists(part_bin):
+                            os.remove(part_bin)
+                    except Exception:
+                        pass
 
             if not cf_bin:
                 time.sleep(60)
