@@ -411,7 +411,32 @@ def check_recharge_and_receipt_regression():
         chk_after = bot.verify_transfer_proof_from_notifications("01285317443", sync_ntfy=False)
         assert chk_after["found"] and chk_after["status"] == "already_credited" and chk_after["uid"] == uid_ntfy_ok
 
-        print("[PASS] Recharge, AI receipt OCR, ntfy ref/phone check & anti-double-credit tests (16/16)")
+        # 17) Switching from start_recharge -> recharge_gate_egp -> preset 5 EGP clears prior step handlers
+        #     so entering 01229433024 NEVER triggers duplicate "المبلغ يجب أن يكون بين 5 و 50,000 جنيه" errors
+        uid_clr = "910000013"
+        bot.save_db({uid_clr: {"balance": 0.0, "lang": "ar", "currency": "EGP", "username": "u_clr"}})
+        step_registry = {}
+        orig_clear = fake_bot.clear_step_handler_by_chat_id
+        orig_reg = fake_bot.register_next_step_handler_by_chat_id
+        fake_bot.clear_step_handler_by_chat_id = lambda cid: step_registry.__setitem__(str(cid), [])
+        fake_bot.register_next_step_handler_by_chat_id = lambda cid, fn, *a, **kw: step_registry.setdefault(str(cid), []).append(fn)
+        try:
+            bot.start_recharge(types.SimpleNamespace(chat=types.SimpleNamespace(id=int(uid_clr)), text="⚡ شحن الرصيد"))
+            bot.handle_recharge_gate_egp(types.SimpleNamespace(id="cb_g", message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(uid_clr)), message_id=970)))
+            bot.recharge_amount_handler(types.SimpleNamespace(id="cb_5", data="recharge_amt_5", message=types.SimpleNamespace(chat=types.SimpleNamespace(id=int(uid_clr)), message_id=971)))
+            handlers_now = step_registry.get(uid_clr, [])
+            assert handlers_now == [bot.receive_payment_proof], f"Expected single receive_payment_proof handler, got {handlers_now}"
+            sent_log.clear()
+            msg_012 = types.SimpleNamespace(message_id=972, chat=types.SimpleNamespace(id=int(uid_clr)), from_user=types.SimpleNamespace(username="u_clr"), text="01229433024", photo=None, caption="")
+            for fn in list(handlers_now):
+                fn(msg_012)
+            assert not any("المبلغ يجب أن يكون بين 5" in m[1] for m in sent_log), f"Got stale amount error: {sent_log}"
+            assert bot.get_user(uid_clr)["balance"] == 0.0
+        finally:
+            fake_bot.clear_step_handler_by_chat_id = orig_clear
+            fake_bot.register_next_step_handler_by_chat_id = orig_reg
+
+        print("[PASS] Recharge, AI receipt OCR, ntfy ref/phone check & anti-double-credit tests (17/17)")
     finally:
         fake_bot.send_message = orig_send
         fake_bot.edit_message_text = orig_edit

@@ -1025,6 +1025,14 @@ def _del_pay_sess(user_id):
     if k_str.lstrip('-').isdigit():
         user_payment_data.pop(int(k_str), None)
     _save_payment_sessions()
+
+def _set_next_step_only(chat_id, callback, *args, **kwargs):
+    """استبدال معالج الخطوة التالية للمحادثة بعد مسح أي معالجات سابقة متعارضة."""
+    try:
+        bot.clear_step_handler_by_chat_id(chat_id)
+    except Exception:
+        pass
+    bot.register_next_step_handler_by_chat_id(chat_id, callback, *args, **kwargs)
 user_order_input = {}
 admin_temp_state = {}
 ACTIVATION_DB = load_json_file(ACTIVATION_FILE, {})
@@ -8759,8 +8767,8 @@ def handle_avenor_amt_cb(call):
     except: pass
     v = call.data.replace('avn_amt_', '', 1)
     if v == 'custom':
-        msg = bot.send_message(call.message.chat.id, "✏️ اكتب المبلغ المطلوب شحنه بالجنيه (مثال: `150`):", parse_mode="Markdown")
-        bot.register_next_step_handler(msg, _ask_avenor_custom_amt)
+        bot.send_message(call.message.chat.id, "✏️ اكتب المبلغ المطلوب شحنه بالجنيه (مثال: `150`):", parse_mode="Markdown")
+        _set_next_step_only(call.message.chat.id, _ask_avenor_custom_amt)
         return
     u = get_user(call.message.chat.id, getattr(call.from_user, 'username', None))
     _send_avenor_checkout_msg(call.message.chat.id, float(v), username=u.get('username', ''))
@@ -8781,7 +8789,7 @@ def start_recharge(message):
     if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
         return
     bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
-    bot.register_next_step_handler_by_chat_id(message.chat.id, process_custom_amount)
+    _set_next_step_only(message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'start_recharge')
 def start_recharge_callback(call):
@@ -8795,12 +8803,12 @@ def start_recharge_callback(call):
     if not getattr(call.message, 'photo', None):
         try:
             bot.edit_message_text(r_txt, call.message.chat.id, call.message.message_id, reply_markup=r_mk, parse_mode="Markdown")
-            bot.register_next_step_handler_by_chat_id(call.message.chat.id, process_custom_amount)
+            _set_next_step_only(call.message.chat.id, process_custom_amount)
             return
         except Exception:
             pass
     bot.send_message(call.message.chat.id, r_txt, reply_markup=r_mk, parse_mode="Markdown")
-    bot.register_next_step_handler_by_chat_id(call.message.chat.id, process_custom_amount)
+    _set_next_step_only(call.message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_egp')
 def handle_recharge_gate_egp(call):
@@ -8835,7 +8843,7 @@ def handle_recharge_gate_egp(call):
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except Exception:
         bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
-    bot.register_next_step_handler_by_chat_id(call.message.chat.id, process_custom_amount)
+    _set_next_step_only(call.message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance' or call.data.startswith('recharge_usd_binance_') or call.data == 'recharge_custom_binance')
 def handle_binance_disabled(call):
@@ -8890,7 +8898,7 @@ def handle_recharge_usd_paypal_amt(call):
         bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup)
     except Exception:
         bot.send_message(user_id, text, reply_markup=markup)
-    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
+    _set_next_step_only(user_id, receive_payment_proof)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_custom_paypal')
 def handle_custom_usd_prompt(call):
@@ -8898,8 +8906,8 @@ def handle_custom_usd_prompt(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     user_payment_data[user_id] = {'target_gate': 'paypal'}
-    msg = bot.send_message(user_id, "✏️ **أدخل المبلغ المطلوب بالدولار ($):**\n(مثال: 10 أو 25 أو 50)", parse_mode="Markdown")
-    bot.register_next_step_handler(msg, process_custom_usd_amount)
+    bot.send_message(user_id, "✏️ **أدخل المبلغ المطلوب بالدولار ($):**\n(مثال: 10 أو 25 أو 50)", parse_mode="Markdown")
+    _set_next_step_only(user_id, process_custom_usd_amount)
 
 def process_custom_usd_amount(message):
     user_id = message.chat.id
@@ -8913,7 +8921,7 @@ def process_custom_usd_amount(message):
         amt = parse_amount(message.text.strip())
         if not amt or amt < 0.5 or amt > 2000:
             bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين $0.5 و $2000 دولار. يرجى إدخال مبلغ صحيح:")
-            bot.register_next_step_handler(message, process_custom_usd_amount)
+            _set_next_step_only(user_id, process_custom_usd_amount)
             return
         rate = get_usd_egp_rate()
         egp_equiv = int(round(amt * rate))
@@ -8929,10 +8937,10 @@ def process_custom_usd_amount(message):
             f"بعد التحويل، أرسل بريدك الإلكتروني في PayPal أو رقم العملية هنا."
         )
         bot.send_message(user_id, text, reply_markup=markup)
-        bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
+        _set_next_step_only(user_id, receive_payment_proof)
     except Exception:
         bot.send_message(user_id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
-        bot.register_next_step_handler(message, process_custom_usd_amount)
+        _set_next_step_only(user_id, process_custom_usd_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recharge_amt_') or call.data == 'recharge_custom')
 def recharge_amount_handler(call):
@@ -8940,8 +8948,8 @@ def recharge_amount_handler(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     if call.data == 'recharge_custom':
-        msg = bot.send_message(user_id, LANGS['ar']['ask_custom_amount'], parse_mode="Markdown")
-        bot.register_next_step_handler(msg, process_custom_amount)
+        bot.send_message(user_id, LANGS['ar']['ask_custom_amount'], parse_mode="Markdown")
+        _set_next_step_only(user_id, process_custom_amount)
     else:
         amt = float(call.data.split('_')[2])
         _set_pay_sess(user_id, {'amount': amt, 'currency': 'EGP', 'amount_explicit': True})
@@ -8967,7 +8975,7 @@ def process_custom_amount(message):
         amt = parse_amount((message.text or "").strip())
         if not amt or amt < 5 or amt > 50000:
             bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 5 و 50,000 جنيه. اكتب الرقم فقط (مثال: `10`) أو أرسل صورة الإيصال 📸:", parse_mode="Markdown")
-            bot.register_next_step_handler(message, process_custom_amount)
+            _set_next_step_only(user_id, process_custom_amount)
             return
         _set_pay_sess(user_id, {
             'amount': amt,
@@ -8979,7 +8987,7 @@ def process_custom_amount(message):
         show_payment_methods_msg(user_id, amt)
     except Exception:
         bot.send_message(user_id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام (مثال: `10`) أو إرسال صورة الإيصال 📸:", parse_mode="Markdown")
-        bot.register_next_step_handler(message, process_custom_amount)
+        _set_next_step_only(user_id, process_custom_amount)
 
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
@@ -9017,7 +9025,7 @@ def show_payment_methods(user_id, message_id, amount):
     markup = _payment_methods_markup()
     try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup, parse_mode="HTML")
     except Exception: bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
-    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
+    _set_next_step_only(user_id, receive_payment_proof)
 
 def show_payment_methods_msg(user_id, amount):
     lg, _ = get_user_lang_curr(user_id)
@@ -9045,7 +9053,7 @@ def show_payment_methods_msg(user_id, amount):
         )
     markup = _payment_methods_markup()
     bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
-    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
+    _set_next_step_only(user_id, receive_payment_proof)
 
 
 def _inspect_receipt_image_forensics(image_bytes):
@@ -9826,7 +9834,7 @@ def choose_payment_gateway(call):
         bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup, parse_mode="HTML")
     except Exception:
         bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
-    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
+    _set_next_step_only(user_id, receive_payment_proof)
 
 def receive_payment_proof(message):
     """استلام صورة إيصال التحويل أو رقم الهاتف المحول منه وتأكيد الشحن فوراً."""
@@ -9856,7 +9864,7 @@ def receive_payment_proof(message):
     # ب) إذا أرسل المستخدم نصاً (رقم الهاتف أو المعرف المحول منه)
     if not message.text:
         bot.send_message(user_id, "⚠️ يرجى إرسال صورة إيصال التحويل 📸 أو كتابة رقم هاتفك:")
-        bot.register_next_step_handler(message, receive_payment_proof)
+        _set_next_step_only(user_id, receive_payment_proof)
         return
 
     phone_raw = message.text.strip()
@@ -9865,13 +9873,13 @@ def receive_payment_proof(message):
         norm_phone = phone_raw
         if len(norm_phone) < 3:
             bot.send_message(user_id, "⚠️ يرجى إدخال معرف التحويل / الإيميل بشكل صحيح:")
-            bot.register_next_step_handler(message, receive_payment_proof)
+            _set_next_step_only(user_id, receive_payment_proof)
             return
     elif 'InstaPay' in method_str and 'فودافون' not in method_str:
         norm_phone = phone_raw
         if len(norm_phone) < 3:
             bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو كتابة الاسم المحوّل منه في إنستاباي (3 أحرف على الأقل):")
-            bot.register_next_step_handler(message, receive_payment_proof)
+            _set_next_step_only(user_id, receive_payment_proof)
             return
     else:
         norm_cand = normalize_phone(phone_raw)
@@ -9887,11 +9895,11 @@ def receive_payment_proof(message):
             norm_phone = phone_raw
         else:
             bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو رقم الهاتف المحوّل منه (`010xxxxxxxx`) أو رقم العملية (6 أرقام فأكثر):", parse_mode="Markdown")
-            bot.register_next_step_handler(message, receive_payment_proof)
+            _set_next_step_only(user_id, receive_payment_proof)
             return
         if normalize_phone(norm_phone) == normalize_phone(PAYMENT_NUMBER or ''):
             bot.send_message(user_id, "⚠️ أدخل **رقم هاتفك أنت** الذي قمت بالتحويل منه (وليس رقم محفظة البوت).", parse_mode="Markdown")
-            bot.register_next_step_handler(message, receive_payment_proof)
+            _set_next_step_only(user_id, receive_payment_proof)
             return
 
     # منع المعالجة المزدوجة إذا أرسل العميل رقمه مرتين متتاليتين
