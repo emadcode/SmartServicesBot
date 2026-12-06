@@ -635,6 +635,8 @@ def _build_suggested_groups_list():
             "handle": hk,
             "title": str(item.get("title") or hk),
             "category": cat,
+            "kind": str(item.get("kind") or "open_group"),
+            "members_label": str(item.get("members_label") or ""),
             "url": url,
             "recommended_services": str(item.get("recommended_services") or "ChatGPT • CapCut • الخدمات الرقمية"),
             "why": str(item.get("why") or ""),

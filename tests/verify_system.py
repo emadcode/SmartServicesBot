@@ -814,7 +814,8 @@ def check_arabic_ocr_and_live_sales():
 
             # 7. Suggested Groups Hub actions (add_custom, mark_joined, mark_posted, post_via_bot, remove_custom)
             st_sg = client.get("/admin/api/state", headers=hdrs).get_json()
-            assert len(st_sg.get("suggested_groups") or []) >= 10
+            assert len(st_sg.get("suggested_groups") or []) >= 15
+            assert sum(1 for g in (st_sg.get("suggested_groups") or []) if g.get("kind") == "open_group") >= 15
             add_g = client.post(
                 "/admin/api/campaigns/group-action",
                 json={"action": "add_custom", "handle": "@test_ai_egypt", "title": "جروب اختبار AI", "category": "ai"},

@@ -1978,6 +1978,11 @@
 
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
           <input id="sgSearch" type="text" placeholder="🔍 ابحث في المقترحات..." style="min-width:190px;" oninput="renderSuggestedGroups()">
+          <select id="sgKindFilter" onchange="renderSuggestedGroups()">
+            <option value="">كل الأنواع (جروبات + قنوات)</option>
+            <option value="open_group" selected>💬 جروبات مفتوحة للنشر فقط</option>
+            <option value="channel">📢 قنوات إعلانية</option>
+          </select>
           <select id="sgCatFilter" onchange="renderSuggestedGroups()">
             <option value="">كل التصنيفات</option>
             <option value="ai">🤖 ذكاء اصطناعي وبرمجة</option>
@@ -5770,11 +5775,13 @@
       if (!box) return;
       const all = (STATE && STATE.suggested_groups) || [];
       const q = (document.getElementById('sgSearch')?.value || '').trim().toLowerCase();
+      const kf = (document.getElementById('sgKindFilter')?.value || '').toLowerCase();
       const cf = (document.getElementById('sgCatFilter')?.value || '').toLowerCase();
       const list = all.filter(g => {
         const matchQ = !q || String(g.handle || '').toLowerCase().includes(q) || String(g.title || '').toLowerCase().includes(q) || String(g.recommended_services || '').toLowerCase().includes(q);
+        const matchK = !kf || String(g.kind || 'open_group') === kf;
         const matchC = !cf || String(g.category || '') === cf;
-        return matchQ && matchC;
+        return matchQ && matchK && matchC;
       });
       if (!list.length) {
         box.innerHTML = '<div style="color:var(--muted); font-size:13px;">لا توجد جروبات مطابقة للبحث.</div>';
@@ -5791,7 +5798,12 @@
         const hkEsc = _escCatHtml(g.handle || '');
         const urlEsc = _escCatHtml(g.url || '');
         const stHtml = stLabels[g.status] || stLabels.pending;
-        const mInfo = (g.member_count !== undefined && g.member_count !== null) ? ` • 👥 ${g.member_count} عضو` : '';
+        const kindBadge = (g.kind === 'channel')
+          ? '<span class="badge" style="background:rgba(245,158,11,0.16); color:#fbbf24;">📢 قناة (إعلان مع الأدمن)</span>'
+          : '<span class="badge" style="background:rgba(16,185,129,0.16); color:#34d399;">💬 جروب مفتوح للنشر</span>';
+        const mInfo = (g.member_count !== undefined && g.member_count !== null)
+          ? ` • 👥 ${g.member_count} عضو`
+          : (g.members_label ? ` • 👥 ${_escCatHtml(g.members_label)}` : '');
         return `
         <div style="border:1px solid rgba(56,189,248,0.22); background:rgba(8,13,26,0.75); border-radius:12px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
           <div>
@@ -5800,7 +5812,7 @@
                 <b style="font-size:13.5px; color:#f8fafc;">${_escCatHtml(g.title || g.handle)}</b>
                 <div style="font-size:12px; color:#38bdf8; direction:ltr; text-align:right;">${hkEsc}${mInfo}</div>
               </div>
-              <div style="text-align:left;">${stHtml}</div>
+              <div style="text-align:left; display:flex; flex-direction:column; gap:3px; align-items:flex-end;">${kindBadge}${stHtml}</div>
             </div>
             <div style="font-size:11px; color:#fbbf24; margin-bottom:4px;">${catBadges[g.category] || '📌 عام'} • 🎯 ${_escCatHtml(g.recommended_services || '')}</div>
             <div style="font-size:11.5px; color:var(--muted); line-height:1.45;">${_escCatHtml(g.why || '')}</div>
