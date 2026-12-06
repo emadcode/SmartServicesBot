@@ -10,6 +10,16 @@ logger = logging.getLogger("SmartServicesBot")
 import hashlib
 import telebot
 import requests
+try:
+    import certifi as _certifi
+    if not os.path.exists(_certifi.where()):
+        for _sys_ca in ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem", "/etc/pki/tls/certs/ca-bundle.crt"):
+            if os.path.exists(_sys_ca):
+                os.environ.setdefault("REQUESTS_CA_BUNDLE", _sys_ca)
+                os.environ.setdefault("SSL_CERT_FILE", _sys_ca)
+                break
+except Exception:
+    pass
 import json
 import urllib.parse
 import uuid 
@@ -14549,8 +14559,12 @@ def _github_api_upsert_file(repo, branch, path_in_repo, raw_bytes, commit_msg, t
         payload["sha"] = sha
     try:
         pr = requests.put(api_url, headers=headers, json=payload, timeout=15)
-        return pr.status_code in (200, 201)
-    except Exception:
+        if pr.status_code in (200, 201):
+            return True
+        logger.warning("[Sync] GitHub API PUT %s/%s failed (%s): %s", repo, path_in_repo, pr.status_code, (pr.text or "")[:180])
+        return False
+    except Exception as _ge:
+        logger.warning("[Sync] GitHub API PUT %s/%s exception: %s", repo, path_in_repo, _ge)
         return False
 
 def _github_api_read_json(repo, branch, path_in_repo, token):
@@ -14920,6 +14934,12 @@ def _sync_github_bot_data():
             if priv_pat and priv_url and has_git:
                 try:
                     priv_dir = os.path.join(work_tmp, "bot_private_vault")
+                    _lock_f = os.path.join(priv_dir, ".git", "index.lock")
+                    if os.path.exists(_lock_f):
+                        try:
+                            os.remove(_lock_f)
+                        except Exception:
+                            shutil.rmtree(priv_dir, ignore_errors=True)
                     if not os.path.isdir(os.path.join(priv_dir, ".git")):
                         shutil.rmtree(priv_dir, ignore_errors=True)
                         cl = subprocess.run(["git", "clone", "--depth", "1", priv_url, priv_dir], capture_output=True, text=True, timeout=30)
@@ -14959,16 +14979,29 @@ def _sync_github_bot_data():
                             if _github_api_upsert_file(priv_repo, "main", f"bot_data/{vfn}", _vf.read(), f"API sync {vfn}", priv_pat):
                                 priv_synced = True
 
-            # 2) فرع bot-data العام: نشر api_config.json و public_store.json عبر git أو GitHub API مباشرة
+            # 2) فرع bot-data العام: استخدام GitHub REST API مباشرة أولاً حتى لا يتأثر .git المحلي في Nodaroo
             pub_pushed = False
             main_repo = (os.environ.get("GITHUB_REPOSITORY") or "emadcode/SmartServicesBot").strip()
-            if has_git and os.path.isdir(".git"):
+            if gh_tok:
+                _all_ok = True
+                _any_ok = False
+                for pub_fn in _PUBLIC_BOT_DATA_FILES:
+                    if pub_fn == "api_config.json" and not api_url_healthy:
+                        continue
+                    sp = os.path.join(data_dir, pub_fn)
+                    if os.path.isfile(sp):
+                        with open(sp, "rb") as _pf:
+                            if _github_api_upsert_file(main_repo, "bot-data", f"bot_data/{pub_fn}", _pf.read(), f"Sync {pub_fn} from live server", gh_tok):
+                                _any_ok = True
+                            else:
+                                _all_ok = False
+                pub_pushed = (_any_ok and _all_ok)
+
+            if (not pub_pushed) and has_git and os.path.isdir(".git") and (in_gha or not gh_tok):
                 tmp_work = os.path.join(work_tmp, "bot_data_push")
                 try:
                     if os.path.isdir(tmp_work):
                         shutil.rmtree(tmp_work, ignore_errors=True)
-                    if gh_tok:
-                        subprocess.run(["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_tok}@github.com/{main_repo}.git"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     subprocess.run(["git", "worktree", "prune"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     subprocess.run(["git", "fetch", "origin", "bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
                     subprocess.run(["git", "worktree", "add", "--force", "-B", "bot-data", tmp_work, "origin/bot-data"], cwd=".", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -15029,16 +15062,6 @@ def _sync_github_bot_data():
                     except Exception:
                         pass
                     shutil.rmtree(tmp_work, ignore_errors=True)
-
-            if gh_tok and not pub_pushed:
-                for pub_fn in _PUBLIC_BOT_DATA_FILES:
-                    if pub_fn == "api_config.json" and not api_url_healthy:
-                        continue
-                    sp = os.path.join(data_dir, pub_fn)
-                    if os.path.isfile(sp):
-                        with open(sp, "rb") as _pf:
-                            if _github_api_upsert_file(main_repo, "bot-data", f"bot_data/{pub_fn}", _pf.read(), f"Sync {pub_fn} from live server", gh_tok):
-                                pub_pushed = True
 
             logger.info("[Sync] priv_synced=%s, pub_pushed=%s, api_url_healthy=%s, api_url=%s", priv_synced, pub_pushed, api_url_healthy, api_url_clean)
             if priv_synced:
