@@ -2390,12 +2390,31 @@ document.addEventListener('keydown', e => {
   });
 });
 
+async function reportStorefrontVisit(isPing = false) {
+  if (!window.SmartSync || !SmartSync.getApiUrl()) return;
+  try {
+    let vid = localStorage.getItem('ss_visitor_id');
+    if (!vid) {
+      vid = 'web_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      localStorage.setItem('ss_visitor_id', vid);
+    }
+    const qsParams = new URLSearchParams(location.search);
+    const refTag = qsParams.get('ref') || (document.referrer ? new URL(document.referrer).hostname : 'مباشر');
+    await SmartSync.fetchApi('/api/public/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vid, ping: !!isPing, page: 'المتجر', ref: refTag })
+    });
+  } catch(e) {}
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const savedMode = localStorage.getItem('ss_user_mode');
   if (savedMode) applyUserMode(savedMode);
   const savedView = localStorage.getItem('ss_view_mode');
   if (savedView) setViewMode(savedView);
   await fetchStoreData();
+  reportStorefrontVisit(false);
   renderRecentlyViewed();
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
   if (window.SmartSync && typeof SmartSync.onMessage === 'function') {
@@ -2406,10 +2425,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   setInterval(() => {
-    if (!document.hidden && window.SmartSync && !SmartSync.getApiUrl()) {
+    if (document.hidden || !window.SmartSync) return;
+    if (!SmartSync.getApiUrl()) {
       fetchStoreData();
+    } else {
+      reportStorefrontVisit(true);
     }
-  }, 45000);
+  }, 60000);
 });
 </script>
 </body>

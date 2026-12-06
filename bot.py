@@ -290,12 +290,154 @@ SUPPORT_TICKETS_FILE = os.path.join(DATA_DIR, 'support_tickets.json')
 AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
 SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
 VISITS_FILE = os.path.join(DATA_DIR, 'site_visits.json')
+GROUP_STATS_FILE = os.path.join(DATA_DIR, 'group_stats.json')
 CUSTOM_WELCOME_BANNER_PATH = os.path.join(DATA_DIR, 'welcome_banner_custom.jpg')
 CUSTOM_BOT_LOGO_PATH = os.path.join(DATA_DIR, 'bot_logo_custom.png')
 _ACTIVE_VISITORS = {}
+_ACTIVE_WEB_VISITORS = {}
 _ACTIVE_BOT_VISITORS = {}
 _BOT_VISIT_DEDUP_TS = {}
+_GROUP_LIVE_CACHE = {"ts": 0.0, "target": "", "count": None, "title": "", "error": ""}
 _LIVE_ACTIVITY = []
+
+def _load_group_stats():
+    gdata = load_json_file(GROUP_STATS_FILE, {
+        "joins_daily": {}, "leaves_daily": {}, "joins_total": 0, "leaves_total": 0,
+        "new_users_daily": {}, "new_users_total": 0, "recent_events": [], "new_users_recent": []
+    })
+    if not isinstance(gdata, dict):
+        gdata = {}
+    for dk in ("joins_daily", "leaves_daily", "new_users_daily"):
+        if not isinstance(gdata.get(dk), dict):
+            gdata[dk] = {}
+    for ik in ("joins_total", "leaves_total", "new_users_total"):
+        gdata[ik] = int(gdata.get(ik) or 0)
+    for lk in ("recent_events", "new_users_recent"):
+        if not isinstance(gdata.get(lk), list):
+            gdata[lk] = []
+    return gdata
+
+def _record_new_bot_user(uid_str, username=""):
+    now_ts = time.time()
+    today_key = _format_egypt_time(now_ts)[:10]
+    with DB_LOCK:
+        gdata = _load_group_stats()
+        gdata["new_users_total"] = int(gdata.get("new_users_total", 0)) + 1
+        gdata["new_users_daily"][today_key] = int(gdata["new_users_daily"].get(today_key, 0)) + 1
+        rec = [r for r in gdata["new_users_recent"] if isinstance(r, dict)]
+        rec.insert(0, {
+            "user_id": str(uid_str),
+            "username": str(username or "").lstrip("@"),
+            "time": _format_egypt_time(now_ts)[5:19],
+            "ts": now_ts,
+        })
+        gdata["new_users_recent"] = rec[:60]
+        save_json_file(GROUP_STATS_FILE, gdata)
+
+def _record_group_member_event(ev_type, user_obj, chat_obj=None):
+    if ev_type not in ("join", "leave") or not user_obj:
+        return
+    if getattr(user_obj, 'is_bot', False):
+        return
+    now_ts = time.time()
+    today_key = _format_egypt_time(now_ts)[:10]
+    uid_str = str(getattr(user_obj, 'id', '') or '')
+    uname = str(getattr(user_obj, 'username', '') or '').strip().lstrip('@')
+    fname = " ".join(p for p in [str(getattr(user_obj, 'first_name', '') or '').strip(), str(getattr(user_obj, 'last_name', '') or '').strip()] if p).strip()
+    chat_id = str(getattr(chat_obj, 'id', '') or '')
+    chat_title = str(getattr(chat_obj, 'title', '') or getattr(chat_obj, 'username', '') or '')
+    with DB_LOCK:
+        gdata = _load_group_stats()
+        if ev_type == "join":
+            gdata["joins_total"] = int(gdata.get("joins_total", 0)) + 1
+            gdata["joins_daily"][today_key] = int(gdata["joins_daily"].get(today_key, 0)) + 1
+        else:
+            gdata["leaves_total"] = int(gdata.get("leaves_total", 0)) + 1
+            gdata["leaves_daily"][today_key] = int(gdata["leaves_daily"].get(today_key, 0)) + 1
+        rec = [r for r in gdata["recent_events"] if isinstance(r, dict)]
+        # تجنب التكرار المزدوج إذا وصل chat_member مع new_chat_members لنفس المستخدم خلال 5 ثوانٍ
+        if not (rec and str(rec[0].get("user_id")) == uid_str and rec[0].get("type") == ev_type and (now_ts - float(rec[0].get("ts") or 0)) < 5):
+            rec.insert(0, {
+                "type": ev_type,
+                "user_id": uid_str,
+                "username": uname,
+                "name": fname or uname or f"User {uid_str}",
+                "chat_id": chat_id,
+                "chat_title": chat_title,
+                "time": _format_egypt_time(now_ts)[5:19],
+                "ts": now_ts,
+            })
+            gdata["recent_events"] = rec[:80]
+        save_json_file(GROUP_STATS_FILE, gdata)
+        _GROUP_LIVE_CACHE["ts"] = 0.0
+
+def _get_live_group_report(force_refresh=False):
+    now_ts = time.time()
+    today_key = _format_egypt_time(now_ts)[:10]
+    month_prefix = today_key[:7]
+    target = _get_required_group_target()
+    target_str = str(target or "")
+    cache_ok = (
+        not force_refresh
+        and _GROUP_LIVE_CACHE.get("target") == target_str
+        and (now_ts - float(_GROUP_LIVE_CACHE.get("ts") or 0.0)) < 45.0
+    )
+    if not cache_ok and target:
+        cnt = _GROUP_LIVE_CACHE.get("count")
+        title = str(PRICE_SETTINGS.get("group_title") or _GROUP_LIVE_CACHE.get("title") or target_str)
+        err_msg = ""
+        try:
+            cnt = int(bot.get_chat_member_count(target))
+        except Exception as exc:
+            err_msg = str(exc)
+        try:
+            ch = bot.get_chat(target)
+            if getattr(ch, "title", None):
+                title = str(ch.title)
+        except Exception:
+            pass
+        _GROUP_LIVE_CACHE.update({
+            "ts": now_ts,
+            "target": target_str,
+            "count": cnt,
+            "title": title,
+            "error": err_msg,
+        })
+
+    with DB_LOCK:
+        gdata = _load_group_stats()
+        j_today = int(gdata["joins_daily"].get(today_key, 0))
+        l_today = int(gdata["leaves_daily"].get(today_key, 0))
+        j_month = sum(int(v) for k, v in gdata["joins_daily"].items() if str(k).startswith(month_prefix))
+        l_month = sum(int(v) for k, v in gdata["leaves_daily"].items() if str(k).startswith(month_prefix))
+        nu_today = int(gdata["new_users_daily"].get(today_key, 0))
+        nu_month = sum(int(v) for k, v in gdata["new_users_daily"].items() if str(k).startswith(month_prefix))
+        # إضافة الأعضاء الجدد المسجلين في users_db اليوم/الشهر كمرجع احتياطي إذا لم تُعدّ مسبقاً
+        db = load_db()
+        db_new_today = sum(1 for u in db.values() if isinstance(u, dict) and str(u.get("joined_at") or "").startswith(today_key))
+        db_new_month = sum(1 for u in db.values() if isinstance(u, dict) and str(u.get("joined_at") or "").startswith(month_prefix))
+        nu_today = max(nu_today, db_new_today)
+        nu_month = max(nu_month, db_new_month)
+        return {
+            "target": target_str,
+            "url": _get_required_group_url(),
+            "title": _GROUP_LIVE_CACHE.get("title") or str(PRICE_SETTINGS.get("group_title") or target_str),
+            "member_count": _GROUP_LIVE_CACHE.get("count"),
+            "error": _GROUP_LIVE_CACHE.get("error") or "",
+            "joined_today": j_today,
+            "left_today": l_today,
+            "net_today": j_today - l_today,
+            "joined_month": j_month,
+            "left_month": l_month,
+            "net_month": j_month - l_month,
+            "joined_total": int(gdata.get("joins_total", 0)),
+            "left_total": int(gdata.get("leaves_total", 0)),
+            "new_bot_users_today": nu_today,
+            "new_bot_users_month": nu_month,
+            "new_bot_users_total": max(int(gdata.get("new_users_total", 0)), len(db)),
+            "recent_events": list(gdata.get("recent_events") or [])[:40],
+            "recent_new_users": list(gdata.get("new_users_recent") or [])[:40],
+        }
 _PROVIDER_LOW_BALANCE_ALERT = {"active": False, "message": "", "at": ""}
 
 def _log_live_activity(user_id, action, details="", level="info"):
@@ -1245,8 +1387,19 @@ def get_user(user_id, username=None):
             def_lang = str(PRICE_SETTINGS.get('bot_default_lang') or 'ar').strip().lower()
             if def_lang not in ('ar', 'en'):
                 def_lang = 'ar'
-            db[uid_str] = {'balance': 0.0, 'lang': def_lang, 'currency': 'EGP', 'username': clean_username}
+            db[uid_str] = {
+                'balance': 0.0,
+                'lang': def_lang,
+                'currency': 'EGP',
+                'username': clean_username,
+                'joined_at': _format_egypt_time(time.time()),
+                'joined_ts': time.time(),
+            }
             save_db(db)
+            try:
+                _record_new_bot_user(uid_str, clean_username)
+            except Exception:
+                pass
         else:
             if clean_username and db[uid_str].get('username') != clean_username:
                 db[uid_str]['username'] = clean_username
@@ -2424,6 +2577,32 @@ def admin_api_state():
                         "date": str(uo.get("date") or "")
                     })
         provider_pulls.sort(key=lambda x: x.get("date", ""), reverse=True)
+    _visits_snap = load_json_file(VISITS_FILE, {})
+    _grp_report = _get_live_group_report(force_refresh=bool(force))
+    _gdata_snap = _load_group_stats()
+    _today_eg = _format_egypt_time(time.time())[:10]
+    _month_eg = _today_eg[:7]
+    _bot_daily = _visits_snap.get("bot_daily") if isinstance(_visits_snap.get("bot_daily"), dict) else {}
+    _web_daily = _visits_snap.get("web_daily") if isinstance(_visits_snap.get("web_daily"), dict) else {}
+    _all_daily = _visits_snap.get("daily") if isinstance(_visits_snap.get("daily"), dict) else {}
+    # عند الترقية لأول مرة: إذا لم يوجد web_daily بعد نحسب الفرق الآمن عن bot_daily
+    _web_today_val = int(_web_daily.get(_today_eg, max(0, int(_all_daily.get(_today_eg, 0)) - int(_bot_daily.get(_today_eg, 0)))))
+    _web_month_val = sum(int(v) for k, v in _web_daily.items() if str(k).startswith(_month_eg)) if _web_daily else max(0, sum(int(v) for k, v in _all_daily.items() if str(k).startswith(_month_eg)) - sum(int(v) for k, v in _bot_daily.items() if str(k).startswith(_month_eg)))
+    _web_total_val = int(_visits_snap.get("web_total", max(0, int(_visits_snap.get("total", 0)) - int(_visits_snap.get("bot_total", 0)))))
+    from datetime import timedelta
+    _daily_rows = []
+    _base_dt = datetime.utcnow() + timedelta(hours=2)
+    for _offset in range(6, -1, -1):
+        _dk = (_base_dt - timedelta(days=_offset)).strftime("%Y-%m-%d")
+        _daily_rows.append({
+            "date": _dk,
+            "label": _dk[5:],
+            "bot_visits": int(_bot_daily.get(_dk, 0)),
+            "web_visits": int(_web_daily.get(_dk, max(0, int(_all_daily.get(_dk, 0)) - int(_bot_daily.get(_dk, 0))))),
+            "new_users": int(_gdata_snap["new_users_daily"].get(_dk, 0)),
+            "group_joins": int(_gdata_snap["joins_daily"].get(_dk, 0)),
+            "group_leaves": int(_gdata_snap["leaves_daily"].get(_dk, 0)),
+        })
     return jsonify({
         "services": srv_out,
         "custom_services": custom_srv_list,
@@ -2466,7 +2645,10 @@ def admin_api_state():
         "unclaimed_payments": unclaimed_out,
         "phone_notifications": phone_feed,
         "payments_ledger": ledger,
-        "bot_recent_visits": list((load_json_file(VISITS_FILE, {}).get("bot_recent") or []))[:60],
+        "bot_recent_visits": list((_visits_snap.get("bot_recent") or []))[:60],
+        "web_recent_visits": list((_visits_snap.get("web_recent") or []))[:60],
+        "group_report": _grp_report,
+        "daily_traffic_report": _daily_rows,
         "settings": {
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
             "fixed_markup": PRICE_SETTINGS.get("fixed_markup", 0.0),
@@ -2516,13 +2698,24 @@ def admin_api_state():
             "orders_pending": ord_pending,
             "orders_refunded": ord_refunded,
             "visits_online": len([k for k, ts in _ACTIVE_VISITORS.items() if time.time() - ts <= 300]),
-            "visits_today": int((load_json_file(VISITS_FILE, {}).get("daily") or {}).get(_format_egypt_time(time.time())[:10], 0)),
-            "visits_month": sum(int(v) for k, v in (load_json_file(VISITS_FILE, {}).get("daily") or {}).items() if str(k).startswith(_format_egypt_time(time.time())[:7])),
-            "visits_total": int(load_json_file(VISITS_FILE, {}).get("total", 0)),
+            "visits_today": int(_all_daily.get(_today_eg, 0)),
+            "visits_month": sum(int(v) for k, v in _all_daily.items() if str(k).startswith(_month_eg)),
+            "visits_total": int(_visits_snap.get("total", 0)),
+            "web_visits_online": len([k for k, ts in _ACTIVE_WEB_VISITORS.items() if time.time() - ts <= 300]),
+            "web_visits_today": _web_today_val,
+            "web_visits_month": _web_month_val,
+            "web_visits_total": _web_total_val,
             "bot_visits_online": len([k for k, ts in _ACTIVE_BOT_VISITORS.items() if time.time() - ts <= 300]),
-            "bot_visits_today": int((load_json_file(VISITS_FILE, {}).get("bot_daily") or {}).get(_format_egypt_time(time.time())[:10], 0)),
-            "bot_visits_month": sum(int(v) for k, v in (load_json_file(VISITS_FILE, {}).get("bot_daily") or {}).items() if str(k).startswith(_format_egypt_time(time.time())[:7])),
-            "bot_visits_total": int(load_json_file(VISITS_FILE, {}).get("bot_total", 0)),
+            "bot_visits_today": int(_bot_daily.get(_today_eg, 0)),
+            "bot_visits_month": sum(int(v) for k, v in _bot_daily.items() if str(k).startswith(_month_eg)),
+            "bot_visits_total": int(_visits_snap.get("bot_total", 0)),
+            "group_member_count": _grp_report.get("member_count"),
+            "group_joins_today": _grp_report.get("joined_today", 0),
+            "group_leaves_today": _grp_report.get("left_today", 0),
+            "group_joins_month": _grp_report.get("joined_month", 0),
+            "group_leaves_month": _grp_report.get("left_month", 0),
+            "new_users_today": _grp_report.get("new_bot_users_today", 0),
+            "new_users_month": _grp_report.get("new_bot_users_month", 0),
             "revenue_total": rev_total,
             "revenue_today": rev_today,
             "revenue_month": rev_month,
@@ -3454,36 +3647,51 @@ def admin_api_offer():
     return jsonify({"status": "ok", "message": msg})
 
 def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
-    """تسجيل زيارة من الموقع أو من بوت تليجرام وتحديث عدادات المتصلين وسجل الزوار المباشر."""
+    """تسجيل زيارة مفصولة للموقع أو لبوت تليجرام مع تحديث عدادات اليوم والشهر وسجل الزوار المباشر."""
     now_ts = time.time()
     today_key = _format_egypt_time(now_ts)[:10]
+    month_prefix = today_key[:7]
     vid_str = str(vid)[:64]
+    is_admin_probe = vid_str == "admin_dash"
     is_bot_src = (source == "bot") or vid_str.startswith("bot_")
     with DB_LOCK:
-        _ACTIVE_VISITORS[vid_str] = now_ts
+        if not is_admin_probe:
+            _ACTIVE_VISITORS[vid_str] = now_ts
         for k in [k for k, ts in _ACTIVE_VISITORS.items() if now_ts - ts > 300]:
             _ACTIVE_VISITORS.pop(k, None)
         if is_bot_src:
             _ACTIVE_BOT_VISITORS[vid_str] = now_ts
             for k in [k for k, ts in _ACTIVE_BOT_VISITORS.items() if now_ts - ts > 300]:
                 _ACTIVE_BOT_VISITORS.pop(k, None)
-        vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}, "bot_total": 0, "bot_daily": {}, "bot_recent": []})
+        elif not is_admin_probe:
+            _ACTIVE_WEB_VISITORS[vid_str] = now_ts
+            for k in [k for k, ts in _ACTIVE_WEB_VISITORS.items() if now_ts - ts > 300]:
+                _ACTIVE_WEB_VISITORS.pop(k, None)
+
+        vdata = load_json_file(VISITS_FILE, {"total": 0, "daily": {}, "bot_total": 0, "bot_daily": {}, "bot_recent": [], "web_total": 0, "web_daily": {}, "web_recent": []})
         if not isinstance(vdata, dict):
-            vdata = {"total": 0, "daily": {}, "bot_total": 0, "bot_daily": {}, "bot_recent": []}
-        if not isinstance(vdata.get("daily"), dict):
-            vdata["daily"] = {}
-        if not isinstance(vdata.get("bot_daily"), dict):
-            vdata["bot_daily"] = {}
-        if not isinstance(vdata.get("bot_recent"), list):
-            vdata["bot_recent"] = []
+            vdata = {}
+        for dk in ("daily", "bot_daily", "web_daily"):
+            if not isinstance(vdata.get(dk), dict):
+                vdata[dk] = {}
+        for lk in ("bot_recent", "web_recent"):
+            if not isinstance(vdata.get(lk), list):
+                vdata[lk] = []
+        for ik in ("total", "bot_total", "web_total"):
+            vdata[ik] = int(vdata.get(ik) or 0)
+
         dirty = False
-        if not is_ping:
-            vdata["total"] = int(vdata.get("total", 0)) + 1
+        if not is_ping and not is_admin_probe:
+            vdata["total"] += 1
             vdata["daily"][today_key] = int(vdata["daily"].get(today_key, 0)) + 1
             if is_bot_src:
-                vdata["bot_total"] = int(vdata.get("bot_total", 0)) + 1
+                vdata["bot_total"] += 1
                 vdata["bot_daily"][today_key] = int(vdata["bot_daily"].get(today_key, 0)) + 1
+            else:
+                vdata["web_total"] += 1
+                vdata["web_daily"][today_key] = int(vdata["web_daily"].get(today_key, 0)) + 1
             dirty = True
+
         if is_bot_src and isinstance(meta, dict):
             uid_meta = str(meta.get("user_id") or vid_str.replace("bot_", ""))
             act_meta = str(meta.get("action") or "visit")[:64]
@@ -3512,13 +3720,39 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
                 })
                 vdata["bot_recent"] = rec_list[:60]
                 dirty = True
+        elif not is_bot_src and not is_admin_probe:
+            wmeta = meta if isinstance(meta, dict) else {}
+            wlist = [r for r in vdata["web_recent"] if isinstance(r, dict)]
+            if wlist and str(wlist[0].get("vid")) == vid_str and (now_ts - float(wlist[0].get("ts") or 0)) < 120:
+                wlist[0].update({
+                    "page": str(wmeta.get("page") or wlist[0].get("page") or "المتجر")[:40],
+                    "time": _format_egypt_time(now_ts)[5:19],
+                    "ts": now_ts,
+                })
+                if dirty:
+                    vdata["web_recent"] = wlist[:60]
+            elif not is_ping or not wlist or str(wlist[0].get("vid")) != vid_str:
+                wlist.insert(0, {
+                    "vid": vid_str,
+                    "page": str(wmeta.get("page") or "المتجر")[:40],
+                    "device": str(wmeta.get("device") or "Web")[:24],
+                    "ref": str(wmeta.get("ref") or "مباشر")[:40],
+                    "time": _format_egypt_time(now_ts)[5:19],
+                    "ts": now_ts,
+                })
+                vdata["web_recent"] = wlist[:60]
+                dirty = True
+
         if dirty:
             save_json_file(VISITS_FILE, vdata)
         online_cnt = len(_ACTIVE_VISITORS)
         today_cnt = int(vdata["daily"].get(today_key, 0))
-        month_prefix = today_key[:7]
         month_cnt = sum(int(v) for k, v in vdata["daily"].items() if str(k).startswith(month_prefix))
         total_cnt = int(vdata.get("total", 0))
+        web_online_cnt = len(_ACTIVE_WEB_VISITORS)
+        web_today_cnt = int(vdata["web_daily"].get(today_key, 0))
+        web_month_cnt = sum(int(v) for k, v in vdata["web_daily"].items() if str(k).startswith(month_prefix))
+        web_total_cnt = int(vdata.get("web_total", 0))
         bot_online_cnt = len(_ACTIVE_BOT_VISITORS)
         bot_today_cnt = int(vdata["bot_daily"].get(today_key, 0))
         bot_month_cnt = sum(int(v) for k, v in vdata["bot_daily"].items() if str(k).startswith(month_prefix))
@@ -3529,6 +3763,10 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
         "today": today_cnt,
         "month": month_cnt,
         "total": total_cnt,
+        "web_online": web_online_cnt,
+        "web_today": web_today_cnt,
+        "web_month": web_month_cnt,
+        "web_total": web_total_cnt,
         "bot_online": bot_online_cnt,
         "bot_today": bot_today_cnt,
         "bot_month": bot_month_cnt,
@@ -3541,7 +3779,22 @@ def public_record_visit():
     data = request.get_json(silent=True) or {}
     vid = str(data.get('vid') or request.args.get('vid') or request.remote_addr or 'anon').strip()[:64]
     is_ping = bool(data.get('ping') or request.args.get('ping'))
-    return jsonify(_record_visit_hit(vid, is_ping=is_ping))
+    ua = str(request.headers.get('User-Agent') or '').lower()
+    dev = "موبايل" if any(k in ua for k in ('mobile', 'android', 'iphone', 'ipad')) else "كمبيوتر"
+    meta = {
+        "page": str(data.get('page') or request.args.get('page') or 'المتجر')[:40],
+        "ref": str(data.get('ref') or request.args.get('ref') or 'مباشر')[:40],
+        "device": dev,
+    }
+    return jsonify(_record_visit_hit(vid, is_ping=is_ping, source="web", meta=meta))
+
+@app.route('/admin/api/group-report', methods=['GET'])
+def admin_api_group_report():
+    """تقرير مباشر لعدد أعضاء جروب تيليجرام وحركات الدخول والخروج والأعضاء الجدد."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    force = request.args.get('refresh') == '1'
+    return jsonify({"status": "ok", "group_report": _get_live_group_report(force_refresh=force)})
 
 @app.route('/admin/api/bot-style', methods=['POST'])
 def admin_api_bot_style():
@@ -15268,6 +15521,36 @@ class _Conflict409LogHandler(logging.Handler):
             pass
 
 
+@bot.chat_member_handler()
+def handle_tg_chat_member_update(update):
+    """رصد فوري لأي عضو يدخل أو يخرج من جروب/قناة تيليجرام."""
+    try:
+        old_st = getattr(getattr(update, 'old_chat_member', None), 'status', '')
+        new_st = getattr(getattr(update, 'new_chat_member', None), 'status', '')
+        user_obj = getattr(getattr(update, 'new_chat_member', None), 'user', None) or getattr(update, 'from_user', None)
+        chat_obj = getattr(update, 'chat', None)
+        joined_set = {'member', 'administrator', 'creator', 'restricted'}
+        left_set = {'left', 'kicked'}
+        if old_st in left_set and new_st in joined_set:
+            _record_group_member_event('join', user_obj, chat_obj)
+        elif old_st in joined_set and new_st in left_set:
+            _record_group_member_event('leave', user_obj, chat_obj)
+    except Exception as e:
+        logger.warning(f"chat_member_handler notice: {e}")
+
+@bot.message_handler(content_types=['new_chat_members', 'left_chat_member'])
+def handle_group_service_messages(message):
+    """رصد رسائل دخول/خروج الأعضاء في الجروبات العادية."""
+    try:
+        chat_obj = getattr(message, 'chat', None)
+        if getattr(message, 'new_chat_members', None):
+            for u in message.new_chat_members:
+                _record_group_member_event('join', u, chat_obj)
+        if getattr(message, 'left_chat_member', None):
+            _record_group_member_event('leave', message.left_chat_member, chat_obj)
+    except Exception:
+        pass
+
 def polling_loop():
     delay = 5
     try:
@@ -15282,7 +15565,7 @@ def polling_loop():
                 none_stop=True,
                 interval=0,
                 timeout=20,
-                allowed_updates=['message', 'callback_query', 'edited_message', 'inline_query']
+                allowed_updates=['message', 'callback_query', 'edited_message', 'inline_query', 'chat_member', 'my_chat_member']
             )
             delay = 5
         except Exception as e:

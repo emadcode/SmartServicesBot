@@ -520,19 +520,47 @@ def check_visits_branding_and_styles():
         r_app = client.post("/admin/api/site-appearance", headers=hdrs, json={"dash_theme": "emerald_matrix", "dash_shape": "glass_cockpit"})
         assert r_app.status_code == 200 and r_app.get_json().get("dash_theme") == "emerald_matrix"
 
-        # 4. /admin/api/state includes bot_visits stats, recent visitors, frames, design packs & stickers
-        st_res = client.get("/admin/api/state", headers=hdrs)
-        assert st_res.status_code == 200
-        st_json = st_res.get_json()
-        assert st_json["stats"]["bot_visits_total"] >= 1
-        assert len(st_json.get("bot_recent_visits") or []) >= 1
-        assert st_json["bot_recent_visits"][0]["user_id"] == "9900011"
-        assert "vip_gold" in (st_json.get("bot_card_frames") or {})
-        assert "pack_vip_gold" in (st_json.get("bot_design_packs") or {})
-        assert st_json["stickers"].get("welcome") == "CAACAgIAAxkBAAIBTestSticker"
-        assert st_json["settings"]["dash_theme"] == "emerald_matrix"
-        assert st_json["settings"]["dash_shape"] == "glass_cockpit"
-        print("[PASS] Bot visit tracking, bot/group branding, frames, design packs & stickers tests")
+        # 4. Separated visits + group members + join/leave + new user report
+        orig_get_cnt = getattr(bot.bot, "get_chat_member_count", None)
+        orig_get_chat = getattr(bot.bot, "get_chat", None)
+        bot.bot.get_chat_member_count = lambda cid: 542
+        bot.bot.get_chat = lambda cid: SimpleNamespace(title="Gamini Pro Official", description="Offers", username="gaminipro")
+        try:
+            bot.get_user(9900022, "newbie_99")
+            j_u = SimpleNamespace(id=9900033, username="joiner_1", first_name="Ali", last_name="", is_bot=False)
+            l_u = SimpleNamespace(id=9900044, username="leaver_1", first_name="Omar", last_name="", is_bot=False)
+            ch_obj = SimpleNamespace(id=-1001234, title="Gamini Pro Official", username="gaminipro")
+            bot._record_group_member_event("join", j_u, ch_obj)
+            bot._record_group_member_event("leave", l_u, ch_obj)
+            bot._record_visit_hit("web_visitor_1", is_ping=False, source="web", meta={"page": "المتجر", "device": "كمبيوتر"})
+            bot._record_visit_hit("admin_dash", is_ping=True, source="web")
+
+            st_res = client.get("/admin/api/state?refresh=1", headers=hdrs)
+            assert st_res.status_code == 200
+            st_json = st_res.get_json()
+            assert st_json["stats"]["bot_visits_total"] >= 1
+            assert st_json["stats"]["web_visits_total"] >= 1
+            assert st_json["stats"]["group_member_count"] == 542
+            assert st_json["stats"]["group_joins_today"] >= 1
+            assert st_json["stats"]["group_leaves_today"] >= 1
+            assert st_json["stats"]["new_users_today"] >= 1
+            assert len(st_json.get("bot_recent_visits") or []) >= 1
+            assert len(st_json.get("web_recent_visits") or []) >= 1
+            assert all(w.get("vid") != "admin_dash" for w in (st_json.get("web_recent_visits") or []))
+            assert len(st_json.get("daily_traffic_report") or []) == 7
+            assert (st_json.get("group_report") or {}).get("member_count") == 542
+            assert st_json["bot_recent_visits"][0]["user_id"] == "9900011"
+            assert "vip_gold" in (st_json.get("bot_card_frames") or {})
+            assert "pack_vip_gold" in (st_json.get("bot_design_packs") or {})
+            assert st_json["stickers"].get("welcome") == "CAACAgIAAxkBAAIBTestSticker"
+            assert st_json["settings"]["dash_theme"] == "emerald_matrix"
+            assert st_json["settings"]["dash_shape"] == "glass_cockpit"
+            r_grp = client.get("/admin/api/group-report?refresh=1", headers=hdrs)
+            assert r_grp.status_code == 200 and r_grp.get_json()["group_report"]["member_count"] == 542
+            print("[PASS] Bot/Web separated visits, group members, joins/leaves, branding & styles tests")
+        finally:
+            if orig_get_cnt is not None: bot.bot.get_chat_member_count = orig_get_cnt
+            if orig_get_chat is not None: bot.bot.get_chat = orig_get_chat
     finally:
         bot._request_live_bot_data_sync = orig_sync_req
         bot.get_available_services = orig_get_avail
@@ -590,8 +618,10 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
+    idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
+    assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"
     sync_r = subprocess.run(["node", "--check", os.path.join(ROOT, "docs/sync.js")], capture_output=True, text=True)
     assert sync_r.returncode == 0, f"JS syntax error in docs/sync.js: {sync_r.stderr}"
     print("[PASS] Frontend JS syntax, DOM ID uniqueness, API hooks, and secret scan")
