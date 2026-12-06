@@ -1163,41 +1163,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "اشتراك Hostinger Unlimited خاص لمدة ١٢ شهرًا على حسابك. يشمل استضافة عدد غير محدود من المواقع ودومين واحد مجانًا، مع ضمان طوال مدة الاشتراك. التفعيل يتم على بريد حسابك، فراجعه قبل تأكيد الطلب."
-        },
-        {
-            "id": "122",
-            "name": "Picsart Pro 6 Months Coupon",
-            "category": "Digital",
-            "cat_label": "🌐 خدمات أخرى متنوعة",
-            "price_egp": 509.57,
-            "price_usd": 9.45,
-            "old_price_egp": 688,
-            "stock": 1,
-            "sold_count": 13,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "تسليم تلقائي فوري",
-            "duration": "6 أشهر",
-            "warranty": "شهر واحد (30 يوماً)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/picsart.png",
-            "banner_img": "./posters/122.jpg",
-            "video_url": "https://www.youtube.com/watch?v=2Yt_UZYgOmA",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/2Yt_UZYgOmA/hqdefault.jpg",
-            "video_title": "Picsart AI — Photo & Video Editing Tools Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Picsart Pro 6 Months Coupon",
-            "feature_badge": "🛡️ ضمان رسمي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: شهر واحد (30 يوماً)",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "قسيمة لتفعيل اشتراك Picsart Pro لمدة ٦ شهور. مدة الضمان شهر واحد بعد التفعيل."
         }
     ],
     "news": [
