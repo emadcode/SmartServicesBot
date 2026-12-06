@@ -161,7 +161,7 @@ def get_public_base_url():
                 return val
             env_candidate = val
             break
-    for dom_key in ("RAILWAY_PUBLIC_DOMAIN", "RAILWAY_STATIC_URL", "KOYEB_PUBLIC_DOMAIN"):
+    for dom_key in ("SPACE_HOST", "RAILWAY_PUBLIC_DOMAIN", "RAILWAY_STATIC_URL", "KOYEB_PUBLIC_DOMAIN"):
         val = os.environ.get(dom_key, "").strip().rstrip('/')
         if val:
             if val.startswith("http://"):
@@ -503,7 +503,7 @@ def _log_live_activity(user_id, action, details="", level="info"):
 _CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json', 'custom_services.json', 'external_providers.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
     _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json']:
         if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
             continue
         _old_f = os.path.join(".", _fname)
@@ -514,6 +514,42 @@ if os.path.abspath(DATA_DIR) != os.path.abspath("."):
                 shutil.copy2(_old_f, _new_f)
             except Exception as _e:
                 print(f"Migration error for {_fname}: {_e}")
+
+def _bootstrap_data_from_vault_before_load():
+    """استعادة تلقائية لبيانات العملاء والإعدادات والزيارات من SmartServicesBot-Data عند بدء حاوية سحابية جديدة (مثل Hugging Face Spaces)."""
+    if os.environ.get("START_BOT", "1") == "0":
+        return
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" and os.path.exists(DB_FILE):
+        return
+    if os.path.exists(DB_FILE) and os.path.getsize(DB_FILE) > 20:
+        return
+    pat = (os.environ.get("PRIVATE_DATA_PAT") or os.environ.get("GH_PAT") or os.environ.get("GITHUB_TOKEN") or "").strip()
+    if not pat:
+        return
+    try:
+        import subprocess, tempfile
+        vault_repo = (os.environ.get("PRIVATE_DATA_REPO") or "emadcode/SmartServicesBot-Data").strip()
+        tmp_v = os.path.join(tempfile.gettempdir(), "ss_vault_boot")
+        shutil.rmtree(tmp_v, ignore_errors=True)
+        cp = subprocess.run(
+            ["git", "clone", "--depth", "1", f"https://x-access-token:{pat}@github.com/{vault_repo}.git", tmp_v],
+            capture_output=True, text=True, timeout=20,
+        )
+        src_dir = os.path.join(tmp_v, "bot_data")
+        if cp.returncode == 0 and os.path.isdir(src_dir):
+            copied = 0
+            for item in os.listdir(src_dir):
+                sp = os.path.join(src_dir, item)
+                dp = os.path.join(DATA_DIR, item)
+                if os.path.isfile(sp) and (not os.path.exists(dp) or os.path.getsize(sp) > os.path.getsize(dp)):
+                    shutil.copy2(sp, dp)
+                    copied += 1
+            logger.info("[VaultBoot] Restored %s files from %s into %s", copied, vault_repo, DATA_DIR)
+        shutil.rmtree(tmp_v, ignore_errors=True)
+    except Exception as _vb_err:
+        logger.warning("[VaultBoot] Skipped/failed: %s", _vb_err)
+
+_bootstrap_data_from_vault_before_load()
 
 CUSTOM_PRICES = load_json_file(PRICES_FILE, {})
 PRICE_SETTINGS = load_json_file(PRICE_SETTINGS_FILE, {'profit_percent': 15.0, 'fixed_markup': 0.0})
@@ -15948,7 +15984,7 @@ def _start_auto_tunnel_if_needed():
         return
     if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
         return
-    for env_k in ("PUBLIC_URL", "PUBLIC_API_URL", "APP_URL", "RENDER_EXTERNAL_URL", "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
+    for env_k in ("SPACE_HOST", "SPACE_ID", "PUBLIC_URL", "PUBLIC_API_URL", "APP_URL", "RENDER_EXTERNAL_URL", "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
         v = os.environ.get(env_k, "").strip()
         if v and ".trycloudflare.com" not in v and ".lhr.life" not in v and "127.0.0.1" not in v:
             return

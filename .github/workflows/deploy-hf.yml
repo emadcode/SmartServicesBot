@@ -1,0 +1,37 @@
+name: Deploy to Hugging Face Space
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '.github/**'
+
+jobs:
+  sync-hf-space:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE != '' }}
+    steps:
+      - name: Checkout main cleanly
+        uses: actions/checkout@v4
+
+      - name: Push clean mirror to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "HF_TOKEN secret not configured; skipping Space sync."
+            exit 0
+          fi
+          rm -rf /tmp/hf_stage
+          mkdir -p /tmp/hf_stage
+          cp -r . /tmp/hf_stage/
+          cd /tmp/hf_stage
+          rm -rf .git .github bot_data tests promos __pycache__ .cache
+          git init -b main
+          git config user.name "SmartServicesBot"
+          git config user.email "bot@users.noreply.github.com"
+          git add .
+          git commit -m "Deploy SmartServicesBot to Hugging Face Space"
+          git push --force "https://oauth2:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

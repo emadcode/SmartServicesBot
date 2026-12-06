@@ -14,6 +14,7 @@ ENV/
 
 # Local databases and sensitive state
 bot_data/
+promos/
 customers_full_backup.json
 users_db.json
 custom_prices.json
@@ -23,6 +24,7 @@ activation_tokens.json
 pending_payments.json
 processed_tx.json
 user_orders.json
+web_orders.json
 user_withdrawals.json
 products_cache.json
 price_settings.json
@@ -31,7 +33,19 @@ resellers.json
 custom_emojis.json
 transactions.json
 unclaimed_payments.json
+phone_notifications.json
+user_sessions.json
+audit_logs.json
+service_overrides.json
+custom_services.json
+external_providers.json
+coupons.json
+support_tickets.json
+site_visits.json
+group_stats.json
+promo_cards.json
 *.bak
+*.tmp
 
 # IDE / OS files
 .vscode/

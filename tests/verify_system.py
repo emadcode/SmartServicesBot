@@ -34,6 +34,13 @@ def check_backend_compile_and_helpers():
     import smart_core.catalogs as _sc_cat
     assert bot.BOT_STYLE_PRESETS is _sc_cat.BOT_STYLE_PRESETS
     assert bot.normalize_phone("+201028835231") == "01028835231"
+    orig_sh = os.environ.get("SPACE_HOST")
+    try:
+        os.environ["SPACE_HOST"] = "demo-smartservicesbot.hf.space"
+        assert bot.get_public_base_url() == "https://demo-smartservicesbot.hf.space"
+    finally:
+        if orig_sh is None: os.environ.pop("SPACE_HOST", None)
+        else: os.environ["SPACE_HOST"] = orig_sh
 
     assert bot._extract_pack_name("https://t.me/addemoji/TestPack") == "TestPack"
     assert bot._strip_tg_emoji_tags('<tg-emoji emoji-id="5424972470023104089">🔥</tg-emoji> Hi') == "🔥 Hi"
