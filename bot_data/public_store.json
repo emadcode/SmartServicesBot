@@ -154,7 +154,7 @@
             "price_egp": 20.0,
             "price_usd": 0.37,
             "old_price_egp": 27,
-            "stock": 1726,
+            "stock": 1725,
             "sold_count": 12,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -598,7 +598,7 @@
             "price_egp": 29.0,
             "price_usd": 0.54,
             "old_price_egp": 39,
-            "stock": 215,
+            "stock": 213,
             "sold_count": 7,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -1486,7 +1486,7 @@
             "price_egp": 152.38,
             "price_usd": 2.83,
             "old_price_egp": 206,
-            "stock": 1648,
+            "stock": 1643,
             "sold_count": 10,
             "seller": "@emadabdelhailm",
             "delivery_type": "تسليم تلقائي فوري",
@@ -1628,6 +1628,12 @@
         }
     ],
     "news": [
+        {
+            "title": "Sam Altman’s Money-Saving ChatGPT Tip Gets The Internet Talking - شبكة تواصل الإخبارية",
+            "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE4xamN0cDB4Q2VEbXFuMHRBYUdtZzRFUVR2M3RaVGxtcTFKdlgtQXgxN2ZzbFpyTDFDWE5mdjdrZFh4NTFfcnhYN2lsUVJXb2ZDOW5B?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=twaslnews1.twaslnews.com&sz=256",
+            "source": "شبكة تواصل الإخبارية"
+        },
         {
             "title": "أسعار اشتراكات جوجل للذكاء الاصطناعي 2026: هل 100 دولار كافية؟ - Arabhardware",
             "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE4yOUc5X2E3WGlEbWVBek1XeXVKOC1lT1k3V015clA5TlFMT1NuMDgwcnNaZDJjM185RS1iLVBndlBHZjNrWW8tcW1FeDFublJrMFZ3a080dXNlX09pRVZNNEdXd1lFV0QtRkxuSQ?oc=5",
