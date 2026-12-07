@@ -289,11 +289,15 @@ def _parse_receipt_ocr_text(raw_text, admin_wallet="", center_text="", prominent
                     center_vals.add(round(float(cv), 2))
 
     prominent_vals = set()
+    prominent_currency_vals = set()
     for pa in (prominent_amounts or []):
         try:
             pv = float(pa.get("value") if isinstance(pa, dict) else pa)
             if 1 <= pv <= 250000:
-                prominent_vals.add(round(pv, 2))
+                rpv = round(pv, 2)
+                prominent_vals.add(rpv)
+                if isinstance(pa, dict) and pa.get("with_currency"):
+                    prominent_currency_vals.add(rpv)
         except Exception:
             pass
 
@@ -341,12 +345,18 @@ def _parse_receipt_ocr_text(raw_text, admin_wallet="", center_text="", prominent
             rval = round(float(val), 2)
             is_adj = rval in adj_matches
             in_prom = rval in prominent_vals
+            in_prom_curr = rval in prominent_currency_vals
             in_ctr = rval in center_vals
             # تجاهل أرقام السنوات الميلادية (2020-2035) ما لم تكن ملاصقة لعملة أو بارزة بخط كبير في منتصف الشاشة
             if float(val).is_integer() and 2020 <= int(val) <= 2035 and not is_adj and not in_prom:
                 continue
+            # منع التقاط رقم مفرد عشوائي (< 5) مثل 1 أو 2 من شريط الحالة أو أجزاء الأرقام إذا لم يكن ملاصقاً لعملة
+            if val < 5 and not is_adj and not in_prom_curr:
+                continue
             score = 0
-            if in_prom:
+            if in_prom_curr:
+                score += 12
+            elif in_prom:
                 score += 8
             if in_ctr:
                 score += 6
@@ -360,12 +370,14 @@ def _parse_receipt_ocr_text(raw_text, admin_wallet="", center_text="", prominent
                 score += 2
             if in_top_center_half:
                 score += 1
-            candidates.append((score, int(in_prom), int(in_ctr), int(is_adj), -idx, float(val)))
+            if score < 3 and not has_curr and not ctx_total and not in_prom:
+                continue
+            candidates.append((score, int(in_prom_curr), int(in_prom), int(in_ctr), int(is_adj), -idx, float(val)))
 
     amt_val = 0.0
     if candidates:
-        candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4], x[5]), reverse=True)
-        amt_val = round(candidates[0][5], 2)
+        candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4], x[5], x[6]), reverse=True)
+        amt_val = round(candidates[0][6], 2)
 
     # 3. استخراج رقم المرجع وحالة العملية واسم التطبيق (بما فيها أرقام المرجع قبل/بعد كلمة المرجع)
     tx_id = ""
@@ -384,6 +396,11 @@ def _parse_receipt_ocr_text(raw_text, admin_wallet="", center_text="", prominent
             cand_ref = ref_m.group(1)
             if cand_ref not in found_phones:
                 tx_id = cand_ref
+    if not tx_id:
+        for ln in lines:
+            if re.fullmatch(r"\d{10,16}", ln.strip()) and not phone_pat.search(ln.strip()):
+                tx_id = ln.strip()
+                break
 
     is_failed = any(k in norm_low or k in low for k in ("فشل", "ملغي", "ملغى", "مرفوض", "failed", "cancelled", "declined", "rejected"))
     is_success = any(k in norm_low or k in low for k in (

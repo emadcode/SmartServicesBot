@@ -31,7 +31,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update -qq || true
-          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng || true
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng libgl1 libglib2.0-0 || true
           pip install --upgrade pip
           pip install -r requirements.txt
 

@@ -4,3 +4,5 @@ flask
 waitress
 Pillow>=10.0.0
 pytesseract>=0.3.10
+rapidocr-onnxruntime>=1.2.0
+numpy>=1.24.0

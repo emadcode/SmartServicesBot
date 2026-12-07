@@ -7364,7 +7364,7 @@
         }
         if (box) {
           box.innerHTML = `
-            <div style="font-weight:800; color:#4ade80; margin-bottom:6px;">✅ نتيجة الفحص الذكي (${r.gemini_used ? 'Gemini + Center OCR' : 'Center OCR'}):</div>
+            <div style="font-weight:800; color:#4ade80; margin-bottom:6px;">✅ نتيجة الفحص الذكي (${_escExtHtml(r.ai_engine || (r.gemini_used ? 'Gemini + RapidOCR' : 'RapidOCR PP-OCRv4'))}):</div>
             <div>💰 <b>المبلغ المقروء من المنتصف:</b> <span style="color:#fbbf24; font-size:15px;">${p.amount || 0} ${p.currency || 'EGP'}</span> | 💳 <b>التطبيق:</b> ${_escExtHtml(p.app_name || '—')}</div>
             <div style="margin-top:4px;">📱 <b>المرسل:</b> <code>${_escExtHtml(p.sender || '—')}</code> | 🔢 <b>المرجع:</b> <code>${_escExtHtml(p.transaction_id || '—')}</code></div>
             <div style="margin-top:4px; color:var(--muted);">🎯 <b>أرقام المنتصف البارزة:</b> <code>${_escExtHtml(promList)}</code></div>
@@ -7392,6 +7392,7 @@
           expected_ref: (document.getElementById('rtExpectedRef')?.value || '').trim(),
           ignore_tokens: (document.getElementById('rtIgnoreTokens')?.value || '').trim(),
           sample_text: (document.getElementById('rtSampleText')?.value || '').trim(),
+          image_b64: _RT_UPLOAD_B64 || '',
           notes: (document.getElementById('rtNotes')?.value || '').trim(),
         });
         STATE.receipt_training = res.receipt_training || [];
@@ -7418,6 +7419,12 @@
       document.getElementById('rtIgnoreTokens').value = (it.ignore_tokens || []).join(', ');
       document.getElementById('rtNotes').value = it.notes || '';
       document.getElementById('rtSampleText').value = it.sample_text || '';
+      const imgPrev = document.getElementById('rtImgPreview');
+      if (it.sample_image_b64 && imgPrev) {
+        _RT_UPLOAD_B64 = it.sample_image_b64;
+        imgPrev.src = it.sample_image_b64;
+        imgPrev.style.display = 'inline-block';
+      }
       showToast('📥 تم تحميل النموذج في استمارة التعديل والاختبار');
     }
 
@@ -7447,9 +7454,20 @@
       const el = document.getElementById('rtTemplatesBody');
       if (!el) return;
       const list = (STATE && STATE.receipt_training) || [];
-      el.innerHTML = list.length ? list.map(t => `
+      el.innerHTML = list.length ? list.map(t => {
+        const vp = t.visual_profile || {};
+        const az = vp.amount_zone ? `y:${vp.amount_zone.cy_min}-${vp.amount_zone.cy_max}` : '';
+        return `
         <tr>
-          <td><b>${_escExtHtml(t.name || 'نموذج')}</b><div style="font-size:11.5px; color:var(--muted);">${_escExtHtml(t.app_name || '—')} • ${_escExtHtml(t.notes || '')}</div></td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${t.sample_image_b64 ? `<img src="${t.sample_image_b64}" alt="" style="width:36px; height:48px; object-fit:cover; border-radius:6px; border:1px solid rgba(255,255,255,0.2);">` : ''}
+              <div>
+                <b>${_escExtHtml(t.name || 'نموذج')}</b>
+                <div style="font-size:11.5px; color:var(--muted);">${_escExtHtml(t.app_name || '—')} ${az ? `• <span style="color:#38bdf8;">[${az}]</span>` : ''} • ${_escExtHtml(t.notes || '')}</div>
+              </div>
+            </div>
+          </td>
           <td><b style="color:#4ade80; font-size:14px;">${t.expected_amount || 0} EGP</b></td>
           <td style="font-size:12px;"><code>${_escExtHtml(t.expected_sender || '—')}</code><div style="color:var(--muted);">${_escExtHtml(t.expected_ref || '')}</div></td>
           <td style="font-size:11.5px; color:#f87171;">${_escExtHtml((t.ignore_tokens || []).join(' • ') || '—')}</td>
@@ -7459,8 +7477,8 @@
               <button class="btn-danger" style="padding:5px 10px;" onclick="deleteReceiptTrainingTemplate('${_escExtHtml(t.id)}')">🗑️</button>
             </div>
           </td>
-        </tr>
-      `).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد نماذج محفوظة بعد.</td></tr>';
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد نماذج محفوظة بعد.</td></tr>';
     }
 
     // Ping server in background (auto-discovers tunnel even if API_BASE starts empty)

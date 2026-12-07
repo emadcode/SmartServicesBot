@@ -1030,6 +1030,17 @@ def check_center_receipt_ocr_edit_and_training():
     parsed_ip_plain = _parse_receipt_ocr_text(instapay_txt, admin_wallet="01028835231")
     assert parsed_ip_plain and parsed_ip_plain["amount"] == 310.0, parsed_ip_plain
 
+    # Isolated RapidOCR-only lines without Arabic labels + stray single-digit "2" noise must STILL parse 310 & ref
+    rapid_only_txt = "310 EGP\n2\nakram1aly@instapay\n01028835231\n278980725706\n07 Dec 2026 10:42 AM\nPOWERED BY IPN"
+    parsed_rapid = _parse_receipt_ocr_text(
+        rapid_only_txt,
+        admin_wallet="01028835231",
+        prominent_amounts=[{"value": 310.0, "height": 98, "cy": 0.32, "with_currency": True}],
+    )
+    assert parsed_rapid and parsed_rapid["amount"] == 310.0 and parsed_rapid["transaction_id"] == "278980725706", parsed_rapid
+    # Stray "2" without currency must never become 2 EGP!
+    assert _parse_receipt_ocr_text("2\n07 Dec 2026 10:42 AM\nPOWERED BY IPN") is None or _parse_receipt_ocr_text("2\n07 Dec 2026\nPOWERED BY IPN")["amount"] == 0.0
+
     # 2. Admin edit amount on superseded (uncredited) admin photo request + debounce + duplicate block after credit
     req_id = "pay_b4342c9d"
     uid = 999888070
@@ -1100,6 +1111,11 @@ def check_center_receipt_ocr_edit_and_training():
     adm_hdr = {"x-admin-key": bot.ADMIN_WEB_TOKEN}
     r_test = cl.post("/admin/api/receipt-training/test", headers=adm_hdr, json={"sample_text": instapay_txt})
     assert r_test.status_code == 200 and r_test.get_json()["parsed"]["amount"] == 310.0, r_test.get_json()
+    import base64
+    from PIL import Image
+    buf_im = io.BytesIO()
+    Image.new("RGBA", (320, 480), (255, 255, 255, 255)).save(buf_im, format="PNG")
+    tiny_b64 = "data:image/png;base64," + base64.b64encode(buf_im.getvalue()).decode("ascii")
     r_save = cl.post("/admin/api/receipt-training/save", headers=adm_hdr, json={
         "name": "Test InstaPay 310",
         "app_name": "InstaPay",
@@ -1108,9 +1124,13 @@ def check_center_receipt_ocr_edit_and_training():
         "expected_ref": "278980725706",
         "ignore_tokens": "07 Dec 2026, 2026",
         "sample_text": instapay_txt,
+        "image_b64": tiny_b64,
     })
     assert r_save.status_code == 200, r_save.get_data(as_text=True)
-    saved_id = r_save.get_json()["template"]["id"]
+    tpl_obj = r_save.get_json()["template"]
+    assert str(tpl_obj.get("sample_image_b64") or "").startswith("data:image/jpeg;base64,"), tpl_obj
+    assert isinstance(tpl_obj.get("visual_profile"), dict) and "amount_zone" in tpl_obj["visual_profile"], tpl_obj
+    saved_id = tpl_obj["id"]
     r_del = cl.post("/admin/api/receipt-training/delete", headers=adm_hdr, json={"id": saved_id})
     assert r_del.status_code == 200
     print("[PASS] Center-screen receipt OCR, admin_edit_dep_ fix + debounce, and Admin-only receipt training APIs")

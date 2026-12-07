@@ -1531,6 +1531,11 @@ DEFAULT_RECEIPT_TRAINING_SAMPLES = [
         "expected_sender": "akram1aly@instapay",
         "expected_ref": "278980725706",
         "ignore_tokens": ["07 Dec 2026", "2026", "10:42 AM", "POWERED BY IPN"],
+        "visual_profile": {
+            "anchors": ["instapay", "ipn", "المبلغ الاجمالي المحول", "المرجع"],
+            "amount_zone": {"cy_min": 0.10, "cy_max": 0.45},
+            "above_anchor_label": "المبلغ الاجمالي المحول",
+        },
         "sample_text": "310 EGP\nالمبلغ الإجمالي المحول\nمن\nakram1aly@instapay\nإلى انستاباي\n01028835231\nالمرجع\n278980725706\nالتاريخ:\n07 Dec 2026 10:42 AM\nPOWERED BY IPN",
         "notes": "اقرأ المبلغ الكبير أعلى منتصف الشاشة (310 EGP) فوق «المبلغ الإجمالي المحول»، ولا تأخذ رقم السنة 2026 من سطر التاريخ أو رقم المرجع.",
         "builtin": True,
@@ -1544,6 +1549,11 @@ DEFAULT_RECEIPT_TRAINING_SAMPLES = [
         "expected_sender": "01068150894",
         "expected_ref": "026533974402",
         "ignore_tokens": ["الرسوم ٠ جنيه", "الرصيد المتبقي"],
+        "visual_profile": {
+            "anchors": ["فودافون", "اجمالي المبلغ", "تم الدفع", "الرسوم"],
+            "amount_zone": {"cy_min": 0.10, "cy_max": 0.50},
+            "above_anchor_label": "اجمالي المبلغ",
+        },
         "sample_text": "تم الدفع بنجاح\n٧٧٠ جنيه\nاجمالي المبلغ\nمن ٠١٠٦٨١٥٠٨٩٤\nإلى ٠١٠٢٨٨٣٥٢٣١\nالرسوم ٠ جنيه\nرقم العملية: 026533974402",
         "notes": "اقرأ رقم «٧٧٠ جنيه» فوق «اجمالي المبلغ» وحوّله إلى 770، وتجاهل سطر الرسوم أو الرصيد المتبقي.",
         "builtin": True,
@@ -1557,6 +1567,11 @@ DEFAULT_RECEIPT_TRAINING_SAMPLES = [
         "expected_sender": "01112345678",
         "expected_ref": "9944112200",
         "ignore_tokens": ["Fee 0 EGP", "Balance"],
+        "visual_profile": {
+            "anchors": ["amount", "total", "تم التحويل", "ref"],
+            "amount_zone": {"cy_min": 0.08, "cy_max": 0.52},
+            "above_anchor_label": "amount",
+        },
         "sample_text": "تم التحويل بنجاح\n500.00 EGP\nAmount\nFrom 01112345678\nTo 01028835231\nFee: 0 EGP\nRef: 9944112200",
         "notes": "الأولوية للرقم الكبير بالعملة في الثلث العلوي/الأوسط من الصورة قبل أي تواريخ أو أرقام مرجعية أو رصيد.",
         "builtin": True,
@@ -1568,6 +1583,90 @@ if not isinstance(RECEIPT_TRAINING, list) or not RECEIPT_TRAINING:
     RECEIPT_TRAINING = [dict(x) for x in DEFAULT_RECEIPT_TRAINING_SAMPLES]
     save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
 _ADMIN_EDIT_DEBOUNCE = {}
+_RAPID_OCR_LOCK = threading.Lock()
+_RAPID_OCR_ENGINE = None
+
+
+def _get_rapid_ocr_engine():
+    """تهيئة نموذج الرؤية العصبي RapidOCR (PP-OCRv4 ONNX) مرة واحدة لقراءة الإيصالات بدقة عالية."""
+    global _RAPID_OCR_ENGINE
+    if _RAPID_OCR_ENGINE is False:
+        return None
+    if _RAPID_OCR_ENGINE is not None:
+        return _RAPID_OCR_ENGINE
+    with _RAPID_OCR_LOCK:
+        if _RAPID_OCR_ENGINE is False:
+            return None
+        if _RAPID_OCR_ENGINE is not None:
+            return _RAPID_OCR_ENGINE
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+            _RAPID_OCR_ENGINE = RapidOCR()
+            return _RAPID_OCR_ENGINE
+        except Exception as re_err:
+            logger.debug(f"RapidOCR init skipped/unavailable: {re_err}")
+            _RAPID_OCR_ENGINE = False
+            return None
+
+
+def _build_compact_sample_jpeg_b64(image_bytes):
+    """ضغط صورة نموذج التدريب بصيغة JPEG خفيفة (~20KB) لحفظها داخل نماذج الأدمن وإرسالها لـ Gemini."""
+    if not image_bytes:
+        return ""
+    try:
+        import base64
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(image_bytes)) as im:
+            im = ImageOps.exif_transpose(im)
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            if im.mode in ("RGBA", "LA") or ("transparency" in im.info):
+                im_rgba = im.convert("RGBA")
+                bg.paste(im_rgba, mask=im_rgba.split()[-1])
+            else:
+                bg.paste(im.convert("RGB"))
+            max_w = 460
+            if bg.width > max_w:
+                new_h = max(60, int(round(bg.height * (max_w / float(bg.width)))))
+                bg = bg.resize((max_w, new_h), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            bg.save(out, format="JPEG", quality=72, optimize=True)
+            return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+    except Exception:
+        return ""
+
+
+def _learn_visual_profile_from_sample(image_bytes=None, sample_text="", expected_amount=0.0, app_name="InstaPay"):
+    """تعلم موقع صندوق المبلغ والكلمات المرجعية تلقائياً من صورة/نص النموذج."""
+    anchors = []
+    cy_min, cy_max = 0.10, 0.48
+    if app_name and "instapay" in app_name.lower():
+        anchors.extend(["instapay", "ipn", "المبلغ الاجمالي المحول", "المرجع"])
+    elif app_name and "vodafone" in app_name.lower():
+        anchors.extend(["فودافون", "اجمالي المبلغ", "الرسوم"])
+    txt_scan = str(sample_text or "")
+    proms = []
+    if image_bytes:
+        try:
+            ext = _extract_prominent_center_ocr(image_bytes)
+            txt_scan = ext.get("full_text") or txt_scan
+            proms = ext.get("prominent_amounts") or []
+        except Exception:
+            pass
+    exp_f = round(float(expected_amount or 0), 2)
+    matched_cys = [float(p.get("cy") or 0) for p in proms if isinstance(p, dict) and exp_f > 0 and abs(float(p.get("value") or 0) - exp_f) < 0.01 and float(p.get("cy") or 0) > 0]
+    if matched_cys:
+        c0 = matched_cys[0]
+        cy_min = round(max(0.04, c0 - 0.14), 2)
+        cy_max = round(min(0.65, c0 + 0.14), 2)
+    norm_txt = normalize_arabic_name(txt_scan)
+    for kw in ("المبلغ الاجمالي المحول", "اجمالي المبلغ", "تمت العمليه بنجاح", "تم الدفع بنجاح", "powered by ipn", "instapay", "@instapay", "المرجع", "amount", "total"):
+        if normalize_arabic_name(kw) in norm_txt and kw not in anchors:
+            anchors.append(kw)
+    return {
+        "anchors": anchors[:10],
+        "amount_zone": {"cy_min": cy_min, "cy_max": cy_max},
+        "above_anchor_label": "المبلغ الاجمالي المحول" if "المبلغ الاجمالي المحول" in anchors else ("اجمالي المبلغ" if "اجمالي المبلغ" in anchors else "amount"),
+    }
 
 
 def _get_receipt_training_list():
@@ -1579,14 +1678,23 @@ def _get_receipt_training_list():
 
 
 def _get_receipt_learned_rules():
-    """تجميع الكلمات المستبعدة والأنماط المدرّبة لتحسين دقة OCR."""
+    """تجميع الكلمات المستبعدة والأنماط ومناطق الصور المدرّبة لتحسين دقة AI وOCR."""
     ignores = []
+    templates = []
     for item in _get_receipt_training_list():
         for tok in (item.get("ignore_tokens") or []):
             t = str(tok or "").strip()
             if t and t not in ignores:
                 ignores.append(t)
-    return {"ignore_tokens": ignores[:60]}
+        vp = item.get("visual_profile") if isinstance(item.get("visual_profile"), dict) else {}
+        templates.append({
+            "id": item.get("id"),
+            "app_name": item.get("app_name") or "",
+            "anchors": vp.get("anchors") or [],
+            "amount_zone": vp.get("amount_zone") or {"cy_min": 0.08, "cy_max": 0.52},
+            "above_anchor_label": vp.get("above_anchor_label") or "",
+        })
+    return {"ignore_tokens": ignores[:60], "templates": templates}
 
 
 def _build_receipt_training_fewshot_prompt():
@@ -4373,6 +4481,18 @@ def admin_api_receipt_training_save():
     else:
         ignore_tokens = []
     tpl_id = str(data.get("id") or f"tpl_{uuid.uuid4().hex[:8]}").strip()[:40]
+    img_b64_raw = str(data.get("image_b64") or "").strip()
+    img_bytes_s = None
+    compact_img_b64 = ""
+    if img_b64_raw:
+        img_bytes_s, _ = _decode_branding_image_bytes(img_b64_raw)
+        if img_bytes_s:
+            compact_img_b64 = _build_compact_sample_jpeg_b64(img_bytes_s)
+    vis_prof = _learn_visual_profile_from_sample(img_bytes_s, sample_text=sample_text, expected_amount=exp_amt, app_name=app_name)
+    with DB_LOCK:
+        prev_rec = next((x for x in RECEIPT_TRAINING if isinstance(x, dict) and x.get("id") == tpl_id), None)
+        if not compact_img_b64 and isinstance(prev_rec, dict) and prev_rec.get("sample_image_b64"):
+            compact_img_b64 = str(prev_rec.get("sample_image_b64") or "")
     rec = {
         "id": tpl_id,
         "name": name or f"نموذج {app_name} ({exp_amt:g} EGP)",
@@ -4382,6 +4502,8 @@ def admin_api_receipt_training_save():
         "expected_ref": exp_ref,
         "ignore_tokens": ignore_tokens,
         "sample_text": sample_text,
+        "sample_image_b64": compact_img_b64,
+        "visual_profile": vis_prof,
         "notes": notes or f"المبلغ الصحيح في منتصف الإيصال هو {exp_amt:g} EGP.",
         "builtin": False,
         "created_at": _format_egypt_time(),
@@ -10932,40 +11054,184 @@ def _inspect_receipt_image_forensics(image_bytes):
     return {"is_suspicious": bool(reasons), "software_detected": software_detected, "reasons": reasons}
 
 
+def _normalize_receipt_rgb_image(image_bytes):
+    """تطبيع صورة الإيصال (دمج الشفافية مع خلفية بيضاء + تصحيح الاتجاه + التكبير الذكي)."""
+    from PIL import Image, ImageOps
+    with Image.open(io.BytesIO(image_bytes)) as im:
+        im = ImageOps.exif_transpose(im)
+        bg = Image.new("RGB", im.size, (255, 255, 255))
+        if im.mode in ("RGBA", "LA") or ("transparency" in getattr(im, "info", {})):
+            im_rgba = im.convert("RGBA")
+            bg.paste(im_rgba, mask=im_rgba.split()[-1])
+        else:
+            bg.paste(im.convert("RGB"))
+        w, h = bg.size
+        if w > 0 and w < 900:
+            scale = min(3, max(2, int(round(1100 / max(w, 1)))))
+            bg = bg.resize((w * scale, h * scale), Image.Resampling.LANCZOS)
+        elif w > 1800:
+            new_h = max(200, int(round(h * (1600.0 / w))))
+            bg = bg.resize((1600, new_h), Image.Resampling.LANCZOS)
+        return bg
+
+
+def _neural_ocr_extract_boxes(rgb_img):
+    """تشغيل نموذج الرؤية العصبي RapidOCR (PP-OCRv4) لاستخراج المبالغ والمرسل بدقة وإحداثيات الصناديق."""
+    eng = _get_rapid_ocr_engine()
+    if not eng or rgb_img is None:
+        return {"lines": [], "prominent_amounts": [], "raw_boxes": []}
+    try:
+        import numpy as np
+        arr = np.array(rgb_img)
+        gh, gw = arr.shape[:2]
+        res, _ = eng(arr)
+        if not res:
+            return {"lines": [], "prominent_amounts": [], "raw_boxes": []}
+        boxes = []
+        for b, txt, sc in res:
+            txt_s = str(txt or "").strip()
+            if not txt_s:
+                continue
+            ys = [float(p[1]) for p in b]
+            xs = [float(p[0]) for p in b]
+            bh = max(ys) - min(ys)
+            cy = (sum(ys) / 4.0) / max(float(gh), 1.0)
+            cx = (sum(xs) / 4.0) / max(float(gw), 1.0)
+            boxes.append({
+                "text": txt_s,
+                "score": float(sc or 0),
+                "x1": min(xs),
+                "x2": max(xs),
+                "y1": min(ys),
+                "y2": max(ys),
+                "h": bh,
+                "cy": cy,
+                "cx": cx,
+            })
+        if not boxes:
+            return {"lines": [], "prominent_amounts": [], "raw_boxes": []}
+        heights = sorted(b["h"] for b in boxes if b["h"] > 4)
+        med_h = heights[len(heights) // 2] if heights else 20.0
+
+        # تجميع الصناديق على نفس السطر الأفقي (مثل 310 + EGP في سطر واحد)
+        boxes.sort(key=lambda x: (x["cy"], x["x1"]))
+        rows = []
+        for b in boxes:
+            placed = False
+            for r in rows:
+                if abs(b["y1"] + b["h"] * 0.5 - r["mid_y"]) <= max(b["h"], r["max_h"]) * 0.65:
+                    r["items"].append(b)
+                    r["max_h"] = max(r["max_h"], b["h"])
+                    r["mid_y"] = sum(it["y1"] + it["h"] * 0.5 for it in r["items"]) / len(r["items"])
+                    placed = True
+                    break
+            if not placed:
+                rows.append({"items": [b], "max_h": b["h"], "mid_y": b["y1"] + b["h"] * 0.5})
+
+        learned_rules = _get_receipt_learned_rules()
+        t_zones = [t.get("amount_zone") for t in (learned_rules.get("templates") or []) if isinstance(t, dict) and isinstance(t.get("amount_zone"), dict)]
+        clean_lines = []
+        prominent = []
+        for r in rows:
+            its = sorted(r["items"], key=lambda it: it["x1"])
+            r_txt = " ".join(it["text"] for it in its).strip()
+            r_cy = r["mid_y"] / max(float(gh), 1.0)
+            r_h = r["max_h"]
+            r_low = r_txt.lower()
+            has_curr = bool(re.search(r"(egp|usd|usdt|\ble\b|\$|جنيه|ج\.م|جم)", r_txt, re.IGNORECASE))
+            is_tall = r_h >= max(med_h * 1.45, 22.0)
+            in_learned_zone = any(float(z.get("cy_min", 0.08)) <= r_cy <= float(z.get("cy_max", 0.55)) for z in t_zones) or (0.06 <= r_cy <= 0.60)
+            if (is_tall or has_curr) and in_learned_zone:
+                # تجنب دمج التواريخ أو الهواتف الطويلة مع أرقام المنتصف
+                if not re.search(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b|\b1[0125]\d{8}\b", r_low):
+                    for nm in re.finditer(r"\b\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\b", r_txt.translate(ARABIC_DIGITS_TRANS)):
+                        val = parse_amount(nm.group(0))
+                        if val is not None and 1 <= val <= 250000 and not (val.is_integer() and 2020 <= int(val) <= 2035):
+                            if val < 5 and not has_curr:
+                                continue
+                            prominent.append({
+                                "value": round(float(val), 2),
+                                "height": int(round(r_h)),
+                                "cy": round(r_cy, 3),
+                                "with_currency": bool(has_curr),
+                                "source": "rapidocr",
+                            })
+                            if r_txt not in clean_lines:
+                                clean_lines.append(r_txt)
+            # الإبقاء على السطور اللاتينية النظيفة (معرفات @instapay، هواتف، مرجع، تاريخ، علامة التطبيق) بدون نصوص عربية مشوهة
+            is_handle = bool(re.search(r"[A-Za-z0-9._-]+@[A-Za-z]{3,}", r_txt))
+            is_phone = bool(re.search(r"(?<!\d)0?1[0125]\d{8}(?!\d)", r_txt))
+            is_ref = bool(re.fullmatch(r"\d{8,18}", r_txt.strip()))
+            is_clean_ascii = bool(re.fullmatch(r"[A-Za-z0-9@._:*+\-/,\s]{4,}", r_txt) and max(it["score"] for it in its) >= 0.72)
+            if is_handle or is_phone or is_ref or is_clean_ascii or has_curr:
+                if r_txt not in clean_lines:
+                    clean_lines.append(r_txt)
+        return {"lines": clean_lines, "prominent_amounts": prominent, "raw_boxes": boxes}
+    except Exception as ne:
+        logger.debug(f"Neural OCR extract error: {ne}")
+        return {"lines": [], "prominent_amounts": [], "raw_boxes": []}
+
+
 def _extract_prominent_center_ocr(image_bytes):
-    """استخراج النص الكامل + قص منتصف الشاشة العلوي + قياس ارتفاع الخط للأرقام الكبيرة في منتصف الإيصال."""
+    """استخراج هجين: نموذج RapidOCR PP-OCRv4 العصبي + Tesseract العربي/الإنجليزي لمنتصف الشاشة."""
     full_txt = ""
     center_txt = ""
     prominent = []
+    rapid_lines = []
+    engine_used = []
+    rgb_img = None
+    try:
+        rgb_img = _normalize_receipt_rgb_image(image_bytes)
+    except Exception:
+        rgb_img = None
+
+    # 1. RapidOCR Neural Vision (أعلى دقة لأرقام المنتصف بالعملة + @instapay + الهواتف + المرجع)
+    if rgb_img is not None:
+        nr = _neural_ocr_extract_boxes(rgb_img)
+        if nr.get("lines"):
+            rapid_lines = nr["lines"]
+            engine_used.append("RapidOCR-PPOCRv4")
+        if nr.get("prominent_amounts"):
+            prominent.extend(nr["prominent_amounts"])
+        # فحص قصّ إضافي للمنطقة الوسطى لتقوية قراءة الصور الضيقة
+        try:
+            rw, rh = rgb_img.size
+            c_box = (int(rw * 0.06), int(rh * 0.06), int(rw * 0.94), int(rh * 0.56))
+            if c_box[2] > c_box[0] + 40 and c_box[3] > c_box[1] + 40:
+                c_rgb = rgb_img.crop(c_box)
+                if c_rgb.width < 1100:
+                    c_rgb = c_rgb.resize((c_rgb.width * 2, c_rgb.height * 2))
+                nr_c = _neural_ocr_extract_boxes(c_rgb)
+                for pa in (nr_c.get("prominent_amounts") or []):
+                    if not any(abs(pa["value"] - x["value"]) < 0.01 and x.get("with_currency") == pa.get("with_currency") for x in prominent):
+                        prominent.append(pa)
+                for ln in (nr_c.get("lines") or []):
+                    if ln not in rapid_lines:
+                        rapid_lines.append(ln)
+        except Exception:
+            pass
+
+    # 2. Tesseract OCR العربي/الإنجليزي (للنصوص والأرقام العربية مثل ٧٧٠ جنيه والمبلغ الإجمالي المحول)
+    tess_txt = ""
     try:
         import pytesseract
-        from PIL import Image, ImageOps
-    except Exception:
-        return {"full_text": "", "center_text": "", "prominent_amounts": []}
-    try:
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            gray = ImageOps.grayscale(img)
-            w, h = gray.size
-            if w > 0 and w < 1400:
-                scale = max(2, int(round(1600 / max(w, 1))))
-                gray = gray.resize((w * scale, h * scale))
-            gray = ImageOps.autocontrast(gray)
+        from PIL import ImageOps
+        if rgb_img is not None:
+            gray = ImageOps.autocontrast(ImageOps.grayscale(rgb_img))
             gw, gh = gray.size
-            full_txt = pytesseract.image_to_string(gray, lang="ara+eng", config="--psm 6") or ""
-
-            # قص المنطقة العلوية/الوسطى التي يظهر بها رقم التحويل الرئيسي كبير الحجم (مثل 310 EGP أو ٧٧٠ جنيه)
+            tess_txt = pytesseract.image_to_string(gray, lang="ara+eng", config="--psm 6") or ""
+            engine_used.append("Tesseract-ara+eng")
             try:
-                crop_box = (int(gw * 0.08), int(gh * 0.08), int(gw * 0.92), int(gh * 0.50))
+                crop_box = (int(gw * 0.08), int(gh * 0.08), int(gw * 0.92), int(gh * 0.52))
                 if crop_box[2] > crop_box[0] + 20 and crop_box[3] > crop_box[1] + 20:
                     c_img = ImageOps.autocontrast(gray.crop(crop_box))
                     cw, ch = c_img.size
                     if cw < 1200:
                         c_img = c_img.resize((cw * 2, ch * 2))
-                    center_txt = pytesseract.image_to_string(c_img, lang="ara+eng", config="--psm 6") or ""
+                    c_tess = pytesseract.image_to_string(c_img, lang="ara+eng", config="--psm 11") or ""
+                    center_txt = c_tess
             except Exception:
                 pass
-
-            # قياس ارتفاع صناديق الكلمات لاكتشاف أكبر رقم مالي في منتصف الإيصال
             try:
                 data = pytesseract.image_to_data(gray, lang="ara+eng", config="--psm 6", output_type=pytesseract.Output.DICT)
                 heights = [int(ht or 0) for ht, tx in zip(data.get("height", []), data.get("text", [])) if str(tx or "").strip() and int(ht or 0) > 6]
@@ -10980,17 +11246,32 @@ def _extract_prominent_center_ocr(image_bytes):
                     wd = int((data.get("width") or [0])[i] or 0)
                     cy_norm = (top_y + ht / 2.0) / max(float(gh), 1.0)
                     cx_norm = (left_x + wd / 2.0) / max(float(gw), 1.0)
-                    if 0.06 <= cy_norm <= 0.54 and 0.10 <= cx_norm <= 0.90 and ht >= max(int(med_h * 1.25), 24):
+                    if 0.06 <= cy_norm <= 0.56 and 0.08 <= cx_norm <= 0.92 and ht >= max(int(med_h * 1.35), 26):
                         m_num = re.fullmatch(r"\d{1,6}(?:\.\d{1,2})?", tok_s)
                         if m_num:
                             val = parse_amount(tok_s)
-                            if val is not None and 1 <= val <= 250000 and not (val.is_integer() and 2020 <= int(val) <= 2035):
-                                prominent.append({"value": round(float(val), 2), "height": ht, "cy": round(cy_norm, 3)})
+                            if val is not None and 5 <= val <= 250000 and not (val.is_integer() and 2020 <= int(val) <= 2035):
+                                prominent.append({"value": round(float(val), 2), "height": ht, "cy": round(cy_norm, 3), "source": "tesseract"})
             except Exception:
                 pass
     except Exception as oe:
-        logger.debug(f"OCR receipt fallback skipped/failed: {oe}")
-    return {"full_text": full_txt, "center_text": center_txt, "prominent_amounts": prominent}
+        logger.debug(f"Tesseract OCR step skipped: {oe}")
+
+    rapid_block = "\n".join(rapid_lines).strip()
+    if rapid_block and tess_txt.strip():
+        full_txt = rapid_block + "\n" + tess_txt.strip()
+    else:
+        full_txt = rapid_block or tess_txt.strip()
+    if rapid_lines:
+        rapid_prom_lines = [ln for ln in rapid_lines if re.search(r"(egp|usd|usdt|\ble\b|\$|جنيه)", ln, re.IGNORECASE)]
+        if rapid_prom_lines:
+            center_txt = ("\n".join(rapid_prom_lines) + "\n" + center_txt).strip()
+    return {
+        "full_text": full_txt,
+        "center_text": center_txt,
+        "prominent_amounts": prominent,
+        "engine_used": " + ".join(engine_used) or "Text-Rules",
+    }
 
 
 def _ocr_extract_receipt_fallback(image_bytes):
@@ -11050,14 +11331,41 @@ def _inspect_receipt_for_training(image_bytes=None, sample_text=""):
         "parsed": best or {},
         "ocr_parsed": ocr_res or {},
         "gemini_used": bool(isinstance(gemini_res, dict) and gemini_res.get("ai_source") == "gemini"),
+        "ai_engine": ("Gemini Vision + " if (isinstance(gemini_res, dict) and gemini_res.get("ai_source") == "gemini") else "") + str(ext.get("engine_used") or "OCR"),
         "full_text": (ext.get("full_text") or "")[:1800],
         "center_text": (ext.get("center_text") or "")[:600],
         "prominent_amounts": ext.get("prominent_amounts") or [],
     }
 
 
+def _build_gemini_training_image_parts():
+    """إرفاق صور النماذج التي درّبها الأدمن (إن وُجدت) داخل استدعاء Gemini Vision للتدريب البصري المباشر."""
+    parts = []
+    for item in _get_receipt_training_list():
+        raw_b64 = str(item.get("sample_image_b64") or "").strip()
+        if not raw_b64.startswith("data:image/"):
+            continue
+        try:
+            hdr, b64_d = raw_b64.split(",", 1)
+            mime = hdr.split(";")[0].split(":", 1)[1] or "image/jpeg"
+            parts.append({
+                "text": (
+                    f"TRAINING REFERENCE SAMPLE ({item.get('app_name') or 'Wallet'}): "
+                    f"correct center-screen amount={item.get('expected_amount')} EGP, "
+                    f"sender='{item.get('expected_sender') or ''}', ref='{item.get('expected_ref') or ''}'."
+                )
+            })
+            parts.append({"inline_data": {"mime_type": mime, "data": b64_d}})
+            if len(parts) >= 4:  # حتى صورتين مرجعيتين لتسريع الاستجابة
+                break
+        except Exception:
+            pass
+    return parts
+
+
 def verify_receipt_with_ai(image_bytes):
-    """تحليل وفحص إيصال التحويل بالأرقام العربية والإنجليزية وكشف التزوير عبر Gemini Vision مع بديل OCR مجاني."""
+    """تحليل وفحص إيصال التحويل هجينياً: نموذج Gemini Vision + صور التدريب + RapidOCR PP-OCRv4 العصبي + Tesseract."""
+    local_ocr_res = _ocr_extract_receipt_fallback(image_bytes)
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
     if gemini_key:
         try:
@@ -11074,7 +11382,7 @@ def verify_receipt_with_ai(image_bytes):
                 "You MUST translate ALL Eastern Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) into Western ASCII digits (0123456789) in every JSON field! Output standard JSON numeric values like 770 (never ٧٧٠) and strings like \"01068150894\".\n"
                 "4. CENTER-SCREEN HERO AMOUNT RULE: Focus FIRST on the BIGGEST / CENTER-TOP bold currency number (e.g. '310 EGP' directly above 'المبلغ الإجمالي المحول', or '770 جنيه' above 'اجمالي المبلغ'). NEVER read years from dates like '07 Dec 2026' (2026) or reference IDs ('المرجع: 278980725706') or fees ('الرسوم ٠ جنيه') as the amount! For InstaPay, prefer the sender @instapay handle in 'من' as 'sender'.\n"
                 f"{trained_ctx}"
-                "Extract strictly as valid JSON without markdown:\n"
+                "Extract strictly as valid JSON without markdown for the TARGET RECEIPT IMAGE (the LAST image attached):\n"
                 "{\n"
                 '  "is_valid_receipt": boolean, // true ONLY if authentic, unedited, completed transfer receipt\n'
                 '  "is_fake_or_edited": boolean, // true if any tampering, edited numbers, fake UI, or suspicious mismatch is detected\n'
@@ -11092,18 +11400,12 @@ def verify_receipt_with_ai(image_bytes):
                 "Respond ONLY with raw JSON."
             )
 
+            parts_list = _build_gemini_training_image_parts()
+            parts_list.append({"text": "NOW ANALYZE THIS TARGET CUSTOMER RECEIPT IMAGE:"})
+            parts_list.append({"inline_data": {"mime_type": mime_type, "data": img_b64}})
+            parts_list.append({"text": prompt})
             payload = {
-                "contents": [{
-                    "parts": [
-                        {
-                            "inline_data": {
-                                "mime_type": mime_type,
-                                "data": img_b64
-                            }
-                        },
-                        {"text": prompt}
-                    ]
-                }],
+                "contents": [{"parts": parts_list}],
                 "generationConfig": {
                     "temperature": 0.1,
                     "maxOutputTokens": 500,
@@ -11125,6 +11427,16 @@ def verify_receipt_with_ai(image_bytes):
                         if m:
                             parsed_ai = _normalize_ai_receipt_dict(json.loads(m.group(0)))
                             if parsed_ai is not None:
+                                # إذا أرجع Gemini رقماً شاذاً (مثل 2026 سنة أو < 5) والنموذج العصبي المحلي قرأ مبلغاً بالعملة، نُصححه فوراً
+                                if local_ocr_res and isinstance(local_ocr_res, dict):
+                                    l_amt = float(local_ocr_res.get("amount") or 0)
+                                    g_amt = float(parsed_ai.get("amount") or 0)
+                                    if l_amt >= 5 and (g_amt < 5 or (g_amt.is_integer() and 2020 <= int(g_amt) <= 2035 and l_amt != g_amt)):
+                                        parsed_ai["amount"] = l_amt
+                                    if (not parsed_ai.get("sender") or "@" not in str(parsed_ai.get("sender"))) and "@" in str(local_ocr_res.get("sender") or ""):
+                                        parsed_ai["sender"] = local_ocr_res["sender"]
+                                    if not parsed_ai.get("transaction_id") and local_ocr_res.get("transaction_id"):
+                                        parsed_ai["transaction_id"] = local_ocr_res["transaction_id"]
                                 parsed_ai["ai_source"] = "gemini"
                                 return parsed_ai
                     else:
@@ -11134,7 +11446,7 @@ def verify_receipt_with_ai(image_bytes):
         except Exception as e:
             print(f"Gemini Vision receipt error: {e}")
 
-    return _ocr_extract_receipt_fallback(image_bytes)
+    return local_ocr_res
 
 def _extract_photo_unique_id(message):
     """استخراج المعرّف الفريد لصورة تليجرام لمنع تكرار معالجة نفس السكرين شوت."""
@@ -12762,18 +13074,13 @@ def handle_admin_receipt_decision(call):
 
 @bot.message_handler(content_types=['photo'])
 def handle_general_photo(message):
-    """استقبال صور إيصالات الدفع المباشرة من العملاء وفحصها آلياً بالذكاء الاصطناعي وشحن الرصيد فوراً."""
+    """استقبال صور إيصالات الدفع المباشرة من العملاء (مع أولوية أمر التدريب السريع للأدمن)."""
     user_id = message.chat.id
     photo_id = message.photo[-1].file_id
-
-    # إذا كان العميل قد بدأ جلسة شحن سابقة
-    if _get_pay_sess(user_id):
-        receive_payment_proof(message)
-        return
-
     caption_txt = (message.caption or "").strip()
+
     if str(user_id) == str(ADMIN_ID) and re.match(r"^(?:تدريب|/train)\b", caption_txt, re.IGNORECASE):
-        wait_tr = bot.send_message(user_id, "🎓 جاري تحليل نموذج الإيصال (قراءة المنتصف + @instapay + المرجع)...")
+        wait_tr = bot.send_message(user_id, "🎓 جاري تحليل وحفظ نموذج الإيصال بالنموذج البصري العصبي (PP-OCRv4 + AI)...")
         try:
             file_info = bot.get_file(photo_id)
             img_bytes = bot.download_file(file_info.file_path)
@@ -12783,12 +13090,12 @@ def handle_general_photo(message):
             app_v = str(parsed.get("app_name") or "InstaPay")
             snd_v = str(parsed.get("sender") or "")
             ref_v = str(parsed.get("transaction_id") or "")
-            # إذا كتب الأدمن المبلغ الصحيح في الكابشن مثل: تدريب 310
             m_cap_amt = re.search(r"(\d+(?:\.\d{1,2})?)", caption_txt)
             exp_amt = float(m_cap_amt.group(1)) if m_cap_amt else amt_v
             saved_msg = ""
             if exp_amt > 0:
                 tpl_id = f"tpl_tg_{uuid.uuid4().hex[:8]}"
+                vis_prof = _learn_visual_profile_from_sample(img_bytes, sample_text=insp.get("full_text") or "", expected_amount=exp_amt, app_name=app_v)
                 rec = {
                     "id": tpl_id,
                     "name": f"نموذج تليجرام ({app_v} {exp_amt:g} EGP)",
@@ -12796,9 +13103,11 @@ def handle_general_photo(message):
                     "expected_amount": round(exp_amt, 2),
                     "expected_sender": snd_v,
                     "expected_ref": ref_v,
-                    "ignore_tokens": ["07 Dec 2026", "2026"],
+                    "ignore_tokens": ["07 Dec 2026", "2026", "10:42 AM"],
                     "sample_text": (insp.get("full_text") or "")[:900],
-                    "notes": f"نموذج مرسل من الأدمن — المبلغ بالمنتصف {exp_amt:g} EGP",
+                    "sample_image_b64": _build_compact_sample_jpeg_b64(img_bytes),
+                    "visual_profile": vis_prof,
+                    "notes": f"نموذج بصري مرسل من الأدمن — المبلغ بالمنتصف {exp_amt:g} EGP",
                     "builtin": False,
                     "created_at": _format_egypt_time(),
                 }
@@ -12807,10 +13116,11 @@ def handle_general_photo(message):
                     del RECEIPT_TRAINING[30:]
                     save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
                 _request_live_bot_data_sync()
-                saved_msg = f"\n✅ **تم حفظ النموذج بالداشبورد (صفحة الأدمن فقط):** `{tpl_id}`"
+                saved_msg = f"\n✅ **تم حفظ النموذج بالصورة والإحداثيات في لوحة الأدمن فقط:** `{tpl_id}`"
             reply_tr = (
                 f"🎓 **نتيجة فحص وتدريب الإيصال (للأدمن فقط):**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🧠 المحرك: `{safe_md(str(insp.get('ai_engine') or 'RapidOCR'))}`\n"
                 f"💰 المبلغ المقروء: `{amt_v:g} EGP` | المعتمد: `{exp_amt:g} EGP`\n"
                 f"🏦 التطبيق: `{safe_md(app_v)}`\n"
                 f"📱 المرسل: `{safe_md(snd_v or '—')}`\n"
@@ -12821,6 +13131,11 @@ def handle_general_photo(message):
             bot.edit_message_text(reply_tr, chat_id=user_id, message_id=wait_tr.message_id, parse_mode="Markdown")
         except Exception as te:
             bot.edit_message_text(f"⚠️ تعذر فحص نموذج التدريب: `{safe_md(str(te)[:120])}`", chat_id=user_id, message_id=wait_tr.message_id, parse_mode="Markdown")
+        return
+
+    # إذا كان العميل قد بدأ جلسة شحن سابقة
+    if _get_pay_sess(user_id):
+        receive_payment_proof(message)
         return
 
     process_receipt_image(user_id, photo_id, caption_txt, message, None)
