@@ -1137,6 +1137,7 @@
       <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
       <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
       <button class="tab" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
+      <button class="tab" id="tabBtn-growth" onclick="showTab('growth', this)">📈 مركز نمو القناة</button>
       <button class="tab" id="tabBtn-finance" onclick="showTab('finance', this)">💎 الاشتراكات والمالية</button>
       <button class="tab" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
       <button class="tab" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
@@ -2800,6 +2801,223 @@
       </div>
     </div>
 
+    <!-- Tab 10C: Telegram Channel Growth Center -->
+    <div id="tab-growth" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0; color:#38bdf8;">📈 مركز نمو قناة تيليجرام (Telegram Growth Center)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل بالإحالات الموثقة، سباق المتصدرين، استطلاعات التفاعل، المسابقات والسحوبات، نقاط الولاء، والجدولة التلقائية للقناة.</p>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <button class="btn-muted" onclick="exportGrowthReportCsv()">📥 تصدير التقرير CSV</button>
+          <button class="btn-ok" onclick="refreshGrowthCenter()">🔄 تحديث مركز النمو</button>
+        </div>
+      </div>
+
+      <!-- KPI Analytics Cards -->
+      <div class="grid" style="margin-bottom:16px;">
+        <div class="card" style="padding:14px; background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.28);">
+          <div style="font-size:12px; color:var(--muted);">📢 إجمالي مشتركي القناة</div>
+          <div id="gcKpiTotalSubs" style="font-size:24px; font-weight:900; color:#38bdf8; margin:4px 0;">—</div>
+          <div id="gcKpiChannelHandle" style="font-size:11.5px; color:var(--muted);">—</div>
+        </div>
+        <div class="card" style="padding:14px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.28);">
+          <div style="font-size:12px; color:var(--muted);">📈 صافي النمو (انضمام / خروج)</div>
+          <div id="gcKpiNetGrowth" style="font-size:22px; font-weight:900; color:#4ade80; margin:4px 0;">0</div>
+          <div id="gcKpiJoinLeaveSub" style="font-size:11.5px; color:var(--muted);">اليوم: +0 / -0 • الشهر: +0</div>
+        </div>
+        <div class="card" style="padding:14px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.28);">
+          <div style="font-size:12px; color:var(--muted);">🎁 الإحالات الموثقة ونسبة التحويل</div>
+          <div id="gcKpiVerifiedRefs" style="font-size:22px; font-weight:900; color:#c084fc; margin:4px 0;">0</div>
+          <div id="gcKpiRefConvSub" style="font-size:11.5px; color:var(--muted);">التحويل للشراء: 0% • 0 طلب</div>
+        </div>
+        <div class="card" style="padding:14px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28);">
+          <div style="font-size:12px; color:var(--muted);">💰 إيرادات الإحالات والحملات</div>
+          <div id="gcKpiRevenue" style="font-size:22px; font-weight:900; color:#fbbf24; margin:4px 0;">0 EGP</div>
+          <div id="gcKpiEngageSub" style="font-size:11.5px; color:var(--muted);">أصوات: 0 • نقرات: 0 • سحوبات: 0</div>
+        </div>
+      </div>
+
+      <!-- 14-Day Growth Analytics Chart -->
+      <div class="card" style="padding:14px; margin-bottom:16px; background:rgba(15,23,42,0.5);">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <b style="color:#38bdf8; font-size:14px;">📊 منحنى نمو القناة والإحالات (آخر 14 يوم — بيانات حية)</b>
+          <span style="font-size:11.5px; color:var(--muted);">🟢 دخول • 🔴 خروج • 🟣 إحالات موثقة</span>
+        </div>
+        <canvas id="growthAnalyticsCanvas" height="170" style="width:100%; max-height:190px; display:block;"></canvas>
+      </div>
+
+      <!-- Growth Sub-tabs -->
+      <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:14px;" id="gcSubTabBtns">
+        <button class="btn-ok" id="gcBtn-leaderboard" onclick="switchGrowthSubTab('leaderboard')">🏆 المتصدرين والإحالات</button>
+        <button class="btn-muted" id="gcBtn-engagement" onclick="switchGrowthSubTab('engagement')">📊 الاستطلاعات والتفاعل</button>
+        <button class="btn-muted" id="gcBtn-giveaways" onclick="switchGrowthSubTab('giveaways')">🎁 المسابقات والسحوبات</button>
+        <button class="btn-muted" id="gcBtn-loyalty" onclick="switchGrowthSubTab('loyalty')">⭐ نقاط الولاء والمكافآت</button>
+        <button class="btn-muted" id="gcBtn-scheduled" onclick="switchGrowthSubTab('scheduled')">📅 جدولة حملات القناة</button>
+      </div>
+
+      <!-- Sub-panel 1: Leaderboard & Referral Config -->
+      <div id="gcPanel-leaderboard" class="gc-subpanel">
+        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
+          <h3 style="margin-top:0; color:#38bdf8;">⚙️ إعدادات وقواعد نظام الإحالة الموثق</h3>
+          <div class="grid">
+            <div>
+              <label>تفعيل نظام الإحالة</label><br>
+              <select id="gcCfgEnabled" style="width:95%"><option value="1">مفعّل ✅</option><option value="0">متوقف ⛔</option></select>
+            </div>
+            <div>
+              <label>شرط التحقق عبر Telegram API</label><br>
+              <select id="gcCfgReqJoin" style="width:95%"><option value="1">إجباري (تحقق عضوية القناة) 🛡️</option><option value="0">مرن</option></select>
+            </div>
+            <div>
+              <label>نوع المكافأة للداعي</label><br>
+              <select id="gcCfgRewardType" style="width:95%">
+                <option value="points_and_wallet">نقاط ولاء + مكافأة أول طلب (EGP)</option>
+                <option value="points_only">نقاط ولاء فقط</option>
+                <option value="wallet_only">رصيد محفظة أول طلب فقط (EGP)</option>
+                <option value="coupon">كوبون خصم تلقائي (%)</option>
+              </select>
+            </div>
+            <div><label>⭐ نقاط كل إحالة موثقة</label><br><input id="gcCfgRefPts" type="number" min="0" value="15" style="width:92%"></div>
+            <div><label>💰 مكافأة أول طلب (EGP)</label><br><input id="gcCfgRefEgp" type="number" min="0" step="0.5" value="5" style="width:92%"></div>
+            <div><label>🎟️ نسبة كوبون الإحالة (%)</label><br><input id="gcCfgRefCouponPct" type="number" min="1" max="90" value="10" style="width:92%"></div>
+            <div><label>🥇 جوائز الأسبوع (مفصولة بفاصلة)</label><br><input id="gcCfgWeeklyPrizes" type="text" value="150, 100, 50" style="width:92%; direction:ltr;"></div>
+            <div><label>🏆 جوائز الشهر (مفصولة بفاصلة)</label><br><input id="gcCfgMonthlyPrizes" type="text" value="400, 250, 120" style="width:92%; direction:ltr;"></div>
+          </div>
+          <div class="row" style="margin-top:12px; gap:8px;">
+            <button class="btn-ok" onclick="saveGrowthConfig()">💾 حفظ إعدادات الإحالة والجوائز</button>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div class="row" style="gap:6px;">
+            <button class="btn-ok" id="gcLbPeriodWeekly" onclick="setGrowthLeaderboardPeriod('weekly')">📅 ترتيب الأسبوع</button>
+            <button class="btn-muted" id="gcLbPeriodMonthly" onclick="setGrowthLeaderboardPeriod('monthly')">🗓️ ترتيب الشهر</button>
+            <button class="btn-muted" id="gcLbPeriodAll" onclick="setGrowthLeaderboardPeriod('all_time')">🌟 الكلي</button>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <input id="gcLbSearch" type="text" placeholder="🔍 بحث باليوزر أو الآيدي..." oninput="renderGrowthCenter()" style="min-width:190px;">
+            <button class="btn-ok" onclick="awardGrowthLeaderboard()">🏆 صرف جوائز الأوائل الآن</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>المركز</th><th>العضو</th><th>إحالات موثقة</th><th>تحويلات (طلبات)</th><th>الإيراد</th><th>النقاط</th></tr></thead>
+            <tbody id="gcLeaderboardBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-panel 2: Engagement Center (Polls & Interactive Campaigns) -->
+      <div id="gcPanel-engagement" class="gc-subpanel" style="display:none;">
+        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(16,185,129,0.25); padding:14px; margin-bottom:14px;">
+          <h3 style="margin-top:0; color:#4ade80;">📊 إنشاء استطلاع رأي أو حملة أزرار تفاعلية للقناة</h3>
+          <div class="grid">
+            <div><label>النوع</label><br><select id="gcEngKind" style="width:95%"><option value="interactive">حملة أزرار تفاعلية (مع نقاط وتحويل) 🎯</option><option value="poll">استطلاع تيليجرام رسمي (Poll) 🗳️</option></select></div>
+            <div><label>🎁 نقاط الولاء للمشاركة (للأزرار)</label><br><input id="gcEngPts" type="number" min="0" value="5" style="width:92%"></div>
+            <div><label>⏰ جدولة النشر (اختياري — اتركه للنشر الفوري)</label><br><input id="gcEngSchedAt" type="datetime-local" style="width:95%; direction:ltr;"></div>
+            <div><label>📢 القناة / الجروب المستهدف (اختياري)</label><br><input id="gcEngTarget" type="text" placeholder="افتراضي: قناة البوت المربوطة" style="width:92%"></div>
+          </div>
+          <div style="margin-top:10px;"><label>السؤال / عنوان الحملة *</label><input id="gcEngQuestion" type="text" style="width:100%" placeholder="مثال: ما أكثر اشتراك ذكاء اصطناعي تحتاجه هذا الشهر؟"></div>
+          <div style="margin-top:10px;"><label>الخيارات (خيار في كل سطر — 2 إلى 8 خيارات) *</label><textarea id="gcEngOptions" rows="3" style="width:100%" placeholder="ChatGPT Plus&#10;Claude Pro&#10;CapCut Pro&#10;Gemini Pro"></textarea></div>
+          <div class="row" style="margin-top:12px; gap:8px;">
+            <button class="btn-ok" onclick="createGrowthEngagement(true)">🚀 نشر الآن على القناة</button>
+            <button class="btn-muted" onclick="createGrowthEngagement(false)">⏰ جدولة للموعد المحدد</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>الاستطلاع / الحملة</th><th>النوع والحالة</th><th>المشاركات والنقرات</th><th>توزيع الأصوات</th><th>إجراء</th></tr></thead>
+            <tbody id="gcEngagementBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد أنشطة بعد.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-panel 3: Giveaway Management -->
+      <div id="gcPanel-giveaways" class="gc-subpanel" style="display:none;">
+        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(245,158,11,0.28); padding:14px; margin-bottom:14px;">
+          <h3 style="margin-top:0; color:#fbbf24;">🎁 إنشاء سحب / مسابقة موثقة بالعضوية</h3>
+          <div class="grid">
+            <div><label>🏷️ عنوان المسابقة *</label><br><input id="gcGwTitle" type="text" style="width:94%" placeholder="مثال: سحب حسابات ChatGPT Plus الأسبوعي"></div>
+            <div><label>🏆 الجائزة *</label><br><input id="gcGwPrize" type="text" style="width:94%" placeholder="مثال: اشتراك ChatGPT Plus شهر كامل"></div>
+            <div><label>👥 عدد الفائزين</label><br><input id="gcGwWinners" type="number" min="1" max="20" value="1" style="width:92%"></div>
+            <div><label>✅ شرط الأهلية</label><br><select id="gcGwElig" style="width:95%"><option value="channel_member">اشتراك فعلي في القناة (API Verified)</option><option value="channel_and_order">اشتراك القناة + إتمام طلب واحد على الأقل</option></select></div>
+            <div><label>🔗 الحد الأدنى للإحالات (اختياري)</label><br><input id="gcGwMinRefs" type="number" min="0" value="0" style="width:92%"></div>
+            <div><label>⏰ موعد انتهاء السحب (اختياري)</label><br><input id="gcGwEndsAt" type="datetime-local" style="width:95%; direction:ltr;"></div>
+          </div>
+          <div class="row" style="margin-top:10px; gap:12px;">
+            <label style="cursor:pointer;"><input id="gcGwAutoDraw" type="checkbox"> 🎲 سحب وإعلان الفائزين تلقائياً عند انتهاء الوقت</label>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <button class="btn-ok" onclick="createGrowthGiveaway()">🎁 إنشاء ونشر زر الاشتراك في القناة</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>المسابقة والجائزة</th><th>الشروط</th><th>المشاركون</th><th>الحالة والفائزون</th><th>إجراء</th></tr></thead>
+            <tbody id="gcGiveawaysBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد مسابقات بعد.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-panel 4: Loyalty & Rewards -->
+      <div id="gcPanel-loyalty" class="gc-subpanel" style="display:none;">
+        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(168,85,247,0.28); padding:14px; margin-bottom:14px;">
+          <h3 style="margin-top:0; color:#c084fc;">⭐ التحكم الإداري بنقاط الولاء والمكافآت</h3>
+          <div class="grid">
+            <div><label>👤 Telegram ID للعميل *</label><br><input id="gcLoyUid" type="text" style="width:92%" placeholder="مثال: 1941469722"></div>
+            <div><label>⭐ النقاط (+ للإضافة أو - للخصم) *</label><br><input id="gcLoyDelta" type="number" style="width:92%" placeholder="50 أو -20"></div>
+            <div><label>📝 السبب</label><br><input id="gcLoyReason" type="text" style="width:94%" placeholder="مكافأة تفاعل / تسوية إدارية"></div>
+          </div>
+          <div class="row" style="margin-top:10px; gap:8px;">
+            <button class="btn-ok" onclick="adjustGrowthLoyalty()">💾 تطبيق تعديل النقاط</button>
+          </div>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr; gap:14px;">
+          <div>
+            <h4 style="margin:0 0 8px; color:#fbbf24;">🏅 محافظ نقاط العملاء الأعلى</h4>
+            <div style="overflow-x:auto; max-height:300px;">
+              <table><thead><tr><th>العميل</th><th>النقاط</th><th>القيمة</th><th>الإحالات</th></tr></thead><tbody id="gcLoyaltyHoldersBody"></tbody></table>
+            </div>
+          </div>
+          <div>
+            <h4 style="margin:0 0 8px; color:#38bdf8;">📒 سجل حركات النقاط</h4>
+            <div style="overflow-x:auto; max-height:300px;">
+              <table><thead><tr><th>المستخدم</th><th>الحركة</th><th>السبب والتاريخ</th></tr></thead><tbody id="gcLoyaltyLedgerBody"></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-panel 5: Scheduled Channel Campaigns -->
+      <div id="gcPanel-scheduled" class="gc-subpanel" style="display:none;">
+        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
+          <h3 style="margin-top:0; color:#38bdf8;">📅 مجدول منشورات وحملات قناة تيليجرام</h3>
+          <div class="grid">
+            <div><label>🏷️ اسم الحملة</label><br><input id="gcPostTitle" type="text" style="width:94%" placeholder="عرض الويك إند - ChatGPT"></div>
+            <div><label>🔗 كود التتبع (Slug)</label><br><input id="gcPostSlug" type="text" style="width:94%; direction:ltr;" placeholder="ch_weekend"></div>
+            <div><label>🖼️ نوع الوسائط</label><br><select id="gcPostMediaType" style="width:95%"><option value="text">نص فقط + أزرار</option><option value="photo">صورة + كابشن + أزرار</option><option value="video">فيديو + كابشن + أزرار</option></select></div>
+            <div><label>🌐 رابط الصورة/الفيديو (اختياري)</label><br><input id="gcPostMediaUrl" type="text" style="width:94%; direction:ltr;" placeholder="https://..."></div>
+            <div><label>⏰ موعد النشر (تركه فارغاً = فوري)</label><br><input id="gcPostSchedAt" type="datetime-local" style="width:95%; direction:ltr;"></div>
+            <div><label>🔁 التكرار</label><br><select id="gcPostRecurrence" style="width:95%"><option value="once">مرة واحدة</option><option value="daily">يومياً</option><option value="weekly">أسبوعياً</option></select></div>
+            <div><label>🔘 نص الزر المرفق</label><br><input id="gcPostBtnText" type="text" style="width:94%" value="🛍️ افتح المتجر عبر البوت"></div>
+            <div><label>🔗 رابط الزر (اختياري = رابط التتبع التلقائي)</label><br><input id="gcPostBtnUrl" type="text" style="width:94%; direction:ltr;" placeholder="تلقائي ?start=slug"></div>
+          </div>
+          <div style="margin-top:10px;"><label>✍️ نص المنشور (يدعم Markdown)</label><textarea id="gcPostText" rows="4" style="width:100%" placeholder="🔥 عروض اليوم متوفرة الآن بالبوت بتسليم فوري..."></textarea></div>
+          <div class="row" style="margin-top:12px; gap:8px;">
+            <button class="btn-ok" onclick="scheduleChannelPost(true)">🚀 نشر الآن على القناة</button>
+            <button class="btn-muted" onclick="scheduleChannelPost(false)">⏰ حفظ في الجدولة التلقائية</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>الحملة والرابط</th><th>الموعد والتكرار</th><th>الحالة والإحصاء</th><th>إجراء</th></tr></thead>
+            <tbody id="gcScheduledPostsBody"><tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد منشورات مجدولة بعد.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- Tab 11: Provider Pulls Ledger -->
     <div id="tab-provider" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -3491,6 +3709,7 @@
         renderUsers();
         renderDeposits();
         renderReceiptTraining();
+        renderGrowthCenter();
         renderFinanceAndReports();
         if (!silent) {
           loadSettingsValues();
@@ -6559,7 +6778,7 @@
         'tabBtn-extapi': '🔌 سحب من بوت API',
         'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن', 'tabBtn-receipt_ai': '🎓 تدريب الإيصالات',
         'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
-        'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-finance': '💎 الاشتراكات والمالية', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
+        'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-growth': '📈 مركز نمو القناة', 'tabBtn-finance': '💎 الاشتراكات والمالية', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
         'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
       },
       en: {
@@ -6567,7 +6786,7 @@
         'tabBtn-extapi': '🔌 External Bot API',
         'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits', 'tabBtn-receipt_ai': '🎓 Receipt AI Training',
         'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
-        'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-finance': '💎 Subscriptions & Finance', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
+        'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-growth': '📈 Growth Center', 'tabBtn-finance': '💎 Subscriptions & Finance', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
         'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
       }
     };
@@ -7479,6 +7698,333 @@
           </td>
         </tr>`;
       }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد نماذج محفوظة بعد.</td></tr>';
+    }
+
+    let _GC_LB_PERIOD = 'weekly';
+
+    function switchGrowthSubTab(subKey) {
+      document.querySelectorAll('#tab-growth .gc-subpanel').forEach(el => {
+        el.style.display = (el.id === 'gcPanel-' + subKey) ? 'block' : 'none';
+      });
+      ['leaderboard', 'engagement', 'giveaways', 'loyalty', 'scheduled'].forEach(k => {
+        const b = document.getElementById('gcBtn-' + k);
+        if (b) b.className = (k === subKey) ? 'btn-ok' : 'btn-muted';
+      });
+    }
+
+    function setGrowthLeaderboardPeriod(period) {
+      _GC_LB_PERIOD = period || 'weekly';
+      ['weekly', 'monthly', 'all_time'].forEach(p => {
+        const bid = p === 'weekly' ? 'gcLbPeriodWeekly' : (p === 'monthly' ? 'gcLbPeriodMonthly' : 'gcLbPeriodAll');
+        const btn = document.getElementById(bid);
+        if (btn) btn.className = (p === _GC_LB_PERIOD) ? 'btn-ok' : 'btn-muted';
+      });
+      renderGrowthCenter();
+    }
+
+    async function refreshGrowthCenter() {
+      try {
+        const res = await api('/admin/api/growth/state', 'GET');
+        STATE.growth_center = res;
+        renderGrowthCenter();
+        showToast('🔄 تم تحديث مركز نمو القناة');
+      } catch (e) {
+        showToast('❌ ' + e.message, true);
+      }
+    }
+
+    function renderGrowthChart(timeline) {
+      const cvs = document.getElementById('growthAnalyticsCanvas');
+      if (!cvs || !cvs.getContext) return;
+      const ctx = cvs.getContext('2d');
+      const w = cvs.width = cvs.parentElement ? Math.max(320, cvs.parentElement.clientWidth - 28) : 640;
+      const h = cvs.height = 175;
+      ctx.clearRect(0, 0, w, h);
+      const rows = Array.isArray(timeline) ? timeline : [];
+      if (!rows.length) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('لا توجد بيانات زمنية مسجلة بعد', 24, 90);
+        return;
+      }
+      const maxVal = Math.max(4, ...rows.map(r => Math.max(r.joins || 0, r.leaves || 0, r.referrals || 0)));
+      const padL = 32, padR = 16, padT = 16, padB = 26;
+      const cw = w - padL - padR, ch = h - padT - padB;
+      ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 3; g++) {
+        const y = padT + (ch * g / 3);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      }
+      const n = rows.length;
+      const stepX = cw / Math.max(1, n);
+      rows.forEach((r, i) => {
+        const x0 = padL + i * stepX + stepX * 0.14;
+        const bw = Math.max(4, stepX * 0.24);
+        const hj = ((r.joins || 0) / maxVal) * ch;
+        const hl = ((r.leaves || 0) / maxVal) * ch;
+        const hr = ((r.referrals || 0) / maxVal) * ch;
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(x0, padT + ch - hj, bw, hj);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x0 + bw + 2, padT + ch - hl, bw, hl);
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(x0 + (bw + 2) * 2, padT + ch - hr, bw, hr);
+        if (i % 2 === 0 || n <= 8) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '10px sans-serif';
+          ctx.fillText(String(r.label || ''), x0, h - 7);
+        }
+      });
+    }
+
+    function renderGrowthCenter() {
+      const gc = (STATE && STATE.growth_center) || null;
+      if (!gc) return;
+      const a = gc.analytics || {};
+      const cfg = gc.config || {};
+      setElText('gcKpiTotalSubs', a.total_subscribers !== null && a.total_subscribers !== undefined ? a.total_subscribers : '—');
+      setElText('gcKpiChannelHandle', (a.channel_target || '@gaminipro') + (a.channel_error ? ' • تحتاج أدمن للتحقق التلقائي' : ' • متصل'));
+      setElText('gcKpiNetGrowth', `${a.net_growth_month >= 0 ? '+' : ''}${a.net_growth_month || 0}`);
+      setElText('gcKpiJoinLeaveSub', `اليوم: +${a.new_subscribers_today || 0} / -${a.unsubscribed_today || 0} • الشهر: +${a.new_subscribers_month || 0} / -${a.unsubscribed_month || 0}`);
+      setElText('gcKpiVerifiedRefs', `${a.verified_referrals_total || 0}`);
+      setElText('gcKpiRefConvSub', `التحويل للشراء: ${a.referral_conversion_rate || 0}% • ${a.referral_orders_count || 0} طلب`);
+      const totRev = Number(a.referral_revenue_egp || 0) + Number(a.campaign_revenue_egp || 0);
+      setElText('gcKpiRevenue', `${totRev.toFixed(0)} EGP`);
+      setElText('gcKpiEngageSub', `أصوات: ${a.poll_votes_total || 0} • نقرات: ${a.engagement_clicks_total || 0} • سحوبات: ${a.giveaways_active || 0} نشط`);
+
+      renderGrowthChart(a.timeline_14d || []);
+
+      if (document.getElementById('gcCfgEnabled') && document.activeElement?.id !== 'gcCfgRefPts') {
+        document.getElementById('gcCfgEnabled').value = cfg.referral_enabled === false ? '0' : '1';
+        document.getElementById('gcCfgReqJoin').value = cfg.require_channel_join_before_reward === false ? '0' : '1';
+        if (cfg.referral_reward_type) document.getElementById('gcCfgRewardType').value = cfg.referral_reward_type;
+        document.getElementById('gcCfgRefPts').value = cfg.referral_reward_points ?? 15;
+        document.getElementById('gcCfgRefEgp').value = (STATE.settings && STATE.settings.referral_bonus !== undefined) ? STATE.settings.referral_bonus : 5;
+        document.getElementById('gcCfgRefCouponPct').value = cfg.referral_coupon_percent ?? 10;
+        document.getElementById('gcCfgWeeklyPrizes').value = (cfg.weekly_prizes_points || [150, 100, 50]).join(', ');
+        document.getElementById('gcCfgMonthlyPrizes').value = (cfg.monthly_prizes_points || [400, 250, 120]).join(', ');
+      }
+
+      // Leaderboard table
+      const lbEl = document.getElementById('gcLeaderboardBody');
+      if (lbEl) {
+        const q = (document.getElementById('gcLbSearch')?.value || '').trim().toLowerCase();
+        const lbs = gc.leaderboards || {};
+        const rows = (lbs[_GC_LB_PERIOD] || []).filter(r => !q || String(r.user_id).includes(q) || String(r.username || '').toLowerCase().includes(q));
+        lbEl.innerHTML = rows.length ? rows.map(r => `
+          <tr>
+            <td><b>#${r.rank}</b></td>
+            <td>${r.username ? '@' + _escExtHtml(r.username) : 'عضو'} <div style="font-size:11px; color:var(--muted);"><code>${_escExtHtml(r.user_id)}</code></div></td>
+            <td><span class="badge badge-blue">${r.referrals_count}</span></td>
+            <td>${r.converted_orders}</td>
+            <td><b style="color:#4ade80;">${r.revenue_egp} EGP</b></td>
+            <td><b style="color:#fbbf24;">${r.loyalty_points}⭐</b></td>
+          </tr>
+        `).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد إحالات موثقة في هذه الفترة بعد.</td></tr>';
+      }
+
+      // Engagement table
+      const engEl = document.getElementById('gcEngagementBody');
+      if (engEl) {
+        const items = gc.engagement_items || [];
+        engEl.innerHTML = items.length ? items.map(it => {
+          const ov = it.option_votes || {};
+          const optsHtml = (it.options || []).map((o, idx) => `<span style="display:inline-block; margin:2px; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.06); font-size:11px;">${_escExtHtml(o)}: <b>${ov[String(idx)] || 0}</b></span>`).join('');
+          return `<tr>
+            <td><b>${_escExtHtml(it.question)}</b><div style="font-size:11px; color:var(--muted);">${it.created_at || ''}</div></td>
+            <td><span class="badge badge-blue">${it.kind === 'poll' ? 'Poll' : 'Interactive'}</span> • <span>${_escExtHtml(it.status)}</span></td>
+            <td><b>${it.total_votes || 0}</b> صوت / <b>${it.button_clicks || 0}</b> نقرة</td>
+            <td>${optsHtml}</td>
+            <td><div class="row" style="gap:5px;"><button class="btn-ok" style="padding:4px 9px;" onclick="publishEngagementResults('${_escExtHtml(it.id)}')">📣 نشر النتائج</button><button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('engagement','${_escExtHtml(it.id)}')">🗑️</button></div></td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد استطلاعات أو حملات تفاعل بعد.</td></tr>';
+      }
+
+      // Giveaways table
+      const gwEl = document.getElementById('gcGiveawaysBody');
+      if (gwEl) {
+        const gws = gc.giveaways || [];
+        gwEl.innerHTML = gws.length ? gws.map(g => {
+          const wNames = (g.winners || []).map(w => w.username ? '@' + _escExtHtml(w.username) : _escExtHtml(w.user_id)).join(', ');
+          return `<tr>
+            <td><b>${_escExtHtml(g.title)}</b><div style="font-size:11.5px; color:#fbbf24;">🏆 ${_escExtHtml(g.prize)}</div></td>
+            <td style="font-size:12px;">${_escExtHtml(g.eligibility)} • فائزين: ${g.winners_count}${g.min_referrals ? ` • إحالات ≥ ${g.min_referrals}` : ''}</td>
+            <td><b>${(g.entries || []).length}</b> مشارك موثق</td>
+            <td>${g.status === 'completed' ? `<span class="badge badge-success">مكتمل ✅</span><div style="font-size:11.5px; margin-top:3px;">${wNames || '—'}</div>` : `<span class="badge badge-blue">نشط 🎁</span>`}</td>
+            <td><div class="row" style="gap:5px;">${g.status === 'active' ? `<button class="btn-ok" style="padding:4px 9px;" onclick="drawGiveawayWinners('${_escExtHtml(g.id)}')">🎲 سحب الآن</button>` : ''}<button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('giveaway','${_escExtHtml(g.id)}')">🗑️</button></div></td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سحوبات بعد.</td></tr>';
+      }
+
+      // Loyalty holders + ledger
+      const lhEl = document.getElementById('gcLoyaltyHoldersBody');
+      if (lhEl) {
+        const hs = gc.loyalty_holders || [];
+        lhEl.innerHTML = hs.length ? hs.map(h => `<tr><td>${h.username ? '@' + _escExtHtml(h.username) : _escExtHtml(h.user_id)}</td><td><b style="color:#fbbf24;">${h.loyalty_points}⭐</b></td><td>${h.value_egp} EGP</td><td>${h.referrals_count}</td></tr>`).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد نقاط مسجلة بعد.</td></tr>';
+      }
+      const llEl = document.getElementById('gcLoyaltyLedgerBody');
+      if (llEl) {
+        const lgs = gc.loyalty_ledger || [];
+        llEl.innerHTML = lgs.length ? lgs.map(l => `<tr><td><code>${_escExtHtml(l.user_id)}</code></td><td style="color:${l.points >= 0 ? '#4ade80' : '#f87171'}; font-weight:800;">${l.points >= 0 ? '+' : ''}${l.points}⭐</td><td style="font-size:11.5px;">${_escExtHtml(l.reason)}<div style="color:var(--muted);">${l.at || ''}</div></td></tr>`).join('') : '<tr><td colspan="3" style="text-align:center; color:var(--muted);">السجل فارغ.</td></tr>';
+      }
+
+      // Scheduled posts table
+      const spEl = document.getElementById('gcScheduledPostsBody');
+      if (spEl) {
+        const sps = gc.scheduled_posts || [];
+        spEl.innerHTML = sps.length ? sps.map(p => `<tr>
+          <td><b>${_escExtHtml(p.title)}</b><div style="font-size:11px; color:var(--muted);"><code>?start=${_escExtHtml(p.slug)}</code> • ${_escExtHtml((p.text || '').slice(0, 70))}</div></td>
+          <td style="font-size:12px;">${_escExtHtml((p.scheduled_at || 'فوري').replace('T', ' '))} • ${_escExtHtml(p.recurrence || 'once')}</td>
+          <td><span class="badge ${p.status === 'sent' ? 'badge-success' : (p.status === 'failed' ? 'badge-danger' : 'badge-blue')}">${_escExtHtml(p.status)}</span> (${p.sent_count || 0})</td>
+          <td><button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('post','${_escExtHtml(p.id)}')">🗑️</button></td>
+        </tr>`).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد حملات مجدولة بعد.</td></tr>';
+      }
+    }
+
+    async function saveGrowthConfig() {
+      const parseCsvInts = (s, def) => {
+        const arr = String(s || '').split(/[,\s]+/).map(x => parseInt(x, 10)).filter(n => !isNaN(n) && n >= 0);
+        return arr.length ? arr : def;
+      };
+      try {
+        const res = await api('/admin/api/growth/config', 'POST', {
+          referral_enabled: document.getElementById('gcCfgEnabled')?.value === '1',
+          require_channel_join_before_reward: document.getElementById('gcCfgReqJoin')?.value === '1',
+          referral_reward_type: document.getElementById('gcCfgRewardType')?.value || 'points_and_wallet',
+          referral_reward_points: parseInt(document.getElementById('gcCfgRefPts')?.value || '15', 10),
+          referral_reward_egp: parseFloat(document.getElementById('gcCfgRefEgp')?.value || '5'),
+          referral_coupon_percent: parseInt(document.getElementById('gcCfgRefCouponPct')?.value || '10', 10),
+          weekly_prizes_points: parseCsvInts(document.getElementById('gcCfgWeeklyPrizes')?.value, [150, 100, 50]),
+          monthly_prizes_points: parseCsvInts(document.getElementById('gcCfgMonthlyPrizes')?.value, [400, 250, 120]),
+        });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '✅ تم الحفظ');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function awardGrowthLeaderboard() {
+      const period = _GC_LB_PERIOD === 'monthly' ? 'monthly' : 'weekly';
+      try {
+        const res = await api('/admin/api/growth/leaderboard/award', 'POST', { period, announce: true });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '🏆 تم صرف الجوائز');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function createGrowthEngagement(publishNow) {
+      const question = (document.getElementById('gcEngQuestion')?.value || '').trim();
+      const options = (document.getElementById('gcEngOptions')?.value || '').trim();
+      if (!question || !options) return showToast('⚠️ أدخل السؤال والخيارات', true);
+      try {
+        const res = await api('/admin/api/growth/engagement/create', 'POST', {
+          kind: document.getElementById('gcEngKind')?.value || 'interactive',
+          question,
+          options,
+          reward_points: parseInt(document.getElementById('gcEngPts')?.value || '0', 10),
+          scheduled_at: document.getElementById('gcEngSchedAt')?.value || '',
+          target_chat: (document.getElementById('gcEngTarget')?.value || '').trim(),
+          publish_now: !!publishNow,
+        });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '✅ تم الإنشاء');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function publishEngagementResults(eid) {
+      try {
+        const res = await api('/admin/api/growth/engagement/publish-results', 'POST', { id: eid });
+        showToast(res.message || '📣 تم نشر النتائج');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function createGrowthGiveaway() {
+      const title = (document.getElementById('gcGwTitle')?.value || '').trim();
+      const prize = (document.getElementById('gcGwPrize')?.value || '').trim();
+      if (!title || !prize) return showToast('⚠️ أدخل العنوان والجائزة', true);
+      try {
+        const res = await api('/admin/api/growth/giveaway/create', 'POST', {
+          title,
+          prize,
+          winners_count: parseInt(document.getElementById('gcGwWinners')?.value || '1', 10),
+          eligibility: document.getElementById('gcGwElig')?.value || 'channel_member',
+          min_referrals: parseInt(document.getElementById('gcGwMinRefs')?.value || '0', 10),
+          ends_at: document.getElementById('gcGwEndsAt')?.value || '',
+          auto_draw: !!document.getElementById('gcGwAutoDraw')?.checked,
+          publish_now: true,
+        });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '🎁 تم إنشاء السحب');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function drawGiveawayWinners(gid) {
+      try {
+        const res = await api('/admin/api/growth/giveaway/draw', 'POST', { id: gid, announce: true });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '🏆 تم اختيار الفائزين');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function adjustGrowthLoyalty() {
+      const user_id = (document.getElementById('gcLoyUid')?.value || '').trim();
+      const points = parseInt(document.getElementById('gcLoyDelta')?.value || '0', 10);
+      const reason = (document.getElementById('gcLoyReason')?.value || '').trim();
+      if (!user_id || !points) return showToast('⚠️ أدخل الآيدي والنقاط', true);
+      try {
+        const res = await api('/admin/api/growth/loyalty/adjust', 'POST', { user_id, points, reason });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '⭐ تم التعديل');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function scheduleChannelPost(publishNow) {
+      const text = (document.getElementById('gcPostText')?.value || '').trim();
+      const media_url = (document.getElementById('gcPostMediaUrl')?.value || '').trim();
+      if (!text && !media_url) return showToast('⚠️ أدخل نص المنشور أو رابط الوسائط', true);
+      const btnText = (document.getElementById('gcPostBtnText')?.value || '').trim();
+      const btnUrl = (document.getElementById('gcPostBtnUrl')?.value || '').trim();
+      try {
+        const res = await api('/admin/api/growth/campaigns/schedule', 'POST', {
+          title: (document.getElementById('gcPostTitle')?.value || '').trim(),
+          slug: (document.getElementById('gcPostSlug')?.value || '').trim(),
+          media_type: document.getElementById('gcPostMediaType')?.value || 'text',
+          media_url,
+          scheduled_at: document.getElementById('gcPostSchedAt')?.value || '',
+          recurrence: document.getElementById('gcPostRecurrence')?.value || 'once',
+          text,
+          buttons: btnText ? [{ text: btnText, url: btnUrl }] : [],
+          publish_now: !!publishNow,
+        });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '✅ تم الحفظ');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    async function deleteGrowthItem(kind, id) {
+      try {
+        const res = await api('/admin/api/growth/campaigns/delete', 'POST', { kind, id });
+        STATE.growth_center = res.growth_center;
+        renderGrowthCenter();
+        showToast(res.message || '🗑️ تم الحذف');
+      } catch (e) { showToast('❌ ' + e.message, true); }
+    }
+
+    function exportGrowthReportCsv() {
+      const rows = (STATE?.growth_center?.leaderboards?.[_GC_LB_PERIOD]) || [];
+      const lines = ['Rank,UserID,Username,VerifiedReferrals,ConvertedOrders,RevenueEGP,LoyaltyPoints', ...rows.map(r => `${r.rank},${r.user_id},"${(r.username||'').replace(/"/g,'')}",${r.referrals_count},${r.converted_orders},${r.revenue_egp},${r.loyalty_points}`)];
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `growth_leaderboard_${_GC_LB_PERIOD}.csv`; a.click();
+      URL.revokeObjectURL(url);
     }
 
     // Ping server in background (auto-discovers tunnel even if API_BASE starts empty)

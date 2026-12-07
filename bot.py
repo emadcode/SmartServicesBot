@@ -65,6 +65,15 @@ from smart_core.ecommerce import (
     parse_duration_days,
     render_order_invoice_html,
 )
+from smart_core.growth_center import (
+    build_growth_analytics,
+    compute_referral_leaderboard,
+    default_growth_config,
+    ensure_growth_state,
+    generate_growth_coupon_code,
+    parse_egypt_schedule_ts,
+    pick_giveaway_winners_cryptographic,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("SmartServicesBot")
@@ -356,6 +365,7 @@ REVIEWS_FILE = os.path.join(DATA_DIR, 'product_reviews.json')
 ABANDONED_CARTS_FILE = os.path.join(DATA_DIR, 'abandoned_carts.json')
 SUBSCRIPTIONS_STATE_FILE = os.path.join(DATA_DIR, 'subscriptions_state.json')
 RECEIPT_TRAINING_FILE = os.path.join(DATA_DIR, 'receipt_training.json')
+GROWTH_STATE_FILE = os.path.join(DATA_DIR, 'growth_state.json')
 CUSTOM_WELCOME_BANNER_PATH = os.path.join(DATA_DIR, 'welcome_banner_custom.jpg')
 CUSTOM_BOT_LOGO_PATH = os.path.join(DATA_DIR, 'bot_logo_custom.png')
 _ACTIVE_VISITORS = {}
@@ -522,7 +532,7 @@ def _log_live_activity(user_id, action, details="", level="info"):
 _CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json', 'custom_services.json', 'external_providers.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
     _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json', 'product_reviews.json', 'abandoned_carts.json', 'subscriptions_state.json', 'receipt_training.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json', 'product_reviews.json', 'abandoned_carts.json', 'subscriptions_state.json', 'receipt_training.json', 'growth_state.json']:
         if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
             continue
         _old_f = os.path.join(".", _fname)
@@ -622,6 +632,346 @@ SUBSCRIPTIONS_STATE = load_json_file(SUBSCRIPTIONS_STATE_FILE, {"reminded": {}})
 if not isinstance(SUBSCRIPTIONS_STATE, dict):
     SUBSCRIPTIONS_STATE = {"reminded": {}}
 SUBSCRIPTIONS_STATE.setdefault("reminded", {})
+GROWTH_STATE = ensure_growth_state(load_json_file(GROWTH_STATE_FILE, {}))
+if not os.path.exists(GROWTH_STATE_FILE):
+    save_json_file(GROWTH_STATE_FILE, GROWTH_STATE)
+
+
+def _save_growth_state():
+    save_json_file(GROWTH_STATE_FILE, GROWTH_STATE)
+
+
+def _record_loyalty_ledger(uid_str, delta_pts, reason, admin_actor="System"):
+    with DB_LOCK:
+        GROWTH_STATE["loyalty_ledger"].insert(0, {
+            "id": f"loy_{uuid.uuid4().hex[:8]}",
+            "user_id": str(uid_str),
+            "points": int(delta_pts),
+            "reason": str(reason or ""),
+            "actor": str(admin_actor or "System"),
+            "at": _format_egypt_time(),
+            "ts": time.time(),
+        })
+        del GROWTH_STATE["loyalty_ledger"][200:]
+        _save_growth_state()
+
+
+def _adjust_user_points_atomic(uid_str, delta_pts, reason, admin_actor="System"):
+    u_k = str(uid_str or "").strip()
+    if not u_k:
+        return None
+    with DB_LOCK:
+        db = load_db()
+        if u_k not in db or not isinstance(db[u_k], dict):
+            return None
+        cur = int(db[u_k].get("loyalty_points") or 0)
+        new_pts = max(0, cur + int(delta_pts))
+        db[u_k]["loyalty_points"] = new_pts
+        save_db(db)
+    _record_loyalty_ledger(u_k, int(delta_pts), reason, admin_actor=admin_actor)
+    return new_pts
+
+
+def _record_verified_growth_referral(ref_uid, new_uid, verified_by="telegram_get_chat_member"):
+    """تسجيل إحالة موثقة للقناة بعد التحقق الفعلي من العضوية وصرف نقاط أو كوبون الولاء."""
+    cfg = GROWTH_STATE.get("config") or default_growth_config()
+    if not cfg.get("referral_enabled", True):
+        return 0, ""
+    pts = max(0, int(cfg.get("referral_reward_points") or 0))
+    rtype = str(cfg.get("referral_reward_type") or "points_and_wallet")
+    coupon_code = ""
+    pts_given = 0
+    if rtype in ("points_only", "points_and_wallet") and pts > 0:
+        if _adjust_user_points_atomic(ref_uid, pts, f"Verified channel referral #{new_uid}", admin_actor="GrowthCenter") is not None:
+            pts_given = pts
+    if rtype == "coupon":
+        pct = max(1, min(90, int(cfg.get("referral_coupon_percent") or 10)))
+        coupon_code = generate_growth_coupon_code("REF")
+        with DB_LOCK:
+            COUPONS[coupon_code] = {
+                "code": coupon_code,
+                "type": "percent",
+                "value": float(pct),
+                "max_uses": 1,
+                "used": 0,
+                "active": True,
+                "owner_uid": str(ref_uid),
+                "source": "referral_reward",
+                "created_at": _format_egypt_time(),
+            }
+            save_json_file(COUPONS_FILE, COUPONS)
+    with DB_LOCK:
+        GROWTH_STATE["referral_events"].insert(0, {
+            "id": f"ref_{uuid.uuid4().hex[:8]}",
+            "referrer_id": str(ref_uid),
+            "referred_id": str(new_uid),
+            "channel": str(_get_required_group_target() or ""),
+            "verified": True,
+            "verified_by": verified_by,
+            "points_awarded": pts_given,
+            "coupon_code": coupon_code,
+            "date": _format_egypt_time()[:10],
+            "at": _format_egypt_time(),
+            "ts": time.time(),
+        })
+        del GROWTH_STATE["referral_events"][500:]
+        _save_growth_state()
+    _record_audit("GrowthReferral", "verified_referral", str(ref_uid), f"referred={new_uid}, pts={pts_given}, coupon={coupon_code}")
+    return pts_given, coupon_code
+
+
+def _build_growth_snapshot(db_snap=None, group_report=None, daily_traffic=None):
+    db_use = db_snap if isinstance(db_snap, dict) else load_db()
+    grp_use = group_report if isinstance(group_report, dict) else _get_live_group_report(force_refresh=False)
+    with DB_LOCK:
+        gs = ensure_growth_state(GROWTH_STATE)
+        analytics = build_growth_analytics(db_use, gs, grp_use, PROMO_CAMPAIGNS, user_orders=USER_ORDERS, web_orders=WEB_ORDERS, daily_traffic=daily_traffic)
+        lb_weekly = compute_referral_leaderboard(db_use, gs, USER_ORDERS, WEB_ORDERS, period="weekly", limit=10)
+        lb_monthly = compute_referral_leaderboard(db_use, gs, USER_ORDERS, WEB_ORDERS, period="monthly", limit=10)
+        lb_all = compute_referral_leaderboard(db_use, gs, USER_ORDERS, WEB_ORDERS, period="all_time", limit=10)
+        loyalty_holders = sorted(
+            [
+                {
+                    "user_id": str(uid),
+                    "username": str((u or {}).get("username") or "").lstrip("@"),
+                    "loyalty_points": int((u or {}).get("loyalty_points") or 0),
+                    "value_egp": round(int((u or {}).get("loyalty_points") or 0) * float(gs["config"].get("redeem_egp_per_point") or 0.25), 2),
+                    "referrals_count": int((u or {}).get("referrals_count") or 0),
+                }
+                for uid, u in db_use.items()
+                if isinstance(u, dict) and (int(u.get("loyalty_points") or 0) > 0 or int(u.get("referrals_count") or 0) > 0)
+            ],
+            key=lambda x: (x["loyalty_points"], x["referrals_count"]),
+            reverse=True,
+        )[:40]
+        return {
+            "config": gs["config"],
+            "analytics": analytics,
+            "leaderboards": {"weekly": lb_weekly, "monthly": lb_monthly, "all_time": lb_all},
+            "leaderboard_awards": gs["leaderboard_awards"][:25],
+            "engagement_items": gs["engagement_items"][:40],
+            "giveaways": gs["giveaways"][:30],
+            "scheduled_posts": gs["scheduled_posts"][:50],
+            "loyalty_holders": loyalty_holders,
+            "loyalty_ledger": gs["loyalty_ledger"][:50],
+            "recent_referrals": gs["referral_events"][:40],
+        }
+
+
+def _build_inline_markup_from_buttons(buttons_list):
+    if not buttons_list:
+        return None
+    mk = InlineKeyboardMarkup(row_width=1)
+    for b in buttons_list:
+        if not isinstance(b, dict):
+            continue
+        lbl = str(b.get("text") or "").strip()[:60]
+        url = str(b.get("url") or "").strip()
+        cb = str(b.get("callback_data") or "").strip()[:64]
+        if not lbl:
+            continue
+        if url.startswith(("https://", "http://", "tg://")):
+            mk.add(InlineKeyboardButton(lbl, url=url))
+        elif cb:
+            mk.add(InlineKeyboardButton(lbl, callback_data=cb))
+    return mk if getattr(mk, "keyboard", None) else None
+
+
+def _dispatch_telegram_channel_post(target_chat, text="", media_type="text", media_url="", buttons=None):
+    """إرسال منشور مجدول أو حملة تفاعلية إلى قناة/جروب تيليجرام مع احترام حدود API."""
+    tgt = _normalize_tg_chat_target(target_chat) or _get_required_group_target()
+    if not tgt:
+        return False, None, "لا توجد قناة أو جروب مربوط"
+    mk = _build_inline_markup_from_buttons(buttons)
+    mtype = str(media_type or "text").lower()
+    murl = str(media_url or "").strip()
+    body = str(text or "").strip()
+    try:
+        time.sleep(0.35)  # احترام حدود معدل إرسال Telegram API
+        if mtype == "photo" and murl.startswith(("https://", "http://")):
+            sent = bot.send_photo(tgt, murl, caption=body[:1024] if body else None, reply_markup=mk, parse_mode="Markdown")
+        elif mtype == "video" and murl.startswith(("https://", "http://")):
+            sent = bot.send_video(tgt, murl, caption=body[:1024] if body else None, reply_markup=mk, parse_mode="Markdown")
+        else:
+            if not body:
+                return False, None, "نص المنشور فارغ"
+            sent = bot.send_message(tgt, body[:4096], reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
+        return True, getattr(sent, "message_id", None), ""
+    except Exception as e:
+        err_s = str(e)
+        if "parse entities" in err_s.lower() or "markdown" in err_s.lower():
+            try:
+                plain = body.replace("**", "").replace("`", "")
+                sent = bot.send_message(tgt, plain[:4096], reply_markup=mk, disable_web_page_preview=True)
+                return True, getattr(sent, "message_id", None), ""
+            except Exception as e2:
+                return False, None, str(e2)
+        return False, None, err_s
+
+
+def _publish_engagement_item_to_telegram(item):
+    """نشر استطلاع رأي (Poll) أو حملة أزرار تفاعلية إلى القناة/الجروب المربوط."""
+    tgt = _normalize_tg_chat_target(item.get("target_chat")) or _get_required_group_target()
+    if not tgt:
+        return False, None, "لا توجد قناة مربوطة"
+    kind = str(item.get("kind") or "interactive")
+    q = str(item.get("question") or "").strip()
+    opts = [str(o).strip() for o in (item.get("options") or []) if str(o).strip()]
+    if not q or len(opts) < 2:
+        return False, None, "السؤال والخياران مطلوبان"
+    try:
+        time.sleep(0.35)
+        if kind == "poll":
+            # الاستطلاع غير المجهول يتيح تتبع تصويت المستخدمين عبر poll_answer_handler
+            sent = bot.send_poll(tgt, q[:300], opts[:10], is_anonymous=False, allows_multiple_answers=False)
+            poll_obj = getattr(sent, "poll", None)
+            item["poll_id"] = str(getattr(poll_obj, "id", "") or "")
+            item["message_id"] = getattr(sent, "message_id", None)
+            item["status"] = "published"
+            item["published_at"] = _format_egypt_time()
+            return True, item["message_id"], ""
+        mk = InlineKeyboardMarkup(row_width=1)
+        eid = str(item.get("id"))
+        for idx, opt_lbl in enumerate(opts[:8]):
+            votes_c = int((item.get("option_votes") or {}).get(str(idx), 0))
+            mk.add(InlineKeyboardButton(f"{opt_lbl} ({votes_c})", callback_data=f"gr_eng_{eid}_{idx}"))
+        if item.get("bot_cta_url"):
+            mk.add(InlineKeyboardButton("🤖 فتح المتجر بالبوت", url=str(item["bot_cta_url"])))
+        pts_note = f"\n🎁 مكافأة المشاركة: **+{int(item.get('reward_points') or 0)} نقطة ولاء**" if int(item.get("reward_points") or 0) > 0 else ""
+        msg_txt = f"📊 **حملة تفاعلية:**\n\n{q}{pts_note}"
+        sent = bot.send_message(tgt, msg_txt, reply_markup=mk, parse_mode="Markdown")
+        item["message_id"] = getattr(sent, "message_id", None)
+        item["status"] = "published"
+        item["published_at"] = _format_egypt_time()
+        return True, item["message_id"], ""
+    except Exception as e:
+        item["last_error"] = str(e)[:200]
+        return False, None, str(e)
+
+
+def _execute_giveaway_draw(gid, admin_actor="Admin", publish_to_channel=True):
+    """سحب الفائزين عشوائياً بشفافية مع إعادة التحقق من اشتراكهم في القناة قبل إعلان الفوز."""
+    with DB_LOCK:
+        gw = next((x for x in GROWTH_STATE["giveaways"] if isinstance(x, dict) and x.get("id") == gid), None)
+        if not gw:
+            return None, "السحب غير موجود"
+        if gw.get("status") == "completed" and gw.get("winners"):
+            return gw, "تم سحب هذا السحب مسبقاً"
+        entries = list(gw.get("entries") or [])
+        w_cnt = max(1, int(gw.get("winners_count") or 1))
+        require_mem = gw.get("eligibility", "channel_member") != "open_all"
+
+    verified_pool = []
+    disqualified = 0
+    for ent in entries:
+        uid = str(ent.get("user_id") or "").strip()
+        if not uid:
+            continue
+        if require_mem:
+            joined, _ = is_user_in_required_group(uid)
+            if joined is not True:
+                disqualified += 1
+                continue
+        verified_pool.append(ent)
+
+    winners = pick_giveaway_winners_cryptographic(verified_pool, winners_count=w_cnt)
+    now_eg = _format_egypt_time()
+    with DB_LOCK:
+        gw["verified_pool_count"] = len(verified_pool)
+        gw["disqualified_left_count"] = disqualified
+        gw["winners"] = winners
+        gw["status"] = "completed"
+        gw["drawn_at"] = now_eg
+        gw["drawn_by"] = str(admin_actor or "Admin")
+        _save_growth_state()
+
+    _record_audit("GrowthGiveaway", "draw_winners", gid, f"winners={len(winners)}, pool={len(verified_pool)}, disqualified={disqualified}")
+    for w in winners:
+        try:
+            bot.send_message(
+                int(w["user_id"]),
+                f"🎉 **مبروك! لقد فزت في السحب الرسمي!**\n🏆 الجائزة: **{gw.get('prize')}**\n📌 السحب: {gw.get('title')}\nتواصل مع الإدارة لاستلام جائزتك الآن!",
+                parse_mode="Markdown",
+            )
+        except Exception:
+            pass
+    if publish_to_channel and winners:
+        tgt = _normalize_tg_chat_target(gw.get("target_chat")) or _get_required_group_target()
+        if tgt:
+            w_lines = "\n".join(
+                f"🏅 #{idx}: " + (f"@{w['username']}" if w.get("username") else f"مشارك #{str(w['user_id'])[-4:]}")
+                for idx, w in enumerate(winners, 1)
+            )
+            ann = (
+                f"🎊 **نتيجة السحب الرسمي: {gw.get('title')}**\n"
+                f"🎁 **الجائزة:** {gw.get('prize')}\n"
+                f"👥 **المشاركون الموثقون:** {len(verified_pool)}\n\n"
+                f"**الفائزون:**\n{w_lines}"
+            )
+            _dispatch_telegram_channel_post(tgt, text=ann)
+    return gw, ""
+
+
+def _growth_scheduler_tick():
+    """مهمة مجدولة تعمل في الخلفية لنشر الحملات والاستطلاعات المجدولة وسحب المسابقات المنتهية."""
+    now_t = time.time()
+    due_posts = []
+    due_engs = []
+    due_gws = []
+    with DB_LOCK:
+        for p in GROWTH_STATE.get("scheduled_posts") or []:
+            if isinstance(p, dict) and p.get("status") == "scheduled" and float(p.get("scheduled_ts") or 0) <= now_t:
+                due_posts.append(p.get("id"))
+        for e in GROWTH_STATE.get("engagement_items") or []:
+            if isinstance(e, dict) and e.get("status") == "scheduled" and float(e.get("scheduled_ts") or 0) <= now_t:
+                due_engs.append(e.get("id"))
+        for g in GROWTH_STATE.get("giveaways") or []:
+            if isinstance(g, dict) and g.get("status") == "active" and g.get("auto_draw") and float(g.get("ends_ts") or 0) > 0 and float(g.get("ends_ts") or 0) <= now_t:
+                due_gws.append(g.get("id"))
+
+    for pid in due_posts:
+        with DB_LOCK:
+            p = next((x for x in GROWTH_STATE["scheduled_posts"] if x.get("id") == pid and x.get("status") == "scheduled"), None)
+        if not p:
+            continue
+        ok, mid, err_m = _dispatch_telegram_channel_post(
+            p.get("target_chat") or _get_required_group_target(),
+            text=p.get("text") or "",
+            media_type=p.get("media_type") or "text",
+            media_url=p.get("media_url") or "",
+            buttons=p.get("buttons") or [],
+        )
+        with DB_LOCK:
+            p["last_sent_at"] = _format_egypt_time()
+            p["message_id"] = mid
+            rec = str(p.get("recurrence") or "once")
+            if ok and rec in ("daily", "weekly"):
+                step = 86400 if rec == "daily" else 604800
+                p["scheduled_ts"] = float(p.get("scheduled_ts") or now_t) + step
+                p["scheduled_at"] = _format_egypt_time(p["scheduled_ts"])[:16].replace(" ", "T")
+                p["sent_count"] = int(p.get("sent_count") or 0) + 1
+            elif ok:
+                p["status"] = "sent"
+                p["sent_count"] = int(p.get("sent_count") or 0) + 1
+            else:
+                p["status"] = "failed"
+                p["last_error"] = err_m[:200]
+            _save_growth_state()
+        _record_audit("GrowthScheduler", "scheduled_post", pid, f"ok={ok}, err={err_m[:80]}")
+
+    for eid in due_engs:
+        with DB_LOCK:
+            item = next((x for x in GROWTH_STATE["engagement_items"] if x.get("id") == eid and x.get("status") == "scheduled"), None)
+        if not item:
+            continue
+        ok, _, _ = _publish_engagement_item_to_telegram(item)
+        with DB_LOCK:
+            if not ok:
+                item["status"] = "failed"
+            _save_growth_state()
+
+    for gid in due_gws:
+        _execute_giveaway_draw(gid, admin_actor="AutoScheduler", publish_to_channel=True)
 
 
 def _award_loyalty_points(uid_str, paid_egp, reason="order"):
@@ -1283,6 +1633,7 @@ def _start_live_rate_refresher():
                 if tick % 6 == 0:
                     get_usd_egp_rate()
                 _sync_provider_balance_state(force=True, notify_topup=True)
+                _growth_scheduler_tick()
             except Exception:
                 pass
             tick += 1
@@ -3299,6 +3650,7 @@ def admin_api_state():
             "revenue_today": rev_today,
             "blocked_duplicate_hashes": len([k for k in PROCESSED_TX.keys() if str(k).startswith("fuid_") or len(str(k)) == 64]),
         },
+        "growth_center": _build_growth_snapshot(db_snap=db, group_report=_grp_report, daily_traffic=_daily_rows),
         "receipt_training": _get_receipt_training_list(),
         "suggested_groups": _build_suggested_groups_list(),
         "promo_campaigns": [
@@ -4540,6 +4892,364 @@ def admin_api_receipt_training_delete():
         save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "receipt_training": _get_receipt_training_list(), "message": "🗑️ تم حذف النموذج."})
+
+
+@app.route('/admin/api/growth/state', methods=['GET'])
+def admin_api_growth_state():
+    """جلب بيانات وإحصائيات مركز نمو القناة بالكامل (للأدمن فقط)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    return jsonify({"status": "ok", **_build_growth_snapshot()})
+
+
+@app.route('/admin/api/growth/config', methods=['POST'])
+def admin_api_growth_config():
+    """تحديث قواعد الإحالة والنقاط وجوائز المتصدرين من داشبورد الأدمن."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    with DB_LOCK:
+        cfg = GROWTH_STATE.setdefault("config", default_growth_config())
+        if "referral_enabled" in data:
+            cfg["referral_enabled"] = bool(data["referral_enabled"])
+        if data.get("referral_reward_type") in ("points_only", "wallet_only", "points_and_wallet", "coupon"):
+            cfg["referral_reward_type"] = str(data["referral_reward_type"])
+        if "referral_reward_points" in data:
+            cfg["referral_reward_points"] = max(0, int(float(data["referral_reward_points"] or 0)))
+        if "referral_coupon_percent" in data:
+            cfg["referral_coupon_percent"] = max(1, min(90, int(float(data["referral_coupon_percent"] or 10))))
+        if "require_channel_join_before_reward" in data:
+            cfg["require_channel_join_before_reward"] = bool(data["require_channel_join_before_reward"])
+        if "points_per_egp" in data:
+            cfg["points_per_egp"] = max(1, int(float(data["points_per_egp"] or 10)))
+        if "redeem_egp_per_point" in data:
+            cfg["redeem_egp_per_point"] = max(0.01, round(float(data["redeem_egp_per_point"] or 0.25), 2))
+        if isinstance(data.get("weekly_prizes_points"), list) and len(data["weekly_prizes_points"]) >= 1:
+            cfg["weekly_prizes_points"] = [max(0, int(x)) for x in data["weekly_prizes_points"][:5]]
+        if isinstance(data.get("monthly_prizes_points"), list) and len(data["monthly_prizes_points"]) >= 1:
+            cfg["monthly_prizes_points"] = [max(0, int(x)) for x in data["monthly_prizes_points"][:5]]
+        if "referral_reward_egp" in data:
+            PRICE_SETTINGS["referral_bonus"] = max(0.0, round(float(data["referral_reward_egp"] or 0.0), 2))
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        _save_growth_state()
+    _record_audit("GrowthCenter", "update_config", "admin", json.dumps(cfg, ensure_ascii=False)[:180])
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "growth_center": _build_growth_snapshot(), "message": "✅ تم حفظ إعدادات مركز النمو والتطبيق فوراً"})
+
+
+@app.route('/admin/api/growth/leaderboard/award', methods=['POST'])
+def admin_api_growth_leaderboard_award():
+    """منح جوائز المتصدرين لأعلى 3 دعاة في الترتيب الأسبوعي أو الشهري."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    period = "monthly" if str(data.get("period") or "") == "monthly" else "weekly"
+    announce = bool(data.get("announce", True))
+    db = load_db()
+    with DB_LOCK:
+        gs = ensure_growth_state(GROWTH_STATE)
+        prizes = gs["config"].get("monthly_prizes_points" if period == "monthly" else "weekly_prizes_points") or [150, 100, 50]
+    top_rows = compute_referral_leaderboard(db, gs, USER_ORDERS, WEB_ORDERS, period=period, limit=len(prizes))
+    if not top_rows:
+        return jsonify({"error": "لا يوجد دعاة موثقون في هذه الفترة بعد"}), 400
+    awarded = []
+    for idx, row in enumerate(top_rows):
+        pts = int(prizes[idx] if idx < len(prizes) else 0)
+        if pts <= 0:
+            continue
+        _adjust_user_points_atomic(row["user_id"], pts, f"Leaderboard #{row['rank']} ({period})", admin_actor="LeaderboardReward")
+        awarded.append({"rank": row["rank"], "user_id": row["user_id"], "username": row["username"], "points": pts})
+        try:
+            bot.send_message(int(row["user_id"]), f"🏆 **مبروك! حققت المركز #{row['rank']} في سباق الدعوات ({'الشهري' if period == 'monthly' else 'الأسبوعي'})!**\n⭐ تم إضافة **`+{pts} نقطة ولاء`** لمحفظتك.", parse_mode="Markdown")
+        except Exception:
+            pass
+    if not awarded:
+        return jsonify({"error": "لا توجد جوائز مضبوطة لمنحها"}), 400
+    with DB_LOCK:
+        GROWTH_STATE["leaderboard_awards"].insert(0, {"id": f"lba_{uuid.uuid4().hex[:8]}", "period": period, "winners": awarded, "at": _format_egypt_time()})
+        del GROWTH_STATE["leaderboard_awards"][40:]
+        _save_growth_state()
+    if announce:
+        tgt = _get_required_group_target()
+        if tgt:
+            lines = "\n".join(f"🥇 المركز #{w['rank']}: " + (f"@{w['username']}" if w["username"] else f"عضو #{w['user_id'][-4:]}") + f" (+{w['points']}⭐)" for w in awarded)
+            _dispatch_telegram_channel_post(tgt, text=f"🏆 **أبطال الدعوات ({'الشهر' if period == 'monthly' else 'الأسبوع'})!**\n\n{lines}\n\n🔗 شارك رابطك بالبوت لتتصدر الترتيب القادم!")
+    _record_audit("GrowthLeaderboard", f"award_{period}", str(len(awarded)), str(awarded)[:160])
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "awarded": awarded, "growth_center": _build_growth_snapshot(), "message": f"🏆 تم صرف جوائز {len(awarded)} فائزين بنجاح!"})
+
+
+@app.route('/admin/api/growth/engagement/create', methods=['POST'])
+def admin_api_growth_engagement_create():
+    """إنشاء استطلاع رأي أو حملة أزرار تفاعلية ونشرها فوراً أو جدولتها."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    question = str(data.get("question") or "").strip()[:280]
+    raw_opts = data.get("options") or []
+    if isinstance(raw_opts, str):
+        options = [x.strip()[:80] for x in re.split(r"[\n,|]+", raw_opts) if x.strip()]
+    else:
+        options = [str(x).strip()[:80] for x in raw_opts if str(x or "").strip()]
+    if not question or len(options) < 2:
+        return jsonify({"error": "أدخل السؤال وخيارين على الأقل"}), 400
+    kind = "poll" if str(data.get("kind") or "") == "poll" else "interactive"
+    sched_str = str(data.get("scheduled_at") or "").strip()
+    sched_ts = parse_egypt_schedule_ts(sched_str) if sched_str else None
+    publish_now = bool(data.get("publish_now", not sched_ts))
+    eid = f"eng_{uuid.uuid4().hex[:8]}"
+    bot_uname = _get_bot_username_safe()
+    item = {
+        "id": eid,
+        "kind": kind,
+        "question": question,
+        "options": options[:8],
+        "option_votes": {str(i): 0 for i in range(len(options[:8]))},
+        "voters": {},
+        "total_votes": 0,
+        "button_clicks": 0,
+        "reward_points": max(0, int(float(data.get("reward_points") or 0))),
+        "target_chat": str(data.get("target_chat") or _get_required_group_target() or ""),
+        "bot_cta_url": f"https://t.me/{bot_uname}?start=eng_{eid}",
+        "scheduled_at": sched_str,
+        "scheduled_ts": sched_ts or 0.0,
+        "status": "scheduled" if (sched_ts and not publish_now) else "draft",
+        "created_at": _format_egypt_time(),
+    }
+    pub_err = ""
+    if publish_now:
+        ok, _, pub_err = _publish_engagement_item_to_telegram(item)
+        if not ok:
+            item["status"] = "failed"
+    with DB_LOCK:
+        GROWTH_STATE["engagement_items"].insert(0, item)
+        del GROWTH_STATE["engagement_items"][60:]
+        _save_growth_state()
+    _record_audit("GrowthEngagement", "create", eid, f"kind={kind}, status={item['status']}")
+    _request_live_bot_data_sync()
+    msg = "✅ تم نشر الحملة التفاعلية على القناة!" if item["status"] == "published" else (f"⏰ تمت جدولة الحملة ({sched_str})" if item["status"] == "scheduled" else f"⚠️ تم الحفظ مع ملاحظة نشر: {pub_err}")
+    return jsonify({"status": "ok", "item": item, "growth_center": _build_growth_snapshot(), "message": msg})
+
+
+@app.route('/admin/api/growth/engagement/publish-results', methods=['POST'])
+def admin_api_growth_engagement_results():
+    """نشر ملخص نتائج الاستطلاع أو الحملة التفاعلية على القناة."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    eid = str(data.get("id") or "").strip()
+    with DB_LOCK:
+        item = next((x for x in GROWTH_STATE["engagement_items"] if x.get("id") == eid), None)
+    if not item:
+        return jsonify({"error": "الحملة غير موجودة"}), 404
+    opts = item.get("options") or []
+    ov = item.get("option_votes") or {}
+    tot = max(1, sum(int(ov.get(str(i), 0)) for i in range(len(opts))))
+    lines = [f"• {opt}: **{int(ov.get(str(i), 0))}** ({round(int(ov.get(str(i), 0)) * 100 / tot)}%)" for i, opt in enumerate(opts)]
+    txt = f"📊 **نتائج التفاعل: {item.get('question')}**\n\n" + "\n".join(lines) + f"\n\n👥 إجمالي المشاركين: `{int(item.get('total_votes') or 0)}`"
+    ok, _, err_m = _dispatch_telegram_channel_post(item.get("target_chat") or _get_required_group_target(), text=txt)
+    if not ok:
+        return jsonify({"error": err_m or "تعذر النشر على القناة"}), 400
+    return jsonify({"status": "ok", "message": "📣 تم نشر النتائج على القناة بنجاح!"})
+
+
+@app.route('/admin/api/growth/giveaway/create', methods=['POST'])
+def admin_api_growth_giveaway_create():
+    """إنشاء مسابقة/سحب جديد ونشر زر الاشتراك الموثق بالعضوية على القناة."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title") or "").strip()[:160]
+    prize = str(data.get("prize") or "").strip()[:200]
+    if not title or not prize:
+        return jsonify({"error": "أدخل عنوان السحب والجائزة"}), 400
+    winners_cnt = max(1, min(20, int(float(data.get("winners_count") or 1))))
+    eligibility = str(data.get("eligibility") or "channel_member")
+    min_refs = max(0, int(float(data.get("min_referrals") or 0)))
+    ends_at = str(data.get("ends_at") or "").strip()
+    ends_ts = parse_egypt_schedule_ts(ends_at) if ends_at else 0.0
+    gid = f"gaw_{uuid.uuid4().hex[:8]}"
+    tgt = str(data.get("target_chat") or _get_required_group_target() or "")
+    gw = {
+        "id": gid,
+        "title": title,
+        "prize": prize,
+        "winners_count": winners_cnt,
+        "eligibility": eligibility,
+        "min_referrals": min_refs,
+        "ends_at": ends_at,
+        "ends_ts": ends_ts or 0.0,
+        "auto_draw": bool(data.get("auto_draw", False)),
+        "target_chat": tgt,
+        "entries": [],
+        "winners": [],
+        "status": "active",
+        "created_at": _format_egypt_time(),
+    }
+    elig_lbl = "الاشتراك الفعلي في القناة" + (f" + {min_refs} إحالة" if min_refs > 0 else "") + (" + طلب مكتمل" if eligibility == "channel_and_order" else "")
+    post_txt = (
+        f"🎁 **سحب رسمي جديد: {title}**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🏆 **الجائزة:** {prize}\n"
+        f"👥 **عدد الفائزين:** {winners_cnt}\n"
+        f"✅ **شرط الدخول:** {elig_lbl}\n"
+        + (f"⏰ **ينتهي في:** {ends_at.replace('T', ' ')}\n" if ends_at else "")
+        + "\n👇 اضغط بالأسفل للمشاركة الفورية (يتم التحقق تلقائياً من اشتراكك):"
+    )
+    pub_err = ""
+    if bool(data.get("publish_now", True)) and tgt:
+        ok, mid, pub_err = _dispatch_telegram_channel_post(
+            tgt, text=post_txt, buttons=[{"text": "🎁 اشترك في السحب الآن", "callback_data": f"gr_gaw_{gid}"}]
+        )
+        if ok:
+            gw["message_id"] = mid
+    with DB_LOCK:
+        GROWTH_STATE["giveaways"].insert(0, gw)
+        del GROWTH_STATE["giveaways"][50:]
+        _save_growth_state()
+    _record_audit("GrowthGiveaway", "create", gid, f"title={title}, prize={prize}")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "giveaway": gw, "growth_center": _build_growth_snapshot(), "message": "🎁 تم إنشاء السحب ونشره!" if not pub_err else f"تم حفظ السحب (ملاحظة نشر: {pub_err})"})
+
+
+@app.route('/admin/api/growth/giveaway/draw', methods=['POST'])
+def admin_api_growth_giveaway_draw():
+    """إجراء القرعة العشوائية العادلة لسحب معين بعد إعادة التحقق من عضوية المشاركين."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    gid = str(data.get("id") or "").strip()
+    gw, err_m = _execute_giveaway_draw(gid, admin_actor="AdminDashboard", publish_to_channel=bool(data.get("announce", True)))
+    if err_m and (not gw or not gw.get("winners")):
+        return jsonify({"error": err_m}), 400
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "giveaway": gw, "growth_center": _build_growth_snapshot(), "message": f"🏆 تم اختيار {len(gw.get('winners') or [])} فائزين بشفافية!"})
+
+
+@app.route('/admin/api/growth/loyalty/adjust', methods=['POST'])
+def admin_api_growth_loyalty_adjust():
+    """منح/خصم نقاط ولاء لعميل أو إدارة مستويات الاستبدال."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    if data.get("action") == "save_tiers" and isinstance(data.get("reward_tiers"), list):
+        clean_tiers = []
+        for t in data["reward_tiers"][:10]:
+            if isinstance(t, dict) and str(t.get("title") or "").strip():
+                clean_tiers.append({
+                    "id": str(t.get("id") or f"tier_{uuid.uuid4().hex[:6]}"),
+                    "title": str(t["title"]).strip()[:80],
+                    "cost_points": max(1, int(float(t.get("cost_points") or 10))),
+                    "type": "wallet" if t.get("type") == "wallet" else "coupon",
+                    "value": max(1, float(t.get("value") or 10)),
+                })
+        with DB_LOCK:
+            GROWTH_STATE["config"]["reward_tiers"] = clean_tiers
+            _save_growth_state()
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "growth_center": _build_growth_snapshot(), "message": "✅ تم تحديث باقات استبدال النقاط!"})
+
+    uid = str(data.get("user_id") or "").strip()
+    delta = int(float(data.get("points") or 0))
+    reason = str(data.get("reason") or "تعديل إداري للنقاط").strip()[:120]
+    if not uid or delta == 0:
+        return jsonify({"error": "أدخل Telegram ID وعدد النقاط"}), 400
+    new_pts = _adjust_user_points_atomic(uid, delta, reason, admin_actor="AdminDashboard")
+    if new_pts is None:
+        return jsonify({"error": f"المستخدم {uid} غير موجود في قاعدة البيانات"}), 404
+    _record_audit("GrowthLoyalty", "adjust_points", uid, f"delta={delta}, new={new_pts}, reason={reason}")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "new_points": new_pts, "growth_center": _build_growth_snapshot(), "message": f"⭐ تم تحديث نقاط المستخدم {uid} إلى {new_pts} نقطة!"})
+
+
+@app.route('/admin/api/growth/campaigns/schedule', methods=['POST'])
+def admin_api_growth_campaigns_schedule():
+    """جدولة أو نشر منشور ترويجي غني في القناة مع صور/فيديو وأزرار ورابط تتبع."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title") or "").strip()[:120]
+    text = str(data.get("text") or "").strip()[:3800]
+    media_type = str(data.get("media_type") or "text").lower()
+    media_url = str(data.get("media_url") or "").strip()
+    if not text and not media_url:
+        return jsonify({"error": "أدخل نص المنشور أو رابط الصورة/الفيديو"}), 400
+    slug = _sanitize_campaign_slug(data.get("slug") or f"ch_{uuid.uuid4().hex[:6]}", "ch_promo")
+    bot_link = f"https://t.me/{_get_bot_username_safe()}?start={slug}"
+    buttons = []
+    for b in (data.get("buttons") or []):
+        if isinstance(b, dict) and str(b.get("text") or "").strip():
+            buttons.append({"text": str(b["text"]).strip()[:55], "url": str(b.get("url") or bot_link).strip()})
+    if not buttons:
+        buttons = [{"text": "🛍️ افتح المتجر عبر البوت", "url": bot_link}]
+    sched_str = str(data.get("scheduled_at") or "").strip()
+    sched_ts = parse_egypt_schedule_ts(sched_str) if sched_str else None
+    publish_now = bool(data.get("publish_now", not sched_ts))
+    pid = f"post_{uuid.uuid4().hex[:8]}"
+    tgt = str(data.get("target_chat") or _get_required_group_target() or "")
+    post_rec = {
+        "id": pid,
+        "title": title or f"حملة قناة ({slug})",
+        "slug": slug,
+        "bot_link": bot_link,
+        "target_chat": tgt,
+        "text": text,
+        "media_type": media_type,
+        "media_url": media_url,
+        "buttons": buttons,
+        "recurrence": str(data.get("recurrence") or "once"),
+        "scheduled_at": sched_str,
+        "scheduled_ts": sched_ts or 0.0,
+        "sent_count": 0,
+        "status": "scheduled" if (sched_ts and not publish_now) else "draft",
+        "created_at": _format_egypt_time(),
+    }
+    # ضمان تسجيل الحملة في PROMO_CAMPAIGNS لتتبع التحويلات والإيرادات الحقيقية
+    with DB_LOCK:
+        if slug not in PROMO_CAMPAIGNS:
+            PROMO_CAMPAIGNS[slug] = {
+                "slug": slug, "name": post_rec["title"], "category": "channel_growth",
+                "group_link": _get_required_group_url(), "target_channel": tgt,
+                "ad_text": text[:1000], "visits": 0, "unique_users": 0, "unique_user_ids": [],
+                "orders_count": 0, "revenue_egp": 0.0, "created_at": time.time(), "updated_at": time.time(),
+            }
+            save_json_file(PROMO_CAMPAIGNS_FILE, PROMO_CAMPAIGNS)
+    pub_err = ""
+    if publish_now:
+        ok, mid, pub_err = _dispatch_telegram_channel_post(tgt, text=text, media_type=media_type, media_url=media_url, buttons=buttons)
+        post_rec["status"] = "sent" if ok else "failed"
+        post_rec["message_id"] = mid
+        post_rec["last_sent_at"] = _format_egypt_time()
+        post_rec["last_error"] = pub_err[:200]
+        if ok:
+            post_rec["sent_count"] = 1
+    with DB_LOCK:
+        GROWTH_STATE["scheduled_posts"].insert(0, post_rec)
+        del GROWTH_STATE["scheduled_posts"][60:]
+        _save_growth_state()
+    _record_audit("GrowthCampaigns", "schedule_post", pid, f"status={post_rec['status']}, slug={slug}")
+    _request_live_bot_data_sync()
+    msg = "✅ تم نشر المنشور على القناة وربطه بتتبع التحويلات!" if post_rec["status"] == "sent" else (f"⏰ تمت جدولة المنشور ({sched_str})" if post_rec["status"] == "scheduled" else f"⚠️ تعذر النشر: {pub_err}")
+    return jsonify({"status": "ok", "post": post_rec, "growth_center": _build_growth_snapshot(), "message": msg})
+
+
+@app.route('/admin/api/growth/campaigns/delete', methods=['POST'])
+def admin_api_growth_campaigns_delete():
+    """حذف منشور مجدول أو حملة تفاعل أو سحب من مركز النمو."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind") or "scheduled_posts")
+    item_id = str(data.get("id") or "").strip()
+    bucket_map = {"post": "scheduled_posts", "scheduled_posts": "scheduled_posts", "engagement": "engagement_items", "engagement_items": "engagement_items", "giveaway": "giveaways", "giveaways": "giveaways"}
+    b_key = bucket_map.get(kind)
+    if not b_key or not item_id:
+        return jsonify({"error": "invalid kind or id"}), 400
+    with DB_LOCK:
+        GROWTH_STATE[b_key] = [x for x in GROWTH_STATE.get(b_key, []) if not (isinstance(x, dict) and x.get("id") == item_id)]
+        _save_growth_state()
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "growth_center": _build_growth_snapshot(), "message": "🗑️ تم الحذف بنجاح."})
 
 def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
     """إرسال إشعار شخصي باسم كل عميل عند تفعيل عرض/خصم على خدمة معينة."""
@@ -10038,7 +10748,7 @@ def _ensure_required_group_membership(user_id, lang='ar', next_action='home', ca
     return False
 
 def process_pending_referral(user_id, from_verify_btn=False):
-    """اعتماد الدعوة المعلقة وإضافة هدية 5 جنيه للداعي بعد التأكد من دخول الجروب أو تأكيد الانضمام."""
+    """اعتماد الدعوة المعلقة وإضافة المكافآت الموثقة للداعي فقط بعد تحقق Telegram API الفعلي من العضوية."""
     uid_str = str(user_id)
     with DB_LOCK:
         db = load_db()
@@ -10051,14 +10761,16 @@ def process_pending_referral(user_id, from_verify_btn=False):
         if db[ref_uid].get('referred_by') == uid_str:
             return False, "circular_ref"
 
+    cfg = GROWTH_STATE.get("config") or default_growth_config()
+    if not cfg.get("referral_enabled", True):
+        return False, "disabled"
+
     joined, status_reason = is_user_in_required_group(user_id)
+    # لا يُسمح أبداً بادعاء انضمام المستخدم بمجرد الضغط على الرابط إذا طلب الإعداد التحقق من القناة
     if joined is False:
         return False, "not_joined"
-    if joined is None:
-        # تيليجرام حجب قائمة الأعضاء لأن البوت ليس مشرفاً في القناة:
-        # في أول دخول نعرض له زر الانضمام، وعند ضغطه "تحققت من الانضمام" نعتمد الدعوة فوراً بدل تعطيل النظام
-        if not from_verify_btn:
-            return False, "not_joined"
+    if joined is None and cfg.get("require_channel_join_before_reward", True):
+        return False, "admin_required"
 
     bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
     with DB_LOCK:
@@ -10070,11 +10782,17 @@ def process_pending_referral(user_id, from_verify_btn=False):
         db[uid_str].pop('pending_ref', None)
         save_db(db)
 
+    pts_given, coupon_code = _record_verified_growth_referral(ref_uid, uid_str, verified_by=f"telegram_get_chat_member:{status_reason}")
+    extra_note = ""
+    if pts_given > 0:
+        extra_note += f"\n⭐ تمت إضافة **`+{pts_given} نقطة ولاء`** لرصيد نقاطك فوراً!"
+    if coupon_code:
+        extra_note += f"\n🎟️ حصلت على كوبون خصم: `{coupon_code}`"
     try:
         bot.send_message(
             int(ref_uid),
-            f"👋 **انضم صديق جديد عبر رابط دعوتك!**\n\n"
-            f"🎁 ستُضاف هدية **`+{bonus} EGP`** لرصيدك تلقائياً فور إتمامه **أول طلب** داخل البوت أو الموقع.",
+            f"👋 **تم توثيق اشتراك صديق عبر رابط دعوتك في القناة!**{extra_note}\n\n"
+            f"🎁 ستُضاف مكافأة **`+{bonus} EGP`** لرصيدك تلقائياً فور إتمامه **أول طلب** داخل البوت أو الموقع.",
             parse_mode="Markdown"
         )
     except Exception:
@@ -10374,7 +11092,7 @@ def handle_verify_required_subscription(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'verify_ref_join')
 def handle_verify_ref_join(call):
-    """التحقق من دخول المستخدم قناة @gaminipro لاعتماد الدعوة وإضافة الهدية للداعي."""
+    """التحقق من دخول المستخدم القناة المربوطة عبر Telegram Bot API لاعتماد الدعوة."""
     user_id = call.message.chat.id
     ok, reason = process_pending_referral(user_id, from_verify_btn=True)
     if ok:
@@ -10387,9 +11105,197 @@ def handle_verify_ref_join(call):
     elif reason in ("already_done", "no_pending"):
         try: bot.answer_callback_query(call.id, "✅ الدعوة مفعلة بالفعل.", show_alert=True)
         except: pass
-    else:
-        try: bot.answer_callback_query(call.id, "⚠️ يجب الانضمام للقناة @gaminipro أولاً ثم الضغط على تحقق!", show_alert=True)
+    elif reason == "admin_required":
+        try: bot.answer_callback_query(call.id, "⚠️ تعذر التحقق التلقائي حالياً (يجب أن يكون البوت مشرفاً بالقناة للتحقق).", show_alert=True)
         except: pass
+    else:
+        try: bot.answer_callback_query(call.id, "⚠️ يجب الانضمام للقناة المطلوبة أولاً ثم الضغط على تحقق!", show_alert=True)
+        except: pass
+
+
+@bot.poll_answer_handler()
+def handle_growth_poll_answer(poll_answer):
+    """تسجيل تصويت الأعضاء في استطلاعات مركز النمو تلقائياً."""
+    try:
+        pid = str(getattr(poll_answer, "poll_id", "") or "")
+        uid = str(getattr(getattr(poll_answer, "user", None), "id", "") or "")
+        opt_ids = list(getattr(poll_answer, "option_ids", []) or [])
+        if not pid or not uid:
+            return
+        with DB_LOCK:
+            item = next((x for x in GROWTH_STATE.get("engagement_items", []) if isinstance(x, dict) and x.get("poll_id") == pid), None)
+            if not item:
+                return
+            voters = item.setdefault("voters", {})
+            prev = voters.get(uid)
+            ov = item.setdefault("option_votes", {})
+            if prev is not None and str(prev) in ov:
+                ov[str(prev)] = max(0, int(ov.get(str(prev), 0)) - 1)
+            if opt_ids:
+                chosen = str(opt_ids[0])
+                voters[uid] = chosen
+                ov[chosen] = int(ov.get(chosen, 0)) + 1
+            else:
+                voters.pop(uid, None)
+            item["total_votes"] = len(voters)
+            _save_growth_state()
+    except Exception as pe:
+        logger.debug(f"poll_answer notice: {pe}")
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('gr_eng_'))
+def handle_growth_engagement_click(call):
+    """تتبع نقرات أزرار الحملات التفاعلية مع التحقق من العضوية ومنع التكرار."""
+    rest = call.data[len('gr_eng_'):]
+    if '_' not in rest:
+        return
+    eid, opt_idx = rest.rsplit('_', 1)
+    user_id = call.from_user.id
+    uid_str = str(user_id)
+    joined, _ = is_user_in_required_group(user_id)
+    if joined is False:
+        try: bot.answer_callback_query(call.id, "⚠️ اشترك في القناة أولاً للمشاركة والتفاعل!", show_alert=True)
+        except: pass
+        return
+    reward_pts = 0
+    first_time = False
+    with DB_LOCK:
+        item = next((x for x in GROWTH_STATE.get("engagement_items", []) if isinstance(x, dict) and x.get("id") == eid), None)
+        if not item:
+            try: bot.answer_callback_query(call.id, "⚠️ انتهت صلاحية هذا النشاط.", show_alert=True)
+            except: pass
+            return
+        voters = item.setdefault("voters", {})
+        ov = item.setdefault("option_votes", {})
+        item["button_clicks"] = int(item.get("button_clicks") or 0) + 1
+        prev = voters.get(uid_str)
+        first_time = prev is None
+        if prev is not None and str(prev) in ov:
+            ov[str(prev)] = max(0, int(ov.get(str(prev), 0)) - 1)
+        voters[uid_str] = str(opt_idx)
+        ov[str(opt_idx)] = int(ov.get(str(opt_idx), 0)) + 1
+        item["total_votes"] = len(voters)
+        reward_pts = int(item.get("reward_points") or 0) if first_time else 0
+        opts = list(item.get("options") or [])
+        _save_growth_state()
+
+    if reward_pts > 0:
+        _adjust_user_points_atomic(uid_str, reward_pts, f"Engagement reward ({eid})", admin_actor="EngagementCenter")
+    try:
+        mk = InlineKeyboardMarkup(row_width=1)
+        for i, opt_lbl in enumerate(opts[:8]):
+            mk.add(InlineKeyboardButton(f"{opt_lbl} ({int(ov.get(str(i), 0))})", callback_data=f"gr_eng_{eid}_{i}"))
+        if item.get("bot_cta_url"):
+            mk.add(InlineKeyboardButton("🤖 فتح المتجر بالبوت", url=str(item["bot_cta_url"])))
+        bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=mk)
+    except Exception:
+        pass
+    msg_pop = f"✅ تم تسجيل اختيارك!" + (f" (+{reward_pts}⭐ نقطة ولاء)" if reward_pts > 0 else "")
+    try: bot.answer_callback_query(call.id, msg_pop, show_alert=False)
+    except: pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('gr_gaw_'))
+def handle_growth_giveaway_entry(call):
+    """التحقق من اشتراك العضو وشروط السحب وتسجيله بشفافية بدون تكرار."""
+    gid = call.data.replace('gr_gaw_', '', 1).strip()
+    user_id = call.from_user.id
+    uid_str = str(user_id)
+    uname = str(getattr(call.from_user, "username", "") or "").lstrip("@")
+    user = get_user(user_id, uname)
+    with DB_LOCK:
+        gw = next((x for x in GROWTH_STATE.get("giveaways", []) if isinstance(x, dict) and x.get("id") == gid), None)
+    if not gw or gw.get("status") != "active":
+        try: bot.answer_callback_query(call.id, "⚠️ انتهى هذا السحب بالفعل.", show_alert=True)
+        except: pass
+        return
+    if gw.get("eligibility", "channel_member") != "open_all":
+        joined, _ = is_user_in_required_group(user_id)
+        if joined is not True:
+            try: bot.answer_callback_query(call.id, "⚠️ يجب الاشتراك في القناة الرسمية أولاً قبل دخول السحب!", show_alert=True)
+            except: pass
+            return
+    min_refs = int(gw.get("min_referrals") or 0)
+    if min_refs > 0 and int(user.get("referrals_count") or 0) < min_refs:
+        try: bot.answer_callback_query(call.id, f"⚠️ يتطلب هذا السحب {min_refs} إحالة مكتملة على الأقل.", show_alert=True)
+        except: pass
+        return
+    if gw.get("eligibility") == "channel_and_order" and len(USER_ORDERS.get(uid_str, [])) < 1:
+        try: bot.answer_callback_query(call.id, "⚠️ هذا السحب مخصص للعملاء الذين أتموا طلباً واحداً على الأقل.", show_alert=True)
+        except: pass
+        return
+    with DB_LOCK:
+        entries = gw.setdefault("entries", [])
+        if any(str(e.get("user_id")) == uid_str for e in entries if isinstance(e, dict)):
+            try: bot.answer_callback_query(call.id, "✅ أنت مشترك بالفعل في هذا السحب! بالتوفيق 🎉", show_alert=True)
+            except: pass
+            return
+        entries.append({"user_id": uid_str, "username": uname, "entered_at": _format_egypt_time(), "verified_member": True})
+        _save_growth_state()
+    try: bot.answer_callback_query(call.id, f"🎉 تم تأكيد دخولك في السحب ({len(entries)} مشارك)!", show_alert=True)
+    except: pass
+
+
+@bot.message_handler(commands=['points', 'loyalty', 'rewards'])
+def handle_loyalty_points_cmd(message):
+    """عرض محفظة نقاط الولاء الخاصة بالعميل وإمكانية استبدالها بكوبون أو رصيد."""
+    uid = message.chat.id
+    user = get_user(uid, getattr(message.from_user, "username", ""))
+    pts = int(user.get("loyalty_points") or 0)
+    cfg = GROWTH_STATE.get("config") or default_growth_config()
+    rate_egp = float(cfg.get("redeem_egp_per_point") or 0.25)
+    tiers = cfg.get("reward_tiers") or []
+    txt = (
+        f"⭐ **محفظة نقاط الولاء والمكافآت**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🏅 رصيدك الحالي: **`{pts}` نقطة** (تساوي `{round(pts * rate_egp, 2)} EGP`)\n"
+        f"👥 إحالاتك المكتملة: `{int(user.get('referrals_count') or 0)}`\n\n"
+        f"👇 اختر مكافأة لاستبدال نقاطك فوراً:"
+    )
+    mk = InlineKeyboardMarkup(row_width=1)
+    for t in tiers:
+        if isinstance(t, dict):
+            mk.add(InlineKeyboardButton(f"🎁 {t.get('title')} ({int(t.get('cost_points') or 0)}⭐)", callback_data=f"redeem_loy_{t.get('id')}"))
+    bot.send_message(uid, txt, reply_markup=mk, parse_mode="Markdown")
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('redeem_loy_'))
+def handle_redeem_loyalty_tier(call):
+    """استبدال نقاط ولاء العميل بكوبون خصم فوري أو رصيد محفظة بشفافية ذرية."""
+    tid = call.data.replace('redeem_loy_', '', 1).strip()
+    uid = call.from_user.id
+    uid_str = str(uid)
+    cfg = GROWTH_STATE.get("config") or default_growth_config()
+    tier = next((t for t in (cfg.get("reward_tiers") or []) if isinstance(t, dict) and str(t.get("id")) == tid), None)
+    if not tier:
+        try: bot.answer_callback_query(call.id, "⚠️ المكافأة غير متاحة.", show_alert=True)
+        except: pass
+        return
+    cost = max(1, int(tier.get("cost_points") or 0))
+    val = float(tier.get("value") or 0)
+    with DB_LOCK:
+        db = load_db()
+        u = db.get(uid_str) or {}
+        cur_pts = int(u.get("loyalty_points") or 0)
+        if cur_pts < cost:
+            try: bot.answer_callback_query(call.id, f"⚠️ نقاطك غير كافية ({cur_pts}/{cost}⭐)", show_alert=True)
+            except: pass
+            return
+        db[uid_str]["loyalty_points"] = cur_pts - cost
+        coupon_code = ""
+        if tier.get("type") == "wallet":
+            db[uid_str]["balance"] = round(float(db[uid_str].get("balance") or 0.0) + val, 2)
+        else:
+            coupon_code = generate_growth_coupon_code("LOY")
+            COUPONS[coupon_code] = {"code": coupon_code, "type": "percent", "value": val, "max_uses": 1, "used": 0, "active": True, "owner_uid": uid_str, "source": "loyalty_redeem", "created_at": _format_egypt_time()}
+            save_json_file(COUPONS_FILE, COUPONS)
+        save_db(db)
+    _record_loyalty_ledger(uid_str, -cost, f"Redeemed: {tier.get('title')}", admin_actor="CustomerRedeem")
+    _request_live_bot_data_sync()
+    try: bot.answer_callback_query(call.id, "✅ تم الاستبدال بنجاح!", show_alert=True)
+    except: pass
+    res_msg = f"🎉 **تم استبدال `{cost} نقطة` بنجاح!**\n" + (f"💰 تم إضافة **`+{val:g} EGP`** إلى محفظتك!" if tier.get("type") == "wallet" else f"🎟️ كود الخصم الخاص بك (استخدام مرة واحدة): `{coupon_code}` ({val:g}%)")
+    bot.send_message(uid, res_msg, parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'toggle_lang')
 def handle_toggle_lang(call):
@@ -17095,7 +18001,7 @@ def polling_loop():
                 none_stop=True,
                 interval=0,
                 timeout=20,
-                allowed_updates=['message', 'callback_query', 'edited_message', 'inline_query', 'chat_member', 'my_chat_member']
+                allowed_updates=['message', 'callback_query', 'edited_message', 'inline_query', 'chat_member', 'my_chat_member', 'poll_answer']
             )
             delay = 5
         except Exception as e:

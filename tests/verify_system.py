@@ -980,7 +980,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"
@@ -1137,12 +1137,136 @@ def check_center_receipt_ocr_edit_and_training():
     print("[PASS] Center-screen receipt OCR, admin_edit_dep_ fix + debounce, and Admin-only receipt training APIs")
 
 
+def check_growth_center_e2e():
+    import bot
+    from types import SimpleNamespace
+
+    cl = bot.app.test_client()
+    assert cl.get("/admin/api/growth/state").status_code == 403
+    assert cl.post("/admin/api/growth/config", json={}).status_code == 403
+    adm_hdr = {"x-admin-key": bot.ADMIN_WEB_TOKEN}
+
+    # Prepare clean test users
+    ref_uid = 999777101
+    new_uid = 999777102
+    outsider_uid = 999777103
+    with bot.DB_LOCK:
+        db = bot.load_db()
+        db[str(ref_uid)] = {"balance": 10.0, "loyalty_points": 50, "lang": "ar", "username": "top_referrer", "referrals_count": 0}
+        db[str(new_uid)] = {"balance": 0.0, "loyalty_points": 0, "lang": "ar", "username": "new_sub", "pending_ref": str(ref_uid)}
+        db[str(outsider_uid)] = {"balance": 0.0, "loyalty_points": 0, "lang": "ar", "username": "not_joined_u"}
+        bot.save_db(db)
+
+    orig_check = bot.is_user_in_required_group
+    orig_send = bot.bot.send_message
+    orig_ans = bot.bot.answer_callback_query
+    sent_log = []
+    try:
+        bot.bot.send_message = lambda cid, txt, **kw: sent_log.append((cid, txt)) or SimpleNamespace(message_id=900)
+        bot.bot.answer_callback_query = lambda *a, **kw: None
+
+        # 1. Strict referral check: must NEVER approve when channel check is False or None
+        bot.is_user_in_required_group = lambda uid: (False, "left")
+        ok_f, r_f = bot.process_pending_referral(new_uid, from_verify_btn=True)
+        assert not ok_f and r_f == "not_joined", (ok_f, r_f)
+
+        bot.is_user_in_required_group = lambda uid: (None, "inaccessible")
+        ok_n, r_n = bot.process_pending_referral(new_uid, from_verify_btn=True)
+        assert not ok_n and r_n == "admin_required", (ok_n, r_n)
+
+        # Verified membership -> awards loyalty points & records verified referral
+        bot.is_user_in_required_group = lambda uid: ((True, "member") if int(uid) in (ref_uid, new_uid) else (False, "left"))
+        ok_v, r_v = bot.process_pending_referral(new_uid, from_verify_btn=False)
+        assert ok_v and r_v == "activated", (ok_v, r_v)
+        assert int(bot.get_user(ref_uid)["loyalty_points"]) == 65, bot.get_user(ref_uid)
+        # Duplicate second verification blocked
+        ok_dup, _ = bot.process_pending_referral(new_uid, from_verify_btn=True)
+        assert not ok_dup
+
+        # 2. Config update + Weekly Leaderboard & Award Winners
+        r_cfg = cl.post("/admin/api/growth/config", headers=adm_hdr, json={
+            "referral_reward_points": 20, "weekly_prizes_points": [120, 60]
+        })
+        assert r_cfg.status_code == 200
+        r_lba = cl.post("/admin/api/growth/leaderboard/award", headers=adm_hdr, json={"period": "weekly", "announce": False})
+        assert r_lba.status_code == 200 and r_lba.get_json()["awarded"][0]["user_id"] == str(ref_uid), r_lba.get_json()
+        assert int(bot.get_user(ref_uid)["loyalty_points"]) == 185  # 65 + 120 winner prize
+
+        # 3. Engagement Center (interactive click + poll answer + results)
+        r_eng = cl.post("/admin/api/growth/engagement/create", headers=adm_hdr, json={
+            "kind": "interactive", "question": "Best AI tool?", "options": ["ChatGPT", "Claude"],
+            "reward_points": 10, "publish_now": False
+        })
+        assert r_eng.status_code == 200
+        eid = r_eng.get_json()["item"]["id"]
+        bot.handle_growth_engagement_click(SimpleNamespace(
+            id="cb_eng_1", data=f"gr_eng_{eid}_0",
+            from_user=SimpleNamespace(id=new_uid, username="new_sub"),
+            message=SimpleNamespace(chat=SimpleNamespace(id=int(bot.ADMIN_ID)), message_id=77)
+        ))
+        # Repeat click doesn't double-award loyalty points
+        bot.handle_growth_engagement_click(SimpleNamespace(
+            id="cb_eng_2", data=f"gr_eng_{eid}_1",
+            from_user=SimpleNamespace(id=new_uid, username="new_sub"),
+            message=SimpleNamespace(chat=SimpleNamespace(id=int(bot.ADMIN_ID)), message_id=77)
+        ))
+        assert int(bot.get_user(new_uid)["loyalty_points"]) == 10
+
+        # 4. Giveaway create -> block outsider -> accept member -> block duplicate -> random draw
+        r_gw = cl.post("/admin/api/growth/giveaway/create", headers=adm_hdr, json={
+            "title": "Weekly Sub Giveaway", "prize": "ChatGPT 1M", "winners_count": 1,
+            "eligibility": "channel_member", "publish_now": False
+        })
+        assert r_gw.status_code == 200
+        gid = r_gw.get_json()["giveaway"]["id"]
+        bot.handle_growth_giveaway_entry(SimpleNamespace(
+            id="cb_gaw_out", data=f"gr_gaw_{gid}", from_user=SimpleNamespace(id=outsider_uid, username="not_joined_u")
+        ))
+        bot.handle_growth_giveaway_entry(SimpleNamespace(
+            id="cb_gaw_in", data=f"gr_gaw_{gid}", from_user=SimpleNamespace(id=new_uid, username="new_sub")
+        ))
+        bot.handle_growth_giveaway_entry(SimpleNamespace(
+            id="cb_gaw_dup", data=f"gr_gaw_{gid}", from_user=SimpleNamespace(id=new_uid, username="new_sub")
+        ))
+        gw_obj = next(x for x in bot.GROWTH_STATE["giveaways"] if x["id"] == gid)
+        assert len(gw_obj["entries"]) == 1 and gw_obj["entries"][0]["user_id"] == str(new_uid), gw_obj["entries"]
+        r_draw = cl.post("/admin/api/growth/giveaway/draw", headers=adm_hdr, json={"id": gid, "announce": False})
+        assert r_draw.status_code == 200 and r_draw.get_json()["giveaway"]["winners"][0]["user_id"] == str(new_uid)
+
+        # 5. Loyalty adjust + redemption to coupon
+        r_loy = cl.post("/admin/api/growth/loyalty/adjust", headers=adm_hdr, json={"user_id": str(new_uid), "points": 40, "reason": "Test bonus"})
+        assert r_loy.status_code == 200 and r_loy.get_json()["new_points"] == 50
+        bot.handle_redeem_loyalty_tier(SimpleNamespace(id="cb_red_1", data="redeem_loy_tier_c10", from_user=SimpleNamespace(id=new_uid)))
+        assert int(bot.get_user(new_uid)["loyalty_points"]) == 10
+        assert any(isinstance(c, dict) and c.get("owner_uid") == str(new_uid) and c.get("source") == "loyalty_redeem" for c in bot.COUPONS.values())
+
+        # 6. Scheduled channel post + background scheduler tick
+        r_post = cl.post("/admin/api/growth/campaigns/schedule", headers=adm_hdr, json={
+            "title": "Flash Promo", "slug": "ch_test_flash", "text": "Flash deal!", "scheduled_at": "2020-01-01T10:00", "publish_now": False
+        })
+        assert r_post.status_code == 200
+        pid = r_post.get_json()["post"]["id"]
+        bot._growth_scheduler_tick()
+        post_after = next(x for x in bot.GROWTH_STATE["scheduled_posts"] if x["id"] == pid)
+        assert post_after["status"] == "sent" and post_after["sent_count"] == 1, post_after
+
+        # 7. Growth State & Analytics integrity check
+        r_st = cl.get("/admin/api/growth/state", headers=adm_hdr)
+        assert r_st.status_code == 200 and "analytics" in r_st.get_json() and "leaderboards" in r_st.get_json()
+        print("[PASS] Growth Center E2E (referrals, leaderboard, engagement, giveaways, loyalty, scheduler)")
+    finally:
+        bot.is_user_in_required_group = orig_check
+        bot.bot.send_message = orig_send
+        bot.bot.answer_callback_query = orig_ans
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
     check_visits_branding_and_styles()
     check_arabic_ocr_and_live_sales()
     check_center_receipt_ocr_edit_and_training()
+    check_growth_center_e2e()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")
