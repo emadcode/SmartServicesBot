@@ -14,8 +14,8 @@
     "55": {
         "ai_generated": true,
         "engine": "pollinations_ai",
-        "prompt": "اعمل صوره غيرها بستايل جديد, sleek luxury dark studio 3D commercial product photography, vibrant rim lighting, 8k, no text, no letters, no watermark",
-        "updated_at": 1796680115
+        "prompt": "sleek electric cyan streaming prism & cinema ambient glass studio light stage, ultra sleek metallic liquid chrome & glowing accent studio lighting, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no num",
+        "updated_at": 1796681717
     },
     "60": {
         "ai_generated": true,
@@ -26,7 +26,19 @@
     "12": {
         "ai_generated": true,
         "engine": "pollinations_ai",
-        "prompt": "sleek futuristic 3D cinema timeline prism with neon cyan film reels and laser light, commercial high-end digital product key visual, studio render, ultra crisp lighting, no text, no words, no letters, no numbers, no watermark",
-        "updated_at": 1796680683
+        "prompt": "sleek futuristic 3D cinema timeline prism with neon cyan film reels and laser light, cyberpunk neon reflections on glossy dark studio surface, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no numbers,",
+        "updated_at": 1796681303
+    },
+    "26": {
+        "ai_generated": true,
+        "engine": "pollinations_ai",
+        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, modern cosmic aurora gradient prism on deep matte slate canvas, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters",
+        "updated_at": 1796681653
+    },
+    "80": {
+        "ai_generated": true,
+        "engine": "pollinations_ai",
+        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Youtube Premium Admin (YouTube), glowing #ef4444 and #991b1b accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key ",
+        "updated_at": 1796681572
     }
 }
