@@ -980,7 +980,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     assert "showToast(" not in adm_txt and ", 'GET'" not in adm_txt and ", 'POST'" not in adm_txt, "Invalid api()/showToast usage in admin.html"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
@@ -1251,10 +1251,28 @@ def check_growth_center_e2e():
         post_after = next(x for x in bot.GROWTH_STATE["scheduled_posts"] if x["id"] == pid)
         assert post_after["status"] == "sent" and post_after["sent_count"] == 1, post_after
 
-        # 7. Growth State & Analytics integrity check
+        # 7. Growth State & Analytics + AI Rotating Suggestions (Group & Bot)
         r_st = cl.get("/admin/api/growth/state", headers=adm_hdr)
         assert r_st.status_code == 200 and "analytics" in r_st.get_json() and "leaderboards" in r_st.get_json()
-        print("[PASS] Growth Center E2E (referrals, leaderboard, engagement, giveaways, loyalty, scheduler)")
+        assert "ai_suggestions" in r_st.get_json()
+
+        r_ai1 = cl.post("/admin/api/growth/ai-suggestions/refresh", headers=adm_hdr, json={"seed": 1, "scope": "all"})
+        r_ai2 = cl.post("/admin/api/growth/ai-suggestions/refresh", headers=adm_hdr, json={"seed": 2, "scope": "all"})
+        assert r_ai1.status_code == 200 and r_ai2.status_code == 200
+        it1 = r_ai1.get_json()["ai_suggestions"]["items"]
+        it2 = r_ai2.get_json()["ai_suggestions"]["items"]
+        assert any(x["target"] == "group" for x in it1) and any(x["target"] == "bot" for x in it1), it1
+        assert [x["text"] for x in it1] != [x["text"] for x in it2], "Suggestions must rotate when seed increments!"
+
+        r_pub_grp = cl.post("/admin/api/growth/ai-suggestions/publish", headers=adm_hdr, json={
+            "target": "group", "text": it1[0]["text"], "title": it1[0]["title"], "slug": "ai_test_grp"
+        })
+        assert r_pub_grp.status_code == 200
+        r_pub_bot = cl.post("/admin/api/growth/ai-suggestions/publish", headers=adm_hdr, json={
+            "target": "bot", "text": "Bot preview msg", "preview_admin_only": True
+        })
+        assert r_pub_bot.status_code == 200
+        print("[PASS] Growth Center E2E (referrals, leaderboard, engagement, giveaways, loyalty, scheduler, rotating AI group/bot suggestions)")
     finally:
         bot.is_user_in_required_group = orig_check
         bot.bot.send_message = orig_send

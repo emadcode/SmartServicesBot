@@ -73,6 +73,7 @@ from smart_core.growth_center import (
     generate_growth_coupon_code,
     parse_egypt_schedule_ts,
     pick_giveaway_winners_cryptographic,
+    generate_ai_publishing_suggestions,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -755,7 +756,47 @@ def _build_growth_snapshot(db_snap=None, group_report=None, daily_traffic=None):
             "loyalty_holders": loyalty_holders,
             "loyalty_ledger": gs["loyalty_ledger"][:50],
             "recent_referrals": gs["referral_events"][:40],
+            "ai_suggestions": _get_ai_publishing_suggestions(analytics=analytics, cfg=gs["config"]),
         }
+
+
+_AI_SUGGESTIONS_CACHE = {"ts": 0.0, "seed": 0, "scope": "all", "custom_topic": "", "data": None}
+
+
+def _get_ai_publishing_suggestions(force=False, seed=None, scope="all", custom_topic="", analytics=None, cfg=None):
+    """توليد وتدوير اقتراحات النشر في الجروب والـ Bot تلقائياً كل 3 دقائق أو عند طلب تحديث يدوي."""
+    now_t = time.time()
+    auto_bucket = int(now_t // 180)
+    use_seed = int(seed) if seed is not None else auto_bucket
+    topic_s = str(custom_topic or "").strip()
+    scope_s = str(scope or "all").lower()
+    cached = _AI_SUGGESTIONS_CACHE.get("data")
+    if (
+        not force
+        and cached
+        and _AI_SUGGESTIONS_CACHE.get("seed") == use_seed
+        and _AI_SUGGESTIONS_CACHE.get("scope") == scope_s
+        and _AI_SUGGESTIONS_CACHE.get("custom_topic") == topic_s
+        and (now_t - float(_AI_SUGGESTIONS_CACHE.get("ts") or 0)) < 180
+    ):
+        return cached
+    svcs = get_available_services(force_refresh=False)
+    srv_snap = [{"id": str(s.get("id") or s.get("product_id")), "name": s.get("name") or s.get("title") or "", "selling_price": calculate_service_price(s), "sold_count": s.get("sold_count") or 0, "is_offer": str(s.get("id") or s.get("product_id")) in ACTIVE_OFFERS} for s in svcs]
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or PRICE_SETTINGS.get("gemini_api_key", "").strip()
+    res = generate_ai_publishing_suggestions(
+        srv_snap,
+        growth_cfg=cfg or GROWTH_STATE.get("config"),
+        analytics=analytics or {},
+        gemini_key=gemini_key,
+        bot_username=_get_bot_username_safe(),
+        channel_url=_get_required_group_url(),
+        referral_bonus_egp=float(PRICE_SETTINGS.get("referral_bonus", 5.0)),
+        rotation_seed=use_seed,
+        scope=scope_s,
+        custom_topic=topic_s,
+    )
+    _AI_SUGGESTIONS_CACHE.update({"ts": now_t, "seed": use_seed, "scope": scope_s, "custom_topic": topic_s, "data": res})
+    return res
 
 
 def _build_inline_markup_from_buttons(buttons_list):
@@ -5250,6 +5291,93 @@ def admin_api_growth_campaigns_delete():
         _save_growth_state()
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "growth_center": _build_growth_snapshot(), "message": "🗑️ تم الحذف بنجاح."})
+
+
+@app.route('/admin/api/growth/ai-suggestions/refresh', methods=['GET', 'POST'])
+def admin_api_growth_ai_suggestions_refresh():
+    """توليد وتدوير اقتراحات نشر جديدة بالـ AI للجروب والـ Bot (أدمن فقط)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    scope = str(data.get("scope") or request.args.get("scope") or "all").lower()
+    topic = str(data.get("custom_topic") or request.args.get("custom_topic") or "").strip()[:120]
+    seed_in = data.get("seed")
+    if seed_in is None:
+        seed_in = int(time.time() // 10) + 1
+    snap_an = _build_growth_snapshot().get("analytics") or {}
+    ai_res = _get_ai_publishing_suggestions(force=True, seed=seed_in, scope=scope, custom_topic=topic, analytics=snap_an)
+    return jsonify({"status": "ok", "ai_suggestions": ai_res, "message": f"✨ تم توليد {len(ai_res.get('items') or [])} اقتراحات جديدة ({'Gemini AI' if ai_res.get('source') == 'gemini_ai' else 'AI الذكي'})!"})
+
+
+@app.route('/admin/api/growth/ai-suggestions/publish', methods=['POST'])
+def admin_api_growth_ai_suggestions_publish():
+    """نشر اقتراح AI فوراً في الجروب/القناة أو إرساله كبرودكاست في البوت (أدمن فقط)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    target = "bot" if str(data.get("target") or "").lower() == "bot" else "group"
+    text = str(data.get("text") or "").strip()[:3800]
+    if not text:
+        return jsonify({"error": "نص الاقتراح فارغ"}), 400
+    title = str(data.get("title") or ("برودكاست AI بالبوت" if target == "bot" else "منشور AI بالجروب")).strip()[:120]
+    slug = _sanitize_campaign_slug(data.get("slug") or f"ai_{uuid.uuid4().hex[:6]}", "ai_promo")
+    btn_txt = str(data.get("button_text") or "🛒 افتح العرض بالبوت").strip()[:55]
+    sid = str(data.get("service_id") or "").strip()
+    btn_url = str(data.get("button_url") or (f"https://t.me/{_get_bot_username_safe()}?start=srv_{sid}" if sid else f"https://t.me/{_get_bot_username_safe()}?start={slug}")).strip()
+    sched_str = str(data.get("scheduled_at") or "").strip()
+
+    if target == "group":
+        tgt_chat = str(data.get("target_chat") or _get_required_group_target() or "")
+        sched_ts = parse_egypt_schedule_ts(sched_str) if sched_str else None
+        buttons = [{"text": btn_txt, "url": btn_url}]
+        if sched_ts:
+            post_rec = {
+                "id": f"post_{uuid.uuid4().hex[:8]}", "title": title, "slug": slug, "bot_link": btn_url,
+                "target_chat": tgt_chat, "text": text, "media_type": "text", "media_url": "",
+                "buttons": buttons, "recurrence": "once", "scheduled_at": sched_str, "scheduled_ts": sched_ts,
+                "sent_count": 0, "status": "scheduled", "created_at": _format_egypt_time(),
+            }
+            with DB_LOCK:
+                GROWTH_STATE["scheduled_posts"].insert(0, post_rec)
+                _save_growth_state()
+            _request_live_bot_data_sync()
+            return jsonify({"status": "ok", "growth_center": _build_growth_snapshot(), "message": f"⏰ تمت جدولة اقتراح الـ AI للجروب ({sched_str})!"})
+        ok, mid, err_m = _dispatch_telegram_channel_post(tgt_chat, text=text, buttons=buttons)
+        if not ok:
+            return jsonify({"error": err_m or "تعذر النشر في الجروب/القناة"}), 400
+        with DB_LOCK:
+            GROWTH_STATE["scheduled_posts"].insert(0, {
+                "id": f"post_{uuid.uuid4().hex[:8]}", "title": title, "slug": slug, "bot_link": btn_url,
+                "target_chat": tgt_chat, "text": text, "media_type": "text", "media_url": "",
+                "buttons": buttons, "recurrence": "once", "scheduled_at": "", "scheduled_ts": 0.0,
+                "sent_count": 1, "message_id": mid, "status": "sent", "created_at": _format_egypt_time(),
+            })
+            _save_growth_state()
+        _record_audit("GrowthAI", "publish_group", slug, title)
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "growth_center": _build_growth_snapshot(), "message": f"📢 تم نشر اقتراح الـ AI في {tgt_chat} بنجاح!"})
+
+    # target == "bot": إرسال آمن لمستخدمي البوت مع زر مباشر
+    db = load_db()
+    mk = _build_inline_markup_from_buttons([{"text": btn_txt, "url": btn_url}])
+    if bool(data.get("preview_admin_only", False)):
+        try:
+            bot.send_message(int(ADMIN_ID), f"🧪 **معاينة برودكاست البوت:**\n\n{text}", reply_markup=mk, parse_mode="Markdown")
+            return jsonify({"status": "ok", "message": "🧪 تم إرسال المعاينة لحساب الأدمن فقط!"})
+        except Exception as pe:
+            return jsonify({"error": str(pe)}), 400
+
+    uids = [u_k for u_k in list(db.keys()) if str(u_k).lstrip("-").isdigit()]
+    def _bot_bcast_worker():
+        for u_k in uids:
+            try:
+                bot.send_message(int(u_k), text, reply_markup=mk, parse_mode="Markdown", disable_web_page_preview=True)
+                time.sleep(0.06)
+            except Exception:
+                pass
+    threading.Thread(target=_bot_bcast_worker, daemon=True).start()
+    _record_audit("GrowthAI", "broadcast_bot", slug, f"{title} -> {len(uids)} users")
+    return jsonify({"status": "ok", "users_targeted": len(uids), "message": f"🤖 جاري إرسال اقتراح الـ AI لـ {len(uids)} مستخدم في البوت!"})
 
 def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
     """إرسال إشعار شخصي باسم كل عميل عند تفعيل عرض/خصم على خدمة معينة."""

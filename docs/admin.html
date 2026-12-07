@@ -2849,15 +2849,41 @@
 
       <!-- Growth Sub-tabs -->
       <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:14px;" id="gcSubTabBtns">
-        <button class="btn-ok" id="gcBtn-leaderboard" onclick="switchGrowthSubTab('leaderboard')">🏆 المتصدرين والإحالات</button>
+        <button class="btn-ok" id="gcBtn-ai_suggestions" onclick="switchGrowthSubTab('ai_suggestions')">🤖 اقتراحات AI (جروب وبوت)</button>
+        <button class="btn-muted" id="gcBtn-leaderboard" onclick="switchGrowthSubTab('leaderboard')">🏆 المتصدرين والإحالات</button>
         <button class="btn-muted" id="gcBtn-engagement" onclick="switchGrowthSubTab('engagement')">📊 الاستطلاعات والتفاعل</button>
         <button class="btn-muted" id="gcBtn-giveaways" onclick="switchGrowthSubTab('giveaways')">🎁 المسابقات والسحوبات</button>
         <button class="btn-muted" id="gcBtn-loyalty" onclick="switchGrowthSubTab('loyalty')">⭐ نقاط الولاء والمكافآت</button>
         <button class="btn-muted" id="gcBtn-scheduled" onclick="switchGrowthSubTab('scheduled')">📅 جدولة حملات القناة</button>
       </div>
 
+      <!-- Sub-panel 0: Auto-Rotating AI Publishing Suggestions for Group & Bot -->
+      <div id="gcPanel-ai_suggestions" class="gc-subpanel">
+        <div class="card" style="background:linear-gradient(135deg, rgba(168,85,247,0.12), rgba(56,189,248,0.1)); border:1.5px solid rgba(168,85,247,0.35); padding:16px; margin-bottom:14px;">
+          <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0; color:#e9d5ff;">🤖 اقتراحات النشر الذكية بالـ AI (تتجدد تلقائياً للجروب والـ Bot)</h3>
+              <div id="gcAiRotationMeta" style="font-size:12px; color:#94a3b8; margin-top:4px;">🔄 تتغير وتدور تلقائياً كل 3 دقائق ومرتبطة ببيانات خدماتك الفعلية</div>
+            </div>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <span id="gcAiCountdownBadge" class="badge badge-blue">⏱️ تغيير تلقائي نشط</span>
+              <button class="btn-ok" id="gcAiRefreshBtn" onclick="refreshAiGrowthSuggestions(false)">✨ توليد اقتراحات AI جديدة الآن</button>
+            </div>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="gcAiScopeSel" onchange="refreshAiGrowthSuggestions(false)" style="min-width:170px;">
+              <option value="all">🌐 الكل (جروب + بوت)</option>
+              <option value="group">📢 اقتراحات الجروب والقناة</option>
+              <option value="bot">🤖 اقتراحات رسائل البوت</option>
+            </select>
+            <input id="gcAiTopicInput" type="text" placeholder="🎯 ركّز الـ AI على موضوع أو خدمة (اختياري، مثل: ChatGPT أو عروض الأسبوع)" style="flex:1; min-width:220px;">
+          </div>
+        </div>
+        <div id="gcAiSuggestionsGrid" class="grid" style="grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:14px;"></div>
+      </div>
+
       <!-- Sub-panel 1: Leaderboard & Referral Config -->
-      <div id="gcPanel-leaderboard" class="gc-subpanel">
+      <div id="gcPanel-leaderboard" class="gc-subpanel" style="display:none;">
         <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
           <h3 style="margin-top:0; color:#38bdf8;">⚙️ إعدادات وقواعد نظام الإحالة الموثق</h3>
           <div class="grid">
@@ -7701,12 +7727,14 @@
     }
 
     let _GC_LB_PERIOD = 'weekly';
+    let _GC_AI_SEED = Math.floor(Date.now() / 10000);
+    let _GC_AI_NEXT_AT = Date.now() + 180000;
 
     function switchGrowthSubTab(subKey) {
       document.querySelectorAll('#tab-growth .gc-subpanel').forEach(el => {
         el.style.display = (el.id === 'gcPanel-' + subKey) ? 'block' : 'none';
       });
-      ['leaderboard', 'engagement', 'giveaways', 'loyalty', 'scheduled'].forEach(k => {
+      ['ai_suggestions', 'leaderboard', 'engagement', 'giveaways', 'loyalty', 'scheduled'].forEach(k => {
         const b = document.getElementById('gcBtn-' + k);
         if (b) b.className = (k === subKey) ? 'btn-ok' : 'btn-muted';
       });
@@ -7794,6 +7822,7 @@
       setElText('gcKpiEngageSub', `أصوات: ${a.poll_votes_total || 0} • نقرات: ${a.engagement_clicks_total || 0} • سحوبات: ${a.giveaways_active || 0} نشط`);
 
       renderGrowthChart(a.timeline_14d || []);
+      renderAiGrowthSuggestions();
 
       if (document.getElementById('gcCfgEnabled') && document.activeElement?.id !== 'gcCfgRefPts') {
         document.getElementById('gcCfgEnabled').value = cfg.referral_enabled === false ? '0' : '1';
@@ -8026,6 +8055,120 @@
       a.href = url; a.download = `growth_leaderboard_${_GC_LB_PERIOD}.csv`; a.click();
       URL.revokeObjectURL(url);
     }
+
+    function renderAiGrowthSuggestions() {
+      const grid = document.getElementById('gcAiSuggestionsGrid');
+      const meta = document.getElementById('gcAiRotationMeta');
+      if (!grid) return;
+      const aiObj = (STATE && STATE.growth_center && STATE.growth_center.ai_suggestions) || {};
+      const items = Array.isArray(aiObj.items) ? aiObj.items : [];
+      if (meta) {
+        const engLbl = aiObj.source === 'gemini_ai' ? '✨ Gemini AI متصل لايف' : '⚡ محرك AI الذكي المرتبط بالمتجر';
+        meta.textContent = `${engLbl} • آخر توليد: ${aiObj.generated_at || 'الآن'} • يتبدل تلقائياً كل 3 دقائق`;
+      }
+      grid.innerHTML = items.length ? items.map((it, idx) => {
+        const isBot = it.target === 'bot';
+        return `
+        <div class="card" style="padding:14px; background:rgba(15,23,42,0.62); border:1px solid ${isBot ? 'rgba(168,85,247,0.38)' : 'rgba(56,189,248,0.38)'}; display:flex; flex-direction:column; gap:8px;">
+          <div class="row" style="justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <span class="badge ${isBot ? 'badge-blue' : 'badge-success'}">${_escExtHtml(it.target_label || (isBot ? '🤖 للبوت' : '📢 للجروب'))}</span>
+            <span style="font-size:11px; color:#fbbf24;">⏰ ${_escExtHtml(it.best_time || 'مساءً')}</span>
+          </div>
+          <div style="font-weight:800; font-size:14px; color:#f8fafc;">${_escExtHtml(it.title || '')}</div>
+          <div style="font-size:11.5px; color:var(--muted);">🎯 ${_escExtHtml(it.angle || '')} • <code>?start=${_escExtHtml(it.slug || '')}</code></div>
+          <textarea id="gcAiTxt_${idx}" rows="5" style="width:100%; font-size:12.5px; direction:auto;">${_escExtHtml(it.text || '')}</textarea>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            ${isBot
+              ? `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'bot', false)">🤖 إرسال لمستخدمي البوت</button>
+                 <button class="btn-muted" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'bot', true)">🧪 معاينة للأدمن</button>`
+              : `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'group', false)">📢 نشر الآن في الجروب</button>
+                 <button class="btn-muted" style="padding:6px 10px;" onclick="loadAiSuggestionToScheduler(${idx})">📅 جدولة</button>`}
+            <button class="btn-muted" style="padding:6px 10px;" onclick="copyAiGrowthSuggestion(${idx})">📋 نسخ</button>
+          </div>
+        </div>`;
+      }).join('') : '<div style="color:var(--muted); text-align:center; padding:18px;">اضغط "توليد اقتراحات AI جديدة" للبدء.</div>';
+    }
+
+    async function refreshAiGrowthSuggestions(silent = false) {
+      const btn = document.getElementById('gcAiRefreshBtn');
+      if (btn && !silent) btn.disabled = true;
+      _GC_AI_SEED += 1;
+      try {
+        const res = await api('/admin/api/growth/ai-suggestions/refresh', {
+          scope: document.getElementById('gcAiScopeSel')?.value || 'all',
+          custom_topic: (document.getElementById('gcAiTopicInput')?.value || '').trim(),
+          seed: _GC_AI_SEED,
+        });
+        if (!STATE.growth_center) STATE.growth_center = {};
+        STATE.growth_center.ai_suggestions = res.ai_suggestions;
+        _GC_AI_NEXT_AT = Date.now() + 180000;
+        renderAiGrowthSuggestions();
+        if (!silent) toast(res.message || '✨ تم تحديث اقتراحات الـ AI');
+      } catch (e) {
+        if (!silent) toast('❌ ' + e.message, true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function publishAiGrowthSuggestion(idx, target, previewOnly = false) {
+      const items = (STATE?.growth_center?.ai_suggestions?.items) || [];
+      const it = items[idx];
+      if (!it) return;
+      const text = (document.getElementById(`gcAiTxt_${idx}`)?.value || it.text || '').trim();
+      if (!text) return toast('⚠️ النص فارغ', true);
+      try {
+        const res = await api('/admin/api/growth/ai-suggestions/publish', {
+          target,
+          text,
+          title: it.title || '',
+          slug: it.slug || '',
+          service_id: it.service_id || '',
+          button_text: it.button_text || '',
+          preview_admin_only: !!previewOnly,
+        });
+        if (res.growth_center) {
+          STATE.growth_center = res.growth_center;
+          renderGrowthCenter();
+        }
+        toast(res.message || '✅ تم التنفيذ بنجاح!');
+      } catch (e) { toast('❌ ' + e.message, true); }
+    }
+
+    function loadAiSuggestionToScheduler(idx) {
+      const items = (STATE?.growth_center?.ai_suggestions?.items) || [];
+      const it = items[idx];
+      if (!it) return;
+      const text = (document.getElementById(`gcAiTxt_${idx}`)?.value || it.text || '').trim();
+      if (document.getElementById('gcPostTitle')) document.getElementById('gcPostTitle').value = it.title || '';
+      if (document.getElementById('gcPostSlug')) document.getElementById('gcPostSlug').value = it.slug || '';
+      if (document.getElementById('gcPostText')) document.getElementById('gcPostText').value = text;
+      if (document.getElementById('gcPostBtnText')) document.getElementById('gcPostBtnText').value = it.button_text || '🛍️ افتح المتجر بالبوت';
+      switchGrowthSubTab('scheduled');
+      toast('📅 تم تحميل الاقتراح في المجدول — اختر الموعد واضغط حفظ!');
+    }
+
+    function copyAiGrowthSuggestion(idx) {
+      const items = (STATE?.growth_center?.ai_suggestions?.items) || [];
+      const it = items[idx];
+      const text = (document.getElementById(`gcAiTxt_${idx}`)?.value || (it && it.text) || '').trim();
+      if (!text) return;
+      navigator.clipboard?.writeText(text);
+      toast('📋 تم نسخ نص الاقتراح بنجاح');
+    }
+
+    setInterval(() => {
+      const b = document.getElementById('gcAiCountdownBadge');
+      if (b) {
+        const rem = Math.max(0, Math.round((_GC_AI_NEXT_AT - Date.now()) / 1000));
+        b.textContent = `⏱️ تبديل تلقائي خلال ${rem}ث`;
+      }
+      if (Date.now() >= _GC_AI_NEXT_AT && API_BASE && ADMIN_KEY) {
+        _GC_AI_NEXT_AT = Date.now() + 180000;
+        const tab = document.getElementById('tab-growth');
+        if (tab && tab.classList.contains('active')) refreshAiGrowthSuggestions(true);
+      }
+    }, 5000);
 
     // Ping server in background (auto-discovers tunnel even if API_BASE starts empty)
     if (window.SmartSync) {
