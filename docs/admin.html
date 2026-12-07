@@ -7551,7 +7551,7 @@
       const box = document.getElementById('rtTestResultBox');
       const sampleTxt = (document.getElementById('rtSampleText')?.value || '').trim();
       if (!_RT_UPLOAD_B64 && !sampleTxt) {
-        return showToast('⚠️ ارفع صورة إيصال أو الصق نص الإيصال للاختبار', true);
+        return toast('⚠️ ارفع صورة إيصال أو الصق نص الإيصال للاختبار', true);
       }
       if (btn) btn.disabled = true;
       if (box) {
@@ -7559,7 +7559,7 @@
         box.innerHTML = '⏳ جاري قراءة الأرقام في منتصف الشاشة وتحليل الإيصال...';
       }
       try {
-        const r = await api('/admin/api/receipt-training/test', 'POST', {
+        const r = await api('/admin/api/receipt-training/test', {
           image_b64: _RT_UPLOAD_B64,
           sample_text: sampleTxt
         });
@@ -7592,7 +7592,7 @@
         }
       } catch (e) {
         if (box) box.innerHTML = `<span style="color:#f87171;">❌ ${_escExtHtml(e.message)}</span>`;
-        showToast('❌ ' + e.message, true);
+        toast('❌ ' + e.message, true);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -7600,9 +7600,9 @@
 
     async function saveReceiptTrainingTemplate() {
       const amt = parseFloat(document.getElementById('rtExpectedAmount')?.value || '0');
-      if (!amt || amt <= 0) return showToast('⚠️ أدخل المبلغ الصحيح في منتصف الإيصال', true);
+      if (!amt || amt <= 0) return toast('⚠️ أدخل المبلغ الصحيح في منتصف الإيصال', true);
       try {
-        const res = await api('/admin/api/receipt-training/save', 'POST', {
+        const res = await api('/admin/api/receipt-training/save', {
           id: (document.getElementById('rtTplId')?.value || '').trim(),
           name: (document.getElementById('rtName')?.value || '').trim(),
           app_name: (document.getElementById('rtAppName')?.value || 'InstaPay').trim(),
@@ -7616,9 +7616,9 @@
         });
         STATE.receipt_training = res.receipt_training || [];
         renderReceiptTraining();
-        showToast(res.message || '✅ تم حفظ نموذج التدريب بنجاح');
+        toast(res.message || '✅ تم حفظ نموذج التدريب بنجاح');
       } catch (e) {
-        showToast('❌ ' + e.message, true);
+        toast('❌ ' + e.message, true);
       }
     }
 
@@ -7644,28 +7644,28 @@
         imgPrev.src = it.sample_image_b64;
         imgPrev.style.display = 'inline-block';
       }
-      showToast('📥 تم تحميل النموذج في استمارة التعديل والاختبار');
+      toast('📥 تم تحميل النموذج في استمارة التعديل والاختبار');
     }
 
     async function deleteReceiptTrainingTemplate(tplId) {
       try {
-        const res = await api('/admin/api/receipt-training/delete', 'POST', { id: tplId });
+        const res = await api('/admin/api/receipt-training/delete', { id: tplId });
         STATE.receipt_training = res.receipt_training || [];
         renderReceiptTraining();
-        showToast(res.message || '🗑️ تم الحذف');
+        toast(res.message || '🗑️ تم الحذف');
       } catch (e) {
-        showToast('❌ ' + e.message, true);
+        toast('❌ ' + e.message, true);
       }
     }
 
     async function resetReceiptTrainingDefaults() {
       try {
-        const res = await api('/admin/api/receipt-training/delete', 'POST', { reset_defaults: true });
+        const res = await api('/admin/api/receipt-training/delete', { reset_defaults: true });
         STATE.receipt_training = res.receipt_training || [];
         renderReceiptTraining();
-        showToast(res.message || '🔄 تمت الاستعادة');
+        toast(res.message || '🔄 تمت الاستعادة');
       } catch (e) {
-        showToast('❌ ' + e.message, true);
+        toast('❌ ' + e.message, true);
       }
     }
 
@@ -7724,12 +7724,12 @@
 
     async function refreshGrowthCenter() {
       try {
-        const res = await api('/admin/api/growth/state', 'GET');
+        const res = await api('/admin/api/growth/state');
         STATE.growth_center = res;
         renderGrowthCenter();
-        showToast('🔄 تم تحديث مركز نمو القناة');
+        toast('🔄 تم تحديث مركز نمو القناة');
       } catch (e) {
-        showToast('❌ ' + e.message, true);
+        toast('❌ ' + e.message, true);
       }
     }
 
@@ -7888,7 +7888,7 @@
         return arr.length ? arr : def;
       };
       try {
-        const res = await api('/admin/api/growth/config', 'POST', {
+        const res = await api('/admin/api/growth/config', {
           referral_enabled: document.getElementById('gcCfgEnabled')?.value === '1',
           require_channel_join_before_reward: document.getElementById('gcCfgReqJoin')?.value === '1',
           referral_reward_type: document.getElementById('gcCfgRewardType')?.value || 'points_and_wallet',
@@ -7900,26 +7900,26 @@
         });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '✅ تم الحفظ');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '✅ تم الحفظ');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function awardGrowthLeaderboard() {
       const period = _GC_LB_PERIOD === 'monthly' ? 'monthly' : 'weekly';
       try {
-        const res = await api('/admin/api/growth/leaderboard/award', 'POST', { period, announce: true });
+        const res = await api('/admin/api/growth/leaderboard/award', { period, announce: true });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '🏆 تم صرف الجوائز');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '🏆 تم صرف الجوائز');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function createGrowthEngagement(publishNow) {
       const question = (document.getElementById('gcEngQuestion')?.value || '').trim();
       const options = (document.getElementById('gcEngOptions')?.value || '').trim();
-      if (!question || !options) return showToast('⚠️ أدخل السؤال والخيارات', true);
+      if (!question || !options) return toast('⚠️ أدخل السؤال والخيارات', true);
       try {
-        const res = await api('/admin/api/growth/engagement/create', 'POST', {
+        const res = await api('/admin/api/growth/engagement/create', {
           kind: document.getElementById('gcEngKind')?.value || 'interactive',
           question,
           options,
@@ -7930,23 +7930,23 @@
         });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '✅ تم الإنشاء');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '✅ تم الإنشاء');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function publishEngagementResults(eid) {
       try {
-        const res = await api('/admin/api/growth/engagement/publish-results', 'POST', { id: eid });
-        showToast(res.message || '📣 تم نشر النتائج');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        const res = await api('/admin/api/growth/engagement/publish-results', { id: eid });
+        toast(res.message || '📣 تم نشر النتائج');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function createGrowthGiveaway() {
       const title = (document.getElementById('gcGwTitle')?.value || '').trim();
       const prize = (document.getElementById('gcGwPrize')?.value || '').trim();
-      if (!title || !prize) return showToast('⚠️ أدخل العنوان والجائزة', true);
+      if (!title || !prize) return toast('⚠️ أدخل العنوان والجائزة', true);
       try {
-        const res = await api('/admin/api/growth/giveaway/create', 'POST', {
+        const res = await api('/admin/api/growth/giveaway/create', {
           title,
           prize,
           winners_count: parseInt(document.getElementById('gcGwWinners')?.value || '1', 10),
@@ -7958,40 +7958,40 @@
         });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '🎁 تم إنشاء السحب');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '🎁 تم إنشاء السحب');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function drawGiveawayWinners(gid) {
       try {
-        const res = await api('/admin/api/growth/giveaway/draw', 'POST', { id: gid, announce: true });
+        const res = await api('/admin/api/growth/giveaway/draw', { id: gid, announce: true });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '🏆 تم اختيار الفائزين');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '🏆 تم اختيار الفائزين');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function adjustGrowthLoyalty() {
       const user_id = (document.getElementById('gcLoyUid')?.value || '').trim();
       const points = parseInt(document.getElementById('gcLoyDelta')?.value || '0', 10);
       const reason = (document.getElementById('gcLoyReason')?.value || '').trim();
-      if (!user_id || !points) return showToast('⚠️ أدخل الآيدي والنقاط', true);
+      if (!user_id || !points) return toast('⚠️ أدخل الآيدي والنقاط', true);
       try {
-        const res = await api('/admin/api/growth/loyalty/adjust', 'POST', { user_id, points, reason });
+        const res = await api('/admin/api/growth/loyalty/adjust', { user_id, points, reason });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '⭐ تم التعديل');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '⭐ تم التعديل');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function scheduleChannelPost(publishNow) {
       const text = (document.getElementById('gcPostText')?.value || '').trim();
       const media_url = (document.getElementById('gcPostMediaUrl')?.value || '').trim();
-      if (!text && !media_url) return showToast('⚠️ أدخل نص المنشور أو رابط الوسائط', true);
+      if (!text && !media_url) return toast('⚠️ أدخل نص المنشور أو رابط الوسائط', true);
       const btnText = (document.getElementById('gcPostBtnText')?.value || '').trim();
       const btnUrl = (document.getElementById('gcPostBtnUrl')?.value || '').trim();
       try {
-        const res = await api('/admin/api/growth/campaigns/schedule', 'POST', {
+        const res = await api('/admin/api/growth/campaigns/schedule', {
           title: (document.getElementById('gcPostTitle')?.value || '').trim(),
           slug: (document.getElementById('gcPostSlug')?.value || '').trim(),
           media_type: document.getElementById('gcPostMediaType')?.value || 'text',
@@ -8004,17 +8004,17 @@
         });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '✅ تم الحفظ');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '✅ تم الحفظ');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     async function deleteGrowthItem(kind, id) {
       try {
-        const res = await api('/admin/api/growth/campaigns/delete', 'POST', { kind, id });
+        const res = await api('/admin/api/growth/campaigns/delete', { kind, id });
         STATE.growth_center = res.growth_center;
         renderGrowthCenter();
-        showToast(res.message || '🗑️ تم الحذف');
-      } catch (e) { showToast('❌ ' + e.message, true); }
+        toast(res.message || '🗑️ تم الحذف');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
 
     function exportGrowthReportCsv() {
