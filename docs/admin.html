@@ -1446,15 +1446,24 @@
     <div id="tab-prices" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
         <div>
-          <h2 style="margin:0;">🛒 إدارة أسعار المتجر والبوت</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">أي تعديل تحفظه هنا يتم تطبيقه فوراً على واجهة
-            المتجر عبر تقنية التزامن السحابي المباشر.</p>
+          <h2 style="margin:0;">🛒 إدارة خدمات وأسعار المتجر والبوت</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تنظيم كامل حسب القسم والمصدر • أي تعديل يظهر فوراً على المتجر والبوت. <span id="srvFilterCount" class="badge badge-blue" style="margin-right:6px;"></span></p>
         </div>
-        <div class="row">
-          <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو القسم (ChatGPT, Capcut, VPN...)" style="width:240px;"
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو ID أو القسم..." style="width:210px;"
             oninput="renderServices()">
-          <button class="btn-muted" onclick="document.getElementById('srvSearch').value=''; renderServices();">مسح
-            البحث</button>
+          <select id="srvCatFilter" onchange="renderServices()" style="min-width:155px;">
+            <option value="">📁 كل الأقسام</option>
+          </select>
+          <select id="srvSourceFilter" onchange="renderServices()" style="min-width:155px;">
+            <option value="all">📦 كل المصادر</option>
+            <option value="main">⚡ المزود الأساسي</option>
+            <option value="ext">🔌 API خارجي ومخصصة</option>
+            <option value="offers">🔥 العروض الخاصة</option>
+            <option value="out">⛔ غير متوفر / نفذ</option>
+          </select>
+          <button class="btn-muted" id="srvViewToggleBtn" onclick="toggleSrvViewMode()">📋 عرض جدول</button>
+          <button class="btn-muted" onclick="document.getElementById('srvSearch').value=''; document.getElementById('srvCatFilter').value=''; document.getElementById('srvSourceFilter').value='all'; renderServices();">🧹 الكل</button>
           <button class="btn-ok" id="postersSyncBtn" onclick="syncServicesAndAiPosters(false)"
             title="مزامنة جميع الخدمات وتوليد صور بالذكاء الاصطناعي للخدمات الجديدة">🎨 مزامنة الصور (AI)</button>
           <button class="btn-muted" id="postersRegenAllBtn" onclick="syncServicesAndAiPosters(true)"
@@ -1464,7 +1473,8 @@
       <div id="postersSyncStatus"
         style="display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); color:#38bdf8;">
       </div>
-      <div style="overflow-x:auto; max-height:620px;">
+      <div id="srvGridWrap" style="max-height:700px; overflow-y:auto; padding-left:4px;"></div>
+      <div id="srvTableWrap" style="display:none; overflow-x:auto; max-height:620px;">
         <table>
           <thead>
             <tr>
@@ -3744,8 +3754,9 @@
           document.getElementById('stServicesCount').textContent = (STATE.services || []).length;
         }
 
-        // 3. Render all UI sections
-        renderServices();
+        // 3. Render all UI sections (avoid disrupting active price typing or open override modal during silent background poll)
+        const _activeInPrices = silent && document.activeElement && document.activeElement.closest && (document.activeElement.closest('#tab-prices') || document.getElementById('overrideModal')?.classList.contains('open'));
+        if (!_activeInPrices) renderServices();
         renderCustomServices();
         renderExternalApiTab();
         renderOrders();
@@ -4191,13 +4202,117 @@
       loadState(true);
     }
 
+    let _SRV_VIEW_MODE = 'cards';
+    function toggleSrvViewMode() {
+      _SRV_VIEW_MODE = (_SRV_VIEW_MODE === 'cards') ? 'table' : 'cards';
+      const btn = document.getElementById('srvViewToggleBtn');
+      if (btn) btn.textContent = (_SRV_VIEW_MODE === 'cards') ? '📋 عرض جدول' : '🃏 عرض البطاقات';
+      renderServices();
+    }
+
     function renderServices() {
-      const q = (document.getElementById('srvSearch').value || '').trim().toLowerCase();
-      const list = (STATE.services || []).filter(s =>
-        !q || s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.id).includes(q)
-      );
+      const allSvcs = STATE.services || [];
+      const catSel = document.getElementById('srvCatFilter');
+      if (catSel) {
+        const curCat = catSel.value || '';
+        const cats = Array.from(new Set(allSvcs.map(s => String(s.category || 'خدمات رقمية').trim()).filter(Boolean))).sort();
+        catSel.innerHTML = '<option value="">📁 كل الأقسام (' + cats.length + ')</option>' + cats.map(c => `<option value="${_escExtHtml(c)}">${_escExtHtml(c)}</option>`).join('');
+        if (cats.includes(curCat)) catSel.value = curCat;
+      }
+      const q = (document.getElementById('srvSearch')?.value || '').trim().toLowerCase();
+      const catF = (catSel && catSel.value) || '';
+      const srcF = (document.getElementById('srvSourceFilter')?.value) || 'all';
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+
+      const list = allSvcs.filter(s => {
+        const matchQ = !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.id).toLowerCase().includes(q);
+        const matchCat = !catF || String(s.category || 'خدمات رقمية').trim() === catF;
+        let matchSrc = true;
+        if (srcF === 'main') matchSrc = !s.is_custom && !s.is_external_api;
+        else if (srcF === 'ext') matchSrc = !!(s.is_custom || s.is_external_api);
+        else if (srcF === 'offers') matchSrc = !!s.is_offer;
+        else if (srcF === 'out') matchSrc = (s.stock !== undefined && s.stock !== null && Number(s.stock) <= 0);
+        return matchQ && matchCat && matchSrc;
+      });
+
+      const cntBadge = document.getElementById('srvFilterCount');
+      if (cntBadge) cntBadge.textContent = `${list.length} / ${allSvcs.length} خدمة`;
+
+      const gridWrap = document.getElementById('srvGridWrap');
+      const tblWrap = document.getElementById('srvTableWrap');
+      if (gridWrap && tblWrap) {
+        gridWrap.style.display = (_SRV_VIEW_MODE === 'cards') ? 'block' : 'none';
+        tblWrap.style.display = (_SRV_VIEW_MODE === 'table') ? 'block' : 'none';
+      }
+
+      if (_SRV_VIEW_MODE === 'cards' && gridWrap) {
+        if (!list.length) {
+          gridWrap.innerHTML = '<div style="text-align:center; padding:36px; color:var(--muted);">لا توجد خدمات مطابقة للفلتر المحدد.</div>';
+          return;
+        }
+        const groups = {};
+        list.forEach(s => {
+          const gKey = String(s.category || '🌐 خدمات رقمية').trim();
+          if (!groups[gKey]) groups[gKey] = [];
+          groups[gKey].push(s);
+        });
+        gridWrap.innerHTML = Object.entries(groups).map(([gName, items]) => `
+          <div style="margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; margin-bottom:10px; border-radius:10px; background:rgba(56,189,248,0.08); border-right:4px solid #38bdf8;">
+              <b style="color:#f8fafc; font-size:14.5px;">${_escExtHtml(gName)}</b>
+              <span class="badge badge-blue">${items.length} خدمة</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;">
+              ${items.map(s => {
+                const isCustom = s.custom_price !== null && s.custom_price !== undefined;
+                const disc = Number(s.offer_discount || 0);
+                const sellUsd = +(Number(s.selling_price || 0) / rate).toFixed(2);
+                const imgSrc = _resolveAdminImgSrc(s);
+                const srcTag = s.is_external_api
+                  ? `<span class="badge badge-blue">🔌 ${_escExtHtml(s.ext_provider_name || 'API')}</span>`
+                  : (s.is_custom ? '<span class="badge badge-warn">✏️ مخصصة</span>' : '<span class="badge badge-muted">⚡ أساسي</span>');
+                const delBtn = (s.is_custom || s.is_external_api)
+                  ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف">🗑️</button>`
+                  : '';
+                return `
+                  <div style="background:rgba(15,23,42,0.72); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
+                    <div style="position:relative; aspect-ratio:16/9; background:#090d16; overflow:hidden;">
+                      <img id="srvThumb_${_escExtHtml(s.id)}" src="${imgSrc}" loading="lazy" onerror="this.src='./hero_ai.jpg'" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">
+                      <span style="position:absolute; top:8px; right:8px; background:rgba(2,6,23,0.78); color:#f8fafc; padding:3px 8px; border-radius:8px; font-size:11px; font-weight:700;">#${_escExtHtml(s.id)}</span>
+                      <span style="position:absolute; top:8px; left:8px; background:rgba(2,6,23,0.78); color:#4ade80; padding:3px 8px; border-radius:8px; font-size:11px; font-weight:700;">📦 ${s.stock ?? 'متوفر'}</span>
+                    </div>
+                    <div style="padding:12px; display:flex; flex-direction:column; gap:8px; flex:1;">
+                      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+                        <b style="color:#f8fafc; font-size:13.5px; line-height:1.35;">${_escExtHtml(s.name)}</b>
+                        ${srcTag}
+                      </div>
+                      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; background:rgba(255,255,255,0.04); padding:7px 10px; border-radius:9px;">
+                        <span style="color:var(--muted);">تكلفة: <b>${s.cost} EGP</b></span>
+                        <span style="color:${isCustom ? '#22d3ee' : '#4ade80'}; font-weight:800;">${s.selling_price} EGP <span style="color:#38bdf8; font-size:11.5px;">($${sellUsd})</span></span>
+                      </div>
+                      <div class="row" style="gap:6px;">
+                        <input id="cp_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="flex:1; min-width:70px; font-weight:700;">
+                        <button class="btn-ok" style="padding:6px 11px; font-size:12px;" onclick="setPrice('${_escExtHtml(s.id)}')">💾 حفظ</button>
+                        ${isCustom ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="resetPrice('${_escExtHtml(s.id)}')">↺</button>` : ''}
+                      </div>
+                      <div class="row" style="gap:6px; justify-content:space-between; margin-top:auto;">
+                        <button class="btn-muted" style="flex:1; padding:6px 8px; font-size:12px;" onclick="generateSingleServiceAiPoster('${_escExtHtml(s.id)}', this)">✨ AI صورة</button>
+                        <button class="btn-muted" style="flex:1; padding:6px 8px; font-size:12px;" onclick="openOverrideModal('${_escExtHtml(s.id)}')">🖼️✏️ تعديل</button>
+                        <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 9px; font-size:12px;" onclick="toggleOffer('${_escExtHtml(s.id)}')" title="عرض">${s.is_offer ? `🔥${disc ? '-' + disc + '%' : ''}` : '🔥'}</button>
+                        ${delBtn}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
 
       const tbody = document.getElementById('srvBody');
+      if (!tbody) return;
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--muted);">لا توجد نتائج مطابقة لبحثك.</td></tr>';
         return;
@@ -4308,11 +4423,10 @@
         const res = await api('/admin/api/posters/generate-ai', { service_id: serviceId });
         if (res.error) return toast('❌ ' + res.error, true);
         const thumb = document.getElementById('srvThumb_' + serviceId);
-        if (thumb && typeof API_BASE !== 'undefined' && API_BASE) {
-          thumb.src = `${API_BASE}${res.image_url}`;
+        if (thumb) {
+          thumb.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
         }
         toast(res.message || '✨ تم توليد صورة AI بنجاح');
-        loadState(false, true);
       } catch (e) {
         toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
       } finally {
@@ -4331,13 +4445,14 @@
         const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
         if (res.error) return toast('❌ ' + res.error, true);
         const prev = document.getElementById('ovImgPreview');
-        if (prev && res.image_url && typeof API_BASE !== 'undefined' && API_BASE) {
-          prev.src = `${API_BASE}${res.image_url}`;
+        if (prev) {
+          prev.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
         }
+        const thumb = document.getElementById('srvThumb_' + sid);
+        if (thumb && prev) thumb.src = prev.src;
         if (document.getElementById('ovImgUrl')) document.getElementById('ovImgUrl').value = `/api/poster/${sid}.jpg`;
         _ovImageData = '';
         toast(res.message || '✨ تم توليد صورة AI وحفظها للخدمة');
-        loadState(false, true);
       } catch (e) {
         toast('❌ ' + (e.message || 'تعذر التوليد بـ AI'), true);
       } finally {

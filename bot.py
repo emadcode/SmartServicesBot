@@ -2694,10 +2694,38 @@ def _save_poster_ai_meta(meta):
         pass
 
 
-def _build_service_ai_prompt(service, custom_prompt=""):
+_AR_VISUAL_HINTS = {
+    "نيون": "vibrant neon glowing lighting",
+    "سايبربانك": "cyberpunk futuristic holographic atmosphere",
+    "سايبر": "cyberpunk futuristic holographic atmosphere",
+    "ذهبي": "luxury black and liquid gold accents",
+    "فخم": "ultra luxury executive dark obsidian glass",
+    "فخامة": "ultra luxury executive dark obsidian glass",
+    "أحمر": "deep crimson red glowing rim light",
+    "احمر": "deep crimson red glowing rim light",
+    "أزرق": "electric sapphire blue neon glow",
+    "ازرق": "electric sapphire blue neon glow",
+    "بنفسجي": "vivid purple violet cosmic aurora light",
+    "أخضر": "glowing emerald green holographic energy",
+    "اخضر": "glowing emerald green holographic energy",
+    "سينمائي": "dramatic cinematic volumetric spotlights",
+    "ثلاثي": "3D isometric floating sculpture render",
+    "بسيط": "ultra clean minimalist matte studio composition",
+    "هادئ": "soft pastel frosted glass aesthetic",
+    "فضائي": "cosmic futuristic sci-fi energy prism",
+}
+
+_AI_STYLE_ROTATIONS = [
+    "3D isometric frosted glassmorphism sculpture, vibrant neon rim light",
+    "dramatic cinematic volumetric spotlights over dark obsidian stage",
+    "futuristic holographic energy core with floating geometric crystals",
+    "ultra sleek metallic liquid chrome & glowing accent studio lighting",
+    "modern cosmic aurora gradient prism on deep matte slate canvas",
+    "cyberpunk neon reflections on glossy dark studio surface",
+]
+
+def _build_service_ai_prompt(service, custom_prompt="", refresh_seed=False):
     cp = str(custom_prompt or "").strip()
-    if cp:
-        return f"{cp}, sleek luxury dark studio 3D commercial product photography, vibrant rim lighting, 8k, no text, no letters, no watermark"
     title, dur_pill, _, _, (c1_hex, c2_hex, logo_key), _ = _extract_poster_meta(service or {})
     cat = str((service or {}).get("category_en") or (service or {}).get("category") or "digital subscription").strip()
     cat_ascii = re.sub(r"[^\x20-\x7E]+", " ", cat).strip() or "digital SaaS service"
@@ -2711,6 +2739,7 @@ def _build_service_ai_prompt(service, custom_prompt=""):
         "figma": "sleek isometric UI/UX glass blocks and vector nodes glowing in neon purple and cyan",
         "capcut": "sleek futuristic 3D cinema timeline prism with neon cyan film reels and laser light",
         "netflix": "dramatic dark crimson cinema volumetric light stage with floating glossy 3D glass ribbon",
+        "prime": "sleek electric cyan streaming prism & cinema ambient glass studio light stage",
         "spotify": "vibrant neon green soundwave rings and glossy obsidian acoustic sculpture",
         "vpn": "glowing cyan digital security shield inside protective holographic matrix dome",
         "cursor": "futuristic sleek cyan code hologram cube hovering over dark obsidian terminal desk",
@@ -2722,20 +2751,29 @@ def _build_service_ai_prompt(service, custom_prompt=""):
             scene_hint = tv
             break
     if not scene_hint:
-        scene_hint = f"sleek futuristic 3D abstract tech centerpiece inspired by {title} ({cat_ascii}), glowing {c1_hex} and {c2_hex} volumetric neon light, dark obsidian studio background, clean dark space on left edge"
-    return f"{scene_hint}, commercial high-end digital product key visual, studio render, ultra crisp lighting, no text, no words, no letters, no numbers, no watermark"
+        scene_hint = f"sleek futuristic 3D abstract centerpiece inspired by {title} ({cat_ascii}), glowing {c1_hex} and {c2_hex} accents"
+
+    style_pick = _AI_STYLE_ROTATIONS[int(time.time() * 10) % len(_AI_STYLE_ROTATIONS)] if refresh_seed else _AI_STYLE_ROTATIONS[0]
+    if cp:
+        ar_mapped = [en_v for ar_k, en_v in _AR_VISUAL_HINTS.items() if ar_k in cp]
+        en_custom = re.sub(r"[^\x20-\x7E]+", " ", cp).strip()
+        extra = " ".join(ar_mapped + ([en_custom] if en_custom else []))
+        if extra.strip():
+            return f"{scene_hint}, {extra}, {style_pick}, clean dark negative space on left, 8k studio render, no text, no words, no letters, no watermark"
+        return f"{scene_hint}, {style_pick}, fresh artistic angle, clean dark negative space on left, 8k commercial render, no text, no words, no letters, no watermark"
+    return f"{scene_hint}, {style_pick}, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no numbers, no watermark"
 
 
-def _fetch_ai_artwork_image(service, custom_prompt="", width=1024, height=576, refresh_seed=False):
-    """توليد خلفية فنية بالذكاء الاصطناعي (Gemini AI إن وجد ثم Pollinations Flux المجاني) مع Fallback فوري آمن."""
+def _fetch_ai_artwork_image(service, custom_prompt="", width=768, height=432, refresh_seed=False):
+    """توليد خلفية فنية سريعة بالذكاء الاصطناعي (Pollinations الفوري بدقة متوازنة أو Gemini AI) مع Fallback آمن."""
     if os.environ.get("SSBOT_DISABLE_AI_IMAGES", "").strip() == "1":
         return None, None, ""
     from PIL import Image
-    prompt = _build_service_ai_prompt(service, custom_prompt=custom_prompt)
+    prompt = _build_service_ai_prompt(service, custom_prompt=custom_prompt, refresh_seed=refresh_seed)
     sid = str((service or {}).get("id") or (service or {}).get("product_id") or (service or {}).get("name") or "srv")
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or (PRICE_SETTINGS.get("gemini_api_key", "").strip() if isinstance(PRICE_SETTINGS, dict) else "")
 
-    # 1) Gemini Image Generation API (if GEMINI_API_KEY configured)
+    # 1) Gemini Image Generation API (only if GEMINI_API_KEY configured; tight timeout)
     if gemini_key:
         try:
             g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key={gemini_key}"
@@ -2743,7 +2781,7 @@ def _fetch_ai_artwork_image(service, custom_prompt="", width=1024, height=576, r
                 "contents": [{"parts": [{"text": f"Create a clean 16:9 commercial visual artwork (no text at all): {prompt}"}]}],
                 "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
             }
-            gr = requests.post(g_url, json=g_payload, timeout=18)
+            gr = requests.post(g_url, json=g_payload, timeout=10)
             if gr.status_code == 200:
                 gj = gr.json()
                 for cand in (gj.get("candidates") or []):
@@ -2758,13 +2796,13 @@ def _fetch_ai_artwork_image(service, custom_prompt="", width=1024, height=576, r
         except Exception as _ge:
             logger.debug("Gemini image generation fallback to Pollinations: %s", _ge)
 
-    # 2) Instant Zero-Key AI Artwork (Pollinations.ai default endpoint without tier-gated model=)
+    # 2) Fast Zero-Key AI Artwork (Pollinations.ai at 768x432 -> upscaled cleanly to 1200x675 = 2-3x faster!)
     try:
         from urllib.parse import quote
         seed_base = f"{sid}_{int(time.time() * 1000)}" if refresh_seed else f"{sid}_{_POSTER_DESIGN_VERSION}"
         seed = int(hashlib.sha256(seed_base.encode("utf-8")).hexdigest()[:8], 16) % 999999
         p_url = f"https://image.pollinations.ai/prompt/{quote(prompt)}?width={int(width)}&height={int(height)}&nologo=true&seed={seed}"
-        rr = requests.get(p_url, headers={"User-Agent": "SmartServicesBot/2.0"}, timeout=18)
+        rr = requests.get(p_url, headers={"User-Agent": "SmartServicesBot/2.0"}, timeout=12)
         if rr.status_code == 200 and rr.content and len(rr.content) > 2500:
             im = Image.open(io.BytesIO(rr.content)).convert("RGBA")
             if im.width >= 256 and im.height >= 160:
@@ -2904,8 +2942,17 @@ def admin_api_posters_generate_ai():
 
     svc = None
     if sid:
-        all_svcs = get_available_services(force_refresh=False, include_unavailable=True) or []
-        svc = next((x for x in all_svcs if str(x.get("id") or x.get("product_id")) == sid), None)
+        with DB_LOCK:
+            if isinstance(CUSTOM_SERVICES, dict) and sid in CUSTOM_SERVICES:
+                svc = dict(CUSTOM_SERVICES[sid])
+        if not svc:
+            cached_list = _SERVICES_CACHE.get("avail") or _SERVICES_CACHE.get("all") or load_json_file(PRODUCTS_CACHE_FILE, []) or []
+            svc = next((x for x in cached_list if isinstance(x, dict) and str(x.get("id") or x.get("product_id")) == sid), None)
+        if not svc and sid in (DEFAULT_PRODUCTS_CACHE if isinstance(DEFAULT_PRODUCTS_CACHE, dict) else {}):
+            svc = dict(DEFAULT_PRODUCTS_CACHE[sid])
+        if not svc:
+            all_svcs = get_available_services(force_refresh=False, include_unavailable=True) or []
+            svc = next((x for x in all_svcs if str(x.get("id") or x.get("product_id")) == sid), None)
 
     # Unsaved preview mode (e.g. inside #tab-add_service before clicking Save)
     if not svc and not svc_name:
@@ -2953,10 +3000,20 @@ def admin_api_posters_generate_ai():
     _request_live_bot_data_sync()
     ts_v = int(time.time())
     meta = _load_poster_ai_meta().get(sid, {})
+    img_b64 = ""
+    try:
+        import base64
+        p_disk = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+        if os.path.exists(p_disk):
+            with open(p_disk, "rb") as pf:
+                img_b64 = "data:image/jpeg;base64," + base64.b64encode(pf.read()).decode("ascii")
+    except Exception:
+        pass
     return jsonify({
         "status": "ok",
         "service_id": sid,
         "image_url": f"/api/poster/{sid}.jpg?v={ts_v}",
+        "image_data": img_b64,
         "public_url": _poster_public_url(sid),
         "ai_engine": meta.get("engine") or "ai_hybrid",
         "prompt": meta.get("prompt") or "",
@@ -6843,7 +6900,7 @@ def admin_api_service_override():
         if img_url_in.startswith('http') and '/api/poster/' not in img_url_in and _is_safe_external_url(img_url_in):
             try:
                 from PIL import Image
-                rr = requests.get(img_url_in, headers={"User-Agent": "Mozilla/5.0"}, timeout=12)
+                rr = requests.get(img_url_in, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
                 if rr.status_code == 200 and rr.content:
                     im = Image.open(io.BytesIO(rr.content)).convert("RGB")
                     buf = io.BytesIO()
@@ -6851,6 +6908,7 @@ def admin_api_service_override():
                     os.makedirs(POSTERS_DIR, exist_ok=True)
                     with open(os.path.join(POSTERS_DIR, f"{sid}.jpg"), 'wb') as pf:
                         pf.write(buf.getvalue())
+                    _copy_poster_to_docs(sid, os.path.join(POSTERS_DIR, f"{sid}.jpg"))
                     ov['custom_poster'] = True
             except Exception:
                 ov['custom_poster'] = True
@@ -6886,13 +6944,21 @@ def admin_api_service_override():
     _POSTER_MEM_CACHE.pop(sid, None)
     _SERVICES_CACHE["last_fetched"] = 0.0
     if not ov.get('custom_poster'):
-        try:
-            all_s = get_available_services(force_refresh=True, include_unavailable=True) or []
-            cur_s = next((x for x in all_s if str(x.get('id') or x.get('product_id')) == sid), None)
-            if cur_s:
-                ensure_service_poster(cur_s, force=True)
-        except Exception:
-            pass
+        def _bg_refresh_override_poster():
+            try:
+                cached = _SERVICES_CACHE.get("avail") or _SERVICES_CACHE.get("all") or load_json_file(PRODUCTS_CACHE_FILE, []) or []
+                cur_s = next((x for x in cached if isinstance(x, dict) and str(x.get('id') or x.get('product_id')) == sid), None)
+                if cur_s:
+                    cur_s = {**cur_s, **{k: v for k, v in ov.items() if v is not None}}
+                else:
+                    all_s = get_available_services(force_refresh=True, include_unavailable=True) or []
+                    cur_s = next((x for x in all_s if str(x.get('id') or x.get('product_id')) == sid), None)
+                if cur_s:
+                    ensure_service_poster(cur_s, force=True, use_ai=False)
+                _request_live_bot_data_sync()
+            except Exception:
+                pass
+        threading.Thread(target=_bg_refresh_override_poster, daemon=True).start()
     _record_audit("Admin", "service_override", sid, ov.get('name', ''))
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": f"✅ تم حفظ وتحديث صورة وتفاصيل الخدمة ({sid}) في البوت والموقع"})
@@ -17330,13 +17396,15 @@ def _extract_poster_meta(service):
     low = f"{raw_name} {raw_ar} {cat_ar} {cat_en}".lower()
     desc = re.sub(r'<[^>]+>', ' ', service.get('description') or '')
 
-    title_clean = re.sub(r'[\u0600-\u06FF]+', ' ', raw_name)
+    title_clean = re.sub(r'(?:\b|[\s—\-]+)(?:1|2|3|6|12|24|30)\s*(?:أشهر|شهور|شهر|سنوات|سنين|سنة|أيام|يوم|m|y|d|mo|mos|month|months|year|years|day|days)\b', ' ', raw_name, flags=re.IGNORECASE)
+    title_clean = re.sub(r'[\u0600-\u06FF]+', ' ', title_clean)
     title_clean = re.sub(r'\([^\)]*\)', '', title_clean)
     title_clean = re.sub(r'\[[^\]]*\]', '', title_clean)
     title_clean = re.sub(r'\|.*$', '', title_clean)
     title_clean = re.sub(r'[^\x20-\x7E]+', ' ', title_clean)
     title_clean = re.sub(r'\b(?:1|2|3|6|12|24|30)\s*(?:m|y|d|mo|mos|month|months|year|years|day|days)\b', '', title_clean, flags=re.IGNORECASE)
     title_clean = re.sub(r'\b(?:1m|2m|3m|6m|12m|1y|2y|1d|30day|25dw|20dw|1mw)\b', '', title_clean, flags=re.IGNORECASE)
+    title_clean = re.sub(r'(?:^|\s)[—\-]+\s*\d+\s*$', '', title_clean)
     title_clean = re.sub(r'\s+', ' ', title_clean).strip(" -—|•[]")
     if 'capcut' in title_clean.lower():
         title_clean = re.sub(r'capcut', 'CapCut', title_clean, flags=re.IGNORECASE)

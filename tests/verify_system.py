@@ -1476,10 +1476,18 @@ def check_ai_service_posters_and_sync():
         assert r_gen.status_code == 200, r_gen.get_data(as_text=True)
         j_gen = r_gen.get_json()
         assert j_gen["service_id"] == sid and j_gen["ai_engine"] == "pollinations_ai", j_gen
+        assert j_gen.get("image_data", "").startswith("data:image/jpeg;base64,"), "Expected instant base64 image_data preview"
         p_file = os.path.join(bot.POSTERS_DIR, f"{sid}.jpg")
         assert os.path.exists(p_file) and os.path.getsize(p_file) > 5000
         meta = bot._load_poster_ai_meta()
         assert meta.get(sid, {}).get("ai_generated") is True, meta
+
+        # 2b) Arabic prompt style rotation + clean title extraction (no orphan '6' in Amazon Prime Video 6 أشهر)
+        prime_title, _, _, _, _, _ = bot._extract_poster_meta({"name": "Amazon Prime Video — 6 أشهر", "category": "Prime Video"})
+        assert prime_title == "Amazon Prime Video", prime_title
+        ar_p = bot._build_service_ai_prompt({"name": "Amazon Prime Video — 6 أشهر"}, custom_prompt="اعمل صوره غيرها بستايل جديد", refresh_seed=True)
+        assert not re.search(r"[\u0600-\u06FF]", ar_p) and "obsidian" in ar_p.lower() or "studio" in ar_p.lower(), ar_p
+        assert any("width=768&height=432" in u for u in seen_prompts), seen_prompts
 
         # 3) Sync endpoint (inline small sync) + sync-status endpoint
         r_sync = cl.post("/admin/api/posters/sync", headers=adm_hdr, json={
@@ -1493,7 +1501,11 @@ def check_ai_service_posters_and_sync():
         pub_u = bot._poster_public_url(sid)
         assert "?v=" in pub_u, pub_u
         admin_txt = open(repo_root / "docs" / "admin.html", "r", encoding="utf-8").read()
-        for tok in ("syncServicesAndAiPosters", "generateSingleServiceAiPoster", "generateOverrideAiPoster", "generateCustomFormAiPoster", "/admin/api/posters/sync", "/admin/api/posters/generate-ai"):
+        for tok in (
+            "syncServicesAndAiPosters", "generateSingleServiceAiPoster", "generateOverrideAiPoster",
+            "generateCustomFormAiPoster", "/admin/api/posters/sync", "/admin/api/posters/generate-ai",
+            "srvCatFilter", "srvSourceFilter", "srvGridWrap", "toggleSrvViewMode"
+        ):
             assert tok in admin_txt, f"Missing UI token {tok}"
         print("[PASS] AI poster generation (preview + saved service), bulk poster sync, meta tracking & UI hooks")
     finally:
