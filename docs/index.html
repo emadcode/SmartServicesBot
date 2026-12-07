@@ -916,7 +916,7 @@
 
 <header class="navbar">
   <div class="nav-inner">
-    <a href="#" class="brand">
+    <a href="#" class="brand" onclick="closeProductDetailPage();">
       <div class="brand-mark"><img src="./bs_icon.png" alt="SMART SERVICE"></div>
       <div>
         <div class="brand-name">SMART SERVICE</div>
@@ -950,9 +950,9 @@
       <b>SMART SERVICE</b>
       <button style="width:auto; padding:6px 10px;" onclick="toggleMobileNav(false)" aria-label="إغلاق">✕</button>
     </div>
-    <button onclick="toggleMobileNav(false); window.scrollTo({top:0,behavior:'smooth'});">🏠 الرئيسية</button>
+    <button onclick="toggleMobileNav(false); closeProductDetailPage(); window.scrollTo({top:0,behavior:'smooth'});">🏠 الرئيسية</button>
     <button onclick="toggleMobileNav(false); scrollToCatalog();">🛍️ جميع المنتجات</button>
-    <button onclick="toggleMobileNav(false); document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'});">🗂️ الفئات</button>
+    <button onclick="toggleMobileNav(false); closeProductDetailPage(); document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'});">🗂️ الفئات</button>
     <button onclick="toggleMobileNav(false); setQuickFilter('offers'); scrollToCatalog();">🔥 العروض</button>
     <button onclick="toggleMobileNav(false); openTrackModal();">📦 تتبع طلب</button>
     <button onclick="toggleMobileNav(false); openWalletModal();">👤 حسابي والمحفظة</button>
@@ -1149,7 +1149,7 @@
 
 <!-- Mobile Dock -->
 <nav class="mobile-dock" aria-label="التنقل السريع">
-  <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})"><span>🏠</span><span>الرئيسية</span></button>
+  <button type="button" onclick="closeProductDetailPage(); window.scrollTo({top:0,behavior:'smooth'})"><span>🏠</span><span>الرئيسية</span></button>
   <button type="button" onclick="scrollToCatalog()"><span>🛍️</span><span>الخدمات</span></button>
   <button type="button" onclick="openCartDrawer()"><span>🛒</span><span>السلة</span></button>
   <button type="button" onclick="openWalletModal()"><span>💳</span><span>محفظتي</span></button>
@@ -1804,7 +1804,11 @@ async function submitSupportTicket() {
 }
 
 function toggleFaq(el) { el.parentElement.classList.toggle('open'); }
-function scrollToCatalog() { document.getElementById('catalogSection').scrollIntoView({ behavior: 'smooth' }); }
+function scrollToCatalog() {
+  if (typeof closeProductDetailPage === 'function') closeProductDetailPage();
+  const catEl = document.getElementById('catalogSection');
+  if (catEl) catEl.scrollIntoView({ behavior: 'smooth' });
+}
 function toggleCurrency() {
   CURRENCY = CURRENCY === 'EGP' ? 'USD' : 'EGP';
   document.getElementById('currToggleBtn').textContent = CURRENCY === 'USD' ? '🇪🇬 EGP' : '💵 $';
@@ -1812,6 +1816,7 @@ function toggleCurrency() {
   renderSpotlights();
   renderServices();
   renderCartDrawer();
+  if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
 }
 
 function toggleWishlist(id, ev) {
@@ -1822,6 +1827,12 @@ function toggleWishlist(id, ev) {
   else { WISHLIST.push(sid); showToast('تمت الإضافة للمفضلة', '❤️'); }
   localStorage.setItem('ss_wishlist', JSON.stringify(WISHLIST));
   renderServices();
+  const wb = document.getElementById('pdpWishBtn');
+  if (wb && String(_CURRENT_PDP_ID) === sid) {
+    const inW = WISHLIST.includes(sid);
+    wb.textContent = inW ? '❤️ في المفضلة' : '🤍 المفضلة';
+    wb.style.borderColor = inW ? 'rgba(244,63,94,0.6)' : '';
+  }
 }
 
 function setSortMode(m) { CURRENT_SORT = m || 'popular'; renderServices(); }
@@ -2248,8 +2259,10 @@ function setSrvStageImage(url, label, thumbEl) {
   document.querySelectorAll('#srvGalleryThumbs img').forEach(img => img.classList.toggle('active', img === thumbEl));
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
+  const demoBtn = document.getElementById('srvTabDemoBtn');
   if (imgBtn) imgBtn.classList.add('active');
   if (vidBtn) vidBtn.classList.remove('active');
+  if (demoBtn) demoBtn.classList.remove('active');
 }
 
 function showSrvDemoThumb(ytId, label) {
@@ -2264,8 +2277,23 @@ function showSrvDemoThumb(ytId, label) {
   `;
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
+  const demoBtn = document.getElementById('srvTabDemoBtn');
   if (imgBtn) imgBtn.classList.remove('active');
   if (vidBtn) vidBtn.classList.add('active');
+  if (demoBtn) demoBtn.classList.remove('active');
+}
+
+function showSrvInteractiveDemo(id) {
+  const s = (STORE.services || []).find(x => String(x.id) === String(id));
+  const stage = document.getElementById('srvMediaStage');
+  if (!s || !stage) return;
+  stage.innerHTML = renderInteractiveDemoHtml(s);
+  const imgBtn = document.getElementById('srvTabImgBtn');
+  const vidBtn = document.getElementById('srvTabVidBtn');
+  const demoBtn = document.getElementById('srvTabDemoBtn');
+  if (imgBtn) imgBtn.classList.remove('active');
+  if (vidBtn) vidBtn.classList.remove('active');
+  if (demoBtn) demoBtn.classList.add('active');
 }
 
 function playSrvDemoVideo(ytId, label) {
@@ -2277,25 +2305,47 @@ function playSrvDemoVideo(ytId, label) {
   `;
 }
 
+let _CURRENT_PDP_ID = null;
 let COMPARE_IDS = [];
 function toggleCompare(id, ev) {
   if (ev) ev.stopPropagation();
   const sid = String(id);
+  let added = false;
   if (COMPARE_IDS.includes(sid)) COMPARE_IDS = COMPARE_IDS.filter(x => x !== sid);
   else {
     if (COMPARE_IDS.length >= 3) return showToast('أقصى عدد للمقارنة هو 3 خدمات معاً', '⚖️');
     COMPARE_IDS.push(sid);
+    added = true;
   }
   const bar = document.getElementById('compareFloatingBar');
   const badge = document.getElementById('compareCountBadge');
   if (badge) badge.textContent = String(COMPARE_IDS.length);
   if (bar) bar.classList.toggle('show', COMPARE_IDS.length > 0);
+  const pdpCmp = document.getElementById('pdpCompareBtn');
+  const pdpOpenCmp = document.getElementById('pdpOpenCompareBtn');
+  if (pdpCmp && String(_CURRENT_PDP_ID) === sid) {
+    const inC = COMPARE_IDS.includes(sid);
+    pdpCmp.textContent = inC ? '✓ تمت الإضافة للمقارنة' : '⚖️ أضف للمقارنة';
+    pdpCmp.style.borderColor = inC ? 'var(--accent-2)' : '';
+  }
+  if (pdpOpenCmp) {
+    pdpOpenCmp.style.display = COMPARE_IDS.length ? 'inline-flex' : 'none';
+    pdpOpenCmp.textContent = `⚖️ عرض المقارنة (${COMPARE_IDS.length})`;
+  }
+  showToast(added ? 'تمت إضافة الخدمة للمقارنة' : 'تمت الإزالة من المقارنة', '⚖️');
   renderServices();
 }
 function clearCompare() {
   COMPARE_IDS = [];
   const bar = document.getElementById('compareFloatingBar');
   if (bar) bar.classList.remove('show');
+  const pdpCmp = document.getElementById('pdpCompareBtn');
+  const pdpOpenCmp = document.getElementById('pdpOpenCompareBtn');
+  if (pdpCmp) {
+    pdpCmp.textContent = '⚖️ أضف للمقارنة';
+    pdpCmp.style.borderColor = '';
+  }
+  if (pdpOpenCmp) pdpOpenCmp.style.display = 'none';
   renderServices();
 }
 function closeCompareModal() {
@@ -2421,7 +2471,14 @@ async function submitProductReview(sid) {
   }
 }
 
+function copyProductShareLink(sid) {
+  const url = `${location.origin}${location.pathname}#product/${encodeURIComponent(sid)}`;
+  try { navigator.clipboard?.writeText(url); } catch(e) {}
+  showToast('تم نسخ رابط المنتج للمشاركة', '🔗');
+}
+
 function closeProductDetailPage() {
+  _CURRENT_PDP_ID = null;
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
   if (pdp) pdp.style.display = 'none';
@@ -2433,6 +2490,7 @@ function closeProductDetailPage() {
 function openSrvModal(id, updateHash = true) {
   const s = STORE.services.find(x => String(x.id) === String(id));
   if (!s) return;
+  _CURRENT_PDP_ID = String(s.id);
   trackRecentlyViewed(s.id);
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
@@ -2451,17 +2509,24 @@ function openSrvModal(id, updateHash = true) {
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const devices = getSupportedDevices(s);
   const savedUid = localStorage.getItem('ss_last_uid') || '';
+  const inCmp = COMPARE_IDS.includes(String(s.id));
+  const inWish = WISHLIST.includes(String(s.id));
   if (pdp && home) {
     home.style.display = 'none';
     pdp.style.display = 'block';
     pdp.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div style="font-size:12.5px; color:var(--muted);">
-          <button type="button" class="btn btn-ghost" style="padding:5px 12px; font-size:12px;" onclick="closeProductDetailPage()">← العودة للمتجر</button>
+          <button type="button" class="btn btn-ghost" style="padding:6px 13px; font-size:12px;" onclick="closeProductDetailPage()">← العودة للمتجر</button>
           <span style="margin:0 6px;">/</span><span>${escapeHtml(s.cat_label || 'الخدمات')}</span>
           <span style="margin:0 6px;">/</span><b style="color:var(--text);">${escapeHtml(s.name)}</b>
         </div>
-        <button type="button" class="btn btn-ghost" style="padding:5px 12px; font-size:12px;" onclick="toggleCompare('${escapeAttr(s.id)}', event)">⚖️ أضف للمقارنة</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button type="button" id="pdpWishBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; ${inWish ? 'border-color:rgba(244,63,94,0.6);' : ''}" onclick="toggleWishlist('${escapeAttr(s.id)}', event)">${inWish ? '❤️ في المفضلة' : '🤍 المفضلة'}</button>
+          <button type="button" id="pdpCompareBtn" class="btn btn-ghost" style="padding:5px 12px; font-size:12px; ${inCmp ? 'border-color:var(--accent-2);' : ''}" onclick="toggleCompare('${escapeAttr(s.id)}', event)">${inCmp ? '✓ تمت الإضافة للمقارنة' : '⚖️ أضف للمقارنة'}</button>
+          <button type="button" id="pdpOpenCompareBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; display:${COMPARE_IDS.length ? 'inline-flex' : 'none'}; border-color:var(--accent-2);" onclick="openCompareModal()">⚖️ عرض المقارنة (${COMPARE_IDS.length})</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 11px; font-size:12px;" onclick="copyProductShareLink('${escapeAttr(s.id)}')">🔗 مشاركة</button>
+        </div>
       </div>
       <div class="pdp-grid">
         <div class="pdp-panel">
@@ -2471,9 +2536,8 @@ function openSrvModal(id, updateHash = true) {
           </div>
           <div class="media-switch-bar">
             <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage('${escapeAttr(mainImg)}', '🖼️ معاينة المنتج')">🖼️ الصورة</button>
-            ${demo
-              ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showSrvDemoThumb('${escapeAttr(demo.id)}', '${escapeAttr(demo.label)}')">🎬 فيديو تعريفي</button>`
-              : `<button type="button" class="media-tab-btn" onclick="document.getElementById('srvMediaStage').innerHTML = renderInteractiveDemoHtml(STORE.services.find(x=>String(x.id)==='${escapeAttr(s.id)}'))">✨ عرض تفاعلي</button>`}
+            ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showSrvDemoThumb('${escapeAttr(demo.id)}', '${escapeAttr(demo.label)}')">🎬 فيديو تعريفي</button>` : ''}
+            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo('${escapeAttr(s.id)}')">✨ عرض تفاعلي</button>
           </div>
           ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage('${escapeAttr(g)}', '🖼️ معرض المنتج', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
           <div style="margin-top:16px;">
@@ -2487,7 +2551,7 @@ function openSrvModal(id, updateHash = true) {
               </div>
               <input id="pdpRevComment" class="search-input" placeholder="اكتب رأيك في المنتج والتسليم..." style="font-size:12px;">
               <div id="pdpRevStatus" style="font-size:11.5px;"></div>
-              <button type="button" class="btn btn-ghost" style="font-size:12px;" onclick="submitProductReview('${escapeAttr(s.id)}')">📩 إرسال التقييم الموثق</button>
+              <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview('${escapeAttr(s.id)}')">📩 إرسال التقييم الموثق</button>
             </div>
           </div>
         </div>
@@ -2512,7 +2576,7 @@ function openSrvModal(id, updateHash = true) {
             ⚡ <b>طريقة التسليم:</b> ${escapeHtml(s.delivery_type || 'تسليم فوري')}
           </div>
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <button class="btn" onclick="addToCart('${escapeAttr(s.id)}'); openCartDrawer();">🛒 أضف للسلة ومتابعة الشراء</button>
+            <button type="button" class="btn" onclick="addToCart('${escapeAttr(s.id)}'); openCartDrawer();">🛒 أضف للسلة ومتابعة الشراء</button>
             <a class="btn btn-ghost" href="${buyUrl}" target="_blank">⚡ شراء فوري عبر البوت مباشرة</a>
           </div>
           ${rel.length ? `<div style="margin-top:16px;"><b style="font-size:13px;">✨ خدمات مشابهة:</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${escapeAttr(r.id)}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
@@ -2521,6 +2585,9 @@ function openSrvModal(id, updateHash = true) {
     `;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     loadProductReviews(s.id);
+    if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof applySiteLang === 'function') {
+      applySiteLang('en');
+    }
     return;
   }
 }
@@ -2540,6 +2607,19 @@ window.applySiteLayout = function(l) {
 
 const _STORE_I18N_PAIRS = [
   ['⚡ تسليم تلقائي فوري 24/7', '⚡ Instant 24/7 Digital Delivery'],
+  ['← العودة للمتجر', '← Back to Store'],
+  ['🛒 أضف للسلة ومتابعة الشراء', '🛒 Add to Cart & Checkout'],
+  ['⚡ شراء فوري عبر البوت مباشرة', '⚡ Quick Buy via Bot'],
+  ['🖼️ الصورة', '🖼️ Image'],
+  ['🎬 فيديو تعريفي', '🎬 Video Demo'],
+  ['✨ عرض تفاعلي', '✨ Interactive Demo'],
+  ['🔗 مشاركة', '🔗 Share'],
+  ['🤍 المفضلة', '🤍 Wishlist'],
+  ['❤️ في المفضلة', '❤️ Saved'],
+  ['⚖️ أضف للمقارنة', '⚖️ Compare'],
+  ['✓ تمت الإضافة للمقارنة', '✓ In Compare'],
+  ['⭐ تقييمات العملاء الموثقة', '⭐ Verified Customer Reviews'],
+  ['📩 إرسال التقييم الموثق', '📩 Submit Verified Review'],
   ['🛡️ ضمان موثق حسب شروط كل باقة', '🛡️ Verified Product-Specific Warranty'],
   ['💳 فودافون كاش • إنستاباي • Binance Pay', '💳 Vodafone Cash • InstaPay • Binance Pay'],
   ['متصل بالبوت • 24/7', 'Bot Connected • 24/7'],
@@ -2715,6 +2795,7 @@ function applySiteLang(lg) {
 
 function toggleSiteLang() {
   const next = (localStorage.getItem('ss_lang') || 'ar') === 'en' ? 'ar' : 'en';
+  if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
   applySiteLang(next);
 }
 

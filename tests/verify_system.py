@@ -970,7 +970,8 @@ def check_frontend_files():
         "videoPlayerModalOverlay", "openVideoModal", "closeVideoModal", "card-watch-btn",
         "productDetailPage", "bundlesSectionWrap", "compareModalOverlay", "useLoyaltyChk",
         "openOrderInvoice", "renderInteractiveDemoHtml", "hubTabSubs", "/api/public/reviews",
-        "/api/public/abandoned-cart", "/api/public/invoice/"
+        "/api/public/abandoned-cart", "/api/public/invoice/",
+        "showSrvInteractiveDemo", "pdpCompareBtn", "pdpWishBtn", "copyProductShareLink", "_CURRENT_PDP_ID"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):
