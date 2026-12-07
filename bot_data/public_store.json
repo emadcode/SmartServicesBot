@@ -1085,7 +1085,7 @@
             "delivery_type": "تسليم تلقائي فوري",
             "duration": "باقة فورية",
             "warranty": "ضمان 3 أيام",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/101.jpg",
             "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
