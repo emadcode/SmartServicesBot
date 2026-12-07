@@ -1489,6 +1489,37 @@ def check_ai_service_posters_and_sync():
         assert not re.search(r"[\u0600-\u06FF]", ar_p) and "obsidian" in ar_p.lower() or "studio" in ar_p.lower(), ar_p
         assert any("width=768&height=432" in u for u in seen_prompts), seen_prompts
 
+        # 2c) Gemini Image API (native 200 inlineData + 429 fallback to Gemini 3.5 prompt director)
+        import base64
+        orig_post_fn = bot.requests.post
+        orig_gkey = bot.PRICE_SETTINGS.get("gemini_api_key", "") if isinstance(bot.PRICE_SETTINGS, dict) else ""
+        try:
+            bot.PRICE_SETTINGS["gemini_api_key"] = "AQ.TEST_DUMMY_GEMINI_KEY_000"
+            bot._GEMINI_IMG_QUOTA_COOLDOWN_UNTIL = 0.0
+            fake_b64 = base64.b64encode(fake_ai_bytes).decode("ascii")
+            bot.requests.post = lambda url, **kw: type("R", (), {
+                "status_code": 200,
+                "json": lambda s=None: {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "image/jpeg", "data": fake_b64}}]}}]},
+            })() if "flash-image" in url else orig_post_fn(url, **kw)
+            im_g, eng_g, _ = bot._fetch_ai_artwork_image({"id": "g1", "name": "Netflix"}, refresh_seed=True)
+            assert im_g is not None and eng_g.startswith("gemini_ai"), eng_g
+
+            bot._GEMINI_IMG_QUOTA_COOLDOWN_UNTIL = 0.0
+            def _post_429_then_35(url, **kw):
+                if "flash-image" in url:
+                    return type("R", (), {"status_code": 429, "json": lambda s=None: {}})()
+                if "gemini-3.5-flash-lite" in url:
+                    return type("R", (), {"status_code": 200, "json": lambda s=None: {"candidates": [{"content": {"parts": [{"text": "ultra sleek glowing cyberpunk 3d prism over dark obsidian velvet canvas"}]}}]}})()
+                return orig_post_fn(url, **kw)
+            bot.requests.post = _post_429_then_35
+            im_d, eng_d, p_d = bot._fetch_ai_artwork_image({"id": "g2", "name": "Netflix"}, custom_prompt="اعمل ستايل جديد", refresh_seed=True)
+            assert im_d is not None and eng_d == "gemini_directed+pollinations_ai" and "cyberpunk 3d prism" in p_d, (eng_d, p_d)
+        finally:
+            bot.requests.post = orig_post_fn
+            bot._GEMINI_IMG_QUOTA_COOLDOWN_UNTIL = 0.0
+            if isinstance(bot.PRICE_SETTINGS, dict):
+                bot.PRICE_SETTINGS["gemini_api_key"] = orig_gkey
+
         # 3) Sync endpoint (inline small sync) + sync-status endpoint
         r_sync = cl.post("/admin/api/posters/sync", headers=adm_hdr, json={
             "force_all": False, "use_ai": True, "sync_providers": False, "inline": True

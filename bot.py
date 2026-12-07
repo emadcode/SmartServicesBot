@@ -2477,6 +2477,38 @@ def _get_ar_desc_cache():
     return _AR_DESC_CACHE
 
 
+_GEMINI_TEXT_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite")
+_GEMINI_IMAGE_MODELS = ("gemini-2.5-flash-image", "gemini-3.1-flash-lite-image", "gemini-3.1-flash-image")
+_GEMINI_IMG_QUOTA_COOLDOWN_UNTIL = 0.0
+
+
+def _get_gemini_api_key():
+    env_k = os.environ.get("GEMINI_API_KEY", "").strip()
+    if env_k:
+        return env_k
+    return (PRICE_SETTINGS.get("gemini_api_key", "").strip() if isinstance(PRICE_SETTINGS, dict) else "")
+
+
+def _call_gemini_text_api(payload, gemini_key="", timeout=8):
+    k = str(gemini_key or _get_gemini_api_key()).strip()
+    if not k:
+        return None
+    for model_name in _GEMINI_TEXT_MODELS:
+        try:
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={k}",
+                json=payload,
+                timeout=timeout,
+            )
+            if r.status_code == 200:
+                return r
+            if r.status_code in (401, 403):
+                break
+        except Exception:
+            continue
+    return None
+
+
 def _translate_and_format_desc_to_ar(service, raw_desc_clean):
     """ترجمة وشرح وصف أي خدمة مستوردة أو إنجليزية إلى العربية بأسلوب تفصيلي احترافي يوضّح التسليم والضمان والتفاصيل."""
     sname = _sanitize_provider_text(service.get("name") or service.get("title") or "الخدمة").strip()
@@ -2512,9 +2544,8 @@ def _translate_and_format_desc_to_ar(service, raw_desc_clean):
                 f"نوع التسليم: {'تفعيل بدعوة على بريد العميل' if is_invite else ('تنفيذ يدوي' if is_manual else 'تسليم تلقائي فوري')}\n"
                 f"الوصف الأصلي:\n{raw_txt}"
             )
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
-            gr = requests.post(g_url, json={"contents": [{"parts": [{"text": prompt_txt}]}]}, timeout=10)
-            if gr.status_code == 200:
+            gr = _call_gemini_text_api({"contents": [{"parts": [{"text": prompt_txt}]}]}, gemini_key=gemini_key, timeout=8)
+            if gr is not None and gr.status_code == 200:
                 gj = gr.json()
                 parts = (((gj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
                 ai_ar = "\n".join(str(p.get("text") or "") for p in parts if p.get("text")).strip()
@@ -2765,38 +2796,68 @@ def _build_service_ai_prompt(service, custom_prompt="", refresh_seed=False):
 
 
 def _fetch_ai_artwork_image(service, custom_prompt="", width=768, height=432, refresh_seed=False):
-    """توليد خلفية فنية سريعة بالذكاء الاصطناعي (Pollinations الفوري بدقة متوازنة أو Gemini AI) مع Fallback آمن."""
+    """توليد خلفية فنية حقيقية بـ Gemini AI (Image أو Gemini 3.5 Art Director + Pollinations) مع Fallback آمن."""
+    global _GEMINI_IMG_QUOTA_COOLDOWN_UNTIL
     if os.environ.get("SSBOT_DISABLE_AI_IMAGES", "").strip() == "1":
         return None, None, ""
     from PIL import Image
     prompt = _build_service_ai_prompt(service, custom_prompt=custom_prompt, refresh_seed=refresh_seed)
     sid = str((service or {}).get("id") or (service or {}).get("product_id") or (service or {}).get("name") or "srv")
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or (PRICE_SETTINGS.get("gemini_api_key", "").strip() if isinstance(PRICE_SETTINGS, dict) else "")
+    gemini_key = _get_gemini_api_key()
+    gemini_directed = False
 
-    # 1) Gemini Image Generation API (only if GEMINI_API_KEY configured; tight timeout)
+    # 1) Native Gemini Image Generation Models (tried whenever quota cooldown isn't active)
+    if gemini_key and time.time() >= _GEMINI_IMG_QUOTA_COOLDOWN_UNTIL:
+        g_payload = {
+            "contents": [{"parts": [{"text": f"Create a clean 16:9 commercial visual artwork (no text at all): {prompt}"}]}],
+            "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+        }
+        for gm in _GEMINI_IMAGE_MODELS:
+            try:
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{gm}:generateContent?key={gemini_key}"
+                gr = requests.post(g_url, json=g_payload, timeout=12)
+                if gr.status_code == 200:
+                    gj = gr.json()
+                    for cand in (gj.get("candidates") or []):
+                        for part in ((cand.get("content") or {}).get("parts") or []):
+                            inl = part.get("inlineData") or part.get("inline_data")
+                            if isinstance(inl, dict) and inl.get("data"):
+                                import base64
+                                raw = base64.b64decode(inl["data"])
+                                im = Image.open(io.BytesIO(raw)).convert("RGBA")
+                                if im.width >= 256 and im.height >= 160:
+                                    return im, f"gemini_ai ({gm})", prompt
+                elif gr.status_code == 429:
+                    _GEMINI_IMG_QUOTA_COOLDOWN_UNTIL = time.time() + 180
+                    logger.info("Gemini image model %s quota limited (429); activating Gemini 3.5 prompt director + AI render", gm)
+                    break
+            except Exception as _ge:
+                logger.debug("Gemini image model %s error: %s", gm, _ge)
+
+    # 2) Use live Gemini 3.5 AI text model to craft bespoke visual scene prompt when Gemini key is active
     if gemini_key:
         try:
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key={gemini_key}"
-            g_payload = {
-                "contents": [{"parts": [{"text": f"Create a clean 16:9 commercial visual artwork (no text at all): {prompt}"}]}],
-                "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
-            }
-            gr = requests.post(g_url, json=g_payload, timeout=10)
-            if gr.status_code == 200:
-                gj = gr.json()
-                for cand in (gj.get("candidates") or []):
-                    for part in ((cand.get("content") or {}).get("parts") or []):
-                        inl = part.get("inlineData") or part.get("inline_data")
-                        if isinstance(inl, dict) and inl.get("data"):
-                            import base64
-                            raw = base64.b64decode(inl["data"])
-                            im = Image.open(io.BytesIO(raw)).convert("RGBA")
-                            if im.width >= 256 and im.height >= 160:
-                                return im, "gemini_ai", prompt
-        except Exception as _ge:
-            logger.debug("Gemini image generation fallback to Pollinations: %s", _ge)
+            sname_d = str((service or {}).get("name") or "").strip()
+            scat_d = str((service or {}).get("category") or "").strip()
+            cp_d = str(custom_prompt or "").strip()
+            art_dir_req = (
+                "Write ONE concise English image-generation prompt (max 35 words) for a luxury dark 3D commercial digital product poster backdrop. "
+                "Include vibrant lighting, depth, glassmorphism/3D aesthetics, dark negative space on left, and strictly NO text/letters/watermarks. Return ONLY the prompt line.\n"
+                f"Product: {sname_d} ({scat_d})\n"
+                + (f"Admin request: {cp_d}\n" if cp_d else "")
+            )
+            gr_t = _call_gemini_text_api({"contents": [{"parts": [{"text": art_dir_req}]}]}, gemini_key=gemini_key, timeout=6)
+            if gr_t is not None and gr_t.status_code == 200:
+                parts_t = (((gr_t.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                g_prompt = " ".join(str(p.get("text") or "") for p in parts_t if p.get("text")).strip()
+                g_prompt = re.sub(r'[\r\n"`*]+', ' ', g_prompt).strip()
+                if len(g_prompt) >= 20 and not re.search(r'[\u0600-\u06FF]', g_prompt):
+                    prompt = f"{g_prompt}, no text, no words, no watermark"
+                    gemini_directed = True
+        except Exception:
+            pass
 
-    # 2) Fast Zero-Key AI Artwork (Pollinations.ai at 768x432 -> upscaled cleanly to 1200x675 = 2-3x faster!)
+    # 3) Render AI Artwork cleanly at 768x432 -> upscaled to 1200x675 with branding overlay
     try:
         from urllib.parse import quote
         seed_base = f"{sid}_{int(time.time() * 1000)}" if refresh_seed else f"{sid}_{_POSTER_DESIGN_VERSION}"
@@ -2806,7 +2867,8 @@ def _fetch_ai_artwork_image(service, custom_prompt="", width=768, height=432, re
         if rr.status_code == 200 and rr.content and len(rr.content) > 2500:
             im = Image.open(io.BytesIO(rr.content)).convert("RGBA")
             if im.width >= 256 and im.height >= 160:
-                return im, "pollinations_ai", prompt
+                eng_lbl = "gemini_directed+pollinations_ai" if gemini_directed else "pollinations_ai"
+                return im, eng_lbl, prompt
     except Exception as _pe:
         logger.debug("Pollinations AI artwork fallback for %s: %s", sid, _pe)
 
@@ -8919,11 +8981,8 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
                 '{"is_incoming": bool, "amount": number_or_null, "currency": "EGP"|"USD", "sender": string_or_empty, "ref": string_or_empty, "date": string_or_empty}\n'
                 f"Notification Text:\n{cleaned[:600]}"
             )
-            g_res = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=6
-            ).json()
+            g_resp_o = _call_gemini_text_api({"contents": [{"parts": [{"text": prompt}]}]}, gemini_key=gemini_key, timeout=6)
+            g_res = g_resp_o.json() if (g_resp_o is not None and g_resp_o.status_code == 200) else {}
             cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
             m_json = re.search(r'\{.*\}', cand, re.DOTALL)
             if m_json:
@@ -10081,11 +10140,8 @@ def _ai_stealth_analyze_recent_messages(ident, expected_egp, expected_raw_amt, l
             '{"verified": bool, "matched_index": int_or_null, "amount_egp": number_or_null, "verified_sender": string_or_empty, "ref": string_or_empty}\n\n'
             + "\n".join(lines_for_ai)
         )
-        g_res = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}",
-            json={"contents": [{"parts": [{"text": prompt}]}]},
-            timeout=8
-        ).json()
+        g_resp_m = _call_gemini_text_api({"contents": [{"parts": [{"text": prompt}]}]}, gemini_key=gemini_key, timeout=8)
+        g_res = g_resp_m.json() if (g_resp_m is not None and g_resp_m.status_code == 200) else {}
         cand = g_res["candidates"][0]["content"]["parts"][0]["text"]
         m_json = re.search(r'\{.*\}', cand, re.DOTALL)
         if not m_json:
@@ -13152,7 +13208,7 @@ def verify_receipt_with_ai(image_bytes):
                 }
             }
 
-            for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+            for model_name in _GEMINI_TEXT_MODELS:
                 try:
                     resp = requests.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}",

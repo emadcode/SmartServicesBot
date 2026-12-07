@@ -370,7 +370,7 @@ def generate_ai_publishing_suggestions(
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.9, "maxOutputTokens": 900, "responseMimeType": "application/json"},
             }
-            for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
+            for model_name in ("gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"):
                 resp = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key_clean}",
                     json=payload,
