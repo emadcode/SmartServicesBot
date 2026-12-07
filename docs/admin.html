@@ -8076,7 +8076,7 @@
           </div>
           <div style="font-weight:800; font-size:14px; color:#f8fafc;">${_escExtHtml(it.title || '')}</div>
           <div style="font-size:11.5px; color:var(--muted);">🎯 ${_escExtHtml(it.angle || '')} • <code>?start=${_escExtHtml(it.slug || '')}</code></div>
-          <textarea id="gcAiTxt_${idx}" rows="5" style="width:100%; font-size:12.5px; direction:auto;">${_escExtHtml(it.text || '')}</textarea>
+          <textarea id="gcAiTxt_${idx}" rows="5" style="width:100%; font-size:12.5px; direction:auto;"></textarea>
           <div class="row" style="gap:6px; flex-wrap:wrap;">
             ${isBot
               ? `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'bot', false)">🤖 إرسال لمستخدمي البوت</button>
@@ -8087,6 +8087,10 @@
           </div>
         </div>`;
       }).join('') : '<div style="color:var(--muted); text-align:center; padding:18px;">اضغط "توليد اقتراحات AI جديدة" للبدء.</div>';
+      items.forEach((it, idx) => {
+        const ta = document.getElementById(`gcAiTxt_${idx}`);
+        if (ta) ta.value = it.text || '';
+      });
     }
 
     async function refreshAiGrowthSuggestions(silent = false) {

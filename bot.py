@@ -771,13 +771,16 @@ def _get_ai_publishing_suggestions(force=False, seed=None, scope="all", custom_t
     topic_s = str(custom_topic or "").strip()
     scope_s = str(scope or "all").lower()
     cached = _AI_SUGGESTIONS_CACHE.get("data")
+    cache_fresh = bool(cached and (now_t - float(_AI_SUGGESTIONS_CACHE.get("ts") or 0)) < 180)
+    # إذا استدعت المزامنة الخلفية (/admin/api/state) بدون فرض تدوير، نُبقي آخر اقتراحات محدثة صالحة طوال نافذة 3 دقائق
+    if not force and seed is None and cache_fresh and not topic_s:
+        return cached
     if (
         not force
-        and cached
+        and cache_fresh
         and _AI_SUGGESTIONS_CACHE.get("seed") == use_seed
         and _AI_SUGGESTIONS_CACHE.get("scope") == scope_s
         and _AI_SUGGESTIONS_CACHE.get("custom_topic") == topic_s
-        and (now_t - float(_AI_SUGGESTIONS_CACHE.get("ts") or 0)) < 180
     ):
         return cached
     svcs = get_available_services(force_refresh=False)
