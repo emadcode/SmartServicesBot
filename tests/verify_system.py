@@ -17,6 +17,8 @@ os.environ["DATA_DIR"] = _TEST_TMP_DIR.name
 os.environ.setdefault("BOT_TOKEN", "12345678:TEST_TOKEN_DO_NOT_USE")
 os.environ.setdefault("ADMIN_ID", "1941469722")
 os.environ.setdefault("PAYMENT_NUMBER", "01028835231")
+os.environ["SSBOT_DISABLE_AI_IMAGES"] = "1"
+os.environ["SSBOT_DISABLE_DOCS_POSTER_COPY"] = "1"
 
 
 def check_backend_compile_and_helpers():
@@ -1420,6 +1422,90 @@ def check_samsshop_external_provider():
         bot.CUSTOM_SERVICES.update(orig_srvs)
 
 
+def check_ai_service_posters_and_sync():
+    """Verify AI image generation for saved & unsaved services + bulk poster sync endpoint + admin.html UI controls."""
+    from pathlib import Path
+    from PIL import Image
+    import bot
+    adm_hdr = {"x-admin-key": bot.ADMIN_WEB_TOKEN}
+    repo_root = Path(__file__).resolve().parent.parent
+    orig_get = bot.requests.get
+    orig_disable = os.environ.pop("SSBOT_DISABLE_AI_IMAGES", None)
+    orig_srvs = dict(bot.CUSTOM_SERVICES) if isinstance(bot.CUSTOM_SERVICES, dict) else {}
+
+    # Build a synthetic high-res studio artwork JPEG to simulate Pollinations Flux response
+    buf_ai = io.BytesIO()
+    Image.new("RGB", (640, 360), (24, 145, 225)).save(buf_ai, format="JPEG", quality=90)
+    fake_ai_bytes = buf_ai.getvalue()
+    seen_prompts = []
+
+    class _FakeImgResp:
+        def __init__(self, status_code, content):
+            self.status_code = status_code
+            self.content = content
+
+    def _fake_get(url, headers=None, params=None, timeout=15):
+        if "image.pollinations.ai/prompt/" in url:
+            seen_prompts.append(url)
+            return _FakeImgResp(200, fake_ai_bytes)
+        return orig_get(url, headers=headers, params=params, timeout=timeout)
+
+    bot.requests.get = _fake_get
+    try:
+        # 1) Direct AI image generation for an unsaved service preview
+        cl = bot.app.test_client()
+        assert cl.post("/admin/api/posters/generate-ai", json={"name": "Canva Edu 2Y"}).status_code == 403
+        r_prev = cl.post("/admin/api/posters/generate-ai", headers=adm_hdr, json={
+            "name": "Canva Edu Invite 2 Years",
+            "category": "التصميم",
+            "prompt": "pastel 3d studio creative orb",
+        })
+        assert r_prev.status_code == 200, r_prev.get_data(as_text=True)
+        j_prev = r_prev.get_json()
+        assert j_prev["preview_only"] is True and j_prev["image_data"].startswith("data:image/jpeg;base64,"), j_prev
+        assert len(seen_prompts) >= 1 and any("pastel" in u for u in seen_prompts), seen_prompts
+
+        # 2) Save a custom service and generate/sync its AI poster
+        sid = "c_ai_poster_test"
+        bot.CUSTOM_SERVICES[sid] = {
+            "id": sid, "product_id": sid, "name": "ChatGPT Pro Team",
+            "category": "AI", "price_egp": 250.0, "stock": 10, "is_active": True, "is_custom": True,
+        }
+        bot._SERVICES_CACHE["last_fetched"] = 0.0
+        r_gen = cl.post("/admin/api/posters/generate-ai", headers=adm_hdr, json={"service_id": sid})
+        assert r_gen.status_code == 200, r_gen.get_data(as_text=True)
+        j_gen = r_gen.get_json()
+        assert j_gen["service_id"] == sid and j_gen["ai_engine"] == "pollinations_ai", j_gen
+        p_file = os.path.join(bot.POSTERS_DIR, f"{sid}.jpg")
+        assert os.path.exists(p_file) and os.path.getsize(p_file) > 5000
+        meta = bot._load_poster_ai_meta()
+        assert meta.get(sid, {}).get("ai_generated") is True, meta
+
+        # 3) Sync endpoint (inline small sync) + sync-status endpoint
+        r_sync = cl.post("/admin/api/posters/sync", headers=adm_hdr, json={
+            "force_all": False, "use_ai": True, "sync_providers": False, "inline": True
+        })
+        assert r_sync.status_code == 200 and "total" in r_sync.get_json(), r_sync.get_json()
+        r_st = cl.get("/admin/api/posters/sync-status", headers=adm_hdr)
+        assert r_st.status_code == 200 and int(r_st.get_json()["ai_posters_count"]) >= 1
+
+        # 4) Verify cache-buster query on _poster_public_url & admin UI tokens
+        pub_u = bot._poster_public_url(sid)
+        assert "?v=" in pub_u, pub_u
+        admin_txt = open(repo_root / "docs" / "admin.html", "r", encoding="utf-8").read()
+        for tok in ("syncServicesAndAiPosters", "generateSingleServiceAiPoster", "generateOverrideAiPoster", "generateCustomFormAiPoster", "/admin/api/posters/sync", "/admin/api/posters/generate-ai"):
+            assert tok in admin_txt, f"Missing UI token {tok}"
+        print("[PASS] AI poster generation (preview + saved service), bulk poster sync, meta tracking & UI hooks")
+    finally:
+        bot.requests.get = orig_get
+        if orig_disable is not None:
+            os.environ["SSBOT_DISABLE_AI_IMAGES"] = orig_disable
+        else:
+            os.environ["SSBOT_DISABLE_AI_IMAGES"] = "1"
+        bot.CUSTOM_SERVICES.clear()
+        bot.CUSTOM_SERVICES.update(orig_srvs)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1428,6 +1514,7 @@ if __name__ == "__main__":
     check_center_receipt_ocr_edit_and_training()
     check_growth_center_e2e()
     check_samsshop_external_provider()
+    check_ai_service_posters_and_sync()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

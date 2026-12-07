@@ -2469,64 +2469,209 @@ def _sanitize_provider_text(text):
     out = re.sub(r'\n{3,}', '\n\n', out)
     return out.strip()
 
-_POSTER_DESIGN_VERSION = "v2_original_logos"
+_POSTER_DESIGN_VERSION = "v3_ai_hybrid"
+_POSTER_AI_META_FILE = os.path.join(POSTERS_DIR, "ai_posters_meta.json")
+_POSTER_BULK_JOB = {
+    "running": False,
+    "done": 0,
+    "total": 0,
+    "ai_generated": 0,
+    "synced": 0,
+    "last_service": "",
+    "finished": False,
+    "error": "",
+    "started_at": 0.0,
+}
 
-def ensure_service_poster(service, force=False):
-    """إنشاء/تحديث بوستر الخدمة وحفظه محلياً داخل مجلد البيانات الدائم ليُنشر مع bot-data. يرجع True عند إنشاء ملف جديد."""
+
+def _load_poster_ai_meta():
+    try:
+        d = load_json_file(_POSTER_AI_META_FILE, {})
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_poster_ai_meta(meta):
+    try:
+        os.makedirs(POSTERS_DIR, exist_ok=True)
+        save_json_file(_POSTER_AI_META_FILE, meta)
+    except Exception:
+        pass
+
+
+def _build_service_ai_prompt(service, custom_prompt=""):
+    cp = str(custom_prompt or "").strip()
+    if cp:
+        return f"{cp}, sleek luxury dark studio 3D commercial product photography, vibrant rim lighting, 8k, no text, no letters, no watermark"
+    title, dur_pill, _, _, (c1_hex, c2_hex, logo_key), _ = _extract_poster_meta(service or {})
+    cat = str((service or {}).get("category_en") or (service or {}).get("category") or "digital subscription").strip()
+    cat_ascii = re.sub(r"[^\x20-\x7E]+", " ", cat).strip() or "digital SaaS service"
+    topic_hints = {
+        "chatgpt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits",
+        "openai": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits",
+        "claude": "warm amber glowing futuristic crystal intelligence core on sleek matte slate",
+        "gemini": "iridescent blue-violet cosmic prism with aurora light beams, futuristic AI core",
+        "canva": "colorful floating 3D creative graphic design ribbons, cyan and violet studio glass art",
+        "adobe": "vibrant crimson and magenta 3D digital art layers, holographic creative cloud sculpture",
+        "figma": "sleek isometric UI/UX glass blocks and vector nodes glowing in neon purple and cyan",
+        "capcut": "sleek futuristic 3D cinema timeline prism with neon cyan film reels and laser light",
+        "netflix": "dramatic dark crimson cinema volumetric light stage with floating glossy 3D glass ribbon",
+        "spotify": "vibrant neon green soundwave rings and glossy obsidian acoustic sculpture",
+        "vpn": "glowing cyan digital security shield inside protective holographic matrix dome",
+        "cursor": "futuristic sleek cyan code hologram cube hovering over dark obsidian terminal desk",
+    }
+    scene_hint = ""
+    low_t = f"{title} {logo_key}".lower()
+    for tk, tv in topic_hints.items():
+        if tk in low_t:
+            scene_hint = tv
+            break
+    if not scene_hint:
+        scene_hint = f"sleek futuristic 3D abstract tech centerpiece inspired by {title} ({cat_ascii}), glowing {c1_hex} and {c2_hex} volumetric neon light, dark obsidian studio background, clean dark space on left edge"
+    return f"{scene_hint}, commercial high-end digital product key visual, studio render, ultra crisp lighting, no text, no words, no letters, no numbers, no watermark"
+
+
+def _fetch_ai_artwork_image(service, custom_prompt="", width=1024, height=576, refresh_seed=False):
+    """توليد خلفية فنية بالذكاء الاصطناعي (Gemini AI إن وجد ثم Pollinations Flux المجاني) مع Fallback فوري آمن."""
+    if os.environ.get("SSBOT_DISABLE_AI_IMAGES", "").strip() == "1":
+        return None, None, ""
+    from PIL import Image
+    prompt = _build_service_ai_prompt(service, custom_prompt=custom_prompt)
+    sid = str((service or {}).get("id") or (service or {}).get("product_id") or (service or {}).get("name") or "srv")
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or (PRICE_SETTINGS.get("gemini_api_key", "").strip() if isinstance(PRICE_SETTINGS, dict) else "")
+
+    # 1) Gemini Image Generation API (if GEMINI_API_KEY configured)
+    if gemini_key:
+        try:
+            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key={gemini_key}"
+            g_payload = {
+                "contents": [{"parts": [{"text": f"Create a clean 16:9 commercial visual artwork (no text at all): {prompt}"}]}],
+                "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+            }
+            gr = requests.post(g_url, json=g_payload, timeout=18)
+            if gr.status_code == 200:
+                gj = gr.json()
+                for cand in (gj.get("candidates") or []):
+                    for part in ((cand.get("content") or {}).get("parts") or []):
+                        inl = part.get("inlineData") or part.get("inline_data")
+                        if isinstance(inl, dict) and inl.get("data"):
+                            import base64
+                            raw = base64.b64decode(inl["data"])
+                            im = Image.open(io.BytesIO(raw)).convert("RGBA")
+                            if im.width >= 256 and im.height >= 160:
+                                return im, "gemini_ai", prompt
+        except Exception as _ge:
+            logger.debug("Gemini image generation fallback to Pollinations: %s", _ge)
+
+    # 2) Instant Zero-Key AI Artwork (Pollinations.ai default endpoint without tier-gated model=)
+    try:
+        from urllib.parse import quote
+        seed_base = f"{sid}_{int(time.time() * 1000)}" if refresh_seed else f"{sid}_{_POSTER_DESIGN_VERSION}"
+        seed = int(hashlib.sha256(seed_base.encode("utf-8")).hexdigest()[:8], 16) % 999999
+        p_url = f"https://image.pollinations.ai/prompt/{quote(prompt)}?width={int(width)}&height={int(height)}&nologo=true&seed={seed}"
+        rr = requests.get(p_url, headers={"User-Agent": "SmartServicesBot/2.0"}, timeout=18)
+        if rr.status_code == 200 and rr.content and len(rr.content) > 2500:
+            im = Image.open(io.BytesIO(rr.content)).convert("RGBA")
+            if im.width >= 256 and im.height >= 160:
+                return im, "pollinations_ai", prompt
+    except Exception as _pe:
+        logger.debug("Pollinations AI artwork fallback for %s: %s", sid, _pe)
+
+    return None, None, prompt
+
+
+def _copy_poster_to_docs(sid, src_path):
+    """نسخ البوستر محلياً داخل docs/posters عند التشغيل المحلي ليظهر فوراً في الموقع ولوحة التحكم."""
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or os.environ.get("SSBOT_DISABLE_DOCS_POSTER_COPY", "").strip() == "1" or not os.path.exists(src_path):
+        return
+    try:
+        import shutil as _sh
+        poster_disk_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
+        os.makedirs(os.path.dirname(poster_disk_path), exist_ok=True)
+        need_copy = (not os.path.exists(poster_disk_path)) or (os.path.getmtime(src_path) > os.path.getmtime(poster_disk_path))
+        if need_copy:
+            _sh.copy2(src_path, poster_disk_path)
+    except Exception:
+        pass
+
+
+def ensure_service_poster(service, force=False, use_ai=True, custom_prompt="", refresh_seed=False):
+    """إنشاء/تحديث بوستر الخدمة وحفظه محلياً داخل مجلد البيانات الدائم ليُنشر مع bot-data. يرجع True عند إنشاء/تحديث الملف."""
     sid = str(service.get('id') or service.get('product_id') or '').strip()
     if not sid:
         return False
     path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
     ov_entry = SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None
-    if os.path.exists(path) and (not force or (isinstance(ov_entry, dict) and ov_entry.get("custom_poster"))):
+    if os.path.exists(path) and (not force or (isinstance(ov_entry, dict) and ov_entry.get("custom_poster") and not refresh_seed)):
+        _copy_poster_to_docs(sid, path)
         return False
     if force:
         _POSTER_MEM_CACHE.pop(sid, None)
     try:
-        buf = generate_service_poster_bytes(service)
+        buf = generate_service_poster_bytes(service, use_ai=use_ai, custom_prompt=custom_prompt, refresh_seed=refresh_seed)
         if not buf:
             return False
         raw = buf.getvalue() if hasattr(buf, "getvalue") else buf
         os.makedirs(POSTERS_DIR, exist_ok=True)
         with open(path, "wb") as pf:
             pf.write(raw)
+        _copy_poster_to_docs(sid, path)
         return True
     except Exception as e:
         logger.warning("ensure_service_poster failed for %s: %s", sid, e)
         return False
 
-def _poster_public_url(sid):
-    """رابط البوستر العام: من فرع bot-data على GitHub عند التشغيل في Actions، وإلا من مجلد docs المحلي."""
-    local_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
-    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" and os.path.exists(local_path):
-        return f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
-    return f"./posters/{sid}.jpg"
 
-def sync_service_posters(force_refresh=True):
-    """مزامنة صور الخدمات: جلب أحدث الخدمات من الـ API وتوليد بوستر لكل خدمة جديدة ورفعها تلقائياً."""
+def _poster_public_url(sid):
+    """رابط البوستر العام مع كاسر كاش تلقائي عند تحديث الصورة بالـ AI: من bot-data على GitHub Actions أو ./posters/ محلياً."""
+    local_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    v_q = ""
+    if os.path.exists(local_path):
+        try:
+            v_q = f"?v={int(os.path.getmtime(local_path))}"
+        except Exception:
+            v_q = ""
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" and os.path.exists(local_path):
+        return f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg{v_q}"
+    return f"./posters/{sid}.jpg{v_q}"
+
+
+def sync_service_posters(force_refresh=True, force_all=False, use_ai=True, progress_cb=None):
+    """مزامنة صور الخدمات: جلب أحدث الخدمات وتوليد بوستر (بالـ AI للصور الجديدة أو الكل عند الطلب) ورفعها تلقائياً."""
     try:
         services = get_available_services(force_refresh=force_refresh, include_unavailable=True) or []
     except Exception:
         services = []
     ver_file = os.path.join(POSTERS_DIR, ".poster_ver")
-    need_upgrade = True
+    need_upgrade = False
     try:
-        if os.path.exists(ver_file) and open(ver_file, encoding="utf-8").read().strip() == _POSTER_DESIGN_VERSION:
-            need_upgrade = False
+        if not os.path.exists(ver_file) or open(ver_file, encoding="utf-8").read().strip() != _POSTER_DESIGN_VERSION:
+            need_upgrade = bool(force_all)
     except Exception:
-        need_upgrade = True
+        need_upgrade = False
 
     created = 0
-    for s in services:
+    total = len(services)
+    for idx, s in enumerate(services, 1):
         sid = str(s.get('id') or s.get('product_id') or '').strip()
         if not sid:
             continue
         is_new = sid not in _POSTER_SYNC_STATE["known"]
-        if ensure_service_poster(s, force=need_upgrade):
+        path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+        should_gen = bool(force_all or not os.path.exists(path))
+        if should_gen and ensure_service_poster(s, force=bool(force_all or need_upgrade), use_ai=use_ai, refresh_seed=bool(force_all)):
             created += 1
+        elif os.path.exists(path):
+            _copy_poster_to_docs(sid, path)
         if is_new:
             _POSTER_SYNC_STATE["known"].add(sid)
-    if need_upgrade and services:
+        if progress_cb:
+            try:
+                progress_cb(idx, total, created, str(s.get("name") or sid))
+            except Exception:
+                pass
+    if services and (need_upgrade or not os.path.exists(ver_file)):
         try:
             os.makedirs(POSTERS_DIR, exist_ok=True)
             with open(ver_file, "w", encoding="utf-8") as vf:
@@ -2535,9 +2680,11 @@ def sync_service_posters(force_refresh=True):
             pass
     _POSTER_SYNC_STATE["last_run"] = time.time()
     _POSTER_SYNC_STATE["new_count"] = created
-    if created or need_upgrade:
+    if created or force_all:
+        _SERVICES_CACHE["last_fetched"] = 0.0
         _request_live_bot_data_sync()
     return created
+
 
 @app.route('/api/poster/<sid>.jpg')
 def serve_service_poster(sid):
@@ -2545,9 +2692,154 @@ def serve_service_poster(sid):
     path = os.path.join(POSTERS_DIR, f"{safe_sid}.jpg")
     if not os.path.exists(path):
         svc = next((x for x in (get_available_services(include_unavailable=True) or []) if str(x.get('id') or x.get('product_id')) == safe_sid), None)
-        if not svc or not ensure_service_poster(svc):
+        if not svc or not ensure_service_poster(svc, use_ai=True):
             return "not found", 404
     return send_from_directory(POSTERS_DIR, f"{safe_sid}.jpg")
+
+
+@app.route('/admin/api/posters/generate-ai', methods=['POST'])
+def admin_api_posters_generate_ai():
+    """توليد صورة بالذكاء الاصطناعي (AI) لأي خدمة فوراً وحفظها ومزامنتها مع الموقع والبوت."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get("service_id") or "").strip()
+    custom_prompt = str(data.get("prompt") or "").strip()
+    svc_name = str(data.get("name") or "").strip()
+    svc_cat = str(data.get("category") or "").strip()
+
+    svc = None
+    if sid:
+        all_svcs = get_available_services(force_refresh=False, include_unavailable=True) or []
+        svc = next((x for x in all_svcs if str(x.get("id") or x.get("product_id")) == sid), None)
+
+    # Unsaved preview mode (e.g. inside #tab-add_service before clicking Save)
+    if not svc and not svc_name:
+        return jsonify({"error": "اختر الخدمة أو أدخل اسم الخدمة لتوليد صورة بالذكاء الاصطناعي"}), 400
+    if not svc:
+        tmp_svc = {"id": sid or f"preview_{uuid.uuid4().hex[:6]}", "name": svc_name, "category": svc_cat or "خدمات رقمية"}
+        buf = generate_service_poster_bytes(tmp_svc, use_ai=True, custom_prompt=custom_prompt, refresh_seed=True)
+        if not buf:
+            return jsonify({"error": "تعذر توليد الصورة بالذكاء الاصطناعي حالياً"}), 500
+        import base64
+        raw = buf.getvalue() if hasattr(buf, "getvalue") else buf
+        b64_url = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+        meta = _load_poster_ai_meta().get(tmp_svc["id"], {})
+        return jsonify({
+            "status": "ok",
+            "preview_only": True,
+            "image_data": b64_url,
+            "ai_engine": meta.get("engine") or "ai_poster",
+            "prompt": meta.get("prompt") or custom_prompt,
+            "message": f"✨ تم توليد صورة AI لـ ({svc_name}) — جاهزة للحفظ والنشر",
+        })
+
+    if svc_name:
+        svc = dict(svc)
+        svc["name"] = svc_name
+    if svc_cat:
+        svc = dict(svc)
+        svc["category"] = svc_cat
+
+    # Clear manual custom_poster flag so AI poster applies cleanly when requested by Admin
+    with DB_LOCK:
+        if isinstance(SERVICE_OVERRIDES, dict) and sid in SERVICE_OVERRIDES and isinstance(SERVICE_OVERRIDES[sid], dict):
+            SERVICE_OVERRIDES[sid]["custom_poster"] = False
+            SERVICE_OVERRIDES[sid]["image_url"] = f"/api/poster/{sid}.jpg"
+            save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
+        if isinstance(CUSTOM_SERVICES, dict) and sid in CUSTOM_SERVICES and isinstance(CUSTOM_SERVICES[sid], dict):
+            CUSTOM_SERVICES[sid]["image_url"] = f"/api/poster/{sid}.jpg"
+            save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+
+    ok = ensure_service_poster(svc, force=True, use_ai=True, custom_prompt=custom_prompt, refresh_seed=True)
+    if not ok:
+        return jsonify({"error": "تعذر توليد الصورة بالذكاء الاصطناعي لهذه الخدمة"}), 500
+
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    _request_live_bot_data_sync()
+    ts_v = int(time.time())
+    meta = _load_poster_ai_meta().get(sid, {})
+    return jsonify({
+        "status": "ok",
+        "service_id": sid,
+        "image_url": f"/api/poster/{sid}.jpg?v={ts_v}",
+        "public_url": _poster_public_url(sid),
+        "ai_engine": meta.get("engine") or "ai_hybrid",
+        "prompt": meta.get("prompt") or "",
+        "message": f"✨ تم توليد وتحديث صورة AI للخدمة ({svc.get('name') or sid}) بنجاح",
+    })
+
+
+@app.route('/admin/api/posters/sync', methods=['POST'])
+def admin_api_posters_sync():
+    """مزامنة جميع الخدمات وصورها وتوليد الصور بالذكاء الاصطناعي للخدمات الجديدة أو الكل."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    force_all = bool(data.get("force_all", False))
+    use_ai = bool(data.get("use_ai", True))
+    sync_provs = bool(data.get("sync_providers", True))
+
+    if _POSTER_BULK_JOB.get("running"):
+        return jsonify({"status": "running", "job": dict(_POSTER_BULK_JOB), "message": "⏳ المزامنة وتوليد الصور قيد التنفيذ بالفعل..."})
+
+    if sync_provs:
+        try:
+            _sync_external_providers_services()
+        except Exception:
+            pass
+    services = get_available_services(force_refresh=True, include_unavailable=True) or []
+    missing_cnt = sum(1 for s in services if not os.path.exists(os.path.join(POSTERS_DIR, f"{str(s.get('id') or s.get('product_id') or '').strip()}.jpg")))
+
+    # Run inline when quick (<= 8 images to generate), else run cleanly in background with live status polling
+    to_gen = len(services) if force_all else missing_cnt
+    if to_gen > 8 and not data.get("inline"):
+        def _bg_sync_job():
+            _POSTER_BULK_JOB.update({
+                "running": True, "done": 0, "total": len(services), "ai_generated": 0,
+                "synced": len(services), "last_service": "", "finished": False, "error": "", "started_at": time.time(),
+            })
+            try:
+                def _cb(done_n, tot_n, gen_n, nm):
+                    _POSTER_BULK_JOB.update({"done": done_n, "total": tot_n, "ai_generated": gen_n, "last_service": nm})
+                n_gen = sync_service_posters(force_refresh=False, force_all=force_all, use_ai=use_ai, progress_cb=_cb)
+                _sync_github_bot_data()
+                _POSTER_BULK_JOB.update({"running": False, "finished": True, "done": len(services), "ai_generated": n_gen})
+            except Exception as _je:
+                _POSTER_BULK_JOB.update({"running": False, "finished": True, "error": str(_je)})
+
+        threading.Thread(target=_bg_sync_job, daemon=True).start()
+        return jsonify({
+            "status": "started",
+            "background": True,
+            "total": len(services),
+            "to_generate": to_gen,
+            "job": dict(_POSTER_BULK_JOB),
+            "message": f"🚀 بدأت مزامنة {len(services)} خدمة وتوليد {to_gen} صورة بالذكاء الاصطناعي في الخلفية...",
+        })
+
+    n_gen = sync_service_posters(force_refresh=False, force_all=force_all, use_ai=use_ai)
+    _sync_github_bot_data()
+    return jsonify({
+        "status": "ok",
+        "background": False,
+        "total": len(services),
+        "generated": n_gen,
+        "message": f"✅ تمت مزامنة {len(services)} خدمة وتوليد {n_gen} صورة بالذكاء الاصطناعي بنجاح",
+    })
+
+
+@app.route('/admin/api/posters/sync-status', methods=['GET'])
+def admin_api_posters_sync_status():
+    """حالة مهمة مزامنة الصور بالذكاء الاصطناعي."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    meta = _load_poster_ai_meta()
+    return jsonify({
+        "status": "ok",
+        "job": dict(_POSTER_BULK_JOB),
+        "ai_posters_count": len(meta),
+    })
 
 @app.route('/api/promo-img/<promo_id>.jpg')
 def serve_promo_image(promo_id):
@@ -2615,18 +2907,8 @@ def _build_public_store_payload():
             short_war = '🛡️ ' + (war_final if len(war_final) <= 18 else 'ضمان رسمي')
 
         poster_disk_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
-        ensure_service_poster(s)
-        if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
-            # نسخة محلية داخل docs/posters لعرض الموقع المحلي
-            try:
-                src_p = os.path.join(POSTERS_DIR, f"{sid}.jpg")
-                if os.path.exists(src_p):
-                    import shutil as _sh
-                    os.makedirs(os.path.dirname(poster_disk_path), exist_ok=True)
-                    if not os.path.exists(poster_disk_path):
-                        _sh.copy2(src_p, poster_disk_path)
-            except Exception:
-                pass
+        ensure_service_poster(s, use_ai=False)
+        _copy_poster_to_docs(sid, os.path.join(POSTERS_DIR, f"{sid}.jpg"))
         poster_rel = _poster_public_url(sid) if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
         banner_img = poster_rel if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else (ref.get('banner_img') or s.get('banner_img') or poster_rel)
         logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(f"{sname} {s.get('name_en') or ''} {s.get('category') or ''} {s.get('category_en') or ''}")
@@ -6511,7 +6793,15 @@ def admin_api_custom_service():
         save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
     _SERVICES_CACHE["last_fetched"] = 0.0
     _request_live_bot_data_sync()
-    threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
+    def _after_custom_save_ai():
+        try:
+            get_available_services(force_refresh=True, include_unavailable=True)
+            if not image_data and not (image_url and image_url.startswith('http')):
+                ensure_service_poster(srv_obj, force=True, use_ai=True)
+            _sync_github_bot_data()
+        except Exception:
+            pass
+    threading.Thread(target=_after_custom_save_ai, daemon=True).start()
     return jsonify({"status": "ok", "message": f"✅ تم حفظ ونشر الخدمة ({name})", "service": srv_obj})
 
 @app.route('/admin/api/verify-videos', methods=['POST'])
@@ -7584,11 +7874,12 @@ def admin_api_external_services_import():
             try:
                 _cs = CUSTOM_SERVICES.get(_sid) if isinstance(CUSTOM_SERVICES, dict) else None
                 if isinstance(_cs, dict):
-                    ensure_service_poster(_cs, force=True)
+                    ensure_service_poster(_cs, force=True, use_ai=True)
             except Exception:
                 pass
         try:
-            sync_service_posters(force_refresh=False)
+            sync_service_posters(force_refresh=False, use_ai=True)
+            _sync_github_bot_data()
         except Exception:
             pass
         _request_live_bot_data_sync()
@@ -17075,94 +17366,168 @@ def _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1):
     d.rounded_rectangle([235, 326, 325, 335], radius=4, fill=(100, 116, 139, 255))
     return canvas
 
-def generate_service_poster_bytes(service):
-    """إنشاء بوستر دعائي احترافي خاص بكل خدمة بمجسم آيفون 16 برو ولوجو البوت وتفاصيل الباقة."""
+def generate_service_poster_bytes(service, use_ai=True, custom_prompt="", refresh_seed=False):
+    """إنشاء بوستر دعائي احترافي خاص بكل خدمة (بدمج صورة مولدة بالـ AI مع هوية البوت وتفاصيل الباقة)."""
     sid = str(service.get('id') or service.get('product_id') or service.get('name') or 'srv')
-    if sid in _POSTER_MEM_CACHE:
+    if sid in _POSTER_MEM_CACHE and not custom_prompt and not refresh_seed:
         return io.BytesIO(_POSTER_MEM_CACHE[sid])
 
     try:
-        from PIL import Image, ImageDraw, ImageFilter
+        from PIL import Image, ImageDraw, ImageFilter, ImageOps
         base_dir = os.path.dirname(os.path.abspath(__file__))
         W, H = 1200, 675
         title, dur_pill, war_pill, _, (c1_hex, c2_hex, logo_key), feats = _extract_poster_meta(service)
         c1 = tuple(int(c1_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
         c2 = tuple(int(c2_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
 
-        img = Image.new("RGBA", (W, H), (248, 251, 255, 255))
-        draw = ImageDraw.Draw(img)
-        for y in range(H):
-            t = y / H
-            draw.line([(0, y), (W, y)], fill=(int(248 - t*9), int(251 - t*7), int(255 - t*2), 255))
+        ai_bg, ai_engine, ai_prompt_used = (None, None, "")
+        if use_ai:
+            ai_bg, ai_engine, ai_prompt_used = _fetch_ai_artwork_image(service, custom_prompt=custom_prompt, refresh_seed=refresh_seed)
 
-        grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        gdraw = ImageDraw.Draw(grad)
-        for y in range(H):
-            t = y / H
-            r = int(c1[0] * (1 - t) + c2[0] * t)
-            g = int(c1[1] * (1 - t) + c2[1] * t)
-            b = int(c1[2] * (1 - t) + c2[2] * t)
-            gdraw.line([(530, y), (W, y)], fill=(r, g, b, 255))
+        if ai_bg is not None:
+            # Cover-fit AI generated studio scene cleanly as the full 1200x675 canvas backdrop
+            fitted_ai = ImageOps.fit(ai_bg.convert("RGBA"), (W, H), method=Image.Resampling.LANCZOS)
+            img = fitted_ai.copy()
+            # Sleek left-to-right dark glass directional overlay so white/cyan typography is 100% readable
+            overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            ov_d = ImageDraw.Draw(overlay)
+            for x in range(W):
+                t = x / W
+                alpha = int(232 * max(0.18, 1.0 - (t ** 1.15) * 0.88))
+                ov_d.line([(x, 0), (x, H)], fill=(8, 14, 28, alpha))
+            img = Image.alpha_composite(img, overlay)
+            draw = ImageDraw.Draw(img)
 
-        mask = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(mask).polygon([(575, 0), (W, 0), (W, H), (710, H)], fill=255)
-        img.paste(grad, (0, 0), mask)
-        draw.polygon([(542, 0), (577, 0), (712, H), (677, H)], fill=(*c1, 48))
+            # Brand Header (crisp white on dark glass)
+            bot_logo_path = os.path.join(base_dir, "docs", "bs_icon.png")
+            if not os.path.exists(bot_logo_path):
+                bot_logo_path = os.path.join(base_dir, "docs", "bot_logo.png")
+            if os.path.exists(bot_logo_path):
+                bl = Image.open(bot_logo_path).convert("RGBA").resize((62, 62), Image.Resampling.LANCZOS)
+                lmask = Image.new("L", (62, 62), 0)
+                ImageDraw.Draw(lmask).rounded_rectangle([0, 0, 62, 62], radius=14, fill=255)
+                img.paste(bl, (48, 36), lmask)
 
-        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        glow_draw = ImageDraw.Draw(glow)
-        glow_draw.ellipse([750, 45, 1170, 465], fill=(255, 255, 255, 28))
-        glow_draw.ellipse([660, 220, 1020, 580], fill=(255, 255, 255, 16))
-        glow_draw.ellipse([690, 485, 1125, 548], fill=(15, 23, 42, 95))
-        glow = glow.filter(ImageFilter.GaussianBlur(10))
-        img = Image.alpha_composite(img, glow)
-        draw = ImageDraw.Draw(img)
-        draw.arc([700, 494, 1115, 540], start=0, end=360, fill=(255, 255, 255, 75), width=2)
+            draw.rectangle([122, 44, 125, 90], fill=(100, 116, 139, 200))
+            draw.text((138, 40), "SMART SERVICE", fill=(248, 250, 252), font=_poster_font("bold", 24))
+            draw.text((138, 72), "AI VISUAL • DIGITAL MARKETPLACE", fill=(148, 163, 184), font=_poster_font("semibold", 11))
 
-        bot_logo_path = os.path.join(base_dir, "docs", "bs_icon.png")
-        if not os.path.exists(bot_logo_path):
-            bot_logo_path = os.path.join(base_dir, "docs", "bot_logo.png")
-        if os.path.exists(bot_logo_path):
-            bl = Image.open(bot_logo_path).convert("RGBA").resize((62, 62), Image.Resampling.LANCZOS)
-            lmask = Image.new("L", (62, 62), 0)
-            ImageDraw.Draw(lmask).rounded_rectangle([0, 0, 62, 62], radius=14, fill=255)
-            img.paste(bl, (48, 36), lmask)
+            f_title = _poster_font("bold", 56 if len(title) <= 15 else 44)
+            words = title.split()
+            lines, cur = [], ""
+            for w in words:
+                test = (cur + " " + w).strip()
+                if len(test) <= 18:
+                    cur = test
+                else:
+                    if cur: lines.append(cur)
+                    cur = w
+            if cur: lines.append(cur)
+            lines = lines[:2]
 
-        draw.rectangle([122, 44, 125, 90], fill=(203, 213, 225, 255))
-        draw.text((138, 40), "SMART SERVICE", fill=c1, font=_poster_font("bold", 24))
-        draw.text((138, 72), "PREMIUM DIGITAL MARKETPLACE", fill=(100, 116, 139), font=_poster_font("semibold", 11))
+            ty = 185 if len(lines) == 1 else 155
+            for ln in lines:
+                draw.text((52, ty + 3), ln, fill=(2, 6, 23, 180), font=f_title)
+                draw.text((50, ty), ln, fill=(255, 255, 255), font=f_title)
+                ty += 66
 
-        f_title = _poster_font("bold", 56 if len(title) <= 15 else 44)
-        words = title.split()
-        lines, cur = [], ""
-        for w in words:
-            test = (cur + " " + w).strip()
-            if len(test) <= 18:
-                cur = test
-            else:
-                if cur: lines.append(cur)
-                cur = w
-        if cur: lines.append(cur)
-        lines = lines[:2]
+            py = ty + 20
+            f_pill = _poster_font("semibold", 19)
+            d_bbox = draw.textbbox((0, 0), dur_pill, font=f_pill)
+            dw = (d_bbox[2] - d_bbox[0]) + 34
+            draw.rounded_rectangle([50, py, 50 + dw, py + 42], radius=10, fill=c1)
+            draw.text((50 + dw // 2, py + 21), dur_pill, fill=(255, 255, 255), font=f_pill, anchor="mm")
 
-        ty = 185 if len(lines) == 1 else 155
-        for ln in lines:
-            draw.text((50, ty), ln, fill=(15, 23, 42), font=f_title)
-            ty += 66
+            px2 = 50 + dw + 14
+            w_bbox = draw.textbbox((0, 0), war_pill, font=f_pill)
+            ww = (w_bbox[2] - w_bbox[0]) + 42
+            draw.rounded_rectangle([px2, py, px2 + ww, py + 42], radius=10, fill=(16, 185, 129, 38), outline=(52, 211, 153, 210), width=2)
+            draw.text((px2 + ww // 2, py + 21), war_pill, fill=(167, 243, 208), font=f_pill, anchor="mm")
+            draw.rounded_rectangle([50, py + 62, 120, py + 67], radius=3, fill=c1)
 
-        py = ty + 20
-        f_pill = _poster_font("semibold", 19)
-        d_bbox = draw.textbbox((0, 0), dur_pill, font=f_pill)
-        dw = (d_bbox[2] - d_bbox[0]) + 34
-        draw.rounded_rectangle([50, py, 50 + dw, py + 42], radius=10, fill=c1)
-        draw.text((50 + dw // 2, py + 21), dur_pill, fill=(255, 255, 255), font=f_pill, anchor="mm")
+            meta_d = _load_poster_ai_meta()
+            meta_d[sid] = {
+                "ai_generated": True,
+                "engine": ai_engine or "ai",
+                "prompt": ai_prompt_used[:260],
+                "updated_at": int(time.time()),
+            }
+            _save_poster_ai_meta(meta_d)
+        else:
+            img = Image.new("RGBA", (W, H), (248, 251, 255, 255))
+            draw = ImageDraw.Draw(img)
+            for y in range(H):
+                t = y / H
+                draw.line([(0, y), (W, y)], fill=(int(248 - t*9), int(251 - t*7), int(255 - t*2), 255))
 
-        px2 = 50 + dw + 14
-        w_bbox = draw.textbbox((0, 0), war_pill, font=f_pill)
-        ww = (w_bbox[2] - w_bbox[0]) + 42
-        draw.rounded_rectangle([px2, py, px2 + ww, py + 42], radius=10, fill=(236, 253, 245), outline=(167, 243, 208), width=2)
-        draw.text((px2 + ww // 2, py + 21), war_pill, fill=(5, 150, 105), font=f_pill, anchor="mm")
-        draw.rounded_rectangle([50, py + 62, 110, py + 67], radius=3, fill=c1)
+            grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            gdraw = ImageDraw.Draw(grad)
+            for y in range(H):
+                t = y / H
+                r = int(c1[0] * (1 - t) + c2[0] * t)
+                g = int(c1[1] * (1 - t) + c2[1] * t)
+                b = int(c1[2] * (1 - t) + c2[2] * t)
+                gdraw.line([(530, y), (W, y)], fill=(r, g, b, 255))
+
+            mask = Image.new("L", (W, H), 0)
+            ImageDraw.Draw(mask).polygon([(575, 0), (W, 0), (W, H), (710, H)], fill=255)
+            img.paste(grad, (0, 0), mask)
+            draw.polygon([(542, 0), (577, 0), (712, H), (677, H)], fill=(*c1, 48))
+
+            glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            glow_draw = ImageDraw.Draw(glow)
+            glow_draw.ellipse([750, 45, 1170, 465], fill=(255, 255, 255, 28))
+            glow_draw.ellipse([660, 220, 1020, 580], fill=(255, 255, 255, 16))
+            glow_draw.ellipse([690, 485, 1125, 548], fill=(15, 23, 42, 95))
+            glow = glow.filter(ImageFilter.GaussianBlur(10))
+            img = Image.alpha_composite(img, glow)
+            draw = ImageDraw.Draw(img)
+            draw.arc([700, 494, 1115, 540], start=0, end=360, fill=(255, 255, 255, 75), width=2)
+
+            bot_logo_path = os.path.join(base_dir, "docs", "bs_icon.png")
+            if not os.path.exists(bot_logo_path):
+                bot_logo_path = os.path.join(base_dir, "docs", "bot_logo.png")
+            if os.path.exists(bot_logo_path):
+                bl = Image.open(bot_logo_path).convert("RGBA").resize((62, 62), Image.Resampling.LANCZOS)
+                lmask = Image.new("L", (62, 62), 0)
+                ImageDraw.Draw(lmask).rounded_rectangle([0, 0, 62, 62], radius=14, fill=255)
+                img.paste(bl, (48, 36), lmask)
+
+            draw.rectangle([122, 44, 125, 90], fill=(203, 213, 225, 255))
+            draw.text((138, 40), "SMART SERVICE", fill=c1, font=_poster_font("bold", 24))
+            draw.text((138, 72), "PREMIUM DIGITAL MARKETPLACE", fill=(100, 116, 139), font=_poster_font("semibold", 11))
+
+            f_title = _poster_font("bold", 56 if len(title) <= 15 else 44)
+            words = title.split()
+            lines, cur = [], ""
+            for w in words:
+                test = (cur + " " + w).strip()
+                if len(test) <= 18:
+                    cur = test
+                else:
+                    if cur: lines.append(cur)
+                    cur = w
+            if cur: lines.append(cur)
+            lines = lines[:2]
+
+            ty = 185 if len(lines) == 1 else 155
+            for ln in lines:
+                draw.text((50, ty), ln, fill=(15, 23, 42), font=f_title)
+                ty += 66
+
+            py = ty + 20
+            f_pill = _poster_font("semibold", 19)
+            d_bbox = draw.textbbox((0, 0), dur_pill, font=f_pill)
+            dw = (d_bbox[2] - d_bbox[0]) + 34
+            draw.rounded_rectangle([50, py, 50 + dw, py + 42], radius=10, fill=c1)
+            draw.text((50 + dw // 2, py + 21), dur_pill, fill=(255, 255, 255), font=f_pill, anchor="mm")
+
+            px2 = 50 + dw + 14
+            w_bbox = draw.textbbox((0, 0), war_pill, font=f_pill)
+            ww = (w_bbox[2] - w_bbox[0]) + 42
+            draw.rounded_rectangle([px2, py, px2 + ww, py + 42], radius=10, fill=(236, 253, 245), outline=(167, 243, 208), width=2)
+            draw.text((px2 + ww // 2, py + 21), war_pill, fill=(5, 150, 105), font=f_pill, anchor="mm")
+            draw.rounded_rectangle([50, py + 62, 110, py + 67], radius=3, fill=c1)
 
         mark_candidates = [
             os.path.join(base_dir, "docs", "logos", f"{logo_key}_mark.png"),
@@ -17203,21 +17568,22 @@ def generate_service_poster_bytes(service):
             def_p = os.path.join(base_dir, "docs", "logos", "default_mark.png")
             brand_mark = Image.open(def_p).convert("RGBA") if os.path.exists(def_p) else Image.new("RGBA", (256, 256), (*c1, 255))
 
-        srv_low = f"{service.get('name', '')} {service.get('category', '')}".lower()
-        is_mobile_only = any(k in srv_low for k in ('mobile', 'android', 'ios', 'iphone')) and 'pc' not in srv_low
-        is_laptop_srv = (not is_mobile_only) and any(k in srv_low for k in (
-            'pc', 'windows', 'mac', 'desktop', 'laptop', 'chatgpt', 'claude', 'gemini',
-            'cursor', 'adobe', 'figma', 'canva', 'notion', 'office', '365', 'github',
-            'copilot', 'perplexity', 'midjourney', 'jetbrains', 'render', 'zoom', 'capcut'
-        ))
-        if is_laptop_srv:
-            laptop_img = _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1)
-            img.paste(laptop_img, (612, 85), laptop_img)
-        else:
-            iphone_back = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="back")
-            iphone_front = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front")
-            img.paste(iphone_back, (645, 22), iphone_back)
-            img.paste(iphone_front, (828, 12), iphone_front)
+        if ai_bg is None:
+            srv_low = f"{service.get('name', '')} {service.get('category', '')}".lower()
+            is_mobile_only = any(k in srv_low for k in ('mobile', 'android', 'ios', 'iphone')) and 'pc' not in srv_low
+            is_laptop_srv = (not is_mobile_only) and any(k in srv_low for k in (
+                'pc', 'windows', 'mac', 'desktop', 'laptop', 'chatgpt', 'claude', 'gemini',
+                'cursor', 'adobe', 'figma', 'canva', 'notion', 'office', '365', 'github',
+                'copilot', 'perplexity', 'midjourney', 'jetbrains', 'render', 'zoom', 'capcut'
+            ))
+            if is_laptop_srv:
+                laptop_img = _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1)
+                img.paste(laptop_img, (612, 85), laptop_img)
+            else:
+                iphone_back = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="back")
+                iphone_front = _build_iphone_mockup(brand_mark, title, dur_pill, war_pill, c1, variant="front")
+                img.paste(iphone_back, (645, 22), iphone_back)
+                img.paste(iphone_front, (828, 12), iphone_front)
 
         # Floating white corner app badge (2x supersampled with soft shadow, tucked cleanly to corner)
         BS = 2

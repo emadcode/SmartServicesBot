@@ -1451,11 +1451,18 @@
             المتجر عبر تقنية التزامن السحابي المباشر.</p>
         </div>
         <div class="row">
-          <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو القسم (ChatGPT, Capcut, VPN...)" style="width:260px;"
+          <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو القسم (ChatGPT, Capcut, VPN...)" style="width:240px;"
             oninput="renderServices()">
           <button class="btn-muted" onclick="document.getElementById('srvSearch').value=''; renderServices();">مسح
             البحث</button>
+          <button class="btn-ok" id="postersSyncBtn" onclick="syncServicesAndAiPosters(false)"
+            title="مزامنة جميع الخدمات وتوليد صور بالذكاء الاصطناعي للخدمات الجديدة">🎨 مزامنة الصور (AI)</button>
+          <button class="btn-muted" id="postersRegenAllBtn" onclick="syncServicesAndAiPosters(true)"
+            title="إعادة توليد جميع صور الخدمات بالذكاء الاصطناعي">✨ توليد كل الصور بـ AI</button>
         </div>
+      </div>
+      <div id="postersSyncStatus"
+        style="display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); color:#38bdf8;">
       </div>
       <div style="overflow-x:auto; max-height:620px;">
         <table>
@@ -2038,9 +2045,19 @@
         <div><label>🔑 صيغة بيانات العميل (اختياري)</label><br><input id="csInputFmt" type="text"
             placeholder="email | password" style="width:94%"></div>
         <div><label>🖼️ رابط الصورة (URL اختياري)</label><br><input id="csImgUrl" type="text" placeholder="https://..."
+            oninput="const p=document.getElementById('csImgPreview'); if(p){p.src=this.value.trim()||'./hero_ai.jpg';}"
             style="width:94%"></div>
         <div><label>📤 أو رفع صورة من جهازك</label><br><input id="csImgFile" type="file" accept="image/*"
             style="width:94%"></div>
+        <div><label>✨ وصف توليد الصورة بـ AI (اختياري)</label><br>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="csAiPrompt" type="text" placeholder="اتركه فارغاً للتوليد التلقائي..." style="flex:1;">
+            <button type="button" class="btn-ok" id="csGenAiBtn" style="padding:8px 12px; white-space:nowrap;"
+              onclick="generateCustomFormAiPoster()">✨ توليد صورة AI</button>
+          </div>
+          <img id="csImgPreview" src="./hero_ai.jpg" onerror="this.src='./hero_ai.jpg'" alt="معاينة"
+            style="margin-top:8px; width:140px; height:78px; border-radius:8px; object-fit:cover; border:1px solid var(--border); display:block;">
+        </div>
         <div><label>🎬 رابط فيديو العرض التعريفي (YouTube URL) *</label><br><input id="csVideoUrl" type="text"
             placeholder="https://www.youtube.com/watch?v=..." oninput="onCsVideoInput()"
             style="width:94%; direction:ltr;"></div>
@@ -3274,6 +3291,14 @@
         <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..."
           oninput="onOverrideImgUrlInput(this.value)">
       </div>
+      <div style="margin-bottom:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:10px;">
+        <label style="color:#38bdf8;">✨ توليد صورة بالذكاء الاصطناعي (AI)</label>
+        <div class="row" style="margin-top:6px; gap:8px;">
+          <input id="ovAiPrompt" type="text" style="flex:1; min-width:190px;"
+            placeholder="وصف اختياري للصورة (مثال: glowing neon 3d orb dark cyber)...">
+          <button type="button" class="btn-ok" id="ovGenAiBtn" onclick="generateOverrideAiPoster()">✨ توليد صورة AI الآن</button>
+        </div>
+      </div>
       <div style="margin-bottom:10px;">
         <div class="row" style="justify-content:space-between; align-items:center;">
           <label>🎬 رابط فيديو تعريفي (YouTube URL أو Video ID)</label>
@@ -4064,6 +4089,19 @@
     </tr>
   `).join('') : '<tr><td colspan="7">لا توجد خدمات مضافة يدوياً بعد.</td></tr>';
     }
+    let _csAiImageData = '';
+    function _resolveAdminImgSrc(s) {
+      const sid = String((s && (s.id || s.product_id)) || '').trim();
+      const rawUrl = String((s && (s.banner_img || s.image_url)) || '').trim();
+      if (rawUrl && /^https?:\/\//i.test(rawUrl) && !rawUrl.includes('raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data')) {
+        return rawUrl;
+      }
+      if (typeof API_BASE !== 'undefined' && API_BASE && sid) {
+        return `${API_BASE}/api/poster/${encodeURIComponent(sid)}.jpg`;
+      }
+      return rawUrl || (sid ? `./posters/${encodeURIComponent(sid)}.jpg` : './hero_ai.jpg');
+    }
+
     function editCustomService(s) {
       document.getElementById('csId').value = s.id || '';
       document.getElementById('csName').value = s.name || '';
@@ -4074,6 +4112,9 @@
       document.getElementById('csReqInput').value = s.requires_customer_input ? '1' : '0';
       document.getElementById('csInputFmt').value = s.customer_input_format || '';
       document.getElementById('csImgUrl').value = s.image_url || '';
+      const pEl = document.getElementById('csImgPreview');
+      if (pEl) pEl.src = _resolveAdminImgSrc(s);
+      _csAiImageData = '';
       document.getElementById('csVideoUrl').value = s.video_url || '';
       document.getElementById('csVideoTitle').value = s.video_title || '';
       document.getElementById('csVideoVerified').checked = s.video_verified !== false;
@@ -4097,7 +4138,13 @@
       }
     }
     function resetCustomForm() {
-      ['csId', 'csName', 'csCategory', 'csPrice', 'csInputFmt', 'csImgUrl', 'csVideoUrl', 'csVideoTitle', 'csDelivery', 'csDesc'].forEach(id => document.getElementById(id).value = '');
+      ['csId', 'csName', 'csCategory', 'csPrice', 'csInputFmt', 'csImgUrl', 'csAiPrompt', 'csVideoUrl', 'csVideoTitle', 'csDelivery', 'csDesc'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      _csAiImageData = '';
+      const pEl = document.getElementById('csImgPreview');
+      if (pEl) pEl.src = './hero_ai.jpg';
       document.getElementById('csStock').value = 99;
       document.getElementById('csFulfill').value = 'instant';
       document.getElementById('csReqInput').value = '0';
@@ -4113,7 +4160,7 @@
       if (!video_url && !confirm('⚠️ لم تتم إضافة فيديو تعريفي لهذا المنتج الجديد. هل تريد المتابعة وحفظه بحالة «الفيديو قريباً»؟')) {
         return;
       }
-      let image_data = '';
+      let image_data = _csAiImageData || '';
       const f = document.getElementById('csImgFile').files[0];
       if (f) {
         image_data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result || ''); r.readAsDataURL(f); });
@@ -4165,12 +4212,13 @@
         const delBtn = (s.is_custom || s.is_external_api)
           ? `<button class="btn-danger" style="padding:7px 10px;" onclick="deleteExternalService('${s.id}')" title="حذف الخدمة بدون التأثير على الموزع الأساسي">🗑️ حذف</button>`
           : '';
+        const imgSrc = _resolveAdminImgSrc(s);
         return `
       <tr>
         <td><span class="badge badge-muted">#${s.id}</span></td>
         <td>
           <div style="display:flex; align-items:center; gap:8px;">
-            <img src="${s.banner_img || ('./posters/' + s.id + '.jpg')}" style="width:44px; height:26px; border-radius:6px; object-fit:cover; border:1px solid var(--border); flex-shrink:0;" onerror="this.src='./hero_ai.jpg'" alt="">
+            <img id="srvThumb_${s.id}" src="${imgSrc}" style="width:48px; height:28px; border-radius:6px; object-fit:cover; border:1px solid var(--border); flex-shrink:0;" onerror="this.src='./hero_ai.jpg'" alt="">
             <div>
               <b style="color:#f8fafc;">${s.name}</b> ${extBadge} ${s.custom_poster ? '<span class="badge badge-blue" style="font-size:10px;">🖼️ صورة مخصصة</span>' : ''}
               ${s.description ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px; max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.description}</div>` : ''}
@@ -4190,7 +4238,8 @@
             <input id="cp_${s.id}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
             <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${s.id}')">حفظ</button>
             ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${s.id}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
-            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الصورة والاسم والوصف">🖼️✏️ صورة وتفاصيل</button>
+            <button class="btn-muted" style="padding:7px 10px;" onclick="generateSingleServiceAiPoster('${s.id}', this)" title="توليد صورة جديدة بالذكاء الاصطناعي">✨ AI صورة</button>
+            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الصورة والاسم والوصف">🖼️✏️ تفاصيل</button>
             ${delBtn}
           </div>
         </td>
@@ -4202,6 +4251,126 @@
       </tr>
     `;
       }).join('');
+    }
+
+    let _posterPollTimer = null;
+    async function syncServicesAndAiPosters(forceAll = false) {
+      const btn = document.getElementById(forceAll ? 'postersRegenAllBtn' : 'postersSyncBtn');
+      const box = document.getElementById('postersSyncStatus');
+      if (btn) { btn.disabled = true; }
+      if (box) {
+        box.style.display = 'block';
+        box.style.color = '#38bdf8';
+        box.textContent = forceAll ? '⏳ جاري مزامنة الخدمات وإعادة توليد كل الصور بالذكاء الاصطناعي...' : '⏳ جاري مزامنة جميع الخدمات وتوليد الصور المفقودة بالذكاء الاصطناعي...';
+      }
+      try {
+        const res = await api('/admin/api/posters/sync', { force_all: !!forceAll, use_ai: true, sync_providers: true });
+        if (res.error) {
+          if (box) { box.style.color = '#f87171'; box.textContent = '❌ ' + res.error; }
+          return toast('❌ ' + res.error, true);
+        }
+        if (res.background) {
+          if (box) box.textContent = res.message || '🚀 جاري التوليد في الخلفية...';
+          if (_posterPollTimer) clearInterval(_posterPollTimer);
+          _posterPollTimer = setInterval(async () => {
+            try {
+              const st = await api('/admin/api/posters/sync-status');
+              const j = (st && st.job) || {};
+              if (box) {
+                box.textContent = j.running
+                  ? `🎨 جاري توليد ومزامنة الصور بالـ AI: ${j.done || 0} / ${j.total || 0} (تم توليد ${j.ai_generated || 0}) — ${j.last_service || ''}`
+                  : (j.error ? `❌ خطأ: ${j.error}` : `✅ اكتملت مزامنة ${j.total || 0} خدمة وتوليد ${j.ai_generated || 0} صورة بالذكاء الاصطناعي بنجاح!`);
+              }
+              if (!j.running) {
+                clearInterval(_posterPollTimer);
+                _posterPollTimer = null;
+                if (box && !j.error) box.style.color = '#4ade80';
+                loadState(true);
+              }
+            } catch (_) {}
+          }, 2500);
+        } else {
+          if (box) { box.style.color = '#4ade80'; box.textContent = res.message || '✅ تمت مزامنة الصور بنجاح'; }
+          toast(res.message || '✅ تمت مزامنة الصور بنجاح');
+          loadState(true);
+        }
+      } catch (e) {
+        if (box) { box.style.color = '#f87171'; box.textContent = '❌ ' + (e.message || 'تعذر المزامنة'); }
+        toast('❌ ' + (e.message || 'تعذر المزامنة'), true);
+      } finally {
+        if (btn) { btn.disabled = false; }
+      }
+    }
+
+    async function generateSingleServiceAiPoster(serviceId, btnEl = null) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ AI...'; }
+      try {
+        const res = await api('/admin/api/posters/generate-ai', { service_id: serviceId });
+        if (res.error) return toast('❌ ' + res.error, true);
+        const thumb = document.getElementById('srvThumb_' + serviceId);
+        if (thumb && typeof API_BASE !== 'undefined' && API_BASE) {
+          thumb.src = `${API_BASE}${res.image_url}`;
+        }
+        toast(res.message || '✨ تم توليد صورة AI بنجاح');
+        loadState(false, true);
+      } catch (e) {
+        toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✨ AI صورة'; }
+      }
+    }
+
+    async function generateOverrideAiPoster() {
+      const sid = document.getElementById('ovSid')?.value || '';
+      const name = (document.getElementById('ovName')?.value || '').trim();
+      const category = (document.getElementById('ovCategory')?.value || '').trim();
+      const prompt = (document.getElementById('ovAiPrompt')?.value || '').trim();
+      const btn = document.getElementById('ovGenAiBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التوليد بـ AI...'; }
+      try {
+        const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
+        if (res.error) return toast('❌ ' + res.error, true);
+        const prev = document.getElementById('ovImgPreview');
+        if (prev && res.image_url && typeof API_BASE !== 'undefined' && API_BASE) {
+          prev.src = `${API_BASE}${res.image_url}`;
+        }
+        if (document.getElementById('ovImgUrl')) document.getElementById('ovImgUrl').value = `/api/poster/${sid}.jpg`;
+        _ovImageData = '';
+        toast(res.message || '✨ تم توليد صورة AI وحفظها للخدمة');
+        loadState(false, true);
+      } catch (e) {
+        toast('❌ ' + (e.message || 'تعذر التوليد بـ AI'), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد صورة AI الآن'; }
+      }
+    }
+
+    async function generateCustomFormAiPoster() {
+      const sid = (document.getElementById('csId')?.value || '').trim();
+      const name = (document.getElementById('csName')?.value || '').trim();
+      const category = (document.getElementById('csCategory')?.value || '').trim();
+      const prompt = (document.getElementById('csAiPrompt')?.value || '').trim();
+      if (!name && !sid) return toast('⚠️ أدخل اسم الخدمة أولاً ليولّد الذكاء الاصطناعي صورة مناسبة', true);
+      const btn = document.getElementById('csGenAiBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ AI...'; }
+      try {
+        const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
+        if (res.error) return toast('❌ ' + res.error, true);
+        const pEl = document.getElementById('csImgPreview');
+        if (res.preview_only && res.image_data) {
+          _csAiImageData = res.image_data;
+          if (pEl) pEl.src = res.image_data;
+        } else if (res.image_url && typeof API_BASE !== 'undefined' && API_BASE) {
+          _csAiImageData = '';
+          if (pEl) pEl.src = `${API_BASE}${res.image_url}`;
+          if (document.getElementById('csImgUrl')) document.getElementById('csImgUrl').value = `/api/poster/${sid}.jpg`;
+        }
+        toast(res.message || '✨ تم توليد صورة AI بنجاح');
+      } catch (e) {
+        toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد صورة AI'; }
+      }
     }
 
     const BOT_STYLE_CATALOG = {
@@ -5084,6 +5253,8 @@
       _ovImageData = '';
       const fEl = document.getElementById('ovImgFile');
       if (fEl) fEl.value = '';
+      const pmtEl = document.getElementById('ovAiPrompt');
+      if (pmtEl) pmtEl.value = '';
       const prev = document.getElementById('ovImgPreview');
       const u = String(val || '').trim();
       if (prev && u) prev.src = u;
@@ -5095,6 +5266,8 @@
       _ovImageData = '';
       const fEl = document.getElementById('ovImgFile');
       if (fEl) fEl.value = '';
+      const pmtEl = document.getElementById('ovAiPrompt');
+      if (pmtEl) pmtEl.value = '';
       document.getElementById('ovSid').value = sid;
       document.getElementById('ovSidBadge').textContent = '#' + sid;
       document.getElementById('ovName').value = item.name || '';
@@ -5114,7 +5287,7 @@
       onOverrideGalleryInput(document.getElementById('ovGalleryUrls').value);
       const prev = document.getElementById('ovImgPreview');
       if (prev) {
-        const curImg = item.banner_img || item.image_url || (API_BASE ? `${API_BASE}/api/poster/${sid}.jpg` : `./posters/${sid}.jpg`);
+        const curImg = _resolveAdminImgSrc(item);
         prev.src = curImg + (curImg.includes('?') ? '&' : '?') + 't=' + Date.now();
       }
       document.getElementById('overrideModal').classList.add('open');
