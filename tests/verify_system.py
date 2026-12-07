@@ -1279,6 +1279,147 @@ def check_growth_center_e2e():
         bot.bot.answer_callback_query = orig_ans
 
 
+def check_samsshop_external_provider():
+    """Verify Samsshop B2B REST API v1 pull, balance, selective EGP/USD import, instant order, invite order, and zero exposed secrets."""
+    import json
+    from pathlib import Path
+    import bot
+    adm_hdr = {"x-admin-key": bot.ADMIN_WEB_TOKEN}
+    repo_root = Path(__file__).resolve().parent.parent
+    orig_get = bot.requests.get
+    orig_post = bot.requests.post
+    orig_ensure_poster = getattr(bot, "ensure_service_poster", None)
+    orig_provs = dict(bot.EXTERNAL_PROVIDERS) if isinstance(bot.EXTERNAL_PROVIDERS, dict) else {}
+    orig_srvs = dict(bot.CUSTOM_SERVICES) if isinstance(bot.CUSTOM_SERVICES, dict) else {}
+    captured_requests = []
+
+    class _FakeResp:
+        def __init__(self, status_code, data):
+            self.status_code = status_code
+            self._data = data
+            self.content = json.dumps(data).encode("utf-8")
+
+        def json(self):
+            return self._data
+
+    def _fake_get(url, headers=None, params=None, timeout=15):
+        captured_requests.append(("GET", url, dict(headers or {})))
+        if "samsshop.net/api/v1/products" in url:
+            assert (headers or {}).get("x-api-key") == "sam_test_dummy_key_000000000000000000000000000000000000000000000000"
+            return _FakeResp(200, {
+                "success": True,
+                "count": 3,
+                "products": [
+                    {"id": "6a59_instant", "name": "ChatGPT Key 1M", "price": 2.0, "inStock": 15, "available": True, "status": "in_stock", "isInvitation": False, "description": "Instant code"},
+                    {"id": "6a59_invite", "name": "Canva Edu Invite 2Y", "price": 0.5, "inStock": 50, "available": True, "status": "in_stock", "isInvitation": True, "description": "Email invite"},
+                    {"id": "6a59_soldout", "name": "Sold Out Plan", "price": 5.0, "inStock": 0, "available": False, "status": "out_of_stock", "isInvitation": False, "description": "None"},
+                ],
+            })
+        if "samsshop.net/api/v1/balance" in url:
+            return _FakeResp(200, {"success": True, "balance": 12.5})
+        return orig_get(url, headers=headers, params=params, timeout=timeout)
+
+    def _fake_post(url, json=None, data=None, headers=None, timeout=25):
+        captured_requests.append(("POST", url, dict(headers or {}), json))
+        if url.endswith("/api/v1/order") and "samsshop.net" in url:
+            assert json == {"productId": "6a59_instant", "quantity": 1}, json
+            return _FakeResp(200, {
+                "success": True,
+                "orderId": "sam_ord_101",
+                "productName": "ChatGPT Key 1M",
+                "quantity": 1,
+                "unitPrice": 2.0,
+                "totalCost": 2.0,
+                "newBalance": 10.5,
+                "deliveredData": ["CODE-ABC-123"],
+            })
+        if url.endswith("/api/v1/invite") and "samsshop.net" in url:
+            assert json and json.get("productId") == "6a59_invite" and json.get("customerEmail") == "buyer@example.com", json
+            return _FakeResp(201, {
+                "success": True,
+                "inviteId": "sam_inv_202",
+                "status": "PENDING_CONFIRMATION",
+                "message": "Wallet debited. Awaiting admin confirmation.",
+            })
+        return orig_post(url, json=json, data=data, headers=headers, timeout=timeout)
+
+    bot.requests.get = _fake_get
+    bot.requests.post = _fake_post
+    if orig_ensure_poster:
+        bot.ensure_service_poster = lambda *a, **kw: None
+    try:
+        # Preserve an existing provider alongside Samsshop
+        bot.EXTERNAL_PROVIDERS["existing_prov_1"] = {"id": "existing_prov_1", "name": "Existing Bot", "api_url": "https://xprostore.store/api/v1"}
+        cl = bot.app.test_client()
+        r_pull = cl.post("/admin/api/external-providers/pull", headers=adm_hdr, json={
+            "name": "Samsshop.net (Sam Topup)",
+            "api_url": "https://api.samsshop.net/",
+            "api_key": "sam_test_dummy_key_000000000000000000000000000000000000000000000000",
+            "api_mode": "auto",
+            "currency": "auto",
+            "markup_percent": 20,
+            "auto_order": True,
+            "auto_sync": True,
+        })
+        assert r_pull.status_code == 200, r_pull.get_data(as_text=True)
+        j_pull = r_pull.get_json()
+        assert j_pull["count"] == 3 and j_pull["wallet_balance"] == "12.5" and j_pull["wallet_currency"] == "USDT", j_pull
+        sam_pid = j_pull["provider_id"]
+        assert "existing_prov_1" in bot.EXTERNAL_PROVIDERS and sam_pid in bot.EXTERNAL_PROVIDERS
+        assert bot.EXTERNAL_PROVIDERS[sam_pid]["order_url"].endswith("/api/v1/order"), bot.EXTERNAL_PROVIDERS[sam_pid]
+
+        by_id = {s["ext_id"]: s for s in j_pull["services"]}
+        assert by_id["6a59_instant"]["cost_usd"] == 2.0 and by_id["6a59_instant"]["stock"] == 15
+        assert by_id["6a59_invite"]["is_invitation"] is True and by_id["6a59_invite"]["requires_customer_input"] is True
+        assert by_id["6a59_soldout"]["stock"] == 0 and by_id["6a59_soldout"]["is_active"] is False
+
+        # Import ONLY selected services using USD & EGP
+        r_imp = cl.post("/admin/api/external-services/import", headers=adm_hdr, json={
+            "provider_id": sam_pid,
+            "provider_name": "Samsshop.net (Sam Topup)",
+            "auto_order": True,
+            "services": [
+                {**by_id["6a59_instant"], "selling_price_usd": 3.0},
+                {**by_id["6a59_invite"], "selling_price": 45.0, "selling_price_usd": 0.9},
+            ],
+        })
+        assert r_imp.status_code == 200, r_imp.get_data(as_text=True)
+        added = r_imp.get_json()["added_ids"]
+        assert len(added) == 2 and all(sid in bot.CUSTOM_SERVICES for sid in added)
+        inst_cs = next(bot.CUSTOM_SERVICES[sid] for sid in added if bot.CUSTOM_SERVICES[sid]["ext_service_id"] == "6a59_instant")
+        inv_cs = next(bot.CUSTOM_SERVICES[sid] for sid in added if bot.CUSTOM_SERVICES[sid]["ext_service_id"] == "6a59_invite")
+        assert inst_cs["price_usd"] == 3.0 and inst_cs["price_egp"] > 0
+        assert inv_cs["ext_is_invitation"] is True and inv_cs["requires_customer_input"] is True
+
+        # Place instant order -> /api/v1/order
+        ok1, oid1, deliv1, st1, err1 = bot._submit_external_provider_order(
+            bot.EXTERNAL_PROVIDERS[sam_pid], "6a59_instant", req_id="req_sam_1", is_invitation=False
+        )
+        assert ok1 and oid1 == "sam_ord_101" and deliv1 == "CODE-ABC-123" and st1 == "completed", (ok1, oid1, deliv1, st1, err1)
+
+        # Place invite order -> /api/v1/invite
+        ok2, oid2, deliv2, st2, err2 = bot._submit_external_provider_order(
+            bot.EXTERNAL_PROVIDERS[sam_pid], "6a59_invite", customer_input="buyer@example.com", req_id="req_sam_2", is_invitation=True
+        )
+        assert ok2 and oid2 == "sam_inv_202" and st2 == "processing", (ok2, oid2, deliv2, st2, err2)
+
+        # Security & Admin UI checks
+        with open(repo_root / "docs" / "admin.html", "r", encoding="utf-8") as fh:
+            admin_txt = fh.read()
+        assert "applySamsshopPreset" in admin_txt and "syncExtRowPrice" in admin_txt and "extPriceUsd_" in admin_txt
+        assert "sam_2786" not in admin_txt
+        print("[PASS] Samsshop B2B API v1 pull, USDT->EGP/USD conversion, selective import, instant & invite orders, zero exposed key")
+    finally:
+        bot.requests.get = orig_get
+        bot.requests.post = orig_post
+        if orig_ensure_poster:
+            bot.ensure_service_poster = orig_ensure_poster
+        bot.EXTERNAL_PROVIDERS.clear()
+        bot.EXTERNAL_PROVIDERS.update(orig_provs)
+        bot.CUSTOM_SERVICES.clear()
+        bot.CUSTOM_SERVICES.update(orig_srvs)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1286,6 +1427,7 @@ if __name__ == "__main__":
     check_arabic_ocr_and_live_sales()
     check_center_receipt_ocr_edit_and_training()
     check_growth_center_e2e()
+    check_samsshop_external_provider()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

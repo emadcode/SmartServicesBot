@@ -6705,8 +6705,10 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         raw_stock = (
             it.get("available_inventory_count") if it.get("available_inventory_count") is not None
             else (it.get("stock_count") if it.get("stock_count") is not None
+            else (it.get("inStock") if it.get("inStock") is not None
+            else (it.get("in_stock") if it.get("in_stock") is not None
             else (it.get("stock") if it.get("stock") is not None
-            else (it.get("quantity") if it.get("quantity") is not None else it.get("qty"))))
+            else (it.get("quantity") if it.get("quantity") is not None else it.get("qty"))))))
         )
         if not is_avail:
             stock_val = 0
@@ -6738,8 +6740,11 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             for cf in custom_fields_raw
             if isinstance(cf, dict) and str(cf.get("key") or "").strip()
         ]
+        is_sam_invite = bool(it.get("isInvitation"))
+        is_invite = bool(it.get("its_invation") or is_sam_invite)
         req_input = bool(
             custom_fields
+            or is_sam_invite
             or it.get("requires_customer_input")
             or it.get("requires_input")
             or ("link" in str(it.get("type") or "").lower())
@@ -6747,7 +6752,10 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         cf_hint = ""
         if custom_fields:
             cf_hint = " / ".join(cf["label_ar"] or cf["key"] for cf in custom_fields[:3])
+        elif is_sam_invite:
+            cf_hint = "البريد الإلكتروني للتفعيل (Email)"
         min_q = int(it.get("min") or 1) if str(it.get("min") or "").isdigit() else 1
+        cost_usd = round(raw_p_val, 4) if disp_curr in ("USD", "USDT") else round(cost_egp / max(float(usd_rate or 50.0), 1.0), 4)
         normalized.append({
             "ext_id": ext_id,
             "name": name,
@@ -6757,6 +6765,7 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             "raw_price": round(raw_p_val, 4),
             "currency": disp_curr,
             "cost_egp": cost_egp,
+            "cost_usd": cost_usd,
             "stock": stock_val,
             "is_active": bool(is_avail and stock_val > 0),
             "description": desc,
@@ -6764,7 +6773,8 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             "requires_customer_input": req_input,
             "customer_input_format": str(it.get("customer_input_format") or cf_hint or ("الرابط / المعرف" if req_input else "")).strip(),
             "ext_custom_fields": custom_fields,
-            "its_invation": bool(it.get("its_invation")),
+            "its_invation": is_invite,
+            "is_invitation": is_invite,
             "min_quantity": max(1, min_q),
         })
     return normalized
@@ -6788,9 +6798,10 @@ def _generate_ulid_26(seed=""):
 
 
 def _fetch_external_wallet(api_url, api_key="", timeout=8):
-    """جلب رصيد المحفظة من مزود Public API v1 (/me/wallet) إن كان متاحاً."""
+    """جلب رصيد المحفظة من مزود Public API v1 (/me/wallet أو /balance) إن كان متاحاً."""
     url = str(api_url or "").strip().rstrip("/")
-    if not url or not api_key:
+    clean_k = _clean_ext_api_key(api_key)
+    if not url or not clean_k:
         return None
     if url and "://" not in url:
         url = "https://" + url
@@ -6798,14 +6809,26 @@ def _fetch_external_wallet(api_url, api_key="", timeout=8):
     parsed = urlparse(url)
     base_root = f"{parsed.scheme}://{parsed.netloc}"
     p_clean = (parsed.path or "").rstrip("/")
+    p_low = p_clean.lower()
+    is_sam = ("samsshop" in parsed.netloc.lower()) or clean_k.startswith("sam_")
     candidates = []
-    if p_clean.endswith("/services"):
+    if p_low.endswith("/products"):
+        prefix = p_clean[:-len("/products")]
+        candidates.append(f"{base_root}{prefix}/balance")
+        candidates.append(f"{base_root}{prefix}/me/wallet")
+    elif p_low.endswith("/services"):
         candidates.append(f"{base_root}{p_clean[:-len('/services')]}/me/wallet")
-    elif p_clean.endswith("/api/v1") or p_clean.endswith("/v1"):
-        candidates.append(f"{base_root}{p_clean}/me/wallet")
+    elif p_low.endswith("/api/v1") or p_low.endswith("/v1"):
+        if is_sam:
+            candidates.extend([f"{base_root}{p_clean}/balance", f"{base_root}{p_clean}/me/wallet"])
+        else:
+            candidates.extend([f"{base_root}{p_clean}/me/wallet", f"{base_root}{p_clean}/balance"])
     else:
-        candidates.append(f"{base_root}/api/v1/me/wallet")
-    headers = _build_ext_headers(api_key)
+        if is_sam:
+            candidates.extend([f"{base_root}/api/v1/balance", f"{base_root}/api/v1/me/wallet"])
+        else:
+            candidates.extend([f"{base_root}/api/v1/me/wallet", f"{base_root}/api/v1/balance"])
+    headers = _build_ext_headers(clean_k)
     for w_url in candidates:
         if not _is_safe_external_url(w_url):
             continue
@@ -6816,9 +6839,10 @@ def _fetch_external_wallet(api_url, api_key="", timeout=8):
             body = resp.json()
             w_obj = body.get("data") if isinstance(body, dict) and isinstance(body.get("data"), dict) else body
             if isinstance(w_obj, dict) and w_obj.get("balance") is not None:
+                default_w_curr = "USDT" if (is_sam or w_url.endswith("/balance")) else ""
                 return {
                     "balance": str(w_obj.get("balance")),
-                    "currency": str(w_obj.get("currency_code") or w_obj.get("currency") or "").strip(),
+                    "currency": str(w_obj.get("currency_code") or w_obj.get("currency") or default_w_curr).strip(),
                 }
         except Exception:
             pass
@@ -6846,28 +6870,38 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
         path_clean = "/api/v1"
         path_low = "/api/v1"
         url = f"{base_root}/api/v1"
+    is_sam_host = ("samsshop" in parsed.netloc.lower()) or clean_key.startswith("sam_")
+    eff_currency = "USD" if (is_sam_host and str(currency or "auto").strip().lower() in ("auto", "")) else currency
     attempts = []
 
     def _add_rest_attempts():
         if path_low in ("/api/v1", "/v1"):
+            if is_sam_host:
+                attempts.append(("get", f"{base_root}{path_clean}/products", None))
             attempts.append(("get_params", f"{base_root}{path_clean}/services", {"limit": 200}))
             attempts.append(("get", f"{base_root}{path_clean}/services", None))
-            attempts.append(("get", f"{base_root}{path_clean}/products", None))
-        if path_low.endswith("/services"):
-            attempts.append(("get_params", f"{base_root}{path_clean}", {"limit": 200}))
+            if not is_sam_host:
+                attempts.append(("get", f"{base_root}{path_clean}/products", None))
+        if path_low.endswith(("/services", "/products")):
+            if path_low.endswith("/services"):
+                attempts.append(("get_params", f"{base_root}{path_clean}", {"limit": 200}))
             attempts.append(("get", f"{base_root}{path_clean}", None))
         attempts.append(("get", url, None))
-        if clean_key and mode != "bearer_v1":
+        if clean_key and mode != "bearer_v1" and not is_sam_host:
             attempts.append(("get_params", url, {"key": clean_key}))
             attempts.append(("get_params", url, {"api_key": clean_key}))
             attempts.append(("get_params", url, {"token": clean_key}))
         if path_clean in ("", "/"):
-            for suffix in ("/api/v1/services", "/api/v1/products", "/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2"):
+            suffixes = ("/api/v1/products", "/products", "/api/v1/services", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2") if is_sam_host else ("/api/v1/services", "/api/v1/products", "/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2")
+            for suffix in suffixes:
                 attempts.append(("get_params" if suffix.endswith("/services") else "get", base_root + suffix, {"limit": 200} if suffix.endswith("/services") else None))
         elif path_low not in ("/api/v1", "/v1") and not path_low.endswith(("/services", "/products")):
+            if is_sam_host:
+                attempts.append(("get", f"{base_root}/api/v1/products", None))
             attempts.append(("get_params", f"{base_root}/api/v1/services", {"limit": 200}))
             attempts.append(("get", f"{base_root}/api/v1/services", None))
-            attempts.append(("get", f"{base_root}/api/v1/products", None))
+            if not is_sam_host:
+                attempts.append(("get", f"{base_root}/api/v1/products", None))
 
     def _add_smm_attempts():
         attempts.append(("post_form", url, {"key": clean_key, "action": "services"}))
@@ -6903,9 +6937,13 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
                 has_struct = False
                 try:
                     eb = resp.json()
-                    if isinstance(eb, dict) and isinstance(eb.get("error"), dict):
-                        err_txt = f"HTTP {resp.status_code}: {eb['error'].get('message') or eb['error'].get('code')}"
-                        has_struct = True
+                    if isinstance(eb, dict):
+                        if isinstance(eb.get("error"), dict):
+                            err_txt = f"HTTP {resp.status_code}: {eb['error'].get('message') or eb['error'].get('code')}"
+                            has_struct = True
+                        elif eb.get("error") or eb.get("message"):
+                            err_txt = f"HTTP {resp.status_code}: {eb.get('message') or eb.get('error')}"
+                            has_struct = True
                 except Exception:
                     pass
                 last_err = err_txt
@@ -6937,7 +6975,7 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
                     break
                 raw_list.extend(more)
                 next_cursor = pg_body.get("next_cursor") if isinstance(pg_body, dict) else None
-            items = _normalize_external_catalog_items(raw_list, currency=currency, usd_rate=usd_rate)
+            items = _normalize_external_catalog_items(raw_list, currency=eff_currency, usd_rate=usd_rate)
             if items:
                 return items, target_url
             had_empty_json = True
@@ -7028,11 +7066,24 @@ def _sync_external_providers_services(provider_id=None):
                                 if rval is not None and rval != "" and cs.get(mf) != rval:
                                     cs[mf] = rval
                                     changed_here = True
+                            rem_inv = bool(remote.get("is_invitation") or remote.get("its_invation"))
+                            if cs.get("ext_is_invitation") != rem_inv:
+                                cs["ext_is_invitation"] = rem_inv
+                                changed_here = True
+                            rem_cost_usd = round(float(remote.get("cost_usd") or 0.0), 4)
+                            if rem_cost_usd > 0 and cs.get("ext_cost_usd") != rem_cost_usd:
+                                cs["ext_cost_usd"] = rem_cost_usd
+                                changed_here = True
                             if new_cost > 0 and cs.get("ext_cost_egp") != new_cost:
                                 cs["ext_cost_egp"] = new_cost
                                 if not cs.get("ext_custom_price"):
                                     mk_pct = float(cs.get("ext_markup_pct") if cs.get("ext_markup_pct") is not None else prov.get("markup_percent") or 0.0)
                                     cs["price_egp"] = round(max(1.0, new_cost * (1.0 + mk_pct / 100.0)), 2)
+                                    try:
+                                        _u_rate = max(float(get_usd_egp_rate() or 50.0), 1.0)
+                                        cs["price_usd"] = round(cs["price_egp"] / _u_rate, 2)
+                                    except Exception:
+                                        pass
                                 changed_here = True
                         if changed_here:
                             cs["last_synced_at"] = now_str
@@ -7060,17 +7111,26 @@ def _sync_external_providers_services(provider_id=None):
     return {"synced_providers": synced_count, "updated_services": updated_services, "errors": errors}
 
 
-def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="", selling_egp=0.0, cost_egp=0.0, custom_fields=None):
+def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="", selling_egp=0.0, cost_egp=0.0, custom_fields=None, is_invitation=False):
     """تنفيذ طلب عبر API البوت الخارجي الخاص بهذه الخدمة فقط بدون المساس بالموزع الأساسي."""
     if not isinstance(prov, dict):
         return False, None, None, "failed", "مزود API الخارجي غير موجود"
     order_url = str(prov.get("order_url") or "").strip()
     api_url = str(prov.get("api_url") or "").strip()
+    api_key_s = _clean_ext_api_key(prov.get("api_key") or "")
     mode = str(prov.get("api_mode") or "auto").lower()
+    is_samsshop_v1 = ("samsshop" in order_url.lower()) or ("samsshop" in api_url.lower()) or api_key_s.startswith("sam_")
     if not order_url:
         clean_api = api_url.rstrip("/")
         if mode == "smm":
             order_url = api_url
+        elif is_samsshop_v1:
+            if "/api/v1/products" in clean_api:
+                order_url = clean_api.replace("/api/v1/products", "/api/v1/order")
+            elif clean_api.endswith("/api/v1") or clean_api.endswith("/v1"):
+                order_url = clean_api + "/order"
+            else:
+                order_url = clean_api + "/api/v1/order"
         elif "/api/v1/products" in clean_api:
             order_url = clean_api.replace("/api/v1/products", "/api/v1/order/create")
         elif clean_api.endswith("/products"):
@@ -7084,17 +7144,17 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
     if not _is_safe_external_url(order_url):
         return False, None, None, "failed", "رابط طلبات API الخارجي غير صالح"
 
-    headers = _build_ext_headers(prov.get("api_key") or "")
+    headers = _build_ext_headers(api_key_s)
     usd_rate = get_usd_egp_rate() or 50.0
     o_clean = order_url.rstrip("/")
-    is_bunny_v1 = ("/order/create" in o_clean) or o_clean.endswith("/api/v1/order")
-    is_bearer_v1 = (mode == "bearer_v1") or (o_clean.endswith("/api/v1/orders") and not is_bunny_v1) or ("/api/v1/services" in api_url and o_clean.endswith("/orders"))
+    is_bunny_v1 = ((("/order/create" in o_clean) or o_clean.endswith("/api/v1/order")) and not is_samsshop_v1)
+    is_bearer_v1 = ((mode == "bearer_v1") or (o_clean.endswith("/api/v1/orders") and not is_bunny_v1) or ("/api/v1/services" in api_url and o_clean.endswith("/orders"))) and not is_samsshop_v1
     try:
-        if mode == "smm" or (order_url == api_url and mode == "auto"):
+        if mode == "smm" or (order_url == api_url and mode == "auto" and not is_samsshop_v1):
             resp = requests.post(
                 order_url,
                 data={
-                    "key": str(prov.get("api_key") or ""),
+                    "key": api_key_s,
                     "action": "add",
                     "service": ext_sid,
                     "link": str(customer_input or req_id),
@@ -7103,6 +7163,29 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                 headers=headers,
                 timeout=25
             )
+        elif is_samsshop_v1:
+            sam_target = o_clean
+            if sam_target.endswith("/order/create"):
+                sam_target = sam_target[:-len("/create")]
+            if is_invitation:
+                invite_url = sam_target[:-len("/order")] + "/invite" if sam_target.endswith("/order") else (sam_target if sam_target.endswith("/invite") else f"{sam_target}/invite")
+                c_email = str(customer_input or "").strip()
+                payload = {
+                    "productId": str(ext_sid),
+                    "customerEmail": c_email,
+                    "quantity": 1,
+                    "storeName": "SmartServices",
+                }
+                if req_id:
+                    payload["externalOrderId"] = str(req_id)[:64]
+                resp = requests.post(invite_url, json=payload, headers={"x-api-key": api_key_s, "Content-Type": "application/json", "Accept": "application/json"}, timeout=25)
+            else:
+                order_ep = sam_target if sam_target.endswith("/order") else (sam_target + "/order" if sam_target.endswith(("/api/v1", "/v1")) else sam_target)
+                payload = {
+                    "productId": str(ext_sid),
+                    "quantity": 1,
+                }
+                resp = requests.post(order_ep, json=payload, headers={"x-api-key": api_key_s, "Content-Type": "application/json", "Accept": "application/json"}, timeout=25)
         elif is_bearer_v1:
             headers["Idempotency-Key"] = _generate_ulid_26(seed=req_id)
             payload = {
@@ -7218,7 +7301,7 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
         if not isinstance(data, dict):
             data = {}
         err_raw = data.get("error")
-        if resp.status_code >= 400 or err_raw:
+        if resp.status_code >= 400 or err_raw or data.get("success") is False:
             if isinstance(err_raw, dict):
                 base_msg = str(err_raw.get('message') or err_raw.get('code') or f"HTTP {resp.status_code}")
                 det = err_raw.get('details')
@@ -7229,21 +7312,32 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                 else:
                     err_msg = base_msg
             else:
-                err_msg = str(err_raw or data.get("message") or f"HTTP {resp.status_code}")
+                err_msg = str(data.get("message") or err_raw or f"HTTP {resp.status_code}")
             return False, None, None, "failed", err_msg
         d_obj = data.get("data") if isinstance(data.get("data"), dict) else {}
-        ord_obj = data.get("order") if isinstance(data.get("order"), dict) else d_obj
+        ord_obj = data.get("order") if isinstance(data.get("order"), dict) else (data.get("invite") if isinstance(data.get("invite"), dict) else d_obj)
         ext_oid = str(
             ord_obj.get("order_number")
             or ord_obj.get("order_id")
+            or ord_obj.get("orderId")
+            or ord_obj.get("inviteId")
             or ord_obj.get("order_code")
             or ord_obj.get("id")
             or (data.get("order") if not isinstance(data.get("order"), dict) else "")
+            or data.get("orderId")
+            or data.get("inviteId")
             or data.get("order_id")
             or data.get("id")
             or req_id
         )
-        raw_deliv_list = ord_obj.get("delivered_items") if isinstance(ord_obj.get("delivered_items"), list) else data.get("delivered_items")
+        raw_deliv_list = (
+            ord_obj.get("delivered_items") if isinstance(ord_obj.get("delivered_items"), list)
+            else (ord_obj.get("deliveredData") if isinstance(ord_obj.get("deliveredData"), list)
+            else (ord_obj.get("deliveredCodes") if isinstance(ord_obj.get("deliveredCodes"), list)
+            else (data.get("delivered_items") if isinstance(data.get("delivered_items"), list)
+            else (data.get("deliveredData") if isinstance(data.get("deliveredData"), list)
+            else data.get("deliveredCodes")))))
+        )
         if isinstance(raw_deliv_list, list) and raw_deliv_list:
             deliv = "\n".join(str(x).strip() for x in raw_deliv_list if x is not None and str(x).strip()).strip()
         else:
@@ -7258,8 +7352,12 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                 or ""
             ).strip()
         st = str(ord_obj.get("status") or data.get("status") or ("completed" if deliv else "processing")).lower()
-        if st == "success":
+        if st in ("success", "delivered"):
             st = "completed"
+        elif st in ("pending_confirmation", "confirmed", "pending"):
+            st = "processing"
+        elif st in ("rejected", "cancelled"):
+            st = "failed"
         return True, ext_oid, (deliv or None), st, ""
     except Exception as exc:
         return False, None, None, "failed", str(exc)
@@ -7304,13 +7402,22 @@ def admin_api_external_providers_pull():
     if not provider_id:
         provider_id = f"extp_{uuid.uuid4().hex[:6]}"
     r_clean = str(resolved_url or "").rstrip("/")
+    is_sam_prov = ("samsshop" in r_clean.lower()) or ("samsshop" in api_url.lower()) or api_key.startswith("sam_")
+    if is_sam_prov and currency in ("AUTO", ""):
+        currency = "USD"
     if not order_url and r_clean:
-        if "/api/v1/products" in r_clean:
+        if is_sam_prov and "/api/v1/products" in r_clean:
+            order_url = r_clean.replace("/api/v1/products", "/api/v1/order")
+        elif "/api/v1/products" in r_clean:
             order_url = r_clean.replace("/api/v1/products", "/api/v1/order/create")
         elif r_clean.endswith("/services"):
             order_url = r_clean[:-len("/services")] + "/orders"
+    elif is_sam_prov and order_url.rstrip("/").endswith("/api/v1/order/create"):
+        order_url = order_url.rstrip("/")[:-len("/create")]
     if api_mode == "auto" and r_clean.endswith("/api/v1/services"):
         api_mode = "bearer_v1"
+    elif api_mode == "auto" and is_sam_prov:
+        api_mode = "rest"
 
     prov_obj = {
         "id": provider_id,
@@ -7337,6 +7444,7 @@ def admin_api_external_providers_pull():
                 save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
         _request_live_bot_data_sync()
 
+    usd_rate_cur = max(float(get_usd_egp_rate() or 50.0), 1.0)
     preview_items = []
     with DB_LOCK:
         cs_map = CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}
@@ -7344,13 +7452,20 @@ def admin_api_external_providers_pull():
             local_sid = _make_external_service_id(provider_id, it["ext_id"])
             cost_egp = float(it.get("cost_egp") or 0.0)
             suggested = round(max(1.0, cost_egp * (1.0 + markup_pct / 100.0)), 2) if cost_egp > 0 else 0.0
+            suggested_usd = round(suggested / usd_rate_cur, 2) if suggested > 0 else 0.0
             existing_srv = cs_map.get(local_sid)
             preview_items.append({
                 **it,
                 "local_id": local_sid,
                 "suggested_price_egp": suggested,
+                "suggested_price_usd": suggested_usd,
                 "already_added": isinstance(existing_srv, dict),
                 "current_selling_price": existing_srv.get("price_egp") if isinstance(existing_srv, dict) else None,
+                "current_selling_price_usd": (
+                    existing_srv.get("price_usd")
+                    if (isinstance(existing_srv, dict) and existing_srv.get("price_usd") is not None)
+                    else (round(float(existing_srv.get("price_egp") or 0) / usd_rate_cur, 2) if isinstance(existing_srv, dict) else None)
+                ),
             })
 
     return jsonify({
@@ -7358,6 +7473,7 @@ def admin_api_external_providers_pull():
         "provider_id": provider_id,
         "provider_name": name,
         "resolved_url": resolved_url,
+        "usd_egp_rate": round(usd_rate_cur, 2),
         "wallet_balance": prov_obj.get("wallet_balance") or "",
         "wallet_currency": prov_obj.get("wallet_currency") or "",
         "count": len(preview_items),
@@ -7377,6 +7493,7 @@ def admin_api_external_services_import():
     if not provider_id or not isinstance(items, list) or not items:
         return jsonify({"error": "اختر خدمة واحدة على الأقل للإضافة"}), 400
 
+    usd_rate_imp = max(float(get_usd_egp_rate() or 50.0), 1.0)
     with DB_LOCK:
         prov = EXTERNAL_PROVIDERS.get(provider_id, {}) if isinstance(EXTERNAL_PROVIDERS, dict) else {}
         prov_name = str(prov.get("name") or data.get("provider_name") or provider_id)
@@ -7391,17 +7508,31 @@ def admin_api_external_services_import():
             if not ext_id or not name:
                 continue
             cost_egp = float(it.get("cost_egp") or 0.0)
+            cost_usd = float(it.get("cost_usd") or 0.0)
+            if cost_egp <= 0 and cost_usd > 0:
+                cost_egp = round(cost_usd * usd_rate_imp, 2)
+            elif cost_usd <= 0 and cost_egp > 0:
+                cost_usd = round(cost_egp / usd_rate_imp, 4)
             try:
-                selling_egp = round(float(it.get("selling_price") or it.get("suggested_price_egp") or cost_egp), 2)
+                raw_egp = float(it.get("selling_price") or it.get("suggested_price_egp") or 0)
             except Exception:
-                selling_egp = round(cost_egp, 2)
+                raw_egp = 0.0
+            try:
+                raw_usd = float(it.get("selling_price_usd") or it.get("suggested_price_usd") or 0)
+            except Exception:
+                raw_usd = 0.0
+            selling_egp = round(raw_egp if raw_egp > 0 else (raw_usd * usd_rate_imp if raw_usd > 0 else cost_egp), 2)
             if selling_egp <= 0:
                 continue
+            selling_usd = round(raw_usd if raw_usd > 0 else (selling_egp / usd_rate_imp), 2)
             expected_auto = round(max(1.0, cost_egp * (1.0 + default_markup / 100.0)), 2) if cost_egp > 0 else selling_egp
             is_custom_price = bool(it.get("custom_price")) or (abs(selling_egp - expected_auto) > 0.05)
 
             local_sid = _make_external_service_id(provider_id, ext_id)
             stock_val = int(it.get("stock")) if it.get("stock") is not None else 99
+            is_invite_item = bool(it.get("is_invitation") or it.get("its_invation"))
+            req_cust_inp = bool(it.get("requires_customer_input") or is_invite_item)
+            cust_inp_fmt = str(it.get("customer_input_format") or ("البريد الإلكتروني للتفعيل (Email)" if is_invite_item else "")).strip()
             CUSTOM_SERVICES[local_sid] = {
                 "id": local_sid,
                 "product_id": local_sid,
@@ -7410,14 +7541,17 @@ def admin_api_external_services_import():
                 "category": str(it.get("category") or "خدمات API خارجية").strip(),
                 "category_en": str(it.get("category_en") or "").strip(),
                 "price_egp": selling_egp,
+                "price_usd": selling_usd,
                 "ext_cost_egp": round(cost_egp, 2),
+                "ext_cost_usd": round(cost_usd, 4),
+                "ext_currency": str(it.get("currency") or prov.get("currency") or "EGP").strip(),
                 "ext_markup_pct": round(default_markup, 2),
                 "ext_custom_price": is_custom_price,
                 "stock": max(0, stock_val),
                 "fulfillment": "api" if auto_order else "manual",
                 "delivery_type": "api" if auto_order else "manual",
-                "requires_customer_input": bool(it.get("requires_customer_input")),
-                "customer_input_format": str(it.get("customer_input_format") or "").strip(),
+                "requires_customer_input": req_cust_inp,
+                "customer_input_format": cust_inp_fmt,
                 "description": str(it.get("description") or "").strip(),
                 "delivery_content": "",
                 "image_url": str(it.get("image_url") or "").strip(),
@@ -7428,6 +7562,7 @@ def admin_api_external_services_import():
                 "ext_provider_name": prov_name,
                 "ext_service_id": ext_id,
                 "ext_auto_order": auto_order,
+                "ext_is_invitation": is_invite_item,
                 "ext_custom_fields": it.get("ext_custom_fields") if isinstance(it.get("ext_custom_fields"), list) else [],
                 "last_synced_at": _format_egypt_time(time.time()),
             }
@@ -17483,7 +17618,8 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 ok_ext, ret_oid, ret_deliv, ret_st, ext_err = _submit_external_provider_order(
                     ext_prov, ext_sid, customer_input=customer_input or "", req_id=unique_request_id,
                     selling_egp=price_egp, cost_egp=float(selected.get('ext_cost_egp') or 0.0),
-                    custom_fields=selected.get('ext_custom_fields')
+                    custom_fields=selected.get('ext_custom_fields'),
+                    is_invitation=bool(selected.get('ext_is_invitation'))
                 )
                 if not ok_ext:
                     _refund_once()
