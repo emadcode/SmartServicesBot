@@ -182,8 +182,37 @@ def _normalize_ai_receipt_dict(raw_obj):
     return out
 
 
-def _parse_receipt_ocr_text(raw_text, admin_wallet=""):
-    """تحليل نص إيصال مستخرج عبر OCR ودعم الأرقام العربية والإنجليزية (فودافون كاش/إنستاباي/إلخ)."""
+_TEXT_DATE_PAT_1 = re.compile(
+    r"\b\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s*\d{2,4}\b",
+    re.IGNORECASE,
+)
+_TEXT_DATE_PAT_2 = re.compile(
+    r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\s*,?\s*\d{2,4}\b",
+    re.IGNORECASE,
+)
+_AR_DATE_PAT = re.compile(
+    r"\b\d{1,2}\s+(?:يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يونيه|يوليو|يوليه|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر)\s+\d{2,4}\b"
+)
+
+
+def _scrub_receipt_noise(line, extra_ignore_tokens=None):
+    """تنظيف السطر من التواريخ والأوقات والرموز غير المالية قبل استخراج المبلغ."""
+    s = str(line or "")
+    s = _TEXT_DATE_PAT_1.sub(" ", s)
+    s = _TEXT_DATE_PAT_2.sub(" ", s)
+    s = _AR_DATE_PAT.sub(" ", s)
+    s = re.sub(r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b", " ", s)
+    s = re.sub(r"\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b", " ", s)
+    s = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|ص|م)?\b", " ", s, flags=re.IGNORECASE)
+    for tok in (extra_ignore_tokens or ()):
+        tok_s = str(tok or "").strip()
+        if tok_s and len(tok_s) >= 2:
+            s = re.sub(re.escape(tok_s), " ", s, flags=re.IGNORECASE)
+    return s
+
+
+def _parse_receipt_ocr_text(raw_text, admin_wallet="", center_text="", prominent_amounts=None, learned_rules=None):
+    """تحليل نص إيصال مستخرج عبر OCR مع أولوية الأرقام بمنتصف الشاشة ودعم @instapay والنماذج المدرّبة."""
     txt = str(raw_text or "").translate(ARABIC_DIGITS_TRANS)
     txt = txt.replace("\u066b", ".").replace("٬", ",").replace("،", ",")
     if not txt.strip():
@@ -192,10 +221,13 @@ def _parse_receipt_ocr_text(raw_text, admin_wallet=""):
     low = txt.lower()
     norm_low = normalize_arabic_name(txt)
     norm_admin = normalize_phone(admin_wallet) if admin_wallet else ""
+    rules = learned_rules if isinstance(learned_rules, dict) else {}
+    extra_ignores = [str(x).translate(ARABIC_DIGITS_TRANS).strip() for x in (rules.get("ignore_tokens") or []) if str(x or "").strip()]
     lines = [ln.strip() for ln in re.split(r"[\r\n]+", txt) if ln.strip()]
 
-    # 1. استخراج أرقام الموبايل المصرية مع تمييز المرسل (من) والمستلم (إلى)
+    # 1. استخراج أرقام الموبايل المصرية ومعرفات @instapay مع تمييز المرسل (من) والمستلم (إلى)
     phone_pat = re.compile(r"(?<!\d)(?:(?:\+|00)?20|0)?(1[0125]\d{8})(?!\d)")
+    ipa_pat = re.compile(r"\b([A-Za-z0-9._-]{2,45}@(?:instapay|ibn|bank|vodafone|etisalat|orange|wepay|[a-z]{3,14}))\b", re.IGNORECASE)
     found_phones = []
     for m in phone_pat.finditer(txt):
         p = "0" + m.group(1)
@@ -204,81 +236,163 @@ def _parse_receipt_ocr_text(raw_text, admin_wallet=""):
 
     sender = ""
     recipient = ""
+    found_ipas = []
     for idx, ln in enumerate(lines):
         ln_norm = normalize_arabic_name(ln)
-        ctx = ln + (" " + lines[idx + 1] if idx + 1 < len(lines) else "")
+        is_from_ctx = bool(re.search(r"(?:^|\s)(من|المرسل|محول من|from|sender)(?:\s|:|$)", ln_norm))
+        is_to_ctx = bool(re.search(r"(?:^|\s)(الي|إلى|إلي|الى|المستلم|to|recipient)(?:\s|:|$)", ln_norm))
+        for im in ipa_pat.finditer(ln):
+            ipa = im.group(1).strip()
+            if ipa.lower() not in [x.lower() for x in found_ipas]:
+                found_ipas.append(ipa)
+            if is_to_ctx and not recipient:
+                recipient = ipa
+            elif is_from_ctx and not sender:
+                sender = ipa
+
         pm = phone_pat.search(ln) or (phone_pat.search(lines[idx + 1]) if idx + 1 < len(lines) else None)
-        if not pm:
-            continue
-        ph = "0" + pm.group(1)
-        is_from = bool(re.search(r"(?:^|\s)(من|المرسل|محول من|from|sender)(?:\s|:|$)", ln_norm))
-        is_to = bool(re.search(r"(?:^|\s)(الي|إلى|إلي|الى|المستلم|to|recipient)(?:\s|:|$)", ln_norm))
-        if is_to and not recipient:
-            recipient = ph
-        elif is_from and not sender:
-            sender = ph
-        elif norm_admin and ph == norm_admin and not recipient:
-            recipient = ph
+        if pm:
+            ph = "0" + pm.group(1)
+            if is_to_ctx and not recipient:
+                recipient = ph
+            elif is_from_ctx and not sender:
+                sender = ph
+            elif norm_admin and ph == norm_admin and not recipient:
+                recipient = ph
 
     if norm_admin and norm_admin in found_phones and not recipient:
         recipient = norm_admin
+    if not sender and found_ipas:
+        for ipa in found_ipas:
+            if not recipient or ipa.lower() != recipient.lower():
+                sender = ipa
+                break
     if not sender:
         for ph in found_phones:
             if ph != recipient and (not norm_admin or ph != norm_admin):
                 sender = ph
                 break
 
-    # 2. استخراج المبلغ المحول فقط مع تجاهل سطور الرسوم والرصيد
-    fee_or_bal_kw = ("رسوم", "الرسوم", "fee", "fees", "رصيد", "الرصيد", "متبقي", "balance", "charge")
-    total_or_amt_kw = ("اجمالي", "الإجمالي", "الاجمالي", "المبلغ", "تم تحويل", "تم الدفع", "تحويل مبلغ", "amount", "total", "sent", "paid")
+    # استخراج المبالغ البارزة من منتصف الشاشة / أعلى الخطوط (Center Hero Region)
+    center_vals = set()
+    c_txt = str(center_text or "").translate(ARABIC_DIGITS_TRANS).replace("\u066b", ".").replace("٬", ",").replace("،", ",").strip()
+    if c_txt:
+        for cln in re.split(r"[\r\n]+", c_txt):
+            cln_norm = normalize_arabic_name(cln)
+            if any(k in cln_norm for k in ("رسوم", "الرسوم", "fee", "fees", "التاريخ", "تاريخ", "date", "المرجع", "مرجع", "ref", "reference")):
+                continue
+            c_sc = phone_pat.sub(" ", cln)
+            c_sc = _scrub_receipt_noise(c_sc, extra_ignores)
+            for nm in re.finditer(r"\b\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\b", c_sc):
+                cv = parse_amount(nm.group(0))
+                if cv is not None and 1 <= cv <= 250000:
+                    center_vals.add(round(float(cv), 2))
+
+    prominent_vals = set()
+    for pa in (prominent_amounts or []):
+        try:
+            pv = float(pa.get("value") if isinstance(pa, dict) else pa)
+            if 1 <= pv <= 250000:
+                prominent_vals.add(round(pv, 2))
+        except Exception:
+            pass
+
+    # 2. استخراج المبلغ المحول فقط مع تجاهل سطور الرسوم والرصيد والتواريخ والمرجع
+    fee_or_bal_kw = (
+        "رسوم", "الرسوم", "fee", "fees", "رصيد", "الرصيد", "متبقي", "balance", "charge",
+        "التاريخ", "تاريخ", "date", "الوقت", "time", "المرجع", "مرجع", "رقم المرجع",
+        "رقم العمليه", "رقم العملية", "reference", "ref no", "trx", "transaction id", "order id"
+    )
+    total_or_amt_kw = (
+        "المبلغ الإجمالي المحول", "المبلغ الاجمالي المحول", "اجمالي المبلغ", "الاجمالي", "الإجمالي",
+        "المبلغ", "تم تحويل", "تم الدفع", "تحويل مبلغ", "amount", "total", "sent", "paid"
+    )
+    curr_adj_pat = re.compile(
+        r"(?:(\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:جنيه|ج\.م|جم|egp|usd|usdt|\ble\b|\$)"
+        r"|(?:جنيه|ج\.م|جم|egp|usd|usdt|\$)\s*(\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?))",
+        re.IGNORECASE,
+    )
     candidates = []
+    total_lines = max(len(lines), 1)
     for idx, ln in enumerate(lines):
         ln_norm = normalize_arabic_name(ln)
         if any(k in ln_norm for k in fee_or_bal_kw):
             continue
-        # إزالة أرقام الموبايل وتواريخ YYYY/MM/DD قبل استخراج الأرقام المالية
+        # إزالة أرقام الموبايل والتواريخ والأوقات قبل استخراج الأرقام المالية
         scrubbed = phone_pat.sub(" ", ln)
-        scrubbed = re.sub(r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b", " ", scrubbed)
-        scrubbed = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", scrubbed)
+        scrubbed = _scrub_receipt_noise(scrubbed, extra_ignores)
+        if not scrubbed.strip():
+            continue
+        adj_matches = set()
+        for am in curr_adj_pat.finditer(scrubbed):
+            av = parse_amount(am.group(1) or am.group(2))
+            if av is not None:
+                adj_matches.add(round(float(av), 2))
         has_curr = bool(re.search(r"(جنيه|ج\.م|جم|egp|usd|usdt|\ble\b|\$)", scrubbed, re.IGNORECASE))
         has_total = any(k in ln_norm for k in total_or_amt_kw)
         prev_norm = normalize_arabic_name(lines[idx - 1]) if idx > 0 else ""
         next_norm = normalize_arabic_name(lines[idx + 1]) if idx + 1 < len(lines) else ""
-        ctx_total = has_total or any(k in prev_norm or k in next_norm for k in ("اجمالي المبلغ", "الاجمالي", "تم الدفع", "amount", "total"))
+        ctx_total = has_total or any(k in prev_norm or k in next_norm for k in ("المبلغ الاجمالي", "اجمالي المبلغ", "الاجمالي", "تم الدفع", "amount", "total"))
+        in_top_center_half = idx <= int(total_lines * 0.55)
         for nm in re.finditer(r"\b\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?\b", scrubbed):
             val = parse_amount(nm.group(0))
             if val is None or val < 1 or val > 250000:
                 continue
+            rval = round(float(val), 2)
+            is_adj = rval in adj_matches
+            in_prom = rval in prominent_vals
+            in_ctr = rval in center_vals
+            # تجاهل أرقام السنوات الميلادية (2020-2035) ما لم تكن ملاصقة لعملة أو بارزة بخط كبير في منتصف الشاشة
+            if float(val).is_integer() and 2020 <= int(val) <= 2035 and not is_adj and not in_prom:
+                continue
             score = 0
-            if has_curr:
+            if in_prom:
+                score += 8
+            if in_ctr:
+                score += 6
+            if is_adj:
+                score += 5
+            elif has_curr:
                 score += 3
             if ctx_total:
+                score += 3
+            if "الاجمالي" in ln_norm or "اجمالي" in ln_norm or "الاجمالي المحول" in next_norm:
                 score += 2
-            if "الاجمالي" in ln_norm or "اجمالي" in ln_norm:
-                score += 2
-            candidates.append((score, float(val)))
+            if in_top_center_half:
+                score += 1
+            candidates.append((score, int(in_prom), int(in_ctr), int(is_adj), -idx, float(val)))
 
     amt_val = 0.0
     if candidates:
-        candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
-        amt_val = round(candidates[0][1], 2)
+        candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4], x[5]), reverse=True)
+        amt_val = round(candidates[0][5], 2)
 
-    # 3. استخراج رقم المرجع وحالة العملية واسم التطبيق
+    # 3. استخراج رقم المرجع وحالة العملية واسم التطبيق (بما فيها أرقام المرجع قبل/بعد كلمة المرجع)
     tx_id = ""
-    ref_m = re.search(r"(?:مرجع|المرجع|رقم العملية|رقم الطلب|ref(?:erence)?|trx(?:\s*id)?|tx\s*id|order\s*id)\s*[:#]?\s*([A-Za-z0-9_-]{6,26})", txt, re.IGNORECASE)
-    if ref_m:
-        cand_ref = ref_m.group(1)
-        if cand_ref not in found_phones:
-            tx_id = cand_ref
+    ref_line_kw = ("المرجع", "مرجع", "رقم العمليه", "رقم العملية", "رقم المرجع", "reference", "ref", "trx", "transaction", "order id")
+    for idx, ln in enumerate(lines):
+        ln_norm = normalize_arabic_name(ln)
+        if any(k in ln_norm for k in ref_line_kw):
+            joined_ctx = ln + " " + (lines[idx - 1] if idx > 0 else "") + " " + (lines[idx + 1] if idx + 1 < len(lines) else "")
+            rm = re.search(r"\b(\d{8,18})\b", joined_ctx)
+            if rm and rm.group(1) not in found_phones:
+                tx_id = rm.group(1)
+                break
+    if not tx_id:
+        ref_m = re.search(r"(?:مرجع|المرجع|رقم العملية|رقم الطلب|ref(?:erence)?|trx(?:\s*id)?|tx\s*id|order\s*id)\s*[:#]?\s*([A-Za-z0-9_-]{6,26})", txt, re.IGNORECASE)
+        if ref_m:
+            cand_ref = ref_m.group(1)
+            if cand_ref not in found_phones:
+                tx_id = cand_ref
 
     is_failed = any(k in norm_low or k in low for k in ("فشل", "ملغي", "ملغى", "مرفوض", "failed", "cancelled", "declined", "rejected"))
     is_success = any(k in norm_low or k in low for k in (
         "تم الدفع بنجاح", "تم التحويل بنجاح", "تم بنجاح", "عمليه ناجحه", "عملية ناجحة",
         "بنجاح", "successful", "completed", "paid successfully", "transfer successful"
-    ))
+    )) or bool(amt_val > 0 and tx_id and ("@instapay" in low or "powered by ipn" in low))
 
     app_name = "Unknown"
-    if "instapay" in low or "انستاباي" in norm_low:
+    if "instapay" in low or "انستاباي" in norm_low or "powered by ipn" in low or "المبلغ الاجمالي المحول" in norm_low:
         app_name = "InstaPay"
     elif "vodafone" in low or "فودافون" in norm_low or "كاش" in norm_low:
         app_name = "Vodafone Cash"

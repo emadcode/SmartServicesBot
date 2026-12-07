@@ -979,13 +979,141 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
     assert "reportStorefrontVisit" in idx_txt, "Missing storefront visit reporting in docs/index.html"
+    assert "tab-receipt_ai" not in idx_txt and "/admin/api/receipt-training" not in idx_txt, "Receipt training UI must ONLY appear in admin.html!"
     sync_r = subprocess.run(["node", "--check", os.path.join(ROOT, "docs/sync.js")], capture_output=True, text=True)
     assert sync_r.returncode == 0, f"JS syntax error in docs/sync.js: {sync_r.stderr}"
     print("[PASS] Frontend JS syntax, DOM ID uniqueness, API hooks, and secret scan")
+
+
+def check_center_receipt_ocr_edit_and_training():
+    import bot
+    import time
+    from types import SimpleNamespace
+    from smart_core.text_utils import _parse_receipt_ocr_text
+
+    # 1. InstaPay screenshot exact layout: 310 EGP at upper center, date 07 Dec 2026 must NOT become amount=2026!
+    instapay_txt = (
+        "310 EGP\n"
+        "المبلغ الإجمالي المحول\n"
+        "من\n"
+        "akram1aly@instapay\n"
+        "اكرم على محمد سعد\n"
+        "إلى انستاباي\n"
+        "EMAD A******** A**** M******\n"
+        "01028835231\n"
+        "278980725706\n"
+        "المرجع\n"
+        "07 Dec 2026 10:42 AM\n"
+        "التاريخ:\n"
+        "نفقات المعيشة\n"
+        "ملاحظة\n"
+        "POWERED BY IPN\n"
+    )
+    parsed_ip = _parse_receipt_ocr_text(
+        instapay_txt,
+        admin_wallet="01028835231",
+        center_text="310 EGP\nالمبلغ الإجمالي المحول",
+        prominent_amounts=[{"value": 310.0, "height": 48, "cy": 0.16}],
+    )
+    assert parsed_ip is not None and parsed_ip["amount"] == 310.0, f"Expected 310.0 (not 2026!): {parsed_ip}"
+    assert parsed_ip["app_name"] == "InstaPay", parsed_ip
+    assert parsed_ip["sender"] == "akram1aly@instapay", parsed_ip
+    assert parsed_ip["recipient"] == "01028835231", parsed_ip
+    assert parsed_ip["transaction_id"] == "278980725706", parsed_ip
+    assert parsed_ip["status"] == "success", parsed_ip
+
+    # Even without prominent_amounts hint, year 2026 inside date line must never beat 310 EGP
+    parsed_ip_plain = _parse_receipt_ocr_text(instapay_txt, admin_wallet="01028835231")
+    assert parsed_ip_plain and parsed_ip_plain["amount"] == 310.0, parsed_ip_plain
+
+    # 2. Admin edit amount on superseded (uncredited) admin photo request + debounce + duplicate block after credit
+    req_id = "pay_b4342c9d"
+    uid = 999888070
+    bot._expire_user_pending_payments(uid, reason="cleanup_pretest")
+    with bot.DB_LOCK:
+        db_all = bot.load_db()
+        db_all[str(uid)] = {"balance": 0.0, "lang": "ar", "currency": "EGP", "username": "test_receipt_u"}
+        bot.save_db(db_all)
+        bot.PENDING_PAYMENTS[req_id] = {
+            "user_id": str(uid),
+            "username": "test_receipt_u",
+            "amount": 2026.0,
+            "amount_egp": 2026.0,
+            "currency": "EGP",
+            "phone": "akram1aly@instapay",
+            "method": "InstaPay",
+            "admin_photo_sent": True,
+            "status": "superseded_by_new_proof",
+            "time": time.time(),
+        }
+        bot.PROCESSED_TX.pop(req_id, None)
+        bot._ADMIN_EDIT_DEBOUNCE.clear()
+
+    # Calling _expire_user_pending_payments with keep_admin_photo_pending=True preserves admin_photo_sent reqs
+    bot.PENDING_PAYMENTS[req_id]["status"] = "pending"
+    bot._expire_user_pending_payments(uid, reason="superseded_new_gateway", keep_admin_photo_pending=True)
+    assert bot.PENDING_PAYMENTS[req_id]["status"] == "pending"
+
+    # Even if status had become superseded_by_new_proof previously, admin_edit_dep_ must work once and debounce duplicates
+    bot.PENDING_PAYMENTS[req_id]["status"] = "superseded_by_new_proof"
+    sent_msgs = []
+    orig_send = bot.bot.send_message
+    orig_step = bot.bot.register_next_step_handler_by_chat_id
+    orig_ans = bot.bot.answer_callback_query
+    try:
+        bot.bot.send_message = lambda cid, text, **kw: sent_msgs.append((cid, text))
+        bot.bot.register_next_step_handler_by_chat_id = lambda *a, **k: None
+        bot.bot.answer_callback_query = lambda *a, **k: None
+        fake_call = SimpleNamespace(
+            id="cb_edit_1",
+            data=f"admin_edit_dep_{req_id}",
+            message=SimpleNamespace(chat=SimpleNamespace(id=int(bot.ADMIN_ID)), message_id=501),
+        )
+        bot.handle_admin_edit_deposit_amount(fake_call)
+        bot.handle_admin_edit_deposit_amount(fake_call)  # duplicate tap within 3s must be debounced!
+        assert len(sent_msgs) == 1 and "المبلغ الفعلي المستلم" in sent_msgs[0][1], sent_msgs
+
+        # Submit actual amount 310
+        fake_msg = SimpleNamespace(chat=SimpleNamespace(id=int(bot.ADMIN_ID)), text="310")
+        bot._process_admin_edit_deposit_amount(fake_msg, req_id)
+        assert float(bot.get_user(uid)["balance"]) == 310.0, bot.get_user(uid)
+        assert bot.PENDING_PAYMENTS[req_id]["status"] == "approved"
+
+        # Now that it IS approved & in PROCESSED_TX, second edit attempt after debounce window must be blocked
+        bot._ADMIN_EDIT_DEBOUNCE.clear()
+        sent_msgs.clear()
+        bot.handle_admin_edit_deposit_amount(fake_call)
+        assert len(sent_msgs) == 1 and "مسبقاً" in sent_msgs[0][1], sent_msgs
+    finally:
+        bot.bot.send_message = orig_send
+        bot.bot.register_next_step_handler_by_chat_id = orig_step
+        bot.bot.answer_callback_query = orig_ans
+
+    # 3. Admin-only Receipt Training API endpoints (403 unauthorized, 200 authorized)
+    cl = bot.app.test_client()
+    assert cl.post("/admin/api/receipt-training/save", json={"expected_amount": 310}).status_code == 403
+    assert cl.post("/admin/api/receipt-training/test", json={"sample_text": instapay_txt}).status_code == 403
+    adm_hdr = {"x-admin-key": bot.ADMIN_WEB_TOKEN}
+    r_test = cl.post("/admin/api/receipt-training/test", headers=adm_hdr, json={"sample_text": instapay_txt})
+    assert r_test.status_code == 200 and r_test.get_json()["parsed"]["amount"] == 310.0, r_test.get_json()
+    r_save = cl.post("/admin/api/receipt-training/save", headers=adm_hdr, json={
+        "name": "Test InstaPay 310",
+        "app_name": "InstaPay",
+        "expected_amount": 310,
+        "expected_sender": "akram1aly@instapay",
+        "expected_ref": "278980725706",
+        "ignore_tokens": "07 Dec 2026, 2026",
+        "sample_text": instapay_txt,
+    })
+    assert r_save.status_code == 200, r_save.get_data(as_text=True)
+    saved_id = r_save.get_json()["template"]["id"]
+    r_del = cl.post("/admin/api/receipt-training/delete", headers=adm_hdr, json={"id": saved_id})
+    assert r_del.status_code == 200
+    print("[PASS] Center-screen receipt OCR, admin_edit_dep_ fix + debounce, and Admin-only receipt training APIs")
 
 
 if __name__ == "__main__":
@@ -993,6 +1121,7 @@ if __name__ == "__main__":
     check_recharge_and_receipt_regression()
     check_visits_branding_and_styles()
     check_arabic_ocr_and_live_sales()
+    check_center_receipt_ocr_edit_and_training()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

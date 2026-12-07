@@ -355,6 +355,7 @@ GROUP_STATS_FILE = os.path.join(DATA_DIR, 'group_stats.json')
 REVIEWS_FILE = os.path.join(DATA_DIR, 'product_reviews.json')
 ABANDONED_CARTS_FILE = os.path.join(DATA_DIR, 'abandoned_carts.json')
 SUBSCRIPTIONS_STATE_FILE = os.path.join(DATA_DIR, 'subscriptions_state.json')
+RECEIPT_TRAINING_FILE = os.path.join(DATA_DIR, 'receipt_training.json')
 CUSTOM_WELCOME_BANNER_PATH = os.path.join(DATA_DIR, 'welcome_banner_custom.jpg')
 CUSTOM_BOT_LOGO_PATH = os.path.join(DATA_DIR, 'bot_logo_custom.png')
 _ACTIVE_VISITORS = {}
@@ -521,7 +522,7 @@ def _log_live_activity(user_id, action, details="", level="info"):
 _CRITICAL_STATE_FILES = {'users_db.json', 'user_orders.json', 'web_orders.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'transactions.json', 'custom_services.json', 'external_providers.json'}
 if os.path.abspath(DATA_DIR) != os.path.abspath("."):
     _in_gh_actions = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
-    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json', 'product_reviews.json', 'abandoned_carts.json', 'subscriptions_state.json']:
+    for _fname in ['users_db.json', 'custom_prices.json', 'price_settings.json', 'active_offers.json', 'phone_map.json', 'activation_tokens.json', 'pending_payments.json', 'unclaimed_payments.json', 'processed_tx.json', 'phone_notifications.json', 'user_orders.json', 'web_orders.json', 'user_withdrawals.json', 'stickers.json', 'resellers.json', 'custom_emojis.json', 'user_sessions.json', 'custom_services.json', 'external_providers.json', 'coupons.json', 'support_tickets.json', 'audit_logs.json', 'service_overrides.json', 'site_visits.json', 'group_stats.json', 'promo_campaigns.json', 'promo_groups_state.json', 'product_reviews.json', 'abandoned_carts.json', 'subscriptions_state.json', 'receipt_training.json']:
         if _in_gh_actions and _fname in _CRITICAL_STATE_FILES:
             continue
         _old_f = os.path.join(".", _fname)
@@ -1521,6 +1522,88 @@ PROCESSED_TX = load_json_file(PROCESSED_TX_FILE, {})  # المعاملات ال�
 PHONE_NOTIFICATIONS = load_json_file(PHONE_NOTIFICATIONS_FILE, [])  # سجل إشعارات الهاتف الواردة للتحقق والداشبورد
 USER_ORDERS = load_json_file(ORDERS_FILE, {})  # طلبات واشتراكات المستخدمين
 USER_WITHDRAWALS = load_json_file(WITHDRAWALS_FILE, {})  # طلبات السحب
+DEFAULT_RECEIPT_TRAINING_SAMPLES = [
+    {
+        "id": "tpl_instapay_center_egp",
+        "name": "نموذج إنستاباي الرسمي (الرقم الكبير في المنتصف + @instapay)",
+        "app_name": "InstaPay",
+        "expected_amount": 310,
+        "expected_sender": "akram1aly@instapay",
+        "expected_ref": "278980725706",
+        "ignore_tokens": ["07 Dec 2026", "2026", "10:42 AM", "POWERED BY IPN"],
+        "sample_text": "310 EGP\nالمبلغ الإجمالي المحول\nمن\nakram1aly@instapay\nإلى انستاباي\n01028835231\nالمرجع\n278980725706\nالتاريخ:\n07 Dec 2026 10:42 AM\nPOWERED BY IPN",
+        "notes": "اقرأ المبلغ الكبير أعلى منتصف الشاشة (310 EGP) فوق «المبلغ الإجمالي المحول»، ولا تأخذ رقم السنة 2026 من سطر التاريخ أو رقم المرجع.",
+        "builtin": True,
+        "created_at": "2026-12-07 00:00",
+    },
+    {
+        "id": "tpl_vodafone_ar_center",
+        "name": "نموذج فودافون كاش / أنا فودافون (أرقام عربية في المنتصف)",
+        "app_name": "Vodafone Cash",
+        "expected_amount": 770,
+        "expected_sender": "01068150894",
+        "expected_ref": "026533974402",
+        "ignore_tokens": ["الرسوم ٠ جنيه", "الرصيد المتبقي"],
+        "sample_text": "تم الدفع بنجاح\n٧٧٠ جنيه\nاجمالي المبلغ\nمن ٠١٠٦٨١٥٠٨٩٤\nإلى ٠١٠٢٨٨٣٥٢٣١\nالرسوم ٠ جنيه\nرقم العملية: 026533974402",
+        "notes": "اقرأ رقم «٧٧٠ جنيه» فوق «اجمالي المبلغ» وحوّله إلى 770، وتجاهل سطر الرسوم أو الرصيد المتبقي.",
+        "builtin": True,
+        "created_at": "2026-12-07 00:00",
+    },
+    {
+        "id": "tpl_ewallet_generic",
+        "name": "نموذج محافظ إلكترونية وتحويلات بنكية (أولوية منتصف الشاشة)",
+        "app_name": "Etisalat Cash / Bank",
+        "expected_amount": 500,
+        "expected_sender": "01112345678",
+        "expected_ref": "9944112200",
+        "ignore_tokens": ["Fee 0 EGP", "Balance"],
+        "sample_text": "تم التحويل بنجاح\n500.00 EGP\nAmount\nFrom 01112345678\nTo 01028835231\nFee: 0 EGP\nRef: 9944112200",
+        "notes": "الأولوية للرقم الكبير بالعملة في الثلث العلوي/الأوسط من الصورة قبل أي تواريخ أو أرقام مرجعية أو رصيد.",
+        "builtin": True,
+        "created_at": "2026-12-07 00:00",
+    },
+]
+RECEIPT_TRAINING = load_json_file(RECEIPT_TRAINING_FILE, [])
+if not isinstance(RECEIPT_TRAINING, list) or not RECEIPT_TRAINING:
+    RECEIPT_TRAINING = [dict(x) for x in DEFAULT_RECEIPT_TRAINING_SAMPLES]
+    save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
+_ADMIN_EDIT_DEBOUNCE = {}
+
+
+def _get_receipt_training_list():
+    global RECEIPT_TRAINING
+    with DB_LOCK:
+        if not isinstance(RECEIPT_TRAINING, list) or not RECEIPT_TRAINING:
+            RECEIPT_TRAINING = [dict(x) for x in DEFAULT_RECEIPT_TRAINING_SAMPLES]
+        return [dict(x) for x in RECEIPT_TRAINING if isinstance(x, dict)]
+
+
+def _get_receipt_learned_rules():
+    """تجميع الكلمات المستبعدة والأنماط المدرّبة لتحسين دقة OCR."""
+    ignores = []
+    for item in _get_receipt_training_list():
+        for tok in (item.get("ignore_tokens") or []):
+            t = str(tok or "").strip()
+            if t and t not in ignores:
+                ignores.append(t)
+    return {"ignore_tokens": ignores[:60]}
+
+
+def _build_receipt_training_fewshot_prompt():
+    """تحويل نماذج التدريب المحفوظة من الأدمن إلى أمثلة إرشادية دقيقة لـ Gemini Vision."""
+    items = _get_receipt_training_list()[:6]
+    if not items:
+        return ""
+    lines = ["ADMIN-TRAINED RECEIPT SAMPLES & CENTER-AMOUNT RULES (Follow strictly):"]
+    for idx, it in enumerate(items, 1):
+        lines.append(
+            f"- Sample #{idx} ({it.get('app_name') or 'Wallet'} — {it.get('name') or ''}): "
+            f"actual center-screen transferred amount={it.get('expected_amount')} EGP, "
+            f"sender='{it.get('expected_sender') or ''}', ref='{it.get('expected_ref') or ''}'. "
+            f"NEVER confuse ignored tokens ({', '.join(str(x) for x in (it.get('ignore_tokens') or [])[:6])}) or dates like '07 Dec 2026' or ref numbers with amount. "
+            f"Rule: {it.get('notes') or ''}"
+        )
+    return "\n".join(lines) + "\n"
 recent_user_purchases = {}
 
 def get_provider_base_url():
@@ -3108,6 +3191,7 @@ def admin_api_state():
             "revenue_today": rev_today,
             "blocked_duplicate_hashes": len([k for k in PROCESSED_TX.keys() if str(k).startswith("fuid_") or len(str(k)) == 64]),
         },
+        "receipt_training": _get_receipt_training_list(),
         "suggested_groups": _build_suggested_groups_list(),
         "promo_campaigns": [
             {
@@ -4244,6 +4328,96 @@ def admin_api_service_price():
             msg = f"✅ تم تحديد سعر مخصص ({CUSTOM_PRICES[sid]} EGP)"
         save_json_file(PRICES_FILE, CUSTOM_PRICES)
     return jsonify({"status": "ok", "message": msg})
+
+
+@app.route('/admin/api/receipt-training/test', methods=['POST'])
+def admin_api_receipt_training_test():
+    """اختبار قراءة نموذج إيصال من صفحة الأدمن فقط (تحديد الرقم بمنتصف الشاشة + المرسل + المرجع)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    img_b64 = str(data.get("image_b64") or "").strip()
+    sample_text = str(data.get("sample_text") or "").strip()
+    if img_b64:
+        img_bytes, err_m = _decode_branding_image_bytes(img_b64)
+        if not img_bytes:
+            return jsonify({"error": err_m or "صورة غير صالحة"}), 400
+        res = _inspect_receipt_for_training(img_bytes, sample_text=sample_text)
+        return jsonify({"status": "ok", **res})
+    if sample_text:
+        res = _inspect_receipt_for_training(None, sample_text=sample_text)
+        return jsonify({"status": "ok", **res})
+    return jsonify({"error": "أرفع صورة إيصال أو أدخل نص الإيصال للاختبار."}), 400
+
+
+@app.route('/admin/api/receipt-training/save', methods=['POST'])
+def admin_api_receipt_training_save():
+    """حفظ نموذج تدريب وتصحيح قراءة الإيصالات (يظهر ويعمل من صفحة الأدمن فقط)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()[:120]
+    app_name = str(data.get("app_name") or "InstaPay").strip()[:60]
+    exp_amt = parse_amount(str(data.get("expected_amount") or "0"))
+    if exp_amt is None or exp_amt <= 0:
+        return jsonify({"error": "أدخل قيمة المبلغ الصحيح أكبر من 0"}), 400
+    exp_sender = str(data.get("expected_sender") or "").strip()[:80]
+    exp_ref = str(data.get("expected_ref") or "").strip()[:80]
+    sample_text = str(data.get("sample_text") or "").strip()[:1500]
+    notes = str(data.get("notes") or "").strip()[:400]
+    raw_ign = data.get("ignore_tokens")
+    if isinstance(raw_ign, str):
+        ignore_tokens = [x.strip() for x in re.split(r"[,،\n]+", raw_ign) if x.strip()][:12]
+    elif isinstance(raw_ign, list):
+        ignore_tokens = [str(x).strip() for x in raw_ign if str(x or "").strip()][:12]
+    else:
+        ignore_tokens = []
+    tpl_id = str(data.get("id") or f"tpl_{uuid.uuid4().hex[:8]}").strip()[:40]
+    rec = {
+        "id": tpl_id,
+        "name": name or f"نموذج {app_name} ({exp_amt:g} EGP)",
+        "app_name": app_name,
+        "expected_amount": round(float(exp_amt), 2),
+        "expected_sender": exp_sender,
+        "expected_ref": exp_ref,
+        "ignore_tokens": ignore_tokens,
+        "sample_text": sample_text,
+        "notes": notes or f"المبلغ الصحيح في منتصف الإيصال هو {exp_amt:g} EGP.",
+        "builtin": False,
+        "created_at": _format_egypt_time(),
+    }
+    with DB_LOCK:
+        cur = [dict(x) for x in RECEIPT_TRAINING if isinstance(x, dict) and x.get("id") != tpl_id]
+        cur.insert(0, rec)
+        RECEIPT_TRAINING[:] = cur[:30]
+        save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
+    _record_audit("ReceiptTraining", "save_template", tpl_id, f"{rec['name']} => {rec['expected_amount']} EGP")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "template": rec, "receipt_training": _get_receipt_training_list(), "message": f"✅ تم تدريب البوت وحفظ النموذج ({rec['name']}) بنجاح!"})
+
+
+@app.route('/admin/api/receipt-training/delete', methods=['POST'])
+def admin_api_receipt_training_delete():
+    """حذف نموذج تدريب مخصص أو استعادة النماذج الافتراضية (أدمن فقط)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    tpl_id = str(data.get("id") or "").strip()
+    if data.get("reset_defaults"):
+        with DB_LOCK:
+            RECEIPT_TRAINING[:] = [dict(x) for x in DEFAULT_RECEIPT_TRAINING_SAMPLES]
+            save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
+        _request_live_bot_data_sync()
+        return jsonify({"status": "ok", "receipt_training": _get_receipt_training_list(), "message": "🔄 تم استعادة النماذج الافتراضية."})
+    if not tpl_id:
+        return jsonify({"error": "id required"}), 400
+    with DB_LOCK:
+        RECEIPT_TRAINING[:] = [x for x in RECEIPT_TRAINING if isinstance(x, dict) and x.get("id") != tpl_id]
+        if not RECEIPT_TRAINING:
+            RECEIPT_TRAINING[:] = [dict(x) for x in DEFAULT_RECEIPT_TRAINING_SAMPLES]
+        save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "receipt_training": _get_receipt_training_list(), "message": "🗑️ تم حذف النموذج."})
 
 def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
     """إرسال إشعار شخصي باسم كل عميل عند تفعيل عرض/خصم على خدمة معينة."""
@@ -10536,7 +10710,7 @@ def handle_recharge_usd_paypal_amt(call):
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
-    _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
+    _expire_user_pending_payments(user_id, reason="superseded_new_gateway", keep_admin_photo_pending=True)
     usd_amt = float(call.data.split('_')[3])
     _set_pay_sess(user_id, {'amount': usd_amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'PayPal (بايبال)', 'awaiting_proof': True})
     rate = get_usd_egp_rate()
@@ -10581,7 +10755,7 @@ def process_custom_usd_amount(message):
             return
         rate = get_usd_egp_rate()
         egp_equiv = int(round(amt * rate))
-        _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
+        _expire_user_pending_payments(user_id, reason="superseded_new_gateway", keep_admin_photo_pending=True)
         markup = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
         _set_pay_sess(user_id, {'amount': amt, 'currency': 'USD', 'amount_explicit': True, 'method': 'PayPal (بايبال)', 'awaiting_proof': True})
         text = (
@@ -10758,13 +10932,16 @@ def _inspect_receipt_image_forensics(image_bytes):
     return {"is_suspicious": bool(reasons), "software_detected": software_detected, "reasons": reasons}
 
 
-def _ocr_extract_receipt_fallback(image_bytes):
-    """قراءة بديلة مجانية للإيصال بالعربي والإنجليزي عبر Tesseract OCR عند تعذر Gemini Vision."""
+def _extract_prominent_center_ocr(image_bytes):
+    """استخراج النص الكامل + قص منتصف الشاشة العلوي + قياس ارتفاع الخط للأرقام الكبيرة في منتصف الإيصال."""
+    full_txt = ""
+    center_txt = ""
+    prominent = []
     try:
         import pytesseract
         from PIL import Image, ImageOps
     except Exception:
-        return None
+        return {"full_text": "", "center_text": "", "prominent_amounts": []}
     try:
         with Image.open(io.BytesIO(image_bytes)) as img:
             gray = ImageOps.grayscale(img)
@@ -10773,13 +10950,110 @@ def _ocr_extract_receipt_fallback(image_bytes):
                 scale = max(2, int(round(1600 / max(w, 1))))
                 gray = gray.resize((w * scale, h * scale))
             gray = ImageOps.autocontrast(gray)
-            txt = pytesseract.image_to_string(gray, lang="ara+eng", config="--psm 6")
-        if not txt or len(txt.strip()) < 6:
-            return None
-        return _parse_receipt_ocr_text(txt, admin_wallet=PAYMENT_NUMBER or "")
+            gw, gh = gray.size
+            full_txt = pytesseract.image_to_string(gray, lang="ara+eng", config="--psm 6") or ""
+
+            # قص المنطقة العلوية/الوسطى التي يظهر بها رقم التحويل الرئيسي كبير الحجم (مثل 310 EGP أو ٧٧٠ جنيه)
+            try:
+                crop_box = (int(gw * 0.08), int(gh * 0.08), int(gw * 0.92), int(gh * 0.50))
+                if crop_box[2] > crop_box[0] + 20 and crop_box[3] > crop_box[1] + 20:
+                    c_img = ImageOps.autocontrast(gray.crop(crop_box))
+                    cw, ch = c_img.size
+                    if cw < 1200:
+                        c_img = c_img.resize((cw * 2, ch * 2))
+                    center_txt = pytesseract.image_to_string(c_img, lang="ara+eng", config="--psm 6") or ""
+            except Exception:
+                pass
+
+            # قياس ارتفاع صناديق الكلمات لاكتشاف أكبر رقم مالي في منتصف الإيصال
+            try:
+                data = pytesseract.image_to_data(gray, lang="ara+eng", config="--psm 6", output_type=pytesseract.Output.DICT)
+                heights = [int(ht or 0) for ht, tx in zip(data.get("height", []), data.get("text", [])) if str(tx or "").strip() and int(ht or 0) > 6]
+                med_h = sorted(heights)[len(heights) // 2] if heights else 18
+                for i, raw_tok in enumerate(data.get("text", [])):
+                    tok_s = str(raw_tok or "").translate(ARABIC_DIGITS_TRANS).replace("\u066b", ".").replace("٬", "").replace(",", "").strip()
+                    if not tok_s:
+                        continue
+                    ht = int((data.get("height") or [0])[i] or 0)
+                    top_y = int((data.get("top") or [0])[i] or 0)
+                    left_x = int((data.get("left") or [0])[i] or 0)
+                    wd = int((data.get("width") or [0])[i] or 0)
+                    cy_norm = (top_y + ht / 2.0) / max(float(gh), 1.0)
+                    cx_norm = (left_x + wd / 2.0) / max(float(gw), 1.0)
+                    if 0.06 <= cy_norm <= 0.54 and 0.10 <= cx_norm <= 0.90 and ht >= max(int(med_h * 1.25), 24):
+                        m_num = re.fullmatch(r"\d{1,6}(?:\.\d{1,2})?", tok_s)
+                        if m_num:
+                            val = parse_amount(tok_s)
+                            if val is not None and 1 <= val <= 250000 and not (val.is_integer() and 2020 <= int(val) <= 2035):
+                                prominent.append({"value": round(float(val), 2), "height": ht, "cy": round(cy_norm, 3)})
+            except Exception:
+                pass
     except Exception as oe:
         logger.debug(f"OCR receipt fallback skipped/failed: {oe}")
+    return {"full_text": full_txt, "center_text": center_txt, "prominent_amounts": prominent}
+
+
+def _ocr_extract_receipt_fallback(image_bytes):
+    """قراءة بديلة مجانية للإيصال بالعربي والإنجليزي مع أولوية الأرقام في منتصف الشاشة."""
+    ext = _extract_prominent_center_ocr(image_bytes)
+    txt = ext.get("full_text") or ""
+    center_txt = ext.get("center_text") or ""
+    if not txt.strip() and not center_txt.strip():
         return None
+    return _parse_receipt_ocr_text(
+        txt or center_txt,
+        admin_wallet=PAYMENT_NUMBER or "",
+        center_text=center_txt,
+        prominent_amounts=ext.get("prominent_amounts"),
+        learned_rules=_get_receipt_learned_rules(),
+    )
+
+
+def _inspect_receipt_for_training(image_bytes=None, sample_text=""):
+    """تحليل متكامل لصورة/نص إيصال داخل مختبر تدريب الأدمن فقط."""
+    ext = {"full_text": sample_text or "", "center_text": "", "prominent_amounts": []}
+    gemini_res = None
+    ocr_res = None
+    if image_bytes:
+        ext = _extract_prominent_center_ocr(image_bytes)
+        txt_use = (ext.get("full_text") or "").strip() or (ext.get("center_text") or "").strip() or sample_text
+        ocr_res = _parse_receipt_ocr_text(
+            txt_use,
+            admin_wallet=PAYMENT_NUMBER or "",
+            center_text=ext.get("center_text") or "",
+            prominent_amounts=ext.get("prominent_amounts"),
+            learned_rules=_get_receipt_learned_rules(),
+        )
+        try:
+            gemini_res = verify_receipt_with_ai(image_bytes)
+        except Exception:
+            gemini_res = None
+    else:
+        ocr_res = _parse_receipt_ocr_text(
+            sample_text,
+            admin_wallet=PAYMENT_NUMBER or "",
+            center_text=sample_text,
+            learned_rules=_get_receipt_learned_rules(),
+        )
+    best = gemini_res if (isinstance(gemini_res, dict) and float(gemini_res.get("amount") or 0) > 0) else ocr_res
+    if best and ocr_res:
+        # إذا كان هناك رقم بارز بالمنتصف عبر OCR وGemini أرجع صفر أو سنة 2026، نعتمد OCR المنقح
+        g_amt = float(best.get("amount") or 0)
+        o_amt = float(ocr_res.get("amount") or 0)
+        if o_amt > 0 and (g_amt <= 0 or (2020 <= int(g_amt) <= 2035 and o_amt != g_amt)):
+            best["amount"] = o_amt
+        if not best.get("sender") and ocr_res.get("sender"):
+            best["sender"] = ocr_res.get("sender")
+        if not best.get("transaction_id") and ocr_res.get("transaction_id"):
+            best["transaction_id"] = ocr_res.get("transaction_id")
+    return {
+        "parsed": best or {},
+        "ocr_parsed": ocr_res or {},
+        "gemini_used": bool(isinstance(gemini_res, dict) and gemini_res.get("ai_source") == "gemini"),
+        "full_text": (ext.get("full_text") or "")[:1800],
+        "center_text": (ext.get("center_text") or "")[:600],
+        "prominent_amounts": ext.get("prominent_amounts") or [],
+    }
 
 
 def verify_receipt_with_ai(image_bytes):
@@ -10790,6 +11064,7 @@ def verify_receipt_with_ai(image_bytes):
             import base64
             img_b64 = base64.b64encode(image_bytes).decode('utf-8')
             mime_type = "image/png" if image_bytes[:8] == b'\x89PNG\r\n\x1a\n' else "image/jpeg"
+            trained_ctx = _build_receipt_training_fewshot_prompt()
             prompt = (
                 "You are an ultra-strict fintech receipt forensic & anti-fraud verification AI for Egyptian wallets (Vodafone Cash / Ana Vodafone, InstaPay, Etisalat Cash, WE Pay, Bank transfer) and PayPal. "
                 "Check BOTH authenticity and transfer completion carefully:\n"
@@ -10797,7 +11072,8 @@ def verify_receipt_with_ai(image_bytes):
                 "2. Reject incomplete drafts, confirmation screens BEFORE sending, failed/pending/cancelled transfers, or non-receipt photos (set is_valid_receipt=false).\n"
                 "3. IMPORTANT DIGIT RULE: Egyptian receipts often show Eastern Arabic-Indic digits like ٧٧٠ جنيه or من: ٠١٠٦٨١٥٠٨٩٤. "
                 "You MUST translate ALL Eastern Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) into Western ASCII digits (0123456789) in every JSON field! Output standard JSON numeric values like 770 (never ٧٧٠) and strings like \"01068150894\".\n"
-                "4. Read the transferred principal amount ('الإجمالي' / 'اجمالي المبلغ' / top bold amount, NOT 'الرسوم' fees = 0). Label 'من' = sender phone/account, 'إلي'/'إلى' = recipient.\n"
+                "4. CENTER-SCREEN HERO AMOUNT RULE: Focus FIRST on the BIGGEST / CENTER-TOP bold currency number (e.g. '310 EGP' directly above 'المبلغ الإجمالي المحول', or '770 جنيه' above 'اجمالي المبلغ'). NEVER read years from dates like '07 Dec 2026' (2026) or reference IDs ('المرجع: 278980725706') or fees ('الرسوم ٠ جنيه') as the amount! For InstaPay, prefer the sender @instapay handle in 'من' as 'sender'.\n"
+                f"{trained_ctx}"
                 "Extract strictly as valid JSON without markdown:\n"
                 "{\n"
                 '  "is_valid_receipt": boolean, // true ONLY if authentic, unedited, completed transfer receipt\n'
@@ -11495,7 +11771,7 @@ def choose_payment_gateway(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     # إلغاء أي طلبات معلقة سابقة فور فتح طلب دفع جديد حتى لا يتم شحن الرصيد قبل إرسال الرقم الجديد
-    _expire_user_pending_payments(user_id, reason="superseded_new_gateway")
+    _expire_user_pending_payments(user_id, reason="superseded_new_gateway", keep_admin_photo_pending=True)
     prev_sess = _get_pay_sess(user_id)
     try:
         amount = float(prev_sess.get('amount') or 0.0)
@@ -11659,8 +11935,8 @@ def receive_payment_proof(message):
         session['awaiting_proof'] = False
         _set_pay_sess(user_id, session)
 
-        # إنهاء أي طلبات معلّقة سابقة لنفس المستخدم وإظهار رسالة الفحص الواحدة أولاً
-        _expire_user_pending_payments(user_id, reason="superseded_by_new_proof")
+        # إنهاء أي طلبات معلّقة سابقة لنفس المستخدم وإظهار رسالة الفحص الواحدة أولاً مع الإبقاء على طلبات صور الأدمن النشطة
+        _expire_user_pending_payments(user_id, reason="superseded_by_new_proof", keep_admin_photo_pending=True)
 
         curr = session.get('currency', 'EGP')
         method_val = session.get('method', 'تحويل')
@@ -12250,25 +12526,52 @@ def handle_admin_claim_pay(call):
     if str(target_uid) != str(call.message.chat.id):
         bot.send_message(call.message.chat.id, f"✅ تم شحن {amt} EGP بنجاح للمستخدم `{target_uid}`.", parse_mode="Markdown")
 
+def _can_admin_process_pending_req(req_id, req):
+    """التحقق من صلاحية طلب الشحن لمراجعة/تعديل الأدمن (يسمح بالطلبات التي أُلغيت تلقائياً دون شحن، ويمنع الشحن المكرر)."""
+    if not isinstance(req, dict):
+        return False, f"⚠️ الطلب (`{req_id}`) غير موجود."
+    st = str(req.get('status') or '').strip()
+    if st in ('approved', 'completed', 'completed_ai') or req_id in PROCESSED_TX:
+        return False, f"⚠️ تمت الموافقة وشحن هذا الطلب مسبقاً (`{req_id}`)."
+    if st == 'rejected':
+        return False, f"⚠️ تم رفض هذا الطلب مسبقاً (`{req_id}`)."
+    r_img_hash = str(req.get('img_hash') or '').strip()
+    r_fuid = str(req.get('file_unique_id') or '').strip()
+    if (r_img_hash and r_img_hash in PROCESSED_TX) or (r_fuid and f"fuid_{r_fuid}" in PROCESSED_TX):
+        return False, f"⚠️ تم شحن هذه الصورة مسبقاً في معاملة أخرى (`{req_id}`)."
+    return True, ""
+
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith('admin_edit_dep_'))
 def handle_admin_edit_deposit_amount(call):
-    """السماح للأدمن بكتابة المبلغ الفعلي المستلم (مثلاً 500 بدل 50) ثم شحن العميل."""
+    """السماح للأدمن بكتابة المبلغ الفعلي المستلم (مثلاً 310 أو 500) ثم شحن العميل بدون تكرار أو حظر كاذب."""
     if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
         return
     try: bot.answer_callback_query(call.id)
     except: pass
     req_id = call.data.replace('admin_edit_dep_', '', 1)
+    deb_key = f"{call.message.chat.id}:{req_id}"
+    now_t = time.time()
+    with _CLAIM_LOCK:
+        last_t = float(_ADMIN_EDIT_DEBOUNCE.get(deb_key) or 0)
+        if now_t - last_t < 3.0:
+            return
+        _ADMIN_EDIT_DEBOUNCE[deb_key] = now_t
+        if len(_ADMIN_EDIT_DEBOUNCE) > 200:
+            for dk in [k for k, ts in _ADMIN_EDIT_DEBOUNCE.items() if now_t - ts > 60]:
+                _ADMIN_EDIT_DEBOUNCE.pop(dk, None)
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
-        if not req or req.get('status') != 'pending':
-            bot.send_message(call.message.chat.id, f"⚠️ تمت معالجة هذا الطلب مسبقاً (`{req_id}`).", parse_mode="Markdown")
+        can_proc, err_txt = _can_admin_process_pending_req(req_id, req)
+        if not can_proc:
+            bot.send_message(call.message.chat.id, err_txt, parse_mode="Markdown")
             return
-    msg = bot.send_message(
+    bot.send_message(
         call.message.chat.id,
-        f"✏️ أرسل الآن **المبلغ الفعلي المستلم بالجنيه** لطلب `{req_id}` (مثلاً: `500`):\nأو أرسل `إلغاء` للرجوع.",
+        f"✏️ أرسل الآن **المبلغ الفعلي المستلم بالجنيه** لطلب `{req_id}` (مثلاً: `310` أو `500`):\nأو أرسل `إلغاء` للرجوع.",
         parse_mode="Markdown"
     )
-    bot.register_next_step_handler(msg, _process_admin_edit_deposit_amount, req_id)
+    _set_next_step_only(call.message.chat.id, _process_admin_edit_deposit_amount, req_id)
 
 def _process_admin_edit_deposit_amount(message, req_id):
     txt = (message.text or '').strip()
@@ -12277,16 +12580,20 @@ def _process_admin_edit_deposit_amount(message, req_id):
         return
     new_amt = parse_amount(txt)
     if new_amt is None or new_amt <= 0 or new_amt > 200000:
-        msg = bot.send_message(message.chat.id, "⚠️ مبلغ غير صالح. أرسل رقماً صحيحاً مثل `500` أو أرسل `إلغاء`:")
-        bot.register_next_step_handler(msg, _process_admin_edit_deposit_amount, req_id)
+        bot.send_message(message.chat.id, "⚠️ مبلغ غير صالح. أرسل رقماً صحيحاً مثل `310` أو `500` أو أرسل `إلغاء`:")
+        _set_next_step_only(message.chat.id, _process_admin_edit_deposit_amount, req_id)
         return
     new_amt = round(float(new_amt), 2)
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
-        if not req or req.get('status') != 'pending':
-            bot.send_message(message.chat.id, f"⚠️ الطلب `{req_id}` غير موجود أو تمت معالجته بالفعل.", parse_mode="Markdown")
+        can_proc, err_txt = _can_admin_process_pending_req(req_id, req)
+        if not can_proc:
+            bot.send_message(message.chat.id, err_txt, parse_mode="Markdown")
             return
         req['amount'] = new_amt
+        req['amount_egp'] = new_amt
+        if str(req.get('status') or '') != 'pending':
+            req['status'] = 'pending'
         target_uid = req['user_id']
         method_label = req.get('method', 'إيصال مصوّر')
         phone_ref = req.get('phone', 'إيصال')
@@ -12344,16 +12651,17 @@ def handle_admin_receipt_decision(call):
 
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
-        if not req or req.get('status') != 'pending':
+        can_proc, err_txt = _can_admin_process_pending_req(req_id, req)
+        if not can_proc:
             try:
                 bot.edit_message_caption(
-                    caption=f"{'✅' if is_approve else '❌'} تمت معالجة هذا الطلب مسبقاً (`{req_id}`).",
+                    caption=err_txt,
                     chat_id=call.message.chat.id,
                     message_id=call.message.message_id,
                     parse_mode="Markdown"
                 )
-            except:
-                bot.send_message(call.message.chat.id, f"⚠️ تمت معالجة هذا الطلب مسبقاً (`{req_id}`).", parse_mode="Markdown")
+            except Exception:
+                bot.send_message(call.message.chat.id, err_txt, parse_mode="Markdown")
             return
 
     target_uid = req['user_id']
@@ -12464,6 +12772,57 @@ def handle_general_photo(message):
         return
 
     caption_txt = (message.caption or "").strip()
+    if str(user_id) == str(ADMIN_ID) and re.match(r"^(?:تدريب|/train)\b", caption_txt, re.IGNORECASE):
+        wait_tr = bot.send_message(user_id, "🎓 جاري تحليل نموذج الإيصال (قراءة المنتصف + @instapay + المرجع)...")
+        try:
+            file_info = bot.get_file(photo_id)
+            img_bytes = bot.download_file(file_info.file_path)
+            insp = _inspect_receipt_for_training(img_bytes)
+            parsed = insp.get("parsed") or {}
+            amt_v = float(parsed.get("amount") or 0)
+            app_v = str(parsed.get("app_name") or "InstaPay")
+            snd_v = str(parsed.get("sender") or "")
+            ref_v = str(parsed.get("transaction_id") or "")
+            # إذا كتب الأدمن المبلغ الصحيح في الكابشن مثل: تدريب 310
+            m_cap_amt = re.search(r"(\d+(?:\.\d{1,2})?)", caption_txt)
+            exp_amt = float(m_cap_amt.group(1)) if m_cap_amt else amt_v
+            saved_msg = ""
+            if exp_amt > 0:
+                tpl_id = f"tpl_tg_{uuid.uuid4().hex[:8]}"
+                rec = {
+                    "id": tpl_id,
+                    "name": f"نموذج تليجرام ({app_v} {exp_amt:g} EGP)",
+                    "app_name": app_v,
+                    "expected_amount": round(exp_amt, 2),
+                    "expected_sender": snd_v,
+                    "expected_ref": ref_v,
+                    "ignore_tokens": ["07 Dec 2026", "2026"],
+                    "sample_text": (insp.get("full_text") or "")[:900],
+                    "notes": f"نموذج مرسل من الأدمن — المبلغ بالمنتصف {exp_amt:g} EGP",
+                    "builtin": False,
+                    "created_at": _format_egypt_time(),
+                }
+                with DB_LOCK:
+                    RECEIPT_TRAINING.insert(0, rec)
+                    del RECEIPT_TRAINING[30:]
+                    save_json_file(RECEIPT_TRAINING_FILE, RECEIPT_TRAINING)
+                _request_live_bot_data_sync()
+                saved_msg = f"\n✅ **تم حفظ النموذج بالداشبورد (صفحة الأدمن فقط):** `{tpl_id}`"
+            reply_tr = (
+                f"🎓 **نتيجة فحص وتدريب الإيصال (للأدمن فقط):**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"💰 المبلغ المقروء: `{amt_v:g} EGP` | المعتمد: `{exp_amt:g} EGP`\n"
+                f"🏦 التطبيق: `{safe_md(app_v)}`\n"
+                f"📱 المرسل: `{safe_md(snd_v or '—')}`\n"
+                f"🔢 المرجع: `{safe_md(ref_v or '—')}`\n"
+                f"🎯 أرقام المنتصف البارزة: `{safe_md(str([p.get('value') for p in (insp.get('prominent_amounts') or [])]))}`"
+                f"{saved_msg}"
+            )
+            bot.edit_message_text(reply_tr, chat_id=user_id, message_id=wait_tr.message_id, parse_mode="Markdown")
+        except Exception as te:
+            bot.edit_message_text(f"⚠️ تعذر فحص نموذج التدريب: `{safe_md(str(te)[:120])}`", chat_id=user_id, message_id=wait_tr.message_id, parse_mode="Markdown")
+        return
+
     process_receipt_image(user_id, photo_id, caption_txt, message, None)
 
 @bot.message_handler(commands=['check_transfer', 'verify_tx'])

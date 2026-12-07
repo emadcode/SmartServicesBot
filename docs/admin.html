@@ -1131,6 +1131,7 @@
       <button class="tab" id="tabBtn-orders" onclick="showTab('orders', this)">📦 الطلبات</button>
       <button class="tab" id="tabBtn-coupons" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
       <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
+      <button class="tab" id="tabBtn-receipt_ai" onclick="showTab('receipt_ai', this)">🎓 تدريب الإيصالات</button>
       <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
       <button class="tab" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
       <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
@@ -2713,6 +2714,92 @@
       </div>
     </div>
 
+    <!-- Tab 10B: Admin-Only Receipt AI Training Studio -->
+    <div id="tab-receipt_ai" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0; color:#f472b6;">🎓 تدريب قراءة الإيصالات والتحويلات (صفحة الأدمن فقط 🔒)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">ارفع صور ونماذج إيصالات (إنستاباي، فودافون كاش، إلخ) لتدريب البوت على قراءة الرقم الكبير في منتصف الشاشة وتجاهل أرقام التاريخ (مثل 2026) والمرجع.</p>
+        </div>
+        <span class="badge badge-blue">أدمن فقط • لا يظهر بالمتجر</span>
+      </div>
+
+      <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(244,114,182,0.3); padding:16px; margin-bottom:16px;">
+        <h3 style="margin-top:0; color:#f9a8d4;">1️⃣ رفع صورة نموذج إيصال واختبار القراءة الحية</h3>
+        <div class="grid" style="margin-bottom:10px;">
+          <div>
+            <label>📸 رفع صورة إيصال (للاختبار والتدريب)</label>
+            <input id="rtImgFile" type="file" accept="image/*" style="width:96%; font-size:12.5px;" onchange="onRtImgFileChange(event)">
+            <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">💡 أو أرسل صورة الإيصال للبوت في تليجرام مع وصف <code>تدريب 310</code> لحفظها هنا تلقائياً (من حساب الأدمن فقط).</div>
+          </div>
+          <div style="text-align:center;">
+            <img id="rtImgPreview" alt="Preview" style="display:none; max-height:170px; border-radius:12px; border:1px solid rgba(255,255,255,0.18);">
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label>📝 أو الصق نص الإيصال (OCR Text) للاختبار المباشر</label>
+          <textarea id="rtSampleText" rows="4" style="width:100%; direction:auto;" placeholder="310 EGP&#10;المبلغ الإجمالي المحول&#10;من akram1aly@instapay&#10;إلى 01028835231&#10;المرجع 278980725706&#10;07 Dec 2026 10:42 AM"></textarea>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <button class="btn-ok" id="rtTestBtn" onclick="testReceiptTrainingSample()">🔍 فحص وقراءة منتصف الإيصال</button>
+          <button class="btn-muted" onclick="applyInstapayTrainingPreset()">⚡ نموذج إنستاباي (310 EGP بالمنتصف)</button>
+          <button class="btn-muted" onclick="applyVodafoneTrainingPreset()">📱 نموذج فودافون كاش (٧٧٠ جنيه)</button>
+        </div>
+        <div id="rtTestResultBox" style="display:none; margin-top:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); font-size:13px;"></div>
+      </div>
+
+      <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.28); padding:16px; margin-bottom:16px;">
+        <h3 style="margin-top:0; color:#38bdf8;">2️⃣ حفظ قاعدة / نموذج تدريب جديد للبوت</h3>
+        <input type="hidden" id="rtTplId" value="">
+        <div class="grid">
+          <div><label>🏷️ اسم النموذج</label><br><input id="rtName" type="text" style="width:94%" placeholder="مثال: نموذج إنستاباي - الرقم بالمنتصف"></div>
+          <div><label>💳 التطبيق / الوسيلة</label><br>
+            <select id="rtAppName" style="width:96%">
+              <option value="InstaPay">InstaPay (إنستاباي)</option>
+              <option value="Vodafone Cash">Vodafone Cash (فودافون كاش)</option>
+              <option value="Etisalat Cash / Bank">Etisalat Cash / Bank</option>
+              <option value="WE Pay">WE Pay</option>
+              <option value="PayPal">PayPal</option>
+              <option value="Binance">Binance</option>
+            </select>
+          </div>
+          <div><label>💰 المبلغ الصحيح في منتصف الشاشة (EGP) *</label><br><input id="rtExpectedAmount" type="number" step="0.5" style="width:94%" placeholder="310"></div>
+          <div><label>📱 المرسل المتوقع (@instapay أو رقم)</label><br><input id="rtExpectedSender" type="text" style="width:94%; direction:ltr;" placeholder="akram1aly@instapay"></div>
+          <div><label>🔢 رقم المرجع المتوقع</label><br><input id="rtExpectedRef" type="text" style="width:94%; direction:ltr;" placeholder="278980725706"></div>
+          <div><label>🚫 كلمات/أرقام يتم تجاهلها (مفصولة بفاصلة)</label><br><input id="rtIgnoreTokens" type="text" style="width:94%; direction:ltr;" placeholder="07 Dec 2026, 2026, 10:42 AM"></div>
+        </div>
+        <div style="margin-top:10px;">
+          <label>🧠 قاعدة التدريب للذكاء الاصطناعي والـ OCR</label>
+          <input id="rtNotes" type="text" style="width:100%" placeholder="مثال: اقرأ المبلغ الكبير في منتصف الشاشة أعلى المبلغ الإجمالي المحول ولا تقرأ سنة التاريخ.">
+        </div>
+        <div class="row" style="margin-top:12px; gap:8px;">
+          <button class="btn-ok" id="rtSaveBtn" onclick="saveReceiptTrainingTemplate()">💾 حفظ وتدريب البوت</button>
+          <button class="btn-muted" onclick="resetReceiptTrainingForm()">🧹 مسح الحقول</button>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h3 style="margin:0; color:#fbbf24;">📚 نماذج التدريب المحفوظة (تُستخدم تلقائياً مع كل إيصال)</h3>
+        <button class="btn-muted" onclick="resetReceiptTrainingDefaults()">🔄 استعادة النماذج الافتراضية</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>النموذج والتطبيق</th>
+              <th>مبلغ المنتصف الصحيح</th>
+              <th>المرسل / المرجع</th>
+              <th>تجاهل تلقائي</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="rtTemplatesBody">
+            <tr><td colspan="5" style="text-align:center; color:var(--muted);">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Tab 11: Provider Pulls Ledger -->
     <div id="tab-provider" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -3403,6 +3490,7 @@
         renderAdminAnalyticsChart();
         renderUsers();
         renderDeposits();
+        renderReceiptTraining();
         renderFinanceAndReports();
         if (!silent) {
           loadSettingsValues();
@@ -6469,7 +6557,7 @@
       ar: {
         'tabBtn-master': '👑 نظرة عامة', 'tabBtn-prices': '💰 الخدمات والأسعار', 'tabBtn-add_service': '➕ إضافة خدمة',
         'tabBtn-extapi': '🔌 سحب من بوت API',
-        'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن',
+        'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن', 'tabBtn-receipt_ai': '🎓 تدريب الإيصالات',
         'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
         'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-finance': '💎 الاشتراكات والمالية', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود',
         'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
@@ -6477,7 +6565,7 @@
       en: {
         'tabBtn-master': '👑 Overview', 'tabBtn-prices': '💰 Services & Prices', 'tabBtn-add_service': '➕ Add Service',
         'tabBtn-extapi': '🔌 External Bot API',
-        'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits',
+        'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits', 'tabBtn-receipt_ai': '🎓 Receipt AI Training',
         'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
         'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-finance': '💎 Subscriptions & Finance', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls',
         'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
@@ -7180,6 +7268,199 @@
       </tr>
     `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد خدمات مستوردة من API خارجي بعد.</td></tr>';
       }
+    }
+
+    let _RT_UPLOAD_B64 = '';
+
+    function onRtImgFileChange(evt) {
+      const file = evt && evt.target && evt.target.files && evt.target.files[0];
+      const imgEl = document.getElementById('rtImgPreview');
+      if (!file) {
+        _RT_UPLOAD_B64 = '';
+        if (imgEl) imgEl.style.display = 'none';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        _RT_UPLOAD_B64 = String(reader.result || '');
+        if (imgEl) {
+          imgEl.src = _RT_UPLOAD_B64;
+          imgEl.style.display = 'inline-block';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyInstapayTrainingPreset() {
+      document.getElementById('rtTplId').value = '';
+      document.getElementById('rtName').value = 'نموذج إنستاباي (المبلغ الكبير بالمنتصف)';
+      document.getElementById('rtAppName').value = 'InstaPay';
+      document.getElementById('rtExpectedAmount').value = '310';
+      document.getElementById('rtExpectedSender').value = 'akram1aly@instapay';
+      document.getElementById('rtExpectedRef').value = '278980725706';
+      document.getElementById('rtIgnoreTokens').value = '07 Dec 2026, 2026, 10:42 AM, POWERED BY IPN';
+      document.getElementById('rtNotes').value = 'اقرأ الرقم الكبير بالعملة في منتصف الشاشة فوق «المبلغ الإجمالي المحول» ولا تقرأ سنة 2026 أو رقم المرجع.';
+      document.getElementById('rtSampleText').value = '310 EGP\nالمبلغ الإجمالي المحول\nمن\nakram1aly@instapay\nإلى انستاباي\n01028835231\nالمرجع\n278980725706\nالتاريخ:\n07 Dec 2026 10:42 AM\nPOWERED BY IPN';
+    }
+
+    function applyVodafoneTrainingPreset() {
+      document.getElementById('rtTplId').value = '';
+      document.getElementById('rtName').value = 'نموذج فودافون كاش (أرقام عربية بالمنتصف)';
+      document.getElementById('rtAppName').value = 'Vodafone Cash';
+      document.getElementById('rtExpectedAmount').value = '770';
+      document.getElementById('rtExpectedSender').value = '01068150894';
+      document.getElementById('rtExpectedRef').value = '026533974402';
+      document.getElementById('rtIgnoreTokens').value = 'الرسوم ٠ جنيه, الرصيد المتبقي';
+      document.getElementById('rtNotes').value = 'اقرأ المبلغ الإجمالي الكبير (٧٧٠ جنيه) بالمنتصف وحوله لأرقام إنجليزية مع تجاهل الرسوم (0).';
+      document.getElementById('rtSampleText').value = 'تم الدفع بنجاح\n٧٧٠ جنيه\nاجمالي المبلغ\nمن ٠١٠٦٨١٥٠٨٩٤\nإلى ٠١٠٢٨٨٣٥٢٣١\nالرسوم ٠ جنيه\nرقم العملية: 026533974402';
+    }
+
+    function resetReceiptTrainingForm() {
+      _RT_UPLOAD_B64 = '';
+      const f = document.getElementById('rtImgFile');
+      if (f) f.value = '';
+      const p = document.getElementById('rtImgPreview');
+      if (p) p.style.display = 'none';
+      ['rtTplId', 'rtName', 'rtExpectedAmount', 'rtExpectedSender', 'rtExpectedRef', 'rtIgnoreTokens', 'rtNotes', 'rtSampleText'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    }
+
+    async function testReceiptTrainingSample() {
+      const btn = document.getElementById('rtTestBtn');
+      const box = document.getElementById('rtTestResultBox');
+      const sampleTxt = (document.getElementById('rtSampleText')?.value || '').trim();
+      if (!_RT_UPLOAD_B64 && !sampleTxt) {
+        return showToast('⚠️ ارفع صورة إيصال أو الصق نص الإيصال للاختبار', true);
+      }
+      if (btn) btn.disabled = true;
+      if (box) {
+        box.style.display = 'block';
+        box.innerHTML = '⏳ جاري قراءة الأرقام في منتصف الشاشة وتحليل الإيصال...';
+      }
+      try {
+        const r = await api('/admin/api/receipt-training/test', 'POST', {
+          image_b64: _RT_UPLOAD_B64,
+          sample_text: sampleTxt
+        });
+        const p = r.parsed || {};
+        const promList = (r.prominent_amounts || []).map(x => `${x.value} (h=${x.height})`).join(', ') || '—';
+        if (p.amount && !document.getElementById('rtExpectedAmount').value) {
+          document.getElementById('rtExpectedAmount').value = p.amount;
+        }
+        if (p.sender && !document.getElementById('rtExpectedSender').value) {
+          document.getElementById('rtExpectedSender').value = p.sender;
+        }
+        if (p.transaction_id && !document.getElementById('rtExpectedRef').value) {
+          document.getElementById('rtExpectedRef').value = p.transaction_id;
+        }
+        if (p.app_name && p.app_name !== 'Unknown') {
+          const sel = document.getElementById('rtAppName');
+          if (sel && Array.from(sel.options).some(o => o.value === p.app_name)) sel.value = p.app_name;
+        }
+        if (r.full_text && !sampleTxt) {
+          document.getElementById('rtSampleText').value = r.full_text;
+        }
+        if (box) {
+          box.innerHTML = `
+            <div style="font-weight:800; color:#4ade80; margin-bottom:6px;">✅ نتيجة الفحص الذكي (${r.gemini_used ? 'Gemini + Center OCR' : 'Center OCR'}):</div>
+            <div>💰 <b>المبلغ المقروء من المنتصف:</b> <span style="color:#fbbf24; font-size:15px;">${p.amount || 0} ${p.currency || 'EGP'}</span> | 💳 <b>التطبيق:</b> ${_escExtHtml(p.app_name || '—')}</div>
+            <div style="margin-top:4px;">📱 <b>المرسل:</b> <code>${_escExtHtml(p.sender || '—')}</code> | 🔢 <b>المرجع:</b> <code>${_escExtHtml(p.transaction_id || '—')}</code></div>
+            <div style="margin-top:4px; color:var(--muted);">🎯 <b>أرقام المنتصف البارزة:</b> <code>${_escExtHtml(promList)}</code></div>
+            ${r.center_text ? `<details style="margin-top:6px;"><summary style="cursor:pointer; color:#38bdf8;">عرض نص منطقة منتصف الشاشة</summary><pre style="white-space:pre-wrap; font-size:11.5px; color:#cbd5e1; margin:6px 0 0;">${_escExtHtml(r.center_text)}</pre></details>` : ''}
+          `;
+        }
+      } catch (e) {
+        if (box) box.innerHTML = `<span style="color:#f87171;">❌ ${_escExtHtml(e.message)}</span>`;
+        showToast('❌ ' + e.message, true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function saveReceiptTrainingTemplate() {
+      const amt = parseFloat(document.getElementById('rtExpectedAmount')?.value || '0');
+      if (!amt || amt <= 0) return showToast('⚠️ أدخل المبلغ الصحيح في منتصف الإيصال', true);
+      try {
+        const res = await api('/admin/api/receipt-training/save', 'POST', {
+          id: (document.getElementById('rtTplId')?.value || '').trim(),
+          name: (document.getElementById('rtName')?.value || '').trim(),
+          app_name: (document.getElementById('rtAppName')?.value || 'InstaPay').trim(),
+          expected_amount: amt,
+          expected_sender: (document.getElementById('rtExpectedSender')?.value || '').trim(),
+          expected_ref: (document.getElementById('rtExpectedRef')?.value || '').trim(),
+          ignore_tokens: (document.getElementById('rtIgnoreTokens')?.value || '').trim(),
+          sample_text: (document.getElementById('rtSampleText')?.value || '').trim(),
+          notes: (document.getElementById('rtNotes')?.value || '').trim(),
+        });
+        STATE.receipt_training = res.receipt_training || [];
+        renderReceiptTraining();
+        showToast(res.message || '✅ تم حفظ نموذج التدريب بنجاح');
+      } catch (e) {
+        showToast('❌ ' + e.message, true);
+      }
+    }
+
+    function loadReceiptTemplateToForm(tplId) {
+      const list = (STATE && STATE.receipt_training) || [];
+      const it = list.find(x => x && x.id === tplId);
+      if (!it) return;
+      document.getElementById('rtTplId').value = it.id || '';
+      document.getElementById('rtName').value = it.name || '';
+      if (it.app_name) {
+        const sel = document.getElementById('rtAppName');
+        if (sel && Array.from(sel.options).some(o => o.value === it.app_name)) sel.value = it.app_name;
+      }
+      document.getElementById('rtExpectedAmount').value = it.expected_amount || '';
+      document.getElementById('rtExpectedSender').value = it.expected_sender || '';
+      document.getElementById('rtExpectedRef').value = it.expected_ref || '';
+      document.getElementById('rtIgnoreTokens').value = (it.ignore_tokens || []).join(', ');
+      document.getElementById('rtNotes').value = it.notes || '';
+      document.getElementById('rtSampleText').value = it.sample_text || '';
+      showToast('📥 تم تحميل النموذج في استمارة التعديل والاختبار');
+    }
+
+    async function deleteReceiptTrainingTemplate(tplId) {
+      try {
+        const res = await api('/admin/api/receipt-training/delete', 'POST', { id: tplId });
+        STATE.receipt_training = res.receipt_training || [];
+        renderReceiptTraining();
+        showToast(res.message || '🗑️ تم الحذف');
+      } catch (e) {
+        showToast('❌ ' + e.message, true);
+      }
+    }
+
+    async function resetReceiptTrainingDefaults() {
+      try {
+        const res = await api('/admin/api/receipt-training/delete', 'POST', { reset_defaults: true });
+        STATE.receipt_training = res.receipt_training || [];
+        renderReceiptTraining();
+        showToast(res.message || '🔄 تمت الاستعادة');
+      } catch (e) {
+        showToast('❌ ' + e.message, true);
+      }
+    }
+
+    function renderReceiptTraining() {
+      const el = document.getElementById('rtTemplatesBody');
+      if (!el) return;
+      const list = (STATE && STATE.receipt_training) || [];
+      el.innerHTML = list.length ? list.map(t => `
+        <tr>
+          <td><b>${_escExtHtml(t.name || 'نموذج')}</b><div style="font-size:11.5px; color:var(--muted);">${_escExtHtml(t.app_name || '—')} • ${_escExtHtml(t.notes || '')}</div></td>
+          <td><b style="color:#4ade80; font-size:14px;">${t.expected_amount || 0} EGP</b></td>
+          <td style="font-size:12px;"><code>${_escExtHtml(t.expected_sender || '—')}</code><div style="color:var(--muted);">${_escExtHtml(t.expected_ref || '')}</div></td>
+          <td style="font-size:11.5px; color:#f87171;">${_escExtHtml((t.ignore_tokens || []).join(' • ') || '—')}</td>
+          <td>
+            <div class="row" style="gap:6px;">
+              <button class="btn-ok" style="padding:5px 10px;" onclick="loadReceiptTemplateToForm('${_escExtHtml(t.id)}')">📥 اختبار/تعديل</button>
+              <button class="btn-danger" style="padding:5px 10px;" onclick="deleteReceiptTrainingTemplate('${_escExtHtml(t.id)}')">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد نماذج محفوظة بعد.</td></tr>';
     }
 
     // Ping server in background (auto-discovers tunnel even if API_BASE starts empty)
