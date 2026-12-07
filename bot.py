@@ -2439,6 +2439,200 @@ _PROVIDER_TEXT_PATTERNS = [
     r'(?:supplier|provider|vendor|reseller)[ \t]*[:：]?[ \t]*[^\n]{0,40}',
 ]
 
+_INTERNAL_CAT_TOKENS = (
+    "خدمات api خارجية", "api خارجية", "api خارجي", "خدمات خارجية",
+    "external api", "external services", "uncategorized", "none", "other_api"
+)
+
+def _infer_customer_category(name="", raw_cat="", desc=""):
+    """استنتاج تصنيف عربي احترافي مناسب للعملاء ومنع ظهور مسمى خدمات API خارجية نهائياً."""
+    rc = _sanitize_provider_text(str(raw_cat or "")).strip()
+    rc_low = rc.lower()
+    is_internal = (not rc) or any(tok in rc_low for tok in _INTERNAL_CAT_TOKENS) or ("api" in rc_low and ("خارج" in rc_low or "ext" in rc_low))
+    if not is_internal and rc_low not in ("rest", "smm", "api"):
+        _, mapped_label = categorize_service({"name": name, "category": rc})
+        if mapped_label and rc_low in ("stream", "ai", "vpn", "design", "edu", "prod", "dev", "games"):
+            return mapped_label
+        return rc
+    cat_key, cat_label = categorize_service({"name": name, "category": "" if is_internal else rc})
+    if cat_key == "other" and desc:
+        cat_key2, cat_label2 = categorize_service({"name": f"{name} {desc[:120]}", "category": "" if is_internal else rc})
+        if cat_key2 != "other":
+            cat_label = cat_label2
+    return cat_label or "🌐 خدمات رقمية متنوعة"
+
+
+_AR_DESC_CACHE_FILE = os.path.join(DATA_DIR, "ar_desc_cache.json")
+_AR_DESC_CACHE = None
+
+def _get_ar_desc_cache():
+    global _AR_DESC_CACHE
+    if isinstance(_AR_DESC_CACHE, dict):
+        return _AR_DESC_CACHE
+    try:
+        loaded = load_json_file(_AR_DESC_CACHE_FILE, {})
+        _AR_DESC_CACHE = loaded if isinstance(loaded, dict) else {}
+    except Exception:
+        _AR_DESC_CACHE = {}
+    return _AR_DESC_CACHE
+
+
+def _translate_and_format_desc_to_ar(service, raw_desc_clean):
+    """ترجمة وشرح وصف أي خدمة مستوردة أو إنجليزية إلى العربية بأسلوب تفصيلي احترافي يوضّح التسليم والضمان والتفاصيل."""
+    sname = _sanitize_provider_text(service.get("name") or service.get("title") or "الخدمة").strip()
+    raw_txt = str(raw_desc_clean or "").strip()
+    is_manual = (service.get("fulfillment") == "manual" or service.get("delivery_type") == "manual")
+    is_invite = bool(service.get("ext_is_invitation") or service.get("is_invitation") or service.get("its_invation") or ("invite" in f"{sname} {raw_txt}".lower()))
+    _, dur_pill, _, war_ar, _, _ = _extract_poster_meta(service or {})
+    dur_ar_map = {
+        "2 Years": "سنتان (24 شهرًا)", "1 Year": "سنة كاملة (12 شهرًا)", "6 Months": "6 أشهر",
+        "3 Months": "3 أشهر", "2 Months": "شهران", "1 Month": "شهر كامل (30 يومًا)",
+        "1 Day Key": "يوم واحد (24 ساعة)", "Instant Plan": "باقة فورية",
+    }
+    dur_ar = dur_ar_map.get(dur_pill, dur_pill)
+
+    cache = _get_ar_desc_cache()
+    c_key = hashlib.sha256(f"{sname}|{raw_txt}|{is_invite}|{is_manual}".encode("utf-8")).hexdigest()[:16]
+    if c_key in cache and isinstance(cache[c_key], str) and cache[c_key].strip():
+        return cache[c_key]
+
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip() or (PRICE_SETTINGS.get("gemini_api_key", "").strip() if isinstance(PRICE_SETTINGS, dict) else "")
+    ai_allowed = os.environ.get("SSBOT_DISABLE_AI_IMAGES", "").strip() != "1" and os.environ.get("SSBOT_DISABLE_AI_TEXT", "").strip() != "1"
+    if gemini_key and ai_allowed and raw_txt:
+        try:
+            prompt_txt = (
+                "أنت خبير تسويق لمتجر اشتراكات رقمية عربي. حوّل وصف الخدمة التالي إلى وصف عربي احترافي منظم ومفصّل "
+                "بنفس أسلوب عرض المتاجر العربية:\n"
+                "- ابدأ بسطر الضمان: 🛡️ الضمان: ...\n"
+                "- ثم: 📝 الوصف:\nشرح واضح ومفصل لما هي الخدمة والمدة.\n"
+                "- ثم: 📋 تفاصيل التسليم والمميزات:\nنقاط تبدأ بـ ✅ تشرح بدقة ماذا يستلم العميل (إيميل وباسورد، روابط دخول، دعوة على الإيميل، كود...) وعدد الأجهزة أو البروفايلات والمشاركة.\n"
+                "- ثم إذا وجدت روابط مهمة للعميل (مثل royalkeys أو رابط تفعيل) أو تنبيهات (مثل الحاجة لـ VPN أو عدم تغيير البيانات): أضفها بـ 🌐 و ⚠️.\n"
+                "- ممنوع ذكر أي مزود خارجي أو كلمة API خارجية. اكتب باللغة العربية الواضحة فقط (باستثناء اسم الخدمة أو الرابط اللازم للعميل).\n\n"
+                f"اسم الخدمة: {sname}\n"
+                f"نوع التسليم: {'تفعيل بدعوة على بريد العميل' if is_invite else ('تنفيذ يدوي' if is_manual else 'تسليم تلقائي فوري')}\n"
+                f"الوصف الأصلي:\n{raw_txt}"
+            )
+            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
+            gr = requests.post(g_url, json={"contents": [{"parts": [{"text": prompt_txt}]}]}, timeout=10)
+            if gr.status_code == 200:
+                gj = gr.json()
+                parts = (((gj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                ai_ar = "\n".join(str(p.get("text") or "") for p in parts if p.get("text")).strip()
+                ai_ar = _sanitize_provider_text(re.sub(r'[#*`]+', '', ai_ar)).strip()
+                if len(re.findall(r'[\u0600-\u06FF]', ai_ar)) >= 20:
+                    cache[c_key] = ai_ar
+                    try:
+                        save_json_file(_AR_DESC_CACHE_FILE, cache)
+                    except Exception:
+                        pass
+                    return ai_ar
+        except Exception:
+            pass
+
+    # Built-in deterministic detailed Arabic structurer (works reliably with 0 external calls)
+    low_all = f"{sname} {raw_txt}".lower()
+    urls = re.findall(r'https?://[^\s<>"\'\)]+', raw_txt)
+    notes_warn = []
+    bullets = []
+
+    if "without warranty" in low_all or "no warranty" in low_all:
+        war_line = "بدون ضمان (حسب شروط الباقة)"
+    elif "24h" in low_all or "24 hour" in low_all or "1 day" in low_all:
+        war_line = "ضمان تشغيل 24 ساعة من وقت التسليم"
+    elif "full warranty" in low_all or "fw" in low_all:
+        war_line = f"ضمان كامل طوال مدة الاشتراك ({dur_ar})"
+    else:
+        war_line = war_ar or "ضمان رسمي وفق تفاصيل الباقة"
+
+    if is_invite:
+        deliv_what = "تفعيل رسمي مباشر عن طريق إرسال دعوة (Invite) إلى بريدك الإلكتروني الذي تدخله عند الطلب"
+        deliv_mode = "تفعيل مباشر بالبريد الإلكتروني بعد تأكيد الطلب"
+    elif ("email" in low_all and ("pass" in low_all or "password" in low_all)):
+        has_links = ("link" in low_all or "login link" in low_all)
+        deliv_what = "تستلم بيانات الحساب كاملة فوراً (البريد الإلكتروني + كلمة المرور" + (" + روابط الدخول المباشرة)" if has_links else ")")
+        deliv_mode = "⚡ تسليم تلقائي فوري لبيانات الحساب كاملة"
+    elif any(k in low_all for k in ("redeem", "gift", "code", "voucher", "license key")):
+        deliv_what = "تستلم كود / مفتاح التفعيل الرسمي جاهزاً للاستخدام مباشرة"
+        deliv_mode = "⚡ تسليم تلقائي فوري للكود"
+    elif is_manual:
+        deliv_what = "يتم تنفيذ وتجهيز الطلب وتسليم البيانات لك مباشرة بعد المراجعة"
+        deliv_mode = "🛠️ تسليم يدوي سريع من الإدارة"
+    else:
+        deliv_what = "تستلم بيانات التفعيل أو الحساب كاملة فور إتمام الدفع"
+        deliv_mode = "⚡ تسليم تلقائي فوري 24/7"
+
+    bullets.append(f"✅ التسليم: {deliv_mode}")
+    bullets.append(f"✅ ما تستلمه عند الشراء: {deliv_what}")
+    if "admin account" in low_all:
+        bullets.append("✅ نوع الحساب: حساب Admin متكامل بالصلاحيات الكاملة")
+    elif "full account" in low_all:
+        bullets.append("✅ حساب كامل ومفعّل بكافة المزايا طوال مدة الباقة")
+
+    m_prof = re.search(r'(?:up\s*to|upto)?\s*(\d+)\s*profiles?', low_all)
+    if m_prof:
+        bullets.append(f"✅ عدد البروفايلات: يمكنك إنشاء حتى {m_prof.group(1)} بروفايلات (ملفات استخدام)")
+
+    m_dev = re.search(r'(\d+)\s*devices?', low_all)
+    if m_dev:
+        bullets.append(f"✅ عدد الأجهزة: يدعم التشغيل على {m_dev.group(1)} أجهزة")
+
+    m_shared = re.search(r'shared\s*with\s*(\d+)\s*(?:customer|user|people|person)s?', low_all)
+    if m_shared:
+        cnt_s = m_shared.group(1)
+        bullets.append(f"✅ المشاركة: الحساب مشترك مع {'عميل واحد' if cnt_s == '1' else cnt_s + ' عملاء'} فقط لضمان الاستقرار")
+    elif "shared" in low_all and not is_invite:
+        bullets.append("✅ المشاركة: باقة مشتركة ومستقرة بضمان التشغيل")
+    elif any(k in low_all for k in ("private", "personal", "own email", "your email")):
+        bullets.append("✅ الخصوصية: اشتراك شخصي خاص بك وحدك")
+
+    if "change" in low_all and not ("don't change" in low_all or "do not change" in low_all or "no change" in low_all):
+        bullets.append("✅ إمكانية تعديل بيانات الدخول وكلمة المرور بعد الاستلام" if ("you can change" in low_all or "can change" in low_all) else "✅ يُفضل الالتزام بإرشادات التشغيل المرفقة مع الحساب")
+    elif "don't change" in low_all or "do not change" in low_all or "cannot change" in low_all:
+        notes_warn.append("⚠️ لا تقم بتغيير البريد الإلكتروني أو كلمة المرور حتى لا ينقطع الضمان")
+
+    if "vpn" in low_all:
+        notes_warn.append("⚠️ قد يتطلب تشغيل VPN مناسب أثناء فتح الحساب أو الاستخدام")
+    if "no refund" in low_all or "no replacement" in low_all:
+        notes_warn.append("⚠️ لا يوجد استرداد أو استبدال في حال مخالفة شروط الاستخدام")
+
+    for u in urls[:2]:
+        u_clean = u.rstrip(".,;)")
+        if u_clean:
+            notes_warn.append(f"🌐 رابط الاستخدام / استخراج الدخول المرفق: {u_clean}")
+
+    out_lines = [
+        f"🛡️ ملحوظة الضمان — {war_line}.",
+        "📝 الوصف:",
+        f"اشتراك {sname} ({dur_ar}) جاهز وموثوق — متاح الآن بالتفعيل والتسليم السريع.",
+        "📋 تفاصيل التسليم والمميزات:",
+        *bullets,
+    ]
+    if notes_warn:
+        out_lines.append("⚠️ ملاحظات وتعليمات هامة:")
+        out_lines.extend(notes_warn)
+    formatted = "\n".join(out_lines)
+    cache[c_key] = formatted
+    try:
+        save_json_file(_AR_DESC_CACHE_FILE, cache)
+    except Exception:
+        pass
+    return formatted
+
+
+def _format_customer_service_description(service, lang="ar"):
+    """تهيئة وصف الخدمة للعملاء: الحفاظ على الوصف العربي المفصل أو تحويل الوصف الإنجليزي إلى شرح عربي كامل."""
+    raw_desc = str((service or {}).get("description") or (service or {}).get("desc") or "").strip()
+    clean_desc = _sanitize_provider_text(re.sub(r'<[^>]+>', '', raw_desc).strip())
+    if lang == "en":
+        return clean_desc or "No description available."
+    ar_chars = len(re.findall(r'[\u0600-\u06FF]', clean_desc))
+    latin_chars = len(re.findall(r'[A-Za-z]', clean_desc))
+    has_structured_ar = ar_chars >= 12 and bool(re.search(r'(?:✅|🛡️|📝|🔍|⚡|🛒|📌)', clean_desc))
+    if has_structured_ar or (ar_chars >= 20 and ar_chars >= latin_chars):
+        return clean_desc
+    return _translate_and_format_desc_to_ar(service, clean_desc)
+
+
 def _sanitize_provider_text(text):
     """إزالة أي ذكر للمزود أو البوت الخارجي أو روابط التفعيل الخاصة بالمورد وإحلال بيانات بوتنا مكانها."""
     if not text:
@@ -2864,9 +3058,11 @@ def _build_public_store_payload():
         sid = str(s.get('product_id') or s.get('id'))
         sname = s.get('name') or s.get('title') or 'خدمة'
         p_egp = calculate_service_price(s)
-        _, cat_label = categorize_service(s)
+        cat_raw_in = str(s.get('category') or '').strip()
+        clean_cat = _infer_customer_category(sname, cat_raw_in, s.get('description') or s.get('desc') or '')
+        cat_key_c, cat_label = categorize_service({**s, "category": clean_cat})
         desc_raw = s.get('description') or s.get('desc') or ''
-        desc_clean = _sanitize_provider_text(_re.sub(r'<[^>]+>', '', desc_raw).strip())
+        desc_clean = _format_customer_service_description(s, lang='ar')
 
         ref = DEFAULT_PRODUCTS_CACHE.get(sid, {})
         _, dur_pill, _, war_ar, _, _ = _extract_poster_meta(s)
@@ -2877,8 +3073,13 @@ def _build_public_store_payload():
             '10M Tokens': '10 ملايين توكن', '1 Day Key': 'مفتاح يومي', 'Instant Plan': 'باقة فورية'
         }
         is_manual = s.get('fulfillment') == 'manual' or s.get('delivery_type') == 'manual'
-        needs_input = bool(s.get('requires_customer_input'))
-        delivery_type = ref.get('delivery_type') or ("تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري"))
+        is_invite_srv = bool(s.get('ext_is_invitation') or s.get('is_invitation') or s.get('its_invation'))
+        needs_input = bool(s.get('requires_customer_input') or is_invite_srv)
+        delivery_type = ref.get('delivery_type') or (
+            "📩 تفعيل بدعوة رسمية على بريدك" if is_invite_srv
+            else ("تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input)
+            else ("تسليم يدوي سريع من الإدارة" if is_manual else "⚡ تسليم تلقائي فوري"))
+        )
         sold_count = s.get('sold') or s.get('sales') or ref.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
 
         if 'بدون ضمان' in desc_clean or 'لا يوجد ضمان' in desc_clean or 'من غير ضمان' in desc_clean or '(NW)' in sname:
@@ -2924,7 +3125,7 @@ def _build_public_store_payload():
         srv_list.append({
             "id": sid,
             "name": sname,
-            "category": s.get('category') or '',
+            "category": clean_cat or cat_label,
             "cat_label": cat_label,
             "price_egp": p_egp,
             "price_usd": round(p_egp / rate, 2) if rate > 0 else 0.0,
@@ -6954,7 +7155,7 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             cat_en = str(cat_raw.get("name_en") or "").strip()
             c_name = str(cat_raw.get("name") or cat_raw.get("name_ar") or cat_en or cat_raw.get("title") or "").strip()
             cat_raw = f"{c_emoji} {c_name}".strip() if (c_emoji and c_name) else (c_name or c_emoji)
-        cat = str(cat_raw or "خدمات API خارجية").strip()
+        cat = _infer_customer_category(name, str(cat_raw or ""), str(it.get("description") or it.get("desc") or ""))
 
         raw_p_val = None
         detected_price_curr = ""
@@ -7823,12 +8024,21 @@ def admin_api_external_services_import():
             is_invite_item = bool(it.get("is_invitation") or it.get("its_invation"))
             req_cust_inp = bool(it.get("requires_customer_input") or is_invite_item)
             cust_inp_fmt = str(it.get("customer_input_format") or ("البريد الإلكتروني للتفعيل (Email)" if is_invite_item else "")).strip()
+            raw_cat_imp = str(it.get("category") or "").strip()
+            raw_desc_imp = str(it.get("description") or "").strip()
+            clean_cat_imp = _infer_customer_category(name, raw_cat_imp, raw_desc_imp)
+            fmt_desc_imp = _format_customer_service_description({
+                "name": name, "category": clean_cat_imp, "description": raw_desc_imp,
+                "fulfillment": "api" if auto_order else "manual",
+                "ext_is_invitation": is_invite_item,
+                "requires_customer_input": req_cust_inp,
+            }, lang="ar") if raw_desc_imp else raw_desc_imp
             CUSTOM_SERVICES[local_sid] = {
                 "id": local_sid,
                 "product_id": local_sid,
                 "name": name,
                 "name_en": str(it.get("name_en") or "").strip(),
-                "category": str(it.get("category") or "خدمات API خارجية").strip(),
+                "category": clean_cat_imp,
                 "category_en": str(it.get("category_en") or "").strip(),
                 "price_egp": selling_egp,
                 "price_usd": selling_usd,
@@ -7842,7 +8052,7 @@ def admin_api_external_services_import():
                 "delivery_type": "api" if auto_order else "manual",
                 "requires_customer_input": req_cust_inp,
                 "customer_input_format": cust_inp_fmt,
-                "description": str(it.get("description") or "").strip(),
+                "description": fmt_desc_imp,
                 "delivery_content": "",
                 "image_url": str(it.get("image_url") or "").strip(),
                 "is_active": stock_val > 0 and it.get("is_active", True) is not False,
@@ -16635,19 +16845,21 @@ def categorize_service(p):
     cat = (p.get('category') or '').lower()
     name = (p.get('name') or '').lower()
     combined = f"{cat} {name}"
-    if any(k in combined for k in ['vpn', 'surfshark', 'express']):
+    if any(k in combined for k in ['vpn', 'surfshark', 'express', 'nord', 'proton', 'mullvad', 'cyberghost', 'proxy']):
         return 'vpn', '🛡️ خدمات VPN وحماية'
-    if any(k in combined for k in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp', 'n8n', 'factory', 'claude api']):
+    if any(k in combined for k in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp', 'n8n', 'factory', 'claude api', 'github', 'jetbrains']):
         return 'dev', '💻 البرمجة وأدوات المطورين'
-    if any(k in combined for k in ['chatgpt', 'claude', 'eleven', 'heygen', 'gpt', 'ai', 'openai', 'gemini', 'grok', 'manus', 'gamma', 'higgsfield', 'kling', 'leonardo', 'muse', 'wispr']):
+    if any(k in combined for k in ['chatgpt', 'claude', 'eleven', 'heygen', 'gpt', 'ai', 'openai', 'gemini', 'grok', 'manus', 'gamma', 'higgsfield', 'kling', 'leonardo', 'muse', 'wispr', 'perplexity', 'midjourney', 'runway', 'suno']):
         return 'ai', '🤖 الذكاء الاصطناعي'
-    if any(k in combined for k in ['capcut', 'figma', 'adobe', 'canva', 'autodesk', 'تصميم']):
+    if any(k in combined for k in ['capcut', 'figma', 'adobe', 'canva', 'autodesk', 'تصميم', 'envato']):
         return 'design', '🎨 التصميم والمونتاج'
-    if any(k in combined for k in ['coursera', 'udemy', 'edx', 'duolingo', 'تعليم', 'كورس']):
+    if any(k in combined for k in ['coursera', 'udemy', 'edx', 'duolingo', 'تعليم', 'كورس', 'grammarly', 'quillbot', 'chegg']):
         return 'edu', '🎓 الكورسات والتعليم'
-    if any(k in combined for k in ['prime', 'video', 'youtube', 'netflix', 'شاهد']):
+    if any(k in combined for k in ['prime', 'video', 'youtube', 'netflix', 'شاهد', 'shahid', 'spotify', 'disney', 'iptv', 'osn', 'crunchyroll', 'watchit', 'نتفلكس']):
         return 'stream', '📺 الترفيه والمشاهدة'
-    if any(k in combined for k in ['ms365', 'outlook', 'mail', 'notion', 'telegram', 'zoom', 'linkedin', 'windows', 'ready accounts']):
+    if any(k in combined for k in ['steam', 'xbox', 'psn', 'playstation', 'roblox', 'valorant', 'pubg', 'game pass', 'ألعاب']):
+        return 'games', '🎮 الألعاب والاشتراكات'
+    if any(k in combined for k in ['ms365', 'outlook', 'mail', 'notion', 'telegram', 'zoom', 'linkedin', 'windows', 'ready accounts', 'office', '365', 'icloud', 'google one']):
         return 'prod', '💼 الإنتاجية والحسابات'
     return 'other', '🌐 خدمات أخرى متنوعة'
 
@@ -17657,22 +17869,22 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     if user_curr == 'USD':
         price_disp = f"{price_disp} ({s_price} EGP)"
 
-    s_desc = selected.get('description') or selected.get('desc') or ('No description available.' if lang == 'en' else 'لا يوجد وصف متاح.')
-    s_desc_clean = _sanitize_provider_text(re.sub(r'<[^>]+>', '', s_desc).strip())
+    s_desc_clean = _format_customer_service_description(selected, lang=lang)
     icon = get_service_icon(s_name)
     raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
     stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
     sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
     raw_cat = (selected.get('category') or '').strip()
     cat_key, cat_label = categorize_service(selected)
-    cat_display = _sanitize_provider_text(raw_cat or cat_label)
+    cat_display = _infer_customer_category(s_name, raw_cat, s_desc_clean)
 
     is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
-    needs_input = bool(selected.get('requires_customer_input'))
+    is_invite_srv = bool(selected.get('ext_is_invitation') or selected.get('is_invitation') or selected.get('its_invation'))
+    needs_input = bool(selected.get('requires_customer_input') or is_invite_srv)
     if lang == 'en':
-        delivery_type = "Fast Manual Activation (with your details)" if (is_manual and needs_input) else ("Fast Admin Delivery" if is_manual else "Instant Automatic Delivery")
+        delivery_type = "📩 Official Email Invitation" if is_invite_srv else ("Fast Manual Activation (with your details)" if (is_manual and needs_input) else ("Fast Admin Delivery" if is_manual else "⚡ Instant Automatic Delivery"))
     else:
-        delivery_type = "تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "تسليم تلقائي فوري")
+        delivery_type = "📩 تفعيل بدعوة رسمية على بريدك الإلكتروني" if is_invite_srv else ("تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "⚡ تسليم تلقائي فوري"))
     _, _, war_en, war_ar, _, _ = _extract_poster_meta(selected)
     war_txt = war_en if lang == 'en' else war_ar
 
@@ -17717,12 +17929,14 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
             f"🏷️ الفئة: {safe_html(cat_display)}\n"
             f"👤 البائع: {safe_html(ADMIN_USERNAME)}\n"
             f"💵 السعر: <code>{safe_html(price_disp)}</code>\n"
-            f"📌 النوع: {safe_html(delivery_type)}\n"
+            f"📌 التسليم: {safe_html(delivery_type)}\n"
+            f"🛡️ الضمان: {safe_html(war_txt)}\n"
             f"🎁 المتاح: <code>{safe_html(stock_val)}</code>\n"
             f"📊 تم بيع: <code>{safe_html(sold_count)}</code>"
         )
 
-    max_desc_len = max(120, 980 - len(header_text))
+    visible_hdr_len = len(re.sub(r'<[^>]+>', '', header_text))
+    max_desc_len = max(420, 990 - visible_hdr_len)
     desc_part = safe_html(s_desc_clean[:max_desc_len - 3] + "..." if len(s_desc_clean) > max_desc_len else s_desc_clean)
     caption_text = f"{header_text}\n{desc_part}" if desc_part else header_text
     promo_eff_kw = _effect_kwargs_for(chat_id, "fire" if str(service_id) in ACTIVE_OFFERS else "like")

@@ -1506,6 +1506,67 @@ def check_ai_service_posters_and_sync():
         bot.CUSTOM_SERVICES.update(orig_srvs)
 
 
+def check_arabic_category_and_detailed_delivery():
+    """Verify external services never expose 'خدمات API خارجية' and raw English specs format into detailed MGStore-style Arabic."""
+    import bot
+    netflix_srv = {
+        "id": "ext_sam1_nf1",
+        "product_id": "ext_sam1_nf1",
+        "name": "Netflix Shared admin account",
+        "category": "خدمات API خارجية",
+        "price_egp": 150.0,
+        "stock": 9,
+        "fulfillment": "api",
+        "is_custom": True,
+        "is_external_api": True,
+        "ext_auto_order": True,
+        "description": (
+            "this is netflix admin account\n"
+            "u will get email and password and login links\n"
+            "1 month full warranty\n"
+            "vpn maybe required\n"
+            "this is full account and you can create upto 5 profiles\n"
+            "account shared with 1 customer\n"
+            "use at key at\n"
+            "https://royalkeys.cc/"
+        ),
+    }
+    clean_cat = bot._infer_customer_category(netflix_srv["name"], netflix_srv["category"], netflix_srv["description"])
+    assert "api" not in clean_cat.lower() and "خارجية" not in clean_cat and "الترفيه" in clean_cat, clean_cat
+
+    ar_desc = bot._format_customer_service_description(netflix_srv, lang="ar")
+    assert "خدمات api" not in ar_desc.lower()
+    for expected_piece in ("ضمان كامل", "التسليم", "البريد الإلكتروني", "كلمة المرور", "5 بروفايلات", "عميل واحد", "VPN", "https://royalkeys.cc/"):
+        assert expected_piece in ar_desc, f"Missing '{expected_piece}' in formatted Arabic description:\n{ar_desc}"
+
+    sent_captions = []
+    orig_send_photo = bot.bot.send_photo
+    orig_send_msg = bot.bot.send_message
+    orig_svcs = dict(bot.CUSTOM_SERVICES) if isinstance(bot.CUSTOM_SERVICES, dict) else {}
+    try:
+        bot.CUSTOM_SERVICES[netflix_srv["id"]] = dict(netflix_srv)
+        bot._SERVICES_CACHE["last_fetched"] = 0.0
+        bot.bot.send_photo = lambda cid, photo, caption="", **kw: sent_captions.append(caption)
+        bot.bot.send_message = lambda cid, text, **kw: sent_captions.append(text)
+        bot.send_service_promo_view(int(bot.ADMIN_ID), netflix_srv)
+        assert sent_captions, "No Telegram promo view sent"
+        cap = sent_captions[-1]
+        assert "خدمات API خارجية" not in cap, cap
+        assert "الترفيه والمشاهدة" in cap and "التسليم:" in cap and "الضمان:" in cap, cap
+        assert "https://royalkeys.cc/" in cap and "ضمان كامل" in cap, cap
+
+        pub = bot._build_public_store_payload()
+        pub_nf = next(x for x in pub["services"] if x["id"] == netflix_srv["id"])
+        assert "خدمات API خارجية" not in pub_nf["category"] and "الترفيه" in pub_nf["category"], pub_nf
+        assert "البريد الإلكتروني" in pub_nf["description"] and "https://royalkeys.cc/" in pub_nf["description"]
+        print("[PASS] Clean customer categories (no 'خدمات API خارجية') + detailed Arabic delivery & usage formatting")
+    finally:
+        bot.bot.send_photo = orig_send_photo
+        bot.bot.send_message = orig_send_msg
+        bot.CUSTOM_SERVICES.clear()
+        bot.CUSTOM_SERVICES.update(orig_svcs)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1515,6 +1576,7 @@ if __name__ == "__main__":
     check_growth_center_e2e()
     check_samsshop_external_provider()
     check_ai_service_posters_and_sync()
+    check_arabic_category_and_detailed_delivery()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")
