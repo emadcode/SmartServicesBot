@@ -456,7 +456,7 @@
             "delivery_type": "تسليم تلقائي فوري",
             "duration": "سنة كاملة (12 شهر)",
             "warranty": "ضمان 24 ساعة للتشغيل",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/coursera.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/33.jpg",
             "video_url": "https://www.youtube.com/watch?v=d2UApYEfg8Q",
