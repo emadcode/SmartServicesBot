@@ -3936,7 +3936,7 @@ def admin_api_state():
         srv_out.append({
             "id": sid,
             "name": s.get('name') or s.get('title') or 'خدمة',
-            "category": s.get('category') or '',
+            "category": _infer_customer_category(s.get('name') or s.get('title') or '', s.get('category') or '', s.get('description') or s.get('desc') or ''),
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
             "cost": round(cost, 2),
             "selling_price": calculate_service_price(s),

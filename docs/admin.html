@@ -951,6 +951,75 @@
         grid-template-columns: 1fr !important;
       }
     }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.34) rgba(8, 13, 22, 0.55);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(8, 13, 22, 0.65); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.45), rgba(16, 185, 129, 0.42));
+      border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.75), rgba(16, 185, 129, 0.72));
+    }
+
+    .srv-cat-pills {
+      display: flex; gap: 7px; flex-wrap: nowrap; overflow-x: auto;
+      padding: 4px 2px 10px; margin-bottom: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .srv-cat-pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(15, 23, 42, 0.7);
+      color: var(--muted); white-space: nowrap; cursor: pointer; transition: all 0.18s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .srv-cat-pill:hover { border-color: rgba(56, 189, 248, 0.55); color: #f8fafc; transform: translateY(-1px); }
+    .srv-cat-pill.active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.22));
+      border-color: rgba(56, 189, 248, 0.65); color: #f8fafc;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.16);
+    }
+    .srv-section-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; margin-bottom: 12px; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(15, 23, 42, 0.45));
+      border: 1px solid rgba(56, 189, 248, 0.22); border-right: 4px solid #38bdf8;
+    }
+    .srv-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(292px, 1fr)); gap: 14px;
+    }
+    .srv-card {
+      background: linear-gradient(165deg, rgba(20, 31, 48, 0.92), rgba(10, 16, 28, 0.96));
+      border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 16px;
+      overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .srv-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.52);
+      box-shadow: 0 14px 32px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.18);
+    }
+    .srv-card-media {
+      position: relative; aspect-ratio: 16/9; background: #070b14; overflow: hidden;
+    }
+    .srv-card-media::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(7, 11, 20, 0.22) 0%, transparent 45%, rgba(7, 11, 20, 0.65) 100%);
+    }
+    .srv-card-media img {
+      width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease;
+    }
+    .srv-card:hover .srv-card-media img { transform: scale(1.03); }
+    .srv-price-box {
+      display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(148, 163, 184, 0.12);
+      padding: 8px 11px; border-radius: 10px;
+    }
   </style>
 </head>
 
@@ -1473,7 +1542,8 @@
       <div id="postersSyncStatus"
         style="display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); color:#38bdf8;">
       </div>
-      <div id="srvGridWrap" style="max-height:700px; overflow-y:auto; padding-left:4px;"></div>
+      <div id="srvCatPills" class="srv-cat-pills"></div>
+      <div id="srvGridWrap" style="padding:2px;"></div>
       <div id="srvTableWrap" style="display:none; overflow-x:auto; max-height:620px;">
         <table>
           <thead>
@@ -3265,7 +3335,7 @@
 
   <!-- Service Override Modal (Edit name/category/description/price/image of any service) -->
   <div class="modal-overlay" id="overrideModal">
-    <div class="modal-box" style="max-width:560px; max-height:92vh; overflow-y:auto;">
+    <div class="modal-box" style="max-width:600px; max-height:92vh; overflow-y:auto; border-top:2px solid rgba(56,189,248,0.5);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3 style="margin:0;">🖼️ تعديل صورة وتفاصيل الخدمة <span id="ovSidBadge" class="badge badge-blue"></span></h3>
         <button class="btn-muted" style="padding:4px 10px;" onclick="closeOverrideModal()">✕</button>
@@ -4210,17 +4280,34 @@
       renderServices();
     }
 
+    function setSrvCatQuick(catVal) {
+      const catSel = document.getElementById('srvCatFilter');
+      if (catSel) catSel.value = catVal || '';
+      renderServices();
+    }
+
     function renderServices() {
       const allSvcs = STATE.services || [];
       const catSel = document.getElementById('srvCatFilter');
+      const catsCount = {};
+      allSvcs.forEach(s => {
+        const cName = String(s.category || 'خدمات رقمية').trim();
+        catsCount[cName] = (catsCount[cName] || 0) + 1;
+      });
+      const cats = Object.keys(catsCount).sort();
       if (catSel) {
         const curCat = catSel.value || '';
-        const cats = Array.from(new Set(allSvcs.map(s => String(s.category || 'خدمات رقمية').trim()).filter(Boolean))).sort();
-        catSel.innerHTML = '<option value="">📁 كل الأقسام (' + cats.length + ')</option>' + cats.map(c => `<option value="${_escExtHtml(c)}">${_escExtHtml(c)}</option>`).join('');
+        catSel.innerHTML = '<option value="">📁 كل الأقسام (' + cats.length + ')</option>' + cats.map(c => `<option value="${_escExtHtml(c)}">${_escExtHtml(c)} (${catsCount[c]})</option>`).join('');
         if (cats.includes(curCat)) catSel.value = curCat;
       }
       const q = (document.getElementById('srvSearch')?.value || '').trim().toLowerCase();
       const catF = (catSel && catSel.value) || '';
+      const pillsEl = document.getElementById('srvCatPills');
+      if (pillsEl) {
+        pillsEl.innerHTML =
+          `<button type="button" class="srv-cat-pill ${!catF ? 'active' : ''}" onclick="setSrvCatQuick('')">✨ الكل <span>(${allSvcs.length})</span></button>` +
+          cats.map(c => `<button type="button" class="srv-cat-pill ${catF === c ? 'active' : ''}" onclick="setSrvCatQuick('${_escExtHtml(c)}')">${_escExtHtml(c)} <span>(${catsCount[c]})</span></button>`).join('');
+      }
       const srcF = (document.getElementById('srvSourceFilter')?.value) || 'all';
       const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
 
@@ -4247,7 +4334,7 @@
 
       if (_SRV_VIEW_MODE === 'cards' && gridWrap) {
         if (!list.length) {
-          gridWrap.innerHTML = '<div style="text-align:center; padding:36px; color:var(--muted);">لا توجد خدمات مطابقة للفلتر المحدد.</div>';
+          gridWrap.innerHTML = '<div style="text-align:center; padding:42px; color:var(--muted); border:1px dashed var(--border); border-radius:14px;">لا توجد خدمات مطابقة للفلتر المحدد.</div>';
           return;
         }
         const groups = {};
@@ -4257,48 +4344,50 @@
           groups[gKey].push(s);
         });
         gridWrap.innerHTML = Object.entries(groups).map(([gName, items]) => `
-          <div style="margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; margin-bottom:10px; border-radius:10px; background:rgba(56,189,248,0.08); border-right:4px solid #38bdf8;">
-              <b style="color:#f8fafc; font-size:14.5px;">${_escExtHtml(gName)}</b>
+          <div style="margin-bottom:22px;">
+            <div class="srv-section-hdr">
+              <b style="color:#f8fafc; font-size:14.5px; letter-spacing:0.1px;">${_escExtHtml(gName)}</b>
               <span class="badge badge-blue">${items.length} خدمة</span>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;">
+            <div class="srv-grid">
               ${items.map(s => {
                 const isCustom = s.custom_price !== null && s.custom_price !== undefined;
                 const disc = Number(s.offer_discount || 0);
                 const sellUsd = +(Number(s.selling_price || 0) / rate).toFixed(2);
                 const imgSrc = _resolveAdminImgSrc(s);
                 const srcTag = s.is_external_api
-                  ? `<span class="badge badge-blue">🔌 ${_escExtHtml(s.ext_provider_name || 'API')}</span>`
-                  : (s.is_custom ? '<span class="badge badge-warn">✏️ مخصصة</span>' : '<span class="badge badge-muted">⚡ أساسي</span>');
+                  ? `<span class="badge badge-blue" style="font-size:10.5px;">🔌 ${_escExtHtml(s.ext_provider_name || 'API')}</span>`
+                  : (s.is_custom ? '<span class="badge badge-warn" style="font-size:10.5px;">✏️ مخصصة</span>' : '<span class="badge badge-muted" style="font-size:10.5px;">⚡ أساسي</span>');
                 const delBtn = (s.is_custom || s.is_external_api)
                   ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف">🗑️</button>`
                   : '';
+                const stockNum = s.stock ?? 99;
+                const stockColor = Number(stockNum) > 0 ? '#4ade80' : '#f87171';
                 return `
-                  <div style="background:rgba(15,23,42,0.72); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column;">
-                    <div style="position:relative; aspect-ratio:16/9; background:#090d16; overflow:hidden;">
-                      <img id="srvThumb_${_escExtHtml(s.id)}" src="${imgSrc}" loading="lazy" onerror="this.src='./hero_ai.jpg'" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">
-                      <span style="position:absolute; top:8px; right:8px; background:rgba(2,6,23,0.78); color:#f8fafc; padding:3px 8px; border-radius:8px; font-size:11px; font-weight:700;">#${_escExtHtml(s.id)}</span>
-                      <span style="position:absolute; top:8px; left:8px; background:rgba(2,6,23,0.78); color:#4ade80; padding:3px 8px; border-radius:8px; font-size:11px; font-weight:700;">📦 ${s.stock ?? 'متوفر'}</span>
+                  <div class="srv-card">
+                    <div class="srv-card-media">
+                      <img id="srvThumb_${_escExtHtml(s.id)}" src="${imgSrc}" loading="lazy" onerror="this.src='./hero_ai.jpg'" alt="">
+                      <span style="position:absolute; top:9px; right:9px; z-index:2; background:rgba(2,6,23,0.8); backdrop-filter:blur(6px); color:#f8fafc; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid rgba(255,255,255,0.12);">#${_escExtHtml(s.id)}</span>
+                      <span style="position:absolute; top:9px; left:9px; z-index:2; background:rgba(2,6,23,0.8); backdrop-filter:blur(6px); color:${stockColor}; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid rgba(255,255,255,0.12);">📦 ${s.stock ?? 'متوفر'}</span>
                     </div>
-                    <div style="padding:12px; display:flex; flex-direction:column; gap:8px; flex:1;">
-                      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                        <b style="color:#f8fafc; font-size:13.5px; line-height:1.35;">${_escExtHtml(s.name)}</b>
+                    <div style="padding:13px; display:flex; flex-direction:column; gap:9px; flex:1;">
+                      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                        <b style="color:#f8fafc; font-size:13.5px; line-height:1.4;">${_escExtHtml(s.name)}</b>
                         ${srcTag}
                       </div>
-                      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; background:rgba(255,255,255,0.04); padding:7px 10px; border-radius:9px;">
+                      <div class="srv-price-box">
                         <span style="color:var(--muted);">تكلفة: <b>${s.cost} EGP</b></span>
-                        <span style="color:${isCustom ? '#22d3ee' : '#4ade80'}; font-weight:800;">${s.selling_price} EGP <span style="color:#38bdf8; font-size:11.5px;">($${sellUsd})</span></span>
+                        <span style="color:${isCustom ? '#22d3ee' : '#4ade80'}; font-weight:800; font-size:13.5px;">${s.selling_price} EGP <span style="color:#38bdf8; font-size:11.5px; font-weight:700;">($${sellUsd})</span></span>
                       </div>
                       <div class="row" style="gap:6px;">
-                        <input id="cp_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="flex:1; min-width:70px; font-weight:700;">
-                        <button class="btn-ok" style="padding:6px 11px; font-size:12px;" onclick="setPrice('${_escExtHtml(s.id)}')">💾 حفظ</button>
-                        ${isCustom ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="resetPrice('${_escExtHtml(s.id)}')">↺</button>` : ''}
+                        <input id="cp_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="flex:1; min-width:72px; font-weight:700; border-radius:9px;">
+                        <button class="btn-ok" style="padding:6px 12px; font-size:12px; border-radius:9px;" onclick="setPrice('${_escExtHtml(s.id)}')">💾 حفظ</button>
+                        ${isCustom ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px; border-radius:9px;" onclick="resetPrice('${_escExtHtml(s.id)}')">↺</button>` : ''}
                       </div>
-                      <div class="row" style="gap:6px; justify-content:space-between; margin-top:auto;">
-                        <button class="btn-muted" style="flex:1; padding:6px 8px; font-size:12px;" onclick="generateSingleServiceAiPoster('${_escExtHtml(s.id)}', this)">✨ AI صورة</button>
-                        <button class="btn-muted" style="flex:1; padding:6px 8px; font-size:12px;" onclick="openOverrideModal('${_escExtHtml(s.id)}')">🖼️✏️ تعديل</button>
-                        <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 9px; font-size:12px;" onclick="toggleOffer('${_escExtHtml(s.id)}')" title="عرض">${s.is_offer ? `🔥${disc ? '-' + disc + '%' : ''}` : '🔥'}</button>
+                      <div class="row" style="gap:6px; justify-content:space-between; margin-top:auto; padding-top:2px;">
+                        <button class="btn-muted" style="flex:1; padding:7px 8px; font-size:12px; border-radius:9px;" onclick="generateSingleServiceAiPoster('${_escExtHtml(s.id)}', this)">✨ AI صورة</button>
+                        <button class="btn-muted" style="flex:1; padding:7px 8px; font-size:12px; border-radius:9px;" onclick="openOverrideModal('${_escExtHtml(s.id)}')">🖼️✏️ تعديل</button>
+                        <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:7px 10px; font-size:12px; border-radius:9px;" onclick="toggleOffer('${_escExtHtml(s.id)}')" title="عرض خاص">${s.is_offer ? `🔥${disc ? '-' + disc + '%' : ''}` : '🔥'}</button>
                         ${delBtn}
                       </div>
                     </div>
