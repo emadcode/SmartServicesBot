@@ -974,7 +974,7 @@
             "delivery_type": "تسليم تلقائي فوري",
             "duration": "سنة كاملة (12 شهر)",
             "warranty": "ضمان كامل طوال مدة الاشتراك",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/91.jpg",
             "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
