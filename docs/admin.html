@@ -1233,16 +1233,17 @@
       </div>
     </div>
 
-    <!-- Out-of-Stock / Unavailable Services Urgent Alert Banner -->
+    <!-- Out-of-Stock / Unavailable Transient Notification (auto-hides cleanly) -->
     <div id="outOfStockAlertBanner"
-      style="display:none; background:rgba(153,27,27,0.22); border:1.5px solid rgba(248,113,113,0.75); color:#fecaca; border-radius:14px; padding:12px 16px; margin-bottom:16px; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-      <div style="font-size:13px; line-height:1.55;">
-        <b style="color:#f87171;">⛔ تنبيه المخزون: خدمات نفذ استوكها أو غير متوفرة (مميزة باللون الأحمر لتفادي عمل عروض عليها)</b>
-        <div id="outOfStockAlertText" style="font-size:12px; color:#fee2e2; margin-top:3px;"></div>
+      style="display:none; position:fixed; bottom:24px; left:24px; z-index:960; max-width:430px; background:rgba(30,12,18,0.96); backdrop-filter:blur(10px); border:1.5px solid rgba(248,113,113,0.78); color:#fecaca; border-radius:14px; padding:12px 14px; box-shadow:0 14px 36px rgba(0,0,0,0.55); flex-direction:column; gap:8px;">
+      <div class="row" style="justify-content:space-between; align-items:center; gap:8px;">
+        <b style="color:#f87171; font-size:12.5px;">⛔ تنبيه المخزون (يُغلق تلقائياً)</b>
+        <button type="button" class="btn-muted" style="padding:2px 8px; font-size:11px;" onclick="dismissOutOfStockBanner(true)">✕</button>
       </div>
-      <div class="row" style="gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn-danger" id="clearOutOfStockOffersBtn" style="display:none; padding:6px 11px; font-size:12px;" onclick="disableOffersOnOutOfStock()">🧹 إيقاف العروض عن الخلصان</button>
-        <button type="button" class="btn-muted" style="padding:6px 12px; font-size:12px; border:1px solid rgba(248,113,113,0.5);" onclick="showOutOfStockServicesOnly()">⛔ عرض الخلصان فقط</button>
+      <div id="outOfStockAlertText" style="font-size:12px; color:#fee2e2; line-height:1.5;"></div>
+      <div class="row" style="gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn-danger" id="clearOutOfStockOffersBtn" style="display:none; padding:5px 10px; font-size:11.5px;" onclick="disableOffersOnOutOfStock()">🧹 إيقاف العروض عن الخلصان</button>
+        <button type="button" class="btn-muted" style="padding:5px 10px; font-size:11.5px; border:1px solid rgba(248,113,113,0.5);" onclick="showOutOfStockServicesOnly(); dismissOutOfStockBanner(true);">⛔ عرض الخلصان فقط</button>
       </div>
     </div>
 
@@ -1251,7 +1252,7 @@
       <div class="card">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">📦 إجمالي الخدمات</div>
         <div class="stat-val" id="stServicesCount">28</div>
-        <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 60 ثانية</div>
+        <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 60 ثانية <span id="stOutOfStockSub" onclick="showOutOfStockServicesOnly()" style="display:none; margin-right:6px; color:#f87171; font-weight:700; cursor:pointer; text-decoration:underline;"></span></div>
       </div>
       <div class="card" style="border-right-color:#38bdf8;">
         <div style="color:var(--muted); font-weight:700; font-size:13px;"><span class="live-dot"></span>🤖 زيارات البوت
@@ -5009,6 +5010,15 @@
       return (s.stock !== undefined && s.stock !== null && s.stock !== '' && Number(s.stock) <= 0);
     }
 
+    function dismissOutOfStockBanner(saveSession = true) {
+      const b = document.getElementById('outOfStockAlertBanner');
+      if (b) b.style.display = 'none';
+      if (saveSession) {
+        const cnt = (STATE && Array.isArray(STATE.services)) ? STATE.services.filter(s => _isServiceOutOrUnavail(s)).length : 0;
+        sessionStorage.setItem('ss_oos_alert_seen', String(cnt));
+      }
+    }
+
     function showOutOfStockServicesOnly() {
       showTabById('prices');
       const sq = document.getElementById('srvSearch');
@@ -8319,32 +8329,44 @@
       const oosGlobalTxt = document.getElementById('outOfStockAlertText');
       const clearOosBtn = document.getElementById('clearOutOfStockOffersBtn');
       const oosPricesBanner = document.getElementById('pricesOutOfStockBanner');
-      if (oosGlobal && oosGlobalTxt) {
+      const stOosSub = document.getElementById('stOutOfStockSub');
+      if (stOosSub) {
         if (allSvcsOos.length > 0) {
-          const previewNames = allSvcsOos.slice(0, 6).map(s => `${s.name} (${s.is_active === false ? 'غير متوفرة' : 'نفذ 0'})`).join(' • ');
-          const extraCnt = allSvcsOos.length > 6 ? ` ... و ${allSvcsOos.length - 6} خدمات أخرى` : '';
-          oosGlobalTxt.textContent = `إجمالي ${allSvcsOos.length} خدمة غير متاحة الآن: ${previewNames}${extraCnt}` + (oosWithOffers.length ? ` ⚠️ (${oosWithOffers.length} منها ما زال عليها عرض مفعل!)` : '');
-          oosGlobal.style.display = 'flex';
-          if (clearOosBtn) clearOosBtn.style.display = oosWithOffers.length ? 'inline-block' : 'none';
-          if (typeof window._LAST_OOS_COUNT === 'number' && allSvcsOos.length > window._LAST_OOS_COUNT) {
-            toast(`⛔ تنبيه مخزون: نفذ استوك ${allSvcsOos[0]?.name || 'خدمة'} — مميزة بالأحمر لتفادي عمل عروض عليها`, true);
-          }
-          window._LAST_OOS_COUNT = allSvcsOos.length;
+          stOosSub.style.display = 'inline';
+          stOosSub.textContent = `• ⛔ ${allSvcsOos.length} خلصان`;
         } else {
-          oosGlobal.style.display = 'none';
-          window._LAST_OOS_COUNT = 0;
+          stOosSub.style.display = 'none';
         }
       }
+      if (oosGlobal && oosGlobalTxt) {
+        const prevCnt = window._LAST_OOS_COUNT;
+        const alreadyDismissed = sessionStorage.getItem('ss_oos_alert_seen') === String(allSvcsOos.length);
+        if (allSvcsOos.length > 0 && ((prevCnt !== undefined && allSvcsOos.length > prevCnt) || !alreadyDismissed)) {
+          const previewNames = allSvcsOos.slice(0, 3).map(s => s.name).join(' • ');
+          const extraCnt = allSvcsOos.length > 3 ? ` (+${allSvcsOos.length - 3} أخرى)` : '';
+          oosGlobalTxt.textContent = `يوجد ${allSvcsOos.length} خدمة نفذ استوكها أو غير متوفرة: ${previewNames}${extraCnt} — مميزة بالأحمر لتفادي عمل عروض عليها.`;
+          oosGlobal.style.display = 'flex';
+          if (clearOosBtn) clearOosBtn.style.display = oosWithOffers.length ? 'inline-block' : 'none';
+          sessionStorage.setItem('ss_oos_alert_seen', String(allSvcsOos.length));
+          clearTimeout(window._OOS_AUTOHIDE_TIMER);
+          window._OOS_AUTOHIDE_TIMER = setTimeout(() => {
+            if (oosGlobal) oosGlobal.style.display = 'none';
+          }, 6000);
+        } else if (allSvcsOos.length === 0) {
+          oosGlobal.style.display = 'none';
+        }
+        window._LAST_OOS_COUNT = allSvcsOos.length;
+      }
       if (oosPricesBanner) {
-        if (allSvcsOos.length > 0) {
+        const hiddenInPrices = sessionStorage.getItem('ss_oos_prices_hidden') === '1';
+        if (allSvcsOos.length > 0 && !hiddenInPrices) {
           oosPricesBanner.style.display = 'flex';
           oosPricesBanner.style.justifyContent = 'space-between';
           oosPricesBanner.style.alignItems = 'center';
           oosPricesBanner.style.flexWrap = 'wrap';
           oosPricesBanner.style.gap = '8px';
-          const listShort = allSvcsOos.slice(0, 5).map(s => `<span class="badge badge-danger" style="margin:2px;">⛔ ${escHtml(s.name)}</span>`).join(' ');
-          oosPricesBanner.innerHTML = `<div><b>⛔ تحذير المخزون (${allSvcsOos.length} خدمة خلصانة/غير متوفرة — مميزة باللون الأحمر لتفادي العروض):</b><div style="margin-top:4px;">${listShort}${allSvcsOos.length > 5 ? ` <span style="color:#fee2e2;">+ ${allSvcsOos.length - 5} أخرى</span>` : ''}</div></div>` +
-            `<div class="row" style="gap:6px;">${oosWithOffers.length ? `<button type="button" class="btn-danger" style="padding:5px 10px; font-size:12px;" onclick="disableOffersOnOutOfStock()">🧹 إيقاف العروض عليها (${oosWithOffers.length})</button>` : ''}<button type="button" class="btn-muted" style="padding:5px 10px; font-size:12px; border:1px solid rgba(248,113,113,0.5);" onclick="showOutOfStockServicesOnly()">🔍 عرض الخلصان فقط</button></div>`;
+          oosPricesBanner.innerHTML = `<span style="font-size:12.5px;">⛔ <b>${allSvcsOos.length} خدمة غير متوفرة / خلصان استوكها</b> — مميزة بالأحمر لتفادي عمل عروض عليها</span>` +
+            `<div class="row" style="gap:6px;">${oosWithOffers.length ? `<button type="button" class="btn-danger" style="padding:4px 9px; font-size:11.5px;" onclick="disableOffersOnOutOfStock()">🧹 إيقاف العروض (${oosWithOffers.length})</button>` : ''}<button type="button" class="btn-muted" style="padding:4px 9px; font-size:11.5px; border:1px solid rgba(248,113,113,0.45);" onclick="showOutOfStockServicesOnly()">🔍 عرض الخلصان فقط</button><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="document.getElementById('pricesOutOfStockBanner').style.display='none'; sessionStorage.setItem('ss_oos_prices_hidden','1');">✕ إخفاء</button></div>`;
         } else {
           oosPricesBanner.style.display = 'none';
         }
