@@ -20,14 +20,14 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 580.5,
-            "discount_amount": 58.05,
-            "bundle_price": 522.45,
+            "original_total": 638.0,
+            "discount_amount": 63.8,
+            "bundle_price": 574.2,
             "items": [
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
+                    "id": "102",
+                    "name": "حساب ChatGPT Go لمدة ٣ شهور — ضمان ٢٥ يوم",
+                    "price_egp": 507.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
@@ -43,9 +43,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 767.04,
-            "discount_amount": 76.7,
-            "bundle_price": 690.34,
+            "original_total": 707.81,
+            "discount_amount": 70.78,
+            "bundle_price": 637.03,
             "items": [
                 {
                     "id": "77",
@@ -54,10 +54,10 @@
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/replit.png"
                 },
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
+                    "id": "61",
+                    "name": "Render — كوبون رصيد استضافة 50$",
+                    "price_egp": 390.77,
+                    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png"
                 }
             ]
         },
@@ -66,9 +66,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 640.05,
-            "discount_amount": 64.0,
-            "bundle_price": 576.05,
+            "original_total": 390.05,
+            "discount_amount": 39.01,
+            "bundle_price": 351.04,
             "items": [
                 {
                     "id": "33",
@@ -77,10 +77,10 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/coursera.png"
                 },
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
+                    "id": "97",
+                    "name": "Claude 100$ Api 30Day (FW)",
+                    "price_egp": 200.0,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
                 }
             ]
         },
@@ -365,43 +365,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "🛒 CapCut Pro Team — 30 يومًا\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك.",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "26",
-            "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-            "category": "ChatGPT",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 450.0,
-            "price_usd": 8.33,
-            "old_price_egp": 608,
-            "stock": 1,
-            "sold_count": 12,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "25 يوماً",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/26.jpg?v=1796721035",
-            "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
-            "video_title": "OpenAI — Introducing GPT-4o Official Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-            "feature_badge": "⚡ GPT-4o الذكي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: 25 يوماً",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
