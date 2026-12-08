@@ -1245,10 +1245,12 @@
         <div id="stProviderBalSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 45
           ثانية</div>
       </div>
-      <div class="card" style="border-right-color:#10b981; cursor:pointer;" onclick="document.getElementById('masterPhoneFeedCard')?.scrollIntoView({behavior:'smooth', block:'center'})">
+      <div class="card" style="border-right-color:#10b981; cursor:pointer;"
+        onclick="document.getElementById('masterPhoneFeedCard')?.scrollIntoView({behavior:'smooth', block:'center'})">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">📱 استلام مالي بالهاتف</div>
         <div class="stat-val" id="stPhoneIncomeCount" style="font-size:20px; color:#34d399;">0 استلام</div>
-        <div id="stPhoneIncomeSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 ج.م • اليوم: 0 ج.م</div>
+        <div id="stPhoneIncomeSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 ج.م •
+          اليوم: 0 ج.م</div>
       </div>
       <div class="card">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">💱 سعر الدولار العالمي (لايف)</div>
@@ -1302,26 +1304,37 @@
         </div>
       </div>
 
-      <div id="masterPhoneFeedCard" class="card" style="margin-bottom:18px; padding:16px 18px; border:1px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(15,23,42,0.85));">
-        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <div id="masterPhoneFeedCard" class="card"
+        style="margin-bottom:18px; padding:16px 18px; border:1px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(15,23,42,0.85));">
+        <div class="row"
+          style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0; font-size:15.5px; color:#34d399;">📱 إشعارات الاستلام المالي الواصلة على تليفونك (فودافون كاش / إنستاباي)</h3>
-            <div style="font-size:12px; color:var(--muted); margin-top:3px;">عرض فوري لتحويلات الرصيد التي تصل هاتفك مع المبلغ ورقم المرسل وحالة الشحن التلقائي للعميل.</div>
+            <h3 style="margin:0; font-size:15.5px; color:#34d399;">📱 إشعارات الاستلام المالي الواصلة على تليفونك
+              (فودافون كاش / إنستاباي)</h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:3px;">عرض فوري لتحويلات الرصيد التي تصل هاتفك مع
+              المبلغ ورقم المرسل وحالة الشحن التلقائي للعميل.</div>
           </div>
           <div class="row" style="gap:8px; flex-wrap:wrap;">
             <span class="badge badge-success" id="masterPhoneSumBadge">💰 0 استلام • 0 ج.م</span>
             <span class="badge badge-warn" id="masterPhoneUnclaimedBadge" style="display:none;">⏳ 0 بانتظار الربط</span>
-            <button type="button" class="btn-ok" id="masterPhoneSyncBtn" style="padding:7px 12px; font-size:12px;" onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
-            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;" onclick="showTabById('deposits')">🔗 الشحن والربط</button>
+            <button type="button" class="btn-ok" id="masterPhoneSyncBtn" style="padding:7px 12px; font-size:12px;"
+              onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
+            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;"
+              onclick="showTabById('deposits')">🔗 الشحن والربط</button>
           </div>
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="srv-cat-pill active" id="mpfBtn_incoming" onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
-          <button type="button" class="srv-cat-pill" id="mpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳ بانتظار الربط</button>
-          <button type="button" class="srv-cat-pill" id="mpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم شحنه للعميل</button>
-          <button type="button" class="srv-cat-pill" id="mpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 كل الإشعارات</button>
+          <button type="button" class="srv-cat-pill active" id="mpfBtn_incoming"
+            onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳
+            بانتظار الربط</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم
+            شحنه للعميل</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 كل
+            الإشعارات</button>
         </div>
-        <div id="masterPhoneFeedBody" style="font-size:13px; color:var(--muted); max-height:310px; overflow-y:auto;">جاري تحميل إشعارات الاستلام المالي...</div>
+        <div id="masterPhoneFeedBody" style="font-size:13px; color:var(--muted); max-height:310px; overflow-y:auto;">
+          جاري تحميل إشعارات الاستلام المالي...</div>
       </div>
 
       <div id="adminAnalyticsChartWrap" class="card" style="margin-bottom:18px; padding:16px 18px;">
@@ -1633,11 +1646,16 @@
           <button class="btn-muted"
             onclick="document.getElementById('srvSearch').value=''; document.getElementById('srvCatFilter').value=''; document.getElementById('srvSourceFilter').value='all'; renderServices();">🧹
             الكل</button>
+          <button class="btn-primary" id="syncPrimaryPricesBtn" onclick="syncPrimaryProviderPricesNow(this)"
+            title="مزامنة فورية لجميع أسعار ومخزون المزود الأساسي">🔄 مزامنة أسعار المزود الأساسي</button>
           <button class="btn-ok" id="postersSyncBtn" onclick="syncServicesAndAiPosters(false)"
             title="مزامنة جميع الخدمات وتوليد صور بالذكاء الاصطناعي للخدمات الجديدة">🎨 مزامنة الصور (AI)</button>
           <button class="btn-muted" id="postersRegenAllBtn" onclick="syncServicesAndAiPosters(true)"
             title="إعادة توليد جميع صور الخدمات بالذكاء الاصطناعي">✨ توليد كل الصور بـ AI</button>
         </div>
+      </div>
+      <div id="primaryPricesSyncStatus"
+        style="display:none; margin-bottom:10px; padding:11px 14px; border-radius:10px; font-size:12.5px; background:rgba(16,185,129,0.10); border:1px solid rgba(16,185,129,0.35); color:#bbf7d0;">
       </div>
       <div id="postersSyncStatus"
         style="display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); color:#38bdf8;">
@@ -1836,20 +1854,28 @@
         style="margin-bottom:18px; background:rgba(15,23,42,0.75); border:1px solid var(--border); border-radius:14px; padding:16px;">
         <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0 0 4px; color:#34d399; font-size:16px;">📱 سجل إشعارات الاستلام المالي من الهاتف (24/7)</h3>
-            <p style="margin:0; font-size:12.5px; color:var(--muted);">أي رسالة تحويل مالي تصل موبايلك وتمر عبر ntfy.sh أو
+            <h3 style="margin:0 0 4px; color:#34d399; font-size:16px;">📱 سجل إشعارات الاستلام المالي من الهاتف (24/7)
+            </h3>
+            <p style="margin:0; font-size:12.5px; color:var(--muted);">أي رسالة تحويل مالي تصل موبايلك وتمر عبر ntfy.sh
+              أو
               الـ Webhook تظهر هنا مع المبلغ المستخرج ورقم المحول وحالتها.</p>
           </div>
           <div class="row" style="gap:8px;">
-            <button type="button" class="btn-ok" style="padding:7px 12px; font-size:12px;" onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
-            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;" onclick="refreshPhoneFeedDirect()">🔄 تحديث الجدول</button>
+            <button type="button" class="btn-ok" style="padding:7px 12px; font-size:12px;"
+              onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
+            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;"
+              onclick="refreshPhoneFeedDirect()">🔄 تحديث الجدول</button>
           </div>
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="srv-cat-pill active" id="dpfBtn_incoming" onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
-          <button type="button" class="srv-cat-pill" id="dpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳ بانتظار الربط</button>
-          <button type="button" class="srv-cat-pill" id="dpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم الشحن</button>
-          <button type="button" class="srv-cat-pill" id="dpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 الكل</button>
+          <button type="button" class="srv-cat-pill active" id="dpfBtn_incoming"
+            onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
+          <button type="button" class="srv-cat-pill" id="dpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳
+            بانتظار الربط</button>
+          <button type="button" class="srv-cat-pill" id="dpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم
+            الشحن</button>
+          <button type="button" class="srv-cat-pill" id="dpfBtn_all" onclick="setPhoneFeedFilter('all')">📋
+            الكل</button>
         </div>
         <div id="phoneFeedBody" style="font-size:13px; color:var(--muted);">جاري فحص سجل الإشعارات...</div>
       </div>
@@ -1871,7 +1897,10 @@
             <p style="margin:0; font-size:12.5px; color:var(--muted);">متابعة فورية لكل عميل: ✅ دفع واتشحن له الرصيد، ⏳
               أنشأ طلب ولم يدفع بعد، أو ❌ مرفوض.</p>
           </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="syncPrimaryProviderPricesNow(this)">🔄 مزامنة أسعار المزود الأساسي</button>
           <button class="btn-muted" onclick="loadState(true)">🔄 تحديث السجل</button>
+        </div>
         </div>
         <div id="ledgerBody" style="font-size:13px; color:var(--muted);">يتطلب اتصال السيرفر السحابي لعرض التقرير
           التفصيلي الحي، أو اضغط "📊 مين دفع ومين لا" من لوحة الأدمن داخل البوت.</div>
@@ -1964,16 +1993,45 @@
         </div>
         <div>
           <label>📌 اسم الخدمة</label>
-          <input id="pcName" type="text" placeholder="مثال: ChatGPT Plus - 1 Month" style="width:100%">
+          <input id="pcName" type="text" placeholder="مثال: ChatGPT Plus - 1 Month" style="width:100%"
+            oninput="onPromoNameInput()">
         </div>
         <div>
           <label>↗️ السعر السابق / قبل العرض (EGP)</label>
-          <input id="pcOldPrice" type="number" step="0.5" placeholder="450" style="width:100%">
+          <input id="pcOldPrice" type="number" step="0.5" placeholder="450" style="width:100%"
+            oninput="onPromoPriceInput()">
         </div>
         <div>
           <label>💎 السعر الجديد / سعر العرض (EGP)</label>
           <input id="pcPrice" type="number" step="0.5" placeholder="400" style="width:100%"
-            oninput="updatePromoPreview()">
+            oninput="onPromoPriceInput()">
+        </div>
+        <div id="pcProfitCalcBox"
+          style="grid-column: 1 / -1; background:linear-gradient(135deg, rgba(16,185,129,0.09), rgba(14,165,233,0.08)); border:1px solid rgba(52,211,153,0.35); border-radius:14px; padding:14px 16px;">
+          <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <b style="color:#34d399; font-size:14px;">🧮 حاسبة سعر المزود وصافي ربحك أثناء عمل العرض</b>
+              <div id="pcProviderCostSummary" style="font-size:12.5px; color:#cbd5e1; margin-top:3px;">🏪 سعر المزود: اختر خدمة من القائمة أو اكتب اسمها لمعرفة سعر المزود وحساب الربح تلقائياً.</div>
+            </div>
+            <button type="button" class="btn-muted" style="padding:5px 10px; font-size:12px;" onclick="checkPromoDistributorLive()">🔍 تحديث سعر المزود</button>
+          </div>
+          <div class="row" style="gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
+            <div style="min-width:175px;">
+              <label style="color:#fbbf24;">📈 نسبة الربح المضافة على المزود (%)</label>
+              <input id="pcProfitPctInput" type="number" step="1" placeholder="مثال: 40" style="width:100%; font-weight:800;"
+                oninput="onPromoProfitPctInput()">
+            </div>
+            <div class="row" style="gap:6px; flex-wrap:wrap; padding-bottom:2px;">
+              <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="applyPromoProfitPreset(15)">+15%</button>
+              <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="applyPromoProfitPreset(25)">+25%</button>
+              <button type="button" class="btn-ok" style="padding:6px 12px; font-size:12px; font-weight:800;" onclick="applyPromoProfitPreset(40)">🔥 +40%</button>
+              <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="applyPromoProfitPreset(60)">+60%</button>
+              <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="applyPromoProfitPreset(100)">+100%</button>
+            </div>
+          </div>
+          <div id="pcProfitDetailsBox"
+            style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; font-size:12.5px;">
+          </div>
         </div>
         <div>
           <label>⏱️ مدة العرض بالساعات (ينتهي تلقائياً ويعود لسعر المزود)</label>
@@ -2227,8 +2285,9 @@
       <h2>➕ إضافة أو تعديل خدمة مخصصة (تظهر في البوت والموقع)</h2>
       <input type="hidden" id="csId" value="">
       <div class="grid">
-        <div><label>📌 اسم الخدمة *</label><br><input id="csName" type="text" oninput="onCustomServicePriceOrNameInput()"
-            placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:94%"></div>
+        <div><label>📌 اسم الخدمة *</label><br><input id="csName" type="text"
+            oninput="onCustomServicePriceOrNameInput()" placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:94%">
+        </div>
         <div><label>📁 القسم / الفئة</label><br><input id="csCategory" type="text"
             placeholder="مثال: أدوات الذكاء الاصطناعي" style="width:94%"></div>
         <div><label>💵 سعر البيع للناس (EGP) *</label><br><input id="csPrice" type="number" step="0.5" placeholder="150"
@@ -2279,14 +2338,19 @@
         <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <b style="color:#38bdf8; font-size:13.5px;">🏪 فحص سعر الخدمة عند الموزع قبل عرضها للناس</b>
-            <div style="font-size:12px; color:var(--muted); margin-top:2px;">اكتب اسم الخدمة بالأعلى ليعرض لك سعرها الحقيقي عند الموزعين وربحك المتوقع قبل النشر.</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">اكتب اسم الخدمة بالأعلى ليعرض لك سعرها
+              الحقيقي عند الموزعين وربحك المتوقع قبل النشر.</div>
           </div>
           <div class="row" style="gap:6px;">
-            <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="checkDistributorPriceNow(true)">🔍 فحص عند الموزعين الآن</button>
-            <button type="button" class="btn-ok" id="csApplySuggestedBtn" style="display:none; padding:6px 10px; font-size:12px;" onclick="applySuggestedCustomPrice()">📌 اعتماد السعر المقترح</button>
+            <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;"
+              onclick="checkDistributorPriceNow(true)">🔍 فحص عند الموزعين الآن</button>
+            <button type="button" class="btn-ok" id="csApplySuggestedBtn"
+              style="display:none; padding:6px 10px; font-size:12px;" onclick="applySuggestedCustomPrice()">📌 اعتماد
+              السعر المقترح</button>
           </div>
         </div>
-        <div id="csDistributorResults" style="margin-top:8px; font-size:12.5px; color:var(--muted);">اكتب اسم الخدمة للفحص التلقائي عند الموزعين الأساسيين والخارجيين...</div>
+        <div id="csDistributorResults" style="margin-top:8px; font-size:12.5px; color:var(--muted);">اكتب اسم الخدمة
+          للفحص التلقائي عند الموزعين الأساسيين والخارجيين...</div>
       </div>
       <div id="csVideoWarn"
         style="margin-top:8px; padding:8px 12px; border-radius:10px; font-size:12.5px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24;">
@@ -3500,7 +3564,10 @@
           <p style="margin:4px 0 0; color:var(--muted); font-size:13px;" id="providerPullsSummary">يعرض جميع الطلبات
             التي تم سحبها تلقائياً من المزود (MGStore) مع بيانات العميل والسعر والحالة.</p>
         </div>
-        <button class="btn-muted" onclick="loadState(true)">🔄 تحديث السجل</button>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="syncPrimaryProviderPricesNow(this)">🔄 مزامنة أسعار المزود الأساسي</button>
+          <button class="btn-muted" onclick="loadState(true)">🔄 تحديث السجل</button>
+        </div>
       </div>
       <div style="overflow-x:auto; max-height:560px;">
         <table>
@@ -3729,7 +3796,8 @@
         style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); font-size:12.5px;">
         <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <span id="ovDistCostSummary">🏪 سعر الموزع: —</span>
-          <button type="button" class="btn-muted" style="padding:4px 10px; font-size:11.5px;" onclick="checkOverrideDistributorLive()">🔄 فحص حي من الموزع</button>
+          <button type="button" class="btn-muted" style="padding:4px 10px; font-size:11.5px;"
+            onclick="checkOverrideDistributorLive()">🔄 فحص حي من الموزع</button>
         </div>
         <div id="ovProfitCompareLine" style="margin-top:6px; font-weight:700;"></div>
       </div>
@@ -3798,6 +3866,69 @@
         <div class="row" style="gap:8px;">
           <button class="btn-muted" onclick="closeOverrideModal()">إلغاء</button>
           <button class="btn-ok" id="ovSaveBtn" onclick="saveServiceOverride()">💾 حفظ الصورة والتفاصيل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Offer & Profit Breakdown Modal (#offerModal) -->
+  <div class="modal-overlay" id="offerModal">
+    <div class="modal-box"
+      style="max-width:560px; max-height:92vh; overflow-y:auto; border-top:2px solid rgba(16,185,129,0.55);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:#34d399;">🔥 إعداد العرض الخاص وحاسبة الربح <span id="ofSidBadge" class="badge badge-blue"></span></h3>
+        <button class="btn-muted" style="padding:4px 10px;" onclick="closeOfferModal()">✕</button>
+      </div>
+      <input type="hidden" id="ofSid">
+      <div style="padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.8); border:1px solid var(--border); margin-bottom:12px;">
+        <div id="ofServiceTitle" style="font-weight:800; color:#f8fafc; font-size:14.5px; margin-bottom:6px;">—</div>
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:12.5px;">
+          <span id="ofCostSummary">🏪 سعر الموزع: —</span>
+          <span id="ofBaseSellSummary" style="color:var(--muted);">🏷️ السعر الحالي قبل العرض: —</span>
+          <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11.5px;" onclick="checkOfferDistributorLive()">🔄 فحص حي من الموزع</button>
+        </div>
+      </div>
+      <div class="grid" style="margin-bottom:10px;">
+        <div>
+          <label style="color:#fbbf24;">📈 إضافة ربح على سعر الموزع (%)</label>
+          <input id="ofProfitPct" type="number" step="1" placeholder="مثال: 40" style="width:94%; font-weight:800;"
+            oninput="onOfferProfitPctInput()">
+          <div class="row" style="gap:5px; flex-wrap:wrap; margin-top:6px;">
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="applyOfferProfitPreset(20)">+20%</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="applyOfferProfitPreset(30)">+30%</button>
+            <button type="button" class="btn-ok" style="padding:4px 10px; font-size:11.5px; font-weight:800;" onclick="applyOfferProfitPreset(40)">🔥 +40%</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="applyOfferProfitPreset(50)">+50%</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="applyOfferProfitPreset(75)">+75%</button>
+          </div>
+        </div>
+        <div>
+          <label>🏷️ أو نسبة خصم من السعر الحالي (%)</label>
+          <input id="ofDiscountPct" type="number" step="1" min="0" max="90" placeholder="15" style="width:94%;"
+            oninput="onOfferDiscountPctInput()">
+          <div class="row" style="gap:5px; flex-wrap:wrap; margin-top:6px;">
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="document.getElementById('ofDiscountPct').value=10; onOfferDiscountPctInput()">10%</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="document.getElementById('ofDiscountPct').value=15; onOfferDiscountPctInput()">15%</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="document.getElementById('ofDiscountPct').value=20; onOfferDiscountPctInput()">20%</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11px;" onclick="document.getElementById('ofDiscountPct').value=30; onOfferDiscountPctInput()">30%</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>💎 سعر العرض النهائي للعملاء (EGP)</label>
+        <input id="ofOfferFinalPrice" type="number" step="0.5" placeholder="سعر العرض النهائي..." style="width:100%; font-weight:800; font-size:15px;"
+          oninput="onOfferFinalPriceInput()">
+      </div>
+      <div id="ofProfitBreakdownBox"
+        style="margin-bottom:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.09); border:1px solid rgba(52,211,153,0.35); font-size:12.5px; line-height:1.7;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="cursor:pointer; font-size:13px;"><input id="ofNotifyUsers" type="checkbox"> 📣 إرسال إشعار شخصي للعملاء بهذا العرض فوراً</label>
+      </div>
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn-danger" id="ofDisableBtn" style="display:none; padding:8px 12px;" onclick="disableOfferFromModal()">⚪ إيقاف العرض الحالي</button>
+        <div class="row" style="gap:8px; margin-right:auto;">
+          <button type="button" class="btn-muted" onclick="closeOfferModal()">إلغاء</button>
+          <button type="button" class="btn-ok" id="ofSubmitBtn" onclick="submitOfferModal()">🔥 تفعيل ونشر العرض الآن</button>
         </div>
       </div>
     </div>
@@ -4858,26 +4989,26 @@
             </div>
             <div class="srv-grid">
               ${items.map(s => {
-                const isCustom = s.custom_price !== null && s.custom_price !== undefined;
-                const disc = Number(s.offer_discount || 0);
-                const sellUsd = +(Number(s.selling_price || 0) / rate).toFixed(2);
-                const imgSrc = _resolveAdminImgSrc(s);
-                const srcTag = s.is_external_api
-                  ? `<span class="badge badge-blue" style="font-size:10.5px;">🔌 ${_escExtHtml(s.ext_provider_name || 'API')}</span>`
-                  : (s.is_custom ? '<span class="badge badge-warn" style="font-size:10.5px;">✏️ مخصصة</span>' : '<span class="badge badge-muted" style="font-size:10.5px;">⚡ أساسي</span>');
-                const delBtn = (s.is_custom || s.is_external_api)
-                  ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف">🗑️</button>`
-                  : '';
-                const stockNum = s.stock ?? 99;
-                const stockColor = Number(stockNum) > 0 ? '#4ade80' : '#f87171';
-                const costVal = Number(s.cost || 0);
-                const sellVal = Number(s.selling_price || 0);
-                const costUsd = s.cost_usd != null ? Number(s.cost_usd).toFixed(2) : (costVal / rate).toFixed(2);
-                const profitVal = +(sellVal - costVal).toFixed(2);
-                const profitPct = costVal > 0 ? +((profitVal / costVal) * 100).toFixed(1) : 0;
-                const profitColor = profitVal > 0 ? '#34d399' : '#f87171';
-                const hiddenTag = (s.is_active === false) ? '<span class="badge badge-danger" style="font-size:10px;">🙈 مخفية مسودة</span>' : '';
-                return `
+          const isCustom = s.custom_price !== null && s.custom_price !== undefined;
+          const disc = Number(s.offer_discount || 0);
+          const sellUsd = +(Number(s.selling_price || 0) / rate).toFixed(2);
+          const imgSrc = _resolveAdminImgSrc(s);
+          const srcTag = s.is_external_api
+            ? `<span class="badge badge-blue" style="font-size:10.5px;">🔌 ${_escExtHtml(s.ext_provider_name || 'API')}</span>`
+            : (s.is_custom ? '<span class="badge badge-warn" style="font-size:10.5px;">✏️ مخصصة</span>' : '<span class="badge badge-muted" style="font-size:10.5px;">⚡ أساسي</span>');
+          const delBtn = (s.is_custom || s.is_external_api)
+            ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف">🗑️</button>`
+            : '';
+          const stockNum = s.stock ?? 99;
+          const stockColor = Number(stockNum) > 0 ? '#4ade80' : '#f87171';
+          const costVal = Number(s.cost || 0);
+          const sellVal = Number(s.selling_price || 0);
+          const costUsd = s.cost_usd != null ? Number(s.cost_usd).toFixed(2) : (costVal / rate).toFixed(2);
+          const profitVal = +(sellVal - costVal).toFixed(2);
+          const profitPct = costVal > 0 ? +((profitVal / costVal) * 100).toFixed(1) : 0;
+          const profitColor = profitVal > 0 ? '#34d399' : '#f87171';
+          const hiddenTag = (s.is_active === false) ? '<span class="badge badge-danger" style="font-size:10px;">🙈 مخفية مسودة</span>' : '';
+          return `
                   <div class="srv-card">
                     <div class="srv-card-media">
                       <img id="srvThumb_${_escExtHtml(s.id)}" src="${imgSrc}" loading="lazy" onerror="this.src='./hero_ai.jpg'" alt="">
@@ -6748,40 +6879,275 @@
       renderServices();
     }
 
-    async function toggleOffer(id) {
+    async function syncPrimaryProviderPricesNow(btnEl = null) {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لمزامنة أسعار المزود الأساسي', true);
+      const origTxt = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ جاري مزامنة المزود...'; }
+      const stBox = document.getElementById('primaryPricesSyncStatus');
+      if (stBox) {
+        stBox.style.display = 'block';
+        stBox.style.color = '#38bdf8';
+        stBox.style.borderColor = 'rgba(56,189,248,0.35)';
+        stBox.style.background = 'rgba(56,189,248,0.08)';
+        stBox.textContent = '⏳ جاري سحب أحدث أسعار ومخزون المزود الأساسي وتحديث الكاش...';
+      }
+      try {
+        const res = await api('/admin/api/provider/sync-prices', { sync_external: true });
+        toast(res.message || '✅ تمت مزامنة أسعار المزود الأساسي');
+        if (stBox) {
+          stBox.style.color = '#bbf7d0';
+          stBox.style.borderColor = 'rgba(16,185,129,0.4)';
+          stBox.style.background = 'rgba(16,185,129,0.10)';
+          const chgList = Array.isArray(res.changed_prices) ? res.changed_prices : [];
+          let chgHtml = '';
+          if (chgList.length) {
+            chgHtml = '<div style="margin-top:8px; display:flex; flex-direction:column; gap:4px;">' + chgList.slice(0, 8).map(c => {
+              const up = Number(c.diff) > 0;
+              return `<div style="font-size:12px;">${up ? '📈 ارتفع' : '📉 انخفض'} <b>${escHtml(c.name)}</b>: <code>${c.old_cost}</code> ⬅️ <b style="color:${up ? '#fbbf24' : '#34d399'};">${c.new_cost} ج.م</b> (بيعك الآن: ${c.new_selling} ج.م)</div>`;
+            }).join('') + (chgList.length > 8 ? `<div style="font-size:11.5px; color:var(--muted);">... و ${chgList.length - 8} تغييرات أخرى</div>` : '') + '</div>';
+          }
+          stBox.innerHTML = `<b>${escHtml(res.message || '')}</b> <span style="color:var(--muted); font-size:11.5px;">(متاح: ${res.available_count || 0} من ${res.total_services || 0} • آخر فحص: ${escHtml(res.synced_at || '')})</span>${chgHtml}`;
+        }
+        await loadState(true);
+      } catch (e) {
+        const errM = (e && e.message) || 'تعذر الاتصال بالمزود الأساسي';
+        toast('❌ ' + errM, true);
+        if (stBox) {
+          stBox.style.color = '#fecaca';
+          stBox.style.borderColor = '#ef4444';
+          stBox.style.background = 'rgba(239,68,68,0.14)';
+          stBox.textContent = '❌ تعذرت المزامنة: ' + errM;
+        }
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt || '🔄 مزامنة أسعار المزود الأساسي'; }
+      }
+    }
+
+    let _OFFER_MODAL_ITEM = null;
+
+    function toggleOffer(id) {
+      openOfferModal(id);
+    }
+
+    function openOfferModal(id) {
       const item = (STATE.services || []).find(s => String(s.id) === String(id));
       if (!item) return;
-      const turningOn = !item.is_offer;
-      let discount_percent = 0;
-      let notify_users = false;
-      if (turningOn) {
-        const raw = prompt(`أدخل نسبة الخصم (%) على "${item.name}" (مثال: 15):`, String(item.offer_discount || 15));
-        if (raw === null) return;
-        discount_percent = Math.max(0, Math.min(90, parseFloat(raw) || 0));
-        notify_users = confirm(`هل تريد إرسال إشعار شخصي باسم كل عميل بالعرض (${discount_percent}% خصم) الآن؟`);
-      }
-      item.is_offer = turningOn;
-      item.offer_discount = turningOn ? discount_percent : 0;
-      const offers = JSON.parse(localStorage.getItem('ss_offers') || '{}');
-      offers[id] = turningOn ? { discount_percent } : false;
-      localStorage.setItem('ss_offers', JSON.stringify(offers));
-      if (window.SmartSync) {
-        SmartSync.broadcast('OFFER_TOGGLED', { id, is_offer: turningOn, discount_percent });
-      }
+      _OFFER_MODAL_ITEM = { ...item };
+      document.getElementById('ofSid').value = id;
+      document.getElementById('ofSidBadge').textContent = '#' + id;
+      document.getElementById('ofServiceTitle').textContent = item.name || ('خدمة #' + id);
+      const discInit = Number(item.offer_discount || 0);
+      const baseSell = discInit > 0 && discInit < 95 ? +(Number(item.selling_price || 0) / (1 - discInit / 100)).toFixed(2) : Number(item.selling_price || 0);
+      _OFFER_MODAL_ITEM._base_sell = baseSell;
+      document.getElementById('ofBaseSellSummary').textContent = `🏷️ السعر قبل العرض: ${baseSell} ج.م`;
+      const costEgp = Number(item.cost || 0);
+      const profDefault = costEgp > 0 && Number(item.selling_price || 0) > 0
+        ? +(((Number(item.selling_price) - costEgp) / costEgp) * 100).toFixed(1)
+        : 40;
+      document.getElementById('ofProfitPct').value = profDefault;
+      document.getElementById('ofDiscountPct').value = discInit > 0 ? discInit : 15;
+      document.getElementById('ofOfferFinalPrice').value = discInit > 0 ? Number(item.selling_price || 0) : +(baseSell * 0.85).toFixed(2);
+      document.getElementById('ofNotifyUsers').checked = false;
+      const disBtn = document.getElementById('ofDisableBtn');
+      if (disBtn) disBtn.style.display = item.is_offer ? 'inline-block' : 'none';
+      updateOfferProfitBreakdown();
+      document.getElementById('offerModal').classList.add('open');
       if (API_BASE) {
-        try {
+        api('/admin/api/distributor-price-check', { service_id: id, query: item.name || '', refresh: false })
+          .then(res => {
+            if (res && res.best_match && _OFFER_MODAL_ITEM && String(_OFFER_MODAL_ITEM.id) === String(id)) {
+              _OFFER_MODAL_ITEM._live_cost_egp = res.best_match.cost_egp;
+              _OFFER_MODAL_ITEM._live_cost_usd = res.best_match.cost_usd;
+              _OFFER_MODAL_ITEM._live_dist_name = res.best_match.distributor_name;
+              updateOfferProfitBreakdown();
+            }
+          }).catch(() => { });
+      }
+    }
+
+    function closeOfferModal() {
+      document.getElementById('offerModal').classList.remove('open');
+    }
+
+    async function checkOfferDistributorLive() {
+      if (!_OFFER_MODAL_ITEM || !API_BASE) return;
+      const el = document.getElementById('ofCostSummary');
+      if (el) el.textContent = '⏳ جاري الاستعلام من الموزع...';
+      try {
+        const res = await api('/admin/api/distributor-price-check', {
+          service_id: _OFFER_MODAL_ITEM.id,
+          query: _OFFER_MODAL_ITEM.name || '',
+          refresh: true
+        });
+        if (res && res.best_match) {
+          _OFFER_MODAL_ITEM._live_cost_egp = res.best_match.cost_egp;
+          _OFFER_MODAL_ITEM._live_cost_usd = res.best_match.cost_usd;
+          _OFFER_MODAL_ITEM._live_dist_name = res.best_match.distributor_name;
+        }
+      } catch (e) { }
+      updateOfferProfitBreakdown();
+    }
+
+    function applyOfferProfitPreset(pct) {
+      const pEl = document.getElementById('ofProfitPct');
+      if (pEl) {
+        pEl.value = pct;
+        onOfferProfitPctInput();
+      }
+    }
+
+    function onOfferProfitPctInput() {
+      const item = _OFFER_MODAL_ITEM || {};
+      const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
+      const baseSell = Number(item._base_sell ?? item.selling_price ?? 0);
+      const pct = parseFloat(document.getElementById('ofProfitPct')?.value || '');
+      if (!isNaN(pct) && costEgp > 0) {
+        const finalP = +(costEgp * (1 + pct / 100)).toFixed(2);
+        document.getElementById('ofOfferFinalPrice').value = finalP;
+        if (baseSell > 0 && finalP < baseSell) {
+          document.getElementById('ofDiscountPct').value = +(((baseSell - finalP) / baseSell) * 100).toFixed(1);
+        } else {
+          document.getElementById('ofDiscountPct').value = 0;
+        }
+      }
+      updateOfferProfitBreakdown();
+    }
+
+    function onOfferDiscountPctInput() {
+      const item = _OFFER_MODAL_ITEM || {};
+      const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
+      const baseSell = Number(item._base_sell ?? item.selling_price ?? 0);
+      const disc = Math.max(0, Math.min(90, parseFloat(document.getElementById('ofDiscountPct')?.value || '0') || 0));
+      if (baseSell > 0) {
+        const finalP = +(baseSell * (1 - disc / 100)).toFixed(2);
+        document.getElementById('ofOfferFinalPrice').value = finalP;
+        if (costEgp > 0) {
+          document.getElementById('ofProfitPct').value = +(((finalP - costEgp) / costEgp) * 100).toFixed(1);
+        }
+      }
+      updateOfferProfitBreakdown();
+    }
+
+    function onOfferFinalPriceInput() {
+      const item = _OFFER_MODAL_ITEM || {};
+      const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
+      const baseSell = Number(item._base_sell ?? item.selling_price ?? 0);
+      const finalP = parseFloat(document.getElementById('ofOfferFinalPrice')?.value || '0') || 0;
+      if (costEgp > 0 && finalP > 0) {
+        document.getElementById('ofProfitPct').value = +(((finalP - costEgp) / costEgp) * 100).toFixed(1);
+      }
+      if (baseSell > 0 && finalP > 0 && finalP < baseSell) {
+        document.getElementById('ofDiscountPct').value = +(((baseSell - finalP) / baseSell) * 100).toFixed(1);
+      }
+      updateOfferProfitBreakdown();
+    }
+
+    function updateOfferProfitBreakdown() {
+      const item = _OFFER_MODAL_ITEM || {};
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
+      const costUsd = item._live_cost_usd != null ? Number(item._live_cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
+      const dName = item._live_dist_name || item.distributor_name || item.ext_provider_name || 'المزود الأساسي';
+      const costEl = document.getElementById('ofCostSummary');
+      if (costEl) costEl.innerHTML = `🏪 سعر الموزع (<b style="color:#38bdf8;">${escHtml(dName)}</b>): <b style="color:#fbbf24;">${costEgp} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span>`;
+
+      const box = document.getElementById('ofProfitBreakdownBox');
+      if (!box) return;
+      const finalP = parseFloat(document.getElementById('ofOfferFinalPrice')?.value || '0') || 0;
+      const baseSell = Number(item._base_sell ?? item.selling_price ?? 0);
+      if (finalP <= 0) {
+        box.innerHTML = 'أدخل نسبة الربح (%) مثل <b>40</b> أو حدد السعر النهائي لحساب تفاصيل ربحك.';
+        return;
+      }
+      const finalUsd = (finalP / rate).toFixed(2);
+      const diff = +(finalP - costEgp).toFixed(2);
+      const diffUsd = (diff / rate).toFixed(2);
+      const pct = costEgp > 0 ? +((diff / costEgp) * 100).toFixed(1) : 0;
+      const p10 = +(diff * 10).toFixed(2);
+      const p25 = +(diff * 25).toFixed(2);
+      const custSave = baseSell > finalP ? +(baseSell - finalP).toFixed(2) : 0;
+      const isLoss = costEgp > 0 && diff <= 0;
+      box.style.background = isLoss ? 'rgba(239,68,68,0.14)' : 'rgba(16,185,129,0.09)';
+      box.style.borderColor = isLoss ? '#ef4444' : 'rgba(52,211,153,0.35)';
+      box.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px;">
+          <div style="padding:7px 9px; border-radius:8px; background:rgba(15,23,42,0.6);">🏪 <b>سعر الموزع:</b><br><b style="color:#fbbf24;">${costEgp} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span></div>
+          <div style="padding:7px 9px; border-radius:8px; background:rgba(15,23,42,0.6);">🛒 <b>سعر العرض للناس:</b><br><b style="color:#38bdf8;">${finalP} ج.م</b> <span style="color:#94a3b8;">($${finalUsd})</span></div>
+          <div style="padding:7px 9px; border-radius:8px; background:rgba(15,23,42,0.6);">💵 <b>صافي ربح الطلب:</b><br><b style="color:${isLoss ? '#f87171' : '#34d399'};">${diff >= 0 ? '+' : ''}${diff} ج.م</b> <span style="color:#94a3b8;">($${diffUsd})</span></div>
+          <div style="padding:7px 9px; border-radius:8px; background:rgba(15,23,42,0.6);">📊 <b>نسبة الربح الفعلية:</b><br><b style="color:${isLoss ? '#f87171' : '#4ade80'};">${pct >= 0 ? '+' : ''}${pct}%</b></div>
+        </div>
+        <div style="margin-top:8px; color:${isLoss ? '#fecaca' : '#cbd5e1'}; font-weight:700;">
+          ${isLoss
+            ? `⚠️ تنبيه خسارة: بهذا السعر تخسر ${Math.abs(diff)} ج.م في كل طلب مقارنة بسعر الموزع!`
+            : `📦 ربح 10 طلبات: <b style="color:#34d399;">+${p10} ج.م</b> • ربح 25 طلب: <b style="color:#34d399;">+${p25} ج.م</b>` + (custSave > 0 ? ` • توفير العميل: ${custSave} ج.م` : '')}
+        </div>`;
+    }
+
+    async function submitOfferModal() {
+      const id = document.getElementById('ofSid').value;
+      const item = (STATE.services || []).find(s => String(s.id) === String(id));
+      if (!item) return;
+      const offer_price = parseFloat(document.getElementById('ofOfferFinalPrice')?.value || '0') || 0;
+      const discount_percent = Math.max(0, Math.min(90, parseFloat(document.getElementById('ofDiscountPct')?.value || '0') || 0));
+      const profRaw = parseFloat(document.getElementById('ofProfitPct')?.value || '');
+      const profit_percent = isNaN(profRaw) ? null : profRaw;
+      const notify_users = !!document.getElementById('ofNotifyUsers')?.checked;
+      const costEgp = Number((_OFFER_MODAL_ITEM && (_OFFER_MODAL_ITEM._live_cost_egp ?? _OFFER_MODAL_ITEM.cost)) || item.cost || 0);
+      if (offer_price <= 0) return toast('أدخل سعر عرض صحيح أكبر من 0', true);
+      if (costEgp > 0 && offer_price <= costEgp) {
+        if (!confirm(`⚠️ تنبيه: سعر العرض (${offer_price} ج.م) أقل من أو يساوي سعر الموزع (${costEgp} ج.م)! هل تؤكد النشر بالخسارة؟`)) {
+          return;
+        }
+      }
+      const btn = document.getElementById('ofSubmitBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري تفعيل العرض...'; }
+      try {
+        item.is_offer = true;
+        item.offer_discount = discount_percent;
+        item.selling_price = offer_price;
+        if (window.SmartSync) {
+          SmartSync.broadcast('OFFER_TOGGLED', { id, is_offer: true, discount_percent, offer_price });
+        }
+        if (API_BASE) {
           const r = await api('/admin/api/offer', {
             service_id: id,
-            action: turningOn ? 'on' : 'off',
+            action: 'on',
             discount_percent,
+            offer_price,
+            profit_percent,
             notify_users
           });
-          toast(r.message || (turningOn ? `🔥 تم تفعيل العرض بخصم ${discount_percent}%` : 'تم إلغاء العرض الخاص'));
-          loadState(true);
+          toast(r.message || `🔥 تم تفعيل العرض بسعر ${offer_price} ج.م`);
+          closeOfferModal();
+          await loadState(true);
+          return;
+        }
+        toast(`🔥 تم تفعيل العرض الخاص (${offer_price} ج.م)`);
+        closeOfferModal();
+        renderServices();
+      } catch (e) {
+        toast('❌ تعذر تفعيل العرض: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔥 تفعيل ونشر العرض الآن'; }
+      }
+    }
+
+    async function disableOfferFromModal() {
+      const id = document.getElementById('ofSid').value;
+      const item = (STATE.services || []).find(s => String(s.id) === String(id));
+      if (!item) return;
+      item.is_offer = false;
+      item.offer_discount = 0;
+      if (API_BASE) {
+        try {
+          const r = await api('/admin/api/offer', { service_id: id, action: 'off', discount_percent: 0, notify_users: false });
+          toast(r.message || '⚪ تم إيقاف العرض');
+          closeOfferModal();
+          await loadState(true);
           return;
         } catch (e) { }
       }
-      toast(turningOn ? `🔥 تم تفعيل العرض الخاص (${discount_percent}%)` : 'تم إلغاء العرض الخاص');
+      closeOfferModal();
       renderServices();
     }
 
@@ -7037,18 +7403,143 @@
       if (cur) sel.value = cur;
     }
 
+    let _PROMO_CURRENT_DIST = null;
+    let _PROMO_DIST_TIMER = null;
+
     function fillPromoFromService() {
       const sid = document.getElementById('pcServiceSelect')?.value;
-      if (!sid) { updatePromoPreview(); return; }
+      if (!sid) {
+        _PROMO_CURRENT_DIST = null;
+        updatePromoProfitBreakdown();
+        updatePromoPreview();
+        return;
+      }
       const s = (STATE.services || []).find(x => String(x.id) === String(sid));
       if (!s) return;
+      _PROMO_CURRENT_DIST = {
+        id: s.id,
+        name: s.name,
+        cost_egp: Number(s.cost || 0),
+        cost_usd: s.cost_usd,
+        distributor_name: s.distributor_name || s.ext_provider_name || 'المزود الأساسي'
+      };
       document.getElementById('pcName').value = s.name || '';
+      if (!document.getElementById('pcOldPrice').value) {
+        document.getElementById('pcOldPrice').value = s.selling_price || '';
+      }
       document.getElementById('pcPrice').value = s.selling_price || '';
       document.getElementById('pcStock').value = s.stock ? `⏳ إجمالي المتاح: ${s.stock}` : '';
       document.getElementById('pcImgUrl').value = s.image_url || '';
       if (s.description) document.getElementById('pcDetails').value = s.description;
       document.getElementById('pcBtnUrl').value = `https://t.me/TheSmartServices_bot?start=srv_${s.id}`;
+      onPromoPriceInput();
+      checkPromoDistributorLive(false);
+    }
+
+    function onPromoNameInput() {
+      clearTimeout(_PROMO_DIST_TIMER);
+      _PROMO_DIST_TIMER = setTimeout(() => checkPromoDistributorLive(false), 300);
       updatePromoPreview();
+    }
+
+    async function checkPromoDistributorLive(forceRefresh = true) {
+      const sid = document.getElementById('pcServiceSelect')?.value || '';
+      const q = (document.getElementById('pcName')?.value || '').trim();
+      const costEl = document.getElementById('pcProviderCostSummary');
+      if (!sid && !q) {
+        _PROMO_CURRENT_DIST = null;
+        updatePromoProfitBreakdown();
+        return;
+      }
+      if (API_BASE) {
+        try {
+          if (costEl && forceRefresh) costEl.textContent = '⏳ جاري الاستعلام من الموزع...';
+          const res = await api('/admin/api/distributor-price-check', {
+            service_id: sid,
+            query: q,
+            refresh: !!forceRefresh
+          });
+          if (res && res.best_match) {
+            _PROMO_CURRENT_DIST = {
+              id: res.best_match.id,
+              name: res.best_match.name,
+              cost_egp: Number(res.best_match.cost_egp || 0),
+              cost_usd: res.best_match.cost_usd,
+              distributor_name: res.best_match.distributor_name || 'المزود الأساسي'
+            };
+          }
+        } catch (e) { }
+      }
+      updatePromoProfitBreakdown();
+    }
+
+    function applyPromoProfitPreset(pct) {
+      const inp = document.getElementById('pcProfitPctInput');
+      if (inp) {
+        inp.value = pct;
+        onPromoProfitPctInput();
+      }
+    }
+
+    function onPromoProfitPctInput() {
+      const pct = parseFloat(document.getElementById('pcProfitPctInput')?.value || '');
+      const costEgp = Number((_PROMO_CURRENT_DIST && _PROMO_CURRENT_DIST.cost_egp) || 0);
+      if (!isNaN(pct) && costEgp > 0) {
+        const calcSell = +(costEgp * (1 + pct / 100)).toFixed(2);
+        const pInp = document.getElementById('pcPrice');
+        if (pInp) pInp.value = calcSell;
+      }
+      updatePromoProfitBreakdown();
+      updatePromoPreview();
+    }
+
+    function onPromoPriceInput() {
+      const costEgp = Number((_PROMO_CURRENT_DIST && _PROMO_CURRENT_DIST.cost_egp) || 0);
+      const sellVal = parseFloat(document.getElementById('pcPrice')?.value || '0') || 0;
+      const pctInp = document.getElementById('pcProfitPctInput');
+      if (pctInp && costEgp > 0 && sellVal > 0) {
+        pctInp.value = +(((sellVal - costEgp) / costEgp) * 100).toFixed(1);
+      }
+      updatePromoProfitBreakdown();
+      updatePromoPreview();
+    }
+
+    function updatePromoProfitBreakdown() {
+      const costEl = document.getElementById('pcProviderCostSummary');
+      const box = document.getElementById('pcProfitDetailsBox');
+      if (!box || !costEl) return;
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const d = _PROMO_CURRENT_DIST;
+      const costEgp = Number((d && d.cost_egp) || 0);
+      const costUsd = d && d.cost_usd != null ? Number(d.cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
+      if (!d || costEgp <= 0) {
+        costEl.textContent = '🏪 سعر المزود: اختر خدمة من القائمة أو اكتب اسمها لمعرفة سعر المزود وحساب الربح تلقائياً.';
+        box.innerHTML = '';
+        return;
+      }
+      costEl.innerHTML = `🏪 سعر الموزع (<b style="color:#38bdf8;">${escHtml(d.distributor_name || 'المزود الأساسي')}</b> — ${escHtml(d.name || '')}): <b style="color:#fbbf24;">${costEgp} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span>`;
+      const sellVal = parseFloat(document.getElementById('pcPrice')?.value || '0') || 0;
+      const oldVal = parseFloat(document.getElementById('pcOldPrice')?.value || '0') || 0;
+      if (sellVal <= 0) {
+        box.innerHTML = `<div style="grid-column:1/-1; color:var(--muted);">أدخل نسبة الربح (%) مثل <b>40</b> لحساب سعر العرض وتفاصيل الربح تلقائياً.</div>`;
+        return;
+      }
+      const sellUsd = (sellVal / rate).toFixed(2);
+      const diff = +(sellVal - costEgp).toFixed(2);
+      const diffUsd = (diff / rate).toFixed(2);
+      const pct = +((diff / costEgp) * 100).toFixed(1);
+      const p10 = +(diff * 10).toFixed(2);
+      const p50 = +(diff * 50).toFixed(2);
+      const isLoss = diff <= 0;
+      const discCust = oldVal > sellVal ? +(((oldVal - sellVal) / oldVal) * 100).toFixed(1) : 0;
+      const custSave = oldVal > sellVal ? +(oldVal - sellVal).toFixed(2) : 0;
+      box.innerHTML = `
+        <div style="padding:8px 10px; border-radius:9px; background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.07);">🏪 <b>سعر المزود:</b><br><b style="color:#fbbf24;">${costEgp} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span></div>
+        <div style="padding:8px 10px; border-radius:9px; background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.07);">🛒 <b>سعر العرض للعميل:</b><br><b style="color:#38bdf8;">${sellVal} ج.م</b> <span style="color:#94a3b8;">($${sellUsd})</span></div>
+        <div style="padding:8px 10px; border-radius:9px; background:${isLoss ? 'rgba(239,68,68,0.18)' : 'rgba(16,185,129,0.14)'}; border:1px solid ${isLoss ? '#ef4444' : '#10b981'};">💵 <b>صافي الربح (للطلب):</b><br><b style="color:${isLoss ? '#fca5a5' : '#34d399'};">${diff >= 0 ? '+' : ''}${diff} ج.م</b> <span style="color:#cbd5e1;">($${diffUsd})</span></div>
+        <div style="padding:8px 10px; border-radius:9px; background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.07);">📊 <b>نسبة الربح الفعلية:</b><br><b style="color:${isLoss ? '#f87171' : '#4ade80'};">${pct >= 0 ? '+' : ''}${pct}%</b></div>
+        <div style="padding:8px 10px; border-radius:9px; background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.07);">📦 <b>توقع الكميات:</b><br>10 طلبات: <b style="color:#34d399;">${p10 >= 0 ? '+' : ''}${p10} ج.م</b><br>50 طلب: <b style="color:#34d399;">${p50 >= 0 ? '+' : ''}${p50} ج.م</b></div>
+        ${custSave > 0 ? `<div style="padding:8px 10px; border-radius:9px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3);">🏷️ <b>خصم للعميل:</b><br><b style="color:#38bdf8;">-${discCust}%</b> (وفر ${custSave} ج.م)</div>` : ''}`;
     }
 
     function updatePromoPreview() {
@@ -7501,6 +7992,13 @@
       const title = (document.getElementById('pcTitle')?.value || '').trim();
       const details = (document.getElementById('pcDetails')?.value || '').trim();
       if (!service_name && !details) return toast('أدخل اسم الخدمة أو تفاصيل العرض أولاً', true);
+      const sellValChk = parseFloat(document.getElementById('pcPrice')?.value || '0') || 0;
+      const distCostChk = Number((_PROMO_CURRENT_DIST && _PROMO_CURRENT_DIST.cost_egp) || 0);
+      if (distCostChk > 0 && sellValChk > 0 && sellValChk <= distCostChk) {
+        if (!confirm(`⚠️ تنبيه قبل نشر العرض:\nسعر العرض (${sellValChk} ج.م) أقل من أو يساوي سعر الموزع (${distCostChk} ج.م)!\nهل تريد المتابعة والنشر على أي حال؟`)) {
+          return;
+        }
+      }
       let image_data = '';
       const f = document.getElementById('pcImgFile')?.files?.[0];
       if (f) {

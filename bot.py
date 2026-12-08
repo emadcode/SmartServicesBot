@@ -6107,35 +6107,80 @@ def admin_api_offer():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     sid = str(data.get('service_id') or '').strip()
+    if not sid:
+        return jsonify({"error": "service_id required"}), 400
     disc_pct = max(0.0, min(90.0, float(data.get('discount_percent') or 0)))
+    try:
+        offer_price_in = float(data.get('offer_price') or 0.0)
+    except Exception:
+        offer_price_in = 0.0
+    try:
+        profit_pct_in = float(data.get('profit_percent')) if data.get('profit_percent') not in (None, '') else None
+    except Exception:
+        profit_pct_in = None
     notify_users = data.get('notify_users', True) is not False
     action = str(data.get('action') or '').strip().lower()
 
+    services = get_available_services(include_unavailable=True)
+    sel = next((x for x in services if str(x.get('id') or x.get('product_id')) == sid), None)
+    cost_egp = float((sel or {}).get('ext_cost_egp') or (sel or {}).get('price_egp') or (sel or {}).get('price') or (sel or {}).get('rate') or 0.0)
+    if offer_price_in <= 0 and profit_pct_in is not None and cost_egp > 0:
+        offer_price_in = round(cost_egp * (1.0 + profit_pct_in / 100.0), 2)
+
     with DB_LOCK:
         currently_active = sid in ACTIVE_OFFERS
-        turn_off = (action == 'off') or (currently_active and action != 'on' and disc_pct == 0)
+        turn_off = (action == 'off') or (currently_active and action != 'on' and disc_pct == 0 and offer_price_in <= 0)
         if turn_off:
-            ACTIVE_OFFERS.pop(sid, None)
+            old_ov = ACTIVE_OFFERS.pop(sid, None)
+            if isinstance(old_ov, dict):
+                if old_ov.get("prev_custom_price") is not None:
+                    CUSTOM_PRICES[sid] = old_ov["prev_custom_price"]
+                    save_json_file(PRICES_FILE, CUSTOM_PRICES)
+                elif old_ov.get("restore_provider_price") and sid in CUSTOM_PRICES:
+                    CUSTOM_PRICES.pop(sid, None)
+                    save_json_file(PRICES_FILE, CUSTOM_PRICES)
             msg = "⚪ تم إلغاء العرض"
         else:
-            ACTIVE_OFFERS[sid] = {"discount_percent": round(disc_pct, 1), "activated_at": time.time()} if disc_pct > 0 else True
-            msg = f"🔥 تم تفعيل العرض" + (f" (خصم {int(disc_pct)}%)" if disc_pct > 0 else "") + " ونشره في الجروب وللعملاء!"
+            prev_ov = ACTIVE_OFFERS.get(sid)
+            prev_cp = prev_ov.get("prev_custom_price") if isinstance(prev_ov, dict) and "prev_custom_price" in prev_ov else (CUSTOM_PRICES.get(sid) if sid in CUSTOM_PRICES else None)
+            if offer_price_in > 0:
+                new_cp = round(offer_price_in, 2)
+                CUSTOM_PRICES[sid] = new_cp
+                save_json_file(PRICES_FILE, CUSTOM_PRICES)
+                ACTIVE_OFFERS[sid] = {
+                    "discount_percent": round(disc_pct, 1),
+                    "offer_price": new_cp,
+                    "profit_percent": round(profit_pct_in, 1) if profit_pct_in is not None else None,
+                    "prev_custom_price": prev_cp,
+                    "restore_provider_price": (prev_cp is None),
+                    "activated_at": time.time(),
+                }
+                msg = f"🔥 تم تفعيل العرض بسعر {new_cp:g} EGP" + (f" (ربح +{round(profit_pct_in, 1)}%)" if profit_pct_in is not None else "") + " ونشره في الجروب وللعملاء!"
+            else:
+                ACTIVE_OFFERS[sid] = {"discount_percent": round(disc_pct, 1), "activated_at": time.time()} if disc_pct > 0 else True
+                msg = f"🔥 تم تفعيل العرض" + (f" (خصم {int(disc_pct)}%)" if disc_pct > 0 else "") + " ونشره في الجروب وللعملاء!"
         save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
 
-    if not turn_off:
-        services = get_available_services(include_unavailable=True)
-        sel = next((x for x in services if str(x.get('id') or x.get('product_id')) == sid), None)
-        if sel:
-            s_name = sel.get('name') or f"Service #{sid}"
-            new_p = calculate_service_price(sel)
-            old_p = round(new_p / (1.0 - disc_pct / 100.0), 2) if 0 < disc_pct < 95 else new_p
-            _post_offer_to_group(sid, s_name, old_p, new_p, disc_pct, service_obj=sel)
-            if notify_users:
-                _broadcast_offer_personalized(sid, s_name, old_p, new_p, disc_pct)
+    new_p = offer_price_in if (not turn_off and offer_price_in > 0) else (calculate_service_price(sel) if sel else 0.0)
+    if not turn_off and sel:
+        s_name = sel.get('name') or f"Service #{sid}"
+        old_p = round(new_p / (1.0 - disc_pct / 100.0), 2) if 0 < disc_pct < 95 else new_p
+        _post_offer_to_group(sid, s_name, old_p, new_p, disc_pct, service_obj=sel)
+        if notify_users:
+            _broadcast_offer_personalized(sid, s_name, old_p, new_p, disc_pct)
 
     _record_audit("Admin", "offer_toggle", sid, msg)
     _request_live_bot_data_sync()
-    return jsonify({"status": "ok", "message": msg})
+    net_profit = round(new_p - cost_egp, 2) if (new_p > 0 and cost_egp > 0) else 0.0
+    net_pct = round((net_profit / cost_egp) * 100.0, 1) if (cost_egp > 0 and new_p > 0) else 0.0
+    return jsonify({
+        "status": "ok",
+        "message": msg,
+        "offer_price": new_p,
+        "cost_egp": round(cost_egp, 2),
+        "net_profit_egp": net_profit,
+        "net_profit_pct": net_pct,
+    })
 
 def _merge_legacy_and_compute_visits(vdata=None, db_snap=None, persist_if_migrated=False):
     """دمج الزيارات القديمة (المخزنة سابقاً وأعضاء البوت القدامى) مع الزيارات الجديدة المفصولة بدقة دون تكرار."""
@@ -8636,6 +8681,72 @@ def admin_api_provider_sync_balance():
             if bal_disp is not None else
             "⚠️ تعذر قراءة رصيد المزود حالياً — تحقق من رابط أو مفتاح API المزود"
         )
+    })
+
+
+@app.route('/admin/api/provider/sync-prices', methods=['POST'])
+def admin_api_provider_sync_prices():
+    """مزامنة فورية لأسعار ومخزون المزود الأساسي مع رصد تغييرات الأسعار وتحديث الكاش فوراً."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    sync_ext = bool(data.get("sync_external", True))
+
+    prev_list = list(_SERVICES_CACHE.get("all_data") or _SERVICES_CACHE.get("data") or load_json_file(PRODUCTS_CACHE_FILE, []) or [])
+    prev_costs = {}
+    for ps in prev_list:
+        if not isinstance(ps, dict) or ps.get("is_custom") or ps.get("is_external_api"):
+            continue
+        psid = str(ps.get("id") or ps.get("product_id") or "")
+        if psid:
+            prev_costs[psid] = round(float(ps.get("price_egp") or ps.get("price") or ps.get("rate") or 0.0), 2)
+
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    _EXT_DIST_CATALOG_CACHE["ts"] = 0.0
+    if sync_ext and isinstance(EXTERNAL_PROVIDERS, dict) and EXTERNAL_PROVIDERS:
+        try:
+            _sync_external_providers_services()
+        except Exception as ex:
+            logger.debug("[SyncPrices] ext sync warning: %s", ex)
+
+    fresh_all = get_available_services(force_refresh=True, include_unavailable=True) or []
+    avail_cnt = sum(1 for x in fresh_all if isinstance(x, dict) and x.get("_availability") == "available")
+    primary_cnt = 0
+    changed_prices = []
+    for ns in fresh_all:
+        if not isinstance(ns, dict) or ns.get("is_custom") or ns.get("is_external_api"):
+            continue
+        primary_cnt += 1
+        nsid = str(ns.get("id") or ns.get("product_id") or "")
+        new_c = round(float(ns.get("price_egp") or ns.get("price") or ns.get("rate") or 0.0), 2)
+        old_c = prev_costs.get(nsid)
+        if old_c is not None and abs(new_c - old_c) >= 0.05:
+            changed_prices.append({
+                "id": nsid,
+                "name": ns.get("name") or ns.get("title") or nsid,
+                "old_cost": old_c,
+                "new_cost": new_c,
+                "diff": round(new_c - old_c, 2),
+                "new_selling": calculate_service_price(ns),
+            })
+
+    st_bal = _sync_provider_balance_state(force=True, clear_if_funded=True, notify_topup=True)
+    synced_at = _format_egypt_time(time.time())
+    _record_audit("Admin", "provider_sync_prices", str(primary_cnt), f"changed={len(changed_prices)}")
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "primary_services_count": primary_cnt,
+        "total_services": len(fresh_all),
+        "available_count": avail_cnt,
+        "changed_count": len(changed_prices),
+        "changed_prices": changed_prices[:30],
+        "provider_balance": st_bal.get("balance_egp"),
+        "synced_at": synced_at,
+        "message": (
+            f"✅ تمت مزامنة {primary_cnt} خدمة من المزود الأساسي"
+            + (f" — تم تحديث {len(changed_prices)} سعر!" if changed_prices else " (جميع الأسعار محدثة بالكامل)")
+        ),
     })
 
 
