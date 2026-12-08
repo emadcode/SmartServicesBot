@@ -89,9 +89,9 @@
             "title": "🎵 باقة الترفيه والاتصالات",
             "description": "تطبيقات البث والاتصال بأفضل توفير",
             "discount_percent": 10,
-            "original_total": 372.55,
-            "discount_amount": 37.26,
-            "bundle_price": 335.29,
+            "original_total": 383.8,
+            "discount_amount": 38.38,
+            "bundle_price": 345.42,
             "items": [
                 {
                     "id": "108",
@@ -102,7 +102,7 @@
                 {
                     "id": "8",
                     "name": "👨‍⚖ Express Vpn Mobile 1 year",
-                    "price_egp": 108.75,
+                    "price_egp": 120.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png"
                 }
             ]
@@ -262,16 +262,16 @@
             "name": "👨‍⚖ Express Vpn Mobile 1 year",
             "category": "🛡️ خدمات VPN وحماية",
             "cat_label": "🛡️ خدمات VPN وحماية",
-            "price_egp": 108.75,
-            "price_usd": 2.01,
-            "old_price_egp": 147,
+            "price_egp": 120.0,
+            "price_usd": 2.22,
+            "old_price_egp": 162,
             "stock": 28,
             "sold_count": 13,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "سنة كاملة (12 شهر)",
             "warranty": "حسب شروط الباقة",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/8.jpg?v=1796721035",
             "video_url": "https://www.youtube.com/watch?v=yUohIOADpyk",
