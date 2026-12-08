@@ -982,7 +982,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     assert "showToast(" not in adm_txt and ", 'GET'" not in adm_txt and ", 'POST'" not in adm_txt, "Invalid api()/showToast usage in admin.html"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
@@ -1610,6 +1610,120 @@ def check_arabic_category_and_detailed_delivery():
         bot.CUSTOM_SERVICES.update(orig_svcs)
 
 
+def check_phone_finance_feed_and_distributor_check():
+    """Verify phone incoming finance notifications summary, notify-sync, distributor price lookup, and pre-publish draft toggle."""
+    import bot
+    orig_notifs = list(bot.PHONE_NOTIFICATIONS) if isinstance(bot.PHONE_NOTIFICATIONS, list) else []
+    orig_svcs = dict(bot.CUSTOM_SERVICES) if isinstance(bot.CUSTOM_SERVICES, dict) else {}
+    orig_ov = dict(bot.SERVICE_OVERRIDES) if isinstance(bot.SERVICE_OVERRIDES, dict) else {}
+    orig_sync_req = bot._request_live_bot_data_sync
+    orig_reconcile = bot._reconcile_delayed_payments
+    orig_get_avail = bot.get_available_services
+    bot._request_live_bot_data_sync = lambda: None
+    bot._reconcile_delayed_payments = lambda *a, **kw: None
+    try:
+        with bot.DB_LOCK:
+            bot.PHONE_NOTIFICATIONS.clear()
+        now_d = bot._format_egypt_time(time.time())
+        bot.record_phone_notification(
+            "تم استلام مبلغ 150.00 جنيه من 01012345678",
+            source="Vodafone Cash", is_incoming=True, status="unclaimed",
+            amount=150.0, sender="01012345678", time_str=now_d, tx_id="tx_inc_1",
+            verdict="📥 استلام 150 جنيه"
+        )
+        bot.record_phone_notification(
+            "تم استلام مبلغ 150.00 جنيه من 01012345678",
+            source="Vodafone Cash", is_incoming=True, status="credited",
+            amount=150.0, sender="01012345678", time_str=now_d, tx_id="tx_inc_1", matched_uid="112233",
+            verdict="✅ تم شحن 150 جنيه للعميل 112233"
+        )
+        bot.record_phone_notification(
+            "تم تحويل مبلغ 50.00 جنيه من محفظتك",
+            source="Vodafone Cash", is_incoming=False, status="ignored_outgoing",
+            amount=50.0, sender="", time_str=now_d, tx_id="tx_out_1",
+            verdict="🚫 صادر مرفوض"
+        )
+        bot.record_phone_notification(
+            "Instant Transfer received 250 EGP via InstaPay",
+            source="InstaPay", is_incoming=True, status="unclaimed",
+            amount=250.0, sender="user@instapay", time_str=now_d, tx_id="tx_inc_2",
+            verdict="📥 استلام 250 جنيه"
+        )
+        summary = bot._build_phone_notifications_summary(bot.PHONE_NOTIFICATIONS, {})
+        assert summary["incoming_count"] == 2, f"Expected deduplicated 2 incoming notifications, got {summary}"
+        assert abs(summary["incoming_total_egp"] - 400.0) < 0.01, summary
+        assert abs(summary["today_incoming_egp"] - 400.0) < 0.01, summary
+        assert summary["credited_count"] == 1, summary
+
+        # Add a sample service & check distributor lookup + pre-publish draft toggle
+        sample_srv = {
+            "id": "dist_test_901",
+            "product_id": "dist_test_901",
+            "name": "ChatGPT Plus Team Pro",
+            "category": "الذكاء الاصطناعي",
+            "price_egp": 200.0,
+            "ext_cost_egp": 160.0,
+            "ext_provider_name": "Samsshop.net (Test)",
+            "stock": 12,
+            "is_custom": True,
+            "is_active": True,
+        }
+        with bot.DB_LOCK:
+            bot.CUSTOM_SERVICES[sample_srv["id"]] = dict(sample_srv)
+        bot._SERVICES_CACHE["last_fetched"] = 0.0
+
+        client = bot.app.test_client()
+        hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+        r_sync = client.post("/admin/api/notify-sync", headers=hdrs, json={})
+        assert r_sync.status_code == 200 and r_sync.get_json().get("ok") is True
+        sj = r_sync.get_json()
+        assert sj["summary"]["incoming_count"] == 2 and sj["summary"]["incoming_total_egp"] == 400.0, sj
+
+        r_chk = client.post("/admin/api/distributor-price-check", headers=hdrs, json={
+            "query": "ChatGPT Plus Team Pro",
+            "selling_price": 220.0
+        })
+        assert r_chk.status_code == 200
+        cj = r_chk.get_json()
+        assert cj["ok"] and cj["found"] and cj["best_match"], cj
+        bm = cj["best_match"]
+        assert bm["id"] == "dist_test_901" and abs(bm["cost_egp"] - 160.0) < 0.01 and bm["cost_usd"] > 0 and abs(bm["profit_egp"] - 60.0) < 0.01, bm
+
+        r_chk_multi = client.post("/admin/api/distributor-price-check", headers=hdrs, json={
+            "query": "ChatGPT Plus",
+            "selling_price": 220.0
+        }).get_json()
+        assert r_chk_multi["ok"] and any(m["id"] == "dist_test_901" for m in (r_chk_multi.get("matches") or [])), r_chk_multi
+
+        # Pre-publish visibility override (draft -> hidden from customer-facing list, visible in admin state)
+        r_hide = client.post("/admin/api/service-override", headers=hdrs, json={
+            "service_id": "dist_test_901",
+            "is_active": False,
+            "price_egp": 215.0
+        })
+        assert r_hide.status_code == 200
+        cust_svcs = bot.get_available_services(force_refresh=True, include_unavailable=False)
+        assert not any(str(s.get("id")) == "dist_test_901" for s in cust_svcs), "Draft service leaked to customer view!"
+        st_j = client.get("/admin/api/state", headers=hdrs).get_json()
+        assert st_j["phone_summary"]["incoming_count"] == 2
+        assert st_j["stats"]["phone_incoming_total_egp"] == 400.0
+        adm_srv = next(x for x in st_j["services"] if x["id"] == "dist_test_901")
+        assert adm_srv["is_active"] is False and abs(adm_srv["cost"] - 160.0) < 0.01 and adm_srv["cost_usd"] > 0, adm_srv
+        print("[PASS] Phone incoming financial feed, notify-sync, distributor price lookup & draft pre-publish toggle")
+    finally:
+        bot._request_live_bot_data_sync = orig_sync_req
+        bot._reconcile_delayed_payments = orig_reconcile
+        bot.get_available_services = orig_get_avail
+        with bot.DB_LOCK:
+            bot.PHONE_NOTIFICATIONS.clear()
+            bot.PHONE_NOTIFICATIONS.extend(orig_notifs)
+            bot.CUSTOM_SERVICES.clear()
+            bot.CUSTOM_SERVICES.update(orig_svcs)
+            bot.SERVICE_OVERRIDES.clear()
+            bot.SERVICE_OVERRIDES.update(orig_ov)
+        bot._SERVICES_CACHE["last_fetched"] = 0.0
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1620,6 +1734,7 @@ if __name__ == "__main__":
     check_samsshop_external_provider()
     check_ai_service_posters_and_sync()
     check_arabic_category_and_detailed_delivery()
+    check_phone_finance_feed_and_distributor_check()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

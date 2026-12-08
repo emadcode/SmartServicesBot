@@ -3989,24 +3989,31 @@ def admin_api_state():
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     force = request.args.get('refresh') == '1'
-    services = get_available_services(force_refresh=force)
+    services = get_available_services(force_refresh=force, include_unavailable=True)
+    usd_rate_cur = max(1.0, float(get_usd_egp_rate() or 50.0))
     srv_out = []
     for s in services:
         sid = str(s.get('id') or s.get('product_id'))
         cost = float(s.get('ext_cost_egp') or s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
+        selling_p = calculate_service_price(s)
         v_meta = _resolve_service_video_meta(s, SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None)
+        dist_name = s.get("ext_provider_name") or ("خدمة يدوية / متجرك" if s.get("is_custom") else "المزود الأساسي (XProStore API)")
         srv_out.append({
             "id": sid,
             "name": s.get('name') or s.get('title') or 'خدمة',
             "category": _infer_customer_category(s.get('name') or s.get('title') or '', s.get('category') or '', s.get('description') or s.get('desc') or ''),
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
             "cost": round(cost, 2),
-            "selling_price": calculate_service_price(s),
+            "cost_usd": round(cost / usd_rate_cur, 2),
+            "selling_price": selling_p,
+            "selling_usd": round(selling_p / usd_rate_cur, 2),
             "custom_price": CUSTOM_PRICES.get(sid),
+            "is_active": s.get("is_active", True) is not False,
             "is_custom": bool(s.get("is_custom")),
             "is_external_api": bool(s.get("is_external_api")),
             "ext_provider_id": s.get("ext_provider_id") or "",
             "ext_provider_name": s.get("ext_provider_name") or "",
+            "distributor_name": dist_name,
             "is_offer": sid in ACTIVE_OFFERS,
             "offer_discount": float(ACTIVE_OFFERS.get(sid, {}).get("discount_percent", 0)) if isinstance(ACTIVE_OFFERS.get(sid), dict) else 0,
             "description": s.get("description") or s.get("desc") or "",
@@ -4063,7 +4070,8 @@ def admin_api_state():
             key=lambda x: x["time"],
             reverse=True,
         )[:25]
-        phone_feed = list(PHONE_NOTIFICATIONS[:40]) if isinstance(PHONE_NOTIFICATIONS, list) else []
+        phone_feed = list(PHONE_NOTIFICATIONS[:80]) if isinstance(PHONE_NOTIFICATIONS, list) else []
+        phone_summary = _build_phone_notifications_summary(PHONE_NOTIFICATIONS, UNCLAIMED_PAYMENTS)
         orders_cnt = sum(len(v) for v in USER_ORDERS.values())
         all_orders = []
         seen_oids = set()
@@ -4320,6 +4328,7 @@ def admin_api_state():
         "pending_deposits": pending_deps,
         "unclaimed_payments": unclaimed_out,
         "phone_notifications": phone_feed,
+        "phone_summary": phone_summary,
         "payments_ledger": ledger,
         "bot_recent_visits": _bot_recent_merged,
         "web_recent_visits": list((_visits_snap.get("web_recent") or []))[:60],
@@ -4403,6 +4412,9 @@ def admin_api_state():
             "pending_deposits": len(pending_deps),
             "unclaimed_count": len(unclaimed_out),
             "phone_notifications_count": len(phone_feed),
+            "phone_incoming_count": phone_summary.get("incoming_count", 0),
+            "phone_incoming_total_egp": phone_summary.get("incoming_total_egp", 0.0),
+            "phone_today_incoming_egp": phone_summary.get("today_incoming_egp", 0.0),
             "paid_count": ledger.get("paid_count", 0),
             "unpaid_count": ledger.get("unpaid_count", 0),
             "usd_egp": get_usd_egp_rate()
@@ -6885,6 +6897,8 @@ def admin_api_service_override():
     for k in ('name', 'category', 'description'):
         if data.get(k) is not None and str(data.get(k)).strip():
             ov[k] = str(data.get(k)).strip()
+    if 'is_active' in data and data.get('is_active') is not None:
+        ov['is_active'] = bool(data.get('is_active'))
     if 'video_url' in data:
         v_raw = str(data.get('video_url') or '').strip()
         if not v_raw:
@@ -6980,7 +6994,7 @@ def admin_api_service_override():
         SERVICE_OVERRIDES[sid] = ov
         save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
         if sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
-            for ck in ('name', 'category', 'description', 'video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status', 'video_show_card', 'video_show_details', 'gallery_images', 'image_alt'):
+            for ck in ('name', 'category', 'description', 'video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status', 'video_show_card', 'video_show_details', 'gallery_images', 'image_alt', 'is_active'):
                 if ck in ov:
                     CUSTOM_SERVICES[sid][ck] = ov[ck]
             if ov.get('image_url'):
@@ -7132,6 +7146,160 @@ def admin_api_custom_service():
             pass
     threading.Thread(target=_after_custom_save_ai, daemon=True).start()
     return jsonify({"status": "ok", "message": f"✅ تم حفظ ونشر الخدمة ({name})", "service": srv_obj})
+
+_EXT_DIST_CATALOG_CACHE = {"ts": 0.0, "by_pid": {}}
+
+def _score_distributor_match(query_low, query_tokens, cand_id, cand_name, target_sid=""):
+    """حساب درجة تطابق اسم أو آيدي الخدمة مع عروض الموزعين."""
+    if target_sid and str(cand_id) == str(target_sid):
+        return 1000.0
+    if not query_low:
+        return 1.0 if target_sid == "" else 0.0
+    name_low = str(cand_name or "").strip().lower()
+    if not name_low:
+        return 0.0
+    if query_low == name_low:
+        return 500.0
+    if query_low in name_low or name_low in query_low:
+        return 300.0 + min(len(query_low), 40)
+    cand_tokens = [t for t in re.split(r"[\s\-_/|,()+]+", name_low) if len(t) >= 2]
+    if not query_tokens or not cand_tokens:
+        return 0.0
+    exact_hits = sum(1 for qt in query_tokens if qt in cand_tokens)
+    partial_hits = sum(1 for qt in query_tokens if qt not in cand_tokens and any(qt in ct or ct in qt for ct in cand_tokens))
+    return float(exact_hits * 45 + partial_hits * 18)
+
+@app.route('/admin/api/distributor-price-check', methods=['GET', 'POST'])
+def admin_api_distributor_price_check():
+    """فحص سعر الخدمة عند جميع الموزعين المتصلين والأساسيين قبل نشرها أو تعديل سعرها للعملاء."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {} if request.method == 'POST' else {}
+    query = str(data.get('query') or data.get('name') or request.args.get('q') or request.args.get('name') or '').strip()
+    target_sid = str(data.get('service_id') or request.args.get('service_id') or '').strip()
+    force_live = str(data.get('refresh') or request.args.get('refresh') or '').strip().lower() in ('1', 'true', 'yes')
+    try:
+        selling_in = float(data.get('selling_price') or request.args.get('selling_price') or 0.0)
+    except Exception:
+        selling_in = 0.0
+
+    usd_rate = max(1.0, float(get_usd_egp_rate() or 50.0))
+    profit_pct_cfg = float(PRICE_SETTINGS.get("profit_percent", 15.0) or 15.0)
+    query_low = query.lower()
+    query_tokens = [t for t in re.split(r"[\s\-_/|,()+]+", query_low) if len(t) >= 2]
+
+    candidates = []
+    seen_keys = set()
+
+    def _add_candidate(cid, name, dist_name, dist_id, cost_egp, stock_val, is_active=True, category=""):
+        k = (str(dist_id or dist_name), str(cid))
+        if k in seen_keys:
+            return
+        seen_keys.add(k)
+        c_egp = round(max(0.0, float(cost_egp or 0.0)), 2)
+        score = _score_distributor_match(query_low, query_tokens, cid, name, target_sid=target_sid)
+        if score <= 0 and (query_low or target_sid):
+            return
+        sug_p = calculate_service_price({"price_egp": c_egp, "ext_cost_egp": c_egp}) if c_egp > 0 else 0.0
+        row = {
+            "id": str(cid),
+            "name": str(name or 'خدمة'),
+            "category": str(category or ''),
+            "distributor_id": str(dist_id or 'primary'),
+            "distributor_name": str(dist_name or 'المزود الأساسي'),
+            "cost_egp": c_egp,
+            "cost_usd": round(c_egp / usd_rate, 2),
+            "suggested_price_egp": round(float(sug_p or 0.0), 2),
+            "suggested_price_usd": round(float(sug_p or 0.0) / usd_rate, 2),
+            "stock": stock_val if stock_val is not None else 99,
+            "is_active": bool(is_active),
+            "score": round(score, 1),
+        }
+        if selling_in > 0 and c_egp > 0:
+            diff = round(selling_in - c_egp, 2)
+            row["profit_egp"] = diff
+            row["profit_pct"] = round((diff / c_egp) * 100.0, 1)
+        candidates.append(row)
+
+    # 1. الأساسي والكاش والخدمات المستوردة الحالية
+    base_pool = list(_SERVICES_CACHE.get("all_data") or _SERVICES_CACHE.get("data") or [])
+    if not base_pool:
+        base_pool = load_json_file(PRODUCTS_CACHE_FILE, []) or load_json_file(DEFAULT_PRODUCTS_FILE, []) or []
+    with DB_LOCK:
+        custom_snap = dict(CUSTOM_SERVICES) if isinstance(CUSTOM_SERVICES, dict) else {}
+        ext_provs_snap = [
+            (str(pid), dict(pv))
+            for pid, pv in (EXTERNAL_PROVIDERS.items() if isinstance(EXTERNAL_PROVIDERS, dict) else [])
+            if isinstance(pv, dict) and pv.get("api_url")
+        ]
+
+    for s in base_pool:
+        if not isinstance(s, dict):
+            continue
+        sid = str(s.get('id') or s.get('product_id') or '')
+        if not sid:
+            continue
+        cost = float(s.get('ext_cost_egp') or s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
+        dname = s.get("ext_provider_name") or ("خدمة مستوردة / مخصصة" if s.get("is_custom") else "المزود الأساسي (XProStore API)")
+        did = s.get("ext_provider_id") or ("custom" if s.get("is_custom") else "primary")
+        _add_candidate(sid, s.get('name') or s.get('title'), dname, did, cost, s.get('stock'), s.get('is_active', True) is not False, s.get('category'))
+
+    for sid, cs in custom_snap.items():
+        if not isinstance(cs, dict):
+            continue
+        cost = float(cs.get('ext_cost_egp') or cs.get('price_egp') or 0.0)
+        dname = cs.get("ext_provider_name") or "خدمة مستوردة / متجرك"
+        did = cs.get("ext_provider_id") or "custom"
+        _add_candidate(sid, cs.get('name'), dname, did, cost, cs.get('stock'), cs.get('is_active', True) is not False, cs.get('category'))
+
+    # 2. الموزعين الخارجيين (مثل Samsshop.net و XProStore) مع كاش 90 ثانية للاستجابة الفورية أثناء الكتابة
+    now_t = time.time()
+    cache_expired = force_live or (now_t - float(_EXT_DIST_CATALOG_CACHE.get("ts") or 0.0) > 90.0)
+    ext_by_pid = dict(_EXT_DIST_CATALOG_CACHE.get("by_pid") or {})
+    if cache_expired and ext_provs_snap:
+        new_by_pid = {}
+        for pid, prov in ext_provs_snap:
+            try:
+                ext_items, _ = _fetch_external_api_catalog(
+                    prov.get("api_url") or "",
+                    api_key=prov.get("api_key") or "",
+                    api_mode=prov.get("api_mode") or "auto",
+                    currency=prov.get("currency") or "auto",
+                    timeout=6
+                )
+                new_by_pid[pid] = ext_items or []
+            except Exception as ex:
+                logger.debug("distributor price check ext fetch %s failed: %s", pid, ex)
+                if pid in ext_by_pid:
+                    new_by_pid[pid] = ext_by_pid[pid]
+        _EXT_DIST_CATALOG_CACHE["ts"] = now_t
+        _EXT_DIST_CATALOG_CACHE["by_pid"] = new_by_pid
+        ext_by_pid = new_by_pid
+
+    for pid, prov in ext_provs_snap:
+        dname = str(prov.get("name") or prov.get("api_url") or pid)
+        for it in (ext_by_pid.get(pid) or []):
+            if not isinstance(it, dict):
+                continue
+            eid = str(it.get("ext_id") or "")
+            _add_candidate(eid, it.get("name"), dname, pid, it.get("cost_egp"), it.get("stock"), it.get("is_active", True) is not False, it.get("category"))
+            # Match also if query refers to local_id like ext_<pid>_<eid>
+            if target_sid and f"ext_{pid}_{eid}" == target_sid:
+                _add_candidate(target_sid, it.get("name"), f"{dname} (تحديث حي)", f"{pid}_live", it.get("cost_egp"), it.get("stock"), it.get("is_active", True) is not False, it.get("category"))
+
+    candidates.sort(key=lambda r: (-float(r.get("score") or 0), float(r.get("cost_egp") or 0)))
+    top_matches = candidates[:12]
+    best = top_matches[0] if top_matches else None
+    return jsonify({
+        "ok": True,
+        "query": query,
+        "service_id": target_sid,
+        "usd_egp": round(usd_rate, 2),
+        "profit_percent": profit_pct_cfg,
+        "found": bool(top_matches),
+        "best_match": best,
+        "matches": top_matches,
+    })
 
 @app.route('/admin/api/verify-videos', methods=['POST'])
 def admin_api_verify_videos():
@@ -9041,10 +9209,57 @@ def record_phone_notification(raw_text, source='Notification', is_incoming=True,
     with DB_LOCK:
         if not isinstance(PHONE_NOTIFICATIONS, list):
             PHONE_NOTIFICATIONS = []
-        PHONE_NOTIFICATIONS.insert(0, entry)
-        if len(PHONE_NOTIFICATIONS) > 100:
-            PHONE_NOTIFICATIONS = PHONE_NOTIFICATIONS[:100]
+        existing_idx = None
+        if tx_id:
+            for idx_n, prev_n in enumerate(PHONE_NOTIFICATIONS[:40]):
+                if isinstance(prev_n, dict) and str(prev_n.get("id") or "") == str(tx_id):
+                    existing_idx = idx_n
+                    break
+        if existing_idx is not None:
+            PHONE_NOTIFICATIONS[existing_idx] = entry
+            if existing_idx > 0:
+                PHONE_NOTIFICATIONS.insert(0, PHONE_NOTIFICATIONS.pop(existing_idx))
+        else:
+            PHONE_NOTIFICATIONS.insert(0, entry)
+        if len(PHONE_NOTIFICATIONS) > 150:
+            PHONE_NOTIFICATIONS = PHONE_NOTIFICATIONS[:150]
         save_json_file(PHONE_NOTIFICATIONS_FILE, PHONE_NOTIFICATIONS)
+
+def _build_phone_notifications_summary(phone_list=None, unclaimed_dict=None):
+    """حساب ملخص إشعارات الاستلام المالي الواردة للهاتف."""
+    items = phone_list if isinstance(phone_list, list) else (PHONE_NOTIFICATIONS if isinstance(PHONE_NOTIFICATIONS, list) else [])
+    uncl = unclaimed_dict if isinstance(unclaimed_dict, dict) else (UNCLAIMED_PAYMENTS if isinstance(UNCLAIMED_PAYMENTS, dict) else {})
+    today_prefix = _format_egypt_time(time.time())[:10]
+    incoming_cnt = 0
+    incoming_total = 0.0
+    today_total = 0.0
+    credited_cnt = 0
+    for n in items:
+        if not isinstance(n, dict):
+            continue
+        amt = 0.0
+        try:
+            amt = float(n.get("amount") or 0.0)
+        except Exception:
+            amt = 0.0
+        st = str(n.get("status") or "").lower()
+        is_inc = bool(n.get("is_incoming")) and amt > 0 and st != "ignored_outgoing"
+        if is_inc:
+            incoming_cnt += 1
+            incoming_total += amt
+            t_str = str(n.get("time_str") or "")
+            if today_prefix and t_str.startswith(today_prefix):
+                today_total += amt
+        if st == "credited":
+            credited_cnt += 1
+    return {
+        "total_count": len(items),
+        "incoming_count": incoming_cnt,
+        "incoming_total_egp": round(incoming_total, 2),
+        "today_incoming_egp": round(today_total, 2),
+        "credited_count": credited_cnt,
+        "unclaimed_count": len(uncl),
+    }
 
 def analyze_sms_verification(raw_text, expected_amount=None, expected_sender="", reception_time_str=""):
     """تحليل نص إشعار/رسالة هاتف والرد بوضوح: هل فعلاً تم تحويل المبلغ المطلوب (مثل 10 جنيه) أم لا."""
@@ -9345,7 +9560,8 @@ def admin_api_notify_sync():
         _request_live_bot_data_sync()
     pub_url = get_public_base_url()
     with DB_LOCK:
-        notifs = list(PHONE_NOTIFICATIONS[:40]) if isinstance(PHONE_NOTIFICATIONS, list) else []
+        notifs = list(PHONE_NOTIFICATIONS[:80]) if isinstance(PHONE_NOTIFICATIONS, list) else []
+        summary = _build_phone_notifications_summary(PHONE_NOTIFICATIONS, UNCLAIMED_PAYMENTS)
     return jsonify({
         "ok": True,
         "ntfy_topic": NTFY_TOPIC,
@@ -9354,8 +9570,9 @@ def admin_api_notify_sync():
         "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash?secret={WEBHOOK_SECRET}" if pub_url else "",
         "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay?secret={WEBHOOK_SECRET}" if pub_url else "",
         "count": len(notifs),
+        "summary": summary,
         "notifications": notifs,
-        "message": f"✅ تمت مزامنة برنامج الإشعارات ({len(notifs)} رسالة/إشعار)"
+        "message": f"✅ تمت مزامنة إشعارات الهاتف ({summary.get('incoming_count', 0)} استلام مالي بإجمالي {summary.get('incoming_total_egp', 0)} ج.م)"
     })
 
 
@@ -16941,6 +17158,8 @@ def get_available_services(force_refresh=False, include_unavailable=False):
             for ok in ('name', 'category', 'description', 'image_url', 'video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status', 'video_show_card', 'video_show_details', 'gallery_images', 'image_alt'):
                 if ok in ov and ov.get(ok) not in (None, ''):
                     s_copy[ok] = ov[ok]
+            if 'is_active' in ov and ov.get('is_active') is not None:
+                s_copy['is_active'] = bool(ov.get('is_active'))
         price = calculate_service_price(s_copy)
         if price <= 0:
             continue

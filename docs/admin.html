@@ -956,69 +956,137 @@
       scrollbar-width: thin;
       scrollbar-color: rgba(56, 189, 248, 0.34) rgba(8, 13, 22, 0.55);
     }
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: rgba(8, 13, 22, 0.65); border-radius: 999px; }
+
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(8, 13, 22, 0.65);
+      border-radius: 999px;
+    }
+
     ::-webkit-scrollbar-thumb {
       background: linear-gradient(180deg, rgba(56, 189, 248, 0.45), rgba(16, 185, 129, 0.42));
-      border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
+
     ::-webkit-scrollbar-thumb:hover {
       background: linear-gradient(180deg, rgba(56, 189, 248, 0.75), rgba(16, 185, 129, 0.72));
     }
 
     .srv-cat-pills {
-      display: flex; gap: 7px; flex-wrap: nowrap; overflow-x: auto;
-      padding: 4px 2px 10px; margin-bottom: 12px;
+      display: flex;
+      gap: 7px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding: 4px 2px 10px;
+      margin-bottom: 12px;
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
     }
+
     .srv-cat-pill {
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(15, 23, 42, 0.7);
-      color: var(--muted); white-space: nowrap; cursor: pointer; transition: all 0.18s ease;
-      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .srv-cat-pill:hover { border-color: rgba(56, 189, 248, 0.55); color: #f8fafc; transform: translateY(-1px); }
+
+    .srv-cat-pill:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #f8fafc;
+      transform: translateY(-1px);
+    }
+
     .srv-cat-pill.active {
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.22));
-      border-color: rgba(56, 189, 248, 0.65); color: #f8fafc;
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #f8fafc;
       box-shadow: 0 4px 14px rgba(56, 189, 248, 0.16);
     }
+
     .srv-section-hdr {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 14px; margin-bottom: 12px; border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: 12px;
       background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(15, 23, 42, 0.45));
-      border: 1px solid rgba(56, 189, 248, 0.22); border-right: 4px solid #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-right: 4px solid #38bdf8;
     }
+
     .srv-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(292px, 1fr)); gap: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
+      gap: 14px;
     }
+
     .srv-card {
       background: linear-gradient(165deg, rgba(20, 31, 48, 0.92), rgba(10, 16, 28, 0.96));
-      border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 16px;
-      overflow: hidden; display: flex; flex-direction: column;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
       box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
       transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
+
     .srv-card:hover {
       transform: translateY(-3px);
       border-color: rgba(56, 189, 248, 0.52);
       box-shadow: 0 14px 32px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.18);
     }
+
     .srv-card-media {
-      position: relative; aspect-ratio: 16/9; background: #070b14; overflow: hidden;
+      position: relative;
+      aspect-ratio: 16/9;
+      background: #070b14;
+      overflow: hidden;
     }
+
     .srv-card-media::after {
-      content: ""; position: absolute; inset: 0; pointer-events: none;
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
       background: linear-gradient(180deg, rgba(7, 11, 20, 0.22) 0%, transparent 45%, rgba(7, 11, 20, 0.65) 100%);
     }
+
     .srv-card-media img {
-      width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
     }
-    .srv-card:hover .srv-card-media img { transform: scale(1.03); }
+
+    .srv-card:hover .srv-card-media img {
+      transform: scale(1.03);
+    }
+
     .srv-price-box {
-      display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
-      background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(148, 163, 184, 0.12);
-      padding: 8px 11px; border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      padding: 8px 11px;
+      border-radius: 10px;
     }
   </style>
 </head>
@@ -1174,7 +1242,13 @@
             onclick="syncProviderBalance(true)" title="فحص ومزامنة رصيد المزود الآن">🔄 مزامنة</button>
         </div>
         <div class="stat-val" id="stProviderBal" style="font-size:20px; color:#22d3ee;">— EGP</div>
-        <div id="stProviderBalSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 45 ثانية</div>
+        <div id="stProviderBalSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 45
+          ثانية</div>
+      </div>
+      <div class="card" style="border-right-color:#10b981; cursor:pointer;" onclick="document.getElementById('masterPhoneFeedCard')?.scrollIntoView({behavior:'smooth', block:'center'})">
+        <div style="color:var(--muted); font-weight:700; font-size:13px;">📱 استلام مالي بالهاتف</div>
+        <div class="stat-val" id="stPhoneIncomeCount" style="font-size:20px; color:#34d399;">0 استلام</div>
+        <div id="stPhoneIncomeSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 ج.م • اليوم: 0 ج.م</div>
       </div>
       <div class="card">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">💱 سعر الدولار العالمي (لايف)</div>
@@ -1226,6 +1300,28 @@
           <button id="quickMaintBtn" class="btn-muted" onclick="toggleMaintenanceQuick()">🟢 البوت يعمل (اضغط لتفعيل
             الصيانة)</button>
         </div>
+      </div>
+
+      <div id="masterPhoneFeedCard" class="card" style="margin-bottom:18px; padding:16px 18px; border:1px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(15,23,42,0.85));">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0; font-size:15.5px; color:#34d399;">📱 إشعارات الاستلام المالي الواصلة على تليفونك (فودافون كاش / إنستاباي)</h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:3px;">عرض فوري لتحويلات الرصيد التي تصل هاتفك مع المبلغ ورقم المرسل وحالة الشحن التلقائي للعميل.</div>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <span class="badge badge-success" id="masterPhoneSumBadge">💰 0 استلام • 0 ج.م</span>
+            <span class="badge badge-warn" id="masterPhoneUnclaimedBadge" style="display:none;">⏳ 0 بانتظار الربط</span>
+            <button type="button" class="btn-ok" id="masterPhoneSyncBtn" style="padding:7px 12px; font-size:12px;" onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
+            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;" onclick="showTabById('deposits')">🔗 الشحن والربط</button>
+          </div>
+        </div>
+        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="srv-cat-pill active" id="mpfBtn_incoming" onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳ بانتظار الربط</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم شحنه للعميل</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 كل الإشعارات</button>
+        </div>
+        <div id="masterPhoneFeedBody" style="font-size:13px; color:var(--muted); max-height:310px; overflow-y:auto;">جاري تحميل إشعارات الاستلام المالي...</div>
       </div>
 
       <div id="adminAnalyticsChartWrap" class="card" style="margin-bottom:18px; padding:16px 18px;">
@@ -1516,7 +1612,9 @@
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
         <div>
           <h2 style="margin:0;">🛒 إدارة خدمات وأسعار المتجر والبوت</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تنظيم كامل حسب القسم والمصدر • أي تعديل يظهر فوراً على المتجر والبوت. <span id="srvFilterCount" class="badge badge-blue" style="margin-right:6px;"></span></p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تنظيم كامل حسب القسم والمصدر • أي تعديل يظهر
+            فوراً على المتجر والبوت. <span id="srvFilterCount" class="badge badge-blue"
+              style="margin-right:6px;"></span></p>
         </div>
         <div class="row" style="gap:8px; flex-wrap:wrap;">
           <input id="srvSearch" placeholder="🔍 ابحث بالاسم أو ID أو القسم..." style="width:210px;"
@@ -1532,7 +1630,9 @@
             <option value="out">⛔ غير متوفر / نفذ</option>
           </select>
           <button class="btn-muted" id="srvViewToggleBtn" onclick="toggleSrvViewMode()">📋 عرض جدول</button>
-          <button class="btn-muted" onclick="document.getElementById('srvSearch').value=''; document.getElementById('srvCatFilter').value=''; document.getElementById('srvSourceFilter').value='all'; renderServices();">🧹 الكل</button>
+          <button class="btn-muted"
+            onclick="document.getElementById('srvSearch').value=''; document.getElementById('srvCatFilter').value=''; document.getElementById('srvSourceFilter').value='all'; renderServices();">🧹
+            الكل</button>
           <button class="btn-ok" id="postersSyncBtn" onclick="syncServicesAndAiPosters(false)"
             title="مزامنة جميع الخدمات وتوليد صور بالذكاء الاصطناعي للخدمات الجديدة">🎨 مزامنة الصور (AI)</button>
           <button class="btn-muted" id="postersRegenAllBtn" onclick="syncServicesAndAiPosters(true)"
@@ -1734,13 +1834,22 @@
 
       <div
         style="margin-bottom:18px; background:rgba(15,23,42,0.75); border:1px solid var(--border); border-radius:14px; padding:16px;">
-        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0 0 4px; color:#34d399; font-size:16px;">📱 سجل إشعارات الهاتف الحية (24/7)</h3>
-            <p style="margin:0; font-size:12.5px; color:var(--muted);">أي رسالة تحويل تصل موبايلك وتمر عبر ntfy.sh أو
-              الـ Webhook تظهر هنا مع المبلغ المستخرج وحالتها.</p>
+            <h3 style="margin:0 0 4px; color:#34d399; font-size:16px;">📱 سجل إشعارات الاستلام المالي من الهاتف (24/7)</h3>
+            <p style="margin:0; font-size:12.5px; color:var(--muted);">أي رسالة تحويل مالي تصل موبايلك وتمر عبر ntfy.sh أو
+              الـ Webhook تظهر هنا مع المبلغ المستخرج ورقم المحول وحالتها.</p>
           </div>
-          <button class="btn-muted" onclick="refreshPhoneFeedDirect()">🔄 تحديث من الهاتف</button>
+          <div class="row" style="gap:8px;">
+            <button type="button" class="btn-ok" style="padding:7px 12px; font-size:12px;" onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
+            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;" onclick="refreshPhoneFeedDirect()">🔄 تحديث الجدول</button>
+          </div>
+        </div>
+        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="srv-cat-pill active" id="dpfBtn_incoming" onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
+          <button type="button" class="srv-cat-pill" id="dpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳ بانتظار الربط</button>
+          <button type="button" class="srv-cat-pill" id="dpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم الشحن</button>
+          <button type="button" class="srv-cat-pill" id="dpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 الكل</button>
         </div>
         <div id="phoneFeedBody" style="font-size:13px; color:var(--muted);">جاري فحص سجل الإشعارات...</div>
       </div>
@@ -1967,7 +2076,9 @@
       <div class="row" style="justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
         <div>
           <h2 style="margin:0;">📣 حملات النشر والانتشار (برابط البوت + رابط الجروب)</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">أنشئ حملة لكل فئة أو جروب، فيتولّد لك <b>نص إعلان جاهز يحتوي على رابط البوت المتتبَّع (?start=) + رابط جروبك الرسمي</b> وتحسب الداش بورد الزوار والمبيعات من كل حملة لحظياً.</p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">أنشئ حملة لكل فئة أو جروب، فيتولّد لك <b>نص
+              إعلان جاهز يحتوي على رابط البوت المتتبَّع (?start=) + رابط جروبك الرسمي</b> وتحسب الداش بورد الزوار
+            والمبيعات من كل حملة لحظياً.</p>
         </div>
         <button class="btn-muted" onclick="generateCampaignTemplate(true)">✨ توليد إعلان جاهز بالرابطين</button>
       </div>
@@ -1975,11 +2086,13 @@
       <div class="grid" style="margin-bottom:10px;">
         <div>
           <label>🏷️ اسم الحملة (أو اسم الجروب المعلَن فيه) *</label>
-          <input id="campName" type="text" placeholder="مثال: حملة جروبات الذكاء الاصطناعي" style="width:100%" oninput="onCampaignFieldInput()">
+          <input id="campName" type="text" placeholder="مثال: حملة جروبات الذكاء الاصطناعي" style="width:100%"
+            oninput="onCampaignFieldInput()">
         </div>
         <div>
           <label>🔗 معرّف رابط التتبع (Start Slug — اختياري)</label>
-          <input id="campSlug" type="text" placeholder="مثال: ai_egypt (حروف إنجليزية وأرقام فقط)" style="width:100%; direction:ltr;" oninput="onCampaignFieldInput()">
+          <input id="campSlug" type="text" placeholder="مثال: ai_egypt (حروف إنجليزية وأرقام فقط)"
+            style="width:100%; direction:ltr;" oninput="onCampaignFieldInput()">
         </div>
         <div>
           <label>📂 الفئة المستهدفة</label>
@@ -1992,7 +2105,8 @@
         </div>
         <div>
           <label>💬 رابط جروبك المرفق بالإعلان (يُوضع مع البوت) *</label>
-          <input id="campGroupUrl" type="text" placeholder="https://t.me/gaminipro" style="width:100%; direction:ltr;" oninput="onCampaignFieldInput()">
+          <input id="campGroupUrl" type="text" placeholder="https://t.me/gaminipro" style="width:100%; direction:ltr;"
+            oninput="onCampaignFieldInput()">
         </div>
         <div>
           <label>🎯 الجروب/القناة المعلَن فيها (للمتابعة والأرشفة — اختياري)</label>
@@ -2001,7 +2115,8 @@
         <div class="row" style="gap:8px; align-items:flex-end;">
           <div style="flex:1;">
             <label>🎁 كود خصم للحملة (اختياري)</label>
-            <input id="campCouponCode" type="text" placeholder="مثال: AI10" style="width:100%; direction:ltr; text-transform:uppercase;" oninput="onCampaignFieldInput()">
+            <input id="campCouponCode" type="text" placeholder="مثال: AI10"
+              style="width:100%; direction:ltr; text-transform:uppercase;" oninput="onCampaignFieldInput()">
           </div>
           <div style="width:92px;">
             <label>خصم %</label>
@@ -2043,7 +2158,8 @@
           </thead>
           <tbody id="campaignsTableBody">
             <tr>
-              <td colspan="5" style="text-align:center; color:var(--muted);">لم يتم إنشاء حملات نشر بعد — أنشئ أول حملة بالأعلى!</td>
+              <td colspan="5" style="text-align:center; color:var(--muted);">لم يتم إنشاء حملات نشر بعد — أنشئ أول حملة
+                بالأعلى!</td>
             </tr>
           </tbody>
         </table>
@@ -2052,22 +2168,29 @@
       <!-- Suggested Groups & Channels Hub (Join + Post directly or Copy+Open) -->
       <div id="suggestedGroupsSection"
         style="margin-top:22px; padding:16px; border-radius:14px; border:1.5px solid rgba(56,189,248,0.35); background:rgba(15,23,42,0.72);">
-        <div class="row" style="justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <div class="row"
+          style="justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0; font-size:16px; color:#38bdf8;">🌟 الجروبات والقنوات المقترحة للنشر والانضمام (أفضل الفئات لخدماتك)</h3>
+            <h3 style="margin:0; font-size:16px; color:#38bdf8;">🌟 الجروبات والقنوات المقترحة للنشر والانضمام (أفضل
+              الفئات لخدماتك)</h3>
             <p style="margin:4px 0 0; font-size:12.5px; color:var(--muted);">
-              انضم بضغطة زر ثم جهّز/انشر الإعلان برابط البوت + رابط جروبك مباشرة (القنوات التي تملكها أو أضافت البوت كأدمن تنشر تلقائياً من الداش بورد، والجروبات الخارجية ينسخ لك الإعلان ويفتحها للصق الفوري).
+              انضم بضغطة زر ثم جهّز/انشر الإعلان برابط البوت + رابط جروبك مباشرة (القنوات التي تملكها أو أضافت البوت
+              كأدمن تنشر تلقائياً من الداش بورد، والجروبات الخارجية ينسخ لك الإعلان ويفتحها للصق الفوري).
             </p>
           </div>
           <div class="row" style="gap:6px; flex-wrap:wrap;">
-            <a href="https://tgstat.com" target="_blank" rel="noopener" class="btn-muted" style="text-decoration:none; padding:5px 10px; font-size:12px;">🌐 دليل TGStat</a>
-            <a href="https://telega.io" target="_blank" rel="noopener" class="btn-muted" style="text-decoration:none; padding:5px 10px; font-size:12px;">📣 منصة Telega.io</a>
-            <a href="https://combot.org/telegram/top/groups" target="_blank" rel="noopener" class="btn-muted" style="text-decoration:none; padding:5px 10px; font-size:12px;">👥 Combot Groups</a>
+            <a href="https://tgstat.com" target="_blank" rel="noopener" class="btn-muted"
+              style="text-decoration:none; padding:5px 10px; font-size:12px;">🌐 دليل TGStat</a>
+            <a href="https://telega.io" target="_blank" rel="noopener" class="btn-muted"
+              style="text-decoration:none; padding:5px 10px; font-size:12px;">📣 منصة Telega.io</a>
+            <a href="https://combot.org/telegram/top/groups" target="_blank" rel="noopener" class="btn-muted"
+              style="text-decoration:none; padding:5px 10px; font-size:12px;">👥 Combot Groups</a>
           </div>
         </div>
 
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-          <input id="sgSearch" type="text" placeholder="🔍 ابحث في المقترحات..." style="min-width:190px;" oninput="renderSuggestedGroups()">
+          <input id="sgSearch" type="text" placeholder="🔍 ابحث في المقترحات..." style="min-width:190px;"
+            oninput="renderSuggestedGroups()">
           <select id="sgKindFilter" onchange="renderSuggestedGroups()">
             <option value="">كل الأنواع (جروبات + قنوات)</option>
             <option value="open_group" selected>💬 جروبات مفتوحة للنشر فقط</option>
@@ -2080,7 +2203,8 @@
             <option value="freelance">🎓 عمل حر وكورسات</option>
             <option value="tech">⚡ خدمات عامة / جروبي</option>
           </select>
-          <input id="sgCustomHandle" type="text" placeholder="➕ @username أو رابط جروب جديد..." style="min-width:210px; direction:ltr;">
+          <input id="sgCustomHandle" type="text" placeholder="➕ @username أو رابط جروب جديد..."
+            style="min-width:210px; direction:ltr;">
           <input id="sgCustomTitle" type="text" placeholder="اسم الجروب (اختياري)" style="min-width:160px;">
           <select id="sgCustomCat">
             <option value="ai">🤖 ذكاء اصطناعي</option>
@@ -2103,12 +2227,18 @@
       <h2>➕ إضافة أو تعديل خدمة مخصصة (تظهر في البوت والموقع)</h2>
       <input type="hidden" id="csId" value="">
       <div class="grid">
-        <div><label>📌 اسم الخدمة *</label><br><input id="csName" type="text"
+        <div><label>📌 اسم الخدمة *</label><br><input id="csName" type="text" oninput="onCustomServicePriceOrNameInput()"
             placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:94%"></div>
         <div><label>📁 القسم / الفئة</label><br><input id="csCategory" type="text"
             placeholder="مثال: أدوات الذكاء الاصطناعي" style="width:94%"></div>
-        <div><label>💵 السعر (EGP) *</label><br><input id="csPrice" type="number" step="0.5" placeholder="150"
-            style="width:94%"></div>
+        <div><label>💵 سعر البيع للناس (EGP) *</label><br><input id="csPrice" type="number" step="0.5" placeholder="150"
+            oninput="onCustomServicePriceOrNameInput()" style="width:94%"></div>
+        <div><label>👁️ الظهور للعملاء عند الحفظ</label><br>
+          <select id="csIsActive" style="width:96%">
+            <option value="1">✅ نشر وإظهار للعملاء فوراً</option>
+            <option value="0">🙈 حفظ مخفية (مسودة لفحص السعر أولاً)</option>
+          </select>
+        </div>
         <div><label>📦 المخزون</label><br><input id="csStock" type="number" value="99" style="width:94%"></div>
         <div><label>⚡ نوع التسليم</label><br>
           <select id="csFulfill" style="width:96%">
@@ -2143,6 +2273,20 @@
             style="width:94%; direction:ltr;"></div>
         <div><label>🏷️ عنوان الفيديو التعريفي</label><br><input id="csVideoTitle" type="text"
             placeholder="عنوان قصير للفيديو..." style="width:94%"></div>
+      </div>
+      <div id="csDistributorBox"
+        style="margin-top:12px; padding:12px 14px; border-radius:12px; background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.35);">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <b style="color:#38bdf8; font-size:13.5px;">🏪 فحص سعر الخدمة عند الموزع قبل عرضها للناس</b>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">اكتب اسم الخدمة بالأعلى ليعرض لك سعرها الحقيقي عند الموزعين وربحك المتوقع قبل النشر.</div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="checkDistributorPriceNow(true)">🔍 فحص عند الموزعين الآن</button>
+            <button type="button" class="btn-ok" id="csApplySuggestedBtn" style="display:none; padding:6px 10px; font-size:12px;" onclick="applySuggestedCustomPrice()">📌 اعتماد السعر المقترح</button>
+          </div>
+        </div>
+        <div id="csDistributorResults" style="margin-top:8px; font-size:12.5px; color:var(--muted);">اكتب اسم الخدمة للفحص التلقائي عند الموزعين الأساسيين والخارجيين...</div>
       </div>
       <div id="csVideoWarn"
         style="margin-top:8px; padding:8px 12px; border-radius:10px; font-size:12.5px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24;">
@@ -2211,8 +2355,10 @@
           <button class="btn-ok" onclick="exportOrdersCsv()">📥 تصدير CSV</button>
         </div>
       </div>
-      <div id="manualOrderBox" class="card" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); margin-bottom:12px;">
-        <div style="font-size:13.5px; font-weight:800; color:#34d399; margin-bottom:8px;">➕ تسجيل عملية بيع جديدة بالداش بورد (فوري)</div>
+      <div id="manualOrderBox" class="card"
+        style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); margin-bottom:12px;">
+        <div style="font-size:13.5px; font-weight:800; color:#34d399; margin-bottom:8px;">➕ تسجيل عملية بيع جديدة بالداش
+          بورد (فوري)</div>
         <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
           <input id="moServiceName" placeholder="📦 اسم الخدمة / المنتج *">
           <input id="moPrice" type="number" step="0.5" placeholder="💰 السعر بالجنيه (EGP) *">
@@ -2307,11 +2453,14 @@
       <div class="row" style="justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
         <div>
           <h2 style="margin:0;">💎 الاشتراكات، المعاملات المالية، السلات المتروكة والتقارير</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">متابعة حية لكل المعاملات، تذكير تجديد الاشتراكات، استرجاع السلات المتروكة، وإدارة التقييمات الموثقة.</p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">متابعة حية لكل المعاملات، تذكير تجديد
+            الاشتراكات، استرجاع السلات المتروكة، وإدارة التقييمات الموثقة.</p>
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap;">
-          <button class="btn-ok" style="padding:6px 10px; font-size:12px;" onclick="exportWalletTxCsv()">📥 تصدير المعاملات CSV</button>
-          <button class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="exportSubscriptionsCsv()">📥 تصدير الاشتراكات CSV</button>
+          <button class="btn-ok" style="padding:6px 10px; font-size:12px;" onclick="exportWalletTxCsv()">📥 تصدير
+            المعاملات CSV</button>
+          <button class="btn-muted" style="padding:6px 10px; font-size:12px;" onclick="exportSubscriptionsCsv()">📥
+            تصدير الاشتراكات CSV</button>
         </div>
       </div>
 
@@ -2338,9 +2487,20 @@
       <div style="overflow-x:auto; max-height:280px; margin-bottom:18px;">
         <table>
           <thead>
-            <tr><th>العميل</th><th>الاشتراك</th><th>الانتهاء</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr>
+            <tr>
+              <th>العميل</th>
+              <th>الاشتراك</th>
+              <th>الانتهاء</th>
+              <th>المتبقي</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
           </thead>
-          <tbody id="adminSubsTableBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد اشتراكات مسجلة بعد.</td></tr></tbody>
+          <tbody id="adminSubsTableBody">
+            <tr>
+              <td colspan="6" style="text-align:center; color:var(--muted);">لا توجد اشتراكات مسجلة بعد.</td>
+            </tr>
+          </tbody>
         </table>
       </div>
 
@@ -2348,9 +2508,19 @@
       <div style="overflow-x:auto; max-height:240px; margin-bottom:18px;">
         <table>
           <thead>
-            <tr><th>العميل</th><th>المنتجات بالسلة</th><th>الإجمالي</th><th>آخر تحديث</th><th>استرجاع عبر تيليجرام</th></tr>
+            <tr>
+              <th>العميل</th>
+              <th>المنتجات بالسلة</th>
+              <th>الإجمالي</th>
+              <th>آخر تحديث</th>
+              <th>استرجاع عبر تيليجرام</th>
+            </tr>
           </thead>
-          <tbody id="adminAbandonedCartsBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سلات متروكة حالياً.</td></tr></tbody>
+          <tbody id="adminAbandonedCartsBody">
+            <tr>
+              <td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سلات متروكة حالياً.</td>
+            </tr>
+          </tbody>
         </table>
       </div>
 
@@ -2358,9 +2528,20 @@
       <div style="overflow-x:auto; max-height:280px; margin-bottom:18px;">
         <table>
           <thead>
-            <tr><th>المعرّف</th><th>العميل</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th></tr>
+            <tr>
+              <th>المعرّف</th>
+              <th>العميل</th>
+              <th>النوع</th>
+              <th>المبلغ</th>
+              <th>الطريقة</th>
+              <th>التاريخ</th>
+            </tr>
           </thead>
-          <tbody id="adminWalletTxBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد معاملات مسجلة بعد.</td></tr></tbody>
+          <tbody id="adminWalletTxBody">
+            <tr>
+              <td colspan="6" style="text-align:center; color:var(--muted);">لا توجد معاملات مسجلة بعد.</td>
+            </tr>
+          </tbody>
         </table>
       </div>
 
@@ -2368,9 +2549,20 @@
       <div style="overflow-x:auto; max-height:240px;">
         <table>
           <thead>
-            <tr><th>العميل</th><th>الخدمة #</th><th>التقييم</th><th>التعليق</th><th>التاريخ</th><th>إدارة</th></tr>
+            <tr>
+              <th>العميل</th>
+              <th>الخدمة #</th>
+              <th>التقييم</th>
+              <th>التعليق</th>
+              <th>التاريخ</th>
+              <th>إدارة</th>
+            </tr>
           </thead>
-          <tbody id="adminReviewsBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد تقييمات عملاء بعد.</td></tr></tbody>
+          <tbody id="adminReviewsBody">
+            <tr>
+              <td colspan="6" style="text-align:center; color:var(--muted);">لا توجد تقييمات عملاء بعد.</td>
+            </tr>
+          </tbody>
         </table>
       </div>
     </div>
@@ -2817,40 +3009,51 @@
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
         <div>
           <h2 style="margin:0; color:#f472b6;">🎓 تدريب قراءة الإيصالات والتحويلات (صفحة الأدمن فقط 🔒)</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">ارفع صور ونماذج إيصالات (إنستاباي، فودافون كاش، إلخ) لتدريب البوت على قراءة الرقم الكبير في منتصف الشاشة وتجاهل أرقام التاريخ (مثل 2026) والمرجع.</p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">ارفع صور ونماذج إيصالات (إنستاباي، فودافون كاش،
+            إلخ) لتدريب البوت على قراءة الرقم الكبير في منتصف الشاشة وتجاهل أرقام التاريخ (مثل 2026) والمرجع.</p>
         </div>
         <span class="badge badge-blue">أدمن فقط • لا يظهر بالمتجر</span>
       </div>
 
-      <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(244,114,182,0.3); padding:16px; margin-bottom:16px;">
+      <div class="card"
+        style="background:rgba(15,23,42,0.55); border:1px solid rgba(244,114,182,0.3); padding:16px; margin-bottom:16px;">
         <h3 style="margin-top:0; color:#f9a8d4;">1️⃣ رفع صورة نموذج إيصال واختبار القراءة الحية</h3>
         <div class="grid" style="margin-bottom:10px;">
           <div>
             <label>📸 رفع صورة إيصال (للاختبار والتدريب)</label>
-            <input id="rtImgFile" type="file" accept="image/*" style="width:96%; font-size:12.5px;" onchange="onRtImgFileChange(event)">
-            <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">💡 أو أرسل صورة الإيصال للبوت في تليجرام مع وصف <code>تدريب 310</code> لحفظها هنا تلقائياً (من حساب الأدمن فقط).</div>
+            <input id="rtImgFile" type="file" accept="image/*" style="width:96%; font-size:12.5px;"
+              onchange="onRtImgFileChange(event)">
+            <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">💡 أو أرسل صورة الإيصال للبوت في تليجرام
+              مع وصف <code>تدريب 310</code> لحفظها هنا تلقائياً (من حساب الأدمن فقط).</div>
           </div>
           <div style="text-align:center;">
-            <img id="rtImgPreview" alt="Preview" style="display:none; max-height:170px; border-radius:12px; border:1px solid rgba(255,255,255,0.18);">
+            <img id="rtImgPreview" alt="Preview"
+              style="display:none; max-height:170px; border-radius:12px; border:1px solid rgba(255,255,255,0.18);">
           </div>
         </div>
         <div style="margin-bottom:10px;">
           <label>📝 أو الصق نص الإيصال (OCR Text) للاختبار المباشر</label>
-          <textarea id="rtSampleText" rows="4" style="width:100%; direction:auto;" placeholder="310 EGP&#10;المبلغ الإجمالي المحول&#10;من akram1aly@instapay&#10;إلى 01028835231&#10;المرجع 278980725706&#10;07 Dec 2026 10:42 AM"></textarea>
+          <textarea id="rtSampleText" rows="4" style="width:100%; direction:auto;"
+            placeholder="310 EGP&#10;المبلغ الإجمالي المحول&#10;من akram1aly@instapay&#10;إلى 01028835231&#10;المرجع 278980725706&#10;07 Dec 2026 10:42 AM"></textarea>
         </div>
         <div class="row" style="gap:8px; flex-wrap:wrap;">
-          <button class="btn-ok" id="rtTestBtn" onclick="testReceiptTrainingSample()">🔍 فحص وقراءة منتصف الإيصال</button>
+          <button class="btn-ok" id="rtTestBtn" onclick="testReceiptTrainingSample()">🔍 فحص وقراءة منتصف
+            الإيصال</button>
           <button class="btn-muted" onclick="applyInstapayTrainingPreset()">⚡ نموذج إنستاباي (310 EGP بالمنتصف)</button>
           <button class="btn-muted" onclick="applyVodafoneTrainingPreset()">📱 نموذج فودافون كاش (٧٧٠ جنيه)</button>
         </div>
-        <div id="rtTestResultBox" style="display:none; margin-top:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); font-size:13px;"></div>
+        <div id="rtTestResultBox"
+          style="display:none; margin-top:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); font-size:13px;">
+        </div>
       </div>
 
-      <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.28); padding:16px; margin-bottom:16px;">
+      <div class="card"
+        style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.28); padding:16px; margin-bottom:16px;">
         <h3 style="margin-top:0; color:#38bdf8;">2️⃣ حفظ قاعدة / نموذج تدريب جديد للبوت</h3>
         <input type="hidden" id="rtTplId" value="">
         <div class="grid">
-          <div><label>🏷️ اسم النموذج</label><br><input id="rtName" type="text" style="width:94%" placeholder="مثال: نموذج إنستاباي - الرقم بالمنتصف"></div>
+          <div><label>🏷️ اسم النموذج</label><br><input id="rtName" type="text" style="width:94%"
+              placeholder="مثال: نموذج إنستاباي - الرقم بالمنتصف"></div>
           <div><label>💳 التطبيق / الوسيلة</label><br>
             <select id="rtAppName" style="width:96%">
               <option value="InstaPay">InstaPay (إنستاباي)</option>
@@ -2861,14 +3064,19 @@
               <option value="Binance">Binance</option>
             </select>
           </div>
-          <div><label>💰 المبلغ الصحيح في منتصف الشاشة (EGP) *</label><br><input id="rtExpectedAmount" type="number" step="0.5" style="width:94%" placeholder="310"></div>
-          <div><label>📱 المرسل المتوقع (@instapay أو رقم)</label><br><input id="rtExpectedSender" type="text" style="width:94%; direction:ltr;" placeholder="akram1aly@instapay"></div>
-          <div><label>🔢 رقم المرجع المتوقع</label><br><input id="rtExpectedRef" type="text" style="width:94%; direction:ltr;" placeholder="278980725706"></div>
-          <div><label>🚫 كلمات/أرقام يتم تجاهلها (مفصولة بفاصلة)</label><br><input id="rtIgnoreTokens" type="text" style="width:94%; direction:ltr;" placeholder="07 Dec 2026, 2026, 10:42 AM"></div>
+          <div><label>💰 المبلغ الصحيح في منتصف الشاشة (EGP) *</label><br><input id="rtExpectedAmount" type="number"
+              step="0.5" style="width:94%" placeholder="310"></div>
+          <div><label>📱 المرسل المتوقع (@instapay أو رقم)</label><br><input id="rtExpectedSender" type="text"
+              style="width:94%; direction:ltr;" placeholder="akram1aly@instapay"></div>
+          <div><label>🔢 رقم المرجع المتوقع</label><br><input id="rtExpectedRef" type="text"
+              style="width:94%; direction:ltr;" placeholder="278980725706"></div>
+          <div><label>🚫 كلمات/أرقام يتم تجاهلها (مفصولة بفاصلة)</label><br><input id="rtIgnoreTokens" type="text"
+              style="width:94%; direction:ltr;" placeholder="07 Dec 2026, 2026, 10:42 AM"></div>
         </div>
         <div style="margin-top:10px;">
           <label>🧠 قاعدة التدريب للذكاء الاصطناعي والـ OCR</label>
-          <input id="rtNotes" type="text" style="width:100%" placeholder="مثال: اقرأ المبلغ الكبير في منتصف الشاشة أعلى المبلغ الإجمالي المحول ولا تقرأ سنة التاريخ.">
+          <input id="rtNotes" type="text" style="width:100%"
+            placeholder="مثال: اقرأ المبلغ الكبير في منتصف الشاشة أعلى المبلغ الإجمالي المحول ولا تقرأ سنة التاريخ.">
         </div>
         <div class="row" style="margin-top:12px; gap:8px;">
           <button class="btn-ok" id="rtSaveBtn" onclick="saveReceiptTrainingTemplate()">💾 حفظ وتدريب البوت</button>
@@ -2892,7 +3100,9 @@
             </tr>
           </thead>
           <tbody id="rtTemplatesBody">
-            <tr><td colspan="5" style="text-align:center; color:var(--muted);">جاري التحميل...</td></tr>
+            <tr>
+              <td colspan="5" style="text-align:center; color:var(--muted);">جاري التحميل...</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -2903,7 +3113,8 @@
       <div class="row" style="justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
         <div>
           <h2 style="margin:0; color:#38bdf8;">📈 مركز نمو قناة تيليجرام (Telegram Growth Center)</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل بالإحالات الموثقة، سباق المتصدرين، استطلاعات التفاعل، المسابقات والسحوبات، نقاط الولاء، والجدولة التلقائية للقناة.</p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تحكم كامل بالإحالات الموثقة، سباق المتصدرين،
+            استطلاعات التفاعل، المسابقات والسحوبات، نقاط الولاء، والجدولة التلقائية للقناة.</p>
         </div>
         <div class="row" style="gap:8px; flex-wrap:wrap;">
           <button class="btn-muted" onclick="exportGrowthReportCsv()">📥 تصدير التقرير CSV</button>
@@ -2913,22 +3124,26 @@
 
       <!-- KPI Analytics Cards -->
       <div class="grid" style="margin-bottom:16px;">
-        <div class="card" style="padding:14px; background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.28);">
+        <div class="card"
+          style="padding:14px; background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.28);">
           <div style="font-size:12px; color:var(--muted);">📢 إجمالي مشتركي القناة</div>
           <div id="gcKpiTotalSubs" style="font-size:24px; font-weight:900; color:#38bdf8; margin:4px 0;">—</div>
           <div id="gcKpiChannelHandle" style="font-size:11.5px; color:var(--muted);">—</div>
         </div>
-        <div class="card" style="padding:14px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.28);">
+        <div class="card"
+          style="padding:14px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.28);">
           <div style="font-size:12px; color:var(--muted);">📈 صافي النمو (انضمام / خروج)</div>
           <div id="gcKpiNetGrowth" style="font-size:22px; font-weight:900; color:#4ade80; margin:4px 0;">0</div>
           <div id="gcKpiJoinLeaveSub" style="font-size:11.5px; color:var(--muted);">اليوم: +0 / -0 • الشهر: +0</div>
         </div>
-        <div class="card" style="padding:14px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.28);">
+        <div class="card"
+          style="padding:14px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.28);">
           <div style="font-size:12px; color:var(--muted);">🎁 الإحالات الموثقة ونسبة التحويل</div>
           <div id="gcKpiVerifiedRefs" style="font-size:22px; font-weight:900; color:#c084fc; margin:4px 0;">0</div>
           <div id="gcKpiRefConvSub" style="font-size:11.5px; color:var(--muted);">التحويل للشراء: 0% • 0 طلب</div>
         </div>
-        <div class="card" style="padding:14px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28);">
+        <div class="card"
+          style="padding:14px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28);">
           <div style="font-size:12px; color:var(--muted);">💰 إيرادات الإحالات والحملات</div>
           <div id="gcKpiRevenue" style="font-size:22px; font-weight:900; color:#fbbf24; margin:4px 0;">0 EGP</div>
           <div id="gcKpiEngageSub" style="font-size:11.5px; color:var(--muted);">أصوات: 0 • نقرات: 0 • سحوبات: 0</div>
@@ -2946,25 +3161,35 @@
 
       <!-- Growth Sub-tabs -->
       <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:14px;" id="gcSubTabBtns">
-        <button class="btn-ok" id="gcBtn-ai_suggestions" onclick="switchGrowthSubTab('ai_suggestions')">🤖 اقتراحات AI (جروب وبوت)</button>
-        <button class="btn-muted" id="gcBtn-leaderboard" onclick="switchGrowthSubTab('leaderboard')">🏆 المتصدرين والإحالات</button>
-        <button class="btn-muted" id="gcBtn-engagement" onclick="switchGrowthSubTab('engagement')">📊 الاستطلاعات والتفاعل</button>
-        <button class="btn-muted" id="gcBtn-giveaways" onclick="switchGrowthSubTab('giveaways')">🎁 المسابقات والسحوبات</button>
-        <button class="btn-muted" id="gcBtn-loyalty" onclick="switchGrowthSubTab('loyalty')">⭐ نقاط الولاء والمكافآت</button>
-        <button class="btn-muted" id="gcBtn-scheduled" onclick="switchGrowthSubTab('scheduled')">📅 جدولة حملات القناة</button>
+        <button class="btn-ok" id="gcBtn-ai_suggestions" onclick="switchGrowthSubTab('ai_suggestions')">🤖 اقتراحات AI
+          (جروب وبوت)</button>
+        <button class="btn-muted" id="gcBtn-leaderboard" onclick="switchGrowthSubTab('leaderboard')">🏆 المتصدرين
+          والإحالات</button>
+        <button class="btn-muted" id="gcBtn-engagement" onclick="switchGrowthSubTab('engagement')">📊 الاستطلاعات
+          والتفاعل</button>
+        <button class="btn-muted" id="gcBtn-giveaways" onclick="switchGrowthSubTab('giveaways')">🎁 المسابقات
+          والسحوبات</button>
+        <button class="btn-muted" id="gcBtn-loyalty" onclick="switchGrowthSubTab('loyalty')">⭐ نقاط الولاء
+          والمكافآت</button>
+        <button class="btn-muted" id="gcBtn-scheduled" onclick="switchGrowthSubTab('scheduled')">📅 جدولة حملات
+          القناة</button>
       </div>
 
       <!-- Sub-panel 0: Auto-Rotating AI Publishing Suggestions for Group & Bot -->
       <div id="gcPanel-ai_suggestions" class="gc-subpanel">
-        <div class="card" style="background:linear-gradient(135deg, rgba(168,85,247,0.12), rgba(56,189,248,0.1)); border:1.5px solid rgba(168,85,247,0.35); padding:16px; margin-bottom:14px;">
+        <div class="card"
+          style="background:linear-gradient(135deg, rgba(168,85,247,0.12), rgba(56,189,248,0.1)); border:1.5px solid rgba(168,85,247,0.35); padding:16px; margin-bottom:14px;">
           <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
             <div>
-              <h3 style="margin:0; color:#e9d5ff;">🤖 اقتراحات النشر الذكية بالـ AI (تتجدد تلقائياً للجروب والـ Bot)</h3>
-              <div id="gcAiRotationMeta" style="font-size:12px; color:#94a3b8; margin-top:4px;">🔄 تتغير وتدور تلقائياً كل 3 دقائق ومرتبطة ببيانات خدماتك الفعلية</div>
+              <h3 style="margin:0; color:#e9d5ff;">🤖 اقتراحات النشر الذكية بالـ AI (تتجدد تلقائياً للجروب والـ Bot)
+              </h3>
+              <div id="gcAiRotationMeta" style="font-size:12px; color:#94a3b8; margin-top:4px;">🔄 تتغير وتدور تلقائياً
+                كل 3 دقائق ومرتبطة ببيانات خدماتك الفعلية</div>
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
               <span id="gcAiCountdownBadge" class="badge badge-blue">⏱️ تغيير تلقائي نشط</span>
-              <button class="btn-ok" id="gcAiRefreshBtn" onclick="refreshAiGrowthSuggestions(false)">✨ توليد اقتراحات AI جديدة الآن</button>
+              <button class="btn-ok" id="gcAiRefreshBtn" onclick="refreshAiGrowthSuggestions(false)">✨ توليد اقتراحات AI
+                جديدة الآن</button>
             </div>
           </div>
           <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
@@ -2973,24 +3198,34 @@
               <option value="group">📢 اقتراحات الجروب والقناة</option>
               <option value="bot">🤖 اقتراحات رسائل البوت</option>
             </select>
-            <input id="gcAiTopicInput" type="text" placeholder="🎯 ركّز الـ AI على موضوع أو خدمة (اختياري، مثل: ChatGPT أو عروض الأسبوع)" style="flex:1; min-width:220px;">
+            <input id="gcAiTopicInput" type="text"
+              placeholder="🎯 ركّز الـ AI على موضوع أو خدمة (اختياري، مثل: ChatGPT أو عروض الأسبوع)"
+              style="flex:1; min-width:220px;">
           </div>
         </div>
-        <div id="gcAiSuggestionsGrid" class="grid" style="grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:14px;"></div>
+        <div id="gcAiSuggestionsGrid" class="grid"
+          style="grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:14px;"></div>
       </div>
 
       <!-- Sub-panel 1: Leaderboard & Referral Config -->
       <div id="gcPanel-leaderboard" class="gc-subpanel" style="display:none;">
-        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
+        <div class="card"
+          style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
           <h3 style="margin-top:0; color:#38bdf8;">⚙️ إعدادات وقواعد نظام الإحالة الموثق</h3>
           <div class="grid">
             <div>
               <label>تفعيل نظام الإحالة</label><br>
-              <select id="gcCfgEnabled" style="width:95%"><option value="1">مفعّل ✅</option><option value="0">متوقف ⛔</option></select>
+              <select id="gcCfgEnabled" style="width:95%">
+                <option value="1">مفعّل ✅</option>
+                <option value="0">متوقف ⛔</option>
+              </select>
             </div>
             <div>
               <label>شرط التحقق عبر Telegram API</label><br>
-              <select id="gcCfgReqJoin" style="width:95%"><option value="1">إجباري (تحقق عضوية القناة) 🛡️</option><option value="0">مرن</option></select>
+              <select id="gcCfgReqJoin" style="width:95%">
+                <option value="1">إجباري (تحقق عضوية القناة) 🛡️</option>
+                <option value="0">مرن</option>
+              </select>
             </div>
             <div>
               <label>نوع المكافأة للداعي</label><br>
@@ -3001,11 +3236,16 @@
                 <option value="coupon">كوبون خصم تلقائي (%)</option>
               </select>
             </div>
-            <div><label>⭐ نقاط كل إحالة موثقة</label><br><input id="gcCfgRefPts" type="number" min="0" value="15" style="width:92%"></div>
-            <div><label>💰 مكافأة أول طلب (EGP)</label><br><input id="gcCfgRefEgp" type="number" min="0" step="0.5" value="5" style="width:92%"></div>
-            <div><label>🎟️ نسبة كوبون الإحالة (%)</label><br><input id="gcCfgRefCouponPct" type="number" min="1" max="90" value="10" style="width:92%"></div>
-            <div><label>🥇 جوائز الأسبوع (مفصولة بفاصلة)</label><br><input id="gcCfgWeeklyPrizes" type="text" value="150, 100, 50" style="width:92%; direction:ltr;"></div>
-            <div><label>🏆 جوائز الشهر (مفصولة بفاصلة)</label><br><input id="gcCfgMonthlyPrizes" type="text" value="400, 250, 120" style="width:92%; direction:ltr;"></div>
+            <div><label>⭐ نقاط كل إحالة موثقة</label><br><input id="gcCfgRefPts" type="number" min="0" value="15"
+                style="width:92%"></div>
+            <div><label>💰 مكافأة أول طلب (EGP)</label><br><input id="gcCfgRefEgp" type="number" min="0" step="0.5"
+                value="5" style="width:92%"></div>
+            <div><label>🎟️ نسبة كوبون الإحالة (%)</label><br><input id="gcCfgRefCouponPct" type="number" min="1"
+                max="90" value="10" style="width:92%"></div>
+            <div><label>🥇 جوائز الأسبوع (مفصولة بفاصلة)</label><br><input id="gcCfgWeeklyPrizes" type="text"
+                value="150, 100, 50" style="width:92%; direction:ltr;"></div>
+            <div><label>🏆 جوائز الشهر (مفصولة بفاصلة)</label><br><input id="gcCfgMonthlyPrizes" type="text"
+                value="400, 250, 120" style="width:92%; direction:ltr;"></div>
           </div>
           <div class="row" style="margin-top:12px; gap:8px;">
             <button class="btn-ok" onclick="saveGrowthConfig()">💾 حفظ إعدادات الإحالة والجوائز</button>
@@ -3014,35 +3254,62 @@
 
         <div class="row" style="justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
           <div class="row" style="gap:6px;">
-            <button class="btn-ok" id="gcLbPeriodWeekly" onclick="setGrowthLeaderboardPeriod('weekly')">📅 ترتيب الأسبوع</button>
-            <button class="btn-muted" id="gcLbPeriodMonthly" onclick="setGrowthLeaderboardPeriod('monthly')">🗓️ ترتيب الشهر</button>
-            <button class="btn-muted" id="gcLbPeriodAll" onclick="setGrowthLeaderboardPeriod('all_time')">🌟 الكلي</button>
+            <button class="btn-ok" id="gcLbPeriodWeekly" onclick="setGrowthLeaderboardPeriod('weekly')">📅 ترتيب
+              الأسبوع</button>
+            <button class="btn-muted" id="gcLbPeriodMonthly" onclick="setGrowthLeaderboardPeriod('monthly')">🗓️ ترتيب
+              الشهر</button>
+            <button class="btn-muted" id="gcLbPeriodAll" onclick="setGrowthLeaderboardPeriod('all_time')">🌟
+              الكلي</button>
           </div>
           <div class="row" style="gap:8px; flex-wrap:wrap;">
-            <input id="gcLbSearch" type="text" placeholder="🔍 بحث باليوزر أو الآيدي..." oninput="renderGrowthCenter()" style="min-width:190px;">
+            <input id="gcLbSearch" type="text" placeholder="🔍 بحث باليوزر أو الآيدي..." oninput="renderGrowthCenter()"
+              style="min-width:190px;">
             <button class="btn-ok" onclick="awardGrowthLeaderboard()">🏆 صرف جوائز الأوائل الآن</button>
           </div>
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>المركز</th><th>العضو</th><th>إحالات موثقة</th><th>تحويلات (طلبات)</th><th>الإيراد</th><th>النقاط</th></tr></thead>
-            <tbody id="gcLeaderboardBody"><tr><td colspan="6" style="text-align:center; color:var(--muted);">جاري التحميل...</td></tr></tbody>
+            <thead>
+              <tr>
+                <th>المركز</th>
+                <th>العضو</th>
+                <th>إحالات موثقة</th>
+                <th>تحويلات (طلبات)</th>
+                <th>الإيراد</th>
+                <th>النقاط</th>
+              </tr>
+            </thead>
+            <tbody id="gcLeaderboardBody">
+              <tr>
+                <td colspan="6" style="text-align:center; color:var(--muted);">جاري التحميل...</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </div>
 
       <!-- Sub-panel 2: Engagement Center (Polls & Interactive Campaigns) -->
       <div id="gcPanel-engagement" class="gc-subpanel" style="display:none;">
-        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(16,185,129,0.25); padding:14px; margin-bottom:14px;">
+        <div class="card"
+          style="background:rgba(15,23,42,0.55); border:1px solid rgba(16,185,129,0.25); padding:14px; margin-bottom:14px;">
           <h3 style="margin-top:0; color:#4ade80;">📊 إنشاء استطلاع رأي أو حملة أزرار تفاعلية للقناة</h3>
           <div class="grid">
-            <div><label>النوع</label><br><select id="gcEngKind" style="width:95%"><option value="interactive">حملة أزرار تفاعلية (مع نقاط وتحويل) 🎯</option><option value="poll">استطلاع تيليجرام رسمي (Poll) 🗳️</option></select></div>
-            <div><label>🎁 نقاط الولاء للمشاركة (للأزرار)</label><br><input id="gcEngPts" type="number" min="0" value="5" style="width:92%"></div>
-            <div><label>⏰ جدولة النشر (اختياري — اتركه للنشر الفوري)</label><br><input id="gcEngSchedAt" type="datetime-local" style="width:95%; direction:ltr;"></div>
-            <div><label>📢 القناة / الجروب المستهدف (اختياري)</label><br><input id="gcEngTarget" type="text" placeholder="افتراضي: قناة البوت المربوطة" style="width:92%"></div>
+            <div><label>النوع</label><br><select id="gcEngKind" style="width:95%">
+                <option value="interactive">حملة أزرار تفاعلية (مع نقاط وتحويل) 🎯</option>
+                <option value="poll">استطلاع تيليجرام رسمي (Poll) 🗳️</option>
+              </select></div>
+            <div><label>🎁 نقاط الولاء للمشاركة (للأزرار)</label><br><input id="gcEngPts" type="number" min="0"
+                value="5" style="width:92%"></div>
+            <div><label>⏰ جدولة النشر (اختياري — اتركه للنشر الفوري)</label><br><input id="gcEngSchedAt"
+                type="datetime-local" style="width:95%; direction:ltr;"></div>
+            <div><label>📢 القناة / الجروب المستهدف (اختياري)</label><br><input id="gcEngTarget" type="text"
+                placeholder="افتراضي: قناة البوت المربوطة" style="width:92%"></div>
           </div>
-          <div style="margin-top:10px;"><label>السؤال / عنوان الحملة *</label><input id="gcEngQuestion" type="text" style="width:100%" placeholder="مثال: ما أكثر اشتراك ذكاء اصطناعي تحتاجه هذا الشهر؟"></div>
-          <div style="margin-top:10px;"><label>الخيارات (خيار في كل سطر — 2 إلى 8 خيارات) *</label><textarea id="gcEngOptions" rows="3" style="width:100%" placeholder="ChatGPT Plus&#10;Claude Pro&#10;CapCut Pro&#10;Gemini Pro"></textarea></div>
+          <div style="margin-top:10px;"><label>السؤال / عنوان الحملة *</label><input id="gcEngQuestion" type="text"
+              style="width:100%" placeholder="مثال: ما أكثر اشتراك ذكاء اصطناعي تحتاجه هذا الشهر؟"></div>
+          <div style="margin-top:10px;"><label>الخيارات (خيار في كل سطر — 2 إلى 8 خيارات) *</label><textarea
+              id="gcEngOptions" rows="3" style="width:100%"
+              placeholder="ChatGPT Plus&#10;Claude Pro&#10;CapCut Pro&#10;Gemini Pro"></textarea></div>
           <div class="row" style="margin-top:12px; gap:8px;">
             <button class="btn-ok" onclick="createGrowthEngagement(true)">🚀 نشر الآن على القناة</button>
             <button class="btn-muted" onclick="createGrowthEngagement(false)">⏰ جدولة للموعد المحدد</button>
@@ -3050,26 +3317,48 @@
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>الاستطلاع / الحملة</th><th>النوع والحالة</th><th>المشاركات والنقرات</th><th>توزيع الأصوات</th><th>إجراء</th></tr></thead>
-            <tbody id="gcEngagementBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد أنشطة بعد.</td></tr></tbody>
+            <thead>
+              <tr>
+                <th>الاستطلاع / الحملة</th>
+                <th>النوع والحالة</th>
+                <th>المشاركات والنقرات</th>
+                <th>توزيع الأصوات</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="gcEngagementBody">
+              <tr>
+                <td colspan="5" style="text-align:center; color:var(--muted);">لا توجد أنشطة بعد.</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </div>
 
       <!-- Sub-panel 3: Giveaway Management -->
       <div id="gcPanel-giveaways" class="gc-subpanel" style="display:none;">
-        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(245,158,11,0.28); padding:14px; margin-bottom:14px;">
+        <div class="card"
+          style="background:rgba(15,23,42,0.55); border:1px solid rgba(245,158,11,0.28); padding:14px; margin-bottom:14px;">
           <h3 style="margin-top:0; color:#fbbf24;">🎁 إنشاء سحب / مسابقة موثقة بالعضوية</h3>
           <div class="grid">
-            <div><label>🏷️ عنوان المسابقة *</label><br><input id="gcGwTitle" type="text" style="width:94%" placeholder="مثال: سحب حسابات ChatGPT Plus الأسبوعي"></div>
-            <div><label>🏆 الجائزة *</label><br><input id="gcGwPrize" type="text" style="width:94%" placeholder="مثال: اشتراك ChatGPT Plus شهر كامل"></div>
-            <div><label>👥 عدد الفائزين</label><br><input id="gcGwWinners" type="number" min="1" max="20" value="1" style="width:92%"></div>
-            <div><label>✅ شرط الأهلية</label><br><select id="gcGwElig" style="width:95%"><option value="channel_member">اشتراك فعلي في القناة (API Verified)</option><option value="channel_and_order">اشتراك القناة + إتمام طلب واحد على الأقل</option></select></div>
-            <div><label>🔗 الحد الأدنى للإحالات (اختياري)</label><br><input id="gcGwMinRefs" type="number" min="0" value="0" style="width:92%"></div>
-            <div><label>⏰ موعد انتهاء السحب (اختياري)</label><br><input id="gcGwEndsAt" type="datetime-local" style="width:95%; direction:ltr;"></div>
+            <div><label>🏷️ عنوان المسابقة *</label><br><input id="gcGwTitle" type="text" style="width:94%"
+                placeholder="مثال: سحب حسابات ChatGPT Plus الأسبوعي"></div>
+            <div><label>🏆 الجائزة *</label><br><input id="gcGwPrize" type="text" style="width:94%"
+                placeholder="مثال: اشتراك ChatGPT Plus شهر كامل"></div>
+            <div><label>👥 عدد الفائزين</label><br><input id="gcGwWinners" type="number" min="1" max="20" value="1"
+                style="width:92%"></div>
+            <div><label>✅ شرط الأهلية</label><br><select id="gcGwElig" style="width:95%">
+                <option value="channel_member">اشتراك فعلي في القناة (API Verified)</option>
+                <option value="channel_and_order">اشتراك القناة + إتمام طلب واحد على الأقل</option>
+              </select></div>
+            <div><label>🔗 الحد الأدنى للإحالات (اختياري)</label><br><input id="gcGwMinRefs" type="number" min="0"
+                value="0" style="width:92%"></div>
+            <div><label>⏰ موعد انتهاء السحب (اختياري)</label><br><input id="gcGwEndsAt" type="datetime-local"
+                style="width:95%; direction:ltr;"></div>
           </div>
           <div class="row" style="margin-top:10px; gap:12px;">
-            <label style="cursor:pointer;"><input id="gcGwAutoDraw" type="checkbox"> 🎲 سحب وإعلان الفائزين تلقائياً عند انتهاء الوقت</label>
+            <label style="cursor:pointer;"><input id="gcGwAutoDraw" type="checkbox"> 🎲 سحب وإعلان الفائزين تلقائياً عند
+              انتهاء الوقت</label>
           </div>
           <div class="row" style="margin-top:12px;">
             <button class="btn-ok" onclick="createGrowthGiveaway()">🎁 إنشاء ونشر زر الاشتراك في القناة</button>
@@ -3077,20 +3366,36 @@
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>المسابقة والجائزة</th><th>الشروط</th><th>المشاركون</th><th>الحالة والفائزون</th><th>إجراء</th></tr></thead>
-            <tbody id="gcGiveawaysBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد مسابقات بعد.</td></tr></tbody>
+            <thead>
+              <tr>
+                <th>المسابقة والجائزة</th>
+                <th>الشروط</th>
+                <th>المشاركون</th>
+                <th>الحالة والفائزون</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="gcGiveawaysBody">
+              <tr>
+                <td colspan="5" style="text-align:center; color:var(--muted);">لا توجد مسابقات بعد.</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </div>
 
       <!-- Sub-panel 4: Loyalty & Rewards -->
       <div id="gcPanel-loyalty" class="gc-subpanel" style="display:none;">
-        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(168,85,247,0.28); padding:14px; margin-bottom:14px;">
+        <div class="card"
+          style="background:rgba(15,23,42,0.55); border:1px solid rgba(168,85,247,0.28); padding:14px; margin-bottom:14px;">
           <h3 style="margin-top:0; color:#c084fc;">⭐ التحكم الإداري بنقاط الولاء والمكافآت</h3>
           <div class="grid">
-            <div><label>👤 Telegram ID للعميل *</label><br><input id="gcLoyUid" type="text" style="width:92%" placeholder="مثال: 1941469722"></div>
-            <div><label>⭐ النقاط (+ للإضافة أو - للخصم) *</label><br><input id="gcLoyDelta" type="number" style="width:92%" placeholder="50 أو -20"></div>
-            <div><label>📝 السبب</label><br><input id="gcLoyReason" type="text" style="width:94%" placeholder="مكافأة تفاعل / تسوية إدارية"></div>
+            <div><label>👤 Telegram ID للعميل *</label><br><input id="gcLoyUid" type="text" style="width:92%"
+                placeholder="مثال: 1941469722"></div>
+            <div><label>⭐ النقاط (+ للإضافة أو - للخصم) *</label><br><input id="gcLoyDelta" type="number"
+                style="width:92%" placeholder="50 أو -20"></div>
+            <div><label>📝 السبب</label><br><input id="gcLoyReason" type="text" style="width:94%"
+                placeholder="مكافأة تفاعل / تسوية إدارية"></div>
           </div>
           <div class="row" style="margin-top:10px; gap:8px;">
             <button class="btn-ok" onclick="adjustGrowthLoyalty()">💾 تطبيق تعديل النقاط</button>
@@ -3100,13 +3405,32 @@
           <div>
             <h4 style="margin:0 0 8px; color:#fbbf24;">🏅 محافظ نقاط العملاء الأعلى</h4>
             <div style="overflow-x:auto; max-height:300px;">
-              <table><thead><tr><th>العميل</th><th>النقاط</th><th>القيمة</th><th>الإحالات</th></tr></thead><tbody id="gcLoyaltyHoldersBody"></tbody></table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>العميل</th>
+                    <th>النقاط</th>
+                    <th>القيمة</th>
+                    <th>الإحالات</th>
+                  </tr>
+                </thead>
+                <tbody id="gcLoyaltyHoldersBody"></tbody>
+              </table>
             </div>
           </div>
           <div>
             <h4 style="margin:0 0 8px; color:#38bdf8;">📒 سجل حركات النقاط</h4>
             <div style="overflow-x:auto; max-height:300px;">
-              <table><thead><tr><th>المستخدم</th><th>الحركة</th><th>السبب والتاريخ</th></tr></thead><tbody id="gcLoyaltyLedgerBody"></tbody></table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>المستخدم</th>
+                    <th>الحركة</th>
+                    <th>السبب والتاريخ</th>
+                  </tr>
+                </thead>
+                <tbody id="gcLoyaltyLedgerBody"></tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -3114,19 +3438,35 @@
 
       <!-- Sub-panel 5: Scheduled Channel Campaigns -->
       <div id="gcPanel-scheduled" class="gc-subpanel" style="display:none;">
-        <div class="card" style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
+        <div class="card"
+          style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); padding:14px; margin-bottom:14px;">
           <h3 style="margin-top:0; color:#38bdf8;">📅 مجدول منشورات وحملات قناة تيليجرام</h3>
           <div class="grid">
-            <div><label>🏷️ اسم الحملة</label><br><input id="gcPostTitle" type="text" style="width:94%" placeholder="عرض الويك إند - ChatGPT"></div>
-            <div><label>🔗 كود التتبع (Slug)</label><br><input id="gcPostSlug" type="text" style="width:94%; direction:ltr;" placeholder="ch_weekend"></div>
-            <div><label>🖼️ نوع الوسائط</label><br><select id="gcPostMediaType" style="width:95%"><option value="text">نص فقط + أزرار</option><option value="photo">صورة + كابشن + أزرار</option><option value="video">فيديو + كابشن + أزرار</option></select></div>
-            <div><label>🌐 رابط الصورة/الفيديو (اختياري)</label><br><input id="gcPostMediaUrl" type="text" style="width:94%; direction:ltr;" placeholder="https://..."></div>
-            <div><label>⏰ موعد النشر (تركه فارغاً = فوري)</label><br><input id="gcPostSchedAt" type="datetime-local" style="width:95%; direction:ltr;"></div>
-            <div><label>🔁 التكرار</label><br><select id="gcPostRecurrence" style="width:95%"><option value="once">مرة واحدة</option><option value="daily">يومياً</option><option value="weekly">أسبوعياً</option></select></div>
-            <div><label>🔘 نص الزر المرفق</label><br><input id="gcPostBtnText" type="text" style="width:94%" value="🛍️ افتح المتجر عبر البوت"></div>
-            <div><label>🔗 رابط الزر (اختياري = رابط التتبع التلقائي)</label><br><input id="gcPostBtnUrl" type="text" style="width:94%; direction:ltr;" placeholder="تلقائي ?start=slug"></div>
+            <div><label>🏷️ اسم الحملة</label><br><input id="gcPostTitle" type="text" style="width:94%"
+                placeholder="عرض الويك إند - ChatGPT"></div>
+            <div><label>🔗 كود التتبع (Slug)</label><br><input id="gcPostSlug" type="text"
+                style="width:94%; direction:ltr;" placeholder="ch_weekend"></div>
+            <div><label>🖼️ نوع الوسائط</label><br><select id="gcPostMediaType" style="width:95%">
+                <option value="text">نص فقط + أزرار</option>
+                <option value="photo">صورة + كابشن + أزرار</option>
+                <option value="video">فيديو + كابشن + أزرار</option>
+              </select></div>
+            <div><label>🌐 رابط الصورة/الفيديو (اختياري)</label><br><input id="gcPostMediaUrl" type="text"
+                style="width:94%; direction:ltr;" placeholder="https://..."></div>
+            <div><label>⏰ موعد النشر (تركه فارغاً = فوري)</label><br><input id="gcPostSchedAt" type="datetime-local"
+                style="width:95%; direction:ltr;"></div>
+            <div><label>🔁 التكرار</label><br><select id="gcPostRecurrence" style="width:95%">
+                <option value="once">مرة واحدة</option>
+                <option value="daily">يومياً</option>
+                <option value="weekly">أسبوعياً</option>
+              </select></div>
+            <div><label>🔘 نص الزر المرفق</label><br><input id="gcPostBtnText" type="text" style="width:94%"
+                value="🛍️ افتح المتجر عبر البوت"></div>
+            <div><label>🔗 رابط الزر (اختياري = رابط التتبع التلقائي)</label><br><input id="gcPostBtnUrl" type="text"
+                style="width:94%; direction:ltr;" placeholder="تلقائي ?start=slug"></div>
           </div>
-          <div style="margin-top:10px;"><label>✍️ نص المنشور (يدعم Markdown)</label><textarea id="gcPostText" rows="4" style="width:100%" placeholder="🔥 عروض اليوم متوفرة الآن بالبوت بتسليم فوري..."></textarea></div>
+          <div style="margin-top:10px;"><label>✍️ نص المنشور (يدعم Markdown)</label><textarea id="gcPostText" rows="4"
+              style="width:100%" placeholder="🔥 عروض اليوم متوفرة الآن بالبوت بتسليم فوري..."></textarea></div>
           <div class="row" style="margin-top:12px; gap:8px;">
             <button class="btn-ok" onclick="scheduleChannelPost(true)">🚀 نشر الآن على القناة</button>
             <button class="btn-muted" onclick="scheduleChannelPost(false)">⏰ حفظ في الجدولة التلقائية</button>
@@ -3134,8 +3474,19 @@
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>الحملة والرابط</th><th>الموعد والتكرار</th><th>الحالة والإحصاء</th><th>إجراء</th></tr></thead>
-            <tbody id="gcScheduledPostsBody"><tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد منشورات مجدولة بعد.</td></tr></tbody>
+            <thead>
+              <tr>
+                <th>الحملة والرابط</th>
+                <th>الموعد والتكرار</th>
+                <th>الحالة والإحصاء</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="gcScheduledPostsBody">
+              <tr>
+                <td colspan="4" style="text-align:center; color:var(--muted);">لا توجد منشورات مجدولة بعد.</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </div>
@@ -3335,7 +3686,8 @@
 
   <!-- Service Override Modal (Edit name/category/description/price/image of any service) -->
   <div class="modal-overlay" id="overrideModal">
-    <div class="modal-box" style="max-width:600px; max-height:92vh; overflow-y:auto; border-top:2px solid rgba(56,189,248,0.5);">
+    <div class="modal-box"
+      style="max-width:600px; max-height:92vh; overflow-y:auto; border-top:2px solid rgba(56,189,248,0.5);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h3 style="margin:0;">🖼️ تعديل صورة وتفاصيل الخدمة <span id="ovSidBadge" class="badge badge-blue"></span></h3>
         <button class="btn-muted" style="padding:4px 10px;" onclick="closeOverrideModal()">✕</button>
@@ -3356,9 +3708,16 @@
           <input id="ovCategory" type="text" style="width:94%" placeholder="مثال: أدوات الذكاء الاصطناعي">
         </div>
         <div>
-          <label>💰 سعر البيع (EGP — اختياري)</label>
-          <input id="ovPrice" type="number" step="0.5" style="width:94%"
+          <label>💰 سعر البيع للناس (EGP — اختياري)</label>
+          <input id="ovPrice" type="number" step="0.5" style="width:94%" oninput="updateOverrideProfitPreview()"
             placeholder="اتركه كما هو أو اكتب سعراً جديداً">
+        </div>
+        <div>
+          <label>👁️ الظهور للعملاء (قبل/بعد العرض)</label>
+          <select id="ovIsActive" style="width:96%">
+            <option value="1">✅ ظاهرة ومتاحة للناس</option>
+            <option value="0">🙈 مخفية (مسودة مؤقتة)</option>
+          </select>
         </div>
         <div>
           <label>📤 رفع صورة من جهازك</label>
@@ -3366,17 +3725,27 @@
             onchange="onOverrideImgFileChange(event)">
         </div>
       </div>
+      <div id="ovDistributorCostBox"
+        style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); font-size:12.5px;">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span id="ovDistCostSummary">🏪 سعر الموزع: —</span>
+          <button type="button" class="btn-muted" style="padding:4px 10px; font-size:11.5px;" onclick="checkOverrideDistributorLive()">🔄 فحص حي من الموزع</button>
+        </div>
+        <div id="ovProfitCompareLine" style="margin-top:6px; font-weight:700;"></div>
+      </div>
       <div style="margin-bottom:10px;">
         <label>🖼️ أو رابط صورة خارجية (URL)</label>
         <input id="ovImgUrl" type="text" style="width:100%; direction:ltr;" placeholder="https://..."
           oninput="onOverrideImgUrlInput(this.value)">
       </div>
-      <div style="margin-bottom:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:10px;">
+      <div
+        style="margin-bottom:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:10px;">
         <label style="color:#38bdf8;">✨ توليد صورة بالذكاء الاصطناعي (AI)</label>
         <div class="row" style="margin-top:6px; gap:8px;">
           <input id="ovAiPrompt" type="text" style="flex:1; min-width:190px;"
             placeholder="وصف اختياري للصورة (مثال: glowing neon 3d orb dark cyber)...">
-          <button type="button" class="btn-ok" id="ovGenAiBtn" onclick="generateOverrideAiPoster()">✨ توليد صورة AI الآن</button>
+          <button type="button" class="btn-ok" id="ovGenAiBtn" onclick="generateOverrideAiPoster()">✨ توليد صورة AI
+            الآن</button>
         </div>
       </div>
       <div style="margin-bottom:10px;">
@@ -3841,6 +4210,7 @@
         renderAdminAnalyticsChart();
         renderUsers();
         renderDeposits();
+        renderMasterPhoneFeed();
         renderReceiptTraining();
         renderGrowthCenter();
         renderFinanceAndReports();
@@ -4202,6 +4572,8 @@
       onCsVideoInput();
       document.getElementById('csDelivery').value = s.delivery_content || '';
       document.getElementById('csDesc').value = s.description || '';
+      if (document.getElementById('csIsActive')) document.getElementById('csIsActive').value = (s.is_active === false) ? '0' : '1';
+      checkDistributorPriceNow(false);
       toast('تم تحميل بيانات الخدمة للتعديل');
     }
     function onCsVideoInput() {
@@ -4230,13 +4602,147 @@
       document.getElementById('csFulfill').value = 'instant';
       document.getElementById('csReqInput').value = '0';
       document.getElementById('csVideoVerified').checked = true;
+      if (document.getElementById('csIsActive')) document.getElementById('csIsActive').value = '1';
       document.getElementById('csImgFile').value = '';
+      _LAST_CS_DIST_MATCH = null;
+      _LAST_CS_DIST_SUGGESTED = 0;
+      const distBox = document.getElementById('csDistributorResults');
+      if (distBox) distBox.textContent = 'اكتب اسم الخدمة للفحص التلقائي عند الموزعين الأساسيين والخارجيين...';
+      const sugBtn = document.getElementById('csApplySuggestedBtn');
+      if (sugBtn) sugBtn.style.display = 'none';
       onCsVideoInput();
+    }
+
+    let _CS_DIST_TIMER = null;
+    let _LAST_CS_DIST_MATCH = null;
+    let _LAST_CS_DIST_SUGGESTED = 0;
+
+    function onCustomServicePriceOrNameInput() {
+      clearTimeout(_CS_DIST_TIMER);
+      renderCustomDistResultsBox();
+      _CS_DIST_TIMER = setTimeout(() => checkDistributorPriceNow(false), 260);
+    }
+
+    function applySuggestedCustomPrice() {
+      if (!_LAST_CS_DIST_SUGGESTED || _LAST_CS_DIST_SUGGESTED <= 0) return;
+      const pEl = document.getElementById('csPrice');
+      if (pEl) {
+        pEl.value = _LAST_CS_DIST_SUGGESTED;
+        renderCustomDistResultsBox();
+        toast(`✅ تم اعتماد السعر المقترح (${_LAST_CS_DIST_SUGGESTED} EGP)`);
+      }
+    }
+
+    let _LAST_CS_DIST_LIST = [];
+    function renderCustomDistResultsBox() {
+      const box = document.getElementById('csDistributorResults');
+      const sugBtn = document.getElementById('csApplySuggestedBtn');
+      if (!box) return;
+      const q = (document.getElementById('csName')?.value || '').trim();
+      const sellVal = parseFloat(document.getElementById('csPrice')?.value || '0') || 0;
+      if (!q && !_LAST_CS_DIST_LIST.length) {
+        box.textContent = 'اكتب اسم الخدمة للفحص التلقائي عند الموزعين الأساسيين والخارجيين...';
+        if (sugBtn) sugBtn.style.display = 'none';
+        return;
+      }
+      if (!_LAST_CS_DIST_LIST.length) {
+        box.innerHTML = '<span style="color:#fbbf24;">ℹ️ لم يتم العثور على خدمة مطابقة لدى الموزعين المتصلين حالياً — سيتم اعتبارها خدمة خاصة بك.</span>';
+        if (sugBtn) sugBtn.style.display = 'none';
+        return;
+      }
+      const best = _LAST_CS_DIST_LIST[0];
+      _LAST_CS_DIST_MATCH = best;
+      _LAST_CS_DIST_SUGGESTED = Number(best.suggested_price_egp || 0);
+      if (sugBtn) sugBtn.style.display = _LAST_CS_DIST_SUGGESTED > 0 ? 'inline-block' : 'none';
+      const costEgp = Number(best.cost_egp || 0);
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const costUsd = best.cost_usd != null ? Number(best.cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
+      let cmpHtml = '';
+      if (sellVal > 0 && costEgp > 0) {
+        const diff = +(sellVal - costEgp).toFixed(2);
+        const pct = +((diff / costEgp) * 100).toFixed(1);
+        if (diff <= 0) {
+          cmpHtml = `<div style="margin-top:8px; padding:8px 10px; border-radius:9px; background:rgba(239,68,68,0.16); border:1px solid #ef4444; color:#fecaca;">⚠️ <b>تنبيه قبل النشر:</b> سعر البيع (${sellVal} ج.م) أقل من أو يساوي سعر الموزع (${costEgp} ج.م)! فرق الربح: <b>${diff} ج.م (${pct}%)</b></div>`;
+        } else {
+          cmpHtml = `<div style="margin-top:8px; padding:8px 10px; border-radius:9px; background:rgba(16,185,129,0.14); border:1px solid #10b981; color:#a7f3d0;">✅ <b>جاهز للعرض:</b> سعر الموزع <b>${costEgp} ج.م ($${costUsd})</b> • سعر البيع للناس <b>${sellVal} ج.م</b> • صافي ربحك: <b>+${diff} ج.م (+${pct}%)</b></div>`;
+        }
+      }
+      box.innerHTML = _LAST_CS_DIST_LIST.slice(0, 4).map((m, idx) => {
+        const mUsd = m.cost_usd != null ? Number(m.cost_usd).toFixed(2) : (Number(m.cost_egp || 0) / rate).toFixed(2);
+        return `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:7px 9px; margin-top:5px; border-radius:8px; background:${idx === 0 ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.55)'}; border:1px solid rgba(148,163,184,0.2);">
+          <span><b style="color:#f8fafc;">${escHtml(m.name)}</b> <span class="badge badge-blue" style="font-size:10.5px;">🏪 ${escHtml(m.distributor_name)}</span> <span style="font-size:11px; color:var(--muted);">مخزون: ${m.stock ?? 'متوفر'}</span></span>
+          <span><b style="color:#fbbf24;">الموزع: ${m.cost_egp} ج.م</b> <span style="color:#38bdf8;">($${mUsd})</span> • <span style="color:#34d399;">مقترح للناس: ${m.suggested_price_egp} ج.م</span></span>
+        </div>`;
+      }).join('') + cmpHtml;
+    }
+
+    async function checkDistributorPriceNow(forceRefresh = false) {
+      const q = (document.getElementById('csName')?.value || '').trim();
+      const sellVal = parseFloat(document.getElementById('csPrice')?.value || '0') || 0;
+      const box = document.getElementById('csDistributorResults');
+      if (!q) {
+        _LAST_CS_DIST_LIST = [];
+        _LAST_CS_DIST_MATCH = null;
+        _LAST_CS_DIST_SUGGESTED = 0;
+        renderCustomDistResultsBox();
+        return null;
+      }
+      if (API_BASE) {
+        try {
+          if (box && forceRefresh) box.textContent = '⏳ جاري الاستعلام المباشر من جميع الموزعين...';
+          const res = await api('/admin/api/distributor-price-check', {
+            query: q,
+            selling_price: sellVal,
+            refresh: !!forceRefresh
+          });
+          if (res && Array.isArray(res.matches)) {
+            _LAST_CS_DIST_LIST = res.matches;
+            _LAST_CS_DIST_MATCH = res.best_match || res.matches[0] || null;
+            renderCustomDistResultsBox();
+            return _LAST_CS_DIST_MATCH;
+          }
+        } catch (e) { }
+      }
+      // Fallback search across loaded STATE.services
+      const qLow = q.toLowerCase();
+      const localMatches = (STATE.services || [])
+        .filter(s => (s.name || '').toLowerCase().includes(qLow) || String(s.id).toLowerCase() === qLow)
+        .slice(0, 5)
+        .map(s => ({
+          id: s.id,
+          name: s.name,
+          distributor_name: s.distributor_name || (s.ext_provider_name || 'المزود الأساسي'),
+          cost_egp: Number(s.cost || 0),
+          cost_usd: s.cost_usd,
+          suggested_price_egp: Number(s.selling_price || 0),
+          stock: s.stock
+        }));
+      _LAST_CS_DIST_LIST = localMatches;
+      _LAST_CS_DIST_MATCH = localMatches[0] || null;
+      renderCustomDistResultsBox();
+      return _LAST_CS_DIST_MATCH;
     }
     async function saveCustomService() {
       const name = document.getElementById('csName').value.trim();
       const price_egp = parseFloat(document.getElementById('csPrice').value || 0);
       if (!name || price_egp <= 0) return toast('أدخل اسم الخدمة والسعر بشكل صحيح', true);
+      const is_active = (document.getElementById('csIsActive')?.value || '1') !== '0';
+      if (!_LAST_CS_DIST_MATCH && API_BASE) {
+        await checkDistributorPriceNow(false);
+      }
+      if (is_active && _LAST_CS_DIST_MATCH && Number(_LAST_CS_DIST_MATCH.cost_egp || 0) > 0) {
+        const dCost = Number(_LAST_CS_DIST_MATCH.cost_egp);
+        const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+        const dUsd = _LAST_CS_DIST_MATCH.cost_usd != null ? Number(_LAST_CS_DIST_MATCH.cost_usd).toFixed(2) : (dCost / rate).toFixed(2);
+        const diff = +(price_egp - dCost).toFixed(2);
+        const pct = +((diff / dCost) * 100).toFixed(1);
+        const warnLine = diff <= 0
+          ? `⚠️ تنبيه: سعر البيع (${price_egp} ج.م) أقل من أو يساوي سعر الموزع!`
+          : `📈 صافي ربحك المتوقع: +${diff} ج.م (+${pct}%)`;
+        if (!confirm(`🏪 فحص سعر الموزع قبل عرض الخدمة للناس:\n• الموزع (${_LAST_CS_DIST_MATCH.distributor_name}): ${dCost} ج.م ($${dUsd})\n• سعر البيع للناس: ${price_egp} ج.م\n• ${warnLine}\n\nهل تؤكد نشر وعرض الخدمة للعملاء؟`)) {
+          return;
+        }
+      }
       const video_url = (document.getElementById('csVideoUrl')?.value || '').trim();
       if (!video_url && !confirm('⚠️ لم تتم إضافة فيديو تعريفي لهذا المنتج الجديد. هل تريد المتابعة وحفظه بحالة «الفيديو قريباً»؟')) {
         return;
@@ -4251,6 +4757,7 @@
         name,
         category: document.getElementById('csCategory').value.trim() || 'خدمات رقمية',
         price_egp,
+        is_active,
         stock: parseInt(document.getElementById('csStock').value || '99', 10),
         fulfillment: document.getElementById('csFulfill').value,
         requires_customer_input: document.getElementById('csReqInput').value === '1',
@@ -4363,6 +4870,13 @@
                   : '';
                 const stockNum = s.stock ?? 99;
                 const stockColor = Number(stockNum) > 0 ? '#4ade80' : '#f87171';
+                const costVal = Number(s.cost || 0);
+                const sellVal = Number(s.selling_price || 0);
+                const costUsd = s.cost_usd != null ? Number(s.cost_usd).toFixed(2) : (costVal / rate).toFixed(2);
+                const profitVal = +(sellVal - costVal).toFixed(2);
+                const profitPct = costVal > 0 ? +((profitVal / costVal) * 100).toFixed(1) : 0;
+                const profitColor = profitVal > 0 ? '#34d399' : '#f87171';
+                const hiddenTag = (s.is_active === false) ? '<span class="badge badge-danger" style="font-size:10px;">🙈 مخفية مسودة</span>' : '';
                 return `
                   <div class="srv-card">
                     <div class="srv-card-media">
@@ -4373,11 +4887,17 @@
                     <div style="padding:13px; display:flex; flex-direction:column; gap:9px; flex:1;">
                       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                         <b style="color:#f8fafc; font-size:13.5px; line-height:1.4;">${_escExtHtml(s.name)}</b>
-                        ${srcTag}
+                        <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">${hiddenTag}${srcTag}</div>
                       </div>
-                      <div class="srv-price-box">
-                        <span style="color:var(--muted);">تكلفة: <b>${s.cost} EGP</b></span>
-                        <span style="color:${isCustom ? '#22d3ee' : '#4ade80'}; font-weight:800; font-size:13.5px;">${s.selling_price} EGP <span style="color:#38bdf8; font-size:11.5px; font-weight:700;">($${sellUsd})</span></span>
+                      <div class="srv-price-box" style="flex-direction:column; align-items:stretch; gap:5px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                          <span style="color:#cbd5e1; font-size:11.5px;">🏪 عند الموزع: <b style="color:#fbbf24;">${costVal} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span></span>
+                          <span style="color:${profitColor}; font-size:11px; font-weight:700;">${profitVal > 0 ? `📈 +${profitVal} ج.م (+${profitPct}%)` : `⚠️ فرق ${profitVal} ج.م`}</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                          <span style="color:var(--muted); font-size:11.5px;">🛒 للناس:</span>
+                          <span style="color:${isCustom ? '#22d3ee' : '#4ade80'}; font-weight:800; font-size:13.5px;">${sellVal} ج.م <span style="color:#38bdf8; font-size:11.5px; font-weight:700;">($${sellUsd})</span></span>
+                        </div>
                       </div>
                       <div class="row" style="gap:6px;">
                         <input id="cp_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="flex:1; min-width:72px; font-weight:700; border-radius:9px;">
@@ -4393,7 +4913,7 @@
                     </div>
                   </div>
                 `;
-              }).join('')}
+        }).join('')}
             </div>
           </div>
         `).join('');
@@ -4430,8 +4950,8 @@
           </div>
         </td>
         <td><span class="badge badge-blue">${s.category || 'خدمة رقمية'}</span></td>
-        <td><span class="badge badge-success">${s.stock ?? 'متوفر'}</span></td>
-        <td style="color:var(--muted);">${s.cost} EGP</td>
+        <td><span class="badge badge-success">${s.stock ?? 'متوفر'}</span> ${s.is_active === false ? '<span class="badge badge-danger" style="font-size:10px;">🙈 مخفية</span>' : ''}</td>
+        <td style="color:#cbd5e1;"><b>${s.cost} EGP</b><div style="font-size:11px; color:#38bdf8;">($${s.cost_usd != null ? Number(s.cost_usd).toFixed(2) : +(Number(s.cost || 0) / Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50))).toFixed(2)})</div></td>
         <td>
           <b style="color:${isCustom ? '#22d3ee' : '#f8fafc'}; font-size:15px;">${s.selling_price} EGP</b>
           ${isCustom ? '<span class="badge badge-warn" style="margin-right:4px;">مخصص</span>' : ''}
@@ -4491,7 +5011,7 @@
                 if (box && !j.error) box.style.color = '#4ade80';
                 loadState(true);
               }
-            } catch (_) {}
+            } catch (_) { }
           }, 2500);
         } else {
           if (box) { box.style.color = '#4ade80'; box.textContent = res.message || '✅ تمت مزامنة الصور بنجاح'; }
@@ -5464,9 +5984,64 @@
       if (prev && u) prev.src = u;
     }
 
+    let _OV_CURRENT_ITEM = null;
+
+    function updateOverrideProfitPreview() {
+      const box = document.getElementById('ovDistributorCostBox');
+      const sumEl = document.getElementById('ovDistCostSummary');
+      const lineEl = document.getElementById('ovProfitCompareLine');
+      if (!box || !sumEl || !lineEl) return;
+      const item = _OV_CURRENT_ITEM || {};
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
+      const costUsd = item._live_cost_usd != null ? Number(item._live_cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
+      const dName = item._live_dist_name || item.distributor_name || item.ext_provider_name || 'المزود الأساسي';
+      sumEl.innerHTML = `🏪 سعر الموزع (<b style="color:#38bdf8;">${escHtml(dName)}</b>): <b style="color:#fbbf24;">${costEgp} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span>`;
+      const rawP = parseFloat(document.getElementById('ovPrice')?.value || '') || Number(item.selling_price || 0);
+      if (costEgp > 0 && rawP > 0) {
+        const diff = +(rawP - costEgp).toFixed(2);
+        const pct = +((diff / costEgp) * 100).toFixed(1);
+        if (diff <= 0) {
+          box.style.background = 'rgba(239,68,68,0.12)';
+          box.style.borderColor = '#ef4444';
+          lineEl.style.color = '#fca5a5';
+          lineEl.textContent = `⚠️ تحذير خسارة: سعر البيع للناس (${rawP} ج.م) أقل من أو يساوي سعر الموزع (${costEgp} ج.م)! فرق: ${diff} ج.م (${pct}%)`;
+        } else {
+          box.style.background = 'rgba(16,185,129,0.08)';
+          box.style.borderColor = 'rgba(52,211,153,0.35)';
+          lineEl.style.color = '#34d399';
+          lineEl.textContent = `📈 سعر البيع للناس: ${rawP} ج.م • صافي ربحك: +${diff} ج.م (+${pct}%)`;
+        }
+      } else {
+        lineEl.style.color = 'var(--muted)';
+        lineEl.textContent = rawP > 0 ? `🛒 سعر البيع للناس: ${rawP} ج.م` : 'أدخل سعر البيع لحساب صافي الربح مقارنة بسعر الموزع.';
+      }
+    }
+
+    async function checkOverrideDistributorLive() {
+      if (!_OV_CURRENT_ITEM || !API_BASE) return;
+      const sumEl = document.getElementById('ovDistCostSummary');
+      if (sumEl) sumEl.textContent = '⏳ جاري الاستعلام عن سعر الموزع الحالي...';
+      try {
+        const res = await api('/admin/api/distributor-price-check', {
+          service_id: _OV_CURRENT_ITEM.id,
+          query: document.getElementById('ovName')?.value || _OV_CURRENT_ITEM.name || '',
+          selling_price: parseFloat(document.getElementById('ovPrice')?.value || '0') || 0,
+          refresh: true
+        });
+        if (res && res.best_match) {
+          _OV_CURRENT_ITEM._live_cost_egp = res.best_match.cost_egp;
+          _OV_CURRENT_ITEM._live_cost_usd = res.best_match.cost_usd;
+          _OV_CURRENT_ITEM._live_dist_name = res.best_match.distributor_name;
+        }
+      } catch (e) { }
+      updateOverrideProfitPreview();
+    }
+
     function openOverrideModal(sid) {
       const item = (STATE.services || []).find(s => String(s.id) === String(sid));
       if (!item) return;
+      _OV_CURRENT_ITEM = { ...item };
       _ovImageData = '';
       const fEl = document.getElementById('ovImgFile');
       if (fEl) fEl.value = '';
@@ -5477,6 +6052,7 @@
       document.getElementById('ovName').value = item.name || '';
       document.getElementById('ovCategory').value = item.category || '';
       document.getElementById('ovPrice').value = item.selling_price ?? '';
+      if (document.getElementById('ovIsActive')) document.getElementById('ovIsActive').value = (item.is_active === false) ? '0' : '1';
       document.getElementById('ovImgUrl').value = item.image_url || '';
       document.getElementById('ovVideoUrl').value = item.video_url || '';
       document.getElementById('ovVideoTitle').value = item.video_title || '';
@@ -5489,6 +6065,18 @@
       document.getElementById('ovDesc').value = item.description || '';
       onOverrideVideoInput(document.getElementById('ovVideoUrl').value);
       onOverrideGalleryInput(document.getElementById('ovGalleryUrls').value);
+      updateOverrideProfitPreview();
+      if (API_BASE) {
+        api('/admin/api/distributor-price-check', { service_id: sid, query: item.name || '', refresh: false })
+          .then(res => {
+            if (res && res.best_match && _OV_CURRENT_ITEM && String(_OV_CURRENT_ITEM.id) === String(sid)) {
+              _OV_CURRENT_ITEM._live_cost_egp = res.best_match.cost_egp;
+              _OV_CURRENT_ITEM._live_cost_usd = res.best_match.cost_usd;
+              _OV_CURRENT_ITEM._live_dist_name = res.best_match.distributor_name;
+              updateOverrideProfitPreview();
+            }
+          }).catch(() => { });
+      }
       const prev = document.getElementById('ovImgPreview');
       if (prev) {
         const curImg = _resolveAdminImgSrc(item);
@@ -5548,11 +6136,20 @@
       }
       const gallery_images = (document.getElementById('ovGalleryUrls').value || '')
         .split(/[\r\n,]+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s) || s.startsWith('./')).slice(0, 6);
+      const is_active = (document.getElementById('ovIsActive')?.value || '1') !== '0';
+      const sellNum = parseFloat(document.getElementById('ovPrice').value.trim() || '0') || 0;
+      const distCost = Number((_OV_CURRENT_ITEM && (_OV_CURRENT_ITEM._live_cost_egp ?? _OV_CURRENT_ITEM.cost)) || 0);
+      if (is_active && sellNum > 0 && distCost > 0 && sellNum <= distCost) {
+        if (!confirm(`⚠️ تنبيه قبل العرض للناس:\nسعر البيع (${sellNum} ج.م) أقل من أو يساوي سعر الموزع (${distCost} ج.م)!\nهل تريد المتابعة وإظهاره للعملاء بهذا السعر؟`)) {
+          return;
+        }
+      }
       const payload = {
         service_id,
         name: document.getElementById('ovName').value.trim(),
         category: document.getElementById('ovCategory').value.trim(),
         price_egp: document.getElementById('ovPrice').value.trim(),
+        is_active,
         image_url: document.getElementById('ovImgUrl').value.trim(),
         video_url: vUrl,
         video_title: (document.getElementById('ovVideoTitle')?.value || '').trim(),
@@ -5772,6 +6369,7 @@
     `;
       }
       renderPhoneFeed();
+      renderMasterPhoneFeed();
     }
 
     function getNtfyTopic() {
@@ -5783,13 +6381,24 @@
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    function renderPhoneFeed(directNtfyEvents = null) {
-      const el = document.getElementById('phoneFeedBody');
-      if (!el) return;
+    let _PHONE_FEED_FILTER = 'incoming';
+
+    function setPhoneFeedFilter(mode) {
+      _PHONE_FEED_FILTER = mode || 'incoming';
+      ['incoming', 'unclaimed', 'credited', 'all'].forEach(m => {
+        ['mpfBtn_', 'dpfBtn_'].forEach(pref => {
+          const b = document.getElementById(pref + m);
+          if (b) b.classList.toggle('active', _PHONE_FEED_FILTER === m);
+        });
+      });
+      renderMasterPhoneFeed();
+      renderPhoneFeed();
+    }
+
+    function _getNormalizedPhoneFeedItems(directNtfyEvents = null) {
       const serverFeed = Array.isArray(STATE.phone_notifications) ? STATE.phone_notifications : [];
       const unclaimed = Array.isArray(STATE.unclaimed_payments) ? STATE.unclaimed_payments : [];
-
-      let items = serverFeed;
+      let items = serverFeed.slice();
       if (!items.length && unclaimed.length) {
         items = unclaimed.map(u => ({
           time_str: u.date || '',
@@ -5797,6 +6406,7 @@
           amount: u.amount,
           sender: u.phone || u.sender || '',
           raw_text: u.text || '',
+          is_incoming: true,
           status: 'unclaimed',
           verdict: `📥 استلام مؤكد ${u.amount} جنيه — بانتظار تأكيد العميل`
         }));
@@ -5804,25 +6414,99 @@
       if (!items.length && Array.isArray(directNtfyEvents) && directNtfyEvents.length) {
         items = directNtfyEvents;
       }
+      return items.filter(n => {
+        const amt = parseFloat(n.amount || 0);
+        const isInc = (n.is_incoming !== false) && amt > 0 && n.status !== 'ignored_outgoing';
+        if (_PHONE_FEED_FILTER === 'incoming') return isInc;
+        if (_PHONE_FEED_FILTER === 'unclaimed') return isInc && n.status === 'unclaimed';
+        if (_PHONE_FEED_FILTER === 'credited') return n.status === 'credited';
+        return true;
+      });
+    }
 
+    function _renderPhoneFeedRowsHtml(items, emptyHint, limit = 12) {
       if (!items.length) {
-        el.innerHTML = `<div style="padding:14px; border-radius:10px; background:rgba(2,6,23,0.45); border:1px dashed var(--border);">لا توجد إشعارات واصلة من الهاتف حتى الآن على القناة <code>${escHtml(getNtfyTopic())}</code>. بمجرد ربط تطبيق الهاتف (MacroDroid / NotifyHook) ستظهر الرسائل هنا فوراً.</div>`;
-        return;
+        return `<div style="padding:14px; border-radius:10px; background:rgba(2,6,23,0.45); border:1px dashed var(--border);">${emptyHint}</div>`;
       }
-
-      el.innerHTML = items.slice(0, 15).map(n => {
-        const ok = n.status === 'credited' || n.status === 'verified' || n.status === 'unclaimed' || (n.amount && n.amount > 0);
-        const bg = n.status === 'credited' ? 'rgba(16,185,129,0.12)' : (ok ? 'rgba(59,130,246,0.10)' : 'rgba(239,68,68,0.10)');
-        const amtBadge = n.amount ? `<span class="badge badge-success">${escHtml(n.amount)} EGP</span>` : `<span class="badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;">بدون مبلغ</span>`;
+      return items.slice(0, limit).map(n => {
+        const st = String(n.status || '').toLowerCase();
+        const isCred = st === 'credited';
+        const isUncl = st === 'unclaimed';
+        const isOut = st === 'ignored_outgoing';
+        const bg = isCred ? 'rgba(16,185,129,0.12)' : (isUncl ? 'rgba(245,158,11,0.12)' : (isOut ? 'rgba(239,68,68,0.10)' : 'rgba(59,130,246,0.10)'));
+        const borderCol = isCred ? 'rgba(16,185,129,0.35)' : (isUncl ? 'rgba(245,158,11,0.35)' : 'rgba(148,163,184,0.2)');
+        const amtBadge = n.amount
+          ? `<span class="badge badge-success">💰 +${escHtml(n.amount)} EGP</span>`
+          : `<span class="badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;">بدون مبلغ</span>`;
+        const stateBadge = isCred
+          ? `<span class="badge badge-success" style="font-size:10.5px;">✅ تم الشحن للعميل</span>`
+          : (isUncl ? `<span class="badge badge-warn" style="font-size:10.5px;">⏳ بانتظار ربط العميل</span>` : (isOut ? `<span class="badge badge-danger" style="font-size:10.5px;">🚫 صادر / مرفوض</span>` : ''));
         return `
-      <div style="padding:10px 12px; background:${bg}; border:1px solid rgba(148,163,184,0.18); border-radius:10px; margin-bottom:8px;">
+      <div style="padding:10px 12px; background:${bg}; border:1px solid ${borderCol}; border-radius:10px; margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
-          <span>${amtBadge} <b>${escHtml(n.verdict || '')}</b></span>
-          <span style="color:var(--muted); font-size:12px;">${escHtml(n.source || '')} | ${escHtml(n.sender || '—')} | ${escHtml(n.time_str || '')}</span>
+          <span>${amtBadge} ${stateBadge} <b style="color:#f8fafc;">${escHtml(n.verdict || '')}</b></span>
+          <span style="color:var(--muted); font-size:12px;">📲 ${escHtml(n.source || 'Phone')} | 👤 ${escHtml(n.sender || '—')} | 🕒 ${escHtml(n.time_str || '')}</span>
         </div>
         <div style="font-size:12px; color:#cbd5e1; word-break:break-word;">${escHtml(n.raw_text || '')}</div>
       </div>`;
       }).join('');
+    }
+
+    function renderMasterPhoneFeed(directNtfyEvents = null) {
+      const el = document.getElementById('masterPhoneFeedBody');
+      const sumBadge = document.getElementById('masterPhoneSumBadge');
+      const unclBadge = document.getElementById('masterPhoneUnclaimedBadge');
+      const ps = (STATE && STATE.phone_summary) || {};
+      const st = (STATE && STATE.stats) || {};
+      const incCnt = Number(ps.incoming_count ?? st.phone_incoming_count ?? 0);
+      const incTotal = Number(ps.incoming_total_egp ?? st.phone_incoming_total_egp ?? 0);
+      const unclCnt = Number(ps.unclaimed_count ?? st.unclaimed_count ?? 0);
+      if (sumBadge) sumBadge.textContent = `💰 ${incCnt} استلام • ${incTotal} ج.م`;
+      if (unclBadge) {
+        if (unclCnt > 0) {
+          unclBadge.style.display = 'inline-block';
+          unclBadge.textContent = `⏳ ${unclCnt} بانتظار الربط`;
+        } else {
+          unclBadge.style.display = 'none';
+        }
+      }
+      if (!el) return;
+      const items = _getNormalizedPhoneFeedItems(directNtfyEvents);
+      const hint = `لا توجد إشعارات استلام مالي مطابقة حالياً على القناة <code>${escHtml(getNtfyTopic())}</code> — اضغط <b>📡 سحب من الموبايل الآن</b> أو تأكد من ربط MacroDroid / NotifyHook.`;
+      el.innerHTML = _renderPhoneFeedRowsHtml(items, hint, 10);
+    }
+
+    async function syncPhoneNotificationsNow(btnEl = null) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ جاري السحب من الموبايل...'; }
+      try {
+        if (API_BASE) {
+          const r = await api('/admin/api/notify-sync', {});
+          if (r && Array.isArray(r.notifications)) {
+            STATE.phone_notifications = r.notifications;
+          }
+          if (r && r.summary) {
+            STATE.phone_summary = r.summary;
+          }
+          renderMasterPhoneFeed();
+          renderPhoneFeed();
+          toast(r.message || '✅ تم سحب إشعارات الاستلام المالي من الهاتف');
+          await loadState(false, true);
+        } else {
+          await refreshPhoneFeedDirect();
+        }
+      } catch (e) {
+        toast('⚠️ تعذر سحب الإشعارات: ' + ((e && e.message) || 'خطأ غير معروف'), true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '📡 سحب من الموبايل الآن'; }
+      }
+    }
+
+    function renderPhoneFeed(directNtfyEvents = null) {
+      const el = document.getElementById('phoneFeedBody');
+      if (!el) return;
+      const items = _getNormalizedPhoneFeedItems(directNtfyEvents);
+      const hint = `لا توجد إشعارات واصلة من الهاتف حالياً على القناة <code>${escHtml(getNtfyTopic())}</code>. بمجرد ربط تطبيق الهاتف (MacroDroid / NotifyHook) ستظهر رسائل الاستلام المالي هنا فوراً.`;
+      el.innerHTML = _renderPhoneFeedRowsHtml(items, hint, 25);
     }
 
     function localAnalyzeSmsPreview(rawText, expAmtRaw, expSenderRaw) {
@@ -6968,6 +7652,21 @@
       }
       const pBalEl = document.getElementById('stProviderBal');
       const pSubEl = document.getElementById('stProviderBalSub');
+      const ps = (STATE && STATE.phone_summary) || {};
+      const phoneCnt = Number(ps.incoming_count ?? st.phone_incoming_count ?? 0);
+      const phoneTot = Number(ps.incoming_total_egp ?? st.phone_incoming_total_egp ?? 0);
+      const phoneToday = Number(ps.today_incoming_egp ?? st.phone_today_incoming_egp ?? 0);
+      const pIncEl = document.getElementById('stPhoneIncomeCount');
+      const pIncSub = document.getElementById('stPhoneIncomeSub');
+      if (pIncEl) pIncEl.textContent = `${phoneCnt} استلام`;
+      if (pIncSub) pIncSub.textContent = `الإجمالي: ${phoneTot} ج.م • اليوم: ${phoneToday} ج.م`;
+      if (typeof window._LAST_PHONE_IN_CNT === 'number' && phoneCnt > window._LAST_PHONE_IN_CNT) {
+        const newestIn = (STATE.phone_notifications || []).find(n => n.is_incoming && n.amount > 0);
+        if (newestIn) {
+          toast(`📱 وصل إشعار استلام مالي جديد: +${newestIn.amount} ج.م (${newestIn.source || 'Phone'})`);
+        }
+      }
+      if (phoneCnt >= 0) window._LAST_PHONE_IN_CNT = phoneCnt;
       if (pBalEl) {
         const pb = st.provider_balance;
         pBalEl.textContent = (pb !== undefined && pb !== null && pb !== '—') ? `${pb} EGP` : '— EGP';
@@ -7819,6 +8518,18 @@
           const sellPriceUsd = parseFloat((inpUsd && inpUsd.value) || s._edited_usd || s.suggested_price_usd || 0);
           return { ...s, selling_price: sellPrice, selling_price_usd: sellPriceUsd };
         });
+      const rateExt = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 50));
+      const previewLines = payloadItems.slice(0, 5).map(it => {
+        const cEgp = Number(it.cost_egp || 0);
+        const cUsd = it.cost_usd != null ? Number(it.cost_usd).toFixed(2) : (cEgp / rateExt).toFixed(2);
+        const sEgp = Number(it.selling_price || 0);
+        const diff = +(sEgp - cEgp).toFixed(2);
+        return `• ${it.name}: الموزع ${cEgp} ج.م ($${cUsd}) ⬅️ بيع للناس ${sEgp} ج.م (${diff > 0 ? '+' + diff + ' ربح' : '⚠️ خسارة ' + diff})`;
+      }).join('\n');
+      const moreTxt = payloadItems.length > 5 ? `\n... و ${payloadItems.length - 5} خدمات أخرى` : '';
+      if (!confirm(`🏪 مقارنة سعر الموزع قبل عرض (${payloadItems.length}) خدمة للعملاء:\n\n${previewLines}${moreTxt}\n\nهل تؤكد الإضافة والنشر للمتجر؟`)) {
+        return;
+      }
       const btn = document.getElementById('extImportBtn');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الإضافة...'; }
       try {
@@ -8474,7 +9185,7 @@
 
     function exportGrowthReportCsv() {
       const rows = (STATE?.growth_center?.leaderboards?.[_GC_LB_PERIOD]) || [];
-      const lines = ['Rank,UserID,Username,VerifiedReferrals,ConvertedOrders,RevenueEGP,LoyaltyPoints', ...rows.map(r => `${r.rank},${r.user_id},"${(r.username||'').replace(/"/g,'')}",${r.referrals_count},${r.converted_orders},${r.revenue_egp},${r.loyalty_points}`)];
+      const lines = ['Rank,UserID,Username,VerifiedReferrals,ConvertedOrders,RevenueEGP,LoyaltyPoints', ...rows.map(r => `${r.rank},${r.user_id},"${(r.username || '').replace(/"/g, '')}",${r.referrals_count},${r.converted_orders},${r.revenue_egp},${r.loyalty_points}`)];
       const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -8505,9 +9216,9 @@
           <textarea id="gcAiTxt_${idx}" rows="5" style="width:100%; font-size:12.5px; direction:auto;"></textarea>
           <div class="row" style="gap:6px; flex-wrap:wrap;">
             ${isBot
-              ? `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'bot', false)">🤖 إرسال لمستخدمي البوت</button>
+            ? `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'bot', false)">🤖 إرسال لمستخدمي البوت</button>
                  <button class="btn-muted" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'bot', true)">🧪 معاينة للأدمن</button>`
-              : `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'group', false)">📢 نشر الآن في الجروب</button>
+            : `<button class="btn-ok" style="padding:6px 10px;" onclick="publishAiGrowthSuggestion(${idx}, 'group', false)">📢 نشر الآن في الجروب</button>
                  <button class="btn-muted" style="padding:6px 10px;" onclick="loadAiSuggestionToScheduler(${idx})">📅 جدولة</button>`}
             <button class="btn-muted" style="padding:6px 10px;" onclick="copyAiGrowthSuggestion(${idx})">📋 نسخ</button>
           </div>
