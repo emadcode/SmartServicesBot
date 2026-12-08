@@ -1122,7 +1122,7 @@
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
             "warranty": "حسب شروط الباقة",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/102.jpg?v=1796683652",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
