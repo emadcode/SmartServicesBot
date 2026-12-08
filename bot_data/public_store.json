@@ -20,14 +20,14 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 580.5,
-            "discount_amount": 58.05,
-            "bundle_price": 522.45,
+            "original_total": 565.5,
+            "discount_amount": 56.55,
+            "bundle_price": 508.95,
             "items": [
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
+                    "id": "1",
+                    "name": "📱 ChatGPT Plus - 1 Month",
+                    "price_egp": 435.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
@@ -43,9 +43,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 767.04,
-            "discount_amount": 76.7,
-            "bundle_price": 690.34,
+            "original_total": 752.04,
+            "discount_amount": 75.2,
+            "bundle_price": 676.84,
             "items": [
                 {
                     "id": "77",
@@ -54,9 +54,9 @@
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/replit.png"
                 },
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
+                    "id": "1",
+                    "name": "📱 ChatGPT Plus - 1 Month",
+                    "price_egp": 435.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -66,9 +66,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 1143.9,
-            "discount_amount": 114.39,
-            "bundle_price": 1029.51,
+            "original_total": 1128.9,
+            "discount_amount": 112.89,
+            "bundle_price": 1016.01,
             "items": [
                 {
                     "id": "111",
@@ -77,9 +77,9 @@
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grammarly.png"
                 },
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
+                    "id": "1",
+                    "name": "📱 ChatGPT Plus - 1 Month",
+                    "price_egp": 435.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -254,6 +254,43 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "🛡️ ملحوظة الضمان — ضمان كامل طوال مدة الاشتراك (باقة فورية).\n📝 الوصف:\nاشتراك Netflix Shared admin account (باقة فورية) جاهز وموثوق — متاح الآن بالتفعيل والتسليم السريع.\n📋 تفاصيل التسليم والمميزات:\n✅ التسليم: ⚡ تسليم تلقائي فوري لبيانات الحساب كاملة\n✅ ما تستلمه عند الشراء: تستلم بيانات الحساب كاملة فوراً (البريد الإلكتروني + كلمة المرور + روابط الدخول المباشرة)\n✅ نوع الحساب: حساب Admin متكامل بالصلاحيات الكاملة\n✅ عدد البروفايلات: يمكنك إنشاء حتى 5 بروفايلات (ملفات استخدام)\n✅ المشاركة: الحساب مشترك مع عميل واحد فقط لضمان الاستقرار\n⚠️ ملاحظات وتعليمات هامة:\n⚠️ قد يتطلب تشغيل VPN مناسب أثناء فتح الحساب أو الاستخدام\n🌐 رابط الاستخدام / استخراج الدخول المرفق: https://royalkeys.cc/",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
+            "id": "1",
+            "name": "📱 ChatGPT Plus - 1 Month",
+            "category": "ChatGPT",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 435.0,
+            "price_usd": 8.06,
+            "old_price_egp": 587,
+            "stock": 20,
+            "sold_count": 6,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/1.jpg?v=1796760179",
+            "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
+            "video_title": "OpenAI — Introducing GPT-4o Official Demo",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "📱 ChatGPT Plus - 1 Month",
+            "feature_badge": "⚠️ حسب الوصف",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "⚡ حساب ChatGPT Plus جاهز مع Codex لمدة شهر.\n📅 مدة الخدمة: شهر واحد من وقت التسليم.\n⚠️ بدون ضمان — اقرأ رسالة الضمان قبل الطلب.\n💬 للتواصل مع الدعم استخدم زر الدعم والضمان.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
@@ -1375,7 +1412,7 @@
             "price_egp": 152.38,
             "price_usd": 2.82,
             "old_price_egp": 206,
-            "stock": 1180,
+            "stock": 1178,
             "sold_count": 10,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
