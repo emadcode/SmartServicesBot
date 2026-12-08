@@ -2463,11 +2463,16 @@
           <input id="ordSearch" placeholder="🔍 رقم الطلب أو العميل..." oninput="renderOrders()">
           <select id="ordStatusFilter" onchange="renderOrders()">
             <option value="">كل الحالات</option>
+            <option value="due_renewals">🔔 مواعيد التجديد القريبة والمنتهية</option>
+            <option value="expiring_soon">🟠 قريب التجديد (≤5 أيام)</option>
+            <option value="expired">🔴 منتهي ويحتاج تجديد</option>
             <option value="completed">completed (مكتمل)</option>
             <option value="processing">processing (قيد التجهيز)</option>
             <option value="pending">pending (معلق)</option>
             <option value="refunded">refunded (مسترد)</option>
           </select>
+          <button class="btn-ok" id="ordRenewalsFilterBtn" onclick="toggleOrdersRenewalFilter()"
+            title="عرض الطلبات القريبة من ميعاد التجديد أو المنتهية لإرسال تذكير خاص">🔁 مواعيد التجديد</button>
           <button class="btn-muted" id="toggleManualOrderBtn" onclick="toggleManualOrderBox()"
             title="تسجيل عملية بيع يدوية لتظهر فوراً في الداش بورد والإيرادات">➕ تسجيل بيع يدوي</button>
           <button class="btn-muted" id="recoverOrdersBtn" onclick="recoverOldOrders()"
@@ -2504,8 +2509,8 @@
               <th>الخدمة المباعة وبياناتها</th>
               <th>الإجمالي</th>
               <th>الحالة</th>
-              <th>التاريخ</th>
-              <th>تغيير الحالة</th>
+              <th>📅 الشراء وميعاد التجديد</th>
+              <th>إجراء وتذكير خاص</th>
             </tr>
           </thead>
           <tbody id="ordersBody"></tbody>
@@ -2613,16 +2618,17 @@
           <thead>
             <tr>
               <th>العميل</th>
-              <th>الاشتراك</th>
-              <th>الانتهاء</th>
+              <th>الخدمة / الاشتراك</th>
+              <th>📅 تاريخ الشراء</th>
+              <th>🔁 ميعاد التجديد</th>
               <th>المتبقي</th>
               <th>الحالة</th>
-              <th>إجراء</th>
+              <th>تذكير على الخاص</th>
             </tr>
           </thead>
           <tbody id="adminSubsTableBody">
             <tr>
-              <td colspan="6" style="text-align:center; color:var(--muted);">لا توجد اشتراكات مسجلة بعد.</td>
+              <td colspan="7" style="text-align:center; color:var(--muted);">لا توجد اشتراكات مسجلة بعد.</td>
             </tr>
           </tbody>
         </table>
@@ -4526,17 +4532,44 @@
         const baseLbl = (typeof _ADMIN_LANG !== 'undefined' && _ADMIN_LANG === 'en') ? '📦 Orders' : '📦 الطلبات';
         ordTabBtn.textContent = allOrd.length ? `${baseLbl} (${allOrd.length})` : baseLbl;
       }
+      const dueRenCnt = allOrd.filter(o => o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon').length;
       const revEl = document.getElementById('revSummaryLine');
-      if (revEl) revEl.textContent = `💰 الإيراد الكلي: ${st.revenue_total ?? 0} EGP • اليوم: ${st.revenue_today ?? 0} EGP • الشهر: ${st.revenue_month ?? 0} EGP | مكتمل: ${st.orders_completed ?? 0} • معلق: ${st.orders_pending ?? 0} • مسترد: ${st.orders_refunded ?? 0}`;
+      if (revEl) revEl.textContent = `💰 الإيراد الكلي: ${st.revenue_total ?? 0} EGP • اليوم: ${st.revenue_today ?? 0} EGP • الشهر: ${st.revenue_month ?? 0} EGP | مكتمل: ${st.orders_completed ?? 0} • معلق: ${st.orders_pending ?? 0} • 🔔 يحتاج تجديد: ${dueRenCnt}`;
+      const renBtn = document.getElementById('ordRenewalsFilterBtn');
       const q = (document.getElementById('ordSearch')?.value || '').trim().toLowerCase();
       const sf = (document.getElementById('ordStatusFilter')?.value || '').toLowerCase();
-      const list = allOrd.filter(o => (!q || String(o.order_id || '').toLowerCase().includes(q) || String(o.user_id || '').toLowerCase().includes(q) || String(o.username || '').toLowerCase().includes(q) || String(o.items_summary || '').toLowerCase().includes(q) || String(o.delivery_content || '').toLowerCase().includes(q)) && (!sf || o.status === sf));
+      if (renBtn) renBtn.textContent = `🔁 مواعيد التجديد${dueRenCnt ? ` (${dueRenCnt})` : ''}`;
+      const list = allOrd.filter(o => {
+        const matchQ = !q || String(o.order_id || '').toLowerCase().includes(q) || String(o.user_id || '').toLowerCase().includes(q) || String(o.username || '').toLowerCase().includes(q) || String(o.items_summary || '').toLowerCase().includes(q) || String(o.delivery_content || '').toLowerCase().includes(q);
+        let matchSf = true;
+        if (sf === 'due_renewals') matchSf = (o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon');
+        else if (sf === 'expiring_soon') matchSf = (o.renewal_status === 'expiring_soon');
+        else if (sf === 'expired') matchSf = (o.renewal_status === 'expired');
+        else if (sf) matchSf = (String(o.status || '').toLowerCase() === sf);
+        return matchQ && matchSf;
+      });
       const el = document.getElementById('ordersBody');
       if (!el) return;
       el.innerHTML = list.length ? list.map(o => {
         const oidEsc = _escOrdHtml(o.order_id);
         const delivStr = String(o.delivery_content || '').trim();
         const delivPreview = delivStr ? _escOrdHtml(delivStr.split('\n')[0].slice(0, 48)) + (delivStr.length > 48 ? '...' : '') : '';
+        const remDays = (o.days_left !== null && o.days_left !== undefined) ? Number(o.days_left) : null;
+        let renBadge = '';
+        if (remDays !== null) {
+          if (remDays < 0) renBadge = `<span class="badge badge-danger" style="font-size:10.5px;">🔴 منتهي منذ ${Math.abs(remDays)} يوم</span>`;
+          else if (remDays <= 5) renBadge = `<span class="badge badge-warn" style="font-size:10.5px;">🟠 باقي ${remDays} يوم للتجديد</span>`;
+          else renBadge = `<span class="badge badge-success" style="font-size:10.5px;">🟢 باقي ${remDays} يوم</span>`;
+        }
+        const renHtml = o.renewal_at
+          ? `<div style="font-size:11.5px; color:#cbd5e1;">🛒 شراء: <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
+             <div style="font-size:11.5px; color:#38bdf8; margin-top:2px;">🔁 تجديد: <b>${_escOrdHtml(o.renewal_at)}</b> <span style="color:var(--muted);">(${o.duration_days || 30} يوم)</span></div>
+             <div style="margin-top:3px;">${renBadge}${o.reminded_at ? ` <span class="badge badge-blue" style="font-size:10px;">✅ ذُكّر</span>` : ''}</div>`
+          : `<div>${_escOrdHtml(o.date || '—')}</div>`;
+        const canDm = o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username);
+        const dmBtn = canDm
+          ? `<button class="${o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon' ? 'btn-ok' : 'btn-muted'}" style="padding:4px 9px; font-size:11.5px; white-space:nowrap;" onclick="remindOrderCustomerDm('${oidEsc}', this)" title="إرسال رسالة تذكير بالتجديد للعميل على الخاص">🔔 تذكير خاص</button>`
+          : `<span class="badge badge-muted" style="font-size:10px;" title="طلب زائر بدون معرف تيليجرام">بدون خاص</span>`;
         return `
     <tr>
       <td><code>${oidEsc}</code></td>
@@ -4549,9 +4582,10 @@
       </td>
       <td><b>${o.total} EGP</b></td>
       <td><span class="badge badge-blue">${_escOrdHtml(o.status)}</span></td>
-      <td>${_escOrdHtml(o.date || '—')}</td>
+      <td>${renHtml}</td>
       <td>
-        <div class="row" style="gap:6px;">
+        <div class="row" style="gap:5px; flex-wrap:wrap;">
+          ${dmBtn}
           <button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail('${oidEsc}')">🔍 تفاصيل</button>
           ${delivStr ? `<button class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="_copyOrderDeliv('${oidEsc}')" title="نسخ بيانات التسليم">📋</button>` : ''}
           <select onchange="updateOrderStatus('${oidEsc}', this.value)" style="padding:4px 8px; font-size:12px;">
@@ -4568,6 +4602,38 @@
       }).join('') : '<tr><td colspan="8">لا توجد طلبات مطابقة.</td></tr>';
     }
 
+    function toggleOrdersRenewalFilter() {
+      const sel = document.getElementById('ordStatusFilter');
+      if (!sel) return;
+      sel.value = (sel.value === 'due_renewals') ? '' : 'due_renewals';
+      renderOrders();
+    }
+
+    async function remindOrderCustomerDm(oid, btnEl = null) {
+      const o = (STATE.orders || []).find(x => String(x.order_id) === String(oid));
+      if (!o) return;
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لإرسال رسالة التذكير على الخاص', true);
+      const orig = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ إرسال...'; }
+      try {
+        const res = await api('/admin/api/subscriptions/remind', {
+          user_id: o.user_id,
+          username: o.username || '',
+          order_id: o.order_id,
+          service_name: o.items_summary || 'اشتراكك',
+          started_at: o.started_at || o.date || '',
+          expires_at: o.renewal_at || '',
+          service_id: o.service_id || ''
+        });
+        toast(res.message || '🔔 تم إرسال التذكير على خاص العميل بنجاح!', !!res.error);
+        if (!res.error) await loadState(true, true);
+      } catch (e) {
+        toast('❌ تعذر إرسال التذكير: ' + ((e && e.message) || e), true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig || '🔔 تذكير خاص'; }
+      }
+    }
+
     function openOrderDetail(oid) {
       const o = (STATE.orders || []).find(x => String(x.order_id) === String(oid));
       if (!o) return;
@@ -4581,8 +4647,12 @@
         <div><span style="color:var(--muted);">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username ? `<b style="color:#38bdf8;">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
         <div><span style="color:var(--muted);">الإجمالي:</span> <b style="color:#10b981;">${o.total} EGP</b></div>
         <div><span style="color:var(--muted);">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(o.status)}</span></div>
-        <div style="grid-column:1/-1;"><span style="color:var(--muted);">التاريخ:</span> <b>${_escOrdHtml(o.date || '—')}</b></div>
-        <div style="grid-column:1/-1;"><span style="color:var(--muted);">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</div>
+        <div><span style="color:var(--muted);">🛒 تاريخ الشراء:</span> <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
+        <div><span style="color:var(--muted);">🔁 ميعاد التجديد:</span> <b style="color:#38bdf8;">${_escOrdHtml(o.renewal_at || '—')}</b> ${o.days_left !== null && o.days_left !== undefined ? `<span class="badge ${o.days_left < 0 ? 'badge-danger' : (o.days_left <= 5 ? 'badge-warn' : 'badge-success')}">(${o.days_left < 0 ? 'منتهي منذ ' + Math.abs(o.days_left) : 'باقي ' + o.days_left} يوم)</span>` : ''}</div>
+        <div style="grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span><span style="color:var(--muted);">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</span>
+          ${(o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username)) ? `<button class="btn-ok" style="padding:5px 11px; font-size:12px;" onclick="remindOrderCustomerDm('${oidEsc}', this)">🔔 تذكير بالتجديد على الخاص</button>` : ''}
+        </div>
         ${o.payment_method ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">طريقة الدفع:</span> <b>${_escOrdHtml(o.payment_method)}</b></div>` : ''}
         ${o.customer_input ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">بيانات مدخلة من العميل:</span> <code style="color:#fbbf24;">${_escOrdHtml(o.customer_input)}</code></div>` : ''}
         ${o.delivery_content ? `<div style="grid-column:1/-1; background:#080d16; padding:10px; border-radius:8px; border:1px solid var(--border);"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="color:#22d3ee;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
@@ -6507,17 +6577,19 @@
 
       const sBody = document.getElementById('adminSubsTableBody');
       if (sBody) {
-        sBody.innerHTML = subs.length ? subs.slice(0, 60).map(s => {
+        sBody.innerHTML = subs.length ? subs.slice(0, 80).map(s => {
           const stClr = s.status === 'expired' ? '#f87171' : (s.status === 'expiring_soon' ? '#fbbf24' : '#34d399');
+          const stLbl = s.status === 'expired' ? '🔴 منتهي' : (s.status === 'expiring_soon' ? '🟠 قريب التجديد' : '🟢 نشط');
           return `<tr>
             <td><code>${_escCatHtml(s.user_id)}</code>${s.username ? ` <span style="color:#38bdf8;">@${_escCatHtml(s.username)}</span>` : ''}</td>
-            <td><b>${_escCatHtml(s.service_name)}</b></td>
-            <td>${_escCatHtml(s.expires_at)}</td>
-            <td style="color:${stClr}; font-weight:700;">${s.days_left} يوم</td>
-            <td><span class="badge" style="color:${stClr};">${_escCatHtml(s.status)}</span></td>
-            <td><button class="btn-muted" style="padding:4px 9px; font-size:11.5px;" onclick="remindSubscription('${_escCatHtml(s.user_id)}', '${_escCatHtml(s.order_id)}', '${_escCatHtml(s.service_name)}', '${_escCatHtml(s.expires_at)}', '${_escCatHtml(s.service_id)}')">🔔 تذكير تجديد</button></td>
+            <td><b>${_escCatHtml(s.service_name)}</b><div style="font-size:11px; color:var(--muted);">مدة: ${s.duration_days || 30} يوم</div></td>
+            <td><b>${_escCatHtml(s.started_at || '—')}</b></td>
+            <td><b style="color:#38bdf8;">${_escCatHtml(s.expires_at || '—')}</b></td>
+            <td style="color:${stClr}; font-weight:700;">${s.days_left < 0 ? `منتهي منذ ${Math.abs(s.days_left)}` : s.days_left} يوم</td>
+            <td><span class="badge" style="color:${stClr};">${stLbl}</span>${s.reminded_at ? `<div style="font-size:10.5px; color:#38bdf8; margin-top:2px;">✅ ${_escCatHtml(s.reminded_at)}</div>` : ''}</td>
+            <td><button class="btn-ok" style="padding:4px 9px; font-size:11.5px;" onclick="remindSubscription('${_escCatHtml(s.user_id)}', '${_escCatHtml(s.order_id)}', '${_escCatHtml(s.service_name)}', '${_escCatHtml(s.expires_at)}', '${_escCatHtml(s.service_id)}', '${_escCatHtml(s.started_at || '')}', '${_escCatHtml(s.username || '')}')">🔔 تذكير خاص</button></td>
           </tr>`;
-        }).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد اشتراكات بمدة زمنية مسجلة بعد.</td></tr>';
+        }).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد اشتراكات بمدة زمنية مسجلة بعد.</td></tr>';
       }
 
       const cBody = document.getElementById('adminAbandonedCartsBody');
@@ -6556,8 +6628,8 @@
       }
     }
 
-    async function remindSubscription(user_id, order_id, service_name, expires_at, service_id) {
-      const res = await api('/admin/api/subscriptions/remind', { user_id, order_id, service_name, expires_at, service_id });
+    async function remindSubscription(user_id, order_id, service_name, expires_at, service_id, started_at = '', username = '') {
+      const res = await api('/admin/api/subscriptions/remind', { user_id, username, order_id, service_name, started_at, expires_at, service_id });
       toast(res.message || '🔔 تم الإرسال', !!res.error);
       if (!res.error) await loadState(true, true);
     }

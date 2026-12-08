@@ -982,7 +982,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync", "syncPrimaryPricesBtn", "syncPrimaryProviderPricesNow", "primaryPricesSyncStatus", "/admin/api/provider/sync-prices", "pcProfitCalcBox", "pcProfitPctInput", "pcProfitDetailsBox", "offerModal", "ofProfitPct", "ofProfitBreakdownBox", "applyOfferProfitPreset", "outOfStockAlertBanner", "pricesOutOfStockBanner", "srv-out-of-stock", "_isServiceOutOrUnavail", "pcStockWarningBanner", "ofStockWarningBanner", "disableOffersOnOutOfStock", "showOutOfStockServicesOnly"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync", "syncPrimaryPricesBtn", "syncPrimaryProviderPricesNow", "primaryPricesSyncStatus", "/admin/api/provider/sync-prices", "pcProfitCalcBox", "pcProfitPctInput", "pcProfitDetailsBox", "offerModal", "ofProfitPct", "ofProfitBreakdownBox", "applyOfferProfitPreset", "outOfStockAlertBanner", "pricesOutOfStockBanner", "srv-out-of-stock", "_isServiceOutOrUnavail", "pcStockWarningBanner", "ofStockWarningBanner", "disableOffersOnOutOfStock", "showOutOfStockServicesOnly", "stOutOfStockSub", "dismissOutOfStockBanner", "ordRenewalsFilterBtn", "toggleOrdersRenewalFilter", "remindOrderCustomerDm", "due_renewals"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     assert "showToast(" not in adm_txt and ", 'GET'" not in adm_txt and ", 'POST'" not in adm_txt, "Invalid api()/showToast usage in admin.html"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
@@ -1800,6 +1800,71 @@ def check_primary_price_sync_and_offer_profit():
         bot._SERVICES_CACHE["data"] = orig_cache_data
 
 
+def check_order_renewals_and_private_dm_remind():
+    """Verify per-order purchase/renewal calculation (1M/3M/7D/default) & private DM renewal reminder endpoint."""
+    import bot
+    from smart_core.ecommerce import compute_order_renewal, parse_duration_days
+
+    assert parse_duration_days("", "ChatGPT Plus 1M") == 30
+    assert parse_duration_days("", "YouTube Premium 3M") == 90
+    assert parse_duration_days("", "Super Grok 7D") == 7
+    assert parse_duration_days("", "NordVPN — 3 شهور") == 90
+
+    r_info = compute_order_renewal("2026-11-10 12:00:00", "ChatGPT Plus 1M", default_days=30, reminded_map={"ord_dm_1": "2026-12-08 10:00"}, order_id="ord_dm_1", now_t=1796720000.0)
+    assert r_info["started_at"] == "2026-11-10" and r_info["renewal_at"] == "2026-12-10" and r_info["duration_days"] == 30, r_info
+    assert r_info["reminded_at"] == "2026-12-08 10:00" and r_info["renewal_status"] in ("expiring_soon", "active", "expired"), r_info
+
+    orig_uo = dict(bot.USER_ORDERS) if isinstance(bot.USER_ORDERS, dict) else {}
+    orig_wo = dict(bot.WEB_ORDERS) if isinstance(bot.WEB_ORDERS, dict) else {}
+    orig_send_msg = bot.bot.send_message
+    orig_sync_req = bot._request_live_bot_data_sync
+    sent_dms = []
+    try:
+        bot._request_live_bot_data_sync = lambda: None
+        bot.bot.send_message = lambda cid, txt, **kw: sent_dms.append((cid, txt, kw))
+        db_snap = bot.load_db()
+        db_snap["99887766"] = {"balance": 50.0, "lang": "ar", "username": "renewal_buyer"}
+        bot.save_db(db_snap)
+        with bot.DB_LOCK:
+            bot.USER_ORDERS["99887766"] = [{
+                "order_id": "ord_ren_bot_1",
+                "username": "renewal_buyer",
+                "service_id": "26",
+                "service_name": "ChatGPT Plus 1M",
+                "price": 450.0,
+                "status": "completed",
+                "date": "2026-11-10 14:00:00",
+            }]
+        client = bot.app.test_client()
+        hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+        st_res = client.get("/admin/api/state", headers=hdrs).get_json()
+        ord_row = next(o for o in st_res["orders"] if o["order_id"] == "ord_ren_bot_1")
+        assert ord_row["started_at"] == "2026-11-10" and ord_row["renewal_at"] == "2026-12-10" and ord_row["duration_days"] == 30 and ord_row["can_remind_dm"] is True, ord_row
+
+        # Send DM reminder by username resolution & include started_at/expires_at
+        r_dm = client.post("/admin/api/subscriptions/remind", headers=hdrs, json={
+            "user_id": "@renewal_buyer",
+            "username": "renewal_buyer",
+            "order_id": "ord_ren_bot_1",
+            "service_name": "ChatGPT Plus 1M",
+            "started_at": "2026-11-10",
+            "expires_at": "2026-12-10",
+            "service_id": "26",
+        })
+        assert r_dm.status_code == 200 and r_dm.get_json().get("status") == "ok", r_dm.get_data(as_text=True)
+        assert sent_dms and sent_dms[-1][0] == 99887766, sent_dms
+        assert "2026-11-10" in sent_dms[-1][1] and "2026-12-10" in sent_dms[-1][1] and "ChatGPT Plus 1M" in sent_dms[-1][1], sent_dms[-1][1]
+        print("[PASS] Per-order renewal date calculation & private Telegram DM reminder dispatch")
+    finally:
+        bot.bot.send_message = orig_send_msg
+        bot._request_live_bot_data_sync = orig_sync_req
+        with bot.DB_LOCK:
+            bot.USER_ORDERS.clear()
+            bot.USER_ORDERS.update(orig_uo)
+            bot.WEB_ORDERS.clear()
+            bot.WEB_ORDERS.update(orig_wo)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1812,6 +1877,7 @@ if __name__ == "__main__":
     check_arabic_category_and_detailed_delivery()
     check_phone_finance_feed_and_distributor_check()
     check_primary_price_sync_and_offer_profit()
+    check_order_renewals_and_private_dm_remind()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

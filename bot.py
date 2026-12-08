@@ -61,6 +61,7 @@ from smart_core.ecommerce import (
     calculate_loyalty_redemption,
     can_user_review_service,
     compute_bundle_discount,
+    compute_order_renewal,
     compute_order_timeline,
     parse_duration_days,
     render_order_invoice_html,
@@ -4075,6 +4076,11 @@ def admin_api_state():
         phone_feed = list(PHONE_NOTIFICATIONS[:80]) if isinstance(PHONE_NOTIFICATIONS, list) else []
         phone_summary = _build_phone_notifications_summary(PHONE_NOTIFICATIONS, UNCLAIMED_PAYMENTS)
         orders_cnt = sum(len(v) for v in USER_ORDERS.values())
+        reminded_map = SUBSCRIPTIONS_STATE.get("reminded", {}) if isinstance(SUBSCRIPTIONS_STATE, dict) else {}
+        srv_dur_map = {
+            str(sv.get("id") or sv.get("product_id") or ""): str(sv.get("duration") or "")
+            for sv in services if isinstance(sv, dict)
+        }
         all_orders = []
         seen_oids = set()
         for oid_w, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else []):
@@ -4082,18 +4088,32 @@ def admin_api_state():
             w_deliv = wo.get("delivery_content") or wo.get("delivery") or ""
             if isinstance(w_deliv, list):
                 w_deliv = "\n".join(str(x) for x in w_deliv if x)
+            w_items = wo.get("items") or []
+            w_sid = str((w_items[0] or {}).get("id") or "") if w_items and isinstance(w_items[0], dict) else ""
+            w_summary = ", ".join(it.get("name", "خدمة") for it in w_items)[:120] or "طلب متجر"
+            w_date = str(wo.get("date") or "")
+            w_uid = str(wo.get("telegram_id") or wo.get("customer_name") or "Guest")
+            w_uname = str(wo.get("customer_name") or "")
+            ren_w = compute_order_renewal(w_date, w_summary, srv_dur_map.get(w_sid, ""), default_days=30, reminded_map=reminded_map, order_id=str(oid_w))
             all_orders.append({
                 "order_id": str(oid_w),
                 "api_order_id": str(wo.get("api_order_id") or oid_w),
                 "source": "website",
-                "user_id": str(wo.get("telegram_id") or wo.get("customer_name") or "Guest"),
-                "username": str(wo.get("customer_name") or ""),
-                "service_id": "",
-                "items_summary": ", ".join(it.get("name", "خدمة") for it in (wo.get("items") or []))[:120] or "طلب متجر",
+                "user_id": w_uid,
+                "username": w_uname,
+                "service_id": w_sid,
+                "items_summary": w_summary,
                 "total": float(wo.get("total_amount") or 0.0),
                 "payment_method": wo.get("payment_method") or "wallet",
                 "status": str(wo.get("status") or "pending"),
-                "date": str(wo.get("date") or ""),
+                "date": w_date,
+                "started_at": ren_w["started_at"],
+                "renewal_at": ren_w["renewal_at"],
+                "duration_days": ren_w["duration_days"],
+                "days_left": ren_w["days_left"],
+                "renewal_status": ren_w["renewal_status"],
+                "reminded_at": ren_w["reminded_at"],
+                "can_remind_dm": str(wo.get("telegram_id") or "").isdigit() or bool(w_uname),
                 "customer_input": str(wo.get("notes") or ""),
                 "delivery_content": str(w_deliv or ""),
                 "link": ""
@@ -4117,18 +4137,29 @@ def admin_api_state():
                         d_str = json.dumps(d_raw, ensure_ascii=False)
                     else:
                         d_str = str(d_raw or "").strip()
+                    u_sid = str(uo.get("service_id") or "")
+                    u_summary = str(uo.get("service_name") or u_sid or "خدمة")[:120]
+                    u_date = str(uo.get("date") or "")
+                    ren_u = compute_order_renewal(u_date, u_summary, srv_dur_map.get(u_sid, ""), default_days=30, reminded_map=reminded_map, order_id=oid_u)
                     all_orders.append({
                         "order_id": oid_u,
                         "api_order_id": str(uo.get("api_order_id") or oid_u),
                         "source": "bot",
                         "user_id": str(u_k),
                         "username": str(uo.get("username") or u_uname),
-                        "service_id": str(uo.get("service_id") or ""),
-                        "items_summary": str(uo.get("service_name") or uo.get("service_id") or "خدمة")[:120],
+                        "service_id": u_sid,
+                        "items_summary": u_summary,
                         "total": float(uo.get("price") or 0.0),
                         "payment_method": uo.get("payment_method") or "wallet",
                         "status": str(uo.get("status") or ("completed" if d_str else "processing")),
-                        "date": str(uo.get("date") or ""),
+                        "date": u_date,
+                        "started_at": ren_u["started_at"],
+                        "renewal_at": ren_u["renewal_at"],
+                        "duration_days": ren_u["duration_days"],
+                        "days_left": ren_u["days_left"],
+                        "renewal_status": ren_u["renewal_status"],
+                        "reminded_at": ren_u["reminded_at"],
+                        "can_remind_dm": str(u_k).isdigit() or bool(uo.get("username") or u_uname),
                         "customer_input": str(uo.get("customer_input") or ""),
                         "delivery_content": d_str or str(uo.get("link") or ""),
                         "link": str(uo.get("link") or "")
@@ -8781,18 +8812,32 @@ def admin_api_subscriptions_remind():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     uid = str(data.get("user_id") or "").strip()
+    uname_in = str(data.get("username") or "").strip().lstrip("@").lower()
     oid = str(data.get("order_id") or "").strip()
     sname = str(data.get("service_name") or "اشتراكك").strip()
-    exp = str(data.get("expires_at") or "").strip()
+    started = str(data.get("started_at") or "").strip()
+    exp = str(data.get("expires_at") or data.get("renewal_at") or "").strip()
     sid = str(data.get("service_id") or "").strip()
+    custom_note = str(data.get("custom_message") or "").strip()[:300]
     if not uid.isdigit():
-        return jsonify({"error": "معرف تيليجرام غير صالح لإرسال التذكير"}), 400
+        lookup_uname = uname_in or uid.lstrip("@").lower()
+        if lookup_uname:
+            with DB_LOCK:
+                db_snap = load_db()
+            for db_uid, db_info in (db_snap.items() if isinstance(db_snap, dict) else []):
+                if str(db_uid).isdigit() and isinstance(db_info, dict) and str(db_info.get("username") or "").strip().lstrip("@").lower() == lookup_uname:
+                    uid = str(db_uid)
+                    break
+    if not uid.isdigit():
+        return jsonify({"error": "معرف تيليجرام غير متاح لهذا العميل لإرسال رسالة على الخاص"}), 400
     renew_url = f"https://t.me/{_get_bot_username_safe()}?start=buy_{sid}" if sid else f"https://t.me/{_get_bot_username_safe()}"
     mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔄 تجديد الاشتراك الآن", url=renew_url))
     txt = (
-        f"🔔 **تذكير بتجديد اشتراكك — {safe_md(_get_store_name())}**\n\n"
+        f"🔔 **تذكير بموعد تجديد خدمتك — {safe_md(_get_store_name())}**\n\n"
         f"📦 الخدمة: **{safe_md(sname)}**\n"
-        + (f"📅 ينتهي/انتهى في: `{safe_md(exp)}`\n\n" if exp else "\n")
+        + (f"🛒 تاريخ الشراء: `{safe_md(started)}`\n" if started else "")
+        + (f"📅 ميعاد التجديد: `{safe_md(exp)}`\n" if exp else "")
+        + ("\n" + safe_md(custom_note) + "\n\n" if custom_note else "\n")
         + "اضغط بالأسفل للتجديد الفوري بدون انقطاع في الخدمة:"
     )
     try:
@@ -8803,9 +8848,9 @@ def admin_api_subscriptions_remind():
             save_json_file(SUBSCRIPTIONS_STATE_FILE, SUBSCRIPTIONS_STATE)
         _record_audit("Admin", "subscription_remind", oid or uid, sname)
         _request_live_bot_data_sync()
-        return jsonify({"status": "ok", "reminded_at": now_s, "message": f"🔔 تم إرسال تذكير التجديد للعميل {uid} بنجاح"})
+        return jsonify({"status": "ok", "user_id": uid, "reminded_at": now_s, "message": f"🔔 تم إرسال رسالة التذكير على الخاص للعميل ({uid}) بنجاح!"})
     except Exception as e:
-        return jsonify({"error": f"تعذر إرسال التذكير على تيليجرام: {e}"}), 400
+        return jsonify({"error": f"تعذر إرسال التذكير على خاص تيليجرام: {e}"}), 400
 
 
 @app.route('/admin/api/abandoned-cart/remind', methods=['POST'])

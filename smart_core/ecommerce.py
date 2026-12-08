@@ -17,43 +17,88 @@ from smart_core.text_utils import ARABIC_DIGITS_TRANS, _format_egypt_time
 EG_TZ = timezone(timedelta(hours=2))
 
 
-def parse_duration_days(duration_text, name_text=""):
+def parse_duration_days(duration_text, name_text="", default_days=None):
     """تحويل مدة الاشتراك إلى عدد أيام فعلي لحساب تاريخ الانتهاء والتذكير بالتجديد."""
     raw = f"{duration_text or ''} {name_text or ''}".translate(ARABIC_DIGITS_TRANS).lower()
     if any(k in raw for k in ("lifetime", "مدى الحياة", "دائم")):
-        return None
-    m_yr = re.search(r"(\d+)\s*(?:year|years|yr|سنة|سنين|سنه|عام)", raw)
+        return default_days
+    m_yr = re.search(r"(\d+)\s*(?:year|years|yr|سنة|سنين|سنه|عام)|\b(\d+)\s*y\b", raw)
     if m_yr:
-        return int(m_yr.group(1)) * 365
+        return int(m_yr.group(1) or m_yr.group(2)) * 365
     if any(k in raw for k in ("سنة", "سنوي", "1y", "yearly", "annual")):
         return 365
-    m_mo = re.search(r"(\d+)\s*(?:month|months|mo|شهر|شهور|اشهر|أشهر)", raw)
+    m_mo = re.search(r"(\d+)\s*(?:month|months|mo|شهر|شهور|اشهر|أشهر)|\b(\d+)\s*m\b", raw)
     if m_mo:
-        return int(m_mo.group(1)) * 30
+        return int(m_mo.group(1) or m_mo.group(2)) * 30
     if any(k in raw for k in ("شهرين", "2m")):
         return 60
     if any(k in raw for k in ("شهر", "monthly")):
         return 30
-    m_wk = re.search(r"(\d+)\s*(?:week|weeks|wk|اسبوع|أسبوع)", raw)
+    m_wk = re.search(r"(\d+)\s*(?:week|weeks|wk|اسبوع|أسبوع)|\b(\d+)\s*w\b", raw)
     if m_wk:
-        return int(m_wk.group(1)) * 7
-    m_dy = re.search(r"(\d+)\s*(?:day|days|يوم|ايام|أيام)", raw)
+        return int(m_wk.group(1) or m_wk.group(2)) * 7
+    if any(k in raw for k in ("اسبوعين", "أسبوعين")):
+        return 14
+    if any(k in raw for k in ("اسبوع", "أسبوع", "weekly")):
+        return 7
+    m_dy = re.search(r"(\d+)\s*(?:day|days|يوم|ايام|أيام)|\b(\d+)\s*d\b", raw)
     if m_dy:
-        return int(m_dy.group(1))
-    return None
+        return int(m_dy.group(1) or m_dy.group(2))
+    return default_days
 
 
 def _parse_order_ts(date_str):
-    src = str(date_str or "").strip()
+    src = str(date_str or "").strip().translate(ARABIC_DIGITS_TRANS)
     if not src:
         return None
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+    if "T" in src and len(src) >= 16:
+        src_clean = src.replace("T", " ").split(".")[0].rstrip("Z")
+    else:
+        src_clean = src
+    for fmt in (
+        "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+        "%y-%m-%d %H:%M:%S", "%y-%m-%d %H:%M", "%y-%m-%d",
+        "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
+    ):
         try:
-            dt = datetime.strptime(src[:len(fmt) + 2].strip(), fmt)
+            dt = datetime.strptime(src_clean[:19].strip(), fmt)
             return dt.replace(tzinfo=EG_TZ).timestamp()
         except Exception:
-            continue
+            try:
+                dt = datetime.strptime(src_clean.split(" ")[0].strip(), fmt)
+                return dt.replace(tzinfo=EG_TZ).timestamp()
+            except Exception:
+                continue
     return None
+
+
+def compute_order_renewal(date_str, service_name="", duration_hint="", default_days=30, reminded_map=None, order_id="", now_t=None):
+    """حساب تاريخ الشراء وميعاد التجديد المتوقع وعدد الأيام المتبقية لأي طلب عميل."""
+    rem = reminded_map if isinstance(reminded_map, dict) else {}
+    rem_at = str(rem.get(str(order_id or "")) or "")
+    days = parse_duration_days(duration_hint, service_name, default_days=default_days)
+    start_ts = _parse_order_ts(date_str)
+    if not start_ts or not days or days <= 0:
+        return {
+            "duration_days": days or (default_days or 0),
+            "started_at": str(date_str or "")[:10],
+            "renewal_at": "",
+            "days_left": None,
+            "renewal_status": "",
+            "reminded_at": rem_at,
+        }
+    cur_t = float(now_t) if now_t is not None else time.time()
+    exp_ts = start_ts + days * 86400
+    days_left = round((exp_ts - cur_t) / 86400.0, 1)
+    r_status = "expired" if days_left < 0 else ("expiring_soon" if days_left <= 5 else "active")
+    return {
+        "duration_days": int(days),
+        "started_at": _format_egypt_time(start_ts)[:10],
+        "renewal_at": _format_egypt_time(exp_ts)[:10],
+        "days_left": days_left,
+        "renewal_status": r_status,
+        "reminded_at": rem_at,
+    }
 
 
 def build_user_subscriptions(user_orders, web_orders, services_catalog=None, sub_state=None, target_uid=None):
