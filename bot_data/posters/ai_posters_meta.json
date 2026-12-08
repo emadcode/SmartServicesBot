@@ -31,9 +31,9 @@
     },
     "26": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, ultra sleek metallic liquid chrome & glowing accent studio lighting, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no le",
-        "updated_at": 1796682759
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial digital backdrop, vibrant neon purple and emerald lighting, glowing glassmorphism abstract shapes, deep depth, generous dark negative space on the left, photorealistic, pristine, strictly NO text., no text, no words, no watermark",
+        "updated_at": 1796747061
     },
     "80": {
         "ai_generated": true,
@@ -87,6 +87,12 @@
         "ai_generated": true,
         "engine": "pollinations_ai",
         "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
-        "updated_at": 1796733854
+        "updated_at": 1796754109
+    },
+    "97": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop featuring vibrant neon-cyan and purple lighting, deep depth of field, translucent glassmorphism floating geometric shapes, and expansive dark negative space on the left. Strictly no text., no text, no w",
+        "updated_at": 1796747943
     }
 }
