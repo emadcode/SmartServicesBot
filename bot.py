@@ -3998,11 +3998,13 @@ def admin_api_state():
         selling_p = calculate_service_price(s)
         v_meta = _resolve_service_video_meta(s, SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None)
         dist_name = s.get("ext_provider_name") or ("خدمة يدوية / متجرك" if s.get("is_custom") else "المزود الأساسي (XProStore API)")
+        is_oos = _service_availability(s) != 'available'
         srv_out.append({
             "id": sid,
             "name": s.get('name') or s.get('title') or 'خدمة',
             "category": _infer_customer_category(s.get('name') or s.get('title') or '', s.get('category') or '', s.get('description') or s.get('desc') or ''),
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
+            "is_out_of_stock": is_oos,
             "cost": round(cost, 2),
             "cost_usd": round(cost / usd_rate_cur, 2),
             "selling_price": selling_p,
@@ -6126,6 +6128,16 @@ def admin_api_offer():
     cost_egp = float((sel or {}).get('ext_cost_egp') or (sel or {}).get('price_egp') or (sel or {}).get('price') or (sel or {}).get('rate') or 0.0)
     if offer_price_in <= 0 and profit_pct_in is not None and cost_egp > 0:
         offer_price_in = round(cost_egp * (1.0 + profit_pct_in / 100.0), 2)
+
+    avail_state = _service_availability(sel) if sel else 'available'
+    allow_oos = bool(data.get('allow_out_of_stock'))
+    will_turn_off = (action == 'off') or ((sid in (ACTIVE_OFFERS if isinstance(ACTIVE_OFFERS, dict) else {})) and action != 'on' and disc_pct == 0 and offer_price_in <= 0)
+    if not will_turn_off and sel and avail_state != 'available' and not allow_oos:
+        s_lbl = sel.get('name') or sid
+        return jsonify({
+            "error": f"⚠️ تحذير: الخدمة «{s_lbl}» نفذ مخزونها أو غير متوفرة حالياً عند الموزع — لا يُنصح بعمل عرض عليها!",
+            "out_of_stock": True
+        }), 400
 
     with DB_LOCK:
         currently_active = sid in ACTIVE_OFFERS
