@@ -13,9 +13,9 @@
     },
     "55": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "sleek electric cyan streaming prism & cinema ambient glass studio light stage, ultra sleek metallic liquid chrome & glowing accent studio lighting, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no num",
-        "updated_at": 1796681717
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury cyberpunk 3D digital product poster backdrop, vibrant neon blue and magenta lighting, sleek glassmorphism elements, depth, vast dark negative space on the left for text, photorealistic, no text, no letters, no watermarks., no text, no words, no watermar",
+        "updated_at": 1796683773
     },
     "60": {
         "ai_generated": true,
@@ -49,8 +49,20 @@
     },
     "ext_extp00e123_229": {
         "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D digital poster backdrop, vibrant cyan and purple neon rim lighting, depth of field, sleek glassmorphism floating geometric shapes, dark negative space on the left, strictly no text, no letters., no text, no words, no watermark",
+        "updated_at": 1796683996
+    },
+    "ext_extp00e123_68": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and magenta neon lighting, deep depth of field, sleek glassmorphism elements, vast dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
+        "updated_at": 1796683898
+    },
+    "77": {
+        "ai_generated": true,
         "engine": "pollinations_ai",
-        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Outlook account ready (Outlook), glowing #0284c7 and #1e3a8a accents, ultra sleek metallic liquid chrome & glowing accent studio lighting, clean dark negative space on left edge, ultra crisp commercial key v",
-        "updated_at": 1796683552
+        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Replit Core (Replit), glowing #ea580c and #9a3412 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no ",
+        "updated_at": 1796697082
     }
 }
