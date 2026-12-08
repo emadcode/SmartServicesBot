@@ -20,9 +20,9 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 610.0,
-            "discount_amount": 61.0,
-            "bundle_price": 549.0,
+            "original_total": 610.5,
+            "discount_amount": 61.05,
+            "bundle_price": 549.45,
             "items": [
                 {
                     "id": "26",
@@ -33,7 +33,7 @@
                 {
                     "id": "12",
                     "name": "📱capcut pro 1 month",
-                    "price_egp": 130.0,
+                    "price_egp": 130.5,
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png"
                 }
             ]
@@ -336,8 +336,8 @@
             "name": "📱capcut pro 1 month",
             "category": "Capcut",
             "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 130.0,
-            "price_usd": 2.41,
+            "price_egp": 130.5,
+            "price_usd": 2.42,
             "old_price_egp": 176,
             "stock": 13,
             "sold_count": 17,
@@ -345,7 +345,7 @@
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "ضمان كامل طوال مدة الاشتراك",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/12.jpg?v=1796741480",
             "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
