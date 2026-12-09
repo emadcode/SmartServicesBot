@@ -2,8 +2,8 @@
     "120": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop for Cdk Gemini Pro 3M, featuring vibrant cyan and gold lighting, deep glassmorphism elements, dark negative space on the left, strictly no text or watermarks., no text, no words, no watermark",
-        "updated_at": 1796789547
+        "prompt": "Luxury 3D commercial backdrop for Cdk Gemini Pro 3M featuring vibrant neon teal and violet lighting, glossy glassmorphism elements, deep shadows, rich depth, and ample dark negative space on the left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1796835569
     },
     "ext_extpea4d43_6b101c404af026bd10760e7b": {
         "ai_generated": true,
@@ -25,9 +25,9 @@
     },
     "12": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "sleek futuristic 3D cinema timeline prism with neon cyan film reels and laser light, cyberpunk neon reflections on glossy dark studio surface, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no numbers,",
-        "updated_at": 1796681303
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop for CapCut Pro, vibrant neon purple and cyan lighting, deep depth of field, sleek glassmorphism elements, dark negative space on the left, strictly no text, no letters, no watermarks., no text, no words",
+        "updated_at": 1796829061
     },
     "26": {
         "ai_generated": true,
@@ -85,9 +85,9 @@
     },
     "102": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant neon purple and cyan lighting, deep glassmorphism geometric shapes, expansive dark negative space on the left, sleek modern tech aesthetic, strictly no text, no letters, no watermarks., no text, no words, no wate",
-        "updated_at": 1796814817
+        "engine": "pollinations_ai",
+        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
+        "updated_at": 1796831179
     },
     "97": {
         "ai_generated": true,
