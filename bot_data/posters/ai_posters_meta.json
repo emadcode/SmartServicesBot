@@ -2,8 +2,8 @@
     "120": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "A luxury dark 3D commercial digital backdrop featuring vibrant gemini-inspired purple and gold lighting, intricate glassmorphism elements, depth, and ample dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no waterm",
-        "updated_at": 1796764829
+        "prompt": "Luxury 3D commercial digital product poster backdrop for Cdk Gemini Pro 3M, featuring vibrant cyan and gold lighting, deep glassmorphism elements, dark negative space on the left, strictly no text or watermarks., no text, no words, no watermark",
+        "updated_at": 1796789547
     },
     "ext_extpea4d43_6b101c404af026bd10760e7b": {
         "ai_generated": true,
@@ -68,8 +68,8 @@
     "61": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant cyan and purple lighting, glassmorphism shapes, depth of field, dark negative space on the left, strictly NO text, NO letters, NO watermarks., no text, no words, no watermark",
-        "updated_at": 1796714271
+        "prompt": "Luxury dark 3D commercial digital backdrop, vibrant neon purple and cyan lighting, depth, glassmorphism floating geometric shapes, dark negative space on the left, strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1796790585
     },
     "8": {
         "ai_generated": true,
@@ -100,5 +100,29 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "A luxury 3D commercial digital product poster backdrop for a 1-year PC VPN, featuring sleek dark negative space on the left, vibrant neon blue and purple backlighting, depth, and glossy glassmorphism elements, strictly no text., no text, no words, no watermark",
         "updated_at": 1796764953
+    },
+    "79": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial backdrop, vibrant glowing cyan and purple lighting, sleek glassmorphism email icons, depth of field, vast dark negative space on the left, ultra-detailed, photorealistic, no text, no letters., no text, no words, no watermark",
+        "updated_at": 1796790843
+    },
+    "108": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon green and magenta lighting, frosted glassmorphism music wave elements, deep shadows, vast dark negative space on the left, strictly no text or watermarks., no text, no words, no watermark",
+        "updated_at": 1796795107
+    },
+    "107": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury dark 3D commercial digital product poster backdrop featuring vibrant neon purple and cyan lighting, deep glassmorphism aesthetics, intricate glowing abstract geometries, and ample dark negative space on the left, strictly no text., no text, no words, ",
+        "updated_at": 1796795234
+    },
+    "121": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury dark 3D digital product poster backdrop featuring vibrant neon purple and cyan lighting, depth, glassmorphism translucent  floating elements, and vast dark negative space on the left. Strictly no text., no text, no words, no watermark",
+        "updated_at": 1796795355
     }
 }
