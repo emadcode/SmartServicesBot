@@ -58,9 +58,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 597.5,
-            "discount_amount": 59.75,
-            "bundle_price": 537.75,
+            "original_total": 630.0,
+            "discount_amount": 63.0,
+            "bundle_price": 567.0,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -71,7 +71,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 217.5,
+                    "price_egp": 250.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -81,9 +81,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 911.4,
-            "discount_amount": 91.14,
-            "bundle_price": 820.26,
+            "original_total": 943.9,
+            "discount_amount": 94.39,
+            "bundle_price": 849.51,
             "items": [
                 {
                     "id": "111",
@@ -94,7 +94,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 217.5,
+                    "price_egp": 250.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -314,16 +314,16 @@
             "name": "📱 ChatGPT Plus - 1 Month",
             "category": "ChatGPT",
             "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 217.5,
-            "price_usd": 4.03,
-            "old_price_egp": 294,
+            "price_egp": 250.0,
+            "price_usd": 4.63,
+            "old_price_egp": 338,
             "stock": 15,
             "sold_count": 6,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/1.jpg?v=1796826017",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
