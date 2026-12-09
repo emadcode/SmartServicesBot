@@ -20,14 +20,14 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 493.0,
-            "discount_amount": 49.3,
-            "bundle_price": 443.7,
+            "original_total": 480.5,
+            "discount_amount": 48.05,
+            "bundle_price": 432.45,
             "items": [
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 362.5,
+                    "price_egp": 350.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
@@ -43,9 +43,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 563.22,
-            "discount_amount": 56.32,
-            "bundle_price": 506.9,
+            "original_total": 550.72,
+            "discount_amount": 55.07,
+            "bundle_price": 495.65,
             "items": [
                 {
                     "id": "97",
@@ -56,7 +56,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 362.5,
+                    "price_egp": 350.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -66,9 +66,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 1056.4,
-            "discount_amount": 105.64,
-            "bundle_price": 950.76,
+            "original_total": 1043.9,
+            "discount_amount": 104.39,
+            "bundle_price": 939.51,
             "items": [
                 {
                     "id": "111",
@@ -79,7 +79,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 362.5,
+                    "price_egp": 350.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -262,16 +262,16 @@
             "name": "📱 ChatGPT Plus - 1 Month",
             "category": "ChatGPT",
             "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 362.5,
-            "price_usd": 6.72,
-            "old_price_egp": 489,
+            "price_egp": 350.0,
+            "price_usd": 6.48,
+            "old_price_egp": 473,
             "stock": 17,
             "sold_count": 6,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/1.jpg?v=1796797586",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
