@@ -422,46 +422,9 @@
       -webkit-text-fill-color: transparent;
     }
 
-    @media (min-width: 1024px) {
-      body.ui-sidebar_pro .wrap {
-        max-width: 1460px;
-        display: grid;
-        grid-template-columns: 238px minmax(0, 1fr);
-        gap: 18px 22px;
-        align-items: start;
-      }
-
-      body.ui-sidebar_pro .wrap>.topbar,
-      body.ui-sidebar_pro .wrap>#providerAlertBanner,
-      body.ui-sidebar_pro .wrap>#stats {
-        grid-column: 1 / -1;
-        margin-bottom: 0;
-      }
-
-      body.ui-sidebar_pro .wrap>.tabs {
-        grid-column: 1;
-        position: sticky;
-        top: 18px;
-        flex-direction: column;
-        flex-wrap: nowrap;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 18px;
-        padding: 12px;
-        gap: 6px;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
-      }
-
-      body.ui-sidebar_pro .wrap>.tabs .tab {
-        width: 100%;
-        text-align: right;
-        justify-content: flex-start;
-        border-radius: 11px;
-        padding: 10px 14px;
-      }
-
-      body.ui-sidebar_pro .wrap>.section {
-        grid-column: 2;
+    @media (min-width: 1121px) {
+      body.ui-sidebar_pro .wrap.saas-shell {
+        max-width: 1580px;
       }
     }
 
@@ -984,6 +947,10 @@
       }
       .grid, .studio-grid {
         grid-template-columns: 1fr !important;
+      }
+      #stats.grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
       }
       .modal, #dashStudioModal > .card {
         width: 96vw !important;
@@ -1802,10 +1769,29 @@
       background: rgba(127, 29, 29, 0.18);
     }
 
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    .saas-sidebar {
+      grid-column: 1;
+      min-width: 0;
+    }
+
+    .saas-main {
+      grid-column: 2;
+      min-width: 0;
+    }
+
     /* Tablet & Mobile Responsive Shell */
     @media (max-width: 1120px) {
       .wrap.saas-shell {
         grid-template-columns: minmax(0, 1fr) !important;
+      }
+
+      .saas-main {
+        grid-column: 1 !important;
       }
 
       .saas-mobile-menu-btn {
@@ -1820,11 +1806,14 @@
         bottom: 0;
         inset-inline-start: 0;
         width: 280px;
+        max-width: 84vw;
         max-height: 100vh;
         border-radius: 0 !important;
         z-index: 980;
+        visibility: hidden;
+        pointer-events: none;
         transform: translateX(105%);
-        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.25s;
       }
 
       [dir="ltr"] .saas-sidebar {
@@ -1832,6 +1821,8 @@
       }
 
       .saas-sidebar.mobile-open {
+        visibility: visible;
+        pointer-events: auto;
         transform: translateX(0) !important;
       }
 
@@ -1840,9 +1831,18 @@
       }
     }
 
+    .card, .section, .saas-widget, .saas-subcard, .saas-mon-card {
+      min-width: 0;
+      max-width: 100%;
+    }
+
     @media (max-width: 768px) {
       body {
         padding: 10px 8px;
+      }
+
+      .card {
+        padding: 14px 12px;
       }
 
       .saas-main .topbar {
@@ -1850,17 +1850,43 @@
         position: static;
       }
 
+      .topbar select, .topbar input {
+        max-width: 100%;
+        flex: 1 1 150px;
+      }
+
+      [style*="minmax(3"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+
       #stats.grid {
-        grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-        gap: 10px;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
       }
 
-      .saas-analytics-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
+      .saas-analytics-grid,
       .saas-monitor-grid {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+    }
+
+    @media (max-width: 600px) {
+      #stats.grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      .saas-seg-group {
+        flex-wrap: wrap;
+      }
+      #outOfStockAlertBanner {
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 10px !important;
+        max-width: none !important;
+      }
+      #adminAuthGate {
+        margin: 24px auto !important;
+        padding: 20px 16px !important;
+        width: calc(100% - 16px) !important;
       }
     }
   </style>
@@ -1869,7 +1895,7 @@
 <body>
   <!-- Strict Admin Auth Lock Gate -->
   <div id="adminAuthGate"
-    style="max-width:440px; margin:70px auto; background:rgba(15,23,42,0.94); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
+    style="width:calc(100% - 20px); max-width:440px; margin:60px auto; background:rgba(15,23,42,0.94); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
     <img src="./bot_logo.png" style="width:68px; height:68px; border-radius:16px; margin-bottom:12px;" alt="Admin">
     <h2 style="margin:0 0 8px; color:#f8fafc;">🔒 دخول لوحة تحكم الأدمن</h2>
     <p id="authGateDesc" style="color:var(--muted); font-size:13.5px; line-height:1.7; margin:0 0 16px;">
@@ -2222,7 +2248,7 @@
             <!-- 9. API Provider Balance & Wallets -->
             <div class="card kpi-saas-card" data-kpi-id="provider_bal">
               <div class="kpi-saas-head">
-                <div class="kpi-saas-title" id="stProviderTitle"><span class="kpi-saas-icon">💳</span> <span>رصيد مزودي الـ API</span></div>
+                <div class="kpi-saas-title"><span class="kpi-saas-icon">💳</span> <span id="stProviderTitle">رصيد مزودي الـ API</span></div>
                 <button class="btn-muted" id="syncProviderCardBtn" style="padding:2px 8px; font-size:11px;"
                   onclick="syncProviderBalance(true)" title="فحص ومزامنة رصيد المزود الآن">🔄 مزامنة</button>
               </div>
@@ -5575,7 +5601,7 @@
       const gate = document.getElementById('adminAuthGate');
       const wrap = document.getElementById('adminWrap');
       if (gate) gate.style.display = 'none';
-      if (wrap) wrap.style.display = 'block';
+      if (wrap) wrap.style.display = 'grid';
       if ((qs.has('key') || qs.has('token')) && window.history && history.replaceState) {
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('key');
