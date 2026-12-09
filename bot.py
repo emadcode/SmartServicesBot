@@ -16278,10 +16278,18 @@ def open_admin_panel(chat_id):
 
     markup = InlineKeyboardMarkup(row_width=2)
     store_web = _get_store_web_url()
-    cf_admin_url = f"{store_web}/admin"
+    tok_q = urllib.parse.quote(str(ADMIN_WEB_TOKEN or ""), safe="")
+    cf_admin_url = (
+        f"{store_web}/admin?api={urllib.parse.quote(base_url, safe='')}&key={tok_q}"
+        if base_url.startswith("https://")
+        else f"{store_web}/admin?key={tok_q}"
+    )
+    web_admin_url = (
+        cf_admin_url
+        if base_url.startswith("https://")
+        else f"{base_url.rstrip('/')}/admin?key={tok_q}"
+    )
     cf_store_url = _build_store_web_link(lang='ar', user_id=chat_id, path="/")
-    if base_url.startswith("https://"):
-        cf_admin_url = f"{store_web}/admin?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
     markup.row(
         InlineKeyboardButton("👑 لوحة الأدمن (النسخة الجديدة)", url=cf_admin_url),
         InlineKeyboardButton("🌐 الذهاب للموقع الجديد", url=cf_store_url)

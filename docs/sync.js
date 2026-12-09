@@ -8,8 +8,13 @@
 
   const BOT_DATA_BASE = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
   const qs = new URLSearchParams(window.location.search);
+  const _isStaticHostUrl = (u) => /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(String(u || ''));
   let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-  let adminToken = (qs.get('key') || localStorage.getItem('ss_admin_key') || '').trim();
+  if (_isStaticHostUrl(apiUrl)) {
+    apiUrl = '';
+    localStorage.removeItem('ss_api_url');
+  }
+  let adminToken = (qs.get('key') || qs.get('token') || localStorage.getItem('ss_admin_key') || sessionStorage.getItem('ss_admin_key') || '').trim();
   let _discoverPromise = null;
 
   // Normalize URLs (e.g. if user entered "smartservicesbot" without https)
@@ -35,7 +40,7 @@
     getAdminToken() { return adminToken; },
     
     setApiUrl(url) {
-      if (!url) {
+      if (!url || _isStaticHostUrl(url)) {
         apiUrl = '';
         localStorage.removeItem('ss_api_url');
         this.broadcast('API_URL_CHANGED', { url: '' });

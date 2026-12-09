@@ -2047,11 +2047,29 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             for tok in ("cdn.jsdelivr.net", "public_api_url", "timeoutMs"):
                 assert tok in sync_src, f"Missing sync.js token: {tok}"
             adm_src2 = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-            for tok in ("_applyDiscoveredApiUrl", "isBackendAuth", "body ? 25000 : 10000"):
+            for tok in ("_applyDiscoveredApiUrl", "isBackendAuth", "body ? 25000 : 10000", "_isStaticHostingUrl"):
                 assert tok in adm_src2, f"Missing admin.html resilience token: {tok}"
             idx_src2 = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
             for tok in ("let API_BASE", "snap.public_api_url"):
                 assert tok in idx_src2, f"Missing index.html resilience token: {tok}"
+
+            # 8. Bot open_admin_panel renders cleanly (no NameError) and always carries ADMIN_WEB_TOKEN
+            sent_panels = []
+            orig_get_pub = bot.get_public_base_url
+            bot.bot.send_message = lambda cid, txt, **kw: sent_panels.append((cid, txt, kw.get("reply_markup")))
+            try:
+                bot.get_public_base_url = lambda: "https://unit-tunnel.trycloudflare.com"
+                bot.open_admin_panel(bot.ADMIN_ID)
+                bot.get_public_base_url = lambda: "http://127.0.0.1:5000"
+                bot.open_admin_panel(bot.ADMIN_ID)
+            finally:
+                bot.get_public_base_url = orig_get_pub
+            assert len(sent_panels) == 2
+            url_https = sent_panels[0][2].keyboard[0][0].url
+            url_local = sent_panels[1][2].keyboard[0][0].url
+            assert "smartservicesbot.pages.dev/admin?" in url_https and "api=https%3A%2F%2Funit-tunnel.trycloudflare.com" in url_https and "key=" in url_https, url_https
+            assert "smartservicesbot.pages.dev/admin?key=" in url_local, url_local
+            assert "_isStaticHostUrl" in sync_src, "Missing static host guard in sync.js"
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)
