@@ -2047,7 +2047,7 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             for tok in ("cdn.jsdelivr.net", "public_api_url", "timeoutMs"):
                 assert tok in sync_src, f"Missing sync.js token: {tok}"
             adm_src2 = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-            for tok in ("_applyDiscoveredApiUrl", "isBackendAuth", "body ? 25000 : 10000", "_isStaticHostingUrl"):
+            for tok in ("_applyDiscoveredApiUrl", "isBackendAuth", "body ? 28000 : 20000", "_isStaticHostingUrl", "upstream_transient_"):
                 assert tok in adm_src2, f"Missing admin.html resilience token: {tok}"
             idx_src2 = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
             for tok in ("let API_BASE", "snap.public_api_url"):

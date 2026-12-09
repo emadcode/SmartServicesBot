@@ -5379,9 +5379,13 @@
      *  7. External Providers Auto-Sync (60s loop)    (renderExternalApiTab)
      * ============================================================================ */
     const qs = new URLSearchParams(location.search);
-    const _isStaticHostingUrl = (u) => /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(String(u || ''));
+    const _isStaticHostingUrl = (u) => {
+      const s = String(u || '');
+      if (/smartservicesbot\.pages\.dev/i.test(s)) return false;
+      return /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(s);
+    };
     const _IS_STATIC_HOST = _isStaticHostingUrl(location.hostname || location.origin);
-    let API_BASE = (qs.get('api') || (!_IS_STATIC_HOST && location.pathname.startsWith('/admin') ? location.origin : '') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
+    let API_BASE = (qs.get('api') || (!_IS_STATIC_HOST && (location.pathname.startsWith('/admin') || /smartservicesbot\.pages\.dev/i.test(location.hostname)) ? location.origin : '') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
     if (_isStaticHostingUrl(API_BASE)) {
       API_BASE = '';
       try { localStorage.removeItem('ss_api_url'); } catch (e) {}
@@ -5537,13 +5541,23 @@
       let r;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), body ? 25000 : 10000);
+        const timer = setTimeout(() => ctrl.abort(), body ? 28000 : 20000);
         r = await fetch(url, { ...opts, signal: ctrl.signal });
         clearTimeout(timer);
+        if (!_retried && [502, 503, 521, 530].includes(r.status)) {
+          throw new Error('upstream_transient_' + r.status);
+        }
       } catch (netErr) {
-        if (!_retried && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
-          const fresh = await SmartSync.autoDiscoverApi('skip_current');
-          const isLive = fresh && (fresh !== API_BASE || await fetch(fresh + '/health', { cache: 'no-store' }).then(r => r.ok).catch(() => false));
+        if (!_retried) {
+          let fresh = '';
+          if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+            fresh = await SmartSync.autoDiscoverApi('skip_current');
+          }
+          if (!fresh && API_BASE !== 'https://smartservicesbot.pages.dev') {
+            const pOk = await fetch('https://smartservicesbot.pages.dev/health', { cache: 'no-store' }).then(x => x.ok).catch(() => false);
+            if (pOk) fresh = 'https://smartservicesbot.pages.dev';
+          }
+          const isLive = fresh && (fresh !== API_BASE || await fetch(fresh + '/health', { cache: 'no-store' }).then(x => x.ok).catch(() => false));
           if (isLive) {
             API_BASE = fresh;
             localStorage.setItem('ss_api_url', API_BASE);

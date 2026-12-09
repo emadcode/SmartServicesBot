@@ -8,7 +8,12 @@
 
   const BOT_DATA_BASE = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
   const qs = new URLSearchParams(window.location.search);
-  const _isStaticHostUrl = (u) => /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(String(u || ''));
+  const _isStaticHostUrl = (u) => {
+    const s = String(u || '').trim();
+    if (/smartservicesbot\.pages\.dev/i.test(s)) return false;
+    return /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(s);
+  };
+  let _lastGhApiCheckAt = 0;
   let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
   if (_isStaticHostUrl(apiUrl)) {
     apiUrl = '';
@@ -199,6 +204,9 @@
         await Promise.all([
           (async () => {
             try {
+              // Respect GitHub unauthenticated API rate-limit (60 req/hr): probe API at most once every 45s
+              if (Date.now() - _lastGhApiCheckAt < 45000) return;
+              _lastGhApiCheckAt = Date.now();
               const ghRes = await fetchWithTimeout(
                 `https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data&_=${tsNow}`,
                 { headers: { 'Accept': 'application/vnd.github+json' } }
@@ -263,12 +271,13 @@
           }
         }
 
-        // Fallback to permanent Cloudflare Pages Edge Proxy if direct tunnel probes fail
+        // Permanent Cloudflare Pages Reverse Proxy fallback (always valid, handles rotating tunnels server-side)
         const permProxy = 'https://smartservicesbot.pages.dev';
         if (force !== 'skip_current' || apiUrl !== permProxy) {
-          const proxyOk = await probeHealth(permProxy, 4500);
+          const proxyOk = await probeHealth(permProxy, 5000);
           if (proxyOk) {
             apiUrl = proxyOk;
+            localStorage.setItem('ss_api_url', apiUrl);
             this.broadcast('API_URL_CHANGED', { url: apiUrl });
             return apiUrl;
           }
