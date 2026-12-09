@@ -17211,7 +17211,6 @@ def handle_site_shortcut(message):
     )
     bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
-@bot.message_handler(func=lambda msg: is_btn(msg, 'admin_panel_btn') or (msg.text and msg.text.strip().lower() in ['/admin', 'admin', 'لوحة التحكم', 'لوحة الأدمن']))
 def _lri(val):
     """عزل النص الإنجليزي/الرقمي داخل رسائل تيليجرام العربية لمنع تداخل الاتجاه (Bidi)."""
     return f"\u2066{_html.escape(str(val or ''))}\u2069"
@@ -17220,6 +17219,8 @@ def _fmt_tg_user_tag(uid, uname):
     u = str(uname or '').strip().lstrip('@')
     return _lri(f"@{u}") if u else "بدون يوزر"
 
+@bot.message_handler(commands=['admin'])
+@bot.message_handler(func=lambda msg: is_btn(msg, 'admin_panel_btn') or (msg.text and msg.text.strip().lower() in ['/admin', 'admin', 'لوحة التحكم', 'لوحة الأدمن', 'الادمن', 'ادمن']))
 def handle_admin_button(message):
     if str(message.chat.id) != str(ADMIN_ID): return
     open_admin_panel(message.chat.id)
