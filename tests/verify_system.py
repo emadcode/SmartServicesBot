@@ -2185,6 +2185,44 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             assert r_bkp.status_code == 200 and r_bkp.get_json().get("ok") is True, r_bkp.get_json()
             dbk = r_bkp.get_json().get("daily_backup") or {}
             assert dbk.get("last_date") and float(dbk.get("zip_size_kb") or 0) > 0, dbk
+
+            # 12. SaaS Dashboard Backend Telemetry: Analytics + Real Latency Monitoring + Smart Alerts + UI tokens
+            r_saas = client.get("/admin/api/state", headers=hdrs)
+            assert r_saas.status_code == 200
+            sd = r_saas.get_json() or {}
+            an = sd.get("analytics") or {}
+            ov = an.get("overview") or {}
+            assert "revenue_total" in ov and "net_profit_egp" in ov and "total_cost_egp" in ov, ov
+            assert isinstance((an.get("timeframes") or {}).get("daily"), list) and len(an["timeframes"]["daily"]) >= 14
+            assert isinstance(an.get("tx_breakdown"), dict) and isinstance(an.get("customer_growth"), list)
+            assert isinstance(sd.get("api_monitoring"), list) and len(sd["api_monitoring"]) >= 1
+            assert isinstance(sd.get("smart_alerts"), list)
+
+            orig_ping_get = bot.requests.get
+            try:
+                bot.requests.get = lambda *a, **kw: types.SimpleNamespace(
+                    status_code=200, content=b'{"balance_egp": 321.5, "balance_usdt": 6.4}',
+                    json=lambda: {"balance_egp": 321.5, "balance_usdt": 6.4}
+                )
+                r_ping = client.post("/admin/api/monitoring/ping", json={}, headers=hdrs)
+                assert r_ping.status_code == 200
+                pj = r_ping.get_json() or {}
+                assert pj.get("status") == "ok" and isinstance(pj.get("providers"), list) and len(pj["providers"]) >= 1
+                assert pj["providers"][0].get("response_ms") is not None
+            finally:
+                bot.requests.get = orig_ping_get
+
+            import re as _re_dom
+            from collections import Counter as _DomCounter
+            dom_ids = _re_dom.findall(r'id=["\']([^"\']+)["\']', adm_src3)
+            dup_dom = {k: v for k, v in _DomCounter(dom_ids).items() if v > 1}
+            assert not dup_dom, f"Duplicate DOM IDs in docs/admin.html: {dup_dom}"
+            for saas_tok in (
+                "saasSidebar", "sidebarCollapseBtn", "saasWidgetBoard", "saasConfirmModal",
+                "smartAlertsBellBtn", "tab-api_monitor", "tabBtn-api_monitor", "pingApiMonitoringNow",
+                "renderApiMonitoringPanel", "renderSmartAlertsCenter", "exportAnalyticsData"
+            ):
+                assert saas_tok in adm_src3, f"Missing SaaS token in admin.html: {saas_tok}"
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)

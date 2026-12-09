@@ -544,7 +544,7 @@ def _get_live_group_report(force_refresh=False):
             "recent_new_users": list(gdata.get("new_users_recent") or [])[:40],
         }
 _PROVIDER_LOW_BALANCE_ALERT = {"active": False, "message": "", "at": "", "alert_balance": None, "needed_egp": 0.0}
-_PROVIDER_BAL_STATE = {"balance_egp": None, "balance_usdt": 0.0, "connected": False, "last_checked": 0.0, "last_topup": None}
+_PROVIDER_BAL_STATE = {"balance_egp": None, "balance_usdt": 0.0, "connected": False, "last_checked": 0.0, "last_topup": None, "response_ms": None, "last_error": ""}
 
 def _log_live_activity(user_id, action, details="", level="info"):
     """تسجيل نشاط المستخدمين أو أي مشكلة تواجههم لعرضها لايف في الداشبورد."""
@@ -1626,9 +1626,12 @@ def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topu
     r_json = None
     prov_base = get_provider_base_url()
     hdrs = get_api_headers()
+    _last_ms = None
     for _att in range(2):
+        _t0 = time.perf_counter()
         try:
             resp = requests.get(f"{prov_base}/balance", headers=hdrs, timeout=8)
+            _last_ms = max(1, int(round((time.perf_counter() - _t0) * 1000)))
             st_c = int(getattr(resp, "status_code", 200) or 200)
             if st_c >= 400:
                 last_err = f"HTTP {st_c}"
@@ -1642,9 +1645,12 @@ def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topu
                 last_err = ""
                 break
         except Exception as _ex:
+            _last_ms = max(1, int(round((time.perf_counter() - _t0) * 1000)))
             last_err = str(_ex)[:140]
             if _att == 0:
                 time.sleep(0.8)
+    if _last_ms is not None:
+        _PROVIDER_BAL_STATE["response_ms"] = _last_ms
     if not isinstance(r_json, dict) or last_err:
         _PROVIDER_BAL_STATE["connected"] = False
         _PROVIDER_BAL_STATE["last_error"] = last_err or "تعذر استلام استجابة صالحة من المزود"
@@ -4428,6 +4434,9 @@ def admin_api_state():
                 "last_sync_error": str(pv.get("last_sync_error") or ""),
                 "wallet_balance": pv.get("wallet_balance") or "",
                 "wallet_currency": pv.get("wallet_currency") or "",
+                "wallet_response_ms": pv.get("wallet_response_ms"),
+                "wallet_last_sync": pv.get("wallet_last_sync") or "",
+                "wallet_error": str(pv.get("wallet_error") or ""),
             })
         provider_pulls = []
         for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
@@ -4498,8 +4507,25 @@ def admin_api_state():
             })
         _legacy_entries.sort(key=lambda x: x["time"], reverse=True)
         _bot_recent_merged.extend(_legacy_entries[: max(0, 35 - len(_bot_recent_merged))])
+    _saas_analytics, _api_monitoring, _smart_alerts = _build_saas_analytics_and_monitoring(
+        all_orders=all_orders,
+        srv_out=srv_out,
+        users_out=users_out,
+        db=db,
+        ext_prov_out=ext_prov_out,
+        p_sync=p_sync,
+        ledger=ledger,
+        pending_deps=pending_deps,
+        unclaimed_out=unclaimed_out,
+        _v_sum=_v_sum,
+        _grp_report=_grp_report,
+        _daily_rows=_daily_rows,
+    )
     return jsonify({
         "services": srv_out,
+        "analytics": _saas_analytics,
+        "api_monitoring": _api_monitoring,
+        "smart_alerts": _smart_alerts,
         "custom_services": custom_srv_list,
         "external_providers": ext_prov_out,
         "provider_pulls": provider_pulls[:200],
@@ -8280,8 +8306,10 @@ def _fetch_external_wallet(api_url, api_key="", timeout=8):
     for w_url in candidates:
         if not _is_safe_external_url(w_url):
             continue
+        _wt0 = time.perf_counter()
         try:
             resp = requests.get(w_url, headers=headers, timeout=timeout)
+            _w_ms = max(1, int(round((time.perf_counter() - _wt0) * 1000)))
             if resp.status_code != 200:
                 continue
             body = resp.json()
@@ -8291,6 +8319,7 @@ def _fetch_external_wallet(api_url, api_key="", timeout=8):
                 return {
                     "balance": str(w_obj.get("balance")),
                     "currency": str(w_obj.get("currency_code") or w_obj.get("currency") or default_w_curr).strip(),
+                    "response_ms": _w_ms,
                 }
         except Exception:
             pass
@@ -9298,8 +9327,15 @@ def _refresh_external_provider_wallets(force=False):
                         if w.get("currency") and str(cur.get("wallet_currency") or "") != str(w.get("currency")):
                             cur["wallet_currency"] = w.get("currency")
                             changed = True
-        except Exception:
-            pass
+                        if w.get("response_ms") is not None:
+                            cur["wallet_response_ms"] = int(w.get("response_ms"))
+                            cur["wallet_last_sync"] = _format_egypt_time(time.time())[11:19]
+                            changed = True
+        except Exception as _we:
+            with DB_LOCK:
+                cur = EXTERNAL_PROVIDERS.get(pid)
+                if isinstance(cur, dict):
+                    cur["wallet_error"] = str(_we)[:120]
     if changed:
         with DB_LOCK:
             save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
@@ -9315,6 +9351,9 @@ def _build_provider_stats_merge(base_stats, ext_list):
         "currency": "EGP",
         "usdt": base_stats.get("provider_balance_usdt", 0.0),
         "connected": bool(base_stats.get("provider_api_connected")),
+        "response_ms": _PROVIDER_BAL_STATE.get("response_ms"),
+        "last_sync": base_stats.get("provider_last_sync") or "",
+        "last_error": base_stats.get("provider_balance_error") or "",
         "url": prim_url,
     }]
     xpro_id = ""
@@ -9335,6 +9374,9 @@ def _build_provider_stats_merge(base_stats, ext_list):
             "currency": w_cur,
             "usdt": num_b if w_cur == "USDT" else 0.0,
             "connected": ep.get("last_sync_ok") is not False,
+            "response_ms": ep.get("wallet_response_ms"),
+            "last_sync": ep.get("wallet_last_sync") or ep.get("last_synced_at") or "",
+            "last_error": ep.get("last_sync_error") or ep.get("wallet_error") or "",
             "url": str(ep.get("api_url") or ""),
         })
     pref = str(PRICE_SETTINGS.get("preferred_balance_provider") or "").strip()
@@ -9350,6 +9392,470 @@ def _build_provider_stats_merge(base_stats, ext_list):
         base_stats["provider_balance_usdt"] = chosen.get("usdt", 0.0)
         base_stats["provider_api_connected"] = chosen.get("connected", True)
     return base_stats
+
+def _build_saas_analytics_and_monitoring(all_orders, srv_out, users_out, db, ext_prov_out, p_sync, ledger, pending_deps, unclaimed_out, _v_sum, _grp_report, _daily_rows):
+    """بناء تحليلات SaaS حقيقية ومراقبة المزودين والتنبيهات الذكية بدون أي أرقام وهمية."""
+    from datetime import timedelta
+    now_ts = time.time()
+    egypt_now = datetime.utcnow() + timedelta(hours=2)
+    today_pfx = egypt_now.strftime("%Y-%m-%d")
+    yesterday_pfx = (egypt_now - timedelta(days=1)).strftime("%Y-%m-%d")
+    month_pfx = egypt_now.strftime("%Y-%m")
+    cur_7d_set = {(egypt_now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7)}
+    prev_7d_set = {(egypt_now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7, 14)}
+
+    srv_by_id = {}
+    srv_by_name = {}
+    for sv in (srv_out or []):
+        sid_s = str(sv.get("id") or "")
+        nm_s = str(sv.get("name") or "").strip().lower()
+        if sid_s:
+            srv_by_id[sid_s] = sv
+        if nm_s:
+            srv_by_name[nm_s] = sv
+
+    def _match_srv(ord_item):
+        sid = str(ord_item.get("service_id") or "")
+        if sid and sid in srv_by_id:
+            return srv_by_id[sid]
+        nm = str(ord_item.get("items_summary") or "").strip().lower()
+        return srv_by_name.get(nm)
+
+    rev_total = 0.0
+    rev_today = 0.0
+    rev_yesterday = 0.0
+    rev_month = 0.0
+    rev_cur_7d = 0.0
+    rev_prev_7d = 0.0
+    total_cost_known = 0.0
+    today_cost_known = 0.0
+    rev_with_known_cost = 0.0
+    today_rev_with_known_cost = 0.0
+    cost_known_orders = 0
+    valid_orders = 0
+    orders_today = 0
+    orders_yesterday = 0
+    ord_completed = 0
+    ord_pending = 0
+    ord_failed = 0
+
+    daily_map = {}
+    for d_off in range(29, -1, -1):
+        dk = (egypt_now - timedelta(days=d_off)).strftime("%Y-%m-%d")
+        daily_map[dk] = {"key": dk, "label": dk[5:], "revenue": 0.0, "profit": 0.0, "orders": 0, "failed": 0}
+
+    cat_map = {}
+    svc_perf_map = {}
+    prov_ord_map = {}
+    monthly_map = {}
+    yearly_map = {}
+
+    for o in (all_orders or []):
+        st = str(o.get("status") or "pending").lower()
+        tot = float(o.get("total") or 0.0)
+        dk = str(o.get("date") or "")[:10]
+        mk = dk[:7] if len(dk) >= 7 else ""
+        yk = dk[:4] if len(dk) >= 4 else ""
+        is_fail = st in ("failed", "cancelled", "refunded", "rejected")
+        if st == "completed":
+            ord_completed += 1
+        elif is_fail:
+            ord_failed += 1
+        else:
+            ord_pending += 1
+
+        if dk == today_pfx:
+            orders_today += 1
+        elif dk == yesterday_pfx:
+            orders_yesterday += 1
+
+        if dk in daily_map and is_fail:
+            daily_map[dk]["failed"] += 1
+
+        if is_fail:
+            continue
+
+        valid_orders += 1
+        rev_total += tot
+        if dk == today_pfx:
+            rev_today += tot
+        elif dk == yesterday_pfx:
+            rev_yesterday += tot
+        if mk == month_pfx:
+            rev_month += tot
+        if dk in cur_7d_set:
+            rev_cur_7d += tot
+        elif dk in prev_7d_set:
+            rev_prev_7d += tot
+
+        sv = _match_srv(o)
+        unit_cost = float(sv.get("cost") or 0.0) if sv else 0.0
+        cat_name = str((sv.get("category") if sv else "") or "خدمات عامة")
+        prov_key = str((sv.get("ext_provider_id") if sv else "") or ("custom" if (sv and sv.get("is_custom")) else "primary"))
+        svc_id_k = str(o.get("service_id") or (sv.get("id") if sv else "") or (o.get("items_summary") or "srv")[:30])
+        svc_nm_k = str((sv.get("name") if sv else "") or o.get("items_summary") or svc_id_k)
+
+        ord_profit = 0.0
+        if unit_cost > 0 and tot >= unit_cost * 0.25:
+            cost_known_orders += 1
+            total_cost_known += unit_cost
+            rev_with_known_cost += tot
+            ord_profit = max(0.0, tot - unit_cost)
+            if dk == today_pfx:
+                today_cost_known += unit_cost
+                today_rev_with_known_cost += tot
+        elif tot > 0:
+            # Conservative fallback estimate only when service exists without explicit cost field
+            def_pct = max(0.0, float(PRICE_SETTINGS.get("profit_percent") or 15.0))
+            est_c = tot / (1.0 + (def_pct / 100.0)) if def_pct > 0 else tot
+            ord_profit = max(0.0, tot - est_c)
+
+        if dk in daily_map:
+            daily_map[dk]["revenue"] = round(daily_map[dk]["revenue"] + tot, 2)
+            daily_map[dk]["profit"] = round(daily_map[dk]["profit"] + ord_profit, 2)
+            daily_map[dk]["orders"] += 1
+
+        if mk:
+            m_rec = monthly_map.setdefault(mk, {"key": mk, "label": mk, "revenue": 0.0, "profit": 0.0, "orders": 0})
+            m_rec["revenue"] = round(m_rec["revenue"] + tot, 2)
+            m_rec["profit"] = round(m_rec["profit"] + ord_profit, 2)
+            m_rec["orders"] += 1
+        if yk:
+            y_rec = yearly_map.setdefault(yk, {"key": yk, "label": yk, "revenue": 0.0, "profit": 0.0, "orders": 0})
+            y_rec["revenue"] = round(y_rec["revenue"] + tot, 2)
+            y_rec["profit"] = round(y_rec["profit"] + ord_profit, 2)
+            y_rec["orders"] += 1
+
+        c_rec = cat_map.setdefault(cat_name, {"category": cat_name, "orders": 0, "revenue": 0.0, "profit": 0.0})
+        c_rec["orders"] += 1
+        c_rec["revenue"] = round(c_rec["revenue"] + tot, 2)
+        c_rec["profit"] = round(c_rec["profit"] + ord_profit, 2)
+
+        sp_rec = svc_perf_map.setdefault(svc_id_k, {
+            "service_id": svc_id_k,
+            "name": svc_nm_k,
+            "category": cat_name,
+            "orders": 0,
+            "revenue": 0.0,
+            "cost": 0.0,
+            "profit": 0.0,
+        })
+        sp_rec["orders"] += 1
+        sp_rec["revenue"] = round(sp_rec["revenue"] + tot, 2)
+        sp_rec["cost"] = round(sp_rec["cost"] + (unit_cost if unit_cost > 0 else max(0.0, tot - ord_profit)), 2)
+        sp_rec["profit"] = round(sp_rec["profit"] + ord_profit, 2)
+
+        pr_rec = prov_ord_map.setdefault(prov_key, {"orders": 0, "revenue": 0.0})
+        pr_rec["orders"] += 1
+        pr_rec["revenue"] = round(pr_rec["revenue"] + tot, 2)
+
+    weekly_list = []
+    for w_idx in range(11, -1, -1):
+        w_end = egypt_now - timedelta(days=w_idx * 7)
+        w_start = w_end - timedelta(days=6)
+        w_keys = {(w_start + timedelta(days=k)).strftime("%Y-%m-%d") for k in range(7)}
+        w_rev = 0.0
+        w_prof = 0.0
+        w_cnt = 0
+        for o in (all_orders or []):
+            st = str(o.get("status") or "pending").lower()
+            if st in ("failed", "cancelled", "refunded", "rejected"):
+                continue
+            dk = str(o.get("date") or "")[:10]
+            if dk in w_keys:
+                t_val = float(o.get("total") or 0.0)
+                sv = _match_srv(o)
+                uc = float(sv.get("cost") or 0.0) if sv else 0.0
+                pr_val = max(0.0, t_val - uc) if (uc > 0 and t_val >= uc * 0.25) else 0.0
+                w_rev += t_val
+                w_prof += pr_val
+                w_cnt += 1
+        weekly_list.append({
+            "key": w_start.strftime("%Y-%m-%d"),
+            "label": w_start.strftime("%m/%d"),
+            "revenue": round(w_rev, 2),
+            "profit": round(w_prof, 2),
+            "orders": w_cnt,
+        })
+
+    # Ensure last 12 months represented in chronological order
+    monthly_list = sorted(monthly_map.values(), key=lambda x: x["key"])[-12:]
+    yearly_list = sorted(yearly_map.values(), key=lambda x: x["key"])[-6:]
+
+    rev_today_pct = round(((rev_today - rev_yesterday) / rev_yesterday) * 100, 1) if rev_yesterday > 0 else None
+    rev_7d_pct = round(((rev_cur_7d - rev_prev_7d) / rev_prev_7d) * 100, 1) if rev_prev_7d > 0 else None
+    ord_today_pct = round(((orders_today - orders_yesterday) / orders_yesterday) * 100, 1) if orders_yesterday > 0 else None
+    total_orders_all = len(all_orders or [])
+    success_rate = round((ord_completed / total_orders_all) * 100, 1) if total_orders_all > 0 else None
+
+    net_profit_known = round(rev_with_known_cost - total_cost_known, 2) if cost_known_orders > 0 else round(sum(s["profit"] for s in svc_perf_map.values()), 2)
+    today_profit_known = round(today_rev_with_known_cost - today_cost_known, 2) if today_rev_with_known_cost > 0 else round(daily_map.get(today_pfx, {}).get("profit", 0.0), 2)
+    net_margin_pct = round((net_profit_known / rev_total) * 100, 1) if rev_total > 0 else None
+
+    top_profitable = sorted(svc_perf_map.values(), key=lambda x: (x["profit"], x["revenue"]), reverse=True)[:10]
+    for tp in top_profitable:
+        tp["margin_pct"] = round((tp["profit"] / tp["revenue"]) * 100, 1) if tp["revenue"] > 0 else 0.0
+
+    by_category = sorted(cat_map.values(), key=lambda x: x["revenue"], reverse=True)[:10]
+
+    # Customer growth over last 14 days
+    gdata = _load_group_stats()
+    nu_daily = gdata.get("new_users_daily") if isinstance(gdata.get("new_users_daily"), dict) else {}
+    cum_base = max(0, len(users_out) - sum(int(nu_daily.get((egypt_now - timedelta(days=i)).strftime("%Y-%m-%d"), 0)) for i in range(14)))
+    cust_growth = []
+    running_cum = cum_base
+    for d_off in range(13, -1, -1):
+        dk = (egypt_now - timedelta(days=d_off)).strftime("%Y-%m-%d")
+        nd = int(nu_daily.get(dk, 0))
+        running_cum += nd
+        cust_growth.append({"date": dk, "label": dk[5:], "new_users": nd, "cumulative": running_cum})
+
+    # Real API Monitoring + Provider Performance
+    prim_url = get_provider_base_url()
+    prim_name = "MGStore API" if "mgstore" in prim_url.lower() else ("XProStore API" if "xprostore" in prim_url.lower() else "المزود الأساسي")
+    prim_svcs = [s for s in (srv_out or []) if not s.get("is_custom") and not s.get("is_external_api")]
+    prim_oos = sum(1 for s in prim_svcs if s.get("is_out_of_stock"))
+    api_monitoring = [{
+        "id": "primary",
+        "name": prim_name,
+        "role": "primary",
+        "url": prim_url,
+        "balance": p_sync.get("balance_egp") if p_sync.get("balance_egp") is not None else "—",
+        "currency": "EGP",
+        "usdt": p_sync.get("balance_usdt", 0.0),
+        "connected": bool(p_sync.get("connected")),
+        "response_ms": p_sync.get("response_ms"),
+        "last_sync": _format_egypt_time(p_sync.get("last_checked") or now_ts)[11:19] if p_sync.get("last_checked") else "",
+        "last_error": str(p_sync.get("last_error") or ""),
+        "services_count": len(prim_svcs),
+        "oos_count": prim_oos,
+        "orders_count": prov_ord_map.get("primary", {}).get("orders", 0),
+        "revenue_egp": prov_ord_map.get("primary", {}).get("revenue", 0.0),
+    }]
+    for ep in (ext_prov_out or []):
+        eid = str(ep.get("id") or "")
+        e_svcs = [s for s in (srv_out or []) if str(s.get("ext_provider_id") or "") == eid]
+        e_oos = sum(1 for s in e_svcs if s.get("is_out_of_stock"))
+        wb_raw = ep.get("wallet_balance")
+        try:
+            wb_num = round(float(wb_raw), 2) if str(wb_raw or "").strip() != "" else "—"
+        except Exception:
+            wb_num = "—"
+        api_monitoring.append({
+            "id": eid,
+            "name": str(ep.get("name") or eid),
+            "role": "external",
+            "url": str(ep.get("api_url") or ""),
+            "balance": wb_num,
+            "currency": str(ep.get("wallet_currency") or ep.get("currency") or "EGP"),
+            "usdt": wb_num if str(ep.get("wallet_currency") or "").upper() == "USDT" else 0.0,
+            "connected": ep.get("last_sync_ok") is not False and not ep.get("wallet_error"),
+            "response_ms": ep.get("wallet_response_ms"),
+            "last_sync": str(ep.get("wallet_last_sync") or ep.get("last_synced_at") or ""),
+            "last_error": str(ep.get("last_sync_error") or ep.get("wallet_error") or ""),
+            "services_count": len(e_svcs) or int(ep.get("imported_count") or 0),
+            "oos_count": e_oos,
+            "orders_count": prov_ord_map.get(eid, {}).get("orders", 0),
+            "revenue_egp": prov_ord_map.get(eid, {}).get("revenue", 0.0),
+        })
+
+    # Smart Alerts derived strictly from live system state
+    smart_alerts = []
+    if _PROVIDER_LOW_BALANCE_ALERT.get("active"):
+        smart_alerts.append({
+            "id": "alert_low_bal_primary",
+            "severity": "critical",
+            "category": "low_balance",
+            "title": "انخفاض رصيد المزود الأساسي",
+            "detail": str(_PROVIDER_LOW_BALANCE_ALERT.get("message") or "رصيد المزود أقل من قيمة الطلب المطلوب"),
+            "target_tab": "api_monitor",
+            "count": 1,
+            "time": str(_PROVIDER_LOW_BALANCE_ALERT.get("at") or _format_egypt_time(now_ts)[11:19]),
+        })
+    for mon in api_monitoring:
+        bal_v = mon.get("balance")
+        if isinstance(bal_v, (int, float)) and str(mon.get("currency") or "EGP").upper() == "EGP" and bal_v < 75.0:
+            smart_alerts.append({
+                "id": f"alert_low_wallet_{mon['id']}",
+                "severity": "warning",
+                "category": "low_balance",
+                "title": f"رصيد منخفض لدى {mon['name']}",
+                "detail": f"الرصيد الحالي {bal_v} {mon['currency']} — يُنصح بالشحن لتجنب توقف الطلبات الآلية.",
+                "target_tab": "api_monitor",
+                "count": 1,
+                "time": mon.get("last_sync") or "",
+            })
+        if not mon.get("connected") or mon.get("last_error"):
+            smart_alerts.append({
+                "id": f"alert_api_err_{mon['id']}",
+                "severity": "critical",
+                "category": "api_error",
+                "title": f"خطأ اتصال مع {mon['name']}",
+                "detail": str(mon.get("last_error") or "تعذر الاتصال بنقطة النهاية (API)"),
+                "target_tab": "api_monitor",
+                "count": 1,
+                "time": mon.get("last_sync") or "",
+            })
+
+    pend_ord_list = [o for o in (all_orders or []) if str(o.get("status") or "").lower() in ("pending", "awaiting_payment", "payment_review")]
+    if pend_ord_list or len(pending_deps or []):
+        smart_alerts.append({
+            "id": "alert_pending_ops",
+            "severity": "warning",
+            "category": "pending_orders",
+            "title": f"عمليات معلقة بانتظار المراجعة ({len(pend_ord_list) + len(pending_deps or [])})",
+            "detail": f"{len(pend_ord_list)} طلب معلق/قيد الدفع • {len(pending_deps or [])} طلب شحن محفظة معلق.",
+            "target_tab": "orders" if pend_ord_list else "deposits",
+            "count": len(pend_ord_list) + len(pending_deps or []),
+            "time": _format_egypt_time(now_ts)[11:19],
+        })
+
+    oos_list = [s for s in (srv_out or []) if s.get("is_out_of_stock")]
+    low_stk_list = [s for s in (srv_out or []) if (not s.get("is_out_of_stock")) and isinstance(s.get("stock"), (int, float)) and 0 < int(s.get("stock")) <= 3]
+    if oos_list or low_stk_list:
+        smart_alerts.append({
+            "id": "alert_stock_health",
+            "severity": "warning" if len(oos_list) < 20 else "critical",
+            "category": "low_stock",
+            "title": f"تنبيه المخزون: {len(oos_list)} نافذ • {len(low_stk_list)} منخفض",
+            "detail": f"أمثلة النافذ: {', '.join(s.get('name', '') for s in oos_list[:3])}" if oos_list else f"خدمات أوشكت على النفاد: {len(low_stk_list)}",
+            "target_tab": "prices",
+            "count": len(oos_list) + len(low_stk_list),
+            "time": _format_egypt_time(now_ts)[11:19],
+        })
+
+    active_blocks = [ip for ip, until in (_SEC_BLOCKED_IPS.items() if isinstance(_SEC_BLOCKED_IPS, dict) else []) if until > now_ts]
+    if len(unclaimed_out or []) > 0 or len(active_blocks) > 0:
+        smart_alerts.append({
+            "id": "alert_payment_security",
+            "severity": "warning",
+            "category": "payment_anomaly",
+            "title": "نشاط مالي / أمني يحتاج متابعة",
+            "detail": f"{len(unclaimed_out or [])} تحويل غير مطابق في الهاتف • {len(active_blocks)} IP محظور مؤقتاً.",
+            "target_tab": "phone_feed",
+            "count": len(unclaimed_out or []) + len(active_blocks),
+            "time": _format_egypt_time(now_ts)[11:19],
+        })
+
+    err_acts = [a for a in (_LIVE_ACTIVITY[:25] if isinstance(_LIVE_ACTIVITY, list) else []) if str(a.get("level") or "").lower() in ("error", "warn", "critical")]
+    if err_acts:
+        smart_alerts.append({
+            "id": "alert_system_errors",
+            "severity": "critical" if any(a.get("level") == "error" for a in err_acts) else "warning",
+            "category": "system_error",
+            "title": f"سجل أخطاء وتنبيهات النظام ({len(err_acts)})",
+            "detail": f"{err_acts[0].get('action', '')}: {err_acts[0].get('details', '')[:90]}",
+            "target_tab": "tickets",
+            "count": len(err_acts),
+            "time": str(err_acts[0].get("time") or ""),
+        })
+
+    analytics = {
+        "overview": {
+            "revenue_total": round(rev_total, 2),
+            "revenue_today": round(rev_today, 2),
+            "revenue_yesterday": round(rev_yesterday, 2),
+            "revenue_month": round(rev_month, 2),
+            "revenue_change_pct": rev_today_pct,
+            "revenue_7d": round(rev_cur_7d, 2),
+            "revenue_prev_7d": round(rev_prev_7d, 2),
+            "revenue_7d_change_pct": rev_7d_pct,
+            "orders_total": total_orders_all,
+            "orders_completed": ord_completed,
+            "orders_pending": ord_pending,
+            "orders_failed": ord_failed,
+            "orders_today": orders_today,
+            "orders_yesterday": orders_yesterday,
+            "orders_change_pct": ord_today_pct,
+            "success_rate": success_rate,
+            "customers_total": len(users_out or []),
+            "customers_new_today": int(_grp_report.get("new_bot_users_today", 0) or 0),
+            "customers_new_month": int(_grp_report.get("new_bot_users_month", 0) or 0),
+            "bot_active_members": int(_grp_report.get("member_count") or _v_sum.get("bot_month") or len(users_out or [])),
+            "bot_visits_today": int(_v_sum.get("bot_today") or 0),
+            "bot_visits_online": int(_v_sum.get("bot_online") or 0),
+            "web_visitors_total": int(_v_sum.get("web_total") or 0),
+            "web_visitors_today": int(_v_sum.get("web_today") or 0),
+            "web_visitors_online": int(_v_sum.get("web_online") or 0),
+            "total_cost_egp": round(total_cost_known, 2),
+            "net_profit_egp": net_profit_known,
+            "today_profit_egp": today_profit_known,
+            "net_margin_pct": net_margin_pct,
+            "cost_known_orders": cost_known_orders,
+            "valid_orders": valid_orders,
+        },
+        "timeframes": {
+            "daily": list(daily_map.values()),
+            "weekly": weekly_list,
+            "monthly": monthly_list,
+            "yearly": yearly_list,
+        },
+        "by_category": by_category,
+        "tx_breakdown": {
+            "completed": ord_completed,
+            "pending": ord_pending,
+            "failed": ord_failed,
+            "deposits_paid": int(ledger.get("paid_count", 0) or 0),
+            "deposits_unpaid": int(ledger.get("unpaid_count", 0) or 0),
+        },
+        "customer_growth": cust_growth,
+        "top_profitable_services": top_profitable,
+        "provider_performance": api_monitoring,
+    }
+    return analytics, api_monitoring, smart_alerts
+
+@app.route('/admin/api/monitoring/ping', methods=['POST'])
+def admin_api_monitoring_ping():
+    """فحص حي فوري لحالة وزمن استجابة وأرصدة جميع المزودين المتصلين (MGStore, XProStore, Samsshop...)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    p_sync = _sync_provider_balance_state(force=True, clear_if_funded=False, notify_topup=True)
+    if isinstance(EXTERNAL_PROVIDERS, dict) and EXTERNAL_PROVIDERS:
+        try:
+            _refresh_external_provider_wallets(force=True)
+        except Exception:
+            pass
+    services = get_available_services(force_refresh=False, include_unavailable=True)
+    prim_url = get_provider_base_url()
+    prim_name = "MGStore API" if "mgstore" in prim_url.lower() else ("XProStore API" if "xprostore" in prim_url.lower() else "المزود الأساسي")
+    results = [{
+        "id": "primary",
+        "name": prim_name,
+        "role": "primary",
+        "url": prim_url,
+        "balance": p_sync.get("balance_egp") if p_sync.get("balance_egp") is not None else "—",
+        "currency": "EGP",
+        "usdt": p_sync.get("balance_usdt", 0.0),
+        "connected": bool(p_sync.get("connected")),
+        "response_ms": p_sync.get("response_ms"),
+        "last_sync": _format_egypt_time(p_sync.get("last_checked") or time.time())[11:19],
+        "last_error": str(p_sync.get("last_error") or ""),
+        "services_count": len([s for s in services if not s.get("is_custom") and not s.get("is_external_api")]),
+    }]
+    with DB_LOCK:
+        for pid, pv in (EXTERNAL_PROVIDERS.items() if isinstance(EXTERNAL_PROVIDERS, dict) else []):
+            if not isinstance(pv, dict):
+                continue
+            wb = pv.get("wallet_balance")
+            try:
+                wb_val = round(float(wb), 2) if str(wb or "").strip() != "" else "—"
+            except Exception:
+                wb_val = "—"
+            results.append({
+                "id": str(pid),
+                "name": str(pv.get("name") or pid),
+                "role": "external",
+                "url": str(pv.get("api_url") or ""),
+                "balance": wb_val,
+                "currency": str(pv.get("wallet_currency") or pv.get("currency") or "EGP"),
+                "usdt": wb_val if str(pv.get("wallet_currency") or "").upper() == "USDT" else 0.0,
+                "connected": pv.get("last_sync_ok") is not False and not pv.get("wallet_error"),
+                "response_ms": pv.get("wallet_response_ms"),
+                "last_sync": str(pv.get("wallet_last_sync") or pv.get("last_synced_at") or ""),
+                "last_error": str(pv.get("last_sync_error") or pv.get("wallet_error") or ""),
+                "services_count": len([s for s in services if str(s.get("ext_provider_id") or "") == str(pid)]),
+            })
+    return jsonify({"status": "ok", "providers": results, "checked_at": _format_egypt_time(time.time())[11:19]})
 
 @app.route('/admin/api/provider/select-balance-source', methods=['POST'])
 def admin_api_select_balance_source():
