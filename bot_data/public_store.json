@@ -20,14 +20,14 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 472.26,
-            "discount_amount": 47.23,
-            "bundle_price": 425.03,
+            "original_total": 472.0,
+            "discount_amount": 47.2,
+            "bundle_price": 424.8,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
                     "name": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
-                    "price_egp": 341.76,
+                    "price_egp": 341.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
@@ -43,14 +43,14 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 691.76,
-            "discount_amount": 69.18,
-            "bundle_price": 622.58,
+            "original_total": 691.5,
+            "discount_amount": 69.15,
+            "bundle_price": 622.35,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
                     "name": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
-                    "price_egp": 341.76,
+                    "price_egp": 341.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
@@ -262,7 +262,7 @@
             "name": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
             "category": "شات GPT",
             "cat_label": "💻 البرمجة وأدوات المطورين",
-            "price_egp": 341.76,
+            "price_egp": 341.5,
             "price_usd": 6.33,
             "old_price_egp": 461,
             "stock": 9,
@@ -273,7 +273,7 @@
             "warranty": "حسب شروط الباقة",
             "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/ext_extp00e123_226.jpg?v=1796813520",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/ext_extp00e123_226.jpg?v=1796813734",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
             "video_provider": "youtube",
             "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
