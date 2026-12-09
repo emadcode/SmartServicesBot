@@ -794,11 +794,37 @@
       border-color: rgba(54, 214, 208, 0.35);
     }
 
+    .dash-nav-groups {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    .dash-grp-pill {
+      background: rgba(15, 23, 42, 0.72);
+      color: #94a3b8;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .dash-grp-pill.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(22, 199, 154, 0.2));
+      color: #f8fafc;
+      border-color: rgba(56, 189, 248, 0.55);
+    }
     .tabs {
       display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
+      gap: 7px;
+      margin-bottom: 18px;
       flex-wrap: wrap;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 14px;
     }
 
     .tab {
@@ -1332,25 +1358,32 @@
       }).catch(() => { });
     </script>
 
-    <!-- Tabs Navigation -->
-    <div class="tabs">
-      <button class="tab active" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة</button>
-      <button class="tab" id="tabBtn-prices" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
-      <button class="tab" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
-      <button class="tab" id="tabBtn-extapi" onclick="showTab('extapi', this)">🔌 سحب من بوت API</button>
-      <button class="tab" id="tabBtn-orders" onclick="showTab('orders', this)">📦 الطلبات</button>
-      <button class="tab" id="tabBtn-coupons" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
-      <button class="tab" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
-      <button class="tab" id="tabBtn-receipt_ai" onclick="showTab('receipt_ai', this)">🎓 تدريب الإيصالات</button>
-      <button class="tab" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
-      <button class="tab" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
-      <button class="tab" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الموقع والدفع</button>
-      <button class="tab" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
-      <button class="tab" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
-      <button class="tab" id="tabBtn-growth" onclick="showTab('growth', this)">📈 مركز نمو القناة</button>
-      <button class="tab" id="tabBtn-finance" onclick="showTab('finance', this)">💎 الاشتراكات والمالية</button>
-      <button class="tab" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
-      <button class="tab" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
+    <!-- Organized Category Filter + Tabs Navigation -->
+    <div id="dashNavGroupBar" class="dash-nav-groups">
+      <button type="button" class="dash-grp-pill active" onclick="filterDashTabGroup('all', this)">✨ الكل (17)</button>
+      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('core', this)">👑 الرئيسية والطلبات</button>
+      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('catalog', this)">🛒 المتجر والأسعار</button>
+      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('merchants', this)">🤝 التجار والمالية</button>
+      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('marketing', this)">📣 التسويق والمظهر</button>
+    </div>
+    <div class="tabs" id="dashTabsNav">
+      <button class="tab active" data-group="core" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة</button>
+      <button class="tab" data-group="core" id="tabBtn-orders" onclick="showTab('orders', this)">📦 الطلبات</button>
+      <button class="tab" data-group="core" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
+      <button class="tab" data-group="merchants" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
+      <button class="tab" data-group="merchants" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
+      <button class="tab" data-group="merchants" id="tabBtn-receipt_ai" onclick="showTab('receipt_ai', this)">🎓 تدريب الإيصالات</button>
+      <button class="tab" data-group="merchants" id="tabBtn-finance" onclick="showTab('finance', this)">💎 الاشتراكات والمالية</button>
+      <button class="tab" data-group="catalog" id="tabBtn-prices" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
+      <button class="tab" data-group="catalog" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
+      <button class="tab" data-group="catalog" id="tabBtn-extapi" onclick="showTab('extapi', this)">🔌 سحب من بوت API</button>
+      <button class="tab" data-group="catalog" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
+      <button class="tab" data-group="catalog" id="tabBtn-coupons" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
+      <button class="tab" data-group="marketing" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
+      <button class="tab" data-group="marketing" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
+      <button class="tab" data-group="marketing" id="tabBtn-growth" onclick="showTab('growth', this)">📈 مركز نمو القناة</button>
+      <button class="tab" data-group="marketing" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
+      <button class="tab" data-group="core" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الإعدادات والنسخ</button>
     </div>
 
     <!-- Tab 0: Master Admin All-In-One Control Hub -->
@@ -1878,6 +1911,23 @@
         </div>
       </div>
 
+      <!-- Organized Merchants Directory with Service Purchase History (Date & Time) -->
+      <div id="merchantsDirectoryCard" style="background:rgba(14,165,233,0.07); border:1px solid rgba(56,189,248,0.32); border-radius:12px; padding:14px; margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 style="margin:0; color:#38bdf8;">🤝 سجل التجار والموزعين المنظّم ومشترياتهم بالتاريخ والوقت</h3>
+            <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">كل تاجر مفعّل مع رصيده وخصمه وكل خدمة اشتراها باليوم والساعة والدقيقة.</p>
+          </div>
+          <div class="row" style="gap:8px;">
+            <span id="merchantsDirCountBadge" class="badge badge-blue">0 تاجر</span>
+            <input id="merchantsDirSearch" placeholder="🔍 ابحث عن تاجر باليوزر أو الآيدي أو الخدمة..." style="width:230px;" oninput="renderMerchantsDirectory()">
+          </div>
+        </div>
+        <div id="merchantsDirectoryList" style="display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto;">
+          <div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مسجلون بعد.</div>
+        </div>
+      </div>
+
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
         <div>
           <h2 style="margin:0;">👥 المستخدمين والأرصدة والموزعين</h2>
@@ -2126,6 +2176,19 @@
           <input id="maintMode" type="checkbox" onchange="onMaintCheckboxChange(this)"> 🔧 تفعيل وضع الصيانة في المتجر
         </label>
       </div>
+      <div id="dailyBackupCard" style="margin-top:16px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:12px; padding:14px;">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 style="margin:0; color:#34d399;">🛡️ النسخ الاحتياطي اليومي التلقائي الشامل (بيانات الكود + العملاء + الطلبات + التجار)</h3>
+            <div style="font-size:12.5px; color:#cbd5e1; margin-top:4px;">آخر نسخة يومية: <b id="dailyBkpDate">—</b> • <span id="dailyBkpSummary" style="color:var(--muted);">يعمل تلقائياً كل 24 ساعة + حفظ فوري على المستودع الخاص</span></div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <button type="button" class="btn-ok" id="runDailyBkpBtn" onclick="runDailyFullBackupNow()">☁️ أخذ نسخة احتياطية يومية كاملة الآن</button>
+            <button type="button" class="btn-muted" onclick="downloadFullBackup()">📥 تحميل نسخة كاملة ZIP</button>
+          </div>
+        </div>
+      </div>
+
       <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap;">
         <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
         <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub
@@ -4656,6 +4719,8 @@
         renderExternalApiTab();
         renderOrders();
         renderResellerOrdersReport();
+        renderMerchantsDirectory();
+        renderDailyBackupCard();
         renderDiscountManager();
         renderCoupons();
         renderTicketsAndAudit();
@@ -7752,6 +7817,116 @@
       }
     }
 
+    function filterDashTabGroup(grp, pillBtn) {
+      document.querySelectorAll('#dashNavGroupBar .dash-grp-pill').forEach(p => p.classList.remove('active'));
+      if (pillBtn) pillBtn.classList.add('active');
+      document.querySelectorAll('#dashTabsNav .tab').forEach(t => {
+        const tg = t.getAttribute('data-group') || 'core';
+        t.style.display = (grp === 'all' || tg === grp || t.classList.contains('active')) ? '' : 'none';
+      });
+    }
+
+    function renderMerchantsDirectory() {
+      const box = document.getElementById('merchantsDirectoryList');
+      const badge = document.getElementById('merchantsDirCountBadge');
+      if (!box) return;
+      const rep = (STATE && STATE.reseller_report) || {};
+      const merchants = Array.isArray(rep.per_reseller) ? rep.per_reseller : [];
+      const q = (document.getElementById('merchantsDirSearch')?.value || '').trim().toLowerCase();
+      const filtered = merchants.filter(m => {
+        if (!q) return true;
+        if (String(m.user_id || '').includes(q) || String(m.username || '').toLowerCase().includes(q)) return true;
+        const ro = Array.isArray(m.recent_orders) ? m.recent_orders : [];
+        return ro.some(o => String(o.service_name || '').toLowerCase().includes(q) || String(o.order_id || '').toLowerCase().includes(q));
+      });
+      if (badge) badge.textContent = `${filtered.length} تاجر`;
+      if (!filtered.length) {
+        box.innerHTML = '<div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مطابقون للبحث حالياً.</div>';
+        return;
+      }
+      const usdRate = Number((STATE && STATE.stats && STATE.stats.usd_egp) || 50) || 50;
+      box.innerHTML = filtered.map(m => {
+        const uid = _escOrdHtml(m.user_id);
+        const balEgp = Number(m.balance || 0);
+        const balUsd = (balEgp / usdRate).toFixed(2);
+        const ro = Array.isArray(m.recent_orders) ? m.recent_orders : [];
+        const ordersHtml = ro.length ? `
+          <div style="overflow-x:auto; margin-top:8px;">
+            <table style="font-size:12px;">
+              <thead>
+                <tr>
+                  <th>الخدمة المشتراة</th>
+                  <th>السعر المدفوع</th>
+                  <th>الخصم</th>
+                  <th>القناة</th>
+                  <th>📅 التاريخ والوقت</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ro.map(o => `
+                  <tr>
+                    <td><b>${_escOrdHtml(o.service_name || o.service_id || 'خدمة')}</b>${o.delivery_content ? `<div style="font-size:11px; color:#22d3ee; direction:ltr; text-align:right;">📦 ${_escOrdHtml(String(o.delivery_content).split('\n')[0].slice(0, 48))}</div>` : ''}</td>
+                    <td><b>${o.price ?? 0} EGP</b></td>
+                    <td><span class="badge badge-warn">${o.reseller_discount ?? 0}%</span></td>
+                    <td>${o.source === 'reseller_api' ? '🔌 API' : '🤖 بوت'}</td>
+                    <td style="white-space:nowrap; color:#a5b4fc; font-family:monospace;">${_escOrdHtml(o.date || '—')}</td>
+                    <td><span class="badge badge-blue">${_escOrdHtml(o.status || 'completed')}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '<div style="font-size:12px; color:var(--muted); margin-top:8px;">لم ينفذ هذا التاجر طلبات بعد.</div>';
+        return `
+          <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.82); border:1px solid rgba(56,189,248,0.24);">
+            <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <div>
+                <b style="font-size:14px; color:#f8fafc;">🤝 @${_escOrdHtml(m.username || 'بدون')}</b>
+                <code style="margin-right:6px;">${uid}</code>
+                <span class="badge badge-success" style="margin-right:6px;">${balEgp.toFixed(2)} EGP ($${balUsd})</span>
+                <span class="badge badge-blue" style="margin-right:4px;">خصم: ${m.discount_percent ?? 0}%</span>
+              </div>
+              <div class="row" style="gap:6px; flex-wrap:wrap;">
+                <span style="font-size:12px; color:#34d399; font-weight:700;">📦 ${m.orders_count ?? 0} طلب • إجمالي: ${m.total_spent_egp ?? 0} EGP</span>
+                ${m.api_key ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="navigator.clipboard?.writeText('${_escOrdHtml(m.api_key)}'); toast('✅ تم نسخ API Key التاجر');">🔑 API Key</button>` : ''}
+                <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uid}')">🏷️ خصم</button>
+                <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="document.getElementById('quickBalTarget').value='${uid}'; document.getElementById('quickBalAmt').focus();">💰 رصيد</button>
+              </div>
+            </div>
+            <details style="margin-top:8px;" ${ro.length > 0 && filtered.length <= 3 ? 'open' : ''}>
+              <summary style="cursor:pointer; font-size:12.5px; color:#38bdf8; font-weight:700;">📋 سجل خدمات التاجر المشتراة (${ro.length}) — اضغط للعرض بالوقت والتاريخ</summary>
+              ${ordersHtml}
+            </details>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDailyBackupCard() {
+      const dbk = (STATE && STATE.daily_backup) || {};
+      const dEl = document.getElementById('dailyBkpDate');
+      const sEl = document.getElementById('dailyBkpSummary');
+      if (dEl) dEl.textContent = dbk.last_at || dbk.last_date || 'سيتم أخذ أول نسخة تلقائياً قريباً';
+      if (sEl && dbk.last_date) {
+        sEl.textContent = `👥 ${dbk.total_users ?? 0} عميل • 📦 ${dbk.total_orders ?? 0} طلب • 💼 ${dbk.total_balance_egp ?? 0} EGP • حجم الأرشيف: ${dbk.zip_size_kb ?? 0} KB`;
+      }
+    }
+
+    async function runDailyFullBackupNow() {
+      const btn = document.getElementById('runDailyBkpBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحفظ الكامل...'; }
+      try {
+        const res = await api('/admin/api/backup/full-daily', {});
+        toast(res.message || '✅ تم حفظ النسخة الاحتياطية اليومية الكاملة');
+        await loadState(false, true);
+      } catch (e) {
+        toast('❌ تعذر أخذ النسخة الاحتياطية: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '☁️ أخذ نسخة احتياطية يومية كاملة الآن'; }
+      }
+    }
+
     function jumpToResellerReport() {
       showTab('orders', document.getElementById('tabBtn-orders'));
       setTimeout(() => {
@@ -8970,8 +9145,10 @@
       }
       if (pSubEl) {
         const usdtPart = (st.provider_balance_usdt && Number(st.provider_balance_usdt) > 0) ? ` • ${st.provider_balance_usdt} USDT` : '';
+        const errPart = (!st.provider_api_connected && st.provider_balance_error) ? ` • ⚠️ ${st.provider_balance_error}` : '';
         const syncPart = st.provider_last_sync ? ` • فحص ${st.provider_last_sync}` : ' • تلقائي كل 45ث';
-        pSubEl.textContent = (st.provider_api_connected ? '🟢 متصل' : '🟡 قيد الاتصال') + usdtPart + syncPart;
+        pSubEl.textContent = (st.provider_api_connected ? '🟢 متصل' : '🔴 تعذر الاتصال') + usdtPart + errPart + syncPart;
+        pSubEl.style.color = st.provider_api_connected ? 'var(--muted)' : '#fca5a5';
       }
       const topup = st.provider_recent_topup;
       if (topup && topup.id) {

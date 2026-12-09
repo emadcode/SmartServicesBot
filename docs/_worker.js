@@ -1,7 +1,7 @@
 /**
  * Permanent API Reverse Proxy on Cloudflare Pages (https://smartservicesbot.pages.dev)
  * Keeps /api/reseller/v1/*, /api/public/*, /admin/api/*, /webhook/*, /health, /activate/*
- * permanently online at one stable URL with automatic backend tunnel discovery & failover.
+ * permanently online at one stable URL with zero-downtime deploy retry & JSON failover.
  */
 
 const BOT_DATA_RAW = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
@@ -19,12 +19,15 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-function withCors(headersIn = {}) {
+function withCors(headersIn = {}, extra = {}) {
   const h = new Headers(headersIn);
   for (const [k, v] of Object.entries(CORS_HEADERS)) h.set(k, v);
   h.set('Cache-Control', 'no-store');
+  for (const [k, v] of Object.entries(extra)) h.set(k, v);
   return h;
 }
+
+const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchJsonTimed(url, headers = {}, timeoutMs = 4500) {
   const ctrl = new AbortController();
@@ -108,9 +111,11 @@ async function resolveBackendOrigin(forceRefresh = false, skipUrl = '') {
   if (!candidates.length) return '';
 
   const checks = await Promise.all(candidates.slice(0, 4).map(c => probeHealth(c, 3800)));
-  const live = checks.find(Boolean) || candidates[0];
-  _cachedApiUrl = live;
-  _cachedAt = Date.now();
+  const live = checks.find(Boolean) || '';
+  if (live) {
+    _cachedApiUrl = live;
+    _cachedAt = Date.now();
+  }
   return live;
 }
 
@@ -167,39 +172,51 @@ export default {
 
     let origin = await resolveBackendOrigin(false);
     let resp = null;
-    if (origin) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!origin) {
+        if (attempt > 0) await waitMs(1200);
+        origin = await resolveBackendOrigin(true);
+      }
+      if (!origin) continue;
       try {
-        resp = await forwardOnce(origin, request, bodyBuf);
-        if ([502, 503, 521, 530].includes(resp.status)) {
-          const alt = await resolveBackendOrigin(true, origin);
-          if (alt) {
-            origin = alt;
-            resp = await forwardOnce(origin, request, bodyBuf);
-          }
+        const candidateResp = await forwardOnce(origin, request, bodyBuf);
+        if ([502, 503, 521, 530].includes(candidateResp.status)) {
+          _cachedApiUrl = '';
+          await waitMs(1000);
+          origin = await resolveBackendOrigin(true, origin);
+          continue;
         }
+        resp = candidateResp;
+        break;
       } catch (err) {
-        const alt = await resolveBackendOrigin(true, origin);
-        if (alt) {
-          try {
-            origin = alt;
-            resp = await forwardOnce(origin, request, bodyBuf);
-          } catch (err2) {
-            resp = null;
-          }
-        }
+        _cachedApiUrl = '';
+        await waitMs(1000);
+        origin = await resolveBackendOrigin(true, origin);
+      }
+    }
+
+    // Zero-downtime fallback for public store catalog if backend is restarting mid-deploy
+    if (!resp && url.pathname === '/api/public/store' && request.method === 'GET') {
+      const snap = (await fetchJsonTimed(`${BOT_DATA_RAW}/public_store.json?v=${Date.now()}`)) ||
+        (await fetchJsonTimed(`https://cdn.jsdelivr.net/gh/emadcode/SmartServicesBot@bot-data/bot_data/public_store.json?v=${Date.now()}`));
+      if (snap && Array.isArray(snap.services)) {
+        return new Response(JSON.stringify({ ...snap, fallback_cache: true }), {
+          status: 200,
+          headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }),
+        });
       }
     }
 
     if (!resp) {
       return new Response(
         JSON.stringify({
-          error: { message: 'Bot API backend is reconnecting, please retry shortly.' },
+          error: { message: 'Bot backend is finishing an update/reconnect. Retry in a few seconds.' },
           proxy: 'cloudflare_pages',
-          status: 'upstream_unavailable',
+          status: 'upstream_reconnecting',
         }),
         {
           status: 503,
-          headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }),
+          headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, { 'Retry-After': '5' }),
         }
       );
     }

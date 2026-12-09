@@ -2130,9 +2130,49 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             assert int(rrep.get("total_orders") or 0) >= 1 and float(rrep.get("total_revenue_egp") or 0) >= 180.0
 
             adm_src3 = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-            for tok in ("discountManagerCard", "resellerOrdersReportSection", "applyDashboardDiscount", "renderResellerOrdersReport", "exportResellerOrdersCsv"):
-                assert tok in adm_src3, f"Missing admin.html discount/report UI token: {tok}"
+            for tok in (
+                "discountManagerCard", "resellerOrdersReportSection", "applyDashboardDiscount",
+                "renderResellerOrdersReport", "exportResellerOrdersCsv",
+                "dashNavGroupBar", "filterDashTabGroup", "merchantsDirectoryCard",
+                "renderMerchantsDirectory", "dailyBackupCard", "runDailyFullBackupNow", "provider_balance_error"
+            ):
+                assert tok in adm_src3, f"Missing admin.html UI token: {tok}"
             assert os.path.isfile(os.path.join(ROOT, "docs/_worker.js")) and os.path.isfile(os.path.join(ROOT, "docs/_routes.json"))
+            assert os.path.isfile(os.path.join(ROOT, ".github/workflows/daily-backup.yml"))
+
+            # 10. Balance sync fix (_merge_users_dicts prefer_extra + provider balance error/USDT fallback + daily full backup)
+            merged_live, _ = bot._merge_users_dicts(
+                {"u1": {"balance": 100.0, "username": "old"}, "u_vault_only": {"balance": 45.0, "username": "v"}},
+                {"u1": {"balance": 25.0, "username": "live", "per_service_discounts": {"77": 15}}},
+                prefer_extra=True,
+            )
+            assert abs(float(merged_live["u1"]["balance"]) - 25.0) < 0.01 and abs(float(merged_live["u_vault_only"]["balance"]) - 45.0) < 0.01
+            assert merged_live["u1"]["per_service_discounts"].get("77") == 15
+
+            orig_prov_get = bot.requests.get
+            try:
+                bot.requests.get = lambda *a, **kw: types.SimpleNamespace(status_code=500, content=b"", json=lambda: {})
+                st_err = bot._sync_provider_balance_state(force=True, notify_topup=False)
+                assert st_err.get("connected") is False and "HTTP 500" in str(st_err.get("last_error") or ""), st_err
+
+                bot.requests.get = lambda *a, **kw: types.SimpleNamespace(
+                    status_code=200, content=b'{"data":{"balance_usdt":10,"currency_rate":{"usd_egp":54.0}}}',
+                    json=lambda: {"data": {"balance_usdt": 10, "currency_rate": {"usd_egp": 54.0}}}
+                )
+                st_ok = bot._sync_provider_balance_state(force=True, notify_topup=False)
+                assert st_ok.get("connected") is True and abs(float(st_ok.get("balance_egp") or 0) - 540.0) < 0.01, st_ok
+            finally:
+                bot.requests.get = orig_prov_get
+
+            # Reseller per_reseller recent_orders & full daily backup endpoint
+            per_r = rrep.get("per_reseller") or []
+            r_99 = next((x for x in per_r if str(x.get("user_id")) == "99112233"), None)
+            assert r_99 and any(ro.get("order_id") == "rsl-99112233-77-test1" for ro in (r_99.get("recent_orders") or [])), r_99
+
+            r_bkp = client.post("/admin/api/backup/full-daily", json={}, headers=hdrs)
+            assert r_bkp.status_code == 200 and r_bkp.get_json().get("ok") is True, r_bkp.get_json()
+            dbk = r_bkp.get_json().get("daily_backup") or {}
+            assert dbk.get("last_date") and float(dbk.get("zip_size_kb") or 0) > 0, dbk
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)

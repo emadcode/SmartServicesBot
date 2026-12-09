@@ -1,110 +1,93 @@
-name: Daily Full Bot & Database Backup
+name: Daily Full Code & Customer Backup
 
 on:
   schedule:
-    # Runs once every day at 03:00 UTC (05:00 AM Cairo time)
-    - cron: '0 3 * * *'
+    - cron: '15 3 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   daily-backup:
-    name: Daily Snapshot (Code + Bot Data)
+    name: Daily Full Snapshot (Code + Customers + Bot Data)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Bot Code (main)
+      - name: Checkout Full Source Code (main)
         uses: actions/checkout@v4
         with:
-          ref: main
-          path: repo_main
+          path: repo_code
+          fetch-depth: 1
 
-      - name: Fetch Persistent Database (Private Vault)
+      - name: Fetch Public Bot-Data & Private Vault Customer Snapshot
         env:
           PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
         run: |
-          mkdir -p repo_botdata
+          set -e
+          TODAY=$(TZ=Africa/Cairo date +%Y-%m-%d)
+          mkdir -p backup_stage/code backup_stage/bot_data
+          cp -a repo_code/* backup_stage/code/ 2>/dev/null || true
+          rm -rf backup_stage/code/.git backup_stage/code/.cache
+
+          git clone --depth 1 --branch bot-data "https://github.com/${GITHUB_REPOSITORY}.git" bot_data_pub >/dev/null 2>&1 || true
+          if [ -d bot_data_pub/bot_data ]; then
+            cp -r bot_data_pub/bot_data/* backup_stage/bot_data/ 2>/dev/null || true
+          fi
+
           if [ -n "${PRIVATE_DATA_PAT:-}" ]; then
-            rm -rf /tmp/priv_vault_daily
-            if git clone --depth 1 "https://x-access-token:${PRIVATE_DATA_PAT}@github.com/emadcode/SmartServicesBot-Data.git" /tmp/priv_vault_daily >/dev/null 2>&1; then
-              if [ -d /tmp/priv_vault_daily/bot_data ]; then
-                mkdir -p repo_botdata/bot_data
-                cp -r /tmp/priv_vault_daily/bot_data/* repo_botdata/bot_data/ 2>/dev/null || true
-                echo "Fetched private bot_data snapshot from SmartServicesBot-Data."
-              fi
+            git clone --depth 1 "https://x-access-token:${PRIVATE_DATA_PAT}@github.com/emadcode/SmartServicesBot-Data.git" vault_repo >/dev/null 2>&1 || true
+            if [ -d vault_repo/bot_data ]; then
+              cp -r vault_repo/bot_data/* backup_stage/bot_data/ 2>/dev/null || true
             fi
           fi
-          if [ ! -s repo_botdata/bot_data/users_db.json ]; then
-            git -C repo_main fetch origin bot-data || true
-            if git -C repo_main rev-parse --verify origin/bot-data >/dev/null 2>&1; then
-              git -C repo_main archive origin/bot-data | tar -x -C repo_botdata
-              echo "Fetched fallback bot-data snapshot."
+
+          mkdir -p out_pkg
+          python - <<'PY'
+          import os, zipfile, json
+          today = os.popen("TZ=Africa/Cairo date +%Y-%m-%d").read().strip()
+          out_zip = f"out_pkg/SmartServicesBot-full-{today}.zip"
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for root, _, files in os.walk("backup_stage"):
+                  for fn in files:
+                      if fn == ".env" or fn.endswith(".pyc"):
+                          continue
+                      fp = os.path.join(root, fn)
+                      arc = os.path.relpath(fp, "backup_stage")
+                      zf.write(fp, arcname=arc)
+          print(f"Created daily snapshot archive {out_zip} ({os.path.getsize(out_zip)//1024} KB)")
+          PY
+
+          if [ -n "${PRIVATE_DATA_PAT:-}" ] && [ -d vault_repo/.git ]; then
+            DEST="vault_repo/daily_backups/${TODAY}"
+            mkdir -p "$DEST"
+            cp out_pkg/SmartServicesBot-full-*.zip "$DEST/"
+            cp backup_stage/bot_data/customers_full_backup.json "$DEST/" 2>/dev/null || true
+
+            python - <<'PY'
+          import os, shutil
+          root = "vault_repo/daily_backups"
+          if os.path.isdir(root):
+              days = sorted([d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))])
+              for old_d in days[:-14]:
+                  shutil.rmtree(os.path.join(root, old_d), ignore_errors=True)
+          PY
+
+            cd vault_repo
+            git config user.name "SmartServicesBot Backup"
+            git config user.email "bot@users.noreply.github.com"
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(backup): daily full code & customers snapshot ${TODAY}"
+              git push origin HEAD:main
+              echo "Daily backup pushed to private vault SmartServicesBot-Data."
             else
-              echo "No bot-data branch found yet."
+              echo "No changes to push for ${TODAY}."
             fi
           fi
 
-      - name: Build Daily Archive & Push to Private Vault
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          ADMIN_ID: ${{ secrets.ADMIN_ID }}
-          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
-        run: |
-          DATE_TAG=$(date -u +%Y-%m-%d)
-          STAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
-          STAGE="/tmp/daily_backup_stage"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE/code" "$STAGE/bot_data"
-
-          # Copy bot code & static site files (exclude .git and transient caches)
-          rsync -a --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' repo_main/ "$STAGE/code/"
-          if [ -d repo_botdata/bot_data ]; then
-            cp -r repo_botdata/bot_data/* "$STAGE/bot_data/" 2>/dev/null || true
-          fi
-
-          # Create encrypted .tar.gz.enc artifact (AES-256 protected by BOT_TOKEN) so public Actions viewers cannot read customer DB
-          mkdir -p artifacts
-          ARCHIVE="artifacts/smartservicesbot-backup-${DATE_TAG}.tar.gz"
-          tar -czf "$ARCHIVE" -C "$STAGE" .
-          ARCHIVE_SIZE=$(du -h "$ARCHIVE" | cut -f1)
-          if [ -n "${BOT_TOKEN:-}" ]; then
-            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$ARCHIVE" -out "${ARCHIVE}.enc" -pass env:BOT_TOKEN
-            rm -f "$ARCHIVE"
-          fi
-
-          # Save dated snapshot into Private Vault repository (keep last 14 days)
-          PRIV_DIR="/tmp/priv_vault_daily"
-          if [ -n "${PRIVATE_DATA_PAT:-}" ] && [ -d "$PRIV_DIR/.git" ]; then
-            mkdir -p "$PRIV_DIR/backups/${DATE_TAG}"
-            rm -rf "$PRIV_DIR/backups/${DATE_TAG}/"*
-            cp -r "$STAGE/code" "$PRIV_DIR/backups/${DATE_TAG}/code"
-            cp -r "$STAGE/bot_data" "$PRIV_DIR/backups/${DATE_TAG}/bot_data"
-            ls -1dt "$PRIV_DIR/backups/"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] 2>/dev/null | tail -n +15 | xargs -r rm -rf
-            git -C "$PRIV_DIR" config user.name "SmartServicesBot"
-            git -C "$PRIV_DIR" config user.email "bot@users.noreply.github.com"
-            git -C "$PRIV_DIR" add -A
-            if ! git -C "$PRIV_DIR" diff --cached --quiet; then
-              git -C "$PRIV_DIR" commit -m "Daily full private backup (${DATE_TAG})"
-              git -C "$PRIV_DIR" push origin HEAD:main >/dev/null 2>&1
-            fi
-            rm -rf "$PRIV_DIR"
-          fi
-
-          # Notify admin only on Telegram
-          if [ -n "${BOT_TOKEN:-}" ] && [ -n "${ADMIN_ID:-}" ]; then
-            USERS_CNT=$(python3 -c "import json; print(len(json.load(open('$STAGE/bot_data/users_db.json'))))" 2>/dev/null || echo "0")
-            ORDERS_CNT=$(python3 -c "import json; d=json.load(open('$STAGE/bot_data/user_orders.json')); print(sum(len(v) for v in d.values() if isinstance(v, list)))" 2>/dev/null || echo "0")
-            MSG="💾 *تم حفظ النسخة الاحتياطية اليومية الخاصة بنجاح!* 🔒%0A📅 التاريخ: \`${DATE_TAG}\` (${STAMP})%0A📦 الحجم: \`${ARCHIVE_SIZE}\`%0A👥 المستخدمون: \`${USERS_CNT}\` | 🛍️ الطلبات: \`${ORDERS_CNT}\`%0A🔐 محفوظة في المستودع الخاص \`SmartServicesBot-Data/backups/${DATE_TAG}\`."
-            curl -fsS "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-              -d "chat_id=${ADMIN_ID}" \
-              -d "text=${MSG}" \
-              -d "parse_mode=Markdown" >/dev/null 2>&1 || true
-          fi
-
-      - name: Upload Encrypted Daily Backup Artifact
+      - name: Upload Retention Artifact (14 days)
         uses: actions/upload-artifact@v4
         with:
-          name: smartservicesbot-daily-backup-encrypted
-          path: artifacts/smartservicesbot-backup-*.enc
-          retention-days: 30
+          name: smartservicesbot-daily-backup
+          path: out_pkg/SmartServicesBot-full-*.zip
+          retention-days: 14

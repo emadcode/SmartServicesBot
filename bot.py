@@ -1622,18 +1622,61 @@ def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topu
     now = time.time()
     if not force and (now - float(_PROVIDER_BAL_STATE.get("last_checked") or 0.0)) < 20.0:
         return dict(_PROVIDER_BAL_STATE)
+    last_err = ""
+    r_json = None
+    prov_base = get_provider_base_url()
+    hdrs = get_api_headers()
+    for _att in range(2):
+        try:
+            resp = requests.get(f"{prov_base}/balance", headers=hdrs, timeout=8)
+            st_c = int(getattr(resp, "status_code", 200) or 200)
+            if st_c >= 400:
+                last_err = f"HTTP {st_c}"
+                if st_c in (401, 403):
+                    break
+                time.sleep(0.8)
+                continue
+            raw_content = getattr(resp, "content", None)
+            r_json = resp.json() if (raw_content is None or raw_content) else {}
+            if isinstance(r_json, dict):
+                last_err = ""
+                break
+        except Exception as _ex:
+            last_err = str(_ex)[:140]
+            if _att == 0:
+                time.sleep(0.8)
+    if not isinstance(r_json, dict) or last_err:
+        _PROVIDER_BAL_STATE["connected"] = False
+        _PROVIDER_BAL_STATE["last_error"] = last_err or "تعذر استلام استجابة صالحة من المزود"
+        _PROVIDER_BAL_STATE["last_checked"] = now
+        return dict(_PROVIDER_BAL_STATE)
     try:
-        r = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=6).json()
+        r = r_json.get("data") if isinstance(r_json.get("data"), dict) else r_json
         raw_bal = r.get('balance_egp', r.get('balance', None))
+        raw_usdt = r.get('balance_usdt', r.get('balance_usd', r_json.get('balance_usdt', 0)))
+        new_usdt = round(float(parse_amount(str(raw_usdt or 0)) or 0.0), 4)
         if raw_bal is None or str(raw_bal).strip() in ('', '—'):
-            _PROVIDER_BAL_STATE["last_checked"] = now
-            return dict(_PROVIDER_BAL_STATE)
-        new_bal = round(float(parse_amount(str(raw_bal)) or 0.0), 2)
-        new_usdt = round(float(parse_amount(str(r.get('balance_usdt') or 0)) or 0.0), 4)
+            if new_usdt > 0:
+                cur_fx = float((r.get("currency_rate") or {}).get("usd_egp") or _RATE_CACHE.get("usd_egp") or 50.0)
+                new_bal = round(new_usdt * cur_fx, 2)
+            else:
+                _PROVIDER_BAL_STATE["connected"] = False
+                _PROVIDER_BAL_STATE["last_error"] = "رد المزود لا يحتوي على حقل الرصيد"
+                _PROVIDER_BAL_STATE["last_checked"] = now
+                return dict(_PROVIDER_BAL_STATE)
+        else:
+            parsed_b = parse_amount(str(raw_bal))
+            if parsed_b is None:
+                _PROVIDER_BAL_STATE["connected"] = False
+                _PROVIDER_BAL_STATE["last_error"] = "قيمة رصيد غير رقمية"
+                _PROVIDER_BAL_STATE["last_checked"] = now
+                return dict(_PROVIDER_BAL_STATE)
+            new_bal = round(float(parsed_b), 2)
         prev_bal = _PROVIDER_BAL_STATE.get("balance_egp")
         _PROVIDER_BAL_STATE["balance_egp"] = new_bal
         _PROVIDER_BAL_STATE["balance_usdt"] = new_usdt
         _PROVIDER_BAL_STATE["connected"] = True
+        _PROVIDER_BAL_STATE["last_error"] = ""
         _PROVIDER_BAL_STATE["last_checked"] = now
 
         topup_diff = 0.0
@@ -1692,21 +1735,79 @@ def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topu
                     )
                 except Exception:
                     pass
-    except Exception:
+    except Exception as _pe:
+        _PROVIDER_BAL_STATE["connected"] = False
+        _PROVIDER_BAL_STATE["last_error"] = str(_pe)[:140]
         _PROVIDER_BAL_STATE["last_checked"] = now
     return dict(_PROVIDER_BAL_STATE)
 
+def _get_daily_backup_status():
+    """قراءة حالة أحدث نسخة احتياطية يومية كاملة (الكود + العملاء)."""
+    st_path = os.path.join(os.path.abspath(DATA_DIR), "daily_backup_status.json")
+    st = load_json_file(st_path, {})
+    return st if isinstance(st, dict) else {}
+
+def _run_daily_full_backup_if_due(force=False):
+    """تنفيذ نسخة احتياطية يومية شاملة (الكود + بيانات العملاء + كل الملفات) وحفظها محلياً وعلى السحابة."""
+    today = _format_egypt_time(time.time())[:10]
+    data_dir = os.path.abspath(DATA_DIR)
+    status_path = os.path.join(data_dir, "daily_backup_status.json")
+    prev_st = _get_daily_backup_status()
+    if not force and str(prev_st.get("last_date") or "") == today:
+        return prev_st
+    try:
+        bkp_dir = os.path.join(data_dir, "daily_backups")
+        os.makedirs(bkp_dir, exist_ok=True)
+        zip_name = f"SmartServicesBot-full-{today}.zip"
+        zip_path = os.path.join(bkp_dir, zip_name)
+        buf = _build_full_backup_zip_bytes()
+        zip_bytes = buf.getvalue()
+        with open(zip_path, "wb") as _zf:
+            _zf.write(zip_bytes)
+        cust_payload = _build_customers_full_backup_payload()
+        save_json_file(os.path.join(data_dir, "customers_full_backup.json"), cust_payload)
+        # الاحتفاظ بآخر 7 نسخ يومية محلية
+        existing = sorted([f for f in os.listdir(bkp_dir) if f.startswith("SmartServicesBot-full-") and f.endswith(".zip")])
+        for old_f in existing[:-7]:
+            try:
+                os.remove(os.path.join(bkp_dir, old_f))
+            except Exception:
+                pass
+        sync_res = _sync_github_bot_data()
+        summary = cust_payload.get("summary") or {}
+        st_out = {
+            "last_date": today,
+            "last_at": _format_egypt_time(time.time())[:19],
+            "zip_name": zip_name,
+            "zip_size_kb": round(len(zip_bytes) / 1024.0, 1),
+            "total_users": int(summary.get("total_users") or 0),
+            "total_orders": int(summary.get("total_orders") or 0),
+            "total_balance_egp": float(summary.get("total_balance_egp") or 0.0),
+            "github_synced": bool((sync_res or {}).get("github_synced")),
+            "available_backups": sorted([f for f in os.listdir(bkp_dir) if f.endswith(".zip")], reverse=True)[:7],
+        }
+        save_json_file(status_path, st_out)
+        _record_audit("System", "daily_full_backup", today, f"users={st_out['total_users']} orders={st_out['total_orders']}")
+        return st_out
+    except Exception as _be:
+        logger.warning("[DailyBackup] backup error: %s", _be)
+        return prev_st
+
+
+_SHUTTING_DOWN = False
 
 # تشغيل مراقب تحديث سعر الصرف ورصيد المزود لايف 24 ساعة في الخلفية
 def _start_live_rate_refresher():
     def _refresher():
         tick = 0
-        while True:
+        while not globals().get("_SHUTTING_DOWN", False):
             try:
                 if tick % 6 == 0:
                     get_usd_egp_rate()
                 _sync_provider_balance_state(force=True, notify_topup=True)
                 _growth_scheduler_tick()
+                if tick % 40 == 2 and not str(BOT_TOKEN or "").startswith("123456:"):
+                    _run_daily_full_backup_if_due(force=False)
             except Exception:
                 pass
             tick += 1
@@ -4504,12 +4605,30 @@ def admin_api_state():
                     "orders_count": len([o for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk)]),
                     "total_spent_egp": round(sum(o["total"] for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk) and o.get("status") not in ("failed", "cancelled", "refunded")), 2),
                     "last_order_at": next((str(o.get("date") or "") for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk)), "—"),
+                    "active": bool((rv or {}).get("active", True)),
+                    "api_key": str((rv or {}).get("api_key") or ""),
+                    "recent_orders": [
+                        {
+                            "order_id": o.get("order_id"),
+                            "service_id": o.get("service_id"),
+                            "service_name": o.get("items_summary"),
+                            "price": o.get("total"),
+                            "reseller_discount": o.get("reseller_discount", 0),
+                            "source": o.get("source"),
+                            "status": o.get("status"),
+                            "date": o.get("date"),
+                            "delivery_content": o.get("delivery_content") or "",
+                        }
+                        for o in all_orders
+                        if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk)
+                    ][:60],
                 }
                 for rk, rv in (RESELLERS.items() if isinstance(RESELLERS, dict) else [])
                 if isinstance(rv, dict)
             ], key=lambda x: (x["total_spent_egp"], x["orders_count"]), reverse=True),
             "orders": [o for o in all_orders if o.get("is_reseller_order")][:150],
         },
+        "daily_backup": _get_daily_backup_status(),
         "discounts_summary": {
             "default_reseller_discount": float(PRICE_SETTINGS.get("default_reseller_discount") or 0.0),
             "reseller_brand_discounts": dict(PRICE_SETTINGS.get("reseller_brand_discounts") or {}),
@@ -4558,6 +4677,7 @@ def admin_api_state():
             "provider_balance": provider_bal,
             "provider_balance_usdt": provider_usdt,
             "provider_api_connected": provider_connected,
+            "provider_balance_error": str(p_sync.get("last_error") or ""),
             "provider_recent_topup": _PROVIDER_BAL_STATE.get("last_topup"),
             "provider_last_sync": _format_egypt_time(_PROVIDER_BAL_STATE.get("last_checked") or time.time())[11:19] if _PROVIDER_BAL_STATE.get("last_checked") else "",
             "provider_api_url": get_provider_base_url(),
@@ -4953,6 +5073,17 @@ def admin_api_backup_now():
     _record_audit("Admin", "download_backup", "zip", date_tag)
     return send_file(buf, mimetype='application/zip', as_attachment=True, download_name=f"SmartServicesBot-backup-{date_tag}.zip")
 
+
+@app.route('/admin/api/backup/full-daily', methods=['POST'])
+def admin_api_full_daily_backup():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    res = _run_daily_full_backup_if_due(force=True)
+    return jsonify({
+        "ok": True,
+        "daily_backup": res,
+        "message": f"✅ تم حفظ النسخة الاحتياطية اليومية الكاملة (كود + {res.get('total_users', 0)} عميل + {res.get('total_orders', 0)} طلب • {res.get('zip_size_kb', 0)} KB)!"
+    })
 
 @app.route('/admin/api/customers-backup', methods=['GET', 'POST'])
 def admin_api_customers_backup():
@@ -9156,17 +9287,21 @@ def admin_api_provider_sync_balance():
             pass
     _request_live_bot_data_sync()
     bal_disp = st.get("balance_egp")
+    p_conn = bool(st.get("connected"))
+    p_err = str(st.get("last_error") or "")
     return jsonify({
-        "status": "ok",
+        "status": "ok" if p_conn else "error",
+        "error": p_err if not p_conn else "",
         "provider_balance": bal_disp if bal_disp is not None else "—",
         "provider_balance_usdt": st.get("balance_usdt", 0.0),
-        "provider_connected": bool(st.get("connected")),
+        "provider_connected": p_conn,
+        "provider_balance_error": p_err,
         "provider_alert": dict(_PROVIDER_LOW_BALANCE_ALERT),
         "provider_recent_topup": st.get("last_topup"),
         "message": (
             f"✅ تمت المزامنة بنجاح! رصيد المزود الحالي: {bal_disp} EGP"
-            if bal_disp is not None else
-            "⚠️ تعذر قراءة رصيد المزود حالياً — تحقق من رابط أو مفتاح API المزود"
+            if (p_conn and bal_disp is not None) else
+            f"⚠️ تعذر قراءة رصيد المزود حالياً ({p_err or 'فحص الاتصال'}) — تأكد من رابط ومفتاح API المزود"
         )
     })
 
@@ -11944,7 +12079,7 @@ def reseller_api_orders():
                     "price": unit_price,
                     "delivery": r_delivery,
                     "status": r_status or 'completed',
-                    "date": _format_egypt_time(time.time())[:16]
+                    "date": _format_egypt_time(time.time())[:19]
                 })
                 _save_user_orders()
             _log_live_activity(str(uid), "🛍️ عملية بيع موزع", f"{s_name} — {unit_price} EGP", level="info")
@@ -20398,8 +20533,8 @@ def _merge_web_orders_dicts(base_web, extra_web):
                 cur["status"] = "completed"
     return merged, added
 
-def _merge_users_dicts(base_users, extra_users):
-    """دمج بيانات المستخدمين بدون حذف مستخدمين قدامى أو تصفير الأرصدة."""
+def _merge_users_dicts(base_users, extra_users, prefer_extra=False):
+    """دمج بيانات المستخدمين بأمان مع الحفاظ على آخر أرصدة وخصومات التحديثات الحية بدون تصفيرها."""
     merged = {str(k): dict(v) for k, v in (base_users.items() if isinstance(base_users, dict) else []) if isinstance(v, dict)}
     added = 0
     for k, v in (extra_users.items() if isinstance(extra_users, dict) else []):
@@ -20409,6 +20544,17 @@ def _merge_users_dicts(base_users, extra_users):
         if sk not in merged:
             merged[sk] = dict(v)
             added += 1
+        elif prefer_extra:
+            old_u = merged[sk]
+            new_u = dict(old_u)
+            new_u.update(v)
+            if not new_u.get("username") and old_u.get("username"):
+                new_u["username"] = old_u["username"]
+            if old_u.get("per_service_discounts") or v.get("per_service_discounts"):
+                psd = dict(old_u.get("per_service_discounts") or {})
+                psd.update(dict(v.get("per_service_discounts") or {}))
+                new_u["per_service_discounts"] = psd
+            merged[sk] = new_u
         else:
             if not merged[sk].get("username") and v.get("username"):
                 merged[sk]["username"] = v["username"]
@@ -20666,8 +20812,8 @@ def _restore_and_merge_orders_from_all_sources(include_vault=True, backup_payloa
         "sources": sources_checked,
     }
 
-def _sync_github_bot_data():
-    """مزامنة البيانات الحساسة إلى المستودع الخاص (SmartServicesBot-Data) وبيانات الواجهة والرابط الحي إلى bot-data (يعمل على Nodaroo و GitHub Actions)."""
+def _sync_github_bot_data(fast_shutdown=False):
+    """مزامنة البيانات الحساسة إلى المستودع الخاص (SmartServicesBot-Data) وبيانات الواجهة والرابط الحي إلى bot-data."""
     global _LAST_SYNCED_API_URL
     data_dir = os.path.abspath(DATA_DIR)
     os.makedirs(data_dir, exist_ok=True)
@@ -20681,6 +20827,17 @@ def _sync_github_bot_data():
     in_gha = (os.environ.get("GITHUB_ACTIONS", "").lower() == "true")
     if not gh_tok and not in_gha:
         return {"github_synced": False, "message": "(حفظ محلي فقط — أضف PRIVATE_DATA_PAT أو GH_PAT للمزامنة السحابية التلقائية)"}
+
+    if fast_shutdown and priv_pat and priv_repo:
+        try:
+            for vfn in ("users_db.json", "user_orders.json", "web_orders.json", "resellers.json", "pending_payments.json", "transactions.json", "customers_full_backup.json"):
+                vp = os.path.join(data_dir, vfn)
+                if os.path.isfile(vp):
+                    with open(vp, "rb") as _vf:
+                        _github_api_upsert_file(priv_repo, "main", f"bot_data/{vfn}", _vf.read(), f"Graceful shutdown flush {vfn}", priv_pat)
+        except Exception:
+            pass
+        return {"github_synced": True, "message": "✅ تم حفظ البيانات الحرجة قبل الإغلاق"}
 
     with _GIT_SYNC_LOCK:
         try:
@@ -20759,7 +20916,7 @@ def _sync_github_bot_data():
                             if not isinstance(local_u, dict) or len(local_u) == 0:
                                 save_json_file(src_p, remote_u)
                                 continue
-                            merged_u, _ = _merge_users_dicts(remote_u, local_u)
+                            merged_u, _ = _merge_users_dicts(remote_u, local_u, prefer_extra=True)
                             if len(merged_u) > len(local_u):
                                 with DB_LOCK:
                                     save_json_file(src_p, merged_u)
@@ -21226,7 +21383,16 @@ def _install_shutdown_hooks():
         except Exception:
             pass
         try:
-            _sync_github_bot_data()
+            with DB_LOCK:
+                save_db(load_db())
+                _save_user_orders()
+                save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
+                save_json_file(RESELLERS_FILE, RESELLERS)
+                save_json_file(PENDING_FILE, PENDING_PAYMENTS)
+        except Exception:
+            pass
+        try:
+            _sync_github_bot_data(fast_shutdown=True)
         except Exception:
             pass
         if signum is not None:
