@@ -1,9 +1,9 @@
 {
     "120": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "iridescent blue-violet cosmic prism with aurora light beams, futuristic AI core, commercial high-end digital product key visual, studio render, ultra crisp lighting, no text, no words, no letters, no numbers, no watermark",
-        "updated_at": 1796679619
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury dark 3D commercial digital backdrop featuring vibrant gemini-inspired purple and gold lighting, intricate glassmorphism elements, depth, and ample dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no waterm",
+        "updated_at": 1796764829
     },
     "ext_extpea4d43_6b101c404af026bd10760e7b": {
         "ai_generated": true,
@@ -87,12 +87,18 @@
         "ai_generated": true,
         "engine": "pollinations_ai",
         "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
-        "updated_at": 1796733854
+        "updated_at": 1796754109
     },
     "97": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "Luxury dark 3D commercial digital product poster backdrop featuring vibrant neon-cyan and purple lighting, deep depth of field, translucent glassmorphism floating geometric shapes, and expansive dark negative space on the left. Strictly no text., no text, no w",
         "updated_at": 1796747943
+    },
+    "9": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury 3D commercial digital product poster backdrop for a 1-year PC VPN, featuring sleek dark negative space on the left, vibrant neon blue and purple backlighting, depth, and glossy glassmorphism elements, strictly no text., no text, no words, no watermark",
+        "updated_at": 1796764953
     }
 }
