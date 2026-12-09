@@ -59,9 +59,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 630.0,
-            "discount_amount": 63.0,
-            "bundle_price": 567.0,
+            "original_total": 597.5,
+            "discount_amount": 59.75,
+            "bundle_price": 537.75,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -72,7 +72,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 250.0,
+                    "price_egp": 217.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -82,9 +82,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 943.9,
-            "discount_amount": 94.39,
-            "bundle_price": 849.51,
+            "original_total": 911.4,
+            "discount_amount": 91.14,
+            "bundle_price": 820.26,
             "items": [
                 {
                     "id": "111",
@@ -95,7 +95,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 250.0,
+                    "price_egp": 217.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -315,16 +315,16 @@
             "name": "📱 ChatGPT Plus - 1 Month",
             "category": "ChatGPT",
             "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 250.0,
-            "price_usd": 4.63,
-            "old_price_egp": 338,
+            "price_egp": 217.5,
+            "price_usd": 4.03,
+            "old_price_egp": 294,
             "stock": 4,
             "sold_count": 6,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/1.jpg?v=1796827542",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
@@ -651,7 +651,7 @@
             "price_egp": 29.0,
             "price_usd": 0.54,
             "old_price_egp": 39,
-            "stock": 446,
+            "stock": 445,
             "sold_count": 7,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
@@ -751,43 +751,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "كود كوبون تسترده على Render.com لتحصل على رصيد استضافة بقيمة ٥٠ دولارًا.\nلا يوجد ضمان بعد استرداد الكوبون.",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "62",
-            "name": "Muse AI — حساب 31 مليار توكن",
-            "category": "Muse AI",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 163.85,
-            "price_usd": 3.04,
-            "old_price_egp": 221,
-            "stock": 4,
-            "sold_count": 10,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "باقة فورية",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/muse.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/62.jpg?v=1796827542",
-            "video_url": "https://www.youtube.com/watch?v=coB_BFig6uM",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/coB_BFig6uM/hqdefault.jpg",
-            "video_title": "Muse AI — Video Generation & Platform Guide",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Muse AI — حساب 31 مليار توكن",
-            "feature_badge": "⚠️ حسب الوصف",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب Muse AI جاهز يضم ٣١ مليار توكن. سجّل الدخول بالبيانات المسلّمة لك على جهاز مدعوم، وافحص الحساب فور الاستلام.\nالخدمة موصوفة بأنها بدون ضمان وبدون استبدال بعد التسليم. وقد يكون الحساب غير مستقر. تتضمن الشروط أيضًا عبارة ضمان لمدة ٣٠ دقيقة، وعبارة ترفض المطالبات بعد ٥ دقائق حتى لو لم تسجّل الدخول. اشترِ فقط إذا كنت تقبل هذه المخاطرة.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
@@ -1391,7 +1354,7 @@
             "price_egp": 152.38,
             "price_usd": 2.82,
             "old_price_egp": 206,
-            "stock": 748,
+            "stock": 743,
             "sold_count": 10,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
