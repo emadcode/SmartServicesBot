@@ -1699,7 +1699,38 @@
             title="إعادة توليد جميع صور الخدمات بالذكاء الاصطناعي">✨ توليد كل الصور بـ AI</button>
         </div>
       </div>
-      <div id="primaryPricesSyncStatus"
+      <div id="bulkPricingControlCard"
+        style="margin-bottom:12px; padding:12px 14px; border-radius:12px; background:linear-gradient(135deg, rgba(56,189,248,0.09), rgba(16,185,129,0.07)); border:1px solid rgba(56,189,248,0.35);">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+          <div>
+            <b style="color:#38bdf8; font-size:13.5px;">🎛️ تحكم كامل في أسعار الموقع والبوت معاً (متصل لحظياً)</b>
+            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">أي تعديل هنا أو في الكروت ينعكس فوراً في الموقع (<code>smartservicesbot.pages.dev</code>) والبوت في نفس الوقت.</div>
+          </div>
+          <span class="badge badge-success" id="liveSyncPriceBadge">🟢 متصل لحظياً بين الموقع والبوت</span>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap; align-items:flex-end;">
+          <div>
+            <label style="font-size:11.5px; color:var(--muted);">نسبة الربح %</label><br>
+            <input id="bulkProfitPct" type="number" step="0.5" value="15" style="width:95px; font-weight:800;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:var(--muted);">ربح ثابت (EGP)</label><br>
+            <input id="bulkFixedMarkup" type="number" step="0.5" value="0" style="width:95px; font-weight:700;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:var(--muted);">النطاق / القسم</label><br>
+            <select id="bulkCatScope" style="min-width:165px;">
+              <option value="">🌐 كل خدمات الموقع والبوت</option>
+            </select>
+          </div>
+          <label style="display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; padding-bottom:6px;">
+            <input id="bulkClearIndividual" type="checkbox"> تجاوز الأسعار المخصصة
+          </label>
+          <button type="button" class="btn-ok" id="bulkApplyPricesBtn" onclick="applyBulkPricesAll(false)" style="padding:8px 14px; font-size:12.5px;">⚡ تطبيق على الموقع والبوت</button>
+          <button type="button" class="btn-muted" onclick="applyBulkPricesAll(true)" style="padding:8px 12px; font-size:12px;" title="إلغاء كل الأسعار المخصصة والعودة للتسعير التلقائي">↺ تصفير المخصص</button>
+        </div>
+      </div>
+      <div id="primaryPricesSyncStatus" 
         style="display:none; margin-bottom:10px; padding:11px 14px; border-radius:10px; font-size:12.5px; background:rgba(16,185,129,0.10); border:1px solid rgba(16,185,129,0.35); color:#bbf7d0;">
       </div>
       <div id="pricesOutOfStockBanner"
@@ -5131,6 +5162,12 @@
         catSel.innerHTML = '<option value="">📁 كل الأقسام (' + cats.length + ')</option>' + cats.map(c => `<option value="${_escExtHtml(c)}">${_escExtHtml(c)} (${catsCount[c]})</option>`).join('');
         if (cats.includes(curCat)) catSel.value = curCat;
       }
+      const bulkCat = document.getElementById('bulkCatScope');
+      if (bulkCat) {
+        const curB = bulkCat.value || '';
+        bulkCat.innerHTML = '<option value="">🌐 كل خدمات الموقع والبوت (' + allSvcs.length + ')</option>' + cats.map(c => `<option value="${_escExtHtml(c)}">${_escExtHtml(c)} (${catsCount[c]})</option>`).join('');
+        if (cats.includes(curB)) bulkCat.value = curB;
+      }
       const q = (document.getElementById('srvSearch')?.value || '').trim().toLowerCase();
       const catF = (catSel && catSel.value) || '';
       const pillsEl = document.getElementById('srvCatPills');
@@ -6500,6 +6537,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحفظ...'; }
       try {
         const r = await api('/admin/api/service-override', payload);
+        if (window.SmartSync) SmartSync.broadcast('PRICES_UPDATED', { service_id, price: payload.price_egp });
         toast(r.message || '✅ تم حفظ تفاصيل وصورة الخدمة بنجاح');
         closeOverrideModal();
         loadState(true);
@@ -7045,12 +7083,16 @@
         SmartSync.broadcast('PRICES_UPDATED', { service_id: id, price: pVal, prices: localPrices });
       }
 
-      // 4. Try backend server if configured
+      // 4. Sync with backend Bot + Storefront
       if (API_BASE) {
         try {
-          await api('/admin/api/service-price', { service_id: id, price: pVal });
+          const res = await api('/admin/api/service-price', { service_id: id, price: pVal });
+          if (item && res && res.selling_price > 0) item.selling_price = res.selling_price;
+          toast((res && res.message) || '✅ تم تحديث السعر وتوحيده بين الموقع والبوت!');
+          await loadState(true, true);
+          return;
         } catch (e) {
-          console.warn('Backend server offline, saved locally to GitHub Pages state.');
+          console.warn('Backend server offline, saved locally.', e);
         }
       }
 
@@ -7066,7 +7108,8 @@
       const item = (STATE.services || []).find(s => String(s.id) === String(id));
       if (item) {
         item.custom_price = null;
-        item.selling_price = Math.round(item.cost * 1.25);
+        const pct = parseFloat((STATE.settings && STATE.settings.profit_percent) || 15);
+        item.selling_price = +(Number(item.cost || 0) * (1 + pct / 100)).toFixed(2);
       }
 
       if (window.SmartSync) {
@@ -7075,12 +7118,45 @@
 
       if (API_BASE) {
         try {
-          await api('/admin/api/service-price', { service_id: id, price: null });
+          const res = await api('/admin/api/service-price', { service_id: id, price: null });
+          if (item && res && res.selling_price > 0) item.selling_price = res.selling_price;
+          toast((res && res.message) || '🔄 تم استعادة السعر التلقائي في الموقع والبوت');
+          await loadState(true, true);
+          return;
         } catch (e) { }
       }
 
       toast('🔄 تم استعادة السعر التلقائي للخدمة');
       renderServices();
+    }
+
+    async function applyBulkPricesAll(resetAll = false) {
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لتوحيد الأسعار على الموقع والبوت', true);
+      const profit_percent = parseFloat(document.getElementById('bulkProfitPct')?.value || '15');
+      const fixed_markup = parseFloat(document.getElementById('bulkFixedMarkup')?.value || '0') || 0;
+      const category = (document.getElementById('bulkCatScope')?.value || '').trim();
+      const clear_individual = !!document.getElementById('bulkClearIndividual')?.checked;
+      if (resetAll && !confirm('سيتم إلغاء جميع الأسعار المخصصة وإعادة حساب كل الأسعار تلقائياً في الموقع والبوت. هل تريد المتابعة؟')) return;
+      if (!resetAll && clear_individual && !confirm(`سيتم مسح الأسعار المخصصة وتطبيق ربح +${profit_percent}% على ${category || 'كل المتجر والبوت'}. هل تؤكد؟`)) return;
+      const btn = document.getElementById('bulkApplyPricesBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التوحيد...'; }
+      try {
+        const res = await api('/admin/api/prices/bulk', {
+          profit_percent,
+          fixed_markup,
+          category,
+          clear_individual: clear_individual || resetAll,
+          apply_to_custom_api: true,
+          reset_all: !!resetAll
+        });
+        if (window.SmartSync) SmartSync.broadcast('PRICES_UPDATED', { bulk: true, profit_percent, category });
+        toast((res && res.message) || '✅ تم تحديث الأسعار في الموقع والبوت!');
+        await loadState(true, true);
+      } catch (e) {
+        toast('❌ تعذر تطبيق التسعير: ' + ((e && e.message) || e), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ تطبيق على الموقع والبوت'; }
+      }
     }
 
     async function syncPrimaryProviderPricesNow(btnEl = null) {
@@ -7392,9 +7468,15 @@
       const mr = document.getElementById('masterRefBonus');
       const sp = document.getElementById('profitPct');
       const sr = document.getElementById('refBonus');
+      const bp = document.getElementById('bulkProfitPct');
+      const bf = document.getElementById('bulkFixedMarkup');
       if (profVal !== undefined) {
         if (mp) mp.value = profVal;
         if (sp) sp.value = profVal;
+        if (bp && document.activeElement !== bp) bp.value = profVal;
+      }
+      if (s.fixed_markup !== undefined && bf && document.activeElement !== bf) {
+        bf.value = s.fixed_markup;
       }
       if (refVal !== undefined) {
         if (mr) mr.value = refVal;

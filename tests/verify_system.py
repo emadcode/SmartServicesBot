@@ -973,7 +973,8 @@ def check_frontend_files():
         "productDetailPage", "bundlesSectionWrap", "compareModalOverlay", "useLoyaltyChk",
         "openOrderInvoice", "renderInteractiveDemoHtml", "hubTabSubs", "/api/public/reviews",
         "/api/public/abandoned-cart", "/api/public/invoice/",
-        "showSrvInteractiveDemo", "pdpCompareBtn", "pdpWishBtn", "copyProductShareLink", "_CURRENT_PDP_ID"
+        "showSrvInteractiveDemo", "pdpCompareBtn", "pdpWishBtn", "copyProductShareLink", "_CURRENT_PDP_ID",
+        "_tCat", "_tFrag", "_updateFxBadge", "setCurrency", "_isEn", "smartservicesbot.pages.dev"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml"):
@@ -982,7 +983,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src, "Missing SERVER_PORT fallback in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync", "syncPrimaryPricesBtn", "syncPrimaryProviderPricesNow", "primaryPricesSyncStatus", "/admin/api/provider/sync-prices", "pcProfitCalcBox", "pcProfitPctInput", "pcProfitDetailsBox", "offerModal", "ofProfitPct", "ofProfitBreakdownBox", "applyOfferProfitPreset", "outOfStockAlertBanner", "pricesOutOfStockBanner", "srv-out-of-stock", "_isServiceOutOrUnavail", "pcStockWarningBanner", "ofStockWarningBanner", "disableOffersOnOutOfStock", "showOutOfStockServicesOnly", "stOutOfStockSub", "dismissOutOfStockBanner", "ordRenewalsFilterBtn", "toggleOrdersRenewalFilter", "remindOrderCustomerDm", "due_renewals"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync", "syncPrimaryPricesBtn", "syncPrimaryProviderPricesNow", "primaryPricesSyncStatus", "/admin/api/provider/sync-prices", "pcProfitCalcBox", "pcProfitPctInput", "pcProfitDetailsBox", "offerModal", "ofProfitPct", "ofProfitBreakdownBox", "applyOfferProfitPreset", "outOfStockAlertBanner", "pricesOutOfStockBanner", "srv-out-of-stock", "_isServiceOutOrUnavail", "pcStockWarningBanner", "ofStockWarningBanner", "disableOffersOnOutOfStock", "showOutOfStockServicesOnly", "stOutOfStockSub", "dismissOutOfStockBanner", "ordRenewalsFilterBtn", "toggleOrdersRenewalFilter", "remindOrderCustomerDm", "due_renewals", "bulkPricingControlCard", "applyBulkPricesAll", "/admin/api/prices/bulk"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     assert "showToast(" not in adm_txt and ", 'GET'" not in adm_txt and ", 'POST'" not in adm_txt, "Invalid api()/showToast usage in admin.html"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
@@ -1865,6 +1866,65 @@ def check_order_renewals_and_private_dm_remind():
             bot.WEB_ORDERS.update(orig_wo)
 
 
+def check_unified_website_bot_pricing_sync():
+    """Verify /admin/api/service-price and /admin/api/prices/bulk synchronize Bot + Public Storefront immediately."""
+    import bot
+    orig_get_avail = bot.get_available_services
+    orig_sync_req = bot._request_live_bot_data_sync
+    orig_cprices = dict(bot.CUSTOM_PRICES) if isinstance(bot.CUSTOM_PRICES, dict) else {}
+    orig_cservices = dict(bot.CUSTOM_SERVICES) if isinstance(bot.CUSTOM_SERVICES, dict) else {}
+    orig_pset = dict(bot.PRICE_SETTINGS) if isinstance(bot.PRICE_SETTINGS, dict) else {}
+    try:
+        sync_calls = []
+        bot._request_live_bot_data_sync = lambda: sync_calls.append(1)
+        sample_pool = [
+            {"id": "81", "product_id": "81", "name": "Cursor Pro Test", "category": "💻 البرمجة وأدوات المطورين", "price_egp": 100.0, "stock": 5, "_availability": "available"},
+            {"id": "ext_s1_9", "product_id": "ext_s1_9", "name": "Netflix Test", "category": "📺 الترفيه والمشاهدة", "price_egp": 150.0, "ext_cost_egp": 100.0, "is_custom": True, "is_external_api": True, "stock": 5, "_availability": "available"},
+        ]
+        bot.CUSTOM_SERVICES["ext_s1_9"] = dict(sample_pool[1])
+        bot.get_available_services = lambda force_refresh=False, include_unavailable=False: [
+            (dict(sample_pool[0])),
+            dict(bot.CUSTOM_SERVICES.get("ext_s1_9", sample_pool[1])),
+        ]
+
+        client = bot.app.test_client()
+        hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+
+        # 1. Single service custom price updates both Bot calculate_service_price & public storefront payload
+        r1 = client.post("/admin/api/service-price", headers=hdrs, json={"service_id": "81", "price": 199.5})
+        assert r1.status_code == 200 and abs(r1.get_json()["selling_price"] - 199.5) < 0.01, r1.get_data(as_text=True)
+        pub1 = client.get("/api/public/store").get_json()
+        p81 = next(x for x in pub1["services"] if x["id"] == "81")
+        assert abs(p81["price_egp"] - 199.5) < 0.01 and abs(bot.calculate_service_price(sample_pool[0]) - 199.5) < 0.01, p81
+        assert len(sync_calls) >= 1
+
+        # 2. Bulk global pricing +40% with clear_individual updates BOTH primary + external API services & Website/Bot
+        r2 = client.post("/admin/api/prices/bulk", headers=hdrs, json={
+            "profit_percent": 40,
+            "fixed_markup": 0,
+            "clear_individual": True,
+            "apply_to_custom_api": True,
+        })
+        assert r2.status_code == 200 and r2.get_json().get("updated_count") == 2, r2.get_data(as_text=True)
+        pub2 = client.get("/api/public/store").get_json()
+        p81_b = next(x for x in pub2["services"] if x["id"] == "81")
+        p_ext_b = next(x for x in pub2["services"] if x["id"] == "ext_s1_9")
+        assert abs(p81_b["price_egp"] - 140.0) < 0.01 and abs(bot.calculate_service_price(sample_pool[0]) - 140.0) < 0.01, p81_b
+        assert abs(p_ext_b["price_egp"] - 140.0) < 0.01, p_ext_b
+        print("[PASS] Unified Website <-> Bot pricing sync & bulk percentage pricing control")
+    finally:
+        bot.get_available_services = orig_get_avail
+        bot._request_live_bot_data_sync = orig_sync_req
+        with bot.DB_LOCK:
+            bot.CUSTOM_PRICES.clear()
+            bot.CUSTOM_PRICES.update(orig_cprices)
+            bot.CUSTOM_SERVICES.clear()
+            bot.CUSTOM_SERVICES.update(orig_cservices)
+            bot.PRICE_SETTINGS.clear()
+            bot.PRICE_SETTINGS.update(orig_pset)
+        bot._SERVICES_CACHE["last_fetched"] = 0.0
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1878,6 +1938,7 @@ if __name__ == "__main__":
     check_phone_finance_feed_and_distributor_check()
     check_primary_price_sync_and_offer_profit()
     check_order_renewals_and_private_dm_remind()
+    check_unified_website_bot_pricing_sync()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

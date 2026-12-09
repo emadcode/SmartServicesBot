@@ -4524,6 +4524,7 @@ def admin_api_settings():
         return jsonify({"error": "unauthorized"}), 403
     global PAYMENT_NUMBER, BINANCE_ID, PAYPAL_ACCOUNT, TELEGRAM_CHANNEL
     data = request.get_json(silent=True) or {}
+    price_changed = ('profit_percent' in data or 'fixed_markup' in data)
     with DB_LOCK:
         if 'profit_percent' in data:
             PRICE_SETTINGS['profit_percent'] = max(0.0, float(data['profit_percent']))
@@ -4562,8 +4563,16 @@ def admin_api_settings():
         else:
             STICKERS.pop('welcome_banner_url', None)
         save_json_file(STICKERS_FILE, STICKERS)
+    if price_changed:
+        _SERVICES_CACHE["last_fetched"] = 0.0
+        try:
+            avail_sync = get_available_services(force_refresh=True, include_unavailable=False)
+            if avail_sync:
+                save_json_file(PRODUCTS_CACHE_FILE, avail_sync)
+        except Exception:
+            pass
     _request_live_bot_data_sync()
-    return jsonify({"status": "ok", "message": "✅ تم حفظ الإعدادات وتحديث البوت فوراً"})
+    return jsonify({"status": "ok", "message": "✅ تم حفظ الإعدادات وتحديث البوت والموقع فوراً"})
 
 @app.route('/admin/api/maintenance', methods=['POST'])
 def admin_api_maintenance():
@@ -5469,16 +5478,130 @@ def admin_api_service_price():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     sid = str(data.get('service_id') or '').strip()
+    if not sid:
+        return jsonify({"error": "service_id required"}), 400
     price = data.get('price')
+    p_val = None
+    if price is not None and str(price).strip() != '':
+        try:
+            pv = round(float(price), 2)
+            if pv > 0:
+                p_val = pv
+        except Exception:
+            p_val = None
+
     with DB_LOCK:
-        if price is None or float(price) <= 0:
+        if p_val is None:
             CUSTOM_PRICES.pop(sid, None)
-            msg = "✅ تم إرجاع الخدمة للتسعير التلقائي"
+            if sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+                cs_item = CUSTOM_SERVICES[sid]
+                ext_c = float(cs_item.get("ext_cost_egp") or 0.0)
+                if ext_c > 0:
+                    pct_g = float(PRICE_SETTINGS.get("profit_percent", 15.0) or 15.0)
+                    fix_g = float(PRICE_SETTINGS.get("fixed_markup", 0.0) or 0.0)
+                    cs_item["price_egp"] = round(ext_c * (1.0 + pct_g / 100.0) + fix_g, 2)
+                    cs_item["ext_custom_price"] = False
+                    save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+            msg = "✅ تم إرجاع الخدمة للتسعير التلقائي في البوت والموقع"
         else:
-            CUSTOM_PRICES[sid] = round(float(price), 2)
-            msg = f"✅ تم تحديد سعر مخصص ({CUSTOM_PRICES[sid]} EGP)"
+            CUSTOM_PRICES[sid] = p_val
+            if sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+                CUSTOM_SERVICES[sid]["price_egp"] = p_val
+                CUSTOM_SERVICES[sid]["ext_custom_price"] = True
+                save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+            msg = f"✅ تم تحديث السعر ({p_val} EGP) وتوحيده بين الموقع والبوت!"
         save_json_file(PRICES_FILE, CUSTOM_PRICES)
-    return jsonify({"status": "ok", "message": msg})
+
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    updated_selling = p_val
+    try:
+        fresh_svcs = get_available_services(force_refresh=True, include_unavailable=True) or []
+        sel = next((x for x in fresh_svcs if str(x.get('id') or x.get('product_id')) == sid), None)
+        if sel:
+            updated_selling = calculate_service_price(sel)
+    except Exception:
+        pass
+    _record_audit("Admin", "service_price", sid, str(updated_selling or "auto"))
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "service_id": sid,
+        "selling_price": updated_selling,
+        "message": msg
+    })
+
+
+@app.route('/admin/api/prices/bulk', methods=['POST'])
+def admin_api_prices_bulk():
+    """التحكم الكامل في تسعير الموقع والبوت دفعة واحدة (كل الخدمات أو قسم معين) مع المزامنة الفورية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    reset_all = bool(data.get("reset_all"))
+    clear_individual = bool(data.get("clear_individual")) or reset_all
+    apply_custom_api = data.get("apply_to_custom_api", True) is not False
+    cat_filter = str(data.get("category") or "").strip()
+    try:
+        pct_in = float(data.get("profit_percent")) if data.get("profit_percent") not in (None, "") else float(PRICE_SETTINGS.get("profit_percent", 15.0) or 15.0)
+    except Exception:
+        pct_in = float(PRICE_SETTINGS.get("profit_percent", 15.0) or 15.0)
+    try:
+        fix_in = max(0.0, float(data.get("fixed_markup"))) if data.get("fixed_markup") not in (None, "") else float(PRICE_SETTINGS.get("fixed_markup", 0.0) or 0.0)
+    except Exception:
+        fix_in = float(PRICE_SETTINGS.get("fixed_markup", 0.0) or 0.0)
+    pct_in = max(0.0, min(500.0, pct_in))
+
+    svcs = get_available_services(force_refresh=False, include_unavailable=True) or []
+    updated_cnt = 0
+    with DB_LOCK:
+        if not cat_filter and not reset_all:
+            PRICE_SETTINGS["profit_percent"] = round(pct_in, 2)
+            PRICE_SETTINGS["fixed_markup"] = round(fix_in, 2)
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+
+        for s in svcs:
+            if not isinstance(s, dict):
+                continue
+            sid = str(s.get("id") or s.get("product_id") or "")
+            if not sid:
+                continue
+            s_cat = _infer_customer_category(s.get("name") or s.get("title") or "", s.get("category") or "", s.get("description") or s.get("desc") or "")
+            if cat_filter and s_cat != cat_filter:
+                continue
+
+            cost_base = float(s.get("ext_cost_egp") or s.get("price_egp") or s.get("price") or s.get("rate") or 0.0)
+            if clear_individual:
+                CUSTOM_PRICES.pop(sid, None)
+            if cat_filter and not reset_all and cost_base > 0:
+                CUSTOM_PRICES[sid] = round(cost_base * (1.0 + pct_in / 100.0) + fix_in, 2)
+
+            if apply_custom_api and sid in (CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}):
+                cs = CUSTOM_SERVICES[sid]
+                ext_c = float(cs.get("ext_cost_egp") or 0.0)
+                if ext_c > 0:
+                    cs["price_egp"] = round(ext_c * (1.0 + pct_in / 100.0) + fix_in, 2)
+                    cs["ext_custom_price"] = False
+            updated_cnt += 1
+
+        save_json_file(PRICES_FILE, CUSTOM_PRICES)
+        if isinstance(CUSTOM_SERVICES, dict):
+            save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+
+    _SERVICES_CACHE["last_fetched"] = 0.0
+    try:
+        fresh_avail = get_available_services(force_refresh=True, include_unavailable=False)
+        if fresh_avail:
+            save_json_file(PRODUCTS_CACHE_FILE, fresh_avail)
+    except Exception:
+        pass
+    _record_audit("Admin", "prices_bulk", cat_filter or "ALL", f"pct={pct_in}, fix={fix_in}, reset={reset_all}, count={updated_cnt}")
+    _request_live_bot_data_sync()
+    msg = (
+        f"↺ تم إلغاء جميع الأسعار المخصصة وإعادة ربط ({updated_cnt}) خدمة بالتسعير التلقائي"
+        if reset_all else
+        f"✅ تم تطبيق ربح +{pct_in:g}% على ({updated_cnt}) خدمة وتحديث الموقع والبوت معاً!"
+    )
+    return jsonify({"status": "ok", "updated_count": updated_cnt, "profit_percent": pct_in, "fixed_markup": fix_in, "message": msg})
 
 
 @app.route('/admin/api/receipt-training/test', methods=['POST'])

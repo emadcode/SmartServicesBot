@@ -1358,7 +1358,86 @@ let STORE = {
   services: DEFAULT_CATALOG,
   news: DEFAULT_NEWS
 };
-let CURRENCY = 'EGP';
+function _isEn() { return (localStorage.getItem('ss_lang') || 'ar') === 'en'; }
+let CURRENCY = localStorage.getItem('ss_currency') || (_isEn() ? 'USD' : 'EGP');
+
+const _EN_CAT_MAP = {
+  '🤖 الذكاء الاصطناعي': '🤖 AI Tools & Models',
+  '💻 البرمجة وأدوات المطورين': '💻 Coding & Dev Tools',
+  '📺 الترفيه والمشاهدة': '📺 Streaming & Entertainment',
+  '🎨 التصميم والمونتاج': '🎨 Design & Editing',
+  '🛡️ خدمات VPN وحماية': '🛡️ VPN & Privacy',
+  '🎓 الكورسات والتعليم': '🎓 Courses & Learning',
+  '🎮 الألعاب والاشتراكات': '🎮 Gaming & Keys',
+  '💼 الإنتاجية والحسابات': '💼 Productivity & Accounts',
+  '🌐 خدمات أخرى متنوعة': '🌐 More Digital Services',
+  'خدمات رقمية': 'Digital Services',
+  'خدمة رقمية': 'Digital Service'
+};
+
+function _tCat(label) {
+  const s = String(label || 'خدمات رقمية').trim();
+  if (!_isEn()) return s;
+  if (_EN_CAT_MAP[s]) return _EN_CAT_MAP[s];
+  return _tFrag(s);
+}
+
+function _tFrag(txt) {
+  let out = String(txt || '');
+  if (!_isEn() || !out) return out;
+  const pairs = [
+    [/أشهر\s*(\d+)/g, '$1 Months'],
+    [/(\d+)\s*أشهر/g, '$1 Months'],
+    [/(\d+)\s*شهور/g, '$1 Months'],
+    [/شهر كامل\s*\(30 يوم\)/g, '1 Month (30 Days)'],
+    [/سنة كاملة\s*\(12 شهر\)/g, '1 Year (12 Months)'],
+    [/سنتان\s*\(24 شهر\)/g, '2 Years (24 Months)'],
+    [/حساب شهرين/g, '2 Months Account'],
+    [/شهرين/g, '2 Months'],
+    [/شهران/g, '2 Months'],
+    [/(\d+)\s*أيام/g, '$1 Days'],
+    [/(\d+)\s*يوم/g, '$1 Days'],
+    [/رابط تفعيل/g, 'Activation Link'],
+    [/حساب كامل/g, 'Full Account'],
+    [/حساب خاص/g, 'Private Account'],
+    [/حساب مشترك/g, 'Shared Account'],
+    [/اشتراك رسمي مضمون مع تسليم فوري\.?/g, 'Official verified subscription with instant delivery.'],
+    [/ضمان كامل طوال مدة الاشتراك/g, 'Full warranty for the whole duration'],
+    [/ضمان تشغيل 24 ساعة/g, '24h Activation Warranty'],
+    [/ضمان 24 ساعة للتشغيل/g, '24h Activation Warranty'],
+    [/بدون ضمان \(حسب وصف الخدمة\)/g, 'See item warranty details'],
+    [/حسب وصف الخدمة/g, 'Per item description'],
+    [/ضمان كامل/g, 'Full Warranty'],
+    [/ضمان رسمي/g, 'Official Warranty'],
+    [/حسب الوصف/g, 'See Details'],
+    [/⚡ تسليم تلقائي فوري/g, '⚡ Instant Auto Delivery'],
+    [/📩 تفعيل بدعوة رسمية على بريدك/g, '📩 Official Email Invite'],
+    [/تنفيذ يدوي سريع \(بعد إدخال بياناتك\)/g, 'Fast Manual Activation'],
+    [/تسليم يدوي سريع من الإدارة/g, 'Fast Manual Delivery'],
+    [/🛠️ تنفيذ يدوي سريع/g, '🛠️ Fast Manual Delivery'],
+    [/💎 تفعيل ومطابقة فورية عبر البوت/g, '💎 Instant Bot Verification'],
+    [/⚡ تفعيل سريع/g, '⚡ Fast Activation'],
+    [/🛡️ ضمان موثق/g, '🛡️ Verified Warranty'],
+    [/💬 دعم مستمر/g, '💬 24/7 Support'],
+    [/تسليم فوري/g, 'Instant Delivery'],
+    [/ضمان 25 يومًا|ضمان 25 يوماً/g, '25-Day Warranty'],
+    [/حساب (\d+) مليار توكن/g, '$1B Tokens Account'],
+    [/فوري/g, 'Instant'],
+    [/شهر واحد|1 شهر/g, '1 Month'],
+    [/سنة واحدة|سنة/g, '1 Year'],
+    [/حساب/g, 'Account']
+  ];
+  for (const [re, rep] of pairs) out = out.replace(re, rep);
+  return out;
+}
+
+function _updateFxBadge() {
+  const fxEl = document.getElementById('fxBadge');
+  if (!fxEl) return;
+  const locale = _isEn() ? 'en-US' : 'ar-EG';
+  const nowT = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  fxEl.textContent = `💱 1 USD = ${STORE.usd_egp || 54.82} EGP • ${nowT}`;
+}
 let CURRENT_CAT = 'ALL';
 let CURRENT_SORT = 'popular';
 let CURRENT_QF = 'all';
@@ -1453,7 +1532,7 @@ function renderCartDrawer() {
   const wrap = document.getElementById('cartItemsContainer');
   if (!wrap) return;
   if (!CART.length) {
-    wrap.innerHTML = '<div style="text-align:center; padding:36px 10px; color:var(--muted);">السلة فارغة حالياً 🛒</div>';
+    wrap.innerHTML = `<div style="text-align:center; padding:36px 10px; color:var(--muted);">${_isEn() ? 'Your cart is empty 🛒' : 'السلة فارغة حالياً 🛒'}</div>`;
   } else {
     wrap.innerHTML = CART.map(c => `
       <div class="cart-item">
@@ -1814,14 +1893,22 @@ function scrollToCatalog() {
   const catEl = document.getElementById('catalogSection');
   if (catEl) catEl.scrollIntoView({ behavior: 'smooth' });
 }
-function toggleCurrency() {
-  CURRENCY = CURRENCY === 'EGP' ? 'USD' : 'EGP';
-  document.getElementById('currToggleBtn').textContent = CURRENCY === 'USD' ? '🇪🇬 EGP' : '💵 $';
+function setCurrency(nextCurr, persist = true) {
+  CURRENCY = nextCurr === 'USD' ? 'USD' : 'EGP';
+  if (persist) localStorage.setItem('ss_currency', CURRENCY);
+  const cb = document.getElementById('currToggleBtn');
+  if (cb) cb.textContent = CURRENCY === 'USD' ? '🇪🇬 EGP' : '💵 $';
+  _updateFxBadge();
   renderHeroBento();
   renderSpotlights();
+  renderBundles();
   renderServices();
   renderCartDrawer();
   if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
+}
+
+function toggleCurrency() {
+  setCurrency(CURRENCY === 'EGP' ? 'USD' : 'EGP', true);
 }
 
 function toggleWishlist(id, ev) {
@@ -1855,8 +1942,8 @@ function renderHeroBento() {
   el.innerHTML = top.map(s => `
     <div class="hb-item" onclick="openSrvModal('${s.id}')">
       <div class="hb-top">
-        <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${s.name}">
-        <div class="hb-name">${s.name}</div>
+        <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
+        <div class="hb-name">${escapeHtml(_tFrag(s.name))}</div>
       </div>
       <div class="hb-price">${fmtPrice(s.price_egp)}</div>
     </div>
@@ -1864,6 +1951,7 @@ function renderHeroBento() {
 }
 
 function renderCategories() {
+  const en = _isEn();
   const counts = {};
   (STORE.services || []).forEach(s => {
     const k = s.cat_label || 'خدمات رقمية';
@@ -1872,21 +1960,25 @@ function renderCategories() {
   const cats = ['ALL', ...Object.keys(counts)];
   const pills = document.getElementById('categoryContainer');
   if (pills) {
-    pills.innerHTML = cats.map(c => `<button class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${c}')">${c === 'ALL' ? '🌟 الكل (' + STORE.services.length + ')' : c}</button>`).join('');
+    pills.innerHTML = cats.map(c => `<button class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${escapeAttr(c)}')">${c === 'ALL' ? (en ? '🌟 All (' + STORE.services.length + ')' : '🌟 الكل (' + STORE.services.length + ')') : escapeHtml(_tCat(c))}</button>`).join('');
   }
   const vGrid = document.getElementById('visualCatsGrid');
   if (vGrid) {
-    vGrid.innerHTML = cats.slice(0, 12).map(c => `
-      <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${c}'); scrollToCatalog();">
+    vGrid.innerHTML = cats.slice(0, 12).map(c => {
+      const disp = c === 'ALL' ? (en ? 'All Services' : 'كل الخدمات') : _tCat(c).replace(/^[^\s]+\s/, '');
+      const unitLbl = en ? 'items' : 'خدمة';
+      return `
+      <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${escapeAttr(c)}'); scrollToCatalog();">
         <div class="cat-card-ic">${c === 'ALL' ? '✨' : (c.split(' ')[0] || '📦')}</div>
-        <div class="cat-card-title">${c === 'ALL' ? 'كل الخدمات' : c.replace(/^[^\s]+\s/, '')}</div>
-        <div class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} خدمة</div>
-      </div>
-    `).join('');
+        <div class="cat-card-title">${escapeHtml(disp)}</div>
+        <div class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</div>
+      </div>`;
+    }).join('');
   }
 }
 
 function renderSpotlights() {
+  const en = _isEn();
   const all = STORE.services || [];
   const offers = all.filter(s => s.is_offer || (s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp))).slice(0, 4);
   const offWrap = document.getElementById('offersSectionWrap');
@@ -1897,8 +1989,8 @@ function renderSpotlights() {
       <div class="rail-card" onclick="openSrvModal('${s.id}')">
         <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</div>
-          <div style="font-size:12px; color:var(--muted);">⏱️ ${s.duration || 'فوري'}</div>
+          <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(s.name))}</div>
+          <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
       </div>
@@ -1913,8 +2005,8 @@ function renderSpotlights() {
       <div class="rail-card" onclick="openSrvModal('${s.id}')">
         <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</div>
-          <div style="font-size:12px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? `🔥 ${s.sold_count} مبيعات` : '⭐ الأكثر طلباً'}</div>
+          <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(s.name))}</div>
+          <div style="font-size:12px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? (en ? `🔥 ${s.sold_count} sold` : `🔥 ${s.sold_count} مبيعات`) : (en ? '⭐ Top Choice' : '⭐ الأكثر طلباً')}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
       </div>
@@ -1999,7 +2091,7 @@ function renderServices() {
   if (lmWrap) {
     lmWrap.style.display = list.length > CATALOG_LIMIT ? 'block' : 'none';
     const lmBtn = document.getElementById('loadMoreBtn');
-    if (lmBtn) lmBtn.textContent = `⬇️ عرض المزيد (${list.length - visibleList.length})`;
+    if (lmBtn) lmBtn.textContent = _isEn() ? `⬇️ Show More (${list.length - visibleList.length})` : `⬇️ عرض المزيد (${list.length - visibleList.length})`;
   }
   grid.innerHTML = visibleList.map(s => {
     const pEgp = Number(s.price_egp || 0);
@@ -2011,30 +2103,31 @@ function renderServices() {
     const cardDemo = (s.video_show_card !== false) ? getServiceVideoDemo(s) : null;
     const isCmp = COMPARE_IDS.includes(String(s.id));
     const revTxt = Number(s.reviews_count || 0) > 0 ? `<span style="font-size:11px; color:#fbbf24;">★ ${s.rating_avg} (${s.reviews_count})</span>` : '';
+    const en = _isEn();
     const cardVideoControl = (s.video_show_card === false)
       ? ''
       : (cardDemo
-          ? `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ شاهد العرض</button>`
-          : `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ عرض تفاعلي</button>`);
+          ? `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ ${en ? 'Watch Demo' : 'شاهد العرض'}</button>`
+          : `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ ${en ? 'Interactive' : 'عرض تفاعلي'}</button>`);
     return `
       <div class="p-card" onclick="openSrvModal('${s.id}')">
         <div class="p-media">
-          <img src="${banner}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${s.id}.jpg';}else{this.onerror=null;this.src='./hero_ai.jpg';}" alt="${s.image_alt || s.name}" loading="lazy">
+          <img src="${banner}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${s.id}.jpg';}else{this.onerror=null;this.src='./hero_ai.jpg';}" alt="${escapeAttr(_tFrag(s.image_alt || s.name))}" loading="lazy">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist('${s.id}', event)">${wished ? '❤️' : '🤍'}</button>
-          <span class="p-tag">${s.feature_badge || '⚡ مميز'}</span>
-          <span class="p-dur">⏱️ ${s.duration || 'فوري'}</span>
+          <span class="p-tag">${escapeHtml(_tFrag(s.feature_badge || (en ? '⚡ Featured' : '⚡ مميز')))}</span>
+          <span class="p-dur">⏱️ ${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
           ${cardVideoControl}
-          <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare('${s.id}', event)" title="إضافة للمقارنة">${isCmp ? '✓ مقارنة' : '⚖️ قارن'}</button>
+          <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare('${s.id}', event)" title="${en ? 'Compare' : 'إضافة للمقارنة'}">${isCmp ? (en ? '✓ Added' : '✓ مقارنة') : (en ? '⚖️ Compare' : '⚖️ قارن')}</button>
         </div>
         <div class="p-body">
           <div class="p-meta">
-            <img class="p-logo" src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${s.name}">
-            <span class="p-cat">${s.cat_label || 'خدمة رقمية'}</span>
+            <img class="p-logo" src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
+            <span class="p-cat">${escapeHtml(_tCat(s.cat_label || 'خدمة رقمية'))}</span>
             ${revTxt}
-            <span class="avail-pill ${avail ? '' : 'out'}">${avail ? '● متوفر' : '● نفذت'}</span>
+            <span class="avail-pill ${avail ? '' : 'out'}">${avail ? (en ? '● In Stock' : '● متوفر') : (en ? '● Out of Stock' : '● نفذت')}</span>
           </div>
-          <div class="p-title">${s.name}</div>
-          <div class="p-feats">${(s.features || []).slice(0, 2).join(' • ')}</div>
+          <div class="p-title">${escapeHtml(_tFrag(s.name))}</div>
+          <div class="p-feats">${(s.features || []).slice(0, 2).map(f => escapeHtml(_tFrag(f))).join(' • ')}</div>
         </div>
         <div class="p-foot">
           <div class="p-price-row">
@@ -2042,11 +2135,11 @@ function renderServices() {
               <div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>
               <div class="p-cur">${fmtPrice(pEgp)}</div>
             </div>
-            <span style="font-size:11.5px; color:var(--success); font-weight:700;">⚡ ${s.delivery_type || 'تسليم فوري'}</span>
+            <span style="font-size:11.5px; color:var(--success); font-weight:700;">⚡ ${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')))}</span>
           </div>
           <div class="p-btns">
-            <button class="btn" onclick="addToCart('${s.id}', event)">🛒 أضف للسلة</button>
-            <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal('${s.id}')">التفاصيل</button>
+            <button class="btn" onclick="addToCart('${s.id}', event)">🛒 ${en ? 'Add to Cart' : 'أضف للسلة'}</button>
+            <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal('${s.id}')">${en ? 'Details' : 'التفاصيل'}</button>
           </div>
         </div>
       </div>
@@ -2396,7 +2489,7 @@ function renderBundles() {
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:10px;">
         <div><span class="p-old-val">${fmtPrice(b.original_total)}</span> <b style="font-size:17px; color:#10b981;">${fmtPrice(b.bundle_price)}</b></div>
-        <button type="button" class="btn" style="padding:7px 14px; font-size:12.5px;" onclick="addBundleToCart('${escapeAttr(b.id)}')">🛒 أضف الباقة</button>
+        <button type="button" class="btn" style="padding:7px 14px; font-size:12.5px;" onclick="addBundleToCart('${escapeAttr(b.id)}')">🛒 ${_isEn() ? 'Add Bundle' : 'أضف الباقة'}</button>
       </div>
     </div>
   `).join('');
@@ -2800,8 +2893,21 @@ function applySiteLang(lg) {
 
 function toggleSiteLang() {
   const next = (localStorage.getItem('ss_lang') || 'ar') === 'en' ? 'ar' : 'en';
-  if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
+  localStorage.setItem('ss_lang', next);
+  CURRENCY = (next === 'en') ? 'USD' : 'EGP';
+  localStorage.setItem('ss_currency', CURRENCY);
+  const cb = document.getElementById('currToggleBtn');
+  if (cb) cb.textContent = CURRENCY === 'USD' ? '🇪🇬 EGP' : '💵 $';
   applySiteLang(next);
+  _updateFxBadge();
+  renderHeroBento();
+  renderCategories();
+  renderSpotlights();
+  renderBundles();
+  renderServices();
+  renderNews();
+  renderCartDrawer();
+  if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
 }
 
 function openPolicyModal(type) {
@@ -2839,32 +2945,36 @@ function _applyLiveStorePayload(live) {
     if (live.bot_username) STORE.bot_username = live.bot_username;
     if (live.usd_egp) {
       STORE.usd_egp = live.usd_egp;
-      const fxEl = document.getElementById('fxBadge');
-      const nowT = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-      if (fxEl) fxEl.textContent = `💱 1 USD = ${STORE.usd_egp} EGP • ${nowT}`;
+      _updateFxBadge();
     }
     if (live.site_theme) window.applySiteTheme(live.site_theme);
     if (live.site_layout) window.applySiteLayout(live.site_layout);
   }
 }
 
-async function fetchStoreData() {
-  renderLoadingSkeletons();
-  renderCategories();
-  renderBundles();
-  renderServices();
-  renderNews();
-  renderCartDrawer();
+let _LAST_STORE_FETCH_TS = 0;
+async function fetchStoreData(silent = false) {
+  _LAST_STORE_FETCH_TS = Date.now();
+  if (!silent) {
+    renderLoadingSkeletons();
+    renderCategories();
+    renderBundles();
+    renderServices();
+    renderNews();
+    renderCartDrawer();
+  }
   try {
     if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') await SmartSync.autoDiscoverApi();
     if (window.SmartSync && SmartSync.getApiUrl()) {
-      const res = await SmartSync.fetchApi('/api/public/store');
+      const res = await SmartSync.fetchApi(`/api/public/store?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         _applyLiveStorePayload(await res.json());
         renderCategories();
         renderBundles();
         renderServices();
+        renderCartDrawer();
         renderNews();
+        if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
         return;
       }
     }
@@ -2872,7 +2982,7 @@ async function fetchStoreData() {
   if (window.SmartSync && typeof SmartSync.fetchPublicStoreFallback === 'function') {
     try {
       const snap = await SmartSync.fetchPublicStoreFallback();
-      if (snap) { _applyLiveStorePayload(snap); renderCategories(); renderBundles(); renderServices(); renderNews(); }
+      if (snap) { _applyLiveStorePayload(snap); renderCategories(); renderBundles(); renderServices(); renderCartDrawer(); renderNews(); }
     } catch(e) {}
   }
 }
@@ -2926,22 +3036,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   reportStorefrontVisit(false);
   renderRecentlyViewed();
+  const cbInit = document.getElementById('currToggleBtn');
+  if (cbInit) cbInit.textContent = CURRENCY === 'USD' ? '🇪🇬 EGP' : '💵 $';
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
+  _updateFxBadge();
+  renderHeroBento();
+  renderCategories();
+  renderSpotlights();
+  renderBundles();
+  renderServices();
   if (window.SmartSync && typeof SmartSync.onMessage === 'function') {
     SmartSync.onMessage((msg) => {
-      if (msg && msg.type === 'API_URL_CHANGED' && msg.payload && msg.payload.url) {
-        fetchStoreData();
+      if (msg && ['API_URL_CHANGED', 'PRICES_UPDATED', 'OFFER_TOGGLED', 'SERVICES_UPDATED', 'SETTINGS_UPDATED'].includes(msg.type)) {
+        fetchStoreData(true);
       }
     });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - _LAST_STORE_FETCH_TS > 8000) {
+      fetchStoreData(true);
+    }
+  });
   setInterval(() => {
     if (document.hidden || !window.SmartSync) return;
-    if (!SmartSync.getApiUrl()) {
-      fetchStoreData();
-    } else {
-      reportStorefrontVisit(true);
-    }
-  }, 60000);
+    fetchStoreData(true);
+    if (SmartSync.getApiUrl()) reportStorefrontVisit(true);
+  }, 25000);
 });
 </script>
 </body>
