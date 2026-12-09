@@ -1805,6 +1805,8 @@ def _start_live_rate_refresher():
                 if tick % 6 == 0:
                     get_usd_egp_rate()
                 _sync_provider_balance_state(force=True, notify_topup=True)
+                if tick % 3 == 0 and not str(BOT_TOKEN or "").startswith("123456:"):
+                    _refresh_external_provider_wallets(force=False)
                 _growth_scheduler_tick()
                 if tick % 40 == 2 and not str(BOT_TOKEN or "").startswith("123456:"):
                     _run_daily_full_backup_if_due(force=False)
@@ -4204,7 +4206,7 @@ def admin_api_state():
         cost = float(s.get('ext_cost_egp') or s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
         selling_p = calculate_service_price(s)
         v_meta = _resolve_service_video_meta(s, SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None)
-        dist_name = s.get("ext_provider_name") or ("خدمة يدوية / متجرك" if s.get("is_custom") else "المزود الأساسي (XProStore API)")
+        dist_name = s.get("ext_provider_name") or ("خدمة يدوية / متجرك" if s.get("is_custom") else ("المزود الأساسي (MGStore)" if "mgstore" in get_provider_base_url().lower() else "المزود الأساسي (API)"))
         is_oos = _service_availability(s) != 'available'
         srv_out.append({
             "id": sid,
@@ -4673,7 +4675,7 @@ def admin_api_state():
             "dash_theme": str(PRICE_SETTINGS.get("dash_theme") or ""),
             "dash_shape": str(PRICE_SETTINGS.get("dash_shape") or "")
         },
-        "stats": {
+        "stats": _build_provider_stats_merge({
             "provider_balance": provider_bal,
             "provider_balance_usdt": provider_usdt,
             "provider_api_connected": provider_connected,
@@ -4721,7 +4723,7 @@ def admin_api_state():
             "paid_count": ledger.get("paid_count", 0),
             "unpaid_count": ledger.get("unpaid_count", 0),
             "usd_egp": get_usd_egp_rate()
-        }
+        }, ext_prov_out),
     })
 
 @app.route('/admin/api/payments-ledger', methods=['GET'])
@@ -9272,6 +9274,95 @@ def admin_api_orders_add_manual():
     return jsonify({"status": "ok", "order_id": oid, "message": f"✅ تم تسجيل عملية البيع ({oid}) وظهورها في الداش بورد"})
 
 
+def _refresh_external_provider_wallets(force=False):
+    """تحديث أرصدة محافظ المزودين الخارجيين (مثل XProStore وSamsshop) بدون توقف."""
+    if not isinstance(EXTERNAL_PROVIDERS, dict) or not EXTERNAL_PROVIDERS:
+        return
+    changed = False
+    for pid, prov in list(EXTERNAL_PROVIDERS.items()):
+        if not isinstance(prov, dict):
+            continue
+        api_url = str(prov.get("api_url") or "").strip()
+        api_key = str(prov.get("api_key") or "").strip()
+        if not api_url or not api_key:
+            continue
+        try:
+            w = _fetch_external_wallet(api_url, api_key=api_key, timeout=6)
+            if w and w.get("balance") is not None:
+                with DB_LOCK:
+                    cur = EXTERNAL_PROVIDERS.get(pid)
+                    if isinstance(cur, dict):
+                        if str(cur.get("wallet_balance") or "") != str(w.get("balance")):
+                            cur["wallet_balance"] = w.get("balance")
+                            changed = True
+                        if w.get("currency") and str(cur.get("wallet_currency") or "") != str(w.get("currency")):
+                            cur["wallet_currency"] = w.get("currency")
+                            changed = True
+        except Exception:
+            pass
+    if changed:
+        with DB_LOCK:
+            save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
+
+def _build_provider_stats_merge(base_stats, ext_list):
+    """تجهيز قائمة أرصدة جميع المزودين واختيار المزود الأصلي للعرض الرئيسي بالداش بورد."""
+    prim_url = get_provider_base_url()
+    prim_name = "MGStore API" if "mgstore" in prim_url.lower() else ("XProStore API" if "xprostore" in prim_url.lower() else "المزود الأساسي")
+    wallets = [{
+        "id": "primary",
+        "name": prim_name,
+        "balance": base_stats.get("provider_balance"),
+        "currency": "EGP",
+        "usdt": base_stats.get("provider_balance_usdt", 0.0),
+        "connected": bool(base_stats.get("provider_api_connected")),
+        "url": prim_url,
+    }]
+    xpro_id = ""
+    for ep in (ext_list or []):
+        w_bal = ep.get("wallet_balance")
+        w_cur = ep.get("wallet_currency") or "EGP"
+        try:
+            num_b = round(float(w_bal), 2) if str(w_bal or "").strip() != "" else "—"
+        except Exception:
+            num_b = "—"
+        is_xpro = ("xprostore" in str(ep.get("api_url") or "").lower() or "xprostore" in str(ep.get("name") or "").lower())
+        if is_xpro and num_b != "—" and not xpro_id:
+            xpro_id = str(ep.get("id"))
+        wallets.append({
+            "id": str(ep.get("id")),
+            "name": str(ep.get("name") or ep.get("id")),
+            "balance": num_b,
+            "currency": w_cur,
+            "usdt": num_b if w_cur == "USDT" else 0.0,
+            "connected": ep.get("last_sync_ok") is not False,
+            "url": str(ep.get("api_url") or ""),
+        })
+    pref = str(PRICE_SETTINGS.get("preferred_balance_provider") or "").strip()
+    if not pref:
+        pref = xpro_id or "primary"
+    chosen = next((w for w in wallets if w["id"] == pref), None) or wallets[0]
+    base_stats["provider_wallets"] = wallets
+    base_stats["preferred_balance_provider"] = chosen["id"]
+    base_stats["provider_balance_source_name"] = chosen["name"]
+    base_stats["provider_balance_currency"] = chosen.get("currency") or "EGP"
+    if chosen["id"] != "primary" and chosen["balance"] != "—":
+        base_stats["provider_balance"] = chosen["balance"]
+        base_stats["provider_balance_usdt"] = chosen.get("usdt", 0.0)
+        base_stats["provider_api_connected"] = chosen.get("connected", True)
+    return base_stats
+
+@app.route('/admin/api/provider/select-balance-source', methods=['POST'])
+def admin_api_select_balance_source():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    pid = str(data.get("provider_id") or "primary").strip()
+    with DB_LOCK:
+        PRICE_SETTINGS["preferred_balance_provider"] = pid
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "preferred_balance_provider": pid, "message": "✅ تم تحديث مصدر عرض الرصيد بنجاح"})
+
 @app.route('/admin/api/provider/sync-balance', methods=['POST'])
 def admin_api_provider_sync_balance():
     if not _is_admin_web_authorized():
@@ -9282,6 +9373,7 @@ def admin_api_provider_sync_balance():
     _SERVICES_CACHE["last_fetched"] = 0.0
     if isinstance(EXTERNAL_PROVIDERS, dict) and EXTERNAL_PROVIDERS:
         try:
+            _refresh_external_provider_wallets(force=True)
             _sync_external_providers_services()
         except Exception:
             pass
@@ -9289,18 +9381,38 @@ def admin_api_provider_sync_balance():
     bal_disp = st.get("balance_egp")
     p_conn = bool(st.get("connected"))
     p_err = str(st.get("last_error") or "")
+    # عرض رصيد المزود المختار إذا كان مضبوطاً
+    pref_id = str(PRICE_SETTINGS.get("preferred_balance_provider") or "").strip()
+    if not pref_id:
+        for _ek, _ev in (EXTERNAL_PROVIDERS.items() if isinstance(EXTERNAL_PROVIDERS, dict) else []):
+            if isinstance(_ev, dict) and "xprostore" in str(_ev.get("api_url") or "").lower() and _ev.get("wallet_balance") is not None:
+                pref_id = str(_ek)
+                break
+    shown_bal, shown_curr, shown_name = bal_disp, "EGP", "MGStore API"
+    if pref_id and pref_id != "primary" and isinstance(EXTERNAL_PROVIDERS, dict) and isinstance(EXTERNAL_PROVIDERS.get(pref_id), dict):
+        ev = EXTERNAL_PROVIDERS[pref_id]
+        if ev.get("wallet_balance") is not None:
+            try:
+                shown_bal = round(float(ev["wallet_balance"]), 2)
+                shown_curr = ev.get("wallet_currency") or "EGP"
+                shown_name = ev.get("name") or pref_id
+                p_conn = True
+            except Exception:
+                pass
     return jsonify({
         "status": "ok" if p_conn else "error",
         "error": p_err if not p_conn else "",
-        "provider_balance": bal_disp if bal_disp is not None else "—",
+        "provider_balance": shown_bal if shown_bal is not None else "—",
+        "provider_balance_currency": shown_curr,
+        "provider_balance_source_name": shown_name,
         "provider_balance_usdt": st.get("balance_usdt", 0.0),
         "provider_connected": p_conn,
         "provider_balance_error": p_err,
         "provider_alert": dict(_PROVIDER_LOW_BALANCE_ALERT),
         "provider_recent_topup": st.get("last_topup"),
         "message": (
-            f"✅ تمت المزامنة بنجاح! رصيد المزود الحالي: {bal_disp} EGP"
-            if (p_conn and bal_disp is not None) else
+            f"✅ تمت المزامنة! رصيد {shown_name}: {shown_bal} {shown_curr}"
+            if (p_conn and shown_bal is not None) else
             f"⚠️ تعذر قراءة رصيد المزود حالياً ({p_err or 'فحص الاتصال'}) — تأكد من رابط ومفتاح API المزود"
         )
     })

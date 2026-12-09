@@ -2134,11 +2134,23 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
                 "discountManagerCard", "resellerOrdersReportSection", "applyDashboardDiscount",
                 "renderResellerOrdersReport", "exportResellerOrdersCsv",
                 "dashNavGroupBar", "filterDashTabGroup", "merchantsDirectoryCard",
-                "renderMerchantsDirectory", "dailyBackupCard", "runDailyFullBackupNow", "provider_balance_error"
+                "renderMerchantsDirectory", "dailyBackupCard", "runDailyFullBackupNow", "provider_balance_error",
+                "tab-reseller_orders", "tab-discounts", "tab-merchants", "tab-phone_feed", "tab-backups",
+                "stProviderWalletsStrip", "selectProviderBalanceSource"
             ):
                 assert tok in adm_src3, f"Missing admin.html UI token: {tok}"
             assert os.path.isfile(os.path.join(ROOT, "docs/_worker.js")) and os.path.isfile(os.path.join(ROOT, "docs/_routes.json"))
             assert os.path.isfile(os.path.join(ROOT, ".github/workflows/daily-backup.yml"))
+
+            # 11. Multi-provider wallets & select-balance-source switching
+            merged_st = bot._build_provider_stats_merge(
+                {"provider_balance": 28348.7, "provider_balance_usdt": 501.75, "provider_api_connected": True},
+                [{"id": "extp_00e123", "name": "XProStore API", "api_url": "https://xprostore.store/api/v1", "wallet_balance": "58.14", "wallet_currency": "EGP", "last_sync_ok": True}],
+            )
+            assert abs(float(merged_st["provider_balance"]) - 58.14) < 0.01, merged_st
+            assert merged_st["preferred_balance_provider"] == "extp_00e123"
+            r_sel = client.post("/admin/api/provider/select-balance-source", json={"provider_id": "primary"}, headers=hdrs)
+            assert r_sel.status_code == 200 and bot.PRICE_SETTINGS.get("preferred_balance_provider") == "primary"
 
             # 10. Balance sync fix (_merge_users_dicts prefer_extra + provider balance error/USDT fallback + daily full backup)
             merged_live, _ = bot._merge_users_dicts(

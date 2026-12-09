@@ -1328,16 +1328,16 @@
       </div>
       <div class="card" style="border-right-color:#22d3ee;">
         <div class="row" style="justify-content:space-between; align-items:center;">
-          <div style="color:var(--muted); font-weight:700; font-size:13px;">💳 رصيد المزود (تلقائي)</div>
+          <div id="stProviderTitle" style="color:var(--muted); font-weight:700; font-size:12.5px;">💳 رصيد المزود الأصلي</div>
           <button class="btn-muted" id="syncProviderCardBtn" style="padding:2px 8px; font-size:11px;"
             onclick="syncProviderBalance(true)" title="فحص ومزامنة رصيد المزود الآن">🔄 مزامنة</button>
         </div>
         <div class="stat-val" id="stProviderBal" style="font-size:20px; color:#22d3ee;">— EGP</div>
-        <div id="stProviderBalSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 45
-          ثانية</div>
+        <div id="stProviderBalSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">مزامنة تلقائية كل 45 ثانية</div>
+        <div id="stProviderWalletsStrip" style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;"></div>
       </div>
       <div class="card" style="border-right-color:#10b981; cursor:pointer;"
-        onclick="document.getElementById('masterPhoneFeedCard')?.scrollIntoView({behavior:'smooth', block:'center'})">
+        onclick="showTabById('phone_feed')">
         <div style="color:var(--muted); font-weight:700; font-size:13px;">📱 استلام مالي بالهاتف</div>
         <div class="stat-val" id="stPhoneIncomeCount" style="font-size:20px; color:#34d399;">0 استلام</div>
         <div id="stPhoneIncomeSub" style="font-size:11.5px; color:var(--muted); margin-top:4px;">الإجمالي: 0 ج.م •
@@ -1358,32 +1358,44 @@
       }).catch(() => { });
     </script>
 
-    <!-- Organized Category Filter + Tabs Navigation -->
+    <!-- Separated Category Navigation (each tool has its own clean standalone page) -->
     <div id="dashNavGroupBar" class="dash-nav-groups">
-      <button type="button" class="dash-grp-pill active" onclick="filterDashTabGroup('all', this)">✨ الكل (17)</button>
-      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('core', this)">👑 الرئيسية والطلبات</button>
-      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('catalog', this)">🛒 المتجر والأسعار</button>
-      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('merchants', this)">🤝 التجار والمالية</button>
-      <button type="button" class="dash-grp-pill" onclick="filterDashTabGroup('marketing', this)">📣 التسويق والمظهر</button>
+      <button type="button" class="dash-grp-pill active" data-grp="core" onclick="filterDashTabGroup('core', this)">🏠 الرئيسية والطلبات</button>
+      <button type="button" class="dash-grp-pill" data-grp="catalog" onclick="filterDashTabGroup('catalog', this)">🛒 المنتجات والخصومات</button>
+      <button type="button" class="dash-grp-pill" data-grp="merchants" onclick="filterDashTabGroup('merchants', this)">🤝 التجار والعملاء</button>
+      <button type="button" class="dash-grp-pill" data-grp="payments" onclick="filterDashTabGroup('payments', this)">💳 الشحن والهاتف</button>
+      <button type="button" class="dash-grp-pill" data-grp="marketing" onclick="filterDashTabGroup('marketing', this)">📣 التسويق والمظهر</button>
+      <button type="button" class="dash-grp-pill" data-grp="system" onclick="filterDashTabGroup('system', this)">⚙️ الإعدادات والنسخ</button>
+      <button type="button" class="dash-grp-pill" data-grp="all" onclick="filterDashTabGroup('all', this)">📋 كل الأقسام</button>
     </div>
     <div class="tabs" id="dashTabsNav">
-      <button class="tab active" data-group="core" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة</button>
-      <button class="tab" data-group="core" id="tabBtn-orders" onclick="showTab('orders', this)">📦 الطلبات</button>
+      <button class="tab active" data-group="core" id="tabBtn-master" onclick="showTab('master', this)">👑 نظرة عامة والزيارات</button>
+      <button class="tab" data-group="core" id="tabBtn-orders" onclick="showTab('orders', this)">📦 طلبات العملاء</button>
+      <button class="tab" data-group="core" id="tabBtn-reseller_orders" onclick="showTab('reseller_orders', this)">🤝 تقرير طلبات الموزعين</button>
       <button class="tab" data-group="core" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 التذاكر والسجل</button>
-      <button class="tab" data-group="merchants" id="tabBtn-users" onclick="showTab('users', this)">👥 المستخدمين والموزعين</button>
-      <button class="tab" data-group="merchants" id="tabBtn-deposits" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
-      <button class="tab" data-group="merchants" id="tabBtn-receipt_ai" onclick="showTab('receipt_ai', this)">🎓 تدريب الإيصالات</button>
-      <button class="tab" data-group="merchants" id="tabBtn-finance" onclick="showTab('finance', this)">💎 الاشتراكات والمالية</button>
-      <button class="tab" data-group="catalog" id="tabBtn-prices" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
-      <button class="tab" data-group="catalog" id="tabBtn-add_service" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
-      <button class="tab" data-group="catalog" id="tabBtn-extapi" onclick="showTab('extapi', this)">🔌 سحب من بوت API</button>
-      <button class="tab" data-group="catalog" id="tabBtn-provider" onclick="showTab('provider', this)">🛒 سحب المزود</button>
-      <button class="tab" data-group="catalog" id="tabBtn-coupons" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
-      <button class="tab" data-group="marketing" id="tabBtn-broadcast" onclick="showTab('broadcast', this)">📢 إشعار جماعي</button>
-      <button class="tab" data-group="marketing" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
-      <button class="tab" data-group="marketing" id="tabBtn-growth" onclick="showTab('growth', this)">📈 مركز نمو القناة</button>
-      <button class="tab" data-group="marketing" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
-      <button class="tab" data-group="core" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ الإعدادات والنسخ</button>
+
+      <button class="tab" data-group="catalog" id="tabBtn-prices" style="display:none;" onclick="showTab('prices', this)">💰 الخدمات والأسعار</button>
+      <button class="tab" data-group="catalog" id="tabBtn-add_service" style="display:none;" onclick="showTab('add_service', this)">➕ إضافة خدمة</button>
+      <button class="tab" data-group="catalog" id="tabBtn-discounts" style="display:none;" onclick="showTab('discounts', this)">🏷️ إدارة الخصومات</button>
+      <button class="tab" data-group="catalog" id="tabBtn-coupons" style="display:none;" onclick="showTab('coupons', this)">🎟️ الكوبونات</button>
+      <button class="tab" data-group="catalog" id="tabBtn-provider" style="display:none;" onclick="showTab('provider', this)">🛒 سحب المزود الأساسي</button>
+      <button class="tab" data-group="catalog" id="tabBtn-extapi" style="display:none;" onclick="showTab('extapi', this)">🔌 API الخارجية</button>
+
+      <button class="tab" data-group="merchants" id="tabBtn-merchants" style="display:none;" onclick="showTab('merchants', this)">🏪 سجل التجار ومشترياتهم</button>
+      <button class="tab" data-group="merchants" id="tabBtn-users" style="display:none;" onclick="showTab('users', this)">👥 المستخدمين والأرصدة</button>
+      <button class="tab" data-group="merchants" id="tabBtn-finance" style="display:none;" onclick="showTab('finance', this)">💎 الاشتراكات والمالية</button>
+
+      <button class="tab" data-group="payments" id="tabBtn-deposits" style="display:none;" onclick="showTab('deposits', this)">📥 طلبات الشحن</button>
+      <button class="tab" data-group="payments" id="tabBtn-phone_feed" style="display:none;" onclick="showTab('phone_feed', this)">📱 إشعارات الهاتف والـ SMS</button>
+      <button class="tab" data-group="payments" id="tabBtn-receipt_ai" style="display:none;" onclick="showTab('receipt_ai', this)">🎓 تدريب الإيصالات</button>
+
+      <button class="tab" data-group="marketing" id="tabBtn-broadcast" style="display:none;" onclick="showTab('broadcast', this)">📢 إشعار جماعي وعروض</button>
+      <button class="tab" data-group="marketing" id="tabBtn-campaigns" style="display:none;" onclick="showTab('campaigns', this)">📣 حملات النشر</button>
+      <button class="tab" data-group="marketing" id="tabBtn-growth" style="display:none;" onclick="showTab('growth', this)">📈 مركز نمو القناة</button>
+      <button class="tab" data-group="marketing" id="tabBtn-botstyle" style="display:none;" onclick="showTab('botstyle', this)">🎨 استايل البوت</button>
+
+      <button class="tab" data-group="system" id="tabBtn-settings" style="display:none;" onclick="showTab('settings', this)">⚙️ إعدادات المتجر والدفع</button>
+      <button class="tab" data-group="system" id="tabBtn-backups" style="display:none;" onclick="showTab('backups', this)">🛡️ النسخ الاحتياطي اليومي</button>
     </div>
 
     <!-- Tab 0: Master Admin All-In-One Control Hub -->
@@ -1402,38 +1414,6 @@
         </div>
       </div>
 
-      <div id="masterPhoneFeedCard" class="card"
-        style="margin-bottom:18px; padding:16px 18px; border:1px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(15,23,42,0.85));">
-        <div class="row"
-          style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0; font-size:15.5px; color:#34d399;">📱 إشعارات الاستلام المالي الواصلة على تليفونك
-              (فودافون كاش / إنستاباي)</h3>
-            <div style="font-size:12px; color:var(--muted); margin-top:3px;">عرض فوري لتحويلات الرصيد التي تصل هاتفك مع
-              المبلغ ورقم المرسل وحالة الشحن التلقائي للعميل.</div>
-          </div>
-          <div class="row" style="gap:8px; flex-wrap:wrap;">
-            <span class="badge badge-success" id="masterPhoneSumBadge">💰 0 استلام • 0 ج.م</span>
-            <span class="badge badge-warn" id="masterPhoneUnclaimedBadge" style="display:none;">⏳ 0 بانتظار الربط</span>
-            <button type="button" class="btn-ok" id="masterPhoneSyncBtn" style="padding:7px 12px; font-size:12px;"
-              onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
-            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;"
-              onclick="showTabById('deposits')">🔗 الشحن والربط</button>
-          </div>
-        </div>
-        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="srv-cat-pill active" id="mpfBtn_incoming"
-            onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
-          <button type="button" class="srv-cat-pill" id="mpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳
-            بانتظار الربط</button>
-          <button type="button" class="srv-cat-pill" id="mpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم
-            شحنه للعميل</button>
-          <button type="button" class="srv-cat-pill" id="mpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 كل
-            الإشعارات</button>
-        </div>
-        <div id="masterPhoneFeedBody" style="font-size:13px; color:var(--muted); max-height:310px; overflow-y:auto;">
-          جاري تحميل إشعارات الاستلام المالي...</div>
-      </div>
 
       <div id="adminAnalyticsChartWrap" class="card" style="margin-bottom:18px; padding:16px 18px;">
         <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -1832,100 +1812,6 @@
           <button class="btn-danger" onclick="quickAdjBal(-1)">- خصم رصيد</button>
         </div>
       </div>
-      <!-- Permanent Reseller API Strip + All-Products / Single-Product Discount Manager -->
-      <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:12px; padding:12px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-        <div>
-          <div style="font-size:13.5px; font-weight:800; color:#34d399;">🔗 رابط API الموزعين والخدمات الدائم (ثابت لا يتغير أبداً)</div>
-          <code id="permResellerApiUrl" style="font-size:12px; color:#e2e8f0;">https://smartservicesbot.pages.dev/api/reseller/v1</code>
-        </div>
-        <div class="row" style="gap:8px;">
-          <button type="button" class="btn-ok" onclick="navigator.clipboard?.writeText('https://smartservicesbot.pages.dev/api/reseller/v1'); toast('✅ تم نسخ رابط API الدائم!');">📋 نسخ الرابط الدائم</button>
-          <button type="button" class="btn-primary" onclick="jumpToResellerReport()">📊 تقرير طلبات الموزعين</button>
-        </div>
-      </div>
-
-      <div id="discountManagerCard" style="background:rgba(168,85,247,0.08); border:1px solid rgba(192,132,252,0.32); border-radius:12px; padding:14px; margin-bottom:16px;">
-        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-          <h3 style="margin:0; color:#c084fc;">🏷️ إدارة الخصومات (على كل المنتجات أو منتج واحد)</h3>
-          <span id="discDefaultResBadge" class="badge badge-blue">خصم التجار العام: 0%</span>
-        </div>
-        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px; margin-bottom:10px;">
-          <div>
-            <label style="font-size:12px; color:var(--muted);">🎯 نوع الخصم / المستفيد</label><br>
-            <select id="discTargetType" style="width:100%" onchange="onDiscTargetChange()">
-              <option value="user">👤 عميل / موزع محدد (ID أو يوزر)</option>
-              <option value="all_resellers">🤝 جميع التجار والموزعين</option>
-              <option value="retail">🌐 عرض عام لجميع العملاء (البوت والموقع)</option>
-            </select>
-          </div>
-          <div id="discTargetUserWrap">
-            <label style="font-size:12px; color:var(--muted);">🆔 معرف العميل / الموزع (@user أو ID)</label><br>
-            <input id="discTargetUser" type="text" placeholder="مثال: 123456789 أو @username" style="width:100%">
-          </div>
-          <div>
-            <label style="font-size:12px; color:var(--muted);">📦 نطاق التطبيق</label><br>
-            <select id="discScopeType" style="width:100%" onchange="onDiscScopeChange()">
-              <option value="all">🌟 على جميع المنتجات (كل الخدمات)</option>
-              <option value="single">🎯 على منتج واحد محدد</option>
-            </select>
-          </div>
-          <div id="discServiceWrap" style="display:none;">
-            <label style="font-size:12px; color:var(--muted);">🛒 اختر المنتج</label><br>
-            <select id="discServiceSelect" style="width:100%">
-              <option value="">-- اختر الخدمة --</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:12px; color:var(--muted);">💸 نسبة الخصم % (0 للإلغاء)</label><br>
-            <input id="discPercentInput" type="number" step="0.5" min="0" max="90" value="15" style="width:100%">
-          </div>
-        </div>
-        <div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <div class="row" style="gap:6px; flex-wrap:wrap;">
-            <span style="font-size:12px; color:var(--muted);">⚡ اختيار سريع:</span>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(0)">0% (إلغاء)</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(5)">5%</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(10)">10%</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(15)">15%</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(20)">20%</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(25)">25%</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(30)">30%</button>
-            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(50)">50%</button>
-          </div>
-          <button type="button" id="discApplyBtn" class="btn-ok" onclick="applyDashboardDiscount()">✅ تطبيق الخصم الآن</button>
-        </div>
-        <div id="activeDiscountsSummaryBox" style="margin-top:12px; max-height:190px; overflow-y:auto;">
-          <table style="font-size:12.5px;">
-            <thead>
-              <tr>
-                <th>المستفيد</th>
-                <th>النطاق / المنتج</th>
-                <th>الخصم</th>
-                <th>إجراء</th>
-              </tr>
-            </thead>
-            <tbody id="activeDiscountsTableBody">
-              <tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد خصومات مخصصة مفعلة حالياً.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Organized Merchants Directory with Service Purchase History (Date & Time) -->
-      <div id="merchantsDirectoryCard" style="background:rgba(14,165,233,0.07); border:1px solid rgba(56,189,248,0.32); border-radius:12px; padding:14px; margin-bottom:16px;">
-        <div class="row" style="justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-          <div>
-            <h3 style="margin:0; color:#38bdf8;">🤝 سجل التجار والموزعين المنظّم ومشترياتهم بالتاريخ والوقت</h3>
-            <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">كل تاجر مفعّل مع رصيده وخصمه وكل خدمة اشتراها باليوم والساعة والدقيقة.</p>
-          </div>
-          <div class="row" style="gap:8px;">
-            <span id="merchantsDirCountBadge" class="badge badge-blue">0 تاجر</span>
-            <input id="merchantsDirSearch" placeholder="🔍 ابحث عن تاجر باليوزر أو الآيدي أو الخدمة..." style="width:230px;" oninput="renderMerchantsDirectory()">
-          </div>
-        </div>
-        <div id="merchantsDirectoryList" style="display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto;">
-          <div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مسجلون بعد.</div>
-        </div>
       </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
@@ -2176,11 +2062,21 @@
           <input id="maintMode" type="checkbox" onchange="onMaintCheckboxChange(this)"> 🔧 تفعيل وضع الصيانة في المتجر
         </label>
       </div>
-      <div id="dailyBackupCard" style="margin-top:16px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:12px; padding:14px;">
+      <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap;">
+        <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
+        <button type="button" class="btn-muted" onclick="showTabById('backups')">🛡️ فتح قسم النسخ الاحتياطي اليومي</button>
+      </div>
+    </div>
+
+    <!-- Standalone Tab: Daily Full Backup & Cloud Vault Recovery -->
+    <div id="tab-backups" class="section card">
+      <h2>🛡️ قسم النسخ الاحتياطي اليومي التلقائي (كود + عملاء + طلبات)</h2>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:14px;">تحكم كامل في النسخة اليومية التلقائية ومزامنة المستودع الخاص واستعادة الطلبات وتحميل نسخة ZIP كاملة.</p>
+      <div id="dailyBackupCard" style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:12px; padding:16px; margin-bottom:16px;">
         <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <div>
-            <h3 style="margin:0; color:#34d399;">🛡️ النسخ الاحتياطي اليومي التلقائي الشامل (بيانات الكود + العملاء + الطلبات + التجار)</h3>
-            <div style="font-size:12.5px; color:#cbd5e1; margin-top:4px;">آخر نسخة يومية: <b id="dailyBkpDate">—</b> • <span id="dailyBkpSummary" style="color:var(--muted);">يعمل تلقائياً كل 24 ساعة + حفظ فوري على المستودع الخاص</span></div>
+            <h3 style="margin:0; color:#34d399;">📅 حالة النسخة الاحتياطية اليومية التلقائية (كل 24 ساعة)</h3>
+            <div style="font-size:13px; color:#cbd5e1; margin-top:6px;">آخر نسخة يومية: <b id="dailyBkpDate">—</b> • <span id="dailyBkpSummary" style="color:var(--muted);">يعمل تلقائياً كل 24 ساعة + حفظ فوري على المستودع الخاص</span></div>
           </div>
           <div class="row" style="gap:8px;">
             <button type="button" class="btn-ok" id="runDailyBkpBtn" onclick="runDailyFullBackupNow()">☁️ أخذ نسخة احتياطية يومية كاملة الآن</button>
@@ -2188,14 +2084,10 @@
           </div>
         </div>
       </div>
-
-      <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap;">
-        <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
-        <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub
-          الآن</button>
-        <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة
-          (.json)</button>
-        <button class="btn-muted" onclick="downloadFullBackup()">📦 تحميل نسخة احتياطية كاملة (.zip)</button>
+      <div class="row" style="gap:10px; flex-wrap:wrap;">
+        <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub الآن</button>
+        <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة (.json)</button>
+        <button class="btn-muted" onclick="recoverOldOrders()">🔄 دمج واستعادة الطلبات من النسخ الاحتياطية</button>
       </div>
     </div>
 
@@ -2711,6 +2603,18 @@
         </table>
       </div>
 
+    </div>
+
+
+    <!-- Standalone Tab: Reseller Orders Report -->
+    <div id="tab-reseller_orders" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; color:#38bdf8;">🤝 تقرير طلبات الموزعين المستقل</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تقرير منفصل تماماً عن طلبات العملاء لمتابعة مبيعات التجار والـ API الثابت.</p>
+        </div>
+        <button type="button" class="btn-muted" onclick="showTabById('merchants')">🏪 تفاصيل كل تاجر</button>
+      </div>
       <!-- Dedicated Isolated Reseller Orders Report -->
       <div id="resellerOrdersReportSection" style="margin-top:22px; background:rgba(14,165,233,0.07); border:1px solid rgba(56,189,248,0.32); border-radius:14px; padding:16px;">
         <div class="row" style="justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
@@ -2783,6 +2687,172 @@
           </table>
         </div>
       </div>
+
+    </div>
+
+
+    <!-- Standalone Tab: All-Products & Single-Product Discounts -->
+    <div id="tab-discounts" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; color:#c084fc;">🏷️ قسم الخصومات المستقل (كل المنتجات أو منتج واحد)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">تخصيص خصم شامل أو لمنتج واحد لأي عميل/موزع أو كعرض عام على المتجر والبوت.</p>
+        </div>
+        <button type="button" class="btn-muted" onclick="showTabById('merchants')">🏪 سجل التجار</button>
+      </div>
+      <!-- Permanent Reseller API Strip + All-Products / Single-Product Discount Manager -->
+      <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:12px; padding:12px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <div style="font-size:13.5px; font-weight:800; color:#34d399;">🔗 رابط API الموزعين والخدمات الدائم (ثابت لا يتغير أبداً)</div>
+          <code id="permResellerApiUrl" style="font-size:12px; color:#e2e8f0;">https://smartservicesbot.pages.dev/api/reseller/v1</code>
+        </div>
+        <div class="row" style="gap:8px;">
+          <button type="button" class="btn-ok" onclick="navigator.clipboard?.writeText('https://smartservicesbot.pages.dev/api/reseller/v1'); toast('✅ تم نسخ رابط API الدائم!');">📋 نسخ الرابط الدائم</button>
+          <button type="button" class="btn-primary" onclick="jumpToResellerReport()">📊 تقرير طلبات الموزعين</button>
+        </div>
+      </div>
+
+      <div id="discountManagerCard" style="background:rgba(168,85,247,0.08); border:1px solid rgba(192,132,252,0.32); border-radius:12px; padding:14px; margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <h3 style="margin:0; color:#c084fc;">🏷️ إدارة الخصومات (على كل المنتجات أو منتج واحد)</h3>
+          <span id="discDefaultResBadge" class="badge badge-blue">خصم التجار العام: 0%</span>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-size:12px; color:var(--muted);">🎯 نوع الخصم / المستفيد</label><br>
+            <select id="discTargetType" style="width:100%" onchange="onDiscTargetChange()">
+              <option value="user">👤 عميل / موزع محدد (ID أو يوزر)</option>
+              <option value="all_resellers">🤝 جميع التجار والموزعين</option>
+              <option value="retail">🌐 عرض عام لجميع العملاء (البوت والموقع)</option>
+            </select>
+          </div>
+          <div id="discTargetUserWrap">
+            <label style="font-size:12px; color:var(--muted);">🆔 معرف العميل / الموزع (@user أو ID)</label><br>
+            <input id="discTargetUser" type="text" placeholder="مثال: 123456789 أو @username" style="width:100%">
+          </div>
+          <div>
+            <label style="font-size:12px; color:var(--muted);">📦 نطاق التطبيق</label><br>
+            <select id="discScopeType" style="width:100%" onchange="onDiscScopeChange()">
+              <option value="all">🌟 على جميع المنتجات (كل الخدمات)</option>
+              <option value="single">🎯 على منتج واحد محدد</option>
+            </select>
+          </div>
+          <div id="discServiceWrap" style="display:none;">
+            <label style="font-size:12px; color:var(--muted);">🛒 اختر المنتج</label><br>
+            <select id="discServiceSelect" style="width:100%">
+              <option value="">-- اختر الخدمة --</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px; color:var(--muted);">💸 نسبة الخصم % (0 للإلغاء)</label><br>
+            <input id="discPercentInput" type="number" step="0.5" min="0" max="90" value="15" style="width:100%">
+          </div>
+        </div>
+        <div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <span style="font-size:12px; color:var(--muted);">⚡ اختيار سريع:</span>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(0)">0% (إلغاء)</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(5)">5%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(10)">10%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(15)">15%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(20)">20%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(25)">25%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(30)">30%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(50)">50%</button>
+          </div>
+          <button type="button" id="discApplyBtn" class="btn-ok" onclick="applyDashboardDiscount()">✅ تطبيق الخصم الآن</button>
+        </div>
+        <div id="activeDiscountsSummaryBox" style="margin-top:12px; max-height:190px; overflow-y:auto;">
+          <table style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>المستفيد</th>
+                <th>النطاق / المنتج</th>
+                <th>الخصم</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="activeDiscountsTableBody">
+              <tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد خصومات مخصصة مفعلة حالياً.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+
+    </div>
+
+
+    <!-- Standalone Tab: Organized Merchants & Purchase Timeline -->
+    <div id="tab-merchants" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; color:#38bdf8;">🏪 قسم التجار والموزعين المستقل</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">إدارة جميع التجار، مفاتيح الـ API الدائمة، وسجل مشتريات كل تاجر بالتاريخ والوقت.</p>
+        </div>
+        <button type="button" class="btn-primary" onclick="showTabById('reseller_orders')">🤝 تقرير طلبات الموزعين</button>
+      </div>
+      <!-- Organized Merchants Directory with Service Purchase History (Date & Time) -->
+      <div id="merchantsDirectoryCard" style="background:rgba(14,165,233,0.07); border:1px solid rgba(56,189,248,0.32); border-radius:12px; padding:14px; margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 style="margin:0; color:#38bdf8;">🤝 سجل التجار والموزعين المنظّم ومشترياتهم بالتاريخ والوقت</h3>
+            <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">كل تاجر مفعّل مع رصيده وخصمه وكل خدمة اشتراها باليوم والساعة والدقيقة.</p>
+          </div>
+          <div class="row" style="gap:8px;">
+            <span id="merchantsDirCountBadge" class="badge badge-blue">0 تاجر</span>
+            <input id="merchantsDirSearch" placeholder="🔍 ابحث عن تاجر باليوزر أو الآيدي أو الخدمة..." style="width:230px;" oninput="renderMerchantsDirectory()">
+          </div>
+        </div>
+        <div id="merchantsDirectoryList" style="display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto;">
+          <div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مسجلون بعد.</div>
+        </div>
+
+    </div>
+
+
+    <!-- Standalone Tab: Phone Financial Notifications -->
+    <div id="tab-phone_feed" class="section card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; color:#34d399;">📱 مركز إشعارات الهاتف والـ SMS المستقل</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">متابعة فورية ومنفصلة لجميع التحويلات الواردة على هاتفك ومطابقتها مع المحفظة.</p>
+        </div>
+        <button type="button" class="btn-muted" onclick="showTabById('deposits')">📥 الذهاب لطلبات الشحن</button>
+      </div>
+      <div id="masterPhoneFeedCard" class="card"
+        style="margin-bottom:18px; padding:16px 18px; border:1px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(15,23,42,0.85));">
+        <div class="row"
+          style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0; font-size:15.5px; color:#34d399;">📱 إشعارات الاستلام المالي الواصلة على تليفونك
+              (فودافون كاش / إنستاباي)</h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:3px;">عرض فوري لتحويلات الرصيد التي تصل هاتفك مع
+              المبلغ ورقم المرسل وحالة الشحن التلقائي للعميل.</div>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <span class="badge badge-success" id="masterPhoneSumBadge">💰 0 استلام • 0 ج.م</span>
+            <span class="badge badge-warn" id="masterPhoneUnclaimedBadge" style="display:none;">⏳ 0 بانتظار الربط</span>
+            <button type="button" class="btn-ok" id="masterPhoneSyncBtn" style="padding:7px 12px; font-size:12px;"
+              onclick="syncPhoneNotificationsNow(this)">📡 سحب من الموبايل الآن</button>
+            <button type="button" class="btn-muted" style="padding:7px 12px; font-size:12px;"
+              onclick="showTabById('deposits')">🔗 الشحن والربط</button>
+          </div>
+        </div>
+        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="srv-cat-pill active" id="mpfBtn_incoming"
+            onclick="setPhoneFeedFilter('incoming')">💰 الاستلام المالي فقط</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_unclaimed" onclick="setPhoneFeedFilter('unclaimed')">⏳
+            بانتظار الربط</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_credited" onclick="setPhoneFeedFilter('credited')">✅ تم
+            شحنه للعميل</button>
+          <button type="button" class="srv-cat-pill" id="mpfBtn_all" onclick="setPhoneFeedFilter('all')">📋 كل
+            الإشعارات</button>
+        </div>
+        <div id="masterPhoneFeedBody" style="font-size:13px; color:var(--muted); max-height:310px; overflow-y:auto;">
+          جاري تحميل إشعارات الاستلام المالي...</div>
+      </div>
+
     </div>
 
     <!-- Tab 8: Coupons Management -->
@@ -4387,7 +4457,17 @@
       document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
       const sec = document.getElementById('tab-' + name);
       if (sec) sec.classList.add('active');
-      if (btn) btn.classList.add('active');
+      const targetBtn = btn || document.getElementById('tabBtn-' + name);
+      if (targetBtn) {
+        targetBtn.classList.add('active');
+        const grp = targetBtn.getAttribute('data-group');
+        const allPill = document.querySelector('#dashNavGroupBar .dash-grp-pill[data-grp="all"]');
+        const isAllMode = allPill && allPill.classList.contains('active');
+        if (grp && !isAllMode) {
+          const pill = document.querySelector(`#dashNavGroupBar .dash-grp-pill[data-grp="${grp}"]`);
+          if (pill) filterDashTabGroup(grp, pill);
+        }
+      }
     }
 
     function showTabById(name) {
@@ -7891,7 +7971,7 @@
                 <span style="font-size:12px; color:#34d399; font-weight:700;">📦 ${m.orders_count ?? 0} طلب • إجمالي: ${m.total_spent_egp ?? 0} EGP</span>
                 ${m.api_key ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="navigator.clipboard?.writeText('${_escOrdHtml(m.api_key)}'); toast('✅ تم نسخ API Key التاجر');">🔑 API Key</button>` : ''}
                 <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uid}')">🏷️ خصم</button>
-                <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="document.getElementById('quickBalTarget').value='${uid}'; document.getElementById('quickBalAmt').focus();">💰 رصيد</button>
+                <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="showTabById('users'); document.getElementById('quickBalTarget').value='${uid}'; document.getElementById('quickBalAmt').focus();">💰 رصيد</button>
               </div>
             </div>
             <details style="margin-top:8px;" ${ro.length > 0 && filtered.length <= 3 ? 'open' : ''}>
@@ -7928,11 +8008,7 @@
     }
 
     function jumpToResellerReport() {
-      showTab('orders', document.getElementById('tabBtn-orders'));
-      setTimeout(() => {
-        const el = document.getElementById('resellerOrdersReportSection');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 80);
+      showTabById('reseller_orders');
     }
 
     function onDiscTargetChange() {
@@ -7953,6 +8029,7 @@
     }
 
     function prefillDiscountForUser(uid) {
+      showTabById('discounts');
       const tgt = document.getElementById('discTargetType');
       const uInp = document.getElementById('discTargetUser');
       if (tgt) tgt.value = 'user';
@@ -8082,7 +8159,7 @@
             <td>📦 ${m.orders_count ?? 0}</td>
             <td><b style="color:#34d399;">${m.total_spent_egp ?? 0} EGP</b></td>
             <td>${_escOrdHtml(m.last_order_at || '—')}</td>
-            <td><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="showTab('users', document.getElementById('tabBtn-users')); prefillDiscountForUser('${_escOrdHtml(m.user_id)}')">🏷️ تعديل الخصم</button></td>
+            <td><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${_escOrdHtml(m.user_id)}')">🏷️ تعديل الخصم</button></td>
           </tr>
         `).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد حسابات موزعين مسجلة بعد.</td></tr>';
       }
@@ -9027,6 +9104,16 @@
       });
     }
 
+    async function selectProviderBalanceSource(providerId) {
+      try {
+        const res = await api('/admin/api/provider/select-balance-source', { provider_id: providerId });
+        toast(res.message || '✅ تم تبديل مصدر عرض الرصيد');
+        await loadState(false, true);
+      } catch (e) {
+        toast('❌ ' + e.message, true);
+      }
+    }
+
     async function syncProviderBalance(clearIfFunded = true) {
       const btnB = document.getElementById('syncProviderBalBannerBtn');
       const btnC = document.getElementById('syncProviderCardBtn');
@@ -9138,17 +9225,30 @@
         }
       }
       if (phoneCnt >= 0) window._LAST_PHONE_IN_CNT = phoneCnt;
+      const pTitleEl = document.getElementById('stProviderTitle');
+      if (pTitleEl) {
+        pTitleEl.textContent = `💳 رصيد المزود (${st.provider_balance_source_name || 'تلقائي'})`;
+      }
       if (pBalEl) {
         const pb = st.provider_balance;
-        pBalEl.textContent = (pb !== undefined && pb !== null && pb !== '—') ? `${pb} EGP` : '— EGP';
+        const pCur = st.provider_balance_currency || 'EGP';
+        pBalEl.textContent = (pb !== undefined && pb !== null && pb !== '—') ? `${pb} ${pCur}` : '— EGP';
         pBalEl.style.color = st.provider_api_connected ? '#10b981' : '#f59e0b';
       }
       if (pSubEl) {
-        const usdtPart = (st.provider_balance_usdt && Number(st.provider_balance_usdt) > 0) ? ` • ${st.provider_balance_usdt} USDT` : '';
+        const usdtPart = (st.provider_balance_usdt && Number(st.provider_balance_usdt) > 0 && (st.provider_balance_currency || 'EGP') !== 'USDT') ? ` • ${st.provider_balance_usdt} USDT` : '';
         const errPart = (!st.provider_api_connected && st.provider_balance_error) ? ` • ⚠️ ${st.provider_balance_error}` : '';
         const syncPart = st.provider_last_sync ? ` • فحص ${st.provider_last_sync}` : ' • تلقائي كل 45ث';
         pSubEl.textContent = (st.provider_api_connected ? '🟢 متصل' : '🔴 تعذر الاتصال') + usdtPart + errPart + syncPart;
         pSubEl.style.color = st.provider_api_connected ? 'var(--muted)' : '#fca5a5';
+      }
+      const wStrip = document.getElementById('stProviderWalletsStrip');
+      if (wStrip && Array.isArray(st.provider_wallets)) {
+        const activeId = st.preferred_balance_provider || 'primary';
+        wStrip.innerHTML = st.provider_wallets.map(w => {
+          const isAct = (w.id === activeId);
+          return `<button type="button" onclick="selectProviderBalanceSource('${_escOrdHtml(w.id)}')" style="padding:2px 7px; font-size:10.5px; border-radius:999px; border:1px solid ${isAct ? '#22d3ee' : 'rgba(148,163,184,0.3)'}; background:${isAct ? 'rgba(34,211,238,0.18)' : 'rgba(15,23,42,0.75)'}; color:${isAct ? '#67e8f9' : '#cbd5e1'}; cursor:pointer;">${_escOrdHtml(w.name)}: <b>${w.balance ?? '—'} ${_escOrdHtml(w.currency || 'EGP')}</b></button>`;
+        }).join('');
       }
       const topup = st.provider_recent_topup;
       if (topup && topup.id) {
