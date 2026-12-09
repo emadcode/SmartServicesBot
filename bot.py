@@ -1578,44 +1578,24 @@ if PRICE_SETTINGS.get('binance_id'): BINANCE_ID = str(PRICE_SETTINGS['binance_id
 if PRICE_SETTINGS.get('paypal_account'): PAYPAL_ACCOUNT = str(PRICE_SETTINGS['paypal_account'])
 if PRICE_SETTINGS.get('telegram_channel'): TELEGRAM_CHANNEL = str(PRICE_SETTINGS['telegram_channel'])
 
-_RATE_CACHE = {"usd_egp": 54.82, "last_fetched": 0.0}
+DEFAULT_FIXED_USD_EGP = 56.5
+_RATE_CACHE = {"usd_egp": DEFAULT_FIXED_USD_EGP, "last_fetched": 0.0}
 
 def get_usd_egp_rate():
-    """جلب سعر صرف الدولار العالمي مقابل الجنيه لحظياً لايف من الأسواق العالمية 24/7 مع كاش 5 دقائق وتحديث مستمر."""
+    """سعر صرف الدولار المعتمد في الموقع ولوحة التحكم والبوت (56.5 ج.م بدل السعر العالمي)."""
     now = time.time()
-    if (now - _RATE_CACHE["last_fetched"] < 300.0) and (_RATE_CACHE["usd_egp"] > 10.0):
-        return _RATE_CACHE["usd_egp"]
-    
-    # مصادر الأسعار العالمية الحية (Forex APIs) تعمل 24 ساعة مباشرة
-    live_sources = [
-        ("https://open.er-api.com/v6/latest/USD", lambda d: float(d.get("rates", {}).get("EGP", 0))),
-        ("https://api.exchangerate-api.com/v4/latest/USD", lambda d: float(d.get("rates", {}).get("EGP", 0))),
-        ("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json", lambda d: float(d.get("usd", {}).get("egp", 0))),
-    ]
-    for fx_url, extractor in live_sources:
-        try:
-            fx = requests.get(fx_url, timeout=5).json()
-            rate = extractor(fx)
-            if rate and rate > 10.0:
-                _RATE_CACHE["usd_egp"] = round(float(rate), 2)
-                _RATE_CACHE["last_fetched"] = now
-                logger.info(f"[LiveForex 24/7] USD/EGP live rate updated: {_RATE_CACHE['usd_egp']} EGP")
-                return _RATE_CACHE["usd_egp"]
-        except Exception:
-            pass
-
-    # احتياطي من المزود في حال تعذر الاتصال بمصادر الفوركس
     try:
-        res = requests.get(f"{get_provider_base_url()}/balance", headers=get_api_headers(), timeout=6).json()
-        rate = float(res.get("currency_rate", {}).get("usd_egp") or 0)
-        if rate > 10.0:
-            _RATE_CACHE["usd_egp"] = round(rate, 2)
+        custom_fx = parse_amount(str((PRICE_SETTINGS or {}).get("custom_usd_egp_rate") or ""))
+        if custom_fx and float(custom_fx) > 10.0:
+            val = round(float(custom_fx), 2)
+            _RATE_CACHE["usd_egp"] = val
             _RATE_CACHE["last_fetched"] = now
-            return _RATE_CACHE["usd_egp"]
+            return val
     except Exception:
         pass
-
-    return _RATE_CACHE["usd_egp"]
+    _RATE_CACHE["usd_egp"] = DEFAULT_FIXED_USD_EGP
+    _RATE_CACHE["last_fetched"] = now
+    return DEFAULT_FIXED_USD_EGP
 
 def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topup=True):
     """مزامنة رصيد المزود تلقائياً ورصد أي إضافة رصيد جديدة مع مسح تنبيه نفاد الرصيد فور توفره."""
@@ -4665,6 +4645,7 @@ def admin_api_state():
         "settings": {
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
             "fixed_markup": PRICE_SETTINGS.get("fixed_markup", 0.0),
+            "custom_usd_egp_rate": get_usd_egp_rate(),
             "referral_bonus": PRICE_SETTINGS.get("referral_bonus", 5.0),
             "welcome_banner_url": STICKERS.get("welcome_banner_url", ""),
             "has_custom_banner": os.path.exists(CUSTOM_WELCOME_BANNER_PATH) or bool(STICKERS.get("welcome_banner_id")),
@@ -4830,6 +4811,13 @@ def admin_api_settings():
             PRICE_SETTINGS['fixed_markup'] = max(0.0, float(data['fixed_markup']))
         if 'referral_bonus' in data:
             PRICE_SETTINGS['referral_bonus'] = max(0.0, float(data['referral_bonus']))
+        if 'custom_usd_egp_rate' in data and data.get('custom_usd_egp_rate') not in (None, ''):
+            fx_v = parse_amount(str(data.get('custom_usd_egp_rate')))
+            if fx_v and fx_v > 10.0:
+                PRICE_SETTINGS['custom_usd_egp_rate'] = round(float(fx_v), 2)
+                _RATE_CACHE['usd_egp'] = PRICE_SETTINGS['custom_usd_egp_rate']
+                _RATE_CACHE['last_fetched'] = time.time()
+                price_changed = True
         if 'orders_log_group' in data:
             _olg = str(data['orders_log_group'] or '').strip()
             if _olg or data.get('clear_orders_log_group'):

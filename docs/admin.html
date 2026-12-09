@@ -2271,8 +2271,8 @@
                   <div style="font-size:10.5px; color:var(--muted);">خدمة بالمتجر</div>
                 </div>
                 <div style="text-align:end;">
-                  <div class="stat-val" id="stUsdEgp" style="font-size:18px; color:#fbbf24;">54.82 EGP</div>
-                  <div style="font-size:10.5px; color:var(--muted);">💱 USD/EGP لايف</div>
+                  <div class="stat-val" id="stUsdEgp" style="font-size:18px; color:#fbbf24;">56.50 EGP</div>
+                  <div style="font-size:10.5px; color:var(--muted);">💱 سعر الدولار المعتمد</div>
                 </div>
               </div>
               <div class="kpi-saas-foot">
@@ -2281,14 +2281,6 @@
               </div>
             </div>
           </div>
-          <script>
-            fetch('https://open.er-api.com/v6/latest/USD').then(r => r.json()).then(d => {
-              if (d && d.rates && d.rates.EGP) {
-                const el = document.getElementById('stUsdEgp');
-                if (el) el.textContent = Number(d.rates.EGP).toFixed(2) + ' EGP';
-              }
-            }).catch(() => { });
-          </script>
         </div>
 
         <!-- WIDGET 2: Smart Alerts Center -->
@@ -5975,6 +5967,8 @@
       setElText('stCustomersMain', String(ov.customers_total ?? st.users_count ?? 0));
       setElText('stCustomersNewBadge', `+${ov.customers_new_today ?? st.new_users_today ?? 0} اليوم`);
       setElText('stCustomersMonthSub', `جدد الشهر: +${ov.customers_new_month ?? st.new_users_month ?? 0}`);
+      const fxRateShow = Number((st && st.usd_egp) || (STATE && STATE.usd_egp_rate) || 56.5);
+      setElText('stUsdEgp', `${fxRateShow.toFixed(2)} EGP`);
 
       // 2. Main Interactive Timeframe Bar/Trend SVG Chart
       const box = document.getElementById('adminRevenueSvgBox');
@@ -6807,7 +6801,7 @@
       _LAST_CS_DIST_SUGGESTED = Number(best.suggested_price_egp || 0);
       if (sugBtn) sugBtn.style.display = _LAST_CS_DIST_SUGGESTED > 0 ? 'inline-block' : 'none';
       const costEgp = Number(best.cost_egp || 0);
-      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
       const costUsd = best.cost_usd != null ? Number(best.cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
       let cmpHtml = '';
       if (sellVal > 0 && costEgp > 0) {
@@ -6884,7 +6878,7 @@
       }
       if (is_active && _LAST_CS_DIST_MATCH && Number(_LAST_CS_DIST_MATCH.cost_egp || 0) > 0) {
         const dCost = Number(_LAST_CS_DIST_MATCH.cost_egp);
-        const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+        const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
         const dUsd = _LAST_CS_DIST_MATCH.cost_usd != null ? Number(_LAST_CS_DIST_MATCH.cost_usd).toFixed(2) : (dCost / rate).toFixed(2);
         const diff = +(price_egp - dCost).toFixed(2);
         const pct = +((diff / dCost) * 100).toFixed(1);
@@ -7026,7 +7020,7 @@
           cats.map(c => `<button type="button" class="srv-cat-pill ${catF === c ? 'active' : ''}" onclick="setSrvCatQuick('${_escExtHtml(c)}')">${_escExtHtml(c)} <span>(${catsCount[c]})</span></button>`).join('');
       }
       const srcF = (document.getElementById('srvSourceFilter')?.value) || 'all';
-      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
 
       const list = allSvcs.filter(s => {
         const matchQ = !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.id).toLowerCase().includes(q);
@@ -8211,7 +8205,7 @@
       const lineEl = document.getElementById('ovProfitCompareLine');
       if (!box || !sumEl || !lineEl) return;
       const item = _OV_CURRENT_ITEM || {};
-      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
       const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
       const costUsd = item._live_cost_usd != null ? Number(item._live_cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
       const dName = item._live_dist_name || item.distributor_name || item.ext_provider_name || 'المزود الأساسي';
@@ -9190,7 +9184,7 @@
 
     function updateOfferProfitBreakdown() {
       const item = _OFFER_MODAL_ITEM || {};
-      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
       const costEgp = Number(item._live_cost_egp ?? item.cost ?? 0);
       const costUsd = item._live_cost_usd != null ? Number(item._live_cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
       const dName = item._live_dist_name || item.distributor_name || item.ext_provider_name || 'المزود الأساسي';
@@ -9453,7 +9447,7 @@
         box.innerHTML = '<div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مطابقون للبحث حالياً.</div>';
         return;
       }
-      const usdRate = Number((STATE && STATE.stats && STATE.stats.usd_egp) || 50) || 50;
+      const usdRate = Number((STATE && STATE.stats && STATE.stats.usd_egp) || 56.5) || 56.5;
       box.innerHTML = filtered.map(m => {
         const uid = _escOrdHtml(m.user_id);
         const balEgp = Number(m.balance || 0);
@@ -10042,7 +10036,7 @@
       const costEl = document.getElementById('pcProviderCostSummary');
       const box = document.getElementById('pcProfitDetailsBox');
       if (!box || !costEl) return;
-      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
       const d = _PROMO_CURRENT_DIST;
       const costEgp = Number((d && d.cost_egp) || 0);
       const costUsd = d && d.cost_usd != null ? Number(d.cost_usd).toFixed(2) : (costEgp / rate).toFixed(2);
@@ -11660,7 +11654,7 @@
     }
 
     function syncExtRowPrice(extId, sourceCurr) {
-      const rate = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 56.5));
       const safeId = String(extId).replace(/[^a-zA-Z0-9_-]/g, '_');
       const egpInp = document.getElementById('extPrice_' + safeId);
       const usdInp = document.getElementById('extPriceUsd_' + safeId);
@@ -11681,7 +11675,7 @@
     function renderExternalPullPreview() {
       const tbody = document.getElementById('extPullPreviewBody');
       if (!tbody) return;
-      const rate = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 50));
+      const rate = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 56.5));
       const q = (document.getElementById('extPullSearch')?.value || '').trim().toLowerCase();
       const list = (_EXT_PULLED.services || []).filter(s =>
         !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.ext_id).toLowerCase().includes(q)
@@ -11748,7 +11742,7 @@
           const sellPriceUsd = parseFloat((inpUsd && inpUsd.value) || s._edited_usd || s.suggested_price_usd || 0);
           return { ...s, selling_price: sellPrice, selling_price_usd: sellPriceUsd };
         });
-      const rateExt = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 50));
+      const rateExt = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 56.5));
       const previewLines = payloadItems.slice(0, 5).map(it => {
         const cEgp = Number(it.cost_egp || 0);
         const cUsd = it.cost_usd != null ? Number(it.cost_usd).toFixed(2) : (cEgp / rateExt).toFixed(2);
