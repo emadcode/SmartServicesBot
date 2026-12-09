@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin.html
 
-Sitemap: https://emadcode.github.io/SmartServicesBot/sitemap.xml
+Sitemap: https://smartservicesbot.pages.dev/sitemap.xml

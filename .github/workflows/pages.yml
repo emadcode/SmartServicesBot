@@ -32,3 +32,10 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Deploy to Cloudflare Pages (smartservicesbot.pages.dev)
+        if: ${{ env.CF_TOKEN_SET == 'true' }}
+        env:
+          CF_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 20cacc05e93c93bc6958093dc4e346ea
+        run: npx --yes wrangler@latest pages deploy docs --project-name=smartservicesbot --branch=main

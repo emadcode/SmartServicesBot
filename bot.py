@@ -12613,7 +12613,8 @@ def handle_more_menu(call):
             InlineKeyboardButton("🔙 Back to Home", callback_data="back_welcome")
         )
         if base_url.startswith("https://"):
-            mk.add(InlineKeyboardButton("🌐 Open Store Website", url=f"https://emadcode.github.io/SmartServicesBot/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
+            store_web = os.environ.get("STORE_WEB_URL", "https://smartservicesbot.pages.dev").rstrip("/")
+            mk.add(InlineKeyboardButton("🌐 Open Store Website", url=f"{store_web}/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
         txt = "✨ **More Options & Tools:**"
     else:
         mk = InlineKeyboardMarkup(row_width=1).add(
@@ -12626,7 +12627,8 @@ def handle_more_menu(call):
             InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
         )
         if base_url.startswith("https://"):
-            mk.add(InlineKeyboardButton("🌐 فتح موقع المتجر المربوط", url=f"https://emadcode.github.io/SmartServicesBot/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
+            store_web = os.environ.get("STORE_WEB_URL", "https://smartservicesbot.pages.dev").rstrip("/")
+            mk.add(InlineKeyboardButton("🌐 فتح موقع المتجر المربوط", url=f"{store_web}/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
         txt = "✨ **المزيد من الخيارات والأدوات:**"
     if getattr(call.message, 'photo', None):
         bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
@@ -15906,9 +15908,10 @@ def open_admin_panel(chat_id):
     web_admin_url = f"{base_url}/admin?key={ADMIN_WEB_TOKEN}"
 
     markup = InlineKeyboardMarkup(row_width=2)
-    gh_admin_url = "https://emadcode.github.io/SmartServicesBot/admin.html"
+    store_web = os.environ.get("STORE_WEB_URL", "https://smartservicesbot.pages.dev").rstrip("/")
+    gh_admin_url = f"{store_web}/admin.html"
     if web_admin_url.startswith("https://"):
-        gh_admin_url = f"https://emadcode.github.io/SmartServicesBot/admin.html?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
+        gh_admin_url = f"{store_web}/admin.html?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
         markup.row(
             InlineKeyboardButton("👑 لوحة الأدمن الشاملة (الويب)", url=gh_admin_url),
             InlineKeyboardButton("🌐 لوحة السيرفر (Render)", url=web_admin_url)
