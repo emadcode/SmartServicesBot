@@ -20,14 +20,14 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 480.5,
-            "discount_amount": 48.05,
-            "bundle_price": 432.45,
+            "original_total": 472.26,
+            "discount_amount": 47.23,
+            "bundle_price": 425.03,
             "items": [
                 {
-                    "id": "1",
-                    "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 350.0,
+                    "id": "ext_extp00e123_226",
+                    "name": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
+                    "price_egp": 341.76,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
@@ -43,15 +43,15 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 550.72,
-            "discount_amount": 55.07,
-            "bundle_price": 495.65,
+            "original_total": 691.76,
+            "discount_amount": 69.18,
+            "bundle_price": 622.58,
             "items": [
                 {
-                    "id": "97",
-                    "name": "Claude 100$ Api 30Day (FW)",
-                    "price_egp": 200.72,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
+                    "id": "ext_extp00e123_226",
+                    "name": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
+                    "price_egp": 341.76,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
                     "id": "1",
@@ -254,6 +254,43 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "🛡️ ملحوظة الضمان — ضمان كامل طوال مدة الاشتراك (باقة فورية).\n📝 الوصف:\nاشتراك Netflix Shared admin account (باقة فورية) جاهز وموثوق — متاح الآن بالتفعيل والتسليم السريع.\n📋 تفاصيل التسليم والمميزات:\n✅ التسليم: ⚡ تسليم تلقائي فوري لبيانات الحساب كاملة\n✅ ما تستلمه عند الشراء: تستلم بيانات الحساب كاملة فوراً (البريد الإلكتروني + كلمة المرور + روابط الدخول المباشرة)\n✅ نوع الحساب: حساب Admin متكامل بالصلاحيات الكاملة\n✅ عدد البروفايلات: يمكنك إنشاء حتى 5 بروفايلات (ملفات استخدام)\n✅ المشاركة: الحساب مشترك مع عميل واحد فقط لضمان الاستقرار\n⚠️ ملاحظات وتعليمات هامة:\n⚠️ قد يتطلب تشغيل VPN مناسب أثناء فتح الحساب أو الاستخدام\n🌐 رابط الاستخدام / استخراج الدخول المرفق: https://royalkeys.cc/",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
+            "id": "ext_extp00e123_226",
+            "name": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
+            "category": "شات GPT",
+            "cat_label": "💻 البرمجة وأدوات المطورين",
+            "price_egp": 341.76,
+            "price_usd": 6.33,
+            "old_price_egp": 461,
+            "stock": 9,
+            "sold_count": 12,
+            "seller": "@emadabdelhailm",
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "باقة فورية",
+            "warranty": "حسب شروط الباقة",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/ext_extp00e123_226.jpg?v=1796813517",
+            "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
+            "video_title": "OpenAI — Introducing GPT-4o Official Demo",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "كود API Codex [100 مليون توكن] [3 يوم♻️]",
+            "feature_badge": "🛡️ حسب شروط الباقة",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: حسب شروط الباقة",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "📌تفاصيل الاشتراك:\n\n📦 يتم تسليمك مفتاح API بشكل فورى\n🕠 لمدة 3 يوم \n♻️ ضمان 3 يوم\n\n🗝️ مفتاح API بحد استخدام 50 مليون توكن.\n⚡ متوافق مع أدوات البرمجة مثل Codex وCursor وVS Code و9router.\n\n🤖 الموديلات المتاحة حسب الإعلان:\nGPT-6 Astra\nGPT-6 Sol\nGPT-5.6 Luna\nGPT-5.6 Terra\nGPT-5.6 Sol\n\n🔑 شرح تفعيل API Codex باختصار\nتفعيل الكود: https://miraiapi.com/usage/#redeem\nإعداد API واختيار البرنامج والموديل: https://miraiapi.com/usage/#config\nمتابعة الرصيد والصلاحية: https://miraiapi.com/usage/",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
