@@ -60,9 +60,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 597.5,
-            "discount_amount": 59.75,
-            "bundle_price": 537.75,
+            "original_total": 770.77,
+            "discount_amount": 77.08,
+            "bundle_price": 693.69,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -71,10 +71,10 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
-                    "id": "1",
-                    "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 217.5,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
+                    "id": "61",
+                    "name": "Render — كوبون رصيد استضافة 50$",
+                    "price_egp": 390.77,
+                    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png"
                 }
             ]
         },
@@ -83,9 +83,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 911.4,
-            "discount_amount": 91.14,
-            "bundle_price": 820.26,
+            "original_total": 894.62,
+            "discount_amount": 89.46,
+            "bundle_price": 805.16,
             "items": [
                 {
                     "id": "111",
@@ -94,10 +94,10 @@
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grammarly.png"
                 },
                 {
-                    "id": "1",
-                    "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 217.5,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
+                    "id": "97",
+                    "name": "Claude 100$ Api 30Day (FW)",
+                    "price_egp": 200.72,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
                 }
             ]
         },
@@ -308,43 +308,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "📌تفاصيل الاشتراك:\n\n📦 يتم تسليمك مفتاح API بشكل فورى\n🕠 لمدة 3 يوم \n♻️ ضمان 3 يوم\n\n🗝️ مفتاح API بحد استخدام 50 مليون توكن.\n⚡ متوافق مع أدوات البرمجة مثل Codex وCursor وVS Code و9router.\n\n🤖 الموديلات المتاحة حسب الإعلان:\nGPT-6 Astra\nGPT-6 Sol\nGPT-5.6 Luna\nGPT-5.6 Terra\nGPT-5.6 Sol\n\n🔑 شرح تفعيل API Codex باختصار\nتفعيل الكود: https://miraiapi.com/usage/#redeem\nإعداد API واختيار البرنامج والموديل: https://miraiapi.com/usage/#config\nمتابعة الرصيد والصلاحية: https://miraiapi.com/usage/",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "1",
-            "name": "📱 ChatGPT Plus - 1 Month",
-            "category": "ChatGPT",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 217.5,
-            "price_usd": 4.03,
-            "old_price_egp": 294,
-            "stock": 1,
-            "sold_count": 6,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/1.jpg?v=1796840467",
-            "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
-            "video_title": "OpenAI — Introducing GPT-4o Official Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "📱 ChatGPT Plus - 1 Month",
-            "feature_badge": "⚠️ حسب الوصف",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "⚡ حساب ChatGPT Plus جاهز مع Codex لمدة شهر.\n📅 مدة الخدمة: شهر واحد من وقت التسليم.\n⚠️ بدون ضمان — اقرأ رسالة الضمان قبل الطلب.\n💬 للتواصل مع الدعم استخدم زر الدعم والضمان.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
