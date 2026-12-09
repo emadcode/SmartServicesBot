@@ -92,8 +92,8 @@
     "97": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop featuring vibrant neon-cyan and purple lighting, deep depth of field, translucent glassmorphism floating geometric shapes, and expansive dark negative space on the left. Strictly no text., no text, no w",
-        "updated_at": 1796747943
+        "prompt": "Luxury 3D commercial digital backdrop for API product, vibrant neon violet and cyan lighting, frosted glassmorphism panels, deep depth of field, dark negative space on the left, completely textless., no text, no words, no watermark",
+        "updated_at": 1796810068
     },
     "9": {
         "ai_generated": true,
@@ -118,5 +118,23 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "A luxury dark 3D commercial digital product poster backdrop featuring vibrant neon purple and cyan lighting, deep glassmorphism aesthetics, intricate glowing abstract geometries, and ample dark negative space on the left, strictly no text., no text, no words, ",
         "updated_at": 1796795234
+    },
+    "121": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury dark 3D digital product poster backdrop featuring vibrant neon purple and cyan lighting, depth, glassmorphism translucent  floating elements, and vast dark negative space on the left. Strictly no text., no text, no words, no watermark",
+        "updated_at": 1796795355
+    },
+    "1": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial backdrop for ChatGPT Plus, vibrant neon green and deep obsidian lighting, multi-layered translucent glassmorphism shapes, futuristic depth, ample dark negative space on the left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1796804475
+    },
+    "ext_extp00e123_226": {
+        "ai_generated": true,
+        "engine": "pollinations_ai",
+        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
+        "updated_at": 1796813520
     }
 }
