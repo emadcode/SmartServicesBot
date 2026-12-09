@@ -2070,6 +2070,69 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             assert "smartservicesbot.pages.dev/admin?" in url_https and "api=https%3A%2F%2Funit-tunnel.trycloudflare.com" in url_https and "key=" in url_https, url_https
             assert "smartservicesbot.pages.dev/admin?key=" in url_local, url_local
             assert "_isStaticHostUrl" in sync_src, "Missing static host guard in sync.js"
+
+            # 9. Permanent API URL, Dashboard all/single product discounts, and isolated Reseller Report
+            rsl_docs_msgs = []
+            bot.bot.send_message = lambda cid, txt, **kw: rsl_docs_msgs.append(txt)
+            bot.show_reseller_docs_panel("99112233")
+            assert rsl_docs_msgs and "smartservicesbot.pages.dev/api/reseller/v1" in rsl_docs_msgs[0], rsl_docs_msgs
+            assert "permanent_api_url" in bot._build_public_store_payload()
+
+            # Single-product discount for one customer via /admin/api/discounts/apply
+            r_ds1 = client.post("/admin/api/discounts/apply", json={
+                "target": "user", "user_id": "55667788", "scope": "single", "service_id": "77", "discount_percent": 30
+            }, headers=hdrs)
+            assert r_ds1.status_code == 200 and abs(bot.get_effective_price_for_user(sample_other, "55667788") - 140.0) < 0.01
+            assert abs(bot.get_effective_price_for_user(sample_cgpt, "55667788") - 500.0) < 0.01
+            r_ds0 = client.post("/admin/api/discounts/apply", json={
+                "target": "user", "user_id": "55667788", "scope": "single", "service_id": "77", "discount_percent": 0
+            }, headers=hdrs)
+            assert r_ds0.status_code == 200 and abs(bot.get_effective_price_for_user(sample_other, "55667788") - 200.0) < 0.01
+
+            # Retail discount across ALL products + clear back to original
+            r_ret_all = client.post("/admin/api/discounts/apply", json={
+                "target": "retail", "scope": "all", "discount_percent": 20
+            }, headers=hdrs)
+            assert r_ret_all.status_code == 200
+            assert abs(bot.calculate_service_price(sample_cgpt) - 400.0) < 0.01
+            assert abs(bot.calculate_service_price(sample_other) - 160.0) < 0.01
+            client.post("/admin/api/discounts/apply", json={"target": "retail", "scope": "all", "discount_percent": 0}, headers=hdrs)
+            assert abs(bot.calculate_service_price(sample_cgpt) - 500.0) < 0.01
+
+            # Isolated reseller_report separates reseller orders from normal customer orders
+            with bot.DB_LOCK:
+                bot.USER_ORDERS.setdefault("99112233", []).append({
+                    "order_id": "rsl-99112233-77-test1",
+                    "api_order_id": "prov-rsl-77",
+                    "source": "reseller_api",
+                    "is_reseller_order": True,
+                    "reseller_discount": 10.0,
+                    "service_id": "77",
+                    "service_name": "Replit Core 1M",
+                    "price": 180.0,
+                    "delivery": "key-rsl-123",
+                    "status": "completed",
+                    "date": bot._format_egypt_time(time.time())[:16],
+                })
+                bot.USER_ORDERS.setdefault("44445555", []).append({
+                    "order_id": "ord-regular-4444",
+                    "service_id": "26",
+                    "service_name": "ChatGPT Plus 1M",
+                    "price": 500.0,
+                    "status": "completed",
+                    "date": bot._format_egypt_time(time.time())[:16],
+                })
+            st_rep = client.get("/admin/api/state", headers=hdrs).get_json()
+            rrep = st_rep.get("reseller_report") or {}
+            rep_oids = [o.get("order_id") for o in (rrep.get("orders") or [])]
+            assert "rsl-99112233-77-test1" in rep_oids, rep_oids
+            assert "ord-regular-4444" not in rep_oids, rep_oids
+            assert int(rrep.get("total_orders") or 0) >= 1 and float(rrep.get("total_revenue_egp") or 0) >= 180.0
+
+            adm_src3 = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
+            for tok in ("discountManagerCard", "resellerOrdersReportSection", "applyDashboardDiscount", "renderResellerOrdersReport", "exportResellerOrdersCsv"):
+                assert tok in adm_src3, f"Missing admin.html discount/report UI token: {tok}"
+            assert os.path.isfile(os.path.join(ROOT, "docs/_worker.js")) and os.path.isfile(os.path.join(ROOT, "docs/_routes.json"))
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)

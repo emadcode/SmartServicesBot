@@ -240,6 +240,13 @@ def _get_store_web_url():
         return "https://smartservicesbot.pages.dev"
     return raw
 
+def _get_permanent_api_base_url():
+    """الرابط الدائم الثابت لواجهة الـ API على Cloudflare Pages بدون أي تغيير يومي."""
+    raw = (os.environ.get("PERMANENT_API_URL") or "").strip().rstrip("/")
+    if raw.startswith("https://") and "github.io" not in raw.lower():
+        return raw
+    return _get_store_web_url()
+
 def _build_store_web_link(lang='ar', user_id=None, path="/"):
     """توليد رابط المتجر الرسمي مربوطاً تلقائياً بالسيرفر الحي واللغة ومعرف العميل."""
     store_web = _get_store_web_url()
@@ -3317,6 +3324,7 @@ def _build_public_store_payload():
         "store_name": _get_store_name(),
         "bot_username": _BOT_UNAME_CACHE["uname"],
         "public_api_url": pub_api_url if str(pub_api_url or "").startswith("https://") else "",
+        "permanent_api_url": _get_permanent_api_base_url(),
         "group_url": _get_required_group_url() or REQUIRED_REF_GROUP_URL,
         "welcome_banner_url": custom_banner_out,
         "bot_logo_url": bot_logo_out,
@@ -3603,8 +3611,9 @@ def public_checkout_api():
     for _csid, _cd in DEFAULT_PRODUCTS_CACHE.items():
         if str(_csid) not in srv_price_map and _cd.get('price_egp'):
             _base_dp = float(_cd['price_egp'])
-            if cust_disc_pct > 0:
-                _base_dp = round(max(1.0, _base_dp * (1.0 - cust_disc_pct / 100.0)), 2)
+            _dp_disc = max(cust_disc_pct, _get_user_custom_discount(telegram_id, str(_csid)) if telegram_id.isdigit() else 0.0)
+            if _dp_disc > 0:
+                _base_dp = round(max(1.0, _base_dp * (1.0 - _dp_disc / 100.0)), 2)
             srv_price_map[str(_csid)] = _base_dp
             srv_name_map[str(_csid)] = _cd.get('name') or 'خدمة'
 
@@ -4144,7 +4153,8 @@ def admin_api_state():
                 "referrals_count": info.get("referrals_count", 0),
                 "orders_count": len(USER_ORDERS.get(str(uid), [])),
                 "reseller_discount": float(RESELLERS.get(str(uid), {}).get("discount_percent", 0.0)),
-                "custom_discount": float(info.get("custom_discount_percent", 0.0))
+                "custom_discount": float(info.get("custom_discount_percent", 0.0)),
+                "per_service_discounts": dict(info.get("per_service_discounts") or {}) if isinstance(info.get("per_service_discounts"), dict) else {}
             }
             for uid, info in db.items()
         ]
@@ -4241,10 +4251,21 @@ def admin_api_state():
                     u_summary = str(uo.get("service_name") or u_sid or "خدمة")[:120]
                     u_date = str(uo.get("date") or "")
                     ren_u = compute_order_renewal(u_date, u_summary, srv_dur_map.get(u_sid, ""), default_days=30, reminded_map=reminded_map, order_id=oid_u)
+                    raw_src = str(uo.get("source") or "").strip()
+                    is_rsl_ord = bool(
+                        uo.get("is_reseller_order")
+                        or raw_src == "reseller_api"
+                        or str(oid_u).startswith("rsl-")
+                        or str(u_k) in RESELLERS
+                    )
+                    ord_src = "reseller_api" if (raw_src == "reseller_api" or str(oid_u).startswith("rsl-")) else "bot"
+                    rsl_disc = float(uo.get("reseller_discount") or (RESELLERS.get(str(u_k), {}) if isinstance(RESELLERS, dict) else {}).get("discount_percent") or 0.0)
                     all_orders.append({
                         "order_id": oid_u,
                         "api_order_id": str(uo.get("api_order_id") or oid_u),
-                        "source": "bot",
+                        "source": ord_src,
+                        "is_reseller_order": is_rsl_ord,
+                        "reseller_discount": rsl_disc,
                         "user_id": str(u_k),
                         "username": str(uo.get("username") or u_uname),
                         "service_id": u_sid,
@@ -4467,6 +4488,33 @@ def admin_api_state():
         "web_recent_visits": list((_visits_snap.get("web_recent") or []))[:60],
         "group_report": _grp_report,
         "daily_traffic_report": _daily_rows,
+        "reseller_report": {
+            "total_orders": len([o for o in all_orders if o.get("is_reseller_order")]),
+            "completed_orders": len([o for o in all_orders if o.get("is_reseller_order") and o.get("status") == "completed"]),
+            "total_revenue_egp": round(sum(o["total"] for o in all_orders if o.get("is_reseller_order") and o.get("status") not in ("failed", "cancelled", "refunded")), 2),
+            "today_orders": len([o for o in all_orders if o.get("is_reseller_order") and str(o.get("date") or "").startswith(today_pfx)]),
+            "today_revenue_egp": round(sum(o["total"] for o in all_orders if o.get("is_reseller_order") and str(o.get("date") or "").startswith(today_pfx) and o.get("status") not in ("failed", "cancelled", "refunded")), 2),
+            "active_resellers_count": len([rv for rv in (RESELLERS.values() if isinstance(RESELLERS, dict) else []) if isinstance(rv, dict) and rv.get("active", True)]),
+            "per_reseller": sorted([
+                {
+                    "user_id": str(rk),
+                    "username": str((db.get(str(rk), {}) or {}).get("username") or ""),
+                    "discount_percent": float((rv or {}).get("discount_percent") or PRICE_SETTINGS.get("default_reseller_discount") or 0.0),
+                    "balance": round(float((db.get(str(rk), {}) or {}).get("balance") or 0.0), 2),
+                    "orders_count": len([o for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk)]),
+                    "total_spent_egp": round(sum(o["total"] for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk) and o.get("status") not in ("failed", "cancelled", "refunded")), 2),
+                    "last_order_at": next((str(o.get("date") or "") for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk)), "—"),
+                }
+                for rk, rv in (RESELLERS.items() if isinstance(RESELLERS, dict) else [])
+                if isinstance(rv, dict)
+            ], key=lambda x: (x["total_spent_egp"], x["orders_count"]), reverse=True),
+            "orders": [o for o in all_orders if o.get("is_reseller_order")][:150],
+        },
+        "discounts_summary": {
+            "default_reseller_discount": float(PRICE_SETTINGS.get("default_reseller_discount") or 0.0),
+            "reseller_brand_discounts": dict(PRICE_SETTINGS.get("reseller_brand_discounts") or {}),
+            "active_retail_offers_count": len(ACTIVE_OFFERS) if isinstance(ACTIVE_OFFERS, dict) else 0,
+        },
         "settings": {
             "profit_percent": PRICE_SETTINGS.get("profit_percent", 15.0),
             "fixed_markup": PRICE_SETTINGS.get("fixed_markup", 0.0),
@@ -4496,6 +4544,7 @@ def admin_api_state():
             "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
             "public_api_url": get_public_base_url(),
+            "permanent_api_url": _get_permanent_api_base_url(),
             "has_gh_pat": bool(_get_github_sync_token()),
             "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
             "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
@@ -4979,6 +5028,156 @@ def admin_api_reseller_discount():
         save_json_file(RESELLERS_FILE, RESELLERS)
     _request_live_bot_data_sync()
     return jsonify({"status": "ok", "message": f"✅ تم ضبط خصم الموزع على {disc}%"})
+
+def _apply_customer_service_discount(target_uid, service_id, disc, notify_user=True):
+    """حفظ أو إلغاء خصم خاص لعميل/موزع معين على منتج واحد محدد في البوت والموقع وAPI التجار."""
+    uid_str = str(target_uid).strip()
+    sid_str = str(service_id).strip()
+    disc = round(max(0.0, min(90.0, float(disc))), 2)
+    with DB_LOCK:
+        db = load_db()
+        if uid_str not in db:
+            db[uid_str] = {
+                "username": "بدون",
+                "balance": 0.0,
+                "referrals_count": 0,
+                "referred_by": None,
+                "joined_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            }
+        psd = db[uid_str].get('per_service_discounts')
+        if not isinstance(psd, dict):
+            psd = {}
+        if disc <= 0:
+            psd.pop(sid_str, None)
+        else:
+            psd[sid_str] = disc
+        db[uid_str]['per_service_discounts'] = psd
+        save_db(db)
+        if isinstance(RESELLERS, dict) and uid_str in RESELLERS and isinstance(RESELLERS[uid_str], dict):
+            bd = RESELLERS[uid_str].get('brand_discounts')
+            if not isinstance(bd, dict):
+                bd = {}
+            if disc <= 0:
+                bd.pop(sid_str, None)
+            else:
+                bd[sid_str] = disc
+            RESELLERS[uid_str]['brand_discounts'] = bd
+            save_json_file(RESELLERS_FILE, RESELLERS)
+    _request_live_bot_data_sync()
+    if notify_user:
+        try:
+            srv_obj = next((x for x in get_available_services(include_unavailable=True) if str(x.get('id') or x.get('product_id')) == sid_str), None)
+            s_lbl = (srv_obj or {}).get('name') or f"#{sid_str}"
+            if disc > 0:
+                bot.send_message(int(uid_str), f"🎁 **تم تفعيل خصم خاص لك بنسبة `{disc:g}%`** على خدمة **{safe_md(s_lbl)}** في البوت والموقع!", parse_mode="Markdown")
+            else:
+                bot.send_message(int(uid_str), f"ℹ️ تم إلغاء الخصم الخاص على خدمة **{safe_md(s_lbl)}** لحسابك.", parse_mode="Markdown")
+        except Exception:
+            pass
+    return disc
+
+@app.route('/admin/api/discounts/apply', methods=['POST'])
+def admin_api_apply_discount():
+    """تطبيق أو إلغاء خصم من الداش بورد (على كل المنتجات أو منتج واحد، لعميل/موزع معين أو لكل التجار أو لكل العملاء)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    target = str(data.get('target') or 'user').strip().lower()
+    scope = str(data.get('scope') or 'all').strip().lower()
+    sid = str(data.get('service_id') or '').strip()
+    user_raw = str(data.get('user_id') or '').strip()
+    try:
+        disc = round(max(0.0, min(90.0, float(data.get('discount_percent') or 0.0))), 2)
+    except Exception:
+        return jsonify({"error": "نسبة الخصم غير صالحة"}), 400
+    if scope == 'single' and not sid:
+        return jsonify({"error": "يرجى اختيار المنتج أولاً"}), 400
+
+    if target == 'user':
+        if not user_raw:
+            return jsonify({"error": "يرجى إدخال معرف العميل أو اليوزر"}), 400
+        u_clean = user_raw.lstrip('@').lower()
+        with DB_LOCK:
+            db = load_db()
+            resolved_uid = next(
+                (uid for uid, info in db.items() if (info.get('username') or '').strip().lower() == u_clean or str(uid) == user_raw),
+                None
+            )
+        if not resolved_uid:
+            if user_raw.isdigit() and len(user_raw) >= 4:
+                resolved_uid = user_raw
+            else:
+                return jsonify({"error": f"لم يتم العثور على العميل: {user_raw}"}), 404
+        if scope == 'single':
+            _apply_customer_service_discount(resolved_uid, sid, disc, notify_user=True)
+            msg = f"✅ تم {'إلغاء' if disc == 0 else f'تطبيق خصم {disc:g}%'} للعميل `{resolved_uid}` على المنتج #{sid}"
+        else:
+            _apply_customer_discount_value(resolved_uid, disc, notify_user=True)
+            msg = f"✅ تم {'إلغاء' if disc == 0 else f'تعميم خصم {disc:g}%'} للعميل `{resolved_uid}` على جميع المنتجات"
+        _record_audit("Admin", "dashboard_discount_user", resolved_uid, msg)
+        return jsonify({"status": "ok", "user_id": resolved_uid, "discount_percent": disc, "message": msg})
+
+    if target == 'all_resellers':
+        if scope == 'single':
+            with DB_LOCK:
+                bd = dict(PRICE_SETTINGS.get('reseller_brand_discounts') or {})
+                if disc <= 0:
+                    bd.pop(sid, None)
+                else:
+                    bd[sid] = disc
+                PRICE_SETTINGS['reseller_brand_discounts'] = bd
+                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+            _request_live_bot_data_sync()
+            msg = f"✅ تم {'إلغاء' if disc == 0 else f'ضبط خصم {disc:g}%'} لجميع التجار على المنتج #{sid}"
+        else:
+            cnt, _ = _apply_global_reseller_discount(disc)
+            msg = f"✅ تم تعميم خصم التجار ({disc:g}%) على جميع المنتجات ({cnt} موزع)"
+        _record_audit("Admin", "dashboard_discount_resellers", sid or "all", msg)
+        return jsonify({"status": "ok", "discount_percent": disc, "message": msg})
+
+    if target == 'retail':
+        services = get_available_services(include_unavailable=True)
+        target_srvs = [x for x in services if str(x.get('id') or x.get('product_id')) == sid] if scope == 'single' else services
+        if not target_srvs:
+            return jsonify({"error": "لم يتم العثور على خدمات مطابقة"}), 404
+        applied_cnt = 0
+        with DB_LOCK:
+            for srv in target_srvs:
+                s_k = str(srv.get('id') or srv.get('product_id') or '').strip()
+                if not s_k:
+                    continue
+                if disc <= 0:
+                    old_ov = ACTIVE_OFFERS.pop(s_k, None)
+                    if isinstance(old_ov, dict) and old_ov.get('prev_custom_price') is not None:
+                        CUSTOM_PRICES[s_k] = old_ov['prev_custom_price']
+                    elif isinstance(old_ov, dict) and old_ov.get('restore_provider_price') and s_k in CUSTOM_PRICES:
+                        CUSTOM_PRICES.pop(s_k, None)
+                else:
+                    old_ov = ACTIVE_OFFERS.get(s_k)
+                    if s_k in CUSTOM_PRICES:
+                        prev_cp = old_ov.get('prev_custom_price') if isinstance(old_ov, dict) and 'prev_custom_price' in old_ov else CUSTOM_PRICES[s_k]
+                        new_p = round(max(1.0, float(prev_cp) * (1.0 - disc / 100.0)), 2)
+                        CUSTOM_PRICES[s_k] = new_p
+                        ACTIVE_OFFERS[s_k] = {
+                            "discount_percent": disc,
+                            "offer_price": new_p,
+                            "prev_custom_price": prev_cp,
+                            "restore_provider_price": False,
+                            "activated_at": time.time(),
+                        }
+                    else:
+                        ACTIVE_OFFERS[s_k] = {"discount_percent": disc, "activated_at": time.time()}
+                applied_cnt += 1
+            save_json_file(PRICES_FILE, CUSTOM_PRICES)
+            save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
+        _request_live_bot_data_sync()
+        msg = (
+            f"✅ تم {'إلغاء العرض' if disc == 0 else f'تفعيل خصم {disc:g}%'} على {'المنتج #' + sid if scope == 'single' else f'جميع المنتجات ({applied_cnt} منتج)'} في البوت والموقع!"
+        )
+        _record_audit("Admin", "dashboard_discount_retail", sid or "all", msg)
+        return jsonify({"status": "ok", "count": applied_cnt, "discount_percent": disc, "message": msg})
+
+    return jsonify({"error": "هدف خصم غير مدعوم"}), 400
 
 @app.route('/admin/api/broadcast', methods=['POST'])
 def admin_api_broadcast():
@@ -11310,8 +11509,8 @@ def calculate_reseller_price(service_dict, discount_percent=0.0, reseller_obj=No
                         pass
     return round(max(1.0, base_price * (1.0 - disc / 100.0)), 2)
 
-def _get_user_custom_discount(user_id):
-    """إرجاع نسبة الخصم الشخصي الشامل المحددة لعميل معين على جميع الخدمات."""
+def _get_user_custom_discount(user_id, service_id=None):
+    """إرجاع نسبة الخصم الشخصي للعميل (الشامل على كل الخدمات أو الخاص بمنتج واحد محدد)."""
     if not user_id:
         return 0.0
     uid_str = str(user_id).strip()
@@ -11326,16 +11525,24 @@ def _get_user_custom_discount(user_id):
             disc = float(u_obj.get('custom_discount_percent') or 0.0)
         except Exception:
             disc = 0.0
+        if service_id:
+            psd = u_obj.get('per_service_discounts')
+            if isinstance(psd, dict) and str(service_id).strip() in psd:
+                try:
+                    disc = max(disc, float(psd[str(service_id).strip()] or 0.0))
+                except Exception:
+                    pass
     return max(0.0, min(90.0, disc))
 
 def get_effective_price_for_user(service_dict, user_id=None):
-    """إرجاع السعر الفعلي للمستخدم في البوت والموقع مع تطبيق الخصم الشخصي أو خصم التجار تلقائياً."""
+    """إرجاع السعر الفعلي للمستخدم في البوت والموقع مع تطبيق الخصم الشخصي (الشامل أو لمنتج محدد) أو خصم التجار تلقائياً."""
     retail = calculate_service_price(service_dict)
     if not user_id or retail <= 0:
         return retail
     uid_str = str(user_id).strip()
+    sid_str = str(service_dict.get('id') or service_dict.get('product_id') or '').strip() if isinstance(service_dict, dict) else ''
     candidates = [retail]
-    cust_disc = _get_user_custom_discount(uid_str)
+    cust_disc = _get_user_custom_discount(uid_str, sid_str or None)
     if cust_disc > 0:
         candidates.append(round(max(1.0, retail * (1.0 - cust_disc / 100.0)), 2))
     with DB_LOCK:
@@ -11729,6 +11936,9 @@ def reseller_api_orders():
                 USER_ORDERS[uid].append({
                     "order_id": req_id,
                     "api_order_id": r_order_id or req_id,
+                    "source": "reseller_api",
+                    "is_reseller_order": True,
+                    "reseller_discount": disc,
                     "service_id": product_id,
                     "service_name": s_name,
                     "price": unit_price,
@@ -13007,7 +13217,7 @@ def show_reseller_docs_panel(chat_id):
     r = get_or_create_reseller(chat_id)
     api_key = r.get('api_key')
     disc = r.get('discount_percent', 0.0)
-    base_api = f"{get_public_base_url()}/api/reseller/v1"
+    base_api = f"{_get_permanent_api_base_url()}/api/reseller/v1"
     bal = get_user(chat_id).get('balance', 0.0)
     if lang == 'en':
         txt = (

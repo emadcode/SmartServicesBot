@@ -1799,6 +1799,85 @@
           <button class="btn-danger" onclick="quickAdjBal(-1)">- خصم رصيد</button>
         </div>
       </div>
+      <!-- Permanent Reseller API Strip + All-Products / Single-Product Discount Manager -->
+      <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.32); border-radius:12px; padding:12px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <div style="font-size:13.5px; font-weight:800; color:#34d399;">🔗 رابط API الموزعين والخدمات الدائم (ثابت لا يتغير أبداً)</div>
+          <code id="permResellerApiUrl" style="font-size:12px; color:#e2e8f0;">https://smartservicesbot.pages.dev/api/reseller/v1</code>
+        </div>
+        <div class="row" style="gap:8px;">
+          <button type="button" class="btn-ok" onclick="navigator.clipboard?.writeText('https://smartservicesbot.pages.dev/api/reseller/v1'); toast('✅ تم نسخ رابط API الدائم!');">📋 نسخ الرابط الدائم</button>
+          <button type="button" class="btn-primary" onclick="jumpToResellerReport()">📊 تقرير طلبات الموزعين</button>
+        </div>
+      </div>
+
+      <div id="discountManagerCard" style="background:rgba(168,85,247,0.08); border:1px solid rgba(192,132,252,0.32); border-radius:12px; padding:14px; margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <h3 style="margin:0; color:#c084fc;">🏷️ إدارة الخصومات (على كل المنتجات أو منتج واحد)</h3>
+          <span id="discDefaultResBadge" class="badge badge-blue">خصم التجار العام: 0%</span>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-size:12px; color:var(--muted);">🎯 نوع الخصم / المستفيد</label><br>
+            <select id="discTargetType" style="width:100%" onchange="onDiscTargetChange()">
+              <option value="user">👤 عميل / موزع محدد (ID أو يوزر)</option>
+              <option value="all_resellers">🤝 جميع التجار والموزعين</option>
+              <option value="retail">🌐 عرض عام لجميع العملاء (البوت والموقع)</option>
+            </select>
+          </div>
+          <div id="discTargetUserWrap">
+            <label style="font-size:12px; color:var(--muted);">🆔 معرف العميل / الموزع (@user أو ID)</label><br>
+            <input id="discTargetUser" type="text" placeholder="مثال: 123456789 أو @username" style="width:100%">
+          </div>
+          <div>
+            <label style="font-size:12px; color:var(--muted);">📦 نطاق التطبيق</label><br>
+            <select id="discScopeType" style="width:100%" onchange="onDiscScopeChange()">
+              <option value="all">🌟 على جميع المنتجات (كل الخدمات)</option>
+              <option value="single">🎯 على منتج واحد محدد</option>
+            </select>
+          </div>
+          <div id="discServiceWrap" style="display:none;">
+            <label style="font-size:12px; color:var(--muted);">🛒 اختر المنتج</label><br>
+            <select id="discServiceSelect" style="width:100%">
+              <option value="">-- اختر الخدمة --</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px; color:var(--muted);">💸 نسبة الخصم % (0 للإلغاء)</label><br>
+            <input id="discPercentInput" type="number" step="0.5" min="0" max="90" value="15" style="width:100%">
+          </div>
+        </div>
+        <div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <span style="font-size:12px; color:var(--muted);">⚡ اختيار سريع:</span>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(0)">0% (إلغاء)</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(5)">5%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(10)">10%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(15)">15%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(20)">20%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(25)">25%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(30)">30%</button>
+            <button type="button" class="btn-muted" style="padding:4px 9px; font-size:12px;" onclick="setDiscPreset(50)">50%</button>
+          </div>
+          <button type="button" id="discApplyBtn" class="btn-ok" onclick="applyDashboardDiscount()">✅ تطبيق الخصم الآن</button>
+        </div>
+        <div id="activeDiscountsSummaryBox" style="margin-top:12px; max-height:190px; overflow-y:auto;">
+          <table style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>المستفيد</th>
+                <th>النطاق / المنتج</th>
+                <th>الخصم</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="activeDiscountsTableBody">
+              <tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد خصومات مخصصة مفعلة حالياً.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
         <div>
           <h2 style="margin:0;">👥 المستخدمين والأرصدة والموزعين</h2>
@@ -2514,6 +2593,7 @@
           <input id="ordSearch" placeholder="🔍 رقم الطلب أو العميل..." oninput="renderOrders()">
           <select id="ordStatusFilter" onchange="renderOrders()">
             <option value="">كل الحالات</option>
+            <option value="resellers">🤝 طلبات الموزعين فقط</option>
             <option value="due_renewals">🔔 مواعيد التجديد القريبة والمنتهية</option>
             <option value="expiring_soon">🟠 قريب التجديد (≤5 أيام)</option>
             <option value="expired">🔴 منتهي ويحتاج تجديد</option>
@@ -2566,6 +2646,79 @@
           </thead>
           <tbody id="ordersBody"></tbody>
         </table>
+      </div>
+
+      <!-- Dedicated Isolated Reseller Orders Report -->
+      <div id="resellerOrdersReportSection" style="margin-top:22px; background:rgba(14,165,233,0.07); border:1px solid rgba(56,189,248,0.32); border-radius:14px; padding:16px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 style="margin:0; color:#38bdf8;">🤝 تقرير طلبات الموزعين والتجار (مستقل عن طلبات العملاء)</h3>
+            <p style="margin:4px 0 0; color:var(--muted); font-size:12.5px;">يعرض هذا التقرير كافة الطلبات التي نفذها الموزعون عبر الـ API الثابت أو البوت مع إجمالي مسحوبات كل موزع.</p>
+          </div>
+          <div class="row" style="gap:8px;">
+            <input id="resellerOrdSearch" placeholder="🔍 ابحث بالموزع أو رقم الطلب أو الخدمة..." style="width:220px;" oninput="renderResellerOrdersReport()">
+            <button type="button" class="btn-ok" onclick="exportResellerOrdersCsv()">📥 تصدير تقرير الموزعين CSV</button>
+          </div>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.72);">
+            <div style="font-size:12px; color:var(--muted);">📦 إجمالي طلبات الموزعين</div>
+            <div id="resRepTotalOrders" style="font-size:20px; font-weight:800; color:#38bdf8; margin-top:4px;">0</div>
+          </div>
+          <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.72);">
+            <div style="font-size:12px; color:var(--muted);">💰 إجمالي مبيعات الموزعين</div>
+            <div id="resRepTotalRev" style="font-size:20px; font-weight:800; color:#34d399; margin-top:4px;">0 EGP</div>
+          </div>
+          <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.72);">
+            <div style="font-size:12px; color:var(--muted);">⚡ طلبات الموزعين اليوم</div>
+            <div id="resRepTodayOrders" style="font-size:20px; font-weight:800; color:#fbbf24; margin-top:4px;">0</div>
+          </div>
+          <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.72);">
+            <div style="font-size:12px; color:var(--muted);">👥 الموزعون النشطون</div>
+            <div id="resRepActiveCount" style="font-size:20px; font-weight:800; color:#c084fc; margin-top:4px;">0</div>
+          </div>
+        </div>
+
+        <h4 style="margin:0 0 8px; color:#a5b4fc;">📊 ملخص أداء كل موزع</h4>
+        <div style="overflow-x:auto; max-height:220px; margin-bottom:14px;">
+          <table>
+            <thead>
+              <tr>
+                <th>الموزع</th>
+                <th>خصم الموزع %</th>
+                <th>الرصيد الحالي</th>
+                <th>عدد الطلبات</th>
+                <th>إجمالي المسحوبات</th>
+                <th>آخر طلب</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="resRepByMerchantBody">
+              <tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد حسابات موزعين مسجلة بعد.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:0 0 8px; color:#34d399;">🧾 سجل طلبات الموزعين التفصيلي</h4>
+        <div style="overflow-x:auto; max-height:360px;">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم الطلب</th>
+                <th>القناة</th>
+                <th>الموزع</th>
+                <th>الخدمة وبيانات التسليم</th>
+                <th>السعر المدفوع</th>
+                <th>الخصم المطبق</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody id="resellerOrdersBody">
+              <tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد طلبات موزعين مسجلة حتى الآن.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -4502,6 +4655,8 @@
         renderCustomServices();
         renderExternalApiTab();
         renderOrders();
+        renderResellerOrdersReport();
+        renderDiscountManager();
         renderCoupons();
         renderTicketsAndAudit();
         renderBotStyle();
@@ -4631,6 +4786,7 @@
         if (sf === 'due_renewals') matchSf = (o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon');
         else if (sf === 'expiring_soon') matchSf = (o.renewal_status === 'expiring_soon');
         else if (sf === 'expired') matchSf = (o.renewal_status === 'expired');
+        else if (sf === 'resellers') matchSf = !!o.is_reseller_order;
         else if (sf) matchSf = (String(o.status || '').toLowerCase() === sf);
         return matchQ && matchSf;
       });
@@ -6649,8 +6805,13 @@
         <button class="btn-danger" onclick="adjBal('${u.id}', -1)">-</button>
       </td>
       <td>
-        <input id="rd_${u.id}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:65px">
-        <button onclick="setResellerDisc('${u.id}')">حفظ</button>
+        <div class="row" style="gap:4px; flex-wrap:wrap; align-items:center;">
+          <input id="rd_${u.id}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:60px">
+          <button onclick="setResellerDisc('${u.id}')">حفظ</button>
+          <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${u.id}')" title="تحديد خصم على منتج واحد أو كل المنتجات لهذا العميل">🏷️ خصم</button>
+        </div>
+        ${Number(u.custom_discount || 0) > 0 ? `<div style="font-size:11px; color:#c084fc; margin-top:3px;">🎁 خصم شامل: ${u.custom_discount}%</div>` : ''}
+        ${u.per_service_discounts && Object.keys(u.per_service_discounts).length ? `<div style="font-size:11px; color:#38bdf8;">🎯 خصم ${Object.keys(u.per_service_discounts).length} منتج</div>` : ''}
       </td>
     </tr>
   `;
@@ -7589,6 +7750,210 @@
       } catch (e) {
         toast('❌ فشل التعديل: ' + e.message, true);
       }
+    }
+
+    function jumpToResellerReport() {
+      showTab('orders', document.getElementById('tabBtn-orders'));
+      setTimeout(() => {
+        const el = document.getElementById('resellerOrdersReportSection');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    }
+
+    function onDiscTargetChange() {
+      const tgt = document.getElementById('discTargetType')?.value || 'user';
+      const uw = document.getElementById('discTargetUserWrap');
+      if (uw) uw.style.display = (tgt === 'user') ? 'block' : 'none';
+    }
+
+    function onDiscScopeChange() {
+      const sc = document.getElementById('discScopeType')?.value || 'all';
+      const sw = document.getElementById('discServiceWrap');
+      if (sw) sw.style.display = (sc === 'single') ? 'block' : 'none';
+    }
+
+    function setDiscPreset(pct) {
+      const inp = document.getElementById('discPercentInput');
+      if (inp) inp.value = String(pct);
+    }
+
+    function prefillDiscountForUser(uid) {
+      const tgt = document.getElementById('discTargetType');
+      const uInp = document.getElementById('discTargetUser');
+      if (tgt) tgt.value = 'user';
+      onDiscTargetChange();
+      if (uInp) {
+        uInp.value = String(uid || '');
+        uInp.focus();
+      }
+      document.getElementById('discountManagerCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderDiscountManager() {
+      const ds = (STATE && STATE.discounts_summary) || {};
+      const gBadge = document.getElementById('discDefaultResBadge');
+      if (gBadge) gBadge.textContent = `خصم التجار العام: ${ds.default_reseller_discount ?? 0}%`;
+
+      const sel = document.getElementById('discServiceSelect');
+      if (sel) {
+        const prev = sel.value;
+        const srvs = (STATE && STATE.services) || [];
+        sel.innerHTML = '<option value="">-- اختر المنتج --</option>' + srvs.map(s =>
+          `<option value="${_escOrdHtml(s.id)}">#${_escOrdHtml(s.id)} — ${_escOrdHtml(s.name)} (${s.selling_price ?? 0} EGP)</option>`
+        ).join('');
+        if (prev) sel.value = prev;
+      }
+
+      const tbody = document.getElementById('activeDiscountsTableBody');
+      if (!tbody) return;
+      const rows = [];
+      const srvMap = {};
+      ((STATE && STATE.services) || []).forEach(s => { srvMap[String(s.id)] = s.name; });
+
+      if (Number(ds.default_reseller_discount || 0) > 0) {
+        rows.push({
+          who: '🤝 جميع التجار والموزعين',
+          scope: '🌟 جميع المنتجات',
+          pct: Number(ds.default_reseller_discount),
+          target: 'all_resellers', user_id: '', scopeType: 'all', service_id: ''
+        });
+      }
+      const bd = ds.reseller_brand_discounts || {};
+      Object.keys(bd).forEach(k => {
+        rows.push({
+          who: '🤝 جميع التجار والموزعين',
+          scope: `🎯 ${srvMap[String(k)] ? `${srvMap[String(k)]} (#${k})` : k}`,
+          pct: Number(bd[k]),
+          target: 'all_resellers', user_id: '', scopeType: 'single', service_id: String(k)
+        });
+      });
+      ((STATE && STATE.users) || []).forEach(u => {
+        const uLbl = `👤 <code>${_escOrdHtml(u.id)}</code> ${u.username ? `(@${_escOrdHtml(u.username)})` : ''}`;
+        if (Number(u.custom_discount || 0) > 0) {
+          rows.push({
+            who: uLbl,
+            scope: '🌟 جميع المنتجات',
+            pct: Number(u.custom_discount),
+            target: 'user', user_id: String(u.id), scopeType: 'all', service_id: ''
+          });
+        }
+        const psd = u.per_service_discounts || {};
+        Object.keys(psd).forEach(sid => {
+          rows.push({
+            who: uLbl,
+            scope: `🎯 ${srvMap[String(sid)] || 'منتج #' + sid} (#${_escOrdHtml(sid)})`,
+            pct: Number(psd[sid]),
+            target: 'user', user_id: String(u.id), scopeType: 'single', service_id: String(sid)
+          });
+        });
+      });
+
+      tbody.innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td>${r.who}</td>
+          <td>${r.scope}</td>
+          <td><span class="badge badge-success">${r.pct}%</span></td>
+          <td><button type="button" class="btn-danger" style="padding:3px 8px; font-size:11.5px;" onclick="clearDashboardDiscount('${_escOrdHtml(r.target)}','${_escOrdHtml(r.user_id)}','${_escOrdHtml(r.scopeType)}','${_escOrdHtml(r.service_id)}')">❌ إلغاء</button></td>
+        </tr>
+      `).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد خصومات مخصصة مفعلة حالياً.</td></tr>';
+    }
+
+    async function applyDashboardDiscount() {
+      const target = document.getElementById('discTargetType')?.value || 'user';
+      const user_id = (document.getElementById('discTargetUser')?.value || '').trim();
+      const scope = document.getElementById('discScopeType')?.value || 'all';
+      const service_id = (document.getElementById('discServiceSelect')?.value || '').trim();
+      const discount_percent = parseFloat(document.getElementById('discPercentInput')?.value || 0);
+      if (target === 'user' && !user_id) return toast('⚠️ أدخل ID أو @username للعميل أو الموزع أولاً', true);
+      if (scope === 'single' && !service_id) return toast('⚠️ اختر المنتج المطلوب أولاً', true);
+      const btn = document.getElementById('discApplyBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api('/admin/api/discounts/apply', { target, user_id, scope, service_id, discount_percent });
+        toast(res.message || '✅ تم تطبيق الخصم بنجاح');
+        await loadState(false, true);
+      } catch (e) {
+        toast('❌ تعذر تطبيق الخصم: ' + e.message, true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function clearDashboardDiscount(target, user_id, scope, service_id) {
+      try {
+        const res = await api('/admin/api/discounts/apply', { target, user_id, scope, service_id, discount_percent: 0 });
+        toast(res.message || '✅ تم إلغاء الخصم');
+        await loadState(false, true);
+      } catch (e) {
+        toast('❌ تعذر الإلغاء: ' + e.message, true);
+      }
+    }
+
+    function renderResellerOrdersReport() {
+      const rep = (STATE && STATE.reseller_report) || {};
+      setElText('resRepTotalOrders', String(rep.total_orders ?? 0));
+      setElText('resRepTotalRev', `${rep.total_revenue_egp ?? 0} EGP`);
+      setElText('resRepTodayOrders', String(rep.today_orders ?? 0));
+      setElText('resRepActiveCount', String(rep.active_resellers_count ?? 0));
+
+      const mBody = document.getElementById('resRepByMerchantBody');
+      const merchants = Array.isArray(rep.per_reseller) ? rep.per_reseller : [];
+      if (mBody) {
+        mBody.innerHTML = merchants.length ? merchants.map(m => `
+          <tr>
+            <td><code>${_escOrdHtml(m.user_id)}</code>${m.username ? ` <span style="color:#38bdf8;">@${_escOrdHtml(m.username)}</span>` : ''}</td>
+            <td><span class="badge badge-blue">${m.discount_percent ?? 0}%</span></td>
+            <td><b>${m.balance ?? 0} EGP</b></td>
+            <td>📦 ${m.orders_count ?? 0}</td>
+            <td><b style="color:#34d399;">${m.total_spent_egp ?? 0} EGP</b></td>
+            <td>${_escOrdHtml(m.last_order_at || '—')}</td>
+            <td><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="showTab('users', document.getElementById('tabBtn-users')); prefillDiscountForUser('${_escOrdHtml(m.user_id)}')">🏷️ تعديل الخصم</button></td>
+          </tr>
+        `).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد حسابات موزعين مسجلة بعد.</td></tr>';
+      }
+
+      const q = (document.getElementById('resellerOrdSearch')?.value || '').trim().toLowerCase();
+      const rawOrders = Array.isArray(rep.orders) ? rep.orders : [];
+      const filtered = rawOrders.filter(o =>
+        !q ||
+        String(o.order_id || '').toLowerCase().includes(q) ||
+        String(o.user_id || '').toLowerCase().includes(q) ||
+        String(o.username || '').toLowerCase().includes(q) ||
+        String(o.items_summary || '').toLowerCase().includes(q)
+      );
+      const oBody = document.getElementById('resellerOrdersBody');
+      if (oBody) {
+        oBody.innerHTML = filtered.length ? filtered.map(o => `
+          <tr>
+            <td><code>${_escOrdHtml(o.order_id)}</code></td>
+            <td>${o.source === 'reseller_api' ? '<span class="badge badge-success">🔌 Reseller API</span>' : '<span class="badge badge-blue">🤖 بوت</span>'}</td>
+            <td><code>${_escOrdHtml(o.user_id)}</code>${o.username ? `<div style="font-size:11px; color:#38bdf8;">@${_escOrdHtml(o.username)}</div>` : ''}</td>
+            <td>
+              <b>${_escOrdHtml(o.items_summary)}</b>
+              ${o.delivery_content ? `<div style="font-size:11px; color:#22d3ee; direction:ltr; text-align:right;">📦 ${_escOrdHtml(String(o.delivery_content).split('\n')[0].slice(0, 50))}</div>` : ''}
+            </td>
+            <td><b>${o.total ?? 0} EGP</b></td>
+            <td><span class="badge badge-warn">${o.reseller_discount ?? 0}%</span></td>
+            <td><span class="badge badge-blue">${_escOrdHtml(o.status || 'completed')}</span></td>
+            <td>${_escOrdHtml(o.date || '—')}</td>
+          </tr>
+        `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد طلبات موزعين مطابقة حالياً.</td></tr>';
+      }
+    }
+
+    function exportResellerOrdersCsv() {
+      const orders = ((STATE && STATE.reseller_report && STATE.reseller_report.orders) || []);
+      if (!orders.length) return toast('⚠️ لا توجد طلبات موزعين لتصديرها حالياً', true);
+      const header = ['order_id', 'source', 'reseller_id', 'username', 'service', 'total_egp', 'discount_percent', 'status', 'date'];
+      const escCsv = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const lines = [header.join(',')].concat(orders.map(o =>
+        [o.order_id, o.source, o.user_id, o.username, o.items_summary, o.total, o.reseller_discount, o.status, o.date].map(escCsv).join(',')
+      ));
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `reseller_orders_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
     }
 
     async function setResellerDisc(uid) {

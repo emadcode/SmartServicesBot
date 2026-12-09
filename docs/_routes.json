@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "include": [
+    "/api/*",
+    "/admin/api/*",
+    "/webhook/*",
+    "/health",
+    "/activate/*"
+  ],
+  "exclude": []
+}

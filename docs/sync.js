@@ -167,7 +167,11 @@
             const t = setTimeout(() => ctrl.abort(), timeoutMs);
             const r = await fetch(`${clean}/health`, { cache: 'no-store', signal: ctrl.signal });
             clearTimeout(t);
-            return r.ok ? clean : '';
+            if (!r.ok) return '';
+            const ct = (r.headers.get('content-type') || '').toLowerCase();
+            if (!ct.includes('application/json')) return '';
+            const data = await r.json().catch(() => null);
+            return (data && data.bot === 'SmartServicesBot') ? clean : '';
           } catch (e) {
             return '';
           }
@@ -255,6 +259,17 @@
             apiUrl = live;
             localStorage.setItem('ss_api_url', apiUrl);
             if (changed) this.broadcast('API_URL_CHANGED', { url: apiUrl });
+            return apiUrl;
+          }
+        }
+
+        // Fallback to permanent Cloudflare Pages Edge Proxy if direct tunnel probes fail
+        const permProxy = 'https://smartservicesbot.pages.dev';
+        if (force !== 'skip_current' || apiUrl !== permProxy) {
+          const proxyOk = await probeHealth(permProxy, 4500);
+          if (proxyOk) {
+            apiUrl = proxyOk;
+            this.broadcast('API_URL_CHANGED', { url: apiUrl });
             return apiUrl;
           }
         }
