@@ -1135,6 +1135,102 @@
       border-radius: 10px;
     }
 
+    .srv-dist-box {
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .srv-spec-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .srv-spec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .srv-spec-pill.cyan {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.3);
+      background: rgba(14, 165, 233, 0.1);
+    }
+
+    .srv-spec-pill.emerald {
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.3);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .srv-spec-pill.amber {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .srv-dist-desc {
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      white-space: pre-line;
+      word-break: break-word;
+      max-height: 108px;
+      overflow-y: auto;
+      padding-top: 4px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.16);
+    }
+
+    .srv-dist-desc.expanded {
+      max-height: none;
+      overflow-y: visible;
+    }
+
+    .srv-desc-toggle {
+      align-self: flex-start;
+      background: none;
+      border: none;
+      color: #38bdf8;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 0 0;
+      cursor: pointer;
+    }
+
+    .srv-desc-toggle:hover {
+      text-decoration: underline;
+    }
+
+    body.light-theme .srv-dist-box {
+      background: rgba(241, 245, 249, 0.92);
+      border-color: rgba(14, 116, 144, 0.22);
+    }
+
+    body.light-theme .srv-spec-pill {
+      background: #ffffff;
+      color: #334155;
+      border-color: rgba(15, 23, 42, 0.15);
+    }
+
+    body.light-theme .srv-dist-desc {
+      color: #1e293b;
+      border-top-color: rgba(15, 23, 42, 0.14);
+    }
+
     /* === Enterprise SaaS UI/UX Redesign (Stripe / Linear / Shopify Inspired) === */
     :root {
       --saas-cyan: #22d3ee;
@@ -5199,6 +5295,15 @@
             onchange="onOverrideImgFileChange(event)">
         </div>
       </div>
+      <div id="ovDistSpecsBox"
+        style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.28); font-size:12px;">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <b style="color:#38bdf8;">📋 تفاصيل الموزع الأساسي (الأصل من API)</b>
+          <button type="button" class="btn-muted" style="padding:3px 9px; font-size:11px;" onclick="copyRawDescToOverride()">📥 نسخ وصف الموزع الأصلي</button>
+        </div>
+        <div id="ovDistSpecsPills" class="srv-spec-pills" style="margin-bottom:6px;"></div>
+        <div id="ovDistRawDesc" style="white-space:pre-line; word-break:break-word; color:#cbd5e1; max-height:140px; overflow-y:auto; font-size:11.5px; line-height:1.55; padding:6px 8px; border-radius:8px; background:rgba(2,6,23,0.55); border:1px solid rgba(148,163,184,0.16);">—</div>
+      </div>
       <div id="ovDistributorCostBox"
         style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.3); font-size:12.5px;">
         <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -7054,6 +7159,72 @@
       else renderServices();
     }
 
+    function _cleanDistDescText(rawTxt) {
+      let t = String(rawTxt || '').trim();
+      if (!t) return '';
+      t = t
+        .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&')
+        .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'");
+      t = t
+        .replace(/<\s*br\s*\/?>/gi, '\n')
+        .replace(/<\/\s*(?:blockquote|p|div|li|tr|h[1-6])\s*>/gi, '\n')
+        .replace(/<\s*li\b[^>]*>/gi, '• ')
+        .replace(/<[^>]+>/g, '')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+      return t;
+    }
+
+    function toggleSrvDescExpand(elId, btn) {
+      const box = document.getElementById(elId);
+      if (!box) return;
+      const expanded = box.classList.toggle('expanded');
+      if (btn) btn.textContent = expanded ? '🔼 طي التفاصيل' : '📄 عرض كل التفاصيل';
+    }
+
+    function copyRawDescToOverride() {
+      if (!_OV_CURRENT_ITEM) return;
+      const rawTxt = _cleanDistDescText(_OV_CURRENT_ITEM.provider_description || _OV_CURRENT_ITEM.raw_description || _OV_CURRENT_ITEM.description || '');
+      const el = document.getElementById('ovDesc');
+      if (el && rawTxt) {
+        el.value = rawTxt;
+        toast('✅ تم نسخ تفاصيل الموزع الأساسية إلى حقل الوصف');
+      }
+    }
+
+    function _renderDistDetailsHtml(s, boxIdPrefix) {
+      const pills = [];
+      const rawCat = String(s.raw_category || s.category || '').trim();
+      if (rawCat) pills.push(`<span class="srv-spec-pill cyan">🏷️ ${ _escExtHtml(rawCat) }</span>`);
+      const delivLbl = String(s.delivery_label || (s.fulfillment === 'manual' ? '🛠️ تسليم يدوي' : '⚡ تسليم تلقائي فوري')).trim();
+      if (delivLbl) pills.push(`<span class="srv-spec-pill emerald">${ _escExtHtml(delivLbl) }</span>`);
+      if (s.duration) pills.push(`<span class="srv-spec-pill">⏳ ${ _escExtHtml(s.duration) }</span>`);
+      if (s.warranty) pills.push(`<span class="srv-spec-pill amber">🛡️ ${ _escExtHtml(s.warranty) }</span>`);
+      if (s.sold_count !== undefined && s.sold_count !== null) pills.push(`<span class="srv-spec-pill">📊 تم بيع: ${ _escExtHtml(String(s.sold_count)) }</span>`);
+      if (s.requires_customer_input) {
+        const fmtLbl = s.customer_input_format ? `: ${ _escExtHtml(s.customer_input_format) }` : '';
+        pills.push(`<span class="srv-spec-pill amber">✍️ يتطلب إدخال${ fmtLbl }</span>`);
+      }
+      if (Array.isArray(s.variants) && s.variants.length) {
+        pills.push(`<span class="srv-spec-pill cyan">🎛️ خيارات: ${ s.variants.length }</span>`);
+      }
+      const distDesc = _cleanDistDescText(s.provider_description || s.description || '');
+      const boxId = `${boxIdPrefix}_${_escExtHtml(String(s.id || ''))}`;
+      const isLong = distDesc.length > 165 || (distDesc.match(/\n/g) || []).length >= 3;
+      const descHtml = distDesc
+        ? `<div id="${boxId}" class="srv-dist-desc">${_escExtHtml(distDesc)}</div>${isLong ? `<button type="button" class="srv-desc-toggle" onclick="toggleSrvDescExpand('${boxId}', this)">📄 عرض كل التفاصيل</button>` : ''}`
+        : '<div style="font-size:11px; color:var(--muted);">ℹ️ لا يوجد وصف إضافي مسجل عند الموزع لهذه الخدمة.</div>';
+      const distTitle = s.distributor_name ? `<div style="font-size:10.5px; color:#94a3b8; font-weight:700;">📡 المصدر: <span style="color:#e2e8f0;">${_escExtHtml(s.distributor_name)}</span></div>` : '';
+      return `
+        <div class="srv-dist-box">
+          ${distTitle}
+          <div class="srv-spec-pills">${pills.join('')}</div>
+          ${descHtml}
+        </div>
+      `;
+    }
+
     function renderServices() {
       const allSvcs = STATE.services || [];
       const catSel = document.getElementById('srvCatFilter');
@@ -7086,7 +7257,12 @@
       const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
 
       const list = allSvcs.filter(s => {
-        const matchQ = !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.id).toLowerCase().includes(q);
+        const matchQ = !q || (s.name || '').toLowerCase().includes(q)
+          || (s.raw_name || '').toLowerCase().includes(q)
+          || (s.category || '').toLowerCase().includes(q)
+          || (s.raw_category || '').toLowerCase().includes(q)
+          || (s.provider_description || s.description || '').toLowerCase().includes(q)
+          || String(s.id).toLowerCase().includes(q);
         const matchCat = !catF || String(s.category || 'خدمات رقمية').trim() === catF;
         let matchSrc = true;
         if (srcF === 'main') matchSrc = !s.is_custom && !s.is_external_api;
@@ -7104,6 +7280,8 @@
       if (gridWrap && tblWrap) {
         gridWrap.style.display = (_SRV_VIEW_MODE === 'cards') ? 'block' : 'none';
         tblWrap.style.display = (_SRV_VIEW_MODE === 'table') ? 'block' : 'none';
+        if (_SRV_VIEW_MODE === 'cards') { const tb = document.getElementById('srvBody'); if (tb) tb.innerHTML = ''; }
+        else { gridWrap.innerHTML = ''; }
       }
 
       if (_SRV_VIEW_MODE === 'cards' && gridWrap) {
@@ -7151,6 +7329,7 @@
           const hiddenTag = (s.is_active === false) ? '<span class="badge badge-danger" style="font-size:10px;">🙈 مخفية / غير متوفرة</span>' : '';
           const offerBtnLabel = s.is_offer ? `🔥${disc ? '-' + disc + '%' : ''}` : (isOos ? '⛔ مقفل' : '🔥');
           const offerBtnStyle = isOos && !s.is_offer ? 'padding:7px 10px; font-size:11.5px; border-radius:9px; border:1px solid rgba(239,68,68,0.65); color:#fca5a5;' : 'padding:7px 10px; font-size:12px; border-radius:9px;';
+          const distDetailsHtml = _renderDistDetailsHtml(s, 'srvCardDesc');
           return `
                   <div class="srv-card${isOos ? ' srv-out-of-stock' : ''}">
                     ${oosStrip}
@@ -7164,6 +7343,7 @@
                         <b style="color:${isOos ? '#fecaca' : '#f8fafc'}; font-size:13.5px; line-height:1.4;">${_escExtHtml(s.name)}</b>
                         <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">${hiddenTag}${srcTag}</div>
                       </div>
+                      ${distDetailsHtml}
                       <div class="srv-price-box" style="flex-direction:column; align-items:stretch; gap:5px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                           <span style="color:#cbd5e1; font-size:11.5px;">🏪 عند الموزع: <b style="color:#fbbf24;">${costVal} ج.م</b> <span style="color:#38bdf8;">($${costUsd})</span></span>
@@ -7206,28 +7386,29 @@
         const isCustom = s.custom_price !== null && s.custom_price !== undefined;
         const disc = Number(s.offer_discount || 0);
         const extBadge = s.is_external_api
-          ? `<span class="badge badge-blue" style="margin-right:4px;">🔌 ${s.ext_provider_name || 'API خارجي'}</span>`
+          ? `<span class="badge badge-blue" style="margin-right:4px;">🔌 ${_escExtHtml(s.ext_provider_name || 'API خارجي')}</span>`
           : (s.is_custom ? '<span class="badge badge-warn" style="margin-right:4px;">✏️ مخصصة</span>' : '');
         const delBtn = (s.is_custom || s.is_external_api)
-          ? `<button class="btn-danger" style="padding:7px 10px;" onclick="deleteExternalService('${s.id}')" title="حذف الخدمة بدون التأثير على الموزع الأساسي">🗑️ حذف</button>`
+          ? `<button class="btn-danger" style="padding:7px 10px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف الخدمة بدون التأثير على الموزع الأساسي">🗑️ حذف</button>`
           : '';
         const imgSrc = _resolveAdminImgSrc(s);
         const isOosRow = _isServiceOutOrUnavail(s);
+        const tblDetailsHtml = _renderDistDetailsHtml(s, 'srvTblDesc');
         return `
       <tr class="${isOosRow ? 'srv-row-out' : ''}">
-        <td><span class="badge ${isOosRow ? 'badge-danger' : 'badge-muted'}">#${s.id}</span></td>
-        <td>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <img id="srvThumb_${s.id}" src="${imgSrc}" style="width:48px; height:28px; border-radius:6px; object-fit:cover; border:1px solid var(--border); flex-shrink:0;${isOosRow ? ' filter:grayscale(0.5);' : ''}" onerror="this.src='./hero_ai.jpg'" alt="">
-            <div>
-              <b style="color:${isOosRow ? '#fecaca' : '#f8fafc'};">${s.name}</b> ${isOosRow ? '<span class="badge badge-danger" style="font-size:10px;">⛔ خلصان / غير متوفر</span>' : ''} ${extBadge} ${s.custom_poster ? '<span class="badge badge-blue" style="font-size:10px;">🖼️ صورة مخصصة</span>' : ''}
-              ${s.description ? `<div style="font-size:11.5px; color:var(--muted); margin-top:2px; max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.description}</div>` : ''}
+        <td><span class="badge ${isOosRow ? 'badge-danger' : 'badge-muted'}">#${_escExtHtml(s.id)}</span></td>
+        <td style="min-width:290px; max-width:440px;">
+          <div style="display:flex; align-items:flex-start; gap:8px;">
+            <img id="srvThumbTbl_${_escExtHtml(s.id)}" src="${imgSrc}" style="width:52px; height:32px; border-radius:6px; object-fit:cover; border:1px solid var(--border); flex-shrink:0; margin-top:2px;${isOosRow ? ' filter:grayscale(0.5);' : ''}" onerror="this.src='./hero_ai.jpg'" alt="">
+            <div style="flex:1; min-width:0;">
+              <b style="color:${isOosRow ? '#fecaca' : '#f8fafc'};">${_escExtHtml(s.name)}</b> ${isOosRow ? '<span class="badge badge-danger" style="font-size:10px;">⛔ خلصان / غير متوفر</span>' : ''} ${extBadge} ${s.custom_poster ? '<span class="badge badge-blue" style="font-size:10px;">🖼️ صورة مخصصة</span>' : ''}
+              <div style="margin-top:6px;">${tblDetailsHtml}</div>
             </div>
           </div>
         </td>
-        <td><span class="badge badge-blue">${s.category || 'خدمة رقمية'}</span></td>
-        <td>${isOosRow ? `<span class="badge badge-danger">${s.is_active === false ? '🚫 غير متوفر' : `⛔ نفذ (${s.stock ?? 0})`}</span>` : `<span class="badge badge-success">${s.stock ?? 'متوفر'}</span>`}</td>
-        <td style="color:#cbd5e1;"><b>${s.cost} EGP</b><div style="font-size:11px; color:#38bdf8;">($${s.cost_usd != null ? Number(s.cost_usd).toFixed(2) : +(Number(s.cost || 0) / Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 50))).toFixed(2)})</div></td>
+        <td><span class="badge badge-blue">${_escExtHtml(s.category || 'خدمة رقمية')}</span>${s.raw_category && s.raw_category !== s.category ? `<div style="font-size:10.5px; color:var(--muted); margin-top:4px;">الأصل: ${_escExtHtml(s.raw_category)}</div>` : ''}</td>
+        <td>${isOosRow ? `<span class="badge badge-danger">${s.is_active === false ? '🚫 غير متوفر' : `⛔ نفذ (${_escExtHtml(String(s.stock ?? 0))})`}</span>` : `<span class="badge badge-success">${_escExtHtml(String(s.stock ?? 'متوفر'))}</span>`}</td>
+        <td style="color:#cbd5e1;"><b>${s.cost} EGP</b><div style="font-size:11px; color:#38bdf8;">($${s.cost_usd != null ? Number(s.cost_usd).toFixed(2) : +(Number(s.cost || 0) / rate).toFixed(2)})</div></td>
         <td>
           <b style="color:${isCustom ? '#22d3ee' : '#f8fafc'}; font-size:15px;">${s.selling_price} EGP</b>
           ${isCustom ? '<span class="badge badge-warn" style="margin-right:4px;">مخصص</span>' : ''}
@@ -7235,16 +7416,16 @@
         </td>
         <td>
           <div class="row" style="gap:6px;">
-            <input id="cp_${s.id}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
-            <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${s.id}')">حفظ</button>
-            ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${s.id}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
-            <button class="btn-muted" style="padding:7px 10px;" onclick="generateSingleServiceAiPoster('${s.id}', this)" title="توليد صورة جديدة بالذكاء الاصطناعي">✨ AI صورة</button>
-            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${s.id}')" title="تعديل الصورة والاسم والوصف">🖼️✏️ تفاصيل</button>
+            <input id="cpTbl_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
+            <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${_escExtHtml(s.id)}')">حفظ</button>
+            ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${_escExtHtml(s.id)}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
+            <button class="btn-muted" style="padding:7px 10px;" onclick="generateSingleServiceAiPoster('${_escExtHtml(s.id)}', this)" title="توليد صورة جديدة بالذكاء الاصطناعي">✨ AI صورة</button>
+            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${_escExtHtml(s.id)}')" title="تعديل الصورة والاسم والوصف">🖼️✏️ تفاصيل</button>
             ${delBtn}
           </div>
         </td>
         <td>
-          <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 12px;" onclick="toggleOffer('${s.id}')">
+          <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 12px;" onclick="toggleOffer('${_escExtHtml(s.id)}')">
             ${s.is_offer ? (disc > 0 ? `🔥 عرض -${disc}%` : '🔥 عرض مفعل') : 'تفعيل عرض'}
           </button>
         </td>
@@ -7307,7 +7488,7 @@
       try {
         const res = await api('/admin/api/posters/generate-ai', { service_id: serviceId });
         if (res.error) return toast('❌ ' + res.error, true);
-        const thumb = document.getElementById('srvThumb_' + serviceId);
+        const thumb = document.getElementById('srvThumb_' + serviceId) || document.getElementById('srvThumbTbl_' + serviceId);
         if (thumb) {
           thumb.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
         }
@@ -7333,7 +7514,7 @@
         if (prev) {
           prev.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
         }
-        const thumb = document.getElementById('srvThumb_' + sid);
+        const thumb = document.getElementById('srvThumb_' + sid) || document.getElementById('srvThumbTbl_' + sid);
         if (thumb && prev) thumb.src = prev.src;
         if (document.getElementById('ovImgUrl')) document.getElementById('ovImgUrl').value = `/api/poster/${sid}.jpg`;
         _ovImageData = '';
@@ -8338,7 +8519,24 @@
       document.getElementById('ovVideoShowDetails').checked = item.video_show_details !== false;
       document.getElementById('ovGalleryUrls').value = Array.isArray(item.gallery_images) ? item.gallery_images.join('\n') : '';
       document.getElementById('ovImgAlt').value = item.image_alt || '';
-      document.getElementById('ovDesc').value = item.description || '';
+      document.getElementById('ovDesc').value = _cleanDistDescText(item.description || item.provider_description || '');
+      const ovPills = document.getElementById('ovDistSpecsPills');
+      const ovRawBox = document.getElementById('ovDistRawDesc');
+      if (ovPills) {
+        const sp = [];
+        if (item.distributor_name) sp.push(`<span class="srv-spec-pill cyan">📡 ${ _escExtHtml(item.distributor_name) }</span>`);
+        if (item.raw_name) sp.push(`<span class="srv-spec-pill">📌 اسم الموزع: ${ _escExtHtml(item.raw_name) }</span>`);
+        if (item.raw_category) sp.push(`<span class="srv-spec-pill cyan">🏷️ قسم الموزع: ${ _escExtHtml(item.raw_category) }</span>`);
+        if (item.delivery_label) sp.push(`<span class="srv-spec-pill emerald">${ _escExtHtml(item.delivery_label) }</span>`);
+        if (item.duration) sp.push(`<span class="srv-spec-pill">⏳ ${ _escExtHtml(item.duration) }</span>`);
+        if (item.warranty) sp.push(`<span class="srv-spec-pill amber">🛡️ ${ _escExtHtml(item.warranty) }</span>`);
+        if (item.stock !== undefined && item.stock !== null) sp.push(`<span class="srv-spec-pill">📦 المتاح: ${ _escExtHtml(String(item.stock)) }</span>`);
+        if (item.requires_customer_input) sp.push(`<span class="srv-spec-pill amber">✍️ إدخال مطلوب${item.customer_input_format ? ': ' + _escExtHtml(item.customer_input_format) : ''}</span>`);
+        ovPills.innerHTML = sp.join('');
+      }
+      if (ovRawBox) {
+        ovRawBox.textContent = _cleanDistDescText(item.provider_description || item.raw_description || item.description || '') || 'لا يوجد وصف مسجل من الموزع.';
+      }
       onOverrideVideoInput(document.getElementById('ovVideoUrl').value);
       onOverrideGalleryInput(document.getElementById('ovGalleryUrls').value);
       updateOverrideProfitPreview();
@@ -8964,7 +9162,7 @@
     }
 
     async function setPrice(id) {
-      const input = document.getElementById('cp_' + id);
+      const input = document.getElementById('cp_' + id) || document.getElementById('cpTbl_' + id);
       const val = input ? input.value.trim() : '';
       const pVal = val ? parseFloat(val) : null;
 

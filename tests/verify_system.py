@@ -2260,6 +2260,103 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             bot.CUSTOM_SERVICES.pop("c_autoposter_test", None)
 
 
+def check_primary_distributor_full_details():
+    """Verify full primary distributor details (description, delivery, duration, warranty, input, variants) appear identically in Bot & Dashboard."""
+    import bot
+    client = bot.app.test_client()
+    hdrs = {"X-Admin-Key": bot.ADMIN_ACCESS_PIN or bot.ADMIN_WEB_TOKEN or ""}
+    orig_get_avail = bot.get_available_services
+    orig_send_photo = bot.bot.send_photo
+    orig_send_msg = bot.bot.send_message
+    orig_ov = dict(bot.SERVICE_OVERRIDES) if isinstance(bot.SERVICE_OVERRIDES, dict) else {}
+
+    eleven_srv = {
+        "id": "42",
+        "product_id": 42,
+        "name": "ElevenLabs Creator — 1 Year",
+        "raw_name": "ElevenLabs Creator — 1 Year",
+        "category": "Eleven Labs",
+        "raw_category": "Eleven Labs",
+        "price_egp": 850.0,
+        "price_usdt": 15.04,
+        "stock": 7,
+        "is_active": True,
+        "fulfillment": "manual",
+        "delivery_type": "manual",
+        "requires_customer_input": True,
+        "customer_input_format": "email@example.com",
+        "variants": [{"name": "Creator 1 Year"}],
+        "sold": 19,
+        "description": "<blockquote><b>اشتراك ElevenLabs Creator لمدة سنة</b>\nاحصل على <b>131,000 كريدت شهريًا</b> على بريدك.</blockquote>\n📋 ضمان كامل طوال مدة الاشتراك",
+        "raw_description": "<blockquote><b>اشتراك ElevenLabs Creator لمدة سنة</b>\nاحصل على <b>131,000 كريدت شهريًا</b> على بريدك.</blockquote>\n📋 ضمان كامل طوال مدة الاشتراك",
+    }
+    long_line = "هذا تفصيل دقيق رقم {} من الموزع الأساسي يشمل الشروط والضمان والتشغيل المباشر.\n"
+    long_desc = "".join(long_line.format(i) for i in range(1, 22)) + "END_MARKER_FULL_DIST_DETAILS"
+    long_srv = {
+        "id": "28",
+        "product_id": 28,
+        "name": "Capcut Pro 6M (FW)",
+        "raw_name": "Capcut Pro 6M (FW)",
+        "category": "Capcut",
+        "raw_category": "Capcut",
+        "price_egp": 300.0,
+        "stock": 14,
+        "is_active": True,
+        "fulfillment": "instant",
+        "delivery_type": "account",
+        "description": long_desc,
+        "raw_description": long_desc,
+    }
+    try:
+        # 1) Bilingual primary distributor description preserved verbatim cleanly (not overwritten by boilerplate)
+        cleaned = bot._format_customer_service_description(eleven_srv, lang="ar")
+        assert "131,000 كريدت شهريًا" in cleaned and "<blockquote>" not in cleaned and "\n" in cleaned, cleaned
+        assert "جاهز وموثوق — متاح الآن" not in cleaned, cleaned
+
+        # 2) Bot promo view displays full specs + sends full continuation for >900-char distributor description
+        sent_msgs = []
+        bot.bot.send_photo = lambda cid, ph, caption="", **kw: sent_msgs.append(("photo", caption, kw.get("reply_markup")))
+        bot.bot.send_message = lambda cid, text, **kw: sent_msgs.append(("msg", text, kw.get("reply_markup")))
+
+        bot.send_service_promo_view(int(bot.ADMIN_ID), eleven_srv)
+        assert sent_msgs and "ElevenLabs Creator" in sent_msgs[-1][1], sent_msgs[-1]
+        cap1 = sent_msgs[-1][1]
+        for tok in ("Eleven Labs", "سنة كاملة", "email@example.com", "131,000 كريدت", "ضمان كامل"):
+            assert tok in cap1, f"Missing '{tok}' in Bot card:\n{cap1}"
+
+        sent_msgs.clear()
+        bot.send_service_promo_view(int(bot.ADMIN_ID), long_srv)
+        joined = "\n".join(m[1] for m in sent_msgs)
+        assert "END_MARKER_FULL_DIST_DETAILS" in joined, f"Long primary distributor description was truncated! Messages:\n{joined}"
+        assert "بيانات حساب" in sent_msgs[0][1] and sent_msgs[-1][2] is not None, sent_msgs
+
+        # 3) Admin API state exports all primary distributor detail fields
+        bot.get_available_services = lambda force_refresh=False, include_unavailable=False: [dict(eleven_srv), dict(long_srv)]
+        r_st = client.get("/admin/api/state", headers=hdrs)
+        assert r_st.status_code == 200
+        svcs = (r_st.get_json() or {}).get("services") or []
+        el_out = next(x for x in svcs if str(x.get("id")) == "42")
+        assert el_out.get("raw_category") == "Eleven Labs", el_out
+        assert el_out.get("raw_name") == "ElevenLabs Creator — 1 Year", el_out
+        assert "131,000 كريدت" in (el_out.get("provider_description") or ""), el_out
+        assert el_out.get("requires_customer_input") is True and el_out.get("customer_input_format") == "email@example.com", el_out
+        assert "سنة كاملة" in (el_out.get("duration") or "") and "ضمان" in (el_out.get("warranty") or ""), el_out
+        assert el_out.get("delivery_label") and el_out.get("sold_count") == 19, el_out
+
+        # 4) Dashboard HTML includes distributor detail UI helpers & reference box
+        adm_html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "admin.html"), "r", encoding="utf-8").read()
+        for tok in ("_renderDistDetailsHtml", "_cleanDistDescText", "toggleSrvDescExpand", "copyRawDescToOverride", "ovDistSpecsBox", "ovDistRawDesc"):
+            assert tok in adm_html, f"Missing distributor UI token in docs/admin.html: {tok}"
+        print("[PASS] Primary distributor exact details preserved in Bot + Admin API + Dashboard UI")
+    finally:
+        bot.get_available_services = orig_get_avail
+        bot.bot.send_photo = orig_send_photo
+        bot.bot.send_message = orig_send_msg
+        with bot.DB_LOCK:
+            bot.SERVICE_OVERRIDES.clear()
+            bot.SERVICE_OVERRIDES.update(orig_ov)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -2275,6 +2372,7 @@ if __name__ == "__main__":
     check_order_renewals_and_private_dm_remind()
     check_unified_website_bot_pricing_sync()
     check_site_appearance_auto_poster_and_minimal_payment_ux()
+    check_primary_distributor_full_details()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

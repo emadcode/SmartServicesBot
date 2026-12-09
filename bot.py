@@ -2768,16 +2768,90 @@ def _translate_and_format_desc_to_ar(service, raw_desc_clean):
     return formatted
 
 
+def _clean_provider_desc_lines(raw_desc):
+    """تحويل وصف الموزع من HTML إلى نص واضح مع الحفاظ التام على الفقرات والأسطر وكل التفاصيل."""
+    import html as _html_mod
+    txt = str(raw_desc or "").strip()
+    if not txt:
+        return ""
+    txt = _html_mod.unescape(txt)
+    txt = re.sub(r'<\s*br\s*/?>', '\n', txt, flags=re.IGNORECASE)
+    txt = re.sub(r'</\s*(?:blockquote|p|div|li|tr|h[1-6])\s*>', '\n', txt, flags=re.IGNORECASE)
+    txt = re.sub(r'<\s*li\b[^>]*>', '• ', txt, flags=re.IGNORECASE)
+    txt = re.sub(r'<[^>]+>', '', txt)
+    txt = re.sub(r'[ \t]+\n', '\n', txt)
+    txt = re.sub(r'\n{3,}', '\n\n', txt)
+    return txt.strip()
+
+
+def _provider_delivery_label(service, lang="ar"):
+    """تحديد نوع وطريقة التسليم الدقيقة المطابقة لتفاصيل الموزع الأساسي."""
+    s = service or {}
+    is_invite = bool(s.get("ext_is_invitation") or s.get("is_invitation") or s.get("its_invation"))
+    ful = str(s.get("fulfillment") or "").strip().lower()
+    dtype = str(s.get("delivery_type") or "").strip().lower()
+    is_manual = (ful == "manual" or dtype == "manual")
+    needs_input = bool(s.get("requires_customer_input") or is_invite)
+    if lang == "en":
+        if is_invite:
+            return "📩 Official Email Invitation"
+        if is_manual and needs_input:
+            return "🛠️ Fast Manual Activation (with your details)"
+        if is_manual:
+            return "🛠️ Fast Manual Delivery"
+        if dtype == "account":
+            return "⚡ Instant Delivery (Account Credentials)"
+        if dtype in ("code", "key", "voucher"):
+            return "⚡ Instant Delivery (Activation Code / Key)"
+        if dtype == "link":
+            return "⚡ Instant Delivery (Activation Link)"
+        return "⚡ Instant Automatic Delivery"
+    if is_invite:
+        return "📩 تفعيل بدعوة رسمية على بريدك الإلكتروني"
+    if is_manual and needs_input:
+        return "🛠️ تنفيذ يدوي سريع (بعد إدخال بياناتك)"
+    if is_manual:
+        return "🛠️ تسليم يدوي سريع من الإدارة"
+    if dtype == "account":
+        return "⚡ تسليم تلقائي فوري (بيانات حساب)"
+    if dtype in ("code", "key", "voucher"):
+        return "⚡ تسليم تلقائي فوري (كود / مفتاح تفعيل)"
+    if dtype == "link":
+        return "⚡ تسليم تلقائي فوري (رابط تفعيل)"
+    return "⚡ تسليم تلقائي فوري"
+
+
+def _provider_duration_label(dur_pill, lang="ar"):
+    """تحويل مدة الباقة المستخرجة إلى صيغة عربية/إنجليزية واضحة."""
+    if lang == "en":
+        return dur_pill or "Instant Plan"
+    dur_ar_map = {
+        "2 Years": "سنتان (24 شهر)",
+        "1 Year": "سنة كاملة (12 شهر)",
+        "6 Months": "6 أشهر",
+        "3 Months": "3 أشهر",
+        "2 Months": "شهران",
+        "1 Month": "شهر كامل (30 يوم)",
+        "$50 Credit": "رصيد 50 دولار",
+        "$100 API": "رصيد 100 دولار",
+        "$500 API": "رصيد 500 دولار",
+        "10M Tokens": "10 ملايين توكن",
+        "1 Day Key": "يوم واحد (مفتاح يومي)",
+        "Instant Plan": "باقة فورية",
+    }
+    return dur_ar_map.get(dur_pill, dur_pill or "باقة فورية")
+
+
 def _format_customer_service_description(service, lang="ar"):
-    """تهيئة وصف الخدمة للعملاء: الحفاظ على الوصف العربي المفصل أو تحويل الوصف الإنجليزي إلى شرح عربي كامل."""
+    """تهيئة وصف الخدمة للعملاء بنفس تفاصيل الموزع الأساسي كاملة، مع تعريب الشروحات الإنجليزية الصرفة فقط."""
     raw_desc = str((service or {}).get("description") or (service or {}).get("desc") or "").strip()
-    clean_desc = _sanitize_provider_text(re.sub(r'<[^>]+>', '', raw_desc).strip())
+    clean_desc = _sanitize_provider_text(_clean_provider_desc_lines(raw_desc))
     if lang == "en":
         return clean_desc or "No description available."
     ar_chars = len(re.findall(r'[\u0600-\u06FF]', clean_desc))
     latin_chars = len(re.findall(r'[A-Za-z]', clean_desc))
-    has_structured_ar = ar_chars >= 12 and bool(re.search(r'(?:✅|🛡️|📝|🔍|⚡|🛒|📌)', clean_desc))
-    if has_structured_ar or (ar_chars >= 20 and ar_chars >= latin_chars):
+    has_structured_ar = ar_chars >= 12 and bool(re.search(r'(?:✅|🛡️|📝|🔍|⚡|🛒|📌|📅|⚠️|💡)', clean_desc))
+    if has_structured_ar or ar_chars >= 12 or (ar_chars >= 6 and ar_chars >= latin_chars):
         return clean_desc
     return _translate_and_format_desc_to_ar(service, clean_desc)
 
@@ -3310,13 +3384,7 @@ def _build_public_store_payload():
             '10M Tokens': '10 ملايين توكن', '1 Day Key': 'مفتاح يومي', 'Instant Plan': 'باقة فورية'
         }
         is_manual = s.get('fulfillment') == 'manual' or s.get('delivery_type') == 'manual'
-        is_invite_srv = bool(s.get('ext_is_invitation') or s.get('is_invitation') or s.get('its_invation'))
-        needs_input = bool(s.get('requires_customer_input') or is_invite_srv)
-        delivery_type = ref.get('delivery_type') or (
-            "📩 تفعيل بدعوة رسمية على بريدك" if is_invite_srv
-            else ("تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input)
-            else ("تسليم يدوي سريع من الإدارة" if is_manual else "⚡ تسليم تلقائي فوري"))
-        )
+        delivery_type = ref.get('delivery_type') or _provider_delivery_label(s, lang='ar')
         sold_count = s.get('sold') or s.get('sales') or ref.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
 
         if 'بدون ضمان' in desc_clean or 'لا يوجد ضمان' in desc_clean or 'من غير ضمان' in desc_clean or '(NW)' in sname:
@@ -4194,11 +4262,22 @@ def admin_api_state():
         v_meta = _resolve_service_video_meta(s, SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None)
         dist_name = s.get("ext_provider_name") or ("خدمة يدوية / متجرك" if s.get("is_custom") else ("المزود الأساسي (MGStore)" if "mgstore" in get_provider_base_url().lower() else "المزود الأساسي (API)"))
         is_oos = _service_availability(s) != 'available'
+        _, dur_pill, _, war_ar, _, _ = _extract_poster_meta(s)
+        dur_disp = _provider_duration_label(dur_pill, lang='ar')
+        raw_desc_txt = s.get('raw_description') if s.get('raw_description') is not None else (s.get('description') or s.get('desc') or '')
+        prov_desc_clean = _clean_provider_desc_lines(raw_desc_txt)
+        disp_desc_clean = _clean_provider_desc_lines(s.get('description') or s.get('desc') or '')
+        fmt_desc_ar = _format_customer_service_description(s, lang='ar')
+        deliv_lbl = _provider_delivery_label(s, lang='ar')
+        sold_cnt = s.get('sold') or s.get('sales') or s.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
         srv_out.append({
             "id": sid,
             "name": s.get('name') or s.get('title') or 'خدمة',
+            "raw_name": s.get('raw_name') or s.get('name') or s.get('title') or '',
             "category": _infer_customer_category(s.get('name') or s.get('title') or '', s.get('category') or '', s.get('description') or s.get('desc') or ''),
+            "raw_category": s.get('raw_category') or s.get('category') or '',
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
+            "sold_count": sold_cnt,
             "is_out_of_stock": is_oos,
             "cost": round(cost, 2),
             "cost_usd": round(cost / usd_rate_cur, 2),
@@ -4211,9 +4290,20 @@ def admin_api_state():
             "ext_provider_id": s.get("ext_provider_id") or "",
             "ext_provider_name": s.get("ext_provider_name") or "",
             "distributor_name": dist_name,
+            "fulfillment": s.get("fulfillment") or "instant",
+            "delivery_type": s.get("delivery_type") or "text",
+            "delivery_label": deliv_lbl,
+            "duration": dur_disp,
+            "warranty": war_ar,
+            "requires_customer_input": bool(s.get("requires_customer_input") or s.get("ext_is_invitation") or s.get("is_invitation") or s.get("its_invation")),
+            "customer_input_format": str(s.get("customer_input_format") or ""),
+            "variants": s.get("variants") if isinstance(s.get("variants"), list) else [],
             "is_offer": sid in ACTIVE_OFFERS,
             "offer_discount": float(ACTIVE_OFFERS.get(sid, {}).get("discount_percent", 0)) if isinstance(ACTIVE_OFFERS.get(sid), dict) else 0,
-            "description": s.get("description") or s.get("desc") or "",
+            "description": disp_desc_clean or fmt_desc_ar,
+            "raw_description": str(raw_desc_txt or ""),
+            "provider_description": prov_desc_clean,
+            "formatted_description": fmt_desc_ar,
             "image_url": s.get("image_url") or s.get("banner_img") or "",
             "banner_img": (s.get("image_url") if (isinstance(SERVICE_OVERRIDES.get(sid), dict) and str(SERVICE_OVERRIDES[sid].get("image_url") or "").startswith("http")) else _poster_public_url(sid)),
             "video_url": v_meta["video_url"],
@@ -19081,6 +19171,11 @@ def get_available_services(force_refresh=False, include_unavailable=False):
         if not s_id or s_id in seen:
             continue
         s_copy = dict(s)
+        s_copy['raw_name'] = s.get('name') or s.get('title') or ''
+        s_copy['raw_category'] = s.get('category') or ''
+        s_copy['raw_description'] = s.get('description') or s.get('desc') or ''
+        s_copy['provider_price_egp'] = s.get('price_egp')
+        s_copy['provider_price_usdt'] = s.get('price_usdt')
         ov = SERVICE_OVERRIDES.get(s_id) if isinstance(SERVICE_OVERRIDES, dict) else None
         if isinstance(ov, dict):
             for ok in ('name', 'category', 'description', 'image_url', 'video_url', 'video_provider', 'video_thumbnail', 'video_title', 'video_verified', 'video_status', 'video_show_card', 'video_show_details', 'gallery_images', 'image_alt'):
@@ -20155,12 +20250,13 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
     is_invite_srv = bool(selected.get('ext_is_invitation') or selected.get('is_invitation') or selected.get('its_invation'))
     needs_input = bool(selected.get('requires_customer_input') or is_invite_srv)
-    if lang == 'en':
-        delivery_type = "📩 Official Email Invitation" if is_invite_srv else ("Fast Manual Activation (with your details)" if (is_manual and needs_input) else ("Fast Admin Delivery" if is_manual else "⚡ Instant Automatic Delivery"))
-    else:
-        delivery_type = "📩 تفعيل بدعوة رسمية على بريدك الإلكتروني" if is_invite_srv else ("تنفيذ يدوي سريع (بعد إدخال بياناتك)" if (is_manual and needs_input) else ("تسليم يدوي سريع من الإدارة" if is_manual else "⚡ تسليم تلقائي فوري"))
-    _, _, war_en, war_ar, _, _ = _extract_poster_meta(selected)
+    delivery_type = _provider_delivery_label(selected, lang=lang)
+    _, dur_pill, war_en, war_ar, _, _ = _extract_poster_meta(selected)
     war_txt = war_en if lang == 'en' else war_ar
+    dur_txt = _provider_duration_label(dur_pill, lang=lang)
+    needs_cust_input = bool(selected.get('requires_customer_input') or is_invite_srv)
+    cust_input_fmt = str(selected.get('customer_input_format') or '').strip()
+    variants_list = selected.get('variants') if isinstance(selected.get('variants'), list) else []
 
     support_user = ADMIN_USERNAME.strip().lstrip('@')
     support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
@@ -20183,6 +20279,8 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     fire_em = tg_emoji('fire', '🔥')
     if lang == 'en':
         offer_line = f"{fire_em} <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
+        input_line = f"\n✍️ Required at order: <code>{safe_html(cust_input_fmt or 'Account / Email')}</code>" if needs_cust_input else ""
+        var_line = f"\n🎛️ Options: {safe_html(', '.join(str(v.get('name') or v) for v in variants_list[:4]))}" if variants_list else ""
         header_text = (
             f"{spark_em} <b>{safe_html(s_name)}</b>\n"
             f"────────────────────────────\n"
@@ -20191,11 +20289,16 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
             f"👤 Seller: {safe_html(ADMIN_USERNAME)}\n"
             f"💵 Price: <code>{safe_html(price_disp)}</code>\n"
             f"📌 Type: {safe_html(delivery_type)}\n"
+            f"⏳ Duration: {safe_html(dur_txt)}\n"
+            f"🛡️ Warranty: {safe_html(war_txt)}\n"
             f"🎁 Stock: <code>{safe_html(stock_val)}</code>\n"
             f"📊 Sold: <code>{safe_html(sold_count)}</code>"
+            f"{input_line}{var_line}"
         )
     else:
         offer_line = f"{fire_em} <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
+        input_line = f"\n✍️ مطلوب عند الطلب: <code>{safe_html(cust_input_fmt or 'بريدك الإلكتروني / بيانات التفعيل')}</code>" if needs_cust_input else ""
+        var_line = f"\n🎛️ الخيارات المتاحة: {safe_html(' • '.join(str(v.get('name') or v) for v in variants_list[:4]))}" if variants_list else ""
         header_text = (
             f"{spark_em} <b>{safe_html(s_name)}</b>\n"
             f"────────────────────────────\n"
@@ -20204,15 +20307,32 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
             f"👤 البائع: {safe_html(ADMIN_USERNAME)}\n"
             f"💵 السعر: <code>{safe_html(price_disp)}</code>\n"
             f"📌 التسليم: {safe_html(delivery_type)}\n"
+            f"⏳ المدة: {safe_html(dur_txt)}\n"
             f"🛡️ الضمان: {safe_html(war_txt)}\n"
             f"🎁 المتاح: <code>{safe_html(stock_val)}</code>\n"
             f"📊 تم بيع: <code>{safe_html(sold_count)}</code>"
+            f"{input_line}{var_line}"
         )
 
     visible_hdr_len = len(re.sub(r'<[^>]+>', '', header_text))
-    max_desc_len = max(420, 990 - visible_hdr_len)
-    desc_part = safe_html(s_desc_clean[:max_desc_len - 3] + "..." if len(s_desc_clean) > max_desc_len else s_desc_clean)
-    caption_text = f"{header_text}\n{desc_part}" if desc_part else header_text
+    max_desc_len = max(350, 985 - visible_hdr_len)
+    overflow_desc = ""
+    if s_desc_clean and len(s_desc_clean) > max_desc_len:
+        split_limit = max(240, max_desc_len - 55)
+        cut_pos = s_desc_clean.rfind('\n', 0, split_limit)
+        if cut_pos < int(split_limit * 0.45):
+            cut_pos = s_desc_clean.rfind(' ', 0, split_limit)
+        if cut_pos < int(split_limit * 0.45):
+            cut_pos = split_limit
+        head_desc = s_desc_clean[:cut_pos].rstrip()
+        overflow_desc = s_desc_clean[cut_pos:].lstrip()
+        cont_note = "\n\n👇 Full details continue below..." if lang == 'en' else "\n\n👇 تكملة تفاصيل الخدمة الكاملة بالأسفل..."
+        caption_text = f"{header_text}\n\n{safe_html(head_desc)}{cont_note}"
+    else:
+        desc_part = safe_html(s_desc_clean)
+        caption_text = f"{header_text}\n\n{desc_part}" if desc_part else header_text
+    full_text_msg = f"{header_text}\n\n{safe_html(s_desc_clean)}" if s_desc_clean else header_text
+    photo_markup = None if overflow_desc else promo_markup
     promo_eff_kw = _effect_kwargs_for(chat_id, "fire" if str(service_id) in ACTIVE_OFFERS else "like")
 
     sent_ok = False
@@ -20222,14 +20342,14 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     if (selected.get('is_custom') or has_custom_poster) and os.path.exists(custom_poster_path):
         try:
             with open(custom_poster_path, 'rb') as pf:
-                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
+                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
             sent_ok = True
         except Exception:
             pass
 
     if not sent_ok and isinstance(ov_entry, dict) and str(ov_entry.get('image_url') or '').startswith('http'):
         try:
-            bot.send_photo(chat_id, str(ov_entry.get('image_url')), caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
+            bot.send_photo(chat_id, str(ov_entry.get('image_url')), caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
             sent_ok = True
         except Exception:
             pass
@@ -20238,7 +20358,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         poster_buf = generate_service_poster_bytes(selected)
         if poster_buf:
             try:
-                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
+                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
                 sent_ok = True
             except Exception as e:
                 logger.warning("Failed sending generated poster: %s", e)
@@ -20247,13 +20367,17 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
         if logo_url and str(logo_url).startswith('http'):
             try:
-                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
+                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
                 sent_ok = True
             except Exception:
                 pass
 
+    if sent_ok and overflow_desc:
+        cont_hdr = f"📋 <b>Full Details — {safe_html(s_name)}:</b>" if lang == 'en' else f"📋 <b>التفاصيل الكاملة للخدمة — {safe_html(s_name)}:</b>"
+        bot.send_message(chat_id, f"{cont_hdr}\n────────────────────────────\n{safe_html(overflow_desc)}", reply_markup=promo_markup, parse_mode="HTML")
+
     if not sent_ok:
-        bot.send_message(chat_id, caption_text, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
+        bot.send_message(chat_id, full_text_msg, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
