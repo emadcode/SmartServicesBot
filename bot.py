@@ -3312,9 +3312,11 @@ def _build_public_store_payload():
     bot_logo_out = str(PRICE_SETTINGS.get("bot_logo_url") or "").strip()
     if not bot_logo_out and os.path.exists(CUSTOM_BOT_LOGO_PATH):
         bot_logo_out = "/api/public/asset/bot_logo"
+    pub_api_url = get_public_base_url()
     return {
         "store_name": _get_store_name(),
         "bot_username": _BOT_UNAME_CACHE["uname"],
+        "public_api_url": pub_api_url if str(pub_api_url or "").startswith("https://") else "",
         "group_url": _get_required_group_url() or REQUIRED_REF_GROUP_URL,
         "welcome_banner_url": custom_banner_out,
         "bot_logo_url": bot_logo_out,
@@ -3508,6 +3510,7 @@ def public_user_summary(uid):
         "referral_bonus_egp": float(PRICE_SETTINGS.get("referral_bonus", 5.0)),
         "referral_link": f"https://t.me/{_get_bot_username_safe()}?start=ref_{uid_str}",
         "referrals_count": int(u.get("referrals_count", 0)),
+        "custom_discount_percent": round(float(u.get("custom_discount_percent") or 0.0), 2),
         "orders_count": len(combined_orders),
         "recent_orders": combined_orders[:20],
         "transactions": user_txs,
@@ -3586,16 +3589,23 @@ def public_checkout_api():
         return jsonify({"success": False, "error": "empty_cart", "message": "سلة الشراء فارغة"}), 400
 
     # حساب الإجمالي الفعلي من أسعار البوت الرسمية على السيرفر لمنع التلاعب بالأسعار من المتصفح
+    # وتطبيق خصم العميل الشخصي أو خصم الموزع تلقائياً إن وُجد على حساب تيليجرام
+    telegram_id = str(data.get('telegram_id') or '').strip()
+    cust_disc_pct = _get_user_custom_discount(telegram_id) if telegram_id.isdigit() else 0.0
     catalog_services = get_available_services()
     srv_price_map = {}
     srv_name_map = {}
     for _cs in catalog_services:
         _csid = str(_cs.get('product_id') or _cs.get('id'))
-        srv_price_map[_csid] = float(calculate_service_price(_cs))
+        _eff_p = get_effective_price_for_user(_cs, telegram_id) if telegram_id.isdigit() else float(calculate_service_price(_cs))
+        srv_price_map[_csid] = float(_eff_p)
         srv_name_map[_csid] = _cs.get('name') or _cs.get('title') or 'خدمة'
     for _csid, _cd in DEFAULT_PRODUCTS_CACHE.items():
         if str(_csid) not in srv_price_map and _cd.get('price_egp'):
-            srv_price_map[str(_csid)] = float(_cd['price_egp'])
+            _base_dp = float(_cd['price_egp'])
+            if cust_disc_pct > 0:
+                _base_dp = round(max(1.0, _base_dp * (1.0 - cust_disc_pct / 100.0)), 2)
+            srv_price_map[str(_csid)] = _base_dp
             srv_name_map[str(_csid)] = _cd.get('name') or 'خدمة'
 
     computed_total = 0.0
@@ -3625,7 +3635,6 @@ def public_checkout_api():
         return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
     items = sanitized_items
     coupon_code = (data.get('coupon_code') or '').strip().upper()
-    telegram_id = str(data.get('telegram_id') or '').strip()
     customer_name = (data.get('customer_name') or '').strip()
     customer_contact = (data.get('customer_contact') or '').strip()
     notes = (data.get('notes') or '').strip()
@@ -4134,7 +4143,8 @@ def admin_api_state():
                 "balance": info.get("balance", 0.0),
                 "referrals_count": info.get("referrals_count", 0),
                 "orders_count": len(USER_ORDERS.get(str(uid), [])),
-                "reseller_discount": float(RESELLERS.get(str(uid), {}).get("discount_percent", 0.0))
+                "reseller_discount": float(RESELLERS.get(str(uid), {}).get("discount_percent", 0.0)),
+                "custom_discount": float(info.get("custom_discount_percent", 0.0))
             }
             for uid, info in db.items()
         ]
@@ -11300,20 +11310,43 @@ def calculate_reseller_price(service_dict, discount_percent=0.0, reseller_obj=No
                         pass
     return round(max(1.0, base_price * (1.0 - disc / 100.0)), 2)
 
+def _get_user_custom_discount(user_id):
+    """إرجاع نسبة الخصم الشخصي الشامل المحددة لعميل معين على جميع الخدمات."""
+    if not user_id:
+        return 0.0
+    uid_str = str(user_id).strip()
+    if not uid_str:
+        return 0.0
+    with DB_LOCK:
+        db = load_db()
+        u_obj = db.get(uid_str)
+        if not isinstance(u_obj, dict):
+            return 0.0
+        try:
+            disc = float(u_obj.get('custom_discount_percent') or 0.0)
+        except Exception:
+            disc = 0.0
+    return max(0.0, min(90.0, disc))
+
 def get_effective_price_for_user(service_dict, user_id=None):
-    """إرجاع السعر الفعلي للمستخدم داخل البوت (سعر التجار المخصوم إن كان موزعاً مفعّلاً، وإلا السعر القطاعي)."""
+    """إرجاع السعر الفعلي للمستخدم في البوت والموقع مع تطبيق الخصم الشخصي أو خصم التجار تلقائياً."""
     retail = calculate_service_price(service_dict)
     if not user_id or retail <= 0:
         return retail
     uid_str = str(user_id).strip()
+    candidates = [retail]
+    cust_disc = _get_user_custom_discount(uid_str)
+    if cust_disc > 0:
+        candidates.append(round(max(1.0, retail * (1.0 - cust_disc / 100.0)), 2))
     with DB_LOCK:
         r_obj = RESELLERS.get(uid_str) if isinstance(RESELLERS, dict) else None
         r_copy = dict(r_obj) if isinstance(r_obj, dict) else None
-    if not r_copy or not r_copy.get('active', True):
-        return retail
-    disc = float(r_copy.get('discount_percent') or PRICE_SETTINGS.get('default_reseller_discount') or 0.0)
-    res_p = calculate_reseller_price(service_dict, discount_percent=disc, reseller_obj=r_copy)
-    return min(retail, res_p) if res_p > 0 else retail
+    if r_copy and r_copy.get('active', True):
+        disc = float(r_copy.get('discount_percent') or PRICE_SETTINGS.get('default_reseller_discount') or 0.0)
+        res_p = calculate_reseller_price(service_dict, discount_percent=disc, reseller_obj=r_copy)
+        if res_p > 0:
+            candidates.append(res_p)
+    return min(candidates)
 
 @app.route('/api/reseller/v1/balance', methods=['GET'])
 def reseller_api_balance():
@@ -16274,26 +16307,27 @@ def open_admin_panel(chat_id):
         InlineKeyboardButton("✏️ أسعار الخدمات", callback_data="adm_edit_prices")
     )
     markup.row(
-        InlineKeyboardButton("🎁 إدارة العروض", callback_data="adm_manage_offers"),
+        InlineKeyboardButton("👤 خصم شامل لعميل", callback_data="adm_customer_discount"),
         InlineKeyboardButton("🤝 خصومات الموزعين", callback_data="adm_resellers")
     )
     markup.row(
-        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings"),
-        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast")
+        InlineKeyboardButton("🎁 إدارة العروض", callback_data="adm_manage_offers"),
+        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings")
     )
     markup.row(
-        InlineKeyboardButton("📣 القناة والنشر", callback_data="adm_channel_settings"),
-        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook")
+        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast"),
+        InlineKeyboardButton("📣 القناة والنشر", callback_data="adm_channel_settings")
     )
     markup.row(
-        InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers"),
-        InlineKeyboardButton("✨ أيقونات الأزرار", callback_data="adm_custom_emojis")
+        InlineKeyboardButton("🔔 NotifyHook", callback_data="adm_notifyhook"),
+        InlineKeyboardButton("🎨 الستيكرز", callback_data="adm_stickers")
     )
     markup.row(
-        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner"),
-        InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance")
+        InlineKeyboardButton("✨ أيقونات الأزرار", callback_data="adm_custom_emojis"),
+        InlineKeyboardButton("🖼️ صورة البانر", callback_data="adm_set_banner")
     )
     markup.row(
+        InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance"),
         InlineKeyboardButton("🧪 تيست شامل للأدمن فقط", callback_data="adm_self_test")
     )
 
@@ -16437,6 +16471,37 @@ def admin_callbacks(call):
         )
         msg = bot.send_message(call.message.chat.id, txt, parse_mode="Markdown")
         bot.register_next_step_handler(msg, save_admin_custom_emoji)
+
+    elif action == 'adm_customer_discount':
+        with DB_LOCK:
+            db = load_db()
+        discounted = []
+        for uid_k, info_v in db.items():
+            d_pct = float((info_v or {}).get('custom_discount_percent') or 0.0)
+            if d_pct > 0:
+                discounted.append((str(uid_k), (info_v or {}).get('username') or 'بدون', d_pct))
+        lines = [f"▪️ `{uid}` (@{safe_md(un)}) — خصم شامل: **{pct:g}%**" for uid, un, pct in discounted[:20]]
+        txt = (
+            f"👤 **الخصم الشخصي الشامل لعميل معين على جميع الخدمات ({len(discounted)} عميل):**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"عند تفعيل خصم لأي عميل، تنخفض أسعار **كل الخدمات** تلقائياً داخل البوت وعند الطلب من الموقع برقم الآيدي الخاص به.\n\n"
+            + ("\n".join(lines) if lines else "لا يوجد عملاء بخصم خاص حالياً.")
+        )
+        mk = InlineKeyboardMarkup(row_width=2)
+        mk.row(InlineKeyboardButton("➕ اختيار عميل لتحديد خصمه (@user / ID)", callback_data="adm_pick_cust_discount"))
+        for uid_k, un, pct in discounted[:8]:
+            lbl = f"✏️ @{un} ({pct:g}%)" if un and un != 'بدون' else f"✏️ {uid_k} ({pct:g}%)"
+            mk.add(InlineKeyboardButton(lbl[:40], callback_data=f"cdisc_pick_{uid_k}"))
+        mk.row(InlineKeyboardButton("🔙 رجوع للوحة التحكم", callback_data="adm_back"))
+        bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
+    elif action == 'adm_pick_cust_discount':
+        msg = bot.send_message(
+            call.message.chat.id,
+            "👤 **أرسل يوزر العميل (`@username`) أو الـ `ID` الخاص به** لتطبيق خصم شامل له على كل الخدمات (أو `إلغاء`):",
+            parse_mode="Markdown"
+        )
+        bot.register_next_step_handler(msg, ask_customer_discount_target)
 
     elif action == 'adm_set_reseller_disc':
         msg = bot.send_message(call.message.chat.id, "👤 أدخل يوزر الموزع (`@username`) أو الـ `ID` لتحديد خصم خاص له (أو `إلغاء`):", parse_mode="Markdown")
@@ -17154,6 +17219,137 @@ def handle_reseller_preset_callback(call):
             t_uid, pct = parts[0], float(parts[1] or 0)
             disc = _apply_reseller_discount_value(t_uid, pct)
             bot.send_message(call.message.chat.id, f"✅ تم ضبط خصم التاجر `{t_uid}` على **`{disc:g}%`** وإشعاره تلقائياً!", parse_mode="Markdown")
+
+def _apply_customer_discount_value(target_uid, disc, notify_user=True):
+    """حفظ خصم شامل لعميل معين على جميع الخدمات في البوت والموقع."""
+    uid_str = str(target_uid).strip()
+    disc = round(max(0.0, min(90.0, float(disc))), 2)
+    with DB_LOCK:
+        db = load_db()
+        if uid_str not in db:
+            db[uid_str] = {
+                "username": "بدون",
+                "balance": 0.0,
+                "referrals_count": 0,
+                "referred_by": None,
+                "joined_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            }
+        db[uid_str]['custom_discount_percent'] = disc
+        save_db(db)
+        if isinstance(RESELLERS, dict) and uid_str in RESELLERS and isinstance(RESELLERS[uid_str], dict):
+            RESELLERS[uid_str]['discount_percent'] = disc
+            save_json_file(RESELLERS_FILE, RESELLERS)
+    _request_live_bot_data_sync()
+    if notify_user:
+        try:
+            if disc > 0:
+                bot.send_message(
+                    int(uid_str),
+                    f"🎁 **تهانينا! تم تفعيل خصم خاص لك بنسبة `{disc:g}%`** على **جميع خدمات المتجر** داخل البوت وعند الطلب من الموقع!",
+                    parse_mode="Markdown"
+                )
+            else:
+                bot.send_message(
+                    int(uid_str),
+                    "ℹ️ تم تحديث خصم حسابك الشخصي إلى `0%` وعادت الأسعار إلى السعر الافتراضي.",
+                    parse_mode="Markdown"
+                )
+        except Exception:
+            pass
+    return disc
+
+def _send_customer_discount_picker(chat_id, target_uid):
+    """إرسال أزرار اختيار نسبة الخصم للعميل مع دعم كتابة نسبة مخصصة."""
+    uid_str = str(target_uid).strip()
+    with DB_LOCK:
+        u_info = dict(load_db().get(uid_str) or {})
+    uname = u_info.get('username') or 'بدون'
+    cur_d = float(u_info.get('custom_discount_percent') or 0.0)
+    mk = InlineKeyboardMarkup(row_width=4).add(
+        InlineKeyboardButton("0% (إلغاء)", callback_data=f"cdisc_set_{uid_str}_0"),
+        InlineKeyboardButton("5%", callback_data=f"cdisc_set_{uid_str}_5"),
+        InlineKeyboardButton("10%", callback_data=f"cdisc_set_{uid_str}_10"),
+        InlineKeyboardButton("15%", callback_data=f"cdisc_set_{uid_str}_15"),
+        InlineKeyboardButton("20%", callback_data=f"cdisc_set_{uid_str}_20"),
+        InlineKeyboardButton("25%", callback_data=f"cdisc_set_{uid_str}_25"),
+        InlineKeyboardButton("30%", callback_data=f"cdisc_set_{uid_str}_30"),
+        InlineKeyboardButton("40%", callback_data=f"cdisc_set_{uid_str}_40"),
+        InlineKeyboardButton("50%", callback_data=f"cdisc_set_{uid_str}_50")
+    )
+    msg = bot.send_message(
+        chat_id,
+        f"👤 **تحديد خصم شامل لجميع الخدمات للعميل:**\n"
+        f"• العميل: @{safe_md(uname)} (`{uid_str}`)\n"
+        f"• الخصم الحالي: **`{cur_d:g}%`**\n\n"
+        f"👇 اختر نسبة جاهزة من الأزرار أو اكتب النسبة المئوية المطلوبة (من `0` إلى `90`، أو `إلغاء`):",
+        reply_markup=mk,
+        parse_mode="Markdown"
+    )
+    bot.register_next_step_handler(msg, save_customer_discount, uid_str)
+
+def ask_customer_discount_target(message):
+    """استلام يوزر أو ID العميل لتحديد خصم شامل له على كل الخدمات."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    u_input = (message.text or '').strip().replace('@', '').lower()
+    if not u_input or u_input in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    db = load_db()
+    target_uid = next(
+        (uid for uid, info in db.items() if (info.get('username') or '').strip().lower() == u_input or str(uid) == u_input),
+        None
+    )
+    if not target_uid:
+        if u_input.isdigit() and len(u_input) >= 5:
+            target_uid = u_input
+        else:
+            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على العميل. تأكد من اليوزر أو الآيدي الرقمي.")
+            return
+    _send_customer_discount_picker(message.chat.id, target_uid)
+
+def save_customer_discount(message, target_uid):
+    """حفظ نسبة الخصم الشخصي المدخلة يدوياً من الأدمن للعميل."""
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    txt = (message.text or '').strip()
+    if not txt or txt in ['إلغاء', 'الغاء', '/cancel']:
+        bot.send_message(message.chat.id, "❌ تم الإلغاء.")
+        return
+    val = parse_amount(txt)
+    if val is None or val < 0 or val > 90:
+        bot.send_message(message.chat.id, "⚠️ يرجى إدخال نسبة خصم صحيحة بين 0 و 90.")
+        return
+    disc = _apply_customer_discount_value(target_uid, val)
+    bot.send_message(
+        message.chat.id,
+        f"✅ تم تطبيق خصم شامل **`{disc:g}%`** على جميع خدمات البوت والموقع للعميل `{target_uid}` وإشعاره تلقائياً!",
+        parse_mode="Markdown"
+    )
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cdisc_'))
+def handle_customer_discount_callback(call):
+    if str(call.message.chat.id) != str(ADMIN_ID):
+        return
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    try: bot.clear_step_handler_by_chat_id(call.message.chat.id)
+    except Exception: pass
+    data = call.data
+    if data.startswith('cdisc_pick_'):
+        t_uid = data[len('cdisc_pick_'):].strip()
+        if t_uid:
+            _send_customer_discount_picker(call.message.chat.id, t_uid)
+    elif data.startswith('cdisc_set_'):
+        parts = data[len('cdisc_set_'):].rsplit('_', 1)
+        if len(parts) == 2:
+            t_uid, pct = parts[0], float(parts[1] or 0)
+            disc = _apply_customer_discount_value(t_uid, pct)
+            bot.send_message(
+                call.message.chat.id,
+                f"✅ تم تطبيق خصم شامل **`{disc:g}%`** على جميع الخدمات للعميل `{t_uid}` وإشعاره!",
+                parse_mode="Markdown"
+            )
 
 def save_reseller_discount(message, target_uid):
     if str(message.chat.id) != str(ADMIN_ID):
@@ -20273,18 +20469,26 @@ def _sync_github_bot_data():
             import subprocess, shutil, tempfile
             pub_url = get_public_base_url()
             api_url_clean = pub_url if pub_url.startswith("https://") else ""
+            local_port = int(os.environ.get("PORT", 5000))
+            local_ok = False
+            try:
+                lr = requests.get(f"http://127.0.0.1:{local_port}/health", timeout=3)
+                local_ok = (lr.status_code == 200)
+            except Exception:
+                local_ok = False
             api_url_healthy = False
             if api_url_clean:
-                for _attempt in range(2):
+                for _attempt in range(4):
                     try:
-                        hr = requests.get(f"{api_url_clean}/health", timeout=8)
+                        hr = requests.get(f"{api_url_clean}/health", timeout=6)
                         if hr.status_code == 200:
                             api_url_healthy = True
                             break
                     except Exception:
-                        time.sleep(1)
+                        pass
+                    time.sleep(1.5)
                 if not api_url_healthy:
-                    logger.warning("[Sync] health probe failed for %s", api_url_clean)
+                    logger.warning("[Sync] health probe failed for %s (local_ok=%s)", api_url_clean, local_ok)
             if api_url_healthy:
                 cfg_p = os.path.join(data_dir, "api_config.json")
                 prev_cfg = load_json_file(cfg_p, {}) or {}

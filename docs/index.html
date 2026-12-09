@@ -3168,6 +3168,7 @@ function _applyLiveStorePayload(live) {
   }
 }
 
+let API_BASE = (window.SmartSync && typeof SmartSync.getApiUrl === 'function') ? SmartSync.getApiUrl() : '';
 let _LAST_STORE_FETCH_TS = 0;
 async function fetchStoreData(silent = false) {
   _LAST_STORE_FETCH_TS = Date.now();
@@ -3182,8 +3183,10 @@ async function fetchStoreData(silent = false) {
   try {
     if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') await SmartSync.autoDiscoverApi();
     if (window.SmartSync && SmartSync.getApiUrl()) {
+      API_BASE = SmartSync.getApiUrl();
       const res = await SmartSync.fetchApi(`/api/public/store?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
+        API_BASE = SmartSync.getApiUrl() || API_BASE;
         _applyLiveStorePayload(await res.json());
         renderCategories();
         renderBundles();
@@ -3198,7 +3201,18 @@ async function fetchStoreData(silent = false) {
   if (window.SmartSync && typeof SmartSync.fetchPublicStoreFallback === 'function') {
     try {
       const snap = await SmartSync.fetchPublicStoreFallback();
-      if (snap) { _applyLiveStorePayload(snap); renderCategories(); renderBundles(); renderServices(); renderCartDrawer(); renderNews(); }
+      if (snap) {
+        if (snap.public_api_url && window.SmartSync && !SmartSync.getApiUrl()) {
+          SmartSync.setApiUrl(snap.public_api_url);
+          API_BASE = snap.public_api_url;
+        }
+        _applyLiveStorePayload(snap);
+        renderCategories();
+        renderBundles();
+        renderServices();
+        renderCartDrawer();
+        renderNews();
+      }
     } catch(e) {}
   }
 }
@@ -3272,6 +3286,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderServices();
   if (window.SmartSync && typeof SmartSync.onMessage === 'function') {
     SmartSync.onMessage((msg) => {
+      if (msg && msg.type === 'API_URL_CHANGED') {
+        API_BASE = (msg.payload && msg.payload.url) || (SmartSync.getApiUrl && SmartSync.getApiUrl()) || API_BASE;
+      }
       if (msg && ['API_URL_CHANGED', 'PRICES_UPDATED', 'OFFER_TOGGLED', 'SERVICES_UPDATED', 'SETTINGS_UPDATED', 'APPEARANCE_UPDATED'].includes(msg.type)) {
         fetchStoreData(true);
       }

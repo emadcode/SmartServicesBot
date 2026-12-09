@@ -2017,6 +2017,41 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             assert rp.status_code == 200
             r_prods = {p["product_id"]: p for p in rp.get_json()["products"]}
             assert abs(r_prods["26"]["price_egp"] - 400.0) < 0.01 and abs(r_prods["77"]["price_egp"] - 180.0) < 0.01
+
+            # 6. Per-customer global all-services discount (regular user, Bot + Website Checkout + public user summary)
+            cust_uid = "77445566"
+            bot._apply_customer_discount_value(cust_uid, 25, notify_user=False)
+            assert abs(bot.get_effective_price_for_user(sample_cgpt, cust_uid) - 375.0) < 0.01
+            assert abs(bot.get_effective_price_for_user(sample_other, cust_uid) - 150.0) < 0.01
+            r_u = client.get(f"/api/public/user/{cust_uid}")
+            assert r_u.status_code == 200 and abs(float(r_u.get_json().get("custom_discount_percent") or 0) - 25.0) < 0.01
+            r_wchk = client.post("/api/public/checkout", json={
+                "items": [{"id": "77", "name": "Replit Core 1M", "quantity": 1}],
+                "payment_method": "vodafone_cash",
+                "telegram_id": cust_uid,
+                "customer_name": "CustTest",
+                "customer_contact": "01012345678",
+                "transferred_amount": 150.0,
+            })
+            assert r_wchk.status_code == 200
+            j_wchk = r_wchk.get_json()
+            assert j_wchk.get("success") is True and j_wchk.get("order_id") in bot.WEB_ORDERS, j_wchk
+            assert abs(float(bot.WEB_ORDERS[j_wchk["order_id"]]["total_amount"]) - 150.0) < 0.01, bot.WEB_ORDERS[j_wchk["order_id"]]
+            bot._apply_customer_discount_value(cust_uid, 0, notify_user=False)
+            assert abs(bot.get_effective_price_for_user(sample_other, cust_uid) - 200.0) < 0.01
+
+            # 7. public_api_url included in public_store & connection resilience tokens in frontends
+            ps_check = bot._build_public_store_payload()
+            assert "public_api_url" in ps_check
+            sync_src = open(os.path.join(ROOT, "docs/sync.js"), encoding="utf-8").read()
+            for tok in ("cdn.jsdelivr.net", "public_api_url", "timeoutMs"):
+                assert tok in sync_src, f"Missing sync.js token: {tok}"
+            adm_src2 = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
+            for tok in ("_applyDiscoveredApiUrl", "isBackendAuth", "body ? 25000 : 10000"):
+                assert tok in adm_src2, f"Missing admin.html resilience token: {tok}"
+            idx_src2 = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
+            for tok in ("let API_BASE", "snap.public_api_url"):
+                assert tok in idx_src2, f"Missing index.html resilience token: {tok}"
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)

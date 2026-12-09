@@ -4211,7 +4211,7 @@
       let r;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 25000);
+        const timer = setTimeout(() => ctrl.abort(), body ? 25000 : 10000);
         r = await fetch(url, { ...opts, signal: ctrl.signal });
         clearTimeout(timer);
       } catch (netErr) {
@@ -4228,7 +4228,7 @@
       }
       let data = null;
       try { data = await r.json(); } catch (e) { }
-      if (!r.ok && !_retried && [404, 502, 503, 521, 530].includes(r.status) && !data && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+      if (!r.ok && !_retried && [403, 404, 502, 503, 521, 530].includes(r.status) && !data && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
           const fresh = await SmartSync.autoDiscoverApi('skip_current');
           if (fresh && fresh !== API_BASE) {
@@ -4242,6 +4242,7 @@
         const msg = (data && (data.message || data.error)) || ('HTTP ' + r.status);
         const err = new Error(msg);
         err.status = r.status;
+        err.isBackendAuth = Boolean(data && ['unauthorized', 'invalid_key', 'forbidden'].includes(String(data.error || '').toLowerCase()));
         throw err;
       }
       return data || {};
@@ -4368,7 +4369,7 @@
               lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (5 دقائق) بسبب محاولات متكررة بمفتاح قديم. أرسل /unblock للبوت أو افتح الرابط الجديد من /admin داخل تيليجرام.');
               return;
             }
-            if (e.status === 403 || e.status === 401 || /unauthorized|forbidden|403|401/i.test(String(e.message || ''))) {
+            if (e.status === 401 || e.isBackendAuth) {
               localStorage.removeItem('ss_admin_key');
               sessionStorage.removeItem('ss_admin_key');
               sessionStorage.removeItem('ss_admin_verified');
@@ -10288,9 +10289,26 @@
       }
     }, 5000);
 
-    // Ping server in background (auto-discovers tunnel even if API_BASE starts empty)
+    // Ping server in background + instant auto-reconnect whenever tunnel rotates
+    function _applyDiscoveredApiUrl(nextUrl) {
+      if (!nextUrl || nextUrl === API_BASE) return;
+      API_BASE = nextUrl;
+      localStorage.setItem('ss_api_url', API_BASE);
+      const dw = document.getElementById('directWebhookUrl');
+      if (dw && STATE && STATE.settings && STATE.settings.webhook_secret) {
+        dw.value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(STATE.settings.webhook_secret);
+      }
+      if (ADMIN_KEY) loadState(false, true);
+    }
     if (window.SmartSync) {
-      SmartSync.pingServer((p) => {
+      if (typeof SmartSync.onMessage === 'function') {
+        SmartSync.onMessage((msg) => {
+          if (msg && msg.type === 'API_URL_CHANGED') {
+            _applyDiscoveredApiUrl((msg.payload && msg.payload.url) || SmartSync.getApiUrl() || '');
+          }
+        });
+      }
+      const _runAutoPing = () => SmartSync.pingServer((p) => {
         const b = document.getElementById('serverPingBadge');
         if (p.online && SmartSync.getApiUrl()) {
           API_BASE = SmartSync.getApiUrl();
@@ -10306,6 +10324,10 @@
           b.style.color = '#f59e0b';
         }
       });
+      _runAutoPing();
+      setInterval(() => {
+        if (!document.hidden && ADMIN_KEY && !_LIVE_SERVER_OK) _runAutoPing();
+      }, 15000);
     }
   </script>
 </body>

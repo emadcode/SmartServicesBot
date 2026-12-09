@@ -102,13 +102,23 @@
         'X-Admin-Key': adminToken,
         ...(options.headers || {})
       });
-      const doReq = () => {
+      const timeoutMs = Number(options.timeoutMs) || ((options.method && String(options.method).toUpperCase() === 'POST') ? 22000 : 10000);
+      const doReq = async () => {
         const url = `${apiUrl}${path.startsWith('/') ? path : '/' + path}`;
-        return fetch(url, { ...options, headers: buildHeaders() });
+        const ctrl = (!options.signal && typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+          const reqOpts = { ...options, headers: buildHeaders() };
+          delete reqOpts.timeoutMs;
+          if (ctrl) reqOpts.signal = ctrl.signal;
+          return await fetch(url, reqOpts);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       };
       try {
         const res = await doReq();
-        if (!res.ok && !_retried && [502, 503, 521, 530].includes(res.status)) {
+        if (!res.ok && !_retried && [404, 502, 503, 521, 530].includes(res.status)) {
           const fresh = await this.autoDiscoverApi('skip_current');
           if (fresh) return this.fetchApi(path, options, true);
         }
@@ -123,21 +133,28 @@
     },
 
     async fetchPublicStoreFallback() {
-      try {
-        const res = await fetch(`${BOT_DATA_BASE}/public_store.json?v=${Date.now()}`, { cache: 'no-store' });
-        if (res.ok) return await res.json();
-      } catch (e) {}
-      try {
-        const res2 = await fetch(`./products.json?v=${Date.now()}`, { cache: 'no-store' });
-        if (res2.ok) return await res2.json();
-      } catch (e2) {}
+      const ts = Date.now();
+      const urls = [
+        `${BOT_DATA_BASE}/public_store.json?v=${ts}`,
+        `https://cdn.jsdelivr.net/gh/emadcode/SmartServicesBot@bot-data/bot_data/public_store.json?v=${ts}`,
+        `./products.json?v=${ts}`
+      ];
+      for (const u of urls) {
+        try {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+          const res = await fetch(u, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+          if (timer) clearTimeout(timer);
+          if (res.ok) return await res.json();
+        } catch (e) {}
+      }
       return null;
     },
 
     async autoDiscoverApi(force = false) {
       if (_discoverPromise && !force) return _discoverPromise;
       _discoverPromise = (async () => {
-        const probeHealth = async (base, timeoutMs = 5000) => {
+        const probeHealth = async (base, timeoutMs = 4000) => {
           const clean = (base || '').trim().replace(/\/+$/, '');
           if (!clean || !clean.startsWith('http')) return '';
           try {
@@ -151,22 +168,32 @@
           }
         };
 
-        // 1. Check current apiUrl first if configured (unless explicitly skipping current)
+        // 1. Check current apiUrl quickly unless explicitly skipping it
         if (apiUrl && force !== 'skip_current') {
-          const okCur = await probeHealth(apiUrl, 4500);
+          const okCur = await probeHealth(apiUrl, 3200);
           if (okCur) return okCur;
         }
 
-        // 2. Discover live Bot API endpoint from bot-data (always check GitHub API + raw CDN in parallel, preferring newest updated_at)
+        // 2. Discover live Bot API endpoints in parallel from all resilient mirrors
         const cfgEntries = [];
         const tsNow = Date.now();
+        const fetchWithTimeout = async (u, opts = {}, ms = 4500) => {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), ms);
+          try {
+            return await fetch(u, { ...opts, cache: 'no-store', signal: ctrl.signal });
+          } finally {
+            clearTimeout(t);
+          }
+        };
+
         await Promise.all([
           (async () => {
             try {
-              const ghRes = await fetch(`https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data&_=${tsNow}`, {
-                cache: 'no-store',
-                headers: { 'Accept': 'application/vnd.github+json' }
-              });
+              const ghRes = await fetchWithTimeout(
+                `https://api.github.com/repos/emadcode/SmartServicesBot/contents/bot_data/api_config.json?ref=bot-data&_=${tsNow}`,
+                { headers: { 'Accept': 'application/vnd.github+json' } }
+              );
               if (ghRes.ok) {
                 const ghData = await ghRes.json();
                 if (ghData && ghData.content) {
@@ -178,26 +205,51 @@
           })(),
           (async () => {
             try {
-              const cfgRes = await fetch(`${BOT_DATA_BASE}/api_config.json?v=${tsNow}`, { cache: 'no-store' });
+              const cfgRes = await fetchWithTimeout(`${BOT_DATA_BASE}/api_config.json?v=${tsNow}`);
               if (cfgRes.ok) {
                 const cfg = await cfgRes.json();
                 if (cfg && cfg.api_url) cfgEntries.push(cfg);
+              }
+            } catch (e) {}
+          })(),
+          (async () => {
+            try {
+              const psRes = await fetchWithTimeout(`${BOT_DATA_BASE}/public_store.json?v=${tsNow}`);
+              if (psRes.ok) {
+                const ps = await psRes.json();
+                if (ps && ps.public_api_url) cfgEntries.push({ api_url: ps.public_api_url, updated_at: ps.updated_at || 0 });
+              }
+            } catch (e) {}
+          })(),
+          (async () => {
+            try {
+              const jsdRes = await fetchWithTimeout(`https://cdn.jsdelivr.net/gh/emadcode/SmartServicesBot@bot-data/bot_data/api_config.json?v=${tsNow}`);
+              if (jsdRes.ok) {
+                const jcfg = await jsdRes.json();
+                if (jcfg && jcfg.api_url) cfgEntries.push(jcfg);
               }
             } catch (e) {}
           })()
         ]);
 
         cfgEntries.sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0));
-        const triedUrls = new Set();
+        const uniqueCands = [];
+        const seen = new Set();
         for (const entry of cfgEntries) {
           const cand = String(entry.api_url || '').trim().replace(/\/+$/, '');
-          if (!cand || triedUrls.has(cand)) continue;
-          triedUrls.add(cand);
-          const live = await probeHealth(cand, 4500);
+          if (!cand || seen.has(cand) || (force === 'skip_current' && cand === apiUrl)) continue;
+          seen.add(cand);
+          uniqueCands.push(cand);
+        }
+
+        if (uniqueCands.length > 0) {
+          const probed = await Promise.all(uniqueCands.slice(0, 4).map(c => probeHealth(c, 4000)));
+          const live = probed.find(Boolean) || '';
           if (live) {
+            const changed = (live !== apiUrl);
             apiUrl = live;
             localStorage.setItem('ss_api_url', apiUrl);
-            this.broadcast('API_URL_CHANGED', { url: apiUrl });
+            if (changed) this.broadcast('API_URL_CHANGED', { url: apiUrl });
             return apiUrl;
           }
         }
