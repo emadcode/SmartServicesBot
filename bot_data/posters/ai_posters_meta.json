@@ -142,5 +142,11 @@
         "engine": "pollinations_ai",
         "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
         "updated_at": 1796846828
+    },
+    "47": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial product poster backdrop for Autodesk Admin software, vibrant neon blue and orange lighting, depth of field, sleek glassmorphism abstract shapes, dark negative space on the left, zero text, no letters, watermark-free., no text, no words, no",
+        "updated_at": 1796847214
     }
 }
