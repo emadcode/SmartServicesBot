@@ -58,9 +58,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 742.5,
-            "discount_amount": 74.25,
-            "bundle_price": 668.25,
+            "original_total": 597.5,
+            "discount_amount": 59.75,
+            "bundle_price": 537.75,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -71,7 +71,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 362.5,
+                    "price_egp": 217.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -81,9 +81,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 1056.4,
-            "discount_amount": 105.64,
-            "bundle_price": 950.76,
+            "original_total": 911.4,
+            "discount_amount": 91.14,
+            "bundle_price": 820.26,
             "items": [
                 {
                     "id": "111",
@@ -94,7 +94,7 @@
                 {
                     "id": "1",
                     "name": "📱 ChatGPT Plus - 1 Month",
-                    "price_egp": 362.5,
+                    "price_egp": 217.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -314,9 +314,9 @@
             "name": "📱 ChatGPT Plus - 1 Month",
             "category": "ChatGPT",
             "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 362.5,
-            "price_usd": 6.72,
-            "old_price_egp": 489,
+            "price_egp": 217.5,
+            "price_usd": 4.03,
+            "old_price_egp": 294,
             "stock": 15,
             "sold_count": 6,
             "seller": "@emadabdelhailm",
