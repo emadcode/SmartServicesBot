@@ -2223,6 +2223,29 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
                 "renderApiMonitoringPanel", "renderSmartAlertsCenter", "exportAnalyticsData"
             ):
                 assert saas_tok in adm_src3, f"Missing SaaS token in admin.html: {saas_tok}"
+
+            from html.parser import HTMLParser as _DomParser
+            _sec_cnt, _bad_nest, _stk = 0, [], []
+            class _NestChk(_DomParser):
+                def handle_starttag(self, tag, attrs):
+                    if tag == "div":
+                        d = dict(attrs)
+                        _stk.append((self.getpos()[0], d.get("id", ""), d.get("class", "")))
+                def handle_endtag(self, tag):
+                    nonlocal _sec_cnt
+                    if tag == "div" and _stk:
+                        ln, i, c = _stk.pop()
+                        dp = len(_stk)
+                        if "section" in c.split():
+                            _sec_cnt += 1
+                            if dp != 2:
+                                _bad_nest.append((i, dp, ln, self.getpos()[0]))
+                        elif "saas-main" in c.split() and dp != 1:
+                            _bad_nest.append(("saas-main", dp, ln, self.getpos()[0]))
+                        elif i == "adminWrap" and dp != 0:
+                            _bad_nest.append(("adminWrap", dp, ln, self.getpos()[0]))
+            _NestChk(convert_charrefs=False).feed(adm_src3)
+            assert _sec_cnt == 23 and not _bad_nest, f"DOM nesting mismatch: sec={_sec_cnt} bad={_bad_nest}"
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)

@@ -811,6 +811,8 @@
 
     .section.active {
       display: block;
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     table {
@@ -1166,19 +1168,19 @@
 
     .saas-sidebar {
       position: sticky;
-      top: 16px;
-      max-height: calc(100vh - 32px);
+      top: 14px;
+      max-height: calc(100vh - 28px);
       overflow-y: auto;
       overflow-x: hidden;
-      background: linear-gradient(180deg, rgba(13, 19, 36, 0.94) 0%, rgba(9, 13, 25, 0.96) 100%);
-      border: 1px solid var(--saas-border-soft);
+      background: var(--card, rgba(13, 19, 36, 0.94));
+      border: 1px solid var(--border, var(--saas-border-soft));
       border-radius: 18px;
       padding: 14px 12px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
       backdrop-filter: blur(20px);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       z-index: 40;
     }
 
@@ -1291,14 +1293,17 @@
       align-items: center;
       justify-content: flex-start !important;
       gap: 9px;
-      padding: 9px 11px !important;
+      padding: 8.5px 11px !important;
       border-radius: 10px !important;
       font-size: 12.8px !important;
       font-weight: 700;
       text-align: start !important;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--muted);
+      background: rgba(148, 163, 184, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.09);
+      color: var(--text) !important;
+      opacity: 0.88;
+      text-decoration: none !important;
+      cursor: pointer;
       transition: all 0.18s ease;
     }
 
@@ -1342,14 +1347,66 @@
 
     .saas-main .topbar {
       margin-bottom: 0;
-      padding: 12px 18px;
-      background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.88));
-      border: 1px solid var(--saas-border-soft);
+      padding: 10px 14px;
+      background: var(--card, rgba(15, 23, 42, 0.92));
+      border: 1px solid var(--border, var(--saas-border-soft));
       border-radius: 16px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      position: sticky;
-      top: 12px;
-      z-index: 30;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      position: relative;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .saas-main .topbar .row button,
+    .saas-main .topbar .row select {
+      padding: 6px 10px !important;
+      font-size: 12px !important;
+      border-radius: 9px !important;
+    }
+
+    .dash-grp-pill,
+    button {
+      text-decoration: none !important;
+      line-height: 1.35;
+    }
+
+    .saas-sidebar .tabs .tab:hover,
+    .saas-sidebar .tabs .tab.active {
+      opacity: 1;
+    }
+
+    /* Light themes readability overrides */
+    body.theme-light .saas-sidebar .tabs .tab.active,
+    body.theme-pearl_pro .saas-sidebar .tabs .tab.active,
+    body.theme-salla_merchant .saas-sidebar .tabs .tab.active {
+      color: #ffffff !important;
+      background: linear-gradient(135deg, var(--accent2, #0284c7), var(--accent, #10b981)) !important;
+    }
+
+    body.theme-light .kpi-saas-card,
+    body.theme-pearl_pro .kpi-saas-card,
+    body.theme-salla_merchant .kpi-saas-card,
+    body.theme-light .saas-subcard,
+    body.theme-pearl_pro .saas-subcard,
+    body.theme-salla_merchant .saas-subcard,
+    body.theme-light .saas-mon-card,
+    body.theme-pearl_pro .saas-mon-card,
+    body.theme-salla_merchant .saas-mon-card,
+    body.theme-light .saas-alert-item,
+    body.theme-pearl_pro .saas-alert-item,
+    body.theme-salla_merchant .saas-alert-item {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+
+    body.theme-light #tab-master h2,
+    body.theme-pearl_pro #tab-master h2,
+    body.theme-salla_merchant #tab-master h2,
+    body.theme-light .saas-subcard h4,
+    body.theme-pearl_pro .saas-subcard h4,
+    body.theme-salla_merchant .saas-subcard h4 {
+      color: #0f172a !important;
     }
 
     .saas-mobile-menu-btn {
@@ -1467,7 +1524,7 @@
     }
 
     .kpi-saas-card {
-      background: linear-gradient(165deg, rgba(17, 25, 45, 0.92), rgba(10, 15, 29, 0.92)) !important;
+      background: var(--card, rgba(17, 25, 45, 0.92)) !important;
       border: 1px solid var(--saas-border-soft) !important;
       border-radius: 16px !important;
       padding: 16px 18px !important;
@@ -2722,7 +2779,6 @@
           <button class="btn-danger" onclick="quickAdjBal(-1)">- خصم رصيد</button>
         </div>
       </div>
-      </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
         <div>
@@ -3753,7 +3809,7 @@
         <div id="merchantsDirectoryList" style="display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto;">
           <div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مسجلون بعد.</div>
         </div>
-
+      </div>
     </div>
 
 
@@ -5477,6 +5533,13 @@
       }
       if (window.innerWidth <= 1120 && typeof toggleMobileSidebar === 'function') {
         toggleMobileSidebar(false);
+      }
+      if (sec) {
+        try {
+          if (window.scrollY > 90) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        } catch (e) { window.scrollTo(0, 0); }
       }
     }
 
@@ -9386,6 +9449,8 @@
     function filterDashTabGroup(grp, pillBtn) {
       document.querySelectorAll('#dashNavGroupBar .dash-grp-pill').forEach(p => p.classList.remove('active'));
       if (pillBtn) pillBtn.classList.add('active');
+      const sbSrch = document.getElementById('sidebarTabSearch');
+      if (sbSrch && sbSrch.value) sbSrch.value = '';
       document.querySelectorAll('#dashTabsNav .tab').forEach(t => {
         const tg = t.getAttribute('data-group') || 'core';
         t.style.display = (grp === 'all' || tg === grp || t.classList.contains('active')) ? '' : 'none';

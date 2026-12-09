@@ -52,3 +52,5 @@ promo_cards.json
 .idea/
 .DS_Store
 Thumbs.db
+
+.wrangler/
