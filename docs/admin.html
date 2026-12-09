@@ -7,7 +7,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
+  <meta name="robots" content="noindex, nofollow">
   <title>SMART SERVICE — لوحة تحكم المتجر والأسعار</title>
+  <script>if (location.hostname === 'emadcode.github.io') { location.replace('https://smartservicesbot.pages.dev/admin' + location.search + location.hash); }</script>
   <link rel="icon" href="./bs_icon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1175,7 +1177,7 @@
       <div class="row">
         <button id="masterAdminBtn" onclick="openMasterAdminTab()"
           style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">👑 نظرة عامة</button>
-        <button class="btn-ok" onclick="openLiveWebsite()">🌐 فتح الموقع المربوط</button>
+        <button class="btn-ok" onclick="openLiveWebsite()">🌐 الذهاب للموقع</button>
         <button id="refreshLiveBtn" onclick="refreshDashboardLive()">🔄 تحديث</button>
         <button id="adminSelfTestBtn" onclick="runAdminSelfTest()"
           style="background:linear-gradient(135deg,#8b5cf6,#6366f1);" title="اختبار شامل يظهر للأدمن فقط">🧪 اختبار
@@ -4101,14 +4103,16 @@
       if (el) el.textContent = text;
     }
 
+    const PRODUCTION_STORE_URL = 'https://smartservicesbot.pages.dev';
     function openLiveWebsite() {
-      if (location.pathname.startsWith('/admin')) {
-        window.open('/store', '_blank');
-      } else if (API_BASE) {
-        window.open('./index.html?api=' + encodeURIComponent(API_BASE), '_blank');
-      } else {
-        window.open('./index.html', '_blank');
+      const qsOut = new URLSearchParams();
+      if (API_BASE && !String(API_BASE).includes('github.io')) {
+        qsOut.set('api', API_BASE);
       }
+      const curLang = localStorage.getItem('ss_admin_lang') || localStorage.getItem('ss_lang');
+      if (curLang === 'en') qsOut.set('lang', 'en');
+      const target = qsOut.toString() ? `${PRODUCTION_STORE_URL}/?${qsOut.toString()}` : `${PRODUCTION_STORE_URL}/`;
+      window.open(target, '_blank');
     }
 
     function logoutAdmin() {

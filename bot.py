@@ -233,6 +233,27 @@ def get_public_base_url():
     port = (os.environ.get("SERVER_PORT") or os.environ.get("PORT") or "5000").strip()
     return f"http://127.0.0.1:{port}"
 
+def _get_store_web_url():
+    """الرابط الرسمي الدائم للموقع الجديد على Cloudflare Pages (مع استبعاد روابط github.io القديمة)."""
+    raw = (os.environ.get("STORE_WEB_URL") or "").strip().rstrip("/")
+    if not raw or "github.io" in raw.lower():
+        return "https://smartservicesbot.pages.dev"
+    return raw
+
+def _build_store_web_link(lang='ar', user_id=None, path="/"):
+    """توليد رابط المتجر الرسمي مربوطاً تلقائياً بالسيرفر الحي واللغة ومعرف العميل."""
+    store_web = _get_store_web_url()
+    clean_path = "/" + str(path or "/").lstrip("/")
+    base_url = get_public_base_url()
+    qs_parts = []
+    if base_url.startswith("https://"):
+        qs_parts.append(f"api={urllib.parse.quote(base_url)}")
+    if lang == 'en':
+        qs_parts.append("lang=en")
+    if user_id:
+        qs_parts.append(f"uid={urllib.parse.quote(str(user_id))}")
+    return f"{store_web}{clean_path}?{'&'.join(qs_parts)}" if qs_parts else f"{store_web}{clean_path}"
+
 ADMIN_ID = (os.environ.get("ADMIN_ID") or "").strip() or "1941469722"  # 👑 الـ ID الخاص بك
 ADMIN_ALERT_CHAT_ID = ADMIN_ID  # جميع الرسائل والتنبيهات الإدارية تصل لحساب الأدمن فقط
 
@@ -11930,6 +11951,7 @@ def main_menu(user_id, lang='ar'):
 
 def welcome_inline_markup(lang='ar', user_id=None):
     support_url = _get_support_url()
+    store_open_url = _build_store_web_link(lang=lang, user_id=user_id, path="/")
     st_cfg = _get_bot_style_cfg()
     p_st = st_cfg.get("primary_btn")
     s_st = st_cfg.get("secondary_btn")
@@ -11940,7 +11962,10 @@ def welcome_inline_markup(lang='ar', user_id=None):
             mk_inline_btn("📦 My Orders", 'menu_orders', style=s_st, callback_data="my_orders_cb"),
             mk_inline_btn("👤 My Account", 'menu_account', style=s_st, callback_data="my_account_cb")
         )
-        mk.row(mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style=s_st, callback_data="start_recharge"))
+        mk.row(
+            mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style=s_st, callback_data="start_recharge"),
+            mk_inline_btn("🌐 Open Store Website", 'menu_website', style=s_st, url=store_open_url)
+        )
         mk.row(
             mk_inline_btn("📕 Bot Guide", 'menu_guide', style=s_st, callback_data="bot_guide_cb"),
             mk_inline_btn("💬 Support", 'menu_support', style=s_st, url=support_url)
@@ -11955,7 +11980,10 @@ def welcome_inline_markup(lang='ar', user_id=None):
             mk_inline_btn("📦 طلباتي", 'menu_orders', style=s_st, callback_data="my_orders_cb"),
             mk_inline_btn("👤 حسابي", 'menu_account', style=s_st, callback_data="my_account_cb")
         )
-        mk.row(mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style=s_st, callback_data="start_recharge"))
+        mk.row(
+            mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style=s_st, callback_data="start_recharge"),
+            mk_inline_btn("🌐 الذهاب للموقع", 'menu_website', style=s_st, url=store_open_url)
+        )
         mk.row(
             mk_inline_btn("📕 شرح البوت", 'menu_guide', style=s_st, callback_data="bot_guide_cb"),
             mk_inline_btn("💬 الدعم", 'menu_support', style=s_st, url=support_url)
@@ -12735,9 +12763,7 @@ def handle_more_menu(call):
             InlineKeyboardButton("💳 Top Up Balance", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 Back to Home", callback_data="back_welcome")
         )
-        if base_url.startswith("https://"):
-            store_web = os.environ.get("STORE_WEB_URL", "https://smartservicesbot.pages.dev").rstrip("/")
-            mk.add(InlineKeyboardButton("🌐 Open Store Website", url=f"{store_web}/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
+        mk.add(InlineKeyboardButton("🌐 Open Store Website", url=_build_store_web_link(lang='en', user_id=call.message.chat.id, path="/")))
         txt = "✨ **More Options & Tools:**"
     else:
         mk = InlineKeyboardMarkup(row_width=1).add(
@@ -12749,9 +12775,7 @@ def handle_more_menu(call):
             InlineKeyboardButton("💳 شحن الرصيد", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
         )
-        if base_url.startswith("https://"):
-            store_web = os.environ.get("STORE_WEB_URL", "https://smartservicesbot.pages.dev").rstrip("/")
-            mk.add(InlineKeyboardButton("🌐 فتح موقع المتجر المربوط", url=f"{store_web}/?api={urllib.parse.quote(base_url)}&uid={call.message.chat.id}"))
+        mk.add(InlineKeyboardButton("🌐 الذهاب للموقع الجديد", url=_build_store_web_link(lang='ar', user_id=call.message.chat.id, path="/")))
         txt = "✨ **المزيد من الخيارات والأدوات:**"
     if getattr(call.message, 'photo', None):
         bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
@@ -16013,6 +16037,22 @@ def handle_admin_unblock_ips(message):
         _SEC_FAIL_COUNTS.clear()
     bot.reply_to(message, f"🔓 تم فك حظر جميع عناوين الـ IP المؤقتة (`{cnt}` عنوان).", parse_mode="Markdown")
 
+@bot.message_handler(commands=['site', 'website', 'store'])
+@bot.message_handler(func=lambda msg: (msg.text or '').strip().lower() in ['الموقع', 'الذهاب للموقع', 'فتح الموقع', 'موقع المتجر', 'website', 'store website'])
+def handle_site_shortcut(message):
+    lang, _ = get_user_lang_curr(message.chat.id)
+    store_url = _build_store_web_link(lang=lang, user_id=message.chat.id, path="/")
+    clean_domain = _get_store_web_url()
+    mk = InlineKeyboardMarkup().add(
+        InlineKeyboardButton("🌐 Open Website Now" if lang == 'en' else "🌐 الذهاب للموقع الجديد", url=store_url)
+    )
+    txt = (
+        f"🌐 **Official Store Website:**\n{clean_domain}/"
+        if lang == 'en' else
+        f"🌐 **الموقع الرسمي للمتجر (النسخة الجديدة):**\n{clean_domain}/"
+    )
+    bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
+
 @bot.message_handler(func=lambda msg: is_btn(msg, 'admin_panel_btn') or (msg.text and msg.text.strip().lower() in ['/admin', 'admin', 'لوحة التحكم', 'لوحة الأدمن']))
 def handle_admin_button(message):
     if str(message.chat.id) != str(ADMIN_ID): return
@@ -16028,19 +16068,17 @@ def open_admin_panel(chat_id):
     pct = PRICE_SETTINGS.get('profit_percent', 15.0)
     maint_icon = "🔴" if PRICE_SETTINGS.get('maintenance') else "🟢"
     base_url = get_public_base_url()
-    web_admin_url = f"{base_url}/admin?key={ADMIN_WEB_TOKEN}"
 
     markup = InlineKeyboardMarkup(row_width=2)
-    store_web = os.environ.get("STORE_WEB_URL", "https://smartservicesbot.pages.dev").rstrip("/")
-    gh_admin_url = f"{store_web}/admin.html"
-    if web_admin_url.startswith("https://"):
-        gh_admin_url = f"{store_web}/admin.html?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
-        markup.row(
-            InlineKeyboardButton("👑 لوحة الأدمن الشاملة (الويب)", url=gh_admin_url),
-            InlineKeyboardButton("🌐 لوحة السيرفر (Render)", url=web_admin_url)
-        )
-    else:
-        markup.row(InlineKeyboardButton("👑 لوحة الأدمن الشاملة (الويب — تحكم كامل)", url=gh_admin_url))
+    store_web = _get_store_web_url()
+    cf_admin_url = f"{store_web}/admin"
+    cf_store_url = _build_store_web_link(lang='ar', user_id=chat_id, path="/")
+    if base_url.startswith("https://"):
+        cf_admin_url = f"{store_web}/admin?api={urllib.parse.quote(base_url)}&key={ADMIN_WEB_TOKEN}"
+    markup.row(
+        InlineKeyboardButton("👑 لوحة الأدمن (النسخة الجديدة)", url=cf_admin_url),
+        InlineKeyboardButton("🌐 الذهاب للموقع الجديد", url=cf_store_url)
+    )
     markup.row(
         InlineKeyboardButton(f"📊 إحصائيات البوت ({u_count} مستخدم)", callback_data="adm_stats"),
         InlineKeyboardButton("💼 رصيد المزود الأساسي", callback_data="adm_wallet")

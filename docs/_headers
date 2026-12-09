@@ -1,0 +1,8 @@
+/
+  X-Robots-Tag: index, follow, max-image-preview:large, max-snippet:-1
+
+/admin
+  X-Robots-Tag: noindex, nofollow
+
+/admin.html
+  X-Robots-Tag: noindex, nofollow
