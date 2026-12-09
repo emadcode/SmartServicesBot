@@ -1999,6 +1999,27 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
         btn_texts = [b.text for row in u_mk.keyboard for b in row]
         assert any("إعادة التحقق" in bt for bt in btn_texts), btn_texts
         assert not any("فحص الإشعارات" in bt for bt in btn_texts), btn_texts
+
+        # 5. Bot-controlled global, per-merchant & per-brand reseller discounts apply to both Bot & API
+        orig_res = dict(bot.RESELLERS) if isinstance(bot.RESELLERS, dict) else {}
+        try:
+            bot._apply_global_reseller_discount(10)
+            bot.PRICE_SETTINGS["reseller_brand_discounts"] = {"chatgpt": 20}
+            r_rec = bot.get_or_create_reseller("99112233")
+            assert float(r_rec.get("discount_percent") or 0) == 10.0, r_rec
+            sample_cgpt = {"id": "26", "product_id": "26", "name": "ChatGPT Plus 1M", "price_egp": 500.0, "is_custom": True}
+            sample_other = {"id": "77", "product_id": "77", "name": "Replit Core 1M", "price_egp": 200.0, "is_custom": True}
+            assert abs(bot.get_effective_price_for_user(sample_cgpt, "99112233") - 400.0) < 0.01
+            assert abs(bot.get_effective_price_for_user(sample_other, "99112233") - 180.0) < 0.01
+            assert abs(bot.get_effective_price_for_user(sample_cgpt, "88887777") - 500.0) < 0.01
+            bot.get_available_services = lambda force_refresh=False, include_unavailable=False: [sample_cgpt, sample_other]
+            rp = client.get("/api/reseller/v1/products", headers={"X-API-Key": r_rec["api_key"]})
+            assert rp.status_code == 200
+            r_prods = {p["product_id"]: p for p in rp.get_json()["products"]}
+            assert abs(r_prods["26"]["price_egp"] - 400.0) < 0.01 and abs(r_prods["77"]["price_egp"] - 180.0) < 0.01
+        finally:
+            with bot.DB_LOCK:
+                bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)
         print("[PASS] Site Studio appearance, auto-posters, minimal customer checkout & Bot UX")
     finally:
         bot.bot.send_message = orig_send_msg
