@@ -247,9 +247,24 @@ if (location.hostname === 'emadcode.github.io') {
     --text: #0f172a;
     --muted: #475569;
   }
+  body.theme-midnight { --bg:#040d10; --bg-elevated:#08161b; --surface:#0c1e24; --surface-2:#122b33; --border:rgba(16,185,129,0.22); --border-strong:#10b981; --accent:#10b981; --accent-2:#34d399; --accent-glow:rgba(16,185,129,0.18); }
+  body.theme-arctic { --bg:#081120; --bg-elevated:#0e192d; --surface:#122139; --surface-2:#192c4b; --border:rgba(56,189,248,0.24); --border-strong:#38bdf8; --accent:#0ea5e9; --accent-2:#7dd3fc; --accent-glow:rgba(56,189,248,0.18); }
+  body.theme-obsidian { --bg:#050507; --bg-elevated:#0d0d11; --surface:#141419; --surface-2:#1c1c24; --border:rgba(245,158,11,0.24); --border-strong:#f59e0b; --accent:#f59e0b; --accent-2:#fbbf24; --accent-glow:rgba(245,158,11,0.18); }
+  body.theme-royal_violet { --bg:#090514; --bg-elevated:#110a24; --surface:#181031; --surface-2:#221644; --border:rgba(168,85,247,0.28); --border-strong:#a855f7; --accent:#9333ea; --accent-2:#c084fc; --accent-glow:rgba(147,51,234,0.22); }
+  body.theme-cyber_neon { --bg:#040812; --bg-elevated:#0a1224; --surface:#0e1830; --surface-2:#152242; --border:rgba(34,211,238,0.28); --border-strong:#22d3ee; --accent:#06b6d4; --accent-2:#f43f5e; --accent-glow:rgba(6,182,212,0.22); }
+  body.theme-sunset_amber { --bg:#120806; --bg-elevated:#1d0d0a; --surface:#26120d; --surface-2:#321811; --border:rgba(249,115,22,0.26); --border-strong:#f97316; --accent:#ea580c; --accent-2:#fb923c; --accent-glow:rgba(234,88,12,0.20); }
+  body.theme-rose_velvet { --bg:#12050c; --bg-elevated:#1e0914; --surface:#280e1c; --surface-2:#351325; --border:rgba(244,63,94,0.28); --border-strong:#f43f5e; --accent:#e11d48; --accent-2:#fb7185; --accent-glow:rgba(225,29,72,0.22); }
+
+  /* Admin-Controlled Store Layouts & Card Shapes */
+  body.layout-marketplace_pro .products-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  body.layout-spatial_glass .p-card, body.card-glass_card .p-card { background: rgba(255,255,255,0.06); backdrop-filter: blur(18px); border-color: rgba(255,255,255,0.18); }
+  body.layout-salla_pro .p-card { border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); }
+  body.card-rounded_3d .p-card { border-radius: 22px; }
+  body.card-flat_modern .p-card { border-radius: 10px; box-shadow: none; }
+  body.card-bordered_pro .p-card { border: 1.5px solid var(--border-strong); }
 
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
   body {
     margin: 0;
     font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, sans-serif;
@@ -934,10 +949,28 @@ if (location.hostname === 'emadcode.github.io') {
     .hero-split { grid-template-columns: 1fr; }
     .nav-links { display: none; }
   }
+  @media (max-width: 1024px) {
+    .page { padding: 18px 18px 80px; }
+    .hero-split { grid-template-columns: 1fr; gap: 16px; }
+    .products-grid { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); }
+  }
   @media (max-width: 720px) {
-    .page { padding: 16px 14px 86px; }
-    .hero-main { padding: 22px 18px; }
+    .top-strip { font-size: 11px; padding: 6px 10px; flex-wrap: wrap; text-align: center; gap: 4px; }
+    .navbar { padding: 8px 12px; gap: 8px; }
+    .nav-actions { gap: 6px; }
+    .nav-actions .btn, .nav-actions button { padding: 6px 9px; font-size: 12px; }
+    .page { padding: 14px 12px 90px; }
+    .hero-main { padding: 20px 16px; border-radius: 18px; }
+    .hero-title { font-size: clamp(24px, 7vw, 34px); }
+    .hero-actions { flex-wrap: wrap; gap: 8px; }
+    .hero-actions .btn { flex: 1 1 140px; justify-content: center; }
     .hero-bento-list { grid-template-columns: 1fr; }
+    .catalog-controls { flex-wrap: wrap; gap: 8px; }
+    .search-wrap { min-width: 100%; }
+    .modal-box { width: min(95vw, 520px); max-height: 90dvh; overflow-y: auto; padding: 18px 14px; border-radius: 18px; }
+    .cart-drawer { width: min(100vw, 400px); padding: 16px; }
+    input, select, textarea { font-size: 16px; }
+    .footer { grid-template-columns: 1fr; gap: 18px; }
     .mobile-dock {
       display: flex; position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 95;
       background: rgba(13, 15, 23, 0.92); backdrop-filter: blur(18px);
@@ -950,6 +983,11 @@ if (location.hostname === 'emadcode.github.io') {
       font-size: 11px; font-weight: 700; display: flex; flex-direction: column;
       align-items: center; gap: 2px; text-decoration: none; cursor: pointer;
     }
+  }
+  @media (max-width: 480px) {
+    .products-grid { grid-template-columns: 1fr; }
+    .pay-method-grid { grid-template-columns: 1fr; }
+    .fx-pill { display: none; }
   }
 
   /* E-commerce Upgrade: Dedicated Product Page, Bundles, Compare, Reviews & Timeline */
@@ -1186,16 +1224,16 @@ if (location.hostname === 'emadcode.github.io') {
   </div>
 
   <!-- Tech News -->
-  <div class="sec-head">
+  <div id="newsSectionHead" class="sec-head">
     <div><h2>📢 آخر أخبار وتحديثات الذكاء الاصطناعي</h2><p>تحديثات حية لأدوات الإنتاجية والاشتراكات</p></div>
   </div>
   <div class="news-grid" id="newsGrid"></div>
 
   <!-- FAQ -->
-  <div class="sec-head">
+  <div id="faqSectionHead" class="sec-head">
     <div><h2>❓ الأسئلة الشائعة</h2><p>إجابات سريعة لأهم استفسارات العملاء</p></div>
   </div>
-  <div class="faq-list">
+  <div id="faqSectionList" class="faq-list">
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">كيف أستلم الاشتراك بعد الدفع؟ <span>+</span></div><div class="faq-a">بمجرد إتمام الطلب من الموقع أو البوت، تصلك رسالة فورية بتفاصيل الحساب أو رابط التفعيل عبر بوت تيليجرام.</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">هل يوجد ضمان على الاشتراكات؟ <span>+</span></div><div class="faq-a">نعم، كل خدمة موضح بها مدة الضمان الرسمية، وفي حال واجهتك أي مشكلة يتم الاستبدال أو الدعم فوراً.</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">ما هي وسائل الشحن والدفع المتاحة؟ <span>+</span></div><div class="faq-a">نوفر الشحن التلقائي عبر فودافون كاش وإنستاباي وBinance Pay وPayPal.</div></div>
@@ -1297,9 +1335,10 @@ if (location.hostname === 'emadcode.github.io') {
     </div>
     <div id="methodGatewayForm" style="display:none;">
       <div id="gatewayInstructions" style="font-size:12.5px; color:var(--muted); background:var(--surface); padding:10px; border-radius:10px; margin-bottom:10px;"></div>
-      <input id="checkoutCustomerName" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="الاسم">
-      <input id="checkoutCustomerContact" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="رقم المحوّل منه أو يوزر تيليجرام">
-      <input id="checkoutTxNotes" class="search-input" style="width:100%; margin-bottom:10px;" placeholder="ملاحظات أو بيانات التفعيل (اختياري)">
+      <input id="checkoutCustomerName" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="الاسم بالكامل">
+      <input id="checkoutCustomerContact" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="رقم الهاتف / المحفظة المحوّل منها (مثال: 010xxxxxxxx)">
+      <input id="checkoutTransferredAmount" type="number" step="0.01" min="1" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="المبلغ الذي قمت بتحويله (EGP)">
+      <input id="checkoutTxNotes" class="search-input" style="width:100%; margin-bottom:10px;" placeholder="بيانات التفعيل أو ملاحظات (اختياري)">
     </div>
     <div id="checkoutStatusTxt" style="font-size:13px; margin-bottom:10px;"></div>
     <div id="checkoutInvoiceBox" style="display:none; margin-bottom:10px;"></div>
@@ -1722,6 +1761,11 @@ function openCheckoutModal() {
   const savedUid = localStorage.getItem('ss_last_uid') || '';
   const chkUid = document.getElementById('checkoutTelegramId');
   if (chkUid && !chkUid.value && savedUid) chkUid.value = savedUid;
+  const tInp = document.getElementById('checkoutTransferredAmount');
+  if (tInp) {
+    const subNow = CART.reduce((a, b) => a + Number(b.price_egp || 0) * (b.qty || 1), 0);
+    tInp.value = subNow > 0 ? String(Math.round(subNow * 100) / 100) : '';
+  }
   document.getElementById('checkoutModalOverlay').classList.add('open');
 }
 function closeCheckoutModal() { document.getElementById('checkoutModalOverlay').classList.remove('open'); }
@@ -1758,12 +1802,15 @@ async function submitCheckoutOrder() {
   st.textContent = '⏳ جاري تأكيد الطلب والتحقق على السيرفر...';
   if (invBox) invBox.style.display = 'none';
   try {
+    const tAmt = parseFloat(document.getElementById('checkoutTransferredAmount')?.value || '0') || 0;
     const payload = {
       items: CART.map(c => ({ id: c.id, quantity: c.qty || 1, qty: c.qty || 1 })),
       payment_method: SELECTED_PAY_METHOD,
       telegram_id: tgId,
       customer_name: cName,
       customer_contact: cContact,
+      sender_phone: cContact,
+      transferred_amount: tAmt > 0 ? tAmt : undefined,
       notes: (document.getElementById('checkoutTxNotes').value || '').trim(),
       coupon_code: APPLIED_COUPON ? APPLIED_COUPON.code : '',
       use_loyalty_points: !!(document.getElementById('useLoyaltyChk')?.checked)
@@ -1781,13 +1828,21 @@ async function submitCheckoutOrder() {
       const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
       if (s2) s2.className = 'chk-step done';
       if (s3) s3.className = 'chk-step done';
-      st.style.color = '#10b981';
-      st.innerHTML = `✅ <b>${escapeHtml(data.message || 'تم تسجيل الطلب')}</b><br>رقم الطلب: <code>${escapeHtml(data.order_id)}</code>` + (data.bundle_applied ? `<br>🎁 خصم باقة مفعّل` : '');
-      if (invBox) {
-        invBox.style.display = 'flex';
-        invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}', '${escapeAttr(tgId)}', '${escapeAttr(cContact)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
+      if (data.hide_details || data.status === 'pending_verification') {
+        st.style.color = '#38bdf8';
+        const pendTxt = _isEn() ? '⏳ Verifying your payment' : (data.message || '⏳ جاري التحقق من عملية الدفع');
+        st.innerHTML = `<div style="padding:12px; border-radius:12px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); text-align:center; font-weight:800;">${escapeHtml(pendTxt)}</div>`;
+        if (invBox) invBox.style.display = 'none';
+        showToast(_isEn() ? 'Verifying your payment' : 'جاري التحقق من عملية الدفع', '⏳');
+      } else {
+        st.style.color = '#10b981';
+        st.innerHTML = `✅ <b>${escapeHtml(data.message || 'تم تسجيل الطلب')}</b><br>رقم الطلب: <code>${escapeHtml(data.order_id)}</code>` + (data.bundle_applied ? `<br>🎁 خصم باقة مفعّل` : '');
+        if (invBox) {
+          invBox.style.display = 'flex';
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}', '${escapeAttr(tgId)}', '${escapeAttr(cContact)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
+        }
+        showToast('تم إرسال طلبك بنجاح!', '🎉');
       }
-      showToast('تم إرسال طلبك بنجاح!', '🎉');
     } else {
       st.style.color = '#f43f5e';
       st.textContent = '❌ ' + (data.message || data.error || 'تعذر إتمام الطلب');
@@ -2426,7 +2481,8 @@ function getSupportedDevices(s) {
   return ['Web', 'Windows', 'macOS', 'iOS', 'Android'];
 }
 
-function setViewMode(mode) {
+function setViewMode(mode, userTriggered = true) {
+  if (userTriggered) { try { sessionStorage.setItem('ss_user_view_override', '1'); } catch(e) {} }
   const isList = mode === 'list';
   localStorage.setItem('ss_view_mode', isList ? 'list' : 'grid');
   const grid = document.getElementById('servicesGrid');
@@ -2814,13 +2870,52 @@ function closeSrvModal() {
   closeProductDetailPage();
 }
 
+const _ALL_SITE_THEMES = ['eneba_pro','salla_clean','apple_store','luxury_gold','midnight','arctic','obsidian','royal_violet','cyber_neon','sunset_amber','rose_velvet','light'];
 window.applySiteTheme = function(id) {
-  document.body.classList.remove('theme-salla_clean', 'theme-luxury_gold', 'theme-apple_store', 'theme-light');
-  if (['salla_clean', 'luxury_gold', 'apple_store', 'light'].includes(id)) document.body.classList.add('theme-' + id);
+  _ALL_SITE_THEMES.forEach(t => document.body.classList.remove('theme-' + t));
+  if (id && _ALL_SITE_THEMES.includes(id) && id !== 'eneba_pro') document.body.classList.add('theme-' + id);
 };
 window.applySiteLayout = function(l) {
   document.body.classList.remove('layout-bento_showcase', 'layout-marketplace_pro', 'layout-spatial_glass', 'layout-salla_pro');
   document.body.classList.add('layout-' + (l || 'bento_showcase'));
+};
+window.applySiteAppearance = function(app) {
+  if (!app || typeof app !== 'object') return;
+  if (app.site_theme) window.applySiteTheme(app.site_theme);
+  if (app.site_layout) window.applySiteLayout(app.site_layout);
+  ['card-rounded_3d', 'card-glass_card', 'card-flat_modern', 'card-bordered_pro'].forEach(c => document.body.classList.remove(c));
+  if (app.site_card_style) document.body.classList.add('card-' + app.site_card_style);
+  const acc = String(app.site_accent_color || '').trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(acc)) {
+    document.documentElement.style.setProperty('--accent', acc);
+  } else {
+    document.documentElement.style.removeProperty('--accent');
+  }
+  if (app.site_view_mode && !sessionStorage.getItem('ss_user_view_override')) {
+    setViewMode(app.site_view_mode, false);
+  }
+  const heroEl = document.querySelector('.hero-split');
+  if (heroEl && typeof app.site_show_hero === 'boolean') heroEl.style.display = app.site_show_hero ? '' : 'none';
+  const bunEl = document.getElementById('bundlesSectionWrap');
+  if (bunEl && app.site_show_bundles === false) bunEl.style.display = 'none';
+  const newsHead = document.getElementById('newsSectionHead'), newsGrid = document.getElementById('newsGrid');
+  if (newsHead && newsGrid && typeof app.site_show_news === 'boolean') {
+    newsHead.style.display = app.site_show_news ? '' : 'none';
+    newsGrid.style.display = app.site_show_news ? '' : 'none';
+  }
+  const faqHead = document.getElementById('faqSectionHead'), faqList = document.getElementById('faqSectionList');
+  if (faqHead && faqList && typeof app.site_show_faq === 'boolean') {
+    faqHead.style.display = app.site_show_faq ? '' : 'none';
+    faqList.style.display = app.site_show_faq ? '' : 'none';
+  }
+  if (app.site_hero_title) {
+    const h1 = document.querySelector('.hero-title');
+    if (h1) h1.textContent = app.site_hero_title;
+  }
+  if (app.site_announcement_text) {
+    const strip = document.querySelector('.top-strip span');
+    if (strip) strip.textContent = app.site_announcement_text;
+  }
 };
 
 const _STORE_I18N_PAIRS = [
@@ -3069,6 +3164,7 @@ function _applyLiveStorePayload(live) {
     }
     if (live.site_theme) window.applySiteTheme(live.site_theme);
     if (live.site_layout) window.applySiteLayout(live.site_layout);
+    if (live.site_appearance) window.applySiteAppearance(live.site_appearance);
   }
 }
 
@@ -3144,7 +3240,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedMode = localStorage.getItem('ss_user_mode');
   if (savedMode) applyUserMode(savedMode);
   const savedView = localStorage.getItem('ss_view_mode');
-  if (savedView) setViewMode(savedView);
+  if (savedView) setViewMode(savedView, false);
   await fetchStoreData();
   if (location.hash.startsWith('#product/')) {
     const pid = location.hash.slice(9).trim();
@@ -3176,7 +3272,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderServices();
   if (window.SmartSync && typeof SmartSync.onMessage === 'function') {
     SmartSync.onMessage((msg) => {
-      if (msg && ['API_URL_CHANGED', 'PRICES_UPDATED', 'OFFER_TOGGLED', 'SERVICES_UPDATED', 'SETTINGS_UPDATED'].includes(msg.type)) {
+      if (msg && ['API_URL_CHANGED', 'PRICES_UPDATED', 'OFFER_TOGGLED', 'SERVICES_UPDATED', 'SETTINGS_UPDATED', 'APPEARANCE_UPDATED'].includes(msg.type)) {
         fetchStoreData(true);
       }
     });

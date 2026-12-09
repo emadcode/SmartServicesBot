@@ -929,26 +929,44 @@
     }
 
     @media (max-width: 768px) {
+      html, body {
+        overflow-x: clip;
+        max-width: 100%;
+      }
       body {
-        padding: 12px 10px;
+        padding: 10px 8px;
       }
-
       .topbar {
-        padding: 12px 14px;
+        padding: 12px 12px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
       }
-
+      .topbar .row {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
       .tabs {
         overflow-x: auto;
         flex-wrap: nowrap;
         padding-bottom: 6px;
         -webkit-overflow-scrolling: touch;
       }
-
       .tab {
         white-space: nowrap;
         flex-shrink: 0;
       }
-
+      .grid, .studio-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .modal, #dashStudioModal > .card {
+        width: 96vw !important;
+        padding: 16px 12px !important;
+        max-height: 92dvh !important;
+      }
+      input, select, textarea {
+        font-size: 16px;
+      }
       #tab-botstyle>div[style*="grid-template-columns"] {
         grid-template-columns: 1fr !important;
       }
@@ -4689,6 +4707,7 @@
           ${(o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username)) ? `<button class="btn-ok" style="padding:5px 11px; font-size:12px;" onclick="remindOrderCustomerDm('${oidEsc}', this)">🔔 تذكير بالتجديد على الخاص</button>` : ''}
         </div>
         ${o.payment_method ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">طريقة الدفع:</span> <b>${_escOrdHtml(o.payment_method)}</b></div>` : ''}
+        ${o.sender_phone ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">📱 الرقم / الحساب المحوّل منه:</span> <code style="color:#38bdf8;">${_escOrdHtml(o.sender_phone)}</code> ${o.transferred_amount ? `• المبلغ المبلّغ: <b style="color:#10b981;">${o.transferred_amount} EGP</b>` : ''} ${o.notif_matched ? '<span class="badge badge-success">✅ مطابق للإشعار</span>' : '<span class="badge badge-warn">⏳ للمراجعة</span>'}</div>` : ''}
         ${o.customer_input ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">بيانات مدخلة من العميل:</span> <code style="color:#fbbf24;">${_escOrdHtml(o.customer_input)}</code></div>` : ''}
         ${o.delivery_content ? `<div style="grid-column:1/-1; background:#080d16; padding:10px; border-radius:8px; border:1px solid var(--border);"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="color:#22d3ee;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
       </div>
@@ -9035,13 +9054,34 @@
       if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ مظهر الموقع', true);
       const site_theme = document.getElementById('adminPublicSiteTheme')?.value || 'eneba_pro';
       const site_layout = document.getElementById('adminPublicSiteLayout')?.value || 'bento_showcase';
+      const site_view_mode = document.getElementById('adminPublicViewMode')?.value || 'grid';
+      const site_card_style = document.getElementById('adminPublicCardStyle')?.value || 'rounded_3d';
+      const site_accent_color = (document.getElementById('adminPublicAccentColor')?.value || '').trim();
+      const site_show_hero = !!document.getElementById('adminShowHero')?.checked;
+      const site_show_bundles = !!document.getElementById('adminShowBundles')?.checked;
+      const site_show_news = !!document.getElementById('adminShowNews')?.checked;
+      const site_show_faq = !!document.getElementById('adminShowFaq')?.checked;
+      const site_hero_title = (document.getElementById('adminPublicHeroTitle')?.value || '').trim();
+      const site_announcement_text = (document.getElementById('adminPublicAnnouncement')?.value || '').trim();
       try {
-        const res = await api('/admin/api/site-appearance', { site_theme, site_layout });
-        toast(res.message || '✅ تم تحديث مظهر وتصميم الموقع لجميع الزوار!');
+        const res = await api('/admin/api/site-appearance', {
+          site_theme, site_layout, site_view_mode, site_card_style,
+          site_accent_color, site_show_hero, site_show_bundles, site_show_news, site_show_faq,
+          site_hero_title, site_announcement_text
+        });
+        toast(res.message || '✅ تم تحديث تصميم ومظهر الموقع وطريقة العرض لجميع الزوار!');
+        try { if (window.SmartSync) SmartSync.broadcast('APPEARANCE_UPDATED', res.site_appearance || res); } catch (e) {}
         loadState(true);
       } catch (e) {
         toast('❌ تعذر الحفظ: ' + e.message, true);
       }
+    }
+
+    function _studioJumpToTab(tabId) {
+      const m = document.getElementById('dashStudioModal');
+      if (m) m.style.display = 'none';
+      const btn = document.getElementById('tabBtn-' + tabId);
+      if (typeof showTab === 'function') showTab(tabId, btn);
     }
 
     function openDashStudioModal() {
@@ -9052,32 +9092,75 @@
         modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.78);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
         modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
         modal.innerHTML = `
-          <div class="card" style="max-width:880px;width:100%;max-height:88vh;overflow-y:auto;position:relative;">
+          <div class="card" style="max-width:920px;width:100%;max-height:90vh;overflow-y:auto;position:relative;">
             <div class="row" style="justify-content:space-between;margin-bottom:12px;">
               <div>
-                <h2 style="margin:0;">🎨 استوديو مظهر الداشبورد والموقع العام (للأدمن فقط)</h2>
-                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted);">تحكم كامل في شكل الموقع لكل الزوار + تخصيص لوحة تحكم الأدمن</p>
+                <h2 style="margin:0;">🎨 استوديو التحكم الكامل في الموقع والمظهر</h2>
+                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted);">غيّر ستايل الموقع، شكل الخدمات، طريقة العرض، الأقسام، الصور، الأسعار والعروض من مكان واحد</p>
               </div>
               <button class="btn-danger" onclick="document.getElementById('dashStudioModal').style.display='none'">✖ إغلاق</button>
             </div>
+            <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              <button type="button" class="btn-primary" onclick="_studioJumpToTab('services')" style="padding:7px 12px; font-size:12px;">🖼️ صور وأشكال الخدمات والـ AI</button>
+              <button type="button" class="btn-ok" onclick="_studioJumpToTab('prices')" style="padding:7px 12px; font-size:12px;">💰 التحكم الكامل بالأسعار</button>
+              <button type="button" class="btn-muted" onclick="_studioJumpToTab('offers')" style="padding:7px 12px; font-size:12px;">🎁 إنشاء وإدارة العروض</button>
+            </div>
             <div style="border:1.5px solid var(--accent); border-radius:16px; padding:14px 16px; margin-bottom:16px; background:rgba(99,102,241,0.08);">
-              <h3 style="font-size:14.5px; color:var(--accent); margin:0 0 8px;">🌐 شكل (UI/UX) وثيم الموقع العام لجميع الزوار (الأدمن فقط)</h3>
-              <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">الزوار لا يستطيعون تغيير شكل الموقع — الاختيار هنا يُطبَّق تلقائياً على جميع العملاء في الموقع.</p>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:10px;">
+              <h3 style="font-size:14.5px; color:var(--accent); margin:0 0 8px;">🌐 تصميم وشكل وطريقة عرض الموقع العام للزوار</h3>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:12px;">
                 <div>
-                  <label style="font-size:12px; display:block; margin-bottom:4px;">🧩 نظام التصميم (UI/UX Layout)</label>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🧩 تخطيط وتصميم الموقع (Layout)</label>
                   <select id="adminPublicSiteLayout" style="width:100%; padding:9px;">
                     ${_SITE_LAYOUTS_ADMIN.map(l => `<option value="${l.id}">${l.label}</option>`).join('')}
                   </select>
                 </div>
                 <div>
-                  <label style="font-size:12px; display:block; margin-bottom:4px;">🎨 ثيم وألوان الموقع للعملاء</label>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🎨 ثيم وألوان الموقع</label>
                   <select id="adminPublicSiteTheme" style="width:100%; padding:9px;">
                     ${_SITE_THEMES_ADMIN.map(t => `<option value="${t.id}">${t.label}</option>`).join('')}
                   </select>
                 </div>
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🗂️ طريقة عرض الخدمات الافتراضية</label>
+                  <select id="adminPublicViewMode" style="width:100%; padding:9px;">
+                    <option value="grid">⊞ شبكة كروت (Grid)</option>
+                    <option value="list">☰ قائمة تفصيلية (List)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🪪 شكل كروت الخدمات</label>
+                  <select id="adminPublicCardStyle" style="width:100%; padding:9px;">
+                    <option value="rounded_3d">🧊 دائري ثلاثي الأبعاد (3D Rounded)</option>
+                    <option value="glass_card">🪟 زجاجي شفاف (Glassmorphism)</option>
+                    <option value="flat_modern">📐 عصري حاد (Flat Modern)</option>
+                    <option value="bordered_pro">🖼️ إطار بارز (Bordered Pro)</option>
+                  </select>
+                </div>
               </div>
-              <button class="btn-ok" type="button" onclick="savePublicSiteAppearance()">💾 حفظ وتطبيق على الموقع لجميع الزوار فوراً</button>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:12px;">
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">🎯 لون مميز مخصص (Hex اختياري)</label>
+                  <div class="row" style="gap:6px;">
+                    <input id="adminPublicAccentColor" type="text" placeholder="#7c3aed أو اتركه فارغاً" style="flex:1; padding:8px;">
+                    <input type="color" value="#7c3aed" oninput="document.getElementById('adminPublicAccentColor').value=this.value" style="width:40px; height:36px; padding:2px; border-radius:8px; cursor:pointer;">
+                  </div>
+                </div>
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">✍️ عنوان الواجهة الرئيسية (Hero)</label>
+                  <input id="adminPublicHeroTitle" type="text" placeholder="اتركه فارغاً للنص الافتراضي" style="width:100%; padding:8px;">
+                </div>
+                <div>
+                  <label style="font-size:12px; display:block; margin-bottom:4px;">📣 نص الشريط الإعلاني العلوي</label>
+                  <input id="adminPublicAnnouncement" type="text" placeholder="اتركه فارغاً للنص الافتراضي" style="width:100%; padding:8px;">
+                </div>
+              </div>
+              <div class="row" style="gap:14px; flex-wrap:wrap; margin-bottom:12px; font-size:12.5px;">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="adminShowHero" checked> إظهار قسم الترحيب (Hero)</label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="adminShowBundles" checked> إظهار باقات التوفير</label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="adminShowNews" checked> إظهار أخبار الذكاء الاصطناعي</label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="adminShowFaq" checked> إظهار الأسئلة الشائعة</label>
+              </div>
+              <button class="btn-ok" type="button" onclick="savePublicSiteAppearance()">💾 حفظ وتطبيق كل إعدادات الموقع فوراً</button>
             </div>
             <h3 style="font-size:14px;color:var(--accent);margin:12px 0 6px;">🧭 شكل وتخطيط الداشبورد (6 أشكال احترافية)</h3>
             <div class="studio-grid">
@@ -9103,10 +9186,25 @@
         document.body.appendChild(modal);
       }
       const stSet = (STATE && STATE.settings) || {};
+      const appCfg = stSet.site_appearance || {};
       const stSel = document.getElementById('adminPublicSiteTheme');
       const slSel = document.getElementById('adminPublicSiteLayout');
-      if (stSel) stSel.value = stSet.site_theme || 'eneba_pro';
-      if (slSel) slSel.value = stSet.site_layout || 'bento_showcase';
+      const vmSel = document.getElementById('adminPublicViewMode');
+      const csSel = document.getElementById('adminPublicCardStyle');
+      const acInp = document.getElementById('adminPublicAccentColor');
+      const htInp = document.getElementById('adminPublicHeroTitle');
+      const anInp = document.getElementById('adminPublicAnnouncement');
+      if (stSel) stSel.value = appCfg.site_theme || stSet.site_theme || 'eneba_pro';
+      if (slSel) slSel.value = appCfg.site_layout || stSet.site_layout || 'bento_showcase';
+      if (vmSel) vmSel.value = appCfg.site_view_mode || 'grid';
+      if (csSel) csSel.value = appCfg.site_card_style || 'rounded_3d';
+      if (acInp) acInp.value = appCfg.site_accent_color || '';
+      if (htInp) htInp.value = appCfg.site_hero_title || '';
+      if (anInp) anInp.value = appCfg.site_announcement_text || '';
+      if (document.getElementById('adminShowHero')) document.getElementById('adminShowHero').checked = appCfg.site_show_hero !== false;
+      if (document.getElementById('adminShowBundles')) document.getElementById('adminShowBundles').checked = appCfg.site_show_bundles !== false;
+      if (document.getElementById('adminShowNews')) document.getElementById('adminShowNews').checked = appCfg.site_show_news !== false;
+      if (document.getElementById('adminShowFaq')) document.getElementById('adminShowFaq').checked = appCfg.site_show_faq !== false;
       modal.style.display = 'flex';
       _syncDashStudioActive();
       if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof _applyAdminDeepTranslations === 'function') {

@@ -3324,10 +3324,30 @@ def _build_public_store_payload():
         "maintenance": bool(PRICE_SETTINGS.get("maintenance", False)),
         "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
         "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
+        "site_appearance": _get_site_appearance_dict(),
         "loyalty_rate": {"earn_per_egp": 10, "redeem_egp_per_point": 0.25},
         "bundles": live_bundles,
         "services": srv_list,
         "news": news_items
+    }
+
+def _get_site_appearance_dict():
+    """إرجاع إعدادات تصميم ومظهر الموقع وطريقة عرض الخدمات والعناصر الخاصة بالأدمن."""
+    ps = PRICE_SETTINGS if isinstance(PRICE_SETTINGS, dict) else {}
+    return {
+        "site_theme": str(ps.get("site_theme") or "eneba_pro"),
+        "site_layout": str(ps.get("site_layout") or "bento_showcase"),
+        "site_view_mode": str(ps.get("site_view_mode") or "grid"),
+        "site_card_style": str(ps.get("site_card_style") or "rounded_3d"),
+        "site_accent_color": str(ps.get("site_accent_color") or ""),
+        "site_show_hero": ps.get("site_show_hero", True) is not False,
+        "site_show_bundles": ps.get("site_show_bundles", True) is not False,
+        "site_show_news": ps.get("site_show_news", True) is not False,
+        "site_show_faq": ps.get("site_show_faq", True) is not False,
+        "site_hero_title": str(ps.get("site_hero_title") or ""),
+        "site_announcement_text": str(ps.get("site_announcement_text") or ""),
+        "dash_theme": str(ps.get("dash_theme") or ""),
+        "dash_shape": str(ps.get("dash_shape") or ""),
     }
 
 @app.route('/api/public/store', methods=['GET'])
@@ -3337,7 +3357,7 @@ def public_store_api():
 
 @app.route('/admin/api/site-appearance', methods=['POST'])
 def admin_api_site_appearance():
-    """تغيير ثيم وشكل (UI/UX) الموقع العام ولوحة الأدمن وتطبيقه فوراً."""
+    """تغيير ثيم وشكل (UI/UX) وطريقة عرض الموقع العام ولوحة الأدمن وتطبيقه فوراً."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
@@ -3347,29 +3367,45 @@ def admin_api_site_appearance():
         "cyber_neon", "sunset_amber", "rose_velvet", "light"
     }
     allowed_layouts = {"bento_showcase", "marketplace_pro", "spatial_glass", "salla_pro"}
+    allowed_cards = {"rounded_3d", "glass_card", "flat_modern", "bordered_pro"}
     with DB_LOCK:
         st = str(data.get("site_theme") or "").strip()
         sl = str(data.get("site_layout") or "").strip()
+        vm = str(data.get("site_view_mode") or "").strip()
+        cs = str(data.get("site_card_style") or "").strip()
+        ac = str(data.get("site_accent_color") or "").strip()
         dt = str(data.get("dash_theme") or "").strip()
         ds = str(data.get("dash_shape") or "").strip()
         if st in allowed_themes:
             PRICE_SETTINGS["site_theme"] = st
         if sl in allowed_layouts:
             PRICE_SETTINGS["site_layout"] = sl
+        if vm in ("grid", "list"):
+            PRICE_SETTINGS["site_view_mode"] = vm
+        if cs in allowed_cards:
+            PRICE_SETTINGS["site_card_style"] = cs
+        if "site_accent_color" in data:
+            PRICE_SETTINGS["site_accent_color"] = ac[:16] if (not ac or re.match(r'^#[0-9a-fA-F]{3,8}$', ac)) else ""
+        for bkey in ("site_show_hero", "site_show_bundles", "site_show_news", "site_show_faq"):
+            if bkey in data:
+                PRICE_SETTINGS[bkey] = bool(data.get(bkey))
+        if "site_hero_title" in data:
+            PRICE_SETTINGS["site_hero_title"] = str(data.get("site_hero_title") or "").strip()[:140]
+        if "site_announcement_text" in data:
+            PRICE_SETTINGS["site_announcement_text"] = str(data.get("site_announcement_text") or "").strip()[:180]
         if dt:
             PRICE_SETTINGS["dash_theme"] = dt[:40]
         if ds:
             PRICE_SETTINGS["dash_shape"] = ds[:40]
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
-    _record_audit("Admin", "site_appearance", PRICE_SETTINGS.get("site_theme", "eneba_pro"), f"layout={PRICE_SETTINGS.get('site_layout', 'bento_showcase')}, dash={PRICE_SETTINGS.get('dash_theme', '')}")
+    app_out = _get_site_appearance_dict()
+    _record_audit("Admin", "site_appearance", app_out["site_theme"], f"layout={app_out['site_layout']}, view={app_out['site_view_mode']}, card={app_out['site_card_style']}")
     _request_live_bot_data_sync()
     return jsonify({
         "status": "ok",
-        "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
-        "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
-        "dash_theme": str(PRICE_SETTINGS.get("dash_theme") or ""),
-        "dash_shape": str(PRICE_SETTINGS.get("dash_shape") or ""),
-        "message": "✅ تم تحديث المظهر وحفظه سحابياً بنجاح!"
+        **app_out,
+        "site_appearance": app_out,
+        "message": "✅ تم تحديث تصميم ومظهر الموقع وطريقة العرض وحفظها للجميع فوراً!"
     })
 
 @app.route('/api/public/user/<uid>', methods=['GET'])
@@ -3689,26 +3725,46 @@ def public_checkout_api():
             "message": "🛡️ لحماية رصيدك: تم إرسال طلب تأكيد إلى حسابك في تيليجرام. افتح البوت واضغط (تأكيد) لإتمام الخصم والطلب."
         })
     else:
-        # الدفع عبر بوابات الدفع الخارجية (لا يُعتمد أي طلب أو إيصال إلا بالتحقق الفعلي على السيرفر)
-        if not customer_name or not customer_contact:
-            return jsonify({"success": False, "error": "missing_contact", "message": "يرجى كتابة الاسم ورقم المحفظة / التواصل لإثبات التحويل."}), 400
+        # الدفع عبر بوابات التحويل من الموقع: إشعار مفصّل للأدمن فقط + رسالة تحقق مختصرة جداً للعميل
+        sender_phone = str(data.get('sender_phone') or customer_contact or '').strip()
+        if not customer_name or not sender_phone:
+            return jsonify({"success": False, "error": "missing_contact", "message": "يرجى كتابة الاسم ورقم الهاتف / الحساب المحوّل منه."}), 400
+        try:
+            reported_amt = round(float(data.get('transferred_amount') if data.get('transferred_amount') not in (None, '') else final_amount), 2)
+        except Exception:
+            reported_amt = final_amount
+
+        matched_sms_id, matched_sms_un = None, None
+        try:
+            _reconcile_delayed_payments(pull_since="60m")
+            matched_sms_id, matched_sms_un = _find_matching_unclaimed_tx(
+                sender_phone, final_amount, reported_amt, ref_time=time.time(), expected_currency="EGP"
+            )
+        except Exception:
+            matched_sms_id, matched_sms_un = None, None
+
         order_record = {
             "order_id": order_id,
-            "telegram_id": telegram_id or customer_contact or "Guest",
+            "telegram_id": telegram_id or sender_phone or "Guest",
             "customer_name": customer_name or "عميل المتجر",
-            "customer_contact": customer_contact,
+            "customer_contact": sender_phone,
+            "sender_phone": sender_phone,
             "items": items,
+            "items_summary": " • ".join([f"{it.get('name', 'خدمة')} x{it.get('quantity', 1)}" for it in items]),
             "discount_amount": discount,
             "bundle_applied": bundle_title,
             "total_amount": final_amount,
+            "transferred_amount": reported_amt,
             "payment_method": payment_method,
             "notes": notes,
+            "notif_matched": bool(matched_sms_un),
+            "notif_amount": float(matched_sms_un.get("amount") or 0) if matched_sms_un else 0.0,
             "status": "pending_verification",
             "date": _format_egypt_time(time.time())[:19]
         }
         save_web_order(order_id, order_record)
-        
-        # إشعار الأدمن مع تفاصيل التحويل
+        _request_live_bot_data_sync()
+
         try:
             method_names = {
                 "vodafone": f"فودافون كاش ({PAYMENT_NUMBER})",
@@ -3716,28 +3772,38 @@ def public_checkout_api():
                 "paypal": f"باي بال ({PAYPAL_ACCOUNT})"
             }
             m_label = method_names.get(payment_method, safe_md(payment_method))
+            match_badge = (
+                f"✅ مطابقة إشعار هاتف بمبلغ `{float(matched_sms_un.get('amount') or 0):g} EGP` (مرجع `{safe_md(str(matched_sms_un.get('ref') or matched_sms_id or ''))}`)"
+                if matched_sms_un else
+                "⏳ لم يُطابق مع إشعار وارد بعد (يحتاج مراجعتك)"
+            )
+            adm_ord_mk = InlineKeyboardMarkup(row_width=2).add(
+                InlineKeyboardButton("✅ تأكيد الدفع واعتماد الطلب", callback_data=f"webord_aprv_{order_id}"),
+                InlineKeyboardButton("❌ رفض التحويل", callback_data=f"webord_rej_{order_id}")
+            )
             bot.send_message(
-                int(ADMIN_ID),
-                f"🚨 *طلب شراء جديد عبر الموقع (بانتظار التحويل)*\n\n"
-                f"📦 *رقم الطلب:* `{order_id}`\n"
-                f"💳 *طريقة الدفع:* {m_label}\n"
-                f"👤 *العميل:* {safe_md(customer_name)} ({safe_md(customer_contact)})\n"
-                f"🛒 *المنتجات:*\n{safe_md(items_desc)}\n"
-                f"💰 *المبلغ المطلوب:* `{final_amount} EGP`\n"
-                f"📝 *ملاحظات التحويل:* {safe_md(notes) if notes else 'لا توجد'}\n\n"
-                f"يرجى مراجعة التحويل والتواصل مع العميل للتسليم.",
+                int(ADMIN_ALERT_CHAT_ID),
+                f"🔔 *محاولة شراء وتحويل جديدة عبر الموقع*\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👤 *العميل:* {safe_md(customer_name)}" + (f" (`{telegram_id}`)" if telegram_id else "") + "\n"
+                f"📱 *الرقم / الحساب المحوّل منه:* `{safe_md(sender_phone)}`\n"
+                f"💳 *وسيلة الدفع:* {m_label}\n"
+                f"🛍️ *الخدمة المطلوبة (السعر بالموقع `{final_amount:g} EGP`):*\n{safe_md(items_desc)}\n"
+                f"💵 *المبلغ المبلّغ بتحويله:* `{reported_amt:g} EGP`\n"
+                f"🔍 *حالة الإشعارات:* {match_badge}\n"
+                f"🆔 *رقم الطلب:* `{order_id}`" + (f"\n📝 *ملاحظات التفعيل:* {safe_md(notes)}" if notes else ""),
+                reply_markup=adm_ord_mk,
                 parse_mode="Markdown"
             )
         except Exception as e:
-            logger.warning("Failed to notify admin: %s", e)
-            
+            logger.warning("Failed to notify admin on web checkout: %s", e)
+
         return jsonify({
             "success": True,
             "order_id": order_id,
             "status": "pending_verification",
-            "payment_method": payment_method,
-            "total_amount": final_amount,
-            "message": "تم تسجيل الطلب بنجاح! يرجى إتمام التحويل وتأكيد العملية ليتم تسليمك بيانات الحساب فوراً."
+            "hide_details": True,
+            "message": "⏳ جاري التحقق من عملية الدفع"
         })
 
 @app.route('/api/public/order/<order_id>', methods=['GET'])
@@ -4136,6 +4202,9 @@ def admin_api_state():
                 "reminded_at": ren_w["reminded_at"],
                 "can_remind_dm": str(wo.get("telegram_id") or "").isdigit() or bool(w_uname),
                 "customer_input": str(wo.get("notes") or ""),
+                "sender_phone": str(wo.get("sender_phone") or wo.get("customer_contact") or ""),
+                "transferred_amount": float(wo.get("transferred_amount") or wo.get("total_amount") or 0),
+                "notif_matched": bool(wo.get("notif_matched", False)),
                 "delivery_content": str(w_deliv or ""),
                 "link": ""
             })
@@ -4422,6 +4491,7 @@ def admin_api_state():
             "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
             "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
             "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
+            "site_appearance": _get_site_appearance_dict(),
             "dash_theme": str(PRICE_SETTINGS.get("dash_theme") or ""),
             "dash_shape": str(PRICE_SETTINGS.get("dash_shape") or "")
         },
@@ -7361,6 +7431,9 @@ def admin_api_custom_service():
         "is_active": data.get('is_active', True) is not False,
         "is_custom": True
     }
+    if not image_data and not (image_url and image_url.startswith('http')):
+        if ensure_service_poster(srv_obj, force=True, use_ai=False) or os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")):
+            srv_obj["image_url"] = f"/api/poster/{sid}.jpg"
     with DB_LOCK:
         if not isinstance(CUSTOM_SERVICES, dict):
             CUSTOM_SERVICES.clear() if isinstance(CUSTOM_SERVICES, dict) else None
@@ -7377,7 +7450,7 @@ def admin_api_custom_service():
         except Exception:
             pass
     threading.Thread(target=_after_custom_save_ai, daemon=True).start()
-    return jsonify({"status": "ok", "message": f"✅ تم حفظ ونشر الخدمة ({name})", "service": srv_obj})
+    return jsonify({"status": "ok", "message": f"✅ تم حفظ ونشر الخدمة ({name}) وتوليد صورتها تلقائياً", "service": srv_obj})
 
 _EXT_DIST_CATALOG_CACHE = {"ts": 0.0, "by_pid": {}}
 
@@ -8594,6 +8667,10 @@ def admin_api_external_services_import():
                 "ext_custom_fields": it.get("ext_custom_fields") if isinstance(it.get("ext_custom_fields"), list) else [],
                 "last_synced_at": _format_egypt_time(time.time()),
             }
+            if not CUSTOM_SERVICES[local_sid]["image_url"]:
+                ensure_service_poster(CUSTOM_SERVICES[local_sid], force=True, use_ai=False)
+                if os.path.exists(os.path.join(POSTERS_DIR, f"{local_sid}.jpg")):
+                    CUSTOM_SERVICES[local_sid]["image_url"] = f"/api/poster/{local_sid}.jpg"
             added_ids.append(local_sid)
 
         if added_ids:
@@ -13849,24 +13926,24 @@ def _find_active_admin_pending_receipt(user_id, max_age=900):
 
 
 def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
-    """إبلاغ العميل بعدم حاجة إعادة إرسال السكرين شوت دون إرسال أي إشعار مكرر للأدمن."""
+    """إبلاغ العميل بعدم حاجة إعادة إرسال السكرين شوت مع إبقاء التفاصيل للأدمن فقط."""
     if dup_kind in ("processed", "approved", "completed", "completed_ai"):
         txt = (
-            f"⚠️ **This screenshot was already claimed/processed previously**{f' (`{dup_rid}`)' if dup_rid else ''}."
+            "⚠️ **This payment receipt has already been processed.**"
             if lg == 'en'
-            else f"⚠️ **تم استلام وشحن هذا الإيصال مسبقاً**{f' (`{dup_rid}`)' if dup_rid else ''}.\nلا يمكن استخدام نفس الصورة مرة أخرى."
+            else "⚠️ **تم تأكيد وشحن هذا الإيصال مسبقاً.**\nلا يمكن استخدام نفس الصورة مرة أخرى."
         )
     elif dup_kind == "rejected":
         txt = (
-            "❌ **This screenshot was previously rejected.** Please send a new clear screenshot of a completed transfer."
+            "❌ **This screenshot could not be verified.** Please send a clear screenshot of a completed transfer or enter your sender number."
             if lg == 'en'
-            else "❌ **تم رفض هذه الصورة مسبقاً.**\nيرجى إرسال صورة إيصال جديدة واضحة لعملية تحويل مكتملة."
+            else "❌ **تعذر قبول هذه الصورة.**\nيرجى إرسال الرقم المحوّل منه أو صورة واضحة لعملية تحويل مكتملة."
         )
     else:
         txt = (
-            f"⏳ **Your payment screenshot is already under review** (`{dup_rid}`).\nNo need to resend it — you will be notified as soon as it is confirmed."
+            "⏳ **Your payment receipt is already under review.**\nNo need to resend it — you will be notified as soon as verification completes."
             if lg == 'en'
-            else f"⏳ **تم استلام إيصال التحويل بالفعل وهو قيد المراجعة حالياً** (`{dup_rid}`).\nلا حاجة لإعادة إرسال السكرين شوت؛ سيصلك إشعار فور التأكيد."
+            else "⏳ **تم استلام الإيصال بالفعل وهو قيد المراجعة حالياً.**\nلا حاجة لإعادة الإرسال، سيصلك إشعار فور التأكيد."
         )
     if wait_msg is not None:
         try:
@@ -13878,6 +13955,35 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
         bot.send_message(user_id, txt, parse_mode="Markdown")
     except Exception:
         pass
+
+
+def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edit_phone=True):
+    """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
+    if lg == 'en':
+        txt = (
+            "⏳ **Your payment is currently under verification.**\n"
+            "You will be notified automatically once confirmed."
+        )
+        mk = InlineKeyboardMarkup(row_width=1)
+        mk.add(InlineKeyboardButton("🔄 Re-verify Number", callback_data=f"recheck_pay_{req_id}"))
+        if not has_photo:
+            mk.add(InlineKeyboardButton("📸 Send Receipt Screenshot", callback_data=f"send_pay_receipt_{req_id}"))
+        if allow_edit_phone:
+            mk.add(InlineKeyboardButton("✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"))
+        mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
+    else:
+        txt = (
+            "⏳ **جاري التحقق ومراجعة عملية الدفع الآن.**\n"
+            "سيتم إشعارك تلقائياً فور تأكيد العملية."
+        )
+        mk = InlineKeyboardMarkup(row_width=1)
+        mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم", callback_data=f"recheck_pay_{req_id}"))
+        if not has_photo:
+            mk.add(InlineKeyboardButton("📸 إرسال الإيصال للمراجعة", callback_data=f"send_pay_receipt_{req_id}"))
+        if allow_edit_phone:
+            mk.add(InlineKeyboardButton("✏️ إدخال الرقم المحوّل منه", callback_data=f"edit_pay_phone_{req_id}"))
+        mk.add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
+    return txt, mk
 
 
 def process_receipt_image(user_id, photo_id, caption_txt, message, session=None):
@@ -14153,14 +14259,26 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         pass
                     return True
             elif is_valid and not is_matching_wallet:
-                wrong_txt = f"⚠️ **تعذر قبول الإيصال:** يبدو أن التحويل موجه لحساب آخر (`{safe_md(recipient)}`) وليس لحساب البوت."
+                wrong_txt = (
+                    "⚠️ **Could not verify transfer details from this screenshot.**\nPlease enter your sender number or send a clearer receipt."
+                    if lg == 'en' else
+                    "⚠️ **تعذر مطابقة التحويل من هذه الصورة.**\nأرسل الرقم المحوّل منه أو تأكد من التحويل لحساب المتجر."
+                )
+                wrong_mk = InlineKeyboardMarkup(row_width=1).add(
+                    InlineKeyboardButton("✏️ إدخال الرقم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"),
+                    InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
+                )
                 try:
-                    bot.edit_message_text(wrong_txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
+                    bot.edit_message_text(wrong_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=wrong_mk, parse_mode="Markdown")
                 except Exception:
-                    bot.send_message(user_id, wrong_txt, parse_mode="Markdown")
+                    bot.send_message(user_id, wrong_txt, reply_markup=wrong_mk, parse_mode="Markdown")
                 return False
             elif is_valid and not is_date_ok:
-                old_txt = "⚠️ **هذا الإيصال قديم جداً** ولا يمكن استخدامه لشحن طلب جديد."
+                old_txt = (
+                    "⚠️ **Could not verify this receipt date.**\nPlease send a recent transfer receipt or enter your sender number."
+                    if lg == 'en' else
+                    "⚠️ **تعذر اعتماد تاريخ هذا الإيصال.**\nيرجى إرسال صورة إيصال حديث أو الرقم المحوّل منه."
+                )
                 try:
                     bot.edit_message_text(old_txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
                 except Exception:
@@ -14170,14 +14288,12 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         # 3. في حال عدم وضوح الإيصال أو عدم تفعيل الذكاء الاصطناعي
         if ai_result and isinstance(ai_result, dict) and (not ai_result.get("is_valid_receipt", False) or str(ai_result.get("status", "")).lower() in ("failed", "rejected", "cancelled")):
             rej_txt = (
-                "❌ **لم يتم قبول الصورة:** الإيصال لا يظهر عملية تحويل مكتملة.\n"
-                "أرسل صورة واضحة لإيصال التحويل المكتمل أو اكتب الاسم المحوّل منه."
-                if lg == 'ar' else
-                "❌ **Screenshot not accepted:** No completed transfer detected.\n"
-                "Please send a clear completed receipt or enter your sender name."
+                "❌ **Could not confirm a completed transfer in this image.**\nPlease enter your sender number or send a clearer receipt."
+                if lg == 'en' else
+                "❌ **لم يتم تأكيد عملية تحويل مكتملة في الصورة.**\nأرسل الرقم المحوّل منه أو صورة واضحة للإيصال."
             )
             rej_mk = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("✏️ إرسال الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Name", callback_data=f"edit_pay_phone_{req_id}"),
+                InlineKeyboardButton("✏️ إدخال الرقم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"),
                 InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
             )
             try:
@@ -14188,13 +14304,8 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
         existing_pending_rid, existing_pending_req = _find_active_admin_pending_receipt(user_id)
         if existing_pending_rid:
-            support_user = ADMIN_USERNAME.strip().lstrip('@')
-            support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-            dup_mk = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("✏️ إرسال الاسم / رقم التحويل" if lg == 'ar' else "✏️ Enter Name / Transfer ID", callback_data=f"edit_pay_phone_{existing_pending_rid}"),
-                InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
-            )
             _reply_duplicate_receipt(user_id, lg, "pending", dup_rid=existing_pending_rid, wait_msg=wait_msg)
+            _, dup_mk = _build_user_payment_pending_view(existing_pending_rid, lg=lg, has_photo=True, allow_edit_phone=True)
             try:
                 bot.edit_message_reply_markup(chat_id=user_id, message_id=wait_msg.message_id, reply_markup=dup_mk)
             except Exception:
@@ -14370,32 +14481,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     PENDING_PAYMENTS[req_id]["admin_photo_sent"] = False
                     save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-        support_user = ADMIN_USERNAME.strip().lstrip('@')
-        support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-        fail_mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("🔄 فحص الإشعارات الآن" if lg == 'ar' else "🔄 Check Notifications Now", callback_data=f"recheck_pay_{req_id}"),
-            InlineKeyboardButton("✏️ إرسال الرقم / الاسم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Phone / Name", callback_data=f"edit_pay_phone_{req_id}"),
-            InlineKeyboardButton("💬 التواصل مع الدعم الفني" if lg == 'ar' else "💬 Contact Support", url=support_url)
-        )
-        amt_u_ar = f"`{default_amt:g} EGP`" if default_amt > 0 else "`قيد المراجعة من الإيصال`"
-        amt_u_en = f"`{default_amt:g} EGP`" if default_amt > 0 else "`Pending receipt review`"
-        ph_u_ar = f"\n📱 الرقم المقروء: `{safe_md(proof_ident)}`" if proof_ident else ""
-        ph_u_en = f"\n📱 Extracted Sender: `{safe_md(proof_ident)}`" if proof_ident else ""
-        fail_txt = (
-            f"✅ **تم استلام الإيصال بنجاح!**\n"
-            f"🔍 جاري المطابقة التلقائية مع إشعارات الدفع...\n\n"
-            f"🧾 رقم الطلب: `{req_id}`\n"
-            f"💰 المبلغ: {amt_u_ar}{ph_u_ar}\n\n"
-            f"⏳ سيتم شحن الرصيد فوراً عند وصول الإشعار أو مراجعته.\n"
-            f"أو اضغط بالأسفل لـ **إرسال الرقم / الاسم المحوّل منه** أو **فحص الإشعارات**:"
-            if lg == 'ar' else
-            f"✅ **Receipt received successfully!**\n"
-            f"🔍 Matching automatically with payment notifications...\n\n"
-            f"🧾 Request: `{req_id}`\n"
-            f"💰 Amount: {amt_u_en}{ph_u_en}\n\n"
-            f"⏳ Balance will be credited immediately once verified.\n"
-            f"Or tap below to enter your **Sender Phone / Name** or check notifications:"
-        )
+        fail_txt, fail_mk = _build_user_payment_pending_view(req_id, lg=lg, has_photo=True, allow_edit_phone=not bool(proof_ident))
         try:
             bot.edit_message_text(fail_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=fail_mk, parse_mode="Markdown")
         except Exception:
@@ -14587,20 +14673,11 @@ def receive_payment_proof(message):
         rate_now = get_usd_egp_rate()
         expected_egp = float(round(amount * rate_now, 2)) if (has_explicit_amount and curr == 'USD' and amount > 0) else (float(amount) if (has_explicit_amount and amount > 0) else 0.0)
         lang_u, _ = get_user_lang_curr(user_id)
-        if lang_u == 'en':
-            if is_insta:
-                checking_text = f"⏳ **Verifying InstaPay sender `{norm_phone}` & confirming transfer...**"
-            elif is_bin:
-                checking_text = f"⏳ **Auto-verifying Binance Pay transfer (`{norm_phone}`)...**"
-            else:
-                checking_text = f"⏳ **Verifying `{norm_phone}` & confirming transfer...**"
-        else:
-            if is_insta:
-                checking_text = f"⏳ **جاري التحقق من اسم المرسل في إنستاباي (`{norm_phone}`) وتأكيد الاستلام...**"
-            elif is_bin:
-                checking_text = f"⏳ **جاري التحقق التلقائي من عملية Binance Pay (`{norm_phone}`) وتأكيد المبلغ...**"
-            else:
-                checking_text = f"⏳ **جاري التحقق من الرقم `{norm_phone}` وتأكيد استلام المبلغ...**"
+        checking_text = (
+            "⏳ **Verifying your payment...**"
+            if lang_u == 'en' else
+            "⏳ **جاري التحقق من عملية الدفع...**"
+        )
         cancel_mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("✖️ Cancel" if lang_u == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
         )
@@ -14710,30 +14787,42 @@ def receive_payment_proof(message):
                 except Exception: pass
                 return
 
-        # بعد مهلة الفحص السريعة (15 ثانية): إظهار خيارات فورية (تحقق / صورة إيصال / مراجعة الإدارة)
+        # بعد مهلة الفحص السريعة (15 ثانية): رسالة مراجعة مختصرة للعميل + إشعار تلقائي صامت للأدمن
         lg, _ = get_user_lang_curr(uid)
         with DB_LOCK:
-            m_str = str((PENDING_PAYMENTS.get(r_id) or {}).get('method') or '').lower()
-        is_insta_r = ('instapay' in m_str or 'إنستاباي' in m_str or 'انستاباي' in m_str)
-        not_found_txt = (
-            f"⚠️ **Payment notification not matched yet for `{u_phone}`.**\nMake sure you transferred to `{PAYMENT_NUMBER}`, or send your receipt screenshot / request instant admin review:"
-            if lg == 'en'
-            else (
-                f"⚠️ **لم يتم مطابقة إشعار التحويل للاسم `{u_phone}` تلقائياً حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}`، أو أرسل **صورة الإيصال** / اطلب **مراجعة فورية من الإدارة**:"
-                if is_insta_r else
-                f"⚠️ **لم يتم العثور على إشعار تحويل تلقائي من الرقم `{u_phone}` حتى الآن.**\nتأكد من إتمام التحويل للرقم `{PAYMENT_NUMBER}`، أو أرسل **صورة الإيصال** / اطلب **مراجعة فورية من الإدارة**:"
-            )
-        )
-        retry_mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{r_id}"),
-            InlineKeyboardButton("📸 Send Receipt Screenshot" if lg == 'en' else "📸 إرسال صورة الإيصال (شحن سريع)", callback_data=f"send_pay_receipt_{r_id}"),
-            InlineKeyboardButton("📩 Request Instant Admin Approval" if lg == 'en' else "📩 طلب مراجعة وشحن فوري من الإدارة", callback_data=f"notify_pay_admin_{r_id}"),
-            InlineKeyboardButton(
-                ("✏️ Change Name" if is_insta_r else "✏️ Change Number") if lg == 'en' else ("✏️ إدخال اسم آخر" if is_insta_r else "✏️ إدخال رقم آخر"),
-                callback_data=f"edit_pay_phone_{r_id}"
-            ),
-            InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
-        )
+            req_cur = PENDING_PAYMENTS.get(r_id) or {}
+            has_ph = bool(req_cur.get('photo_id'))
+            already_adm = bool(req_cur.get('admin_notified'))
+            if req_cur and not already_adm:
+                req_cur['admin_notified'] = True
+                req_cur['admin_notified_at'] = time.time()
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        if not already_adm:
+            try:
+                _u_un = str((PENDING_PAYMENTS.get(r_id) or {}).get('username') or 'بدون')
+                _m_lbl = str((PENDING_PAYMENTS.get(r_id) or {}).get('method') or 'تحويل محفظة')
+                adm_mk_auto = InlineKeyboardMarkup(row_width=2)
+                if amt > 0:
+                    adm_mk_auto.add(
+                        InlineKeyboardButton(f"✅ موافقة ({_fmt_num(amt)} EGP)", callback_data=f"admin_approve_{r_id}"),
+                        InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{r_id}")
+                    )
+                else:
+                    adm_mk_auto.add(InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{r_id}"))
+                adm_mk_auto.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{r_id}"))
+                notify_admin(
+                    f"💳 **طلب شحن بانتظار المراجعة**\n"
+                    f"━━━━━━━━━━━━━━━━━━━━\n"
+                    f"👤 العميل: @{safe_md(_u_un)} (`{uid}`)\n"
+                    f"📱 الرقم / المرسل: `{safe_md(u_phone)}`\n"
+                    f"💰 المبلغ المطلوب: **{_fmt_num(amt) if amt > 0 else 'لم يُحدد'} EGP**\n"
+                    f"🏦 الطريقة: {safe_md(_m_lbl)}\n"
+                    f"🧾 رقم الطلب: `{r_id}`",
+                    reply_markup=adm_mk_auto, parse_mode="Markdown"
+                )
+            except Exception:
+                pass
+        not_found_txt, retry_mk = _build_user_payment_pending_view(r_id, lg=lg, has_photo=has_ph, allow_edit_phone=True)
         try:
             bot.edit_message_text(chat_id=uid, message_id=m_id, text=not_found_txt, reply_markup=retry_mk, parse_mode="Markdown")
         except Exception:
@@ -14869,27 +14958,8 @@ def handle_recheck_payment(call):
             except Exception: pass
             return
     else:
-        m_recheck = str((req_obj or {}).get('method') or '').lower()
-        is_insta_rec = ('instapay' in m_recheck or 'إنستاباي' in m_recheck or 'انستاباي' in m_recheck)
-        still_txt = (
-            f"⏳ **No confirmed transfer received yet from `{phone}` ({_fmt_num(amt_egp or amt or 0)} EGP).**\nOnce transferred to `{PAYMENT_NUMBER}`, tap Check Again."
-            if lg == 'en'
-            else (
-                f"⏳ **لم يصل إشعار تحويل باسم `{phone}` بمبلغ `{_fmt_num(amt_egp or amt or 0)}` جنيه بعد.**\nتأكد من إتمام التحويل إلى `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
-                if is_insta_rec else
-                f"⏳ **لم يصل تحويل مؤكد من الرقم `{phone}` بمبلغ `{_fmt_num(amt_egp or amt or 0)}` جنيه بعد.**\nتأكد من إتمام التحويل إلى `{PAYMENT_NUMBER}` ثم اضغط تحقق مرة أخرى:"
-            )
-        )
-        retry_mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("🔄 Check Again" if lg == 'en' else "🔄 تحقق مرة أخرى", callback_data=f"recheck_pay_{payload}"),
-            InlineKeyboardButton("📸 Send Receipt Screenshot" if lg == 'en' else "📸 إرسال صورة الإيصال (شحن سريع)", callback_data=f"send_pay_receipt_{payload}"),
-            InlineKeyboardButton("📩 Request Instant Admin Approval" if lg == 'en' else "📩 طلب مراجعة وشحن فوري من الإدارة", callback_data=f"notify_pay_admin_{payload}"),
-            InlineKeyboardButton(
-                ("✏️ Change Name" if is_insta_rec else "✏️ Change Number") if lg == 'en' else ("✏️ إدخال اسم آخر" if is_insta_rec else "✏️ إدخال رقم آخر"),
-                callback_data=f"edit_pay_phone_{payload}"
-            ),
-            InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel")
-        )
+        has_ph = bool((req_obj or {}).get('photo_id'))
+        still_txt, retry_mk = _build_user_payment_pending_view(payload, lg=lg, has_photo=has_ph, allow_edit_phone=True)
         try:
             bot.edit_message_text(chat_id=user_id, message_id=user_msg_id, text=still_txt, reply_markup=retry_mk, parse_mode="Markdown")
         except Exception:
@@ -15016,17 +15086,9 @@ def handle_notify_pay_admin_cb(call):
         f"اضغط **تعديل المبلغ** إذا وصل مبلغ أقل/أكثر، أو **موافقة** بعد التأكد:"
     )
     notify_admin(adm_txt, reply_markup=adm_mk, parse_mode="Markdown")
-    try: bot.answer_callback_query(call.id, "✅ تم إرسال طلبك للإدارة للمراجعة الفورية!", show_alert=True)
+    try: bot.answer_callback_query(call.id, "⏳ جاري مراجعة الدفع...", show_alert=False)
     except Exception: pass
-    sent_txt = (
-        f"✅ **Sent to Admin for instant review!**\n• Amount: `{_fmt_num(amt_val)} EGP`\n• Sender: `{safe_md(u_phone)}`\n\nYou will be notified immediately once approved."
-        if lg == 'en'
-        else f"✅ **تم إرسال طلبك للإدارة للمراجعة الفورية!**\n• المبلغ: `{_fmt_num(amt_val)}` جنيه\n• الرقم المحوّل منه: `{safe_md(u_phone)}`\n\nسيصلك إشعار فوري بمجرد إضافة الرصيد، ويمكنك أيضاً إرسال صورة الإيصال الآن:"
-    )
-    wait_mk = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("📸 إرسال صورة الإيصال أيضاً" if lg != 'en' else "📸 Attach Receipt Screenshot", callback_data=f"send_pay_receipt_{req_id}"),
-        InlineKeyboardButton("🔄 تحقق مرة أخرى" if lg != 'en' else "🔄 Check Again", callback_data=f"recheck_pay_{req_id}")
-    )
+    sent_txt, wait_mk = _build_user_payment_pending_view(req_id, lg=lg, has_photo=bool(req.get('photo_id')), allow_edit_phone=True)
     try:
         bot.edit_message_text(chat_id=user_id, message_id=call.message.message_id, text=sent_txt, reply_markup=wait_mk, parse_mode="Markdown")
     except Exception:
@@ -15400,6 +15462,52 @@ def handle_admin_receipt_decision(call):
             else:
                 bot.edit_message_text(rej_adm_txt, chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode="Markdown")
         except: pass
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('webord_aprv_') or call.data.startswith('webord_rej_'))
+def handle_web_order_admin_decision(call):
+    """اعتماد أو رفض طلب الدفع الوارد من الموقع مباشرة من لوحة تيليجرام للأدمن."""
+    if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
+        return
+    is_aprv = call.data.startswith('webord_aprv_')
+    oid = call.data[len('webord_aprv_'):] if is_aprv else call.data[len('webord_rej_'):]
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    with DB_LOCK:
+        wo = WEB_ORDERS.get(oid) if isinstance(WEB_ORDERS, dict) else None
+        if not wo:
+            bot.send_message(call.message.chat.id, f"⚠️ لم يتم العثور على طلب الموقع `{oid}`.", parse_mode="Markdown")
+            return
+        new_st = "completed" if is_aprv else "cancelled"
+        wo["status"] = new_st
+        save_web_order(oid, wo)
+        target_uid = str(wo.get("telegram_id") or "")
+        amt_tot = float(wo.get("total_amount") or 0)
+        s_lbl = str(wo.get("items_summary") or "طلب من الموقع")
+    _request_live_bot_data_sync()
+    if is_aprv:
+        try:
+            log_order_to_archive_group(target_uid or "Web", wo.get("customer_name") or "", s_lbl, amt_tot, oid, source="Website Admin Approval")
+        except Exception:
+            pass
+    if target_uid.isdigit():
+        try:
+            u_msg = (
+                f"✅ **تم تأكيد عملية الدفع واعتماد طلبك!**\n🛍️ {safe_md(s_lbl)}\nسيصلك التفعيل/التفاصيل الآن أو تواصل مع الدعم عند الحاجة."
+                if is_aprv else
+                "❌ **تعذر تأكيد عملية الدفع للطلب.**\nيرجى مراجعة التحويل أو التواصل مع الدعم الفني."
+            )
+            bot.send_message(int(target_uid), u_msg, parse_mode="Markdown")
+        except Exception:
+            pass
+    adm_res = (
+        f"✅ **تم تأكيد الدفع واعتماد طلب الموقع**\n🆔 `{oid}` • 💰 `{amt_tot:g} EGP`\n🛍️ {safe_md(s_lbl)}"
+        if is_aprv else
+        f"❌ **تم رفض طلب الموقع**\n🆔 `{oid}` • 💰 `{amt_tot:g} EGP`"
+    )
+    try:
+        bot.edit_message_text(adm_res, chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode="Markdown")
+    except Exception:
+        pass
 
 @bot.message_handler(content_types=['photo'])
 def handle_general_photo(message):

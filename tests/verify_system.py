@@ -975,7 +975,8 @@ def check_frontend_files():
         "/api/public/abandoned-cart", "/api/public/invoice/",
         "showSrvInteractiveDemo", "pdpCompareBtn", "pdpWishBtn", "copyProductShareLink", "_CURRENT_PDP_ID",
         "_tCat", "_tFrag", "_updateFxBadge", "setCurrency", "_isEn", "smartservicesbot.pages.dev",
-        "seoAboutSection", "_updateSeoItemList", "hreflang", "FAQPage"
+        "seoAboutSection", "_updateSeoItemList", "hreflang", "FAQPage",
+        "applySiteAppearance", "checkoutTransferredAmount"
     ):
         assert token in idx_txt, f"Missing expected storefront feature: {token}"
     for seo_rel in ("docs/robots.txt", "docs/sitemap.xml", "docs/_headers"):
@@ -984,7 +985,7 @@ def check_frontend_files():
     bot_src = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
     assert "SERVER_PORT" in bot_src and "_get_store_web_url" in bot_src, "Missing SERVER_PORT/_get_store_web_url in bot.py"
     adm_txt = open(os.path.join(ROOT, "docs/admin.html"), encoding="utf-8").read()
-    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync", "syncPrimaryPricesBtn", "syncPrimaryProviderPricesNow", "primaryPricesSyncStatus", "/admin/api/provider/sync-prices", "pcProfitCalcBox", "pcProfitPctInput", "pcProfitDetailsBox", "offerModal", "ofProfitPct", "ofProfitBreakdownBox", "applyOfferProfitPreset", "outOfStockAlertBanner", "pricesOutOfStockBanner", "srv-out-of-stock", "_isServiceOutOrUnavail", "pcStockWarningBanner", "ofStockWarningBanner", "disableOffersOnOutOfStock", "showOutOfStockServicesOnly", "stOutOfStockSub", "dismissOutOfStockBanner", "ordRenewalsFilterBtn", "toggleOrdersRenewalFilter", "remindOrderCustomerDm", "due_renewals", "bulkPricingControlCard", "applyBulkPricesAll", "/admin/api/prices/bulk", "PRODUCTION_STORE_URL", "الذهاب للموقع"):
+    for token in ("renderAdminAnalyticsChart", "savePublicSiteAppearance", "openDashStudioModal", "applyAdminLang", "ovVideoUrl", "ovGalleryUrls", "ovImgAlt", "onOverrideVideoInput", "ovVideoVerified", "ovVideoShowCard", "csVideoUrl", "csVideoWarn", "recoverOldOrders", "importOrdersBackupFile", "botVisitsTableBody", "brandBotName", "brandGroupTitle", "bsCardFrame", "bsDesignPacksGrid", "bsStickersEditorBox", "reconnectServerBtn", "saveBotBranding", "applyBotDesignPack", "saveBotStickers", "/admin/api/bot-branding", "/admin/api/stickers", "emerald_matrix", "glass_cockpit", "stBotVisitsLive", "stWebVisitsLive", "stGroupMembersLive", "webVisitsTableBody", "grpEventsFeed", "newBotUsersFeed", "dailyTrafficTableBody", "refreshGroupReport", "liveSalesFeed", "toggleManualOrderBtn", "submitManualOrder", "/admin/api/orders/add-manual", "_egyptDateKey", "_LAST_ORDER_COUNT", "stProviderBal", "syncProviderBalance", "dismissProviderAlert", "/admin/api/provider/sync-balance", "/admin/api/provider/dismiss-alert", "tabBtn-campaigns", "campAdText", "campGroupUrl", "savePromoCampaign", "publishPromoCampaign", "/admin/api/campaigns/save", "suggestedGroupsSection", "suggestedGroupsGrid", "renderSuggestedGroups", "joinSuggestedGroup", "copyAndOpenSuggestedGroup", "postToSuggestedGroupViaBot", "/admin/api/campaigns/group-action", "tabBtn-finance", "tab-finance", "adminSubsTableBody", "adminAbandonedCartsBody", "adminWalletTxBody", "adminReviewsBody", "exportWalletTxCsv", "/admin/api/subscriptions/remind", "tabBtn-receipt_ai", "tab-receipt_ai", "rtTemplatesBody", "testReceiptTrainingSample", "saveReceiptTrainingTemplate", "/admin/api/receipt-training/test", "/admin/api/receipt-training/save", "tabBtn-growth", "tab-growth", "growthAnalyticsCanvas", "/admin/api/growth/state", "/admin/api/growth/giveaway/create", "/admin/api/growth/engagement/create", "exportGrowthReportCsv", "gcBtn-ai_suggestions", "gcPanel-ai_suggestions", "gcAiSuggestionsGrid", "refreshAiGrowthSuggestions", "publishAiGrowthSuggestion", "/admin/api/growth/ai-suggestions/refresh", "/admin/api/growth/ai-suggestions/publish", "stPhoneIncomeCount", "masterPhoneFeedCard", "masterPhoneFeedBody", "syncPhoneNotificationsNow", "csDistributorBox", "ovDistributorCostBox", "checkDistributorPriceNow", "updateOverrideProfitPreview", "ovIsActive", "/admin/api/distributor-price-check", "/admin/api/notify-sync", "syncPrimaryPricesBtn", "syncPrimaryProviderPricesNow", "primaryPricesSyncStatus", "/admin/api/provider/sync-prices", "pcProfitCalcBox", "pcProfitPctInput", "pcProfitDetailsBox", "offerModal", "ofProfitPct", "ofProfitBreakdownBox", "applyOfferProfitPreset", "outOfStockAlertBanner", "pricesOutOfStockBanner", "srv-out-of-stock", "_isServiceOutOrUnavail", "pcStockWarningBanner", "ofStockWarningBanner", "disableOffersOnOutOfStock", "showOutOfStockServicesOnly", "stOutOfStockSub", "dismissOutOfStockBanner", "ordRenewalsFilterBtn", "toggleOrdersRenewalFilter", "remindOrderCustomerDm", "due_renewals", "bulkPricingControlCard", "applyBulkPricesAll", "/admin/api/prices/bulk", "PRODUCTION_STORE_URL", "الذهاب للموقع", "adminPublicViewMode", "adminPublicCardStyle", "APPEARANCE_UPDATED"):
         assert token in adm_txt, f"Missing expected admin feature: {token}"
     assert "showToast(" not in adm_txt and ", 'GET'" not in adm_txt and ", 'POST'" not in adm_txt, "Invalid api()/showToast usage in admin.html"
     idx_txt = open(os.path.join(ROOT, "docs/index.html"), encoding="utf-8").read()
@@ -1935,6 +1936,80 @@ def check_unified_website_bot_pricing_sync():
         bot._SERVICES_CACHE["last_fetched"] = 0.0
 
 
+def check_site_appearance_auto_poster_and_minimal_payment_ux():
+    import bot
+    client = bot.app.test_client()
+    hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+    orig_pset = dict(bot.PRICE_SETTINGS) if isinstance(bot.PRICE_SETTINGS, dict) else {}
+    orig_cservices = dict(bot.CUSTOM_SERVICES) if isinstance(bot.CUSTOM_SERVICES, dict) else {}
+    orig_send_msg = bot.bot.send_message
+    orig_sync_req = bot._request_live_bot_data_sync
+    orig_get_avail = bot.get_available_services
+    sent_admin_msgs = []
+    try:
+        bot._request_live_bot_data_sync = lambda: None
+        bot.bot.send_message = lambda chat_id, text, **kw: sent_admin_msgs.append((str(chat_id), text, kw))
+
+        # 1. Full site-appearance control propagates to public store
+        r_app = client.post("/admin/api/site-appearance", headers=hdrs, json={
+            "site_theme": "cyber_neon",
+            "site_layout": "marketplace_pro",
+            "site_view_mode": "list",
+            "site_card_style": "glass_card",
+            "site_accent_color": "#10b981",
+            "site_show_news": False,
+        })
+        assert r_app.status_code == 200
+        pub = client.get("/api/public/store").get_json()
+        app_pub = pub.get("site_appearance") or {}
+        assert app_pub.get("site_theme") == "cyber_neon"
+        assert app_pub.get("site_view_mode") == "list"
+        assert app_pub.get("site_card_style") == "glass_card"
+        assert app_pub.get("site_show_news") is False
+
+        # 2. Custom service immediately gets generated poster image
+        test_sid = "c_autoposter_test"
+        r_cs = client.post("/admin/api/custom-service", headers=hdrs, json={
+            "id": test_sid, "name": "AutoPoster Pro 1M", "price_egp": 250, "category": "AI"
+        })
+        assert r_cs.status_code == 200
+        cs_saved = (r_cs.get_json() or {}).get("service") or {}
+        assert cs_saved.get("image_url") == f"/api/poster/{test_sid}.jpg", cs_saved
+
+        # 3. Web checkout notifies Admin with service+price+sender+transferred amount, hides details from user
+        bot.get_available_services = lambda force_refresh=False, include_unavailable=False: [
+            {"id": test_sid, "product_id": test_sid, "name": "AutoPoster Pro 1M", "price_egp": 250.0, "stock": 5}
+        ]
+        r_chk = client.post("/api/public/checkout", json={
+            "items": [{"id": test_sid, "quantity": 1}],
+            "payment_method": "vodafone",
+            "customer_name": "Ali Test",
+            "sender_phone": "01098765432",
+            "transferred_amount": 250.0,
+        })
+        assert r_chk.status_code == 200
+        j_chk = r_chk.get_json()
+        assert j_chk.get("hide_details") is True and "جاري التحقق" in (j_chk.get("message") or ""), j_chk
+        assert any("01098765432" in t and "250" in t and "AutoPoster Pro" in t for (_, t, _) in sent_admin_msgs), sent_admin_msgs
+
+        # 4. Bot customer pending view has zero OCR/order leaks
+        u_txt, u_mk = bot._build_user_payment_pending_view("pay_demo123", lg="ar", has_photo=True)
+        for forbidden in ("فحص الإشعارات", "المبلغ المقروء", "الرقم المقروء", "pay_demo123"):
+            assert forbidden not in u_txt, u_txt
+        btn_texts = [b.text for row in u_mk.keyboard for b in row]
+        assert any("إعادة التحقق" in bt for bt in btn_texts), btn_texts
+        assert not any("فحص الإشعارات" in bt for bt in btn_texts), btn_texts
+        print("[PASS] Site Studio appearance, auto-posters, minimal customer checkout & Bot UX")
+    finally:
+        bot.bot.send_message = orig_send_msg
+        bot._request_live_bot_data_sync = orig_sync_req
+        bot.get_available_services = orig_get_avail
+        with bot.DB_LOCK:
+            bot.PRICE_SETTINGS.clear(); bot.PRICE_SETTINGS.update(orig_pset)
+            bot.CUSTOM_SERVICES.clear(); bot.CUSTOM_SERVICES.update(orig_cservices)
+            bot.CUSTOM_SERVICES.pop("c_autoposter_test", None)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -1949,6 +2024,7 @@ if __name__ == "__main__":
     check_primary_price_sync_and_offer_profit()
     check_order_renewals_and_private_dm_remind()
     check_unified_website_bot_pricing_sync()
+    check_site_appearance_auto_poster_and_minimal_payment_ux()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")
