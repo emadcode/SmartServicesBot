@@ -215,7 +215,7 @@ if (location.hostname === 'emadcode.github.io') {
 
 
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
+  html, body { scroll-behavior: smooth; overflow-x: hidden; max-width: 100%; }
   body {
     margin: 0;
     font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, sans-serif;
@@ -278,11 +278,19 @@ if (location.hostname === 'emadcode.github.io') {
   .nav-inner {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 11px 20px;
+    padding: 11px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 10px;
+    min-width: 0;
+  }
+  @media (max-width: 1340px) {
+    .nav-inner { padding: 10px 14px; gap: 8px; }
+    .nav-link { padding: 6px 8px; font-size: 12px; }
+    .pill-badge { font-size: 11px; padding: 4px 8px; }
+    .nav-actions { gap: 5px; }
+    .nav-actions .btn { padding: 7px 10px; font-size: 12px; }
   }
   .brand {
     display: flex;
@@ -427,11 +435,13 @@ if (location.hostname === 'emadcode.github.io') {
   /* World-Class Split Hero with Abstract 3D Tech Composition */
   .hero-split {
     display: grid;
-    grid-template-columns: 1.15fr 0.95fr;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.92fr);
+    gap: 22px;
     align-items: stretch;
     margin-bottom: 34px;
+    min-width: 0;
   }
+  .hero-main, .hero-bento, .page { min-width: 0; }
   .hero-main {
     position: relative;
     overflow: hidden;
@@ -538,8 +548,10 @@ if (location.hostname === 'emadcode.github.io') {
     background: var(--surface-2); border: 1px solid var(--border);
   }
   .hero-bento-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
-  .hero-bento-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; position: relative; z-index: 1; }
+  .hero-bento-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; position: relative; z-index: 1; min-width: 0; }
   .hb-item {
+    min-width: 0;
+    overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 14px;
@@ -964,30 +976,44 @@ if (location.hostname === 'emadcode.github.io') {
     .pill-badge { display: none; }
   }
   @media (max-width: 720px) {
-    .page { padding: 16px 14px 92px; }
-    .hero-main { padding: 22px 18px; }
+    .page { padding: 14px 12px 92px; }
+    .hero-main { padding: 20px 16px; }
+    .hero-bento { padding: 16px; }
     .hero-bento-list { grid-template-columns: 1fr; }
     .products-grid.list-view .p-card { grid-template-columns: 1fr; }
     .products-grid.list-view .p-media { width: 100%; border-inline-end: none; border-bottom: 1px solid var(--border); }
     .products-grid.list-view .p-foot { border-inline-start: none; border-top: 1px solid var(--border); }
-    .footer { grid-template-columns: 1fr; }
+    .footer { grid-template-columns: 1fr; padding: 20px 16px; }
     .mobile-dock {
-      display: flex; position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 95;
+      display: flex; position: fixed; bottom: 10px; left: 8px; right: 8px; z-index: 95;
+      max-width: calc(100vw - 16px);
       background: var(--surface-glass); backdrop-filter: blur(18px);
       border: 1px solid var(--border); border-radius: 16px;
-      padding: 8px 6px; justify-content: space-around; align-items: center;
+      padding: 8px 4px; justify-content: space-around; align-items: center;
       box-shadow: var(--shadow-float);
     }
     .mobile-dock button, .mobile-dock a {
+      flex: 1; min-width: 0;
       background: none; border: none; color: var(--text);
-      font-size: 11px; font-weight: 700; display: flex; flex-direction: column;
+      font-size: 10.5px; font-weight: 700; display: flex; flex-direction: column;
       align-items: center; gap: 3px; text-decoration: none; cursor: pointer;
     }
+  }
+  @media (max-width: 640px) {
+    #mainBotLink, #navSearchBtn { display: none !important; }
+    .nav-inner { padding: 8px 12px; gap: 6px; }
+    .brand { gap: 8px; min-width: 0; }
+    .brand-mark { width: 32px; height: 32px; flex-shrink: 0; }
+    .brand-name { font-size: 13.5px; white-space: nowrap; }
+    .brand-sub { font-size: 10px; white-space: nowrap; }
+    .nav-actions { gap: 4px; flex-shrink: 0; }
+    .nav-actions .btn, .nav-actions button { padding: 6px 7px; font-size: 11.5px; }
+    .top-strip { padding: 6px 10px; gap: 8px; font-size: 11px; }
+    .top-strip-sep { display: none; }
   }
   @media (max-width: 480px) {
     .products-grid { grid-template-columns: 1fr; }
     .pay-method-grid { grid-template-columns: 1fr; }
-    .nav-actions .btn, .nav-actions button { padding: 6px 8px; font-size: 12px; }
   }
 
   * { scrollbar-width: thin; scrollbar-color: rgba(34, 211, 238, 0.34) rgba(8, 13, 22, 0.55); }
@@ -1037,7 +1063,7 @@ if (location.hostname === 'emadcode.github.io') {
 
     <div class="nav-actions">
       <span class="pill-badge" id="fxBadge">1 USD = 56.5 EGP</span>
-      <button class="btn btn-ghost" onclick="scrollToCatalog(); setTimeout(()=>document.getElementById('srvSearchInput')?.focus(), 200);" aria-label="بحث"><i data-lucide="search" class="ico"></i></button>
+      <button class="btn btn-ghost" id="navSearchBtn" onclick="scrollToCatalog(); setTimeout(()=>document.getElementById('srvSearchInput')?.focus(), 200);" aria-label="بحث"><i data-lucide="search" class="ico"></i></button>
       <button class="btn btn-ghost" id="currToggleBtn" onclick="toggleCurrency()" aria-label="تبديل العملة">$</button>
       <button class="btn btn-ghost" id="userModeBtn" onclick="toggleUserMode()" aria-label="تبديل الوضع الليلي والنهاري"><i data-lucide="sun" class="ico"></i></button>
       <button class="btn btn-ghost" id="siteLangBtn" onclick="toggleSiteLang()" aria-label="تبديل اللغة">EN</button>
@@ -1233,12 +1259,9 @@ if (location.hostname === 'emadcode.github.io') {
       <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span data-i18n-ar="ما هي وسائل الشحن والدفع المتاحة؟" data-i18n-en="What payment methods are accepted?">ما هي وسائل الشحن والدفع المتاحة؟</span> <span>+</span></div><div class="faq-a" data-i18n-ar="نوفر رصيد المحفظة للتفعيل الفوري، بالإضافة إلى فودافون كاش وإنستاباي وBinance Pay وPayPal." data-i18n-en="Wallet Balance for instant fulfillment, alongside Vodafone Cash, InstaPay, Binance Pay, and PayPal.">نوفر رصيد المحفظة للتفعيل الفوري، بالإضافة إلى فودافون كاش وإنستاباي وBinance Pay وPayPal.</div></div>
     </div>
 
-    <section id="seoAboutSection" aria-label="حول متجر سمارت سيرفيس" style="margin:28px 0 8px; padding:22px 24px; border-radius:20px; background:var(--surface); border:1px solid var(--border); line-height:1.8;">
-      <h2 style="margin:0 0 8px; font-size:17px; font-weight:800;">SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية في مصر والوطن العربي</h2>
-      <p style="margin:0; font-size:13px; color:var(--muted);">
-        يوفر متجر <strong>SMART SERVICE</strong> اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة، مثل:
-        <strong>ChatGPT Plus</strong> و<strong>Claude Pro / API</strong> و<strong>Cursor Pro</strong> و<strong>Gemini Pro</strong> و<strong>ElevenLabs</strong> و<strong>Canva Pro</strong> و<strong>CapCut Pro</strong> و<strong>Figma</strong> و<strong>Netflix</strong> و<strong>Amazon Prime Video</strong> و<strong>YouTube Premium</strong> و<strong>ExpressVPN</strong> و<strong>Surfshark VPN</strong> و<strong>Coursera Plus</strong>، مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري (فودافون كاش وإنستاباي) أو الدولار (Binance Pay وPayPal).
-      </p>
+    <section id="seoAboutSection" aria-label="About SMART SERVICE" style="margin:28px 0 8px; padding:22px 24px; border-radius:20px; background:var(--surface); border:1px solid var(--border); line-height:1.8;">
+      <h2 style="margin:0 0 8px; font-size:17px; font-weight:800;" data-i18n-ar="SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية في مصر والوطن العربي" data-i18n-en="SMART SERVICE — Digital Subscriptions &amp; AI Tools Marketplace">SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية في مصر والوطن العربي</h2>
+      <p style="margin:0; font-size:13px; color:var(--muted);" data-i18n-ar="يوفر متجر SMART SERVICE اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة مثل ChatGPT Plus وClaude Pro وCursor Pro وGemini Pro وCanva Pro وCapCut Pro وFigma وNetflix وExpressVPN مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري أو الدولار." data-i18n-en="SMART SERVICE provides verified digital subscriptions for leading AI, coding, design, and streaming tools including ChatGPT Plus, Claude Pro/API, Cursor Pro, Gemini Pro, Canva Pro, CapCut Pro, Figma, Netflix, and ExpressVPN with automated 24/7 Telegram delivery in EGP and USD.">يوفر متجر SMART SERVICE اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة مثل ChatGPT Plus وClaude Pro وCursor Pro وGemini Pro وCanva Pro وCapCut Pro وFigma وNetflix وExpressVPN مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري أو الدولار.</p>
     </section>
 
     <!-- Multi-Column Enterprise Footer -->
@@ -1529,22 +1552,34 @@ function _tFrag(txt) {
     [/شهرين/g, '2 Months'],
     [/شهران/g, '2 Months'],
     [/(\d+)\s*أيام/g, '$1 Days'],
-    [/(\d+)\s*يوم/g, '$1 Days'],
+    [/(\d+)\s*يومًا|(\d+)\s*يوماً|(\d+)\s*يوم/g, (m, a, b, c) => `${a || b || c} Days`],
+    [/دعوة كانفا برو/g, 'Canva Pro Invite'],
+    [/باقة فورية/g, 'Instant Plan'],
+    [/فورية/g, 'Instant'],
     [/رابط تفعيل/g, 'Activation Link'],
     [/حساب كامل/g, 'Full Account'],
     [/حساب خاص/g, 'Private Account'],
     [/حساب مشترك/g, 'Shared Account'],
+    [/حساب جاهز/g, 'Ready Account'],
+    [/حساب شخصي/g, 'Personal Account'],
     [/اشتراك رسمي مضمون مع تسليم فوري\.?/g, 'Official verified subscription with instant delivery.'],
     [/ضمان كامل طوال مدة الاشتراك/g, 'Full warranty for the whole duration'],
     [/ضمان تشغيل 24 ساعة/g, '24h Activation Warranty'],
     [/ضمان 24 ساعة للتشغيل/g, '24h Activation Warranty'],
     [/بدون ضمان \(حسب وصف الخدمة\)/g, 'See item warranty details'],
+    [/حسب شروط المورد بالوصف/g, 'Per supplier terms'],
+    [/حسب شروط الباقة/g, 'Per Plan Terms'],
     [/حسب وصف الخدمة/g, 'Per item description'],
     [/ضمان كامل/g, 'Full Warranty'],
     [/ضمان رسمي/g, 'Official Warranty'],
     [/حسب الوصف/g, 'See Details'],
+    [/أفلام وسينما/g, 'Movies & Cinema'],
+    [/الباقة الشهرية/g, 'Monthly Plan'],
+    [/الباقة السنوية/g, 'Annual Plan'],
     [/⚡ تسليم تلقائي فوري/g, '⚡ Instant Auto Delivery'],
+    [/تسليم تلقائي فوري/g, 'Instant Auto Delivery'],
     [/📩 تفعيل بدعوة رسمية على بريدك/g, '📩 Official Email Invite'],
+    [/تفعيل بدعوة رسمية على بريدك الإلكتروني/g, 'Official Email Invite'],
     [/تنفيذ يدوي سريع \(بعد إدخال بياناتك\)/g, 'Fast Manual Activation'],
     [/تسليم يدوي سريع من الإدارة/g, 'Fast Manual Delivery'],
     [/🛠️ تنفيذ يدوي سريع/g, '🛠️ Fast Manual Delivery'],
@@ -1553,12 +1588,11 @@ function _tFrag(txt) {
     [/🛡️ ضمان موثق/g, '🛡️ Verified Warranty'],
     [/💬 دعم مستمر/g, '💬 24/7 Support'],
     [/تسليم فوري/g, 'Instant Delivery'],
-    [/ضمان 25 يومًا|ضمان 25 يوماً/g, '25-Day Warranty'],
     [/حساب (\d+) مليار توكن/g, '$1B Tokens Account'],
-    [/فوري/g, 'Instant'],
-    [/شهر واحد|1 شهر/g, '1 Month'],
-    [/سنة واحدة|سنة/g, '1 Year'],
-    [/حساب/g, 'Account']
+    [/(^|[\s\[(\-])فوري(?=$|[\s\]).,!\-])/g, '$1Instant'],
+    [/(^|[\s\[(\-])شهر واحد|1 شهر/g, '$11 Month'],
+    [/(^|[\s\[(\-])سنة واحدة|3 سنوات/g, (m) => m.includes('3') ? '3 Years' : '1 Year'],
+    [/(\d+)\s*سنوات/g, '$1 Years']
   ];
   for (const [re, rep] of pairs) out = out.replace(re, rep);
   return out;
@@ -1775,7 +1809,7 @@ function openCheckoutModal() {
   const tInp = document.getElementById('checkoutTransferredAmount');
   if (tInp) {
     const subNow = CART.reduce((a, b) => a + Number(b.price_egp || 0) * (b.qty || 1), 0);
-    tInp.value = subNow > 0 ? String(Math.round(subNow * 100) / 100) : '';
+    tInp.value = subNow > 0 ? subNow.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') : '';
   }
   document.getElementById('checkoutModalOverlay').classList.add('open');
 }
@@ -2323,7 +2357,12 @@ function renderServices() {
     const mPrice = !maxP || Number(s.price_egp || 0) <= maxP;
     const durF = (document.getElementById('srvDurFilter') || {}).value || 'all';
     const dStr = ((s.duration || '') + ' ' + (s.name || '')).toLowerCase();
-    const mDur = durF === 'all' || (durF === 'month' && /1m|1 month|شهر|30/.test(dStr)) || (durF === '3m' && /3m|3 month|3 أشهر/.test(dStr)) || (durF === '6m' && /6m|6 month|6 أشهر/.test(dStr)) || (durF === 'year' && /12m|1y|3y|year|سنة|سنوات|سنوي/.test(dStr));
+    const isYr = /\b(?:12\s*m|24\s*m|1\s*y|2\s*y|3\s*y|year|years)\b|12\s*month|24\s*month|سنة|سنتين|سنتان|سنوات|سنوي|12\s*شهر|١٢\s*شهر/.test(dStr);
+    const is6m = /\b(?:6\s*m|6\s*months?)\b|6\s*أشهر|٦\s*أشهر|6\s*شهور/.test(dStr);
+    const is3m = /\b(?:3\s*m|3\s*months?)\b|3\s*أشهر|٣\s*أشهر|3\s*شهور/.test(dStr);
+    const is2m = /\b(?:2\s*m|2\s*months?)\b|شهرين|شهران/.test(dStr);
+    const is1m = !isYr && !is6m && !is3m && !is2m && (/\b(?:1\s*m|1\s*month|30\s*d|30\s*days?)\b|شهر\s*كامل|شهر\s*واحد|(?:^|[\s—\-])شهر(?:$|\s)/.test(dStr));
+    const mDur = durF === 'all' || (durF === 'month' && is1m) || (durF === '3m' && is3m) || (durF === '6m' && is6m) || (durF === 'year' && isYr);
     return mCat && mQ && mQf && mPrice && mDur;
   });
   if (CURRENT_SORT === 'price_asc') list = [...list].sort((a, b) => Number(a.price_egp) - Number(b.price_egp));
@@ -3061,7 +3100,11 @@ const _STORE_I18N_PAIRS = [
   ['السعر: الأقل أولاً', 'Price: Low to High'],
   ['السعر: الأعلى أولاً', 'Price: High to Low'],
   ['المضافة حديثاً', 'Newest First'],
-  ['متصل بالبوت • 24/7', 'Bot Connected • 24/7']
+  ['متصل بالبوت • 24/7', 'Bot Connected • 24/7'],
+  ['أقل من 100 EGP', 'Under 100 EGP'],
+  ['أقل من 300 EGP', 'Under 300 EGP'],
+  ['أقل من 600 EGP', 'Under 600 EGP'],
+  ['أقل من 1000 EGP', 'Under 1000 EGP']
 ];
 
 function applySiteLang(lg) {
