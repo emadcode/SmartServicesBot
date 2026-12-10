@@ -4412,6 +4412,10 @@ def admin_api_state():
                 "service_id": w_sid,
                 "category": str(wo.get("category") or (w_items[0].get("category") if w_items and isinstance(w_items[0], dict) else "") or ""),
                 "quantity": int(wo.get("quantity") or 1),
+                "supplier_name": str(wo.get("supplier_name") or ""),
+                "warranty": str(wo.get("warranty") or ""),
+                "base_cost": wo.get("base_cost"),
+                "extra_fees": wo.get("extra_fees"),
                 "items_summary": w_summary,
                 "total": w_tot,
                 "cost": w_cost,
@@ -9429,15 +9433,34 @@ def admin_api_orders_add_manual():
         return jsonify({"error": "يرجى كتابة اسم الخدمة وسعر بيع صحيح"}), 400
 
     try:
-        raw_c = data.get('cost') if data.get('cost') is not None else data.get('cost_egp')
-        cost_val = round(max(0.0, float(parse_amount(str(raw_c)) or 0.0)), 2) if (raw_c is not None and str(raw_c).strip() != '') else 0.0
+        base_c_raw = data.get('base_cost')
+        base_cost_val = round(max(0.0, float(parse_amount(str(base_c_raw)) or 0.0)), 2) if (base_c_raw is not None and str(base_c_raw).strip() != '') else None
     except Exception:
-        cost_val = 0.0
+        base_cost_val = None
+    try:
+        extra_f_raw = data.get('extra_fees')
+        extra_fees_val = round(max(0.0, float(parse_amount(str(extra_f_raw)) or 0.0)), 2) if (extra_f_raw is not None and str(extra_f_raw).strip() != '') else 0.0
+    except Exception:
+        extra_fees_val = 0.0
+
+    try:
+        raw_c = data.get('cost') if data.get('cost') is not None else data.get('cost_egp')
+        cost_val = round(max(0.0, float(parse_amount(str(raw_c)) or 0.0)), 2) if (raw_c is not None and str(raw_c).strip() != '') else None
+    except Exception:
+        cost_val = None
+    if cost_val is None and base_cost_val is not None:
+        cost_val = round(base_cost_val + extra_fees_val, 2)
+    elif cost_val is not None and base_cost_val is None:
+        base_cost_val = max(0.0, round(cost_val - extra_fees_val, 2))
+    if cost_val is None:
+        cost_val = round(extra_fees_val, 2)
+        base_cost_val = 0.0
     if cost_val == 0.0 and data.get('cost_usd') is not None and str(data.get('cost_usd')).strip() != '':
         try:
-            cost_val = round(max(0.0, float(parse_amount(str(data.get('cost_usd'))) or 0.0) * usd_rate_cur), 2)
+            cost_val = round(max(0.0, float(parse_amount(str(data.get('cost_usd'))) or 0.0) * usd_rate_cur) + extra_fees_val, 2)
+            base_cost_val = max(0.0, round(cost_val - extra_fees_val, 2))
         except Exception:
-            cost_val = 0.0
+            pass
 
     try:
         qty_val = max(1, int(float(data.get('quantity') or 1)))
@@ -9460,6 +9483,8 @@ def admin_api_orders_add_manual():
     notes_s = str(data.get('notes') or data.get('customer_input') or data.get('details') or data.get('note') or '').strip()
     contact_s = str(data.get('customer_contact') or data.get('sender_phone') or '').strip()
     cat_s = str(data.get('category') or '').strip() or _infer_customer_category(service_name, '', notes_s)
+    supplier_s = str(data.get('supplier_name') or data.get('supplier') or '').strip()
+    warranty_s = str(data.get('warranty') or '').strip()
     svc_id_s = str(data.get('service_id') or 'offbot').strip() or 'offbot'
     edit_oid = str(data.get('edit_order_id') or '').strip()
     oid = edit_oid or str(data.get('order_id') or f"EXT-{int(time.time())}-{random.randint(100, 999)}").strip()
@@ -9478,11 +9503,15 @@ def admin_api_orders_add_manual():
         "customer_contact": contact_s,
         "sender_phone": contact_s,
         "category": cat_s,
+        "supplier_name": supplier_s,
+        "warranty": warranty_s,
         "quantity": qty_val,
         "duration_days": dur_days,
         "items": [{"id": svc_id_s, "name": service_name, "category": cat_s, "price": price_val, "cost": cost_val, "quantity": qty_val}],
         "items_summary": f"{service_name}" + (f" ×{qty_val}" if qty_val > 1 else ""),
         "total_amount": price_val,
+        "base_cost": base_cost_val,
+        "extra_fees": extra_fees_val,
         "cost_amount": cost_val,
         "profit_amount": profit_val,
         "payment_method": src_s,

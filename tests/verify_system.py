@@ -2277,7 +2277,7 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
                         elif i == "adminWrap" and dp != 0:
                             _bad_nest.append(("adminWrap", dp, ln, self.getpos()[0]))
             _NestChk(convert_charrefs=False).feed(adm_src3)
-            assert _sec_cnt == 23 and not _bad_nest, f"DOM nesting mismatch: sec={_sec_cnt} bad={_bad_nest}"
+            assert _sec_cnt == 24 and not _bad_nest, f"DOM nesting mismatch: sec={_sec_cnt} bad={_bad_nest}"
         finally:
             with bot.DB_LOCK:
                 bot.RESELLERS.clear(); bot.RESELLERS.update(orig_res)
@@ -2402,13 +2402,16 @@ def check_off_bot_service_logging_with_cost_and_analytics():
         with bot.DB_LOCK:
             bot.WEB_ORDERS.clear()
 
-        # 1) Create off-bot completed service with cost, profit, duration & full details
+        # 1) Create off-bot completed service with base_cost, extra_fees, supplier, warranty, duration & full details
         r_add = client.post("/admin/api/orders/add-manual", headers=hdrs, json={
             "service_name": "Claude Pro Team — OffBot",
             "category": "🤖 الذكاء الاصطناعي",
+            "supplier_name": "موزع خاص VIP",
+            "warranty": "ضمان كامل 90 يوم",
             "quantity": 1,
             "price": 650.0,
-            "cost": 410.0,
+            "base_cost": 390.0,
+            "extra_fees": 20.0,
             "duration_days": 90,
             "payment_method": "instapay",
             "user_id": "Ahmed_Client",
@@ -2421,13 +2424,14 @@ def check_off_bot_service_logging_with_cost_and_analytics():
         assert ja.get("status") == "ok" and ja.get("cost_egp") == 410.0 and ja.get("profit_egp") == 240.0, ja
         created_oid = ja["order_id"]
 
-        # 2) Verify /admin/api/state includes off-bot cost, profit, renewal_at & analytics totals
+        # 2) Verify /admin/api/state includes off-bot base_cost, extra_fees, supplier_name, warranty, profit, renewal_at & analytics totals
         r_st = client.get("/admin/api/state", headers=hdrs)
         assert r_st.status_code == 200
         sd = r_st.get_json() or {}
         ord_row = next(o for o in (sd.get("orders") or []) if o.get("order_id") == created_oid)
         assert ord_row["is_off_bot"] is True and ord_row["source"] == "external_manual", ord_row
-        assert ord_row["cost"] == 410.0 and ord_row["profit"] == 240.0, ord_row
+        assert ord_row["cost"] == 410.0 and ord_row["base_cost"] == 390.0 and ord_row["extra_fees"] == 20.0 and ord_row["profit"] == 240.0, ord_row
+        assert ord_row["supplier_name"] == "موزع خاص VIP" and ord_row["warranty"] == "ضمان كامل 90 يوم", ord_row
         assert ord_row["duration_days"] == 90 and ord_row["renewal_at"], ord_row
         assert "مورد خاص" in (ord_row.get("notes") or "") and ord_row.get("category") == "🤖 الذكاء الاصطناعي", ord_row
 
@@ -2458,7 +2462,7 @@ def check_off_bot_service_logging_with_cost_and_analytics():
 
         # 5) Check Admin UI HTML controls exist
         adm_html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "admin.html"), "r", encoding="utf-8").read()
-        for tok in ("moCost", "moNotes", "moProfitLive", "moDurationDays", "editManualOrder", "deleteManualOrder", "openExternalSaleForm", "external_manual"):
+        for tok in ("moCost", "moNotes", "moProfitLive", "moDurationDays", "editManualOrder", "deleteManualOrder", "openExternalSaleForm", "external_manual", "tab-offbot", "tabBtn-offbot", "renderOffbotTab", "submitOffbotForm", "obProfitLive", "obBaseCost", "obExtraFees", "obSupplier", "obWarranty", "exportOffbotCsv"):
             assert tok in adm_html, f"Missing off-bot UI token in admin.html: {tok}"
         print("[PASS] Off-bot service logging (cost, net profit, details, edit/delete, SaaS analytics)")
     finally:

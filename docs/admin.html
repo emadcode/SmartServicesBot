@@ -2092,6 +2092,7 @@
         <div class="saas-sidebar-group-title"><span>🏠 الرئيسية والعمليات</span></div>
         <button class="tab active" data-group="core" id="tabBtn-master" onclick="showTab('master', this)">👑 <span class="nav-lbl">نظرة عامة والزيارات</span></button>
         <button class="tab" data-group="core" id="tabBtn-orders" onclick="showTab('orders', this)">📦 <span class="nav-lbl">طلبات العملاء</span></button>
+        <button class="tab" data-group="core" id="tabBtn-offbot" onclick="showTab('offbot', this)">🧾 <span class="nav-lbl">خدمات خارج البوت</span></button>
         <button class="tab" data-group="core" id="tabBtn-reseller_orders" onclick="showTab('reseller_orders', this)">🤝 <span class="nav-lbl">تقرير طلبات الموزعين</span></button>
         <button class="tab" data-group="core" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 <span class="nav-lbl">التذاكر والسجل</span></button>
 
@@ -3787,6 +3788,181 @@
 
     </div>
 
+
+    <!-- Standalone Tab: Off-Bot Completed Services & Profit Ledger -->
+    <div id="tab-offbot" class="section card">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0; color:#34d399;">🧾 سجل وإدارة الخدمات المنفذة خارج البوت (بالتكلفة والتفاصيل)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">سجّل كل خدمة نفّذتها لعملاء خارج البوت مع سعر البيع، التكلفة الأساسية، المصاريف الإضافية، المورد، بيانات التسليم، والضمان ليتم احتسابها في الأرباح والتجديد تلقائياً.</p>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <input id="obSearch" placeholder="🔍 بحث باسم الخدمة، العميل، المورد، الملاحظات..." style="width:240px;" oninput="renderOffbotTab()">
+          <button type="button" class="btn-ok" onclick="exportOffbotCsv()">📥 تصدير سجل خارج البوت CSV</button>
+        </div>
+      </div>
+
+      <!-- Off-Bot KPI Summary Cards -->
+      <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px; margin-bottom:16px;">
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(56,189,248,0.28);">
+          <div style="font-size:12px; color:var(--muted);">🧾 إجمالي العمليات خارج البوت</div>
+          <div id="obKpiCount" style="font-size:21px; font-weight:800; color:#38bdf8; margin-top:4px;">0</div>
+          <div id="obKpiToday" style="font-size:11.5px; color:var(--muted); margin-top:2px;">اليوم: 0 عملية</div>
+        </div>
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(16,185,129,0.3);">
+          <div style="font-size:12px; color:var(--muted);">💰 إجمالي المبيعات (الإيراد)</div>
+          <div id="obKpiRev" style="font-size:21px; font-weight:800; color:#34d399; margin-top:4px;">0 EGP</div>
+          <div id="obKpiRevUsd" style="font-size:11.5px; color:#38bdf8; margin-top:2px;">$0.00</div>
+        </div>
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(245,158,11,0.3);">
+          <div style="font-size:12px; color:var(--muted);">💸 إجمالي التكاليف والمنصرف</div>
+          <div id="obKpiCost" style="font-size:21px; font-weight:800; color:#fbbf24; margin-top:4px;">0 EGP</div>
+          <div id="obKpiFees" style="font-size:11.5px; color:var(--muted); margin-top:2px;">شامل المصاريف: 0 EGP</div>
+        </div>
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(168,85,247,0.35);">
+          <div style="font-size:12px; color:var(--muted);">📈 صافي الربح الصافي</div>
+          <div id="obKpiProfit" style="font-size:21px; font-weight:800; color:#c084fc; margin-top:4px;">0 EGP</div>
+          <div id="obKpiMargin" style="font-size:11.5px; color:var(--muted); margin-top:2px;">هامش الربح: 0%</div>
+        </div>
+      </div>
+
+      <!-- Dedicated Add / Edit Form Card -->
+      <div id="offbotFormCard" class="card" style="background:linear-gradient(160deg, rgba(16,185,129,0.08), rgba(56,189,248,0.06)); border:1px solid rgba(52,211,153,0.38); margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 id="obFormTitle" style="margin:0; color:#34d399; font-size:15px;">➕ إضافة خدمة منجزة خارج البوت (كامل التفاصيل والتكلفة)</h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">جميع الأرقام تنعكس فوراً في الإيرادات الكلية وصافي الربح بالنظرة العامة والطلبات.</div>
+          </div>
+          <button type="button" class="btn-muted" style="padding:5px 11px; font-size:12px;" onclick="resetOffbotForm()">🔄 تفريغ الحقول</button>
+        </div>
+        <input type="hidden" id="obEditOid" value="">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px;">
+          <div style="grid-column:span 2;">
+            <label style="font-size:11.5px; color:#94a3b8;">⚡ اختيار خدمة من المتجر (اختياري — للتعبئة السريعة)</label>
+            <select id="obServicePreset" onchange="onOffbotPresetChange()" style="width:100%;">
+              <option value="">✍️ كتابة خدمة جديدة / خارجية يدوياً...</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📦 اسم الخدمة / المنتج *</label>
+            <input id="obServiceName" placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📁 القسم / الفئة</label>
+            <input id="obCategory" list="obCategoryList" placeholder="مثال: 🤖 الذكاء الاصطناعي" style="width:94%;">
+            <datalist id="obCategoryList">
+              <option value="🤖 الذكاء الاصطناعي">
+              <option value="🎨 التصميم والمونتاج">
+              <option value="💻 البرمجة وأدوات المطورين">
+              <option value="📺 الترفيه والمشاهدة">
+              <option value="🛡️ خدمات VPN وحماية">
+              <option value="🎓 الكورسات والتعليم">
+              <option value="💼 الإنتاجية والحسابات">
+              <option value="🌐 خدمات أخرى متنوعة">
+            </datalist>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🏪 المورد / مصدر الشراء والتنفيذ</label>
+            <input id="obSupplier" placeholder="مثال: موزع خاص / حسابي / Samsshop" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🔢 الكمية</label>
+            <input id="obQty" type="number" min="1" step="1" value="1" oninput="onOffbotCalc('qty')" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#34d399; font-weight:700;">💰 سعر البيع للعميل (EGP) *</label>
+            <input id="obPrice" type="number" step="0.5" placeholder="مثال: 650" oninput="onOffbotCalc('egp')" style="width:94%; font-weight:700;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#38bdf8;">💵 أو بالدولار (USD)</label>
+            <input id="obPriceUsd" type="number" step="0.01" placeholder="اختياري $" oninput="onOffbotCalc('usd')" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#fbbf24; font-weight:700;">💸 التكلفة الأساسية عليك (EGP)</label>
+            <input id="obBaseCost" type="number" step="0.5" placeholder="مثال: 400" oninput="onOffbotCalc('cost')" style="width:94%; font-weight:700;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#fb923c;">🧾 مصاريف / عمولة تحويل إضافية (EGP)</label>
+            <input id="obExtraFees" type="number" step="0.5" value="0" placeholder="0" oninput="onOffbotCalc('fees')" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">💳 وسيلة التحصيل</label>
+            <select id="obPayMethod" style="width:100%;">
+              <option value="vodafone_cash">📱 فودافون كاش</option>
+              <option value="instapay">🏦 إنستاباي (InstaPay)</option>
+              <option value="cash">💵 كاش / استلام شخصي</option>
+              <option value="binance">🟡 Binance Pay / USDT</option>
+              <option value="bank">🏛️ تحويل بنكي</option>
+              <option value="external_manual">🧾 أخرى (خارج البوت)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📌 حالة الخدمة</label>
+            <select id="obStatus" style="width:100%;">
+              <option value="completed">✅ مكتمل وتم التسليم</option>
+              <option value="processing">⏳ قيد التنفيذ</option>
+              <option value="pending">🕒 معلق</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">⏳ مدة الاشتراك (أيام للتجديد)</label>
+            <input id="obDurationDays" type="number" min="0" step="1" value="30" placeholder="30 (أو 0 بدون تجديد)" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🛡️ شروط الضمان</label>
+            <input id="obWarranty" placeholder="مثال: ضمان كامل 30 يوم / تشغيل فقط" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">👤 اسم / معرف العميل</label>
+            <input id="obUserId" placeholder="اسم العميل أو @username أو ID" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📱 رقم الهاتف / وسيلة التواصل</label>
+            <input id="obPhone" placeholder="010... أو الإيميل" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📅 تاريخ التنفيذ (الافتراضي الآن)</label>
+            <input id="obDate" placeholder="2026-12-10 15:30" style="width:94%; direction:ltr;">
+          </div>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+          <div>
+            <label style="font-size:11.5px; color:#22d3ee;">📦 بيانات التسليم الكاملة المرسلة للعميل (إيميل / كود / رابط)</label>
+            <textarea id="obDelivery" rows="3" placeholder="البريد، كلمة المرور، الكود، أو رابط التفعيل..." style="width:97%;"></textarea>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#fbbf24;">📝 تفاصيل العملية الكاملة (الشروط، ملاحظات المورد، حسابات الدفع...)</label>
+            <textarea id="obNotes" rows="3" placeholder="اكتب كافة تفاصيل التنفيذ والاتفاق مع العميل أو المورد..." style="width:97%;"></textarea>
+          </div>
+        </div>
+        <div id="obProfitLive" style="margin-top:10px; padding:10px 14px; border-radius:10px; background:rgba(2,6,23,0.68); border:1px solid rgba(148,163,184,0.22); font-size:13px; font-weight:700; color:#cbd5e1;">
+          📊 أدخل سعر البيع والتكلفة والمصاريف لحساب صافي ربحك الحقيقي فوراً...
+        </div>
+        <div class="row" style="justify-content:flex-end; gap:8px; margin-top:12px;">
+          <button type="button" class="btn-ok" id="obSaveBtn" onclick="submitOffbotForm()" style="padding:9px 18px; font-size:13.5px;">💾 حفظ الخدمة بالتفاصيل في الداش بورد</button>
+        </div>
+      </div>
+
+      <!-- Comprehensive Off-Bot Records Table -->
+      <div style="overflow-x:auto; max-height:640px;">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم العملية</th>
+              <th>الخدمة والقسم والمورد</th>
+              <th>العميل ووسيلة التحصيل</th>
+              <th>المالية (البيع / التكلفة / صافي الربح)</th>
+              <th>التنفيذ والضمان والتجديد</th>
+              <th>بيانات التسليم والتفاصيل الكاملة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="offbotTableBody">
+            <tr><td colspan="7" style="text-align:center; padding:26px; color:var(--muted);">جاري تحميل سجل الخدمات خارج البوت...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
     <!-- Standalone Tab: Reseller Orders Report -->
     <div id="tab-reseller_orders" class="section card">
@@ -6071,6 +6247,7 @@
         renderCustomServices();
         renderExternalApiTab();
         renderOrders();
+        if (typeof renderOffbotTab === 'function') renderOffbotTab();
         renderResellerOrdersReport();
         renderMerchantsDirectory();
         renderDailyBackupCard();
@@ -6780,7 +6957,9 @@
         <div><span style="color:var(--muted);">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username && o.username !== o.user_id ? `<b style="color:#38bdf8;">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
         <div><span style="color:var(--muted);">سعر البيع:</span> <b style="color:#10b981;">${o.total} EGP</b></div>
         <div><span style="color:var(--muted);">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(o.status)}</span></div>
-        ${hasCost ? `<div><span style="color:var(--muted);">💸 التكلفة:</span> <b style="color:#fbbf24;">${o.cost} EGP</b></div><div><span style="color:var(--muted);">📈 صافي الربح:</span> <b style="color:${profNum >= 0 ? '#34d399' : '#f87171'};">${profNum >= 0 ? '+' : ''}${profNum} EGP</b></div>` : ''}
+        ${hasCost ? `<div><span style="color:var(--muted);">💸 التكلفة:</span> <b style="color:#fbbf24;">${o.cost} EGP</b>${Number(o.extra_fees || 0) > 0 ? ` <span style="font-size:11px; color:var(--muted);">(${o.base_cost ?? 0} + ${o.extra_fees} مصاريف)</span>` : ''}</div><div><span style="color:var(--muted);">📈 صافي الربح:</span> <b style="color:${profNum >= 0 ? '#34d399' : '#f87171'};">${profNum >= 0 ? '+' : ''}${profNum} EGP</b></div>` : ''}
+        ${o.supplier_name ? `<div><span style="color:var(--muted);">🏪 المورد / المصدر:</span> <b>${_escOrdHtml(o.supplier_name)}</b></div>` : ''}
+        ${o.warranty ? `<div><span style="color:var(--muted);">🛡️ الضمان:</span> <b style="color:#fbbf24;">${_escOrdHtml(o.warranty)}</b></div>` : ''}
         ${o.category ? `<div><span style="color:var(--muted);">📁 القسم:</span> <span class="badge badge-blue">${_escOrdHtml(o.category)}</span></div>` : ''}
         ${o.quantity && Number(o.quantity) > 1 ? `<div><span style="color:var(--muted);">🔢 الكمية:</span> <b>${o.quantity}</b></div>` : ''}
         <div><span style="color:var(--muted);">🛒 تاريخ الشراء:</span> <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
@@ -6878,11 +7057,11 @@
     }
 
     function openExternalSaleForm() {
-      showTabById('orders');
-      toggleManualOrderBox(true);
+      showTabById('offbot');
+      _populateOffbotPresets();
       setTimeout(() => {
-        const box = document.getElementById('manualOrderBox');
-        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const nm = document.getElementById('obServiceName');
+        if (nm) nm.focus();
       }, 60);
     }
 
@@ -7010,6 +7189,335 @@
       } finally {
         if (btn) btn.disabled = false;
       }
+    }
+
+    function _populateOffbotPresets() {
+      const sel = document.getElementById('obServicePreset');
+      if (!sel) return;
+      const cur = sel.value || '';
+      const svcs = (STATE && STATE.services) || [];
+      sel.innerHTML = '<option value="">✍️ كتابة خدمة جديدة / خارجية يدوياً...</option>' +
+        svcs.map(s => `<option value="${_escOrdHtml(String(s.id || ''))}">${_escOrdHtml(s.name || 'خدمة')} (${s.selling_price || 0} ج.م | تكلفة ${s.cost || 0} ج.م)</option>`).join('');
+      if (cur) sel.value = cur;
+    }
+
+    function onOffbotPresetChange() {
+      const sid = document.getElementById('obServicePreset')?.value || '';
+      if (!sid) return;
+      const sv = ((STATE && STATE.services) || []).find(s => String(s.id) === String(sid));
+      if (!sv) return;
+      const qty = Math.max(1, parseInt(document.getElementById('obQty')?.value || '1', 10) || 1);
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
+      document.getElementById('obServiceName').value = sv.name || '';
+      document.getElementById('obCategory').value = sv.category || sv.raw_category || '';
+      document.getElementById('obSupplier').value = sv.distributor_name || '';
+      document.getElementById('obWarranty').value = sv.warranty || '';
+      const sellTotal = +(Number(sv.selling_price || 0) * qty).toFixed(2);
+      const costTotal = +(Number(sv.cost || 0) * qty).toFixed(2);
+      document.getElementById('obPrice').value = sellTotal || '';
+      document.getElementById('obPriceUsd').value = sellTotal ? +(sellTotal / rate).toFixed(2) : '';
+      document.getElementById('obBaseCost').value = costTotal || '';
+      onOffbotCalc('preset');
+    }
+
+    function onOffbotCalc(srcField) {
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
+      const pEl = document.getElementById('obPrice');
+      const uEl = document.getElementById('obPriceUsd');
+      const bcEl = document.getElementById('obBaseCost');
+      const efEl = document.getElementById('obExtraFees');
+      const qEl = document.getElementById('obQty');
+      const liveEl = document.getElementById('obProfitLive');
+      if (srcField === 'usd' && uEl && pEl) {
+        const u = parseFloat(uEl.value);
+        if (!isNaN(u) && u >= 0) pEl.value = +(u * rate).toFixed(2);
+      } else if (srcField === 'egp' && pEl && uEl) {
+        const p = parseFloat(pEl.value);
+        uEl.value = (!isNaN(p) && p > 0) ? +(p / rate).toFixed(2) : '';
+      } else if (srcField === 'qty') {
+        const sid = document.getElementById('obServicePreset')?.value || '';
+        if (sid) {
+          const sv = ((STATE && STATE.services) || []).find(s => String(s.id) === String(sid));
+          const qty = Math.max(1, parseInt(qEl?.value || '1', 10) || 1);
+          if (sv && pEl && bcEl) {
+            pEl.value = +(Number(sv.selling_price || 0) * qty).toFixed(2);
+            bcEl.value = +(Number(sv.cost || 0) * qty).toFixed(2);
+            if (uEl) uEl.value = +((Number(pEl.value || 0)) / rate).toFixed(2);
+          }
+        }
+      }
+      if (!liveEl) return;
+      const sell = parseFloat(pEl?.value || '');
+      const baseC = parseFloat(bcEl?.value || '0') || 0;
+      const extraF = parseFloat(efEl?.value || '0') || 0;
+      const totCost = +(baseC + extraF).toFixed(2);
+      if (isNaN(sell) || sell <= 0) {
+        liveEl.style.color = '#cbd5e1';
+        liveEl.textContent = '📊 أدخل سعر البيع والتكلفة والمصاريف لحساب صافي ربحك الحقيقي فوراً...';
+        return;
+      }
+      const profit = +(sell - totCost).toFixed(2);
+      const marginPct = sell > 0 ? +((profit / sell) * 100).toFixed(1) : 0;
+      const sellUsd = +(sell / rate).toFixed(2);
+      const profUsd = +(profit / rate).toFixed(2);
+      const costBreakdown = extraF > 0 ? `${baseC} أساسية + ${extraF} مصاريف = <b>${totCost} ج.م</b>` : `<b>${totCost} ج.م</b>`;
+      if (profit >= 0) {
+        liveEl.style.color = '#34d399';
+        liveEl.innerHTML = `💰 البيع: <b>${sell} ج.م</b> ($${sellUsd}) • 💸 إجمالي التكلفة: <span style="color:#fbbf24;">${costBreakdown}</span> • 📈 صافي ربحك: <b>+${profit} ج.م ($${profUsd}) | هامش +${marginPct}%</b>`;
+      } else {
+        liveEl.style.color = '#f87171';
+        liveEl.innerHTML = `⚠️ البيع: <b>${sell} ج.م</b> أقل من إجمالي التكلفة (<span style="color:#fbbf24;">${costBreakdown}</span>) — فرق خسارة: <b>${profit} ج.م</b>`;
+      }
+    }
+
+    function resetOffbotForm() {
+      const editEl = document.getElementById('obEditOid');
+      if (editEl) editEl.value = '';
+      const tEl = document.getElementById('obFormTitle');
+      if (tEl) tEl.textContent = '➕ إضافة خدمة منجزة خارج البوت (كامل التفاصيل والتكلفة)';
+      const btn = document.getElementById('obSaveBtn');
+      if (btn) btn.textContent = '💾 حفظ الخدمة بالتفاصيل في الداش بورد';
+      ['obServicePreset', 'obServiceName', 'obCategory', 'obSupplier', 'obPrice', 'obPriceUsd', 'obBaseCost', 'obWarranty', 'obUserId', 'obPhone', 'obDate', 'obDelivery', 'obNotes'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (document.getElementById('obQty')) document.getElementById('obQty').value = '1';
+      if (document.getElementById('obExtraFees')) document.getElementById('obExtraFees').value = '0';
+      if (document.getElementById('obDurationDays')) document.getElementById('obDurationDays').value = '30';
+      if (document.getElementById('obPayMethod')) document.getElementById('obPayMethod').value = 'vodafone_cash';
+      if (document.getElementById('obStatus')) document.getElementById('obStatus').value = 'completed';
+      onOffbotCalc('reset');
+    }
+
+    function editOffbotOrder(oid) {
+      const o = (STATE.orders || []).find(x => String(x.order_id) === String(oid));
+      if (!o) return;
+      showTabById('offbot');
+      _populateOffbotPresets();
+      document.getElementById('obEditOid').value = oid;
+      const tEl = document.getElementById('obFormTitle');
+      if (tEl) tEl.textContent = `✏️ تعديل الخدمة المنفذة خارج البوت (${oid})`;
+      const btn = document.getElementById('obSaveBtn');
+      if (btn) btn.textContent = '💾 حفظ التعديلات على العملية';
+      document.getElementById('obServiceName').value = String(o.items_summary || '').replace(/\s*×\d+$/, '');
+      document.getElementById('obCategory').value = o.category || '';
+      document.getElementById('obSupplier').value = o.supplier_name || '';
+      document.getElementById('obQty').value = o.quantity || 1;
+      document.getElementById('obPrice').value = o.total ?? '';
+      const baseC = (o.base_cost !== null && o.base_cost !== undefined) ? o.base_cost : ((o.cost !== null && o.cost !== undefined) ? Math.max(0, Number(o.cost) - Number(o.extra_fees || 0)) : '');
+      document.getElementById('obBaseCost').value = baseC;
+      document.getElementById('obExtraFees').value = o.extra_fees ?? 0;
+      document.getElementById('obDurationDays').value = (o.duration_days !== null && o.duration_days !== undefined) ? o.duration_days : 30;
+      document.getElementById('obWarranty').value = o.warranty || '';
+      document.getElementById('obUserId').value = o.username || o.user_id || '';
+      document.getElementById('obPhone').value = o.sender_phone || '';
+      document.getElementById('obDate').value = o.date || '';
+      document.getElementById('obDelivery').value = o.delivery_content || '';
+      document.getElementById('obNotes').value = o.notes || o.customer_input || '';
+      const stEl = document.getElementById('obStatus');
+      if (stEl && o.status) stEl.value = o.status;
+      const pmEl = document.getElementById('obPayMethod');
+      if (pmEl && o.payment_method) {
+        const hasOpt = Array.from(pmEl.options).some(op => op.value === o.payment_method);
+        if (hasOpt) pmEl.value = o.payment_method;
+      }
+      onOffbotCalc('egp');
+      const card = document.getElementById('offbotFormCard');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function submitOffbotForm() {
+      const sName = (document.getElementById('obServiceName')?.value || '').trim();
+      const priceV = parseFloat(document.getElementById('obPrice')?.value || '0') || 0;
+      const baseCostRaw = (document.getElementById('obBaseCost')?.value || '').trim();
+      const baseCostV = baseCostRaw === '' ? 0 : (parseFloat(baseCostRaw) || 0);
+      const extraFeesV = parseFloat(document.getElementById('obExtraFees')?.value || '0') || 0;
+      const totalCostV = +(baseCostV + extraFeesV).toFixed(2);
+      const qtyV = Math.max(1, parseInt(document.getElementById('obQty')?.value || '1', 10) || 1);
+      const catV = (document.getElementById('obCategory')?.value || '').trim();
+      const supV = (document.getElementById('obSupplier')?.value || '').trim();
+      const warV = (document.getElementById('obWarranty')?.value || '').trim();
+      const durV = (document.getElementById('obDurationDays')?.value || '').trim();
+      const payV = (document.getElementById('obPayMethod')?.value || 'external_manual').trim();
+      const statusV = (document.getElementById('obStatus')?.value || 'completed').trim();
+      const uidV = (document.getElementById('obUserId')?.value || '').trim();
+      const phoneV = (document.getElementById('obPhone')?.value || '').trim();
+      const dateV = (document.getElementById('obDate')?.value || '').trim();
+      const delivV = (document.getElementById('obDelivery')?.value || '').trim();
+      const notesV = (document.getElementById('obNotes')?.value || '').trim();
+      const editOid = (document.getElementById('obEditOid')?.value || '').trim();
+      const sidPreset = (document.getElementById('obServicePreset')?.value || '').trim();
+
+      if (!sName || priceV < 0) return toast('⚠️ اكتب اسم الخدمة وسعر البيع أولاً', true);
+      const btn = document.getElementById('obSaveBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api('/admin/api/orders/add-manual', {
+          service_id: sidPreset || 'offbot',
+          service_name: sName,
+          category: catV,
+          supplier_name: supV,
+          warranty: warV,
+          quantity: qtyV,
+          price: priceV,
+          base_cost: baseCostV,
+          extra_fees: extraFeesV,
+          cost: totalCostV,
+          duration_days: durV === '' ? 30 : parseInt(durV, 10),
+          payment_method: payV,
+          status: statusV,
+          user_id: uidV || 'خارج البوت',
+          customer_name: uidV || '',
+          customer_contact: phoneV,
+          date: dateV,
+          delivery_content: delivV,
+          notes: notesV,
+          edit_order_id: editOid,
+          source: 'external_manual'
+        });
+        toast(res.message || '✅ تم تسجيل الخدمة الخارجية بالتفاصيل', !!res.error);
+        if (!res.error) {
+          resetOffbotForm();
+          await loadState(true, true);
+        }
+      } catch (e) {
+        toast('❌ ' + (e.message || e), true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function renderOffbotTab() {
+      _populateOffbotPresets();
+      const allOrd = ((STATE && STATE.orders) || []).filter(o => o.is_off_bot || o.source === 'external_manual');
+      const tabBtn = document.getElementById('tabBtn-offbot');
+      if (tabBtn) {
+        const baseLbl = (typeof _ADMIN_LANG !== 'undefined' && _ADMIN_LANG === 'en') ? '🧾 Off-Bot Services' : '🧾 خدمات خارج البوت';
+        const lblSpan = tabBtn.querySelector('.nav-lbl');
+        if (lblSpan) lblSpan.textContent = allOrd.length ? `${baseLbl.replace(/^🧾\s*/, '')} (${allOrd.length})` : baseLbl.replace(/^🧾\s*/, '');
+      }
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
+      const todayKey = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+      let totRev = 0, totCost = 0, totFees = 0, todayCnt = 0;
+      allOrd.forEach(o => {
+        if (['failed', 'cancelled', 'refunded', 'rejected'].includes(String(o.status || '').toLowerCase())) return;
+        const p = Number(o.total || 0);
+        const c = Number(o.cost || 0);
+        const ef = Number(o.extra_fees || 0);
+        totRev += p;
+        totCost += c;
+        totFees += ef;
+        if (String(o.date || '').slice(0, 10) === todayKey) todayCnt++;
+      });
+      const totProf = +(totRev - totCost).toFixed(2);
+      const marginPct = totRev > 0 ? +((totProf / totRev) * 100).toFixed(1) : 0;
+      const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setT('obKpiCount', String(allOrd.length));
+      setT('obKpiToday', `اليوم: ${todayCnt} عملية`);
+      setT('obKpiRev', `${+totRev.toFixed(2)} EGP`);
+      setT('obKpiRevUsd', `$${+(totRev / rate).toFixed(2)}`);
+      setT('obKpiCost', `${+totCost.toFixed(2)} EGP`);
+      setT('obKpiFees', `مصاريف إضافية: ${+totFees.toFixed(2)} EGP`);
+      setT('obKpiProfit', `${totProf >= 0 ? '+' : ''}${totProf} EGP`);
+      setT('obKpiMargin', `هامش الربح: ${marginPct}%`);
+
+      const q = (document.getElementById('obSearch')?.value || '').trim().toLowerCase();
+      const list = allOrd.filter(o => {
+        if (!q) return true;
+        return String(o.order_id || '').toLowerCase().includes(q)
+          || String(o.items_summary || '').toLowerCase().includes(q)
+          || String(o.category || '').toLowerCase().includes(q)
+          || String(o.supplier_name || '').toLowerCase().includes(q)
+          || String(o.user_id || '').toLowerCase().includes(q)
+          || String(o.username || '').toLowerCase().includes(q)
+          || String(o.notes || '').toLowerCase().includes(q)
+          || String(o.delivery_content || '').toLowerCase().includes(q);
+      });
+      const tbody = document.getElementById('offbotTableBody');
+      if (!tbody) return;
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--muted);">لا توجد خدمات منفذة خارج البوت مسجلة بعد — أضف أول خدمة من النموذج أعلاه لتظهر بكل تفاصيلها وتكلفتها هنا.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(o => {
+        const oidEsc = _escOrdHtml(o.order_id);
+        const costN = Number(o.cost || 0);
+        const baseN = (o.base_cost !== null && o.base_cost !== undefined) ? Number(o.base_cost) : Math.max(0, costN - Number(o.extra_fees || 0));
+        const feesN = Number(o.extra_fees || 0);
+        const profN = +(Number(o.total || 0) - costN).toFixed(2);
+        const delivStr = String(o.delivery_content || '').trim();
+        const notesStr = String(o.notes || o.customer_input || '').trim();
+        const canDm = o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username);
+        const remDays = (o.days_left !== null && o.days_left !== undefined) ? Number(o.days_left) : null;
+        const renPill = remDays !== null
+          ? `<span class="badge ${remDays < 0 ? 'badge-danger' : (remDays <= 5 ? 'badge-warn' : 'badge-success')}" style="font-size:10px;">${remDays < 0 ? 'منتهي منذ ' + Math.abs(remDays) : 'متبقي ' + remDays} يوم</span>`
+          : '';
+        return `
+      <tr>
+        <td><code>${oidEsc}</code><div style="font-size:10.5px; color:var(--muted); margin-top:3px;">${_escOrdHtml(o.date || '—')}</div></td>
+        <td>
+          <b style="color:#f8fafc;">${_escOrdHtml(o.items_summary || 'خدمة')}</b>
+          <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
+            ${o.category ? `<span class="badge badge-blue" style="font-size:10px;">📁 ${_escOrdHtml(o.category)}</span>` : ''}
+            ${o.supplier_name ? `<span class="badge badge-muted" style="font-size:10px;">🏪 ${_escOrdHtml(o.supplier_name)}</span>` : ''}
+            ${o.quantity && Number(o.quantity) > 1 ? `<span class="badge badge-warn" style="font-size:10px;">×${o.quantity}</span>` : ''}
+          </div>
+        </td>
+        <td>
+          <code>${_escOrdHtml(o.user_id || '—')}</code>
+          ${o.username && o.username !== o.user_id ? `<div style="font-size:11px; color:#38bdf8;">@${_escOrdHtml(o.username)}</div>` : ''}
+          ${o.sender_phone ? `<div style="font-size:11px; color:var(--muted);">📱 ${_escOrdHtml(o.sender_phone)}</div>` : ''}
+          ${o.payment_method ? `<div style="margin-top:3px;"><span class="badge badge-muted" style="font-size:10px;">💳 ${_escOrdHtml(o.payment_method)}</span></div>` : ''}
+        </td>
+        <td>
+          <div><b style="color:#34d399; font-size:13.5px;">💰 ${o.total} EGP</b></div>
+          <div style="font-size:11.5px; color:#fbbf24; margin-top:2px;">💸 تكلفة: ${costN} EGP ${feesN > 0 ? `<span style="color:var(--muted);">(${baseN} + ${feesN})</span>` : ''}</div>
+          <div style="font-size:11.5px; font-weight:800; color:${profN >= 0 ? '#c084fc' : '#f87171'}; margin-top:2px;">📈 صافي: ${profN >= 0 ? '+' : ''}${profN} EGP</div>
+        </td>
+        <td>
+          <span class="badge badge-blue">${_escOrdHtml(o.status || 'completed')}</span>
+          ${o.warranty ? `<div style="font-size:11px; color:#fbbf24; margin-top:3px;">🛡️ ${_escOrdHtml(o.warranty)}</div>` : ''}
+          ${o.renewal_at ? `<div style="font-size:11px; color:#38bdf8; margin-top:3px;">🔁 تجديد: ${_escOrdHtml(o.renewal_at)} ${renPill}</div>` : ''}
+        </td>
+        <td style="max-width:300px;">
+          ${delivStr ? `<div style="font-size:11.5px; color:#22d3ee; white-space:pre-line; word-break:break-word; direction:ltr; text-align:right;">📦 ${_escOrdHtml(delivStr)}</div>` : ''}
+          ${notesStr ? `<div style="font-size:11.5px; color:#e2e8f0; white-space:pre-line; word-break:break-word; margin-top:3px;">📝 ${_escOrdHtml(notesStr)}</div>` : ''}
+          ${(!delivStr && !notesStr) ? '<span style="color:var(--muted); font-size:11px;">—</span>' : ''}
+        </td>
+        <td>
+          <div class="row" style="gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="editOffbotOrder('${oidEsc}')" title="تعديل العملية">✏️ تعديل</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="openOrderDetail('${oidEsc}')">🔍</button>
+            ${delivStr ? `<button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')" title="نسخ بيانات التسليم">📋</button>` : ''}
+            ${canDm ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="remindOrderCustomerDm('${oidEsc}', this)" title="تذكير خاص بالتجديد">🔔</button>` : ''}
+            <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deleteManualOrder('${oidEsc}')" title="حذف">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `;
+      }).join('');
+    }
+
+    function exportOffbotCsv() {
+      const allOrd = ((STATE && STATE.orders) || []).filter(o => o.is_off_bot || o.source === 'external_manual');
+      if (!allOrd.length) return toast('⚠️ لا توجد عمليات خارج البوت لتصديرها', true);
+      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [['OrderID', 'Date', 'Service', 'Category', 'Supplier', 'Qty', 'Client', 'Phone', 'PaymentMethod', 'SellEGP', 'BaseCostEGP', 'ExtraFeesEGP', 'TotalCostEGP', 'NetProfitEGP', 'Status', 'Warranty', 'RenewalAt', 'DeliveryContent', 'Notes'].join(',')];
+      allOrd.forEach(o => {
+        const c = Number(o.cost || 0);
+        const p = +(Number(o.total || 0) - c).toFixed(2);
+        rows.push([
+          o.order_id, o.date, o.items_summary, o.category, o.supplier_name, o.quantity || 1,
+          o.user_id, o.sender_phone, o.payment_method, o.total, o.base_cost ?? c, o.extra_fees ?? 0, c, p,
+          o.status, o.warranty, o.renewal_at, o.delivery_content, o.notes
+        ].map(escC).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `offbot_services_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      toast('📥 تم تصدير سجل خدمات خارج البوت CSV');
     }
 
     async function recoverOldOrders() {
@@ -11533,7 +12041,7 @@
       ar: {
         'tabBtn-master': '👑 نظرة عامة', 'tabBtn-prices': '💰 الخدمات والأسعار', 'tabBtn-add_service': '➕ إضافة خدمة',
         'tabBtn-extapi': '🔌 سحب من بوت API',
-        'tabBtn-orders': '📦 الطلبات', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن', 'tabBtn-receipt_ai': '🎓 تدريب الإيصالات',
+        'tabBtn-orders': '📦 الطلبات', 'tabBtn-offbot': '🧾 خدمات خارج البوت', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن', 'tabBtn-receipt_ai': '🎓 تدريب الإيصالات',
         'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
         'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-growth': '📈 مركز نمو القناة', 'tabBtn-finance': '💎 الاشتراكات والمالية', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود', 'tabBtn-api_monitor': '🛰️ مراقبة API المزودين', 'tabBtn-backups': '🛡️ النسخ الاحتياطي اليومي',
         'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
@@ -11541,7 +12049,7 @@
       en: {
         'tabBtn-master': '👑 Overview', 'tabBtn-prices': '💰 Services & Prices', 'tabBtn-add_service': '➕ Add Service',
         'tabBtn-extapi': '🔌 External Bot API',
-        'tabBtn-orders': '📦 Orders', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits', 'tabBtn-receipt_ai': '🎓 Receipt AI Training',
+        'tabBtn-orders': '📦 Orders', 'tabBtn-offbot': '🧾 Off-Bot Services', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits', 'tabBtn-receipt_ai': '🎓 Receipt AI Training',
         'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
         'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-growth': '📈 Growth Center', 'tabBtn-finance': '💎 Subscriptions & Finance', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls', 'tabBtn-api_monitor': '🛰️ API Monitor', 'tabBtn-backups': '🛡️ Daily Backups',
         'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
