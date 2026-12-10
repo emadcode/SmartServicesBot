@@ -1535,22 +1535,16 @@
     ],
     "news": [
         {
-            "title": "بلغت قيمة أسهم أوراكل التي كانت قيمتها 1,000 دولار قبل إطلاق ChatGPT الآن 1,326 دولارًا. - FourWeekMBA",
-            "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQSm1uNzJvSXJXdi1iVXpueWNsb3J6VTY1Qld6S3lad3hOMTR3Q0hCX01fbTJiNVpGVjlLd2hSd1djRzZ1dFppMzdPYUxkQl9HTjE0UGpvQmhzMnBnaHI2YzNzM2xpR0xCNXVpQmxibjg4WW9EREJuanpDWjlPVHlOTkZ1WVJNZXZf?oc=5",
+            "title": "Sam Altman’s Money-Saving ChatGPT Tip Gets The Internet Talking - شبكة تواصل الإخبارية",
+            "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE4xamN0cDB4Q2VEbXFuMHRBYUdtZzRFUVR2M3RaVGxtcTFKdlgtQXgxN2ZzbFpyTDFDWE5mdjdrZFh4NTFfcnhYN2lsUVJXb2ZDOW5B?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=twaslnews1.twaslnews.com&sz=256",
+            "source": "شبكة تواصل الإخبارية"
+        },
+        {
+            "title": "من المقرر أن تبدأ شركة أنثروبيك جولة ترويجية لطرح أسهمها للاكتتاب العام الأسبوع المقبل؛ ولم يُحدد السعر بعد. - FourWeekMBA",
+            "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxNZXJfSjBTUEUxM3pzMjZwQkR0UEJMZUhiZU15MHp3RzQyNS0xc2Q0LWdUaDhtd1liMXA1SF9VUXBDU2JrR1lqRVBSMHVfNkkwcTU1UzJobjhyZ1JWNy13Z01zM0xFRTd3TzRVQlN3V19xMXBWaTJGQml2UUVXei1YMkJiYkxpc3JGU1V1N3lxcm5FXzl5cl9zUmdZWXFfLWtSR0dKVlNvMm9zdGI1cXd6NzRXOEo1dlRkbjJqNmgwa29qX3VKNjJn?oc=5",
             "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
             "source": "FourWeekMBA"
-        },
-        {
-            "title": "مصر ثاني أرخص دولة في اشتراكات جيمناي عالميًا - بوابة بلوم",
-            "url": "https://news.google.com/rss/articles/CBMi7wJBVV95cUxOVm5JLUsxSUNaYlJMYVJTU244dGFOT3hqWHUzX2ZXa2xZajZnOHpkQnNLWmN0RkJ5aFpjM2U2Vmxrb1RXcXYyTUZOUmRfb1VSX0RwNFRrMnowWTRTOUdYZlJSRmR2cmVldlR0Y2VjOUF0cUlDV1FDeVJhcDU1dC1VYUxMZmNXSmlpNTZjZzVzME5kVEQ5QXBDZDFial9UY3VTVHFZeWk1bjl1YjZVajctOHNMSTBma2xQd3FtM2IzX20xM2pxS1lnU1VRaW1RaGtCZ25oU1JXZjcyclNoMXdaOVZ6R0FVa3JLdHp1UFp6NXM4VWFqS2FqMjQxVE80bk9uN1ZmYklYYjR4TVA1WllGZ0JsaWU1VHNEc3Rld3VoUk11Y1NuREZ0SmsxOE1pb1NneG0xb1pnZGFtMU9jUUVMU0FRZDRYS01OX1ZsUjZRek5TYkFmSm9SeGVDMkRyQVVXNkRwTmExdkRiWFIzSDBN?oc=5",
-            "image": "https://www.google.com/s2/favicons?domain=bloom-gate.com&sz=256",
-            "source": "بوابة بلوم"
-        },
-        {
-            "title": "بقيمة 943 جنيها شهريا.. مصر تتصدر المركز الثاني في مؤشر أرخص اشتراكات Gemini عالميا - بوابة الشروق",
-            "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOcnRNYXI0U081azVzNEZyUGNBbWNBQjNHZFRtcmxuY3BhS0dkSmwxN3lBZzg0V2lTZmhIejdEd194MjR6dnhSRDdpcjZhYzhKLXZleDRLM3ExVUx5Umx2MmhDM1l4MzNCdEd2b2FiTkZ2dFUteEwxMGZXVGZTdjhZMFBNWjMybE1ybmlKS0JiSklRWnlHSDNzS2dBVHBtNk1SanhzVUdWdw?oc=5",
-            "image": "https://www.google.com/s2/favicons?domain=www.shorouknews.com&sz=256",
-            "source": "بوابة الشروق"
         },
         {
             "title": "أسعار اشتراكات جوجل للذكاء الاصطناعي 2026: هل 100 دولار كافية؟ - عرب هاردوير",
@@ -1559,16 +1553,10 @@
             "source": "عرب هاردوير"
         },
         {
-            "title": "يمكن لجهاز Gemini الآن استخدام جهاز Mac الخاص بك، ابتداءً من 4.99 دولارًا شهريًا على باقة AI Plus - FourWeekMBA",
-            "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxPbHEtOVh4OXFXVGQyWDJHX1NpZy00Mnd3TzRtcy1JSDc4cnlGUldQOHRhdXRvMlY4LVNKbkwzcGg5Y0ZMSHViTkZWeVFtVTNBRmxZbkhEY0FQZ2kwMHBoakVacHc2V1VYcnRvamR4R0kwd0VpS0hiMHhjTDBLdG9Lc1JNUzNZMXhHVm5yQ1Rxcnk?oc=5",
-            "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
-            "source": "FourWeekMBA"
-        },
-        {
-            "title": "مصر تحتل المركز الثاني عالميا في قائمة أرخص اشتراكات الذكاء الاصطناعي Gemini - moltakaaliqtisad.online",
-            "url": "https://news.google.com/rss/articles/CBMi1gJBVV95cUxOQTlHTGRPekxQdGZ6RmVHNTdpSS1WN2lPbGtfSENOall3N0M2ZUVaNXFzY09VNGNiQWN5LTNEZjN0eUQtS05nSE5qd0ZZV2xYdzRkR2ozdktsMkJIM3RRZE9xUW1wVnBHVmQ0elVwTkZlUXNmbXhEdXpmR2s3Ql9xdDZnRGduZnhGcl90a29OTnE0bUFhaUppUkozdWVqNTFGSkVJWVZNNzNueUVXNHVEY1VlM0ttUlhaNWE5Y1NkWTZsSFVIOTRCdGhIcEtRdFVRZmQxUWhGUldLbUI2aUk0S0VXalkyTFNQMWx0VEI4b29HTk9XdmIyQU1NUlZ0YzZINWJRYm1pU255QmpGQWZMRlBDYU00Rm1GVGFkT21hUXFzWm1YdFBSTGhxU2V2enZ1STdabEdEYU9ET1dER2xUM1RqSy1VNVJYbGhHRXhrN3hHT1BJQ2c?oc=5",
-            "image": "https://www.google.com/s2/favicons?domain=www.moltakaaliqtisad.online&sz=256",
-            "source": "moltakaaliqtisad.online"
+            "title": "OpenAI, Meta Platforms Explore Potential Partnerships With Indian Reliance Industries To Expand AI Offerings - followict",
+            "url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxPcjdjOHFPRWJfMnJCMXZMYnZSdy0yRU9LbkttbTU1V2E3UzVpTVJwZmRxWXMxcFBUQTZIWGZqUy1nVFhadjdsdDAtZXcwNEpoTXBkaDZ1NU5BQnFDQ1VfTHhiRnhtRVliZjZwTnBKbDZ0RTBtWDBJM0l1Z0lXRG1tc0hPVUh4SXo0YkliSVRpc2RoWDFyaldvaTNLQ3Y1Rlh6VEplNkFMNGNYMm00SDJSSUplcHdBdmdDN01ER0pHelkxUXVsNllYalFRWVozZXM?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=followict.news&sz=256",
+            "source": "followict"
         }
     ]
 }
