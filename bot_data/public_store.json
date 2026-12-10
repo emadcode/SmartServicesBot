@@ -1420,43 +1420,6 @@
             "description": "30 دقيقة بعد الدعوة\nدعوة تجارية على حسابك (خاصة)\nأحتاج فقط إلى عنوان بريدي\nدعوة أقل من 10-30 دقيقة\nمن فضلك يجب أن تقرأ الضمان إذا حصل الحساب على أي مشكلة حتى بعد 30 دقيقة ليس هناك ضمان",
             "reviews_count": 0,
             "rating_avg": 0.0
-        },
-        {
-            "id": "126",
-            "name": "Canva Business 3M Coupon",
-            "category": "Digital",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 349.81,
-            "price_usd": 6.19,
-            "old_price_egp": 472,
-            "stock": 10,
-            "sold_count": 17,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "3 أشهر",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/canva.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/126.jpg?v=1796937598",
-            "video_url": "https://www.youtube.com/watch?v=0sCTzIGp2QA",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/0sCTzIGp2QA/hqdefault.jpg",
-            "video_title": "Canva Pro — Features & Design Workspace Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Canva Business 3M Coupon",
-            "feature_badge": "⚠️ حسب الوصف",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "سوف تحصل على عمل \"كانفا\" 3m\nالمنتجات غير الخاضعة للضمان\nرمز الكوبونات الرسمية\nعلى حسابك\n♪ Canva business individual3m coupon\n3 أشهر\nاحتاجت لبطاقة للتنشيط\nلا يوجد ضمان بعد التفعيل\nالرفض بعد النشاط",
-            "reviews_count": 0,
-            "rating_avg": 0.0
         }
     ],
     "news": [
