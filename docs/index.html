@@ -286,11 +286,13 @@ if (location.hostname === 'emadcode.github.io') {
     min-width: 0;
   }
   @media (max-width: 1340px) {
-    .nav-inner { padding: 10px 14px; gap: 8px; }
-    .nav-link { padding: 6px 8px; font-size: 12px; }
+    .nav-inner { padding: 10px 14px; gap: 7px; }
+    .nav-link { padding: 6px 7px; font-size: 12px; }
     .pill-badge { font-size: 11px; padding: 4px 8px; }
     .nav-actions { gap: 5px; }
     .nav-actions .btn { padding: 7px 10px; font-size: 12px; }
+    html[lang="en"] .pill-badge { display: none; }
+    html[lang="en"] .brand-sub { display: none; }
   }
   .brand {
     display: flex;
@@ -1574,6 +1576,11 @@ function _tFrag(txt) {
     [/ضمان رسمي/g, 'Official Warranty'],
     [/حسب الوصف/g, 'See Details'],
     [/أفلام وسينما/g, 'Movies & Cinema'],
+    [/داتا تجارية/g, 'Marketing Data'],
+    [/حساب Outlook جاهز/g, 'Outlook Ready Mail'],
+    [/شريحة Esim/gi, 'eSIM Plan'],
+    [/جيجا/g, 'GB'],
+    [/الضمان:/g, 'Warranty:'],
     [/الباقة الشهرية/g, 'Monthly Plan'],
     [/الباقة السنوية/g, 'Annual Plan'],
     [/⚡ تسليم تلقائي فوري/g, '⚡ Instant Auto Delivery'],
