@@ -2,8 +2,8 @@
     "120": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial backdrop for Cdk Gemini Pro 3M featuring vibrant neon teal and violet lighting, glossy glassmorphism elements, deep shadows, rich depth, and ample dark negative space on the left, strictly no text., no text, no words, no watermark",
-        "updated_at": 1796835569
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop for Cdk Gemini Pro 3M, featuring vibrant neon-cyan and deep purple lighting, multi-layered glassmorphism geometric shapes, rich depth of field, expansive dark negative space on the left, pristine render",
+        "updated_at": 1796908249
     },
     "ext_extpea4d43_6b101c404af026bd10760e7b": {
         "ai_generated": true,
@@ -31,9 +31,9 @@
     },
     "26": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D digital product poster backdrop, vibrant emerald and neon purple lighting, glowing glassmorphism abstract shapes, deep shadows, vast dark negative space on the left, cinematic depth, photorealistic, strictly no text., no text, no words, no watermark",
-        "updated_at": 1796825109
+        "engine": "pollinations_ai",
+        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
+        "updated_at": 1796898168
     },
     "80": {
         "ai_generated": true,
@@ -110,8 +110,8 @@
     "108": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon green and magenta lighting, frosted glassmorphism music wave elements, deep shadows, vast dark negative space on the left, strictly no text or watermarks., no text, no words, no watermark",
-        "updated_at": 1796795107
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop featuring vibrant emerald green neon lighting, glowing glassmorphism shapes, floating music notes, depth of field, and vast dark negative space on the left. Strictly no text, letters, or watermarks., no",
+        "updated_at": 1796899872
     },
     "107": {
         "ai_generated": true,
@@ -154,5 +154,17 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "A luxury dark 3D digital poster backdrop featuring vibrant glowing amber and purple lighting, sleek glassmorphism panels, and deep depth of field. Expansive dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no water",
         "updated_at": 1796851117
+    },
+    "111": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial backdrop for writing software, vibrant neon emerald and sapphire lighting, depth, glassmorphism floating elements, dark negative space on left, strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1796878141
+    },
+    "99": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury dark 3D commercial digital product poster backdrop featuring vibrant glowing amber and obsidian lighting, deep spatial layering, glassmorphism elements, and ample dark negative space strictly on the left. No text., no text, no words, no watermark",
+        "updated_at": 1796899807
     }
 }
