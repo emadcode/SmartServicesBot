@@ -154,5 +154,11 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "A luxury dark 3D digital poster backdrop featuring vibrant glowing amber and purple lighting, sleek glassmorphism panels, and deep depth of field. Expansive dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no water",
         "updated_at": 1796851117
+    },
+    "111": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial backdrop for writing software, vibrant neon emerald and sapphire lighting, depth, glassmorphism floating elements, dark negative space on left, strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1796878141
     }
 }
