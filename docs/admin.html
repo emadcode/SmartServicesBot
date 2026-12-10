@@ -19,6 +19,7 @@
   <script src="./sync.js?v=3.1.0"></script>
   <style>
     :root {
+      color-scheme: dark;
       --bg1: #080d16;
       --bg2: #101925;
       --card: #141f2c;
@@ -28,7 +29,7 @@
       --violet: #22d3ee;
       --sky: #22d3ee;
       --text: #f5f7fa;
-      --muted: #94a3b8;
+      --muted: #b8c7dc;
       --ok: rgba(16, 185, 129, 0.14);
       --ok-text: #10b981;
       --danger: rgba(239, 68, 68, 0.14);
@@ -113,7 +114,12 @@
       --muted: #f9a8d4;
     }
 
+    select option, select optgroup { background-color: var(--bg2); color: var(--text); }
+    body.theme-light select option { background-color: #ffffff; color: #0f172a; }
+    input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
+
     body.theme-light {
+      color-scheme: light;
       --bg1: #f8fafc;
       --bg2: #f1f5f9;
       --card: #ffffff;

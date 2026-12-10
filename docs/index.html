@@ -103,116 +103,141 @@ if (location.hostname === 'emadcode.github.io') {
 <script src="./sync.js?v=3.1.0"></script>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #05070e;
-    --bg-elevated: #0a0f1d;
-    --surface: #0f1628;
-    --surface-2: #151e35;
-    --surface-glass: rgba(15, 22, 40, 0.78);
-    --border: rgba(148, 163, 184, 0.14);
-    --border-strong: rgba(34, 211, 238, 0.42);
+    --bg-elevated: #0b1120;
+    --surface: #10182b;
+    --surface-2: #17223b;
+    --surface-glass: rgba(11, 17, 32, 0.86);
+    --border: rgba(148, 163, 184, 0.22);
+    --border-strong: rgba(34, 211, 238, 0.48);
     --accent: #06b6d4;
-    --accent-2: #22d3ee;
-    --accent-purple: #7c3aed;
-    --accent-glow: rgba(6, 182, 212, 0.16);
+    --accent-2: #38bdf8;
+    --accent-purple: #8b5cf6;
+    --accent-glow: rgba(6, 182, 212, 0.18);
     --text: #f8fafc;
-    --muted: #94a3b8;
-    --success: #10b981;
-    --success-bg: rgba(16, 185, 129, 0.14);
-    --warning: #f59e0b;
-    --danger: #f43f5e;
+    --muted: #c3d0e3;
+    --input-placeholder: #9fb0c9;
+    --success: #34d399;
+    --success-bg: rgba(16, 185, 129, 0.16);
+    --warning: #fbbf24;
+    --danger: #fb7185;
     --radius-xl: 22px;
     --radius-lg: 16px;
     --radius-md: 12px;
-    --shadow-card: 0 10px 30px rgba(2, 6, 23, 0.42);
-    --shadow-float: 0 22px 54px rgba(2, 6, 23, 0.65);
+    --shadow-card: 0 10px 30px rgba(2, 6, 23, 0.45);
+    --shadow-float: 0 22px 54px rgba(2, 6, 23, 0.68);
   }
 
-  /* User Light Mode Override */
-  body.user-light-mode {
-    --bg: #f8fafc;
-    --bg-elevated: #ffffff;
-    --surface: #ffffff;
-    --surface-2: #f1f5f9;
-    --surface-glass: rgba(255, 255, 255, 0.9);
-    --border: #e2e8f0;
-    --border-strong: rgba(8, 145, 178, 0.4);
-    --accent: #0891b2;
-    --accent-2: #0284c7;
-    --accent-purple: #6d28d9;
-    --accent-glow: rgba(8, 145, 178, 0.11);
-    --text: #0f172a;
-    --muted: #475569;
-    --shadow-card: 0 6px 22px rgba(15, 23, 42, 0.06);
-    --shadow-float: 0 18px 42px rgba(15, 23, 42, 0.12);
-  }
-
-  /* Admin-Controlled Themes */
-  body.theme-salla_clean {
-    --bg: #f8fafc;
-    --bg-elevated: #ffffff;
-    --surface: #ffffff;
-    --surface-2: #f1f5f9;
-    --border: #e2e8f0;
-    --border-strong: #00b894;
-    --accent: #00b894;
-    --accent-2: #004d5a;
-    --accent-glow: rgba(0, 184, 148, 0.14);
-    --text: #0f172a;
-    --muted: #64748b;
-  }
+  /* Admin-Controlled Store Themes (explicit high-contrast text guaranteed) */
   body.theme-luxury_gold {
+    color-scheme: dark;
     --bg: #070604;
     --bg-elevated: #110e08;
     --surface: #17130b;
     --surface-2: #211b10;
-    --border: rgba(234, 179, 8, 0.22);
+    --border: rgba(234, 179, 8, 0.28);
     --border-strong: #eab308;
     --accent: #eab308;
     --accent-2: #fbbf24;
     --accent-glow: rgba(234, 179, 8, 0.18);
     --text: #fefce8;
-    --muted: #d6c394;
+    --muted: #e2d1a7;
+    --input-placeholder: #c4b07e;
   }
   body.theme-apple_store {
+    color-scheme: dark;
     --bg: #090e1a;
     --bg-elevated: #101729;
-    --surface: rgba(255, 255, 255, 0.06);
-    --surface-2: rgba(255, 255, 255, 0.09);
-    --border: rgba(255, 255, 255, 0.16);
+    --surface: #131c31;
+    --surface-2: #1b2642;
+    --border: rgba(255, 255, 255, 0.20);
     --border-strong: #38bdf8;
     --accent: #38bdf8;
     --accent-2: #818cf8;
     --accent-glow: rgba(56, 189, 248, 0.18);
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --input-placeholder: #9fb0c9;
+  }
+  body.theme-midnight { color-scheme:dark; --bg:#040d10; --bg-elevated:#08161b; --surface:#0c1e24; --surface-2:#122b33; --border:rgba(16,185,129,0.26); --border-strong:#10b981; --accent:#10b981; --accent-2:#34d399; --accent-glow:rgba(16,185,129,0.18); --text:#f8fafc; --muted:#c2d7d2; --input-placeholder:#94b5ad; }
+  body.theme-arctic { color-scheme:dark; --bg:#081120; --bg-elevated:#0e192d; --surface:#122139; --surface-2:#192c4b; --border:rgba(56,189,248,0.28); --border-strong:#38bdf8; --accent:#0ea5e9; --accent-2:#7dd3fc; --accent-glow:rgba(56,189,248,0.18); --text:#f8fafc; --muted:#cbd5e1; --input-placeholder:#94a3b8; }
+  body.theme-obsidian { color-scheme:dark; --bg:#050507; --bg-elevated:#0d0d11; --surface:#141419; --surface-2:#1c1c24; --border:rgba(245,158,11,0.28); --border-strong:#f59e0b; --accent:#f59e0b; --accent-2:#fbbf24; --accent-glow:rgba(245,158,11,0.18); --text:#f8fafc; --muted:#d4d4d8; --input-placeholder:#a1a1aa; }
+  body.theme-royal_violet { color-scheme:dark; --bg:#090514; --bg-elevated:#110a24; --surface:#181031; --surface-2:#221644; --border:rgba(168,85,247,0.32); --border-strong:#a855f7; --accent:#9333ea; --accent-2:#c084fc; --accent-glow:rgba(147,51,234,0.22); --text:#faf5ff; --muted:#d8ccf7; --input-placeholder:#b4a2e4; }
+  body.theme-cyber_neon { color-scheme:dark; --bg:#040812; --bg-elevated:#0a1224; --surface:#0e1830; --surface-2:#152242; --border:rgba(34,211,238,0.32); --border-strong:#22d3ee; --accent:#06b6d4; --accent-2:#38bdf8; --accent-glow:rgba(6,182,212,0.22); --text:#ecfeff; --muted:#bae6fd; --input-placeholder:#7dd3fc; }
+  body.theme-sunset_amber { color-scheme:dark; --bg:#120806; --bg-elevated:#1d0d0a; --surface:#26120d; --surface-2:#321811; --border:rgba(249,115,22,0.30); --border-strong:#f97316; --accent:#ea580c; --accent-2:#fb923c; --accent-glow:rgba(234,88,12,0.20); --text:#fff7ed; --muted:#fed7aa; --input-placeholder:#fdba74; }
+  body.theme-rose_velvet { color-scheme:dark; --bg:#12050c; --bg-elevated:#1e0914; --surface:#280e1c; --surface-2:#351325; --border:rgba(244,63,94,0.32); --border-strong:#f43f5e; --accent:#e11d48; --accent-2:#fb7185; --accent-glow:rgba(225,29,72,0.22); --text:#fdf2f8; --muted:#fbcfe8; --input-placeholder:#f9a8d4; }
+
+  body.theme-salla_clean {
+    color-scheme: light;
+    --bg: #f8fafc;
+    --bg-elevated: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-glass: rgba(255, 255, 255, 0.92);
+    --border: #cbd5e1;
+    --border-strong: #00b894;
+    --accent: #00b894;
+    --accent-2: #004d5a;
+    --accent-glow: rgba(0, 184, 148, 0.14);
+    --text: #0f172a;
+    --muted: #475569;
+    --input-placeholder: #64748b;
+    --success: #059669;
   }
   body.theme-light {
+    color-scheme: light;
     --bg: #f4f6fb;
     --bg-elevated: #ffffff;
     --surface: #ffffff;
     --surface-2: #eef2ff;
-    --border: #dbe3f0;
+    --surface-glass: rgba(255, 255, 255, 0.92);
+    --border: #cbd5e1;
     --border-strong: #4f46e5;
     --accent: #4f46e5;
     --accent-2: #0284c7;
     --accent-glow: rgba(79, 70, 229, 0.12);
     --text: #0f172a;
     --muted: #475569;
+    --input-placeholder: #64748b;
+    --success: #059669;
   }
-  body.theme-midnight { --bg:#040d10; --bg-elevated:#08161b; --surface:#0c1e24; --surface-2:#122b33; --border:rgba(16,185,129,0.22); --border-strong:#10b981; --accent:#10b981; --accent-2:#34d399; --accent-glow:rgba(16,185,129,0.18); }
-  body.theme-arctic { --bg:#081120; --bg-elevated:#0e192d; --surface:#122139; --surface-2:#192c4b; --border:rgba(56,189,248,0.24); --border-strong:#38bdf8; --accent:#0ea5e9; --accent-2:#7dd3fc; --accent-glow:rgba(56,189,248,0.18); }
-  body.theme-obsidian { --bg:#050507; --bg-elevated:#0d0d11; --surface:#141419; --surface-2:#1c1c24; --border:rgba(245,158,11,0.24); --border-strong:#f59e0b; --accent:#f59e0b; --accent-2:#fbbf24; --accent-glow:rgba(245,158,11,0.18); }
-  body.theme-royal_violet { --bg:#090514; --bg-elevated:#110a24; --surface:#181031; --surface-2:#221644; --border:rgba(168,85,247,0.28); --border-strong:#a855f7; --accent:#9333ea; --accent-2:#c084fc; --accent-glow:rgba(147,51,234,0.22); }
-  body.theme-cyber_neon { --bg:#040812; --bg-elevated:#0a1224; --surface:#0e1830; --surface-2:#152242; --border:rgba(34,211,238,0.28); --border-strong:#22d3ee; --accent:#06b6d4; --accent-2:#f43f5e; --accent-glow:rgba(6,182,212,0.22); }
-  body.theme-sunset_amber { --bg:#120806; --bg-elevated:#1d0d0a; --surface:#26120d; --surface-2:#321811; --border:rgba(249,115,22,0.26); --border-strong:#f97316; --accent:#ea580c; --accent-2:#fb923c; --accent-glow:rgba(234,88,12,0.20); }
-  body.theme-rose_velvet { --bg:#12050c; --bg-elevated:#1e0914; --surface:#280e1c; --surface-2:#351325; --border:rgba(244,63,94,0.28); --border-strong:#f43f5e; --accent:#e11d48; --accent-2:#fb7185; --accent-glow:rgba(225,29,72,0.22); }
+
+  /* User Light Mode Override MUST follow all dark themes in cascade */
+  body.user-light-mode {
+    color-scheme: light;
+    --bg: #f8fafc;
+    --bg-elevated: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-glass: rgba(255, 255, 255, 0.92);
+    --border: #cbd5e1;
+    --border-strong: rgba(8, 145, 178, 0.45);
+    --accent: #0891b2;
+    --accent-2: #0284c7;
+    --accent-purple: #6d28d9;
+    --accent-glow: rgba(8, 145, 178, 0.12);
+    --text: #0f172a;
+    --muted: #475569;
+    --input-placeholder: #64748b;
+    --success: #059669;
+    --warning: #d97706;
+    --danger: #e11d48;
+    --shadow-card: 0 6px 22px rgba(15, 23, 42, 0.06);
+    --shadow-float: 0 18px 42px rgba(15, 23, 42, 0.12);
+    background-image:
+      radial-gradient(ellipse 75% 40% at 15% -5%, rgba(6, 182, 212, 0.08), transparent 65%),
+      radial-gradient(ellipse 65% 35% at 88% 0%, rgba(124, 58, 237, 0.06), transparent 65%);
+  }
 
   /* Admin-Controlled Store Layouts & Card Shapes */
   body.layout-marketplace_pro .products-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-  body.layout-spatial_glass .p-card, body.card-glass_card .p-card { background: rgba(255,255,255,0.06); backdrop-filter: blur(18px); border-color: rgba(255,255,255,0.18); }
+  body.layout-spatial_glass .p-card, body.card-glass_card .p-card { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(18px); border-color: rgba(255,255,255,0.22); }
+  body.user-light-mode.layout-spatial_glass .p-card, body.user-light-mode.card-glass_card .p-card { background: rgba(255,255,255,0.88); border-color: var(--border); }
   body.layout-salla_pro .p-card { border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); }
   body.card-rounded_3d .p-card { border-radius: 22px; }
   body.card-flat_modern .p-card { border-radius: 10px; box-shadow: none; }
   body.card-bordered_pro .p-card { border: 1.5px solid var(--border-strong); }
-
 
   * { box-sizing: border-box; }
   html, body { scroll-behavior: smooth; overflow-x: hidden; max-width: 100%; }
@@ -228,19 +253,73 @@ if (location.hostname === 'emadcode.github.io') {
       radial-gradient(ellipse 65% 40% at 88% 0%, rgba(124, 58, 237, 0.11), transparent 65%);
     background-attachment: fixed;
   }
-  body.user-light-mode {
-    background-image:
-      radial-gradient(ellipse 75% 40% at 15% -5%, rgba(6, 182, 212, 0.08), transparent 65%),
-      radial-gradient(ellipse 65% 35% at 88% 0%, rgba(124, 58, 237, 0.06), transparent 65%);
-  }
 
   a { color: inherit; }
-  button, input, select, textarea { font-family: inherit; }
+  h1, h2, h3, h4, h5, h6 { color: var(--text); }
+  button, input, select, textarea { font-family: inherit; color: var(--text); }
+  input, select, textarea {
+    background: var(--bg-elevated);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  select option, select optgroup {
+    background-color: var(--bg-elevated);
+    color: var(--text);
+  }
+  input::placeholder, textarea::placeholder {
+    color: var(--input-placeholder);
+    opacity: 1;
+  }
   :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   }
+
+  /* E-Commerce Completeness Helpers */
+  .results-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 9px 14px; margin-bottom: 14px; font-size: 12.5px; color: var(--muted);
+  }
+  .filter-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filter-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px;
+    background: var(--accent-glow); border: 1px solid var(--border-strong);
+    color: var(--text); font-size: 11.5px; font-weight: 700; cursor: pointer;
+  }
+  .filter-chip:hover { opacity: 0.85; }
+  .pdp-specs-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 14px;
+  }
+  .pdp-spec-box {
+    background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px;
+  }
+  .pdp-spec-box small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .pdp-spec-box b { font-size: 12.5px; color: var(--text); font-weight: 700; }
+  .pay-strip {
+    margin-top: 26px; padding: 18px 20px; border-radius: var(--radius-lg);
+    background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .pay-pills-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pay-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    color: var(--text); font-size: 12px; font-weight: 700;
+  }
+  .pay-opt { color: var(--text); }
+  .mega-item { color: var(--text); }
+  .rail-card { color: var(--text); }
+  .bundle-card { color: var(--text); }
+  .suggest-item { color: var(--text); }
+  .faq-q { color: var(--text); }
+  .news-item { color: var(--text); }
+  .related-chip { color: var(--text); }
+  .modal-box { color: var(--text); }
+  .cart-drawer { color: var(--text); }
 
   .ico { width: 16px; height: 16px; display: inline-block; vertical-align: middle; flex-shrink: 0; stroke-width: 2; }
   .ico-sm { width: 14px; height: 14px; }
@@ -1212,6 +1291,7 @@ if (location.hostname === 'emadcode.github.io') {
     </div>
 
     <div class="cats-pills" id="categoryContainer"></div>
+    <div id="catalogResultsBar" class="results-bar" style="display:none;"></div>
     <div class="products-grid" id="servicesGrid"></div>
     <div id="catalogLoadMoreWrap" style="text-align:center; margin-top:20px; display:none;">
       <button id="loadMoreBtn" class="btn btn-ghost" onclick="loadMoreServices()">عرض المزيد من الخدمات</button>
@@ -1266,6 +1346,21 @@ if (location.hostname === 'emadcode.github.io') {
       <p style="margin:0; font-size:13px; color:var(--muted);" data-i18n-ar="يوفر متجر SMART SERVICE اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة مثل ChatGPT Plus وClaude Pro وCursor Pro وGemini Pro وCanva Pro وCapCut Pro وFigma وNetflix وExpressVPN مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري أو الدولار." data-i18n-en="SMART SERVICE provides verified digital subscriptions for leading AI, coding, design, and streaming tools including ChatGPT Plus, Claude Pro/API, Cursor Pro, Gemini Pro, Canva Pro, CapCut Pro, Figma, Netflix, and ExpressVPN with automated 24/7 Telegram delivery in EGP and USD.">يوفر متجر SMART SERVICE اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة مثل ChatGPT Plus وClaude Pro وCursor Pro وGemini Pro وCanva Pro وCapCut Pro وFigma وNetflix وExpressVPN مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري أو الدولار.</p>
     </section>
 
+    <!-- Supported Payment Methods & Channel Banner -->
+    <div id="storeTrustPaymentsStrip" class="pay-strip">
+      <div>
+        <div style="font-size:14px; font-weight:800; color:var(--text); margin-bottom:2px;" data-i18n-ar="بوابات الدفع المعتمدة والتفعيل التلقائي" data-i18n-en="Verified Payment Gateways &amp; Instant Fulfillment">بوابات الدفع المعتمدة والتفعيل التلقائي</div>
+        <div style="font-size:12px; color:var(--muted);" data-i18n-ar="تحقق سريع على السيرفر مع فواتير إلكترونية وتنبيهات فورية عبر تيليجرام" data-i18n-en="Fast server-side verification with digital invoices and live Telegram updates">تحقق سريع على السيرفر مع فواتير إلكترونية وتنبيهات فورية عبر تيليجرام</div>
+      </div>
+      <div class="pay-pills-row">
+        <span class="pay-pill"><i data-lucide="smartphone" class="ico ico-sm" style="color:var(--accent-2);"></i> <span data-i18n-ar="فودافون كاش" data-i18n-en="Vodafone Cash">فودافون كاش</span></span>
+        <span class="pay-pill"><i data-lucide="zap" class="ico ico-sm" style="color:var(--success);"></i> <span data-i18n-ar="إنستاباي InstaPay" data-i18n-en="InstaPay">إنستاباي InstaPay</span></span>
+        <span class="pay-pill"><i data-lucide="wallet" class="ico ico-sm" style="color:var(--accent-2);"></i> <span data-i18n-ar="رصيد المحفظة" data-i18n-en="Store Wallet">رصيد المحفظة</span></span>
+        <span class="pay-pill"><i data-lucide="coins" class="ico ico-sm" style="color:var(--warning);"></i> Binance Pay</span>
+        <span class="pay-pill"><i data-lucide="globe" class="ico ico-sm" style="color:var(--accent-purple);"></i> PayPal</span>
+      </div>
+    </div>
+
     <!-- Multi-Column Enterprise Footer -->
     <footer class="footer">
       <div>
@@ -1315,7 +1410,7 @@ if (location.hostname === 'emadcode.github.io') {
     <div>
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px;">
         <h3 style="margin:0; font-size:16px;"><span data-i18n-ar="سلة المشتريات" data-i18n-en="Shopping Cart">سلة المشتريات</span> (<span id="cartDrawerCount">0</span>)</h3>
-        <button class="btn btn-ghost" onclick="closeCartDrawer()">✕</button>
+        <div style="display:flex; gap:6px; align-items:center;"><button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:11.5px;" onclick="clearCartItems()" data-i18n-ar="إفراغ" data-i18n-en="Clear">إفراغ</button><button class="btn btn-ghost" onclick="closeCartDrawer()">✕</button></div>
       </div>
       <div id="cartItemsContainer" class="cart-items-wrap"></div>
       <div id="cartCrossSellBox" class="cross-sell-box" style="display:none;"></div>
@@ -2117,6 +2212,51 @@ function toggleWishlist(id, ev) {
   }
 }
 
+function clearCartItems() {
+  if (!CART.length) return;
+  CART = [];
+  APPLIED_COUPON = null;
+  saveCart();
+  showToast(_isEn() ? 'Cart cleared' : 'تم إفراغ السلة', '🧹');
+}
+
+function clearAllFilters() {
+  CURRENT_CAT = 'ALL';
+  CURRENT_QF = 'all';
+  CURRENT_SORT = 'popular';
+  const si = document.getElementById('srvSearchInput'); if (si) si.value = '';
+  const df = document.getElementById('srvDurFilter'); if (df) df.value = 'all';
+  const mp = document.getElementById('srvMaxPrice'); if (mp) mp.value = '0';
+  const ss = document.getElementById('srvSortSelect'); if (ss) ss.value = 'popular';
+  document.querySelectorAll('#srvQuickFilter .qf-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-qf') === 'all'));
+  renderCategories();
+  renderServices();
+}
+
+function _renderCatalogResultsBar(shown, total, q, maxPVal, durVal) {
+  const bar = document.getElementById('catalogResultsBar');
+  if (!bar) return;
+  const en = _isEn();
+  const chips = [];
+  if (CURRENT_CAT !== 'ALL') chips.push(`<button type="button" class="filter-chip" onclick="selectCategory('ALL')">${escapeHtml(_tCat(CURRENT_CAT))} ✕</button>`);
+  if (CURRENT_QF !== 'all') {
+    const qfMap = { avail: en ? 'In Stock' : 'متوفر', offers: en ? 'Offers' : 'عروض', wishlist: en ? 'Saved' : 'المفضلة' };
+    chips.push(`<button type="button" class="filter-chip" onclick="setQuickFilter('all')">${escapeHtml(qfMap[CURRENT_QF] || CURRENT_QF)} ✕</button>`);
+  }
+  if (durVal && durVal !== 'all') chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvDurFilter').value='all';renderServices();">${escapeHtml(durVal)} ✕</button>`);
+  if (maxPVal && maxPVal !== '0') chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvMaxPrice').value='0';renderServices();">≤ ${escapeHtml(maxPVal)} EGP ✕</button>`);
+  if (q) chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvSearchInput').value='';renderServices();">“${escapeHtml(q)}” ✕</button>`);
+
+  const summary = en
+    ? `<span style="color:var(--text); font-weight:700;">Showing ${shown}</span> of ${total} services`
+    : `عرض <b style="color:var(--text);">${shown}</b> من أصل ${total} خدمة`;
+  const resetBtn = chips.length
+    ? `<button type="button" class="btn btn-ghost" style="padding:4px 10px; font-size:11.5px;" onclick="clearAllFilters()">${en ? 'Reset Filters' : 'مسح كل الفلاتر'}</button>`
+    : '';
+  bar.style.display = total ? 'flex' : 'none';
+  bar.innerHTML = `<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;"><span>${summary}</span><div class="filter-chips">${chips.join('')}</div></div>${resetBtn}`;
+}
+
 function setSortMode(m) { CURRENT_SORT = m || 'popular'; renderServices(); }
 function setQuickFilter(q) {
   CURRENT_QF = q || 'all';
@@ -2278,6 +2418,7 @@ function loadMoreServices() {
 }
 
 function renderLoadingSkeletons() {
+  _renderCatalogResultsBar(Math.min(list.length, CATALOG_LIMIT), list.length, q, maxPVal, durVal);
   const grid = document.getElementById('servicesGrid');
   if (!grid || (STORE.services && STORE.services.length)) return;
   grid.innerHTML = Array.from({ length: 6 }).map(() => `
@@ -2381,7 +2522,7 @@ function renderServices() {
   const lmWrap = document.getElementById('catalogLoadMoreWrap');
   if (!list.length) {
     if (lmWrap) lmWrap.style.display = 'none';
-    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:38px; background:var(--surface); border:1px solid var(--border); border-radius:18px;">${_isEn() ? 'No matching products found.' : 'لا توجد خدمات مطابقة لبحثك.'}<br><br><button class="btn" onclick="CURRENT_CAT='ALL';CURRENT_QF='all';document.getElementById('srvSearchInput').value='';renderCategories();renderServices();">${_isEn() ? 'Show All Products' : 'عرض كل الخدمات'}</button></div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:38px; background:var(--surface); border:1px solid var(--border); border-radius:18px;">${_isEn() ? 'No matching products found.' : 'لا توجد خدمات مطابقة لبحثك.'}<br><br><button class="btn" onclick="clearAllFilters()">${_isEn() ? 'Show All Products' : 'عرض كل الخدمات'}</button></div>`;
     return;
   }
   const visibleList = list.slice(0, CATALOG_LIMIT);
@@ -2425,7 +2566,7 @@ function renderServices() {
             <img class="p-logo" src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
             <span class="p-cat">${escapeHtml(catClean)}</span>
             ${revTxt}
-            <span class="avail-pill ${avail ? '' : 'out'}">${avail ? (en ? '● In Stock' : '● متوفر') : (en ? '● Out of Stock' : '● نفذت')}</span>
+            <span class="avail-pill ${avail ? '' : 'out'}">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `● In Stock (${s.stock})` : `● متوفر (${s.stock})`) : (en ? '● In Stock' : '● متوفر')) : (en ? '● Out of Stock' : '● نفذت')}</span>
           </div>
           <div class="p-title">${escapeHtml(_tFrag(s.name))}</div>
           ${shortDesc ? `<div class="p-desc-short">${escapeHtml(_tFrag(shortDesc.slice(0, 110)))}</div>` : ''}
@@ -2934,7 +3075,7 @@ function openSrvModal(id, updateHash = true) {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
         <div style="font-size:12.5px; color:var(--muted); display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
           <button type="button" class="btn btn-ghost" style="padding:6px 13px; font-size:12px;" onclick="closeProductDetailPage()">${en ? '← Back to Store' : '← العودة للمتجر'}</button>
-          <span>/</span><span>${escapeHtml(_tCat(s.cat_label || 'الخدمات'))}</span>
+          <span>/</span><button type="button" style="background:none;border:none;padding:0;color:var(--accent-2);font:inherit;cursor:pointer;font-weight:700;" onclick="closeProductDetailPage();selectCategory('${escapeAttr(s.cat_label || 'ALL')}');scrollToCatalog();">${escapeHtml(_tCat(s.cat_label || 'الخدمات'))}</button>
           <span>/</span><b style="color:var(--text);">${escapeHtml(s.name)}</b>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
@@ -3014,9 +3155,22 @@ function openSrvModal(id, updateHash = true) {
             <b style="color:var(--text);">${en ? 'Can I track my order?' : 'هل يمكنني متابعة حالة طلبي؟'}</b><br>${en ? 'Yes, via Order Tracking on this site or inside our Telegram bot.' : 'نعم، من صفحة تتبع الطلب في الموقع أو من قائمة طلباتي داخل البوت.'}
           </div>
 
+          <div class="pdp-specs-grid">
+            <div class="pdp-spec-box"><small>${en ? 'Product SKU' : 'رقم الخدمة (SKU)'}</small><b>#${escapeHtml(String(s.id))}</b></div>
+            <div class="pdp-spec-box"><small>${en ? 'Stock Availability' : 'حالة المخزون'}</small><b style="color:${avail ? 'var(--success)' : 'var(--danger)'};">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `Available (${s.stock} left)` : `متاح (${s.stock} قطعة)`) : (en ? 'Available Now' : 'متاح للتفعيل')) : (en ? 'Out of Stock' : 'غير متوفر حالياً')}</b></div>
+            <div class="pdp-spec-box"><small>${en ? 'Duration' : 'مدة الاشتراك'}</small><b>${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</b></div>
+            <div class="pdp-spec-box"><small>${en ? 'Fulfillment' : 'طريقة التسليم'}</small><b>${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Bot Delivery' : 'تسليم فوري عبر البوت')))}</b></div>
+          </div>
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <button type="button" class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); openCartDrawer();">${en ? 'Add to Cart &amp; Checkout' : 'أضف للسلة ومتابعة الشراء'}</button>
-            <a class="btn btn-ghost" href="${buyUrl}" target="_blank">${en ? 'Instant Order via Telegram Bot' : 'شراء فوري عبر البوت مباشرة'}</a>
+            <button type="button" class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); closeProductDetailPage(); openCheckoutModal();">⚡ ${en ? 'Buy Now (Fast Checkout)' : 'شراء فوري (إتمام الطلب الآن)'}</button>
+            <button type="button" class="btn btn-ghost" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); openCartDrawer();">🛒 ${en ? 'Add to Shopping Cart' : 'أضف إلى السلة'}</button>
+            <a class="btn btn-ghost" href="${buyUrl}" target="_blank"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
+          </div>
+          <div class="pay-pills-row" style="margin-top:12px;">
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Vodafone Cash' : 'فودافون كاش'}</span>
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'InstaPay' : 'إنستاباي'}</span>
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Store Wallet' : 'رصيد المحفظة'}</span>
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">Binance Pay</span>
           </div>
           ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${escapeAttr(r.id)}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(r.name))}</div><div style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
         </div>
