@@ -2,8 +2,8 @@
     "120": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop for Cdk Gemini Pro 3M, featuring vibrant neon-cyan and deep purple lighting, multi-layered glassmorphism geometric shapes, rich depth of field, expansive dark negative space on the left, pristine render",
-        "updated_at": 1796908249
+        "prompt": "Luxury 3D commercial product poster backdrop for Cdk Gemini Pro 3M, vibrant neon cyan and deep violet lighting, depth of field, sleek glassmorphism abstract shapes, dark negative space strictly on the left, zero text, no letters, no watermarks., no text, no wo",
+        "updated_at": 1796921382
     },
     "ext_extpea4d43_6b101c404af026bd10760e7b": {
         "ai_generated": true,
@@ -31,9 +31,9 @@
     },
     "26": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
-        "updated_at": 1796898168
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial product poster backdrop for ChatGPT Plus, featuring vibrant glowing neon-cyan and magenta lighting, elegant glassmorphism floating geometric shapes, deep dark negative space on the left, high-end depth, ultra-detailed, strictly no text., n",
+        "updated_at": 1796916200
     },
     "80": {
         "ai_generated": true,
@@ -169,8 +169,8 @@
     },
     "59": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial product poster backdrop, vibrant glowing cyan and violet neon lighting, deep dark negative space on the left, glassmorphism elements, depth of field, futuristic abstract shapes, 8k, strictly no text or watermarks., no text, no words, no wa",
-        "updated_at": 1796914207
+        "engine": "pollinations_ai",
+        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Muse AI 1 (Muse AI), glowing #7c3aed and #4c1d95 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no t",
+        "updated_at": 1796925582
     }
 }
