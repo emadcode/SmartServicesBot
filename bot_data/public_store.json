@@ -621,7 +621,7 @@
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/muse.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/59.jpg?v=1796934759",
             "video_url": "https://www.youtube.com/watch?v=coB_BFig6uM",
