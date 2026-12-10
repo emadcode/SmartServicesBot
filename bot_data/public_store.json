@@ -25,7 +25,7 @@
         "site_hero_title": "",
         "site_announcement_text": "",
         "dash_theme": "linear_pro",
-        "dash_shape": "sidebar_pro"
+        "dash_shape": "classic"
     },
     "loyalty_rate": {
         "earn_per_egp": 10,
