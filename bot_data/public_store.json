@@ -24,7 +24,7 @@
         "site_show_faq": true,
         "site_hero_title": "",
         "site_announcement_text": "",
-        "dash_theme": "vercel_mono",
+        "dash_theme": "linear_pro",
         "dash_shape": "sidebar_pro"
     },
     "loyalty_rate": {
