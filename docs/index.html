@@ -2418,7 +2418,6 @@ function loadMoreServices() {
 }
 
 function renderLoadingSkeletons() {
-  _renderCatalogResultsBar(Math.min(list.length, CATALOG_LIMIT), list.length, q, maxPVal, durVal);
   const grid = document.getElementById('servicesGrid');
   if (!grid || (STORE.services && STORE.services.length)) return;
   grid.innerHTML = Array.from({ length: 6 }).map(() => `
@@ -2518,6 +2517,7 @@ function renderServices() {
   else if (CURRENT_SORT === 'newest') list = [...list].reverse();
   else list = [...list].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
 
+  _renderCatalogResultsBar(Math.min(list.length, CATALOG_LIMIT), list.length, q, maxPVal, durVal);
   const grid = document.getElementById('servicesGrid');
   const lmWrap = document.getElementById('catalogLoadMoreWrap');
   if (!list.length) {
