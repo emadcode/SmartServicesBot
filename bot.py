@@ -1315,7 +1315,7 @@ def save_web_order(order_id, order_data):
                     order_data.get('total') or order_data.get('total_amount') or order_data.get('total_egp') or 0,
                     order_id,
                     delivery_details=order_data.get('delivery_content') or '',
-                    source="Website"
+                    source="External / Off-Bot Sale" if order_data.get('is_off_bot') else "Website"
                 )
     except Exception:
         pass
@@ -4376,20 +4376,47 @@ def admin_api_state():
                 w_deliv = "\n".join(str(x) for x in w_deliv if x)
             w_items = wo.get("items") or []
             w_sid = str((w_items[0] or {}).get("id") or "") if w_items and isinstance(w_items[0], dict) else ""
-            w_summary = ", ".join(it.get("name", "خدمة") for it in w_items)[:120] or "طلب متجر"
+            w_summary = str(wo.get("items_summary") or ", ".join(it.get("name", "خدمة") for it in w_items))[:120] or "طلب متجر"
             w_date = str(wo.get("date") or "")
             w_uid = str(wo.get("telegram_id") or wo.get("customer_name") or "Guest")
             w_uname = str(wo.get("customer_name") or "")
-            ren_w = compute_order_renewal(w_date, w_summary, srv_dur_map.get(w_sid, ""), default_days=30, reminded_map=reminded_map, order_id=str(oid_w))
+            w_dur_days = wo.get("duration_days")
+            if w_dur_days is not None and str(w_dur_days).strip().lstrip("-").isdigit():
+                d_val = max(0, int(str(w_dur_days).strip()))
+                if d_val == 0:
+                    ren_w = {
+                        "duration_days": 0,
+                        "started_at": w_date[:10],
+                        "renewal_at": "",
+                        "days_left": None,
+                        "renewal_status": "",
+                        "reminded_at": str(reminded_map.get(str(oid_w)) or ""),
+                    }
+                else:
+                    ren_w = compute_order_renewal(w_date, w_summary, f"{d_val} يوم", default_days=d_val, reminded_map=reminded_map, order_id=str(oid_w))
+            else:
+                ren_w = compute_order_renewal(w_date, w_summary, srv_dur_map.get(w_sid, ""), default_days=30, reminded_map=reminded_map, order_id=str(oid_w))
+            w_is_offbot = bool(wo.get("is_off_bot") or str(wo.get("order_source") or "").strip() == "external_manual" or str(oid_w).startswith(("MAN-", "EXT-")))
+            w_src = str(wo.get("order_source") or ("external_manual" if w_is_offbot else "website"))
+            w_tot = float(wo.get("total_amount") or 0.0)
+            w_has_cost = ("cost_amount" in wo) and (wo.get("cost_amount") is not None)
+            w_cost = float(wo.get("cost_amount") or 0.0) if w_has_cost else None
+            w_profit = round(w_tot - float(w_cost or 0.0), 2) if w_has_cost else None
             all_orders.append({
                 "order_id": str(oid_w),
                 "api_order_id": str(wo.get("api_order_id") or oid_w),
-                "source": "website",
+                "source": w_src,
+                "is_off_bot": w_is_offbot,
                 "user_id": w_uid,
                 "username": w_uname,
                 "service_id": w_sid,
+                "category": str(wo.get("category") or (w_items[0].get("category") if w_items and isinstance(w_items[0], dict) else "") or ""),
+                "quantity": int(wo.get("quantity") or 1),
                 "items_summary": w_summary,
-                "total": float(wo.get("total_amount") or 0.0),
+                "total": w_tot,
+                "cost": w_cost,
+                "cost_amount": w_cost,
+                "profit": w_profit,
                 "payment_method": wo.get("payment_method") or "wallet",
                 "status": str(wo.get("status") or "pending"),
                 "date": w_date,
@@ -4401,6 +4428,7 @@ def admin_api_state():
                 "reminded_at": ren_w["reminded_at"],
                 "can_remind_dm": str(wo.get("telegram_id") or "").isdigit() or bool(w_uname),
                 "customer_input": str(wo.get("notes") or ""),
+                "notes": str(wo.get("notes") or ""),
                 "sender_phone": str(wo.get("sender_phone") or wo.get("customer_contact") or ""),
                 "transferred_amount": float(wo.get("transferred_amount") or wo.get("total_amount") or 0),
                 "notif_matched": bool(wo.get("notif_matched", False)),
@@ -9381,47 +9409,130 @@ def admin_api_order_status():
 
 @app.route('/admin/api/orders/add-manual', methods=['POST'])
 def admin_api_orders_add_manual():
+    """تسجيل أو تعديل خدمة/عملية بيع منجزة خارج البوت بالتكلفة والربح والتفاصيل الكاملة."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     service_name = str(data.get('service_name') or data.get('items_summary') or '').strip()
+    usd_rate_cur = max(1.0, float(get_usd_egp_rate() or 56.5))
     try:
-        price_val = round(float(parse_amount(str(data.get('price') if data.get('price') is not None else data.get('total') or 0)) or 0.0), 2)
+        raw_p = data.get('price') if data.get('price') is not None else (data.get('total') if data.get('total') is not None else 0)
+        price_val = round(float(parse_amount(str(raw_p)) or 0.0), 2)
     except Exception:
         price_val = 0.0
+    if price_val <= 0 and data.get('price_usd') is not None:
+        try:
+            price_val = round(float(parse_amount(str(data.get('price_usd'))) or 0.0) * usd_rate_cur, 2)
+        except Exception:
+            price_val = 0.0
     if not service_name or price_val < 0:
-        return jsonify({"error": "يرجى كتابة اسم الخدمة وسعر صحيح"}), 400
-    uid_s = str(data.get('user_id') or data.get('telegram_id') or 'Manual').strip() or 'Manual'
-    uname_s = str(data.get('username') or data.get('customer_name') or '').strip().lstrip('@')
+        return jsonify({"error": "يرجى كتابة اسم الخدمة وسعر بيع صحيح"}), 400
+
+    try:
+        raw_c = data.get('cost') if data.get('cost') is not None else data.get('cost_egp')
+        cost_val = round(max(0.0, float(parse_amount(str(raw_c)) or 0.0)), 2) if (raw_c is not None and str(raw_c).strip() != '') else 0.0
+    except Exception:
+        cost_val = 0.0
+    if cost_val == 0.0 and data.get('cost_usd') is not None and str(data.get('cost_usd')).strip() != '':
+        try:
+            cost_val = round(max(0.0, float(parse_amount(str(data.get('cost_usd'))) or 0.0) * usd_rate_cur), 2)
+        except Exception:
+            cost_val = 0.0
+
+    try:
+        qty_val = max(1, int(float(data.get('quantity') or 1)))
+    except Exception:
+        qty_val = 1
+
+    try:
+        dur_raw = data.get('duration_days')
+        dur_days = max(0, int(dur_raw)) if (dur_raw is not None and str(dur_raw).strip() != '') else 30
+    except Exception:
+        dur_days = 30
+
+    uid_s = str(data.get('user_id') or data.get('telegram_id') or data.get('customer_name') or 'خارج البوت').strip() or 'خارج البوت'
+    uname_s = str(data.get('username') or data.get('customer_name') or (uid_s if not uid_s.isdigit() else '')).strip().lstrip('@')
     status_s = str(data.get('status') or 'completed').strip().lower()
     if status_s not in ('pending', 'processing', 'ready', 'completed', 'paid'):
         status_s = 'completed'
-    src_s = str(data.get('source') or 'manual').strip() or 'manual'
-    deliv_s = str(data.get('delivery_content') or data.get('note') or '').strip()
-    c_input = str(data.get('customer_input') or '').strip()
-    oid = str(data.get('order_id') or f"MAN-{int(time.time())}-{random.randint(100, 999)}").strip()
-    now_str = _format_egypt_time(time.time())[:16]
+    src_s = str(data.get('payment_method') or data.get('source') or 'external_manual').strip() or 'external_manual'
+    deliv_s = str(data.get('delivery_content') or data.get('delivery') or '').strip()
+    notes_s = str(data.get('notes') or data.get('customer_input') or data.get('details') or data.get('note') or '').strip()
+    contact_s = str(data.get('customer_contact') or data.get('sender_phone') or '').strip()
+    cat_s = str(data.get('category') or '').strip() or _infer_customer_category(service_name, '', notes_s)
+    svc_id_s = str(data.get('service_id') or 'offbot').strip() or 'offbot'
+    edit_oid = str(data.get('edit_order_id') or '').strip()
+    oid = edit_oid or str(data.get('order_id') or f"EXT-{int(time.time())}-{random.randint(100, 999)}").strip()
+    date_in = str(data.get('date') or '').strip()[:16]
+    now_str = date_in if re.match(r'^\d{4}-\d{2}-\d{2}', date_in) else _format_egypt_time(time.time())[:16]
+    profit_val = round(price_val - cost_val, 2)
+
     order_obj = {
         "order_id": oid,
         "api_order_id": oid,
+        "order_source": "external_manual",
+        "is_off_bot": True,
         "telegram_id": uid_s,
         "customer_name": uname_s or uid_s,
         "username": uname_s,
-        "items": [{"id": str(data.get('service_id') or 'manual'), "name": service_name, "price": price_val}],
-        "items_summary": service_name,
+        "customer_contact": contact_s,
+        "sender_phone": contact_s,
+        "category": cat_s,
+        "quantity": qty_val,
+        "duration_days": dur_days,
+        "items": [{"id": svc_id_s, "name": service_name, "category": cat_s, "price": price_val, "cost": cost_val, "quantity": qty_val}],
+        "items_summary": f"{service_name}" + (f" ×{qty_val}" if qty_val > 1 else ""),
         "total_amount": price_val,
+        "cost_amount": cost_val,
+        "profit_amount": profit_val,
         "payment_method": src_s,
         "status": status_s,
         "date": now_str,
-        "notes": c_input,
+        "notes": notes_s,
         "delivery_content": deliv_s,
     }
+    if edit_oid:
+        order_obj["_archive_logged"] = True
     save_web_order(oid, order_obj)
-    _log_live_activity(uid_s, "🛍️ عملية بيع", f"{service_name} — {price_val:g} EGP (تسجيل يدوي)", level="info")
-    _record_campaign_sale(uid_s, price_val)
-    _record_audit("Admin", "add_manual_order", oid, f"{service_name} ({price_val:g} EGP)")
+    if not edit_oid:
+        _log_live_activity(uid_s, "🧾 خدمة خارج البوت", f"{service_name} — بيع {price_val:g} / تكلفة {cost_val:g} / ربح {profit_val:g} EGP", level="info")
+        _record_campaign_sale(uid_s, price_val)
+    _record_audit("Admin", "edit_manual_order" if edit_oid else "add_manual_order", oid, f"{service_name} (بيع {price_val:g} | تكلفة {cost_val:g} | ربح {profit_val:g} EGP)")
     _request_live_bot_data_sync()
-    return jsonify({"status": "ok", "order_id": oid, "message": f"✅ تم تسجيل عملية البيع ({oid}) وظهورها في الداش بورد"})
+    action_lbl = "تعديل" if edit_oid else "تسجيل"
+    return jsonify({
+        "status": "ok",
+        "order_id": oid,
+        "price_egp": price_val,
+        "cost_egp": cost_val,
+        "profit_egp": profit_val,
+        "order": order_obj,
+        "message": f"✅ تم {action_lbl} الخدمة الخارجية ({oid}) — البيع: {price_val:g} ج.م | التكلفة: {cost_val:g} ج.م | صافي الربح: {profit_val:g} ج.م"
+    })
+
+
+@app.route('/admin/api/orders/delete-manual', methods=['POST'])
+def admin_api_orders_delete_manual():
+    """حذف خدمة/عملية مسجلة يدوياً خارج البوت فقط دون المساس بطلبات العملاء التلقائية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    oid = str(data.get("order_id") or "").strip()
+    if not oid:
+        return jsonify({"error": "يرجى تحديد رقم الطلب"}), 400
+    with DB_LOCK:
+        wo = WEB_ORDERS.get(oid) if isinstance(WEB_ORDERS, dict) else None
+        if not isinstance(wo, dict):
+            return jsonify({"error": "الطلب غير موجود"}), 404
+        is_manual = bool(wo.get("is_off_bot") or str(wo.get("order_source") or "") == "external_manual" or oid.startswith(("MAN-", "EXT-")))
+        if not is_manual:
+            return jsonify({"error": "يمكن حذف العمليات المسجلة يدوياً خارج البوت فقط"}), 400
+        nm = wo.get("items_summary") or oid
+        del WEB_ORDERS[oid]
+        save_json_file(WEB_ORDERS_FILE, WEB_ORDERS)
+    _record_audit("Admin", "delete_manual_order", oid, f"حذف عملية خارج البوت: {nm}")
+    _request_live_bot_data_sync()
+    return jsonify({"status": "ok", "order_id": oid, "message": f"🗑️ تم حذف السجل اليدوي ({oid})"})
 
 
 def _refresh_external_provider_wallets(force=False):
@@ -9610,18 +9721,19 @@ def _build_saas_analytics_and_monitoring(all_orders, srv_out, users_out, db, ext
             rev_prev_7d += tot
 
         sv = _match_srv(o)
-        unit_cost = float(sv.get("cost") or 0.0) if sv else 0.0
-        cat_name = str((sv.get("category") if sv else "") or "خدمات عامة")
-        prov_key = str((sv.get("ext_provider_id") if sv else "") or ("custom" if (sv and sv.get("is_custom")) else "primary"))
+        has_explicit_cost = ("cost_amount" in o and o.get("cost_amount") is not None) or bool(o.get("is_off_bot"))
+        unit_cost = float(o.get("cost") if has_explicit_cost and o.get("cost") is not None else (sv.get("cost") or 0.0 if sv else 0.0))
+        cat_name = str(o.get("category") or (sv.get("category") if sv else "") or "خدمات عامة")
+        prov_key = str("external_manual" if o.get("is_off_bot") else ((sv.get("ext_provider_id") if sv else "") or ("custom" if (sv and sv.get("is_custom")) else "primary")))
         svc_id_k = str(o.get("service_id") or (sv.get("id") if sv else "") or (o.get("items_summary") or "srv")[:30])
         svc_nm_k = str((sv.get("name") if sv else "") or o.get("items_summary") or svc_id_k)
 
         ord_profit = 0.0
-        if unit_cost > 0 and tot >= unit_cost * 0.25:
+        if has_explicit_cost or (unit_cost > 0 and tot >= unit_cost * 0.25):
             cost_known_orders += 1
             total_cost_known += unit_cost
             rev_with_known_cost += tot
-            ord_profit = max(0.0, tot - unit_cost)
+            ord_profit = round(tot - unit_cost, 2)
             if dk == today_pfx:
                 today_cost_known += unit_cost
                 today_rev_with_known_cost += tot
@@ -9686,8 +9798,9 @@ def _build_saas_analytics_and_monitoring(all_orders, srv_out, users_out, db, ext
             if dk in w_keys:
                 t_val = float(o.get("total") or 0.0)
                 sv = _match_srv(o)
-                uc = float(sv.get("cost") or 0.0) if sv else 0.0
-                pr_val = max(0.0, t_val - uc) if (uc > 0 and t_val >= uc * 0.25) else 0.0
+                has_ec = ("cost_amount" in o and o.get("cost_amount") is not None) or bool(o.get("is_off_bot"))
+                uc = float(o.get("cost") if has_ec and o.get("cost") is not None else (sv.get("cost") or 0.0 if sv else 0.0))
+                pr_val = round(t_val - uc, 2) if (has_ec or (uc > 0 and t_val >= uc * 0.25)) else 0.0
                 w_rev += t_val
                 w_prof += pr_val
                 w_cnt += 1

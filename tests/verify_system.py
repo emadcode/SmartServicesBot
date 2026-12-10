@@ -2389,6 +2389,86 @@ def check_primary_distributor_full_details():
             bot.SERVICE_OVERRIDES.update(orig_ov)
 
 
+def check_off_bot_service_logging_with_cost_and_analytics():
+    """Verify off-bot completed service logging with cost, profit, notes, edit, delete, and SaaS analytics inclusion."""
+    import bot
+    client = bot.app.test_client()
+    hdrs = {"X-Admin-Key": bot.ADMIN_ACCESS_PIN or bot.ADMIN_WEB_TOKEN or ""}
+    orig_web = dict(bot.WEB_ORDERS) if isinstance(bot.WEB_ORDERS, dict) else {}
+    orig_get_avail = bot.get_available_services
+    created_oid = None
+    try:
+        bot.get_available_services = lambda force_refresh=False, include_unavailable=False: []
+        with bot.DB_LOCK:
+            bot.WEB_ORDERS.clear()
+
+        # 1) Create off-bot completed service with cost, profit, duration & full details
+        r_add = client.post("/admin/api/orders/add-manual", headers=hdrs, json={
+            "service_name": "Claude Pro Team — OffBot",
+            "category": "🤖 الذكاء الاصطناعي",
+            "quantity": 1,
+            "price": 650.0,
+            "cost": 410.0,
+            "duration_days": 90,
+            "payment_method": "instapay",
+            "user_id": "Ahmed_Client",
+            "customer_contact": "01055544433",
+            "delivery_content": "invite-sent@client.com",
+            "notes": "تم التنفيذ عبر مورد خاص بضمان 90 يوم",
+        })
+        assert r_add.status_code == 200, r_add.get_data(as_text=True)
+        ja = r_add.get_json() or {}
+        assert ja.get("status") == "ok" and ja.get("cost_egp") == 410.0 and ja.get("profit_egp") == 240.0, ja
+        created_oid = ja["order_id"]
+
+        # 2) Verify /admin/api/state includes off-bot cost, profit, renewal_at & analytics totals
+        r_st = client.get("/admin/api/state", headers=hdrs)
+        assert r_st.status_code == 200
+        sd = r_st.get_json() or {}
+        ord_row = next(o for o in (sd.get("orders") or []) if o.get("order_id") == created_oid)
+        assert ord_row["is_off_bot"] is True and ord_row["source"] == "external_manual", ord_row
+        assert ord_row["cost"] == 410.0 and ord_row["profit"] == 240.0, ord_row
+        assert ord_row["duration_days"] == 90 and ord_row["renewal_at"], ord_row
+        assert "مورد خاص" in (ord_row.get("notes") or "") and ord_row.get("category") == "🤖 الذكاء الاصطناعي", ord_row
+
+        ov = (sd.get("analytics") or {}).get("overview") or {}
+        assert float(ov.get("revenue_total") or 0) >= 650.0, ov
+        assert float(ov.get("total_cost_egp") or 0) >= 410.0, ov
+        assert float(ov.get("net_profit_egp") or 0) >= 240.0, ov
+
+        # 3) Edit off-bot entry -> updates cost & profit
+        r_ed = client.post("/admin/api/orders/add-manual", headers=hdrs, json={
+            "edit_order_id": created_oid,
+            "service_name": "Claude Pro Team — OffBot",
+            "category": "🤖 الذكاء الاصطناعي",
+            "price": 700.0,
+            "cost": 400.0,
+            "duration_days": 0,
+            "notes": "تحديث السعر والتكلفة",
+        })
+        assert r_ed.status_code == 200 and (r_ed.get_json() or {}).get("profit_egp") == 300.0, r_ed.get_json()
+
+        # 4) Non-manual order cannot be deleted by delete-manual; off-bot manual CAN be deleted cleanly
+        bot.WEB_ORDERS["WEB_REAL_1"] = {"order_id": "WEB_REAL_1", "items_summary": "Real", "total_amount": 50, "status": "completed", "date": "2026-12-10"}
+        r_bad_del = client.post("/admin/api/orders/delete-manual", headers=hdrs, json={"order_id": "WEB_REAL_1"})
+        assert r_bad_del.status_code == 400, r_bad_del.get_json()
+
+        r_del = client.post("/admin/api/orders/delete-manual", headers=hdrs, json={"order_id": created_oid})
+        assert r_del.status_code == 200 and created_oid not in bot.WEB_ORDERS, r_del.get_json()
+
+        # 5) Check Admin UI HTML controls exist
+        adm_html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "admin.html"), "r", encoding="utf-8").read()
+        for tok in ("moCost", "moNotes", "moProfitLive", "moDurationDays", "editManualOrder", "deleteManualOrder", "openExternalSaleForm", "external_manual"):
+            assert tok in adm_html, f"Missing off-bot UI token in admin.html: {tok}"
+        print("[PASS] Off-bot service logging (cost, net profit, details, edit/delete, SaaS analytics)")
+    finally:
+        bot.get_available_services = orig_get_avail
+        with bot.DB_LOCK:
+            bot.WEB_ORDERS.clear()
+            bot.WEB_ORDERS.update(orig_web)
+            bot.save_json_file(bot.WEB_ORDERS_FILE, bot.WEB_ORDERS)
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -2405,6 +2485,7 @@ if __name__ == "__main__":
     check_unified_website_bot_pricing_sync()
     check_site_appearance_auto_poster_and_minimal_payment_ux()
     check_primary_distributor_full_details()
+    check_off_bot_service_logging_with_cost_and_analytics()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")

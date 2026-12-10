@@ -2250,6 +2250,7 @@
         <div class="row" style="gap:8px;">
           <a class="btn-ok" style="text-decoration:none; padding:9px 14px; border-radius:10px; font-weight:800; font-size:13px;"
             href="https://t.me/TheSmartServices_bot?start=admin" target="_blank">🤖 فتح /admin بالبوت</a>
+          <button type="button" id="overviewLogExternalBtn" class="btn-primary" onclick="openExternalSaleForm()" title="تسجيل خدمة تم بيعها وتنفيذها خارج البوت مع التكلفة والربح والتفاصيل">🧾 تسجيل خدمة خارج البوت</button>
           <button id="quickMaintBtn" class="btn-muted" onclick="toggleMaintenanceQuick()">🟢 البوت يعمل (اضغط لتفعيل الصيانة)</button>
         </div>
       </div>
@@ -3647,6 +3648,7 @@
           <select id="ordStatusFilter" onchange="renderOrders()">
             <option value="">كل الحالات</option>
             <option value="resellers">🤝 طلبات الموزعين فقط</option>
+            <option value="external_manual">🧾 خدمات منفذة خارج البوت</option>
             <option value="due_renewals">🔔 مواعيد التجديد القريبة والمنتهية</option>
             <option value="expiring_soon">🟠 قريب التجديد (≤5 أيام)</option>
             <option value="expired">🔴 منتهي ويحتاج تجديد</option>
@@ -3657,8 +3659,8 @@
           </select>
           <button class="btn-ok" id="ordRenewalsFilterBtn" onclick="toggleOrdersRenewalFilter()"
             title="عرض الطلبات القريبة من ميعاد التجديد أو المنتهية لإرسال تذكير خاص">🔁 مواعيد التجديد</button>
-          <button class="btn-muted" id="toggleManualOrderBtn" onclick="toggleManualOrderBox()"
-            title="تسجيل عملية بيع يدوية لتظهر فوراً في الداش بورد والإيرادات">➕ تسجيل بيع يدوي</button>
+          <button class="btn-primary" id="toggleManualOrderBtn" onclick="toggleManualOrderBox()"
+            title="تسجيل خدمة تم إنجازها خارج البوت مع التكلفة والتفاصيل لصافي الربح والإحصائيات">🧾 + خدمة خارج البوت</button>
           <button class="btn-muted" id="recoverOrdersBtn" onclick="recoverOldOrders()"
             title="استعادة ودمج الطلبات القديمة من النسخ الاحتياطية">🔄 دمج الطلبات القديمة</button>
           <button class="btn-muted" onclick="document.getElementById('ordersBackupFile').click()"
@@ -3669,18 +3671,100 @@
         </div>
       </div>
       <div id="manualOrderBox" class="card"
-        style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); margin-bottom:12px;">
-        <div style="font-size:13.5px; font-weight:800; color:#34d399; margin-bottom:8px;">➕ تسجيل عملية بيع جديدة بالداش
-          بورد (فوري)</div>
-        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
-          <input id="moServiceName" placeholder="📦 اسم الخدمة / المنتج *">
-          <input id="moPrice" type="number" step="0.5" placeholder="💰 السعر بالجنيه (EGP) *">
-          <input id="moUserId" placeholder="👤 آيدي/رقم العميل (اختياري)">
-          <input id="moDelivery" placeholder="📝 ملاحظة أو بيانات التسليم (اختياري)">
+        style="display:none; background:linear-gradient(160deg, rgba(16,185,129,0.09), rgba(14,165,233,0.07)); border:1px solid rgba(52,211,153,0.42); margin-bottom:14px;">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div id="moBoxTitle" style="font-size:14.5px; font-weight:800; color:#34d399;">🧾 تسجيل خدمة / عملية منجزة خارج البوت (مع التكلفة والتفاصيل)</div>
+            <div style="font-size:12px; color:var(--muted);">تُحتسب تلقائياً في الإيرادات، التكاليف، صافي الربح، الرسوم البيانية، ومواعيد التجديد.</div>
+          </div>
+          <button type="button" class="btn-muted" style="padding:4px 10px;" onclick="toggleManualOrderBox(false)">✕</button>
         </div>
-        <div class="row" style="justify-content:flex-end; gap:8px; margin-top:8px;">
-          <button class="btn-muted" onclick="toggleManualOrderBox(false)">إلغاء</button>
-          <button class="btn-ok" id="moSaveBtn" onclick="submitManualOrder()">💾 تسجيل في الداش بورد</button>
+        <input type="hidden" id="moEditOid" value="">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:9px;">
+          <div style="grid-column:span 2;">
+            <label style="font-size:11.5px; color:#94a3b8;">⚡ اختيار سريع من خدمات المتجر (اختياري — للتعبئة التلقائية)</label>
+            <select id="moServicePreset" onchange="onManualServicePresetChange()" style="width:100%;">
+              <option value="">✍️ كتابة اسم خدمة جديدة / خارجية يدوياً...</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📦 اسم الخدمة / المنتج *</label>
+            <input id="moServiceName" placeholder="مثال: اشتراك ChatGPT Plus شهر" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📁 القسم / التصنيف</label>
+            <input id="moCategory" list="moCategoryList" placeholder="مثال: 🤖 الذكاء الاصطناعي" style="width:94%;">
+            <datalist id="moCategoryList">
+              <option value="🤖 الذكاء الاصطناعي">
+              <option value="🎨 التصميم والمونتاج">
+              <option value="💻 البرمجة وأدوات المطورين">
+              <option value="📺 الترفيه والمشاهدة">
+              <option value="🛡️ خدمات VPN وحماية">
+              <option value="🎓 الكورسات والتعليم">
+              <option value="💼 الإنتاجية والحسابات">
+              <option value="🌐 خدمات أخرى متنوعة">
+            </datalist>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🔢 الكمية</label>
+            <input id="moQty" type="number" min="1" step="1" value="1" oninput="onManualOrderCalc('qty')" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#34d399; font-weight:700;">💰 سعر البيع للعميل (EGP) *</label>
+            <input id="moPrice" type="number" step="0.5" placeholder="مثال: 450" oninput="onManualOrderCalc('egp')" style="width:94%; font-weight:700;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#38bdf8;">💵 أو بالدولار (USD)</label>
+            <input id="moPriceUsd" type="number" step="0.01" placeholder="اختياري $" oninput="onManualOrderCalc('usd')" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#fbbf24; font-weight:700;">💸 التكلفة عليك / رأس المال (EGP)</label>
+            <input id="moCost" type="number" step="0.5" placeholder="مثال: 280" oninput="onManualOrderCalc('cost')" style="width:94%; font-weight:700;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">💳 وسيلة التحصيل</label>
+            <select id="moPayMethod" style="width:100%;">
+              <option value="vodafone_cash">📱 فودافون كاش</option>
+              <option value="instapay">🏦 إنستاباي (InstaPay)</option>
+              <option value="cash">💵 كاش / استلام شخصي</option>
+              <option value="binance">🟡 Binance Pay / USDT</option>
+              <option value="bank">🏛️ تحويل بنكي</option>
+              <option value="external_manual">🧾 أخرى (خارج البوت)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">⏳ مدة الاشتراك (بالأيام للتجديد)</label>
+            <input id="moDurationDays" type="number" min="0" step="1" value="30" placeholder="30 (أو 0 بدون تجديد)" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">👤 اسم أو آيدي العميل</label>
+            <input id="moUserId" placeholder="اسم العميل أو @username أو ID" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📱 رقم الهاتف / وسيلة التواصل</label>
+            <input id="moPhone" placeholder="010... أو الإيميل" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📅 تاريخ التنفيذ (اختياري — الافتراضي الآن)</label>
+            <input id="moDate" placeholder="2026-12-10 15:30" style="width:94%; direction:ltr;">
+          </div>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr; gap:9px; margin-top:9px;">
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📦 بيانات التسليم (إيميل / كود / رابط مرسل للعميل)</label>
+            <textarea id="moDelivery" rows="2" placeholder="بيانات الحساب أو الكود المسلم..." style="width:97%;"></textarea>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📝 تفاصيل العملية والمورد وتكاليف إضافية</label>
+            <textarea id="moNotes" rows="2" placeholder="تفاصيل التنفيذ، من أين اشتريت الخدمة، شروط الضمان..." style="width:97%;"></textarea>
+          </div>
+        </div>
+        <div id="moProfitLive" style="margin-top:10px; padding:9px 12px; border-radius:10px; background:rgba(2,6,23,0.62); border:1px solid rgba(148,163,184,0.22); font-size:12.5px; font-weight:700; color:#cbd5e1;">
+          📊 أدخل سعر البيع والتكلفة لحساب صافي ربحك فوراً...
+        </div>
+        <div class="row" style="justify-content:flex-end; gap:8px; margin-top:10px;">
+          <button type="button" class="btn-muted" onclick="toggleManualOrderBox(false)">إلغاء</button>
+          <button type="button" class="btn-ok" id="moSaveBtn" onclick="submitManualOrder()">💾 حفظ وتسجيل في الإيرادات والأرباح</button>
         </div>
       </div>
       <div style="overflow-x:auto; max-height:560px;">
@@ -6562,12 +6646,19 @@
       const sf = (document.getElementById('ordStatusFilter')?.value || '').toLowerCase();
       if (renBtn) renBtn.textContent = `🔁 مواعيد التجديد${dueRenCnt ? ` (${dueRenCnt})` : ''}`;
       const list = allOrd.filter(o => {
-        const matchQ = !q || String(o.order_id || '').toLowerCase().includes(q) || String(o.user_id || '').toLowerCase().includes(q) || String(o.username || '').toLowerCase().includes(q) || String(o.items_summary || '').toLowerCase().includes(q) || String(o.delivery_content || '').toLowerCase().includes(q);
+        const matchQ = !q || String(o.order_id || '').toLowerCase().includes(q)
+          || String(o.user_id || '').toLowerCase().includes(q)
+          || String(o.username || '').toLowerCase().includes(q)
+          || String(o.items_summary || '').toLowerCase().includes(q)
+          || String(o.category || '').toLowerCase().includes(q)
+          || String(o.notes || '').toLowerCase().includes(q)
+          || String(o.delivery_content || '').toLowerCase().includes(q);
         let matchSf = true;
         if (sf === 'due_renewals') matchSf = (o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon');
         else if (sf === 'expiring_soon') matchSf = (o.renewal_status === 'expiring_soon');
         else if (sf === 'expired') matchSf = (o.renewal_status === 'expired');
         else if (sf === 'resellers') matchSf = !!o.is_reseller_order;
+        else if (sf === 'external_manual') matchSf = !!(o.is_off_bot || o.source === 'external_manual');
         else if (sf) matchSf = (String(o.status || '').toLowerCase() === sf);
         return matchQ && matchSf;
       });
@@ -6577,6 +6668,7 @@
         const oidEsc = _escOrdHtml(o.order_id);
         const delivStr = String(o.delivery_content || '').trim();
         const delivPreview = delivStr ? _escOrdHtml(delivStr.split('\n')[0].slice(0, 48)) + (delivStr.length > 48 ? '...' : '') : '';
+        const notesStr = String(o.notes || o.customer_input || '').trim();
         const remDays = (o.days_left !== null && o.days_left !== undefined) ? Number(o.days_left) : null;
         let renBadge = '';
         if (remDays !== null) {
@@ -6593,23 +6685,38 @@
         const dmBtn = canDm
           ? `<button class="${o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon' ? 'btn-ok' : 'btn-muted'}" style="padding:4px 9px; font-size:11.5px; white-space:nowrap;" onclick="remindOrderCustomerDm('${oidEsc}', this)" title="إرسال رسالة تذكير بالتجديد للعميل على الخاص">🔔 تذكير خاص</button>`
           : `<span class="badge badge-muted" style="font-size:10px;" title="طلب زائر بدون معرف تيليجرام">بدون خاص</span>`;
+        const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
+        const srcBadge = isOffBot
+          ? '<span class="badge badge-purple" style="background:rgba(168,85,247,0.18); color:#e9d5ff; border:1px solid rgba(168,85,247,0.35);">🧾 خارج البوت</span>'
+          : (o.source === 'website' ? '🌐 موقع' : '🤖 بوت');
+        const hasCost = (o.cost !== null && o.cost !== undefined);
+        const profVal = hasCost ? Number(o.profit !== null && o.profit !== undefined ? o.profit : (Number(o.total || 0) - Number(o.cost || 0))).toFixed(2) : null;
+        const costProfitHtml = hasCost
+          ? `<div style="font-size:11px; color:#fbbf24; margin-top:2px;">💸 تكلفة: ${Number(o.cost).toFixed(2).replace(/\.00$/, '')} EGP</div>
+             <div style="font-size:11px; font-weight:700; color:${Number(profVal) >= 0 ? '#34d399' : '#f87171'};">📈 ربح: ${Number(profVal) >= 0 ? '+' : ''}${Number(profVal).toFixed(2).replace(/\.00$/, '')} EGP</div>`
+          : '';
+        const offBotBtns = isOffBot
+          ? `<button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="editManualOrder('${oidEsc}')" title="تعديل العملية">✏️</button>
+             <button class="btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteManualOrder('${oidEsc}')" title="حذف العملية اليدوية">🗑️</button>`
+          : '';
         return `
     <tr>
       <td><code>${oidEsc}</code></td>
-      <td>${o.source === 'website' ? '🌐 موقع' : '🤖 بوت'}</td>
-      <td><code>${_escOrdHtml(o.user_id)}</code>${o.username ? `<div style="font-size:11px; color:#38bdf8;">@${_escOrdHtml(o.username)}</div>` : ''}</td>
+      <td>${srcBadge}</td>
+      <td><code>${_escOrdHtml(o.user_id)}</code>${o.username && o.username !== o.user_id ? `<div style="font-size:11px; color:#38bdf8;">@${_escOrdHtml(o.username)}</div>` : ''}${o.sender_phone ? `<div style="font-size:10.5px; color:var(--muted);">📱 ${_escOrdHtml(o.sender_phone)}</div>` : ''}</td>
       <td>
-        <b>${_escOrdHtml(o.items_summary)}</b>${o.service_id ? ` <span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}
+        <b>${_escOrdHtml(o.items_summary)}</b>${o.service_id && o.service_id !== 'offbot' && o.service_id !== 'manual' ? ` <span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}${o.category ? ` <span class="badge badge-blue" style="font-size:10px;">${_escOrdHtml(o.category)}</span>` : ''}
         ${delivPreview ? `<div style="font-size:11.5px; color:#22d3ee; margin-top:3px; direction:ltr; text-align:right;">📦 ${delivPreview}</div>` : ''}
-        ${o.customer_input ? `<div style="font-size:11px; color:#fbbf24;">📝 ${_escOrdHtml(o.customer_input)}</div>` : ''}
+        ${notesStr ? `<div style="font-size:11px; color:#fbbf24; margin-top:2px;">📝 ${_escOrdHtml(notesStr.slice(0, 95))}${notesStr.length > 95 ? '...' : ''}</div>` : ''}
       </td>
-      <td><b>${o.total} EGP</b></td>
+      <td><b>${o.total} EGP</b>${costProfitHtml}</td>
       <td><span class="badge badge-blue">${_escOrdHtml(o.status)}</span></td>
       <td>${renHtml}</td>
       <td>
         <div class="row" style="gap:5px; flex-wrap:wrap;">
           ${dmBtn}
           <button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail('${oidEsc}')">🔍 تفاصيل</button>
+          ${offBotBtns}
           ${delivStr ? `<button class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="_copyOrderDeliv('${oidEsc}')" title="نسخ بيانات التسليم">📋</button>` : ''}
           <select onchange="updateOrderStatus('${oidEsc}', this.value)" style="padding:4px 8px; font-size:12px;">
             <option value="">تغيير...</option>
@@ -6664,21 +6771,27 @@
       const body = document.getElementById('orderDetailBody');
       if (body) {
         const oidEsc = _escOrdHtml(o.order_id);
+        const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
+        const hasCost = (o.cost !== null && o.cost !== undefined);
+        const profNum = hasCost ? +(Number(o.profit !== null && o.profit !== undefined ? o.profit : (Number(o.total || 0) - Number(o.cost || 0)))).toFixed(2) : null;
         body.innerHTML = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#101925; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px;">
-        <div><span style="color:var(--muted);">المصدر:</span> <b>${o.source === 'website' ? '🌐 الموقع' : '🤖 البوت'}</b></div>
-        <div><span style="color:var(--muted);">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username ? `<b style="color:#38bdf8;">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
-        <div><span style="color:var(--muted);">الإجمالي:</span> <b style="color:#10b981;">${o.total} EGP</b></div>
+        <div><span style="color:var(--muted);">المصدر:</span> <b>${isOffBot ? '🧾 خارج البوت' : (o.source === 'website' ? '🌐 الموقع' : '🤖 البوت')}</b></div>
+        <div><span style="color:var(--muted);">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username && o.username !== o.user_id ? `<b style="color:#38bdf8;">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
+        <div><span style="color:var(--muted);">سعر البيع:</span> <b style="color:#10b981;">${o.total} EGP</b></div>
         <div><span style="color:var(--muted);">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(o.status)}</span></div>
+        ${hasCost ? `<div><span style="color:var(--muted);">💸 التكلفة:</span> <b style="color:#fbbf24;">${o.cost} EGP</b></div><div><span style="color:var(--muted);">📈 صافي الربح:</span> <b style="color:${profNum >= 0 ? '#34d399' : '#f87171'};">${profNum >= 0 ? '+' : ''}${profNum} EGP</b></div>` : ''}
+        ${o.category ? `<div><span style="color:var(--muted);">📁 القسم:</span> <span class="badge badge-blue">${_escOrdHtml(o.category)}</span></div>` : ''}
+        ${o.quantity && Number(o.quantity) > 1 ? `<div><span style="color:var(--muted);">🔢 الكمية:</span> <b>${o.quantity}</b></div>` : ''}
         <div><span style="color:var(--muted);">🛒 تاريخ الشراء:</span> <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
         <div><span style="color:var(--muted);">🔁 ميعاد التجديد:</span> <b style="color:#38bdf8;">${_escOrdHtml(o.renewal_at || '—')}</b> ${o.days_left !== null && o.days_left !== undefined ? `<span class="badge ${o.days_left < 0 ? 'badge-danger' : (o.days_left <= 5 ? 'badge-warn' : 'badge-success')}">(${o.days_left < 0 ? 'منتهي منذ ' + Math.abs(o.days_left) : 'باقي ' + o.days_left} يوم)</span>` : ''}</div>
         <div style="grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <span><span style="color:var(--muted);">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</span>
+          <span><span style="color:var(--muted);">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id && o.service_id !== 'offbot' ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</span>
           ${(o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username)) ? `<button class="btn-ok" style="padding:5px 11px; font-size:12px;" onclick="remindOrderCustomerDm('${oidEsc}', this)">🔔 تذكير بالتجديد على الخاص</button>` : ''}
         </div>
         ${o.payment_method ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">طريقة الدفع:</span> <b>${_escOrdHtml(o.payment_method)}</b></div>` : ''}
-        ${o.sender_phone ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">📱 الرقم / الحساب المحوّل منه:</span> <code style="color:#38bdf8;">${_escOrdHtml(o.sender_phone)}</code> ${o.transferred_amount ? `• المبلغ المبلّغ: <b style="color:#10b981;">${o.transferred_amount} EGP</b>` : ''} ${o.notif_matched ? '<span class="badge badge-success">✅ مطابق للإشعار</span>' : '<span class="badge badge-warn">⏳ للمراجعة</span>'}</div>` : ''}
-        ${o.customer_input ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">بيانات مدخلة من العميل:</span> <code style="color:#fbbf24;">${_escOrdHtml(o.customer_input)}</code></div>` : ''}
+        ${o.sender_phone ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">📱 الرقم / التواصل:</span> <code style="color:#38bdf8;">${_escOrdHtml(o.sender_phone)}</code> ${o.transferred_amount ? `• المبلغ: <b style="color:#10b981;">${o.transferred_amount} EGP</b>` : ''}</div>` : ''}
+        ${(o.notes || o.customer_input) ? `<div style="grid-column:1/-1; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.25); padding:8px 10px; border-radius:8px;"><span style="color:#fbbf24; font-weight:700;">📝 التفاصيل والملاحظات:</span><div style="white-space:pre-line; margin-top:4px; color:#f8fafc;">${_escOrdHtml(o.notes || o.customer_input)}</div></div>` : ''}
         ${o.delivery_content ? `<div style="grid-column:1/-1; background:#080d16; padding:10px; border-radius:8px; border:1px solid var(--border);"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="color:#22d3ee;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
       </div>
     `;
@@ -6691,31 +6804,204 @@
       toast(r.message || 'تم التحديث', !!r.error);
       loadState(true);
     }
+
+    function _populateManualServicePresets() {
+      const sel = document.getElementById('moServicePreset');
+      if (!sel) return;
+      const cur = sel.value || '';
+      const svcs = (STATE && STATE.services) || [];
+      sel.innerHTML = '<option value="">✍️ كتابة اسم خدمة جديدة / خارجية يدوياً...</option>' +
+        svcs.map(s => `<option value="${_escOrdHtml(String(s.id || ''))}">${_escOrdHtml(s.name || 'خدمة')} (${s.selling_price || 0} ج.م | تكلفة ${s.cost || 0} ج.م)</option>`).join('');
+      if (cur) sel.value = cur;
+    }
+
+    function onManualServicePresetChange() {
+      const sid = document.getElementById('moServicePreset')?.value || '';
+      if (!sid) return;
+      const sv = ((STATE && STATE.services) || []).find(s => String(s.id) === String(sid));
+      if (!sv) return;
+      const qty = Math.max(1, parseInt(document.getElementById('moQty')?.value || '1', 10) || 1);
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
+      document.getElementById('moServiceName').value = sv.name || '';
+      document.getElementById('moCategory').value = sv.category || sv.raw_category || '';
+      const sellTotal = +(Number(sv.selling_price || 0) * qty).toFixed(2);
+      const costTotal = +(Number(sv.cost || 0) * qty).toFixed(2);
+      document.getElementById('moPrice').value = sellTotal || '';
+      document.getElementById('moPriceUsd').value = sellTotal ? +(sellTotal / rate).toFixed(2) : '';
+      document.getElementById('moCost').value = costTotal || '';
+      onManualOrderCalc('preset');
+    }
+
+    function onManualOrderCalc(srcField) {
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
+      const pEl = document.getElementById('moPrice');
+      const uEl = document.getElementById('moPriceUsd');
+      const cEl = document.getElementById('moCost');
+      const qEl = document.getElementById('moQty');
+      const liveEl = document.getElementById('moProfitLive');
+      if (srcField === 'usd' && uEl && pEl) {
+        const u = parseFloat(uEl.value);
+        if (!isNaN(u) && u >= 0) pEl.value = +(u * rate).toFixed(2);
+      } else if (srcField === 'egp' && pEl && uEl) {
+        const p = parseFloat(pEl.value);
+        uEl.value = (!isNaN(p) && p > 0) ? +(p / rate).toFixed(2) : '';
+      } else if (srcField === 'qty') {
+        const sid = document.getElementById('moServicePreset')?.value || '';
+        if (sid) {
+          const sv = ((STATE && STATE.services) || []).find(s => String(s.id) === String(sid));
+          const qty = Math.max(1, parseInt(qEl?.value || '1', 10) || 1);
+          if (sv && pEl && cEl) {
+            pEl.value = +(Number(sv.selling_price || 0) * qty).toFixed(2);
+            cEl.value = +(Number(sv.cost || 0) * qty).toFixed(2);
+            if (uEl) uEl.value = +((Number(pEl.value || 0)) / rate).toFixed(2);
+          }
+        }
+      }
+      if (!liveEl) return;
+      const sell = parseFloat(pEl?.value || '');
+      const cost = parseFloat(cEl?.value || '0') || 0;
+      if (isNaN(sell) || sell <= 0) {
+        liveEl.style.color = '#cbd5e1';
+        liveEl.textContent = '📊 أدخل سعر البيع والتكلفة لحساب صافي ربحك فوراً...';
+        return;
+      }
+      const profit = +(sell - cost).toFixed(2);
+      const marginPct = sell > 0 ? +((profit / sell) * 100).toFixed(1) : 0;
+      const sellUsd = +(sell / rate).toFixed(2);
+      if (profit >= 0) {
+        liveEl.style.color = '#34d399';
+        liveEl.innerHTML = `💰 البيع: <b>${sell} ج.م</b> ($${sellUsd}) • 💸 التكلفة: <span style="color:#fbbf24;">${cost} ج.م</span> • 📈 صافي ربحك: <b>+${profit} ج.م (+${marginPct}%)</b>`;
+      } else {
+        liveEl.style.color = '#f87171';
+        liveEl.innerHTML = `⚠️ البيع: <b>${sell} ج.م</b> أقل من التكلفة (<span style="color:#fbbf24;">${cost} ج.م</span>) — فرق خسارة: <b>${profit} ج.م</b>`;
+      }
+    }
+
+    function openExternalSaleForm() {
+      showTabById('orders');
+      toggleManualOrderBox(true);
+      setTimeout(() => {
+        const box = document.getElementById('manualOrderBox');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+
+    function resetManualOrderForm() {
+      const editEl = document.getElementById('moEditOid');
+      if (editEl) editEl.value = '';
+      const tEl = document.getElementById('moBoxTitle');
+      if (tEl) tEl.textContent = '🧾 تسجيل خدمة / عملية منجزة خارج البوت (مع التكلفة والتفاصيل)';
+      const btn = document.getElementById('moSaveBtn');
+      if (btn) btn.textContent = '💾 حفظ وتسجيل في الإيرادات والأرباح';
+      ['moServicePreset', 'moServiceName', 'moCategory', 'moPrice', 'moPriceUsd', 'moCost', 'moUserId', 'moPhone', 'moDate', 'moDelivery', 'moNotes'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (document.getElementById('moQty')) document.getElementById('moQty').value = '1';
+      if (document.getElementById('moDurationDays')) document.getElementById('moDurationDays').value = '30';
+      if (document.getElementById('moPayMethod')) document.getElementById('moPayMethod').value = 'vodafone_cash';
+      onManualOrderCalc('reset');
+    }
+
     function toggleManualOrderBox(forceState) {
       const box = document.getElementById('manualOrderBox');
       if (!box) return;
       const show = (typeof forceState === 'boolean') ? forceState : (box.style.display === 'none' || !box.style.display);
+      if (show) {
+        _populateManualServicePresets();
+      } else {
+        resetManualOrderForm();
+      }
       box.style.display = show ? 'block' : 'none';
+    }
+
+    function editManualOrder(oid) {
+      const o = (STATE.orders || []).find(x => String(x.order_id) === String(oid));
+      if (!o) return;
+      toggleManualOrderBox(true);
+      document.getElementById('moEditOid').value = oid;
+      const tEl = document.getElementById('moBoxTitle');
+      if (tEl) tEl.textContent = `✏️ تعديل الخدمة الخارجية (${oid})`;
+      const btn = document.getElementById('moSaveBtn');
+      if (btn) btn.textContent = '💾 حفظ التعديلات';
+      document.getElementById('moServiceName').value = String(o.items_summary || '').replace(/\s*×\d+$/, '');
+      document.getElementById('moCategory').value = o.category || '';
+      document.getElementById('moQty').value = o.quantity || 1;
+      document.getElementById('moPrice').value = o.total ?? '';
+      document.getElementById('moCost').value = (o.cost !== null && o.cost !== undefined) ? o.cost : '';
+      document.getElementById('moDurationDays').value = (o.duration_days !== null && o.duration_days !== undefined) ? o.duration_days : 30;
+      document.getElementById('moUserId').value = o.username || o.user_id || '';
+      document.getElementById('moPhone').value = o.sender_phone || '';
+      document.getElementById('moDate').value = o.date || '';
+      document.getElementById('moDelivery').value = o.delivery_content || '';
+      document.getElementById('moNotes').value = o.notes || o.customer_input || '';
+      const pmEl = document.getElementById('moPayMethod');
+      if (pmEl && o.payment_method) {
+        const hasOpt = Array.from(pmEl.options).some(op => op.value === o.payment_method);
+        if (hasOpt) pmEl.value = o.payment_method;
+      }
+      onManualOrderCalc('egp');
+      const box = document.getElementById('manualOrderBox');
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function deleteManualOrder(oid) {
+      const ok = (typeof saasConfirm === 'function')
+        ? await saasConfirm('حذف الخدمة المسجلة خارج البوت', `هل أنت متأكد من حذف السجل (${oid}) نهائياً؟ سيتم خصمه من إحصائيات الإيرادات والأرباح.`)
+        : true;
+      if (!ok) return;
+      try {
+        const res = await api('/admin/api/orders/delete-manual', { order_id: oid });
+        toast(res.message || '🗑️ تم الحذف', !!res.error);
+        if (!res.error) await loadState(true, true);
+      } catch (e) {
+        toast('❌ ' + (e.message || e), true);
+      }
     }
 
     async function submitManualOrder() {
       const sName = (document.getElementById('moServiceName')?.value || '').trim();
       const priceV = parseFloat(document.getElementById('moPrice')?.value || '0') || 0;
+      const costRaw = (document.getElementById('moCost')?.value || '').trim();
+      const costV = costRaw === '' ? 0 : (parseFloat(costRaw) || 0);
+      const qtyV = Math.max(1, parseInt(document.getElementById('moQty')?.value || '1', 10) || 1);
+      const catV = (document.getElementById('moCategory')?.value || '').trim();
+      const durV = (document.getElementById('moDurationDays')?.value || '').trim();
+      const payV = (document.getElementById('moPayMethod')?.value || 'external_manual').trim();
       const uidV = (document.getElementById('moUserId')?.value || '').trim();
+      const phoneV = (document.getElementById('moPhone')?.value || '').trim();
+      const dateV = (document.getElementById('moDate')?.value || '').trim();
       const delivV = (document.getElementById('moDelivery')?.value || '').trim();
-      if (!sName || priceV < 0) return toast('⚠️ اكتب اسم الخدمة والسعر أولاً', true);
+      const notesV = (document.getElementById('moNotes')?.value || '').trim();
+      const editOid = (document.getElementById('moEditOid')?.value || '').trim();
+      const sidPreset = (document.getElementById('moServicePreset')?.value || '').trim();
+
+      if (!sName || priceV < 0) return toast('⚠️ اكتب اسم الخدمة وسعر البيع أولاً', true);
       const btn = document.getElementById('moSaveBtn');
       if (btn) btn.disabled = true;
       try {
         const res = await api('/admin/api/orders/add-manual', {
-          service_name: sName, price: priceV, user_id: uidV || 'Manual',
-          delivery_content: delivV, source: 'manual', status: 'completed'
+          service_id: sidPreset || 'offbot',
+          service_name: sName,
+          category: catV,
+          quantity: qtyV,
+          price: priceV,
+          cost: costV,
+          duration_days: durV === '' ? 30 : parseInt(durV, 10),
+          payment_method: payV,
+          user_id: uidV || 'خارج البوت',
+          customer_name: uidV || '',
+          customer_contact: phoneV,
+          date: dateV,
+          delivery_content: delivV,
+          notes: notesV,
+          edit_order_id: editOid,
+          source: 'external_manual',
+          status: 'completed'
         });
-        toast(res.message || '✅ تم تسجيل عملية البيع', !!res.error);
+        toast(res.message || '✅ تم تسجيل الخدمة الخارجية', !!res.error);
         if (!res.error) {
-          ['moServiceName', 'moPrice', 'moUserId', 'moDelivery'].forEach(id => {
-            const el = document.getElementById(id); if (el) el.value = '';
-          });
+          resetManualOrderForm();
           toggleManualOrderBox(false);
           await loadState(true, true);
         }
