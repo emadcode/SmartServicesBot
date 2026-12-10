@@ -8666,6 +8666,36 @@ def _sync_external_providers_services(provider_id=None):
     return {"synced_providers": synced_count, "updated_services": updated_services, "errors": errors}
 
 
+def _post_ext_order_with_retry(target_url, *, json_body=None, data_body=None, headers=None, timeout=25, retries=2):
+    """إرسال طلب API خارجي مع إعادة محاولة تلقائية للأخطاء العابرة (502/503/504/52x) والانقطاعات المؤقتة."""
+    hdrs = dict(headers or {})
+    hdrs.setdefault("User-Agent", "SmartServicesBot/2.0")
+    hdrs.setdefault("Accept", "application/json")
+    transient_codes = (502, 503, 504, 520, 521, 522, 523, 524, 429)
+    last_resp = None
+    last_exc = None
+    for attempt in range(retries + 1):
+        try:
+            kw = {"headers": hdrs, "timeout": timeout}
+            if json_body is not None:
+                kw["json"] = json_body
+            elif data_body is not None:
+                kw["data"] = data_body
+            resp = requests.post(target_url, **kw)
+            last_resp = resp
+            if resp.status_code not in transient_codes or attempt >= retries:
+                return resp
+            time.sleep(min(2.5, 0.9 * (attempt + 1)))
+        except requests.exceptions.RequestException as exc:
+            last_exc = exc
+            if attempt >= retries:
+                raise
+            time.sleep(min(2.5, 0.9 * (attempt + 1)))
+    if last_resp is not None:
+        return last_resp
+    raise last_exc or RuntimeError("External request failed")
+
+
 def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="", selling_egp=0.0, cost_egp=0.0, custom_fields=None, is_invitation=False):
     """تنفيذ طلب عبر API البوت الخارجي الخاص بهذه الخدمة فقط بدون المساس بالموزع الأساسي."""
     if not isinstance(prov, dict):
@@ -8706,9 +8736,9 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
     is_bearer_v1 = ((mode == "bearer_v1") or (o_clean.endswith("/api/v1/orders") and not is_bunny_v1) or ("/api/v1/services" in api_url and o_clean.endswith("/orders"))) and not is_samsshop_v1
     try:
         if mode == "smm" or (order_url == api_url and mode == "auto" and not is_samsshop_v1):
-            resp = requests.post(
+            resp = _post_ext_order_with_retry(
                 order_url,
-                data={
+                data_body={
                     "key": api_key_s,
                     "action": "add",
                     "service": ext_sid,
@@ -8722,6 +8752,12 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
             sam_target = o_clean
             if sam_target.endswith("/order/create"):
                 sam_target = sam_target[:-len("/create")]
+            sam_hdrs = {
+                "x-api-key": api_key_s,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "SmartServicesBot/2.0",
+            }
             if is_invitation:
                 invite_url = sam_target[:-len("/order")] + "/invite" if sam_target.endswith("/order") else (sam_target if sam_target.endswith("/invite") else f"{sam_target}/invite")
                 c_email = str(customer_input or "").strip()
@@ -8733,14 +8769,14 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                 }
                 if req_id:
                     payload["externalOrderId"] = str(req_id)[:64]
-                resp = requests.post(invite_url, json=payload, headers={"x-api-key": api_key_s, "Content-Type": "application/json", "Accept": "application/json"}, timeout=25)
+                resp = _post_ext_order_with_retry(invite_url, json_body=payload, headers=sam_hdrs, timeout=25)
             else:
                 order_ep = sam_target if sam_target.endswith("/order") else (sam_target + "/order" if sam_target.endswith(("/api/v1", "/v1")) else sam_target)
                 payload = {
                     "productId": str(ext_sid),
                     "quantity": 1,
                 }
-                resp = requests.post(order_ep, json=payload, headers={"x-api-key": api_key_s, "Content-Type": "application/json", "Accept": "application/json"}, timeout=25)
+                resp = _post_ext_order_with_retry(order_ep, json_body=payload, headers=sam_hdrs, timeout=25)
         elif is_bearer_v1:
             headers["Idempotency-Key"] = _generate_ulid_26(seed=req_id)
             payload = {
@@ -8813,12 +8849,12 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                     cf_plain[def_k] = c_txt
                 if cf_vals:
                     payload["custom_field_values"] = cf_vals
-            resp = requests.post(order_url, json=payload, headers=headers, timeout=(12, 75))
+            resp = _post_ext_order_with_retry(order_url, json_body=payload, headers=headers, timeout=(12, 75))
             if resp.status_code == 500 and customer_input and isinstance(payload.get("custom_field_values"), dict):
                 try:
                     headers["Idempotency-Key"] = _generate_ulid_26(seed=f"{req_id}_arr")
                     payload["custom_field_values"] = list(cf_vals.values())
-                    resp = requests.post(order_url, json=payload, headers=headers, timeout=(12, 75))
+                    resp = _post_ext_order_with_retry(order_url, json_body=payload, headers=headers, timeout=(12, 75), retries=1)
                 except Exception:
                     pass
             if resp.status_code == 422 and customer_input and cf_plain:
@@ -8828,7 +8864,7 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                     if "custom_field_values" in _det_s and "string" in _det_s and "required_with" not in _det_s:
                         headers["Idempotency-Key"] = _generate_ulid_26(seed=f"{req_id}_str")
                         payload["custom_field_values"] = cf_plain
-                        resp = requests.post(order_url, json=payload, headers=headers, timeout=(12, 75))
+                        resp = _post_ext_order_with_retry(order_url, json_body=payload, headers=headers, timeout=(12, 75), retries=1)
                 except Exception:
                     pass
         elif is_bunny_v1:
@@ -8840,7 +8876,7 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
             }
             if customer_input:
                 payload["customer_input"] = customer_input
-            resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+            resp = _post_ext_order_with_retry(order_url, json_body=payload, headers=headers, timeout=25)
         else:
             payload = {
                 "product_id": int(ext_sid) if str(ext_sid).isdigit() else ext_sid,
@@ -8850,9 +8886,12 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
             }
             if customer_input:
                 payload["customer_input"] = customer_input
-            resp = requests.post(order_url, json=payload, headers=headers, timeout=25)
+            resp = _post_ext_order_with_retry(order_url, json_body=payload, headers=headers, timeout=25)
 
-        data = resp.json() if resp.content else {}
+        try:
+            data = resp.json() if resp.content else {}
+        except Exception:
+            data = {}
         if not isinstance(data, dict):
             data = {}
         err_raw = data.get("error")
@@ -8868,6 +8907,10 @@ def _submit_external_provider_order(prov, ext_sid, customer_input="", req_id="",
                     err_msg = base_msg
             else:
                 err_msg = str(data.get("message") or err_raw or f"HTTP {resp.status_code}")
+            if resp.status_code in (502, 503, 504, 520, 521, 522, 523, 524):
+                from urllib.parse import urlparse as _ext_up
+                _ehost = _ext_up(str(order_url)).netloc or prov.get("name") or "المزود الخارجي"
+                err_msg = f"HTTP {resp.status_code} من بوابة المزود ({_ehost}) — تعطل مؤقت بسيرفر المزود وتم إرجاع المبلغ للعميل"
             return False, None, None, "failed", err_msg
         d_obj = data.get("data") if isinstance(data.get("data"), dict) else {}
         ord_obj = data.get("order") if isinstance(data.get("order"), dict) else (data.get("invite") if isinstance(data.get("invite"), dict) else d_obj)
@@ -20601,14 +20644,25 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 )
                 if not ok_ext:
                     _refund_once()
+                    with DB_LOCK:
+                        if isinstance(EXTERNAL_PROVIDERS, dict) and ext_pid in EXTERNAL_PROVIDERS and isinstance(EXTERNAL_PROVIDERS[ext_pid], dict):
+                            EXTERNAL_PROVIDERS[ext_pid]["last_order_error"] = str(ext_err or "")[:200]
+                            EXTERNAL_PROVIDERS[ext_pid]["last_order_error_at"] = _format_egypt_time(time.time())
+                            if "502" in str(ext_err) or "503" in str(ext_err) or "504" in str(ext_err):
+                                EXTERNAL_PROVIDERS[ext_pid]["last_sync_error"] = str(ext_err)[:200]
+                            save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
                     _send_safe_markdown(
                         user_id,
-                        "⚠️ Could not complete your order from external service right now. Full amount has been refunded to your wallet."
+                        "⚠️ Could not complete your order right now. Full amount has been refunded to your wallet."
                         if lang == 'en'
                         else "⚠️ تعذر تنفيذ الطلب حالياً. تم إرجاع المبلغ بالكامل إلى محفظتك، يرجى المحاولة لاحقاً.",
                         reply_markup=main_menu(user_id, lang)
                     )
-                    notify_admin(f"⚠️ فشل طلب خدمة API خارجية (`{service_id}`) للمستخدم `{user_id}`: `{safe_md(ext_err)}`")
+                    notify_admin(
+                        f"⚠️ فشل طلب خدمة API خارجية (`{service_id}` • {safe_md(service_name)}) للمستخدم `{user_id}`\n"
+                        f"💸 تم إرجاع `{price_egp:g} EGP` لمحفظة العميل تلقائياً\n"
+                        f"❗ السبب: `{safe_md(ext_err)}`"
+                    )
                     return
                 ext_oid = ret_oid or unique_request_id
                 ext_deliv = ret_deliv

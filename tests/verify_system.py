@@ -1408,6 +1408,38 @@ def check_samsshop_external_provider():
         )
         assert ok2 and oid2 == "sam_inv_202" and st2 == "processing", (ok2, oid2, deliv2, st2, err2)
 
+        # Transient HTTP 502 auto-retry recovery + persistent HTML 502 safe error handling
+        orig_sleep = bot.time.sleep
+        bot.time.sleep = lambda *_: None
+        try:
+            attempt_ctr = {"n": 0}
+            class _Html502Resp:
+                status_code = 502
+                content = b"<html><title>502 Bad Gateway</title></html>"
+                def json(self):
+                    raise ValueError("Expecting value: line 1 column 1 (char 0)")
+
+            def _flaky_post(url, json=None, data=None, headers=None, timeout=25):
+                attempt_ctr["n"] += 1
+                if attempt_ctr["n"] == 1:
+                    return _Html502Resp()
+                return _fake_post(url, json=json, data=data, headers=headers, timeout=timeout)
+
+            bot.requests.post = _flaky_post
+            ok_retry, oid_retry, _, _, err_retry = bot._submit_external_provider_order(
+                bot.EXTERNAL_PROVIDERS[sam_pid], "6a59_instant", req_id="req_sam_502_ok", is_invitation=False
+            )
+            assert ok_retry and attempt_ctr["n"] == 2 and oid_retry == "sam_ord_101", (ok_retry, attempt_ctr, err_retry)
+
+            bot.requests.post = lambda *a, **kw: _Html502Resp()
+            ok_502, _, _, st_502, err_502 = bot._submit_external_provider_order(
+                bot.EXTERNAL_PROVIDERS[sam_pid], "6a59_instant", req_id="req_sam_502_fail", is_invitation=False
+            )
+            assert (not ok_502) and st_502 == "failed" and "502" in err_502 and "api.samsshop.net" in err_502, (ok_502, st_502, err_502)
+        finally:
+            bot.time.sleep = orig_sleep
+            bot.requests.post = _fake_post
+
         # Security & Admin UI checks
         with open(repo_root / "docs" / "admin.html", "r", encoding="utf-8") as fh:
             admin_txt = fh.read()
