@@ -96,9 +96,80 @@
     console.warn('BroadcastChannel not supported', e);
   }
 
+  // In-memory Telegram Mini App session state (never stored in localStorage)
+  let _tgInitData = '';
+  let _sessionToken = '';
+  let _verifiedTelegramId = '';
+  let _verifiedUser = null;
+  let _sessionPromise = null;
+
+  const _readTelegramWebApp = () => {
+    try {
+      const wa = window.Telegram && window.Telegram.WebApp;
+      if (wa) {
+        if (typeof wa.ready === 'function') wa.ready();
+        if (typeof wa.expand === 'function') wa.expand();
+        if (wa.initData && typeof wa.initData === 'string' && wa.initData.trim()) {
+          _tgInitData = wa.initData.trim();
+        }
+      }
+    } catch (e) {}
+    return _tgInitData;
+  };
+  _readTelegramWebApp();
+
   const SmartSync = {
     getApiUrl() { return apiUrl; },
     getAdminToken() { return adminToken; },
+    getInitData() { return _tgInitData || _readTelegramWebApp(); },
+    hasTelegramInitData() { return !!this.getInitData(); },
+    getSessionToken() { return _sessionToken; },
+    getVerifiedTelegramId() { return _verifiedTelegramId; },
+    getVerifiedUser() { return _verifiedUser; },
+    isTelegramSignedIn() { return !!(_sessionToken && _verifiedTelegramId); },
+
+    async initTelegramSession(force = false) {
+      if (_sessionToken && _verifiedTelegramId && !force) {
+        return { ok: true, token: _sessionToken, telegram_id: _verifiedTelegramId, user: _verifiedUser };
+      }
+      if (_sessionPromise && !force) return _sessionPromise;
+      const initData = this.getInitData();
+      if (!initData) {
+        _sessionToken = '';
+        _verifiedTelegramId = '';
+        _verifiedUser = null;
+        return { ok: false, error: 'no_init_data' };
+      }
+      _sessionPromise = (async () => {
+        try {
+          const res = await this.fetchApi('/api/public/session', {
+            method: 'POST',
+            body: JSON.stringify({ initData })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data && data.ok && data.token && data.telegram_id) {
+            _sessionToken = String(data.token);
+            _verifiedTelegramId = String(data.telegram_id);
+            _verifiedUser = {
+              telegram_id: _verifiedTelegramId,
+              username: data.username || '',
+              first_name: data.first_name || ''
+            };
+            return { ok: true, token: _sessionToken, telegram_id: _verifiedTelegramId, user: _verifiedUser };
+          }
+          _sessionToken = '';
+          _verifiedTelegramId = '';
+          _verifiedUser = null;
+          return { ok: false, error: (data && data.error) || 'unauthorized' };
+        } catch (e) {
+          _sessionToken = '';
+          _verifiedTelegramId = '';
+          _verifiedUser = null;
+          return { ok: false, error: 'network_error' };
+        }
+      })();
+      try { return await _sessionPromise; } finally { _sessionPromise = null; }
+    },
     
     setApiUrl(url) {
       if (!url || !_isAllowedApiUrl(url)) {
@@ -161,11 +232,17 @@
         await this.autoDiscoverApi();
       }
       if (!apiUrl) throw new Error('No API configured');
-      const buildHeaders = () => ({
-        'Content-Type': 'application/json',
-        'X-Admin-Key': adminToken,
-        ...(options.headers || {})
-      });
+      const buildHeaders = () => {
+        const hdrs = {
+          'Content-Type': 'application/json',
+          'X-Admin-Key': adminToken,
+          ...(options.headers || {})
+        };
+        if (_sessionToken && !hdrs.Authorization && !hdrs.authorization) {
+          hdrs.Authorization = `Bearer ${_sessionToken}`;
+        }
+        return hdrs;
+      };
       const timeoutMs = Number(options.timeoutMs) || ((options.method && String(options.method).toUpperCase() === 'POST') ? 22000 : 10000);
       const doReq = async () => {
         const url = `${apiUrl}${path.startsWith('/') ? path : '/' + path}`;

@@ -100,7 +100,8 @@ if (location.hostname === 'emadcode.github.io') {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-<script src="./sync.js?v=3.1.0"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="./sync.js?v=3.2.0"></script>
 <style>
   :root {
     color-scheme: dark;
@@ -1460,7 +1461,7 @@ if (location.hostname === 'emadcode.github.io') {
       <div id="payOptInstapay" class="pay-opt" onclick="selectPayMethod('instapay')" data-i18n-ar="إنستاباي" data-i18n-en="InstaPay">إنستاباي</div>
     </div>
     <div id="methodWalletForm">
-      <input id="checkoutTelegramId" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="أدخل Telegram ID الخاص بك">
+      <div id="checkoutWalletAuthNotice" style="margin-bottom:10px;"></div>
       <label id="checkoutLoyaltyWrap" style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--accent-2); margin-bottom:10px; cursor:pointer;">
         <input type="checkbox" id="useLoyaltyChk"> <span data-i18n-ar="استخدام نقاط الولاء المتاحة في الخصم" data-i18n-en="Redeem Loyalty Points">استخدام نقاط الولاء المتاحة في الخصم</span> (<span id="checkoutLoyaltyHint">يُحسب على السيرفر</span>)
       </label>
@@ -1494,24 +1495,23 @@ if (location.hostname === 'emadcode.github.io') {
       <div style="font-size:19px; font-weight:800; margin:7px 0 4px;" data-i18n-ar="استعلم عن رصيدك وطلباتك واشتراكاتك" data-i18n-en="Check Balance, Orders &amp; Subscriptions">استعلم عن رصيدك وطلباتك واشتراكاتك</div>
       <div style="font-size:12px; opacity:0.85;" data-i18n-ar="مرتبط لحظياً بحسابك في بوت تيليجرام" data-i18n-en="Synced in real time with your Telegram Bot account">مرتبط لحظياً بحسابك في بوت تيليجرام</div>
     </div>
-    <div style="display:flex; gap:8px; margin-bottom:12px;">
-      <input id="modalUserTelegramId" class="search-input" placeholder="أدخل Telegram ID (مثال: 1941469722)" style="flex:1;">
-      <button class="btn" onclick="checkModalWallet()" data-i18n-ar="فحص" data-i18n-en="Check">فحص</button>
-    </div>
-    <div class="hub-tabs">
-      <button id="hubTabWallet" type="button" class="hub-tab active" onclick="switchHubTab('wallet')" data-i18n-ar="المحفظة والمكافآت" data-i18n-en="Wallet &amp; Rewards">المحفظة والمكافآت</button>
-      <button id="hubTabOrders" type="button" class="hub-tab" onclick="switchHubTab('orders')" data-i18n-ar="الطلبات والفواتير" data-i18n-en="Orders &amp; Invoices">الطلبات والفواتير</button>
-      <button id="hubTabSubs" type="button" class="hub-tab" onclick="switchHubTab('subs')" data-i18n-ar="اشتراكاتي" data-i18n-en="Subscriptions">اشتراكاتي</button>
-      <button id="hubTabSupport" type="button" class="hub-tab" onclick="switchHubTab('support')" data-i18n-ar="الدعم والإشعارات" data-i18n-en="Support &amp; Alerts">الدعم والإشعارات</button>
-    </div>
-    <div id="modalWalletResult" style="font-size:13.5px; color:var(--muted);"></div>
-    <div id="modalOrdersResult" style="display:none; font-size:13px; color:var(--muted);" data-i18n-ar="أدخل Telegram ID واضغط «فحص» لعرض آخر طلباتك." data-i18n-en="Enter your Telegram ID and click Check to load recent orders.">أدخل Telegram ID واضغط «فحص» لعرض آخر طلباتك.</div>
-    <div id="modalSubsResult" style="display:none; font-size:13px; color:var(--muted);" data-i18n-ar="أدخل Telegram ID لعرض اشتراكاتك وتواريخ التجديد." data-i18n-en="Enter your Telegram ID to inspect active subscriptions and expiration dates.">أدخل Telegram ID لعرض اشتراكاتك وتواريخ التجديد.</div>
-    <div id="modalSupportResult" style="display:none; font-size:13px; color:var(--muted);">
-      <div id="modalSupportNotifs" style="margin-bottom:10px;"></div>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <button class="btn btn-ghost" style="width:100%;" onclick="closeWalletModal();openTrackModal();" data-i18n-ar="تتبع حالة طلب برقم الطلب" data-i18n-en="Track Order by ID">تتبع حالة طلب برقم الطلب</button>
-        <button class="btn btn-ghost" style="width:100%;" onclick="closeWalletModal();openTicketModal();" data-i18n-ar="فتح تذكرة دعم فني جديدة" data-i18n-en="Open New Support Ticket">فتح تذكرة دعم فني جديدة</button>
+    <div id="walletBotGate" style="display:none; margin-bottom:12px;"></div>
+    <div id="walletAuthedContent">
+      <div class="hub-tabs">
+        <button id="hubTabWallet" type="button" class="hub-tab active" onclick="switchHubTab('wallet')" data-i18n-ar="المحفظة والمكافآت" data-i18n-en="Wallet &amp; Rewards">المحفظة والمكافآت</button>
+        <button id="hubTabOrders" type="button" class="hub-tab" onclick="switchHubTab('orders')" data-i18n-ar="الطلبات والفواتير" data-i18n-en="Orders &amp; Invoices">الطلبات والفواتير</button>
+        <button id="hubTabSubs" type="button" class="hub-tab" onclick="switchHubTab('subs')" data-i18n-ar="اشتراكاتي" data-i18n-en="Subscriptions">اشتراكاتي</button>
+        <button id="hubTabSupport" type="button" class="hub-tab" onclick="switchHubTab('support')" data-i18n-ar="الدعم والإشعارات" data-i18n-en="Support &amp; Alerts">الدعم والإشعارات</button>
+      </div>
+      <div id="modalWalletResult" style="font-size:13.5px; color:var(--muted);"></div>
+      <div id="modalOrdersResult" style="display:none; font-size:13px; color:var(--muted);"></div>
+      <div id="modalSubsResult" style="display:none; font-size:13px; color:var(--muted);"></div>
+      <div id="modalSupportResult" style="display:none; font-size:13px; color:var(--muted);">
+        <div id="modalSupportNotifs" style="margin-bottom:10px;"></div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn btn-ghost" style="width:100%;" onclick="closeWalletModal();openTrackModal();" data-i18n-ar="تتبع حالة طلب برقم الطلب" data-i18n-en="Track Order by ID">تتبع حالة طلب برقم الطلب</button>
+          <button class="btn btn-ghost" style="width:100%;" onclick="closeWalletModal();openTicketModal();" data-i18n-ar="فتح تذكرة دعم فني جديدة" data-i18n-en="Open New Support Ticket">فتح تذكرة دعم فني جديدة</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1559,11 +1559,14 @@ if (location.hostname === 'emadcode.github.io') {
       <h3 style="margin:0;" data-i18n-ar="تتبع حالة الطلب" data-i18n-en="Track Order Status">تتبع حالة الطلب</h3>
       <button class="btn btn-ghost" onclick="document.getElementById('trackModal').style.display='none'">✕</button>
     </div>
-    <div style="display:flex; gap:8px; margin-bottom:12px;">
-      <input id="trackOrderIdInput" class="search-input" placeholder="أدخل رقم الطلب (مثال: WEB-123456)" style="flex:1;">
-      <button class="btn" onclick="trackOrderNow()" data-i18n-ar="تتبع" data-i18n-en="Track">تتبع</button>
+    <div id="trackBotGate" style="display:none;"></div>
+    <div id="trackAuthedContent">
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <input id="trackOrderIdInput" class="search-input" placeholder="أدخل رقم الطلب (مثال: WEB-123456)" style="flex:1;">
+        <button class="btn" onclick="trackOrderNow()" data-i18n-ar="تتبع" data-i18n-en="Track">تتبع</button>
+      </div>
+      <div id="trackOrderResult" style="font-size:13.5px; color:var(--muted);"></div>
     </div>
-    <div id="trackOrderResult" style="font-size:13.5px; color:var(--muted);"></div>
   </div>
 </div>
 
@@ -1574,11 +1577,13 @@ if (location.hostname === 'emadcode.github.io') {
       <h3 style="margin:0;" data-i18n-ar="فتح تذكرة دعم" data-i18n-en="Open Support Ticket">فتح تذكرة دعم</h3>
       <button class="btn btn-ghost" onclick="document.getElementById('ticketModal').style.display='none'">✕</button>
     </div>
-    <input id="tktUid" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="Telegram ID أو وسيلة التواصل">
-    <input id="tktSubj" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="عنوان المشكلة">
-    <textarea id="tktMsg" class="search-input" style="width:100%; min-height:90px; margin-bottom:10px;" placeholder="اكتب التفاصيل..."></textarea>
-    <div id="tktResult" style="font-size:13px; margin-bottom:10px;"></div>
-    <button class="btn" style="width:100%;" onclick="submitSupportTicket()" data-i18n-ar="إرسال التذكرة" data-i18n-en="Submit Ticket">إرسال التذكرة</button>
+    <div id="ticketBotGate" style="display:none;"></div>
+    <div id="ticketAuthedContent">
+      <input id="tktSubj" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="عنوان المشكلة">
+      <textarea id="tktMsg" class="search-input" style="width:100%; min-height:90px; margin-bottom:10px;" placeholder="اكتب التفاصيل..."></textarea>
+      <div id="tktResult" style="font-size:13px; margin-bottom:10px;"></div>
+      <button class="btn" style="width:100%;" onclick="submitSupportTicket()" data-i18n-ar="إرسال التذكرة" data-i18n-en="Submit Ticket">إرسال التذكرة</button>
+    </div>
   </div>
 </div>
 
@@ -1764,7 +1769,7 @@ function saveCart() {
 let _AB_CART_TIMER = null;
 function syncAbandonedCart() {
   if (!window.SmartSync || !SmartSync.getApiUrl()) return;
-  const uid = localStorage.getItem('ss_last_uid') || (document.getElementById('checkoutTelegramId')?.value || '').trim();
+  const uid = (window.SmartSync && typeof SmartSync.getVerifiedTelegramId === 'function' ? SmartSync.getVerifiedTelegramId() : '');
   const contact = (document.getElementById('checkoutCustomerContact')?.value || '').trim();
   if (!uid && !contact) return;
   clearTimeout(_AB_CART_TIMER);
@@ -1909,7 +1914,52 @@ async function applyCoupon() {
   }
 }
 
-function openCheckoutModal() {
+function _renderOpenFromBotCard() {
+  const en = _isEn();
+  const botUrl = 'https://t.me/TheSmartServices_bot';
+  const msg = en
+    ? 'Open the store from inside the Telegram bot to access your wallet, orders, tickets, and reviews securely.'
+    : 'افتح المتجر من داخل بوت تيليجرام للوصول إلى محفظتك وطلباتك وإرسال التذاكر والتقييمات تلقائياً بأمان.';
+  const cta = en ? 'Open Store in Telegram Bot' : 'افتح المتجر من داخل البوت';
+  return `<div class="bot-gate-card" style="text-align:center; padding:18px 14px; background:var(--surface); border:1px solid var(--border); border-radius:14px;">
+    <div style="font-size:13.5px; color:var(--text); line-height:1.7; margin-bottom:12px;">${escapeHtml(msg)}</div>
+    <a class="btn" href="${botUrl}" target="_blank" rel="noopener" style="width:100%; justify-content:center;">${escapeHtml(cta)}</a>
+  </div>`;
+}
+
+function _isTgSessionActive() {
+  return !!(window.SmartSync && typeof SmartSync.isTelegramSignedIn === 'function' && SmartSync.isTelegramSignedIn());
+}
+
+async function _ensureTgSession() {
+  if (!window.SmartSync || typeof SmartSync.initTelegramSession !== 'function') return false;
+  if (SmartSync.isTelegramSignedIn()) return true;
+  if (!SmartSync.hasTelegramInitData || !SmartSync.hasTelegramInitData()) return false;
+  const r = await SmartSync.initTelegramSession();
+  return !!(r && r.ok);
+}
+
+function _syncCheckoutWalletGate() {
+  const notice = document.getElementById('checkoutWalletAuthNotice');
+  const loyWrap = document.getElementById('checkoutLoyaltyWrap');
+  const btn = document.getElementById('submitOrderBtn');
+  const signedIn = _isTgSessionActive();
+  if (SELECTED_PAY_METHOD === 'wallet') {
+    if (signedIn) {
+      if (notice) notice.innerHTML = '';
+      if (loyWrap) loyWrap.style.display = 'flex';
+      if (btn) btn.style.display = '';
+    } else {
+      if (notice) notice.innerHTML = _renderOpenFromBotCard();
+      if (loyWrap) loyWrap.style.display = 'none';
+      if (btn) btn.style.display = 'none';
+    }
+  } else {
+    if (btn) btn.style.display = '';
+  }
+}
+
+async function openCheckoutModal() {
   if (!CART.length) return showToast('أضف خدمة إلى السلة أولاً', '⚠️');
   closeCartDrawer();
   document.getElementById('checkoutSummaryItems').innerHTML = CART.map(c => `• ${c.name} (×${c.qty || 1})`).join('<br>');
@@ -1917,14 +1967,13 @@ function openCheckoutModal() {
   const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
   if (s2) { s2.className = 'chk-step active'; }
   if (s3) { s3.className = 'chk-step'; }
-  const savedUid = localStorage.getItem('ss_last_uid') || '';
-  const chkUid = document.getElementById('checkoutTelegramId');
-  if (chkUid && !chkUid.value && savedUid) chkUid.value = savedUid;
   const tInp = document.getElementById('checkoutTransferredAmount');
   if (tInp) {
     const subNow = CART.reduce((a, b) => a + Number(b.price_egp || 0) * (b.qty || 1), 0);
     tInp.value = subNow > 0 ? subNow.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') : '';
   }
+  await _ensureTgSession();
+  _syncCheckoutWalletGate();
   document.getElementById('checkoutModalOverlay').classList.add('open');
 }
 function closeCheckoutModal() { document.getElementById('checkoutModalOverlay').classList.remove('open'); }
@@ -1937,19 +1986,21 @@ function selectPayMethod(m) {
   if (m !== 'wallet') {
     document.getElementById('gatewayInstructions').innerHTML = `حول المبلغ إلى: <b>${STORE.payment_number || '01028835231'}</b> ثم أدخل بياناتك بالأسفل.`;
   }
+  _syncCheckoutWalletGate();
 }
 
 async function submitCheckoutOrder() {
   const st = document.getElementById('checkoutStatusTxt');
   const invBox = document.getElementById('checkoutInvoiceBox');
   const btn = document.getElementById('submitOrderBtn');
-  const tgId = (document.getElementById('checkoutTelegramId').value || '').trim();
   const cName = (document.getElementById('checkoutCustomerName').value || '').trim();
   const cContact = (document.getElementById('checkoutCustomerContact').value || '').trim();
-  if (SELECTED_PAY_METHOD === 'wallet' && (!tgId || !/^\d{5,15}$/.test(tgId))) {
-    st.style.color = '#f43f5e';
-    st.textContent = '⚠️ أدخل Telegram ID رقمياً صحيحاً للتحقق من محفظتك.';
-    return;
+  if (SELECTED_PAY_METHOD === 'wallet') {
+    const okSess = await _ensureTgSession();
+    if (!okSess) {
+      _syncCheckoutWalletGate();
+      return;
+    }
   }
   if (SELECTED_PAY_METHOD !== 'wallet' && (!cName || !cContact)) {
     st.style.color = '#f43f5e';
@@ -1965,7 +2016,6 @@ async function submitCheckoutOrder() {
     const payload = {
       items: CART.map(c => ({ id: c.id, quantity: c.qty || 1, qty: c.qty || 1 })),
       payment_method: SELECTED_PAY_METHOD,
-      telegram_id: tgId,
       customer_name: cName,
       customer_contact: cContact,
       sender_phone: cContact,
@@ -1981,7 +2031,6 @@ async function submitCheckoutOrder() {
     });
     const data = await res.json();
     if (res.ok && data.order_id) {
-      if (tgId) localStorage.setItem('ss_last_uid', tgId);
       CART = [];
       saveCart();
       const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
@@ -1996,9 +2045,9 @@ async function submitCheckoutOrder() {
       } else {
         st.style.color = '#10b981';
         st.innerHTML = `✅ <b>${escapeHtml(data.message || 'تم تسجيل الطلب')}</b><br>رقم الطلب: <code>${escapeHtml(data.order_id)}</code>` + (data.bundle_applied ? `<br>🎁 خصم باقة مفعّل` : '');
-        if (invBox) {
+        if (invBox && _isTgSessionActive()) {
           invBox.style.display = 'flex';
-          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}', '${escapeAttr(tgId)}', '${escapeAttr(cContact)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
         }
         showToast('تم إرسال طلبك بنجاح!', '🎉');
       }
@@ -2014,18 +2063,27 @@ async function submitCheckoutOrder() {
   }
 }
 
-function openOrderInvoice(orderId, uidOpt, contactOpt) {
+function openOrderInvoice(orderId) {
   if (!window.SmartSync || !SmartSync.getApiUrl()) return showToast('اتصل بالسيرفر لعرض الفاتورة', '⚠️');
-  const u = uidOpt || localStorage.getItem('ss_last_uid') || '';
-  const url = SmartSync.getApiUrl().replace(/\/$/, '') + `/api/public/invoice/${encodeURIComponent(orderId)}?format=html&uid=${encodeURIComponent(u)}&contact=${encodeURIComponent(contactOpt || '')}`;
+  const tok = SmartSync.getSessionToken ? SmartSync.getSessionToken() : '';
+  if (!tok) return showToast('افتح المتجر من داخل البوت لعرض الفاتورة', '⚠️');
+  const url = SmartSync.getApiUrl().replace(/\/$/, '') + `/api/public/invoice/${encodeURIComponent(orderId)}?format=html&session=${encodeURIComponent(tok)}`;
   window.open(url, '_blank', 'noopener');
 }
 
-function openWalletModal() {
-  const savedUid = localStorage.getItem('ss_last_uid') || '';
-  const inp = document.getElementById('modalUserTelegramId');
-  if (inp && !inp.value && savedUid) { inp.value = savedUid; checkModalWallet(); }
+async function openWalletModal() {
+  const gate = document.getElementById('walletBotGate');
+  const authed = document.getElementById('walletAuthedContent');
   document.getElementById('walletModalOverlay').classList.add('open');
+  const okSess = await _ensureTgSession();
+  if (!okSess) {
+    if (gate) { gate.innerHTML = _renderOpenFromBotCard(); gate.style.display = 'block'; }
+    if (authed) authed.style.display = 'none';
+    return;
+  }
+  if (gate) { gate.style.display = 'none'; gate.innerHTML = ''; }
+  if (authed) authed.style.display = 'block';
+  checkModalWallet();
 }
 function closeWalletModal() { document.getElementById('walletModalOverlay').classList.remove('open'); }
 function switchHubTab(tab) {
@@ -2065,18 +2123,31 @@ function hideSearchSuggestions() {
 }
 
 async function checkModalWallet() {
-  const uid = (document.getElementById('modalUserTelegramId').value || '').trim();
   const resEl = document.getElementById('modalWalletResult');
   const ordEl = document.getElementById('modalOrdersResult');
   const subsEl = document.getElementById('modalSubsResult');
   const notifEl = document.getElementById('modalSupportNotifs');
   const rechargeUrl = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=recharge`;
-  if (!uid) { resEl.textContent = '⚠️ أدخل Telegram ID أولاً.'; return; }
-  localStorage.setItem('ss_last_uid', uid);
+  const okSess = await _ensureTgSession();
+  if (!okSess) {
+    const gate = document.getElementById('walletBotGate');
+    const authed = document.getElementById('walletAuthedContent');
+    if (gate) { gate.innerHTML = _renderOpenFromBotCard(); gate.style.display = 'block'; }
+    if (authed) authed.style.display = 'none';
+    return;
+  }
+  const uid = SmartSync.getVerifiedTelegramId();
   resEl.textContent = '⏳ جاري الاستعلام...';
   try {
-    const res = await SmartSync.fetchApi(`/api/public/user/${encodeURIComponent(uid)}`);
+    const res = await SmartSync.fetchApi('/api/public/user/me');
     const data = await res.json();
+    if (res.status === 401) {
+      const gate = document.getElementById('walletBotGate');
+      const authed = document.getElementById('walletAuthedContent');
+      if (gate) { gate.innerHTML = _renderOpenFromBotCard(); gate.style.display = 'block'; }
+      if (authed) authed.style.display = 'none';
+      return;
+    }
     if (!data.found) {
       resEl.innerHTML = `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">افتح البوت</a>`;
       if (ordEl) ordEl.innerHTML = 'لا توجد طلبات مسجلة لهذا الحساب.';
@@ -2148,11 +2219,25 @@ async function checkModalWallet() {
   }
 }
 
-function openTrackModal() { document.getElementById('trackModal').style.display = 'flex'; }
+async function openTrackModal() {
+  const modal = document.getElementById('trackModal');
+  const gate = document.getElementById('trackBotGate');
+  const authed = document.getElementById('trackAuthedContent');
+  if (modal) modal.style.display = 'flex';
+  const okSess = await _ensureTgSession();
+  if (!okSess) {
+    if (gate) { gate.innerHTML = _renderOpenFromBotCard(); gate.style.display = 'block'; }
+    if (authed) authed.style.display = 'none';
+    return;
+  }
+  if (gate) { gate.style.display = 'none'; gate.innerHTML = ''; }
+  if (authed) authed.style.display = 'block';
+}
 async function trackOrderNow() {
   const oid = (document.getElementById('trackOrderIdInput').value || '').trim();
   const el = document.getElementById('trackOrderResult');
   if (!oid) return;
+  if (!(await _ensureTgSession())) { openTrackModal(); return; }
   el.textContent = '⏳ جاري البحث...';
   try {
     const res = await SmartSync.fetchApi(`/api/public/order/${encodeURIComponent(oid)}`);
@@ -2166,16 +2251,29 @@ async function trackOrderNow() {
   } catch(e) { el.textContent = '⚠️ تعذر الاتصال بالسيرفر.'; }
 }
 
-function openTicketModal() { document.getElementById('ticketModal').style.display = 'flex'; }
+async function openTicketModal() {
+  const modal = document.getElementById('ticketModal');
+  const gate = document.getElementById('ticketBotGate');
+  const authed = document.getElementById('ticketAuthedContent');
+  if (modal) modal.style.display = 'flex';
+  const okSess = await _ensureTgSession();
+  if (!okSess) {
+    if (gate) { gate.innerHTML = _renderOpenFromBotCard(); gate.style.display = 'block'; }
+    if (authed) authed.style.display = 'none';
+    return;
+  }
+  if (gate) { gate.style.display = 'none'; gate.innerHTML = ''; }
+  if (authed) authed.style.display = 'block';
+}
 async function submitSupportTicket() {
   const el = document.getElementById('tktResult');
+  if (!(await _ensureTgSession())) { openTicketModal(); return; }
   el.textContent = '⏳ جاري الإرسال...';
   try {
     const res = await SmartSync.fetchApi('/api/public/tickets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        user_id: document.getElementById('tktUid').value,
         subject: document.getElementById('tktSubj').value,
         message: document.getElementById('tktMsg').value
       })
@@ -3055,12 +3153,15 @@ async function loadProductReviews(sid) {
 }
 
 async function submitProductReview(sid) {
-  const uid = (document.getElementById('pdpRevUid')?.value || '').trim();
   const rating = Number(document.getElementById('pdpRevRating')?.value || 5);
   const comment = (document.getElementById('pdpRevComment')?.value || '').trim();
   const st = document.getElementById('pdpRevStatus');
-  if (!uid || !comment) {
-    if (st) { st.style.color = '#f43f5e'; st.textContent = '⚠️ أدخل Telegram ID واكتب تجربتك.'; }
+  if (!(await _ensureTgSession())) {
+    if (st) st.innerHTML = _renderOpenFromBotCard();
+    return;
+  }
+  if (!comment) {
+    if (st) { st.style.color = '#f43f5e'; st.textContent = '⚠️ اكتب تجربتك أولاً.'; }
     return;
   }
   if (st) { st.style.color = 'var(--muted)'; st.textContent = '⏳ جاري التحقق من شرائك...'; }
@@ -3068,11 +3169,10 @@ async function submitProductReview(sid) {
     const res = await SmartSync.fetchApi('/api/public/reviews', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ telegram_id: uid, service_id: sid, rating, comment })
+      body: JSON.stringify({ service_id: sid, rating, comment })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
-      localStorage.setItem('ss_last_uid', uid);
       if (st) { st.style.color = '#10b981'; st.textContent = data.message || '✅ تم نشر التقييم'; }
       if (document.getElementById('pdpRevComment')) document.getElementById('pdpRevComment').value = '';
       loadProductReviews(sid);
@@ -3173,13 +3273,14 @@ function openSrvModal(id, updateHash = true) {
             <div id="pdpReviewsList" style="margin-bottom:10px;">${en ? 'Loading reviews...' : 'جاري تحميل التقييمات...'}</div>
             <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:7px;">
               <b style="font-size:12px;">${en ? 'Write a Review (Verified Buyers Only):' : 'أضف تقييمك (للمشترين الفعليين فقط):'}</b>
+              ${_isTgSessionActive() ? `
               <div style="display:flex; gap:6px;">
-                <input id="pdpRevUid" class="search-input" value="${escapeAttr(savedUid)}" placeholder="Telegram ID" style="flex:1; font-size:12px;">
-                <select id="pdpRevRating" class="select-ctrl" style="font-size:12px;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
+                <select id="pdpRevRating" class="select-ctrl" style="font-size:12px; width:100%;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
               </div>
               <input id="pdpRevComment" class="search-input" placeholder="${en ? 'Share your experience...' : 'اكتب رأيك في المنتج والتسليم...'}" style="font-size:12px;">
               <div id="pdpRevStatus" style="font-size:11.5px;"></div>
               <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview('${escapeAttr(s.id)}')">${en ? 'Submit Verified Review' : 'إرسال التقييم الموثق'}</button>
+              ` : _renderOpenFromBotCard()}
             </div>
           </div>
         </div>
@@ -3352,8 +3453,6 @@ function applySiteLang(lg) {
   if (si) si.placeholder = lg === 'en' ? 'Search services (ChatGPT, Canva, Gemini, Cursor...)' : 'ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)';
   const cp = document.getElementById('couponCodeInput');
   if (cp) cp.placeholder = lg === 'en' ? 'Promo code (optional)' : 'كود الخصم (اختياري)';
-  const wid = document.getElementById('modalUserTelegramId');
-  if (wid) wid.placeholder = lg === 'en' ? 'Enter your Telegram ID (e.g. 1941469722)' : 'أدخل Telegram ID (مثال: 1941469722)';
   const tid = document.getElementById('trackOrderIdInput');
   if (tid) tid.placeholder = lg === 'en' ? 'Enter Order ID (e.g. WEB-123456)' : 'أدخل رقم الطلب (مثال: WEB-123456)';
 
@@ -3523,6 +3622,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedView = localStorage.getItem('ss_view_mode');
   if (savedView) setViewMode(savedView, false);
   await fetchStoreData();
+  if (window.SmartSync && typeof SmartSync.initTelegramSession === 'function') {
+    await SmartSync.initTelegramSession();
+  }
   if (location.hash.startsWith('#product/')) {
     const pid = location.hash.slice(9).trim();
     if (pid) openSrvModal(pid, false);

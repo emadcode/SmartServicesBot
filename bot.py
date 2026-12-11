@@ -80,6 +80,13 @@ from smart_core.growth_center import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("SmartServicesBot")
 import hashlib
+from telegram_auth import (
+    is_session_enforced,
+    validate_telegram_init_data,
+    create_session_token,
+    get_verified_request_session,
+    migrate_customer_identity_store,
+)
 import telebot
 import requests
 try:
@@ -3930,12 +3937,60 @@ def admin_api_site_appearance():
         "message": "✅ تم تحديث تصميم ومظهر الموقع وطريقة العرض وحفظها للجميع فوراً!"
     })
 
+CUSTOMER_SESSIONS_DB = os.path.join(DATA_DIR, "customer_sessions.sqlite")
+_CUSTOMER_IDENTITY_MIGRATED = False
+
+
+def _ensure_customer_identity_migrated():
+    global _CUSTOMER_IDENTITY_MIGRATED
+    if _CUSTOMER_IDENTITY_MIGRATED:
+        return
+    try:
+        with DB_LOCK:
+            migrate_customer_identity_store(CUSTOMER_SESSIONS_DB, load_db())
+        _CUSTOMER_IDENTITY_MIGRATED = True
+    except Exception:
+        pass
+
+
+def _require_customer_session():
+    """Return (session_dict, error_response_tuple_or_None)."""
+    sess = get_verified_request_session(request, BOT_TOKEN, db_path=CUSTOMER_SESSIONS_DB)
+    if sess:
+        return sess, None
+    if is_session_enforced():
+        return None, (jsonify({"ok": False, "error": "unauthorized", "message": "افتح المتجر من داخل بوت تيليجرام للمتابعة."}), 401)
+    return None, None
+
+
+@app.route('/api/public/session', methods=['POST', 'OPTIONS'])
+def public_create_session():
+    """التحقق من Telegram WebApp initData وإصدار جلسة موقّعة للعميل."""
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    if not _check_public_rate_limit("pub_session", _get_client_ip(), max_hits=30, window_sec=60):
+        return jsonify({"ok": False, "error": "rate_limited"}), 429
+    data = request.get_json(silent=True) or {}
+    init_data = str(data.get("initData") or data.get("init_data") or "").strip()
+    ok, user_info, err_code = validate_telegram_init_data(init_data, BOT_TOKEN)
+    if not ok or not user_info:
+        return jsonify({"ok": False, "error": err_code or "invalid_init_data"}), 401
+    _ensure_customer_identity_migrated()
+    sess = create_session_token(user_info, BOT_TOKEN, db_path=CUSTOMER_SESSIONS_DB)
+    return jsonify({"ok": True, **sess}), 200
+
+
+@app.route('/api/public/user/me', methods=['GET'])
 @app.route('/api/public/user/<uid>', methods=['GET'])
-def public_user_summary(uid):
+def public_user_summary(uid="me"):
     """ملخص آمن للعميل (المحفظة، النقاط، سجل الطلبات، الاشتراكات، المعاملات، والإحالات) بدون كشف أسرار التسليم."""
     if not _check_public_rate_limit("pub_user", _get_client_ip(), max_hits=45, window_sec=60):
         return jsonify({"error": "rate_limited"}), 429
-    uid_str = str(uid).strip()
+    sess, auth_err = _require_customer_session()
+    if auth_err:
+        return auth_err
+    _ensure_customer_identity_migrated()
+    uid_str = str(sess["telegram_id"]).strip() if sess else str(uid).strip()
     if not uid_str.isdigit():
         return jsonify({"error": "invalid_id"}), 400
     with DB_LOCK:
@@ -4113,7 +4168,16 @@ def public_checkout_api():
 
     # حساب الإجمالي الفعلي من أسعار البوت الرسمية على السيرفر لمنع التلاعب بالأسعار من المتصفح
     # وتطبيق خصم العميل الشخصي أو خصم الموزع تلقائياً إن وُجد على حساب تيليجرام
-    telegram_id = str(data.get('telegram_id') or '').strip()
+    if is_session_enforced():
+        _chk_sess = get_verified_request_session(request, BOT_TOKEN, db_path=CUSTOMER_SESSIONS_DB)
+        if payment_method == 'wallet':
+            if not _chk_sess:
+                return jsonify({"success": False, "error": "unauthorized", "message": "افتح المتجر من داخل بوت تيليجرام للدفع برصيد المحفظة."}), 401
+            telegram_id = str(_chk_sess["telegram_id"]).strip()
+        else:
+            telegram_id = str(_chk_sess["telegram_id"]).strip() if _chk_sess else ""
+    else:
+        telegram_id = str(data.get('telegram_id') or '').strip()
     cust_disc_pct = _get_user_custom_discount(telegram_id) if telegram_id.isdigit() else 0.0
     catalog_services = get_available_services()
     srv_price_map = {}
@@ -4344,21 +4408,30 @@ def public_order_status(order_id):
     """الاستعلام الآمن عن حالة الطلب فقط (بدون كشف بيانات التسليم أو جهات الاتصال)."""
     if not _check_public_rate_limit("pub_order", _get_client_ip(), max_hits=45, window_sec=60):
         return jsonify({"found": False, "error": "rate_limited"}), 429
+    sess, auth_err = _require_customer_session()
+    if auth_err:
+        return auth_err
+    session_uid = str(sess["telegram_id"]).strip() if sess else ""
     oid_clean = str(order_id or '').strip()
     raw_order = get_web_order(oid_clean)
     safe_order = None
     if raw_order:
-        safe_order = {
-            "order_id": raw_order.get("order_id") or oid_clean,
-            "items": [{"id": it.get("id"), "name": it.get("name"), "quantity": it.get("quantity", 1), "price": it.get("price")} for it in (raw_order.get("items") or []) if isinstance(it, dict)],
-            "total_amount": raw_order.get("total_amount"),
-            "payment_method": raw_order.get("payment_method"),
-            "status": raw_order.get("status") or "pending",
-            "date": raw_order.get("date"),
-        }
+        if (not is_session_enforced()) or (session_uid and str(raw_order.get("telegram_id") or "").strip() == session_uid):
+            safe_order = {
+                "order_id": raw_order.get("order_id") or oid_clean,
+                "items": [{"id": it.get("id"), "name": it.get("name"), "quantity": it.get("quantity", 1), "price": it.get("price")} for it in (raw_order.get("items") or []) if isinstance(it, dict)],
+                "total_amount": raw_order.get("total_amount"),
+                "payment_method": raw_order.get("payment_method"),
+                "status": raw_order.get("status") or "pending",
+                "date": raw_order.get("date"),
+            }
     else:
         with DB_LOCK:
-            for uid_k, o_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
+            if is_session_enforced():
+                search_items = [(session_uid, USER_ORDERS.get(session_uid, []))] if session_uid else []
+            else:
+                search_items = list(USER_ORDERS.items()) if isinstance(USER_ORDERS, dict) else []
+            for uid_k, o_list in search_items:
                 for o in (o_list or []):
                     if str(o.get('order_id')) == oid_clean or str(o.get('api_order_id')) == oid_clean:
                         safe_order = {
@@ -4380,11 +4453,18 @@ def public_order_status(order_id):
 
 @app.route('/api/public/invoice/<order_id>', methods=['GET'])
 def public_order_invoice(order_id):
-    """إصدار فاتورة إلكترونية للطلب بعد التحقق الآمن من صاحب الطلب (uid أو contact أو صلاحية الأدمن)."""
+    """إصدار فاتورة إلكترونية للطلب بعد التحقق الآمن من صاحب الطلب (جلسة تيليجرام أو صلاحية الأدمن)."""
     oid_clean = str(order_id or "").strip()
-    req_uid = str(request.args.get("uid") or "").strip()
-    req_contact = str(request.args.get("contact") or "").strip()
     is_adm = _is_admin_web_authorized()
+    if is_session_enforced() and not is_adm:
+        sess, auth_err = _require_customer_session()
+        if auth_err:
+            return auth_err
+        req_uid = str(sess["telegram_id"]).strip()
+        req_contact = ""
+    else:
+        req_uid = str(request.args.get("uid") or "").strip()
+        req_contact = str(request.args.get("contact") or "").strip()
     inv = None
     raw_w = get_web_order(oid_clean)
     if raw_w:
@@ -4454,8 +4534,11 @@ def public_submit_review():
         return ('', 204)
     if not _check_public_rate_limit("pub_review", _get_client_ip(), max_hits=10, window_sec=60):
         return jsonify({"ok": False, "message": "محاولات كثيرة، انتظر دقيقة."}), 429
+    sess, auth_err = _require_customer_session()
+    if auth_err:
+        return auth_err
     data = request.get_json(silent=True) or {}
-    uid = str(data.get("telegram_id") or data.get("user_id") or "").strip()
+    uid = str(sess["telegram_id"]).strip() if sess else str(data.get("telegram_id") or data.get("user_id") or "").strip()
     sid = str(data.get("service_id") or "").strip()
     comment = str(data.get("comment") or "").strip()[:500]
     try:
@@ -4532,8 +4615,11 @@ def public_create_ticket():
         return ('', 204)
     if not _check_public_rate_limit("pub_ticket", _get_client_ip(), max_hits=10, window_sec=60):
         return jsonify({"ok": False, "error": "rate_limited", "message": "تم إرسال تذاكر كثيرة، انتظر دقيقة."}), 429
+    sess, auth_err = _require_customer_session()
+    if auth_err:
+        return auth_err
     data = request.get_json(silent=True) or {}
-    uid = str(data.get('user_id') or data.get('telegram_id') or '').strip()
+    uid = str(sess["telegram_id"]).strip() if sess else str(data.get('user_id') or data.get('telegram_id') or '').strip()
     subject = str(data.get('subject') or '').strip()[:120]
     category = str(data.get('category') or 'دعم عام').strip()[:50]
     msg_txt = str(data.get('message') or '').strip()[:1200]
@@ -4561,7 +4647,10 @@ def public_create_ticket():
 
 @app.route('/api/public/tickets/<uid>', methods=['GET'])
 def public_list_tickets(uid):
-    uid_clean = str(uid or '').strip()
+    sess, auth_err = _require_customer_session()
+    if auth_err:
+        return auth_err
+    uid_clean = str(sess["telegram_id"]).strip() if sess else str(uid or '').strip()
     with DB_LOCK:
         res = [t for t in (SUPPORT_TICKETS.values() if isinstance(SUPPORT_TICKETS, dict) else []) if str(t.get('user_id')) == uid_clean]
     return jsonify({"tickets": list(reversed(res))})
