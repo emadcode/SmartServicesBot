@@ -1192,8 +1192,8 @@ if (location.hostname === 'emadcode.github.io') {
         </div>
         <div class="hero-stats">
           <div class="h-stat"><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital Services">خدمة واشتراك متاح</span></div>
-          <div class="h-stat"><b data-i18n-ar="تسليم فوري" data-i18n-en="Instant 24/7">تسليم فوري</b><span data-i18n-ar="تفعيل آلي عبر البوت" data-i18n-en="Automated Telegram Delivery">تفعيل آلي عبر البوت</span></div>
-          <div class="h-stat"><b data-i18n-ar="ضمان موثق" data-i18n-en="Verified">ضمان موثق</b><span data-i18n-ar="سياسة واضحة لكل باقة" data-i18n-en="Clear Per-Product Warranty">سياسة واضحة لكل باقة</span></div>
+          <div id="statDeliveredWrap" class="h-stat" style="display:none;"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered Orders">طلب مسلّم</span></div>
+          <div id="statReviewedWrap" class="h-stat" style="display:none;"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed Products">منتج بتقييم موثق</span></div>
         </div>
       </div>
 
@@ -2839,7 +2839,7 @@ function renderServices() {
     const banner = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
     const cardDemo = (s.video_show_card !== false) ? getServiceVideoDemo(s) : null;
     const isCmp = COMPARE_IDS.includes(String(s.id));
-    const revTxt = Number(s.reviews_count || 0) > 0 ? `<span style="font-size:11px; color:#fbbf24; font-weight:700;">★ ${s.rating_avg} (${s.reviews_count})</span>` : '';
+    const revTxt = Number(s.reviews_count || 0) > 0 ? `<span style="font-size:11px; color:#fbbf24; font-weight:700;">★ ${Number(s.rating_avg || 0).toFixed(1)} (${Number(s.reviews_count)})</span>` : '';
     const en = _isEn();
     const cardVideoControl = (s.video_show_card === false)
       ? ''
@@ -3258,62 +3258,127 @@ function getSiblingPlans(s) {
   return (STORE.services || []).filter(x => cat && String(x.category || '').toLowerCase() === cat).slice(0, 6);
 }
 
+function _renderProofStats(ps) {
+  const dw = document.getElementById('statDeliveredWrap');
+  const dc = document.getElementById('statDeliveredCount');
+  const rw = document.getElementById('statReviewedWrap');
+  const rc = document.getElementById('statReviewedCount');
+  const dVal = ps && typeof ps.delivered_orders_count === 'number' ? ps.delivered_orders_count : null;
+  const rVal = ps && typeof ps.reviewed_products_count === 'number' ? ps.reviewed_products_count : null;
+  if (dw && dc) {
+    if (dVal !== null && dVal > 0) {
+      dc.textContent = String(dVal);
+      dw.style.display = 'flex';
+    } else {
+      dw.style.display = 'none';
+    }
+  }
+  if (rw && rc) {
+    if (rVal !== null && rVal > 0) {
+      rc.textContent = String(rVal);
+      rw.style.display = 'flex';
+    } else {
+      rw.style.display = 'none';
+    }
+  }
+}
+
 async function loadProductReviews(sid) {
   const box = document.getElementById('pdpReviewsList');
+  const sumEl = document.getElementById('pdpRatingSummary');
   if (!box) return;
+  const en = _isEn();
   if (!window.SmartSync || !SmartSync.getApiUrl()) {
     box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">اتصل بالسيرفر لعرض التقييمات الموثقة للعملاء.</div>';
+    if (sumEl) sumEl.style.display = 'none';
     return;
   }
   try {
     const res = await SmartSync.fetchApi(`/api/public/reviews/${encodeURIComponent(sid)}`);
     const data = await res.json();
     const list = Array.isArray(data.reviews) ? data.reviews : [];
+    const cnt = Number(data.count || list.length || 0);
+    const avg = Number(data.avg_rating || 0);
+    if (sumEl) {
+      if (cnt > 0 && avg > 0) {
+        sumEl.textContent = en ? `★ ${avg.toFixed(1)} (${cnt} verified)` : `★ ${avg.toFixed(1)} (${cnt} تقييم)`;
+        sumEl.style.display = 'inline-flex';
+      } else {
+        sumEl.style.display = 'none';
+      }
+    }
+    const srvObj = (STORE.services || []).find(x => String(x.id) === String(sid));
+    if (srvObj) { srvObj.reviews_count = cnt; srvObj.rating_avg = avg; }
     if (!list.length) {
       box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">لا توجد تقييمات موثقة لهذا المنتج حتى الآن — كن أول مشتري يشارك تجربته!</div>';
       return;
     }
-    box.innerHTML = list.map(r => `
+    box.innerHTML = list.map(r => {
+      const displayFirst = escapeHtml(r.first_name || (String(r.author || 'عميل').split(' ')[0]) || 'عميل');
+      const verifiedMark = r.verified ? `<span class="verified-buy-mark" style="font-size:11px; color:#10b981; font-weight:700; margin-inline-start:6px;">${en ? '✓ Verified Purchase' : '✓ شراء موثق'}</span>` : '';
+      const photoUrl = r.photo_url ? _assetUrl((window.API_BASE && String(r.photo_url).startsWith('/') ? API_BASE + r.photo_url : r.photo_url), '') : '';
+      const photoHtml = photoUrl
+        ? `<div style="margin-top:8px;"><img src="${escapeAttr(photoUrl)}" onclick="openImgLightbox('${escapeAttr(photoUrl)}')" style="max-width:110px; max-height:90px; border-radius:10px; border:1px solid var(--border); cursor:pointer; object-fit:cover;" alt="Review photo" loading="lazy"></div>`
+        : '';
+      return `
       <div class="review-card">
-        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-          <b>${escapeHtml(r.author || 'عميل موثق')} ✅</b>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <div><b>${displayFirst}</b>${verifiedMark}</div>
           <span style="color:#fbbf24;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating || 5))))}</span>
         </div>
-        <div style="color:var(--text);">${escapeHtml(r.comment || '')}</div>
+        ${r.comment ? `<div style="color:var(--text);">${escapeHtml(r.comment)}</div>` : ''}
+        ${photoHtml}
         <div style="font-size:11px; color:var(--muted); margin-top:4px;">${escapeHtml(r.created_at || '')}</div>
       </div>
-    `).join('');
+    `;
+    }).join('');
   } catch (e) {
     box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">تعذر تحميل التقييمات حالياً.</div>';
   }
 }
 
+function _readReviewPhotoDataUrl(fileInp) {
+  return new Promise((resolve) => {
+    const f = fileInp && fileInp.files && fileInp.files[0];
+    if (!f || f.size > 4 * 1024 * 1024) return resolve('');
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(f);
+  });
+}
+
 async function submitProductReview(sid) {
   const rating = Number(document.getElementById('pdpRevRating')?.value || 5);
   const comment = (document.getElementById('pdpRevComment')?.value || '').trim();
+  const photoInp = document.getElementById('pdpRevPhoto');
   const st = document.getElementById('pdpRevStatus');
   if (!(await _ensureTgSession())) {
     if (st) st.innerHTML = _renderOpenFromBotCard();
     return;
   }
-  if (!comment) {
+  if (!comment && !(photoInp && photoInp.files && photoInp.files.length)) {
     if (st) { st.style.color = '#f43f5e'; st.textContent = '⚠️ اكتب تجربتك أولاً.'; }
     return;
   }
   if (st) { st.style.color = 'var(--muted)'; st.textContent = '⏳ جاري التحقق من شرائك...'; }
   try {
+    const photoData = await _readReviewPhotoDataUrl(photoInp);
+    const payload = { service_id: sid, rating, comment };
+    if (photoData) payload.photo_data = photoData;
     const res = await SmartSync.fetchApi('/api/public/reviews', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ service_id: sid, rating, comment })
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
     if (res.ok && data.ok) {
       if (st) { st.style.color = '#10b981'; st.textContent = data.message || '✅ تم نشر التقييم'; }
       if (document.getElementById('pdpRevComment')) document.getElementById('pdpRevComment').value = '';
+      if (photoInp) photoInp.value = '';
       loadProductReviews(sid);
     } else {
-      if (st) { st.style.color = '#f43f5e'; st.textContent = '❌ ' + (data.message || 'التقييم متاح للمشترين الفعليين فقط.'); }
+      if (st) { st.style.color = '#f43f5e'; st.textContent = '❌ ' + (data.message || 'التقييم متاح فقط للطلبات التي تم تسليمها فعلياً.'); }
     }
   } catch (e) {
     if (st) { st.style.color = '#f43f5e'; st.textContent = '⚠️ تعذر الإرسال الآن.'; }
@@ -3425,7 +3490,10 @@ function openSrvModal(id, updateHash = true) {
           </div>
           ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage('${escapeAttr(g)}', '${en ? 'Product Gallery' : 'معرض المنتج'}', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
           <div style="margin-top:16px;">
-            <h3 style="margin:0 0 8px; font-size:15px;">${en ? 'Verified Customer Reviews' : 'تقييمات العملاء الموثقة'}</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <h3 style="margin:0; font-size:15px;">${en ? 'Verified Customer Reviews' : 'تقييمات العملاء الموثقة'}</h3>
+              <span id="pdpRatingSummary" style="display:${Number(s.reviews_count || 0) > 0 ? 'inline-flex' : 'none'}; font-size:12.5px; color:#fbbf24; font-weight:800;">${Number(s.reviews_count || 0) > 0 ? `★ ${Number(s.rating_avg || 0).toFixed(1)} (${Number(s.reviews_count)})` : ''}</span>
+            </div>
             <div id="pdpReviewsList" style="margin-bottom:10px;">${en ? 'Loading reviews...' : 'جاري تحميل التقييمات...'}</div>
             <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:7px;">
               <b style="font-size:12px;">${en ? 'Write a Review (Verified Buyers Only):' : 'أضف تقييمك (للمشترين الفعليين فقط):'}</b>
@@ -3434,6 +3502,7 @@ function openSrvModal(id, updateHash = true) {
                 <select id="pdpRevRating" class="select-ctrl" style="font-size:12px; width:100%;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
               </div>
               <input id="pdpRevComment" class="search-input" placeholder="${en ? 'Share your experience...' : 'اكتب رأيك في المنتج والتسليم...'}" style="font-size:12px;">
+              <input id="pdpRevPhoto" type="file" accept="image/*" style="font-size:11.5px; color:var(--muted);">
               <div id="pdpRevStatus" style="font-size:11.5px;"></div>
               <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview('${escapeAttr(s.id)}')">${en ? 'Submit Verified Review' : 'إرسال التقييم الموثق'}</button>
               ` : _renderOpenFromBotCard()}
@@ -3673,6 +3742,7 @@ function _applyLiveStorePayload(live) {
     if (sc) sc.textContent = String(list.length);
   }
   if (!Array.isArray(live)) {
+    if (live.proof_stats) _renderProofStats(live.proof_stats);
     if (live.news && live.news.length) STORE.news = live.news;
     if (Array.isArray(live.bundles)) STORE.bundles = live.bundles;
     if (live.bot_username) STORE.bot_username = live.bot_username;

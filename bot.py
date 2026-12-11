@@ -98,6 +98,16 @@ from paymob_payments import (
     verify_paymob_hmac,
     extract_paymob_webhook_fields,
 )
+from reviews_store import (
+    is_review_ask_enabled,
+    record_order_delivered,
+    sync_historical_delivered_orders,
+    claim_due_review_prompts,
+    find_delivered_order_for_user_service,
+    submit_order_review,
+    get_service_reviews,
+    get_proof_stats_sql,
+)
 import telebot
 import requests
 try:
@@ -3735,6 +3745,10 @@ def _build_public_store_payload():
         except Exception:
             pass
     rate = get_usd_egp_rate()
+    _ensure_reviews_synced()
+    proof_stats = get_proof_stats_sql(REVIEWS_DB_PATH)
+    deliv_by_srv = proof_stats.get("delivered_by_service") or {}
+    rates_by_srv = proof_stats.get("ratings_by_service") or {}
     services = get_available_services()
     import re as _re
     srv_list = []
@@ -3758,7 +3772,7 @@ def _build_public_store_payload():
         }
         is_manual = s.get('fulfillment') == 'manual' or s.get('delivery_type') == 'manual'
         delivery_type = ref.get('delivery_type') or _provider_delivery_label(s, lang='ar')
-        sold_count = s.get('sold') or s.get('sales') or ref.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
+        sold_count = int(deliv_by_srv.get(sid, 0))
 
         if 'بدون ضمان' in desc_clean or 'لا يوجد ضمان' in desc_clean or 'من غير ضمان' in desc_clean or '(NW)' in sname:
             war_final = 'بدون ضمان (حسب وصف الخدمة)'
@@ -3830,16 +3844,8 @@ def _build_public_store_payload():
             "feature_badge": feature_badge,
             "features": features,
             "description": desc_clean,
-            "reviews_count": len(PRODUCT_REVIEWS.get(sid) or []) if isinstance(PRODUCT_REVIEWS.get(sid), list) else 0,
-            "rating_avg": (
-                round(
-                    sum(float(rv.get("rating") or 5) for rv in PRODUCT_REVIEWS[sid] if isinstance(rv, dict))
-                    / max(1, len(PRODUCT_REVIEWS[sid])),
-                    1,
-                )
-                if isinstance(PRODUCT_REVIEWS.get(sid), list) and PRODUCT_REVIEWS[sid]
-                else 0.0
-            ),
+            "reviews_count": int((rates_by_srv.get(sid) or (0, 0.0))[0]),
+            "rating_avg": float((rates_by_srv.get(sid) or (0, 0.0))[1]),
         })
     news_items = fetch_digital_services_news('ar')
     live_bundles = build_live_bundles(srv_list)
@@ -3866,6 +3872,11 @@ def _build_public_store_payload():
         "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
         "site_appearance": _get_site_appearance_dict(),
         "loyalty_rate": {"earn_per_egp": 10, "redeem_egp_per_point": 0.25},
+        "proof_stats": {
+            "delivered_orders_count": int(proof_stats.get("delivered_orders_count") or 0),
+            "reviewed_products_count": int(proof_stats.get("reviewed_products_count") or 0),
+            "reviews_count": int(proof_stats.get("reviews_count") or 0),
+        },
         "bundles": live_bundles,
         "services": srv_list,
         "news": news_items
@@ -3950,7 +3961,57 @@ def admin_api_site_appearance():
 
 CUSTOMER_SESSIONS_DB = os.path.join(DATA_DIR, "customer_sessions.sqlite")
 PAYMOB_ORDERS_DB = os.path.join(DATA_DIR, "paymob_orders.sqlite")
+REVIEWS_DB_PATH = os.path.join(DATA_DIR, "reviews_store.sqlite")
+REVIEW_PHOTOS_DIR = os.path.join(DATA_DIR, "review_photos")
 _CUSTOMER_IDENTITY_MIGRATED = False
+_REVIEWS_SYNCED = False
+_PENDING_REVIEW_INPUT = {}
+
+
+def _ensure_reviews_synced():
+    global _REVIEWS_SYNCED
+    if _REVIEWS_SYNCED:
+        return
+    try:
+        os.makedirs(REVIEW_PHOTOS_DIR, exist_ok=True)
+        with DB_LOCK:
+            sync_historical_delivered_orders(REVIEWS_DB_PATH, USER_ORDERS, WEB_ORDERS, load_db())
+        _REVIEWS_SYNCED = True
+    except Exception:
+        pass
+
+
+def _save_review_photo_bytes(raw_bytes: bytes, order_id: str) -> str:
+    if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+        return ""
+    os.makedirs(REVIEW_PHOTOS_DIR, exist_ok=True)
+    safe_oid = re.sub(r"[^A-Za-z0-9_-]", "", str(order_id or ""))[:40] or "rev"
+    fname = f"{safe_oid}_{uuid.uuid4().hex[:6]}.jpg"
+    fpath = os.path.join(REVIEW_PHOTOS_DIR, fname)
+    with open(fpath, "wb") as fh:
+        fh.write(raw_bytes)
+    return f"/api/public/review-photo/{fname}"
+
+
+def _mark_order_delivered_for_review(order_id: str, user_id: str, service_id: str, service_name: str = ""):
+    try:
+        uid = str(user_id or "").strip()
+        if not order_id or not uid.isdigit():
+            return
+        _ensure_reviews_synced()
+        with DB_LOCK:
+            u_obj = load_db().get(uid, {}) or {}
+        fname = str(u_obj.get("first_name") or u_obj.get("name") or "").strip()
+        record_order_delivered(
+            REVIEWS_DB_PATH,
+            order_id=str(order_id),
+            user_id=uid,
+            service_id=str(service_id or ""),
+            service_name=str(service_name or ""),
+            first_name=fname,
+        )
+    except Exception as exc:
+        logger.debug("record_order_delivered skipped: %s", exc)
 
 
 def _ensure_customer_identity_migrated():
@@ -4023,9 +4084,11 @@ def _fulfill_paid_paymob_order(order_record: dict):
                         "payment_method": "paymob",
                         "delivery": "\n".join(delivery_lines) if delivery_lines else None,
                         "date": _format_egypt_time(time.time())[:19],
-                        "status": "paid",
+                        "status": "completed" if delivery_lines else "paid",
                     })
                     _save_user_orders()
+        if delivery_lines and tg_id.isdigit():
+            _mark_order_delivered_for_review(order_id, tg_id, str((items[0] if items else {}).get("id") or ""), str((items[0] if items else {}).get("name") or ""))
         if tg_id.isdigit():
             web_desc = ", ".join(str(it.get("name") or "خدمة") for it in items)[:40]
             _record_purchase_transaction(tg_id, order_id, final_amount, f"Paymob ({web_desc})", None)
@@ -4753,24 +4816,23 @@ def public_order_invoice(order_id):
     return jsonify({"status": "ok", "invoice": inv})
 
 
+@app.route('/api/public/review-photo/<filename>', methods=['GET'])
+def public_review_photo(filename):
+    safe_name = os.path.basename(str(filename or "").strip())
+    if not safe_name or not re.match(r"^[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)$", safe_name, re.I):
+        return jsonify({"error": "invalid_filename"}), 400
+    if not os.path.exists(os.path.join(REVIEW_PHOTOS_DIR, safe_name)):
+        return jsonify({"error": "not_found"}), 404
+    return send_from_directory(REVIEW_PHOTOS_DIR, safe_name)
+
+
 @app.route('/api/public/reviews/<service_id>', methods=['GET'])
 def public_get_reviews(service_id):
-    sid_clean = str(service_id or "").strip()
-    with DB_LOCK:
-        if sid_clean == "all":
-            revs = [
-                dict(rv, service_id=sk)
-                for sk, sl in (PRODUCT_REVIEWS.items() if isinstance(PRODUCT_REVIEWS, dict) else [])
-                for rv in (sl if isinstance(sl, list) else []) if isinstance(rv, dict)
-            ]
-        else:
-            revs = [dict(rv) for rv in (PRODUCT_REVIEWS.get(sid_clean) or []) if isinstance(rv, dict)]
-    revs.sort(key=lambda x: float(x.get("ts") or 0), reverse=True)
-    avg = round(sum(float(r.get("rating") or 5) for r in revs) / len(revs), 1) if revs else 0.0
-    return jsonify({"service_id": sid_clean, "count": len(revs), "avg_rating": avg, "reviews": revs[:50]})
+    _ensure_reviews_synced()
+    return jsonify(get_service_reviews(REVIEWS_DB_PATH, service_id))
 
 
-@app.route('/api/public/reviews', methods=['POST', 'OPTIONS'])
+@app.route('/api/public/reviews', methods=['POST', 'PUT', 'PATCH', 'OPTIONS'])
 def public_submit_review():
     if request.method == 'OPTIONS':
         return ('', 204)
@@ -4779,41 +4841,59 @@ def public_submit_review():
     sess, auth_err = _require_customer_session()
     if auth_err:
         return auth_err
+    _ensure_reviews_synced()
     data = request.get_json(silent=True) or {}
     uid = str(sess["telegram_id"]).strip() if sess else str(data.get("telegram_id") or data.get("user_id") or "").strip()
     sid = str(data.get("service_id") or "").strip()
+    oid = str(data.get("order_id") or "").strip()
     comment = str(data.get("comment") or "").strip()[:500]
+    allow_edit = (request.method in ('PUT', 'PATCH')) or bool(data.get("edit"))
     try:
         rating = max(1, min(5, int(data.get("rating") or 5)))
     except Exception:
         rating = 5
-    if not uid or not sid or not comment:
-        return jsonify({"ok": False, "message": "يرجى كتابة Telegram ID واختيار التقييم والتعليق"}), 400
+    if not uid or (not sid and not oid):
+        return jsonify({"ok": False, "message": "يرجى تحديد المنتج أو الطلب واختيار التقييم."}), 400
+    if not oid:
+        oid = find_delivered_order_for_user_service(REVIEWS_DB_PATH, uid, sid)
+        if not oid:
+            return jsonify({"ok": False, "error": "order_not_delivered", "message": "التقييم متاح فقط للطلبات التي تم تسليمها فعلياً."}), 403
+
+    photo_url = ""
+    raw_photo = str(data.get("photo_data") or "").strip()
+    if raw_photo.startswith("data:image/"):
+        try:
+            import base64 as _b64
+            _, b64_part = raw_photo.split(",", 1)
+            photo_url = _save_review_photo_bytes(_b64.b64decode(b64_part), oid)
+        except Exception:
+            photo_url = ""
+
     with DB_LOCK:
-        verified, ord_id = can_user_review_service(uid, sid, USER_ORDERS, WEB_ORDERS)
-        if not verified:
-            return jsonify({"ok": False, "error": "unverified_buyer", "message": "التقييم متاح فقط للعملاء الذين اشتروا هذه الخدمة فعلياً."}), 403
         u_obj = load_db().get(uid, {}) or {}
-        uname = str(u_obj.get("username") or "").lstrip("@")
-        author_label = f"@{uname[:2]}***" if len(uname) >= 3 else f"عميل #{uid[-4:]}"
-        revs = list(PRODUCT_REVIEWS.get(sid) or [])
-        revs = [r for r in revs if str(r.get("user_id") or "") != uid]
-        rev_item = {
-            "id": f"rev_{uuid.uuid4().hex[:8]}",
-            "user_id": uid,
-            "author": author_label,
-            "rating": rating,
-            "comment": comment,
-            "order_id": ord_id,
-            "verified": True,
-            "created_at": _format_egypt_time(time.time())[:16],
-            "ts": time.time(),
-        }
-        revs.insert(0, rev_item)
-        PRODUCT_REVIEWS[sid] = revs[:100]
+    fname = str((sess or {}).get("first_name") or u_obj.get("first_name") or u_obj.get("name") or "").strip()
+    ok, result_or_err, msg, status_code = submit_order_review(
+        REVIEWS_DB_PATH,
+        order_id=oid,
+        user_id=uid,
+        service_id=sid,
+        rating=rating,
+        comment=comment,
+        photo_url=photo_url,
+        first_name=fname,
+        allow_edit=allow_edit,
+    )
+    if not ok:
+        return jsonify({"ok": False, "error": result_or_err, "message": msg}), status_code
+
+    with DB_LOCK:
+        revs = list(PRODUCT_REVIEWS.get(result_or_err["service_id"]) or [])
+        revs = [r for r in revs if str(r.get("order_id") or "") != oid]
+        revs.insert(0, result_or_err)
+        PRODUCT_REVIEWS[result_or_err["service_id"]] = revs[:100]
         save_json_file(REVIEWS_FILE, PRODUCT_REVIEWS)
     _request_live_bot_data_sync()
-    return jsonify({"ok": True, "review": rev_item, "message": "✅ تم نشر تقييمك الموثق بنجاح! شكراً لمشاركتك."})
+    return jsonify({"ok": True, "review": result_or_err, "message": msg}), 200
 
 
 @app.route('/api/public/abandoned-cart', methods=['POST', 'OPTIONS'])
@@ -10136,7 +10216,12 @@ def admin_api_order_status():
             bot.send_message(int(target_uid), f"📦 **تحديث حالة الطلب `{oid}`:**\nالحالة الجديدة: **`{new_status}`**" + (f"\n📝 {safe_md(note)}" if note else ""), parse_mode="Markdown")
         except Exception:
             pass
-    if new_status == 'completed' and prev_status != 'completed':
+    if new_status in ('completed', 'delivered') and prev_status not in ('completed', 'delivered'):
+        if target_uid and target_uid.isdigit():
+            _first_item = (wo.get('items') or [{}])[0] if isinstance(wo, dict) and isinstance(wo.get('items'), list) and wo.get('items') else {}
+            _srv_id = str((_first_item or {}).get('id') or (wo.get('service_id') if isinstance(wo, dict) else '') or '')
+            _srv_nm = str((_first_item or {}).get('name') or (wo.get('service_name') if isinstance(wo, dict) else '') or '')
+            _mark_order_delivered_for_review(oid, target_uid, _srv_id, _srv_nm)
         try:
             s_lbl = (wo.get('items_summary') or wo.get('service_name') or 'Order') if wo else oid
             log_order_to_archive_group(
@@ -17883,6 +17968,39 @@ def handle_general_photo(message):
             bot.edit_message_text(f"⚠️ تعذر فحص نموذج التدريب: `{safe_md(str(te)[:120])}`", chat_id=user_id, message_id=wait_tr.message_id, parse_mode="Markdown")
         return
 
+    if str(user_id) in _PENDING_REVIEW_INPUT:
+        st_rev = _PENDING_REVIEW_INPUT.get(str(user_id)) or {}
+        try:
+            file_info = bot.get_file(photo_id)
+            img_bytes = bot.download_file(file_info.file_path)
+            photo_url = _save_review_photo_bytes(img_bytes, st_rev.get("order_id"))
+            with DB_LOCK:
+                u_obj = load_db().get(str(user_id), {}) or {}
+            fname = str(getattr(message.from_user, "first_name", "") or u_obj.get("first_name") or u_obj.get("name") or "").strip()
+            ok_r, rev_out, msg_r, _ = submit_order_review(
+                REVIEWS_DB_PATH,
+                order_id=st_rev.get("order_id"),
+                user_id=str(user_id),
+                service_id=st_rev.get("service_id"),
+                rating=int(st_rev.get("rating") or 5),
+                comment=caption_txt,
+                photo_url=photo_url,
+                first_name=fname,
+                allow_edit=True,
+            )
+            if ok_r:
+                _PENDING_REVIEW_INPUT.pop(str(user_id), None)
+                with DB_LOCK:
+                    revs = list(PRODUCT_REVIEWS.get(rev_out["service_id"]) or [])
+                    revs = [r for r in revs if str(r.get("order_id") or "") != st_rev.get("order_id")]
+                    revs.insert(0, rev_out)
+                    PRODUCT_REVIEWS[rev_out["service_id"]] = revs[:100]
+                    save_json_file(REVIEWS_FILE, PRODUCT_REVIEWS)
+                bot.send_message(user_id, "✅ شكراً لك! تم حفظ صورتك وتقييمك الموثق بنجاح.")
+                return
+        except Exception as _re_img_err:
+            logger.debug("review photo error: %s", _re_img_err)
+
     try:
         bot.clear_step_handler_by_chat_id(user_id)
     except Exception:
@@ -22028,6 +22146,8 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
             _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
             _record_campaign_sale(uid_str, price_egp)
+            if str(order_item.get("status") or "").lower() in ("completed", "delivered") or custom_deliv:
+                _mark_order_delivered_for_review(unique_request_id, uid_str, str(service_id), str(service_name))
             _request_live_bot_data_sync()
             user_info = get_user(user_id)
             if msg_id_to_react:
@@ -22508,6 +22628,8 @@ def handle_web_wallet_confirm(call):
     _record_purchase_transaction(tg_id, order_id, final_amount, f"Web Order ({web_desc})", remaining_bal)
     _award_loyalty_points(tg_id, final_amount, reason=f"web_{order_id}")
     _record_campaign_sale(tg_id, final_amount)
+    if items:
+        _mark_order_delivered_for_review(order_id, tg_id, str(items[0].get("id") or ""), str(items[0].get("name") or ""))
     _request_live_bot_data_sync()
     items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
     try: bot.answer_callback_query(call.id, "✅ تم الخصم وتأكيد الطلب بنجاح!")
@@ -22532,6 +22654,105 @@ def handle_web_wallet_confirm(call):
         f"🛒 **المنتجات:**\n{safe_md(items_desc)}\n"
         f"💰 **المبلغ:** `{final_amount} EGP`"
     )
+
+@bot.callback_query_handler(func=lambda call: call.data and call.data.startswith('rev_rate_'))
+def handle_review_rating_cb(call):
+    """استقبال تقييم العميل (1-5 نجوم) لطلب مُسلّم وتهيئة استقبال تعليق أو صورة اختيارية."""
+    uid = str(call.from_user.id)
+    parts = call.data.split('_')
+    if len(parts) < 4:
+        return
+    try:
+        rating = max(1, min(5, int(parts[-1])))
+    except Exception:
+        rating = 5
+    oid = "_".join(parts[2:-1])
+    with DB_LOCK:
+        u_obj = load_db().get(uid, {}) or {}
+    fname = str(getattr(call.from_user, "first_name", "") or u_obj.get("first_name") or u_obj.get("name") or "").strip()
+    ok, rev_out, msg_txt, _ = submit_order_review(
+        REVIEWS_DB_PATH,
+        order_id=oid,
+        user_id=uid,
+        service_id="",
+        rating=rating,
+        comment="",
+        photo_url="",
+        first_name=fname,
+        allow_edit=True,
+    )
+    if not ok:
+        try: bot.answer_callback_query(call.id, msg_txt, show_alert=True)
+        except Exception: pass
+        return
+    _PENDING_REVIEW_INPUT[uid] = {
+        "order_id": oid,
+        "service_id": rev_out["service_id"],
+        "rating": rating,
+        "ts": time.time(),
+    }
+    with DB_LOCK:
+        revs = list(PRODUCT_REVIEWS.get(rev_out["service_id"]) or [])
+        revs = [r for r in revs if str(r.get("order_id") or "") != oid]
+        revs.insert(0, rev_out)
+        PRODUCT_REVIEWS[rev_out["service_id"]] = revs[:100]
+        save_json_file(REVIEWS_FILE, PRODUCT_REVIEWS)
+    try: bot.answer_callback_query(call.id, f"✅ {rating}/5")
+    except Exception: pass
+    done_mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("✅ حفظ وإنهاء", callback_data=f"rev_done_{oid}")
+    )
+    try:
+        bot.edit_message_text(
+            f"تم تسجيل تقييمك ({rating} من 5)! يمكنك الآن إرسال تعليق أو صورة اختيارية، أو الضغط على «حفظ وإنهاء».",
+            call.message.chat.id,
+            call.message.message_id,
+            reply_markup=done_mk,
+        )
+    except Exception:
+        bot.send_message(call.message.chat.id, f"تم تسجيل تقييمك ({rating} من 5)! يمكنك الآن إرسال تعليق أو صورة اختيارية، أو الضغط على «حفظ وإنهاء».", reply_markup=done_mk)
+
+
+@bot.callback_query_handler(func=lambda call: call.data and call.data.startswith('rev_done_'))
+def handle_review_done_cb(call):
+    _PENDING_REVIEW_INPUT.pop(str(call.from_user.id), None)
+    try: bot.answer_callback_query(call.id, "✅ تم حفظ التقييم")
+    except Exception: pass
+    try:
+        bot.edit_message_text("✅ شكراً لك! تم حفظ تقييمك الموثق بنجاح.", call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
+
+
+@bot.message_handler(func=lambda msg: bool(msg.text and not msg.text.startswith('/') and str(msg.chat.id) in _PENDING_REVIEW_INPUT))
+def handle_pending_review_text(message):
+    uid = str(message.chat.id)
+    st_rev = _PENDING_REVIEW_INPUT.pop(uid, None)
+    if not st_rev:
+        return
+    with DB_LOCK:
+        u_obj = load_db().get(uid, {}) or {}
+    fname = str(getattr(message.from_user, "first_name", "") or u_obj.get("first_name") or u_obj.get("name") or "").strip()
+    ok_r, rev_out, _, _ = submit_order_review(
+        REVIEWS_DB_PATH,
+        order_id=st_rev.get("order_id"),
+        user_id=uid,
+        service_id=st_rev.get("service_id"),
+        rating=int(st_rev.get("rating") or 5),
+        comment=str(message.text or "").strip()[:500],
+        photo_url="",
+        first_name=fname,
+        allow_edit=True,
+    )
+    if ok_r:
+        with DB_LOCK:
+            revs = list(PRODUCT_REVIEWS.get(rev_out["service_id"]) or [])
+            revs = [r for r in revs if str(r.get("order_id") or "") != st_rev.get("order_id")]
+            revs.insert(0, rev_out)
+            PRODUCT_REVIEWS[rev_out["service_id"]] = revs[:100]
+            save_json_file(REVIEWS_FILE, PRODUCT_REVIEWS)
+        bot.send_message(message.chat.id, "✅ شكراً لك! تم حفظ تعليقك وتقييمك الموثق بنجاح.")
+
 
 @bot.callback_query_handler(func=lambda call: True)
 def default_fallback_callback(call):
@@ -23702,6 +23923,40 @@ def _poster_sync_loop():
             logger.debug("poster sync skipped: %s", _pe)
         time.sleep(600)
 
+def _review_ask_worker():
+    """إرسال طلب تقييم واحد فقط بعد 60 دقيقة من تسليم الطلب (REVIEW_ASK_ENABLED)."""
+    time.sleep(20)
+    _ensure_reviews_synced()
+    while not _SHUTTING_DOWN:
+        try:
+            if is_review_ask_enabled():
+                due = claim_due_review_prompts(REVIEWS_DB_PATH)
+                for item in due:
+                    oid = item["order_id"]
+                    uid = item["user_id"]
+                    if not str(uid).isdigit():
+                        continue
+                    mk = InlineKeyboardMarkup(row_width=5).add(
+                        InlineKeyboardButton("1⭐", callback_data=f"rev_rate_{oid}_1"),
+                        InlineKeyboardButton("2⭐", callback_data=f"rev_rate_{oid}_2"),
+                        InlineKeyboardButton("3⭐", callback_data=f"rev_rate_{oid}_3"),
+                        InlineKeyboardButton("4⭐", callback_data=f"rev_rate_{oid}_4"),
+                        InlineKeyboardButton("5⭐", callback_data=f"rev_rate_{oid}_5"),
+                    )
+                    try:
+                        bot.send_message(
+                            int(uid),
+                            f"مرحباً! كيف كانت تجربتك مع طلبك (`{oid}`)؟\nاختر تقييمك من 1 إلى 5 نجوم (ويمكنك إضافة تعليق أو صورة اختيارية):",
+                            reply_markup=mk,
+                            parse_mode="Markdown",
+                        )
+                    except Exception as _send_rev_err:
+                        logger.debug("Review prompt send failed for %s: %s", oid, _send_rev_err)
+        except Exception as _rw_err:
+            logger.debug("Review ask worker skipped: %s", _rw_err)
+        time.sleep(60)
+
+
 def self_keep_alive_loop():
     """نبض ذاتي دوري لإبقاء البوت والنفق نشطين 24 ساعة وحفظ قاعدة الأرصدة ورابط الـ API."""
     time.sleep(10)
@@ -23756,6 +24011,7 @@ def start_polling_once():
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()
     threading.Thread(target=_poster_sync_loop, daemon=True).start()
+    threading.Thread(target=_review_ask_worker, daemon=True).start()
     threading.Thread(target=self_keep_alive_loop, daemon=True).start()
     threading.Thread(target=polling_loop, daemon=True).start()
 
