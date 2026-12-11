@@ -79,29 +79,6 @@
             ]
         },
         {
-            "id": "bundle_student",
-            "title": "🎓 باقة الطالب والبحث العلمي",
-            "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
-            "discount_percent": 10,
-            "original_total": 1143.9,
-            "discount_amount": 114.39,
-            "bundle_price": 1029.51,
-            "items": [
-                {
-                    "id": "111",
-                    "name": "Grammarly Pro 12M(10DW)",
-                    "price_egp": 693.9,
-                    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grammarly.png"
-                },
-                {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
-                }
-            ]
-        },
-        {
             "id": "bundle_media",
             "title": "🎵 باقة الترفيه والاتصالات",
             "description": "تطبيقات البث والاتصال بأفضل توفير",
@@ -652,7 +629,7 @@
             "price_egp": 163.85,
             "price_usd": 2.9,
             "old_price_egp": 221,
-            "stock": 177,
+            "stock": 176,
             "sold_count": 10,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
@@ -978,43 +955,6 @@
             "rating_avg": 0.0
         },
         {
-            "id": "111",
-            "name": "Grammarly Pro 12M(10DW)",
-            "category": "Grammarly",
-            "cat_label": "🎓 الكورسات والتعليم",
-            "price_egp": 693.9,
-            "price_usd": 12.28,
-            "old_price_egp": 937,
-            "stock": 1,
-            "sold_count": 21,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "سنة كاملة (12 شهر)",
-            "warranty": "حسب شروط الباقة",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grammarly.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/111.jpg?v=1796996568",
-            "video_url": "https://www.youtube.com/watch?v=fU7OCJwA1a8",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/fU7OCJwA1a8/hqdefault.jpg",
-            "video_title": "Grammarly Pro — AI Writing Assistant Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Grammarly Pro 12M(10DW)",
-            "feature_badge": "🛡️ حسب شروط الباقة",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: حسب شروط الباقة",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب Grammarly Pro جاهز لمدة 12 شهرًا.\nتستلم البريد الإلكتروني وكلمة المرور وبيانات الوصول إلى بريد الحساب عبر واجهة البريد التي يحددها \nالضمان 10 أيام.",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
             "id": "115",
             "name": "شاهد VIP لمدة ٣ شهور",
             "category": "Shahid",
@@ -1133,7 +1073,7 @@
             "price_egp": 152.38,
             "price_usd": 2.7,
             "old_price_egp": 206,
-            "stock": 2178,
+            "stock": 2173,
             "sold_count": 10,
             "seller": "@emadabdelhailm",
             "delivery_type": "⚡ تسليم تلقائي فوري",
