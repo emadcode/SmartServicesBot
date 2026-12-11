@@ -3871,6 +3871,8 @@ def _build_public_store_payload():
         "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
         "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
         "site_appearance": _get_site_appearance_dict(),
+        "seller_profile": _get_site_pages_config()["seller_profile"],
+        "site_pages": _get_site_pages_config()["site_pages"],
         "loyalty_rate": {"earn_per_egp": 10, "redeem_egp_per_point": 0.25},
         "proof_stats": {
             "delivered_orders_count": int(proof_stats.get("delivered_orders_count") or 0),
@@ -3900,6 +3902,71 @@ def _get_site_appearance_dict():
         "dash_theme": str(ps.get("dash_theme") or ""),
         "dash_shape": str(ps.get("dash_shape") or ""),
     }
+
+def _get_site_pages_config():
+    """إعدادات هوية البائع والواتساب ونصوص الصفحات الخمس (مربوطة بين الداشبورد والموقع)."""
+    ps = PRICE_SETTINGS if isinstance(PRICE_SETTINGS, dict) else {}
+    sp = ps.get("seller_profile") if isinstance(ps.get("seller_profile"), dict) else {}
+    pg = ps.get("site_pages") if isinstance(ps.get("site_pages"), dict) else {}
+    seller_profile = {
+        "business_name": str(sp.get("business_name") or _get_store_name() or "SMART SERVICE").strip(),
+        "whatsapp_number": re.sub(r"[^\d]", "", str(sp.get("whatsapp_number") or "")),
+        "support_hours_cairo": str(sp.get("support_hours_cairo") or "[مسودة — حدد ساعات العمل بتوقيت القاهرة من لوحة التحكم]").strip(),
+        "refund_response_time": str(sp.get("refund_response_time") or "[مسودة — حدد مدة الرد من لوحة التحكم]").strip(),
+        "seller_since": str(sp.get("seller_since") or "[مسودة — سنة التأسيس من لوحة التحكم]").strip(),
+        "seller_location": str(sp.get("seller_location") or "[مسودة — مقر البائع من لوحة التحكم]").strip(),
+        "what_we_sell": str(sp.get("what_we_sell") or "اشتراكات رقمية وأدوات ذكاء اصطناعي وبرمجة وتصميم بتسليم عبر بوت تيليجرام.").strip(),
+    }
+    site_pages = {
+        "about": str(pg.get("about") or "[مسودة — أضف نبذة من نحن وبيانات البائع من لوحة التحكم]").strip(),
+        "terms": str(pg.get("terms") or "[مسودة — أضف نص الشروط والأحكام الكامل من لوحة التحكم]").strip(),
+        "privacy": str(pg.get("privacy") or "[مسودة — أضف نص سياسة الخصوصية الكامل من لوحة التحكم]").strip(),
+        "refund": str(pg.get("refund") or "[مسودة — الأكواد الرقمية ومنتجات التفعيل لمرة واحدة غير قابلة للاسترجاع بعد التسليم، وما عدا ذلك يُرد للمحفظة عند تعذر التنفيذ — أضف التفاصيل الكاملة من لوحة التحكم]").strip(),
+        "warranty": str(pg.get("warranty") or "[مسودة — أضف تفاصيل سياسة الضمان الكاملة من لوحة التحكم]").strip(),
+    }
+    return {"seller_profile": seller_profile, "site_pages": site_pages}
+
+
+@app.route('/api/public/pages', methods=['GET'])
+def public_site_pages_api():
+    """إرجاع بيانات البائع ونصوص الصفحات الخمس (من نحن والسياسات) للموقع ودوال Edge."""
+    return jsonify({"ok": True, **_get_site_pages_config()})
+
+
+@app.route('/admin/api/site-pages', methods=['GET', 'POST'])
+def admin_api_site_pages():
+    """قراءة وتحديث بيانات البائع والواتساب ونصوص الصفحات الخمس من لوحة التحكم."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    if request.method == 'GET':
+        return jsonify({"ok": True, **_get_site_pages_config()})
+    data = request.get_json(silent=True) or {}
+    cur = _get_site_pages_config()
+    sp_in = data.get("seller_profile") if isinstance(data.get("seller_profile"), dict) else data
+    pg_in = data.get("site_pages") if isinstance(data.get("site_pages"), dict) else data
+    new_sp = dict(cur["seller_profile"])
+    for k in ("business_name", "support_hours_cairo", "refund_response_time", "seller_since", "seller_location", "what_we_sell"):
+        if k in sp_in and sp_in.get(k) is not None:
+            val = str(sp_in.get(k) or "").strip()
+            if val:
+                new_sp[k] = val[:400]
+    if "whatsapp_number" in sp_in:
+        new_sp["whatsapp_number"] = re.sub(r"[^\d]", "", str(sp_in.get("whatsapp_number") or ""))[:20]
+
+    new_pg = dict(cur["site_pages"])
+    for k in ("about", "terms", "privacy", "refund", "warranty"):
+        field_val = pg_in.get(k)
+        if field_val is not None:
+            new_pg[k] = str(field_val).strip()[:12000]
+
+    with DB_LOCK:
+        PRICE_SETTINGS["seller_profile"] = new_sp
+        PRICE_SETTINGS["site_pages"] = new_pg
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _record_audit("Admin", "site_pages", new_sp.get("business_name") or "SMART SERVICE", f"wa={new_sp.get('whatsapp_number') or 'unset'}")
+    _request_live_bot_data_sync()
+    return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
+
 
 @app.route('/api/public/store', methods=['GET'])
 def public_store_api():
@@ -5592,6 +5659,8 @@ def admin_api_state():
             "site_theme": str(PRICE_SETTINGS.get("site_theme") or "eneba_pro"),
             "site_layout": str(PRICE_SETTINGS.get("site_layout") or "bento_showcase"),
             "site_appearance": _get_site_appearance_dict(),
+            "seller_profile": _get_site_pages_config()["seller_profile"],
+            "site_pages": _get_site_pages_config()["site_pages"],
             "dash_theme": str(PRICE_SETTINGS.get("dash_theme") or ""),
             "dash_shape": str(PRICE_SETTINGS.get("dash_shape") or "")
         },

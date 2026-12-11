@@ -1373,13 +1373,14 @@ if (location.hostname === 'emadcode.github.io') {
     </div>
 
     <!-- Multi-Column Enterprise Footer -->
-    <footer class="footer">
+    <footer class="footer" id="siteFooter">
       <div>
         <div class="brand" style="margin-bottom:10px;">
           <div class="brand-mark"><img src="/bs_icon.png" alt="SMART SERVICE"></div>
-          <div class="brand-name">SMART SERVICE</div>
+          <div class="brand-name" id="footerBusinessName">SMART SERVICE</div>
         </div>
-        <p style="font-size:13px; color:var(--muted); line-height:1.7; margin:0 0 12px;" data-i18n-ar="منصة الاشتراكات الرقمية والأدوات الذكية الموثوقة في مصر والوطن العربي بتسليم تلقائي وآمن." data-i18n-en="Trusted digital marketplace for AI tools, developer subscriptions, design software, and instant automated fulfillment.">منصة الاشتراكات الرقمية والأدوات الذكية الموثوقة في مصر والوطن العربي بتسليم تلقائي وآمن.</p>
+        <p style="font-size:13px; color:var(--muted); line-height:1.7; margin:0 0 10px;" data-i18n-ar="منصة الاشتراكات الرقمية والأدوات الذكية بتسليم عبر بوت تيليجرام." data-i18n-en="Digital marketplace for AI tools, developer subscriptions, and automated Telegram delivery.">منصة الاشتراكات الرقمية والأدوات الذكية بتسليم عبر بوت تيليجرام.</p>
+        <div id="footerSupportHours" style="font-size:12px; color:var(--muted); margin-bottom:6px;">ساعات الدعم (بتوقيت القاهرة): [مسودة — حدد ساعات العمل بتوقيت القاهرة من لوحة التحكم]</div>
         <div style="font-size:11.5px; color:var(--muted);" data-i18n-ar="وسائل الدفع: رصيد المحفظة • فودافون كاش • إنستاباي" data-i18n-en="Accepted: Wallet Balance • Vodafone Cash • InstaPay">وسائل الدفع: رصيد المحفظة • فودافون كاش • إنستاباي</div>
       </div>
       <div>
@@ -1391,16 +1392,18 @@ if (location.hostname === 'emadcode.github.io') {
       </div>
       <div>
         <h4 data-i18n-ar="الدعم والتواصل" data-i18n-en="Support &amp; Bot">الدعم والتواصل</h4>
+        <a id="footerWhatsappLink" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener" style="display:none; font-weight:700; color:#34d399;" data-i18n-ar="تواصل واتساب" data-i18n-en="WhatsApp Support">تواصل واتساب</a>
+        <div id="footerWhatsappUnset" style="font-size:12px; color:#fbbf24; margin-bottom:6px;">واتساب: [مسودة — أضف الرقم من لوحة التحكم]</div>
         <button class="ft-btn" onclick="openTicketModal()" data-i18n-ar="فتح تذكرة دعم" data-i18n-en="Open Support Ticket">فتح تذكرة دعم</button>
-        <a href="https://t.me/TheSmartServices_bot" target="_blank" data-i18n-ar="بوت تيليجرام الرسمي" data-i18n-en="Official Telegram Bot">بوت تيليجرام الرسمي</a>
-        <a href="https://t.me/emadabdelhailm" target="_blank" data-i18n-ar="تواصل مع الإدارة" data-i18n-en="Contact Support">تواصل مع الإدارة</a>
+        <a id="footerBotLink" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener" data-i18n-ar="بوت تيليجرام الرسمي" data-i18n-en="Official Telegram Bot">بوت تيليجرام الرسمي</a>
       </div>
       <div>
-        <h4 data-i18n-ar="السياسات والضمان" data-i18n-en="Legal &amp; Policies">السياسات والضمان</h4>
-        <button class="ft-btn" onclick="openPolicyModal('terms')" data-i18n-ar="الشروط والأحكام" data-i18n-en="Terms &amp; Conditions">الشروط والأحكام</button>
-        <button class="ft-btn" onclick="openPolicyModal('privacy')" data-i18n-ar="سياسة الخصوصية" data-i18n-en="Privacy Policy">سياسة الخصوصية</button>
-        <button class="ft-btn" onclick="openPolicyModal('refund')" data-i18n-ar="سياسة الاسترجاع" data-i18n-en="Refund Policy">سياسة الاسترجاع</button>
-        <button class="ft-btn" onclick="openPolicyModal('warranty')" data-i18n-ar="سياسة الضمان" data-i18n-en="Warranty Policy">سياسة الضمان</button>
+        <h4 data-i18n-ar="عن المتجر والسياسات" data-i18n-en="About &amp; Policies">عن المتجر والسياسات</h4>
+        <a href="/about" data-i18n-ar="من نحن" data-i18n-en="About Us">من نحن</a>
+        <a href="/terms" data-i18n-ar="الشروط والأحكام" data-i18n-en="Terms &amp; Conditions">الشروط والأحكام</a>
+        <a href="/privacy" data-i18n-ar="سياسة الخصوصية" data-i18n-en="Privacy Policy">سياسة الخصوصية</a>
+        <a href="/refund" data-i18n-ar="سياسة الاسترجاع" data-i18n-en="Refund Policy">سياسة الاسترجاع</a>
+        <a href="/warranty" data-i18n-ar="سياسة الضمان" data-i18n-en="Warranty Policy">سياسة الضمان</a>
       </div>
     </footer>
   </div>
@@ -1480,7 +1483,7 @@ if (location.hostname === 'emadcode.github.io') {
     </div>
     <div id="checkoutStatusTxt" style="font-size:13px; margin-bottom:10px;"></div>
     <div id="checkoutInvoiceBox" style="display:none; margin-bottom:10px;"></div>
-    <div style="font-size:11.5px; color:var(--muted); background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:9px 11px; margin-bottom:10px; line-height:1.6;"><b data-i18n-ar="تنبيه السياسة:" data-i18n-en="Verification Notice:">تنبيه السياسة:</b> <span data-i18n-ar="يتم التحقق من كل مدفوعات الشحن والتحويل على السيرفر فقط، وتطبق شروط الضمان والاسترجاع الخاصة بكل باقة." data-i18n-en="All wallet and transfer payments are verified server-side under per-product warranty and refund terms.">يتم التحقق من كل مدفوعات الشحن والتحويل على السيرفر فقط، وتطبق شروط الضمان والاسترجاع الخاصة بكل باقة.</span></div>
+    <div id="checkoutTrustLine" style="font-size:11.5px; color:var(--muted); background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:9px 11px; margin-bottom:10px; line-height:1.7;"></div>
     <button id="submitOrderBtn" class="btn" style="width:100%;" onclick="submitCheckoutOrder()" data-i18n-ar="تأكيد وإرسال الطلب" data-i18n-en="Confirm &amp; Place Order">تأكيد وإرسال الطلب</button>
   </div>
 </div>
@@ -1589,17 +1592,6 @@ if (location.hostname === 'emadcode.github.io') {
       <div id="tktResult" style="font-size:13px; margin-bottom:10px;"></div>
       <button class="btn" style="width:100%;" onclick="submitSupportTicket()" data-i18n-ar="إرسال التذكرة" data-i18n-en="Submit Ticket">إرسال التذكرة</button>
     </div>
-  </div>
-</div>
-
-<!-- Policy Modal -->
-<div id="policyModalOverlay" class="modal-overlay" onclick="if(event.target===this) this.classList.remove('open')">
-  <div class="modal-box">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h3 id="policyModalTitle" style="margin:0;">السياسات</h3>
-      <button class="btn btn-ghost" onclick="document.getElementById('policyModalOverlay').classList.remove('open')">✕</button>
-    </div>
-    <div id="policyModalBody" style="font-size:13.5px; color:var(--muted); line-height:1.8;"></div>
   </div>
 </div>
 
@@ -2436,6 +2428,7 @@ function setCurrency(nextCurr, persist = true) {
   renderBundles();
   renderServices();
   renderCartDrawer();
+  _applySellerProfileUI(STORE.seller_profile);
   if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
 }
 
@@ -3710,29 +3703,53 @@ function toggleSiteLang() {
   renderServices();
   renderNews();
   renderCartDrawer();
+  _applySellerProfileUI(STORE.seller_profile);
   if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
 }
 
-function openPolicyModal(type) {
-  const isEn = _isEn();
-  const mapAr = {
-    terms: ['الشروط والأحكام', '• جميع الخدمات والاشتراكات تُقدَّم للاستخدام الشخصي وفق وصف كل باقة.<br>• يرجى قراءة وصف المنتج وسياسة الضمان الخاصة به قبل إتمام الشراء.'],
-    privacy: ['سياسة الخصوصية', '• يتم استخدام معرف تيليجرام (Telegram ID) وبيانات التواصل فقط لتسليم الطلبات والتحقق من المحفظة.<br>• لا نشارك بيانات العملاء مع أي طرف ثالث.'],
-    refund: ['سياسة الاسترجاع', '• يتم رد المبلغ كاملاً إلى محفظتك تلقائياً في حال تعذر تنفيذ الطلب.<br>• الأكواد الرقمية ومنتجات التفعيل الفوري (مثل CDK) غير قابلة للاسترجاع بعد التسليم والتفعيل بنجاح.'],
-    warranty: ['سياسة الضمان', '• تختلف مدة وشروط الضمان من خدمة لأخرى حسب الموضح في صفحة تفاصيل كل منتج.<br>• منتجات التفعيل لمرة واحدة (CDK) تشمل ضمان التفعيل الأول فقط.']
-  };
-  const mapEn = {
-    terms: ['Terms & Conditions', '• All digital subscriptions and services are provided for personal use according to each product description.<br>• Please review product details and warranty conditions before completing your purchase.'],
-    privacy: ['Privacy Policy', '• Your Telegram ID and contact details are used solely to deliver orders and verify wallet balances.<br>• We never sell or share customer data with third parties.'],
-    refund: ['Refund Policy', '• Full refunds are credited automatically to your wallet if an order cannot be fulfilled.<br>• Digital activation codes and one-time activation items (such as CDK) are non-refundable once delivered and activated successfully.'],
-    warranty: ['Warranty Policy', '• Warranty duration and terms vary per product as displayed on each product details card.<br>• Activation-only products (such as CDK) cover initial activation only.']
-  };
-  const m = isEn ? mapEn : mapAr;
-  const [t, b] = m[type] || m.terms;
-  document.getElementById('policyModalTitle').textContent = t;
-  document.getElementById('policyModalBody').innerHTML = b;
-  document.getElementById('policyModalOverlay').classList.add('open');
+function _buildWhatsappUrl(num, bizName) {
+  const digits = String(num || '').replace(/[^\d]/g, '');
+  if (!digits) return '';
+  const txt = `مرحباً، أحتاج مساعدة في متجر ${bizName || 'SMART SERVICE'}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(txt)}`;
 }
+
+function _applySellerProfileUI(sp) {
+  const prof = sp || (STORE && STORE.seller_profile) || {};
+  const biz = String(prof.business_name || STORE.store_name || 'SMART SERVICE').trim();
+  const waNum = String(prof.whatsapp_number || '').replace(/[^\d]/g, '');
+  const hours = String(prof.support_hours_cairo || '[مسودة — حدد ساعات العمل بتوقيت القاهرة من لوحة التحكم]').trim();
+  const waUrl = _buildWhatsappUrl(waNum, biz);
+  const fnEl = document.getElementById('footerBusinessName');
+  if (fnEl) fnEl.textContent = biz;
+  const fhEl = document.getElementById('footerSupportHours');
+  if (fhEl) fhEl.textContent = (_isEn() ? 'Support Hours (Cairo Time): ' : 'ساعات الدعم (بتوقيت القاهرة): ') + hours;
+  const fwaEl = document.getElementById('footerWhatsappLink');
+  const fwaUnset = document.getElementById('footerWhatsappUnset');
+  if (fwaEl) {
+    if (waUrl) {
+      fwaEl.href = waUrl;
+      fwaEl.style.display = 'inline-block';
+      fwaEl.textContent = _isEn() ? `WhatsApp (+${waNum})` : `تواصل واتساب (+${waNum})`;
+      if (fwaUnset) fwaUnset.style.display = 'none';
+    } else {
+      fwaEl.style.display = 'none';
+      if (fwaUnset) fwaUnset.style.display = 'block';
+    }
+  }
+  const trustEl = document.getElementById('checkoutTrustLine');
+  if (trustEl) {
+    const waAnchor = waUrl
+      ? `<a href="${escapeAttr(waUrl)}" target="_blank" rel="noopener" style="color:#34d399; font-weight:700;">${_isEn() ? 'WhatsApp' : 'واتساب'}</a>`
+      : `<a href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener" style="color:var(--accent-2); font-weight:700;">${_isEn() ? 'Telegram Bot' : 'بوت تيليجرام'}</a>`;
+    if (_isEn()) {
+      trustEl.innerHTML = `Sold by <b><a href="/about" style="color:var(--accent-2);">${escapeHtml(biz)}</a></b> • Human support via ${waAnchor} (${escapeHtml(hours)}) • Covered by per-product <a href="/warranty" style="color:var(--accent-2);">Warranty</a>, <a href="/refund" style="color:var(--accent-2);">Refund</a> &amp; <a href="/terms" style="color:var(--accent-2);">Terms</a>.`;
+    } else {
+      trustEl.innerHTML = `البائع: <b><a href="/about" style="color:var(--accent-2);">${escapeHtml(biz)}</a></b> • تواصل بشري عبر ${waAnchor} (${escapeHtml(hours)}) • يخضع الطلب لسياسات <a href="/warranty" style="color:var(--accent-2);">الضمان</a> و<a href="/refund" style="color:var(--accent-2);">الاسترجاع</a> و<a href="/terms" style="color:var(--accent-2);">الشروط</a> و<a href="/privacy" style="color:var(--accent-2);">الخصوصية</a>.`;
+    }
+  }
+}
+
 function _applyLiveStorePayload(live) {
   if (!live) return;
   const list = Array.isArray(live) ? live : (live.services || []);
@@ -3742,7 +3759,10 @@ function _applyLiveStorePayload(live) {
     if (sc) sc.textContent = String(list.length);
   }
   if (!Array.isArray(live)) {
+    if (live.seller_profile) STORE.seller_profile = live.seller_profile;
+    if (live.site_pages) STORE.site_pages = live.site_pages;
     if (live.proof_stats) _renderProofStats(live.proof_stats);
+    _applySellerProfileUI(STORE.seller_profile);
     if (live.news && live.news.length) STORE.news = live.news;
     if (Array.isArray(live.bundles)) STORE.bundles = live.bundles;
     if (live.bot_username) STORE.bot_username = live.bot_username;
@@ -3815,7 +3835,6 @@ document.addEventListener('keydown', e => {
   closeSrvModal();
   closeCheckoutModal();
   closeWalletModal();
-  if (typeof closePolicyModal === 'function') closePolicyModal();
   closeCartDrawer();
   toggleMobileNav(false);
   ['trackModal', 'ticketModal'].forEach(id => {
@@ -3877,6 +3896,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const cbInit = document.getElementById('currToggleBtn');
   if (cbInit) cbInit.textContent = CURRENCY === 'USD' ? '🇪🇬 EGP' : '💵 $';
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
+  _applySellerProfileUI(STORE.seller_profile);
   _updateFxBadge();
   _refreshLucideIcons(); renderHeroBento();
   renderCategories();

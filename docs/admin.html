@@ -3148,6 +3148,28 @@
         <button class="btn-ok" onclick="saveSettings()">💾 حفظ كل الإعدادات في التخزين السحابي</button>
         <button type="button" class="btn-muted" onclick="showTabById('backups')">🛡️ فتح قسم النسخ الاحتياطي اليومي</button>
       </div>
+
+      <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border);">
+        <h3 style="margin:0 0 6px; color:#38bdf8;">🪪 هوية البائع، الواتساب وصفحات السياسات (مربوطة بالموقع تلقائياً)</h3>
+        <p style="margin:0 0 14px; font-size:12.5px; color:var(--muted);">أي تعديل تحفظه هنا ينعكس مباشرة في فوتر الموقع، سطر الثقة عند الدفع، والصفحات الحقيقية: <code>/about</code> و<code>/terms</code> و<code>/privacy</code> و<code>/refund</code> و<code>/warranty</code>.</p>
+        <div class="grid">
+          <div><label>🏢 الاسم التجاري للبائع</label><input id="spBusinessName" type="text" placeholder="مثال: SMART SERVICE" style="width:100%"></div>
+          <div><label>💬 رقم الواتساب بالصيغة الدولية (أرقام فقط)</label><input id="spWhatsapp" type="text" placeholder="2010xxxxxxxx" style="width:100%; direction:ltr;"></div>
+          <div><label>🕒 ساعات عمل الدعم بتوقيت القاهرة</label><input id="spHours" type="text" placeholder="يومياً 10 ص - 12 م بتوقيت القاهرة" style="width:100%"></div>
+          <div><label>⏱️ مدة الرد على طلبات الاسترجاع</label><input id="spRefundTime" type="text" placeholder="خلال 24 ساعة عمل" style="width:100%"></div>
+          <div><label>📅 سنة التأسيس / منذ متى</label><input id="spSince" type="text" placeholder="مثال: 2024" style="width:100%"></div>
+          <div><label>📍 مقر البائع (المدينة / الدولة)</label><input id="spLocation" type="text" placeholder="مثال: القاهرة، مصر" style="width:100%"></div>
+          <div style="grid-column:1 / -1;"><label>🛍️ ماذا يبيع المتجر؟</label><input id="spWhatWeSell" type="text" placeholder="اشتراكات رقمية وأدوات ذكاء اصطناعي بتسليم عبر تيليجرام" style="width:100%"></div>
+          <div style="grid-column:1 / -1;"><label>📘 نص صفحة من نحن (<code>/about</code>)</label><textarea id="spPageAbout" rows="3" style="width:100%;"></textarea></div>
+          <div style="grid-column:1 / -1;"><label>📜 نص صفحة الشروط والأحكام (<code>/terms</code>)</label><textarea id="spPageTerms" rows="3" style="width:100%;"></textarea></div>
+          <div style="grid-column:1 / -1;"><label>🔒 نص صفحة سياسة الخصوصية (<code>/privacy</code>)</label><textarea id="spPagePrivacy" rows="3" style="width:100%;"></textarea></div>
+          <div style="grid-column:1 / -1;"><label>💸 نص صفحة سياسة الاسترجاع (<code>/refund</code>)</label><textarea id="spPageRefund" rows="3" style="width:100%;"></textarea></div>
+          <div style="grid-column:1 / -1;"><label>🛡️ نص صفحة سياسة الضمان (<code>/warranty</code>)</label><textarea id="spPageWarranty" rows="3" style="width:100%;"></textarea></div>
+        </div>
+        <div class="row" style="margin-top:14px; gap:10px; flex-wrap:wrap;">
+          <button type="button" id="saveSitePagesBtn" class="btn-ok" onclick="saveSitePagesSettings()">💾 حفظ بيانات البائع وصفحات السياسات ونشرها للموقع</button>
+        </div>
+      </div>
     </div>
 
     <!-- Standalone Tab: Daily Full Backup & Cloud Vault Recovery -->
@@ -10270,6 +10292,59 @@
       if (savedSettings.orders_log_group !== undefined && document.getElementById('ordersLogGroup')) document.getElementById('ordersLogGroup').value = savedSettings.orders_log_group;
       if (savedSettings.support_contact) document.getElementById('supportContact').value = savedSettings.support_contact;
       if (savedSettings.gemini_api_key && document.getElementById('geminiKey')) document.getElementById('geminiKey').value = savedSettings.gemini_api_key;
+      const sp = srvSettings.seller_profile || {};
+      const pg = srvSettings.site_pages || {};
+      const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = String(v); };
+      setV('spBusinessName', sp.business_name || '');
+      setV('spWhatsapp', sp.whatsapp_number || '');
+      setV('spHours', sp.support_hours_cairo || '');
+      setV('spRefundTime', sp.refund_response_time || '');
+      setV('spSince', sp.seller_since || '');
+      setV('spLocation', sp.seller_location || '');
+      setV('spWhatWeSell', sp.what_we_sell || '');
+      setV('spPageAbout', pg.about || '');
+      setV('spPageTerms', pg.terms || '');
+      setV('spPagePrivacy', pg.privacy || '');
+      setV('spPageRefund', pg.refund || '');
+      setV('spPageWarranty', pg.warranty || '');
+    }
+
+    async function saveSitePagesSettings() {
+      const btn = document.getElementById('saveSitePagesBtn');
+      const getV = (id) => (document.getElementById(id)?.value || '').trim();
+      const payload = {
+        seller_profile: {
+          business_name: getV('spBusinessName'),
+          whatsapp_number: getV('spWhatsapp'),
+          support_hours_cairo: getV('spHours'),
+          refund_response_time: getV('spRefundTime'),
+          seller_since: getV('spSince'),
+          seller_location: getV('spLocation'),
+          what_we_sell: getV('spWhatWeSell'),
+        },
+        site_pages: {
+          about: getV('spPageAbout'),
+          terms: getV('spPageTerms'),
+          privacy: getV('spPagePrivacy'),
+          refund: getV('spPageRefund'),
+          warranty: getV('spPageWarranty'),
+        }
+      };
+      if (!API_BASE) return toast('⚠️ يتطلب اتصال سيرفر البوت لحفظ الصفحات للموقع', true);
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحفظ والربط بالموقع...'; }
+      try {
+        const res = await api('/admin/api/site-pages', payload);
+        if (STATE && STATE.settings) {
+          STATE.settings.seller_profile = res.seller_profile || payload.seller_profile;
+          STATE.settings.site_pages = res.site_pages || payload.site_pages;
+        }
+        if (window.SmartSync) SmartSync.broadcast('SETTINGS_UPDATED', payload);
+        toast(res.message || '✅ تم حفظ بيانات البائع وصفحات السياسات ونشرها للموقع!');
+      } catch (e) {
+        toast('❌ تعذر الحفظ: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 حفظ بيانات البائع وصفحات السياسات ونشرها للموقع'; }
+      }
     }
 
     async function setPrice(id) {
