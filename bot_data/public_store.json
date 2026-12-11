@@ -914,7 +914,7 @@
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "سنة كاملة (12 شهر)",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/104.jpg?v=1797025013",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
