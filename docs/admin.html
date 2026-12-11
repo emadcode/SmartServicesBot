@@ -8888,54 +8888,6 @@
         toast(r.message || '✅ تم حفظ وتطبيق الاستايل وتخصيصات القوائم بنجاح');
         _bsCatInitialized = false;
         loadState(true);
-      } catch (e) {
-        toast('❌ تعذر حفظ الاستايل: ' + e.message, true);
-      }
-    }
-
-    function _renderDesignPacksGrid(cur) {
-      const box = document.getElementById('bsDesignPacksGrid');
-      if (!box) return;
-      const packs = (STATE && STATE.bot_design_packs) || {
-        pack_vip_gold: { label: '👑 باقة الفخامة الذهبية VIP', desc: 'إطار ذهبي ملكي + أزرار بارزة + تأثير احتفالي', bot_theme: 'luxury_gold', bot_card_frame: 'vip_gold', welcome_effect: 'celebrate' },
-        pack_cyber_neon: { label: '⚡ باقة سايبر نيون المستقبلية', desc: 'إطار نيون تقني + 3 أعمدة + تأثير لهب', bot_theme: 'neon_arcade', bot_card_frame: 'cyber_neon', welcome_effect: 'fire' },
-        pack_crystal_glass: { label: '💎 باقة الزجاج الفاخر Clean', desc: 'تصميم تليجرام الرسمي الزجاجي الهادئ', bot_theme: 'telegram_premium', bot_card_frame: 'clean_glass', welcome_effect: 'celebrate' },
-        pack_royal_diamond: { label: '💠 باقة الألماس الملكي', desc: 'إطار ملكي + أزرار زرقاء متناسقة', bot_theme: 'royal_diamond', bot_card_frame: 'royal_classic', welcome_effect: 'heart' },
-        pack_flash_deals: { label: '🔥 باقة العروض النارية', desc: 'تباين قوي للعروض والخصومات + لهب متحرك', bot_theme: 'crimson_alert', bot_card_frame: 'cyber_neon', welcome_effect: 'fire' }
-      };
-      const curTheme = (cur && cur.theme) || '';
-      const curFrame = (cur && cur.bot_card_frame) || 'clean_glass';
-      box.innerHTML = Object.keys(packs).map(pk => {
-        const p = packs[pk];
-        const isAct = curTheme === p.bot_theme && curFrame === p.bot_card_frame;
-        return `
-          <div onclick="applyBotDesignPack('${pk}')" style="cursor:pointer; padding:10px 12px; border-radius:11px; border:1.5px solid ${isAct ? '#c084fc' : 'var(--border)'}; background:${isAct ? 'rgba(168,85,247,0.16)' : 'rgba(10,16,32,0.55)'};">
-            <div style="font-weight:800; font-size:12.5px; color:#f8fafc;">${_escCatHtml(p.label)}</div>
-            <div style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.45;">${_escCatHtml(p.desc || '')}</div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    async function applyBotDesignPack(packKey) {
-      const packs = (STATE && STATE.bot_design_packs) || {};
-      const p = packs[packKey];
-      if (p) {
-        if (document.getElementById('bsPreset') && p.bot_theme) {
-          document.getElementById('bsPreset').value = p.bot_theme;
-          onBotStylePresetChange();
-        }
-        if (document.getElementById('bsCardFrame') && p.bot_card_frame) {
-          document.getElementById('bsCardFrame').value = p.bot_card_frame;
-        }
-        if (document.getElementById('bsWelcomeEffect') && p.welcome_effect) {
-          document.getElementById('bsWelcomeEffect').value = p.welcome_effect;
-        }
-        updateBotStylePreview();
-      }
-      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الباقة', true);
-      try {
-        const r = await api('/admin/api/bot-style', { design_pack: packKey });
         toast(r.message || '🚀 تم تطبيق باقة التصميم المتكاملة على البوت فوراً!');
         loadState(true);
       } catch (e) {
