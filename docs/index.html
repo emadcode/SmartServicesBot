@@ -95,13 +95,13 @@ if (location.hostname === 'emadcode.github.io') {
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية</title>
-<link rel="icon" href="./bs_icon.png" type="image/png">
+<link rel="icon" href="/bs_icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="./sync.js?v=3.2.0"></script>
+<script src="/sync.js?v=3.2.0"></script>
 <style>
   :root {
     color-scheme: dark;
@@ -1116,8 +1116,8 @@ if (location.hostname === 'emadcode.github.io') {
 
 <header class="navbar">
   <div class="nav-inner">
-    <a href="#" class="brand" onclick="closeProductDetailPage();">
-      <div class="brand-mark"><img src="./bs_icon.png" alt="SMART SERVICE"></div>
+    <a href="/" class="brand" onclick="closeProductDetailPage(); return false;">
+      <div class="brand-mark"><img src="/bs_icon.png" alt="SMART SERVICE"></div>
       <div>
         <div class="brand-name">SMART SERVICE</div>
         <div class="brand-sub"><span class="live-dot"></span><span id="pingStatusText">متصل بالبوت • 24/7</span></div>
@@ -1376,7 +1376,7 @@ if (location.hostname === 'emadcode.github.io') {
     <footer class="footer">
       <div>
         <div class="brand" style="margin-bottom:10px;">
-          <div class="brand-mark"><img src="./bs_icon.png" alt="SMART SERVICE"></div>
+          <div class="brand-mark"><img src="/bs_icon.png" alt="SMART SERVICE"></div>
           <div class="brand-name">SMART SERVICE</div>
         </div>
         <p style="font-size:13px; color:var(--muted); line-height:1.7; margin:0 0 12px;" data-i18n-ar="منصة الاشتراكات الرقمية والأدوات الذكية الموثوقة في مصر والوطن العربي بتسليم تلقائي وآمن." data-i18n-en="Trusted digital marketplace for AI tools, developer subscriptions, design software, and instant automated fulfillment.">منصة الاشتراكات الرقمية والأدوات الذكية الموثوقة في مصر والوطن العربي بتسليم تلقائي وآمن.</p>
@@ -1538,7 +1538,7 @@ if (location.hostname === 'emadcode.github.io') {
   <div class="modal-box" style="max-width:760px;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
       <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-        <img id="vpLogo" src="./bot_logo.png" onerror="this.src='./bot_logo.png'" style="width:34px; height:34px; border-radius:9px; background:#fff; padding:4px; object-fit:contain; flex-shrink:0;" alt="">
+        <img id="vpLogo" src="/bot_logo.png" onerror="this.src='/bot_logo.png'" style="width:34px; height:34px; border-radius:9px; background:#fff; padding:4px; object-fit:contain; flex-shrink:0;" alt="">
         <div style="min-width:0;">
           <h3 id="vpTitle" style="margin:0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">عرض توضيحي للمنتج</h3>
           <div id="vpSubtitle" style="font-size:12px; color:var(--muted);"></div>
@@ -1800,7 +1800,7 @@ function addToCart(id, ev) {
   if (!s) return;
   const ex = CART.find(x => String(x.id) === String(id));
   if (ex) ex.qty = (ex.qty || 1) + 1;
-  else CART.push({ id: s.id, name: s.name, price_egp: Number(s.price_egp || 0), logo_url: s.logo_url || './bot_logo.png', qty: 1 });
+  else CART.push({ id: s.id, name: s.name, price_egp: Number(s.price_egp || 0), logo_url: _assetUrl(s.logo_url, '/bot_logo.png'), qty: 1 });
   saveCart();
   showToast('تمت إضافة الخدمة إلى السلة', '🛒');
 }
@@ -1830,7 +1830,7 @@ function renderCartDrawer() {
   } else {
     wrap.innerHTML = CART.map(c => `
       <div class="cart-item">
-        <img class="cart-item-img" src="${c.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'">
+        <img class="cart-item-img" src="${escapeAttr(_assetUrl(c.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'">
         <div style="flex:1; min-width:0;">
           <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.name)}</div>
           <div style="font-size:12.5px; color:var(--accent-2); font-weight:800;">${fmtPrice(c.price_egp * (c.qty || 1))}</div>
@@ -2233,6 +2233,13 @@ function escapeHtml(s) {
 function escapeAttr(s) {
   return escapeHtml(s).replace(/'/g, '&#39;');
 }
+function _assetUrl(u, fallback = '/bot_logo.png') {
+  const s = String(u || '').trim() || fallback;
+  if (/^(https?:|data:)/i.test(s)) return s;
+  if (s.startsWith('./')) return '/' + s.slice(2);
+  if (s.startsWith('/')) return s;
+  return '/' + s;
+}
 
 function renderSearchSuggestions() {
   const box = document.getElementById('srvSearchSuggest');
@@ -2570,7 +2577,7 @@ function renderHeroBento() {
     return `
       <div class="hb-item" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <div class="hb-top">
-          <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
+          <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
           <div class="hb-name">${escapeHtml(_tFrag(s.name))}</div>
         </div>
         <div class="hb-foot">
@@ -2653,7 +2660,7 @@ function renderSpotlights() {
     offWrap.style.display = 'block';
     offEl.innerHTML = offers.map(s => `
       <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
-        <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" alt="">
+        <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
           <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(s.name))}</div>
           <div style="font-size:11.5px; color:var(--muted);">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</div>
@@ -2670,7 +2677,7 @@ function renderSpotlights() {
     bWrap.style.display = 'block';
     bEl.innerHTML = best.map(s => `
       <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
-        <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" alt="">
+        <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
           <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(s.name))}</div>
           <div style="font-size:11.5px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? (en ? `${s.sold_count} orders` : `${s.sold_count} طلب مكتمل`) : (en ? 'Popular Choice' : 'الأكثر طلباً')}</div>
@@ -2829,7 +2836,7 @@ function renderServices() {
     const pct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const wished = WISHLIST.includes(String(s.id));
-    const banner = s.banner_img || `./posters/${s.id}.jpg`;
+    const banner = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
     const cardDemo = (s.video_show_card !== false) ? getServiceVideoDemo(s) : null;
     const isCmp = COMPARE_IDS.includes(String(s.id));
     const revTxt = Number(s.reviews_count || 0) > 0 ? `<span style="font-size:11px; color:#fbbf24; font-weight:700;">★ ${s.rating_avg} (${s.reviews_count})</span>` : '';
@@ -2846,7 +2853,7 @@ function renderServices() {
     return `
       <div class="p-card ${cardStateCls}" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <div class="p-media">
-          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${escapeAttr(s.id)}.jpg';}else{this.onerror=null;this.src='./hero_ai.jpg';}" alt="${escapeAttr(_tFrag(s.image_alt || s.name))}" loading="lazy">
+          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${escapeAttr(s.id)}.jpg';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(_tFrag(s.image_alt || s.name))}" loading="lazy">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist('${escapeAttr(s.id)}', event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
           <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
@@ -2855,7 +2862,7 @@ function renderServices() {
         </div>
         <div class="p-body">
           <div class="p-meta">
-            <img class="p-logo" src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
+            <img class="p-logo" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
             <span class="p-cat">${escapeHtml(catClean)}</span>
             ${revTxt}
             <span class="avail-pill ${avail ? '' : 'out'}">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `● In Stock (${s.stock})` : `● متوفر (${s.stock})`) : (en ? '● In Stock' : '● متوفر')) : (en ? '● Out of Stock' : '● نفذت')}</span>
@@ -2948,7 +2955,7 @@ function getServiceVideoDemo(s) {
       return {
         id: '',
         externalUrl: s.video_url,
-        thumb: s.video_thumbnail || s.banner_img || './hero_ai.jpg',
+        thumb: _assetUrl(s.video_thumbnail || s.banner_img, '/hero_ai.jpg'),
         channel: s.video_provider || 'External',
         label: s.video_title || '🎬 فيديو تعريفي للمنتج',
         verified: !!s.video_verified
@@ -2973,7 +2980,7 @@ function renderInteractiveDemoHtml(s) {
   const feats = (Array.isArray(s.features) && s.features.length) ? s.features.slice(0, 3) : ['Instant Activation', 'Verified Warranty', '24/7 Support'];
   return `
     <div class="html5-demo-box">
-      <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" style="width:52px; height:52px; border-radius:14px; background:#fff; padding:6px; object-fit:contain; margin-bottom:10px;" alt="">
+      <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" style="width:52px; height:52px; border-radius:14px; background:#fff; padding:6px; object-fit:contain; margin-bottom:10px;" alt="">
       <div style="font-size:15px; font-weight:800; color:#f8fafc;">${escapeHtml(_tFrag(s.name))}</div>
       <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">${escapeHtml(_tFrag(s.duration || 'فوري'))} • ${escapeHtml(_tFrag(s.delivery_type || 'تسليم فوري'))}</div>
       <div class="html5-demo-steps">${feats.map(f => `<span class="html5-demo-pill">${escapeHtml(_tFrag(f))}</span>`).join('')}</div>
@@ -2992,7 +2999,7 @@ function openVideoModal(id, ev) {
   const stage = document.getElementById('videoPlayerStage');
   const detBtn = document.getElementById('vpDetailsBtn');
   const cartBtn = document.getElementById('vpCartBtn');
-  if (logoEl) logoEl.src = s.logo_url || './bot_logo.png';
+  if (logoEl) logoEl.src = _assetUrl(s.logo_url, '/bot_logo.png');
   if (titleEl) titleEl.textContent = s.name;
   if (subEl) subEl.textContent = `${fmtPrice(s.price_egp)} • ⏱️ ${s.duration || 'فوري'}`;
   if (detBtn) detBtn.onclick = () => { closeVideoModal(); openSrvModal(s.id); };
@@ -3005,8 +3012,8 @@ function openVideoModal(id, ev) {
     if (badgeEl) badgeEl.textContent = mfgBadge + (demo.channel ? ' • ' + demo.channel : '');
     stage.innerHTML = `
       <span class="media-badge">${escapeHtml(mfgBadge)}</span>
-      <button type="button" class="yt-thumb-btn" onclick="playModalVideoEmbed('${escapeAttr(demo.id)}', '${escapeAttr(mfgBadge)}', '${escapeAttr(s.banner_img || './hero_ai.jpg')}')">
-        <img src="${escapeAttr(demo.thumb)}" alt="${escapeAttr(s.name)}" loading="lazy" onerror="this.src='${escapeAttr(s.banner_img || './hero_ai.jpg')}'">
+      <button type="button" class="yt-thumb-btn" onclick="playModalVideoEmbed('${escapeAttr(demo.id)}', '${escapeAttr(mfgBadge)}', '${escapeAttr(_assetUrl(s.banner_img, '/hero_ai.jpg'))}')">
+        <img src="${escapeAttr(_assetUrl(demo.thumb, '/hero_ai.jpg'))}" alt="${escapeAttr(s.name)}" loading="lazy" onerror="this.src='${escapeAttr(_assetUrl(s.banner_img, '/hero_ai.jpg'))}'">
         <span class="yt-play-circle">▶</span>
       </button>
     `;
@@ -3023,7 +3030,7 @@ function playModalVideoEmbed(ytId, label, fallbackImg) {
   if (!stage || !ytId) return;
   stage.innerHTML = `
     <span class="media-badge">${escapeHtml(label || '🎬 فيديو تعريفي')}</span>
-    <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0" title="Product Demo Player" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" style="width:100%;height:100%;border:0;display:block;" onerror="this.outerHTML='<img src=\\'${escapeAttr(fallbackImg || './hero_ai.jpg')}\\' style=\\'width:100%;height:100%;object-fit:cover;\\'>'"></iframe>
+    <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0" title="Product Demo Player" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" style="width:100%;height:100%;border:0;display:block;" onerror="this.outerHTML='<img src=\\'${escapeAttr(_assetUrl(fallbackImg, '/hero_ai.jpg'))}\\' style=\\'width:100%;height:100%;object-fit:cover;\\'>'"></iframe>
   `;
 }
 
@@ -3075,7 +3082,7 @@ function renderRecentlyViewed() {
   wrap.style.display = 'block';
   grid.innerHTML = items.map(s => `
     <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
-      <img src="${s.logo_url || './bot_logo.png'}" onerror="this.src='./bot_logo.png'" alt="${escapeAttr(s.name)}" loading="lazy">
+      <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}" loading="lazy">
       <div style="flex:1; min-width:0;">
         <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
         <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(s.duration || 'فوري')}</div>
@@ -3090,7 +3097,7 @@ function setSrvStageImage(url, label, thumbEl) {
   if (!stage) return;
   stage.innerHTML = `
     <span class="media-badge">${escapeHtml(label || '🖼️ معاينة المنتج')}</span>
-    <img src="${escapeAttr(url)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='./hero_ai.jpg'" alt="${escapeAttr(label || 'Product preview')}">
+    <img src="${escapeAttr(_assetUrl(url, '/hero_ai.jpg'))}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src='/hero_ai.jpg'" alt="${escapeAttr(label || 'Product preview')}">
   `;
   document.querySelectorAll('#srvGalleryThumbs img').forEach(img => img.classList.toggle('active', img === thumbEl));
   const imgBtn = document.getElementById('srvTabImgBtn');
@@ -3108,7 +3115,7 @@ function showSrvDemoThumb(ytId, label) {
   stage.innerHTML = `
     <span class="media-badge">${escapeHtml(mfgBadge)}</span>
     <button type="button" class="yt-thumb-btn" onclick="playSrvDemoVideo('${escapeAttr(ytId)}', '${escapeAttr(mfgBadge)}')">
-      <img src="https://i.ytimg.com/vi/${escapeAttr(ytId)}/hqdefault.jpg" alt="Video preview" loading="lazy" onerror="this.src='./hero_ai.jpg'">
+      <img src="https://i.ytimg.com/vi/${escapeAttr(ytId)}/hqdefault.jpg" alt="Video preview" loading="lazy" onerror="this.src='/hero_ai.jpg'">
       <span class="yt-play-circle">▶</span>
     </button>
   `;
@@ -3314,18 +3321,35 @@ async function submitProductReview(sid) {
 }
 
 function copyProductShareLink(sid) {
-  const url = `${location.origin}${location.pathname}#product/${encodeURIComponent(sid)}`;
+  const url = `${location.origin}/p/${encodeURIComponent(sid)}`;
   try { navigator.clipboard?.writeText(url); } catch(e) {}
   showToast('تم نسخ رابط المنتج للمشاركة', '🔗');
 }
 
-function closeProductDetailPage() {
+function _getProductIdFromUrl() {
+  try {
+    const pm = (location.pathname || '').match(/^\/p\/([^\/]+)\/?$/i);
+    if (pm && pm[1]) return decodeURIComponent(pm[1]).trim();
+    if (location.hash && location.hash.startsWith('#product/')) {
+      const pid = decodeURIComponent(location.hash.slice(9)).trim();
+      if (pid) {
+        try { history.replaceState({ productId: pid }, '', `/p/${encodeURIComponent(pid)}${location.search || ''}`); } catch(e) {}
+        return pid;
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
+function closeProductDetailPage(skipHistory = false) {
   _CURRENT_PDP_ID = null;
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
   if (pdp) pdp.style.display = 'none';
   if (home) home.style.display = 'block';
-  if (location.hash.startsWith('#product/')) history.replaceState(null, '', '#');
+  if (!skipHistory && (location.pathname.startsWith('/p/') || location.hash.startsWith('#product/'))) {
+    try { history.replaceState(null, '', '/' + (location.search || '')); } catch(e) {}
+  }
   document.title = 'SMART SERVICE | متجر الاشتراكات الرقمية والذكاء الاصطناعي';
 }
 
@@ -3347,8 +3371,11 @@ function openSrvModal(id, updateHash = true) {
   trackRecentlyViewed(s.id);
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
-  if (updateHash && location.hash !== `#product/${s.id}`) {
-    try { history.pushState(null, '', `#product/${s.id}`); } catch(e) {}
+  const targetPath = `/p/${encodeURIComponent(s.id)}`;
+  if (updateHash && location.pathname !== targetPath) {
+    try { history.pushState({ productId: String(s.id) }, '', `${targetPath}${location.search || ''}`); } catch(e) {}
+  } else if (location.hash.startsWith('#product/')) {
+    try { history.replaceState({ productId: String(s.id) }, '', `${targetPath}${location.search || ''}`); } catch(e) {}
   }
   document.title = `${s.name} | SMART SERVICE`;
   const en = _isEn();
@@ -3359,9 +3386,9 @@ function openSrvModal(id, updateHash = true) {
   const isCdkOrNoWar = /cdk|بدون ضمان|لا يوجد ضمان|activation only/i.test((s.name || '') + ' ' + (s.description || '') + ' ' + (s.warranty || ''));
   const warrantyPolicy = s.warranty_policy || (isCdkOrNoWar ? (en ? 'One-time activation warranty only.' : 'ضمان تفعيل لمرة واحدة فقط — لا يوجد ضمان بعد التفعيل الناجح.') : (s.warranty || (en ? 'Verified warranty per product description.' : 'حسب شروط الباقة الموضحة في الوصف.')));
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? (en ? 'Non-refundable once digital key is redeemed.' : 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح.') : (en ? 'Automatic wallet refund if order cannot be fulfilled.' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم.'));
-  const mainImg = s.banner_img || `./posters/${s.id}.jpg`;
+  const mainImg = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
   const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
-  const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images : [])].filter((v, i, a) => v && a.indexOf(v) === i);
+  const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const devices = getSupportedDevices(s);
   const savedUid = localStorage.getItem('ss_last_uid') || '';
   const inCmp = COMPARE_IDS.includes(String(s.id));
@@ -3388,7 +3415,7 @@ function openSrvModal(id, updateHash = true) {
         <div class="pdp-panel">
           <div id="srvMediaStage" class="media-stage">
             <span class="media-badge">${en ? 'Product Preview' : 'معاينة المنتج'}</span>
-            <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onclick="openImgLightbox(this.src)" onerror="this.src='./hero_ai.jpg'" alt="${escapeAttr(s.image_alt || s.name)}">
+            <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onclick="openImgLightbox(this.src)" onerror="this.src='/hero_ai.jpg'" alt="${escapeAttr(s.image_alt || s.name)}">
           </div>
           <div class="media-switch-bar">
             <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage('${escapeAttr(mainImg)}', '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
@@ -3416,7 +3443,7 @@ function openSrvModal(id, updateHash = true) {
         <div class="pdp-panel">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
             <div style="display:flex; align-items:center; gap:11px;">
-              <img src="${escapeAttr(s.logo_url || './bot_logo.png')}" onerror="this.src='./bot_logo.png'" style="width:44px; height:44px; border-radius:12px; background:#fff; padding:5px; object-fit:contain; border:1px solid var(--border);" alt="">
+              <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" style="width:44px; height:44px; border-radius:12px; background:#fff; padding:5px; object-fit:contain; border:1px solid var(--border);" alt="">
               <div>
                 <h1 style="margin:0; font-size:21px; line-height:1.25;">${escapeHtml(s.name)}</h1>
                 <div style="font-size:12.5px; color:var(--muted); margin-top:3px;">${escapeHtml(_tFrag(s.duration || 'فوري'))} • ${escapeHtml(_tFrag(s.delivery_type || 'تسليم فوري'))}</div>
@@ -3754,13 +3781,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (window.SmartSync && typeof SmartSync.initTelegramSession === 'function') {
     await SmartSync.initTelegramSession();
   }
-  if (location.hash.startsWith('#product/')) {
-    const pid = location.hash.slice(9).trim();
-    if (pid) openSrvModal(pid, false);
-  }
+  const initPid = _getProductIdFromUrl();
+  if (initPid) openSrvModal(initPid, false);
   window.addEventListener('hashchange', () => {
-    if (location.hash.startsWith('#product/')) openSrvModal(location.hash.slice(9).trim(), false);
-    else closeProductDetailPage();
+    const pid = _getProductIdFromUrl();
+    if (pid) openSrvModal(pid, false);
+    else closeProductDetailPage(true);
+  });
+  window.addEventListener('popstate', () => {
+    const pid = _getProductIdFromUrl();
+    if (pid) openSrvModal(pid, false);
+    else closeProductDetailPage(true);
   });
   reportStorefrontVisit(false);
   renderRecentlyViewed();

@@ -35,6 +35,12 @@ def sync_products_snapshot(api_url=""):
             raise FileNotFoundError(f"Missing required docs asset: {path}")
 
     print(f"Synced {len(services)} products -> {PRODUCTS_OUT} (docs/index.html & admin.html preserved)")
+    try:
+        from generate_sitemap import generate_sitemap
+        sm_count, sm_path = generate_sitemap(api_url)
+        print(f"Generated {sm_count} sitemap URLs -> {sm_path}")
+    except Exception as exc:
+        print(f"[WARN] Could not regenerate sitemap.xml: {exc}")
 
 
 if __name__ == "__main__":

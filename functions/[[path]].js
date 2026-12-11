@@ -1,7 +1,8 @@
 /**
- * Permanent API Reverse Proxy on Cloudflare Pages (https://smartservicesbot.pages.dev)
- * Keeps /api/reseller/v1/*, /api/public/*, /admin/api/*, /webhook/*, /health, /activate/*
- * permanently online at one stable URL with zero-downtime deploy retry & JSON failover.
+ * Cloudflare Pages Catch-All Function:
+ * 1. Reverse-proxies API routes (/api/*, /admin/api/*, /webhook/*, /health, /activate/*) to the live bot backend.
+ * 2. Serves known static pages and assets (/, /admin, /sync.js, /robots.txt, /sitemap.xml, /posters/*, etc.).
+ * 3. Returns an explicit HTTP 404 Arabic page for unknown paths (instead of falling back to homepage with 200).
  */
 
 const BOT_DATA_RAW = 'https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data';
@@ -15,9 +16,28 @@ const CACHE_TTL_MS = 20000;
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token',
   'Access-Control-Max-Age': '86400',
 };
+
+const KNOWN_EXACT_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/admin',
+  '/admin.html',
+  '/sync.js',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/products.json',
+  '/bs_icon.png',
+  '/bot_logo.png',
+  '/hero_ai.jpg',
+  '/banner.jpg',
+  '/brand_logo.svg',
+  '/favicon.ico',
+]);
+
+const KNOWN_PREFIXES = ['/posters/', '/logos/', '/fonts/', '/assets/'];
 
 function withCors(headersIn = {}, extra = {}) {
   const h = new Headers(headersIn);
@@ -28,6 +48,32 @@ function withCors(headersIn = {}, extra = {}) {
 }
 
 const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function render404Html() {
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 — الصفحة غير موجودة | SMART SERVICE</title>
+  <meta name="robots" content="noindex, nofollow">
+  <style>
+    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#05070e; color:#f8fafc; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .box { max-width:460px; width:100%; background:#10182b; border:1px solid rgba(148,163,184,0.22); border-radius:20px; padding:32px 24px; text-align:center; }
+    h1 { margin:0 0 10px; font-size:24px; color:#38bdf8; }
+    p { margin:0 0 22px; color:#c3d0e3; font-size:15px; line-height:1.7; }
+    a.btn { display:inline-block; background:linear-gradient(135deg,#06b6d4,#8b5cf6); color:#fff; text-decoration:none; font-weight:700; padding:11px 22px; border-radius:12px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>عذراً، الصفحة غير موجودة</h1>
+    <p>الرابط الذي طلبته غير متاح أو ربما تم نقله أو حذف المنتج.</p>
+    <a class="btn" href="/">العودة إلى الرئيسية</a>
+  </div>
+</body>
+</html>`;
+}
 
 async function fetchJsonTimed(url, headers = {}, timeoutMs = 4500) {
   const ctrl = new AbortController();
@@ -110,7 +156,7 @@ async function resolveBackendOrigin(forceRefresh = false, skipUrl = '') {
   }
   if (!candidates.length) return '';
 
-  const checks = await Promise.all(candidates.slice(0, 4).map(c => probeHealth(c, 3800)));
+  const checks = await Promise.all(candidates.slice(0, 4).map((c) => probeHealth(c, 3800)));
   const live = checks.find(Boolean) || '';
   if (live) {
     _cachedApiUrl = live;
@@ -148,83 +194,90 @@ async function forwardOnce(backendOrigin, request, bodyBuf) {
   }
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const isApiRoute =
-      url.pathname === '/health' ||
-      url.pathname.startsWith('/api/') ||
-      url.pathname.startsWith('/admin/api/') ||
-      url.pathname.startsWith('/webhook/') ||
-      url.pathname.startsWith('/activate/');
+export async function onRequest(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const pathname = url.pathname;
 
-    if (!isApiRoute) {
-      return env.ASSETS.fetch(request);
+  const isApiRoute =
+    pathname === '/health' ||
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/admin/api/') ||
+    pathname.startsWith('/webhook/') ||
+    pathname.startsWith('/activate/');
+
+  if (!isApiRoute) {
+    const isKnownAsset = KNOWN_EXACT_PATHS.has(pathname) || KNOWN_PREFIXES.some((p) => pathname.startsWith(p));
+    if (!isKnownAsset) {
+      return new Response(render404Html(), {
+        status: 404,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
     }
+    return env.ASSETS.fetch(request);
+  }
 
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: withCors() });
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: withCors() });
+  }
+
+  const bodyBuf = (request.method !== 'GET' && request.method !== 'HEAD')
+    ? await request.arrayBuffer()
+    : null;
+
+  let origin = await resolveBackendOrigin(false);
+  let resp = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!origin) {
+      if (attempt > 0) await waitMs(1200);
+      origin = await resolveBackendOrigin(true);
     }
-
-    const bodyBuf = (request.method !== 'GET' && request.method !== 'HEAD')
-      ? await request.arrayBuffer()
-      : null;
-
-    let origin = await resolveBackendOrigin(false);
-    let resp = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (!origin) {
-        if (attempt > 0) await waitMs(1200);
-        origin = await resolveBackendOrigin(true);
-      }
-      if (!origin) continue;
-      try {
-        const candidateResp = await forwardOnce(origin, request, bodyBuf);
-        if ([502, 503, 521, 530].includes(candidateResp.status)) {
-          _cachedApiUrl = '';
-          await waitMs(1000);
-          origin = await resolveBackendOrigin(true, origin);
-          continue;
-        }
-        resp = candidateResp;
-        break;
-      } catch (err) {
+    if (!origin) continue;
+    try {
+      const candidateResp = await forwardOnce(origin, request, bodyBuf);
+      if ([502, 503, 521, 530].includes(candidateResp.status)) {
         _cachedApiUrl = '';
         await waitMs(1000);
         origin = await resolveBackendOrigin(true, origin);
+        continue;
       }
+      resp = candidateResp;
+      break;
+    } catch (err) {
+      _cachedApiUrl = '';
+      await waitMs(1000);
+      origin = await resolveBackendOrigin(true, origin);
     }
+  }
 
-    // Zero-downtime fallback for public store catalog if backend is restarting mid-deploy
-    if (!resp && url.pathname === '/api/public/store' && request.method === 'GET') {
-      const snap = (await fetchJsonTimed(`${BOT_DATA_RAW}/public_store.json?v=${Date.now()}`)) ||
-        (await fetchJsonTimed(`https://cdn.jsdelivr.net/gh/emadcode/SmartServicesBot@bot-data/bot_data/public_store.json?v=${Date.now()}`));
-      if (snap && Array.isArray(snap.services)) {
-        return new Response(JSON.stringify({ ...snap, fallback_cache: true }), {
-          status: 200,
-          headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }),
-        });
+  if (!resp && pathname === '/api/public/store' && request.method === 'GET') {
+    const snap = (await fetchJsonTimed(`${BOT_DATA_RAW}/public_store.json?v=${Date.now()}`))
+      || (await fetchJsonTimed(`https://cdn.jsdelivr.net/gh/emadcode/SmartServicesBot@bot-data/bot_data/public_store.json?v=${Date.now()}`));
+    if (snap && Array.isArray(snap.services)) {
+      return new Response(JSON.stringify({ ...snap, fallback_cache: true }), {
+        status: 200,
+        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }),
+      });
+    }
+  }
+
+  if (!resp) {
+    return new Response(
+      JSON.stringify({
+        error: { message: 'Bot backend is finishing an update/reconnect. Retry in a few seconds.' },
+        proxy: 'cloudflare_pages',
+        status: 'upstream_reconnecting',
+      }),
+      {
+        status: 503,
+        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, { 'Retry-After': '5' }),
       }
-    }
+    );
+  }
 
-    if (!resp) {
-      return new Response(
-        JSON.stringify({
-          error: { message: 'Bot backend is finishing an update/reconnect. Retry in a few seconds.' },
-          proxy: 'cloudflare_pages',
-          status: 'upstream_reconnecting',
-        }),
-        {
-          status: 503,
-          headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, { 'Retry-After': '5' }),
-        }
-      );
-    }
-
-    return new Response(resp.body, {
-      status: resp.status,
-      statusText: resp.statusText,
-      headers: withCors(resp.headers),
-    });
-  },
-};
+  return new Response(resp.body, {
+    status: resp.status,
+    statusText: resp.statusText,
+    headers: withCors(resp.headers),
+  });
+}
