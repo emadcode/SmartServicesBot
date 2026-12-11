@@ -3499,7 +3499,6 @@ function openSrvModal(id, updateHash = true) {
   const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const devices = getSupportedDevices(s);
-  const savedUid = localStorage.getItem('ss_last_uid') || '';
   const inCmp = COMPARE_IDS.includes(String(s.id));
   const inWish = WISHLIST.includes(String(s.id));
   const cleanDesc = _stripRawHtml(s.description || '') ? String(s.description || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(?:blockquote|p|div|li)\s*>/gi, '\n').replace(/<[^>]+>/g, '').trim() : (en ? 'Verified subscription with instant automated fulfillment.' : 'اشتراك رسمي مضمون مع تسليم فوري.');
