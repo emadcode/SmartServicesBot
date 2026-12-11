@@ -87,6 +87,17 @@ from telegram_auth import (
     get_verified_request_session,
     migrate_customer_identity_store,
 )
+from paymob_payments import (
+    is_paymob_enabled,
+    is_paymob_configured,
+    get_idempotent_order,
+    save_idempotent_order,
+    is_webhook_tx_processed,
+    record_webhook_tx,
+    create_paymob_payment,
+    verify_paymob_hmac,
+    extract_paymob_webhook_fields,
+)
 import telebot
 import requests
 try:
@@ -2889,7 +2900,7 @@ def handle_preflight_cors():
     if request.method == "OPTIONS":
         res = app.make_default_options_response()
         res.headers['Access-Control-Allow-Origin'] = '*'
-        res.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
+        res.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key'
         res.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
         return res
     p = request.path or ''
@@ -2901,7 +2912,7 @@ def handle_preflight_cors():
 def add_admin_cors_headers(response):
     """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت بدون أي عوائق."""
     response.headers['Access-Control-Allow-Origin'] = '*'
-    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key'
     response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
     return response
 
@@ -3938,6 +3949,7 @@ def admin_api_site_appearance():
     })
 
 CUSTOMER_SESSIONS_DB = os.path.join(DATA_DIR, "customer_sessions.sqlite")
+PAYMOB_ORDERS_DB = os.path.join(DATA_DIR, "paymob_orders.sqlite")
 _CUSTOMER_IDENTITY_MIGRATED = False
 
 
@@ -3961,6 +3973,162 @@ def _require_customer_session():
     if is_session_enforced():
         return None, (jsonify({"ok": False, "error": "unauthorized", "message": "افتح المتجر من داخل بوت تيليجرام للمتابعة."}), 401)
     return None, None
+
+
+@app.route('/api/public/paymob/config', methods=['GET'])
+def public_paymob_config():
+    """حالة تفعيل بوابة الدفع الإلكتروني Paymob (للإظهار أو الإخفاء الفوري بدون إعادة نشر)."""
+    return jsonify({
+        "enabled": is_paymob_enabled(),
+        "configured": is_paymob_configured(),
+    })
+
+
+def _fulfill_paid_paymob_order(order_record: dict):
+    """تنفيذ التسليم التلقائي وإشعار العميل والأدمن بعد تأكيد الدفع من Paymob webhook."""
+    try:
+        order_id = str(order_record.get("order_id") or "")
+        tg_id = str(order_record.get("telegram_id") or "").strip()
+        items = order_record.get("items") or []
+        final_amount = round(float(order_record.get("total_amount") or 0.0), 2)
+        items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
+        delivery_lines = []
+        catalog = {str(s.get("product_id") or s.get("id")): s for s in (get_available_services() or [])}
+        with DB_LOCK:
+            for it in items:
+                sid = str(it.get("id") or "")
+                qty = max(1, int(it.get("quantity") or 1))
+                srv = catalog.get(sid) or {}
+                c_srv = CUSTOM_SERVICES.get(sid) if isinstance(CUSTOM_SERVICES, dict) else None
+                if isinstance(c_srv, dict) and c_srv.get("stock") is not None:
+                    try:
+                        c_srv["stock"] = max(0, int(c_srv["stock"]) - qty)
+                        save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+                    except Exception:
+                        pass
+                d_content = str((srv.get("delivery_content") or (c_srv.get("delivery_content") if isinstance(c_srv, dict) else "") or "")).strip()
+                if d_content:
+                    delivery_lines.append(f"• {it.get('name', 'خدمة')}: {d_content}")
+            if tg_id.isdigit():
+                if tg_id not in USER_ORDERS:
+                    USER_ORDERS[tg_id] = []
+                if not any(str(o.get("order_id") or "") == order_id for o in USER_ORDERS[tg_id]):
+                    USER_ORDERS[tg_id].append({
+                        "order_id": order_id,
+                        "service_id": str((items[0] if items else {}).get("id") or ""),
+                        "service_name": ", ".join(str(it.get("name") or "خدمة") for it in items)[:100] or "طلب متجر",
+                        "items": items,
+                        "discount_amount": float(order_record.get("discount_amount") or 0.0),
+                        "price": final_amount,
+                        "payment_method": "paymob",
+                        "delivery": "\n".join(delivery_lines) if delivery_lines else None,
+                        "date": _format_egypt_time(time.time())[:19],
+                        "status": "paid",
+                    })
+                    _save_user_orders()
+        if tg_id.isdigit():
+            web_desc = ", ".join(str(it.get("name") or "خدمة") for it in items)[:40]
+            _record_purchase_transaction(tg_id, order_id, final_amount, f"Paymob ({web_desc})", None)
+            _award_loyalty_points(tg_id, final_amount, reason=f"web_{order_id}")
+            _record_campaign_sale(tg_id, final_amount)
+            deliv_block = ("\n\n🎁 **بيانات التسليم التلقائي:**\n" + "\n".join(delivery_lines)) if delivery_lines else "\n\n⚡ جاري تجهيز وتفعيل طلبك الآن."
+            try:
+                bot.send_message(
+                    int(tg_id),
+                    f"✅ **تم تأكيد الدفع الإلكتروني لطلبك بنجاح!**\n"
+                    f"📦 **رقم الطلب:** `{order_id}`\n"
+                    f"🛒 **الخدمات:**\n{safe_md(items_desc)}\n"
+                    f"💰 **المبلغ المدفوع:** `{final_amount} EGP`"
+                    f"{deliv_block}",
+                    parse_mode="Markdown",
+                )
+            except Exception as exc:
+                logger.warning("Failed to send Paymob delivery message to %s: %s", tg_id, exc)
+        notify_admin(
+            f"💳 **طلب مدفوع عبر Paymob**\n\n"
+            f"📦 **رقم الطلب:** `{order_id}`\n"
+            f"👤 **العميل:** `{tg_id or order_record.get('customer_name')}`\n"
+            f"🛒 **المنتجات:**\n{safe_md(items_desc)}\n"
+            f"💰 **المبلغ:** `{final_amount} EGP`"
+        )
+        _request_live_bot_data_sync()
+    except Exception as exc:
+        logger.exception("Error fulfilling paid Paymob order: %s", exc)
+
+
+@app.route('/api/public/paymob/webhook', methods=['POST', 'OPTIONS'])
+def public_paymob_webhook():
+    """استقبال وتأكيد إشعارات الدفع من Paymob بتحقق HMAC-SHA512 وتنفيذ التسليم مرة واحدة فقط."""
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    data = request.get_json(silent=True) or {}
+    fields = extract_paymob_webhook_fields(data)
+    received_hmac = (
+        request.args.get("hmac")
+        or request.headers.get("X-Paymob-Hmac")
+        or (data.get("hmac") if isinstance(data, dict) else "")
+        or ""
+    )
+    if not verify_paymob_hmac(fields["tx_obj"], received_hmac):
+        return jsonify({"ok": False, "error": "invalid_hmac"}), 401
+
+    order_id = fields["merchant_order_id"]
+    raw_order = get_web_order(order_id) if order_id else None
+    if not raw_order and fields["paymob_order_id"]:
+        with DB_LOCK:
+            for oid_k, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else []):
+                if isinstance(wo, dict) and str(wo.get("paymob_order_id") or "") == fields["paymob_order_id"]:
+                    order_id = oid_k
+                    raw_order = dict(wo)
+                    break
+    if not raw_order:
+        return jsonify({"ok": False, "error": "unknown_order"}), 404
+
+    tx_id = fields["transaction_id"] or f"pm_{order_id}_{fields['paymob_order_id']}"
+    cur_status = str(raw_order.get("status") or "").lower()
+    if is_webhook_tx_processed(PAYMOB_ORDERS_DB, tx_id) or cur_status in ("paid", "completed", "delivered"):
+        return jsonify({
+            "ok": True,
+            "idempotent": True,
+            "already_processed": True,
+            "order_id": order_id,
+            "status": cur_status or "paid",
+        }), 200
+
+    if fields["pending"]:
+        return jsonify({"ok": True, "order_id": order_id, "status": "awaiting_payment", "pending": True}), 200
+
+    if fields["success"]:
+        expected_cents = int(round(float(raw_order.get("total_amount") or 0.0) * 100))
+        if fields["amount_cents"] < expected_cents:
+            return jsonify({"ok": False, "error": "amount_mismatch"}), 400
+        record_webhook_tx(PAYMOB_ORDERS_DB, tx_id, order_id, "paid", fields["amount_cents"])
+        raw_order["status"] = "paid"
+        raw_order["paymob_tx_id"] = tx_id
+        raw_order["paid_at"] = _format_egypt_time(time.time())[:19]
+        raw_order.pop("last_payment_error", None)
+        save_web_order(order_id, raw_order)
+        threading.Thread(target=_fulfill_paid_paymob_order, args=(dict(raw_order),), daemon=True).start()
+        return jsonify({
+            "ok": True,
+            "idempotent": False,
+            "order_id": order_id,
+            "status": "paid",
+            "delivered_triggered": True,
+        }), 200
+
+    # Payment failed: record reason and keep order payable in awaiting_payment state
+    raw_order["status"] = "awaiting_payment"
+    raw_order["last_payment_error"] = fields["failure_reason"] or "payment_failed"
+    raw_order["last_payment_tx_id"] = tx_id
+    save_web_order(order_id, raw_order)
+    return jsonify({
+        "ok": True,
+        "order_id": order_id,
+        "status": "awaiting_payment",
+        "payment_failed": True,
+        "reason": raw_order["last_payment_error"],
+    }), 200
 
 
 @app.route('/api/public/session', methods=['POST', 'OPTIONS'])
@@ -4170,9 +4338,9 @@ def public_checkout_api():
     # وتطبيق خصم العميل الشخصي أو خصم الموزع تلقائياً إن وُجد على حساب تيليجرام
     if is_session_enforced():
         _chk_sess = get_verified_request_session(request, BOT_TOKEN, db_path=CUSTOMER_SESSIONS_DB)
-        if payment_method == 'wallet':
+        if payment_method in ('wallet', 'paymob'):
             if not _chk_sess:
-                return jsonify({"success": False, "error": "unauthorized", "message": "افتح المتجر من داخل بوت تيليجرام للدفع برصيد المحفظة."}), 401
+                return jsonify({"success": False, "error": "unauthorized", "message": "افتح المتجر من داخل بوت تيليجرام للمتابعة."}), 401
             telegram_id = str(_chk_sess["telegram_id"]).strip()
         else:
             telegram_id = str(_chk_sess["telegram_id"]).strip() if _chk_sess else ""
@@ -4251,6 +4419,80 @@ def public_checkout_api():
                 ABANDONED_CARTS.pop(_ck, None)
                 save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
     
+    if payment_method == 'paymob':
+        if not is_paymob_enabled():
+            return jsonify({"success": False, "error": "paymob_disabled", "message": "بوابة الدفع الإلكتروني غير متاحة حالياً."}), 400
+        idem_key = str(request.headers.get("Idempotency-Key") or data.get("idempotency_key") or "").strip()[:128]
+        if idem_key:
+            existing_idem = get_idempotent_order(PAYMOB_ORDERS_DB, idem_key)
+            if existing_idem:
+                existing_wo = get_web_order(existing_idem["order_id"])
+                if existing_wo:
+                    return jsonify({
+                        "success": True,
+                        "idempotent": True,
+                        "order_id": existing_idem["order_id"],
+                        "status": existing_wo.get("status") or "awaiting_payment",
+                        "total_amount": float(existing_wo.get("total_amount") or final_amount),
+                        "amount_cents": existing_idem["amount_cents"],
+                        "paymob_order_id": existing_idem["paymob_order_id"],
+                        "iframe_url": existing_idem["iframe_url"],
+                    }), 200
+
+        amount_cents = int(round(final_amount * 100))
+        if amount_cents <= 0:
+            return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
+
+        order_record = {
+            "order_id": order_id,
+            "telegram_id": telegram_id,
+            "customer_name": customer_name or telegram_id or "عميل المتجر",
+            "customer_contact": customer_contact,
+            "items": items,
+            "items_summary": " • ".join([f"{it.get('name', 'خدمة')} x{it.get('quantity', 1)}" for it in items]),
+            "discount_amount": discount,
+            "bundle_applied": bundle_title,
+            "total_amount": final_amount,
+            "amount_cents": amount_cents,
+            "payment_method": "paymob",
+            "idempotency_key": idem_key,
+            "notes": notes,
+            "status": "awaiting_payment",
+            "date": _format_egypt_time(time.time())[:19],
+        }
+        save_web_order(order_id, order_record)
+        try:
+            pm = create_paymob_payment(
+                order_id=order_id,
+                amount_cents=amount_cents,
+                items=items,
+                customer_name=order_record["customer_name"],
+                customer_contact=customer_contact,
+                paymob_channel=str(data.get("paymob_channel") or "card"),
+            )
+        except Exception as exc:
+            logger.warning("Paymob create_paymob_payment failed for %s: %s", order_id, exc)
+            return jsonify({"success": False, "error": "paymob_init_failed", "message": "تعذر تجهيز بوابة الدفع حالياً. يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى."}), 502
+
+        order_record["paymob_order_id"] = pm["paymob_order_id"]
+        order_record["iframe_url"] = pm["iframe_url"]
+        save_web_order(order_id, order_record)
+        if idem_key:
+            save_idempotent_order(PAYMOB_ORDERS_DB, idem_key, order_id, pm["paymob_order_id"], pm["iframe_url"], amount_cents)
+        _request_live_bot_data_sync()
+        return jsonify({
+            "success": True,
+            "idempotent": False,
+            "order_id": order_id,
+            "status": "awaiting_payment",
+            "total_amount": final_amount,
+            "amount_cents": amount_cents,
+            "discount_amount": discount,
+            "bundle_applied": bundle_title,
+            "paymob_order_id": pm["paymob_order_id"],
+            "iframe_url": pm["iframe_url"],
+        }), 200
+
     if payment_method == 'wallet':
         if not telegram_id or not telegram_id.isdigit():
             return jsonify({"success": False, "error": "invalid_telegram_id", "message": "يرجى كتابة الآيدي الرقمي الصحيح لحسابك في تيليجرام لخصم المبلغ من محفظتك."}), 400

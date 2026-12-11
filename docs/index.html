@@ -1456,11 +1456,16 @@ if (location.hostname === 'emadcode.github.io') {
     <div id="checkoutSummaryItems" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
     <div style="font-size:18px; font-weight:800; color:var(--accent-2); margin-bottom:12px;"><span data-i18n-ar="الإجمالي المطلوب:" data-i18n-en="Amount Due:">الإجمالي المطلوب:</span> <span id="checkoutTotalTxt">0 EGP</span></div>
     <div class="pay-method-grid">
-      <div id="payOptWallet" class="pay-opt active" onclick="selectPayMethod('wallet')" data-i18n-ar="رصيد المحفظة" data-i18n-en="Wallet Balance">رصيد المحفظة</div>
+      <div id="payOptPaymob" class="pay-opt active" onclick="selectPayMethod('paymob')" data-i18n-ar="بطاقة / فوري / محفظة إلكترونية" data-i18n-en="Card / Fawry / Mobile Wallet">بطاقة / فوري / محفظة إلكترونية</div>
+      <div id="payOptWallet" class="pay-opt" onclick="selectPayMethod('wallet')" data-i18n-ar="رصيد المحفظة" data-i18n-en="Wallet Balance">رصيد المحفظة</div>
       <div id="payOptVodafone" class="pay-opt" onclick="selectPayMethod('vodafone')" data-i18n-ar="فودافون كاش" data-i18n-en="Vodafone Cash">فودافون كاش</div>
       <div id="payOptInstapay" class="pay-opt" onclick="selectPayMethod('instapay')" data-i18n-ar="إنستاباي" data-i18n-en="InstaPay">إنستاباي</div>
     </div>
-    <div id="methodWalletForm">
+    <div id="methodPaymobForm">
+      <div id="checkoutPaymobAuthNotice" style="margin-bottom:10px;"></div>
+      <div id="paymobIframeBox" style="display:none; margin-bottom:10px; border:1px solid var(--border); border-radius:12px; overflow:hidden; background:#fff;"></div>
+    </div>
+    <div id="methodWalletForm" style="display:none;">
       <div id="checkoutWalletAuthNotice" style="margin-bottom:10px;"></div>
       <label id="checkoutLoyaltyWrap" style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--accent-2); margin-bottom:10px; cursor:pointer;">
         <input type="checkbox" id="useLoyaltyChk"> <span data-i18n-ar="استخدام نقاط الولاء المتاحة في الخصم" data-i18n-en="Redeem Loyalty Points">استخدام نقاط الولاء المتاحة في الخصم</span> (<span id="checkoutLoyaltyHint">يُحسب على السيرفر</span>)
@@ -1732,7 +1737,10 @@ try { WISHLIST = JSON.parse(localStorage.getItem('ss_wishlist') || '[]').map(Str
 let CART = [];
 try { CART = JSON.parse(localStorage.getItem('ss_cart') || '[]'); } catch(e) { CART = []; }
 let APPLIED_COUPON = null;
-let SELECTED_PAY_METHOD = 'wallet';
+let SELECTED_PAY_METHOD = 'paymob';
+let _PAYMOB_ENABLED = true;
+let _PAYMOB_POLL_TIMER = null;
+let _CHECKOUT_IN_FLIGHT = false;
 
 function showToast(msg, icon = '✨') {
   const box = document.getElementById('toastBox');
@@ -1939,12 +1947,109 @@ async function _ensureTgSession() {
   return !!(r && r.ok);
 }
 
+function _getCheckoutIdempotencyKey() {
+  const fp = CART.map(c => `${c.id}:${c.qty || 1}`).sort().join('|') + '|' + SELECTED_PAY_METHOD + '|' + (APPLIED_COUPON ? APPLIED_COUPON.code : '');
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('ss_checkout_idem') || 'null');
+    if (saved && saved.fp === fp && saved.key) return saved.key;
+  } catch (e) {}
+  const key = 'idem_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  try { sessionStorage.setItem('ss_checkout_idem', JSON.stringify({ fp, key })); } catch (e) {}
+  return key;
+}
+
+function _clearCheckoutIdempotencyKey() {
+  try { sessionStorage.removeItem('ss_checkout_idem'); } catch (e) {}
+}
+
+function _stopPaymobPolling() {
+  if (_PAYMOB_POLL_TIMER) {
+    clearTimeout(_PAYMOB_POLL_TIMER);
+    _PAYMOB_POLL_TIMER = null;
+  }
+}
+
+async function _pollPaymobOrderStatus(orderId, attempt = 0) {
+  _stopPaymobPolling();
+  const st = document.getElementById('checkoutStatusTxt');
+  const invBox = document.getElementById('checkoutInvoiceBox');
+  const iframeBox = document.getElementById('paymobIframeBox');
+  if (!orderId) return;
+  if (attempt === 0 && st) {
+    st.style.color = '#38bdf8';
+    st.textContent = _isEn() ? 'Verifying payment confirmation from server...' : 'جاري التحقق من تأكيد الدفع من الخادم...';
+  }
+  try {
+    const res = await SmartSync.fetchApi(`/api/public/order/${encodeURIComponent(orderId)}`, { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.order) {
+      const ordStatus = String(data.order.status || '').toLowerCase();
+      if (['paid', 'completed', 'delivered'].includes(ordStatus)) {
+        _clearCheckoutIdempotencyKey();
+        CART = [];
+        saveCart();
+        if (iframeBox) { iframeBox.style.display = 'none'; iframeBox.innerHTML = ''; }
+        const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
+        if (s2) s2.className = 'chk-step done';
+        if (s3) s3.className = 'chk-step done';
+        if (st) {
+          st.style.color = '#10b981';
+          st.innerHTML = `✅ <b>${_isEn() ? 'Payment confirmed! Delivering your order in Telegram.' : 'تم تأكيد الدفع بنجاح! جاري تجهيز وتسليم طلبك عبر بوت تيليجرام.'}</b><br>رقم الطلب: <code>${escapeHtml(orderId)}</code>`;
+        }
+        if (invBox && _isTgSessionActive()) {
+          invBox.style.display = 'flex';
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(orderId)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
+        }
+        return;
+      }
+      if (data.order.last_payment_error) {
+        if (st) {
+          st.style.color = '#f43f5e';
+          st.textContent = _isEn() ? 'Payment did not complete. You can try again.' : 'لم تكتمل عملية الدفع. يمكنك المحاولة مرة أخرى.';
+        }
+        return;
+      }
+    }
+  } catch (e) {}
+  if (attempt < 40) {
+    _PAYMOB_POLL_TIMER = setTimeout(() => _pollPaymobOrderStatus(orderId, attempt + 1), 3000);
+  } else if (st) {
+    st.style.color = '#f59e0b';
+    st.textContent = _isEn() ? 'Order is still awaiting payment confirmation.' : 'الطلب ما زال بانتظار تأكيد الدفع من البوابة.';
+  }
+}
+
+async function _refreshPaymobConfig() {
+  try {
+    if (!window.SmartSync || !SmartSync.getApiUrl()) return;
+    const res = await SmartSync.fetchApi('/api/public/paymob/config', { cache: 'no-store' });
+    if (res.ok) {
+      const cfg = await res.json();
+      _PAYMOB_ENABLED = !!(cfg && cfg.enabled);
+    }
+  } catch (e) {}
+  const opt = document.getElementById('payOptPaymob');
+  if (opt) opt.style.display = _PAYMOB_ENABLED ? '' : 'none';
+  if (!_PAYMOB_ENABLED && SELECTED_PAY_METHOD === 'paymob') {
+    selectPayMethod('wallet');
+  }
+}
+
 function _syncCheckoutWalletGate() {
   const notice = document.getElementById('checkoutWalletAuthNotice');
+  const pmNotice = document.getElementById('checkoutPaymobAuthNotice');
   const loyWrap = document.getElementById('checkoutLoyaltyWrap');
   const btn = document.getElementById('submitOrderBtn');
   const signedIn = _isTgSessionActive();
-  if (SELECTED_PAY_METHOD === 'wallet') {
+  if (SELECTED_PAY_METHOD === 'paymob') {
+    if (signedIn) {
+      if (pmNotice) pmNotice.innerHTML = '';
+      if (btn) btn.style.display = '';
+    } else {
+      if (pmNotice) pmNotice.innerHTML = _renderOpenFromBotCard();
+      if (btn) btn.style.display = 'none';
+    }
+  } else if (SELECTED_PAY_METHOD === 'wallet') {
     if (signedIn) {
       if (notice) notice.innerHTML = '';
       if (loyWrap) loyWrap.style.display = 'flex';
@@ -1962,6 +2067,9 @@ function _syncCheckoutWalletGate() {
 async function openCheckoutModal() {
   if (!CART.length) return showToast('أضف خدمة إلى السلة أولاً', '⚠️');
   closeCartDrawer();
+  _stopPaymobPolling();
+  const iframeBox = document.getElementById('paymobIframeBox');
+  if (iframeBox) { iframeBox.style.display = 'none'; iframeBox.innerHTML = ''; }
   document.getElementById('checkoutSummaryItems').innerHTML = CART.map(c => `• ${c.name} (×${c.qty || 1})`).join('<br>');
   document.getElementById('checkoutTotalTxt').textContent = document.getElementById('cartGrandTotalTxt').textContent;
   const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
@@ -1972,50 +2080,63 @@ async function openCheckoutModal() {
     const subNow = CART.reduce((a, b) => a + Number(b.price_egp || 0) * (b.qty || 1), 0);
     tInp.value = subNow > 0 ? subNow.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') : '';
   }
-  await _ensureTgSession();
-  _syncCheckoutWalletGate();
+  await Promise.all([_ensureTgSession(), _refreshPaymobConfig()]);
+  selectPayMethod(_PAYMOB_ENABLED ? SELECTED_PAY_METHOD : (SELECTED_PAY_METHOD === 'paymob' ? 'wallet' : SELECTED_PAY_METHOD));
   document.getElementById('checkoutModalOverlay').classList.add('open');
 }
-function closeCheckoutModal() { document.getElementById('checkoutModalOverlay').classList.remove('open'); }
+function closeCheckoutModal() {
+  _stopPaymobPolling();
+  document.getElementById('checkoutModalOverlay').classList.remove('open');
+}
 
 function selectPayMethod(m) {
   SELECTED_PAY_METHOD = m;
-  ['Wallet', 'Vodafone', 'Instapay'].forEach(k => document.getElementById('payOpt' + k).classList.toggle('active', k.toLowerCase() === m));
+  ['Paymob', 'Wallet', 'Vodafone', 'Instapay'].forEach(k => {
+    const el = document.getElementById('payOpt' + k);
+    if (el) el.classList.toggle('active', k.toLowerCase() === m);
+  });
+  const pmForm = document.getElementById('methodPaymobForm');
+  if (pmForm) pmForm.style.display = m === 'paymob' ? 'block' : 'none';
   document.getElementById('methodWalletForm').style.display = m === 'wallet' ? 'block' : 'none';
-  document.getElementById('methodGatewayForm').style.display = m === 'wallet' ? 'none' : 'block';
-  if (m !== 'wallet') {
+  document.getElementById('methodGatewayForm').style.display = (m === 'vodafone' || m === 'instapay') ? 'block' : 'none';
+  if (m === 'vodafone' || m === 'instapay') {
     document.getElementById('gatewayInstructions').innerHTML = `حول المبلغ إلى: <b>${STORE.payment_number || '01028835231'}</b> ثم أدخل بياناتك بالأسفل.`;
   }
   _syncCheckoutWalletGate();
 }
 
 async function submitCheckoutOrder() {
+  if (_CHECKOUT_IN_FLIGHT) return;
   const st = document.getElementById('checkoutStatusTxt');
   const invBox = document.getElementById('checkoutInvoiceBox');
+  const iframeBox = document.getElementById('paymobIframeBox');
   const btn = document.getElementById('submitOrderBtn');
   const cName = (document.getElementById('checkoutCustomerName').value || '').trim();
   const cContact = (document.getElementById('checkoutCustomerContact').value || '').trim();
-  if (SELECTED_PAY_METHOD === 'wallet') {
+  if (SELECTED_PAY_METHOD === 'wallet' || SELECTED_PAY_METHOD === 'paymob') {
     const okSess = await _ensureTgSession();
     if (!okSess) {
       _syncCheckoutWalletGate();
       return;
     }
   }
-  if (SELECTED_PAY_METHOD !== 'wallet' && (!cName || !cContact)) {
+  if ((SELECTED_PAY_METHOD === 'vodafone' || SELECTED_PAY_METHOD === 'instapay') && (!cName || !cContact)) {
     st.style.color = '#f43f5e';
     st.textContent = '⚠️ يرجى كتابة الاسم ورقم الهاتف / التواصل قبل إرسال الطلب.';
     return;
   }
+  _CHECKOUT_IN_FLIGHT = true;
   btn.disabled = true;
   st.style.color = 'var(--muted)';
   st.textContent = '⏳ جاري تأكيد الطلب والتحقق على السيرفر...';
   if (invBox) invBox.style.display = 'none';
   try {
     const tAmt = parseFloat(document.getElementById('checkoutTransferredAmount')?.value || '0') || 0;
+    const idemKey = _getCheckoutIdempotencyKey();
     const payload = {
       items: CART.map(c => ({ id: c.id, quantity: c.qty || 1, qty: c.qty || 1 })),
       payment_method: SELECTED_PAY_METHOD,
+      idempotency_key: idemKey,
       customer_name: cName,
       customer_contact: cContact,
       sender_phone: cContact,
@@ -2026,11 +2147,18 @@ async function submitCheckoutOrder() {
     };
     const res = await SmartSync.fetchApi('/api/public/checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idemKey },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
-    if (res.ok && data.order_id) {
+    if (res.ok && data.order_id && SELECTED_PAY_METHOD === 'paymob' && data.iframe_url) {
+      if (iframeBox) {
+        iframeBox.style.display = 'block';
+        iframeBox.innerHTML = `<iframe src="${escapeAttr(data.iframe_url)}" title="Paymob Secure Checkout" style="width:100%; height:460px; border:0; display:block;" allow="payment"></iframe>`;
+      }
+      _pollPaymobOrderStatus(data.order_id, 0);
+    } else if (res.ok && data.order_id) {
+      _clearCheckoutIdempotencyKey();
       CART = [];
       saveCart();
       const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
@@ -2059,6 +2187,7 @@ async function submitCheckoutOrder() {
     st.style.color = '#f43f5e';
     st.textContent = '⚠️ تعذر الاتصال بالسيرفر الآن';
   } finally {
+    _CHECKOUT_IN_FLIGHT = false;
     btn.disabled = false;
   }
 }
