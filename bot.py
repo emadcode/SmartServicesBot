@@ -2502,12 +2502,13 @@ def _get_customer_full_profile(uid):
             dict(t) for t in reversed(all_txs if isinstance(all_txs, list) else [])
             if isinstance(t, dict) and str(t.get("user_id") or "").strip() == uid_str
         ]
-        user_deposits = [
-            dict(req, req_id=rid)
-            for rid, req in (PENDING_PAYMENTS.items() if isinstance(PENDING_PAYMENTS, dict) else [])
-            if isinstance(req, dict) and str(req.get("user_id") or "").strip() == uid_str
-            and req.get("status") not in ("superseded", "superseded_new_gateway", "superseded_by_new_proof", "superseded_by_receipt_photo")
-        ]
+        user_deposits = []
+        for rid, req in (PENDING_PAYMENTS.items() if isinstance(PENDING_PAYMENTS, dict) else []):
+            if isinstance(req, dict) and str(req.get("user_id") or "").strip() == uid_str and req.get("status") not in ("superseded", "superseded_new_gateway", "superseded_by_new_proof", "superseded_by_receipt_photo"):
+                dep_c = dict(req, req_id=rid)
+                if dep_c.get("time") and not dep_c.get("date_str"):
+                    dep_c["date_str"] = _format_egypt_time(dep_c.get("time"))[:16]
+                user_deposits.append(dep_c)
         reseller_disc = float((RESELLERS.get(uid_str, {}) if isinstance(RESELLERS, dict) else {}).get("discount_percent", 0.0) or 0.0)
 
     if u_info is None and not merged_orders and not web_matching and not user_deposits:
@@ -4703,6 +4704,8 @@ def admin_api_state():
                 "full_name": fn_s,
                 "phones": phones_map.get(uid_s, []),
                 "balance": info.get("balance", 0.0),
+                "balance_usd": round(float(info.get("balance", 0.0) or 0.0) / usd_rate_cur, 2),
+                "loyalty_points": int(info.get("loyalty_points") or 0),
                 "referrals_count": info.get("referrals_count", 0),
                 "orders_count": len(u_ords_s),
                 "total_spent": tot_sp_s,

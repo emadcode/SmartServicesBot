@@ -2874,13 +2874,13 @@
         style="background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:14px; margin-bottom:16px;">
         <h3 style="margin:0 0 8px; color:#38bdf8;">⚡ إضافة أو خصم رصيد لأي شخص مباشرة</h3>
         <div class="row">
-          <input id="quickBalTarget" type="text" placeholder="ID تيليجرام أو @username أو رقم الهاتف..."
+          <input id="quickBalTarget" type="text" placeholder="الاسم أو ID تيليجرام أو @username أو رقم الهاتف..."
             style="flex:2; min-width:210px;">
           <input id="quickBalAmt" type="number" step="0.5" placeholder="المبلغ (EGP)" style="width:130px;">
           <input id="quickBalNote" type="text" placeholder="ملاحظة (اختياري: Admin credit)"
             style="flex:1; min-width:160px;">
           <button class="btn-ok" onclick="quickAdjBal(1)">+ إضافة رصيد</button>
-          <button class="btn-danger" onclick="quickAdjBal(-1)">- خصم رصيد</button>
+          <button class="btn-danger" onclick="quickAdjBal(-1)" title="خصم صامت لا يظهر للعميل">- خصم صامت</button>
         </div>
       </div>
 
@@ -2890,11 +2890,20 @@
           <p id="usersBalSummary" style="margin:4px 0 0; color:#10b981; font-size:13px; font-weight:700;">جاري حساب
             إجمالي الأرصدة...</p>
         </div>
-        <div class="row">
+        <div class="row" style="flex-wrap:wrap; gap:8px;">
           <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12.5px;">
             <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> 🟢 برصيد فقط
           </label>
-          <input id="usrSearch" placeholder="🔍 ابحث بالاسم أو اليوزر أو ID أو الهاتف..." style="width:260px;" oninput="renderUsers()">
+          <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12.5px;">
+            <input id="usrOnlyOrders" type="checkbox" onchange="renderUsers()"> 📦 لديهم طلبات فقط
+          </label>
+          <select id="usrSort" onchange="renderUsers()" style="width:auto; padding:6px 10px; font-size:12.5px;">
+            <option value="balance">الأعلى رصيداً</option>
+            <option value="orders">الأكثر طلبات</option>
+            <option value="spent">الأعلى إنفاقاً</option>
+          </select>
+          <input id="usrSearch" placeholder="🔍 ابحث بالاسم أو اليوزر أو ID أو الهاتف..." style="width:260px;" oninput="renderUsers()" onkeydown="if(event.key==='Enter'){event.preventDefault();openFirstMatchedCustomer();}">
+          <button type="button" class="btn-muted" onclick="openFirstMatchedCustomer()" title="فتح ملف أول عميل مطابق بالاسم أو المعرف">🔍 عرض ملف العميل</button>
           <button class="btn-ok" onclick="syncGithubBackupNow()" title="مزامنة البيانات إلى GitHub">☁️ مزامنة
             GitHub</button>
           <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">👥 نسخة العملاء
@@ -9476,22 +9485,63 @@
         .replace(/\s+/g, ' ');
     }
 
+    let _LAST_FILTERED_USERS = [];
+
+    function openFirstMatchedCustomer() {
+      if (_LAST_FILTERED_USERS && _LAST_FILTERED_USERS.length) {
+        openCustomerDetailModal(String(_LAST_FILTERED_USERS[0].id));
+      } else {
+        toast('⚠️ لا يوجد عميل مطابق للبحث الحالي', true);
+      }
+    }
+
+    async function copyTextToClip(txt, okMsg = '📋 تم النسخ بنجاح') {
+      try {
+        await navigator.clipboard.writeText(String(txt || ''));
+        toast(okMsg);
+      } catch (e) {
+        toast('⚠️ تعذر النسخ التلقائي', true);
+      }
+    }
+
+    function copySiblingPre(btn) {
+      const wrap = btn && btn.closest('[data-copy-wrap]');
+      const pre = wrap && wrap.querySelector('pre');
+      if (pre) copyTextToClip(pre.textContent || '', '📋 تم نسخ بيانات التفعيل');
+    }
+
+    function switchCdmTab(tab) {
+      document.querySelectorAll('#customerDetailModal .cdm-tab-btn').forEach(b => {
+        b.classList.toggle('btn-ok', b.getAttribute('data-cdm-tab') === tab);
+        b.classList.toggle('btn-muted', b.getAttribute('data-cdm-tab') !== tab);
+      });
+      document.querySelectorAll('#customerDetailModal .cdm-tab-panel').forEach(p => {
+        p.style.display = (p.id === 'cdmPanel_' + tab) ? 'block' : 'none';
+      });
+    }
+
     function renderUsers() {
       const allUsers = STATE.users || [];
       const totalBal = allUsers.reduce((acc, u) => acc + Number(u.balance || 0), 0);
       const withBal = allUsers.filter(u => Number(u.balance || 0) > 0).length;
+      const withOrders = allUsers.filter(u => Number(u.orders_count || 0) > 0).length;
       const sumEl = document.getElementById('usersBalSummary');
       if (sumEl) {
-        sumEl.textContent = `👥 إجمالي العملاء: ${allUsers.length} • 🟢 عملاء لديهم رصيد: ${withBal} • 💼 مجموع أرصدة العملاء: ${totalBal.toFixed(2)} EGP`;
+        sumEl.textContent = `👥 إجمالي العملاء: ${allUsers.length} • 🟢 برصيد: ${withBal} • 📦 لديهم مشتريات: ${withOrders} • 💼 مجموع الأرصدة: ${totalBal.toFixed(2)} EGP`;
       }
       const rawQ = (document.getElementById('usrSearch')?.value || '').trim();
       const q = rawQ.replace(/^@/, '').toLowerCase();
       const qNorm = _normArSearch(rawQ);
       const qTokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
       const onlyBal = !!document.getElementById('usrOnlyBal')?.checked;
+      const onlyOrd = !!document.getElementById('usrOnlyOrders')?.checked;
+      const sortBy = document.getElementById('usrSort')?.value || 'balance';
+      const usdRate = Number((STATE.stats && STATE.stats.usd_egp) || 50) || 50;
+
       const list = allUsers
         .filter(u => {
           if (onlyBal && Number(u.balance || 0) <= 0) return false;
+          if (onlyOrd && Number(u.orders_count || 0) <= 0) return false;
           if (!rawQ) return true;
           const uidS = String(u.id || '').toLowerCase();
           const unameS = String(u.username || '').toLowerCase();
@@ -9502,29 +9552,46 @@
           if (qTokens.length && fnameNorm && qTokens.every(t => fnameNorm.includes(t))) return true;
           return false;
         })
-        .sort((a, b) => Number(b.balance || 0) - Number(a.balance || 0));
+        .sort((a, b) => {
+          if (sortBy === 'orders') return Number(b.orders_count || 0) - Number(a.orders_count || 0) || Number(b.balance || 0) - Number(a.balance || 0);
+          if (sortBy === 'spent') return Number(b.total_spent || 0) - Number(a.total_spent || 0) || Number(b.orders_count || 0) - Number(a.orders_count || 0);
+          return Number(b.balance || 0) - Number(a.balance || 0) || Number(b.orders_count || 0) - Number(a.orders_count || 0);
+        });
+      _LAST_FILTERED_USERS = list;
       const tbody = document.getElementById('usrBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">لا توجد أرصدة مستخدمين مطابقة حالياً.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">لا توجد بيانات عملاء مطابقة للبحث حالياً.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(u => {
         const bal = Number(u.balance || 0);
+        const balUsd = Number(u.balance_usd ?? (bal / usdRate)).toFixed(2);
         const uidEsc = _escCatHtml(String(u.id || ''));
         const fnameEsc = _escCatHtml(u.full_name || '');
         const unameEsc = _escCatHtml(u.username || '');
         const phonesEsc = Array.isArray(u.phones) && u.phones.length ? `<div style="font-size:11px; color:var(--muted);">📱 ${_escCatHtml(u.phones.join('، '))}</div>` : '';
+        const joinedEsc = u.joined_at ? `<div style="font-size:10.5px; color:var(--muted);">📅 ${_escCatHtml(String(u.joined_at).slice(0, 10))}</div>` : '';
         const nameLine = fnameEsc
-          ? `<b>${fnameEsc}</b>${unameEsc ? ` <span style="color:#38bdf8; font-size:12px;">@${unameEsc}</span>` : ''}`
-          : `<b>${unameEsc ? '@' + unameEsc : 'بدون اسم'}</b>`;
+          ? `<b style="cursor:pointer;" onclick="openCustomerDetailModal('${uidEsc}')">${fnameEsc}</b>${unameEsc ? ` <span style="color:#38bdf8; font-size:12px;">@${unameEsc}</span>` : ''}`
+          : `<b style="cursor:pointer;" onclick="openCustomerDetailModal('${uidEsc}')">${unameEsc ? '@' + unameEsc : 'بدون اسم'}</b>`;
         const totSpent = Number(u.total_spent || 0);
+        const totDep = Number(u.total_deposited || 0);
+        const prevChips = Array.isArray(u.orders_preview) && u.orders_preview.length
+          ? `<div style="margin-top:3px; display:flex; gap:4px; flex-wrap:wrap;">${u.orders_preview.slice(0, 2).map(sn => `<span style="font-size:10.5px; padding:1px 6px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc;">${_escCatHtml(String(sn).slice(0, 24))}</span>`).join('')}</div>`
+          : '';
         return `
     <tr>
-      <td><code>${uidEsc}</code></td>
-      <td>${nameLine}${phonesEsc}</td>
-      <td><span class="badge ${bal > 0 ? 'badge-success' : 'badge-blue'}" style="font-size:13px;">${bal.toFixed(2)} EGP</span></td>
-      <td>📦 ${u.orders_count || 0}${totSpent > 0 ? `<div style="font-size:11px; color:#38bdf8;">${totSpent.toFixed(0)} EGP</div>` : ''}</td>
-      <td><button type="button" class="btn-muted" style="padding:5px 9px; font-size:12px;" onclick="openCustomerDetailModal('${uidEsc}')">📋 تفاصيل</button></td>
+      <td><code style="cursor:pointer;" onclick="openCustomerDetailModal('${uidEsc}')">${uidEsc}</code></td>
+      <td>${nameLine}${phonesEsc}${joinedEsc}</td>
+      <td>
+        <span class="badge ${bal > 0 ? 'badge-success' : 'badge-blue'}" style="font-size:13px;">${bal.toFixed(2)} EGP</span>
+        <div style="font-size:11px; color:var(--muted); margin-top:2px;">$${balUsd}${totDep > 0 ? ` • 📥 ${totDep.toFixed(0)} ج` : ''}</div>
+      </td>
+      <td>
+        <div><b>📦 ${u.orders_count || 0} طلب</b>${totSpent > 0 ? ` <span style="color:#38bdf8; font-size:12px;">(${totSpent.toFixed(0)} EGP)</span>` : ''}</div>
+        ${prevChips}
+      </td>
+      <td><button type="button" class="btn-muted" style="padding:5px 9px; font-size:12px;" onclick="openCustomerDetailModal('${uidEsc}')">👤 ملف وطلبات</button></td>
       <td>
         <input id="ub_${uidEsc}" type="number" step="1" placeholder="المبلغ" style="width:78px">
         <button class="btn-ok" onclick="adjBal('${uidEsc}', 1)" title="إضافة رصيد (يصل إشعار للعميل)">+</button>
@@ -9551,10 +9618,12 @@
 
     async function modalAdjCustomerBal(uid, sign) {
       const inp = document.getElementById('cdmBalAmt');
+      const noteInp = document.getElementById('cdmBalNote');
       const amt = parseFloat(inp ? inp.value : 0);
+      const note = (noteInp && noteInp.value ? noteInp.value.trim() : '') || (sign > 0 ? 'Admin credit' : 'Admin silent adjust');
       if (!amt || isNaN(amt) || amt <= 0) return toast('أدخل مبلغاً صحيحاً أولاً', true);
       try {
-        const r = await api('/admin/api/user-balance', { user_id: uid, delta: amt * sign });
+        const r = await api('/admin/api/user-balance', { user_id: uid, delta: amt * sign, note });
         toast(r.message || `✅ تم التحديث: ${r.new_balance ?? ''} EGP`);
         if (inp) inp.value = '';
         await loadState();
@@ -9573,7 +9642,7 @@
         modal.onclick = (e) => { if (e.target === modal) closeCustomerDetailModal(); };
         document.body.appendChild(modal);
       }
-      modal.innerHTML = `<div class="card" style="max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;"><div style="text-align:center;padding:30px;">⏳ جاري تحميل بيانات العميل...</div></div>`;
+      modal.innerHTML = `<div class="card" style="max-width:860px;width:100%;max-height:90vh;overflow:auto;padding:22px;"><div style="text-align:center;padding:30px;">⏳ جاري تحميل ملف العميل الكامل...</div></div>`;
       modal.style.display = 'flex';
 
       let cust = null;
@@ -9583,22 +9652,31 @@
           if (res && res.customer) cust = res.customer;
         } catch (e) {}
       }
+      const usdRate = Number((STATE.stats && STATE.stats.usd_egp) || 50) || 50;
       if (!cust) {
         const uLocal = (STATE.users || []).find(x => String(x.id) === String(uid)) || { id: uid, balance: 0 };
         const ordsLocal = (STATE.orders || []).filter(o => String(o.user_id) === String(uid)).map(o => ({
           order_id: o.order_id,
+          api_order_id: o.api_order_id || o.order_id,
           service_name: o.items_summary || 'خدمة',
           price: o.total || 0,
+          balance_after: o.balance_after,
           status: o.status || '',
           date: o.date || '',
+          source: o.source || 'bot',
           customer_input: o.customer_input || '',
           delivery: o.delivery_content || ''
         }));
+        const txsLocal = (STATE.wallet_transactions || []).filter(t => String(t.user_id) === String(uid));
+        const ledgerObj = STATE.payments_ledger || {};
+        const depsLocal = [...(ledgerObj.paid || []), ...(ledgerObj.unpaid || []), ...(ledgerObj.failed || [])].filter(d => String(d.user_id) === String(uid));
+        const balL = Number(uLocal.balance || 0);
         cust = {
           id: String(uid),
           full_name: uLocal.full_name || '',
           username: uLocal.username || '',
-          balance: Number(uLocal.balance || 0),
+          balance: balL,
+          balance_usd: Number(uLocal.balance_usd ?? (balL / usdRate)).toFixed(2),
           phones: uLocal.phones || [],
           total_spent: Number(uLocal.total_spent || 0),
           total_deposited: Number(uLocal.total_deposited || 0),
@@ -9606,56 +9684,135 @@
           joined_at: uLocal.joined_at || '',
           last_seen: uLocal.last_seen || '',
           referrals_count: uLocal.referrals_count || 0,
+          loyalty_points: uLocal.loyalty_points || 0,
           custom_discount: uLocal.custom_discount || 0,
           reseller_discount: uLocal.reseller_discount || 0,
+          per_service_discounts: uLocal.per_service_discounts || {},
           orders: ordsLocal,
-          transactions: []
+          deposits: depsLocal,
+          transactions: txsLocal
         };
       }
 
       const uidEsc = _escCatHtml(cust.id || uid);
-      const ordersHtml = (cust.orders && cust.orders.length) ? cust.orders.map(o => `
-        <div style="border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:10px;margin-bottom:8px;background:rgba(15,23,42,0.28);">
-          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <b>🛍️ ${_escCatHtml(o.service_name || 'خدمة')}</b>
-            <span class="badge badge-success">${Number(o.price || 0).toFixed(2)} EGP</span>
-          </div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">
-            🆔 <code>${_escCatHtml(o.order_id || '')}</code> • 📌 ${_escCatHtml(o.status || '')} • 📅 ${_escCatHtml(o.date || '')}
-            ${o.balance_after !== undefined && o.balance_after !== null ? ` • 💼 المتبقي: <b>${Number(o.balance_after).toFixed(2)} EGP</b>` : ''}
-          </div>
-          ${o.customer_input ? `<div style="font-size:12px;margin-top:4px;">📝 بيانات العميل: <code>${_escCatHtml(o.customer_input)}</code></div>` : ''}
-          ${o.delivery ? `<pre style="margin:6px 0 0;padding:8px;border-radius:8px;background:rgba(2,6,23,0.55);font-size:11.5px;white-space:pre-wrap;word-break:break-word;">${_escCatHtml(o.delivery)}</pre>` : ''}
-        </div>
-      `).join('') : '<div style="color:var(--muted);font-size:13px;">لا توجد مشتريات مسجلة لهذا العميل.</div>';
+      const balNum = Number(cust.balance || 0);
+      const balUsdStr = Number(cust.balance_usd ?? (balNum / usdRate)).toFixed(2);
+      const discTags = [];
+      if (Number(cust.custom_discount || 0) > 0) discTags.push(`شامل ${cust.custom_discount}%`);
+      if (Number(cust.reseller_discount || 0) > 0) discTags.push(`موزع ${cust.reseller_discount}%`);
+      const perSrvCnt = cust.per_service_discounts ? Object.keys(cust.per_service_discounts).length : 0;
+      if (perSrvCnt > 0) discTags.push(`${perSrvCnt} خدمة خاصة`);
 
-      const txHtml = (cust.transactions && cust.transactions.length) ? cust.transactions.slice(0, 15).map(t => `
-        <div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
-          <span><code>${_escCatHtml(t.type || '')}</code> • ${_escCatHtml(t.method || '')}</span>
-          <span><b>${Number(t.amount || 0).toFixed(2)} EGP</b> (${_escCatHtml(t.date || '')})</span>
+      const ordersArr = cust.orders || [];
+      const ordersHtml = ordersArr.length ? ordersArr.map((o, idx) => {
+        const stLow = String(o.status || '').toLowerCase();
+        const stCls = stLow === 'completed' ? 'badge-success' : (['failed', 'rejected', 'cancelled', 'refunded'].includes(stLow) ? 'badge-danger' : 'badge-blue');
+        const srcLbl = o.source === 'bot' ? '🤖 بوت' : (o.source === 'external_manual' ? '🧾 خارج البوت' : '🌐 موقع');
+        return `
+        <div data-copy-wrap style="border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:12px;margin-bottom:10px;background:rgba(15,23,42,0.32);">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div>
+              <span style="color:#94a3b8;font-size:12px;margin-left:4px;">#${ordersArr.length - idx}</span>
+              <b>🛍️ ${_escCatHtml(o.service_name || 'خدمة')}</b>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge ${stCls}">${_escCatHtml(o.status || 'completed')}</span>
+              <span class="badge badge-success">${Number(o.price || 0).toFixed(2)} EGP</span>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;">
+            <span>🆔 <code>${_escCatHtml(o.order_id || '')}</code></span>
+            <span>${srcLbl}</span>
+            <span>📅 ${_escCatHtml(o.date || '—')}</span>
+            ${o.balance_after !== undefined && o.balance_after !== null ? `<span>💼 المتبقي بعد الشراء: <b style="color:#34d399;">${Number(o.balance_after).toFixed(2)} EGP</b></span>` : ''}
+          </div>
+          ${o.customer_input ? `<div style="font-size:12px;margin-top:5px;">📝 بيانات العميل المدخلة: <code>${_escCatHtml(o.customer_input)}</code></div>` : ''}
+          ${o.delivery ? `
+            <div style="margin-top:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-size:11.5px;color:#38bdf8;font-weight:700;">♦️ بيانات التفعيل / التسليم:</span>
+                <button type="button" class="btn-muted" style="padding:2px 8px;font-size:11px;" onclick="copySiblingPre(this)">📋 نسخ</button>
+              </div>
+              <pre style="margin:0;padding:9px;border-radius:8px;background:rgba(2,6,23,0.62);font-size:11.5px;white-space:pre-wrap;word-break:break-word;">${_escCatHtml(o.delivery)}</pre>
+            </div>
+          ` : ''}
         </div>
-      `).join('') : '<div style="color:var(--muted);font-size:12px;">لا توجد معاملات مسجلة.</div>';
+      `;
+      }).join('') : '<div style="color:var(--muted);font-size:13px;padding:12px;">لا توجد مشتريات مسجلة لهذا العميل.</div>';
+
+      const depsArr = cust.deposits || [];
+      const depositsHtml = depsArr.length ? depsArr.map(d => {
+        const dAmt = Number(d.credited_amount ?? d.amount_egp ?? d.amount ?? 0);
+        const dSt = String(d.status || '');
+        const dCls = ['approved', 'completed_ai', 'paid'].includes(dSt) ? 'badge-success' : (dSt === 'pending' ? 'badge-warn' : 'badge-danger');
+        return `
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid rgba(148,163,184,0.16);border-radius:9px;margin-bottom:7px;font-size:12.5px;">
+          <div>
+            <b>💰 ${dAmt.toFixed(2)} EGP</b> • ${_escCatHtml(d.method || d.gateway || 'تحويل')}
+            <div style="font-size:11.5px;color:var(--muted);">📱 ${_escCatHtml(d.phone || d.sender_name || '—')} • 🧾 <code>${_escCatHtml(d.req_id || d.ref || d.id || '')}</code></div>
+          </div>
+          <div style="text-align:left;">
+            <span class="badge ${dCls}">${_escCatHtml(dSt)}</span>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">${_escCatHtml(d.date_str || d.date || '')}</div>
+          </div>
+        </div>
+      `;
+      }).join('') : '<div style="color:var(--muted);font-size:13px;padding:12px;">لا توجد إيداعات مسجلة لهذا العميل.</div>';
+
+      const txsArr = cust.transactions || [];
+      const txHtml = txsArr.length ? txsArr.slice(0, 30).map(t => {
+        const isSilent = !!t.hidden_from_user || String(t.type || '').toLowerCase() === 'admin_deduct';
+        return `
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;padding:7px 4px;border-bottom:1px solid rgba(148,163,184,0.14);">
+          <span>
+            <code>${_escCatHtml(t.type || '')}</code> • ${_escCatHtml(t.method || '')}
+            ${isSilent ? '<span class="badge badge-warn" style="font-size:10px;margin-right:4px;">🔒 مخفي عن العميل</span>' : ''}
+          </span>
+          <span><b>${Number(t.amount || 0).toFixed(2)} EGP</b>${t.balance_after !== undefined ? ` (المتبقي: ${Number(t.balance_after).toFixed(2)})` : ''} • ${_escCatHtml(t.date || '')}</span>
+        </div>
+      `;
+      }).join('') : '<div style="color:var(--muted);font-size:12px;padding:12px;">لا توجد معاملات مسجلة.</div>';
 
       modal.innerHTML = `
-        <div class="card" style="max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 style="margin:0;">👤 ملف العميل الكامل</h3>
+        <div class="card" style="max-width:860px;width:100%;max-height:90vh;overflow:auto;padding:22px;">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <h3 style="margin:0;">👤 ملف وتفاصيل العميل (مطابق للبوت)</h3>
             <button type="button" class="btn-danger" onclick="closeCustomerDetailModal()">✖ إغلاق</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">
-            <div class="card" style="padding:10px;margin:0;"><div style="font-size:11.5px;color:var(--muted);">الاسم واليوزر</div><b>${_escCatHtml(cust.full_name || 'غير مسجل')}</b><div>${cust.username ? '@' + _escCatHtml(cust.username) : 'بدون يوزر'} • <code>${uidEsc}</code></div></div>
-            <div class="card" style="padding:10px;margin:0;"><div style="font-size:11.5px;color:var(--muted);">الرصيد الحالي</div><b style="color:#10b981;font-size:17px;">${Number(cust.balance || 0).toFixed(2)} EGP</b><div style="font-size:11.5px;color:var(--muted);">📱 ${_escCatHtml((cust.phones || []).join('، ') || 'لا يوجد رقم')}</div></div>
-            <div class="card" style="padding:10px;margin:0;"><div style="font-size:11.5px;color:var(--muted);">المشتريات والإيداعات</div><b>📦 ${cust.orders_count || 0} طلب (${Number(cust.total_spent || 0).toFixed(2)} EGP)</b><div style="font-size:11.5px;color:#38bdf8;">📥 إجمالي الإيداعات: ${Number(cust.total_deposited || 0).toFixed(2)} EGP</div></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px;margin-bottom:14px;">
+            <div class="card" style="padding:12px;margin:0;">
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px;">🪪 الهوية والحساب</div>
+              <div style="font-size:15px;"><b>${_escCatHtml(cust.full_name || 'غير مسجل')}</b></div>
+              <div style="font-size:12.5px;margin-top:3px;">${cust.username ? '<span style="color:#38bdf8;">@' + _escCatHtml(cust.username) + '</span>' : 'بدون يوزر'} • <code>${uidEsc}</code> <button type="button" class="btn-muted" style="padding:1px 6px;font-size:10.5px;" onclick="copyTextToClip('${uidEsc}','📋 تم نسخ ID العميل')">نسخ</button></div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">📱 ${_escCatHtml((cust.phones || []).join('، ') || 'لا يوجد رقم مربوط')}</div>
+              ${cust.joined_at || cust.last_seen ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">${cust.joined_at ? '📅 انضم: ' + _escCatHtml(cust.joined_at) : ''}${cust.last_seen ? ' • 🕒 آخر ظهور: ' + _escCatHtml(cust.last_seen) : ''}</div>` : ''}
+            </div>
+            <div class="card" style="padding:12px;margin:0;">
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px;">💼 المحفظة والإنفاق</div>
+              <div style="font-size:18px;color:#10b981;"><b>${balNum.toFixed(2)} EGP</b> <span style="font-size:12px;color:var(--muted);">($${balUsdStr})</span></div>
+              <div style="font-size:12.5px;margin-top:4px;">📥 إجمالي الإيداعات: <b>${Number(cust.total_deposited || 0).toFixed(2)} EGP</b></div>
+              <div style="font-size:12.5px;margin-top:2px;">🛍️ إجمالي المشتريات: <b>${Number(cust.total_spent || 0).toFixed(2)} EGP</b> (<code>${cust.orders_count || 0}</code> طلب)</div>
+            </div>
+            <div class="card" style="padding:12px;margin:0;">
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px;">🏷️ الولاء والخصومات</div>
+              <div>🎁 الدعوات: <b>${cust.referrals_count || 0}</b> • ⭐ نقاط الولاء: <b>${cust.loyalty_points || 0}</b></div>
+              <div style="font-size:12.5px;margin-top:4px;">🏷️ الخصومات: <b>${_escCatHtml(discTags.join(' • ') || 'بدون خصم خاص')}</b></div>
+            </div>
           </div>
-          <div class="row" style="gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap;">
-            <input id="cdmBalAmt" type="number" step="1" placeholder="المبلغ (EGP)" style="width:130px;">
+          <div class="row" style="gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:10px;background:rgba(15,23,42,0.28);">
+            <input id="cdmBalAmt" type="number" step="1" placeholder="المبلغ (EGP)" style="width:120px;">
+            <input id="cdmBalNote" type="text" placeholder="ملاحظة (اختياري)" style="flex:1;min-width:140px;">
             <button type="button" class="btn-ok" onclick="modalAdjCustomerBal('${uidEsc}', 1)">➕ إضافة رصيد (بإشعار)</button>
             <button type="button" class="btn-danger" onclick="modalAdjCustomerBal('${uidEsc}', -1)">➖ خصم صامت (بدون إشعار)</button>
           </div>
-          <h4 style="margin:10px 0 8px;">🛒 الخدمات المشتراة بالتفصيل (${(cust.orders || []).length})</h4>
-          ${ordersHtml}
-          <h4 style="margin:14px 0 8px;">💳 آخر المعاملات</h4>
-          ${txHtml}
+          <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+            <button type="button" class="btn-ok cdm-tab-btn" data-cdm-tab="orders" onclick="switchCdmTab('orders')">🛍️ الطلبات والخدمات (${ordersArr.length})</button>
+            <button type="button" class="btn-muted cdm-tab-btn" data-cdm-tab="deposits" onclick="switchCdmTab('deposits')">📥 الإيداعات (${depsArr.length})</button>
+            <button type="button" class="btn-muted cdm-tab-btn" data-cdm-tab="tx" onclick="switchCdmTab('tx')">💳 المعاملات (${txsArr.length})</button>
+          </div>
+          <div id="cdmPanel_orders" class="cdm-tab-panel" style="display:block;">${ordersHtml}</div>
+          <div id="cdmPanel_deposits" class="cdm-tab-panel" style="display:none;">${depositsHtml}</div>
+          <div id="cdmPanel_tx" class="cdm-tab-panel" style="display:none;">${txHtml}</div>
         </div>
       `;
     }
