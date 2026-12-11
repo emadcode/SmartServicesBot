@@ -2247,6 +2247,9 @@
       <button type="button" class="dash-grp-pill" data-grp="system" onclick="filterDashTabGroup('system', this)">🛰️ المراقبة والإعدادات</button>
     </div>
 
+    <!-- Quick Sub-Tabs Bar for the selected category group (visible on desktop & mobile) -->
+    <div id="dashSubTabsBar" class="dash-nav-groups" style="display:none; margin-top:-6px; margin-bottom:14px;"></div>
+
     <!-- Tab 0: Master Admin Enterprise SaaS Overview Hub -->
     <div id="tab-master" class="section active card">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -5908,9 +5911,10 @@
         const isAllMode = allPill && allPill.classList.contains('active');
         if (grp && !isAllMode) {
           const pill = document.querySelector(`#dashNavGroupBar .dash-grp-pill[data-grp="${grp}"]`);
-          if (pill) filterDashTabGroup(grp, pill);
+          if (pill) filterDashTabGroup(grp, pill, false);
         }
       }
+      if (typeof _syncDashSubTabsActive === 'function') _syncDashSubTabsActive(name);
       if (window.innerWidth <= 1120 && typeof toggleMobileSidebar === 'function') {
         toggleMobileSidebar(false);
       }
@@ -10751,11 +10755,56 @@
       }
     }
 
-    function filterDashTabGroup(grp, pillBtn) {
+    function _syncDashSubTabsActive(activeTabName) {
+      document.querySelectorAll('#dashSubTabsBar .dash-subtab-pill').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === activeTabName);
+      });
+    }
+
+    function _renderDashSubTabsBar(grp) {
+      const bar = document.getElementById('dashSubTabsBar');
+      if (!bar) return;
+      if (!grp || grp === 'all') {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      const tabs = Array.from(document.querySelectorAll(`#dashTabsNav .tab[data-group="${grp}"]`));
+      if (!tabs.length) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      bar.innerHTML = '';
+      tabs.forEach(t => {
+        const tabName = (t.id || '').replace(/^tabBtn-/, '');
+        if (!tabName) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dash-grp-pill dash-subtab-pill' + (t.classList.contains('active') ? ' active' : '');
+        btn.setAttribute('data-tab', tabName);
+        btn.textContent = (t.textContent || '').trim().replace(/\s+/g, ' ');
+        btn.onclick = () => showTabById(tabName);
+        bar.appendChild(btn);
+      });
+      bar.style.display = 'flex';
+    }
+
+    function filterDashTabGroup(grp, pillBtn, autoOpen = true) {
+      const targetPill = pillBtn || document.querySelector(`#dashNavGroupBar .dash-grp-pill[data-grp="${grp}"]`);
       document.querySelectorAll('#dashNavGroupBar .dash-grp-pill').forEach(p => p.classList.remove('active'));
-      if (pillBtn) pillBtn.classList.add('active');
+      if (targetPill) targetPill.classList.add('active');
       const sbSrch = document.getElementById('sidebarTabSearch');
       if (sbSrch && sbSrch.value) sbSrch.value = '';
+      if (autoOpen && grp && grp !== 'all') {
+        const activeTab = document.querySelector('#dashTabsNav .tab.active');
+        const activeGrp = activeTab ? (activeTab.getAttribute('data-group') || 'core') : '';
+        if (!activeTab || activeGrp !== grp) {
+          const firstTabBtn = document.querySelector(`#dashTabsNav .tab[data-group="${grp}"]`);
+          const tabName = firstTabBtn ? (firstTabBtn.id || '').replace(/^tabBtn-/, '') : '';
+          if (tabName) showTab(tabName, firstTabBtn);
+        }
+      }
       document.querySelectorAll('#dashTabsNav .tab').forEach(t => {
         const tg = t.getAttribute('data-group') || 'core';
         t.style.display = (grp === 'all' || tg === grp || t.classList.contains('active')) ? '' : 'none';
@@ -10770,6 +10819,7 @@
         }
         hd.style.display = hasVis ? '' : 'none';
       });
+      _renderDashSubTabsBar(grp);
     }
 
     function toggleSaasSidebar() {
@@ -10790,7 +10840,7 @@
       const term = String(q || '').trim().toLowerCase();
       if (!term) {
         const actPill = document.querySelector('#dashNavGroupBar .dash-grp-pill.active');
-        filterDashTabGroup(actPill ? actPill.getAttribute('data-grp') : 'all', actPill);
+        filterDashTabGroup(actPill ? actPill.getAttribute('data-grp') : 'all', actPill, false);
         return;
       }
       document.querySelectorAll('#dashTabsNav .saas-sidebar-group-title').forEach(hd => hd.style.display = 'none');
@@ -12830,7 +12880,7 @@
       document.body.classList.add('saas-sidebar-collapsed');
     }
     _applyWidgetPreferences();
-    filterDashTabGroup('all', document.querySelector('#dashNavGroupBar .dash-grp-pill[data-grp="all"]'));
+    filterDashTabGroup('all', document.querySelector('#dashNavGroupBar .dash-grp-pill[data-grp="all"]'), false);
 
     // Auto-initialize immediately
     loadState();
