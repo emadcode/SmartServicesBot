@@ -32,8 +32,8 @@
     "26": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial product poster backdrop for ChatGPT Plus, featuring vibrant glowing neon-cyan and magenta lighting, elegant glassmorphism floating geometric shapes, deep dark negative space on the left, high-end depth, ultra-detailed, strictly no text., n",
-        "updated_at": 1796916200
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon purple and emerald lighting, glassmorphism elements, depth of field, expansive dark negative space on the left, strictly NO text, NO letters, NO watermarks., no text, no words, no watermar",
+        "updated_at": 1796954032
     },
     "80": {
         "ai_generated": true,
@@ -184,5 +184,11 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "Luxury dark 3D digital product poster backdrop featuring vibrant neon purple and cyan lighting, glassmorphism elements, deep spatial depth, and vast dark negative space strictly on the left. Zero text, no letters, no watermarks., no text, no words, no watermar",
         "updated_at": 1796938386
+    },
+    "68": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial digital product poster backdrop for Adobe, featuring vibrant glowing multi-colored light streams, depth, sleek glassmorphism elements, expansive dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
+        "updated_at": 1796949363
     }
 }
