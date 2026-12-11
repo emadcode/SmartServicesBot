@@ -100,29 +100,6 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
-        },
-        {
-            "id": "bundle_media",
-            "title": "🎵 باقة الترفيه والاتصالات",
-            "description": "تطبيقات البث والاتصال بأفضل توفير",
-            "discount_percent": 10,
-            "original_total": 372.55,
-            "discount_amount": 37.26,
-            "bundle_price": 335.29,
-            "items": [
-                {
-                    "id": "108",
-                    "name": "Spotify Premium 3M Account (7DW)",
-                    "price_egp": 263.8,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/spotify.png"
-                },
-                {
-                    "id": "8",
-                    "name": "👨‍⚖ Express Vpn Mobile 1 year",
-                    "price_egp": 108.75,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png"
-                }
-            ]
         }
     ],
     "services": [
@@ -1085,43 +1062,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Codex Student جاهز برصيد 2,500 كريديت للبرمجة، بقيمة 100 دولار وصلاحية 12 شهرًا. الرصيد مخصص لـ Codex فقط.\nالتسليم يشمل البريد وكلمة المرور ومفتاح التحقق بخطوتين. راجع الرصيد في إعدادات الاستخدام، ولو الرصيد لم يُفعّل، راجع عرض الطلاب وشروط الأهلية.\nبدون ضمان. غيّر كلمة المرور والتحقق بخطوتين خلال 30 دقيقة من الشراء. بعد المهلة تكون مسؤولية تأمين الحساب على المشتري.",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "108",
-            "name": "Spotify Premium 3M Account (7DW)",
-            "category": "Spotify",
-            "cat_label": "📺 الترفيه والمشاهدة",
-            "price_egp": 263.8,
-            "price_usd": 4.67,
-            "old_price_egp": 356,
-            "stock": 1,
-            "sold_count": 18,
-            "seller": "@emadabdelhailm",
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "3 أشهر",
-            "warranty": "حسب شروط الباقة",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/spotify.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/108.jpg?v=1796972120",
-            "video_url": "https://www.youtube.com/watch?v=s-1NjoCa41s",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/s-1NjoCa41s/hqdefault.jpg",
-            "video_title": "Spotify Premium — Features & Playback Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Spotify Premium 3M Account (7DW)",
-            "feature_badge": "🛡️ حسب شروط الباقة",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: حسب شروط الباقة",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب Spotify Premium Standard جاهز لمدة 3 أشهر.\nالتسليم على حساب مُجهز مسبقًا.\nالضمان 7 أيام من الاستلام.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
