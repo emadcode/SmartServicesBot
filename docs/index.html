@@ -3441,10 +3441,7 @@ function _getProductIdFromUrl() {
     if (pm && pm[1]) return decodeURIComponent(pm[1]).trim();
     if (location.hash && location.hash.startsWith('#product/')) {
       const pid = decodeURIComponent(location.hash.slice(9)).trim();
-      if (pid) {
-        try { history.replaceState({ productId: pid }, '', `/p/${encodeURIComponent(pid)}${location.search || ''}`); } catch(e) {}
-        return pid;
-      }
+      if (pid) return pid;
     }
   } catch (e) {}
   return '';
@@ -3473,18 +3470,89 @@ function switchPdpSpecTab(tabKey, btnEl) {
   if (btnEl) btnEl.classList.add('active');
 }
 
-function openSrvModal(id, updateHash = true) {
-  const s = STORE.services.find(x => String(x.id) === String(id));
-  if (!s) return;
-  _CURRENT_PDP_ID = String(s.id);
-  trackRecentlyViewed(s.id);
+function _renderPdpNonReadyState(state, id) {
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
+  if (!pdp || !home) return;
+  home.style.display = 'none';
+  pdp.style.display = 'block';
+  const en = _isEn();
+  if (state === 'loading') {
+    pdp.innerHTML = `
+      <div id="pdpLoadingSkeleton" class="pdp-grid" aria-hidden="true">
+        <div class="pdp-panel">
+          <div class="skel-bar" style="height:240px; border-radius:14px; margin-bottom:14px;"></div>
+          <div class="skel-bar" style="height:18px; width:55%; margin-bottom:10px;"></div>
+          <div class="skel-bar" style="height:14px; width:75%;"></div>
+        </div>
+        <div class="pdp-panel">
+          <div class="skel-bar" style="height:26px; width:65%; margin-bottom:14px;"></div>
+          <div class="skel-bar" style="height:18px; width:40%; margin-bottom:18px;"></div>
+          <div class="skel-bar" style="height:80px; border-radius:12px; margin-bottom:14px;"></div>
+          <div class="skel-bar" style="height:44px; border-radius:12px;"></div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+  if (state === 'error') {
+    const errMsg = en
+      ? 'Unable to load prices and services right now. Please check your connection and try again.'
+      : 'تعذر تحميل الأسعار والخدمات حالياً. يرجى التحقق من الاتصال والمحاولة مرة أخرى.';
+    const retryLbl = en ? 'Retry' : 'إعادة المحاولة';
+    const backLbl = en ? '← Back to Catalog' : 'العودة إلى الكتالوج';
+    pdp.innerHTML = `
+      <div id="pdpErrorState" class="pdp-panel" style="max-width:560px; margin:28px auto; text-align:center; padding:36px 22px;">
+        <div style="font-size:15px; font-weight:700; margin-bottom:18px;">${errMsg}</div>
+        <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn" onclick="fetchStoreData(false)">${retryLbl}</button>
+          <button type="button" class="btn btn-ghost" onclick="closeProductDetailPage(); scrollToCatalog();">${backLbl}</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+  document.title = en ? 'Product Unavailable | SMART SERVICE' : 'هذا المنتج لم يعد متوفراً | SMART SERVICE';
+  const titleTxt = en ? 'This product is no longer available' : 'هذا المنتج لم يعد متوفراً';
+  const descTxt = en ? 'This product is currently unavailable.' : 'المنتج ده مش متوفر حالياً';
+  const backBtnTxt = en ? 'Back to Catalog' : 'العودة إلى الكتالوج';
+  const supportTxt = en ? 'Contact Support' : 'تواصل مع الدعم';
+  const botUrl = `https://t.me/${(STORE && STORE.bot_username) || 'TheSmartServices_bot'}`;
+  pdp.innerHTML = `
+    <div id="pdpNotFoundPanel" class="pdp-panel" style="max-width:560px; margin:28px auto; text-align:center; padding:38px 24px;">
+      <div style="font-size:38px; margin-bottom:12px;">📦</div>
+      <h2 style="margin:0 0 10px; font-size:21px; color:var(--text);">${titleTxt}</h2>
+      <p style="margin:0 0 22px; font-size:14.5px; color:var(--muted); line-height:1.75;">${descTxt}</p>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn" onclick="closeProductDetailPage(); scrollToCatalog();">${backBtnTxt}</button>
+        <a class="btn btn-ghost" href="${botUrl}" target="_blank" rel="noopener">${supportTxt}</a>
+      </div>
+    </div>
+  `;
+}
+
+function openSrvModal(id, updateHash = true) {
+  _CURRENT_PDP_ID = String(id || '').trim();
+  const pdp = document.getElementById('productDetailPage');
+  const home = document.getElementById('storeHomeWrap');
+  if (_STORE_LOAD_STATE === 'loading') {
+    _renderPdpNonReadyState('loading', _CURRENT_PDP_ID);
+    return;
+  }
+  if (_STORE_LOAD_STATE === 'error' || !(STORE.services && STORE.services.length)) {
+    _renderPdpNonReadyState('error', _CURRENT_PDP_ID);
+    return;
+  }
+  const s = STORE.services.find(x => String(x.id) === String(id));
+  if (!s) {
+    _renderPdpNonReadyState('not_found', _CURRENT_PDP_ID);
+    return;
+  }
+  _CURRENT_PDP_ID = String(s.id);
+  trackRecentlyViewed(s.id);
   const targetPath = `/p/${encodeURIComponent(s.id)}`;
-  if (updateHash && location.pathname !== targetPath) {
+  if (updateHash && !location.hash.startsWith('#product/') && location.pathname !== targetPath) {
     try { history.pushState({ productId: String(s.id) }, '', `${targetPath}${location.search || ''}`); } catch(e) {}
-  } else if (location.hash.startsWith('#product/')) {
-    try { history.replaceState({ productId: String(s.id) }, '', `${targetPath}${location.search || ''}`); } catch(e) {}
   }
   document.title = `${s.name} | SMART SERVICE`;
   const en = _isEn();
@@ -3854,6 +3922,8 @@ async function fetchStoreData(silent = false) {
     renderBundles();
     renderNews();
     renderCartDrawer();
+    const pendingPid = _CURRENT_PDP_ID || _getProductIdFromUrl();
+    if (pendingPid) openSrvModal(pendingPid, false);
   }
   try {
     if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') await SmartSync.autoDiscoverApi();
@@ -3872,7 +3942,8 @@ async function fetchStoreData(silent = false) {
           renderServices();
           renderCartDrawer();
           renderNews();
-          if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
+          const activePid = _CURRENT_PDP_ID || _getProductIdFromUrl();
+          if (activePid) openSrvModal(activePid, false);
           return;
         }
       }
@@ -3889,6 +3960,8 @@ async function fetchStoreData(silent = false) {
     renderServices();
     renderCartDrawer();
     renderNews();
+    const failedPid = _CURRENT_PDP_ID || _getProductIdFromUrl();
+    if (failedPid) openSrvModal(failedPid, false);
   }
 }
 
@@ -3936,6 +4009,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (savedMode) applyUserMode(savedMode);
   const savedView = localStorage.getItem('ss_view_mode');
   if (savedView) setViewMode(savedView, false);
+  const earlyPid = _getProductIdFromUrl();
+  if (earlyPid) openSrvModal(earlyPid, false);
   await fetchStoreData();
   if (window.SmartSync && typeof SmartSync.initTelegramSession === 'function') {
     await SmartSync.initTelegramSession();
