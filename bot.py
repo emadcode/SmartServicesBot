@@ -128,7 +128,7 @@ import time
 from datetime import datetime
 import hmac
 import random
-from flask import Flask, render_template_string, request, jsonify, send_from_directory
+from flask import Flask, render_template_string, request, jsonify, send_from_directory, make_response
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 
 # ==========================================
@@ -2857,7 +2857,19 @@ def _is_sec_ip_blocked(ip):
             _SEC_BLOCKED_IPS.pop(ip, None)
         return False
 
-def _record_sec_auth_failure(scope, ip, max_fails=5, window_sec=300, block_sec=900, detail=""):
+def _record_admin_block_log(ip: str, ts: float):
+    """Append only timestamp and IP when an admin rate-limit block triggers."""
+    try:
+        iso_t = datetime.utcfromtimestamp(float(ts)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        line = f"{iso_t} {str(ip or 'unknown')}"
+        print(f"[ADMIN_BLOCK] {line}", flush=True)
+        log_path = os.path.join(DATA_DIR, "admin_rate_limit.log")
+        with open(log_path, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except Exception:
+        pass
+
+def _record_sec_auth_failure(scope, ip, max_fails=5, window_sec=300, block_sec=900, detail="", log_only_ip_time=False):
     now = time.time()
     should_alert = False
     fail_cnt = 0
@@ -2870,11 +2882,14 @@ def _record_sec_auth_failure(scope, ip, max_fails=5, window_sec=300, block_sec=9
         if fail_cnt >= max_fails:
             _SEC_BLOCKED_IPS[str(ip)] = now + block_sec
             _SEC_FAIL_COUNTS[key] = []
-            last_al = _SEC_ALERT_LAST.get(key, 0.0)
-            if now - last_al >= 900:
-                _SEC_ALERT_LAST[key] = now
-                should_alert = True
-    if should_alert:
+            if log_only_ip_time:
+                _record_admin_block_log(str(ip), now)
+            else:
+                last_al = _SEC_ALERT_LAST.get(key, 0.0)
+                if now - last_al >= 900:
+                    _SEC_ALERT_LAST[key] = now
+                    should_alert = True
+    if should_alert and not log_only_ip_time:
         try:
             threading.Thread(
                 target=notify_admin,
@@ -3824,7 +3839,6 @@ def _build_public_store_payload():
             "old_price_egp": old_price_egp,
             "stock": s.get('stock') if s.get('stock') is not None else s.get('quantity'),
             "sold_count": sold_count,
-            "seller": ADMIN_USERNAME,
             "delivery_type": delivery_type,
             "duration": ref.get('duration') or dur_ar_map.get(dur_pill, dur_pill),
             "warranty": war_final,
@@ -3884,10 +3898,10 @@ def _build_public_store_payload():
         "news": news_items
     }
 
-def _get_site_appearance_dict():
-    """إرجاع إعدادات تصميم ومظهر الموقع وطريقة عرض الخدمات والعناصر الخاصة بالأدمن."""
+def _get_site_appearance_dict(include_admin: bool = False):
+    """إرجاع إعدادات تصميم ومظهر الموقع وطريقة عرض الخدمات والعناصر."""
     ps = PRICE_SETTINGS if isinstance(PRICE_SETTINGS, dict) else {}
-    return {
+    out = {
         "site_theme": str(ps.get("site_theme") or "eneba_pro"),
         "site_layout": str(ps.get("site_layout") or "bento_showcase"),
         "site_view_mode": str(ps.get("site_view_mode") or "grid"),
@@ -3899,9 +3913,11 @@ def _get_site_appearance_dict():
         "site_show_faq": ps.get("site_show_faq", True) is not False,
         "site_hero_title": str(ps.get("site_hero_title") or ""),
         "site_announcement_text": str(ps.get("site_announcement_text") or ""),
-        "dash_theme": str(ps.get("dash_theme") or ""),
-        "dash_shape": str(ps.get("dash_shape") or ""),
     }
+    if include_admin:
+        out["dash_theme"] = str(ps.get("dash_theme") or "")
+        out["dash_shape"] = str(ps.get("dash_shape") or "")
+    return out
 
 def _get_site_pages_config():
     """إعدادات هوية البائع والواتساب ونصوص الصفحات الخمس (مربوطة بين الداشبورد والموقع)."""
@@ -4016,7 +4032,7 @@ def admin_api_site_appearance():
         if ds:
             PRICE_SETTINGS["dash_shape"] = ds[:40]
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
-    app_out = _get_site_appearance_dict()
+    app_out = _get_site_appearance_dict(include_admin=True)
     _record_audit("Admin", "site_appearance", app_out["site_theme"], f"layout={app_out['site_layout']}, view={app_out['site_view_mode']}, card={app_out['site_card_style']}")
     _request_live_bot_data_sync()
     return jsonify({
@@ -5052,25 +5068,20 @@ def _is_admin_web_authorized():
     ip = _get_client_ip()
     if _is_sec_ip_blocked(ip):
         return False
-    data = request.get_json(silent=True) or {}
+    auth_hdr = (request.headers.get('Authorization') or '').strip()
+    bearer_tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith('bearer ') else ''
     key = (
-        request.args.get('key')
-        or request.args.get('token')
-        or request.headers.get('X-Admin-Key')
-        or request.headers.get('Authorization', '').replace('Bearer ', '')
-        or data.get('key')
-        or data.get('token')
+        request.headers.get('X-Admin-Key')
+        or bearer_tok
         or ''
     )
-    if not key:
-        return False
     k_str = str(key).strip()
-    ok = any(
+    ok = bool(k_str) and any(
         hmac.compare_digest(k_str.encode('utf-8'), secret.encode('utf-8'))
         for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN) if secret
     )
     if not ok:
-        _record_sec_auth_failure("admin_panel", ip, max_fails=8, window_sec=300, block_sec=300, detail=request.path)
+        _record_sec_auth_failure("admin_panel", ip, max_fails=5, window_sec=60, block_sec=900, log_only_ip_time=True)
     return ok
 
 
@@ -5080,8 +5091,14 @@ def admin_web_dashboard():
     docs_admin = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'admin.html')
     if os.path.exists(docs_admin):
         with open(docs_admin, 'r', encoding='utf-8') as f:
-            return _rewrite_docs_relative_assets(f.read())
-    return "<h3>⚠️ ملف لوحة التحكم docs/admin.html غير موجود.</h3>", 404
+            resp = make_response(_rewrite_docs_relative_assets(f.read()))
+    else:
+        resp = make_response("<h3>⚠️ ملف لوحة التحكم docs/admin.html غير موجود.</h3>", 404)
+    resp.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    resp.headers['X-Frame-Options'] = 'DENY'
+    resp.headers['Content-Security-Policy'] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 @app.route('/admin/api/state', methods=['GET'])
 def admin_api_state():
@@ -18695,16 +18712,15 @@ def open_admin_panel(chat_id):
 
     markup = InlineKeyboardMarkup(row_width=2)
     store_web = _get_store_web_url()
-    tok_q = urllib.parse.quote(str(ADMIN_WEB_TOKEN or ""), safe="")
     cf_admin_url = (
-        f"{store_web}/admin?api={urllib.parse.quote(base_url, safe='')}&key={tok_q}"
+        f"{store_web}/admin?api={urllib.parse.quote(base_url, safe='')}"
         if base_url.startswith("https://")
-        else f"{store_web}/admin?key={tok_q}"
+        else f"{store_web}/admin"
     )
     web_admin_url = (
         cf_admin_url
         if base_url.startswith("https://")
-        else f"{base_url.rstrip('/')}/admin?key={tok_q}"
+        else f"{base_url.rstrip('/')}/admin"
     )
     cf_store_url = _build_store_web_link(lang='ar', user_id=chat_id, path="/")
     markup.row(

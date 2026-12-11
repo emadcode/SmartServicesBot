@@ -5843,17 +5843,16 @@
       API_BASE = '';
       try { localStorage.removeItem('ss_api_url'); } catch (e) {}
     }
-    let ADMIN_KEY = (qs.get('key') || qs.get('token') || sessionStorage.getItem('ss_admin_key') || localStorage.getItem('ss_admin_key') || '').trim();
-    if (ADMIN_KEY && (qs.get('key') || qs.get('token'))) {
-      try {
-        sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
-        localStorage.setItem('ss_admin_key', ADMIN_KEY);
-        const _gk = document.getElementById('gateKeyInput');
-        if (_gk) _gk.value = ADMIN_KEY;
-        const _ga = document.getElementById('gateApiInput');
-        if (_ga && API_BASE) _ga.value = API_BASE;
-      } catch (e) {}
-    }
+    try {
+      if (qs.has('key') || qs.has('token')) {
+        qs.delete('key');
+        qs.delete('token');
+        const cleanQs = qs.toString();
+        const cleanUrl = location.pathname + (cleanQs ? '?' + cleanQs : '') + (location.hash || '');
+        if (history && history.replaceState) history.replaceState(null, '', cleanUrl);
+      }
+    } catch (e) {}
+    let ADMIN_KEY = (sessionStorage.getItem('ss_admin_key') || localStorage.getItem('ss_admin_key') || '').trim();
     let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 
     function setElText(id, text) {
@@ -5994,11 +5993,11 @@
         if (discovered) API_BASE = discovered;
       }
       if (!API_BASE) throw new Error('لم يتم الاتصال بسيرفر البوت بعد');
-      const sep = path.includes('?') ? '&' : '?';
-      const url = API_BASE + path + sep + 'key=' + encodeURIComponent(ADMIN_KEY);
+      const url = API_BASE + path;
+      const sameOrig = !!(window.location && window.location.origin && url.startsWith(window.location.origin));
       const opts = body
-        ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY }, body: JSON.stringify(body) }
-        : { headers: { 'X-Admin-Key': ADMIN_KEY } };
+        ? { method: 'POST', credentials: sameOrig ? 'same-origin' : 'omit', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY }, body: JSON.stringify(body) }
+        : { credentials: sameOrig ? 'same-origin' : 'omit', headers: { 'X-Admin-Key': ADMIN_KEY } };
       let r;
       try {
         const ctrl = new AbortController();
@@ -6211,14 +6210,7 @@
             } else {
               const apiBox = document.getElementById('gateApiInput');
               if (apiBox) apiBox.style.display = 'block';
-              const fromBotLink = Boolean(qs.get('key') || qs.get('token'));
-              lockAdminDashboard(
-                fromBotLink
-                  ? '⏳ مفتاح الدخول محفوظ — جاري إعادة البحث والاتصال التلقائي بسيرفر البوت الحي خلال ثوانٍ...'
-                  : '⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.'
-              );
-              const errEl = document.getElementById('authGateErr');
-              if (errEl && fromBotLink) errEl.style.color = '#38bdf8';
+              lockAdminDashboard('⚠️ تعذر الاتصال بسيرفر البوت — تأكد من تشغيل النسخة السحابية أو أدخل رابط السيرفر.');
               return;
             }
           }

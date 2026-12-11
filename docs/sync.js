@@ -81,10 +81,18 @@
       localStorage.removeItem('ss_api_url');
     }
   }
-  let adminToken = (qs.get('key') || qs.get('token') || localStorage.getItem('ss_admin_key') || sessionStorage.getItem('ss_admin_key') || '').trim();
+  const _isAdminContext = () => {
+    try {
+      const p = (window.location && window.location.pathname) || '';
+      return /^\/admin(?:$|\/|\.html)/i.test(p);
+    } catch (e) {
+      return false;
+    }
+  };
+  let adminToken = _isAdminContext()
+    ? (sessionStorage.getItem('ss_admin_key') || localStorage.getItem('ss_admin_key') || '').trim()
+    : '';
   let _discoverPromise = null;
-
-  if (adminToken) localStorage.setItem('ss_admin_key', adminToken);
 
   // BroadcastChannel for instant cross-tab & cross-page synchronization
   let channel = null;
@@ -187,8 +195,16 @@
 
     setAdminToken(token) {
       adminToken = (token || '').trim();
-      localStorage.setItem('ss_admin_key', adminToken);
-      this.broadcast('TOKEN_CHANGED', { token: adminToken });
+      if (_isAdminContext()) {
+        if (adminToken) {
+          localStorage.setItem('ss_admin_key', adminToken);
+          sessionStorage.setItem('ss_admin_key', adminToken);
+        } else {
+          localStorage.removeItem('ss_admin_key');
+          sessionStorage.removeItem('ss_admin_key');
+        }
+      }
+      this.broadcast('TOKEN_CHANGED', { hasToken: !!adminToken });
     },
 
     broadcast(type, payload = {}) {
@@ -232,12 +248,15 @@
         await this.autoDiscoverApi();
       }
       if (!apiUrl) throw new Error('No API configured');
+      const isAdminReq = String(path || '').startsWith('/admin') || _isAdminContext();
       const buildHeaders = () => {
         const hdrs = {
           'Content-Type': 'application/json',
-          'X-Admin-Key': adminToken,
           ...(options.headers || {})
         };
+        if (isAdminReq && adminToken && !hdrs['X-Admin-Key']) {
+          hdrs['X-Admin-Key'] = adminToken;
+        }
         if (_sessionToken && !hdrs.Authorization && !hdrs.authorization) {
           hdrs.Authorization = `Bearer ${_sessionToken}`;
         }

@@ -2099,8 +2099,9 @@ def check_site_appearance_auto_poster_and_minimal_payment_ux():
             assert len(sent_panels) == 2
             url_https = sent_panels[0][2].keyboard[0][0].url
             url_local = sent_panels[1][2].keyboard[0][0].url
-            assert "smartservicesbot.pages.dev/admin?" in url_https and "api=https%3A%2F%2Funit-tunnel.trycloudflare.com" in url_https and "key=" in url_https, url_https
-            assert "smartservicesbot.pages.dev/admin?key=" in url_local, url_local
+            assert "smartservicesbot.pages.dev/admin?" in url_https and "api=https%3A%2F%2Funit-tunnel.trycloudflare.com" in url_https and "key=" not in url_https, url_https
+            assert url_local.endswith("/admin") and "key=" not in url_local, url_local
+            assert bot.ADMIN_WEB_TOKEN in sent_panels[0][1], "Token should remain in private Telegram text only"
             assert "_isStaticHostUrl" in sync_src, "Missing static host guard in sync.js"
 
             # 9. Permanent API URL, Dashboard all/single product discounts, and isolated Reseller Report

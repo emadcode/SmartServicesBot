@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /admin/
 Disallow: /admin.html
 
 Sitemap: https://smartservicesbot.pages.dev/sitemap.xml

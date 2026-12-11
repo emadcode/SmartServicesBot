@@ -214,7 +214,20 @@ export async function onRequest(context) {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
       });
     }
-    return env.ASSETS.fetch(request);
+    const assetResp = await env.ASSETS.fetch(request);
+    if (pathname === '/admin' || pathname === '/admin.html') {
+      const h = new Headers(assetResp.headers);
+      h.set('X-Robots-Tag', 'noindex, nofollow');
+      h.set('X-Frame-Options', 'DENY');
+      h.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+      h.set('Cache-Control', 'no-store');
+      return new Response(assetResp.body, {
+        status: assetResp.status,
+        statusText: assetResp.statusText,
+        headers: h,
+      });
+    }
+    return assetResp;
   }
 
   if (request.method === 'OPTIONS') {
