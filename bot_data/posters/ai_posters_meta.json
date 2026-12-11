@@ -1,9 +1,9 @@
 {
     "120": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial product poster backdrop for Cdk Gemini Pro 3M, vibrant neon cyan and deep violet lighting, depth of field, sleek glassmorphism abstract shapes, dark negative space strictly on the left, zero text, no letters, no watermarks., no text, no wo",
-        "updated_at": 1796921382
+        "engine": "pollinations_ai",
+        "prompt": "iridescent blue-violet cosmic prism with aurora light beams, futuristic AI core, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no ",
+        "updated_at": 1796934934
     },
     "ext_extpea4d43_6b101c404af026bd10760e7b": {
         "ai_generated": true,
@@ -172,5 +172,23 @@
         "engine": "pollinations_ai",
         "prompt": "sleek futuristic 3D abstract centerpiece inspired by Muse AI 1 (Muse AI), glowing #7c3aed and #4c1d95 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no t",
         "updated_at": 1796925582
+    },
+    "126": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and magenta neon lighting, deep depth of field, translucent glassmorphism shapes, dark negative space on left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1796937598
+    },
+    "104": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D digital product poster backdrop featuring vibrant neon purple and cyan lighting, glassmorphism elements, deep spatial depth, and vast dark negative space strictly on the left. Zero text, no letters, no watermarks., no text, no words, no watermar",
+        "updated_at": 1796938386
+    },
+    "68": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial digital product poster backdrop for Adobe, featuring vibrant glowing multi-colored light streams, depth, sleek glassmorphism elements, expansive dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
+        "updated_at": 1796949363
     }
 }
