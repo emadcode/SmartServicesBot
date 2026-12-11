@@ -1931,8 +1931,36 @@ def _track_tg_update_visit(from_user, action="interaction", source="bot", force_
     if should_count:
         _BOT_VISIT_DEDUP_TS[uid_str] = now_t
     uname = str(getattr(from_user, 'username', '') or '').strip().lstrip('@')
-    fname = " ".join(p for p in [str(getattr(from_user, 'first_name', '') or '').strip(), str(getattr(from_user, 'last_name', '') or '').strip()] if p).strip()
+    first_n = str(getattr(from_user, 'first_name', '') or '').strip()
+    last_n = str(getattr(from_user, 'last_name', '') or '').strip()
+    fname = " ".join(p for p in [first_n, last_n] if p).strip()
     lang_code = str(getattr(from_user, 'language_code', '') or '').strip()
+    try:
+        with DB_LOCK:
+            db_v = load_db()
+            if uid_str in db_v and isinstance(db_v[uid_str], dict):
+                rec_u = db_v[uid_str]
+                changed_u = False
+                if uname and rec_u.get('username') != uname.lower():
+                    rec_u['username'] = uname.lower()
+                    changed_u = True
+                if first_n and rec_u.get('first_name') != first_n:
+                    rec_u['first_name'] = first_n
+                    changed_u = True
+                if last_n and rec_u.get('last_name') != last_n:
+                    rec_u['last_name'] = last_n
+                    changed_u = True
+                if fname and rec_u.get('full_name') != fname:
+                    rec_u['full_name'] = fname
+                    changed_u = True
+                if (now_t - float(rec_u.get('last_seen_ts') or 0.0)) >= 300.0:
+                    rec_u['last_seen'] = _format_egypt_time(now_t)
+                    rec_u['last_seen_ts'] = now_t
+                    changed_u = True
+                if changed_u:
+                    save_json_file(DB_FILE, db_v)
+    except Exception:
+        pass
     try:
         _record_visit_hit(
             f"bot_{uid_str}",
@@ -2255,6 +2283,8 @@ _SHUTTING_DOWN = False
 _CLAIM_LOCK = threading.Lock()
 _INFLIGHT_PROOF_USERS = set()
 _SEEN_PHOTO_RECEIPT_EVENTS = {}
+_SENT_ADMIN_FAKE_ALERTS = {}
+_DUP_RECEIPT_REPLY_TS = {}
 
 def _request_live_bot_data_sync():
     """تفعيل مزامنة فورية لقاعدة الأرصدة والطلبات في الخلفية عند أي تغيير (يعمل على Nodaroo و GitHub Actions وأي سيرفر)."""
@@ -2274,11 +2304,14 @@ def _save_user_orders():
         save_json_file(ORDERS_FILE, USER_ORDERS)
     _request_live_bot_data_sync()
 
-def get_user(user_id, username=None):
+def get_user(user_id, username=None, full_name=None, first_name=None, last_name=None):
     with DB_LOCK:
         db = load_db()
         uid_str = str(user_id)
         clean_username = username.strip().replace('@', '').lower() if username else ""
+        clean_first = str(first_name or '').strip()
+        clean_last = str(last_name or '').strip()
+        clean_full = str(full_name or '').strip() or " ".join(p for p in (clean_first, clean_last) if p).strip()
 
         if uid_str not in db:
             def_lang = str(PRICE_SETTINGS.get('bot_default_lang') or 'ar').strip().lower()
@@ -2289,6 +2322,9 @@ def get_user(user_id, username=None):
                 'lang': def_lang,
                 'currency': 'EGP',
                 'username': clean_username,
+                'full_name': clean_full,
+                'first_name': clean_first,
+                'last_name': clean_last,
                 'joined_at': _format_egypt_time(time.time()),
                 'joined_ts': time.time(),
             }
@@ -2298,8 +2334,20 @@ def get_user(user_id, username=None):
             except Exception:
                 pass
         else:
+            changed_profile = False
             if clean_username and db[uid_str].get('username') != clean_username:
                 db[uid_str]['username'] = clean_username
+                changed_profile = True
+            if clean_full and db[uid_str].get('full_name') != clean_full:
+                db[uid_str]['full_name'] = clean_full
+                changed_profile = True
+            if clean_first and db[uid_str].get('first_name') != clean_first:
+                db[uid_str]['first_name'] = clean_first
+                changed_profile = True
+            if clean_last and db[uid_str].get('last_name') != clean_last:
+                db[uid_str]['last_name'] = clean_last
+                changed_profile = True
+            if changed_profile:
                 save_db(db)
         return dict(db[uid_str])
 
@@ -2318,6 +2366,7 @@ def update_balance(user_id, amount):
             db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
         cur_bal = float(db[uid_str].get('balance', 0.0) or 0.0)
         db[uid_str]['balance'] = max(0.0, round(cur_bal + amt, 2))
+        db[uid_str]['balance_updated_at'] = time.time()
         save_db(db)
         return True
 
@@ -2337,8 +2386,313 @@ def try_deduct(user_id, amount):
         if uid_str not in db or cur_bal < amt:
             return False
         db[uid_str]['balance'] = max(0.0, round(cur_bal - amt, 2))
+        db[uid_str]['balance_updated_at'] = time.time()
         save_db(db)
         return True
+
+
+def _record_purchase_transaction(uid_str, order_id, amount_egp, method_desc, balance_after):
+    """تسجيل معاملة خصم شراء الخدمة في سجل المعاملات بشكل ذري مع الرصيد المتبقي."""
+    with DB_LOCK:
+        txs = load_json_file(TRANSACTIONS_FILE, [])
+        if not isinstance(txs, list):
+            txs = []
+        txs.append({
+            "id": str(order_id),
+            "user_id": str(uid_str),
+            "type": "purchase",
+            "amount": round(float(amount_egp or 0.0), 2),
+            "method": str(method_desc or "Order")[:60],
+            "order_id": str(order_id),
+            "balance_after": round(float(balance_after or 0.0), 2),
+            "date": _format_egypt_time(),
+            "status": "completed",
+        })
+        save_json_file(TRANSACTIONS_FILE, txs)
+
+
+def _build_customer_metadata_indexes():
+    """تجميع فهرس أسماء العملاء وأرقامهم المرتبطة من جميع السجلات (المستخدمين، الزيارات، الجروب، الإيداعات، الطلبات)."""
+    names_map = {}
+    phones_map = {}
+
+    def _add_name(uid_val, name_val):
+        u_s = str(uid_val or '').strip()
+        n_s = str(name_val or '').strip()
+        if not u_s or not n_s or n_s == u_s or n_s.startswith("User "):
+            return
+        if u_s not in names_map:
+            names_map[u_s] = n_s
+
+    def _add_phone(uid_val, ph_val):
+        u_s = str(uid_val or '').strip()
+        p_s = str(ph_val or '').strip()
+        if not u_s or not p_s:
+            return
+        if not _is_valid_phone_or_ipa(p_s):
+            return
+        norm_v = normalize_phone(p_s) if re.fullmatch(r'01[0125]\d{8}', normalize_phone(p_s) or '') else p_s.lower()
+        lst = phones_map.setdefault(u_s, [])
+        if norm_v not in lst:
+            lst.append(norm_v)
+
+    with DB_LOCK:
+        db = load_db()
+        for uid_k, info in (db.items() if isinstance(db, dict) else []):
+            if not isinstance(info, dict):
+                continue
+            fn = str(info.get('full_name') or '').strip()
+            if not fn:
+                fn = " ".join(p for p in (str(info.get('first_name') or '').strip(), str(info.get('last_name') or '').strip()) if p).strip()
+            if fn:
+                _add_name(uid_k, fn)
+        for ph_k, uid_v in (PHONE_MAP.items() if isinstance(PHONE_MAP, dict) else []):
+            _add_phone(uid_v, ph_k)
+        for _, req in (PENDING_PAYMENTS.items() if isinstance(PENDING_PAYMENTS, dict) else []):
+            if not isinstance(req, dict):
+                continue
+            r_uid = str(req.get('user_id') or '').strip()
+            if not r_uid:
+                continue
+            _add_phone(r_uid, req.get('phone'))
+            snd_nm = str(req.get('sender_name') or '').strip()
+            if snd_nm and '@' not in snd_nm and not snd_nm.isdigit():
+                _add_name(r_uid, snd_nm)
+        for _, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else []):
+            if not isinstance(wo, dict):
+                continue
+            w_uid = str(wo.get('telegram_id') or '').strip()
+            if w_uid.isdigit():
+                _add_name(w_uid, wo.get('customer_name'))
+                _add_phone(w_uid, wo.get('sender_phone') or wo.get('customer_contact'))
+        try:
+            vdata = load_json_file(VISITS_FILE, {})
+            for rec in (vdata.get('bot_recent') or [] if isinstance(vdata, dict) else []):
+                if isinstance(rec, dict):
+                    _add_name(rec.get('user_id'), rec.get('name'))
+        except Exception:
+            pass
+        try:
+            gdata = _load_group_stats()
+            for ev in (gdata.get('recent_events') or []):
+                if isinstance(ev, dict):
+                    _add_name(ev.get('user_id'), ev.get('name'))
+        except Exception:
+            pass
+    return names_map, phones_map
+
+
+def _get_customer_full_profile(uid):
+    """جلب ملف العميل الكامل: الرصيد، الاسم، الأرقام، المشتريات بالتفصيل، الإيداعات والمعاملات."""
+    uid_str = str(uid or '').strip()
+    if not uid_str:
+        return None
+    names_map, phones_map = _build_customer_metadata_indexes()
+    with DB_LOCK:
+        db = load_db()
+        u_info = db.get(uid_str)
+        merged_orders = _get_merged_user_orders(uid_str)
+        web_matching = [
+            dict(wo, order_id=str(wo.get("order_id") or oid_w))
+            for oid_w, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else [])
+            if isinstance(wo, dict) and str(wo.get("telegram_id") or "").strip() == uid_str
+        ]
+        all_txs = load_json_file(TRANSACTIONS_FILE, [])
+        user_txs = [
+            dict(t) for t in reversed(all_txs if isinstance(all_txs, list) else [])
+            if isinstance(t, dict) and str(t.get("user_id") or "").strip() == uid_str
+        ]
+        user_deposits = [
+            dict(req, req_id=rid)
+            for rid, req in (PENDING_PAYMENTS.items() if isinstance(PENDING_PAYMENTS, dict) else [])
+            if isinstance(req, dict) and str(req.get("user_id") or "").strip() == uid_str
+            and req.get("status") not in ("superseded", "superseded_new_gateway", "superseded_by_new_proof", "superseded_by_receipt_photo")
+        ]
+        reseller_disc = float((RESELLERS.get(uid_str, {}) if isinstance(RESELLERS, dict) else {}).get("discount_percent", 0.0) or 0.0)
+
+    if u_info is None and not merged_orders and not web_matching and not user_deposits:
+        return None
+    u_info = dict(u_info or {})
+    bal = round(float(u_info.get("balance", 0.0) or 0.0), 2)
+    rate = max(1.0, float(get_usd_egp_rate() or 50.0))
+    full_name = str(u_info.get("full_name") or "").strip() or names_map.get(uid_str, "")
+
+    orders_list = []
+    seen_oids = set()
+    for idx_o, o in enumerate(merged_orders):
+        oid = str(o.get("order_id") or o.get("api_order_id") or f"ord_{idx_o}").strip()
+        if oid in seen_oids:
+            continue
+        seen_oids.add(oid)
+        deliv_plain = _extract_delivery_plain(o.get("delivery"))
+        orders_list.append({
+            "order_id": oid,
+            "api_order_id": str(o.get("api_order_id") or oid),
+            "service_id": str(o.get("service_id") or ""),
+            "service_name": str(o.get("service_name") or o.get("service_id") or "خدمة"),
+            "price": round(float(o.get("price") or 0.0), 2),
+            "balance_after": o.get("balance_after"),
+            "status": str(o.get("status") or ("completed" if deliv_plain else "processing")),
+            "date": str(o.get("date") or ""),
+            "customer_input": str(o.get("customer_input") or ""),
+            "delivery": deliv_plain,
+            "source": "bot",
+        })
+    for wo in web_matching:
+        oid = str(wo.get("order_id") or "").strip()
+        if oid in seen_oids:
+            continue
+        seen_oids.add(oid)
+        w_deliv = wo.get("delivery_content") or wo.get("delivery") or ""
+        if isinstance(w_deliv, list):
+            w_deliv = "\n".join(str(x) for x in w_deliv if x)
+        w_items = wo.get("items") or []
+        w_summary = str(wo.get("items_summary") or ", ".join(it.get("name", "خدمة") for it in w_items)) or "طلب متجر"
+        orders_list.append({
+            "order_id": oid,
+            "api_order_id": str(wo.get("api_order_id") or oid),
+            "service_id": str(((w_items[0] or {}).get("id") if w_items and isinstance(w_items[0], dict) else "") or ""),
+            "service_name": w_summary,
+            "price": round(float(wo.get("total_amount") or 0.0), 2),
+            "balance_after": wo.get("balance_after"),
+            "status": str(wo.get("status") or "pending"),
+            "date": str(wo.get("date") or ""),
+            "customer_input": str(wo.get("notes") or ""),
+            "delivery": str(w_deliv or ""),
+            "source": str(wo.get("order_source") or "website"),
+        })
+    orders_list.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
+    user_deposits.sort(key=lambda x: float(x.get("time") or 0.0), reverse=True)
+
+    total_spent = round(sum(float(o.get("price") or 0.0) for o in orders_list if str(o.get("status") or "").lower() not in ("failed", "rejected", "cancelled", "refunded")), 2)
+    total_deposited = round(sum(float(t.get("amount") or 0.0) for t in user_txs if str(t.get("type") or "").lower() == "deposit"), 2)
+    if total_deposited <= 0 and user_deposits:
+        total_deposited = round(sum(float(d.get("credited_amount") or d.get("amount_egp") or d.get("amount") or 0.0) for d in user_deposits if d.get("status") in ("approved", "completed_ai")), 2)
+
+    return {
+        "id": uid_str,
+        "full_name": full_name,
+        "first_name": str(u_info.get("first_name") or ""),
+        "last_name": str(u_info.get("last_name") or ""),
+        "username": str(u_info.get("username") or "").lstrip("@"),
+        "balance": bal,
+        "balance_usd": round(bal / rate, 2),
+        "phones": phones_map.get(uid_str, []),
+        "joined_at": str(u_info.get("joined_at") or ""),
+        "last_seen": str(u_info.get("last_seen") or ""),
+        "referrals_count": int(u_info.get("referrals_count") or 0),
+        "loyalty_points": int(u_info.get("loyalty_points") or 0),
+        "custom_discount": float(u_info.get("custom_discount_percent") or 0.0),
+        "reseller_discount": reseller_disc,
+        "per_service_discounts": dict(u_info.get("per_service_discounts") or {}) if isinstance(u_info.get("per_service_discounts"), dict) else {},
+        "orders_count": len(orders_list),
+        "total_spent": total_spent,
+        "total_deposited": total_deposited,
+        "orders": orders_list,
+        "deposits": user_deposits[:30],
+        "transactions": user_txs[:50],
+    }
+
+
+def _search_customers(query, limit=20):
+    """البحث عن العملاء بالاسم أو اليوزر أو الآيدي أو رقم الهاتف مع تطبيع الأسماء العربية."""
+    q_raw = str(query or '').strip()
+    q_norm = normalize_arabic_name(q_raw)
+    q_low = q_raw.lstrip('@').lower()
+    q_ph = normalize_phone(q_raw)
+    q_tokens = [t for t in re.split(r'\s+', q_norm) if t]
+
+    names_map, phones_map = _build_customer_metadata_indexes()
+    with DB_LOCK:
+        db = load_db()
+        all_txs = load_json_file(TRANSACTIONS_FILE, [])
+        all_uids = set(str(k) for k in (db.keys() if isinstance(db, dict) else []))
+        for u_k in (USER_ORDERS.keys() if isinstance(USER_ORDERS, dict) else []):
+            all_uids.add(str(u_k))
+
+    dep_sums = {}
+    for t in (all_txs if isinstance(all_txs, list) else []):
+        if isinstance(t, dict) and str(t.get("type") or "").lower() == "deposit":
+            tu = str(t.get("user_id") or "").strip()
+            dep_sums[tu] = round(dep_sums.get(tu, 0.0) + float(t.get("amount") or 0.0), 2)
+
+    rate = max(1.0, float(get_usd_egp_rate() or 50.0))
+    results = []
+    for uid_str in all_uids:
+        info = (db.get(uid_str) if isinstance(db, dict) else None) or {}
+        if not isinstance(info, dict):
+            continue
+        uname = str(info.get("username") or "").strip().lstrip("@")
+        uname_low = uname.lower()
+        full_name = str(info.get("full_name") or "").strip() or names_map.get(uid_str, "")
+        fn_norm = normalize_arabic_name(full_name)
+        phones = phones_map.get(uid_str, [])
+
+        score = 0
+        exact = False
+        if not q_raw:
+            score = 100
+        else:
+            if uid_str == q_raw or uid_str.lower() == q_low:
+                score, exact = 1000, True
+            elif q_low and uname_low and uname_low == q_low:
+                score, exact = 950, True
+            elif any((q_ph and p == q_ph) or (q_low and p.lower() == q_low) for p in phones):
+                score, exact = 900, True
+            elif q_norm and fn_norm and fn_norm == q_norm:
+                score, exact = 880, True
+            elif (q_norm and fn_norm.startswith(q_norm)) or (q_low and uname_low.startswith(q_low)):
+                score = 750
+            elif q_tokens and fn_norm and all(tok in fn_norm for tok in q_tokens):
+                fn_words = set(re.split(r'\s+', fn_norm))
+                score = 700 if all(tok in fn_words for tok in q_tokens) else 650
+            elif (
+                (q_norm and q_norm in fn_norm)
+                or (q_low and q_low in uname_low)
+                or (q_low and q_low in uid_str.lower())
+                or any((q_low and q_low in p.lower()) or (q_ph and q_ph in p) for p in phones)
+            ):
+                score = 500
+
+        if score <= 0:
+            continue
+
+        u_orders = _get_merged_user_orders(uid_str)
+        bal = round(float(info.get("balance", 0.0) or 0.0), 2)
+        tot_spent = round(sum(float(o.get("price") or 0.0) for o in u_orders if str(o.get("status") or "").lower() not in ("failed", "rejected", "cancelled", "refunded")), 2)
+        orders_prev = [str(o.get("service_name") or o.get("service_id") or "") for o in reversed(u_orders[-3:]) if o.get("service_name") or o.get("service_id")]
+        results.append({
+            "id": uid_str,
+            "full_name": full_name,
+            "username": uname,
+            "balance": bal,
+            "balance_usd": round(bal / rate, 2),
+            "phones": phones,
+            "orders_count": len(u_orders),
+            "total_spent": tot_spent,
+            "total_deposited": dep_sums.get(uid_str, 0.0),
+            "joined_at": str(info.get("joined_at") or ""),
+            "last_seen": str(info.get("last_seen") or ""),
+            "orders_preview": orders_prev,
+            "_score": score,
+            "_exact": exact,
+        })
+
+    results.sort(key=lambda r: (r["_score"], r["orders_count"], r["balance"]), reverse=True)
+    return results[:limit]
+
+
+def _resolve_customer_uid_by_query(query):
+    """تحديد معرف عميل واحد من اسمه أو يوزره أو هاتفه أو الآيدي."""
+    q_raw = str(query or '').strip()
+    if not q_raw:
+        return None
+    matches = _search_customers(q_raw, limit=5)
+    if not matches:
+        return None
+    if matches[0].get("_exact") or len(matches) == 1:
+        return str(matches[0]["id"])
+    return None
 
 def find_user_by_phone(phone):
     key = normalize_phone(phone)
@@ -3605,7 +3959,10 @@ def public_user_summary(uid):
                 "status": str(t.get("status") or "completed"),
             }
             for t in reversed(all_txs if isinstance(all_txs, list) else [])
-            if isinstance(t, dict) and str(t.get("user_id") or "") == uid_str
+            if isinstance(t, dict)
+            and str(t.get("user_id") or "") == uid_str
+            and not t.get("hidden_from_user")
+            and str(t.get("type") or "").lower() not in ("deduct", "admin_deduct")
         ][:25]
         user_tickets = [
             {
@@ -4324,19 +4681,39 @@ def admin_api_state():
     provider_connected = bool(p_sync.get("connected")) or (bool(_SERVICES_CACHE.get("data")) and (time.time() - float(_SERVICES_CACHE.get("last_fetched") or 0) < 300))
     with DB_LOCK:
         db = load_db()
-        users_out = [
-            {
-                "id": uid,
+        names_map, phones_map = _build_customer_metadata_indexes()
+        all_txs_st = load_json_file(TRANSACTIONS_FILE, [])
+        dep_map_st = {}
+        for _tx_it in (all_txs_st if isinstance(all_txs_st, list) else []):
+            if isinstance(_tx_it, dict) and str(_tx_it.get("type") or "").lower() == "deposit":
+                _tu = str(_tx_it.get("user_id") or "").strip()
+                dep_map_st[_tu] = round(dep_map_st.get(_tu, 0.0) + float(_tx_it.get("amount") or 0.0), 2)
+        users_out = []
+        for uid, info in db.items():
+            if not isinstance(info, dict):
+                continue
+            uid_s = str(uid)
+            u_ords_s = _get_merged_user_orders(uid_s)
+            fn_s = str(info.get("full_name") or "").strip() or names_map.get(uid_s, "")
+            tot_sp_s = round(sum(float(o.get("price") or 0.0) for o in u_ords_s if str(o.get("status") or "").lower() not in ("failed", "rejected", "cancelled", "refunded")), 2)
+            prev_s = [str(o.get("service_name") or o.get("service_id") or "") for o in reversed(u_ords_s[-3:]) if o.get("service_name") or o.get("service_id")]
+            users_out.append({
+                "id": uid_s,
                 "username": info.get("username", ""),
+                "full_name": fn_s,
+                "phones": phones_map.get(uid_s, []),
                 "balance": info.get("balance", 0.0),
                 "referrals_count": info.get("referrals_count", 0),
-                "orders_count": len(USER_ORDERS.get(str(uid), [])),
-                "reseller_discount": float(RESELLERS.get(str(uid), {}).get("discount_percent", 0.0)),
+                "orders_count": len(u_ords_s),
+                "total_spent": tot_sp_s,
+                "total_deposited": dep_map_st.get(uid_s, 0.0),
+                "joined_at": str(info.get("joined_at") or ""),
+                "last_seen": str(info.get("last_seen") or ""),
+                "orders_preview": prev_s,
+                "reseller_discount": float(RESELLERS.get(uid_s, {}).get("discount_percent", 0.0)),
                 "custom_discount": float(info.get("custom_discount_percent", 0.0)),
                 "per_service_discounts": dict(info.get("per_service_discounts") or {}) if isinstance(info.get("per_service_discounts"), dict) else {}
-            }
-            for uid, info in db.items()
-        ]
+            })
         pending_deps = [
             {"id": k, "user_id": v.get("user_id"), "username": v.get("username"), "amount": v.get("amount"), "phone": v.get("phone")}
             for k, v in PENDING_PAYMENTS.items() if v.get("status") == "pending"
@@ -4854,6 +5231,39 @@ def admin_api_state():
             "usd_egp": get_usd_egp_rate()
         }, ext_prov_out),
     })
+
+@app.route('/admin/api/customer/lookup', methods=['GET'])
+def admin_api_customer_lookup():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    q = str(request.args.get('q') or request.args.get('name') or '').strip()
+    try:
+        limit = max(1, min(50, int(request.args.get('limit') or 20)))
+    except Exception:
+        limit = 20
+    raw_matches = _search_customers(q, limit=limit)
+    single_prof = None
+    if raw_matches and (len(raw_matches) == 1 or raw_matches[0].get("_exact")):
+        single_prof = _get_customer_full_profile(raw_matches[0]["id"])
+    clean_matches = [{k: v for k, v in m.items() if not k.startswith("_")} for m in raw_matches]
+    return jsonify({
+        "ok": True,
+        "query": q,
+        "count": len(clean_matches),
+        "matches": clean_matches,
+        "customer": single_prof,
+    })
+
+
+@app.route('/admin/api/customer/<uid>', methods=['GET'])
+def admin_api_customer_detail(uid):
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    prof = _get_customer_full_profile(uid)
+    if not prof:
+        return jsonify({"ok": False, "error": "not_found", "message": "لم يتم العثور على العميل"}), 404
+    return jsonify({"ok": True, "customer": prof})
+
 
 @app.route('/admin/api/payments-ledger', methods=['GET'])
 def admin_api_payments_ledger():
@@ -10394,11 +10804,13 @@ def admin_api_ticket_reply():
     return jsonify({"status": "ok", "message": f"✅ تم إرسال الرد على التذكرة {tid}"})
 
 def _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note="Admin credit"):
-    """إرسال إشعار ثنائي اللغة (عربي + إنجليزي) للمستخدم عند إضافة/تعديل الرصيد من الإدارة مع زر الرئيسية."""
+    """إرسال إشعار ثنائي اللغة (عربي + إنجليزي) للمستخدم عند إضافة رصيد فقط (بدون إشعار عند الخصم)."""
     try:
         rate = get_usd_egp_rate() or 54.0
         prev_v = round(float(prev_bal), 2)
         delta_v = round(float(delta), 2)
+        if delta_v <= 0:
+            return
         new_v = round(float(new_bal), 2)
         def _fmt_egp(v):
             return str(int(v)) if v == int(v) else f"{v:.2f}"
@@ -10406,41 +10818,23 @@ def _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note="Admin credit"
         delta_u = round(abs(delta_v) / rate, 2)
         new_u = round(new_v / rate, 2)
 
-        if delta_v >= 0:
-            txt = (
-                f"💰 <b>تم إضافة رصيد إلى حسابك</b>\n"
-                f"────────────────────────────\n"
-                f"💵 الرصيد السابق: <code>EGP {_fmt_egp(prev_v)}</code>\n"
-                f"➕ المبلغ المُضاف: <code>EGP {_fmt_egp(delta_v)}</code>\n"
-                f"💵 الرصيد الحالي: <code>EGP {_fmt_egp(new_v)}</code>\n"
-                f"📝 ملاحظة: {safe_html(note)}\n"
-                f"🛍️ يمكنك استخدام رصيدك الآن في المتجر.\n\n"
-                f"──────────────\n\n"
-                f"💰 <b>Balance Added to Your Account</b>\n"
-                f"────────────────────────────\n"
-                f"💵 Previous balance: <code>${prev_u:.2f}</code>\n"
-                f"➕ Amount added: <code>${delta_u:.2f}</code>\n"
-                f"💵 Current balance: <code>${new_u:.2f}</code>\n"
-                f"📝 Note: {safe_html(note)}\n"
-                f"🛍️ You can use your balance now in the shop."
-            )
-        else:
-            ded_v = abs(delta_v)
-            txt = (
-                f"💼 <b>تم تعديل رصيد حسابك</b>\n"
-                f"────────────────────────────\n"
-                f"💵 الرصيد السابق: <code>EGP {_fmt_egp(prev_v)}</code>\n"
-                f"➖ المبلغ المخصوم: <code>EGP {_fmt_egp(ded_v)}</code>\n"
-                f"💵 الرصيد الحالي: <code>EGP {_fmt_egp(new_v)}</code>\n"
-                f"📝 ملاحظة: {safe_html(note)}\n\n"
-                f"──────────────\n\n"
-                f"💼 <b>Account Balance Updated</b>\n"
-                f"────────────────────────────\n"
-                f"💵 Previous balance: <code>${prev_u:.2f}</code>\n"
-                f"➖ Amount deducted: <code>${delta_u:.2f}</code>\n"
-                f"💵 Current balance: <code>${new_u:.2f}</code>\n"
-                f"📝 Note: {safe_html(note)}"
-            )
+        txt = (
+            f"💰 <b>تم إضافة رصيد إلى حسابك</b>\n"
+            f"────────────────────────────\n"
+            f"💵 الرصيد السابق: <code>EGP {_fmt_egp(prev_v)}</code>\n"
+            f"➕ المبلغ المُضاف: <code>EGP {_fmt_egp(delta_v)}</code>\n"
+            f"💵 الرصيد الحالي: <code>EGP {_fmt_egp(new_v)}</code>\n"
+            f"📝 ملاحظة: {safe_html(note)}\n"
+            f"🛍️ يمكنك استخدام رصيدك الآن في المتجر.\n\n"
+            f"──────────────\n\n"
+            f"💰 <b>Balance Added to Your Account</b>\n"
+            f"────────────────────────────\n"
+            f"💵 Previous balance: <code>${prev_u:.2f}</code>\n"
+            f"➕ Amount added: <code>${delta_u:.2f}</code>\n"
+            f"💵 Current balance: <code>${new_u:.2f}</code>\n"
+            f"📝 Note: {safe_html(note)}\n"
+            f"🛍️ You can use your balance now in the shop."
+        )
         mk = InlineKeyboardMarkup().add(mk_inline_btn("🏠 الرئيسية", style=None, callback_data="back_welcome"))
         bot.send_message(int(uid), txt, reply_markup=mk, parse_mode="HTML")
     except Exception:
@@ -10479,6 +10873,8 @@ def admin_api_user_balance():
                 if str(info.get('username') or '').lstrip('@').lower() == uname_clean:
                     uid = str(k_uid)
                     break
+        if not uid:
+            uid = _resolve_customer_uid_by_query(target_raw)
 
     if not uid:
         return jsonify({"ok": False, "status": "error", "message": f"⚠️ لم يتم العثور على مستخدم بالمعرف: {target_raw}"}), 404
@@ -10489,22 +10885,32 @@ def admin_api_user_balance():
             db[uid] = {"balance": 0.0, "username": "", "created_at": time.time()}
         prev_bal = float(db[uid].get('balance', 0.0))
         db[uid]['balance'] = round(max(0.0, prev_bal + delta), 2)
+        db[uid]['balance_updated_at'] = time.time()
         save_db(db)
         new_bal = db[uid]['balance']
         transactions = load_json_file(TRANSACTIONS_FILE, [])
-        transactions.append({
+        tx_entry = {
             "id": f"adm_{uuid.uuid4().hex[:8]}",
             "user_id": str(uid),
-            "type": "deposit" if delta >= 0 else "deduct",
+            "type": "deposit" if delta >= 0 else "admin_deduct",
             "amount": round(abs(delta), 2),
             "method": f"Dashboard ({note})",
             "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "status": "completed"
-        })
+        }
+        if delta < 0:
+            tx_entry["hidden_from_user"] = True
+        transactions.append(tx_entry)
         save_json_file(TRANSACTIONS_FILE, transactions)
     _request_live_bot_data_sync()
-    _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note=note)
-    return jsonify({"ok": True, "status": "ok", "user_id": uid, "new_balance": new_bal, "message": f"✅ تم تحديث رصيد {uid} → {new_bal} EGP"})
+    if delta > 0:
+        _send_admin_credit_notice(uid, prev_bal, delta, new_bal, note=note)
+    adm_msg = (
+        f"✅ تم شحن {round(delta, 2):g} EGP للمستخدم {uid} → الرصيد: {new_bal} EGP"
+        if delta >= 0
+        else f"✅ تم خصم {round(abs(delta), 2):g} EGP من {uid} بصمت (بدون إشعار العميل) → الرصيد: {new_bal} EGP"
+    )
+    return jsonify({"ok": True, "status": "ok", "user_id": uid, "new_balance": new_bal, "message": adm_msg})
 
 @app.route('/admin/api/deposit', methods=['POST'])
 def admin_api_deposit():
@@ -10970,6 +11376,25 @@ def analyze_sms_verification(raw_text, expected_amount=None, expected_sender="",
         "verdict_ar": f"✅ مؤكد: الشخص فعلاً حوّل {amt_egp} جنيه{sender_note}{exp_note}."
     }
 
+def _is_valid_phone_or_ipa(val):
+    """التحقق أن القيمة رقم هاتف مصري صحيح أو معرف @instapay صالح وليست محفظة البوت."""
+    raw = str(val or '').translate(ARABIC_DIGITS_TRANS).strip()
+    if not raw:
+        return False
+    admin_ph = normalize_phone(PAYMENT_NUMBER or '')
+    nph = normalize_phone(raw)
+    if admin_ph and nph == admin_ph:
+        return False
+    if nph and re.fullmatch(r'01[0125]\d{8}', nph):
+        return True
+    low = raw.lower()
+    if '@instapay' in low and not any(ch.isspace() for ch in low):
+        local = low.split('@instapay', 1)[0]
+        if len(local) >= 3 and re.fullmatch(r'[a-z0-9._-]+', local):
+            return True
+    return False
+
+
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
     """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص التاريخ والوقت والرقم وشحن الرصيد."""
     extra_data = extra_data or {}
@@ -11001,14 +11426,19 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
 
     # التحقق من تاريخ ووقت التحويل الفعلي داخل الرسالة (يرفض التواريخ الأقدم من 24 ساعة أو المستقبلية الشاذة)
     sms_ts = (ai_res.get("sms_ts") if ai_res else None) or received_ts or time.time()
-    if sms_ts and ((time.time() - float(sms_ts) > 86400) or (float(sms_ts) - time.time() > 3600)):
-        if not is_dry_test:
-            record_phone_notification(
-                raw_text, source=app_name, is_incoming=False,
-                status="ignored_invalid", time_str=app_date_str,
-                verdict="⏰ رسالة قديمة أو بتاريخ غير صالح (تجاوزت 24 ساعة)"
-            )
-        return {"status": "ignored", "reason": "invalid_or_stale_sms_date"}
+    now_chk = time.time()
+    if sms_ts:
+        sms_f = float(sms_ts)
+        if (now_chk - sms_f > 86400) or (sms_f - now_chk > 14400):
+            if not is_dry_test:
+                record_phone_notification(
+                    raw_text, source=app_name, is_incoming=False,
+                    status="ignored_invalid", time_str=app_date_str,
+                    verdict="⏰ رسالة قديمة أو بتاريخ غير صالح (تجاوزت 24 ساعة)"
+                )
+            return {"status": "ignored", "reason": "invalid_or_stale_sms_date"}
+        if sms_f > now_chk:
+            sms_ts = float(received_ts) if (received_ts and float(received_ts) <= now_chk) else now_chk
 
     sender = sender_phone or (ai_res.get("sender") if ai_res else "") or ""
     ref = str(extra_data.get("ref") or (ai_res.get("ref") if ai_res else "") or "").strip()
@@ -11061,6 +11491,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
 
     target_uid = None
     matched_req_id = None
+    auto_phone_matched = False
     tx_ts_val = float(sms_ts or time.time())
     with DB_LOCK:
         pending_items = [
@@ -11100,10 +11531,51 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                         matched_req_id = rid
                         break
 
-        # لا يتم الشحن أبداً بدون طلب شحن نشط ومطابقة فعلية لرقم/معرف المرسل والمبلغ!
+        # 4. مطابقة إيصال مصوّر معلّق ينتظر التأكيد (عبر ربط الهاتف أو تطابق فريد للمبلغ خلال ساعة)
+        if not target_uid:
+            now_m4 = time.time()
+            photo_pendings = [
+                (rid, r) for rid, r in PENDING_PAYMENTS.items()
+                if isinstance(r, dict) and r.get('status') == 'pending' and r.get('admin_photo_sent')
+                and (now_m4 - float(r.get('time') or 0)) <= 3600
+            ]
+            photo_pendings.sort(key=lambda kv: abs(float(kv[1].get('time', 0)) - tx_ts_val))
+            snd_ipa = sender.strip().lower() if '@instapay' in str(sender).lower() else ''
+            for rid, req in photo_pendings:
+                uid_c = str(req.get('user_id') or '')
+                mapped_match = False
+                if uid_c:
+                    if _is_valid_phone_or_ipa(norm_phone) and str(PHONE_MAP.get(norm_phone) or '') == uid_c:
+                        mapped_match = True
+                    elif snd_ipa and _is_valid_phone_or_ipa(snd_ipa) and str(PHONE_MAP.get(snd_ipa) or '') == uid_c:
+                        mapped_match = True
+                if mapped_match:
+                    target_uid = uid_c
+                    matched_req_id = rid
+                    break
+            if not target_uid and photo_pendings:
+                amt_hits = [
+                    (rid, req) for rid, req in photo_pendings
+                    if abs(float(req.get('amount_egp') or req.get('amount') or 0) - amount) <= 1.0
+                ]
+                if len(amt_hits) == 1:
+                    target_uid = amt_hits[0][1].get('user_id')
+                    matched_req_id = amt_hits[0][0]
+
+        # 5. شحن تلقائي فوري من برنامج الإشعارات إذا كان رقم المحوّل أو معرف @instapay مربوطاً بحساب عميل مسجل
+        if not target_uid:
+            db_u = load_db()
+            for cand_k in (norm_phone, sender.strip().lower() if '@instapay' in str(sender).lower() else ''):
+                if cand_k and _is_valid_phone_or_ipa(cand_k):
+                    mapped_uid = str(PHONE_MAP.get(cand_k) or '').strip()
+                    if mapped_uid and mapped_uid in db_u:
+                        target_uid = mapped_uid
+                        auto_phone_matched = True
+                        break
 
     # أ) إذا تم العثور على العميل مباشرة -> شحن ذري لمرة واحدة فقط تحت القفل
     if target_uid:
+        claim_source = f"{app_name} (AutoPhone)" if auto_phone_matched else app_name
         claimed, credited_amt, matched_msg_id = _atomic_claim_payment_tx(
             target_uid,
             tx_id,
@@ -11112,7 +11584,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
             ref=ref,
             tx_date=tx_date,
             sms_ts=tx_ts_val,
-            source=app_name,
+            source=claim_source,
             req_id=matched_req_id,
             require_unclaimed=False,
         )
@@ -11124,6 +11596,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
         def _notify_success():
             u_lg = get_user_lang_curr(target_uid)[0]
             dep_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone or sender, lang=u_lg, method=app_name)
+            delivered = False
             if matched_msg_id:
                 try:
                     bot.edit_message_text(
@@ -11132,12 +11605,25 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                         text=dep_txt,
                         parse_mode="Markdown"
                     )
-                    return
+                    delivered = True
                 except Exception:
                     pass
-            try:
-                bot.send_message(int(target_uid), dep_txt, parse_mode="Markdown")
-            except Exception: pass
+            if not delivered:
+                try:
+                    bot.send_message(int(target_uid), dep_txt, parse_mode="Markdown")
+                except Exception:
+                    pass
+            if auto_phone_matched:
+                try:
+                    notify_admin(
+                        f"🤖 **تم شحن رصيد تلقائياً من إشعار الهاتف**\n"
+                        f"👤 العميل: `{target_uid}`\n"
+                        f"💰 المبلغ: **{credited_amt:g} EGP**\n"
+                        f"📱 المرسل: `{safe_md(norm_phone or sender)}`\n"
+                        f"🧾 المرجع: `{safe_md(ref or tx_id)}`"
+                    )
+                except Exception:
+                    pass
 
         record_phone_notification(
             raw_text, source=app_name, is_incoming=True, status="credited",
@@ -11217,10 +11703,19 @@ def ai_payment_webhook():
     try:
         if request.form: data.update(request.form.to_dict())
     except Exception: pass
+    raw_body_text = ""
+    try:
+        raw_body_text = request.get_data(as_text=True) or ""
+    except Exception:
+        raw_body_text = ""
     try:
         json_body = request.get_json(silent=True)
-        if isinstance(json_body, dict): data.update(json_body)
-    except Exception: pass
+        if json_body is None and raw_body_text.strip().startswith("{"):
+            json_body = json.loads(raw_body_text.strip(), strict=False)
+        if isinstance(json_body, dict):
+            data.update(json_body)
+    except Exception:
+        pass
 
     secret_provided = (
         request.headers.get('X-Webhook-Secret') or 
@@ -11247,6 +11742,8 @@ def ai_payment_webhook():
             if data.get(k)
         ]
         raw_text = " ".join(text_parts).strip()
+        if not raw_text and raw_body_text.strip() and not raw_body_text.strip().startswith("{"):
+            raw_text = raw_body_text.strip()
         app_name = str(data.get('app') or data.get('package') or data.get('source') or 'VodafoneCash/InstaPay').strip()
         sender_phone = str(data.get('sender_phone') or data.get('phone') or data.get('from') or data.get('sender') or data.get('number') or '')
         amount_raw = data.get('amount') or data.get('value') or data.get('total')
@@ -11735,8 +12232,9 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                         r_v['status'] = 'superseded'
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
-            if norm_p and normalize_phone(norm_p):
-                PHONE_MAP[normalize_phone(norm_p)] = uid_str
+            if _is_valid_phone_or_ipa(norm_p):
+                clean_pm_key = normalize_phone(norm_p) if re.fullmatch(r'01[0125]\d{8}', normalize_phone(norm_p) or '') else str(norm_p).strip().lower()
+                PHONE_MAP[clean_pm_key] = uid_str
                 save_json_file(PHONES_FILE, PHONE_MAP)
 
             # زيادة الرصيد داخل نفس القفل بعد إتمام كل الحماية
@@ -11744,6 +12242,7 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
             if uid_str not in db:
                 db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
             db[uid_str]['balance'] = round(float(db[uid_str].get('balance', 0.0)) + claim_amt, 2)
+            db[uid_str]['balance_updated_at'] = time.time()
             save_db(db)
 
         return True, claim_amt, matched_msg_id
@@ -12177,38 +12676,51 @@ def _ingest_ntfy_event(ev):
     app_date_override = ""
     app_pkg = "NotifyHook AI Live"
     if msg_part.startswith("{") and msg_part.endswith("}"):
+        parsed_body = None
         try:
-            parsed_body = json.loads(msg_part)
-            if isinstance(parsed_body, dict):
-                def _flatten_field(val):
-                    if isinstance(val, dict):
-                        return " ".join(_flatten_field(val.get(subk)) for subk in ("title", "content", "text", "body", "message") if val.get(subk)).strip()
-                    return str(val or "").strip()
-                parts = [
-                    _flatten_field(parsed_body.get(k))
-                    for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
-                    if parsed_body.get(k)
-                ]
-                parts = [p for p in parts if p]
-                if parts:
-                    msg_part = " ".join(parts).strip()
-                for tk in ("postTime", "timestamp", "time", "when"):
-                    if parsed_body.get(tk):
-                        try:
-                            app_ts = float(parsed_body[tk])
-                            break
-                        except Exception:
-                            pass
-                if parsed_body.get("date"):
-                    app_date_override = str(parsed_body["date"]).strip()
-                pkg_val = (
-                    parsed_body.get("app") or parsed_body.get("app_name") or parsed_body.get("appName")
-                    or parsed_body.get("source_app") or parsed_body.get("package") or parsed_body.get("package_name")
-                )
-                if pkg_val:
-                    app_pkg = str(pkg_val).strip()
+            parsed_body = json.loads(msg_part, strict=False)
         except Exception:
-            pass
+            try:
+                sanitized_json = re.sub(r'[\x00-\x1f]+', ' ', msg_part)
+                parsed_body = json.loads(sanitized_json, strict=False)
+            except Exception:
+                parsed_body = None
+        if isinstance(parsed_body, dict):
+            def _flatten_field(val):
+                if isinstance(val, dict):
+                    return " ".join(_flatten_field(val.get(subk)) for subk in ("title", "content", "text", "body", "message") if val.get(subk)).strip()
+                return str(val or "").strip()
+            parts = [
+                _flatten_field(parsed_body.get(k))
+                for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
+                if parsed_body.get(k)
+            ]
+            parts = [p for p in parts if p]
+            if parts:
+                msg_part = " ".join(parts).strip()
+            for tk in ("postTime", "timestamp", "time", "when"):
+                if parsed_body.get(tk):
+                    try:
+                        app_ts = float(parsed_body[tk])
+                        break
+                    except Exception:
+                        pass
+            if parsed_body.get("date"):
+                app_date_override = str(parsed_body["date"]).strip()
+            pkg_val = (
+                parsed_body.get("app") or parsed_body.get("app_name") or parsed_body.get("appName")
+                or parsed_body.get("source_app") or parsed_body.get("package") or parsed_body.get("package_name")
+            )
+            if pkg_val:
+                app_pkg = str(pkg_val).strip()
+        else:
+            rx_parts = []
+            for k_rx in ("title", "content", "text", "message", "body"):
+                m_rx = re.search(rf'"{k_rx}"\s*:\s*"(.*?)"\s*(?:,|}})', msg_part, re.DOTALL)
+                if m_rx and m_rx.group(1).strip():
+                    rx_parts.append(re.sub(r'[\x00-\x1f]+', ' ', m_rx.group(1)).strip())
+            if rx_parts:
+                msg_part = " ".join(rx_parts).strip()
 
     full_raw = f"{title_part} {msg_part}".strip()
     if not full_raw or is_blocked_payment_source(full_raw, app_name=app_pkg):
@@ -12397,7 +12909,61 @@ def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
             bot.send_message(int(uid), dep_txt, parse_mode="Markdown")
         except Exception:
             pass
-    return len(credited_users)
+
+    # مسح المعاملات غير المطالب بها لإشعارات الهاتف المرتبطة بعملاء مسجلين في PHONE_MAP وشحنها تلقائياً
+    auto_credited = []
+    with DB_LOCK:
+        db_auto = load_db()
+        unclaimed_snap = list(UNCLAIMED_PAYMENTS.items())
+    for tx_key, un in unclaimed_snap:
+        if tx_key in used_txs or not isinstance(un, dict):
+            continue
+        un_time = float(un.get('time') or un.get('sms_ts') or 0)
+        if un_time > 0 and (now_t - un_time) > 86400:
+            continue
+        c_amt = float(un.get('amount') or 0)
+        if c_amt <= 0:
+            continue
+        c_ph = normalize_phone(un.get('phone') or '')
+        c_snd = str(un.get('sender') or '').strip().lower()
+        mapped_uid = None
+        mapped_ident = None
+        for cand_k in (c_ph, c_snd if '@instapay' in c_snd else ''):
+            if cand_k and _is_valid_phone_or_ipa(cand_k):
+                m_u = str(PHONE_MAP.get(cand_k) or '').strip()
+                if m_u and m_u in db_auto:
+                    mapped_uid = m_u
+                    mapped_ident = cand_k
+                    break
+        if not mapped_uid:
+            continue
+        claimed, credited_amt, _ = _atomic_claim_payment_tx(
+            mapped_uid, tx_key, c_amt, phone=mapped_ident, ref=un.get('ref', ''),
+            tx_date=un.get('date', ''), sms_ts=un.get('sms_ts') or un.get('time'),
+            source=f"{un.get('source', 'PhoneNotif')} (AutoPhone)", require_unclaimed=True
+        )
+        if claimed:
+            used_txs.add(tx_key)
+            auto_credited.append((mapped_uid, credited_amt, mapped_ident, un.get('source', 'PhoneNotif'), un.get('ref', tx_key)))
+    for a_uid, a_amt, a_ph, a_src, a_ref in auto_credited:
+        u_bal = get_user(a_uid).get('balance', 0.0)
+        u_lg = get_user_lang_curr(a_uid)[0]
+        try:
+            bot.send_message(int(a_uid), _format_user_deposit_msg(a_amt, u_bal, sender=a_ph, lang=u_lg, method=a_src), parse_mode="Markdown")
+        except Exception:
+            pass
+        try:
+            notify_admin(
+                f"🤖 **تم شحن رصيد تلقائياً من إشعار الهاتف**\n"
+                f"👤 العميل: `{a_uid}`\n"
+                f"💰 المبلغ: **{a_amt:g} EGP**\n"
+                f"📱 المرسل: `{safe_md(a_ph)}`\n"
+                f"🧾 المرجع: `{safe_md(a_ref)}`"
+            )
+        except Exception:
+            pass
+
+    return len(credited_users) + len(auto_credited)
 
 def _start_ntfy_payment_listener():
     """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت مع مراجعة تلقائية للعمليات المتأخرة."""
@@ -12438,7 +13004,7 @@ def _start_ntfy_payment_listener():
                     _reconcile_delayed_payments()
                     _request_live_bot_data_sync()
                 elif r.status_code == 200:
-                    last_since = str(int(time.time()) - 15)
+                    last_since = str(int(time.time()) - 120)
                 if time.time() - last_reconcile > 8:
                     last_reconcile = time.time()
                     _reconcile_delayed_payments()
@@ -12726,9 +13292,16 @@ def _build_order_receipt_html(order_obj, seq_num=None, lang='ar', for_admin=Fals
             f"<code>{_html.escape(seq_prefix + oid_disp)}</code>",
             f"🛍️ <b>Service:</b> {_html.escape(s_name)}",
             f"💸 <b>Paid:</b> <code>{_html.escape(price_str)} EGP</code>",
+        ]
+        if o.get('balance_after') is not None:
+            try:
+                lines.append(f"💼 <b>Remaining Balance:</b> <code>{_fmt_num(float(o.get('balance_after')))} EGP</code>")
+            except Exception:
+                pass
+        lines.extend([
             f"📌 <b>Status:</b> <code>{_html.escape(status_val)}</code>",
             f"📆 <b>Delivered:</b> <code>{_html.escape(date_val)}</code>",
-        ]
+        ])
         if cust_in:
             lines.append(f"📝 <b>Input:</b> <code>{_html.escape(cust_in)}</code>")
         if deliv_plain:
@@ -12747,6 +13320,13 @@ def _build_order_receipt_html(order_obj, seq_num=None, lang='ar', for_admin=Fals
         lines.extend([
             f"🛍️ <b>الخدمة:</b> {_html.escape(s_name)}",
             f"💸 <b>المدفوع:</b> <code>{_html.escape(price_str)} EGP</code>",
+        ])
+        if o.get('balance_after') is not None:
+            try:
+                lines.append(f"💼 <b>الرصيد المتبقي:</b> <code>{_fmt_num(float(o.get('balance_after')))} EGP</code>")
+            except Exception:
+                pass
+        lines.extend([
             f"📌 <b>الحالة:</b> <code>{_html.escape(status_val)}</code>",
             f"📆 <b>تم التسليم:</b> <code>{_html.escape(date_val)}</code>",
         ])
@@ -13744,7 +14324,12 @@ def send_welcome(message):
         except Exception:
             pass
         is_new_user = uid_str not in load_db()
-        user = get_user(user_id, message.from_user.username)
+        user = get_user(
+            user_id,
+            getattr(message.from_user, 'username', None),
+            first_name=getattr(message.from_user, 'first_name', None),
+            last_name=getattr(message.from_user, 'last_name', None),
+        )
         try:
             _record_campaign_attribution(uid_str, _start_src, is_new_user=is_new_user)
         except Exception:
@@ -15232,7 +15817,7 @@ def _find_duplicate_receipt_record(file_unique_id="", img_hash=""):
     return (None, None, None)
 
 
-def _find_active_admin_pending_receipt(user_id, max_age=900):
+def _find_active_admin_pending_receipt(user_id, max_age=1800):
     """التحقق من وجود إيصال مصوّر مرسل للأدمن وما زال بانتظار المراجعة لنفس المستخدم."""
     uid_str = str(user_id)
     now_ts = time.time()
@@ -15242,12 +15827,29 @@ def _find_active_admin_pending_receipt(user_id, max_age=900):
                 continue
             if str(req.get('user_id', '')) != uid_str:
                 continue
-            if req.get('status') != 'pending' or not req.get('admin_photo_sent'):
+            has_admin_photo = bool(req.get('admin_photo_sent') or (req.get('photo_id') and req.get('admin_notified')))
+            if req.get('status') != 'pending' or not has_admin_photo:
                 continue
             req_t = float(req.get('time') or 0)
             if req_t > 0 and (now_ts - req_t) <= max_age:
                 return (rid, dict(req))
     return (None, None)
+
+
+def _should_send_dup_reply(user_id, window=5.0):
+    """منع تكرار رسائل الرد على الإيصال المكرر خلال بضع ثوانٍ عند إرسال ألبوم أو ضغطات متتالية."""
+    uid_s = str(user_id)
+    now_ts = time.time()
+    with _CLAIM_LOCK:
+        last_ts = float(_DUP_RECEIPT_REPLY_TS.get(uid_s) or 0.0)
+        if now_ts - last_ts < window:
+            return False
+        _DUP_RECEIPT_REPLY_TS[uid_s] = now_ts
+        if len(_DUP_RECEIPT_REPLY_TS) > 500:
+            cutoff = now_ts - 600
+            for k in [kk for kk, vv in _DUP_RECEIPT_REPLY_TS.items() if vv < cutoff]:
+                _DUP_RECEIPT_REPLY_TS.pop(k, None)
+    return True
 
 
 def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
@@ -15325,7 +15927,19 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
     dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id)
     if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
-        _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "")
+        if _should_send_dup_reply(user_id):
+            _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "")
+        return False
+
+    existing_pending_rid, _ = _find_active_admin_pending_receipt(user_id, max_age=1800)
+    if existing_pending_rid:
+        _del_pay_sess(user_id)
+        try:
+            bot.clear_step_handler_by_chat_id(user_id)
+        except Exception:
+            pass
+        if _should_send_dup_reply(user_id):
+            _reply_duplicate_receipt(user_id, lg, "pending", dup_rid=existing_pending_rid)
         return False
 
     with _CLAIM_LOCK:
@@ -15401,14 +16015,25 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 bot.edit_message_text(fake_user_msg, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
             except Exception:
                 bot.send_message(user_id, fake_user_msg, parse_mode="Markdown")
-            try:
-                bot.send_photo(
-                    int(ADMIN_ALERT_CHAT_ID), photo_id,
-                    caption=f"🚨 **تنبيه إيصال مشبوه / مزور (مرفوض تلقائياً)**\n👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n🛡️ السبب: `{safe_md(reason_summary)}`",
-                    parse_mode="Markdown"
-                )
-            except Exception:
-                pass
+            fake_alert_key = f"{user_id}:{img_hash or file_unique_id}"
+            should_alert_admin = False
+            with _CLAIM_LOCK:
+                now_fa = time.time()
+                if fake_alert_key not in _SENT_ADMIN_FAKE_ALERTS or (now_fa - _SENT_ADMIN_FAKE_ALERTS.get(fake_alert_key, 0)) > 3600:
+                    _SENT_ADMIN_FAKE_ALERTS[fake_alert_key] = now_fa
+                    should_alert_admin = True
+                    if len(_SENT_ADMIN_FAKE_ALERTS) > 500:
+                        for fk in [k for k, v in _SENT_ADMIN_FAKE_ALERTS.items() if now_fa - v > 3600]:
+                            _SENT_ADMIN_FAKE_ALERTS.pop(fk, None)
+            if should_alert_admin:
+                try:
+                    bot.send_photo(
+                        int(ADMIN_ALERT_CHAT_ID), photo_id,
+                        caption=f"🚨 **تنبيه إيصال مشبوه / مزور (مرفوض تلقائياً)**\n👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n🛡️ السبب: `{safe_md(reason_summary)}`",
+                        parse_mode="Markdown"
+                    )
+                except Exception:
+                    pass
             return False
 
         # 2. فحص النتيجة بدقة ومنع التكرار أو الإيصالات المزيفة/القديمة/الموجهة لحساب آخر
@@ -15738,28 +16363,37 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
                 dup_hit = (dup_kind, dup_rid or "")
             else:
-                PENDING_PAYMENTS[req_id] = {
-                    "user_id": str(user_id),
-                    "username": (message.from_user.username if message.from_user else "") or "",
-                    "amount": default_amt,
-                    "amount_egp": default_amt,
-                    "requested_amount": req_expected_amt if req_expected_amt > 0 else 0.0,
-                    "currency": "EGP",
-                    "phone": proof_ident or "إيصال سكرين شوت 📸",
-                    "sender_name": ai_sender,
-                    "ref": ai_tx_id,
-                    "awaiting_proof_match": bool(proof_ident),
-                    "user_msg_id": wait_msg.message_id,
-                    "photo_id": photo_id,
-                    "file_unique_id": file_unique_id,
-                    "img_hash": img_hash,
-                    "admin_photo_sent": True,
-                    "method": method_label,
-                    "status": "pending",
-                    "time": time.time()
-                }
-                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+                active_rid, _ = _find_active_admin_pending_receipt(user_id, max_age=1800)
+                if active_rid:
+                    dup_hit = ("pending", active_rid)
+                else:
+                    PENDING_PAYMENTS[req_id] = {
+                        "user_id": str(user_id),
+                        "username": (message.from_user.username if message.from_user else "") or "",
+                        "amount": default_amt,
+                        "amount_egp": default_amt,
+                        "requested_amount": req_expected_amt if req_expected_amt > 0 else 0.0,
+                        "currency": "EGP",
+                        "phone": proof_ident or "إيصال سكرين شوت 📸",
+                        "sender_name": ai_sender,
+                        "ref": ai_tx_id,
+                        "awaiting_proof_match": bool(proof_ident),
+                        "user_msg_id": wait_msg.message_id,
+                        "photo_id": photo_id,
+                        "file_unique_id": file_unique_id,
+                        "img_hash": img_hash,
+                        "admin_photo_sent": True,
+                        "method": method_label,
+                        "status": "pending",
+                        "time": time.time()
+                    }
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
         if dup_hit:
+            _del_pay_sess(user_id)
+            try:
+                bot.clear_step_handler_by_chat_id(user_id)
+            except Exception:
+                pass
             _reply_duplicate_receipt(user_id, lg, dup_hit[0], dup_rid=dup_hit[1], wait_msg=wait_msg)
             return False
         _request_live_bot_data_sync()
@@ -15806,6 +16440,11 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     PENDING_PAYMENTS[req_id]["admin_photo_sent"] = False
                     save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
+        _del_pay_sess(user_id)
+        try:
+            bot.clear_step_handler_by_chat_id(user_id)
+        except Exception:
+            pass
         fail_txt, fail_mk = _build_user_payment_pending_view(req_id, lg=lg, has_photo=True, allow_edit_phone=not bool(proof_ident))
         try:
             bot.edit_message_text(fail_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=fail_mk, parse_mode="Markdown")
@@ -16114,11 +16753,20 @@ def receive_payment_proof(message):
 
         # بعد مهلة الفحص السريعة (15 ثانية): رسالة مراجعة مختصرة للعميل + إشعار تلقائي صامت للأدمن
         lg, _ = get_user_lang_curr(uid)
+        existing_photo_rid, _ = _find_active_admin_pending_receipt(uid, max_age=1800)
         with DB_LOCK:
             req_cur = PENDING_PAYMENTS.get(r_id) or {}
             has_ph = bool(req_cur.get('photo_id'))
             already_adm = bool(req_cur.get('admin_notified'))
-            if req_cur and not already_adm:
+            if existing_photo_rid and existing_photo_rid != r_id and existing_photo_rid in PENDING_PAYMENTS:
+                ex_req = PENDING_PAYMENTS[existing_photo_rid]
+                if u_phone and str(ex_req.get('phone') or '').strip() in ('', 'إيصال سكرين شوت 📸'):
+                    ex_req['phone'] = u_phone
+                    ex_req['awaiting_proof_match'] = True
+                already_adm = True
+                req_cur['admin_notified'] = True
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            elif req_cur and not already_adm:
                 req_cur['admin_notified'] = True
                 req_cur['admin_notified_at'] = time.time()
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
@@ -16296,6 +16944,11 @@ def handle_send_pay_receipt_cb(call):
     user_id = call.message.chat.id
     req_id = call.data[len('send_pay_receipt_'):]
     lg, _ = get_user_lang_curr(user_id)
+    existing_pending_rid, _ = _find_active_admin_pending_receipt(user_id, max_age=1800)
+    if existing_pending_rid:
+        try: bot.answer_callback_query(call.id, "⏳ تم استلام الإيصال بالفعل وهو قيد المراجعة.", show_alert=True)
+        except Exception: pass
+        return
     with DB_LOCK:
         req = PENDING_PAYMENTS.get(req_id)
     if not req or str(req.get('user_id', '')) != str(user_id):
@@ -16317,6 +16970,7 @@ def handle_send_pay_receipt_cb(call):
         else f"📸 **أرسل صورة إيصال التحويل (سكرين شوت) الآن** لمبلغ `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)}` جنيه.\nسيتم فحصها وإضافة الرصيد لحسابك فوراً."
     )
     bot.send_message(user_id, prompt_txt, parse_mode="Markdown")
+    _set_next_step_only(user_id, receive_payment_proof)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('notify_pay_admin_'))
 def handle_notify_pay_admin_cb(call):
@@ -16443,7 +17097,7 @@ def handle_edit_pay_phone(call):
         bot.edit_message_text(prompt_txt, user_id, call.message.message_id, reply_markup=mk, parse_mode="Markdown")
     except Exception:
         bot.send_message(user_id, prompt_txt, reply_markup=mk, parse_mode="Markdown")
-    bot.register_next_step_handler_by_chat_id(user_id, receive_payment_proof)
+    _set_next_step_only(user_id, receive_payment_proof)
 
 def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phone):
     """قراءة وتحليل رسالة العميل أو صورة الإيصال بالذكاء الاصطناعي فوراً وشحن الرصيد."""
@@ -16895,6 +17549,10 @@ def handle_general_photo(message):
             bot.edit_message_text(f"⚠️ تعذر فحص نموذج التدريب: `{safe_md(str(te)[:120])}`", chat_id=user_id, message_id=wait_tr.message_id, parse_mode="Markdown")
         return
 
+    try:
+        bot.clear_step_handler_by_chat_id(user_id)
+    except Exception:
+        pass
     # إذا كان العميل قد بدأ جلسة شحن سابقة
     if _get_pay_sess(user_id):
         receive_payment_proof(message)
@@ -16958,6 +17616,9 @@ def handle_admin_direct_charge(message):
                 if (udata.get('username') or '').lower() == u_clean:
                     target_uid = uid
                     break
+
+    if not target_uid:
+        target_uid = _resolve_customer_uid_by_query(target_raw)
 
     if not target_uid:
         bot.send_message(message.chat.id, f"⚠️ لم يتم العثور على مستخدم بالمعرف: `{target_raw}`", parse_mode="Markdown")
@@ -17538,6 +18199,10 @@ def open_admin_panel(chat_id):
         InlineKeyboardButton(f"📦 الطلبات المنظمة ({total_ord_cnt})", callback_data="adm_all_orders_0")
     )
     markup.row(
+        InlineKeyboardButton("🔍 بحث عن عميل بالاسم", callback_data="adm_search_user"),
+        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings")
+    )
+    markup.row(
         InlineKeyboardButton(f"📥 شحن معلق ({p_count})", callback_data="adm_pending_recharges"),
         InlineKeyboardButton("📊 سجل الشحن", callback_data="adm_payments_ledger")
     )
@@ -17555,10 +18220,9 @@ def open_admin_panel(chat_id):
     )
     markup.row(
         InlineKeyboardButton("🎁 إدارة العروض", callback_data="adm_manage_offers"),
-        InlineKeyboardButton("💳 الدفع والدعوات", callback_data="adm_payment_settings")
+        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast")
     )
     markup.row(
-        InlineKeyboardButton("📢 إشعار جماعي", callback_data="adm_broadcast"),
         InlineKeyboardButton("📣 القناة والنشر", callback_data="adm_channel_settings")
     )
     markup.row(
@@ -17590,6 +18254,168 @@ def open_admin_panel(chat_id):
         reply_markup=markup,
         parse_mode="HTML"
     )
+
+@bot.message_handler(commands=['user', 'find', 'client', 'customer'])
+@bot.message_handler(func=lambda msg: str(msg.chat.id) == str(ADMIN_ID) and bool(msg.text) and (
+    msg.text.strip().startswith(('بحث عميل ', 'عميل ', 'بيانات عميل ', 'كشف حساب '))
+    or msg.text.strip() in ('بحث عميل', 'بحث عن عميل')
+))
+def handle_admin_customer_lookup_cmd(message):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    raw = (message.text or '').strip()
+    q = ""
+    if raw.startswith('/'):
+        parts = raw.split(maxsplit=1)
+        q = parts[1].strip() if len(parts) > 1 else ""
+    else:
+        for pref in ('بحث عميل ', 'بيانات عميل ', 'كشف حساب ', 'عميل '):
+            if raw.startswith(pref):
+                q = raw[len(pref):].strip()
+                break
+    if not q:
+        msg = bot.send_message(
+            message.chat.id,
+            "🔍 **ابحث عن العميل بالاسم أو اليوزر أو ID أو رقم الهاتف:**\n"
+            "مثال: `احمد محمد` أو `@ahmed` أو `01012345678` (أو اكتب `إلغاء`):",
+            parse_mode="Markdown"
+        )
+        _set_next_step_only(message.chat.id, execute_admin_customer_search)
+        return
+    execute_admin_customer_search(message, query_override=q)
+
+
+def _send_admin_customer_full_profile(chat_id, target_uid, page=0, edit_msg_id=None):
+    """عرض بيانات العميل الكاملة: الاسم، الرصيد، الإيداعات، المشتريات بالتفصيل، وأزرار الشحن والخصم الصامت."""
+    prof = _get_customer_full_profile(target_uid)
+    if not prof:
+        bot.send_message(chat_id, "⚠️ لم يتم العثور على بيانات لهذا العميل.")
+        return
+
+    u_orders = _get_merged_user_orders(target_uid)
+    indexed = list(enumerate(u_orders))
+    indexed.reverse()
+    per_page = 10
+    total_pages = max(1, (len(indexed) + per_page - 1) // per_page)
+    page = max(0, min(page, total_pages - 1))
+    chunk = indexed[page * per_page:(page + 1) * per_page]
+
+    mk = InlineKeyboardMarkup(row_width=1)
+    for g_idx, o in chunk:
+        s_nm = str(o.get('service_name') or o.get('service_id') or 'خدمة')[:34]
+        pr = o.get('price') if o.get('price') is not None else 0
+        try:
+            pr_s = f"{float(pr):g}"
+        except Exception:
+            pr_s = str(pr)
+        mk.add(InlineKeyboardButton(
+            f"#{g_idx + 1}  {s_nm} • {pr_s} EGP",
+            callback_data=f"adm_ov_{target_uid}_{g_idx}_{page}"
+        ))
+    nav_btns = []
+    if page > 0:
+        nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_u_{target_uid}_{page - 1}"))
+    if page < total_pages - 1:
+        nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_u_{target_uid}_{page + 1}"))
+    if nav_btns:
+        mk.row(*nav_btns)
+    mk.row(
+        InlineKeyboardButton("💰 شحن للعميل", callback_data=f"adm_u_addbal_{target_uid}"),
+        InlineKeyboardButton("💸 خصم صامت", callback_data=f"adm_u_rembal_{target_uid}")
+    )
+    mk.row(
+        InlineKeyboardButton("🔍 بحث عن عميل آخر", callback_data="adm_search_user"),
+        InlineKeyboardButton("◀️ قائمة المستخدمين", callback_data="adm_users_p_0")
+    )
+
+    uname = prof.get("username") or ""
+    fname = prof.get("full_name") or ""
+    u_line = f"@{_html.escape(uname)}" if uname else "بدون يوزر"
+    name_disp = _html.escape(fname) if fname else "غير مسجل"
+    phones_disp = ", ".join(f"<code>{_html.escape(p)}</code>" for p in (prof.get("phones") or [])) or "غير مسجل"
+    disc_parts = []
+    if float(prof.get("custom_discount") or 0) > 0:
+        disc_parts.append(f"شامل {prof['custom_discount']:g}%")
+    if float(prof.get("reseller_discount") or 0) > 0:
+        disc_parts.append(f"موزع {prof['reseller_discount']:g}%")
+    if prof.get("per_service_discounts"):
+        disc_parts.append(f"{len(prof['per_service_discounts'])} خدمة")
+    disc_disp = " • ".join(disc_parts) if disc_parts else "بدون"
+
+    web_only_lines = []
+    bot_oids = {str(o.get("order_id") or "") for o in u_orders}
+    for ord_w in (prof.get("orders") or []):
+        if ord_w.get("source") != "bot" and ord_w.get("order_id") not in bot_oids:
+            web_only_lines.append(
+                f"   • {_html.escape(str(ord_w.get('service_name') or 'خدمة')[:38])} — <code>{ord_w.get('price', 0):g} EGP</code> ({_html.escape(str(ord_w.get('date') or '')[:16])})"
+            )
+
+    lines = [
+        f"👤 <b>ملف العميل التفصيلي</b>",
+        f"────────────────────",
+        f"🪪 <b>الاسم:</b> {name_disp}",
+        f"🆔 <b>الآيدي:</b> <code>{_html.escape(str(target_uid))}</code> ({u_line})",
+        f"📱 <b>الأرقام/المعرفات:</b> {phones_disp}",
+        f"💼 <b>الرصيد الحالي:</b> <code>{prof.get('balance', 0):g} EGP</code> (<code>${prof.get('balance_usd', 0):.2f}</code>)",
+        f"📥 <b>إجمالي الإيداعات:</b> <code>{prof.get('total_deposited', 0):g} EGP</code>",
+        f"🛍️ <b>إجمالي المشتريات:</b> <code>{prof.get('total_spent', 0):g} EGP</code> (<code>{prof.get('orders_count', 0)}</code> طلب)",
+        f"🏷️ <b>الخصومات:</b> {disc_disp} | 🎁 <b>الدعوات:</b> <code>{prof.get('referrals_count', 0)}</code>",
+    ]
+    if prof.get("joined_at"):
+        lines.append(f"📅 <b>تاريخ الانضمام:</b> <code>{_html.escape(prof['joined_at'])}</code>")
+    if prof.get("last_seen"):
+        lines.append(f"🕒 <b>آخر ظهور:</b> <code>{_html.escape(prof['last_seen'])}</code>")
+    if web_only_lines:
+        lines.append("🌐 <b>طلبات المتجر:</b>\n" + "\n".join(web_only_lines[:5]))
+    lines.append("────────────────────")
+    lines.append(
+        f"📄 صفحة {page + 1} من {total_pages} — اضغط على أي خدمة لعرض تفاصيل التفعيل:"
+        if u_orders else "⚠️ لا توجد طلبات مسجلة لهذا العميل بعد."
+    )
+    txt = "\n".join(lines)
+    if edit_msg_id:
+        try:
+            bot.edit_message_text(txt, chat_id, edit_msg_id, reply_markup=mk, parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
+
+
+def execute_admin_customer_search(message, query_override=None):
+    if str(message.chat.id) != str(ADMIN_ID):
+        return
+    raw = (query_override if query_override is not None else (message.text or "")).strip()
+    if raw.lower() in ("إلغاء", "الغاء", "/cancel", "cancel"):
+        bot.send_message(message.chat.id, "✅ تم إلغاء البحث.")
+        return
+    if not raw:
+        bot.send_message(message.chat.id, "⚠️ اكتب الاسم أو اليوزر أو ID العميل للبحث.")
+        return
+    matches = _search_customers(raw, limit=12)
+    if not matches:
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔍 بحث مرة أخرى", callback_data="adm_search_user"))
+        bot.send_message(message.chat.id, f"⚠️ لم يتم العثور على أي عميل مطابق لـ: <code>{_html.escape(raw)}</code>", reply_markup=mk, parse_mode="HTML")
+        return
+    if len(matches) == 1 or matches[0].get("_exact"):
+        _send_admin_customer_full_profile(message.chat.id, matches[0]["id"], page=0)
+        return
+    mk = InlineKeyboardMarkup(row_width=1)
+    for m in matches:
+        nm = m.get("full_name") or (f"@{m['username']}" if m.get("username") else m["id"])
+        un = f" (@{m['username']})" if m.get("username") and m.get("full_name") else ""
+        mk.add(InlineKeyboardButton(
+            f"👤 {nm}{un} • {m['balance']:g} EGP • 📦 {m['orders_count']}",
+            callback_data=f"adm_u_{m['id']}_0"
+        ))
+    mk.add(InlineKeyboardButton("🔍 بحث جديد", callback_data="adm_search_user"))
+    bot.send_message(
+        message.chat.id,
+        f"🔍 <b>نتائج البحث عن:</b> <code>{_html.escape(raw)}</code> (<code>{len(matches)}</code> عميل)\nاضغط على العميل لعرض رصيده ومشترياته بالتفصيل:",
+        reply_markup=mk,
+        parse_mode="HTML"
+    )
+
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('adm_') and call.data != 'adm_back')
 def admin_callbacks(call):
@@ -18055,16 +18881,28 @@ def admin_callbacks(call):
         try: bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
         except: bot.send_message(call.message.chat.id, txt, reply_markup=markup, parse_mode="Markdown")
 
+    elif action == 'adm_search_user':
+        msg = bot.send_message(
+            call.message.chat.id,
+            "🔍 **أدخل اسم العميل (أو جزء من الاسم / اليوزر / ID / رقم الهاتف):**\n"
+            "سيتم عرض رصيده الحالي وكل خدماته المشتراة وبياناته بالتفصيل (أو اكتب `إلغاء`):",
+            parse_mode="Markdown"
+        )
+        _set_next_step_only(call.message.chat.id, execute_admin_customer_search)
+
     elif action == 'adm_users_list' or action.startswith('adm_users_p_'):
         try: bot.answer_callback_query(call.id)
         except: pass
         page = int(action.split('_')[-1]) if action.startswith('adm_users_p_') and action.split('_')[-1].isdigit() else 0
         db = load_db()
+        names_map, _ = _build_customer_metadata_indexes()
         rows = []
         for uid_k, info in db.items():
             u_orders = _get_merged_user_orders(uid_k)
+            fn_u = str(info.get('full_name') or '').strip() or names_map.get(str(uid_k), '')
             rows.append({
                 "uid": str(uid_k),
+                "full_name": fn_u,
                 "username": str(info.get('username') or '').strip(),
                 "balance": float(info.get('balance', 0.0) or 0.0),
                 "orders_cnt": len(u_orders),
@@ -18076,8 +18914,11 @@ def admin_callbacks(call):
         chunk = rows[page * per_page:(page + 1) * per_page]
 
         mk = InlineKeyboardMarkup(row_width=1)
+        mk.add(InlineKeyboardButton("🔍 بحث عن عميل بالاسم", callback_data="adm_search_user"))
         for r in chunk:
-            uname_lbl = f"@{r['username']}" if r['username'] else r['uid']
+            uname_lbl = r['full_name'] or (f"@{r['username']}" if r['username'] else r['uid'])
+            if r['full_name'] and r['username']:
+                uname_lbl = f"{r['full_name']} (@{r['username']})"
             mk.add(InlineKeyboardButton(
                 f"👤 {uname_lbl} • {r['balance']:g} EGP • 📦 {r['orders_cnt']} طلب",
                 callback_data=f"adm_u_{r['uid']}_0"
@@ -18101,61 +18942,23 @@ def admin_callbacks(call):
         except Exception:
             bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
 
+    elif action.startswith('adm_u_addbal_'):
+        target_uid = action[len('adm_u_addbal_'):]
+        msg = bot.send_message(call.message.chat.id, f"💵 أدخل المبلغ المراد إضافته للعميل (`{target_uid}`):", parse_mode="Markdown")
+        _set_next_step_only(call.message.chat.id, lambda m: execute_admin_balance_add(m, target_uid))
+
+    elif action.startswith('adm_u_rembal_'):
+        target_uid = action[len('adm_u_rembal_'):]
+        msg = bot.send_message(call.message.chat.id, f"💸 أدخل المبلغ المراد خصمه **بصمت** من العميل (`{target_uid}`):", parse_mode="Markdown")
+        _set_next_step_only(call.message.chat.id, lambda m: execute_admin_balance_remove(m, target_uid))
+
     elif action.startswith('adm_u_'):
         try: bot.answer_callback_query(call.id)
         except: pass
         parts = action.split('_')
         target_uid = parts[2] if len(parts) > 2 else ''
         page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
-        db = load_db()
-        u_info = db.get(str(target_uid), {})
-        uname = str(u_info.get('username') or '').strip()
-        bal = float(u_info.get('balance', 0.0) or 0.0)
-        u_orders = _get_merged_user_orders(target_uid)
-        indexed = list(enumerate(u_orders))
-        indexed.reverse()
-        per_page = 12
-        total_pages = max(1, (len(indexed) + per_page - 1) // per_page)
-        page = max(0, min(page, total_pages - 1))
-        chunk = indexed[page * per_page:(page + 1) * per_page]
-
-        mk = InlineKeyboardMarkup(row_width=1)
-        for g_idx, o in chunk:
-            s_nm = str(o.get('service_name') or o.get('service_id') or 'خدمة')[:34]
-            pr = o.get('price') if o.get('price') is not None else 0
-            try:
-                pr_s = f"{float(pr):g}"
-            except Exception:
-                pr_s = str(pr)
-            mk.add(InlineKeyboardButton(
-                f"#{g_idx + 1}  {s_nm} • {pr_s} EGP",
-                callback_data=f"adm_ov_{target_uid}_{g_idx}_{page}"
-            ))
-        nav_btns = []
-        if page > 0:
-            nav_btns.append(InlineKeyboardButton("⬅️ السابق", callback_data=f"adm_u_{target_uid}_{page - 1}"))
-        if page < total_pages - 1:
-            nav_btns.append(InlineKeyboardButton("➡️ التالي", callback_data=f"adm_u_{target_uid}_{page + 1}"))
-        if nav_btns:
-            mk.row(*nav_btns)
-        mk.row(
-            InlineKeyboardButton("💰 شحن للعميل", callback_data="adm_add_balance"),
-            InlineKeyboardButton("💸 خصم من العميل", callback_data="adm_remove_balance")
-        )
-        mk.add(InlineKeyboardButton("◀️ قائمة المستخدمين", callback_data="adm_users_p_0"))
-
-        u_line = f"@{_html.escape(uname)}" if uname else "بدون يوزر"
-        txt = (
-            f"👤 <b>ملف وطلبات العميل</b>\n"
-            f"────────────────────\n"
-            f"🆔 الآيدي: <code>{_html.escape(str(target_uid))}</code> ({u_line})\n"
-            f"💼 الرصيد: <code>{bal:g} EGP</code> • 📦 الطلبات: <code>{len(u_orders)}</code>\n"
-            + (f"📄 صفحة {page + 1} من {total_pages} — اختر أي طلب لعرض بيانات التسليم:" if u_orders else "⚠️ لا توجد طلبات مسجلة لهذا العميل بعد.")
-        )
-        try:
-            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
-        except Exception:
-            bot.send_message(call.message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+        _send_admin_customer_full_profile(call.message.chat.id, target_uid, page=page, edit_msg_id=call.message.message_id)
 
     elif action.startswith('adm_all_orders_'):
         try: bot.answer_callback_query(call.id)
@@ -18943,20 +19746,23 @@ def save_new_service_price(message):
 def ask_username_for_balance(message):
     if str(message.chat.id) != str(ADMIN_ID): return
     if not message.text:
-        bot.send_message(message.chat.id, "⚠️ يرجى إرسال يوزر المستخدم أو الـ ID نصياً.")
+        bot.send_message(message.chat.id, "⚠️ يرجى إرسال اسم العميل أو اليوزر أو الـ ID نصياً.")
         return
-    u_input = message.text.strip().replace('@', '').lower()
+    u_raw = message.text.strip()
+    u_input = u_raw.replace('@', '').lower()
     db = load_db()
     target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
+    if not target_uid:
+        target_uid = _resolve_customer_uid_by_query(u_raw)
     if not target_uid:
         # لو المستخدم لم يضغط start ولكن الأدمن يعرف الـ ID الرقمي له
         if u_input.isdigit() and len(u_input) >= 6:
             target_uid = u_input
         else:
-            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم. يرجى التأكد من اليوزر أو إدخال الـ ID الرقمي.")
+            bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم أو هناك أكثر من عميل بنفس الاسم. تأكد من الاسم أو أدخل الـ ID.")
             return
     msg = bot.send_message(message.chat.id, f"💵 أدخل المبلغ المراد إضافته للمستخدم (`{target_uid}`):", parse_mode="Markdown")
-    bot.register_next_step_handler(msg, lambda m: execute_admin_balance_add(m, target_uid))
+    _set_next_step_only(message.chat.id, lambda m: execute_admin_balance_add(m, target_uid))
 
 def execute_admin_balance_add(message, target_uid):
     if str(message.chat.id) != str(ADMIN_ID): return
@@ -18965,26 +19771,46 @@ def execute_admin_balance_add(message, target_uid):
         if not amount or amount <= 0:
             bot.send_message(message.chat.id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
             return
+        prev_bal = float(get_user(target_uid).get('balance', 0.0) or 0.0)
         update_balance(target_uid, amount)
         user_info = get_user(target_uid)
-        bot.send_message(ADMIN_ID, f"✅ تمت إضافة `{amount} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{user_info.get('balance', 0)} جنيه`", parse_mode="Markdown")
-        try: bot.send_message(int(target_uid), f"🎁 تم شحن رصيدك بمبلغ **{amount} جنيه** بواسطة الإدارة.", parse_mode="Markdown")
-        except: pass
-    except: bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء إضافة الرصيد.")
+        new_bal = float(user_info.get('balance', 0.0) or 0.0)
+        with DB_LOCK:
+            txs = load_json_file(TRANSACTIONS_FILE, [])
+            if not isinstance(txs, list):
+                txs = []
+            txs.append({
+                "id": f"adm_{uuid.uuid4().hex[:8]}",
+                "user_id": str(target_uid),
+                "type": "deposit",
+                "amount": round(float(amount), 2),
+                "method": "Admin Telegram Credit",
+                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "status": "completed",
+            })
+            save_json_file(TRANSACTIONS_FILE, txs)
+        _request_live_bot_data_sync()
+        bot.send_message(ADMIN_ID, f"✅ تمت إضافة `{amount:g} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{new_bal:g} جنيه`", parse_mode="Markdown")
+        _send_admin_credit_notice(target_uid, prev_bal, amount, new_bal, note="إضافة رصيد من الإدارة")
+    except Exception:
+        bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء إضافة الرصيد.")
 
 def ask_username_for_removal(message):
     if str(message.chat.id) != str(ADMIN_ID): return
     if not message.text:
-        bot.send_message(message.chat.id, "⚠️ يرجى إرسال يوزر المستخدم أو الـ ID نصياً.")
+        bot.send_message(message.chat.id, "⚠️ يرجى إرسال اسم العميل أو اليوزر أو الـ ID نصياً.")
         return
-    u_input = message.text.strip().replace('@', '').lower()
+    u_raw = message.text.strip()
+    u_input = u_raw.replace('@', '').lower()
     db = load_db()
     target_uid = next((uid for uid, info in db.items() if info.get('username', '').strip().lower() == u_input or uid == u_input), None)
     if not target_uid:
-        bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم.")
+        target_uid = _resolve_customer_uid_by_query(u_raw)
+    if not target_uid:
+        bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم أو هناك أكثر من عميل بنفس الاسم.")
         return
-    msg = bot.send_message(message.chat.id, "💵 أدخل المبلغ المراد خصمه:", parse_mode="Markdown")
-    bot.register_next_step_handler(msg, lambda m: execute_admin_balance_remove(m, target_uid))
+    msg = bot.send_message(message.chat.id, f"💵 أدخل المبلغ المراد خصمه **بصمت** من (`{target_uid}`):", parse_mode="Markdown")
+    _set_next_step_only(message.chat.id, lambda m: execute_admin_balance_remove(m, target_uid))
 
 def execute_admin_balance_remove(message, target_uid):
     if str(message.chat.id) != str(ADMIN_ID): return
@@ -18995,15 +19821,31 @@ def execute_admin_balance_remove(message, target_uid):
             return
         with DB_LOCK:
             db = load_db()
-            if target_uid not in db:
+            if str(target_uid) not in db:
                 bot.send_message(message.chat.id, "⚠️ لم يتم العثور على المستخدم.")
                 return
-            current_balance = float(db[target_uid].get('balance', 0.0) or 0.0)
-            db[target_uid]['balance'] = round(max(0.0, current_balance - amount), 2)
+            current_balance = float(db[str(target_uid)].get('balance', 0.0) or 0.0)
+            db[str(target_uid)]['balance'] = round(max(0.0, current_balance - amount), 2)
+            db[str(target_uid)]['balance_updated_at'] = time.time()
             save_db(db)
-            new_bal = db[target_uid]['balance']
-        bot.send_message(ADMIN_ID, f"✅ تم خصم `{amount} جنيه` بنجاح.\n💼 رصيد المستخدم الحالي: `{new_bal} جنيه`", parse_mode="Markdown")
-    except:
+            new_bal = db[str(target_uid)]['balance']
+            txs = load_json_file(TRANSACTIONS_FILE, [])
+            if not isinstance(txs, list):
+                txs = []
+            txs.append({
+                "id": f"adm_{uuid.uuid4().hex[:8]}",
+                "user_id": str(target_uid),
+                "type": "admin_deduct",
+                "amount": round(float(amount), 2),
+                "method": "Admin Telegram Deduct",
+                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "status": "completed",
+                "hidden_from_user": True,
+            })
+            save_json_file(TRANSACTIONS_FILE, txs)
+        _request_live_bot_data_sync()
+        bot.send_message(ADMIN_ID, f"✅ تم خصم `{amount:g} جنيه` بصمت (بدون إشعار العميل).\n💼 رصيد المستخدم الحالي: `{new_bal:g} جنيه`", parse_mode="Markdown")
+    except Exception:
         bot.send_message(message.chat.id, "⚠️ حدث خطأ أثناء خصم الرصيد.")
 
 def show_user_orders(chat_id, page=0, message_id=None):
@@ -20827,6 +21669,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 if lang == 'en' else
                 "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تفعيله خلال لحظات."
             )
+            remaining_bal = round(float(get_user(user_id).get('balance', 0.0) or 0.0), 2)
             order_item = {
                 "order_id": unique_request_id,
                 "api_order_id": ext_oid,
@@ -20835,6 +21678,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "username": username or user.get("username", ""),
                 "customer_input": customer_input or "",
                 "price": price_egp,
+                "balance_after": remaining_bal,
                 "link": activation_link,
                 "delivery": custom_deliv or None,
                 "status": ext_status or ("completed" if custom_deliv else "processing"),
@@ -20846,6 +21690,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 USER_ORDERS[uid_str].append(order_item)
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
+            _record_purchase_transaction(uid_str, unique_request_id, price_egp, f"Order ({service_name[:40]})", remaining_bal)
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
             _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
             _record_campaign_sale(uid_str, price_egp)
@@ -20964,6 +21809,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                     else "\n\n🛠️ **حالة التنفيذ:** تم استلام طلبك بنجاح وجاري تجهيزه، وسيتم إرسال بيانات التفعيل هنا فور اكتمالها."
                 )
 
+            remaining_bal = round(float(get_user(user_id).get('balance', 0.0) or 0.0), 2)
             order_item = {
                 "order_id": unique_request_id,
                 "api_order_id": api_order_id,
@@ -20972,6 +21818,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "username": username or user.get("username", ""),
                 "customer_input": customer_input or "",
                 "price": price_egp,
+                "balance_after": remaining_bal,
                 "link": activation_link,
                 "delivery": delivery,
                 "status": order_status or 'completed',
@@ -20983,6 +21830,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 USER_ORDERS[uid_str].append(order_item)
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
+            _record_purchase_transaction(uid_str, unique_request_id, price_egp, f"Order ({service_name[:40]})", remaining_bal)
 
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
             _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
@@ -21290,6 +22138,7 @@ def handle_web_wallet_confirm(call):
 
     with DB_LOCK:
         user_info = get_user(tg_id)
+        remaining_bal = round(float(user_info.get('balance', 0.0) or 0.0), 2)
         loy_pts_used = int(rec.get("loyalty_pts_used") or 0)
         if loy_pts_used > 0:
             db_l = load_db()
@@ -21303,6 +22152,7 @@ def handle_web_wallet_confirm(call):
             "items": items,
             "discount_amount": float(rec.get("discount_amount") or 0.0),
             "price": final_amount,
+            "balance_after": remaining_bal,
             "payment_method": "wallet",
             "date": _format_egypt_time(time.time())[:19],
             "status": "processing"
@@ -21315,10 +22165,13 @@ def handle_web_wallet_confirm(call):
             "items": items,
             "discount_amount": float(rec.get("discount_amount") or 0.0),
             "total_amount": final_amount,
+            "balance_after": remaining_bal,
             "payment_method": "wallet",
             "status": "completed",
             "date": _format_egypt_time(time.time())[:19]
         })
+    web_desc = ", ".join(str(it.get('name') or 'خدمة') for it in items)[:40]
+    _record_purchase_transaction(tg_id, order_id, final_amount, f"Web Order ({web_desc})", remaining_bal)
     _award_loyalty_points(tg_id, final_amount, reason=f"web_{order_id}")
     _record_campaign_sale(tg_id, final_amount)
     _request_live_bot_data_sync()
@@ -21567,7 +22420,7 @@ def _merge_web_orders_dicts(base_web, extra_web):
     return merged, added
 
 def _merge_users_dicts(base_users, extra_users, prefer_extra=False):
-    """دمج بيانات المستخدمين بأمان مع الحفاظ على آخر أرصدة وخصومات التحديثات الحية بدون تصفيرها."""
+    """دمج بيانات المستخدمين بأمان مع الحفاظ على أحدث رصيد ومنع إعادة أرصدة مستهلكة من النسخ القديمة."""
     merged = {str(k): dict(v) for k, v in (base_users.items() if isinstance(base_users, dict) else []) if isinstance(v, dict)}
     added = 0
     for k, v in (extra_users.items() if isinstance(extra_users, dict) else []):
@@ -21579,20 +22432,35 @@ def _merge_users_dicts(base_users, extra_users, prefer_extra=False):
             added += 1
         elif prefer_extra:
             old_u = merged[sk]
+            base_ts = float(old_u.get("balance_updated_at") or 0.0)
+            extra_ts = float(v.get("balance_updated_at") or 0.0)
             new_u = dict(old_u)
             new_u.update(v)
-            if not new_u.get("username") and old_u.get("username"):
-                new_u["username"] = old_u["username"]
+            if base_ts > extra_ts and "balance" in old_u:
+                new_u["balance"] = old_u["balance"]
+            new_u["balance_updated_at"] = max(base_ts, extra_ts)
+            for pf in ("username", "full_name", "first_name", "last_name"):
+                if not new_u.get(pf) and old_u.get(pf):
+                    new_u[pf] = old_u[pf]
             if old_u.get("per_service_discounts") or v.get("per_service_discounts"):
                 psd = dict(old_u.get("per_service_discounts") or {})
                 psd.update(dict(v.get("per_service_discounts") or {}))
                 new_u["per_service_discounts"] = psd
             merged[sk] = new_u
         else:
-            if not merged[sk].get("username") and v.get("username"):
-                merged[sk]["username"] = v["username"]
-            if float(merged[sk].get("balance") or 0) == 0.0 and float(v.get("balance") or 0) > 0:
-                merged[sk]["balance"] = float(v["balance"])
+            old_u = merged[sk]
+            base_ts = float(old_u.get("balance_updated_at") or 0.0)
+            extra_ts = float(v.get("balance_updated_at") or 0.0)
+            for pf in ("username", "full_name", "first_name", "last_name"):
+                if not old_u.get(pf) and v.get(pf):
+                    old_u[pf] = v[pf]
+            if v.get("per_service_discounts"):
+                psd = dict(v.get("per_service_discounts") or {})
+                psd.update(dict(old_u.get("per_service_discounts") or {}))
+                old_u["per_service_discounts"] = psd
+            if extra_ts > base_ts and "balance" in v:
+                old_u["balance"] = v["balance"]
+                old_u["balance_updated_at"] = extra_ts
     return merged, added
 
 def _merge_tx_lists(base_tx, extra_tx):
@@ -21772,24 +22640,6 @@ def _restore_and_merge_orders_from_all_sources(include_vault=True, backup_payloa
 
             if vault_cloned:
                 try:
-                    bkp_root = os.path.join(priv_dir, "backups")
-                    if os.path.isdir(bkp_root):
-                        for day_name in sorted(os.listdir(bkp_root)):
-                            day_path = os.path.join(bkp_root, day_name)
-                            cb_f = os.path.join(day_path, "customers_full_backup.json")
-                            if os.path.isfile(cb_f):
-                                cb_d = load_json_file(cb_f, {})
-                                if isinstance(cb_d, dict):
-                                    _absorb_orders_payload(cb_d.get("user_orders"), web_obj=cb_d.get("web_orders"), users_obj=cb_d.get("users"), tx_obj=cb_d.get("transactions"), src_label=f"vault/backups/{day_name}")
-                            sub_bd = os.path.join(day_path, "bot_data")
-                            if os.path.isdir(sub_bd):
-                                _absorb_orders_payload(
-                                    load_json_file(os.path.join(sub_bd, "user_orders.json"), {}),
-                                    web_obj=load_json_file(os.path.join(sub_bd, "web_orders.json"), {}),
-                                    users_obj=load_json_file(os.path.join(sub_bd, "users_db.json"), {}),
-                                    tx_obj=load_json_file(os.path.join(sub_bd, "transactions.json"), []),
-                                    src_label=f"vault/backups/{day_name}/bot_data"
-                                )
                     v_bd = os.path.join(priv_dir, "bot_data")
                     if os.path.isdir(v_bd):
                         _absorb_orders_payload(
@@ -21807,6 +22657,24 @@ def _restore_and_merge_orders_from_all_sources(include_vault=True, backup_payloa
                                 ld = load_json_file(lp, {})
                                 if isinstance(vd, dict) and vd and (not isinstance(ld, dict) or len(ld) == 0):
                                     save_json_file(lp, vd)
+                    bkp_root = os.path.join(priv_dir, "backups")
+                    if os.path.isdir(bkp_root):
+                        for day_name in sorted(os.listdir(bkp_root), reverse=True):
+                            day_path = os.path.join(bkp_root, day_name)
+                            cb_f = os.path.join(day_path, "customers_full_backup.json")
+                            if os.path.isfile(cb_f):
+                                cb_d = load_json_file(cb_f, {})
+                                if isinstance(cb_d, dict):
+                                    _absorb_orders_payload(cb_d.get("user_orders"), web_obj=cb_d.get("web_orders"), users_obj=cb_d.get("users"), tx_obj=cb_d.get("transactions"), src_label=f"vault/backups/{day_name}")
+                            sub_bd = os.path.join(day_path, "bot_data")
+                            if os.path.isdir(sub_bd):
+                                _absorb_orders_payload(
+                                    load_json_file(os.path.join(sub_bd, "user_orders.json"), {}),
+                                    web_obj=load_json_file(os.path.join(sub_bd, "web_orders.json"), {}),
+                                    users_obj=load_json_file(os.path.join(sub_bd, "users_db.json"), {}),
+                                    tx_obj=load_json_file(os.path.join(sub_bd, "transactions.json"), []),
+                                    src_label=f"vault/backups/{day_name}/bot_data"
+                                )
                 finally:
                     shutil.rmtree(priv_dir, ignore_errors=True)
             else:
@@ -21943,16 +22811,17 @@ def _sync_github_bot_data(fast_shutdown=False):
                     if fn == "api_config.json" and not api_url_healthy and os.path.exists(dst_p):
                         continue
                     if fn == "users_db.json" and os.path.exists(dst_p):
-                        local_u = load_json_file(src_p, {})
                         remote_u = load_json_file(dst_p, {})
                         if isinstance(remote_u, dict) and remote_u:
-                            if not isinstance(local_u, dict) or len(local_u) == 0:
-                                save_json_file(src_p, remote_u)
-                                continue
-                            merged_u, _ = _merge_users_dicts(remote_u, local_u, prefer_extra=True)
-                            if len(merged_u) > len(local_u):
-                                with DB_LOCK:
-                                    save_json_file(src_p, merged_u)
+                            with DB_LOCK:
+                                local_u = load_json_file(src_p, {})
+                                if not isinstance(local_u, dict) or len(local_u) == 0:
+                                    save_json_file(src_p, remote_u)
+                                    merged_u = remote_u
+                                else:
+                                    merged_u, _ = _merge_users_dicts(remote_u, local_u, prefer_extra=True)
+                                    if len(merged_u) > len(local_u):
+                                        save_json_file(src_p, merged_u)
                             save_json_file(dst_p, merged_u)
                             continue
                     elif fn == "user_orders.json" and os.path.exists(dst_p):

@@ -2894,7 +2894,7 @@
           <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12.5px;">
             <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> 🟢 برصيد فقط
           </label>
-          <input id="usrSearch" placeholder="🔍 ابحث بالـ ID أو اليوزر..." style="width:220px;" oninput="renderUsers()">
+          <input id="usrSearch" placeholder="🔍 ابحث بالاسم أو اليوزر أو ID أو الهاتف..." style="width:260px;" oninput="renderUsers()">
           <button class="btn-ok" onclick="syncGithubBackupNow()" title="مزامنة البيانات إلى GitHub">☁️ مزامنة
             GitHub</button>
           <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">👥 نسخة العملاء
@@ -2906,10 +2906,10 @@
           <thead>
             <tr>
               <th>ID</th>
-              <th>اليوزر</th>
+              <th>العميل / الاسم / اليوزر</th>
               <th>الرصيد</th>
               <th>المشتريات</th>
-              <th>الدعوات</th>
+              <th>تفاصيل</th>
               <th>تعديل الرصيد</th>
               <th>خصم الموزع %</th>
             </tr>
@@ -9465,6 +9465,17 @@
       }
     }
 
+    function _normArSearch(v) {
+      return String(v || '').trim().toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
+        .replace(/ئ/g, 'ي')
+        .replace(/ؤ/g, 'و')
+        .replace(/\s+/g, ' ');
+    }
+
     function renderUsers() {
       const allUsers = STATE.users || [];
       const totalBal = allUsers.reduce((acc, u) => acc + Number(u.balance || 0), 0);
@@ -9473,10 +9484,24 @@
       if (sumEl) {
         sumEl.textContent = `👥 إجمالي العملاء: ${allUsers.length} • 🟢 عملاء لديهم رصيد: ${withBal} • 💼 مجموع أرصدة العملاء: ${totalBal.toFixed(2)} EGP`;
       }
-      const q = (document.getElementById('usrSearch')?.value || '').trim().toLowerCase();
+      const rawQ = (document.getElementById('usrSearch')?.value || '').trim();
+      const q = rawQ.replace(/^@/, '').toLowerCase();
+      const qNorm = _normArSearch(rawQ);
+      const qTokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
       const onlyBal = !!document.getElementById('usrOnlyBal')?.checked;
       const list = allUsers
-        .filter(u => (!q || String(u.id).includes(q) || (u.username || '').toLowerCase().includes(q)) && (!onlyBal || Number(u.balance || 0) > 0))
+        .filter(u => {
+          if (onlyBal && Number(u.balance || 0) <= 0) return false;
+          if (!rawQ) return true;
+          const uidS = String(u.id || '').toLowerCase();
+          const unameS = String(u.username || '').toLowerCase();
+          const fnameNorm = _normArSearch(u.full_name || '');
+          const phonesS = Array.isArray(u.phones) ? u.phones.join(' ').toLowerCase() : '';
+          if (uidS.includes(q) || unameS.includes(q) || phonesS.includes(q)) return true;
+          if (qNorm && fnameNorm.includes(qNorm)) return true;
+          if (qTokens.length && fnameNorm && qTokens.every(t => fnameNorm.includes(t))) return true;
+          return false;
+        })
         .sort((a, b) => Number(b.balance || 0) - Number(a.balance || 0));
       const tbody = document.getElementById('usrBody');
       if (!list.length) {
@@ -9485,22 +9510,31 @@
       }
       tbody.innerHTML = list.map(u => {
         const bal = Number(u.balance || 0);
+        const uidEsc = _escCatHtml(String(u.id || ''));
+        const fnameEsc = _escCatHtml(u.full_name || '');
+        const unameEsc = _escCatHtml(u.username || '');
+        const phonesEsc = Array.isArray(u.phones) && u.phones.length ? `<div style="font-size:11px; color:var(--muted);">📱 ${_escCatHtml(u.phones.join('، '))}</div>` : '';
+        const nameLine = fnameEsc
+          ? `<b>${fnameEsc}</b>${unameEsc ? ` <span style="color:#38bdf8; font-size:12px;">@${unameEsc}</span>` : ''}`
+          : `<b>${unameEsc ? '@' + unameEsc : 'بدون اسم'}</b>`;
+        const totSpent = Number(u.total_spent || 0);
         return `
     <tr>
-      <td><code>${u.id}</code></td>
-      <td><b>@${u.username || 'بدون'}</b></td>
+      <td><code>${uidEsc}</code></td>
+      <td>${nameLine}${phonesEsc}</td>
       <td><span class="badge ${bal > 0 ? 'badge-success' : 'badge-blue'}" style="font-size:13px;">${bal.toFixed(2)} EGP</span></td>
-      <td>📦 ${u.orders_count || 0}</td><td>🎁 ${u.referrals_count || 0}</td>
+      <td>📦 ${u.orders_count || 0}${totSpent > 0 ? `<div style="font-size:11px; color:#38bdf8;">${totSpent.toFixed(0)} EGP</div>` : ''}</td>
+      <td><button type="button" class="btn-muted" style="padding:5px 9px; font-size:12px;" onclick="openCustomerDetailModal('${uidEsc}')">📋 تفاصيل</button></td>
       <td>
-        <input id="ub_${u.id}" type="number" step="1" placeholder="المبلغ" style="width:78px">
-        <button class="btn-ok" onclick="adjBal('${u.id}', 1)">+</button>
-        <button class="btn-danger" onclick="adjBal('${u.id}', -1)">-</button>
+        <input id="ub_${uidEsc}" type="number" step="1" placeholder="المبلغ" style="width:78px">
+        <button class="btn-ok" onclick="adjBal('${uidEsc}', 1)" title="إضافة رصيد (يصل إشعار للعميل)">+</button>
+        <button class="btn-danger" onclick="adjBal('${uidEsc}', -1)" title="خصم صامت (لا يظهر للعميل)">-</button>
       </td>
       <td>
         <div class="row" style="gap:4px; flex-wrap:wrap; align-items:center;">
-          <input id="rd_${u.id}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:60px">
-          <button onclick="setResellerDisc('${u.id}')">حفظ</button>
-          <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${u.id}')" title="تحديد خصم على منتج واحد أو كل المنتجات لهذا العميل">🏷️ خصم</button>
+          <input id="rd_${uidEsc}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:60px">
+          <button onclick="setResellerDisc('${uidEsc}')">حفظ</button>
+          <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uidEsc}')" title="تحديد خصم على منتج واحد أو كل المنتجات لهذا العميل">🏷️ خصم</button>
         </div>
         ${Number(u.custom_discount || 0) > 0 ? `<div style="font-size:11px; color:#c084fc; margin-top:3px;">🎁 خصم شامل: ${u.custom_discount}%</div>` : ''}
         ${u.per_service_discounts && Object.keys(u.per_service_discounts).length ? `<div style="font-size:11px; color:#38bdf8;">🎯 خصم ${Object.keys(u.per_service_discounts).length} منتج</div>` : ''}
@@ -9508,6 +9542,122 @@
     </tr>
   `;
       }).join('');
+    }
+
+    function closeCustomerDetailModal() {
+      const m = document.getElementById('customerDetailModal');
+      if (m) m.style.display = 'none';
+    }
+
+    async function modalAdjCustomerBal(uid, sign) {
+      const inp = document.getElementById('cdmBalAmt');
+      const amt = parseFloat(inp ? inp.value : 0);
+      if (!amt || isNaN(amt) || amt <= 0) return toast('أدخل مبلغاً صحيحاً أولاً', true);
+      try {
+        const r = await api('/admin/api/user-balance', { user_id: uid, delta: amt * sign });
+        toast(r.message || `✅ تم التحديث: ${r.new_balance ?? ''} EGP`);
+        if (inp) inp.value = '';
+        await loadState();
+        openCustomerDetailModal(uid);
+      } catch (e) {
+        toast('❌ تعذر تعديل الرصيد: ' + e.message, true);
+      }
+    }
+
+    async function openCustomerDetailModal(uid) {
+      let modal = document.getElementById('customerDetailModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'customerDetailModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.onclick = (e) => { if (e.target === modal) closeCustomerDetailModal(); };
+        document.body.appendChild(modal);
+      }
+      modal.innerHTML = `<div class="card" style="max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;"><div style="text-align:center;padding:30px;">⏳ جاري تحميل بيانات العميل...</div></div>`;
+      modal.style.display = 'flex';
+
+      let cust = null;
+      if (API_BASE && ADMIN_KEY) {
+        try {
+          const res = await api('/admin/api/customer/' + encodeURIComponent(uid));
+          if (res && res.customer) cust = res.customer;
+        } catch (e) {}
+      }
+      if (!cust) {
+        const uLocal = (STATE.users || []).find(x => String(x.id) === String(uid)) || { id: uid, balance: 0 };
+        const ordsLocal = (STATE.orders || []).filter(o => String(o.user_id) === String(uid)).map(o => ({
+          order_id: o.order_id,
+          service_name: o.items_summary || 'خدمة',
+          price: o.total || 0,
+          status: o.status || '',
+          date: o.date || '',
+          customer_input: o.customer_input || '',
+          delivery: o.delivery_content || ''
+        }));
+        cust = {
+          id: String(uid),
+          full_name: uLocal.full_name || '',
+          username: uLocal.username || '',
+          balance: Number(uLocal.balance || 0),
+          phones: uLocal.phones || [],
+          total_spent: Number(uLocal.total_spent || 0),
+          total_deposited: Number(uLocal.total_deposited || 0),
+          orders_count: ordsLocal.length,
+          joined_at: uLocal.joined_at || '',
+          last_seen: uLocal.last_seen || '',
+          referrals_count: uLocal.referrals_count || 0,
+          custom_discount: uLocal.custom_discount || 0,
+          reseller_discount: uLocal.reseller_discount || 0,
+          orders: ordsLocal,
+          transactions: []
+        };
+      }
+
+      const uidEsc = _escCatHtml(cust.id || uid);
+      const ordersHtml = (cust.orders && cust.orders.length) ? cust.orders.map(o => `
+        <div style="border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:10px;margin-bottom:8px;background:rgba(15,23,42,0.28);">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <b>🛍️ ${_escCatHtml(o.service_name || 'خدمة')}</b>
+            <span class="badge badge-success">${Number(o.price || 0).toFixed(2)} EGP</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">
+            🆔 <code>${_escCatHtml(o.order_id || '')}</code> • 📌 ${_escCatHtml(o.status || '')} • 📅 ${_escCatHtml(o.date || '')}
+            ${o.balance_after !== undefined && o.balance_after !== null ? ` • 💼 المتبقي: <b>${Number(o.balance_after).toFixed(2)} EGP</b>` : ''}
+          </div>
+          ${o.customer_input ? `<div style="font-size:12px;margin-top:4px;">📝 بيانات العميل: <code>${_escCatHtml(o.customer_input)}</code></div>` : ''}
+          ${o.delivery ? `<pre style="margin:6px 0 0;padding:8px;border-radius:8px;background:rgba(2,6,23,0.55);font-size:11.5px;white-space:pre-wrap;word-break:break-word;">${_escCatHtml(o.delivery)}</pre>` : ''}
+        </div>
+      `).join('') : '<div style="color:var(--muted);font-size:13px;">لا توجد مشتريات مسجلة لهذا العميل.</div>';
+
+      const txHtml = (cust.transactions && cust.transactions.length) ? cust.transactions.slice(0, 15).map(t => `
+        <div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+          <span><code>${_escCatHtml(t.type || '')}</code> • ${_escCatHtml(t.method || '')}</span>
+          <span><b>${Number(t.amount || 0).toFixed(2)} EGP</b> (${_escCatHtml(t.date || '')})</span>
+        </div>
+      `).join('') : '<div style="color:var(--muted);font-size:12px;">لا توجد معاملات مسجلة.</div>';
+
+      modal.innerHTML = `
+        <div class="card" style="max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="margin:0;">👤 ملف العميل الكامل</h3>
+            <button type="button" class="btn-danger" onclick="closeCustomerDetailModal()">✖ إغلاق</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">
+            <div class="card" style="padding:10px;margin:0;"><div style="font-size:11.5px;color:var(--muted);">الاسم واليوزر</div><b>${_escCatHtml(cust.full_name || 'غير مسجل')}</b><div>${cust.username ? '@' + _escCatHtml(cust.username) : 'بدون يوزر'} • <code>${uidEsc}</code></div></div>
+            <div class="card" style="padding:10px;margin:0;"><div style="font-size:11.5px;color:var(--muted);">الرصيد الحالي</div><b style="color:#10b981;font-size:17px;">${Number(cust.balance || 0).toFixed(2)} EGP</b><div style="font-size:11.5px;color:var(--muted);">📱 ${_escCatHtml((cust.phones || []).join('، ') || 'لا يوجد رقم')}</div></div>
+            <div class="card" style="padding:10px;margin:0;"><div style="font-size:11.5px;color:var(--muted);">المشتريات والإيداعات</div><b>📦 ${cust.orders_count || 0} طلب (${Number(cust.total_spent || 0).toFixed(2)} EGP)</b><div style="font-size:11.5px;color:#38bdf8;">📥 إجمالي الإيداعات: ${Number(cust.total_deposited || 0).toFixed(2)} EGP</div></div>
+          </div>
+          <div class="row" style="gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap;">
+            <input id="cdmBalAmt" type="number" step="1" placeholder="المبلغ (EGP)" style="width:130px;">
+            <button type="button" class="btn-ok" onclick="modalAdjCustomerBal('${uidEsc}', 1)">➕ إضافة رصيد (بإشعار)</button>
+            <button type="button" class="btn-danger" onclick="modalAdjCustomerBal('${uidEsc}', -1)">➖ خصم صامت (بدون إشعار)</button>
+          </div>
+          <h4 style="margin:10px 0 8px;">🛒 الخدمات المشتراة بالتفصيل (${(cust.orders || []).length})</h4>
+          ${ordersHtml}
+          <h4 style="margin:14px 0 8px;">💳 آخر المعاملات</h4>
+          ${txHtml}
+        </div>
+      `;
     }
 
     function renderFinanceAndReports() {

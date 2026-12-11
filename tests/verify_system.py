@@ -2473,6 +2473,121 @@ def check_off_bot_service_logging_with_cost_and_analytics():
             bot.save_json_file(bot.WEB_ORDERS_FILE, bot.WEB_ORDERS)
 
 
+def test_user_requested_fixes():
+    import bot
+    client = bot.app.test_client()
+    hdrs = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+
+    orig_send_msg = bot.bot.send_message
+    orig_edit_msg = bot.bot.edit_message_text
+    orig_send_photo = bot.bot.send_photo
+    orig_get_file = bot.bot.get_file
+    orig_dl_file = bot.bot.download_file
+    orig_verify_ai = bot.verify_receipt_with_ai
+    orig_reconcile = bot._reconcile_delayed_payments
+    orig_clear_step = bot.bot.clear_step_handler_by_chat_id
+
+    admin_photos = []
+    sent_msgs = []
+    fake_files = {}
+    try:
+        bot.bot.send_message = lambda cid, text, **kw: (sent_msgs.append((str(cid), text)) or types.SimpleNamespace(message_id=9001))
+        bot.bot.edit_message_text = lambda text, chat_id=None, message_id=None, **kw: types.SimpleNamespace(message_id=message_id or 9001)
+        bot.bot.send_photo = lambda cid, photo, **kw: (admin_photos.append((str(cid), photo, kw.get("caption", ""))) or types.SimpleNamespace(message_id=9002))
+        bot.bot.get_file = lambda fid: types.SimpleNamespace(file_path=fid)
+        bot.bot.download_file = lambda fp: fake_files[fp]
+        bot.bot.clear_step_handler_by_chat_id = lambda cid: None
+        bot._reconcile_delayed_payments = lambda *a, **kw: 0
+        bot.verify_receipt_with_ai = lambda b: None
+
+        # 1. Single screenshot submission & single admin delivery while pending
+        uid_s = "988776601"
+        bot._expire_user_pending_payments(uid_s, reason="test_reset")
+        fake_files["f_once_1"] = _make_test_jpeg_bytes((30, 90, 150))
+        fake_files["f_once_2"] = _make_test_jpeg_bytes((60, 120, 180))
+        m1 = types.SimpleNamespace(message_id=101, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_s)), from_user=types.SimpleNamespace(username="u_once"), photo=[types.SimpleNamespace(file_id="f_once_1", file_unique_id="FUID_ONCE_1")])
+        m2 = types.SimpleNamespace(message_id=102, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_s)), from_user=types.SimpleNamespace(username="u_once"), photo=[types.SimpleNamespace(file_id="f_once_2", file_unique_id="FUID_ONCE_2")])
+        bot._set_pay_sess(int(uid_s), {"amount": 50.0, "method": "فودافون كاش", "awaiting_proof": True})
+        bot.process_receipt_image(int(uid_s), "f_once_1", "", m1, bot._get_pay_sess(int(uid_s)))
+        assert len(admin_photos) == 1, f"Expected 1 admin photo, got {len(admin_photos)}"
+        assert not bot._get_pay_sess(int(uid_s)), "Payment session must clear after admin photo sent"
+        bot.process_receipt_image(int(uid_s), "f_once_2", "", m2, None)
+        assert len(admin_photos) == 1, f"Duplicate pending screenshot must not reach admin again: {len(admin_photos)}"
+
+        # 2. Guaranteed balance deduction & no resurrection from old backups
+        uid_d = "988776602"
+        with bot.DB_LOCK:
+            db = bot.load_db()
+            db[uid_d] = {"balance": 50.0, "username": "u_deduct", "lang": "ar", "currency": "EGP", "balance_updated_at": time.time() - 10}
+            bot.save_db(db)
+        assert bot.try_deduct(uid_d, 50.0) is True
+        assert float(bot.get_user(uid_d)["balance"]) == 0.0
+        merged_res, _ = bot._merge_users_dicts(bot.load_db(), {uid_d: {"balance": 50.0, "username": "u_deduct"}}, prefer_extra=False)
+        assert float(merged_res[uid_d]["balance"]) == 0.0, f"Zero balance must not resurrect from older backup: {merged_res[uid_d]}"
+
+        # 3. Auto-credit from multiline NotifyHook phone notification via PHONE_MAP
+        uid_n = "988776603"
+        assert bot._is_valid_phone_or_ipa("إيصال سكرين شوت 📸") is False
+        assert bot._is_valid_phone_or_ipa("01099887766") is True
+        with bot.DB_LOCK:
+            db = bot.load_db()
+            db[uid_n] = {"balance": 10.0, "username": "u_notif", "lang": "ar", "currency": "EGP"}
+            bot.save_db(db)
+            bot.PHONE_MAP["01099887766"] = uid_n
+            bot.save_json_file(bot.PHONES_FILE, bot.PHONE_MAP)
+        multiline_json = '{\n"title":"\n",\n"content":"\nتم استلام مبلغ 75.00 جنيه من رقم 01099887766 المسجل بإسم عميل على رقم محفظتك 01028835231.\nرقم العملية: 55443322"\n}'
+        ev_res = bot._ingest_ntfy_event({"id": "ev_auto_75", "event": "message", "time": int(time.time()), "message": multiline_json})
+        assert ev_res and ev_res.get("status") == "success", f"Expected auto-credit success, got {ev_res}"
+        assert abs(float(bot.get_user(uid_n)["balance"]) - 85.0) < 0.01
+
+        # 4. Silent admin deduction vs customer-visible addition
+        uid_a = "988776604"
+        with bot.DB_LOCK:
+            db = bot.load_db()
+            db[uid_a] = {"balance": 100.0, "username": "u_silent", "lang": "ar", "currency": "EGP"}
+            bot.save_db(db)
+        sent_msgs.clear()
+        r_sub = client.post("/admin/api/user-balance", headers=hdrs, json={"user_id": uid_a, "delta": -20})
+        assert r_sub.status_code == 200 and abs(float(r_sub.get_json()["new_balance"]) - 80.0) < 0.01
+        assert not [m for m in sent_msgs if m[0] == uid_a], f"Admin deduction must be silent: {sent_msgs}"
+        r_pub = client.get(f"/api/public/user/{uid_a}")
+        assert r_pub.status_code == 200
+        assert not any(t.get("type") in ("deduct", "admin_deduct") for t in (r_pub.get_json() or {}).get("transactions", []))
+
+        sent_msgs.clear()
+        r_add = client.post("/admin/api/user-balance", headers=hdrs, json={"user_id": uid_a, "delta": 15})
+        assert r_add.status_code == 200 and abs(float(r_add.get_json()["new_balance"]) - 95.0) < 0.01
+        assert any(m[0] == uid_a and "إضافة رصيد" in m[1] for m in sent_msgs), f"Admin addition must notify user: {sent_msgs}"
+
+        # 5. Customer lookup by name only (balance, orders & full details)
+        uid_c = "988776605"
+        with bot.DB_LOCK:
+            db = bot.load_db()
+            db[uid_c] = {"balance": 120.0, "username": "ahmed_cust", "full_name": "أحمد محمد علي", "lang": "ar", "currency": "EGP"}
+            bot.save_db(db)
+            bot.USER_ORDERS[uid_c] = [{"order_id": "ord-lookup-1", "service_id": "26", "service_name": "ChatGPT Plus", "price": 120.0, "status": "completed", "date": "2026-12-11 10:00", "delivery": "acc@test.com"}]
+            bot._save_user_orders()
+        matches = bot._search_customers("احمد")
+        assert any(m["id"] == uid_c for m in matches), f"Name search failed: {matches}"
+        r_lk = client.get("/admin/api/customer/lookup?q=احمد", headers=hdrs)
+        assert r_lk.status_code == 200
+        lk_j = r_lk.get_json() or {}
+        assert lk_j.get("count", 0) >= 1 and lk_j.get("customer") and float(lk_j["customer"]["balance"]) == 120.0
+        assert any(o.get("service_name") == "ChatGPT Plus" for o in lk_j["customer"].get("orders", []))
+        r_dt = client.get(f"/admin/api/customer/{uid_c}", headers=hdrs)
+        assert r_dt.status_code == 200 and (r_dt.get_json() or {}).get("customer", {}).get("full_name") == "أحمد محمد علي"
+        print("[PASS] User-requested fixes (single screenshot, balance deduction, auto notif credit, silent admin deduct, name lookup)")
+    finally:
+        bot.bot.send_message = orig_send_msg
+        bot.bot.edit_message_text = orig_edit_msg
+        bot.bot.send_photo = orig_send_photo
+        bot.bot.get_file = orig_get_file
+        bot.bot.download_file = orig_dl_file
+        bot.verify_receipt_with_ai = orig_verify_ai
+        bot._reconcile_delayed_payments = orig_reconcile
+        bot.bot.clear_step_handler_by_chat_id = orig_clear_step
+
+
 if __name__ == "__main__":
     check_backend_compile_and_helpers()
     check_recharge_and_receipt_regression()
@@ -2490,6 +2605,7 @@ if __name__ == "__main__":
     check_site_appearance_auto_poster_and_minimal_payment_ux()
     check_primary_distributor_full_details()
     check_off_bot_service_logging_with_cost_and_analytics()
+    test_user_requested_fixes()
     check_frontend_files()
     _TEST_TMP_DIR.cleanup()
     print("ALL_SYSTEM_VERIFICATION_TESTS_PASSED")
