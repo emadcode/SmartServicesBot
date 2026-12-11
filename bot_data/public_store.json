@@ -362,7 +362,7 @@
             "delivery_type": "⚡ تسليم تلقائي فوري (بيانات حساب)",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "25 يوماً",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/26.jpg?v=1796972120",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
