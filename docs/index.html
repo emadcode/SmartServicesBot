@@ -1190,7 +1190,7 @@ if (location.hostname === 'emadcode.github.io') {
           </div>
         </div>
         <div class="hero-stats">
-          <div class="h-stat"><b id="statServicesCount">35+</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital Services">خدمة واشتراك متاح</span></div>
+          <div class="h-stat"><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital Services">خدمة واشتراك متاح</span></div>
           <div class="h-stat"><b data-i18n-ar="تسليم فوري" data-i18n-en="Instant 24/7">تسليم فوري</b><span data-i18n-ar="تفعيل آلي عبر البوت" data-i18n-en="Automated Telegram Delivery">تفعيل آلي عبر البوت</span></div>
           <div class="h-stat"><b data-i18n-ar="ضمان موثق" data-i18n-en="Verified">ضمان موثق</b><span data-i18n-ar="سياسة واضحة لكل باقة" data-i18n-en="Clear Per-Product Warranty">سياسة واضحة لكل باقة</span></div>
         </div>
@@ -1208,7 +1208,12 @@ if (location.hostname === 'emadcode.github.io') {
           <span style="display:inline-flex; align-items:center; gap:6px;"><i data-lucide="trending-up" class="ico ico-sm" style="color:var(--accent-2);"></i> <span data-i18n-ar="الخدمات الأكثر طلباً" data-i18n-en="Trending Subscriptions">الخدمات الأكثر طلباً</span></span>
           <span style="font-size:11.5px; color:var(--muted);" data-i18n-ar="محدّث لحظياً" data-i18n-en="Real-time pricing">محدّث لحظياً</span>
         </div>
-        <div class="hero-bento-list" id="heroFeaturedBento"></div>
+        <div class="hero-bento-list" id="heroFeaturedBento">
+          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:72%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:45%;"></div></div>
+          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:68%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:40%;"></div></div>
+          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:76%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:42%;"></div></div>
+          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:64%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:48%;"></div></div>
+        </div>
       </div>
     </section>
 
@@ -1292,7 +1297,14 @@ if (location.hostname === 'emadcode.github.io') {
 
     <div class="cats-pills" id="categoryContainer"></div>
     <div id="catalogResultsBar" class="results-bar" style="display:none;"></div>
-    <div class="products-grid" id="servicesGrid"></div>
+    <div class="products-grid" id="servicesGrid">
+      <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
+      <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
+      <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
+      <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
+      <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
+      <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
+    </div>
     <div id="catalogLoadMoreWrap" style="text-align:center; margin-top:20px; display:none;">
       <button id="loadMoreBtn" class="btn btn-ghost" onclick="loadMoreServices()">عرض المزيد من الخدمات</button>
     </div>
@@ -1600,7 +1612,7 @@ if (location.hostname === 'emadcode.github.io') {
 </div>
 
 <script>
-const DEFAULT_CATALOG = [{ "banner_img": "./posters/8.jpg", "cat_label": "🛡️ خدمات VPN وحماية", "category": "VPN", "delivery_type": "تسليم تلقائي فوري", "description": "يعمل على الهاتف فقط وليس ال pc", "duration": "سنة كاملة (12 شهر)", "feature_badge": "🛡️ حماية قصوى", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: حسب شروط الباقة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "8", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png", "name": "👨‍⚖ Express Vpn Mobile 1 year", "old_price_egp": 122, "price_egp": 90.0, "price_usd": 1.64, "seller": "@emadabdelhailm", "sold_count": 13, "stock": 30, "warranty": "حسب شروط الباقة" }, { "banner_img": "./posters/9.jpg", "cat_label": "🛡️ خدمات VPN وحماية", "category": "VPN", "delivery_type": "تسليم تلقائي فوري", "description": "يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح.", "duration": "سنة كاملة (12 شهر)", "feature_badge": "💻 أجهزة الكمبيوتر", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: حسب شروط الباقة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "9", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png", "name": "👨‍⚖ Express Vpn Pc 1 year", "old_price_egp": 122, "price_egp": 90.0, "price_usd": 1.64, "seller": "@emadabdelhailm", "sold_count": 14, "stock": 39, "warranty": "حسب شروط الباقة" }, { "banner_img": "./posters/12.jpg", "cat_label": "🎨 التصميم والمونتاج", "category": "Capcut", "delivery_type": "تسليم تلقائي فوري", "description": "🛒 CapCut Pro Team — 30 يومًا\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك.", "duration": "شهر كامل (30 يوم)", "feature_badge": "🎬 مونتاج 4K", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "12", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png", "name": "📱capcut pro 1 month", "old_price_egp": 146, "price_egp": 108.0, "price_usd": 1.97, "seller": "@emadabdelhailm", "sold_count": 17, "stock": 1, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/21.jpg", "cat_label": "🎨 التصميم والمونتاج", "category": "Figma", "delivery_type": "تسليم تلقائي فوري", "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.", "duration": "سنتان (24 شهر)", "feature_badge": "🎨 تصميم UI/UX", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: شهر واحد (30 يوماً)", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "21", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png", "name": "Figma Edu 2Year (1MW)", "old_price_egp": 363, "price_egp": 269.16, "price_usd": 4.91, "seller": "@emadabdelhailm", "sold_count": 7, "stock": 2, "warranty": "شهر واحد (30 يوماً)" }, { "banner_img": "./posters/26.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "ChatGPT", "delivery_type": "تسليم تلقائي فوري", "description": "حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم.", "duration": "شهر كامل (30 يوم)", "feature_badge": "⚡ GPT-4o الذكي", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: 25 يوماً", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "26", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png", "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا", "old_price_egp": 648, "price_egp": 480.0, "price_usd": 8.76, "seller": "@emadabdelhailm", "sold_count": 12, "stock": 9, "warranty": "25 يوماً" }, { "banner_img": "./posters/28.jpg", "cat_label": "🎨 التصميم والمونتاج", "category": "Capcut", "delivery_type": "تسليم يدوي سريع من الإدارة", "description": "🛡️ ملحوظة الضمان (FW) — ضمان كامل طوال مدة الاشتراك (6 شهور)، حسب الشروط أدناه.\n📝 الوصف:\nستحصل على اشتراك CapCut Pro جاهز لمدة 6 أشهر.\nيشمل وصولًا كاملاً للبريد الإلكتروني.\nاشتراك Pro مفعّل لمدة 6 أشهر.\nيمكنك تغيير معلومات الحساب بعد التسليم.\n📝 ملاحظات:\n✅ CapCut Pro لمدة 6 أشهر\n✅ وصول كامل للبريد الإلكتروني\n✅ اشتراك Pro مفعّل\n✅ ضمان طوال مدة الاشتراك: 6 أشهر (180 يومًا)\n✅ يمكن تغيير بيانات الحساب\n✅ يجب تغيير البريد الإلكتروني وبيانات الأمان بعد التسليم\n✅ رصيد AI: 0\n⚠️ الحد الأقصى المسموح به تسجيل دخولين فقط\n⚠️ عند تجاوز حد تسجيل الدخول، يصبح الضمان لاغيًا\n⚠️ للتجار: لا تسجل الدخول لمجرد فحص الحساب\n⚠️ إذا سجلت الدخول للفحص، يجب تسجيل الخروج فورًا بعد ذلك\n⚠️ لا تشارك الحساب ولا تستخدمه على أكثر من تسجيلَي دخول\n❌ لا يوجد استرداد أو استبدال بسبب أرصدة AI\n❌ عند شراء الحساب ثم السؤال عن أرصدة AI، لن يُقدّم استرداد أو استبدال\n⚠️ نحن نبيع اشتراك Pro لمدة 6 أشهر، وليس أرصدة AI\n📧 الوصول للبريد:\n🌐 موقع البريد: Generatoreemails.com", "duration": "6 أشهر", "feature_badge": "🎞️ باقة 6 أشهر", "features": ["🛠️ تنفيذ يدوي سريع", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "28", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png", "name": "Capcut Pro 6M (FW)", "old_price_egp": 972, "price_egp": 720.0, "price_usd": 13.13, "seller": "@emadabdelhailm", "sold_count": 14, "stock": 14, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/33.jpg", "cat_label": "🎓 الكورسات والتعليم", "category": "Coursera", "delivery_type": "تسليم تلقائي فوري", "description": "اشتراك Coursera Premium بخطة المؤسسات Org+ لمدة ١٢ شهرًا. الوصول إلى Coursera فقط، ولا يشمل الدخول إلى صندوق Gmail.\nستستلم عنوان البريد وكلمة مرور Coursera ومفتاح التحقق بخطوتين. استخدم المفتاح في تطبيق تحقق متوافق لتوليد رمز الدخول. رابط تسجيل الدخول المطلوب:\nhttps://shorturl.at/Yu2ZX\nبعد الشراء، اربط حساب Google الخاص بك، وغيّر كلمة مرور Coursera وأضف التحقق بخطوتين الخاص بك. لا تغيّر البريد الأساسي للحساب.\nالضمان ٢٤ ساعة فقط. الشراء يعني الموافقة على الشروط.\n🎁 العرض المذكور: ٣ أشهر مجانية من Gemini عند إكمال الشهادة المهنية للذكاء الاصطناعي من Google على Coursera.", "duration": "سنة كاملة (12 شهر)", "feature_badge": "🎓 شهادات معتمدة", "features": ["⚡ تسليم تلقائي فوري", "🛡️ ضمان تشغيل 24 ساعة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "33", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/coursera.png", "name": "Coursera Premium 12M", "old_price_egp": 253, "price_egp": 187.13, "price_usd": 3.41, "seller": "@emadabdelhailm", "sold_count": 19, "stock": 16, "warranty": "ضمان 24 ساعة للتشغيل" }, { "banner_img": "./posters/34.jpg", "cat_label": "💼 الإنتاجية والحسابات", "category": "Notion", "delivery_type": "تسليم تلقائي فوري", "description": "رابط تفعيل Notion Business لمدة ٣ أشهر على حسابك الشخصي في Notion. يتطلب التفعيل بطاقة دفع سارية، ويمكنك استخدام الخطة فور نجاح التفعيل.\nبدون ضمان.", "duration": "3 أشهر", "feature_badge": "📝 تنظيم أعمال", "features": ["⚡ تسليم تلقائي فوري", "⚠️ حسب شروط المورد بالوصف", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "34", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/notion.png", "name": "Notion Business 3m", "old_price_egp": 299, "price_egp": 221.7, "price_usd": 4.04, "seller": "@emadabdelhailm", "sold_count": 20, "stock": 2, "warranty": "بدون ضمان (حسب شروط المزود)" }, { "banner_img": "./posters/42.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "Eleven Labs", "delivery_type": "تسليم يدوي سريع من الإدارة", "description": "اشتراك ElevenLabs Creator لمدة سنة\nاحصل على 131,000 كريدت شهريًا مع التفعيل على حسابك الخاص.\n📋 تفاصيل الاشتراك\n✅ خطة ElevenLabs Creator\n📅 مدة الاشتراك: سنة واحدة\n⚡ 131,000 كريدت كل شهر\n👤 التفعيل على حسابك الخاص\n⚠️ شروط الضمان\n❌ لا يوجد ضمان بعد التفعيل.", "duration": "سنة كاملة (12 شهر)", "feature_badge": "🎙️ صوت واقعي سنوي", "features": ["🛠️ تنفيذ يدوي سريع", "⚠️ حسب شروط المورد بالوصف", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "42", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png", "name": "ElevenLabs Creator — 1 Year", "old_price_egp": 3645, "price_egp": 2700.0, "price_usd": 49.25, "seller": "@emadabdelhailm", "sold_count": 9, "stock": 10, "warranty": "بدون ضمان (حسب شروط المزود)" }, { "banner_img": "./posters/45.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "Mails", "delivery_type": "تسليم تلقائي فوري", "description": "حساب مسؤول Microsoft 365 بصلاحيات كاملة لمدة سنة، مع بيانات الدخول وضمان كامل طوال السنة.\nتدخل أداة التجديد إلى الحساب مرة كل شهر. لاستمرار التجديد، تشترط الخدمة بقاء كلمة المرور وبريد الاسترداد وإعدادات الأمان كما كانت وقت الاستلام، دون إضافة وسائل حماية جديدة.", "duration": "سنة كاملة (12 شهر)", "feature_badge": "💼 أوفيس كلاود", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "45", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png", "name": "Ms365 Admin 1 Year (FW)", "old_price_egp": 1169, "price_egp": 865.8, "price_usd": 15.79, "seller": "@emadabdelhailm", "sold_count": 12, "stock": 13, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/47.jpg", "cat_label": "🎨 التصميم والمونتاج", "category": "Autodesk", "delivery_type": "تسليم تلقائي فوري", "description": "✅ حتى 3,000 دعوة\n✅ صلاحية 3 سنوات\n✅ لوحة تحكم Autodesk Admin\n✅ مناسبة لإدارة عدة مستخدمين\n✅ الوصول إلى منتجات Autodesk التعليمية المؤهلة\n\nتعليمات التسليم:\n✅ ضمان شهر من طرفنا\n\n🔐 الخطوة 1 — تسجيل الدخول\nسجّل الدخول إلى حساب Autodesk باستخدام البيانات المرسلة:\nhttps://manage.autodesk.com/\n\nسجّل الدخول إلى Gmail بنفس البريد وكلمة المرور، وعند طلب التحقق بخطوتين اختر تسجيل الدخول عبر بريد الاسترداد.\n\n🛡️ الخطوة 2 — تأمين الحساب\nحدّث بيانات الدخول وأمّن حسابك:\nhttps://profile.autodesk.com/security\n\n🎨 الخطوة 3 — المنتجات\nيمكنك الوصول إلى منتجات Autodesk التعليمية مثل AutoCAD وRevit وMaya وFusion وغير ذلك:\nhttps://www.autodesk.com/education/edu-software/overview\n\n👥 الخطوة 4 — المستخدمون\nأدر المستخدمين والدعوات من لوحة الإدارة:\nhttps://manage.autodesk.com/uma/user-list/users\n\n📋 الخطوة 5 — الاشتراك\nراجع خطتك والتراخيص وحالة الاشتراك:\nhttps://manage.autodesk.com/billing/subscription-management\n\nالتسليم تلقائي بعد تأكيد الدفع.", "duration": "باقة فورية", "feature_badge": "📐 كاد وهندسة", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: حسب شروط الباقة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "47", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/autodesk.png", "name": "لوحة Autodesk Admin لـ 3000 دعوة", "old_price_egp": 648, "price_egp": 480.0, "price_usd": 8.76, "seller": "@emadabdelhailm", "sold_count": 14, "stock": 1, "warranty": "حسب شروط الباقة" }, { "banner_img": "./posters/49.jpg", "cat_label": "🎓 الكورسات والتعليم", "category": "Duolingo", "delivery_type": "تسليم تلقائي فوري", "description": "رابط استرداد Duolingo Super لمدة ١٢ شهرًا. فعّله مباشرة على حسابك الشخصي دون بطاقة دفع. تتطلب شروط التفعيل عنوان IP هنديًا.\nمهلة الاحتفاظ بالرابط قبل استخدامه ٣ أيام فقط. ينتهي الضمان عند التفعيل.", "duration": "سنة كاملة (12 شهر)", "feature_badge": "🦉 تعلم لغات", "features": ["⚡ تسليم تلقائي فوري", "🛡️ ضمان 3 أيام", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "49", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/duolingo.png", "name": "Super Duolingo 12M Redeem Link", "old_price_egp": 194, "price_egp": 143.74, "price_usd": 2.62, "seller": "@emadabdelhailm", "sold_count": 16, "stock": 26, "warranty": "ضمان 3 أيام" }, { "banner_img": "./posters/50.jpg", "cat_label": "💼 الإنتاجية والحسابات", "category": "Telegram", "delivery_type": "تسليم يدوي سريع من الإدارة", "description": "📋 الوصف:\n✍️ ما الذي ستحصل عليه؟\n✅ أكثر من 1000 رابط لجروبات وقنوات تيليجرام.\n📂 الروابط مرتبة بتنسيق بسيط بصيغة Group List / Addlist.\n🔗 بعض روابط Addlist تحتوي على عدة جروبات داخل رابط واحد.\n🌐 مجموعة متنوعة من مجتمعات البيع والشراء والأسواق والتداول.\n🎁 اشترِ وحدة واحدة فقط للحصول على المجموعة كاملة.\n📦 التسليم:\nبعد الشراء، يجهّز الأدمن المجموعة كاملة ويرسلها إليك في الخاص من خلال البوت.", "duration": "باقة فورية", "feature_badge": "📢 داتا تجارية", "features": ["🛠️ تنفيذ يدوي سريع", "🛡️ الضمان: ضمان التفعيل الفوري عند الاسترداد", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "50", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png", "name": "1000+ رابط جروبات وقنوات بيع وشراء على تيليجرام", "old_price_egp": 161, "price_egp": 119.4, "price_usd": 2.18, "seller": "@emadabdelhailm", "sold_count": 17, "stock": 12, "warranty": "ضمان التفعيل الفوري عند الاسترداد" }, { "banner_img": "./posters/55.jpg", "cat_label": "📺 الترفيه والمشاهدة", "category": "Prime Video", "delivery_type": "تسليم تلقائي فوري", "description": "حساب Amazon Prime Video خاص لمدة ٦ أشهر مع وصول كامل إلى البريد الإلكتروني. ابدأ المشاهدة على جهازك المفضل بعد الاستلام.\nالضمان ٥ أيام ويخضع للشروط الآتية:\n• لا تغيّر كلمة المرور خلال أول ٢٤ ساعة.\n• لا تستأجر محتوى أو تشتريه، ولا تحاول إجراء عمليات شراء.\n• تجنّب تكرار تسجيل الدخول والخروج بكثرة أو أي نشاط مريب على الحساب.", "duration": "6 أشهر", "feature_badge": "🍿 أفلام وسينما", "features": ["⚡ تسليم تلقائي فوري", "🛡️ ضمان تشغيل 24 ساعة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "55", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/prime-video.png", "name": "Amazon Prime Video — 6 أشهر", "old_price_egp": 267, "price_egp": 197.98, "price_usd": 3.61, "seller": "@emadabdelhailm", "sold_count": 22, "stock": 22, "warranty": "ضمان 24 ساعة للتشغيل" }, { "banner_img": "./posters/60.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "Eleven Labs", "delivery_type": "تسليم تلقائي فوري", "description": "رابط تفعيل رسمي لخطة ElevenLabs Creator لمدة شهر على حسابك الشخصي. يتيح تفعيلًا سريعًا وجميع مزايا خطة Creator المذكورة بقيمة ٢٢ USDT.\nمهلة الاحتفاظ بالرابط يوم واحد. لا يوجد ضمان بعد التفعيل.", "duration": "شهر كامل (30 يوم)", "feature_badge": "🎧 ذكاء صوتي شهري", "features": ["⚡ تسليم تلقائي فوري", "⚠️ حسب شروط المورد بالوصف", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "60", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png", "name": "ElevenLabs Creator — شهر (رابط)", "old_price_egp": 527, "price_egp": 390.53, "price_usd": 7.12, "seller": "@emadabdelhailm", "sold_count": 8, "stock": 6, "warranty": "بدون ضمان (حسب شروط المزود)" }, { "banner_img": "./posters/61.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Render", "delivery_type": "تسليم تلقائي فوري", "description": "كود كوبون تسترده على Render.com لتحصل على رصيد استضافة بقيمة ٥٠ دولارًا.\nلا يوجد ضمان بعد استرداد الكوبون.", "duration": "رصيد 50 دولار", "feature_badge": "☁️ سيرفرات سحابية", "features": ["⚡ تسليم تلقائي فوري", "⚠️ حسب شروط المورد بالوصف", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "61", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png", "name": "Render — كوبون رصيد استضافة 50$", "old_price_egp": 437, "price_egp": 323.4, "price_usd": 5.9, "seller": "@emadabdelhailm", "sold_count": 9, "stock": 9, "warranty": "بدون ضمان (حسب شروط المزود)" }, { "banner_img": "./posters/63.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "Eleven Labs", "delivery_type": "تسليم تلقائي فوري", "description": "🎙️ حساب جاهز بخطة ElevenLabs Creator لمدة 3 أشهر (حساب جديد).\n📧 يتضمن وصولًا كاملًا إلى البريد الإلكتروني.\n⚡ يشمل 131,000 كريدت شهريًا.\n🔐 ستُرسل بيانات الدخول بعد الشراء؛ استخدم الحساب الجاهز مباشرةً ولا تحتاج إلى إنشاء حساب بنفسك.\n❌ بدون ضمان وفقًا للمورد.", "duration": "3 أشهر", "feature_badge": "🎙️ باقة 3 أشهر", "features": ["⚡ تسليم تلقائي فوري", "⚠️ حسب شروط المورد بالوصف", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "63", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png", "name": "ElevenLabs Creator — حساب 3 أشهر", "old_price_egp": 549, "price_egp": 406.8, "price_usd": 7.42, "seller": "@emadabdelhailm", "sold_count": 11, "stock": 4, "warranty": "بدون ضمان (حسب شروط المزود)" }, { "banner_img": "./posters/74.jpg", "cat_label": "🛡️ خدمات VPN وحماية", "category": "VPN", "delivery_type": "تسليم تلقائي فوري", "description": "حساب Surfshark VPN جاهز باشتراك مفعّل لمدة شهرين. يشمل الوصول إلى البريد المؤقت عبر Generator.email لإدارة الحساب، ودعوات غير محدودة طوال مدة الاشتراك.\nجاهز للاستخدام بعد التسليم، مع ضمان كامل طوال الاشتراك.", "duration": "شهران", "feature_badge": "🦈 تصفح مشفر", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "74", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png", "name": "Surfshark VPN — حساب شهرين", "old_price_egp": 363, "price_egp": 269.16, "price_usd": 4.91, "seller": "@emadabdelhailm", "sold_count": 22, "stock": 1, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/77.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Replit", "delivery_type": "تسليم تلقائي فوري", "description": "🛡️ الضمان ٣ أيام.\nاشتراك Replit Core لمدة شهر، مع بيانات الدخول بالبريد وكلمة المرور.", "duration": "شهر كامل (30 يوم)", "feature_badge": "🛡️ ضمان 3 أيام", "features": ["⚡ تسليم تلقائي فوري", "🛡️ ضمان 3 أيام", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "77", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/default.png", "name": "Replit Core 1M (3DW)", "old_price_egp": 354, "price_egp": 262.38, "price_usd": 4.79, "seller": "@emadabdelhailm", "sold_count": 6, "stock": 10, "warranty": "ضمان 3 أيام" }, { "banner_img": "./posters/78.jpg", "cat_label": "💼 الإنتاجية والحسابات", "category": "Zoom", "delivery_type": "تسليم تلقائي فوري", "description": "اشتراك Zoom Pro لمدة ٢٨ يومًا، وتذكر الشروط أن المدة قد تصل إلى ٢٩ يومًا. يسع الاجتماع ١٠٠ مشارك ويستمر حتى ٣٠ ساعة. الضمان ٢٥ يومًا.\nالتسليم فوري ويشمل البريد وكلمة المرور والوصول إلى البريد عبر الويب. لا تغيّر كلمة المرور أثناء الاشتراك، وأبلغ المتجر إذا غيّرتها.\nإذا ظهر خيار تخطّي إعداد التحقق بخطوتين فيمكن متابعته. في صفحة الرمز، الرقم 333333 ليس رمز الدخول؛ اضغط عليه لعرض الرمز الفعلي المكوّن من ٦ أرقام. إذا أُغلق الحساب مؤقتًا، انتظر ٣٠ دقيقة.", "duration": "شهر كامل (30 يوم)", "feature_badge": "📹 اجتماعات بدون حدود", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: 25 يوماً", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "78", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/zoom.png", "name": "Zoom Pro 1M 25DW", "old_price_egp": 391, "price_egp": 289.5, "price_usd": 5.28, "seller": "@emadabdelhailm", "sold_count": 7, "stock": 5, "warranty": "25 يوماً" }, { "banner_img": "./posters/79.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "Mails", "delivery_type": "تسليم تلقائي فوري", "description": "حساب بريد Outlook جديد وجاهز للاستخدام، وموصوف بأنه مستقر. ستستلم عنوان البريد وكلمة المرور ورابط صندوق الوارد.", "duration": "باقة فورية", "feature_badge": "📧 بريد موثق", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: حسب شروط الباقة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "79", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/microsoft-office.png", "name": "Outlook Ready Mails", "old_price_egp": 8, "price_egp": 6.0, "price_usd": 0.11, "seller": "@emadabdelhailm", "sold_count": 8, "stock": 16, "warranty": "حسب شروط الباقة" }, { "banner_img": "./posters/80.jpg", "cat_label": "📺 الترفيه والمشاهدة", "category": "YouTube", "delivery_type": "تسليم تلقائي فوري", "description": "حساب مسؤول YouTube Premium لمدة شهر، مع وصول كامل إلى حساب Gmail. يمكنك إضافة حتى ٥ أشخاص إلى مجموعة العائلة ومشاركة مزايا Premium معهم طوال الشهر.\nالتسليم يشمل عنوان Gmail وكلمة المرور وبيانات التحقق بخطوتين. ضمان كامل لمدة شهر.", "duration": "شهر كامل (30 يوم)", "feature_badge": "🔴 بدون إعلانات", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "80", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/youtube.png", "name": "Youtube Premium Admin 1M (FW)", "old_price_egp": 345, "price_egp": 255.6, "price_usd": 4.66, "seller": "@emadabdelhailm", "sold_count": 9, "stock": 2, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/82.jpg", "cat_label": "🛡️ خدمات VPN وحماية", "category": "VPN", "delivery_type": "تسليم تلقائي فوري", "description": "كود كوبون رسمي من Surfshark لاشتراك VPN لمدة شهرين. استرده بنفسك على بريدك الشخصي. يعمل مع الحسابات الجديدة والحالية.\nتحتاج إلى وسيلة دفع لإتمام عملية بقيمة ٠٫٠ USDT عند التفعيل. بعد التفعيل تُفتح جميع مزايا Surfshark VPN. ضمان كامل.", "duration": "شهران", "feature_badge": "🔑 كود تفعيل فوري", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "82", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/surfshark.png", "name": "SurfShark Vpn 2M Coupon", "old_price_egp": 254, "price_egp": 187.8, "price_usd": 3.43, "seller": "@emadabdelhailm", "sold_count": 11, "stock": 98, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/91.jpg", "cat_label": "🎨 التصميم والمونتاج", "category": "Capcut", "delivery_type": "تسليم تلقائي فوري", "description": "حساب CapCut Pro فردي لمدة ١٢ شهرًا، مع جميع المؤثرات والقوالب المدفوعة وأدوات الذكاء الاصطناعي. يدعم التصدير بدقة 4K وبدون علامة مائية.\nتُسلّم بيانات الدخول فور الشراء، ويمكنك تغيير البريد بعدها. ضمان كامل.", "duration": "سنة كاملة (12 شهر)", "feature_badge": "⭐ باقة VIP السنوية", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "91", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png", "name": "Capcut Pro 1 Year (FW)", "old_price_egp": 1626, "price_egp": 1204.8, "price_usd": 21.98, "seller": "@emadabdelhailm", "sold_count": 20, "stock": 2, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/95.jpg", "cat_label": "🤖 الذكاء الاصطناعي", "category": "HeyGen", "delivery_type": "تسليم تلقائي فوري", "description": "حساب HeyGen Creator جاهز لمدة شهر مع وصول كامل لخطة Creator. تُسلّم بيانات الدخول فور الشراء. استخدم الحساب المرسل مباشرةً على أجهزتك.\nالضمان ٢٠ يومًا.", "duration": "شهر كامل (30 يوم)", "feature_badge": "👤 أفاتار ذكي", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: 20 يوماً", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "95", "is_offer": false, "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/heygen.png", "name": "Heygen Creator 1M (20DW)", "old_price_egp": 1032, "price_egp": 764.1, "price_usd": 13.94, "seller": "@emadabdelhailm", "sold_count": 5, "stock": 2, "warranty": "20 يوماً" }, { "banner_img": "./posters/97.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Claude API", "delivery_type": "تسليم تلقائي فوري", "description": "رمز استرداد Claude ‏(CDK) بقيمة ١٠٠ دولار، تحوّله إلى مفتاح API لاستخدامه في مشاريعك وتطبيقاتك والتكاملات المتوافقة. التسليم فوري، والوصول إلى الواجهة متاح بعد التسليم. لا تشارك المفتاح مع الآخرين.\nتذكر الباقة ضمانًا كاملًا ومدة ٣٠ يومًا، بينما تذكر الشروط أيضًا أنه لا يوجد ضمان بعد ١٠ أيام. لا يُسترد المبلغ بعد انتهاء الضمان.\nدليل التفعيل: https://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link", "duration": "شهر كامل (30 يوم)", "feature_badge": "🧠 برمجيات Claude", "features": ["⚡ تسليم تلقائي فوري", "⚠️ حسب شروط المورد بالوصف", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "97", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png", "name": "Claude 100$ Api 30Day (FW)", "old_price_egp": 256, "price_egp": 189.84, "price_usd": 3.46, "seller": "@emadabdelhailm", "sold_count": 7, "stock": 21, "warranty": "بدون ضمان (حسب شروط المزود)" }, { "banner_img": "./posters/98.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Claude API", "delivery_type": "تسليم تلقائي فوري", "description": "مفتاح Claude API بقيمة ٥٠٠ دولار. يمكنك استخدامه مع مشاريعك وتطبيقاتك فور التسليم. يشمل الوصول إلى واجهة API وضمانًا كاملًا.\nالملاحظة المرفقة: انتظر.", "duration": "شهر كامل (30 يوم)", "feature_badge": "🏢 كلاود للأعمال", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "98", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png", "name": "Claude 500$ Api 30Day (FW)", "old_price_egp": 641, "price_egp": 474.6, "price_usd": 8.66, "seller": "@emadabdelhailm", "sold_count": 8, "stock": 6, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/99.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Claude API", "delivery_type": "تسليم تلقائي فوري", "description": "كود استرداد Claude API برصيد ١٠ ملايين توكن. صلاحيته يوم واحد يبدأ عند التفعيل فقط، مع ضمان كامل لذلك اليوم.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi", "duration": "10 ملايين توكن", "feature_badge": "⚡ 10M توكن سريع", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "99", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png", "name": "Claude Api 10M Token 1D", "old_price_egp": 174, "price_egp": 128.82, "price_usd": 2.35, "seller": "@emadabdelhailm", "sold_count": 9, "stock": 3, "warranty": "ضمان كامل طوال مدة الاشتراك" }, { "banner_img": "./posters/100.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Claude API", "delivery_type": "تسليم تلقائي فوري", "description": "كود استرداد Claude API برصيد ٥٠ مليون توكن. مدة الصلاحية الأساسية المذكورة يومان من التفعيل، لكن تنبيه الاستخدام يذكر يومًا واحدًا. يبدأ احتساب المدة عند استرداد الكود فقط.\nيمكن تخزين الكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. الضمان مذكور بأنه كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi", "duration": "باقة فورية", "feature_badge": "🛡️ حسب شروط الباقة", "features": ["⚡ تسليم تلقائي فوري", "🛡️ الضمان: حسب شروط الباقة", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "100", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png", "name": "Claude Api 50M Token 2D", "old_price_egp": 348, "price_egp": 257.64, "price_usd": 4.7, "seller": "@emadabdelhailm", "sold_count": 10, "stock": 5, "warranty": "حسب شروط الباقة" }, { "banner_img": "./posters/101.jpg", "cat_label": "💻 البرمجة وأدوات المطورين", "category": "Claude API", "delivery_type": "تسليم تلقائي فوري", "description": "كود استرداد Claude API برصيد ١٠٠ مليون توكن. مدة الصلاحية ٣ أيام تبدأ عند تفعيل الكود فقط.\nيمكن الاحتفاظ بالكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. ضمان كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi", "duration": "باقة فورية", "feature_badge": "🛡️ ضمان 3 أيام", "features": ["⚡ تسليم تلقائي فوري", "🛡️ ضمان 3 أيام", "💎 تفعيل ومطابقة فورية عبر البوت"], "id": "101", "is_offer": false, "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png", "name": "Claude Api 100M Token 3D", "old_price_egp": 513, "price_egp": 379.68, "price_usd": 6.93, "seller": "@emadabdelhailm", "sold_count": 11, "stock": 3, "warranty": "ضمان 3 أيام" }];
+// Historical DEFAULT_CATALOG removed in Stage 1: catalog renders strictly from live /api/public/store.
 const DEFAULT_NEWS = [{ "title": "تحديثات نماذج الذكاء الاصطناعي 2026: سرعة فائقة وتكاليف منخفضة للاشتراكات", "url": "https://news.google.com/search?q=Artificial+Intelligence", "source": "أخبار الذكاء الاصطناعي", "image": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=150&auto=format&fit=crop&q=80" }, { "title": "طرق الدفع الرقمية في مصر: فودافون كاش وإنستاباي تتصدران المعاملات الفورية", "url": "https://news.google.com/search?q=Instapay+Vodafone+Cash", "source": "المدفوعات الرقمية", "image": "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=150&auto=format&fit=crop&q=80" }, { "title": "مقارنة اشتراكات برامج التصميم والمونتاج Canva و Figma و CapCut لسنة 2026", "url": "https://news.google.com/search?q=Figma+Canva+Design", "source": "عالم التصميم", "image": "https://images.unsplash.com/photo-1626785774573-4b799315345d?w=150&auto=format&fit=crop&q=80" }, { "title": "حماية الخصوصية الرقمية واشتراكات الـ VPN السريعة للأفراد والشركات", "url": "https://news.google.com/search?q=VPN+Security", "source": "أمن المعلومات", "image": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=150&auto=format&fit=crop&q=80" }];
 
 let STORE = {
@@ -1608,9 +1620,11 @@ let STORE = {
   bot_username: "TheSmartServices_bot",
   payment_number: "01028835231",
   usd_egp: 56.5,
-  services: DEFAULT_CATALOG,
+  services: [],
+  bundles: [],
   news: DEFAULT_NEWS
 };
+let _STORE_LOAD_STATE = 'loading';
 function _isEn() { return (localStorage.getItem('ss_lang') || 'ar') === 'en'; }
 let CURRENCY = localStorage.getItem('ss_currency') || (_isEn() ? 'USD' : 'EGP');
 
@@ -2039,6 +2053,7 @@ function renderSearchSuggestions() {
   const box = document.getElementById('srvSearchSuggest');
   const inp = document.getElementById('srvSearchInput');
   if (!box || !inp) return;
+  if (_STORE_LOAD_STATE !== 'ready') { box.classList.remove('open'); box.innerHTML = ''; return; }
   const q = (inp.value || '').trim().toLowerCase();
   if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
   const matches = (STORE.services || []).filter(s => ((s.name || '') + ' ' + (s.category || '')).toLowerCase().includes(q)).slice(0, 6);
@@ -2311,6 +2326,19 @@ function _stripRawHtml(txt) {
 function renderHeroBento() {
   const el = document.getElementById('heroFeaturedBento');
   if (!el) return;
+  if (_STORE_LOAD_STATE === 'loading') {
+    el.innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="hb-item" aria-hidden="true">
+        <div class="skel-bar" style="height:26px; width:72%; margin-bottom:10px;"></div>
+        <div class="skel-bar" style="height:14px; width:45%;"></div>
+      </div>
+    `).join('');
+    return;
+  }
+  if (_STORE_LOAD_STATE !== 'ready' || !(STORE.services || []).length) {
+    el.innerHTML = '';
+    return;
+  }
   const top = [...(STORE.services || [])].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0)).slice(0, 4);
   el.innerHTML = top.map(s => {
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
@@ -2330,6 +2358,15 @@ function renderHeroBento() {
 }
 
 function renderCategories() {
+  const pills = document.getElementById('categoryContainer');
+  const megaGrid = document.getElementById('navMegaGrid');
+  const vGrid = document.getElementById('visualCatsGrid');
+  if (_STORE_LOAD_STATE !== 'ready' || !(STORE.services || []).length) {
+    if (pills) pills.innerHTML = '';
+    if (megaGrid) megaGrid.innerHTML = '';
+    if (vGrid) vGrid.innerHTML = '';
+    return;
+  }
   const en = _isEn();
   const counts = {};
   (STORE.services || []).forEach(s => {
@@ -2337,14 +2374,15 @@ function renderCategories() {
     counts[k] = (counts[k] || 0) + 1;
   });
   const cats = ['ALL', ...Object.keys(counts)];
-  const pills = document.getElementById('categoryContainer');
   if (pills) {
     pills.innerHTML = cats.map(c => {
-      const disp = c === 'ALL' ? (en ? `All (${STORE.services.length})` : `الكل (${STORE.services.length})`) : _tCat(c).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
+      const cleanName = _tCat(c).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
+      const disp = c === 'ALL'
+        ? (en ? `All (${STORE.services.length})` : `الكل (${STORE.services.length})`)
+        : `${cleanName} (${counts[c]})`;
       return `<button class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${escapeAttr(c)}')">${escapeHtml(disp)}</button>`;
     }).join('');
   }
-  const megaGrid = document.getElementById('navMegaGrid');
   if (megaGrid) {
     megaGrid.innerHTML = Object.keys(counts).slice(0, 8).map(c => {
       const disp = _tCat(c).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
@@ -2355,7 +2393,6 @@ function renderCategories() {
       </button>`;
     }).join('');
   }
-  const vGrid = document.getElementById('visualCatsGrid');
   if (vGrid) {
     vGrid.innerHTML = cats.slice(0, 12).map(c => {
       const disp = c === 'ALL' ? (en ? 'All Services' : 'كل الخدمات') : _tCat(c).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
@@ -2373,11 +2410,20 @@ function renderCategories() {
 }
 
 function renderSpotlights() {
+  const offWrap = document.getElementById('offersSectionWrap');
+  const offEl = document.getElementById('offersShowcase');
+  const bWrap = document.getElementById('bestSellersWrap');
+  const bEl = document.getElementById('bestSellersGrid');
+  if (_STORE_LOAD_STATE !== 'ready' || !(STORE.services || []).length) {
+    if (offWrap) offWrap.style.display = 'none';
+    if (offEl) offEl.innerHTML = '';
+    if (bWrap) bWrap.style.display = 'none';
+    if (bEl) bEl.innerHTML = '';
+    return;
+  }
   const en = _isEn();
   const all = STORE.services || [];
   const offers = all.filter(s => s.is_offer || (s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp))).slice(0, 4);
-  const offWrap = document.getElementById('offersSectionWrap');
-  const offEl = document.getElementById('offersShowcase');
   if (offWrap && offEl && offers.length) {
     offWrap.style.display = 'block';
     offEl.innerHTML = offers.map(s => `
@@ -2390,10 +2436,11 @@ function renderSpotlights() {
         </div>
       </div>
     `).join('');
+  } else if (offWrap && offEl) {
+    offWrap.style.display = 'none';
+    offEl.innerHTML = '';
   }
   const best = [...all].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0)).slice(0, 4);
-  const bWrap = document.getElementById('bestSellersWrap');
-  const bEl = document.getElementById('bestSellersGrid');
   if (bWrap && bEl && best.length) {
     bWrap.style.display = 'block';
     bEl.innerHTML = best.map(s => `
@@ -2406,6 +2453,9 @@ function renderSpotlights() {
         </div>
       </div>
     `).join('');
+  } else if (bWrap && bEl) {
+    bWrap.style.display = 'none';
+    bEl.innerHTML = '';
   }
 }
 
@@ -2419,9 +2469,13 @@ function loadMoreServices() {
 
 function renderLoadingSkeletons() {
   const grid = document.getElementById('servicesGrid');
-  if (!grid || (STORE.services && STORE.services.length)) return;
+  const resBar = document.getElementById('catalogResultsBar');
+  const lmWrap = document.getElementById('catalogLoadMoreWrap');
+  if (resBar) resBar.style.display = 'none';
+  if (lmWrap) lmWrap.style.display = 'none';
+  if (!grid || (_STORE_LOAD_STATE === 'ready' && STORE.services && STORE.services.length)) return;
   grid.innerHTML = Array.from({ length: 6 }).map(() => `
-    <div class="skel-card">
+    <div class="skel-card" aria-hidden="true">
       <div class="skel-bar" style="height:142px; margin-bottom:12px;"></div>
       <div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div>
       <div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div>
@@ -2487,9 +2541,24 @@ function _updateSeoItemList(services) {
 function renderServices() {
   const wc = document.getElementById('wishCountTxt');
   if (wc) wc.textContent = String(WISHLIST.length);
-  _updateSeoItemList(STORE.services || []);
   renderHeroBento();
   renderSpotlights();
+  const grid = document.getElementById('servicesGrid');
+  const lmWrap = document.getElementById('catalogLoadMoreWrap');
+  const resBar = document.getElementById('catalogResultsBar');
+  if (_STORE_LOAD_STATE === 'loading') {
+    renderLoadingSkeletons();
+    return;
+  }
+  if (_STORE_LOAD_STATE === 'error') {
+    if (resBar) resBar.style.display = 'none';
+    if (lmWrap) lmWrap.style.display = 'none';
+    if (grid) {
+      grid.innerHTML = `<div id="catalogErrorState" style="grid-column:1/-1; text-align:center; padding:38px 20px; background:var(--surface); border:1px solid var(--border); border-radius:18px;"><div style="font-size:15px; font-weight:700; margin-bottom:16px;">تعذر تحميل الأسعار والخدمات حالياً. يرجى التحقق من الاتصال والمحاولة مرة أخرى.</div><button type="button" class="btn" onclick="fetchStoreData(false)">إعادة المحاولة</button></div>`;
+    }
+    return;
+  }
+  _updateSeoItemList(STORE.services || []);
   const q = (document.getElementById('srvSearchInput').value || '').trim().toLowerCase();
   const maxPVal = (document.getElementById('srvMaxPrice') || {}).value || '0';
   const durVal = (document.getElementById('srvDurFilter') || {}).value || 'all';
@@ -2518,8 +2587,6 @@ function renderServices() {
   else list = [...list].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
 
   _renderCatalogResultsBar(Math.min(list.length, CATALOG_LIMIT), list.length, q, maxPVal, durVal);
-  const grid = document.getElementById('servicesGrid');
-  const lmWrap = document.getElementById('catalogLoadMoreWrap');
   if (!list.length) {
     if (lmWrap) lmWrap.style.display = 'none';
     grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:38px; background:var(--surface); border:1px solid var(--border); border-radius:18px;">${_isEn() ? 'No matching products found.' : 'لا توجد خدمات مطابقة لبحثك.'}<br><br><button class="btn" onclick="clearAllFilters()">${_isEn() ? 'Show All Products' : 'عرض كل الخدمات'}</button></div>`;
@@ -2919,8 +2986,9 @@ function renderBundles() {
   const wrap = document.getElementById('bundlesSectionWrap');
   const grid = document.getElementById('bundlesGrid');
   if (!wrap || !grid) return;
+  if (_STORE_LOAD_STATE !== 'ready') { wrap.style.display = 'none'; grid.innerHTML = ''; return; }
   const list = Array.isArray(STORE.bundles) ? STORE.bundles : [];
-  if (!list.length) { wrap.style.display = 'none'; return; }
+  if (!list.length) { wrap.style.display = 'none'; grid.innerHTML = ''; return; }
   wrap.style.display = 'block';
   grid.innerHTML = list.map(b => `
     <div class="bundle-card">
@@ -3346,7 +3414,7 @@ function _applyLiveStorePayload(live) {
   if (list.length) {
     STORE.services = list;
     const sc = document.getElementById('statServicesCount');
-    if (sc) sc.textContent = list.length + '+';
+    if (sc) sc.textContent = String(list.length);
   }
   if (!Array.isArray(live)) {
     if (live.news && live.news.length) STORE.news = live.news;
@@ -3366,11 +3434,15 @@ let API_BASE = (window.SmartSync && typeof SmartSync.getApiUrl === 'function') ?
 let _LAST_STORE_FETCH_TS = 0;
 async function fetchStoreData(silent = false) {
   _LAST_STORE_FETCH_TS = Date.now();
-  if (!silent) {
+  if (!silent && !(STORE.services && STORE.services.length)) {
+    _STORE_LOAD_STATE = 'loading';
+    const sc = document.getElementById('statServicesCount');
+    if (sc) sc.textContent = '—';
+    renderHeroBento();
     renderLoadingSkeletons();
     renderCategories();
+    renderSpotlights();
     renderBundles();
-    renderServices();
     renderNews();
     renderCartDrawer();
   }
@@ -3380,34 +3452,34 @@ async function fetchStoreData(silent = false) {
       API_BASE = SmartSync.getApiUrl();
       const res = await SmartSync.fetchApi(`/api/public/store?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
-        API_BASE = SmartSync.getApiUrl() || API_BASE;
-        _applyLiveStorePayload(await res.json());
-        renderCategories();
-        renderBundles();
-        renderServices();
-        renderCartDrawer();
-        renderNews();
-        if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
-        return;
+        const livePayload = await res.json();
+        const liveList = Array.isArray(livePayload) ? livePayload : (livePayload && Array.isArray(livePayload.services) ? livePayload.services : []);
+        if (liveList.length > 0) {
+          API_BASE = SmartSync.getApiUrl() || API_BASE;
+          _STORE_LOAD_STATE = 'ready';
+          _applyLiveStorePayload(livePayload);
+          renderCategories();
+          renderBundles();
+          renderServices();
+          renderCartDrawer();
+          renderNews();
+          if (_CURRENT_PDP_ID) openSrvModal(_CURRENT_PDP_ID, false);
+          return;
+        }
       }
     }
   } catch(e) {}
-  if (window.SmartSync && typeof SmartSync.fetchPublicStoreFallback === 'function') {
-    try {
-      const snap = await SmartSync.fetchPublicStoreFallback();
-      if (snap) {
-        if (snap.public_api_url && window.SmartSync && !SmartSync.getApiUrl()) {
-          SmartSync.setApiUrl(snap.public_api_url);
-          API_BASE = snap.public_api_url;
-        }
-        _applyLiveStorePayload(snap);
-        renderCategories();
-        renderBundles();
-        renderServices();
-        renderCartDrawer();
-        renderNews();
-      }
-    } catch(e) {}
+  if (_STORE_LOAD_STATE !== 'ready' || !(STORE.services && STORE.services.length)) {
+    _STORE_LOAD_STATE = 'error';
+    STORE.services = [];
+    STORE.bundles = [];
+    const sc = document.getElementById('statServicesCount');
+    if (sc) sc.textContent = '—';
+    renderCategories();
+    renderBundles();
+    renderServices();
+    renderCartDrawer();
+    renderNews();
   }
 }
 

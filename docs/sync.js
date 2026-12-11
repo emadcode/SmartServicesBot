@@ -13,21 +13,77 @@
     if (/smartservicesbot\.pages\.dev/i.test(s)) return false;
     return /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(s);
   };
+  const _normalizeUrlCandidate = (u) => {
+    const s = String(u || '').trim().replace(/\/+$/, '');
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) {
+      return !s.includes('.') ? `https://${s}.onrender.com` : `https://${s}`;
+    }
+    return s;
+  };
+  const _extractOrigin = (u) => {
+    const norm = _normalizeUrlCandidate(u);
+    if (!norm) return '';
+    try {
+      const parsed = new URL(norm);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      return parsed.origin.toLowerCase();
+    } catch (e) {
+      return '';
+    }
+  };
+  const _isLocalDevOrigin = (originStr) => {
+    try {
+      const parsed = new URL(originStr);
+      return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    } catch (e) {
+      return false;
+    }
+  };
+  const _allowedApiOrigins = new Set(['https://smartservicesbot.pages.dev']);
+  try {
+    if (window.location && window.location.origin && /^https?:\/\//i.test(window.location.origin)) {
+      _allowedApiOrigins.add(window.location.origin.toLowerCase());
+    }
+  } catch (e) {}
+  const _allowApiOrigin = (u) => {
+    const norm = _normalizeUrlCandidate(u);
+    if (!norm || _isStaticHostUrl(norm)) return;
+    const origin = _extractOrigin(norm);
+    if (origin) _allowedApiOrigins.add(origin);
+  };
+  const _isAllowedApiUrl = (u) => {
+    const norm = _normalizeUrlCandidate(u);
+    if (!norm || _isStaticHostUrl(norm)) return false;
+    const origin = _extractOrigin(norm);
+    if (!origin) return false;
+    if (_isLocalDevOrigin(origin)) return true;
+    return _allowedApiOrigins.has(origin);
+  };
+
   let _lastGhApiCheckAt = 0;
-  let apiUrl = (qs.get('api') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-  if (_isStaticHostUrl(apiUrl)) {
-    apiUrl = '';
-    localStorage.removeItem('ss_api_url');
+  let apiUrl = '';
+  const rawQsApi = (qs.get('api') || '').trim();
+  if (rawQsApi) {
+    if (_isAllowedApiUrl(rawQsApi)) {
+      apiUrl = _normalizeUrlCandidate(rawQsApi);
+      localStorage.setItem('ss_api_url', apiUrl);
+    } else {
+      apiUrl = '';
+      localStorage.removeItem('ss_api_url');
+    }
+  } else {
+    const storedApi = (localStorage.getItem('ss_api_url') || '').trim();
+    if (storedApi && _isAllowedApiUrl(storedApi)) {
+      apiUrl = _normalizeUrlCandidate(storedApi);
+    } else if (storedApi) {
+      apiUrl = '';
+      localStorage.removeItem('ss_api_url');
+    }
   }
   let adminToken = (qs.get('key') || qs.get('token') || localStorage.getItem('ss_admin_key') || sessionStorage.getItem('ss_admin_key') || '').trim();
   let _discoverPromise = null;
 
-  // Normalize URLs (e.g. if user entered "smartservicesbot" without https)
-  if (apiUrl && !apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
-    apiUrl = !apiUrl.includes('.') ? `https://${apiUrl}.onrender.com` : `https://${apiUrl}`;
-  }
-
-  if (apiUrl) localStorage.setItem('ss_api_url', apiUrl);
   if (adminToken) localStorage.setItem('ss_admin_key', adminToken);
 
   // BroadcastChannel for instant cross-tab & cross-page synchronization
@@ -45,19 +101,17 @@
     getAdminToken() { return adminToken; },
     
     setApiUrl(url) {
-      if (!url || _isStaticHostUrl(url)) {
+      if (!url || !_isAllowedApiUrl(url)) {
         apiUrl = '';
         localStorage.removeItem('ss_api_url');
         this.broadcast('API_URL_CHANGED', { url: '' });
-        return;
+        return false;
       }
-      if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        url = !url.includes('.') ? `https://${url}.onrender.com` : `https://${url}`;
-      }
-      apiUrl = url.replace(/\/+$/, '');
+      apiUrl = _normalizeUrlCandidate(url);
       localStorage.setItem('ss_api_url', apiUrl);
       this.broadcast('API_URL_CHANGED', { url: apiUrl });
       this.pingServer();
+      return true;
     },
 
     setAdminToken(token) {
@@ -155,7 +209,11 @@
           const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
           const res = await fetch(u, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
           if (timer) clearTimeout(timer);
-          if (res.ok) return await res.json();
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.public_api_url) _allowApiOrigin(data.public_api_url);
+            return data;
+          }
         } catch (e) {}
       }
       return null;
@@ -166,7 +224,7 @@
       _discoverPromise = (async () => {
         const probeHealth = async (base, timeoutMs = 4000) => {
           const clean = (base || '').trim().replace(/\/+$/, '');
-          if (!clean || !clean.startsWith('http')) return '';
+          if (!clean || !clean.startsWith('http') || !_isAllowedApiUrl(clean)) return '';
           try {
             const ctrl = new AbortController();
             const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -254,7 +312,9 @@
         const seen = new Set();
         for (const entry of cfgEntries) {
           const cand = String(entry.api_url || '').trim().replace(/\/+$/, '');
-          if (!cand || seen.has(cand) || (force === 'skip_current' && cand === apiUrl)) continue;
+          if (!cand) continue;
+          _allowApiOrigin(cand);
+          if (!_isAllowedApiUrl(cand) || seen.has(cand) || (force === 'skip_current' && cand === apiUrl)) continue;
           seen.add(cand);
           uniqueCands.push(cand);
         }
