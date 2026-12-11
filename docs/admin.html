@@ -5863,7 +5863,7 @@
     const PRODUCTION_STORE_URL = 'https://smartservicesbot.pages.dev';
     function openLiveWebsite() {
       const qsOut = new URLSearchParams();
-      if (API_BASE && !String(API_BASE).includes('github.io')) {
+      if (API_BASE && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(String(API_BASE).trim())) {
         qsOut.set('api', API_BASE);
       }
       const curLang = localStorage.getItem('ss_admin_lang') || localStorage.getItem('ss_lang');
@@ -6274,39 +6274,46 @@
           document.getElementById('stServicesCount').textContent = (STATE.services || []).length;
         }
 
-        // 3. Render all UI sections (avoid disrupting active price typing or open override modal during silent background poll)
+        // 3. Render all UI sections safely so a single widget error never blocks KPIs, settings, or sync
         const _activeInPrices = silent && document.activeElement && document.activeElement.closest && (document.activeElement.closest('#tab-prices') || document.getElementById('overrideModal')?.classList.contains('open'));
-        if (!_activeInPrices) renderServices();
-        renderCustomServices();
-        renderExternalApiTab();
-        renderOrders();
-        if (typeof renderOffbotTab === 'function') renderOffbotTab();
-        renderResellerOrdersReport();
-        renderMerchantsDirectory();
-        renderDailyBackupCard();
-        renderDiscountManager();
-        renderCoupons();
-        renderTicketsAndAudit();
-        renderBotStyle();
-        renderProviderPulls();
-        populatePromoServiceSelect();
-        renderCampaigns();
-        renderSuggestedGroups();
-        renderVisitsWidget();
-        renderAdminAnalyticsChart();
-        renderUsers();
-        renderDeposits();
-        renderMasterPhoneFeed();
-        renderReceiptTraining();
-        renderGrowthCenter();
-        renderFinanceAndReports();
-        if (!silent) {
-          loadSettingsValues();
+        const _uiRenderTasks = [
+          ['renderServices', () => { if (!_activeInPrices && typeof renderServices === 'function') renderServices(); }],
+          ['renderCustomServices', () => { if (typeof renderCustomServices === 'function') renderCustomServices(); }],
+          ['renderExternalApiTab', () => { if (typeof renderExternalApiTab === 'function') renderExternalApiTab(); }],
+          ['renderOrders', () => { if (typeof renderOrders === 'function') renderOrders(); }],
+          ['renderOffbotTab', () => { if (typeof renderOffbotTab === 'function') renderOffbotTab(); }],
+          ['renderResellerOrdersReport', () => { if (typeof renderResellerOrdersReport === 'function') renderResellerOrdersReport(); }],
+          ['renderMerchantsDirectory', () => { if (typeof renderMerchantsDirectory === 'function') renderMerchantsDirectory(); }],
+          ['renderDailyBackupCard', () => { if (typeof renderDailyBackupCard === 'function') renderDailyBackupCard(); }],
+          ['renderDiscountManager', () => { if (typeof renderDiscountManager === 'function') renderDiscountManager(); }],
+          ['renderCoupons', () => { if (typeof renderCoupons === 'function') renderCoupons(); }],
+          ['renderTicketsAndAudit', () => { if (typeof renderTicketsAndAudit === 'function') renderTicketsAndAudit(); }],
+          ['renderBotStyle', () => { if (typeof renderBotStyle === 'function') renderBotStyle(); }],
+          ['renderProviderPulls', () => { if (typeof renderProviderPulls === 'function') renderProviderPulls(); }],
+          ['populatePromoServiceSelect', () => { if (typeof populatePromoServiceSelect === 'function') populatePromoServiceSelect(); }],
+          ['renderCampaigns', () => { if (typeof renderCampaigns === 'function') renderCampaigns(); }],
+          ['renderSuggestedGroups', () => { if (typeof renderSuggestedGroups === 'function') renderSuggestedGroups(); }],
+          ['renderVisitsWidget', () => { if (typeof renderVisitsWidget === 'function') renderVisitsWidget(); }],
+          ['renderAdminAnalyticsChart', () => { if (typeof renderAdminAnalyticsChart === 'function') renderAdminAnalyticsChart(); }],
+          ['renderUsers', () => { if (typeof renderUsers === 'function') renderUsers(); }],
+          ['renderDeposits', () => { if (typeof renderDeposits === 'function') renderDeposits(); }],
+          ['renderMasterPhoneFeed', () => { if (typeof renderMasterPhoneFeed === 'function') renderMasterPhoneFeed(); }],
+          ['renderReceiptTraining', () => { if (typeof renderReceiptTraining === 'function') renderReceiptTraining(); }],
+          ['renderGrowthCenter', () => { if (typeof renderGrowthCenter === 'function') renderGrowthCenter(); }],
+          ['renderFinanceAndReports', () => { if (typeof renderFinanceAndReports === 'function') renderFinanceAndReports(); }],
+          ['loadSettingsValues', () => { if (!silent && typeof loadSettingsValues === 'function') loadSettingsValues(); }],
+          ['renderApiMonitoringPanel', () => { if (typeof renderApiMonitoringPanel === 'function') renderApiMonitoringPanel(); }],
+          ['renderSmartAlertsCenter', () => { if (typeof renderSmartAlertsCenter === 'function') renderSmartAlertsCenter(); }],
+          ['renderUnifiedActivityCenter', () => { if (typeof renderUnifiedActivityCenter === 'function') renderUnifiedActivityCenter(); }],
+          ['syncMasterControlUI', () => { if (typeof syncMasterControlUI === 'function') syncMasterControlUI(); }]
+        ];
+        for (const [taskName, taskFn] of _uiRenderTasks) {
+          try {
+            taskFn();
+          } catch (uiErr) {
+            console.error('[AdminUI]', taskName, uiErr);
+          }
         }
-        renderApiMonitoringPanel();
-        renderSmartAlertsCenter();
-        renderUnifiedActivityCenter();
-        syncMasterControlUI();
       } finally {
         document.body.classList.remove('saas-loading');
         _IS_LOAD_IN_FLIGHT = false;
@@ -8880,6 +8887,54 @@
         toast(r.message || '✅ تم حفظ وتطبيق الاستايل وتخصيصات القوائم بنجاح');
         _bsCatInitialized = false;
         loadState(true);
+      } catch (e) {
+        toast('❌ تعذر حفظ الاستايل: ' + e.message, true);
+      }
+    }
+
+    function _renderDesignPacksGrid(cur) {
+      const box = document.getElementById('bsDesignPacksGrid');
+      if (!box) return;
+      const packs = (STATE && STATE.bot_design_packs) || {
+        pack_vip_gold: { label: '👑 باقة الفخامة الذهبية VIP', desc: 'إطار ذهبي ملكي + أزرار بارزة + تأثير احتفالي', bot_theme: 'luxury_gold', bot_card_frame: 'vip_gold', welcome_effect: 'celebrate' },
+        pack_cyber_neon: { label: '⚡ باقة سايبر نيون المستقبلية', desc: 'إطار نيون تقني + 3 أعمدة + تأثير لهب', bot_theme: 'neon_arcade', bot_card_frame: 'cyber_neon', welcome_effect: 'fire' },
+        pack_crystal_glass: { label: '💎 باقة الزجاج الفاخر Clean', desc: 'تصميم تليجرام الرسمي الزجاجي الهادئ', bot_theme: 'telegram_premium', bot_card_frame: 'clean_glass', welcome_effect: 'celebrate' },
+        pack_royal_diamond: { label: '💠 باقة الألماس الملكي', desc: 'إطار ملكي + أزرار زرقاء متناسقة', bot_theme: 'royal_diamond', bot_card_frame: 'royal_classic', welcome_effect: 'heart' },
+        pack_flash_deals: { label: '🔥 باقة العروض النارية', desc: 'تباين قوي للعروض والخصومات + لهب متحرك', bot_theme: 'crimson_alert', bot_card_frame: 'cyber_neon', welcome_effect: 'fire' }
+      };
+      const curTheme = (cur && cur.theme) || '';
+      const curFrame = (cur && cur.bot_card_frame) || 'clean_glass';
+      box.innerHTML = Object.keys(packs).map(pk => {
+        const p = packs[pk];
+        const isAct = curTheme === p.bot_theme && curFrame === p.bot_card_frame;
+        return `
+          <div onclick="applyBotDesignPack('${pk}')" style="cursor:pointer; padding:10px 12px; border-radius:11px; border:1.5px solid ${isAct ? '#c084fc' : 'var(--border)'}; background:${isAct ? 'rgba(168,85,247,0.16)' : 'rgba(10,16,32,0.55)'};">
+            <div style="font-weight:800; font-size:12.5px; color:#f8fafc;">${_escCatHtml(p.label)}</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.45;">${_escCatHtml(p.desc || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function applyBotDesignPack(packKey) {
+      const packs = (STATE && STATE.bot_design_packs) || {};
+      const p = packs[packKey];
+      if (p) {
+        if (document.getElementById('bsPreset') && p.bot_theme) {
+          document.getElementById('bsPreset').value = p.bot_theme;
+          onBotStylePresetChange();
+        }
+        if (document.getElementById('bsCardFrame') && p.bot_card_frame) {
+          document.getElementById('bsCardFrame').value = p.bot_card_frame;
+        }
+        if (document.getElementById('bsWelcomeEffect') && p.welcome_effect) {
+          document.getElementById('bsWelcomeEffect').value = p.welcome_effect;
+        }
+        updateBotStylePreview();
+      }
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لحفظ الباقة', true);
+      try {
+        const r = await api('/admin/api/bot-style', { design_pack: packKey });
         toast(r.message || '🚀 تم تطبيق باقة التصميم المتكاملة على البوت فوراً!');
         loadState(true);
       } catch (e) {
