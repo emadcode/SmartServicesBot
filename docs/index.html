@@ -30,6 +30,14 @@
 if (location.hostname === 'emadcode.github.io') {
   location.replace('https://smartservicesbot.pages.dev/' + location.search + location.hash);
 }
+try {
+  var _ssQs = new URLSearchParams(location.search);
+  var _ssUrlL = _ssQs.get('lang');
+  if (_ssUrlL === 'en' || _ssUrlL === 'ar') localStorage.setItem('ss_lang', _ssUrlL);
+  var _ssInitL = localStorage.getItem('ss_lang') === 'en' ? 'en' : 'ar';
+  document.documentElement.lang = _ssInitL;
+  document.documentElement.dir = _ssInitL === 'en' ? 'ltr' : 'rtl';
+} catch (e) {}
 </script>
 <script type="application/ld+json">
 {
@@ -884,6 +892,11 @@ if (location.hostname === 'emadcode.github.io') {
   .p-old-val { color: var(--muted); text-decoration: line-through; }
   .p-save { font-size: 10.5px; font-weight: 800; color: #34d399; background: rgba(16, 185, 129, 0.16); padding: 1px 6px; border-radius: 6px; }
   .p-cur { font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: -0.01em; }
+  .p-cur, .p-old-val, .hb-price, .p-save, #checkoutTotalTxt, #cartGrandTotalTxt, #cartSubtotalTxt, #cartBundleTxt, #cartDiscountTxt, #fxBadge, .bidi-ltr {
+    unicode-bidi: isolate;
+    direction: ltr;
+    display: inline-block;
+  }
   .p-btns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 7px; }
   .p-btns .btn { padding: 8px 10px; font-size: 12.5px; }
 
@@ -1393,7 +1406,7 @@ if (location.hostname === 'emadcode.github.io') {
       <div>
         <h4 data-i18n-ar="الدعم والتواصل" data-i18n-en="Support &amp; Bot">الدعم والتواصل</h4>
         <a id="footerWhatsappLink" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener" style="display:none; font-weight:700; color:#34d399;" data-i18n-ar="تواصل واتساب" data-i18n-en="WhatsApp Support">تواصل واتساب</a>
-        <div id="footerWhatsappUnset" style="font-size:12px; color:#fbbf24; margin-bottom:6px;">واتساب: [مسودة — أضف الرقم من لوحة التحكم]</div>
+        <div id="footerWhatsappUnset" style="font-size:12px; color:#fbbf24; margin-bottom:6px;" data-i18n-ar="واتساب: [مسودة — أضف الرقم من لوحة التحكم]" data-i18n-en="WhatsApp: [Draft — add number in Admin]">واتساب: [مسودة — أضف الرقم من لوحة التحكم]</div>
         <button class="ft-btn" onclick="openTicketModal()" data-i18n-ar="فتح تذكرة دعم" data-i18n-en="Open Support Ticket">فتح تذكرة دعم</button>
         <a id="footerBotLink" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener" data-i18n-ar="بوت تيليجرام الرسمي" data-i18n-en="Official Telegram Bot">بوت تيليجرام الرسمي</a>
       </div>
@@ -1471,7 +1484,7 @@ if (location.hostname === 'emadcode.github.io') {
     <div id="methodWalletForm" style="display:none;">
       <div id="checkoutWalletAuthNotice" style="margin-bottom:10px;"></div>
       <label id="checkoutLoyaltyWrap" style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--accent-2); margin-bottom:10px; cursor:pointer;">
-        <input type="checkbox" id="useLoyaltyChk"> <span data-i18n-ar="استخدام نقاط الولاء المتاحة في الخصم" data-i18n-en="Redeem Loyalty Points">استخدام نقاط الولاء المتاحة في الخصم</span> (<span id="checkoutLoyaltyHint">يُحسب على السيرفر</span>)
+        <input type="checkbox" id="useLoyaltyChk"> <span data-i18n-ar="استخدام نقاط الولاء المتاحة في الخصم" data-i18n-en="Redeem Loyalty Points">استخدام نقاط الولاء المتاحة في الخصم</span> (<span id="checkoutLoyaltyHint" data-i18n-ar="يُحسب على السيرفر" data-i18n-en="Calculated on server">يُحسب على السيرفر</span>)
       </label>
     </div>
     <div id="methodGatewayForm" style="display:none;">
@@ -1543,7 +1556,7 @@ if (location.hostname === 'emadcode.github.io') {
       <div style="display:flex; align-items:center; gap:10px; min-width:0;">
         <img id="vpLogo" src="/bot_logo.png" onerror="this.src='/bot_logo.png'" style="width:34px; height:34px; border-radius:9px; background:#fff; padding:4px; object-fit:contain; flex-shrink:0;" alt="">
         <div style="min-width:0;">
-          <h3 id="vpTitle" style="margin:0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">عرض توضيحي للمنتج</h3>
+          <h3 id="vpTitle" style="margin:0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" data-i18n-ar="عرض توضيحي للمنتج" data-i18n-en="Product Demo">عرض توضيحي للمنتج</h3>
           <div id="vpSubtitle" style="font-size:12px; color:var(--muted);"></div>
         </div>
       </div>
@@ -1653,9 +1666,45 @@ function _tFrag(txt) {
   let out = String(txt || '');
   if (!_isEn() || !out) return out;
   const pairs = [
+    [/اشتراك رسمي مضمون مع تسليم فوري\.?/g, 'Official verified subscription with instant delivery.'],
+    [/ضمان كامل طوال مدة الاشتراك/g, 'Full warranty for the whole duration'],
+    [/ضمان التفعيل الفوري عند الاسترداد/g, 'Instant activation warranty on redemption'],
+    [/ضمان تشغيل 24 ساعة/g, '24h Activation Warranty'],
+    [/ضمان 24 ساعة للتشغيل/g, '24h Activation Warranty'],
+    [/بدون ضمان \(حسب وصف الخدمة\)/g, 'See item warranty details'],
+    [/حسب شروط المورد بالوصف/g, 'Per supplier terms'],
+    [/حسب شروط الباقة/g, 'Per Plan Terms'],
+    [/حسب وصف الخدمة/g, 'Per item description'],
+    [/📩 تفعيل بدعوة رسمية على بريدك الإلكتروني/g, '📩 Official Email Invite'],
+    [/تفعيل بدعوة رسمية على بريدك الإلكتروني/g, 'Official Email Invite'],
+    [/📩 تفعيل بدعوة رسمية على بريدك/g, '📩 Official Email Invite'],
+    [/💎 تفعيل ومطابقة فورية عبر البوت/g, '💎 Instant Bot Verification'],
+    [/⚡ تسليم تلقائي فوري/g, '⚡ Instant Auto Delivery'],
+    [/تسليم تلقائي فوري خلال ثوانٍ/g, 'Instant auto delivery within seconds'],
+    [/تسليم تلقائي فوري/g, 'Instant Auto Delivery'],
+    [/تنفيذ يدوي سريع \(بعد إدخال بياناتك\)/g, 'Fast Manual Activation'],
+    [/تسليم يدوي سريع من الإدارة/g, 'Fast Manual Delivery'],
+    [/🛠️ تنفيذ يدوي سريع/g, '🛠️ Fast Manual Delivery'],
+    [/⚡ تفعيل سريع/g, '⚡ Fast Activation'],
+    [/🛡️ ضمان موثق/g, '🛡️ Verified Warranty'],
+    [/💬 دعم مستمر/g, '💬 24/7 Support'],
+    [/\(كود \/ مفتاح تفعيل\)/g, '(Code / Activation Key)'],
+    [/كود \/ مفتاح تفعيل/g, 'Code / Activation Key'],
+    [/\(بيانات حساب\)/g, '(Account Credentials)'],
+    [/بيانات حساب/g, 'Account Credentials'],
+    [/حماية قصوى/g, 'Maximum Security'],
+    [/كاد وهندسة/g, 'CAD & Engineering'],
+    [/تصفح مشفر/g, 'Encrypted Browsing'],
+    [/أجهزة الكمبيوتر/g, 'Desktop Apps'],
+    [/أخبار الذكاء الاصطناعي/g, 'AI News'],
+    [/المدفوعات الرقمية/g, 'Digital Payments'],
+    [/عالم التصميم/g, 'Design World'],
+    [/أمن المعلومات/g, 'Cybersecurity'],
+    [/أخبار التقنية/g, 'Tech News'],
     [/أشهر\s*(\d+)/g, '$1 Months'],
     [/(\d+)\s*أشهر/g, '$1 Months'],
     [/(\d+)\s*شهور/g, '$1 Months'],
+    [/باقة\s*(\d+\s*(?:أشهر|شهور|Months))/gi, '$1 Plan'],
     [/شهر كامل\s*\(30 يوم\)/g, '1 Month (30 Days)'],
     [/سنة كاملة\s*\(12 شهر\)/g, '1 Year (12 Months)'],
     [/سنتان\s*\(24 شهر\)/g, '2 Years (24 Months)'],
@@ -1664,23 +1713,15 @@ function _tFrag(txt) {
     [/شهران/g, '2 Months'],
     [/(\d+)\s*أيام/g, '$1 Days'],
     [/(\d+)\s*يومًا|(\d+)\s*يوماً|(\d+)\s*يوم/g, (m, a, b, c) => `${a || b || c} Days`],
+    [/(\d+)\s*سنوات/g, '$1 Years'],
     [/دعوة كانفا برو/g, 'Canva Pro Invite'],
     [/باقة فورية/g, 'Instant Plan'],
-    [/فورية/g, 'Instant'],
     [/رابط تفعيل/g, 'Activation Link'],
     [/حساب كامل/g, 'Full Account'],
     [/حساب خاص/g, 'Private Account'],
     [/حساب مشترك/g, 'Shared Account'],
     [/حساب جاهز/g, 'Ready Account'],
     [/حساب شخصي/g, 'Personal Account'],
-    [/اشتراك رسمي مضمون مع تسليم فوري\.?/g, 'Official verified subscription with instant delivery.'],
-    [/ضمان كامل طوال مدة الاشتراك/g, 'Full warranty for the whole duration'],
-    [/ضمان تشغيل 24 ساعة/g, '24h Activation Warranty'],
-    [/ضمان 24 ساعة للتشغيل/g, '24h Activation Warranty'],
-    [/بدون ضمان \(حسب وصف الخدمة\)/g, 'See item warranty details'],
-    [/حسب شروط المورد بالوصف/g, 'Per supplier terms'],
-    [/حسب شروط الباقة/g, 'Per Plan Terms'],
-    [/حسب وصف الخدمة/g, 'Per item description'],
     [/ضمان كامل/g, 'Full Warranty'],
     [/ضمان رسمي/g, 'Official Warranty'],
     [/حسب الوصف/g, 'See Details'],
@@ -1692,23 +1733,12 @@ function _tFrag(txt) {
     [/الضمان:/g, 'Warranty:'],
     [/الباقة الشهرية/g, 'Monthly Plan'],
     [/الباقة السنوية/g, 'Annual Plan'],
-    [/⚡ تسليم تلقائي فوري/g, '⚡ Instant Auto Delivery'],
-    [/تسليم تلقائي فوري/g, 'Instant Auto Delivery'],
-    [/📩 تفعيل بدعوة رسمية على بريدك/g, '📩 Official Email Invite'],
-    [/تفعيل بدعوة رسمية على بريدك الإلكتروني/g, 'Official Email Invite'],
-    [/تنفيذ يدوي سريع \(بعد إدخال بياناتك\)/g, 'Fast Manual Activation'],
-    [/تسليم يدوي سريع من الإدارة/g, 'Fast Manual Delivery'],
-    [/🛠️ تنفيذ يدوي سريع/g, '🛠️ Fast Manual Delivery'],
-    [/💎 تفعيل ومطابقة فورية عبر البوت/g, '💎 Instant Bot Verification'],
-    [/⚡ تفعيل سريع/g, '⚡ Fast Activation'],
-    [/🛡️ ضمان موثق/g, '🛡️ Verified Warranty'],
-    [/💬 دعم مستمر/g, '💬 24/7 Support'],
     [/تسليم فوري/g, 'Instant Delivery'],
     [/حساب (\d+) مليار توكن/g, '$1B Tokens Account'],
+    [/فورية/g, 'Instant'],
     [/(^|[\s\[(\-])فوري(?=$|[\s\]).,!\-])/g, '$1Instant'],
     [/(^|[\s\[(\-])شهر واحد|1 شهر/g, '$11 Month'],
-    [/(^|[\s\[(\-])سنة واحدة|3 سنوات/g, (m) => m.includes('3') ? '3 Years' : '1 Year'],
-    [/(\d+)\s*سنوات/g, '$1 Years']
+    [/(^|[\s\[(\-])سنة واحدة|3 سنوات/g, (m) => m.includes('3') ? '3 Years' : '1 Year']
   ];
   for (const [re, rep] of pairs) out = out.replace(re, rep);
   return out;
@@ -1794,7 +1824,7 @@ function addToCart(id, ev) {
   if (ex) ex.qty = (ex.qty || 1) + 1;
   else CART.push({ id: s.id, name: s.name, price_egp: Number(s.price_egp || 0), logo_url: _assetUrl(s.logo_url, '/bot_logo.png'), qty: 1 });
   saveCart();
-  showToast('تمت إضافة الخدمة إلى السلة', '🛒');
+  showToast(_isEn() ? 'Service added to cart' : 'تمت إضافة الخدمة إلى السلة', '🛒');
 }
 
 function removeFromCart(id) {
@@ -1831,7 +1861,7 @@ function renderCartDrawer() {
           <button class="cart-qty-btn" onclick="updateCartQty('${c.id}', -1)">-</button>
           <span>${c.qty || 1}</span>
           <button class="cart-qty-btn" onclick="updateCartQty('${c.id}', 1)">+</button>
-          <button class="cart-qty-btn" style="color:var(--danger);" onclick="removeFromCart('${c.id}')" title="حذف" aria-label="حذف">🗑️</button>
+          <button class="cart-qty-btn" style="color:var(--danger);" onclick="removeFromCart('${c.id}')" title="${_isEn() ? 'Remove' : 'حذف'}" aria-label="${_isEn() ? 'Remove' : 'حذف'}">🗑️</button>
         </div>
       </div>
     `).join('');
@@ -1878,10 +1908,10 @@ function renderCartCrossSell() {
   const picks = (STORE.services || []).filter(s => !cartIds.has(String(s.id)) && Number(s.price_egp) > 0).slice(0, 2);
   if (!picks.length || !CART.length) { box.style.display = 'none'; return; }
   box.style.display = 'block';
-  box.innerHTML = `<div style="font-size:12px; font-weight:800; color:var(--accent-2);">✨ أكمل باقتك (توصيات مقترحة)</div>` + picks.map(p => `
+  box.innerHTML = `<div style="font-size:12px; font-weight:800; color:var(--accent-2);">${_isEn() ? '✨ Complete your bundle (Recommended)' : '✨ أكمل باقتك (توصيات مقترحة)'}</div>` + picks.map(p => `
     <div class="cross-sell-item">
-      <div style="min-width:0; flex:1;"><b style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</b><span style="color:var(--accent-2);">${fmtPrice(p.price_egp)}</span></div>
-      <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="addToCart('${escapeAttr(p.id)}'); renderCartDrawer();">+ أضف</button>
+      <div style="min-width:0; flex:1;"><b style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</b><span class="bidi-ltr" style="color:var(--accent-2);">${fmtPrice(p.price_egp)}</span></div>
+      <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="addToCart('${escapeAttr(p.id)}'); renderCartDrawer();">${_isEn() ? '+ Add' : '+ أضف'}</button>
     </div>
   `).join('');
 }
@@ -1901,16 +1931,16 @@ async function applyCoupon() {
     if (res.ok && data.valid) {
       APPLIED_COUPON = data;
       st.style.color = '#10b981';
-      st.textContent = '✅ ' + (data.message || ('تم تطبيق الخصم: ' + code));
+      st.textContent = '✅ ' + (data.message || ((_isEn() ? 'Discount applied: ' : 'تم تطبيق الخصم: ') + code));
       renderCartDrawer();
     } else {
       APPLIED_COUPON = null;
       st.style.color = '#f43f5e';
-      st.textContent = '❌ ' + (data.message || 'كود الخصم غير صالح');
+      st.textContent = '❌ ' + (data.message || (_isEn() ? 'Invalid promo code' : 'كود الخصم غير صالح'));
       renderCartDrawer();
     }
   } catch(e) {
-    st.textContent = '⚠️ تعذر التحقق من الكود الآن';
+    st.textContent = _isEn() ? '⚠️ Unable to verify code right now' : '⚠️ تعذر التحقق من الكود الآن';
   }
 }
 
@@ -1986,11 +2016,11 @@ async function _pollPaymobOrderStatus(orderId, attempt = 0) {
         if (s3) s3.className = 'chk-step done';
         if (st) {
           st.style.color = '#10b981';
-          st.innerHTML = `✅ <b>${_isEn() ? 'Payment confirmed! Delivering your order in Telegram.' : 'تم تأكيد الدفع بنجاح! جاري تجهيز وتسليم طلبك عبر بوت تيليجرام.'}</b><br>رقم الطلب: <code>${escapeHtml(orderId)}</code>`;
+          st.innerHTML = `✅ <b>${_isEn() ? 'Payment confirmed! Delivering your order in Telegram.' : 'تم تأكيد الدفع بنجاح! جاري تجهيز وتسليم طلبك عبر بوت تيليجرام.'}</b><br>${_isEn() ? 'Order ID:' : 'رقم الطلب:'} <code>${escapeHtml(orderId)}</code>`;
         }
         if (invBox && _isTgSessionActive()) {
           invBox.style.display = 'flex';
-          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(orderId)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(orderId)}')">${_isEn() ? '🧾 View / Download E-Invoice' : '🧾 عرض / تحميل الفاتورة الإلكترونية'}</button>`;
         }
         return;
       }
@@ -2057,7 +2087,7 @@ function _syncCheckoutWalletGate() {
 }
 
 async function openCheckoutModal() {
-  if (!CART.length) return showToast('أضف خدمة إلى السلة أولاً', '⚠️');
+  if (!CART.length) return showToast(_isEn() ? 'Add a service to the cart first' : 'أضف خدمة إلى السلة أولاً', '⚠️');
   closeCartDrawer();
   _stopPaymobPolling();
   const iframeBox = document.getElementById('paymobIframeBox');
@@ -2092,7 +2122,10 @@ function selectPayMethod(m) {
   document.getElementById('methodWalletForm').style.display = m === 'wallet' ? 'block' : 'none';
   document.getElementById('methodGatewayForm').style.display = (m === 'vodafone' || m === 'instapay') ? 'block' : 'none';
   if (m === 'vodafone' || m === 'instapay') {
-    document.getElementById('gatewayInstructions').innerHTML = `حول المبلغ إلى: <b>${STORE.payment_number || '01028835231'}</b> ثم أدخل بياناتك بالأسفل.`;
+    const numSpan = `<b class="bidi-ltr" dir="ltr">${escapeHtml(STORE.payment_number || '01028835231')}</b>`;
+    document.getElementById('gatewayInstructions').innerHTML = _isEn()
+      ? `Transfer to: ${numSpan}, then enter your details below.`
+      : `حول المبلغ إلى: ${numSpan} ثم أدخل بياناتك بالأسفل.`;
   }
   _syncCheckoutWalletGate();
 }
@@ -2114,13 +2147,13 @@ async function submitCheckoutOrder() {
   }
   if ((SELECTED_PAY_METHOD === 'vodafone' || SELECTED_PAY_METHOD === 'instapay') && (!cName || !cContact)) {
     st.style.color = '#f43f5e';
-    st.textContent = '⚠️ يرجى كتابة الاسم ورقم الهاتف / التواصل قبل إرسال الطلب.';
+    st.textContent = _isEn() ? '⚠️ Please enter your name and sender contact before submitting.' : '⚠️ يرجى كتابة الاسم ورقم الهاتف / التواصل قبل إرسال الطلب.';
     return;
   }
   _CHECKOUT_IN_FLIGHT = true;
   btn.disabled = true;
   st.style.color = 'var(--muted)';
-  st.textContent = '⏳ جاري تأكيد الطلب والتحقق على السيرفر...';
+  st.textContent = _isEn() ? '⏳ Confirming and verifying your order on server...' : '⏳ جاري تأكيد الطلب والتحقق على السيرفر...';
   if (invBox) invBox.style.display = 'none';
   try {
     const tAmt = parseFloat(document.getElementById('checkoutTransferredAmount')?.value || '0') || 0;
@@ -2164,20 +2197,23 @@ async function submitCheckoutOrder() {
         showToast(_isEn() ? 'Verifying your payment' : 'جاري التحقق من عملية الدفع', '⏳');
       } else {
         st.style.color = '#10b981';
-        st.innerHTML = `✅ <b>${escapeHtml(data.message || 'تم تسجيل الطلب')}</b><br>رقم الطلب: <code>${escapeHtml(data.order_id)}</code>` + (data.bundle_applied ? `<br>🎁 خصم باقة مفعّل` : '');
+        const oidLbl = _isEn() ? 'Order ID:' : 'رقم الطلب:';
+        const defMsg = _isEn() ? 'Order placed successfully' : 'تم تسجيل الطلب';
+        const bndTxt = _isEn() ? '<br>🎁 Bundle discount applied' : '<br>🎁 خصم باقة مفعّل';
+        st.innerHTML = `✅ <b>${escapeHtml(data.message || defMsg)}</b><br>${oidLbl} <code>${escapeHtml(data.order_id)}</code>` + (data.bundle_applied ? bndTxt : '');
         if (invBox && _isTgSessionActive()) {
           invBox.style.display = 'flex';
-          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}')">🧾 عرض / تحميل الفاتورة الإلكترونية</button>`;
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}')">${_isEn() ? '🧾 View / Download E-Invoice' : '🧾 عرض / تحميل الفاتورة الإلكترونية'}</button>`;
         }
-        showToast('تم إرسال طلبك بنجاح!', '🎉');
+        showToast(_isEn() ? 'Your order has been submitted!' : 'تم إرسال طلبك بنجاح!', '🎉');
       }
     } else {
       st.style.color = '#f43f5e';
-      st.textContent = '❌ ' + (data.message || data.error || 'تعذر إتمام الطلب');
+      st.textContent = '❌ ' + (data.message || data.error || (_isEn() ? 'Could not place order' : 'تعذر إتمام الطلب'));
     }
   } catch(e) {
     st.style.color = '#f43f5e';
-    st.textContent = '⚠️ تعذر الاتصال بالسيرفر الآن';
+    st.textContent = _isEn() ? '⚠️ Unable to reach server right now' : '⚠️ تعذر الاتصال بالسيرفر الآن';
   } finally {
     _CHECKOUT_IN_FLIGHT = false;
     btn.disabled = false;
@@ -2185,9 +2221,9 @@ async function submitCheckoutOrder() {
 }
 
 function openOrderInvoice(orderId) {
-  if (!window.SmartSync || !SmartSync.getApiUrl()) return showToast('اتصل بالسيرفر لعرض الفاتورة', '⚠️');
+  if (!window.SmartSync || !SmartSync.getApiUrl()) return showToast(_isEn() ? 'Connect to server to view invoice' : 'اتصل بالسيرفر لعرض الفاتورة', '⚠️');
   const tok = SmartSync.getSessionToken ? SmartSync.getSessionToken() : '';
-  if (!tok) return showToast('افتح المتجر من داخل البوت لعرض الفاتورة', '⚠️');
+  if (!tok) return showToast(_isEn() ? 'Open store from Telegram bot to view invoice' : 'افتح المتجر من داخل البوت لعرض الفاتورة', '⚠️');
   const url = SmartSync.getApiUrl().replace(/\/$/, '') + `/api/public/invoice/${encodeURIComponent(orderId)}?format=html&session=${encodeURIComponent(tok)}`;
   window.open(url, '_blank', 'noopener');
 }
@@ -2265,7 +2301,8 @@ async function checkModalWallet() {
     return;
   }
   const uid = SmartSync.getVerifiedTelegramId();
-  resEl.textContent = '⏳ جاري الاستعلام...';
+  const en = _isEn();
+  resEl.textContent = en ? '⏳ Loading account...' : '⏳ جاري الاستعلام...';
   try {
     const res = await SmartSync.fetchApi('/api/public/user/me');
     const data = await res.json();
@@ -2277,31 +2314,35 @@ async function checkModalWallet() {
       return;
     }
     if (!data.found) {
-      resEl.innerHTML = `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">افتح البوت</a>`;
-      if (ordEl) ordEl.innerHTML = 'لا توجد طلبات مسجلة لهذا الحساب.';
-      if (subsEl) subsEl.innerHTML = 'لا توجد اشتراكات نشطة.';
+      resEl.innerHTML = en
+        ? `⚠️ Account not found. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">Open Bot</a>`
+        : `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">افتح البوت</a>`;
+      if (ordEl) ordEl.innerHTML = en ? 'No orders found for this account.' : 'لا توجد طلبات مسجلة لهذا الحساب.';
+      if (subsEl) subsEl.innerHTML = en ? 'No active subscriptions.' : 'لا توجد اشتراكات نشطة.';
       return;
     }
     const txHtml = (Array.isArray(data.transactions) && data.transactions.length)
-      ? `<div style="margin-top:12px;"><b style="font-size:12.5px; color:var(--text);">💳 سجل المعاملات المالية:</b>` + data.transactions.slice(0, 8).map(t => `<div class="order-mini-row"><div><b>${escapeHtml(t.method || t.type)}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(t.date)}</div></div><b style="color:${t.type === 'deposit' ? '#10b981' : '#f59e0b'};">${t.type === 'deposit' ? '+' : '-'}${t.amount} EGP</b></div>`).join('') + `</div>`
-      : '<div style="margin-top:10px; font-size:12px; color:var(--muted);">لا توجد معاملات مالية مسجلة بعد.</div>';
+      ? `<div style="margin-top:12px;"><b style="font-size:12.5px; color:var(--text);">${en ? '💳 Transaction History:' : '💳 سجل المعاملات المالية:'}</b>` + data.transactions.slice(0, 8).map(t => `<div class="order-mini-row"><div><b>${escapeHtml(t.method || t.type)}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(t.date)}</div></div><b class="bidi-ltr" style="color:${t.type === 'deposit' ? '#10b981' : '#f59e0b'};">${t.type === 'deposit' ? '+' : '-'}${t.amount} EGP</b></div>`).join('') + `</div>`
+      : `<div style="margin-top:10px; font-size:12px; color:var(--muted);">${en ? 'No transactions recorded yet.' : 'لا توجد معاملات مالية مسجلة بعد.'}</div>`;
     const refLink = data.referral_link || `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=ref_${uid}`;
     resEl.innerHTML = `
       <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>الرصيد:</span><b style="color:var(--accent-2);">${data.balance_egp} EGP ($${data.balance_usd})</b></div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>⭐ نقاط الولاء:</span><b style="color:#fbbf24;">${data.loyalty_points ?? 0} نقطة (${data.loyalty_value_egp ?? 0} EGP)</b></div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>الطلبات:</span><b>${data.orders_count}</b></div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span>الإحالات (+${data.referral_bonus_egp ?? 5} EGP):</span><b>${data.referrals_count}</b></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>${en ? 'Balance:' : 'الرصيد:'}</span><b class="bidi-ltr" style="color:var(--accent-2);">${data.balance_egp} EGP ($${data.balance_usd})</b></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>${en ? '⭐ Loyalty Points:' : '⭐ نقاط الولاء:'}</span><b style="color:#fbbf24;">${data.loyalty_points ?? 0} ${en ? 'pts' : 'نقطة'} (<span class="bidi-ltr">${data.loyalty_value_egp ?? 0} EGP</span>)</b></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>${en ? 'Orders:' : 'الطلبات:'}</span><b>${data.orders_count}</b></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span>${en ? 'Referrals' : 'الإحالات'} (+${data.referral_bonus_egp ?? 5} EGP):</span><b>${data.referrals_count}</b></div>
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           <input readonly value="${escapeAttr(refLink)}" class="search-input" style="font-size:11px; direction:ltr; padding:6px 8px;">
-          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:11px;" onclick="navigator.clipboard?.writeText('${escapeAttr(refLink)}'); showToast('تم نسخ رابط الإحالة!', '🎁')">📋 نسخ</button>
+          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:11px;" onclick="navigator.clipboard?.writeText('${escapeAttr(refLink)}'); showToast('${en ? 'Referral link copied!' : 'تم نسخ رابط الإحالة!'}', '🎁')">${en ? '📋 Copy' : '📋 نسخ'}</button>
         </div>
-        <a class="btn" style="width:100%;" href="${rechargeUrl}" target="_blank">💳 شحن الرصيد عبر البوت</a>
+        <a class="btn" style="width:100%;" href="${rechargeUrl}" target="_blank">${en ? '💳 Top Up via Bot' : '💳 شحن الرصيد عبر البوت'}</a>
       </div>
       ${txHtml}
     `;
     const loyHint = document.getElementById('checkoutLoyaltyHint');
-    if (loyHint) loyHint.textContent = `${data.loyalty_points ?? 0} نقطة = خصم حتى ${data.loyalty_value_egp ?? 0} EGP`;
+    if (loyHint) loyHint.textContent = en
+      ? `${data.loyalty_points ?? 0} pts = up to ${data.loyalty_value_egp ?? 0} EGP off`
+      : `${data.loyalty_points ?? 0} نقطة = خصم حتى ${data.loyalty_value_egp ?? 0} EGP`;
     if (ordEl) {
       const rec = Array.isArray(data.recent_orders) ? data.recent_orders : [];
       ordEl.innerHTML = rec.length
@@ -2309,13 +2350,13 @@ async function checkModalWallet() {
             const tl = (o.timeline || []).map(st => `<div class="tl-step ${st.done ? (st.error ? 'err' : 'done') : ''}">${escapeHtml(st.label)}</div>`).join('');
             return `<div style="border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px;">
               <div style="display:flex; justify-content:space-between; gap:8px;">
-                <div><b>${escapeHtml(o.service_name || 'طلب')}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(o.order_id || '')} • ${escapeHtml(o.date || '')}</div></div>
-                <div style="text-align:left;"><b style="color:var(--accent-2);">${escapeHtml(String(o.price || ''))} EGP</b><br>${o.order_id ? `<button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:11px; margin-top:4px;" onclick="openOrderInvoice('${escapeAttr(o.order_id)}', '${escapeAttr(uid)}')">🧾 الفاتورة</button>` : ''}</div>
+                <div><b>${escapeHtml(o.service_name || (en ? 'Order' : 'طلب'))}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(o.order_id || '')} • ${escapeHtml(o.date || '')}</div></div>
+                <div style="text-align:end;"><b class="bidi-ltr" style="color:var(--accent-2);">${escapeHtml(String(o.price || ''))} EGP</b><br>${o.order_id ? `<button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:11px; margin-top:4px;" onclick="openOrderInvoice('${escapeAttr(o.order_id)}', '${escapeAttr(uid)}')">${en ? '🧾 Invoice' : '🧾 الفاتورة'}</button>` : ''}</div>
               </div>
               ${tl ? `<div class="tl-wrap">${tl}</div>` : ''}
             </div>`;
           }).join('')
-        : 'لا توجد طلبات مسجلة حتى الآن.';
+        : (en ? 'No orders recorded yet.' : 'لا توجد طلبات مسجلة حتى الآن.');
     }
     if (subsEl) {
       const subs = Array.isArray(data.subscriptions) ? data.subscriptions : [];
@@ -2324,26 +2365,26 @@ async function checkModalWallet() {
           <div style="border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
               <b>${escapeHtml(sb.service_name)}</b>
-              <div style="font-size:11px; color:var(--muted);">ينتهي: ${escapeHtml(sb.expires_at)} • متبقي: <b style="color:${sb.days_left <= 5 ? '#f59e0b' : '#10b981'};">${sb.days_left} يوم</b></div>
+              <div style="font-size:11px; color:var(--muted);">${en ? 'Expires:' : 'ينتهي:'} ${escapeHtml(sb.expires_at)} • ${en ? 'Left:' : 'متبقي:'} <b style="color:${sb.days_left <= 5 ? '#f59e0b' : '#10b981'};">${sb.days_left} ${en ? 'days' : 'يوم'}</b></div>
             </div>
-            ${sb.service_id ? `<button type="button" class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="addToCart('${escapeAttr(sb.service_id)}'); closeWalletModal(); openCartDrawer();">🔄 تجديد</button>` : ''}
+            ${sb.service_id ? `<button type="button" class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="addToCart('${escapeAttr(sb.service_id)}'); closeWalletModal(); openCartDrawer();">${en ? '🔄 Renew' : '🔄 تجديد'}</button>` : ''}
           </div>`).join('')
-        : 'لا توجد اشتراكات بمدة زمنية مسجلة حالياً.';
+        : (en ? 'No time-limited subscriptions recorded right now.' : 'لا توجد اشتراكات بمدة زمنية مسجلة حالياً.');
     }
     if (notifEl) {
       const tks = Array.isArray(data.tickets) ? data.tickets : [];
       const nts = Array.isArray(data.notifications) ? data.notifications : [];
       let h = '';
       if (tks.length) {
-        h += `<b style="font-size:12px; color:var(--text);">🎫 تذاكرك الأخيرة:</b>` + tks.slice(0, 4).map(t => `<div class="order-mini-row"><div><b>${escapeHtml(t.subject)}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(t.status)}${t.reply ? ' • رد: ' + escapeHtml(t.reply) : ''}</div></div></div>`).join('');
+        h += `<b style="font-size:12px; color:var(--text);">${en ? '🎫 Recent Tickets:' : '🎫 تذاكرك الأخيرة:'}</b>` + tks.slice(0, 4).map(t => `<div class="order-mini-row"><div><b>${escapeHtml(t.subject)}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(t.status)}${t.reply ? (en ? ' • Reply: ' : ' • رد: ') + escapeHtml(t.reply) : ''}</div></div></div>`).join('');
       }
       if (nts.length) {
-        h += `<div style="margin-top:8px;"><b style="font-size:12px; color:var(--text);">🔔 إشعارات الحساب:</b>` + nts.slice(0, 5).map(n => `<div class="order-mini-row"><span>${escapeHtml(n.action)}: ${escapeHtml(n.details)}</span><span style="font-size:11px; color:var(--muted);">${escapeHtml(n.time)}</span></div>`).join('') + `</div>`;
+        h += `<div style="margin-top:8px;"><b style="font-size:12px; color:var(--text);">${en ? '🔔 Account Notifications:' : '🔔 إشعارات الحساب:'}</b>` + nts.slice(0, 5).map(n => `<div class="order-mini-row"><span>${escapeHtml(n.action)}: ${escapeHtml(n.details)}</span><span style="font-size:11px; color:var(--muted);">${escapeHtml(n.time)}</span></div>`).join('') + `</div>`;
       }
       notifEl.innerHTML = h;
     }
   } catch(e) {
-    resEl.innerHTML = `⚠️ تعذر الاتصال بالسيرفر حالياً.`;
+    resEl.innerHTML = en ? '⚠️ Unable to connect to server right now.' : '⚠️ تعذر الاتصال بالسيرفر حالياً.';
   }
 }
 
@@ -2366,7 +2407,7 @@ async function trackOrderNow() {
   const el = document.getElementById('trackOrderResult');
   if (!oid) return;
   if (!(await _ensureTgSession())) { openTrackModal(); return; }
-  el.textContent = '⏳ جاري البحث...';
+  el.textContent = _isEn() ? '⏳ Searching...' : '⏳ جاري البحث...';
   try {
     const res = await SmartSync.fetchApi(`/api/public/order/${encodeURIComponent(oid)}`);
     const data = await res.json();
@@ -2374,9 +2415,12 @@ async function trackOrderNow() {
       const o = data.order;
       const tot = o.total_amount ?? o.total ?? o.price_egp ?? '';
       const tl = (o.timeline || []).map(st => `<div class="tl-step ${st.done ? (st.error ? 'err' : 'done') : ''}">${escapeHtml(st.label)}</div>`).join('');
-      el.innerHTML = `✅ الحالة: <b>${escapeHtml(o.status)}</b> • الإجمالي: <b>${escapeHtml(String(tot))} EGP</b>${tl ? `<div class="tl-wrap">${tl}</div>` : ''}<button type="button" class="btn btn-ghost" style="margin-top:10px; width:100%; font-size:12px;" onclick="openOrderInvoice('${escapeAttr(oid)}')">🧾 عرض / تحميل الفاتورة</button>`;
-    } else el.textContent = '⚠️ لم يتم العثور على الطلب.';
-  } catch(e) { el.textContent = '⚠️ تعذر الاتصال بالسيرفر.'; }
+      const stLbl = _isEn() ? 'Status:' : 'الحالة:';
+      const totLbl = _isEn() ? 'Total:' : 'الإجمالي:';
+      const invBtnLbl = _isEn() ? '🧾 View / Download Invoice' : '🧾 عرض / تحميل الفاتورة';
+      el.innerHTML = `✅ ${stLbl} <b>${escapeHtml(o.status)}</b> • ${totLbl} <b class="bidi-ltr">${escapeHtml(String(tot))} EGP</b>${tl ? `<div class="tl-wrap">${tl}</div>` : ''}<button type="button" class="btn btn-ghost" style="margin-top:10px; width:100%; font-size:12px;" onclick="openOrderInvoice('${escapeAttr(oid)}')">${invBtnLbl}</button>`;
+    } else el.textContent = _isEn() ? '⚠️ Order not found.' : '⚠️ لم يتم العثور على الطلب.';
+  } catch(e) { el.textContent = _isEn() ? '⚠️ Unable to reach server.' : '⚠️ تعذر الاتصال بالسيرفر.'; }
 }
 
 async function openTicketModal() {
@@ -2396,7 +2440,7 @@ async function openTicketModal() {
 async function submitSupportTicket() {
   const el = document.getElementById('tktResult');
   if (!(await _ensureTgSession())) { openTicketModal(); return; }
-  el.textContent = '⏳ جاري الإرسال...';
+  el.textContent = _isEn() ? '⏳ Sending...' : '⏳ جاري الإرسال...';
   try {
     const res = await SmartSync.fetchApi('/api/public/tickets', {
       method: 'POST',
@@ -2407,8 +2451,8 @@ async function submitSupportTicket() {
       })
     });
     const data = await res.json();
-    el.textContent = res.ok ? '✅ تم إرسال التذكرة بنجاح!' : ('❌ ' + (data.error || 'خطأ'));
-  } catch(e) { el.textContent = '⚠️ تعذر الاتصال بالسيرفر.'; }
+    el.textContent = res.ok ? (_isEn() ? '✅ Ticket submitted successfully!' : '✅ تم إرسال التذكرة بنجاح!') : ('❌ ' + (data.error || (_isEn() ? 'Error' : 'خطأ')));
+  } catch(e) { el.textContent = _isEn() ? '⚠️ Unable to reach server.' : '⚠️ تعذر الاتصال بالسيرفر.'; }
 }
 
 function toggleFaq(el) { el.parentElement.classList.toggle('open'); }
@@ -2440,14 +2484,14 @@ function toggleWishlist(id, ev) {
   if (ev) ev.stopPropagation();
   const sid = String(id);
   const idx = WISHLIST.indexOf(sid);
-  if (idx >= 0) { WISHLIST.splice(idx, 1); showToast('تمت الإزالة من المفضلة', '🤍'); }
-  else { WISHLIST.push(sid); showToast('تمت الإضافة للمفضلة', '❤️'); }
+  if (idx >= 0) { WISHLIST.splice(idx, 1); showToast(_isEn() ? 'Removed from wishlist' : 'تمت الإزالة من المفضلة', '🤍'); }
+  else { WISHLIST.push(sid); showToast(_isEn() ? 'Added to wishlist' : 'تمت الإضافة للمفضلة', '❤️'); }
   localStorage.setItem('ss_wishlist', JSON.stringify(WISHLIST));
   renderServices();
   const wb = document.getElementById('pdpWishBtn');
   if (wb && String(_CURRENT_PDP_ID) === sid) {
     const inW = WISHLIST.includes(sid);
-    wb.textContent = inW ? '❤️ في المفضلة' : '🤍 المفضلة';
+    wb.textContent = inW ? (_isEn() ? '❤️ Saved' : '❤️ في المفضلة') : (_isEn() ? '🤍 Wishlist' : '🤍 المفضلة');
     wb.style.borderColor = inW ? 'rgba(244,63,94,0.6)' : '';
   }
 }
@@ -2570,8 +2614,8 @@ function renderHeroBento() {
     return `
       <div class="hb-item" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <div class="hb-top">
-          <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
-          <div class="hb-name">${escapeHtml(_tFrag(s.name))}</div>
+          <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
+          <div class="hb-name">${escapeHtml(s.name)}</div>
         </div>
         <div class="hb-foot">
           <span class="hb-price">${fmtPrice(s.price_egp)}</span>
@@ -2655,7 +2699,7 @@ function renderSpotlights() {
       <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(s.name))}</div>
+          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
           <div style="font-size:11.5px; color:var(--muted);">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
@@ -2672,7 +2716,7 @@ function renderSpotlights() {
       <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(s.name))}</div>
+          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
           <div style="font-size:11.5px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? (en ? `${s.sold_count} orders` : `${s.sold_count} طلب مكتمل`) : (en ? 'Popular Choice' : 'الأكثر طلباً')}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
@@ -2779,7 +2823,11 @@ function renderServices() {
     if (resBar) resBar.style.display = 'none';
     if (lmWrap) lmWrap.style.display = 'none';
     if (grid) {
-      grid.innerHTML = `<div id="catalogErrorState" style="grid-column:1/-1; text-align:center; padding:38px 20px; background:var(--surface); border:1px solid var(--border); border-radius:18px;"><div style="font-size:15px; font-weight:700; margin-bottom:16px;">تعذر تحميل الأسعار والخدمات حالياً. يرجى التحقق من الاتصال والمحاولة مرة أخرى.</div><button type="button" class="btn" onclick="fetchStoreData(false)">إعادة المحاولة</button></div>`;
+      const errMsg = _isEn()
+      ? 'Unable to load prices and services right now. Please check your connection and try again.'
+      : 'تعذر تحميل الأسعار والخدمات حالياً. يرجى التحقق من الاتصال والمحاولة مرة أخرى.';
+    const retryLbl = _isEn() ? 'Retry' : 'إعادة المحاولة';
+    grid.innerHTML = `<div id="catalogErrorState" style="grid-column:1/-1; text-align:center; padding:38px 20px; background:var(--surface); border:1px solid var(--border); border-radius:18px;"><div style="font-size:15px; font-weight:700; margin-bottom:16px;">${errMsg}</div><button type="button" class="btn" onclick="fetchStoreData(false)">${retryLbl}</button></div>`;
     }
     return;
   }
@@ -2846,22 +2894,22 @@ function renderServices() {
     return `
       <div class="p-card ${cardStateCls}" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <div class="p-media">
-          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${escapeAttr(s.id)}.jpg';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(_tFrag(s.image_alt || s.name))}" loading="lazy">
+          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${escapeAttr(s.id)}.jpg';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist('${escapeAttr(s.id)}', event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
           <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
           ${cardVideoControl}
-          <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare('${escapeAttr(s.id)}', event)" title="${en ? 'Compare' : 'مقارنة'}">${isCmp ? (en ? '✓' : '✓') : (en ? 'Compare' : 'قارن')}</button>
+          <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare('${escapeAttr(s.id)}', event)" title="${en ? 'Compare' : 'مقارنة'}">${isCmp ? '✓' : (en ? 'Compare' : 'قارن')}</button>
         </div>
         <div class="p-body">
           <div class="p-meta">
-            <img class="p-logo" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(_tFrag(s.name))}">
+            <img class="p-logo" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
             <span class="p-cat">${escapeHtml(catClean)}</span>
             ${revTxt}
             <span class="avail-pill ${avail ? '' : 'out'}">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `● In Stock (${s.stock})` : `● متوفر (${s.stock})`) : (en ? '● In Stock' : '● متوفر')) : (en ? '● Out of Stock' : '● نفذت')}</span>
           </div>
-          <div class="p-title">${escapeHtml(_tFrag(s.name))}</div>
-          ${shortDesc ? `<div class="p-desc-short">${escapeHtml(_tFrag(shortDesc.slice(0, 110)))}</div>` : ''}
+          <div class="p-title">${escapeHtml(s.name)}</div>
+          ${shortDesc ? `<div class="p-desc-short">${escapeHtml(shortDesc.slice(0, 110))}</div>` : ''}
           <div class="p-feats">${(s.features || []).slice(0, 2).map(f => escapeHtml(_tFrag(f).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))).join(' • ')}</div>
         </div>
         <div class="p-foot">
@@ -2890,7 +2938,7 @@ function renderNews() {
   grid.innerHTML = (STORE.news || DEFAULT_NEWS).map(n => `
     <a class="news-item" href="${n.url}" target="_blank">
       <img class="news-thumb" src="${n.image}" onerror="this.style.display='none'" alt="">
-      <div class="news-info"><h4>${n.title}</h4><span class="news-src">🔗 ${n.source || 'أخبار التقنية'}</span></div>
+      <div class="news-info"><h4>${n.title}</h4><span class="news-src">🔗 ${_tFrag(n.source || 'أخبار التقنية')}</span></div>
     </a>
   `).join('');
 }
@@ -2994,11 +3042,11 @@ function openVideoModal(id, ev) {
   const cartBtn = document.getElementById('vpCartBtn');
   if (logoEl) logoEl.src = _assetUrl(s.logo_url, '/bot_logo.png');
   if (titleEl) titleEl.textContent = s.name;
-  if (subEl) subEl.textContent = `${fmtPrice(s.price_egp)} • ⏱️ ${s.duration || 'فوري'}`;
+  if (subEl) subEl.innerHTML = `<span class="bidi-ltr">${escapeHtml(fmtPrice(s.price_egp))}</span> • ⏱️ ${escapeHtml(_tFrag(s.duration || (_isEn() ? 'Instant' : 'فوري')))}`;
   if (detBtn) detBtn.onclick = () => { closeVideoModal(); openSrvModal(s.id); };
   if (cartBtn) cartBtn.onclick = () => { addToCart(s.id); closeVideoModal(); openCartDrawer(); };
   if (!demo) {
-    if (badgeEl) badgeEl.textContent = '✨ عرض المواصفات التفاعلي';
+    if (badgeEl) badgeEl.textContent = _isEn() ? '✨ Interactive Specs Preview' : '✨ عرض المواصفات التفاعلي';
     stage.innerHTML = renderInteractiveDemoHtml(s);
   } else if (demo.id) {
     const mfgBadge = _isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة';
@@ -3149,9 +3197,10 @@ function toggleCompare(id, ev) {
   if (ev) ev.stopPropagation();
   const sid = String(id);
   let added = false;
+  const en = _isEn();
   if (COMPARE_IDS.includes(sid)) COMPARE_IDS = COMPARE_IDS.filter(x => x !== sid);
   else {
-    if (COMPARE_IDS.length >= 3) return showToast('أقصى عدد للمقارنة هو 3 خدمات معاً', '⚖️');
+    if (COMPARE_IDS.length >= 3) return showToast(en ? 'Maximum 3 products can be compared' : 'أقصى عدد للمقارنة هو 3 خدمات معاً', '⚖️');
     COMPARE_IDS.push(sid);
     added = true;
   }
@@ -3163,14 +3212,14 @@ function toggleCompare(id, ev) {
   const pdpOpenCmp = document.getElementById('pdpOpenCompareBtn');
   if (pdpCmp && String(_CURRENT_PDP_ID) === sid) {
     const inC = COMPARE_IDS.includes(sid);
-    pdpCmp.textContent = inC ? '✓ تمت الإضافة للمقارنة' : '⚖️ أضف للمقارنة';
+    pdpCmp.textContent = inC ? (en ? '✓ In Compare' : '✓ تمت الإضافة للمقارنة') : (en ? '⚖️ Compare' : '⚖️ أضف للمقارنة');
     pdpCmp.style.borderColor = inC ? 'var(--accent-2)' : '';
   }
   if (pdpOpenCmp) {
     pdpOpenCmp.style.display = COMPARE_IDS.length ? 'inline-flex' : 'none';
-    pdpOpenCmp.textContent = `⚖️ عرض المقارنة (${COMPARE_IDS.length})`;
+    pdpOpenCmp.textContent = en ? `⚖️ View Compare (${COMPARE_IDS.length})` : `⚖️ عرض المقارنة (${COMPARE_IDS.length})`;
   }
-  showToast(added ? 'تمت إضافة الخدمة للمقارنة' : 'تمت الإزالة من المقارنة', '⚖️');
+  showToast(added ? (en ? 'Added to compare' : 'تمت إضافة الخدمة للمقارنة') : (en ? 'Removed from compare' : 'تمت الإزالة من المقارنة'), '⚖️');
   renderServices();
 }
 function clearCompare() {
@@ -3180,7 +3229,7 @@ function clearCompare() {
   const pdpCmp = document.getElementById('pdpCompareBtn');
   const pdpOpenCmp = document.getElementById('pdpOpenCompareBtn');
   if (pdpCmp) {
-    pdpCmp.textContent = '⚖️ أضف للمقارنة';
+    pdpCmp.textContent = _isEn() ? '⚖️ Compare' : '⚖️ أضف للمقارنة';
     pdpCmp.style.borderColor = '';
   }
   if (pdpOpenCmp) pdpOpenCmp.style.display = 'none';
@@ -3194,17 +3243,18 @@ function openCompareModal() {
   const body = document.getElementById('compareModalBody');
   const ov = document.getElementById('compareModalOverlay');
   if (!body || !ov) return;
+  const en = _isEn();
   const items = COMPARE_IDS.map(id => (STORE.services || []).find(s => String(s.id) === id)).filter(Boolean);
-  if (!items.length) return showToast('اختر منتجين للمقارنة أولاً', '⚖️');
+  if (!items.length) return showToast(en ? 'Select products to compare first' : 'اختر منتجين للمقارنة أولاً', '⚖️');
   body.innerHTML = `<table class="compare-table">
-    <thead><tr><th>المواصفة</th>${items.map(s => `<th>${escapeHtml(s.name)}</th>`).join('')}</tr></thead>
+    <thead><tr><th>${en ? 'Spec' : 'المواصفة'}</th>${items.map(s => `<th>${escapeHtml(s.name)}</th>`).join('')}</tr></thead>
     <tbody>
-      <tr><td>السعر</td>${items.map(s => `<td style="color:var(--accent-2); font-weight:800;">${fmtPrice(s.price_egp)}</td>`).join('')}</tr>
-      <tr><td>المدة</td>${items.map(s => `<td>${escapeHtml(s.duration || 'فوري')}</td>`).join('')}</tr>
-      <tr><td>التسليم</td>${items.map(s => `<td>${escapeHtml(s.delivery_type || 'تسليم فوري')}</td>`).join('')}</tr>
-      <tr><td>الضمان</td>${items.map(s => `<td>${escapeHtml(s.warranty || 'حسب شروط الباقة')}</td>`).join('')}</tr>
-      <tr><td>الأجهزة</td>${items.map(s => `<td>${escapeHtml(getSupportedDevices(s).join(' • '))}</td>`).join('')}</tr>
-      <tr><td>إجراء</td>${items.map(s => `<td><button class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="closeCompareModal(); addToCart('${escapeAttr(s.id)}'); openCartDrawer();">🛒 أضف</button></td>`).join('')}</tr>
+      <tr><td>${en ? 'Price' : 'السعر'}</td>${items.map(s => `<td style="color:var(--accent-2); font-weight:800;"><span class="bidi-ltr">${fmtPrice(s.price_egp)}</span></td>`).join('')}</tr>
+      <tr><td>${en ? 'Duration' : 'المدة'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</td>`).join('')}</tr>
+      <tr><td>${en ? 'Delivery' : 'التسليم'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')))}</td>`).join('')}</tr>
+      <tr><td>${en ? 'Warranty' : 'الضمان'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.warranty || (en ? 'Per Plan Terms' : 'حسب شروط الباقة')))}</td>`).join('')}</tr>
+      <tr><td>${en ? 'Devices' : 'الأجهزة'}</td>${items.map(s => `<td>${escapeHtml(getSupportedDevices(s).join(' • '))}</td>`).join('')}</tr>
+      <tr><td>${en ? 'Action' : 'إجراء'}</td>${items.map(s => `<td><button class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="closeCompareModal(); addToCart('${escapeAttr(s.id)}'); openCartDrawer();">${en ? '🛒 Add' : '🛒 أضف'}</button></td>`).join('')}</tr>
     </tbody>
   </table>`;
   ov.classList.add('open');
@@ -3242,7 +3292,7 @@ function addBundleToCart(bid) {
   if (!b) return;
   (b.items || []).forEach(bi => addToCart(bi.id));
   openCartDrawer();
-  showToast('تمت إضافة الباقة وتفعيل الخصم التلقائي!', '🎁');
+  showToast(_isEn() ? 'Bundle added with automatic discount!' : 'تمت إضافة الباقة وتفعيل الخصم التلقائي!', '🎁');
 }
 
 function getSiblingPlans(s) {
@@ -3282,7 +3332,7 @@ async function loadProductReviews(sid) {
   if (!box) return;
   const en = _isEn();
   if (!window.SmartSync || !SmartSync.getApiUrl()) {
-    box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">اتصل بالسيرفر لعرض التقييمات الموثقة للعملاء.</div>';
+    box.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">${en ? 'Connect to server to load verified customer reviews.' : 'اتصل بالسيرفر لعرض التقييمات الموثقة للعملاء.'}</div>`;
     if (sumEl) sumEl.style.display = 'none';
     return;
   }
@@ -3303,11 +3353,11 @@ async function loadProductReviews(sid) {
     const srvObj = (STORE.services || []).find(x => String(x.id) === String(sid));
     if (srvObj) { srvObj.reviews_count = cnt; srvObj.rating_avg = avg; }
     if (!list.length) {
-      box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">لا توجد تقييمات موثقة لهذا المنتج حتى الآن — كن أول مشتري يشارك تجربته!</div>';
+      box.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">${en ? 'No verified reviews for this product yet — be the first buyer to share!' : 'لا توجد تقييمات موثقة لهذا المنتج حتى الآن — كن أول مشتري يشارك تجربته!'}</div>`;
       return;
     }
     box.innerHTML = list.map(r => {
-      const displayFirst = escapeHtml(r.first_name || (String(r.author || 'عميل').split(' ')[0]) || 'عميل');
+      const displayFirst = escapeHtml(r.first_name || (String(r.author || (en ? 'Customer' : 'عميل')).split(' ')[0]) || (en ? 'Customer' : 'عميل'));
       const verifiedMark = r.verified ? `<span class="verified-buy-mark" style="font-size:11px; color:#10b981; font-weight:700; margin-inline-start:6px;">${en ? '✓ Verified Purchase' : '✓ شراء موثق'}</span>` : '';
       const photoUrl = r.photo_url ? _assetUrl((window.API_BASE && String(r.photo_url).startsWith('/') ? API_BASE + r.photo_url : r.photo_url), '') : '';
       const photoHtml = photoUrl
@@ -3326,7 +3376,7 @@ async function loadProductReviews(sid) {
     `;
     }).join('');
   } catch (e) {
-    box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">تعذر تحميل التقييمات حالياً.</div>';
+    box.innerHTML = `<div style="font-size:12.5px; color:var(--muted);">${en ? 'Unable to load reviews right now.' : 'تعذر تحميل التقييمات حالياً.'}</div>`;
   }
 }
 
@@ -3346,15 +3396,16 @@ async function submitProductReview(sid) {
   const comment = (document.getElementById('pdpRevComment')?.value || '').trim();
   const photoInp = document.getElementById('pdpRevPhoto');
   const st = document.getElementById('pdpRevStatus');
+  const en = _isEn();
   if (!(await _ensureTgSession())) {
     if (st) st.innerHTML = _renderOpenFromBotCard();
     return;
   }
   if (!comment && !(photoInp && photoInp.files && photoInp.files.length)) {
-    if (st) { st.style.color = '#f43f5e'; st.textContent = '⚠️ اكتب تجربتك أولاً.'; }
+    if (st) { st.style.color = '#f43f5e'; st.textContent = en ? '⚠️ Please write your experience first.' : '⚠️ اكتب تجربتك أولاً.'; }
     return;
   }
-  if (st) { st.style.color = 'var(--muted)'; st.textContent = '⏳ جاري التحقق من شرائك...'; }
+  if (st) { st.style.color = 'var(--muted)'; st.textContent = en ? '⏳ Verifying your purchase...' : '⏳ جاري التحقق من شرائك...'; }
   try {
     const photoData = await _readReviewPhotoDataUrl(photoInp);
     const payload = { service_id: sid, rating, comment };
@@ -3366,22 +3417,22 @@ async function submitProductReview(sid) {
     });
     const data = await res.json();
     if (res.ok && data.ok) {
-      if (st) { st.style.color = '#10b981'; st.textContent = data.message || '✅ تم نشر التقييم'; }
+      if (st) { st.style.color = '#10b981'; st.textContent = data.message || (en ? '✅ Review published' : '✅ تم نشر التقييم'); }
       if (document.getElementById('pdpRevComment')) document.getElementById('pdpRevComment').value = '';
       if (photoInp) photoInp.value = '';
       loadProductReviews(sid);
     } else {
-      if (st) { st.style.color = '#f43f5e'; st.textContent = '❌ ' + (data.message || 'التقييم متاح فقط للطلبات التي تم تسليمها فعلياً.'); }
+      if (st) { st.style.color = '#f43f5e'; st.textContent = '❌ ' + (data.message || (en ? 'Reviews are only enabled for delivered orders.' : 'التقييم متاح فقط للطلبات التي تم تسليمها فعلياً.')); }
     }
   } catch (e) {
-    if (st) { st.style.color = '#f43f5e'; st.textContent = '⚠️ تعذر الإرسال الآن.'; }
+    if (st) { st.style.color = '#f43f5e'; st.textContent = en ? '⚠️ Unable to submit right now.' : '⚠️ تعذر الإرسال الآن.'; }
   }
 }
 
 function copyProductShareLink(sid) {
   const url = `${location.origin}/p/${encodeURIComponent(sid)}`;
   try { navigator.clipboard?.writeText(url); } catch(e) {}
-  showToast('تم نسخ رابط المنتج للمشاركة', '🔗');
+  showToast(_isEn() ? 'Product link copied' : 'تم نسخ رابط المنتج للمشاركة', '🔗');
 }
 
 function _getProductIdFromUrl() {
@@ -3536,8 +3587,8 @@ function openSrvModal(id, updateHash = true) {
             <b style="color:var(--text);">${en ? 'Step:' : 'الخطوة:'}</b> ${en ? 'Receive credentials automatically via Telegram bot right after confirmation.' : 'تستلم تفاصيل التفعيل تلقائياً أو من الإدارة عبر بوت تيليجرام فور تأكيد الطلب.'}
           </div>
           <div id="pdpSpecPane_warranty" style="display:none; background:var(--success-bg); border:1px solid rgba(16,185,129,0.28); border-radius:14px; padding:13px; font-size:12.5px; color:var(--muted); line-height:1.75; margin-bottom:14px;">
-            <b style="color:var(--text);">${en ? 'Warranty Policy:' : 'سياسة الضمان:'}</b> ${escapeHtml(warrantyPolicy)}<br>
-            <b style="color:var(--text);">${en ? 'Refund Policy:' : 'سياسة الاسترجاع:'}</b> ${escapeHtml(refundPolicy)}
+            <b style="color:var(--text);">${en ? 'Warranty Policy:' : 'سياسة الضمان:'}</b> ${escapeHtml(_tFrag(warrantyPolicy))}<br>
+            <b style="color:var(--text);">${en ? 'Refund Policy:' : 'سياسة الاسترجاع:'}</b> ${escapeHtml(_tFrag(refundPolicy))}
           </div>
           <div id="pdpSpecPane_faq" style="display:none; background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:12.5px; color:var(--muted); line-height:1.75; margin-bottom:14px;">
             <b style="color:var(--text);">${en ? 'How fast is activation?' : 'كم تستغرق عملية التسليم؟'}</b><br>${escapeHtml(_tFrag(s.delivery_type || 'تسليم تلقائي فوري خلال ثوانٍ'))}<br><br>
@@ -3560,7 +3611,7 @@ function openSrvModal(id, updateHash = true) {
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'InstaPay' : 'إنستاباي'}</span>
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Store Wallet' : 'رصيد المحفظة'}</span>
           </div>
-          ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${escapeAttr(r.id)}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(_tFrag(r.name))}</div><div style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
+          ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${escapeAttr(r.id)}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div class="bidi-ltr" style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
         </div>
       </div>
     `;
@@ -3673,6 +3724,18 @@ function applySiteLang(lg) {
   if (cp) cp.placeholder = lg === 'en' ? 'Promo code (optional)' : 'كود الخصم (اختياري)';
   const tid = document.getElementById('trackOrderIdInput');
   if (tid) tid.placeholder = lg === 'en' ? 'Enter Order ID (e.g. WEB-123456)' : 'أدخل رقم الطلب (مثال: WEB-123456)';
+  const cNameEl = document.getElementById('checkoutCustomerName');
+  if (cNameEl) cNameEl.placeholder = lg === 'en' ? 'Full Name' : 'الاسم بالكامل';
+  const cContactEl = document.getElementById('checkoutCustomerContact');
+  if (cContactEl) cContactEl.placeholder = lg === 'en' ? 'Sender phone / wallet (e.g. 010xxxxxxxx)' : 'رقم الهاتف / المحفظة المحوّل منها (مثال: 010xxxxxxxx)';
+  const cAmtEl = document.getElementById('checkoutTransferredAmount');
+  if (cAmtEl) cAmtEl.placeholder = lg === 'en' ? 'Transferred amount (EGP)' : 'المبلغ الذي قمت بتحويله (EGP)';
+  const cNotesEl = document.getElementById('checkoutTxNotes');
+  if (cNotesEl) cNotesEl.placeholder = lg === 'en' ? 'Activation details or notes (optional)' : 'بيانات التفعيل أو ملاحظات (اختياري)';
+  const tSubjEl = document.getElementById('tktSubj');
+  if (tSubjEl) tSubjEl.placeholder = lg === 'en' ? 'Issue subject' : 'عنوان المشكلة';
+  const tMsgEl = document.getElementById('tktMsg');
+  if (tMsgEl) tMsgEl.placeholder = lg === 'en' ? 'Describe the issue...' : 'اكتب التفاصيل...';
 
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
   let node;
@@ -3718,7 +3781,8 @@ function _applySellerProfileUI(sp) {
   const prof = sp || (STORE && STORE.seller_profile) || {};
   const biz = String(prof.business_name || STORE.store_name || 'SMART SERVICE').trim();
   const waNum = String(prof.whatsapp_number || '').replace(/[^\d]/g, '');
-  const hours = String(prof.support_hours_cairo || '[مسودة — حدد ساعات العمل بتوقيت القاهرة من لوحة التحكم]').trim();
+  const rawHours = String(prof.support_hours_cairo || '').trim();
+  const hours = rawHours || (_isEn() ? '[Draft — set Cairo support hours in Admin]' : '[مسودة — حدد ساعات العمل بتوقيت القاهرة من لوحة التحكم]');
   const waUrl = _buildWhatsappUrl(waNum, biz);
   const fnEl = document.getElementById('footerBusinessName');
   if (fnEl) fnEl.textContent = biz;
@@ -3730,7 +3794,7 @@ function _applySellerProfileUI(sp) {
     if (waUrl) {
       fwaEl.href = waUrl;
       fwaEl.style.display = 'inline-block';
-      fwaEl.textContent = _isEn() ? `WhatsApp (+${waNum})` : `تواصل واتساب (+${waNum})`;
+      fwaEl.innerHTML = (_isEn() ? 'WhatsApp ' : 'تواصل واتساب ') + `<span class="bidi-ltr">(+${escapeHtml(waNum)})</span>`;
       if (fwaUnset) fwaUnset.style.display = 'none';
     } else {
       fwaEl.style.display = 'none';
@@ -3862,6 +3926,13 @@ async function reportStorefrontVisit(isPing = false) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const qsInitEarly = new URLSearchParams(location.search);
+  const urlLangEarly = qsInitEarly.get('lang');
+  if (urlLangEarly === 'en' || urlLangEarly === 'ar') {
+    localStorage.setItem('ss_lang', urlLangEarly);
+    if (urlLangEarly === 'en') { CURRENCY = 'USD'; localStorage.setItem('ss_currency', 'USD'); }
+  }
+  applySiteLang(localStorage.getItem('ss_lang') || 'ar');
   const savedMode = localStorage.getItem('ss_user_mode');
   if (savedMode) applyUserMode(savedMode);
   const savedView = localStorage.getItem('ss_view_mode');
