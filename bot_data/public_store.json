@@ -56,9 +56,9 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 1139.44,
-            "discount_amount": 113.94,
-            "bundle_price": 1025.5,
+            "original_total": 510.5,
+            "discount_amount": 51.05,
+            "bundle_price": 459.45,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -67,9 +67,9 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
-                    "id": "28",
-                    "name": "Capcut Pro 6M (FW)",
-                    "price_egp": 759.44,
+                    "id": "12",
+                    "name": "📱capcut pro 1 month",
+                    "price_egp": 130.5,
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png"
                 }
             ]
@@ -358,6 +358,42 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح.",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
+            "id": "12",
+            "name": "📱capcut pro 1 month",
+            "category": "Capcut",
+            "cat_label": "🎨 التصميم والمونتاج",
+            "price_egp": 130.5,
+            "price_usd": 2.31,
+            "old_price_egp": 176,
+            "stock": 5,
+            "sold_count": 1,
+            "delivery_type": "⚡ تسليم تلقائي فوري (بيانات حساب)",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "ضمان كامل طوال مدة الاشتراك",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/12.jpg?v=1797062350",
+            "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/pCl7V_WdUV0/hqdefault.jpg",
+            "video_title": "CapCut Pro — AI Video Editing Features Tutorial",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "📱capcut pro 1 month",
+            "feature_badge": "🎬 مونتاج 4K",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "🛒 CapCut Pro Team — 30 يومًا\n🔍 حساب شخصي كامل بتسليم فوري\n✅ تستلم الحساب بصيغة Email | Password\n✅ حساب CapCut Pro Team كامل لمدة 30 يوم\n✅ يمكنك تغيير البريد الإلكتروني وكلمة المرور بعد الاستلام\n✅ يدعم الاستخدام على 3 أجهزة كحد أقصى\n✅ ضمان كامل طوال مدة الاشتراك: 30 يومًا\n✅ تسليم فوري بعد الشراء مباشرة\n⚠️ ملاحظة مهمة:\nلا تشارك بيانات الحساب مع أي شخص، واستخدم الحساب على 3 أجهزة فقط للحفاظ على استقرار الاشتراك.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
