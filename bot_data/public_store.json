@@ -79,9 +79,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 860.0,
-            "discount_amount": 86.0,
-            "bundle_price": 774.0,
+            "original_total": 830.0,
+            "discount_amount": 83.0,
+            "bundle_price": 747.0,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -92,7 +92,7 @@
                 {
                     "id": "26",
                     "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 480.0,
+                    "price_egp": 450.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -102,9 +102,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 1173.9,
-            "discount_amount": 117.39,
-            "bundle_price": 1056.51,
+            "original_total": 1143.9,
+            "discount_amount": 114.39,
+            "bundle_price": 1029.51,
             "items": [
                 {
                     "id": "111",
@@ -115,7 +115,7 @@
                 {
                     "id": "26",
                     "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 480.0,
+                    "price_egp": 450.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 }
             ]
@@ -366,15 +366,15 @@
             "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
             "category": "ChatGPT",
             "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 480.0,
-            "price_usd": 8.5,
-            "old_price_egp": 648,
+            "price_egp": 450.0,
+            "price_usd": 7.96,
+            "old_price_egp": 608,
             "stock": 2,
             "sold_count": 9,
             "delivery_type": "⚡ تسليم تلقائي فوري (بيانات حساب)",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "25 يوماً",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/26.jpg?v=1797081035",
             "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
@@ -898,42 +898,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Codex Student جاهز برصيد 2,500 كريديت للبرمجة، بقيمة 100 دولار وصلاحية 12 شهرًا. الرصيد مخصص لـ Codex فقط.\nالتسليم يشمل البريد وكلمة المرور ومفتاح التحقق بخطوتين. راجع الرصيد في إعدادات الاستخدام، ولو الرصيد لم يُفعّل، راجع عرض الطلاب وشروط الأهلية.\nبدون ضمان. غيّر كلمة المرور والتحقق بخطوتين خلال 30 دقيقة من الشراء. بعد المهلة تكون مسؤولية تأمين الحساب على المشتري.",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "110",
-            "name": "Capcut Pro 1M Individual (FW)",
-            "category": "CapCut",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 267.89,
-            "price_usd": 4.74,
-            "old_price_egp": 362,
-            "stock": 35,
-            "sold_count": 0,
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "ضمان كامل طوال مدة الاشتراك",
-            "is_offer": false,
-            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/110.jpg?v=1797081035",
-            "video_url": "https://www.youtube.com/watch?v=pCl7V_WdUV0",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/pCl7V_WdUV0/hqdefault.jpg",
-            "video_title": "CapCut Pro — AI Video Editing Features Tutorial",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Capcut Pro 1M Individual (FW)",
-            "feature_badge": "🛡️ ضمان رسمي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "باقة CapCut Pro الفردية لمدة شهر، وتشمل 650 كريديت. هذه باقة فردية مستقلة عن خطط الفريق والتجديد.\nالضمان طوال مدة الاشتراك. مشكلات تجاوز حد الأجهزة خارج تغطية الضمان.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
