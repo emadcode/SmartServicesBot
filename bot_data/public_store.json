@@ -102,9 +102,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 849.56,
-            "discount_amount": 84.96,
-            "bundle_price": 764.6,
+            "original_total": 894.62,
+            "discount_amount": 89.46,
+            "bundle_price": 805.16,
             "items": [
                 {
                     "id": "111",
@@ -113,9 +113,9 @@
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grammarly.png"
                 },
                 {
-                    "id": "99",
-                    "name": "Claude Api 10M Token 1D",
-                    "price_egp": 155.66,
+                    "id": "97",
+                    "name": "Claude 100$ Api 30Day (FW)",
+                    "price_egp": 200.72,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
                 }
             ]
@@ -866,6 +866,42 @@
             "rating_avg": 0.0
         },
         {
+            "id": "97",
+            "name": "Claude 100$ Api 30Day (FW)",
+            "category": "Claude API",
+            "cat_label": "💻 البرمجة وأدوات المطورين",
+            "price_egp": 200.72,
+            "price_usd": 3.55,
+            "old_price_egp": 271,
+            "stock": 50,
+            "sold_count": 4,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/97.jpg?v=1797099700",
+            "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
+            "video_title": "Anthropic Claude — Dashboards & Interactive Features",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "Claude 100$ Api 30Day (FW)",
+            "feature_badge": "🧠 برمجيات Claude",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "رمز استرداد Claude ‏(CDK) بقيمة ١٠٠ دولار، تحوّله إلى مفتاح API لاستخدامه في مشاريعك وتطبيقاتك والتكاملات المتوافقة. التسليم فوري، والوصول إلى الواجهة متاح بعد التسليم. لا تشارك المفتاح مع الآخرين.\nتذكر الباقة ضمانًا كاملًا ومدة ٣٠ يومًا، بينما تذكر الشروط أيضًا أنه لا يوجد ضمان بعد ١٠ أيام. لا يُسترد المبلغ بعد انتهاء الضمان.\nدليل التفعيل: https://app.notion.com/p/API-USING-GUIDE-3ba23832b5048041975fd31710894be6?source=copy_link",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
             "id": "99",
             "name": "Claude Api 10M Token 1D",
             "category": "Claude API",
@@ -1341,7 +1377,7 @@
             "price_egp": 513.66,
             "price_usd": 9.09,
             "old_price_egp": 693,
-            "stock": 21,
+            "stock": 20,
             "sold_count": 0,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
