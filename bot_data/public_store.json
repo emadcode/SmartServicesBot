@@ -369,7 +369,7 @@
             "price_egp": 130.0,
             "price_usd": 2.3,
             "old_price_egp": 176,
-            "stock": 3,
+            "stock": 1,
             "sold_count": 1,
             "delivery_type": "⚡ تسليم تلقائي فوري (بيانات حساب)",
             "duration": "شهر كامل (30 يوم)",
@@ -1378,6 +1378,12 @@
             "source": "شبكة تواصل الإخبارية"
         },
         {
+            "title": "مصر ثاني أرخص دولة في اشتراكات جيمناي عالميًا - بوابة بلوم",
+            "url": "https://news.google.com/rss/articles/CBMi7wJBVV95cUxOVm5JLUsxSUNaYlJMYVJTU244dGFOT3hqWHUzX2ZXa2xZajZnOHpkQnNLWmN0RkJ5aFpjM2U2Vmxrb1RXcXYyTUZOUmRfb1VSX0RwNFRrMnowWTRTOUdYZlJSRmR2cmVldlR0Y2VjOUF0cUlDV1FDeVJhcDU1dC1VYUxMZmNXSmlpNTZjZzVzME5kVEQ5QXBDZDFial9UY3VTVHFZeWk1bjl1YjZVajctOHNMSTBma2xQd3FtM2IzX20xM2pxS1lnU1VRaW1RaGtCZ25oU1JXZjcyclNoMXdaOVZ6R0FVa3JLdHp1UFp6NXM4VWFqS2FqMjQxVE80bk9uN1ZmYklYYjR4TVA1WllGZ0JsaWU1VHNEc3Rld3VoUk11Y1NuREZ0SmsxOE1pb1NneG0xb1pnZGFtMU9jUUVMU0FRZDRYS01OX1ZsUjZRek5TYkFmSm9SeGVDMkRyQVVXNkRwTmExdkRiWFIzSDBN?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=bloom-gate.com&sz=256",
+            "source": "بوابة بلوم"
+        },
+        {
             "title": "أسعار اشتراكات جوجل للذكاء الاصطناعي 2026: هل 100 دولار كافية؟ - عرب هاردوير",
             "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE4yOUc5X2E3WGlEbWVBek1XeXVKOC1lT1k3V015clA5TlFMT1NuMDgwcnNaZDJjM185RS1iLVBndlBHZjNrWW8tcW1FeDFublJrMFZ3a080dXNlX09pRVZNNEdXd1lFV0QtRkxuSQ?oc=5",
             "image": "https://www.google.com/s2/favicons?domain=arabhardware.net&sz=256",
@@ -1388,12 +1394,6 @@
             "url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxPcjdjOHFPRWJfMnJCMXZMYnZSdy0yRU9LbkttbTU1V2E3UzVpTVJwZmRxWXMxcFBUQTZIWGZqUy1nVFhadjdsdDAtZXcwNEpoTXBkaDZ1NU5BQnFDQ1VfTHhiRnhtRVliZjZwTnBKbDZ0RTBtWDBJM0l1Z0lXRG1tc0hPVUh4SXo0YkliSVRpc2RoWDFyaldvaTNLQ3Y1Rlh6VEplNkFMNGNYMm00SDJSSUplcHdBdmdDN01ER0pHelkxUXVsNllYalFRWVozZXM?oc=5",
             "image": "https://www.google.com/s2/favicons?domain=followict.news&sz=256",
             "source": "followict"
-        },
-        {
-            "title": "مصر ثاني أرخص دولة في اشتراكات جيمناي عالميًا - بوابة بلوم",
-            "url": "https://news.google.com/rss/articles/CBMi7wJBVV95cUxOVm5JLUsxSUNaYlJMYVJTU244dGFOT3hqWHUzX2ZXa2xZajZnOHpkQnNLWmN0RkJ5aFpjM2U2Vmxrb1RXcXYyTUZOUmRfb1VSX0RwNFRrMnowWTRTOUdYZlJSRmR2cmVldlR0Y2VjOUF0cUlDV1FDeVJhcDU1dC1VYUxMZmNXSmlpNTZjZzVzME5kVEQ5QXBDZDFial9UY3VTVHFZeWk1bjl1YjZVajctOHNMSTBma2xQd3FtM2IzX20xM2pxS1lnU1VRaW1RaGtCZ25oU1JXZjcyclNoMXdaOVZ6R0FVa3JLdHp1UFp6NXM4VWFqS2FqMjQxVE80bk9uN1ZmYklYYjR4TVA1WllGZ0JsaWU1VHNEc3Rld3VoUk11Y1NuREZ0SmsxOE1pb1NneG0xb1pnZGFtMU9jUUVMU0FRZDRYS01OX1ZsUjZRek5TYkFmSm9SeGVDMkRyQVVXNkRwTmExdkRiWFIzSDBN?oc=5",
-            "image": "https://www.google.com/s2/favicons?domain=bloom-gate.com&sz=256",
-            "source": "بوابة بلوم"
         }
     ]
 }
