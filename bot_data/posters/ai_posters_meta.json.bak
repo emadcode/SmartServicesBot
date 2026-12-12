@@ -86,8 +86,8 @@
     "102": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant neon purple and cyan lighting, deep glassmorphism geometric shapes, expansive dark negative space on the left, strictly zero text, no letters, no watermarks, photorealistic 8k render., no text, no words, no water",
-        "updated_at": 1797092511
+        "prompt": "Luxurious 3D digital poster backdrop, dark negative space on the left, vibrant neon green and cyan lighting, sleek glassmorphism panels, floating holographic abstract shapes, depth of field, premium tech aesthetic, strictly no text., no text, no words, no wate",
+        "updated_at": 1797112150
     },
     "97": {
         "ai_generated": true,
@@ -139,9 +139,9 @@
     },
     "124": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
-        "updated_at": 1796846828
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop featuring vibrant neon purple and cyan lighting, deep spatial depth, sleek glassmorphism elements, expansive dark negative space on the left, strictly NO text., no text, no words, no watermark",
+        "updated_at": 1797100687
     },
     "47": {
         "ai_generated": true,
@@ -202,5 +202,11 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "Luxurious 3D digital backdrop, vibrant neon cyan and gold lighting, frosted glassmorphism floating geometric shapes, deep dark negative space on the left, premium glossy textures, depth of field, minimalist commercial product poster aesthetic, no text., no tex",
         "updated_at": 1797079417
+    },
+    "101": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial product poster backdrop for Claude API 100M tokens, vibrant glowing neon-orange and purple lighting, deep dark negative space on the left, glassmorphism elements, cinematic depth, premium dark aesthetics, no text, no letters., no text, no ",
+        "updated_at": 1797112294
     }
 }
