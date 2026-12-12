@@ -74,8 +74,8 @@
     "8": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon cyan and emerald lighting, glassmorphism security shields, deep depth, dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no watermark",
-        "updated_at": 1796716905
+        "prompt": "Luxury 3D commercial digital poster backdrop for mobile VPN app, dark sleek negative space on left, vibrant neon cyan and purple lighting, depth of field, translucent glassmorphism abstract shields, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797027556
     },
     "50": {
         "ai_generated": true,
@@ -190,5 +190,11 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "Luxury 3D commercial digital product poster backdrop for Adobe, featuring vibrant glowing multi-colored light streams, depth, sleek glassmorphism elements, expansive dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
         "updated_at": 1796949363
+    },
+    "62": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial product poster backdrop featuring vibrant neon purple and cyan lighting, deep shadows, glassmorphism elements, and abstract neural network nodes, with vast dark negative space on the left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797018184
     }
 }
