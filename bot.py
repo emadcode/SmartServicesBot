@@ -12059,10 +12059,13 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                     matched_req_id = rid
                     break
             if not target_uid and photo_pendings:
-                amt_hits = [
-                    (rid, req) for rid, req in photo_pendings
-                    if abs(float(req.get('amount_egp') or req.get('amount') or 0) - amount) <= 1.0
-                ]
+                amt_hits = []
+                for rid, req in photo_pendings:
+                    req_ph_n = normalize_phone(req.get('phone') or '')
+                    if req_ph_n and req_ph_n.isdigit() and len(req_ph_n) == 11 and req_ph_n.startswith('01') and norm_phone and norm_phone != req_ph_n:
+                        continue
+                    if abs(float(req.get('amount_egp') or req.get('amount') or 0) - amount) <= 1.0:
+                        amt_hits.append((rid, req))
                 if len(amt_hits) == 1:
                     target_uid = amt_hits[0][1].get('user_id')
                     matched_req_id = amt_hits[0][0]
@@ -16322,7 +16325,7 @@ def _find_duplicate_receipt_record(file_unique_id="", img_hash=""):
     return (None, None, None)
 
 
-def _find_active_admin_pending_receipt(user_id, max_age=1800):
+def _find_active_admin_pending_receipt(user_id, max_age=7200):
     """التحقق من وجود إيصال مصوّر مرسل للأدمن وما زال بانتظار المراجعة لنفس المستخدم."""
     uid_str = str(user_id)
     now_ts = time.time()
@@ -16367,9 +16370,9 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
         )
     elif dup_kind == "rejected":
         txt = (
-            "❌ **This screenshot could not be verified.** Please send a clear screenshot of a completed transfer or enter your sender number."
+            "⚠️ **This payment screenshot was already submitted before.**\nYou can send your sender phone number to verify automatically."
             if lg == 'en'
-            else "❌ **تعذر قبول هذه الصورة.**\nيرجى إرسال الرقم المحوّل منه أو صورة واضحة لعملية تحويل مكتملة."
+            else "⚠️ **تم إرسال هذه الصورة مسبقاً بالفعل.**\nيمكنك إرسال رقم الهاتف المحوّل منه للتحقق التلقائي."
         )
     else:
         txt = (
@@ -16478,68 +16481,20 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "", wait_msg=wait_msg)
                 return False
             forensic_res = _inspect_receipt_image_forensics(downloaded_bytes)
-            if not forensic_res.get("is_suspicious"):
-                ai_result = verify_receipt_with_ai(downloaded_bytes)
+            ai_result = verify_receipt_with_ai(downloaded_bytes)
         except Exception as e:
             print(f"Error fetching/verifying receipt image with AI: {e}")
 
-        # 1.5 رفض تلقائي فوري لأي صورة عليها آثار تعديل أو تزوير (Fake / Photoshop)
+        # 1.5 تسجيل ملاحظة الفحص للأدمن فقط دون رفض تلقائي أو إظهار رسالة تزوير للعميل
         ai_fake_flag = bool(ai_result and isinstance(ai_result, dict) and (ai_result.get("is_fake_or_edited") or float(ai_result.get("fraud_confidence") or 0) >= 65))
-        if forensic_res.get("is_suspicious") or ai_fake_flag:
+        is_suspicious_receipt = bool(forensic_res.get("is_suspicious") or ai_fake_flag)
+        suspicion_note = ""
+        if is_suspicious_receipt:
             fake_reasons = list(forensic_res.get("reasons") or [])
             if ai_result and ai_result.get("fraud_reason"):
                 fake_reasons.append(str(ai_result.get("fraud_reason")))
-            reason_summary = " | ".join(fake_reasons) or "اكتشاف تعديل أو اشتباه تزوير في الإيصال"
-            with DB_LOCK:
-                PENDING_PAYMENTS[req_id] = {
-                    "user_id": str(user_id),
-                    "username": (message.from_user.username if message.from_user else "") or "",
-                    "amount": float(expected_amount or 0),
-                    "phone": f"مرفوض (فيك/معدل): {reason_summary[:80]}",
-                    "photo_id": photo_id,
-                    "file_unique_id": file_unique_id,
-                    "img_hash": img_hash,
-                    "method": method_label,
-                    "status": "rejected",
-                    "fraud_reason": reason_summary,
-                    "time": time.time(),
-                }
-                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-            _record_audit("AntiFakeAI", "rejected_fake_receipt", str(user_id), reason_summary[:180])
-            _request_live_bot_data_sync()
-            fake_user_msg = (
-                "🚫 **تم رفض الصورة تلقائياً!**\n"
-                "نظام الفحص رصد تعديلاً أو اشتباه تزوير في الإيصال المرسل.\n"
-                "يرجى إرسال لقطة الشاشة الأصلية مباشرة من تطبيق الدفع بدون أي تعديل."
-                if lg == 'ar' else
-                "🚫 **Screenshot Automatically Rejected!**\n"
-                "Our anti-fraud scanner detected editing or tampering signs.\n"
-                "Please upload the original unedited receipt directly from your banking/wallet app."
-            )
-            try:
-                bot.edit_message_text(fake_user_msg, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
-            except Exception:
-                bot.send_message(user_id, fake_user_msg, parse_mode="Markdown")
-            fake_alert_key = f"{user_id}:{img_hash or file_unique_id}"
-            should_alert_admin = False
-            with _CLAIM_LOCK:
-                now_fa = time.time()
-                if fake_alert_key not in _SENT_ADMIN_FAKE_ALERTS or (now_fa - _SENT_ADMIN_FAKE_ALERTS.get(fake_alert_key, 0)) > 3600:
-                    _SENT_ADMIN_FAKE_ALERTS[fake_alert_key] = now_fa
-                    should_alert_admin = True
-                    if len(_SENT_ADMIN_FAKE_ALERTS) > 500:
-                        for fk in [k for k, v in _SENT_ADMIN_FAKE_ALERTS.items() if now_fa - v > 3600]:
-                            _SENT_ADMIN_FAKE_ALERTS.pop(fk, None)
-            if should_alert_admin:
-                try:
-                    bot.send_photo(
-                        int(ADMIN_ALERT_CHAT_ID), photo_id,
-                        caption=f"🚨 **تنبيه إيصال مشبوه / مزور (مرفوض تلقائياً)**\n👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n🛡️ السبب: `{safe_md(reason_summary)}`",
-                        parse_mode="Markdown"
-                    )
-                except Exception:
-                    pass
-            return False
+            suspicion_note = " | ".join(fake_reasons) or "ملاحظة فحص على الصورة (للمراجعة اليدوية)"
+            _record_audit("ReceiptReview", "flagged_for_admin_review", str(user_id), suspicion_note[:180])
 
         # 2. فحص النتيجة بدقة ومنع التكرار أو الإيصالات المزيفة/القديمة/الموجهة لحساب آخر
         if ai_result and isinstance(ai_result, dict):
@@ -16713,49 +16668,8 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     except Exception:
                         pass
                     return True
-            elif is_valid and not is_matching_wallet:
-                wrong_txt = (
-                    "⚠️ **Could not verify transfer details from this screenshot.**\nPlease enter your sender number or send a clearer receipt."
-                    if lg == 'en' else
-                    "⚠️ **تعذر مطابقة التحويل من هذه الصورة.**\nأرسل الرقم المحوّل منه أو تأكد من التحويل لحساب المتجر."
-                )
-                wrong_mk = InlineKeyboardMarkup(row_width=1).add(
-                    InlineKeyboardButton("✏️ إدخال الرقم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"),
-                    InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
-                )
-                try:
-                    bot.edit_message_text(wrong_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=wrong_mk, parse_mode="Markdown")
-                except Exception:
-                    bot.send_message(user_id, wrong_txt, reply_markup=wrong_mk, parse_mode="Markdown")
-                return False
-            elif is_valid and not is_date_ok:
-                old_txt = (
-                    "⚠️ **Could not verify this receipt date.**\nPlease send a recent transfer receipt or enter your sender number."
-                    if lg == 'en' else
-                    "⚠️ **تعذر اعتماد تاريخ هذا الإيصال.**\nيرجى إرسال صورة إيصال حديث أو الرقم المحوّل منه."
-                )
-                try:
-                    bot.edit_message_text(old_txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
-                except Exception:
-                    bot.send_message(user_id, old_txt, parse_mode="Markdown")
-                return False
 
-        # 3. في حال عدم وضوح الإيصال أو عدم تفعيل الذكاء الاصطناعي
-        if ai_result and isinstance(ai_result, dict) and (not ai_result.get("is_valid_receipt", False) or str(ai_result.get("status", "")).lower() in ("failed", "rejected", "cancelled")):
-            rej_txt = (
-                "❌ **Could not confirm a completed transfer in this image.**\nPlease enter your sender number or send a clearer receipt."
-                if lg == 'en' else
-                "❌ **لم يتم تأكيد عملية تحويل مكتملة في الصورة.**\nأرسل الرقم المحوّل منه أو صورة واضحة للإيصال."
-            )
-            rej_mk = InlineKeyboardMarkup(row_width=1).add(
-                InlineKeyboardButton("✏️ إدخال الرقم المحوّل منه" if lg == 'ar' else "✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"),
-                InlineKeyboardButton("✖️ إلغاء" if lg == 'ar' else "✖️ Cancel", callback_data="recharge_cancel")
-            )
-            try:
-                bot.edit_message_text(rej_txt, chat_id=user_id, message_id=wait_msg.message_id, reply_markup=rej_mk, parse_mode="Markdown")
-            except Exception:
-                bot.send_message(user_id, rej_txt, reply_markup=rej_mk, parse_mode="Markdown")
-            return False
+        # جميع الصور التي لم تُطابَق تلقائياً عبر إشعار الموبايل تُمرَّر مرة واحدة لمراجعة الأدمن (قبول أو رفض) بدون رسائل رفض تلقائية للعميل
 
         existing_pending_rid, existing_pending_req = _find_active_admin_pending_receipt(user_id)
         if existing_pending_rid:
@@ -16911,6 +16825,8 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 warn_lines.append(f"⚠️ **اختلاف مبلغ:** العميل طلب `{req_expected_amt:g}` ج لكن الصورة تظهر **`{default_amt:g}` ج** فقط!")
             elif req_expected_amt > 0 and default_amt <= 0:
                 warn_lines.append(f"📝 **طلب العميل المبدئي في القائمة:** `{req_expected_amt:g}` ج *(راجع الرقم داخل الصورة ولا تعتمد الطلب)*")
+            if suspicion_note:
+                warn_lines.append(f"🛡️ **ملاحظة فحص الصورة:** `{safe_md(suspicion_note[:140])}`")
             if recent_prev:
                 warn_lines.append(
                     f"🚨 **تنبيه تكرار محتمل:** تم شحن `{recent_prev.get('amount', 0):g}` ج لهذا العميل قبل "
@@ -17096,8 +17012,10 @@ def receive_payment_proof(message):
             _set_next_step_only(user_id, receive_payment_proof)
             return
     else:
-        norm_cand = normalize_phone(phone_raw)
-        clean_ref = re.sub(r'[^A-Za-z0-9_-]', '', phone_raw.translate(ARABIC_DIGITS_TRANS))
+        _txt_tr = phone_raw.translate(ARABIC_DIGITS_TRANS)
+        _eg_m = re.search(r'(?:(?:\+|00)?20|0)?(1[0125]\d{8})', _txt_tr)
+        norm_cand = ("0" + _eg_m.group(1)) if _eg_m else normalize_phone(phone_raw)
+        clean_ref = re.sub(r'[^A-Za-z0-9_-]', '', _txt_tr)
         is_valid_eg_phone = bool(norm_cand and norm_cand.isdigit() and len(norm_cand) == 11 and norm_cand.startswith('01'))
         is_valid_tx_ref = bool(clean_ref and 6 <= len(clean_ref) <= 24 and any(c.isdigit() for c in clean_ref))
         is_valid_ipa_or_name = bool(('فودافون كاش / إنستاباي' in method_str or '@' in phone_raw) and len(phone_raw) >= 4 and not phone_raw.replace('.', '').isdigit())
@@ -22462,6 +22380,132 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
 def resume_awaiting_payment_proof(message):
     """استكمال استلام رقم التحويل تلقائياً حتى لو أُعيد تشغيل البوت أثناء الدفع."""
     receive_payment_proof(message)
+
+def _extract_eg_transfer_phone_from_text(text):
+    cleaned = str(text or '').translate(ARABIC_DIGITS_TRANS).strip()
+    if not cleaned or len(cleaned) > 90:
+        return ''
+    m = re.search(r'(?:(?:\+|00)?20|0)?(1[0125]\d{8})', cleaned)
+    if not m:
+        return ''
+    ph = '0' + m.group(1)
+    if ph == normalize_phone(PAYMENT_NUMBER or ''):
+        return ''
+    stripped_no_phone = re.sub(r'(?:(?:\+|00)?20|0)?1[0125]\d{8}', '', cleaned).strip()
+    transfer_hints = ('تحويل', 'محول', 'حولت', 'الرقم', 'رقم', 'منه', 'فودافون', 'انستاباي', 'إنستاباي', 'شحن', 'رصيد', 'دفع')
+    if not stripped_no_phone or any(h in stripped_no_phone for h in transfer_hints) or len(stripped_no_phone) <= 22:
+        return ph
+    return ''
+
+@bot.message_handler(func=lambda msg: bool(
+    getattr(getattr(msg, 'chat', None), 'type', '') == 'private'
+    and str(getattr(getattr(msg, 'chat', None), 'id', '')) != str(ADMIN_ID)
+    and str(getattr(getattr(msg, 'chat', None), 'id', '')) not in _PENDING_REVIEW_INPUT
+    and not (getattr(getattr(bot, 'next_step_handler_backend', None), 'handlers', {}) or {}).get(getattr(getattr(msg, 'chat', None), 'id', None))
+    and getattr(msg, 'text', None)
+    and not str(msg.text).startswith('/')
+    and _extract_eg_transfer_phone_from_text(msg.text)
+))
+def handle_standalone_sender_phone(message):
+    """عندما يرسل العميل رقم هاتفه مباشرة في الشات، يفحص البوت رسائل الهاتف المربوطة ويضيف الرصيد تلقائياً إن وجد تحويل مطابق."""
+    user_id = message.chat.id
+    norm_phone = _extract_eg_transfer_phone_from_text(message.text)
+    if not norm_phone:
+        return
+    with _CLAIM_LOCK:
+        if str(user_id) in _INFLIGHT_PROOF_USERS:
+            return
+        _INFLIGHT_PROOF_USERS.add(str(user_id))
+    lg, _ = get_user_lang_curr(user_id)
+    try:
+        try:
+            _reconcile_delayed_payments(pull_since="all", deep_scan=True)
+        except Exception:
+            pass
+        found_tx_id, found_un = _find_matching_unclaimed_tx(
+            norm_phone, 0.0, 0.0, ref_time=time.time(), expected_currency='EGP'
+        )
+        if found_un:
+            claim_amt = float(found_un.get('amount') or 0)
+            req_unclaimed = found_un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
+            tx_sender_ph = normalize_phone(found_un.get('phone') or found_un.get('sender') or '') or norm_phone
+            req_id = f"pay_{uuid.uuid4().hex[:8]}"
+            claimed, credited_amt, _ = _atomic_claim_payment_tx(
+                user_id, found_tx_id, claim_amt, phone=tx_sender_ph, ref=found_un.get('ref', ''),
+                tx_date=found_un.get('date', ''), sms_ts=found_un.get('sms_ts') or found_un.get('time'),
+                source=found_un.get('source', 'PhoneSMSAutoMatch'), req_id=req_id,
+                require_unclaimed=req_unclaimed,
+                req_meta={
+                    "user_id": str(user_id), "username": (message.from_user.username if message.from_user else "") or "",
+                    "amount": claim_amt, "amount_egp": claim_amt, "currency": "EGP",
+                    "phone": norm_phone, "method": "فودافون كاش / إشعارات الهاتف", "time": time.time()
+                }
+            )
+            if claimed:
+                _del_pay_sess(user_id)
+                _expire_user_pending_payments(user_id, reason="superseded_by_phone_sms_match", exclude_req_id=req_id)
+                _request_live_bot_data_sync()
+                u_bal = get_user(user_id).get('balance', 0.0)
+                dep_txt = _format_user_deposit_msg(credited_amt, u_bal, sender=norm_phone, lang=lg, method="فودافون كاش / إنستاباي")
+                bot.send_message(user_id, dep_txt, parse_mode="Markdown")
+                try:
+                    notify_admin(
+                        f"🤖 **[تحقق تلقائي برقم الهاتف — إشعارات الموبايل]**\n"
+                        f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
+                        f"📱 الرقم: `{norm_phone}`\n"
+                        f"💰 المبلغ المضاف تلقائياً: **{credited_amt:g} جنيه**"
+                    )
+                except Exception:
+                    pass
+                return
+
+        existing_rid, _ = _find_active_admin_pending_receipt(user_id, max_age=7200)
+        if existing_rid:
+            with DB_LOCK:
+                if existing_rid in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[existing_rid], dict):
+                    PENDING_PAYMENTS[existing_rid]['phone'] = norm_phone
+                    PENDING_PAYMENTS[existing_rid]['awaiting_proof_match'] = True
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            mk = InlineKeyboardMarkup(row_width=1)
+            mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم" if lg == 'ar' else "🔄 Re-verify Number", callback_data=f"recheck_pay_{existing_rid}"))
+            msg_out = (
+                f"⏳ **تم حفظ الرقم `{norm_phone}` وفحص إشعارات الاستلام.**\n"
+                f"لم يصل تأكيد رسالة التحويل بعد — سيتم إضافة الرصيد تلقائياً فور وصول الرسالة أو مراجعة الإيصال من الإدارة."
+                if lg == 'ar' else
+                f"⏳ **Phone `{norm_phone}` saved and checked.**\nWaiting for the transfer notification or admin confirmation."
+            )
+            bot.send_message(user_id, msg_out, reply_markup=mk, parse_mode="Markdown")
+            return
+
+        new_rid = f"pay_{uuid.uuid4().hex[:8]}"
+        with DB_LOCK:
+            PENDING_PAYMENTS[new_rid] = {
+                "user_id": str(user_id),
+                "username": (message.from_user.username if message.from_user else "") or "",
+                "amount": 0.0,
+                "amount_egp": 0.0,
+                "currency": "EGP",
+                "phone": norm_phone,
+                "awaiting_proof_match": True,
+                "method": "تحويل محفظة",
+                "status": "pending",
+                "admin_notified": False,
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        mk = InlineKeyboardMarkup(row_width=1)
+        mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم" if lg == 'ar' else "🔄 Re-verify Number", callback_data=f"recheck_pay_{new_rid}"))
+        mk.add(InlineKeyboardButton("📸 إرسال صورة الإيصال" if lg == 'ar' else "📸 Send Receipt", callback_data=f"send_pay_receipt_{new_rid}"))
+        msg_out = (
+            f"⏳ **تم فحص إشعارات الاستلام للرقم `{norm_phone}` ولم يصل تحويل مطابق حتى الآن.**\n"
+            f"إذا قمت بالتحويل للتو اضغط **إعادة التحقق** بعد لحظات، أو أرسل صورة الإيصال مرة واحدة."
+            if lg == 'ar' else
+            f"⏳ **No matching incoming transfer found yet for `{norm_phone}`.**\nTap Re-verify in a moment or send your receipt screenshot once."
+        )
+        bot.send_message(user_id, msg_out, reply_markup=mk, parse_mode="Markdown")
+    finally:
+        with _CLAIM_LOCK:
+            _INFLIGHT_PROOF_USERS.discard(str(user_id))
 
 def _build_shareable_service_payload(service):
     """تجهيز بيانات كارت الخدمة القابل للمشاركة في أي جروب أو شات بصورة وزر ينقل للبوت."""

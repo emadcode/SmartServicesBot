@@ -273,7 +273,9 @@ def check_recharge_and_receipt_regression():
         bot._process_admin_edit_deposit_amount(adm_msg, spoof_req_id)
         assert bot.get_user(uid_spoof)["balance"] == 30.0
 
-        # 9) Fake / Photoshopped receipt rejected automatically
+        # 9) Suspicious screenshot NEVER shows tamper rejection to customer; goes once to Admin with review buttons
+        photo_log.clear()
+        sent_log.clear()
         img_fake = _make_test_jpeg_bytes((10, 20, 30)) + b"Adobe Photoshop CC fake"
         fake_files["f_fake"] = img_fake
         msg_fake = types.SimpleNamespace(
@@ -283,6 +285,30 @@ def check_recharge_and_receipt_regression():
         )
         ok_fake = bot.process_receipt_image(uid_spoof, "f_fake", "", msg_fake, session={"amount": 100.0, "method": "فودافون كاش"})
         assert ok_fake is False and bot.get_user(uid_spoof)["balance"] == 30.0
+        assert photo_log and len(photo_log) == 1, f"Expected single admin photo review, got {len(photo_log)}"
+        fake_kb = [btn.callback_data for row in photo_log[-1][2].keyboard for btn in row if btn.callback_data]
+        assert any(c.startswith("admin_reject_") for c in fake_kb), f"Expected reject button for admin: {fake_kb}"
+        assert not any("تزوير" in str(m[1]) or "تم رفض الصورة تلقائياً" in str(m[1]) for m in sent_log if m[0] == uid_spoof), f"Must NOT show auto-rejection/tamper message to customer: {sent_log}"
+        # Second screenshot while pending must NOT reach admin again
+        msg_fake2 = types.SimpleNamespace(
+            message_id=706, media_group_id=None, chat=types.SimpleNamespace(id=int(uid_spoof)),
+            from_user=types.SimpleNamespace(username="u_spoof"),
+            photo=[types.SimpleNamespace(file_id="f_fake2", file_unique_id="FUID_FAKE2")]
+        )
+        fake_files["f_fake2"] = _make_test_jpeg_bytes((15, 25, 35))
+        ok_fake2 = bot.process_receipt_image(uid_spoof, "f_fake2", "", msg_fake2, session={"amount": 100.0, "method": "فودافون كاش"})
+        assert ok_fake2 is False and len(photo_log) == 1, f"Duplicate/second screenshot must not reach admin again: {len(photo_log)}"
+
+        # 9b) Customer sends standalone phone number (after screenshot or directly) -> auto-matches phone SMS notification!
+        uid_ph_auto = "910000099"
+        bot.process_incoming_payment_notification("VF-Cash\nتم استلام مبلغ 29.00 جنيه من رقم 01068161045 على رقم محفظتك 01028835231.\nرقم العملية: 77889911")
+        msg_ph_txt = types.SimpleNamespace(
+            message_id=707, chat=types.SimpleNamespace(id=int(uid_ph_auto), type="private"),
+            from_user=types.SimpleNamespace(id=int(uid_ph_auto), username="u_ph_auto"),
+            text="01068161045 دا الرقم المحول منه"
+        )
+        bot.handle_standalone_sender_phone(msg_ph_txt)
+        assert abs(bot.get_user(uid_ph_auto)["balance"] - 29.0) < 0.01, f"Expected auto-credit 29.0 EGP from SMS match, got {bot.get_user(uid_ph_auto)['balance']}"
 
         # 10) Admin claim_pay atomic idempotency (second click must NOT double credit)
         uid_claim = "910000005"
