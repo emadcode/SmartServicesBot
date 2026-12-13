@@ -56,9 +56,9 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 1209.44,
-            "discount_amount": 120.94,
-            "bundle_price": 1088.5,
+            "original_total": 799.81,
+            "discount_amount": 79.98,
+            "bundle_price": 719.83,
             "items": [
                 {
                     "id": "26",
@@ -67,10 +67,10 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
-                    "id": "28",
-                    "name": "Capcut Pro 6M (FW)",
-                    "price_egp": 759.44,
-                    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/capcut.png"
+                    "id": "21",
+                    "name": "Figma Edu 2Year (1MW)",
+                    "price_egp": 349.81,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png"
                 }
             ]
         },
@@ -214,6 +214,42 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "يعمل على الكمبيوتر فقط. لا يعمل على الهاتف أو عبر المتصفح.",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
+            "id": "21",
+            "name": "Figma Edu 2Year (1MW)",
+            "category": "Figma",
+            "cat_label": "🎨 التصميم والمونتاج",
+            "price_egp": 349.81,
+            "price_usd": 6.19,
+            "old_price_egp": 472,
+            "stock": 10,
+            "sold_count": 0,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "سنتان (24 شهر)",
+            "warranty": "شهر واحد (30 يوماً)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/21.jpg?v=1797154758",
+            "video_url": "https://www.youtube.com/watch?v=Cx2dkpBxst8",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/Cx2dkpBxst8/hqdefault.jpg",
+            "video_title": "Figma Official — Interface & Collaboration Demo",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "Figma Edu 2Year (1MW)",
+            "feature_badge": "🎨 تصميم UI/UX",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: شهر واحد (30 يوماً)",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
@@ -1017,7 +1053,7 @@
             "price_egp": 271.99,
             "price_usd": 4.81,
             "old_price_egp": 367,
-            "stock": 32,
+            "stock": 31,
             "sold_count": 0,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
