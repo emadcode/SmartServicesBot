@@ -79,9 +79,9 @@
             "title": "💻 باقة المبرمج المحترف",
             "description": "Claude / Codex مع استضافة وبيئة التطوير",
             "discount_percent": 10,
-            "original_total": 830.0,
-            "discount_amount": 83.0,
-            "bundle_price": 747.0,
+            "original_total": 770.77,
+            "discount_amount": 77.08,
+            "bundle_price": 693.69,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -90,10 +90,10 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
+                    "id": "61",
+                    "name": "Render — كوبون رصيد استضافة 50$",
+                    "price_egp": 390.77,
+                    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/render.png"
                 }
             ]
         },
@@ -102,9 +102,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 1143.9,
-            "discount_amount": 114.39,
-            "bundle_price": 1029.51,
+            "original_total": 894.62,
+            "discount_amount": 89.46,
+            "bundle_price": 805.16,
             "items": [
                 {
                     "id": "111",
@@ -113,10 +113,10 @@
                     "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/grammarly.png"
                 },
                 {
-                    "id": "26",
-                    "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-                    "price_egp": 450.0,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
+                    "id": "97",
+                    "name": "Claude 100$ Api 30Day (FW)",
+                    "price_egp": 200.72,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
                 }
             ]
         },
@@ -394,42 +394,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "26",
-            "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-            "category": "ChatGPT",
-            "cat_label": "🤖 الذكاء الاصطناعي",
-            "price_egp": 450.0,
-            "price_usd": 7.96,
-            "old_price_egp": 608,
-            "stock": 4,
-            "sold_count": 9,
-            "delivery_type": "⚡ تسليم تلقائي فوري (بيانات حساب)",
-            "duration": "شهر كامل (30 يوم)",
-            "warranty": "25 يوماً",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/26.jpg?v=1797173424",
-            "video_url": "https://www.youtube.com/watch?v=DQacCB9tDaw",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/DQacCB9tDaw/hqdefault.jpg",
-            "video_title": "OpenAI — Introducing GPT-4o Official Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
-            "feature_badge": "⚡ GPT-4o الذكي",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: 25 يوماً",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "حساب ChatGPT Plus جاهز لمدة شهر كامل.\n🛡️ الضمان: 25 يومًا من وقت التسليم.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
@@ -1622,5 +1586,24 @@
             "rating_avg": 0.0
         }
     ],
-    "news": []
+    "news": [
+        {
+            "title": "Sam Altman’s Money-Saving ChatGPT Tip Gets The Internet Talking - شبكة تواصل الإخبارية",
+            "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE4xamN0cDB4Q2VEbXFuMHRBYUdtZzRFUVR2M3RaVGxtcTFKdlgtQXgxN2ZzbFpyTDFDWE5mdjdrZFh4NTFfcnhYN2lsUVJXb2ZDOW5B?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=twaslnews1.twaslnews.com&sz=256",
+            "source": "شبكة تواصل الإخبارية"
+        },
+        {
+            "title": "أسعار اشتراكات جوجل للذكاء الاصطناعي 2026: هل 100 دولار كافية؟ - عرب هاردوير",
+            "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE4yOUc5X2E3WGlEbWVBek1XeXVKOC1lT1k3V015clA5TlFMT1NuMDgwcnNaZDJjM185RS1iLVBndlBHZjNrWW8tcW1FeDFublJrMFZ3a080dXNlX09pRVZNNEdXd1lFV0QtRkxuSQ?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=arabhardware.net&sz=256",
+            "source": "عرب هاردوير"
+        },
+        {
+            "title": "OpenAI, Meta Platforms Explore Potential Partnerships With Indian Reliance Industries To Expand AI Offerings - followict",
+            "url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxPcjdjOHFPRWJfMnJCMXZMYnZSdy0yRU9LbkttbTU1V2E3UzVpTVJwZmRxWXMxcFBUQTZIWGZqUy1nVFhadjdsdDAtZXcwNEpoTXBkaDZ1NU5BQnFDQ1VfTHhiRnhtRVliZjZwTnBKbDZ0RTBtWDBJM0l1Z0lXRG1tc0hPVUh4SXo0YkliSVRpc2RoWDFyaldvaTNLQ3Y1Rlh6VEplNkFMNGNYMm00SDJSSUplcHdBdmdDN01ER0pHelkxUXVsNllYalFRWVozZXM?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=followict.news&sz=256",
+            "source": "followict"
+        }
+    ]
 }
