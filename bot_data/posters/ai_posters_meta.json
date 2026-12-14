@@ -80,14 +80,14 @@
     "50": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon cyan and purple lighting, deep spatial depth, glowing glassmorphism floating geometric shapes, dark negative space on the left, strictly no text or watermarks., no text, no words, no water",
-        "updated_at": 1797177766
+        "prompt": "Luxury dark 3D digital product poster backdrop, vibrant neon cyan and violet lighting, depth of field, sleek glassmorphism abstract shapes, dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
+        "updated_at": 1797232742
     },
     "102": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon cyan and purple lighting, stunning depth, floating translucent glassmorphism shapes, dark negative space on the left, strictly NO text, NO letters, NO watermarks., no text, no words, no wa",
-        "updated_at": 1797212531
+        "engine": "pollinations_ai",
+        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
+        "updated_at": 1797238073
     },
     "97": {
         "ai_generated": true,
@@ -122,8 +122,8 @@
     "121": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "A luxury dark 3D digital product poster backdrop featuring vibrant neon purple and cyan lighting, depth, glassmorphism translucent  floating elements, and vast dark negative space on the left. Strictly no text., no text, no words, no watermark",
-        "updated_at": 1796795355
+        "prompt": "Luxury 3D commercial product poster backdrop featuring vibrant neon purple and cyan lighting, frosted glassmorphism geometric shapes, and deep dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1797236377
     },
     "1": {
         "ai_generated": true,
@@ -140,8 +140,8 @@
     "124": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant glowing cyan and violet lighting, frosted glassmorphism chat bubble floating, deep spatial depth, sleek futuristic technology, ample dark negative space on the left, strictly no text or letters., no text, no word",
-        "updated_at": 1797215750
+        "prompt": "Luxury 3D commercial digital product poster backdrop featuring glowing vibrant emerald and violet lighting, depth, sleek glassmorphism spheres, dark negative space on the left, strictly NO text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1797240998
     },
     "47": {
         "ai_generated": true,
@@ -182,8 +182,8 @@
     "104": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop, vibrant neon cyan and gold lighting, glassmorphism floating elements, depth, vast dark negative space on the left, sleek modern aesthetic, strictly no text, no letters., no text, no words, no watermark",
-        "updated_at": 1797160238
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and gold lighting, deep depth of field, sleek glassmorphism floating geometric shapes, vast dark negative space on the left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797236507
     },
     "68": {
         "ai_generated": true,
@@ -206,8 +206,8 @@
     "101": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial product poster backdrop for Claude API, featuring vibrant glowing amber and obsidian glassmorphism elements, deep spatial depth, expansive dark negative space on the left, strictly no text., no text, no words, no watermark",
-        "updated_at": 1797188015
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop for Claude API, featuring vibrant neon-amber and cyan lighting, deep glassmorphism aesthetics, intricate glowing data nodes, and vast dark negative space on the left. Strictly no text., no text, no word",
+        "updated_at": 1797238197
     },
     "116": {
         "ai_generated": true,
