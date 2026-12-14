@@ -1083,7 +1083,7 @@
         },
         {
             "id": "100",
-            "name": "Claude Api 50M Token 2D",
+            "name": "Claude API 50M Token 1D",
             "category": "Claude API",
             "cat_label": "💻 البرمجة وأدوات المطورين",
             "price_egp": 311.31,
@@ -1092,8 +1092,8 @@
             "stock": 10,
             "sold_count": 0,
             "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "باقة فورية",
-            "warranty": "حسب شروط الباقة",
+            "duration": "مفتاح يومي",
+            "warranty": "ضمان كامل طوال مدة الاشتراك",
             "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/100.jpg?v=1797192095",
@@ -1106,14 +1106,14 @@
             "video_show_card": true,
             "video_show_details": true,
             "gallery_images": [],
-            "image_alt": "Claude Api 50M Token 2D",
-            "feature_badge": "🛡️ حسب شروط الباقة",
+            "image_alt": "Claude API 50M Token 1D",
+            "feature_badge": "🛡️ ضمان كامل",
             "features": [
                 "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: حسب شروط الباقة",
+                "🛡️ الضمان: ضمان كامل طوال مدة الاشتراك",
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
-            "description": "كود استرداد Claude API برصيد ٥٠ مليون توكن. مدة الصلاحية الأساسية المذكورة يومان من التفعيل، لكن تنبيه الاستخدام يذكر يومًا واحدًا. يبدأ احتساب المدة عند استرداد الكود فقط.\nيمكن تخزين الكود غير المستخدم أو إعادة بيعه خلال ٣٠ يومًا قبل التفعيل. الضمان مذكور بأنه كامل.\nدليل الاستخدام: https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi",
+            "description": "كود استرداد Claude API برصيد 50 مليون توكن.\nمدة الصلاحية يوم واحد بعد التفعيل.\nيمكنك حفظ الكود غير المستخدم أو إعادة بيعه خلال 30 يومًا قبل التفعيل.\nالضمان كامل حسب شروط \nدليل الاستخدام https://docs.google.com/document/d/16smXXteTwJYdrxTfdZlJvOkSEFkVL_6UBxoXcXZH6Gc/edit?tab=t.tbg84q5rs9yi",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
@@ -1559,9 +1559,9 @@
             "old_price_egp": 373,
             "stock": 4,
             "sold_count": 1,
-            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "delivery_type": "🛠️ تنفيذ يدوي سريع (بعد إدخال بياناتك)",
             "duration": "شهر كامل (30 يوم)",
-            "warranty": "حسب شروط الباقة",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
             "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/124.jpg?v=1797192095",
@@ -1575,13 +1575,13 @@
             "video_show_details": true,
             "gallery_images": [],
             "image_alt": "[Slot] Chatgpt Business 1M No Warranty",
-            "feature_badge": "🛡️ حسب شروط الباقة",
+            "feature_badge": "⚠️ حسب الوصف",
             "features": [
-                "⚡ تسليم تلقائي فوري",
-                "🛡️ الضمان: حسب شروط الباقة",
+                "🛠️ تنفيذ يدوي سريع",
+                "⚠️ حسب الوصف",
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
-            "description": "30 دقيقة بعد الدعوة\nدعوة تجارية على حسابك (خاصة)\nأحتاج فقط إلى عنوان بريدي\nدعوة أقل من 10-30 دقيقة\nمن فضلك يجب أن تقرأ الضمان إذا حصل الحساب على أي مشكلة حتى بعد 30 دقيقة ليس هناك ضمان",
+            "description": "دعوة خاصة إلى ChatGPT Business لمدة شهر على حسابك. أدخل البريد الإلكتروني المرتبط بحساب ChatGPT المطلوب دعوته.\nتصلك الدعوة على بريد حسابك خلال 10–30 دقيقة.\nالخدمة بدون ضمان. لا يغطي وة.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
@@ -1617,7 +1617,7 @@
                 "⚠️ حسب الوصف",
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
-            "description": "سوف تحصل على عمل \"كانفا\" 3m\nالمنتجات غير الخاضعة للضمان\nرمز الكوبونات الرسمية\nعلى حسابك\n♪ Canva business individual3m coupon\n3 أشهر\nاحتاجت لبطاقة للتنشيط\nلا يوجد ضمان بعد التفعيل\nالرفض بعد النشاط",
+            "description": "كوبون رسمي فردي لتفعيل Canva Business على حسابك لمدة 3 أشهر.\nيلزم استخدام بطاقة دفع للتفعيل. لا يوجد ضمان بعد التفعيل.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
