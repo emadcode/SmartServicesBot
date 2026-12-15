@@ -129,7 +129,7 @@ from datetime import datetime
 import hmac
 import random
 from flask import Flask, render_template_string, request, jsonify, send_from_directory, make_response
-from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 # ==========================================
 # 1. إعدادات البوت والبيانات الأساسية
@@ -5312,7 +5312,10 @@ def admin_api_state():
                 "transferred_amount": float(wo.get("transferred_amount") or wo.get("total_amount") or 0),
                 "notif_matched": bool(wo.get("notif_matched", False)),
                 "delivery_content": str(w_deliv or ""),
-                "link": ""
+                "link": "",
+                "admin_note": str(wo.get("admin_note") or ""),
+                "refunded_at": str(wo.get("refunded_at") or ""),
+                "refund_amount": float(wo.get("refund_amount") or 0.0) if wo.get("refund_amount") is not None else None
             })
         for u_k, u_list in (USER_ORDERS.items() if isinstance(USER_ORDERS, dict) else []):
             u_uname = str((db.get(str(u_k), {}) or {}).get("username") or "")
@@ -5369,7 +5372,10 @@ def admin_api_state():
                         "can_remind_dm": str(u_k).isdigit() or bool(uo.get("username") or u_uname),
                         "customer_input": str(uo.get("customer_input") or ""),
                         "delivery_content": d_str or str(uo.get("link") or ""),
-                        "link": str(uo.get("link") or "")
+                        "link": str(uo.get("link") or ""),
+                        "admin_note": str(uo.get("admin_note") or ""),
+                        "refunded_at": str(uo.get("refunded_at") or ""),
+                        "refund_amount": float(uo.get("refund_amount") or 0.0) if uo.get("refund_amount") is not None else None
                     })
         all_orders.sort(key=lambda x: x.get("date", ""), reverse=True)
         today_pfx = _format_egypt_time(time.time())[:10]
@@ -10265,6 +10271,17 @@ def admin_api_order_status():
     oid = str(data.get('order_id') or '').strip()
     new_status = str(data.get('status') or '').strip().lower()
     note = str(data.get('note') or '').strip()
+    credit_wallet = data.get('credit_wallet', True)
+    if isinstance(credit_wallet, str):
+        credit_wallet = credit_wallet.strip().lower() not in ('0', 'false', 'no')
+    else:
+        credit_wallet = bool(credit_wallet)
+    custom_refund_amt = None
+    if data.get('refund_amount') is not None and str(data.get('refund_amount')).strip() != '':
+        try:
+            custom_refund_amt = max(0.0, float(data.get('refund_amount')))
+        except Exception:
+            custom_refund_amt = None
     valid_statuses = ('pending', 'awaiting_payment', 'payment_review', 'paid', 'processing', 'ready', 'completed', 'failed', 'cancelled', 'refunded')
     if not oid or new_status not in valid_statuses:
         return jsonify({"error": "order_id أو الحالة غير صالحة"}), 400
@@ -10272,12 +10289,16 @@ def admin_api_order_status():
     target_uid = None
     refund_amt = 0.0
     prev_status = ""
+    now_eg = _format_egypt_time(time.time())
     with DB_LOCK:
         wo = WEB_ORDERS.get(oid) if isinstance(WEB_ORDERS, dict) else None
         if wo:
             prev_status = str(wo.get('status') or '')
             wo['status'] = new_status
             if note: wo['admin_note'] = note
+            if new_status == 'refunded':
+                wo['refunded_at'] = wo.get('refunded_at') or now_eg
+                wo['refund_amount'] = round(custom_refund_amt if custom_refund_amt is not None else float(wo.get('total_amount') or 0.0), 2)
             save_web_order(oid, wo)
             target_uid = str(wo.get('telegram_id') or '')
             refund_amt = float(wo.get('total_amount') or 0.0)
@@ -10286,6 +10307,10 @@ def admin_api_order_status():
                 if str(uo.get('order_id')) == oid:
                     if not prev_status: prev_status = str(uo.get('status') or '')
                     uo['status'] = new_status
+                    if note: uo['admin_note'] = note
+                    if new_status == 'refunded':
+                        uo['refunded_at'] = uo.get('refunded_at') or now_eg
+                        uo['refund_amount'] = round(custom_refund_amt if custom_refund_amt is not None else float(uo.get('price') or 0.0), 2)
                     if not target_uid: target_uid = str(uk)
                     if not refund_amt: refund_amt = float(uo.get('price') or 0.0)
                     _save_user_orders()
@@ -10294,9 +10319,10 @@ def admin_api_order_status():
     if not prev_status and not target_uid:
         return jsonify({"error": "الطلب غير موجود"}), 404
 
-    if new_status == 'refunded' and prev_status != 'refunded' and target_uid and target_uid.isdigit() and refund_amt > 0:
-        update_balance(target_uid, refund_amt)
-        _send_admin_credit_notice(target_uid, max(0.0, get_user(target_uid).get('balance', 0.0) - refund_amt), refund_amt, get_user(target_uid).get('balance', 0.0), note=f"Refund {oid}")
+    actual_refund = round(custom_refund_amt if custom_refund_amt is not None else refund_amt, 2)
+    if new_status == 'refunded' and prev_status != 'refunded' and credit_wallet and target_uid and target_uid.isdigit() and actual_refund > 0:
+        update_balance(target_uid, actual_refund)
+        _send_admin_credit_notice(target_uid, max(0.0, get_user(target_uid).get('balance', 0.0) - actual_refund), actual_refund, get_user(target_uid).get('balance', 0.0), note=f"Refund {oid}" + (f" - {note}" if note else ""))
     elif target_uid and target_uid.isdigit():
         try:
             bot.send_message(int(target_uid), f"📦 **تحديث حالة الطلب `{oid}`:**\nالحالة الجديدة: **`{new_status}`**" + (f"\n📝 {safe_md(note)}" if note else ""), parse_mode="Markdown")
@@ -14442,47 +14468,102 @@ def main_menu(user_id, lang='ar'):
 def welcome_inline_markup(lang='ar', user_id=None):
     support_url = _get_support_url()
     store_open_url = _build_store_web_link(lang=lang, user_id=user_id, path="/")
-    st_cfg = _get_bot_style_cfg()
-    p_st = st_cfg.get("primary_btn")
-    s_st = st_cfg.get("secondary_btn")
     mk = InlineKeyboardMarkup()
+    web_btn_kw = {"web_app": WebAppInfo(url=store_open_url)} if str(store_open_url).startswith("https://") else {"url": store_open_url}
     if lang == 'en':
-        mk.row(mk_inline_btn("🛒 Products", 'menu_services', style=p_st, callback_data="view_services"))
+        mk.row(mk_inline_btn("BUY ON WEBSITE", 'menu_website', style="success", **web_btn_kw))
+        mk.row(mk_inline_btn("🛍️ SHOP", 'menu_services', style="primary", callback_data="view_services"))
         mk.row(
-            mk_inline_btn("📦 My Orders", 'menu_orders', style=s_st, callback_data="my_orders_cb"),
-            mk_inline_btn("👤 My Account", 'menu_account', style=s_st, callback_data="my_account_cb")
+            mk_inline_btn("💲 Wallet", 'menu_topup', style="success", callback_data="start_recharge"),
+            mk_inline_btn("🎁 Freebies", 'menu_more', style="success", callback_data="ref_menu"),
+            mk_inline_btn("👤 Profile", 'menu_account', style="primary", callback_data="my_account_cb"),
         )
         mk.row(
-            mk_inline_btn("🪙 Top Up Balance", 'menu_topup', style=s_st, callback_data="start_recharge"),
-            mk_inline_btn("🌐 Open Store Website", 'menu_website', style=s_st, url=store_open_url)
+            mk_inline_btn("💬 Support", 'menu_support', style="primary", url=support_url),
+            mk_inline_btn("🔑 Reseller API", 'menu_guide', style="success", callback_data="reseller_api_docs"),
+            mk_inline_btn("🧹 Clear Chat", None, style="danger", callback_data="clear_chat_cb"),
+        )
+        mk.row(mk_inline_btn("🤝 Become Our Vendor", None, style="success", callback_data="become_vendor_cb"))
+    else:
+        mk.row(mk_inline_btn("🌐 الشراء من الموقع", 'menu_website', style="success", **web_btn_kw))
+        mk.row(mk_inline_btn("🛍️ المتجر والخدمات", 'menu_services', style="primary", callback_data="view_services"))
+        mk.row(
+            mk_inline_btn("💲 المحفظة", 'menu_topup', style="success", callback_data="start_recharge"),
+            mk_inline_btn("🎁 الهدايا", 'menu_more', style="success", callback_data="ref_menu"),
+            mk_inline_btn("👤 حسابي", 'menu_account', style="primary", callback_data="my_account_cb"),
         )
         mk.row(
-            mk_inline_btn("📕 Bot Guide", 'menu_guide', style=s_st, callback_data="bot_guide_cb"),
-            mk_inline_btn("💬 Support", 'menu_support', style=s_st, url=support_url)
+            mk_inline_btn("💬 الدعم", 'menu_support', style="primary", url=support_url),
+            mk_inline_btn("🔑 API الموزعين", 'menu_guide', style="success", callback_data="reseller_api_docs"),
+            mk_inline_btn("🧹 مسح المحادثة", None, style="danger", callback_data="clear_chat_cb"),
         )
-        mk.row(
-            mk_inline_btn("🌐 Language • العربية", 'menu_lang', style=s_st, callback_data="toggle_lang"),
-            mk_inline_btn("🔹 More", 'menu_more', style=s_st, callback_data="more_menu")
+        mk.row(mk_inline_btn("🤝 كن موزعاً / شريكاً معنا", None, style="success", callback_data="become_vendor_cb"))
+    return mk
+
+
+@bot.callback_query_handler(func=lambda call: call.data == 'clear_chat_cb')
+def handle_clear_chat_cb(call):
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    try:
+        bot.answer_callback_query(call.id, "🧹 Clearing chat..." if lang == 'en' else "🧹 جاري تنظيف المحادثة...")
+    except Exception:
+        pass
+    cur_mid = getattr(call.message, 'message_id', 0) or 0
+    for mid in range(cur_mid, max(0, cur_mid - 25), -1):
+        try:
+            bot.delete_message(chat_id, mid)
+        except Exception:
+            pass
+    bal = get_user(chat_id).get('balance', 0.0)
+    send_welcome_card(chat_id, bal, lang=lang)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == 'become_vendor_cb')
+def handle_become_vendor_cb(call):
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+    chat_id = call.message.chat.id
+    lang, _ = get_user_lang_curr(chat_id)
+    support_url = _get_support_url()
+    mk = InlineKeyboardMarkup(row_width=1)
+    if lang == 'en':
+        mk.add(
+            mk_inline_btn("🔑 Reseller API & Docs", 'menu_guide', style="success", callback_data="reseller_api_docs"),
+            mk_inline_btn("💬 Contact Partnership Team", 'menu_support', style="primary", url=support_url),
+            mk_inline_btn("🔙 Back to Home", None, style="primary", callback_data="back_welcome"),
+        )
+        txt = (
+            "🤝 <b>Become Our Vendor / Reseller</b>\n\n"
+            "<blockquote>Join our partner network to get:\n"
+            "• Wholesale reseller discounts on all digital products\n"
+            "• Instant API integration for your store or bot\n"
+            "• Priority support &amp; automated delivery</blockquote>\n\n"
+            "Tap below to view API docs or reach out to our team:"
         )
     else:
-        mk.row(mk_inline_btn("🛒 المنتجات", 'menu_services', style=p_st, callback_data="view_services"))
-        mk.row(
-            mk_inline_btn("📦 طلباتي", 'menu_orders', style=s_st, callback_data="my_orders_cb"),
-            mk_inline_btn("👤 حسابي", 'menu_account', style=s_st, callback_data="my_account_cb")
+        mk.add(
+            mk_inline_btn("🔑 بوابة API الموزعين", 'menu_guide', style="success", callback_data="reseller_api_docs"),
+            mk_inline_btn("💬 تواصل مع فريق الشراكات", 'menu_support', style="primary", url=support_url),
+            mk_inline_btn("🔙 رجوع للرئيسية", None, style="primary", callback_data="back_welcome"),
         )
-        mk.row(
-            mk_inline_btn("🪙 شحن رصيد", 'menu_topup', style=s_st, callback_data="start_recharge"),
-            mk_inline_btn("🌐 الذهاب للموقع", 'menu_website', style=s_st, url=store_open_url)
+        txt = (
+            "🤝 <b>كن موزعاً أو شريكاً معنا</b>\n\n"
+            "<blockquote>انضم لشبكة الموزعين والتجار واحصل على:\n"
+            "• خصومات جملة حصرية على جميع المنتجات الرقمية\n"
+            "• ربط API فوري لمتجرك أو بوتك الخاص\n"
+            "• دعم فني سريع وتسليم تلقائي للطلبات</blockquote>\n\n"
+            "اختر من الأزرار بالأسفل للبدء:"
         )
-        mk.row(
-            mk_inline_btn("📕 شرح البوت", 'menu_guide', style=s_st, callback_data="bot_guide_cb"),
-            mk_inline_btn("💬 الدعم", 'menu_support', style=s_st, url=support_url)
-        )
-        mk.row(
-            mk_inline_btn("🌐 اللغة • English", 'menu_lang', style=s_st, callback_data="toggle_lang"),
-            mk_inline_btn("🔹 المزيد", 'menu_more', style=s_st, callback_data="more_menu")
-        )
-    return mk
+    if getattr(call.message, 'photo', None):
+        bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
+    else:
+        try:
+            bot.edit_message_text(txt, chat_id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+        except Exception:
+            bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'open_admin_hub')
 def handle_open_admin_hub_cb(call):
@@ -14507,10 +14588,25 @@ def direct_support_handler(message):
         txt = "👋 **أهلاً بك في قسم الدعم الفني:**\n\nنحن متواجدون لمساعدتك فوراً في أي استفسار أو مشكلة تتعلق بالاشتراكات وتفعيل الخدمات والشحن 24/7.\nاضغط على الزر أدناه لبدء المحادثة المباشرة:"
     bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
+def _compute_user_total_spent_egp(uid_str):
+    tot = 0.0
+    bad_st = ("failed", "rejected", "cancelled", "refunded")
+    with DB_LOCK:
+        for uo in (USER_ORDERS.get(uid_str, []) if isinstance(USER_ORDERS, dict) else []):
+            if isinstance(uo, dict) and str(uo.get("status") or "").lower() not in bad_st:
+                tot += float(uo.get("price") or 0.0)
+        for wo in (WEB_ORDERS.values() if isinstance(WEB_ORDERS, dict) else []):
+            if isinstance(wo, dict) and str(wo.get("telegram_id") or "") == uid_str:
+                if str(wo.get("status") or "").lower() not in bad_st:
+                    tot += float(wo.get("total_amount") or 0.0)
+    return round(tot, 2)
+
+
 def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     l = LANGS.get(lang, LANGS['ar'])
     _, user_curr = get_user_lang_curr(chat_id)
-    bal_disp = format_price(bal, 'USD' if lang == 'en' or user_curr == 'USD' else 'EGP')
+    disp_curr = 'USD' if lang == 'en' or user_curr == 'USD' else 'EGP'
+    bal_disp = format_price(bal, disp_curr)
     st_cfg = _get_bot_style_cfg()
     frame_cfg = BOT_CARD_FRAMES.get(st_cfg.get("bot_card_frame") or "clean_glass", BOT_CARD_FRAMES["clean_glass"])
     store_title = safe_html(_get_store_name())
@@ -14523,21 +14619,47 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         top_hdr = frame_cfg["top"].format(title=store_title).replace("✨", tg_emoji('menu_services', '✨'), 1)
         cta_txt = "Start browsing or top up below:" if lang == 'en' else "اختر من القائمة بالأسفل:"
         caption = f"{top_hdr}\n{frame_cfg['open_quote']}{body_txt}{frame_cfg['close_quote']}\n{frame_cfg['footer'].format(cta=cta_txt)}"
-    elif st_cfg.get("bot_card_frame", "clean_glass") != "clean_glass":
-        default_body = (
-            f"💎 Genuine Digital Subscriptions &amp; AI Tools.\n⚡ Instant Delivery • Full Warranty • 24/7 Support\n\n💼 <b>Your Balance:</b> <code>{safe_html(bal_disp)}</code>"
-            if lang == 'en' else
-            f"💎 اشتراكات رقمية وأدوات ذكاء اصطناعي أصلية.\n⚡ تسليم فوري • ضمان شامل • دعم متواصل\n\n💼 <b>رصيدك الحالي:</b> <code>{safe_html(bal_disp)}</code>"
-        )
-        top_hdr = frame_cfg["top"].format(title=store_title)
-        cta_txt = "Start browsing or top up below:" if lang == 'en' else "اختر من القائمة بالأسفل:"
-        caption = f"{top_hdr}\n{frame_cfg['open_quote']}{default_body}{frame_cfg['close_quote']}\n{frame_cfg['footer'].format(cta=cta_txt)}"
     else:
-        caption = l['welcome_caption'].format(bal=safe_html(bal_disp))
-        if STORE_NAME != _get_store_name():
-            caption = caption.replace(safe_html(STORE_NAME), store_title)
-        if caption.startswith("✨ "):
-            caption = f"{tg_emoji('menu_services', '✨')} " + caption[2:]
+        uid_str = str(chat_id)
+        u_obj = get_user(chat_id)
+        first_nm = safe_html(str(u_obj.get("first_name") or u_obj.get("username") or ("Friend" if lang == 'en' else "صديقنا")).strip())
+        uname_raw = str(u_obj.get("username") or "").lstrip("@").strip()
+        uname_disp = f"@{uname_raw}" if uname_raw else "—"
+        total_spent_egp = _compute_user_total_spent_egp(uid_str)
+        spent_disp = format_price(total_spent_egp, disp_curr)
+        is_reseller = isinstance(RESELLERS, dict) and uid_str in RESELLERS
+        if is_reseller:
+            tier_lbl = "🤝 Reseller" if lang == 'en' else "🤝 موزع معتمد"
+        elif total_spent_egp >= 1000:
+            tier_lbl = "👑 VIP"
+        elif total_spent_egp >= 200:
+            tier_lbl = "⭐ Pro"
+        else:
+            tier_lbl = "🌱 Starter" if lang == 'en' else "🌱 مبتدئ (Starter)"
+        if lang == 'en':
+            caption = (
+                f"Welcome, <b>{first_nm}</b>\n\n"
+                f"<blockquote>"
+                f"<b>Username:</b>   <code>{safe_html(uname_disp)}</code>\n"
+                f"<b>User ID:</b>       <code>{safe_html(uid_str)}</code>\n"
+                f"<b>Membership:</b>  {safe_html(tier_lbl)}\n"
+                f"<b>Balance:</b>       <code>{safe_html(bal_disp)}</code>\n"
+                f"<b>Total spent:</b>  <code>{safe_html(spent_disp)}</code>"
+                f"</blockquote>\n\n"
+                f"<i>Tap any value to copy it.</i>"
+            )
+        else:
+            caption = (
+                f"أهلاً بك، <b>{first_nm}</b>\n\n"
+                f"<blockquote>"
+                f"<b>اسم المستخدم:</b>  <code>{safe_html(uname_disp)}</code>\n"
+                f"<b>رقم المعرف (ID):</b>  <code>{safe_html(uid_str)}</code>\n"
+                f"<b>العضوية:</b>  {safe_html(tier_lbl)}\n"
+                f"<b>الرصيد الحالي:</b>  <code>{safe_html(bal_disp)}</code>\n"
+                f"<b>إجمالي المشتريات:</b>  <code>{safe_html(spent_disp)}</code>"
+                f"</blockquote>\n\n"
+                f"<i>اضغط على أي قيمة لنسخها.</i>"
+            )
     inline_mk = welcome_inline_markup(lang, user_id=chat_id)
     eff_kw = _effect_kwargs_for(chat_id, st_cfg.get("welcome_effect", "celebrate"))
 

@@ -2099,6 +2099,7 @@
         <button class="tab active" data-group="core" id="tabBtn-master" onclick="showTab('master', this)">👑 <span class="nav-lbl">نظرة عامة والزيارات</span></button>
         <button class="tab" data-group="core" id="tabBtn-orders" onclick="showTab('orders', this)">📦 <span class="nav-lbl">طلبات العملاء</span></button>
         <button class="tab" data-group="core" id="tabBtn-offbot" onclick="showTab('offbot', this)">🧾 <span class="nav-lbl">خدمات خارج البوت</span></button>
+        <button class="tab" data-group="core" id="tabBtn-returns" onclick="showTab('returns', this)">↩️ <span class="nav-lbl">المرتجعات والاسترداد</span></button>
         <button class="tab" data-group="core" id="tabBtn-reseller_orders" onclick="showTab('reseller_orders', this)">🤝 <span class="nav-lbl">تقرير طلبات الموزعين</span></button>
         <button class="tab" data-group="core" id="tabBtn-tickets" onclick="showTab('tickets', this)">🎫 <span class="nav-lbl">التذاكر والسجل</span></button>
 
@@ -2112,6 +2113,7 @@
 
         <div class="saas-sidebar-group-title"><span>🤝 التجار والمستخدمين</span></div>
         <button class="tab" data-group="merchants" id="tabBtn-merchants" onclick="showTab('merchants', this)">🏪 <span class="nav-lbl">سجل التجار ومشترياتهم</span></button>
+        <button class="tab" data-group="merchants" id="tabBtn-merchant_prices" onclick="showTab('merchant_prices', this)">💲 <span class="nav-lbl">قائمة أسعار التجار</span></button>
         <button class="tab" data-group="merchants" id="tabBtn-users" onclick="showTab('users', this)">👥 <span class="nav-lbl">المستخدمين والأرصدة</span></button>
         <button class="tab" data-group="merchants" id="tabBtn-finance" onclick="showTab('finance', this)">💎 <span class="nav-lbl">الاشتراكات والمالية</span></button>
 
@@ -4004,6 +4006,127 @@
       </div>
     </div>
 
+    <!-- Standalone Tab: Returns & Refunds -->
+    <div id="tab-returns" class="section card">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0; color:#f87171;">↩️ إدارة المرتجعات والاستردادات</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">متابعة كافة الطلبات المستردة والملغاة والفاشلة، مع إمكانية تنفيذ مرتجع جديد ورد الرصيد لمحفظة العميل تلقائياً.</p>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <input id="retSearch" placeholder="🔍 رقم الطلب، العميل، الخدمة، السبب..." style="width:230px;" oninput="renderReturnsTab()">
+          <select id="retStatusFilter" onchange="renderReturnsTab()">
+            <option value="all">كل المرتجعات (مسترد + ملغي + فاشل)</option>
+            <option value="refunded">💸 مسترد للمحفظة (refunded)</option>
+            <option value="cancelled">🚫 ملغي (cancelled)</option>
+            <option value="failed">❌ فاشل (failed)</option>
+          </select>
+          <button type="button" class="btn-ok" onclick="exportReturnsCsv()">📥 تصدير المرتجعات CSV</button>
+        </div>
+      </div>
+
+      <!-- Returns KPI Summary Cards -->
+      <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px; margin-bottom:16px;">
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(248,113,113,0.32);">
+          <div style="font-size:12px; color:var(--muted);">↩️ إجمالي الطلبات المستردة</div>
+          <div id="retKpiRefundedCount" style="font-size:21px; font-weight:800; color:#f87171; margin-top:4px;">0</div>
+          <div id="retKpiToday" style="font-size:11.5px; color:var(--muted); margin-top:2px;">اليوم: 0 مرتجع</div>
+        </div>
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(251,191,36,0.32);">
+          <div style="font-size:12px; color:var(--muted);">💸 إجمالي المبالغ المستردة</div>
+          <div id="retKpiRefundedAmount" style="font-size:21px; font-weight:800; color:#fbbf24; margin-top:4px;">0 EGP</div>
+          <div id="retKpiRefundedUsd" style="font-size:11.5px; color:#38bdf8; margin-top:2px;">$0.00</div>
+        </div>
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(148,163,184,0.28);">
+          <div style="font-size:12px; color:var(--muted);">🚫 طلبات ملغاة / فاشلة</div>
+          <div id="retKpiCancelledFailed" style="font-size:21px; font-weight:800; color:#cbd5e1; margin-top:4px;">0</div>
+          <div id="retKpiCancelledBreakdown" style="font-size:11.5px; color:var(--muted); margin-top:2px;">ملغي: 0 • فاشل: 0</div>
+        </div>
+        <div class="card" style="margin:0; padding:12px; background:rgba(15,23,42,0.78); border-color:rgba(168,85,247,0.32);">
+          <div style="font-size:12px; color:var(--muted);">📊 نسبة المرتجعات</div>
+          <div id="retKpiRate" style="font-size:21px; font-weight:800; color:#c084fc; margin-top:4px;">0%</div>
+          <div id="retKpiTotalOrders" style="font-size:11.5px; color:var(--muted); margin-top:2px;">من إجمالي: 0 طلب</div>
+        </div>
+      </div>
+
+      <!-- Process Return / Refund Form -->
+      <div id="returnsFormCard" class="card" style="background:linear-gradient(160deg, rgba(248,113,113,0.08), rgba(245,158,11,0.06)); border:1px solid rgba(248,113,113,0.34); margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 style="margin:0; color:#fca5a5; font-size:15px;">➕ تسجيل / معالجة مرتجع أو استرداد جديد</h3>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">اختر طلباً قائماً أو أدخل رقم الطلب لتسجيله كمرتجع واسترداد قيمته لمحفظة العميل تلقائياً.</div>
+          </div>
+          <button type="button" class="btn-muted" style="padding:5px 11px; font-size:12px;" onclick="resetReturnForm()">🔄 تفريغ الحقول</button>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+          <div style="grid-column:span 2;">
+            <label style="font-size:11.5px; color:#94a3b8;">📦 اختيار الطلب من السجل (أو اكتب رقمه يدوياً)</label>
+            <select id="retOrderSelect" onchange="onReturnOrderSelectChange()" style="width:100%;">
+              <option value="">— اختر طلباً لتنفيذ مرتجع له —</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🔢 رقم الطلب (Order ID) *</label>
+            <input id="retOrderIdInput" placeholder="مثال: ord_12345" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">⚙️ الإجراء / الحالة *</label>
+            <select id="retTargetStatus" style="width:100%;" onchange="_toggleReturnCreditBox()">
+              <option value="refunded">💸 مرتجع واسترداد (refunded)</option>
+              <option value="cancelled">🚫 إلغاء الطلب (cancelled)</option>
+              <option value="failed">❌ تعذر التنفيذ / فاشل (failed)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">💰 مبلغ الاسترداد (EGP)</label>
+            <input id="retRefundAmount" type="number" step="0.01" min="0" placeholder="0.00" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🏷️ سبب الإرجاع السريع</label>
+            <select id="retReasonSelect" onchange="onReturnReasonPresetChange()" style="width:100%;">
+              <option value="">✍️ سبب مخصص...</option>
+              <option value="طلب العميل الإلغاء والاسترداد">طلب العميل الإلغاء والاسترداد</option>
+              <option value="تعذر التفعيل / نفاد المخزون">تعذر التفعيل / نفاد المخزون</option>
+              <option value="عطل في الحساب خلال فترة الضمان">عطل في الحساب خلال فترة الضمان</option>
+              <option value="تأخر التسليم عن الموعد المحدد">تأخر التسليم عن الموعد المحدد</option>
+              <option value="طلب مكرر أو خطأ في البيانات">طلب مكرر أو خطأ في البيانات</option>
+            </select>
+          </div>
+          <div style="grid-column:span 2;">
+            <label style="font-size:11.5px; color:#94a3b8;">📝 تفاصيل سبب المرتجع / ملاحظة للعميل</label>
+            <input id="retReasonNote" placeholder="اكتب سبب المرتجع أو الملاحظة التي تحفظ في السجل..." style="width:97%;">
+          </div>
+        </div>
+        <div class="row" style="justify-content:space-between; align-items:center; margin-top:12px; flex-wrap:wrap; gap:10px;">
+          <label id="retCreditWalletWrap" style="display:flex; align-items:center; gap:7px; font-size:12.5px; color:#cbd5e1; cursor:pointer;">
+            <input type="checkbox" id="retCreditWallet" checked>
+            <span>💳 إضافة مبلغ الاسترداد تلقائياً لمحفظة العميل (مع إشعار تيليجرام)</span>
+          </label>
+          <button type="button" class="btn-danger" id="retSubmitBtn" onclick="submitReturnForm()" style="padding:9px 18px; font-size:13.5px;">↩️ تنفيذ المرتجع وتحديث الحالة</button>
+        </div>
+      </div>
+
+      <!-- Returns Table -->
+      <div style="overflow-x:auto; max-height:640px;">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم الطلب والمصدر</th>
+              <th>العميل</th>
+              <th>الخدمة المباعة</th>
+              <th>قيمة الطلب / المسترد</th>
+              <th>الحالة وسبب الإرجاع</th>
+              <th>التاريخ</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="returnsTableBody">
+            <tr><td colspan="7" style="text-align:center; padding:26px; color:var(--muted);">جاري تحميل سجل المرتجعات...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Standalone Tab: Reseller Orders Report -->
     <div id="tab-reseller_orders" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
@@ -4204,6 +4327,87 @@
         </div>
         <div id="merchantsDirectoryList" style="display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto;">
           <div style="text-align:center; padding:18px; color:var(--muted);">لا يوجد تجار مسجلون بعد.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Standalone Tab: Merchant Price List & Profit Breakdown -->
+    <div id="tab-merchant_prices" class="section card">
+      <div id="merchantPriceListCard" style="background:rgba(16,185,129,0.06); border:1px solid rgba(52,211,153,0.34); border-radius:12px; padding:14px;">
+        <div class="row" style="justify-content:space-between; align-items:flex-start; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 style="margin:0; color:#34d399;">💲 قائمة أسعار التاجر وحاسبة ربحك الصافي لكل خدمة</h3>
+            <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">اختر أي تاجر أو عميل عليه خصم لترى فوراً سعر كل خدمة بعد خصمه، تكلفتها عليك، وصافي ربحك (أو تحذير الخسارة).</p>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-ok" onclick="exportMerchantPriceListCsv()">📥 تصدير قائمة الأسعار CSV</button>
+          </div>
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:12px;">
+          <div style="grid-column:span 2;">
+            <label style="font-size:11.5px; color:#94a3b8;">🤝 اختر التاجر / العميل المخصوم له</label>
+            <select id="mpMerchantSelect" onchange="onMerchantPriceTargetChange()" style="width:100%;">
+              <option value="">— اختر تاجراً لعرض أسعاره وأرباحك —</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🏷️ تجربة نسبة خصم % (اختياري)</label>
+            <input id="mpSimDiscount" type="number" min="0" max="90" step="0.5" placeholder="تلقائي حسب التاجر" oninput="renderMerchantPriceList()" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">🔍 بحث في الخدمات</label>
+            <input id="mpServiceSearch" placeholder="اسم الخدمة أو #ID..." oninput="renderMerchantPriceList()" style="width:94%;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; color:#94a3b8;">📊 فلتر الربحية</label>
+            <select id="mpProfitFilter" onchange="renderMerchantPriceList()" style="width:100%;">
+              <option value="all">كل الخدمات</option>
+              <option value="profit">✅ رابحة فقط (ربح &gt; 0)</option>
+              <option value="loss">⚠️ خاسرة أو بدون ربح (≤ 0)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mpMerchantSummaryBar" class="grid" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; margin-bottom:12px;">
+          <div class="card" style="margin:0; padding:10px; background:rgba(15,23,42,0.78);">
+            <div style="font-size:11.5px; color:var(--muted);">👤 التاجر المحدد</div>
+            <div id="mpKpiMerchant" style="font-size:15px; font-weight:800; color:#38bdf8; margin-top:3px;">—</div>
+            <div id="mpKpiDiscInfo" style="font-size:11px; color:var(--muted); margin-top:2px;">الخصم الفعلي: 0%</div>
+          </div>
+          <div class="card" style="margin:0; padding:10px; background:rgba(15,23,42,0.78);">
+            <div style="font-size:11.5px; color:var(--muted);">📦 عدد الخدمات</div>
+            <div id="mpKpiCount" style="font-size:18px; font-weight:800; color:#f8fafc; margin-top:3px;">0</div>
+            <div id="mpKpiProfitableSplit" style="font-size:11px; color:#34d399; margin-top:2px;">رابحة: 0 • خاسرة: 0</div>
+          </div>
+          <div class="card" style="margin:0; padding:10px; background:rgba(15,23,42,0.78);">
+            <div style="font-size:11.5px; color:var(--muted);">📈 متوسط ربحك للخدمة</div>
+            <div id="mpKpiAvgProfit" style="font-size:18px; font-weight:800; color:#34d399; margin-top:3px;">0 EGP</div>
+            <div id="mpKpiAvgMargin" style="font-size:11px; color:var(--muted); margin-top:2px;">متوسط الهامش: 0%</div>
+          </div>
+          <div class="card" style="margin:0; padding:10px; background:rgba(15,23,42,0.78);">
+            <div style="font-size:11.5px; color:var(--muted);">⚠️ تنبيه الخسارة</div>
+            <div id="mpKpiLossCount" style="font-size:18px; font-weight:800; color:#f87171; margin-top:3px;">0</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">خدمات سعرها ≤ التكلفة</div>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; max-height:540px;">
+          <table>
+            <thead>
+              <tr>
+                <th>الخدمة والقسم</th>
+                <th>💸 التكلفة عليك</th>
+                <th>🏷️ السعر الأصلي</th>
+                <th>🔻 خصم التاجر</th>
+                <th>🤝 سعر التاجر</th>
+                <th>📈 صافي ربحك</th>
+              </tr>
+            </thead>
+            <tbody id="merchantPriceListBody">
+              <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--muted);">اختر تاجراً من القائمة أعلاه لعرض جدول أسعاره وصافي ربحك.</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -6282,6 +6486,7 @@
           ['renderExternalApiTab', () => { if (typeof renderExternalApiTab === 'function') renderExternalApiTab(); }],
           ['renderOrders', () => { if (typeof renderOrders === 'function') renderOrders(); }],
           ['renderOffbotTab', () => { if (typeof renderOffbotTab === 'function') renderOffbotTab(); }],
+          ['renderReturnsTab', () => { if (typeof renderReturnsTab === 'function') renderReturnsTab(); }],
           ['renderResellerOrdersReport', () => { if (typeof renderResellerOrdersReport === 'function') renderResellerOrdersReport(); }],
           ['renderMerchantsDirectory', () => { if (typeof renderMerchantsDirectory === 'function') renderMerchantsDirectory(); }],
           ['renderDailyBackupCard', () => { if (typeof renderDailyBackupCard === 'function') renderDailyBackupCard(); }],
@@ -7560,6 +7765,192 @@
       toast('📥 تم تصدير سجل خدمات خارج البوت CSV');
     }
 
+    function _populateReturnOrderSelect() {
+      const sel = document.getElementById('retOrderSelect');
+      if (!sel) return;
+      const cur = sel.value || '';
+      const activeOrders = ((STATE && STATE.orders) || []).filter(o => !['refunded', 'cancelled', 'failed'].includes(String(o.status || '').toLowerCase())).slice(0, 150);
+      sel.innerHTML = '<option value="">— اختر طلباً لتنفيذ مرتجع له —</option>' +
+        activeOrders.map(o => `<option value="${_escOrdHtml(o.order_id)}">#${_escOrdHtml(o.order_id)} — ${_escOrdHtml(o.items_summary || 'خدمة')} (${o.total || 0} EGP • ${_escOrdHtml(o.username || o.user_id || '')})</option>`).join('');
+      if (cur && activeOrders.some(o => String(o.order_id) === String(cur))) sel.value = cur;
+    }
+
+    function onReturnOrderSelectChange() {
+      const oid = document.getElementById('retOrderSelect')?.value || '';
+      if (!oid) return;
+      const o = ((STATE && STATE.orders) || []).find(x => String(x.order_id) === String(oid));
+      const oidInp = document.getElementById('retOrderIdInput');
+      const amtInp = document.getElementById('retRefundAmount');
+      if (oidInp) oidInp.value = oid;
+      if (amtInp && o) amtInp.value = Number(o.total || 0);
+    }
+
+    function onReturnReasonPresetChange() {
+      const preset = document.getElementById('retReasonSelect')?.value || '';
+      const noteInp = document.getElementById('retReasonNote');
+      if (preset && noteInp) noteInp.value = preset;
+    }
+
+    function _toggleReturnCreditBox() {
+      const st = document.getElementById('retTargetStatus')?.value || 'refunded';
+      const wrap = document.getElementById('retCreditWalletWrap');
+      if (wrap) wrap.style.display = (st === 'refunded') ? 'flex' : 'none';
+    }
+
+    function resetReturnForm() {
+      ['retOrderSelect', 'retOrderIdInput', 'retRefundAmount', 'retReasonSelect', 'retReasonNote'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const stEl = document.getElementById('retTargetStatus');
+      if (stEl) stEl.value = 'refunded';
+      const cwEl = document.getElementById('retCreditWallet');
+      if (cwEl) cwEl.checked = true;
+      _toggleReturnCreditBox();
+    }
+
+    async function submitReturnForm() {
+      const oid = (document.getElementById('retOrderIdInput')?.value || document.getElementById('retOrderSelect')?.value || '').trim();
+      const status = (document.getElementById('retTargetStatus')?.value || 'refunded').trim();
+      const note = (document.getElementById('retReasonNote')?.value || document.getElementById('retReasonSelect')?.value || '').trim();
+      const amtRaw = (document.getElementById('retRefundAmount')?.value || '').trim();
+      const creditWallet = !!document.getElementById('retCreditWallet')?.checked;
+      if (!oid) return toast('⚠️ اختر طلباً أو أدخل رقم الطلب أولاً', true);
+      if (!API_BASE) return toast('⚠️ يتطلب ربط سيرفر البوت لتنفيذ المرتجع', true);
+      const payload = { order_id: oid, status, note, credit_wallet: creditWallet };
+      if (amtRaw !== '' && !isNaN(Number(amtRaw))) payload.refund_amount = Math.max(0, Number(amtRaw));
+      const btn = document.getElementById('retSubmitBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api('/admin/api/order-status', payload);
+        toast(res.message || '↩️ تم تسجيل المرتجع وتحديث حالة الطلب', !!res.error);
+        if (!res.error) {
+          resetReturnForm();
+          await loadState(true, true);
+        }
+      } catch (e) {
+        toast('❌ ' + (e.message || e), true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function quickRefundOrder(oid) {
+      if (!confirm(`تأكيد تحويل الطلب ${oid} إلى مسترد (refunded) وإرجاع قيمته لمحفظة العميل؟`)) return;
+      const res = await api('/admin/api/order-status', { order_id: oid, status: 'refunded', credit_wallet: true });
+      toast(res.message || '↩️ تم الاسترداد بنجاح', !!res.error);
+      if (!res.error) await loadState(true, true);
+    }
+
+    function renderReturnsTab() {
+      _populateReturnOrderSelect();
+      const allOrders = (STATE && STATE.orders) || [];
+      const returnStatuses = new Set(['refunded', 'cancelled', 'failed']);
+      const allReturns = allOrders.filter(o => returnStatuses.has(String(o.status || '').toLowerCase()));
+      const tabBtn = document.getElementById('tabBtn-returns');
+      if (tabBtn) {
+        const baseLbl = (typeof _ADMIN_LANG !== 'undefined' && _ADMIN_LANG === 'en') ? 'Returns & Refunds' : 'المرتجعات والاسترداد';
+        const lblSpan = tabBtn.querySelector('.nav-lbl');
+        if (lblSpan) lblSpan.textContent = allReturns.length ? `${baseLbl} (${allReturns.length})` : baseLbl;
+      }
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
+      const todayKey = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+      let refundedCnt = 0, refundedToday = 0, refundedAmt = 0, cancelledCnt = 0, failedCnt = 0;
+      allReturns.forEach(o => {
+        const st = String(o.status || '').toLowerCase();
+        if (st === 'refunded') {
+          refundedCnt++;
+          const rAmt = (o.refund_amount !== null && o.refund_amount !== undefined && o.refund_amount > 0) ? Number(o.refund_amount) : Number(o.total || 0);
+          refundedAmt += rAmt;
+          const dtRef = String(o.refunded_at || o.date || '').slice(0, 10);
+          if (dtRef === todayKey) refundedToday++;
+        } else if (st === 'cancelled') {
+          cancelledCnt++;
+        } else if (st === 'failed') {
+          failedCnt++;
+        }
+      });
+      const retRate = allOrders.length > 0 ? +((allReturns.length / allOrders.length) * 100).toFixed(1) : 0;
+      const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setT('retKpiRefundedCount', String(refundedCnt));
+      setT('retKpiToday', `اليوم: ${refundedToday} مرتجع`);
+      setT('retKpiRefundedAmount', `${+refundedAmt.toFixed(2)} EGP`);
+      setT('retKpiRefundedUsd', `$${+(refundedAmt / rate).toFixed(2)}`);
+      setT('retKpiCancelledFailed', String(cancelledCnt + failedCnt));
+      setT('retKpiCancelledBreakdown', `ملغي: ${cancelledCnt} • فاشل: ${failedCnt}`);
+      setT('retKpiRate', `${retRate}%`);
+      setT('retKpiTotalOrders', `من إجمالي: ${allOrders.length} طلب`);
+
+      const q = (document.getElementById('retSearch')?.value || '').trim().toLowerCase();
+      const sf = (document.getElementById('retStatusFilter')?.value || 'all').toLowerCase();
+      const list = allReturns.filter(o => {
+        const st = String(o.status || '').toLowerCase();
+        if (sf !== 'all' && st !== sf) return false;
+        if (!q) return true;
+        return String(o.order_id || '').toLowerCase().includes(q)
+          || String(o.user_id || '').toLowerCase().includes(q)
+          || String(o.username || '').toLowerCase().includes(q)
+          || String(o.items_summary || '').toLowerCase().includes(q)
+          || String(o.admin_note || '').toLowerCase().includes(q)
+          || String(o.notes || '').toLowerCase().includes(q);
+      });
+      const tbody = document.getElementById('returnsTableBody');
+      if (!tbody) return;
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--muted);">لا توجد مرتجعات أو طلبات ملغاة/فاشلة مطابقة حالياً 🎉</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(o => {
+        const oidEsc = _escOrdHtml(o.order_id);
+        const st = String(o.status || '').toLowerCase();
+        const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
+        const srcBadge = isOffBot ? '🧾 خارج البوت' : (o.source === 'website' ? '🌐 موقع' : '🤖 بوت');
+        const stBadge = st === 'refunded'
+          ? '<span class="badge badge-danger">💸 مسترد (refunded)</span>'
+          : (st === 'cancelled' ? '<span class="badge badge-warn">🚫 ملغي (cancelled)</span>' : '<span class="badge badge-muted">❌ فاشل (failed)</span>');
+        const rAmt = (o.refund_amount !== null && o.refund_amount !== undefined && o.refund_amount > 0) ? Number(o.refund_amount) : Number(o.total || 0);
+        const reasonTxt = String(o.admin_note || o.notes || '').trim();
+        return `
+      <tr>
+        <td><code>${oidEsc}</code><div style="font-size:11px; color:var(--muted); margin-top:3px;">${srcBadge}</div></td>
+        <td><code>${_escOrdHtml(o.user_id || '—')}</code>${o.username && o.username !== o.user_id ? `<div style="font-size:11px; color:#38bdf8;">@${_escOrdHtml(o.username)}</div>` : ''}</td>
+        <td><b>${_escOrdHtml(o.items_summary || 'خدمة')}</b>${o.category ? `<div style="font-size:11px; color:var(--muted); margin-top:2px;">${_escOrdHtml(o.category)}</div>` : ''}</td>
+        <td><b>${Number(o.total || 0)} EGP</b>${st === 'refunded' ? `<div style="font-size:11px; color:#f87171; margin-top:2px;">↩️ مسترد: ${rAmt} EGP</div>` : ''}</td>
+        <td>${stBadge}${reasonTxt ? `<div style="font-size:11.5px; color:#fbbf24; margin-top:4px;">📝 ${_escOrdHtml(reasonTxt)}</div>` : ''}</td>
+        <td><div style="font-size:11.5px;">${_escOrdHtml(o.date || '—')}</div>${o.refunded_at ? `<div style="font-size:10.5px; color:#fca5a5; margin-top:2px;">↩️ ${_escOrdHtml(o.refunded_at)}</div>` : ''}</td>
+        <td>
+          <div class="row" style="gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail('${oidEsc}')">🔍 تفاصيل</button>
+            ${st !== 'refunded' ? `<button type="button" class="btn-danger" style="padding:4px 8px; font-size:12px;" onclick="quickRefundOrder('${oidEsc}')" title="استرداد قيمة الطلب لمحفظة العميل">💸 استرداد</button>` : ''}
+            <button type="button" class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="updateOrderStatus('${oidEsc}', 'completed')" title="إعادة تفعيل الطلب كمكتمل">✅ إكمال</button>
+          </div>
+        </td>
+      </tr>`;
+      }).join('');
+    }
+
+    function exportReturnsCsv() {
+      const returnStatuses = new Set(['refunded', 'cancelled', 'failed']);
+      const allReturns = ((STATE && STATE.orders) || []).filter(o => returnStatuses.has(String(o.status || '').toLowerCase()));
+      if (!allReturns.length) return toast('⚠️ لا توجد مرتجعات لتصديرها', true);
+      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [['OrderID', 'Source', 'UserID', 'Username', 'Service', 'OrderTotalEGP', 'RefundedAmountEGP', 'Status', 'ReasonNote', 'OrderDate', 'RefundedAt'].join(',')];
+      allReturns.forEach(o => {
+        const st = String(o.status || '').toLowerCase();
+        const rAmt = st === 'refunded' ? ((o.refund_amount !== null && o.refund_amount !== undefined && o.refund_amount > 0) ? Number(o.refund_amount) : Number(o.total || 0)) : 0;
+        rows.push([
+          o.order_id, o.source, o.user_id, o.username, o.items_summary,
+          o.total, rAmt, o.status, o.admin_note || o.notes || '', o.date, o.refunded_at || ''
+        ].map(escC).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `returns_report_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      toast('📥 تم تصدير سجل المرتجعات CSV');
+    }
+
     async function recoverOldOrders() {
       const btn = document.getElementById('recoverOrdersBtn');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الاستعادة...'; }
@@ -8561,6 +8952,7 @@
       setVal('bsCatTitleEn', cur.categories_title_en || '🛍️ **Choose a Service Category:**');
       setVal('bsEffectsEnabled', (cur.enable_animated_effects !== false) ? '1' : '0');
       setVal('bsWelcomeEffect', cur.welcome_effect || 'celebrate');
+      setVal('bsCardFrame', cur.bot_card_frame || 'clean_glass');
       setVal('bsCardFrame', cur.bot_card_frame || 'clean_glass');
 
       // Populate Bot & Group Branding fields
@@ -10987,6 +11379,7 @@
               <div class="row" style="gap:6px; flex-wrap:wrap;">
                 <span style="font-size:12px; color:#34d399; font-weight:700;">📦 ${m.orders_count ?? 0} طلب • إجمالي: ${m.total_spent_egp ?? 0} EGP</span>
                 ${m.api_key ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="navigator.clipboard?.writeText('${_escOrdHtml(m.api_key)}'); toast('✅ تم نسخ API Key التاجر');">🔑 API Key</button>` : ''}
+                <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="openMerchantPriceListFor('${uid}')">💲 قائمة الأسعار والأرباح</button>
                 <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uid}')">🏷️ خصم</button>
                 <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="showTabById('users'); document.getElementById('quickBalTarget').value='${uid}'; document.getElementById('quickBalAmt').focus();">💰 رصيد</button>
               </div>
@@ -10998,6 +11391,208 @@
           </div>
         `;
       }).join('');
+      if (typeof _populateMerchantPriceSelect === 'function') _populateMerchantPriceSelect();
+      if (typeof renderMerchantPriceList === 'function') renderMerchantPriceList();
+    }
+
+    function _getMerchantTargetsMap() {
+      const map = new Map();
+      const rep = (STATE && STATE.reseller_report) || {};
+      const resList = Array.isArray(rep.per_reseller) ? rep.per_reseller : [];
+      const users = (STATE && STATE.users) || [];
+      resList.forEach(m => {
+        const uid = String(m.user_id || '').trim();
+        if (!uid) return;
+        map.set(uid, {
+          user_id: uid,
+          username: m.username || '',
+          reseller_discount: Number(m.discount_percent || 0),
+          custom_discount: 0,
+          per_service_discounts: {},
+          is_reseller: true
+        });
+      });
+      users.forEach(u => {
+        const uid = String(u.id || '').trim();
+        if (!uid) return;
+        const rDisc = Number(u.reseller_discount || 0);
+        const cDisc = Number(u.custom_discount || 0);
+        const psd = (u.per_service_discounts && typeof u.per_service_discounts === 'object') ? u.per_service_discounts : {};
+        const hasPsd = Object.keys(psd).length > 0;
+        if (map.has(uid)) {
+          const ex = map.get(uid);
+          ex.custom_discount = cDisc;
+          ex.per_service_discounts = psd;
+          if (!ex.username && u.username) ex.username = u.username;
+          if (rDisc > ex.reseller_discount) ex.reseller_discount = rDisc;
+        } else if (rDisc > 0 || cDisc > 0 || hasPsd) {
+          map.set(uid, {
+            user_id: uid,
+            username: u.username || '',
+            reseller_discount: rDisc,
+            custom_discount: cDisc,
+            per_service_discounts: psd,
+            is_reseller: rDisc > 0
+          });
+        }
+      });
+      return map;
+    }
+
+    function _populateMerchantPriceSelect() {
+      const sel = document.getElementById('mpMerchantSelect');
+      if (!sel) return;
+      const cur = sel.value || '';
+      const map = _getMerchantTargetsMap();
+      const targets = Array.from(map.values());
+      let html = '<option value="">— اختر تاجراً لعرض أسعاره وأرباحك —</option>';
+      html += targets.map(t => {
+        const baseD = Math.max(t.reseller_discount || 0, t.custom_discount || 0);
+        const psdCnt = Object.keys(t.per_service_discounts || {}).length;
+        const lbl = `${t.is_reseller ? '🤝' : '🏷️'} ${t.username ? '@' + t.username : t.user_id} (${t.user_id}) — خصم ${baseD}%${psdCnt ? ` + ${psdCnt} خدمة مخصصة` : ''}`;
+        return `<option value="${_escOrdHtml(t.user_id)}">${_escOrdHtml(lbl)}</option>`;
+      }).join('');
+      sel.innerHTML = html;
+      if (cur && map.has(cur)) sel.value = cur;
+      else if (!sel.value && targets.length) sel.value = targets[0].user_id;
+    }
+
+    function openMerchantPriceListFor(uid) {
+      showTabById('merchant_prices');
+      _populateMerchantPriceSelect();
+      const sel = document.getElementById('mpMerchantSelect');
+      const sim = document.getElementById('mpSimDiscount');
+      if (sim) sim.value = '';
+      if (sel) sel.value = String(uid);
+      renderMerchantPriceList();
+    }
+
+    function onMerchantPriceTargetChange() {
+      const sim = document.getElementById('mpSimDiscount');
+      if (sim) sim.value = '';
+      renderMerchantPriceList();
+    }
+
+    function _computeMerchantServiceRows() {
+      const selUid = (document.getElementById('mpMerchantSelect')?.value || '').trim();
+      const simRaw = (document.getElementById('mpSimDiscount')?.value || '').trim();
+      const hasSim = simRaw !== '' && !isNaN(Number(simRaw));
+      const simPct = hasSim ? Math.max(0, Math.min(90, Number(simRaw))) : null;
+      const map = _getMerchantTargetsMap();
+      const target = selUid ? map.get(selUid) : null;
+      const svcs = (STATE && STATE.services) || [];
+      return {
+        target,
+        hasSim,
+        simPct,
+        rows: svcs.map(s => {
+          const sid = String(s.id || '');
+          const retail = Number(s.selling_price || 0);
+          const cost = Number(s.cost || 0);
+          let effDisc = 0;
+          let discSource = 'بدون خصم';
+          if (hasSim) {
+            effDisc = simPct;
+            discSource = `محاكاة ${simPct}%`;
+          } else if (target) {
+            const rD = Number(target.reseller_discount || 0);
+            const cD = Number(target.custom_discount || 0);
+            const pD = Number((target.per_service_discounts || {})[sid] || 0);
+            effDisc = Math.max(rD, cD, pD);
+            if (pD > 0 && pD >= rD && pD >= cD) discSource = 'خصم خاص للخدمة';
+            else if (cD > rD) discSource = 'خصم شخصي';
+            else if (rD > 0) discSource = 'خصم الموزع';
+          }
+          effDisc = Math.max(0, Math.min(90, effDisc));
+          const merchantPrice = (retail > 0 && effDisc > 0) ? +Math.max(1, retail * (1 - effDisc / 100)).toFixed(2) : +retail.toFixed(2);
+          const profit = +(merchantPrice - cost).toFixed(2);
+          const margin = merchantPrice > 0 ? +((profit / merchantPrice) * 100).toFixed(1) : 0;
+          return { s, sid, retail, cost, effDisc, discSource, merchantPrice, profit, margin };
+        })
+      };
+    }
+
+    function renderMerchantPriceList() {
+      const tbody = document.getElementById('merchantPriceListBody');
+      if (!tbody) return;
+      const { target, hasSim, simPct, rows } = _computeMerchantServiceRows();
+      const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      if (!target && !hasSim) {
+        setT('mpKpiMerchant', '—');
+        setT('mpKpiDiscInfo', 'اختر تاجراً أو أدخل نسبة خصم');
+        setT('mpKpiCount', '0');
+        setT('mpKpiProfitableSplit', 'رابحة: 0 • خاسرة: 0');
+        setT('mpKpiAvgProfit', '0 EGP');
+        setT('mpKpiAvgMargin', 'متوسط الهامش: 0%');
+        setT('mpKpiLossCount', '0');
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--muted);">اختر تاجراً من القائمة أعلاه (أو اكتب نسبة خصم للتجربة) لعرض جدول أسعاره وصافي ربحك.</td></tr>';
+        return;
+      }
+
+      const q = (document.getElementById('mpServiceSearch')?.value || '').trim().toLowerCase();
+      const pf = (document.getElementById('mpProfitFilter')?.value || 'all').toLowerCase();
+      const filtered = rows.filter(r => {
+        if (q) {
+          const hay = `${r.sid} ${r.s.name || ''} ${r.s.category || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (pf === 'profit' && r.profit <= 0) return false;
+        if (pf === 'loss' && r.profit > 0) return false;
+        return true;
+      });
+
+      const profCnt = rows.filter(r => r.profit > 0).length;
+      const lossCnt = rows.filter(r => r.profit <= 0).length;
+      const avgProf = rows.length ? +(rows.reduce((a, b) => a + b.profit, 0) / rows.length).toFixed(2) : 0;
+      const avgMargin = rows.length ? +(rows.reduce((a, b) => a + b.margin, 0) / rows.length).toFixed(1) : 0;
+      const merchLabel = target ? (target.username ? `@${target.username}` : target.user_id) : 'محاكاة خصم';
+      const baseD = hasSim ? simPct : Math.max(target?.reseller_discount || 0, target?.custom_discount || 0);
+      setT('mpKpiMerchant', merchLabel);
+      setT('mpKpiDiscInfo', hasSim ? `محاكاة خصم: ${simPct}%` : `الخصم الأساسي: ${baseD}%`);
+      setT('mpKpiCount', String(filtered.length));
+      setT('mpKpiProfitableSplit', `رابحة: ${profCnt} • خاسرة/تعادل: ${lossCnt}`);
+      setT('mpKpiAvgProfit', `${avgProf >= 0 ? '+' : ''}${avgProf} EGP`);
+      setT('mpKpiAvgMargin', `متوسط الهامش: ${avgMargin}%`);
+      setT('mpKpiLossCount', String(lossCnt));
+
+      const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || (STATE && STATE.stats && STATE.stats.usd_egp) || 56.5));
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--muted);">لا توجد خدمات مطابقة للبحث أو الفلتر.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map(r => {
+        const pColor = r.profit > 0 ? '#34d399' : (r.profit === 0 ? '#fbbf24' : '#f87171');
+        const pBadge = r.profit < 0 ? '<span class="badge badge-danger" style="font-size:10px; margin-right:4px;">⚠️ خسارة</span>' : (r.profit === 0 ? '<span class="badge badge-warn" style="font-size:10px; margin-right:4px;">تعادل</span>' : '');
+        return `
+      <tr>
+        <td><b>${_escOrdHtml(r.s.name || r.sid)}</b> <span class="badge badge-muted">#${_escOrdHtml(r.sid)}</span>${r.s.category ? `<div style="font-size:11px; color:var(--muted); margin-top:2px;">${_escOrdHtml(r.s.category)}</div>` : ''}</td>
+        <td><b>${r.cost} EGP</b><div style="font-size:10.5px; color:var(--muted);">$${(r.cost / rate).toFixed(2)}</div></td>
+        <td style="color:#cbd5e1;">${r.retail} EGP</td>
+        <td><span class="badge ${r.effDisc > 0 ? 'badge-blue' : 'badge-muted'}">${r.effDisc}%</span><div style="font-size:10.5px; color:var(--muted); margin-top:2px;">${_escOrdHtml(r.discSource)}</div></td>
+        <td><b style="color:#38bdf8; font-size:14px;">${r.merchantPrice} EGP</b><div style="font-size:10.5px; color:#38bdf8;">$${(r.merchantPrice / rate).toFixed(2)}</div></td>
+        <td><b style="color:${pColor}; font-size:14px;">${r.profit >= 0 ? '+' : ''}${r.profit} EGP</b>${pBadge}<div style="font-size:10.5px; color:var(--muted);">هامش: ${r.margin}%</div></td>
+      </tr>`;
+      }).join('');
+    }
+
+    function exportMerchantPriceListCsv() {
+      const { target, hasSim, rows } = _computeMerchantServiceRows();
+      if (!target && !hasSim) return toast('⚠️ اختر تاجراً أولاً لتصدير قائمة أسعاره', true);
+      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csvRows = [['ServiceID', 'ServiceName', 'Category', 'CostEGP', 'RetailPriceEGP', 'DiscountPercent', 'DiscountSource', 'MerchantPriceEGP', 'NetProfitEGP', 'MarginPercent'].join(',')];
+      rows.forEach(r => {
+        csvRows.push([
+          r.sid, r.s.name || r.sid, r.s.category || '', r.cost, r.retail,
+          r.effDisc, r.discSource, r.merchantPrice, r.profit, r.margin
+        ].map(escC).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const tag = target ? (target.username || target.user_id) : 'simulation';
+      a.download = `merchant_prices_${tag}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      toast('📥 تم تصدير قائمة أسعار التاجر وأرباحك CSV');
     }
 
     function renderDailyBackupCard() {
@@ -12478,16 +13073,16 @@
       ar: {
         'tabBtn-master': '👑 نظرة عامة', 'tabBtn-prices': '💰 الخدمات والأسعار', 'tabBtn-add_service': '➕ إضافة خدمة',
         'tabBtn-extapi': '🔌 سحب من بوت API',
-        'tabBtn-orders': '📦 الطلبات', 'tabBtn-offbot': '🧾 خدمات خارج البوت', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن', 'tabBtn-receipt_ai': '🎓 تدريب الإيصالات',
-        'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
+        'tabBtn-orders': '📦 الطلبات', 'tabBtn-offbot': '🧾 خدمات خارج البوت', 'tabBtn-returns': '↩️ المرتجعات والاسترداد', 'tabBtn-coupons': '🎟️ الكوبونات', 'tabBtn-deposits': '📥 طلبات الشحن', 'tabBtn-receipt_ai': '🎓 تدريب الإيصالات',
+        'tabBtn-users': '👥 المستخدمين والموزعين', 'tabBtn-merchant_prices': '💲 قائمة أسعار التجار', 'tabBtn-tickets': '🎫 التذاكر والسجل', 'tabBtn-settings': '⚙️ الموقع والدفع',
         'tabBtn-broadcast': '📢 إشعار جماعي', 'tabBtn-campaigns': '📣 حملات النشر', 'tabBtn-growth': '📈 مركز نمو القناة', 'tabBtn-finance': '💎 الاشتراكات والمالية', 'tabBtn-botstyle': '🎨 استايل البوت', 'tabBtn-provider': '🛒 سحب المزود', 'tabBtn-api_monitor': '🛰️ مراقبة API المزودين', 'tabBtn-backups': '🛡️ النسخ الاحتياطي اليومي',
         'masterAdminBtn': '👑 نظرة عامة', 'adminLangBtn': '🌐 EN', 'refreshLiveBtn': '🔄 تحديث', 'adminSelfTestBtn': '🧪 اختبار للأدمن'
       },
       en: {
         'tabBtn-master': '👑 Overview', 'tabBtn-prices': '💰 Services & Prices', 'tabBtn-add_service': '➕ Add Service',
         'tabBtn-extapi': '🔌 External Bot API',
-        'tabBtn-orders': '📦 Orders', 'tabBtn-offbot': '🧾 Off-Bot Services', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits', 'tabBtn-receipt_ai': '🎓 Receipt AI Training',
-        'tabBtn-users': '👥 Users & Resellers', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
+        'tabBtn-orders': '📦 Orders', 'tabBtn-offbot': '🧾 Off-Bot Services', 'tabBtn-returns': '↩️ Returns & Refunds', 'tabBtn-coupons': '🎟️ Coupons', 'tabBtn-deposits': '📥 Deposits', 'tabBtn-receipt_ai': '🎓 Receipt AI Training',
+        'tabBtn-users': '👥 Users & Resellers', 'tabBtn-merchant_prices': '💲 Merchant Price List', 'tabBtn-tickets': '🎫 Tickets & Audit', 'tabBtn-settings': '⚙️ Site & Payments',
         'tabBtn-broadcast': '📢 Broadcast & Offers', 'tabBtn-campaigns': '📣 Promo Campaigns', 'tabBtn-growth': '📈 Growth Center', 'tabBtn-finance': '💎 Subscriptions & Finance', 'tabBtn-botstyle': '🎨 Bot Style Studio', 'tabBtn-provider': '🛒 Provider Pulls', 'tabBtn-api_monitor': '🛰️ API Monitor', 'tabBtn-backups': '🛡️ Daily Backups',
         'masterAdminBtn': '👑 Overview', 'adminLangBtn': '🌐 عربي', 'refreshLiveBtn': '🔄 Refresh', 'adminSelfTestBtn': '🧪 Admin Test'
       }
