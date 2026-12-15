@@ -14632,27 +14632,27 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
             total_customers = 0
         if lang == 'en':
             caption = (
-                f"👋 <b>Welcome, {first_nm}</b>\n\n"
+                f"Welcome, <b>{first_nm}</b>\n\n"
                 f"<blockquote>"
-                f"👤 <b>Username:</b>      <code>{safe_html(uname_disp)}</code>\n"
-                f"🆔 <b>User ID:</b>          <code>{safe_html(uid_str)}</code>\n"
-                f"🏷️ <b>Membership:</b>    {safe_html(tier_lbl)}\n"
-                f"💰 <b>Balance:</b>          <code>{safe_html(bal_disp)}</code>\n"
-                f"🛍️ <b>Total spent:</b>     <code>{safe_html(spent_disp)}</code>\n"
-                f"👥 <b>Customers:</b>       <code>{total_customers:,}</code>"
+                f"<b>Username:</b> <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
+                f"<b>User ID:</b> <code>{safe_html(uid_str)}</code>\n"
+                f"<b>Membership:</b> {safe_html(tier_lbl)}\n"
+                f"<b>Balance:</b> <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
+                f"<b>Total spent:</b> <code>\u200E{safe_html(spent_disp)}\u200E</code>\n"
+                f"<b>Customers:</b> <code>{total_customers:,}</code>"
                 f"</blockquote>\n\n"
                 f"<i>Tap any value to copy it.</i>"
             )
         else:
             caption = (
-                f"👋 <b>أهلاً بك، {first_nm}</b>\n\n"
+                f"أهلاً بك، <b>{first_nm}</b>\n\n"
                 f"<blockquote>"
-                f"👤 <b>اسم المستخدم:</b>     <code>{safe_html(uname_disp)}</code>\n"
-                f"🆔 <b>رقم المعرف:</b>          <code>{safe_html(uid_str)}</code>\n"
-                f"🏷️ <b>العضوية:</b>           {safe_html(tier_lbl)}\n"
-                f"💰 <b>الرصيد الحالي:</b>     <code>{safe_html(bal_disp)}</code>\n"
-                f"🛍️ <b>إجمالي المشتريات:</b>  <code>{safe_html(spent_disp)}</code>\n"
-                f"👥 <b>عملاء البوت:</b>       <code>{total_customers:,}</code>"
+                f"<b>اسم المستخدم:</b> <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
+                f"<b>رقم المعرف:</b> <code>{safe_html(uid_str)}</code>\n"
+                f"<b>العضوية:</b> {safe_html(tier_lbl)}\n"
+                f"<b>الرصيد الحالي:</b> <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
+                f"<b>إجمالي المشتريات:</b> <code>\u200E{safe_html(spent_disp)}\u200E</code>\n"
+                f"<b>عملاء البوت:</b> <code>{total_customers:,}</code>"
                 f"</blockquote>\n\n"
                 f"<i>اضغط على أي قيمة لنسخها.</i>"
             )
