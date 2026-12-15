@@ -20944,14 +20944,17 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
         b['items'].sort(key=lambda it: 0 if (it.get('_availability') or _service_availability(it)) == 'available' else 1)
         has_avail = any((it.get('_availability') or _service_availability(it)) == 'available' for it in b['items'])
         b['has_available'] = has_avail
+        b['has_hot'] = any(str(it.get('id') or it.get('product_id')) in ACTIVE_OFFERS for it in b['items'])
         if not has_avail and unavail_place == 'hide' and not include_hidden:
             continue
         if has_avail:
             cst = b['custom_style']
-            b['style'] = (None if cst == 'none' else cst) if cst else avail_st
+            b['style'] = (None if cst == 'none' else cst) if cst else None
+            if b['has_hot'] and '🔥' not in b['label']:
+                b['label'] = f"🔥 {b['label']}"
         else:
-            b['style'] = unavail_st
-            b['label'] = f"⛔ {b['label']}"
+            b['style'] = None
+            b['label'] = f"❌ {b['label']}"
         out_brands.append(b)
 
     if unavail_place == 'inline':
@@ -20961,8 +20964,8 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
     return out_brands
 
 def show_services_categories(chat_id, message_id=None, page=0):
-    """عرض جميع العلامات التجارية والمنتجات بألوان وتخطيط وترتيب مخصص مع وضع غير المتاح في آخر القائمة."""
-    lang, _ = get_user_lang_curr(chat_id)
+    """عرض جميع العلامات التجارية والمنتجات بتخطيط 3 أعمدة وقائمة عروض سريعة."""
+    lang, user_curr = get_user_lang_curr(chat_id)
     cfg = _get_bot_style_cfg()
     services = get_available_services(include_unavailable=True)
     if not services:
@@ -20975,8 +20978,8 @@ def show_services_categories(chat_id, message_id=None, page=0):
         return
 
     brands = _get_brand_list(services, lang=lang)
-    cols = max(1, min(3, int(cfg.get("menu_columns") or 2)))
-    PAGE_SIZE = max(6, min(36, int(cfg.get("menu_page_size") or 24)))
+    cols = 3
+    PAGE_SIZE = max(6, min(36, int(cfg.get("menu_page_size") or 30)))
     total_pages = max(1, (len(brands) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
     page_brands = brands[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
@@ -20991,8 +20994,6 @@ def show_services_categories(chat_id, message_id=None, page=0):
 
     lbls = cfg["labels_en"] if lang == 'en' else cfg["labels_ar"]
     nav_st = cfg.get("nav_btn_style")
-    footer_st = cfg.get("footer_btn_style", "primary")
-    home_st = cfg.get("home_btn_style")
 
     if total_pages > 1:
         nav = []
@@ -21003,32 +21004,30 @@ def show_services_categories(chat_id, message_id=None, page=0):
         if nav:
             markup.row(*nav)
 
-    avail_cnt = len([s for s in services if (s.get('_availability') or _service_availability(s)) == 'available'])
-    all_lbl = lbls.get("all_services", "🛍️ كل الخدمات ({count})").replace("{count}", str(avail_cnt))
-    row_refresh_all = (
-        mk_inline_btn(lbls.get("refresh", "🔄 تحديث المنتجات"), 'refresh', style=footer_st, callback_data="refresh_services"),
-        mk_inline_btn(all_lbl, 'all_services', style=footer_st, callback_data="srv_page_0"),
-    )
-    row_search_home = (
-        mk_inline_btn(lbls.get("search", "🔍 بحث عن خدمة"), 'search', style=home_st, callback_data="srv_search"),
-        mk_inline_btn(lbls.get("home", "🏠 الرئيسية"), 'home', style=home_st, callback_data="back_welcome"),
-    )
-    if cfg.get("footer_order") == "search_first":
-        markup.row(*row_search_home)
-        markup.row(*row_refresh_all)
-    else:
-        markup.row(*row_refresh_all)
-        markup.row(*row_search_home)
+    # Hot / featured products rows directly under categories (like the screenshot)
+    avail_svcs = [s for s in services if (s.get('_availability') or _service_availability(s)) == 'available']
+    hot_svcs = [s for s in avail_svcs if str(s.get('id') or s.get('product_id')) in ACTIVE_OFFERS]
+    featured_svcs = (hot_svcs + [s for s in avail_svcs if s not in hot_svcs])[:5]
+    for fs in featured_svcs:
+        fs_id = str(fs.get('id') or fs.get('product_id'))
+        fs_name = (fs.get('name') or fs.get('title') or 'Service').strip()
+        fs_icon = get_service_icon(fs_name)
+        fs_price = get_effective_price_for_user(fs, user_id=chat_id)
+        raw_stock = fs.get('stock') if fs.get('stock') is not None else fs.get('quantity')
+        fs_stock = raw_stock if raw_stock is not None else '∞'
+        fs_txt = f"{fs_icon} 🔥 {fs_name} | {format_price(fs_price, user_curr)} | 📦 {fs_stock}"
+        markup.row(mk_inline_btn(fs_txt, fs.get('category') or categorize_service(fs)[0], style=None, callback_data=f"srv_{fs_id}"))
 
-    text = cfg.get("categories_title_en") if lang == 'en' else cfg.get("categories_title_ar")
-    text = text or ("🛍️ **Choose a Service Category:**" if lang == 'en' else "🛍️ **اختر الخدمة:**")
-    title_html = _md_title_to_html(text)
-    spark_tag = tg_emoji('spark', '')
-    if spark_tag:
-        if title_html.startswith("🛍️"):
-            title_html = f"{tg_emoji('spark', '🛍️')}{title_html[len('🛍️'):]}"
-        else:
-            title_html = f"{spark_tag} {title_html}"
+    # Footer: Search | Refresh products, then Main Menu
+    markup.row(
+        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", 'search', style=None, callback_data="srv_search"),
+        mk_inline_btn("🔄 Refresh products" if lang == 'en' else "🔄 تحديث المنتجات", 'refresh', style=None, callback_data="refresh_services"),
+    )
+    markup.row(
+        mk_inline_btn("🏠 Main Menu" if lang == 'en' else "🏠 القائمة الرئيسية", 'home', style=None, callback_data="back_welcome"),
+    )
+
+    title_html = "🏷️ <b>Please choose a product category:</b>" if lang == 'en' else "🏷️ <b>يرجى اختيار قسم المنتجات:</b>"
     if message_id:
         try:
             bot.edit_message_text(title_html, chat_id, message_id, reply_markup=markup, parse_mode="HTML")
