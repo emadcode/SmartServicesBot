@@ -20904,10 +20904,10 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     s_price = get_effective_price_for_user(service, user_id=user_id)
     raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
     stock = raw_stock if raw_stock is not None else '∞'
-    offer_tag = (" 🔥" if lang == 'en' else " 🔥 [عرض]") if s_id in ACTIVE_OFFERS else ""
-    stock_lbl = f"{stock}" if lang == 'en' else f"المخزون: {stock}"
-    btn_text = f"{icon} {s_name}{offer_tag} • {format_price(s_price, user_curr)} ({stock_lbl})"
-    return mk_inline_btn(btn_text, brand_key=(service.get('category') or categorize_service(service)[0]), style=style, callback_data=f"srv_{s_id}")
+    offer_tag = " 🔥" if s_id in ACTIVE_OFFERS else ""
+    btn_text = f"{icon} {s_name}{offer_tag} — {format_price(s_price, user_curr)} 📦 {stock}"
+    eff_style = style if style in ("danger", "primary", "success") else "success"
+    return mk_inline_btn(btn_text, brand_key=(service.get('category') or categorize_service(service)[0]), style=eff_style, callback_data=f"srv_{s_id}")
 
 def _get_brand_list(services, lang='ar', include_hidden=False):
     """تجميع الخدمات حسب القسم/العلامة مع تطبيق تخصيص الألوان والترتيب واللغة، ووضع غير المتاح في آخر القائمة."""
@@ -20955,11 +20955,11 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
             continue
         if has_avail:
             cst = b['custom_style']
-            b['style'] = (None if cst == 'none' else cst) if cst else None
+            b['style'] = (None if cst == 'none' else cst) if cst else "success"
             if b['has_hot'] and '🔥' not in b['label']:
                 b['label'] = f"🔥 {b['label']}"
         else:
-            b['style'] = None
+            b['style'] = "danger"
             b['label'] = f"❌ {b['label']}"
         out_brands.append(b)
 
@@ -21021,16 +21021,16 @@ def show_services_categories(chat_id, message_id=None, page=0):
         fs_price = get_effective_price_for_user(fs, user_id=chat_id)
         raw_stock = fs.get('stock') if fs.get('stock') is not None else fs.get('quantity')
         fs_stock = raw_stock if raw_stock is not None else '∞'
-        fs_txt = f"{fs_icon} 🔥 {fs_name} | {format_price(fs_price, user_curr)} | 📦 {fs_stock}"
-        markup.row(mk_inline_btn(fs_txt, fs.get('category') or categorize_service(fs)[0], style=None, callback_data=f"srv_{fs_id}"))
+        fs_txt = f"{fs_icon} {fs_name} — {format_price(fs_price, user_curr)} 📦 {fs_stock}"
+        markup.row(mk_inline_btn(fs_txt, fs.get('category') or categorize_service(fs)[0], style="success", callback_data=f"srv_{fs_id}"))
 
     # Footer: Search | Refresh products, then Main Menu
     markup.row(
-        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", 'search', style=None, callback_data="srv_search"),
-        mk_inline_btn("🔄 Refresh products" if lang == 'en' else "🔄 تحديث المنتجات", 'refresh', style=None, callback_data="refresh_services"),
+        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", 'search', style="primary", callback_data="srv_search"),
+        mk_inline_btn("🔄 Refresh products" if lang == 'en' else "🔄 تحديث المنتجات", 'refresh', style="primary", callback_data="refresh_services"),
     )
     markup.row(
-        mk_inline_btn("🏠 Main Menu" if lang == 'en' else "🏠 القائمة الرئيسية", 'home', style=None, callback_data="back_welcome"),
+        mk_inline_btn("🏠 Main Menu" if lang == 'en' else "🏠 القائمة الرئيسية", 'home', style="primary", callback_data="back_welcome"),
     )
 
     title_html = "🏷️ <b>Please choose a product category:</b>" if lang == 'en' else "🏷️ <b>يرجى اختيار قسم المنتجات:</b>"
