@@ -20,8 +20,8 @@
     "60": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxurious 3D commercial digital backdrop for audio technology, dark obsidian and deep violet theme, vibrant neon cyan rim lighting, glowing soundwaves, translucent glassmorphism panels, rich depth of field, vast dark negative space on the left, strictly no tex",
-        "updated_at": 1797338260
+        "prompt": "Luxury 3D commercial digital product poster backdrop, vibrant glowing cyan and violet neon  lighting, depth of field, translucent glassmorphism panels, dark negative space on the left, abstract futuristic sound waves, strictly no text., no text, no words, no w",
+        "updated_at": 1797348865
     },
     "12": {
         "ai_generated": true,
@@ -32,8 +32,8 @@
     "26": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop for ChatGPT, vibrant emerald and neon purple lighting, deep depth of field, sleek glassmorphism elements, dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
-        "updated_at": 1797328623
+        "prompt": "Luxury 3D dark commercial digital backdrop, vibrant neon magenta and cyan lighting, deep depth of field, sleek glassmorphism abstract shapes, spacious dark negative space on the left, photorealistic, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797342248
     },
     "80": {
         "ai_generated": true,
@@ -79,15 +79,15 @@
     },
     "50": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital product poster backdrop, vibrant neon cyan and violet lighting, depth of field, sleek glassmorphism abstract shapes, dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
-        "updated_at": 1797232742
+        "engine": "pollinations_ai",
+        "prompt": "sleek futuristic 3D abstract centerpiece inspired by 1000+ (Telegram), glowing #0ea5e9 and #0369a1 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text",
+        "updated_at": 1797341680
     },
     "102": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "A luxury dark 3D commercial digital product poster backdrop featuring vibrant neon purple and cyan lighting, glassmorphism elements, deep spatial depth, and dark negative space exclusively on the left. Strictly no text., no text, no words, no watermark",
-        "updated_at": 1797286592
+        "prompt": "Luxury dark 3D digital product poster backdrop, vibrant neon purple and cyan lighting, deep depth of field, translucent glassmorphism geometric shapes, dark negative space on the left, strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1797341375
     },
     "97": {
         "ai_generated": true,
@@ -224,14 +224,14 @@
     "42": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop, vibrant neon soundwave lighting, deep black negative space on the left, glassmorphism aesthetics, immersive depth, ultra-detailed, strictly no text, no letters, no watermarks., no text, no words, no waterma",
-        "updated_at": 1797265316
+        "prompt": "Luxury  3D commercial product poster backdrop, vibrant neon soundwave lighting, deep black negative space on the left, glassmorphism elements, ethereal audio-visual depth, premium dark aesthetic, strictly no text, no letters., no text, no words, no watermark",
+        "updated_at": 1797348792
     },
     "125": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon magenta and cyan lighting, deep spatial layers, sleek glassmorphism panels, dark negative space on the left, strictly no text., no text, no words, no watermark",
-        "updated_at": 1797330510
+        "engine": "pollinations_ai",
+        "prompt": "iridescent blue-violet cosmic prism with aurora light beams, futuristic AI core, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no ",
+        "updated_at": 1797348592
     },
     "46": {
         "ai_generated": true,
