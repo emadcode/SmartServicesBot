@@ -31,9 +31,10 @@ jobs:
           path: "docs"
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
       - name: Deploy to Cloudflare Pages (smartservicesbot.pages.dev)
-        if: ${{ env.CF_TOKEN_SET == 'true' }}
+        if: ${{ always() && env.CF_TOKEN_SET == 'true' }}
         env:
           CF_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
