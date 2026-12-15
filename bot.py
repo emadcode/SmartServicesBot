@@ -6249,16 +6249,6 @@ def _apply_customer_service_discount(target_uid, service_id, disc, notify_user=T
             RESELLERS[uid_str]['brand_discounts'] = bd
             save_json_file(RESELLERS_FILE, RESELLERS)
     _request_live_bot_data_sync()
-    if notify_user:
-        try:
-            srv_obj = next((x for x in get_available_services(include_unavailable=True) if str(x.get('id') or x.get('product_id')) == sid_str), None)
-            s_lbl = (srv_obj or {}).get('name') or f"#{sid_str}"
-            if disc > 0:
-                bot.send_message(int(uid_str), f"🎁 **تم تفعيل خصم خاص لك بنسبة `{disc:g}%`** على خدمة **{safe_md(s_lbl)}** في البوت والموقع!", parse_mode="Markdown")
-            else:
-                bot.send_message(int(uid_str), f"ℹ️ تم إلغاء الخصم الخاص على خدمة **{safe_md(s_lbl)}** لحسابك.", parse_mode="Markdown")
-        except Exception:
-            pass
     return disc
 
 @app.route('/admin/api/discounts/apply', methods=['POST'])
@@ -6294,10 +6284,10 @@ def admin_api_apply_discount():
             else:
                 return jsonify({"error": f"لم يتم العثور على العميل: {user_raw}"}), 404
         if scope == 'single':
-            _apply_customer_service_discount(resolved_uid, sid, disc, notify_user=True)
+            _apply_customer_service_discount(resolved_uid, sid, disc, notify_user=False)
             msg = f"✅ تم {'إلغاء' if disc == 0 else f'تطبيق خصم {disc:g}%'} للعميل `{resolved_uid}` على المنتج #{sid}"
         else:
-            _apply_customer_discount_value(resolved_uid, disc, notify_user=True)
+            _apply_customer_discount_value(resolved_uid, disc, notify_user=False)
             msg = f"✅ تم {'إلغاء' if disc == 0 else f'تعميم خصم {disc:g}%'} للعميل `{resolved_uid}` على جميع المنتجات"
         _record_audit("Admin", "dashboard_discount_user", resolved_uid, msg)
         return jsonify({"status": "ok", "user_id": resolved_uid, "discount_percent": disc, "message": msg})
@@ -19846,13 +19836,6 @@ def _apply_reseller_discount_value(target_uid, disc):
             RESELLERS[str(target_uid)]['discount_percent'] = disc
         save_json_file(RESELLERS_FILE, RESELLERS)
     _request_live_bot_data_sync()
-    try:
-        if disc > 0:
-            bot.send_message(int(target_uid), f"🎉 **تم تفعيل خصم التجار الخاص بك: `{disc:g}%`** على أسعار البوت وواجهة الـ API!", parse_mode="Markdown")
-        else:
-            bot.send_message(int(target_uid), "ℹ️ تم تحديث نسبة خصم التجار الخاصة بك إلى `0%`.", parse_mode="Markdown")
-    except Exception:
-        pass
     return disc
 
 def _apply_global_reseller_discount(disc):
@@ -19961,22 +19944,6 @@ def _apply_customer_discount_value(target_uid, disc, notify_user=True):
             RESELLERS[uid_str]['discount_percent'] = disc
             save_json_file(RESELLERS_FILE, RESELLERS)
     _request_live_bot_data_sync()
-    if notify_user:
-        try:
-            if disc > 0:
-                bot.send_message(
-                    int(uid_str),
-                    f"🎁 **تهانينا! تم تفعيل خصم خاص لك بنسبة `{disc:g}%`** على **جميع خدمات المتجر** داخل البوت وعند الطلب من الموقع!",
-                    parse_mode="Markdown"
-                )
-            else:
-                bot.send_message(
-                    int(uid_str),
-                    "ℹ️ تم تحديث خصم حسابك الشخصي إلى `0%` وعادت الأسعار إلى السعر الافتراضي.",
-                    parse_mode="Markdown"
-                )
-        except Exception:
-            pass
     return disc
 
 def _send_customer_discount_picker(chat_id, target_uid):
