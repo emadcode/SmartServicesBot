@@ -14626,6 +14626,10 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
             tier_lbl = "⭐ Pro"
         else:
             tier_lbl = "🌱 Starter" if lang == 'en' else "🌱 مبتدئ (Starter)"
+        try:
+            total_customers = len(load_db() or {})
+        except Exception:
+            total_customers = 0
         if lang == 'en':
             caption = (
                 f"Welcome, <b>{first_nm}</b>\n\n"
@@ -14634,7 +14638,8 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
                 f"<b>User ID:</b>       <code>{safe_html(uid_str)}</code>\n"
                 f"<b>Membership:</b>  {safe_html(tier_lbl)}\n"
                 f"<b>Balance:</b>       <code>{safe_html(bal_disp)}</code>\n"
-                f"<b>Total spent:</b>  <code>{safe_html(spent_disp)}</code>"
+                f"<b>Total spent:</b>  <code>{safe_html(spent_disp)}</code>\n"
+                f"<b>Customers:</b>     <code>{total_customers:,}</code>"
                 f"</blockquote>\n\n"
                 f"<i>Tap any value to copy it.</i>"
             )
@@ -14646,7 +14651,8 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
                 f"<b>رقم المعرف (ID):</b>  <code>{safe_html(uid_str)}</code>\n"
                 f"<b>العضوية:</b>  {safe_html(tier_lbl)}\n"
                 f"<b>الرصيد الحالي:</b>  <code>{safe_html(bal_disp)}</code>\n"
-                f"<b>إجمالي المشتريات:</b>  <code>{safe_html(spent_disp)}</code>"
+                f"<b>إجمالي المشتريات:</b>  <code>{safe_html(spent_disp)}</code>\n"
+                f"<b>عملاء البوت:</b>  <code>{total_customers:,}</code>"
                 f"</blockquote>\n\n"
                 f"<i>اضغط على أي قيمة لنسخها.</i>"
             )
