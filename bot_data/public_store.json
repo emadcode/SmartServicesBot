@@ -189,7 +189,7 @@
             "price_egp": 20.0,
             "price_usd": 0.35,
             "old_price_egp": 27,
-            "stock": 8116,
+            "stock": 8115,
             "sold_count": 0,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
@@ -1125,7 +1125,7 @@
             "price_egp": 311.31,
             "price_usd": 5.51,
             "old_price_egp": 420,
-            "stock": 5,
+            "stock": 4,
             "sold_count": 0,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "مفتاح يومي",
@@ -1659,12 +1659,6 @@
         }
     ],
     "news": [
-        {
-            "title": "بلغت قيمة أسهم شركة أنثروبيك 1,000 دولار عند طرحها الأولي بسعر 83 دولارًا، بينما تبلغ قيمتها الآن 1,458 دولارًا. - FourWeekMBA",
-            "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQVmFKOXVJTEUzZmd3YUJFWE54T3h5MXVDS000LTFfYmhTdE5VQnFTTXhBcU9GcHJic2FGeDNHYU5rTjhzd1NXblFTSlVib01NaEFobDVhcnhTMFBxVkxsM29NZXhpRGh6NnVzWXZ2eWlMZG8wUDZPRlNfbzdyeW9hR0ctTVZ6SVE?oc=5",
-            "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
-            "source": "FourWeekMBA"
-        },
         {
             "title": "Sam Altman’s Money-Saving ChatGPT Tip Gets The Internet Talking - شبكة تواصل الإخبارية",
             "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE4xamN0cDB4Q2VEbXFuMHRBYUdtZzRFUVR2M3RaVGxtcTFKdlgtQXgxN2ZzbFpyTDFDWE5mdjdrZFh4NTFfcnhYN2lsUVJXb2ZDOW5B?oc=5",
