@@ -158,7 +158,7 @@
             "delivery_type": "📩 تفعيل بدعوة رسمية على بريدك الإلكتروني",
             "duration": "باقة فورية",
             "warranty": "حسب شروط الباقة",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/canva.png",
             "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/ext_extp00e123_68.jpg?v=1797425436",
             "video_url": "https://www.youtube.com/watch?v=0sCTzIGp2QA",
