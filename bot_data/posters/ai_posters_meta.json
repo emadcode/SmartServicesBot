@@ -32,14 +32,14 @@
     "26": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial product poster backdrop featuring vibrant neon purple and emerald lighting, glassmorphism elements, deep depth, and ample dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no watermark",
-        "updated_at": 1797371605
+        "prompt": "Luxury 3D commercial digital product poster backdrop, vibrant neon magenta and cyan lighting, deep dark negative space on the left, glassmorphism elements, floating translucent geometric glass panels, depth, cinematic composition, NO text, NO letters, NO water",
+        "updated_at": 1797461987
     },
     "80": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop featuring glowing YouTube red and dark obsidian glassmorphism shapes, vibrant neon rim lighting, depth of field, ample dark negative space on the left, strictly no text., no text, no words, no watermark",
-        "updated_at": 1796984086
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant glowing red YouTube aesthetic, floating translucent glassmorphism elements, deep depth, generous dark negative space on left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797445138
     },
     "74": {
         "ai_generated": true,
@@ -200,8 +200,8 @@
     "123": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxurious 3D digital backdrop, vibrant neon cyan and gold lighting, frosted glassmorphism floating geometric shapes, deep dark negative space on the left, premium glossy textures, depth of field, minimalist commercial product poster aesthetic, no text., no tex",
-        "updated_at": 1797079417
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and magenta neon lighting, rich depth, frosted glassmorphism elements, expansive dark negative space on the left, strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1797457990
     },
     "101": {
         "ai_generated": true,
