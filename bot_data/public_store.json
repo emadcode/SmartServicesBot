@@ -722,6 +722,42 @@
             "rating_avg": 0.0
         },
         {
+            "id": "60",
+            "name": "ElevenLabs Creator — شهر (رابط)",
+            "category": "Eleven Labs",
+            "cat_label": "🤖 الذكاء الاصطناعي",
+            "price_egp": 471.89,
+            "price_usd": 8.35,
+            "old_price_egp": 637,
+            "stock": 51,
+            "sold_count": 0,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/eleven.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/60.jpg?v=1797425436",
+            "video_url": "https://www.youtube.com/watch?v=bwZ82ef77Y8",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/bwZ82ef77Y8/hqdefault.jpg",
+            "video_title": "ElevenLabs Official — AI Voice & Realtime Demo",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "ElevenLabs Creator — شهر (رابط)",
+            "feature_badge": "🎧 ذكاء صوتي شهري",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "رابط تفعيل رسمي لخطة ElevenLabs Creator لمدة شهر على حسابك الشخصي. يتيح تفعيلًا سريعًا وجميع مزايا خطة Creator المذكورة بقيمة ٢٢ USDT.\nمهلة الاحتفاظ بالرابط يوم واحد. لا يوجد ضمان بعد التفعيل.",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
             "id": "61",
             "name": "Render — كوبون رصيد استضافة 50$",
             "category": "Render",
@@ -1623,6 +1659,12 @@
         }
     ],
     "news": [
+        {
+            "title": "بلغت قيمة أسهم شركة أنثروبيك 1,000 دولار عند طرحها الأولي بسعر 83 دولارًا، بينما تبلغ قيمتها الآن 1,458 دولارًا. - FourWeekMBA",
+            "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQVmFKOXVJTEUzZmd3YUJFWE54T3h5MXVDS000LTFfYmhTdE5VQnFTTXhBcU9GcHJic2FGeDNHYU5rTjhzd1NXblFTSlVib01NaEFobDVhcnhTMFBxVkxsM29NZXhpRGh6NnVzWXZ2eWlMZG8wUDZPRlNfbzdyeW9hR0ctTVZ6SVE?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
+            "source": "FourWeekMBA"
+        },
         {
             "title": "Sam Altman’s Money-Saving ChatGPT Tip Gets The Internet Talking - شبكة تواصل الإخبارية",
             "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE4xamN0cDB4Q2VEbXFuMHRBYUdtZzRFUVR2M3RaVGxtcTFKdlgtQXgxN2ZzbFpyTDFDWE5mdjdrZFh4NTFfcnhYN2lsUVJXb2ZDOW5B?oc=5",
