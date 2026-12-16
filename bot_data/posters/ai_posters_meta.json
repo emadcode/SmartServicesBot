@@ -79,21 +79,21 @@
     },
     "50": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "sleek futuristic 3D abstract centerpiece inspired by 1000+ (Telegram), glowing #0ea5e9 and #0369a1 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text",
-        "updated_at": 1797341680
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D digital poster backdrop, vibrant cyan and purple lighting, depth, glassmorphism floating geometric shapes, dark negative space on the left, sleek premium abstract tech design, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797432462
     },
     "102": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon purple and teal lighting, depth, glassmorphism elements, sleek futuristic abstract shapes, vast dark negative space on the left, strictly no text., no text, no words, no watermark",
-        "updated_at": 1797365821
+        "engine": "pollinations_ai",
+        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
+        "updated_at": 1797432513
     },
     "97": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon violet and gold lighting, deep depth, translucent glassmorphism geometric layers, dark negative space on the left, strictly NO text, NO letters, NO watermarks., no text, no words, no water",
-        "updated_at": 1797289882
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon violet and gold lighting, deep depth of field, translucent glassmorphism abstract shapes, expansive dark negative space on the left, strictly no text, no letters, no watermarks., no text, ",
+        "updated_at": 1797441993
     },
     "9": {
         "ai_generated": true,
@@ -115,9 +115,9 @@
     },
     "107": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop, vibrant glowing neon-blue and purple lighting, intricate glassmorphism elements, deep dark negative space on the left, high-end abstract tech aesthetic, ray tracing, perfectly clean, no text, no letters., n",
-        "updated_at": 1797282068
+        "engine": "pollinations_ai",
+        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Grok Plus (Grok), glowing #18181b and #3f3f46 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text",
+        "updated_at": 1797443248
     },
     "121": {
         "ai_generated": true,
@@ -146,8 +146,8 @@
     "47": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "A luxury dark 3D digital product poster backdrop with vibrant cyan and orange lighting, depth, glassmorphism elements, sleek geometric shapes, and generous dark negative space strictly on the left. No text, no letters, no watermarks., no text, no words, no wat",
-        "updated_at": 1797189593
+        "prompt": "Luxurious 3D digital product poster backdrop, dark aesthetic, vibrant neon blue and orange volumetric lighting, depth of field, sleek glassmorphism geometric panels, vast dark negative space on the left, zero text., no text, no words, no watermark",
+        "updated_at": 1797441248
     },
     "100": {
         "ai_generated": true,
@@ -187,9 +187,9 @@
     },
     "68": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital product poster backdrop for Adobe, featuring vibrant glowing multi-colored light streams, depth, sleek glassmorphism elements, expansive dark negative space on the left, strictly no text or letters., no text, no words, no watermark",
-        "updated_at": 1796949363
+        "engine": "pollinations_ai",
+        "prompt": "vibrant crimson and magenta 3D digital art layers, holographic creative cloud sculpture, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no lett",
+        "updated_at": 1797441644
     },
     "62": {
         "ai_generated": true,
