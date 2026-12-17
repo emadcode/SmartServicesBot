@@ -2482,6 +2482,89 @@
     body.theme-light table td { color: #1e293b !important; border-color: #e2e8f0 !important; }
     body.theme-light table th { background: #f8fafc !important; color: #334155 !important; border-color: #e2e8f0 !important; }
 
+    /* ================= VISION UI DASHBOARD REACT (MUI Glassmorphism) ================= */
+    body.theme-vision_ui {
+      --bg1: #060b26; --bg2: #0f1535; --card: rgba(6, 11, 40, 0.88); --border: rgba(255, 255, 255, 0.10);
+      --accent: #0075ff; --accent2: #2cd9ff; --violet: #7928ca; --sky: #2cd9ff;
+      --text: #ffffff; --muted: #a0aec0;
+      background: #060b26 !important;
+      background-image:
+        radial-gradient(1000px 620px at 8% 12%, rgba(0, 117, 255, 0.30), transparent 58%),
+        radial-gradient(900px 560px at 92% 85%, rgba(121, 40, 202, 0.28), transparent 58%),
+        radial-gradient(700px 440px at 55% 40%, rgba(44, 217, 255, 0.12), transparent 60%) !important;
+      background-attachment: fixed !important;
+      color: #ffffff !important;
+    }
+    body.theme-vision_ui .saas-sidebar {
+      background: linear-gradient(111.84deg, rgba(6, 11, 38, 0.94) 59.3%, rgba(26, 31, 55, 0.55) 100%) !important;
+      backdrop-filter: blur(42px) !important; -webkit-backdrop-filter: blur(42px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45) !important;
+    }
+    body.theme-vision_ui .vx-topnav {
+      background: linear-gradient(127.09deg, rgba(6, 11, 40, 0.86) 19.41%, rgba(10, 14, 35, 0.56) 76.65%) !important;
+      backdrop-filter: blur(42px) !important; -webkit-backdrop-filter: blur(42px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.11) !important;
+      border-radius: 20px !important;
+    }
+    body.theme-vision_ui .vx-card,
+    body.theme-vision_ui .vx-kpi,
+    body.theme-vision_ui .section.card,
+    body.theme-vision_ui .section .card,
+    body.theme-vision_ui .srv-card,
+    body.theme-vision_ui .modal-box {
+      background: linear-gradient(127.09deg, rgba(6, 11, 40, 0.94) 19.41%, rgba(10, 14, 35, 0.54) 76.65%) !important;
+      backdrop-filter: blur(42px) !important; -webkit-backdrop-filter: blur(42px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38) !important;
+    }
+    body.theme-vision_ui #tab-master.card { background: transparent !important; border: none !important; box-shadow: none !important; backdrop-filter: none !important; padding: 0 !important; }
+    body.theme-vision_ui .vx-card:hover, body.theme-vision_ui .vx-kpi:hover {
+      border-color: rgba(44, 217, 255, 0.38) !important;
+      box-shadow: 0 20px 44px rgba(0, 117, 255, 0.18) !important;
+    }
+    body.theme-vision_ui .vx-nav-item { color: #cbd5e1 !important; border-radius: 15px !important; }
+    body.theme-vision_ui .vx-nav-item:hover { background: rgba(255, 255, 255, 0.06) !important; color: #ffffff !important; }
+    body.theme-vision_ui .vx-nav-item.on {
+      background: linear-gradient(135deg, #0075ff 0%, #2cd9ff 100%) !important;
+      color: #ffffff !important; font-weight: 800 !important;
+      box-shadow: 0 6px 22px rgba(0, 117, 255, 0.45) !important;
+    }
+    body.theme-vision_ui .vx-cta,
+    body.theme-vision_ui .btn-ok,
+    body.theme-vision_ui .btn-primary {
+      background: linear-gradient(135deg, #0075ff 0%, #2cd9ff 100%) !important;
+      color: #ffffff !important; border: none !important; font-weight: 800 !important;
+      box-shadow: 0 8px 24px rgba(0, 117, 255, 0.38) !important;
+    }
+    body.theme-vision_ui .vx-icobtn, body.theme-vision_ui .vx-select, body.theme-vision_ui .vx-ghost,
+    body.theme-vision_ui .vx-range button, body.theme-vision_ui .vx-range span, body.theme-vision_ui .vx-exp,
+    body.theme-vision_ui .vx-search input, body.theme-vision_ui input, body.theme-vision_ui select, body.theme-vision_ui textarea {
+      background: rgba(15, 21, 53, 0.82) !important; border-color: rgba(255, 255, 255, 0.12) !important; color: #ffffff !important;
+    }
+    body.theme-vision_ui .vx-clock-box, body.theme-vision_ui .vx-ai-panel, body.theme-vision_ui .vx-ai-stat,
+    body.theme-vision_ui .vx-mini, body.theme-vision_ui .vx-li, body.theme-vision_ui .vx-tl-ic,
+    body.theme-vision_ui .vx-table thead th, body.theme-vision_ui table th {
+      background: rgba(15, 21, 53, 0.72) !important; border-color: rgba(255, 255, 255, 0.09) !important;
+    }
+    body.theme-vision_ui .vx-delta, body.theme-vision_ui .vx-pill.ok, body.theme-vision_ui .vx-chip, body.theme-vision_ui .vx-live {
+      background: rgba(0, 117, 255, 0.18) !important; color: #2cd9ff !important; border-color: rgba(44, 217, 255, 0.32) !important;
+    }
+    body.theme-vision_ui .vx-live i, body.theme-vision_ui .vx-badge { background: #0075ff !important; color: #ffffff !important; box-shadow: 0 0 12px #2cd9ff !important; }
+    body.theme-vision_ui .vx-oid, body.theme-vision_ui .vx-clock-sub, body.theme-vision_ui .section h3 { color: #2cd9ff !important; }
+    body.theme-vision_ui .vx-hb-fill { background: linear-gradient(90deg, #0075ff, #2cd9ff) !important; }
+    body.theme-vision_ui .vx-chart svg rect[fill="#B5FF36"] { fill: #0075ff !important; }
+    body.theme-vision_ui .vx-chart svg circle[fill="#B5FF36"] { fill: #2cd9ff !important; }
+    body.theme-vision_ui #vxFinDonut circle[stroke="#B5FF36"] { stroke: #0075ff !important; }
+    body.theme-vision_ui #vxFinDonut circle[stroke="#39D98A"] { stroke: #2cd9ff !important; }
+    body.theme-vision_ui .vx-spark polyline, body.theme-vision_ui #vxAiSpark polyline { stroke: #2cd9ff !important; }
+    body.theme-vision_ui .vx-orb-core {
+      background: radial-gradient(circle at 32% 26%, #e0f7ff 0%, #2cd9ff 24%, #0075ff 52%, #7928ca 76%, #060b26 95%) !important;
+      box-shadow: inset -16px -20px 32px rgba(0,0,0,.7), 0 0 44px rgba(0, 117, 255, 0.55) !important;
+    }
+    body.theme-vision_ui .vx-orb-ring { border-color: rgba(44, 217, 255, 0.6) !important; }
+
     /* ================= FAMOUS SAAS THEMES (Raycast Ember, Stripe, Linear, Vercel) ================= */
     body.theme-raycast_ember {
       --bg1: #0d0a0b; --bg2: #161113; --card: #181214; --border: rgba(255, 99, 99, 0.16);
@@ -2987,6 +3070,7 @@
             <button type="button" onclick="vxNavGo('security','','')">🔐 الأمان والصلاحيات</button>
             <button type="button" onclick="vxNavGo('backups','','')">🛡️ النسخ الاحتياطي والتقارير</button>
             <div class="vx-pop-h">🎨 ستايلات عالمية جاهزة</div>
+            <button type="button" onclick="applyAdminTheme('vision_ui');vxCloseAllPops()">🌌 Vision UI Glass (Figma MUI)</button>
             <button type="button" onclick="applyAdminTheme('holo_emerald');vxCloseAllPops()">🟢 Holo Neon (الأسود النيون)</button>
             <button type="button" onclick="applyAdminTheme('light');vxCloseAllPops()">☀️ Shopify Polaris (النهاري)</button>
             <button type="button" onclick="applyAdminTheme('stripe_fintech');vxCloseAllPops()">💳 Stripe Executive</button>
@@ -14493,6 +14577,7 @@
       { id: 'midnight', name: '💎 زمردي ليلي', desc: 'الزمردي الكلاسيكي', sw: ['#080d16', '#10b981', '#22d3ee'] },
       { id: 'arctic', name: '❄️ زجاجي قطبي', desc: 'سماوي هادئ ومريح', sw: ['#0b1220', '#38bdf8', '#7dd3fc'] },
       { id: 'obsidian', name: '🖤 أوبسيديان ذهبي', desc: 'داكن بلمسة كهرمانية', sw: ['#060608', '#f59e0b', '#fbbf24'] },
+      { id: 'vision_ui', name: '🌌 Vision UI Glass', desc: 'زجاجي كحلي وأزرق سيان من Vision UI React', sw: ['#060b26', '#0075ff', '#2cd9ff'] },
       { id: 'holo_emerald', name: '🟢 Holo Obsidian', desc: 'داكن فاخر بلمسات نيون خضراء', sw: ['#070a0c', '#22c55e', '#a3e635'] },
       { id: 'raycast_ember', name: '🔥 Raycast Ember', desc: 'أسود قرمزي حديث من Raycast', sw: ['#0d0a0b', '#ff6363', '#fb7185'] },
       { id: 'saas_nebula', name: '🌌 SaaS Nebula', desc: 'كحلي وبنفسجي وسماوي زجاجي', sw: ['#050816', '#8b5cf6', '#22d3ee'] },
@@ -15331,7 +15416,11 @@
       }
     }
 
-    applyAdminTheme(localStorage.getItem('ss_theme') || 'holo_emerald', false);
+    if (localStorage.getItem('ss_vx_migrated_v3') !== '1') {
+      localStorage.setItem('ss_theme', 'vision_ui');
+      localStorage.setItem('ss_vx_migrated_v3', '1');
+    }
+    applyAdminTheme(localStorage.getItem('ss_theme') || 'vision_ui', false);
     applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
     if (localStorage.getItem('ss_sidebar_collapsed') === '1') {
       document.body.classList.add('saas-sidebar-collapsed');
