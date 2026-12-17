@@ -9086,6 +9086,76 @@
         if (res.error) return toast('❌ ' + res.error, true);
         const thumb = document.getElementById('srvThumb_' + serviceId) || document.getElementById('srvThumbTbl_' + serviceId);
         if (thumb) {
+          thumb.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
+        }
+        toast(res.message || '✨ تم توليد صورة AI بنجاح');
+      } catch (e) {
+        toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✨ AI صورة'; }
+      }
+    }
+
+    async function generateOverrideAiPoster() {
+      const sid = document.getElementById('ovSid')?.value || '';
+      const name = (document.getElementById('ovName')?.value || '').trim();
+      const category = (document.getElementById('ovCategory')?.value || '').trim();
+      const prompt = (document.getElementById('ovAiPrompt')?.value || '').trim();
+      const btn = document.getElementById('ovGenAiBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التوليد بـ AI...'; }
+      try {
+        const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
+        if (res.error) return toast('❌ ' + res.error, true);
+        const prev = document.getElementById('ovImgPreview');
+        if (prev) {
+          prev.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
+        }
+        const thumb = document.getElementById('srvThumb_' + sid) || document.getElementById('srvThumbTbl_' + sid);
+        if (thumb && prev) thumb.src = prev.src;
+        if (document.getElementById('ovImgUrl')) document.getElementById('ovImgUrl').value = `/api/poster/${sid}.jpg`;
+        _ovImageData = '';
+        toast(res.message || '✨ تم توليد صورة AI وحفظها للخدمة');
+      } catch (e) {
+        toast('❌ ' + (e.message || 'تعذر التوليد بـ AI'), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد صورة AI الآن'; }
+      }
+    }
+
+    async function generateCustomFormAiPoster() {
+      const sid = (document.getElementById('csId')?.value || '').trim();
+      const name = (document.getElementById('csName')?.value || '').trim();
+      const category = (document.getElementById('csCategory')?.value || '').trim();
+      const prompt = (document.getElementById('csAiPrompt')?.value || '').trim();
+      if (!name && !sid) return toast('⚠️ أدخل اسم الخدمة أولاً ليولّد الذكاء الاصطناعي صورة مناسبة', true);
+      const btn = document.getElementById('csGenAiBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ AI...'; }
+      try {
+        const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
+        if (res.error) return toast('❌ ' + res.error, true);
+        const pEl = document.getElementById('csImgPreview');
+        if (res.preview_only && res.image_data) {
+          _csAiImageData = res.image_data;
+          if (pEl) pEl.src = res.image_data;
+        } else if (res.image_url && typeof API_BASE !== 'undefined' && API_BASE) {
+          _csAiImageData = '';
+          if (pEl) pEl.src = `${API_BASE}${res.image_url}`;
+          if (document.getElementById('csImgUrl')) document.getElementById('csImgUrl').value = `/api/poster/${sid}.jpg`;
+        }
+        toast(res.message || '✨ تم توليد صورة AI بنجاح');
+      } catch (e) {
+        toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد صورة AI'; }
+      }
+    }
+
+    const BOT_STYLE_CATALOG = {
+      telegram_premium: { label: '✨ تليجرام بريميم الفاخر', primary_btn: 'primary', secondary_btn: '', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      calm_glass: { label: '💎 الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '', avail_btn: 'primary', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      emerald_pro: { label: '💚 الأخضر الزمردي (Luxury)', primary_btn: 'success', secondary_btn: 'success', avail_btn: 'success', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'success', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
+      royal_blue: { label: '👑 الأزرق الملكي', primary_btn: 'primary', secondary_btn: 'primary', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'primary', menu_columns: 2, card_layout: 'poster_details' },
+      minimal_clean: { label: '🤍 بسيط وهادئ تماماً', primary_btn: '', secondary_btn: '', avail_btn: 'none', footer_btn: 'none', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
       classic_cards: { label: '🖼️ كلاسيكي (بوستر + تفاصيل)', primary_btn: 'success', secondary_btn: '', avail_btn: 'success', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'poster_details' },
       luxury_gold: { label: '🏆 الفاخر الذهبي', primary_btn: 'success', secondary_btn: 'primary', avail_btn: 'success', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
       midnight_cyber: { label: '🌌 ميدنايت سايبر', primary_btn: 'primary', secondary_btn: 'success', avail_btn: 'primary', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'primary', menu_columns: 2, card_layout: 'single_photo' },
