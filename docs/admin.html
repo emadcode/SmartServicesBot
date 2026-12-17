@@ -2680,25 +2680,159 @@
       animation: vxPulse 6s ease-in-out infinite;
     }
     .vx-studio-modal {
-      display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(2, 6, 16, 0.72);
-      backdrop-filter: blur(10px); align-items: center; justify-content: center; padding: 16px;
+      display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(2, 6, 16, 0.76);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      align-items: center; justify-content: center; padding: 16px;
     }
-    .vx-studio-modal.open { display: flex; }
+    .vx-studio-modal.open { display: flex !important; }
     .vx-studio-box {
-      width: min(820px, 96vw); max-height: 88vh; overflow-y: auto; border-radius: 22px; padding: 20px;
+      width: min(940px, 96vw); max-height: 90vh; overflow-y: auto; border-radius: 24px; padding: 22px;
       background: #0d1322; border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72);
+      animation: vxFadeUp .25s ease both;
     }
-    .vx-studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .vx-studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 11px; margin: 12px 0 18px; }
     .vx-swatch-card {
-      cursor: pointer; padding: 11px; border-radius: 14px; background: rgba(255, 255, 255, 0.04);
-      border: 1.5px solid rgba(255, 255, 255, 0.10); transition: transform .18s, border-color .18s;
-      text-align: start;
+      cursor: pointer; padding: 11px; border-radius: 15px; background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid rgba(255, 255, 255, 0.10); transition: transform .18s, border-color .18s, box-shadow .18s;
+      text-align: start; position: relative;
     }
-    .vx-swatch-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.35); }
-    .vx-swatch-card.on { border-color: #2cd9ff; background: rgba(0, 117, 255, 0.14); }
-    .vx-swatch-bar { height: 28px; border-radius: 9px; margin-bottom: 8px; display: flex; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
-    .vx-swatch-bar span { flex: 1; }
+    .vx-swatch-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.35); box-shadow: 0 10px 24px rgba(0,0,0,0.28); }
+    .vx-swatch-card.on { border-color: var(--accent, #2cd9ff); background: rgba(0, 117, 255, 0.15); box-shadow: 0 0 0 3px rgba(44, 217, 255, 0.14); }
+    .vx-mini-ui {
+      height: 54px; border-radius: 10px; margin-bottom: 9px; padding: 6px;
+      display: grid; grid-template-columns: 20px 1fr; gap: 6px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .vx-mini-side { border-radius: 6px; opacity: .9; display: flex; flex-direction: column; gap: 4px; padding: 4px 3px; }
+    .vx-mini-side i { display: block; height: 4px; border-radius: 99px; opacity: .75; }
+    .vx-mini-main { display: flex; flex-direction: column; gap: 5px; }
+    .vx-mini-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; flex: 1; }
+    .vx-mini-kpis span { border-radius: 5px; opacity: .92; }
+    .vx-mini-bar { height: 10px; border-radius: 5px; }
+    .vx-epic-tag {
+      display: inline-block; font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 99px;
+      background: linear-gradient(135deg, rgba(99,102,241,0.26), rgba(6,182,212,0.24));
+      color: #7dd3fc; border: 1px solid rgba(56,189,248,0.34); margin-right: 4px; vertical-align: middle;
+    }
+    .vx-studio-btn.on {
+      border-color: var(--accent, #2cd9ff) !important;
+      background: rgba(0, 117, 255, 0.20) !important;
+      color: #ffffff !important;
+    }
+    body.theme-light .vx-studio-box, body.theme-epic_medpulse .vx-studio-box {
+      background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18) !important;
+    }
+    body.theme-light .vx-swatch-card, body.theme-epic_medpulse .vx-swatch-card {
+      background: #f8fafc !important; border-color: #dbe3ee !important;
+    }
+    body.theme-light .vx-swatch-card.on, body.theme-epic_medpulse .vx-swatch-card.on {
+      background: #eff6ff !important; border-color: #2563eb !important;
+    }
+    body.theme-light .vx-swatch-title, body.theme-epic_medpulse .vx-swatch-title { color: #0f172a !important; }
+    body.theme-light .vx-swatch-desc, body.theme-epic_medpulse .vx-swatch-desc { color: #475569 !important; }
+    body.theme-light .vx-studio-btn.on, body.theme-epic_medpulse .vx-studio-btn.on {
+      background: #2563eb !important; color: #ffffff !important; border-color: #2563eb !important;
+    }
+
+    /* ================= EPICPXLS INSPIRED DASHBOARD THEMES (6 CURATED STYLES) ================= */
+    /* 1. Nestify Fintech Crypto (Obsidian + Electric Cobalt + Mint) */
+    body.theme-epic_nestify {
+      --bg1: #090c14; --bg2: #0f1523; --card: #121a2b; --border: rgba(59, 130, 246, 0.18);
+      --accent: #3b82f6; --accent2: #10b981; --text: #f1f5f9; --muted: #8b9bb4;
+      background: #090c14 !important;
+      background-image: radial-gradient(960px 520px at 8% 0%, rgba(59, 130, 246, 0.16), transparent 60%), radial-gradient(820px 480px at 92% 100%, rgba(16, 185, 129, 0.14), transparent 60%) !important;
+    }
+    body.theme-epic_nestify .saas-sidebar { background: #0b101b !important; border-color: rgba(59,130,246,0.16) !important; }
+    body.theme-epic_nestify .vx-card, body.theme-epic_nestify .vx-kpi, body.theme-epic_nestify .section.card {
+      background: linear-gradient(160deg, #131c30, #0d1424) !important; border-color: rgba(59,130,246,0.20) !important;
+    }
+    body.theme-epic_nestify .vx-nav-item.on { background: linear-gradient(90deg, #2563eb, #3b82f6) !important; color: #fff !important; }
+    body.theme-epic_nestify .vx-cta, body.theme-epic_nestify .btn-ok { background: linear-gradient(135deg, #3b82f6, #10b981) !important; color: #fff !important; }
+
+    /* 2. Walleta Digital Banking (Midnight Teal + Aqua + Lime) */
+    body.theme-epic_walleta {
+      --bg1: #061217; --bg2: #0a1d24; --card: #0d222a; --border: rgba(0, 229, 195, 0.18);
+      --accent: #00e5c3; --accent2: #a3e635; --text: #f0fdfa; --muted: #84a9b2;
+      background: #061217 !important;
+      background-image: radial-gradient(950px 500px at 90% 5%, rgba(0, 229, 195, 0.16), transparent 60%), radial-gradient(780px 440px at 10% 95%, rgba(163, 230, 53, 0.10), transparent 60%) !important;
+    }
+    body.theme-epic_walleta .saas-sidebar { background: #07161c !important; border-color: rgba(0,229,195,0.15) !important; }
+    body.theme-epic_walleta .vx-card, body.theme-epic_walleta .vx-kpi, body.theme-epic_walleta .section.card {
+      background: linear-gradient(155deg, #0f2630, #091a21) !important; border-color: rgba(0,229,195,0.20) !important;
+    }
+    body.theme-epic_walleta .vx-nav-item.on { background: linear-gradient(90deg, #00e5c3, #10b981) !important; color: #041316 !important; font-weight: 800 !important; }
+    body.theme-epic_walleta .vx-cta, body.theme-epic_walleta .btn-ok { background: linear-gradient(135deg, #00e5c3, #a3e635) !important; color: #051618 !important; font-weight: 800 !important; }
+
+    /* 3. Planora Productivity SaaS (Velvet Indigo + Violet + Coral) */
+    body.theme-epic_planora {
+      --bg1: #0e0b1b; --bg2: #161129; --card: #191330; --border: rgba(167, 139, 250, 0.20);
+      --accent: #8b5cf6; --accent2: #fb7185; --text: #f5f3ff; --muted: #a69ec4;
+      background: #0e0b1b !important;
+      background-image: radial-gradient(920px 520px at 12% 10%, rgba(139, 92, 246, 0.22), transparent 62%), radial-gradient(760px 460px at 88% 92%, rgba(251, 113, 133, 0.15), transparent 60%) !important;
+    }
+    body.theme-epic_planora .saas-sidebar { background: #110d21 !important; border-color: rgba(167,139,250,0.16) !important; }
+    body.theme-epic_planora .vx-card, body.theme-epic_planora .vx-kpi, body.theme-epic_planora .section.card {
+      background: linear-gradient(160deg, rgba(28, 21, 54, 0.94), rgba(18, 13, 36, 0.96)) !important; border-color: rgba(167,139,250,0.22) !important;
+    }
+    body.theme-epic_planora .vx-nav-item.on { background: linear-gradient(90deg, #7c3aed, #fb7185) !important; color: #fff !important; }
+    body.theme-epic_planora .vx-cta, body.theme-epic_planora .btn-ok { background: linear-gradient(135deg, #8b5cf6, #fb7185) !important; color: #fff !important; }
+
+    /* 4. MedPulse Modern Clean Light (Airy White + Medical Sky + Teal) */
+    body.theme-epic_medpulse {
+      --bg1: #f4f7fb; --bg2: #ffffff; --card: #ffffff; --border: #dce5f0;
+      --accent: #0284c7; --accent2: #0d9488; --text: #0f172a; --muted: #475569;
+      background: #f4f7fb !important;
+      background-image: radial-gradient(900px 420px at 100% 0%, rgba(14, 165, 233, 0.08), transparent 60%), radial-gradient(800px 420px at 0% 100%, rgba(13, 148, 136, 0.07), transparent 60%) !important;
+      color: #0f172a !important;
+    }
+    body.theme-epic_medpulse .saas-sidebar { background: #ffffff !important; border-color: #dce5f0 !important; color: #0f172a !important; }
+    body.theme-epic_medpulse .vx-top { background: rgba(255,255,255,0.92) !important; border-color: #dce5f0 !important; color: #0f172a !important; }
+    body.theme-epic_medpulse .vx-card, body.theme-epic_medpulse .vx-kpi, body.theme-epic_medpulse .section.card, body.theme-epic_medpulse .card {
+      background: #ffffff !important; border: 1px solid #dce5f0 !important; color: #0f172a !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05) !important;
+    }
+    body.theme-epic_medpulse #tab-master.card { background: transparent !important; border: none !important; box-shadow: none !important; }
+    body.theme-epic_medpulse h1, body.theme-epic_medpulse h2, body.theme-epic_medpulse h3, body.theme-epic_medpulse .vx-h1, body.theme-epic_medpulse .vx-kv, body.theme-epic_medpulse .vx-clock, body.theme-epic_medpulse .saas-brand-txt { color: #0f172a !important; }
+    body.theme-epic_medpulse .vx-sub, body.theme-epic_medpulse .vx-kl, body.theme-epic_medpulse .vx-nav-cap, body.theme-epic_medpulse .vx-nav-item { color: #475569 !important; }
+    body.theme-epic_medpulse .vx-nav-item:hover { background: #eff6ff !important; color: #0284c7 !important; }
+    body.theme-epic_medpulse .vx-nav-item.on { background: linear-gradient(90deg, #0284c7, #0d9488) !important; color: #ffffff !important; }
+    body.theme-epic_medpulse .vx-cta, body.theme-epic_medpulse .btn-ok { background: linear-gradient(135deg, #0284c7, #0d9488) !important; color: #ffffff !important; }
+    body.theme-epic_medpulse .vx-ghost, body.theme-epic_medpulse .vx-select, body.theme-epic_medpulse .vx-icobtn, body.theme-epic_medpulse .vx-search input, body.theme-epic_medpulse input, body.theme-epic_medpulse select, body.theme-epic_medpulse textarea {
+      background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+    }
+    body.theme-epic_medpulse th { background: #f1f5f9 !important; color: #334155 !important; }
+    body.theme-epic_medpulse td { color: #0f172a !important; border-color: #e2e8f0 !important; }
+
+    /* 5. CraftAI Creator Studio (Warm Carbon + Fiery Orange + Gold) */
+    body.theme-epic_craftai {
+      --bg1: #100d0c; --bg2: #191412; --card: #1d1714; --border: rgba(255, 107, 43, 0.22);
+      --accent: #ff6b2b; --accent2: #fbbf24; --text: #faf6f2; --muted: #b0a196;
+      background: #100d0c !important;
+      background-image: radial-gradient(900px 500px at 90% 10%, rgba(255, 107, 43, 0.18), transparent 60%), radial-gradient(760px 440px at 10% 92%, rgba(251, 191, 36, 0.11), transparent 60%) !important;
+    }
+    body.theme-epic_craftai .saas-sidebar { background: #14100e !important; border-color: rgba(255,107,43,0.16) !important; }
+    body.theme-epic_craftai .vx-card, body.theme-epic_craftai .vx-kpi, body.theme-epic_craftai .section.card {
+      background: linear-gradient(160deg, #211a17, #16110f) !important; border-color: rgba(255,107,43,0.22) !important;
+    }
+    body.theme-epic_craftai .vx-nav-item.on { background: linear-gradient(90deg, #ea580c, #ff6b2b) !important; color: #fff !important; }
+    body.theme-epic_craftai .vx-cta, body.theme-epic_craftai .btn-ok { background: linear-gradient(135deg, #ff6b2b, #fbbf24) !important; color: #1a0b04 !important; font-weight: 800 !important; }
+
+    /* 6. FluxSaaS Analytics (Deep Royal Slate + Indigo + Cyan Glass) */
+    body.theme-epic_fluxsaas {
+      --bg1: #070b18; --bg2: #0d142b; --card: #111b38; --border: rgba(99, 102, 241, 0.24);
+      --accent: #6366f1; --accent2: #06b6d4; --text: #f8fafc; --muted: #94a3b8;
+      background: #070b18 !important;
+      background-image: radial-gradient(950px 520px at 0% 0%, rgba(99, 102, 241, 0.22), transparent 60%), radial-gradient(850px 480px at 100% 100%, rgba(6, 182, 212, 0.18), transparent 60%) !important;
+    }
+    body.theme-epic_fluxsaas .saas-sidebar { background: rgba(11, 17, 38, 0.92) !important; backdrop-filter: blur(20px); border-color: rgba(99,102,241,0.20) !important; }
+    body.theme-epic_fluxsaas .vx-card, body.theme-epic_fluxsaas .vx-kpi, body.theme-epic_fluxsaas .section.card {
+      background: linear-gradient(145deg, rgba(20, 30, 64, 0.88), rgba(11, 17, 38, 0.94)) !important;
+      backdrop-filter: blur(16px); border-color: rgba(99,102,241,0.24) !important;
+    }
+    body.theme-epic_fluxsaas .vx-nav-item.on { background: linear-gradient(90deg, #4f46e5, #06b6d4) !important; color: #fff !important; }
+    body.theme-epic_fluxsaas .vx-cta, body.theme-epic_fluxsaas .btn-ok { background: linear-gradient(135deg, #4f46e5, #06b6d4) !important; color: #fff !important; }
 
     /* ================= FAMOUS SAAS THEMES (Raycast Ember, Stripe, Linear, Vercel) ================= */
     body.theme-raycast_ember {
@@ -3594,7 +3728,7 @@
           <option value="day">اليوم</option><option value="week" selected>هذا الأسبوع</option><option value="month">آخر 30 يوم</option><option value="year">هذه السنة</option>
         </select>
         <div class="vx-live" id="vxLivePill" title="حالة الاتصال بالسيرفر والبوت"><i></i><span>Live</span></div>
-        <button type="button" class="vx-ghost" onclick="vxOpenDesignStudio()" title="استوديو تصاميم وأشكال الداش بورد" style="white-space:nowrap;">🎨 التصاميم (12)</button>
+        <button type="button" class="vx-ghost" onclick="vxOpenDesignStudio()" title="استوديو تصاميم وأشكال الداش بورد" style="white-space:nowrap;">🎨 التصاميم (18)</button>
         <div class="vx-mode" role="group" aria-label="Theme">
           <button type="button" onclick="applyAdminTheme('light')">☀ Light</button>
           <button type="button" class="on" onclick="applyAdminTheme('holo_emerald')">☾ Dark</button>
@@ -3913,30 +4047,6 @@
           <div class="vx-pager" id="vxOrdPager"></div>
         </section>
         <div class="vx-tip" id="vxTip"></div>
-      </div>
-      <!-- VX Design & Shapes Studio Modal -->
-      <div id="vxStudioModal" class="vx-studio-modal" onclick="if(event.target===this)vxCloseDesignStudio()">
-        <div class="vx-studio-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-            <div>
-              <h3 style="margin:0; font-size:18px; color:#f8fafc;">🎨 استوديو تصاميم وأشكال الداش بورد (12 ثيم + أنماط)</h3>
-              <p style="margin:3px 0 0; font-size:12.5px; color:#94a3b8;">اختر أي تصميم لتغيير الألوان، الكروت، الرسوم البيانية، والخلفيات فوراً مع حفظ تلقائي.</p>
-            </div>
-            <button type="button" class="vx-icobtn" onclick="vxCloseDesignStudio()">✕</button>
-          </div>
-          <div style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:6px;">✨ الثيمات والتصاميم العالمية</div>
-          <div id="vxStudioThemesGrid" class="vx-studio-grid"></div>
-          <div style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:6px;">🔷 شكل الكروت والرسومات الخلفية</div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
-            <button type="button" class="vx-ghost" onclick="vxSetCardShape('default')">⬜ Bento متوازن (20px)</button>
-            <button type="button" class="vx-ghost" onclick="vxSetCardShape('pill')">🫧 زجاجي ناعم (28px)</button>
-            <button type="button" class="vx-ghost" onclick="vxSetCardShape('sharp')">▲ هندسي حاد (6px)</button>
-            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('none')">🌑 خلفية نقية</button>
-            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('dots')">⚫ نقاط هندسية (Dots)</button>
-            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('grid')">🕸️ شبكة تقنية (Cyber Grid)</button>
-            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('orbs')">🌌 توهج وأشكال متحركة</button>
-          </div>
-        </div>
       </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -15157,6 +15267,12 @@
       { id: 'arctic', name: '❄️ زجاجي قطبي', desc: 'سماوي هادئ ومريح', sw: ['#0b1220', '#38bdf8', '#7dd3fc'] },
       { id: 'obsidian', name: '🖤 أوبسيديان ذهبي', desc: 'داكن بلمسة كهرمانية', sw: ['#060608', '#f59e0b', '#fbbf24'] },
       { id: 'vision_ui', name: '🌌 Vision UI Glass', desc: 'زجاجي كحلي وأزرق سيان من Vision UI React', sw: ['#060b26', '#0075ff', '#2cd9ff'] },
+      { id: 'epic_nestify', name: '💎 Nestify Fintech', desc: 'استثمار ومالية داكن — كوبالت وزمردي', sw: ['#090c14', '#3b82f6', '#10b981'], epic: true },
+      { id: 'epic_walleta', name: '💳 Walleta Banking', desc: 'بنوك ومحافظ رقمية — تيل وأكوا نيون', sw: ['#061217', '#00e5c3', '#a3e635'], epic: true },
+      { id: 'epic_planora', name: '📐 Planora SaaS', desc: 'إنتاجية حديثة — بنفسجي مخملي وكورال', sw: ['#0e0b1b', '#8b5cf6', '#fb7185'], epic: true },
+      { id: 'epic_medpulse', name: '🏥 MedPulse Clean', desc: 'نهاري فائق النقاء — أبيض وسماوي طبي', sw: ['#f4f7fb', '#0284c7', '#0d9488'], epic: true },
+      { id: 'epic_craftai', name: '🟠 CraftAI Studio', desc: 'استوديو ذكاء اصطناعي — كربون وبرتقالي', sw: ['#100d0c', '#ff6b2b', '#fbbf24'], epic: true },
+      { id: 'epic_fluxsaas', name: '🌊 FluxSaaS Analytics', desc: 'تحليلات زجاجية — إنديجو وسيان لامع', sw: ['#070b18', '#6366f1', '#06b6d4'], epic: true },
       { id: 'cyber_grid', name: '⚡ Cyber Matrix HUD', desc: 'شبكة سايبر نيون + تدرج سيان وبنفسجي', sw: ['#040711', '#00f5d4', '#9b5de5'] },
       { id: 'aurora_mesh', name: '🌈 Aurora Mesh Pro', desc: 'تدرجات أورورا زجاجية متوهجة', sw: ['#070b18', '#14b8a6', '#ec4899'] },
       { id: 'royal_gold', name: '👑 Luxury Gold Vault', desc: 'أسود ملكي مع ذهبي فاخر', sw: ['#090806', '#f59e0b', '#fde047'] },
@@ -15770,36 +15886,67 @@
       const m = document.getElementById('vxStudioModal');
       const g = document.getElementById('vxStudioThemesGrid');
       const cur = localStorage.getItem('ss_theme') || 'vision_ui';
-      const featuredIds = ['vision_ui', 'holo_emerald', 'light', 'cyber_grid', 'aurora_mesh', 'royal_gold', 'sunset_vapor', 'ocean_depth', 'stripe_fintech', 'linear_pro', 'vercel_mono', 'raycast_ember'];
+      const curShape = localStorage.getItem('ss_vx_shape') || 'default';
+      const curPat = localStorage.getItem('ss_vx_pat') || 'none';
+      const featuredIds = [
+        'epic_nestify', 'epic_walleta', 'epic_planora', 'epic_medpulse', 'epic_craftai', 'epic_fluxsaas',
+        'vision_ui', 'holo_emerald', 'light', 'cyber_grid', 'aurora_mesh', 'royal_gold',
+        'sunset_vapor', 'ocean_depth', 'stripe_fintech', 'linear_pro', 'vercel_mono', 'raycast_ember'
+      ];
       const list = featuredIds.map(id => _ADMIN_THEMES_CATALOG.find(t => t.id === id)).filter(Boolean);
       if (g) {
-        g.innerHTML = list.map(t => `<div class="vx-swatch-card ${t.id === cur ? 'on' : ''}" onclick="applyAdminTheme('${t.id}');vxOpenDesignStudio()">
-          <div class="vx-swatch-bar">${(t.sw || ['#080b0a','#0075ff','#2cd9ff']).map(c => `<span style="background:${c}"></span>`).join('')}</div>
-          <div style="font-size:13px; font-weight:800; color:#f8fafc;">${t.name}</div>
-          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">${t.desc || ''}</div>
-        </div>`).join('');
+        g.innerHTML = list.map(t => {
+          const sw = t.sw || ['#080b0a', '#0075ff', '#2cd9ff'];
+          const bg = sw[0], c1 = sw[1], c2 = sw[2];
+          const isLight = bg.toLowerCase().startsWith('#f');
+          const sideBg = isLight ? '#e2e8f0' : 'rgba(255,255,255,0.08)';
+          const cardBg = isLight ? '#ffffff' : 'rgba(255,255,255,0.09)';
+          return `<div class="vx-swatch-card ${t.id === cur ? 'on' : ''}" onclick="applyAdminTheme('${t.id}');vxOpenDesignStudio()">
+            <div class="vx-mini-ui" style="background:${bg};">
+              <div class="vx-mini-side" style="background:${sideBg};">
+                <i style="background:${c1};"></i>
+                <i style="background:${c2}; opacity:.55;"></i>
+                <i style="background:${isLight ? '#94a3b8' : '#cbd5e1'}; opacity:.35;"></i>
+              </div>
+              <div class="vx-mini-main">
+                <div class="vx-mini-kpis">
+                  <span style="background:${cardBg}; border-top:2px solid ${c1};"></span>
+                  <span style="background:${cardBg}; border-top:2px solid ${c2};"></span>
+                  <span style="background:${cardBg}; border-top:2px solid ${c1};"></span>
+                </div>
+                <div class="vx-mini-bar" style="background:linear-gradient(90deg, ${c1}, ${c2});"></div>
+              </div>
+            </div>
+            <div class="vx-swatch-title" style="font-size:12.5px; font-weight:800; color:#f8fafc;">${t.name}${t.epic ? '<span class="vx-epic-tag">EpicPxls</span>' : ''}</div>
+            <div class="vx-swatch-desc" style="font-size:11px; color:#94a3b8; margin-top:2px;">${t.desc || ''}</div>
+          </div>`;
+        }).join('');
       }
+      document.querySelectorAll('[data-vx-shape]').forEach(b => b.classList.toggle('on', b.getAttribute('data-vx-shape') === curShape));
+      document.querySelectorAll('[data-vx-pat]').forEach(b => b.classList.toggle('on', b.getAttribute('data-vx-pat') === curPat));
       if (m) m.classList.add('open');
     }
     function vxCloseDesignStudio() {
       document.getElementById('vxStudioModal')?.classList.remove('open');
     }
-    function vxSetCardShape(sh) {
+    function vxSetCardShape(sh, silent = false) {
       document.body.classList.remove('vx-shape-sharp', 'vx-shape-pill');
       if (sh === 'sharp') document.body.classList.add('vx-shape-sharp');
       if (sh === 'pill') document.body.classList.add('vx-shape-pill');
       localStorage.setItem('ss_vx_shape', sh);
-      toast('✨ تم تحديث شكل الكروت');
+      document.querySelectorAll('[data-vx-shape]').forEach(b => b.classList.toggle('on', b.getAttribute('data-vx-shape') === sh));
+      if (!silent) toast('✨ تم تحديث شكل الكروت');
     }
-    function vxSetBgPattern(pat) {
+    function vxSetBgPattern(pat, silent = false) {
       document.body.classList.remove('vx-pat-dots', 'vx-pat-grid', 'vx-pat-orbs');
       if (['dots', 'grid', 'orbs'].includes(pat)) document.body.classList.add('vx-pat-' + pat);
       localStorage.setItem('ss_vx_pat', pat);
-      toast('🌌 تم تحديث رسومات الخلفية');
+      document.querySelectorAll('[data-vx-pat]').forEach(b => b.classList.toggle('on', b.getAttribute('data-vx-pat') === pat));
+      if (!silent) toast('🌌 تم تحديث رسومات الخلفية');
     }
     (function _vxRestoreShapeAndPat() {
-      const sh = localStorage.getItem('ss_vx_shape'); if (sh) vxSetCardShape(sh);
-      const pt = localStorage.getItem('ss_vx_pat'); if (pt) vxSetBgPattern(pt);
+      const sh = localStorage.getItem('ss_vx_shape'); if (sh) vxSetCardShape(sh, true);
+      const pt = localStorage.getItem('ss_vx_pat'); if (pt) vxSetBgPattern(pt, true);
     })();
 
     function applyAdminTheme(id, persistToServer = true) {
@@ -17162,6 +17309,30 @@
       }, 15000);
     }
   </script>
+  <!-- VX Design & Shapes Studio Modal (root-level so it works from EVERY tab) -->
+  <div id="vxStudioModal" class="vx-studio-modal" onclick="if(event.target===this)vxCloseDesignStudio()">
+    <div class="vx-studio-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0; font-size:18px;">🎨 استوديو تصاميم وأشكال الداش بورد (18 ثيم + EpicPxls)</h3>
+          <p style="margin:3px 0 0; font-size:12.5px; opacity:.75;">اختر أي تصميم عالمي (بما فيها تصاميم مستوحاة من EpicPxls و Vision UI) لتغيير الألوان، الكروت، والخلفيات فوراً مع حفظ تلقائي.</p>
+        </div>
+        <button type="button" class="vx-icobtn" onclick="vxCloseDesignStudio()" title="إغلاق">✕</button>
+      </div>
+      <div style="font-size:12px; font-weight:700; opacity:.75; margin-top:6px;">✨ تصاميم EpicPxls والثيمات العالمية (18 تصميم)</div>
+      <div id="vxStudioThemesGrid" class="vx-studio-grid"></div>
+      <div style="font-size:12px; font-weight:700; opacity:.75; margin-top:6px;">🔷 شكل الكروت والرسومات الخلفية</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-shape="default" onclick="vxSetCardShape('default')">⬜ Bento متوازن (20px)</button>
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-shape="pill" onclick="vxSetCardShape('pill')">🫧 زجاجي ناعم (28px)</button>
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-shape="sharp" onclick="vxSetCardShape('sharp')">▲ هندسي حاد (6px)</button>
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-pat="none" onclick="vxSetBgPattern('none')">🌑 خلفية نقية</button>
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-pat="dots" onclick="vxSetBgPattern('dots')">⚫ نقاط هندسية (Dots)</button>
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-pat="grid" onclick="vxSetBgPattern('grid')">🕸️ شبكة تقنية (Cyber Grid)</button>
+        <button type="button" class="vx-ghost vx-studio-btn" data-vx-pat="orbs" onclick="vxSetBgPattern('orbs')">🌌 توهج وأشكال متحركة</button>
+      </div>
+    </div>
+  </div>
 </body>
 
 </html>
