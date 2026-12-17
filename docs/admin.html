@@ -77,22 +77,32 @@
 
     body.theme-saas_nebula {
       --bg1: #050816;
-      --bg2: #120c2b;
-      --card: rgba(15, 20, 46, 0.78);
-      --border: rgba(139, 92, 246, 0.30);
+      --bg2: #140b2e;
+      --card: rgba(15, 20, 48, 0.76);
+      --border: rgba(139, 92, 246, 0.34);
       --accent: #8b5cf6;
       --accent2: #06b6d4;
       --violet: #a78bfa;
       --sky: #22d3ee;
       --text: #f8fafc;
       --muted: #94a3b8;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(139, 92, 246, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.18) 0%, transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(59, 130, 246, 0.14) 0%, transparent 45%) !important;
     }
     body.theme-saas_nebula .card,
     body.theme-saas_nebula .topbar,
     body.theme-saas_nebula .saas-sidebar {
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 12px 34px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 14px 36px rgba(2, 6, 23, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    body.theme-saas_nebula .tab.active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(6, 182, 212, 0.22)) !important;
+      border-color: rgba(34, 211, 238, 0.45) !important;
+      box-shadow: 0 4px 16px rgba(139, 92, 246, 0.25);
     }
 
     body.theme-cyber_neon {
@@ -2071,7 +2081,7 @@
   </style>
 </head>
 
-<body>
+<body class="theme-saas_nebula">
   <!-- Strict Admin Auth Lock Gate -->
   <div id="adminAuthGate"
     style="width:calc(100% - 20px); max-width:440px; margin:60px auto; background:rgba(15,23,42,0.94); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
@@ -2149,6 +2159,7 @@
         <button class="tab" data-group="marketing" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 <span class="nav-lbl">استايل البوت</span></button>
 
         <div class="saas-sidebar-group-title"><span>🛰️ المراقبة والنظام</span></div>
+        <button class="tab" data-group="system" id="tabBtn-tg_bot" onclick="showTab('tg_bot', this)">🤖 <span class="nav-lbl">إدارة بوت تيليجرام</span></button>
         <button class="tab" data-group="system" id="tabBtn-api_monitor" onclick="showTab('api_monitor', this)">🛰️ <span class="nav-lbl">مراقبة API المزودين</span></button>
         <button class="tab" data-group="system" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ <span class="nav-lbl">إعدادات المتجر والدفع</span></button>
         <button class="tab" data-group="system" id="tabBtn-backups" onclick="showTab('backups', this)">🛡️ <span class="nav-lbl">النسخ الاحتياطي اليومي</span></button>
@@ -3211,8 +3222,50 @@
           </div>
         </div>
       </div>
-      <div class="row" style="gap:10px; flex-wrap:wrap;">
+      <div class="row" style="gap:10px; flex-wrap:wrap; margin-bottom:16px;">
         <button class="btn-primary" id="syncGhBackupBtn" onclick="syncGithubBackupNow()">☁️ مزامنة النسخة على GitHub الآن</button>
+      </div>
+      <div style="background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.3); border-radius:12px; padding:14px;">
+        <h3 style="margin:0 0 8px; color:#a78bfa;">📊 مركز تصدير التقارير الشاملة (CSV / PDF)</h3>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-ok" onclick="exportOrdersCsv()">📦 تصدير الطلبات CSV</button>
+          <button type="button" class="btn-ok" onclick="exportReturnsCsv()">↩️ تصدير المرتجعات CSV</button>
+          <button type="button" class="btn-ok" onclick="exportWalletLedgerCsv()">💎 تصدير سجل المحافظ CSV</button>
+          <button type="button" class="btn-ok" onclick="exportAuditLogsCsv()">🛡️ تصدير سجل النشاط CSV</button>
+          <button type="button" class="btn-primary" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Standalone Tab: Telegram Bot Management Hub -->
+    <div id="tab-tg_bot" class="section card">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0; color:#22d3ee;">🤖 مركز إدارة ومراقبة بوت تيليجرام</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">متابعة حية لصحة البوت، المستخدمين، النشاط، الأوامر، والإشعارات الفورية بدون كشف أي مفاتيح حساسة.</p>
+        </div>
+        <span id="tgBotLiveBadge" class="badge badge-success">🟢 متصل ومزامن</span>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-bottom:16px;">
+        <div class="card" style="margin:0; padding:12px;"><div style="font-size:12px; color:var(--muted);">👥 إجمالي مستخدمي البوت</div><div id="tgKpiUsers" style="font-size:21px; font-weight:800; color:#22d3ee; margin-top:4px;">0</div></div>
+        <div class="card" style="margin:0; padding:12px;"><div style="font-size:12px; color:var(--muted);">⚡ زيارات البوت اليوم</div><div id="tgKpiVisitsToday" style="font-size:21px; font-weight:800; color:#34d399; margin-top:4px;">0</div></div>
+        <div class="card" style="margin:0; padding:12px;"><div style="font-size:12px; color:var(--muted);">🟢 متصلون الآن</div><div id="tgKpiOnline" style="font-size:21px; font-weight:800; color:#a78bfa; margin-top:4px;">0</div></div>
+        <div class="card" style="margin:0; padding:12px;"><div style="font-size:12px; color:var(--muted);">📢 أعضاء القناة/الجروب</div><div id="tgKpiGroup" style="font-size:21px; font-weight:800; color:#fbbf24; margin-top:4px;">0</div></div>
+        <div class="card" style="margin:0; padding:12px;"><div style="font-size:12px; color:var(--muted);">🚫 حسابات محظورة</div><div id="tgKpiBanned" style="font-size:21px; font-weight:800; color:#f87171; margin-top:4px;">0</div></div>
+      </div>
+      <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button type="button" class="btn-primary" onclick="showTabById('broadcast')">📢 إرسال إشعار جماعي</button>
+        <button type="button" class="btn-ok" onclick="showTabById('botstyle')">🎨 استايل وأزرار البوت</button>
+        <button type="button" class="btn-muted" onclick="showTabById('growth')">📈 مركز نمو القناة</button>
+        <button type="button" class="btn-muted" onclick="showTabById('tickets')">🛡️ مراجعة سجل الأنشطة</button>
+      </div>
+      <div style="background:rgba(15,23,42,0.72); border:1px solid var(--border); border-radius:12px; padding:12px;">
+        <b style="color:#a78bfa;">⌨️ الأوامر النشطة في البوت:</b>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+          <code>/start</code> <code>/services</code> <code>/products</code> <code>/support</code> <code>/admin</code>
+        </div>
+      </div>
+    </div>
         <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة (.json)</button>
         <button class="btn-muted" onclick="recoverOldOrders()">🔄 دمج واستعادة الطلبات من النسخ الاحتياطية</button>
       </div>
@@ -6561,7 +6614,8 @@
           ['renderApiMonitoringPanel', () => { if (typeof renderApiMonitoringPanel === 'function') renderApiMonitoringPanel(); }],
           ['renderSmartAlertsCenter', () => { if (typeof renderSmartAlertsCenter === 'function') renderSmartAlertsCenter(); }],
           ['renderUnifiedActivityCenter', () => { if (typeof renderUnifiedActivityCenter === 'function') renderUnifiedActivityCenter(); }],
-          ['syncMasterControlUI', () => { if (typeof syncMasterControlUI === 'function') syncMasterControlUI(); }]
+          ['syncMasterControlUI', () => { if (typeof syncMasterControlUI === 'function') syncMasterControlUI(); }],
+          ['renderTgBotHub', () => { if (typeof renderTgBotHub === 'function') renderTgBotHub(); }]
         ];
         for (const [taskName, taskFn] of _uiRenderTasks) {
           try {
@@ -13428,14 +13482,30 @@
       { id: 'compact_pro', name: '📊 مضغوط للبيانات', desc: 'مساحة أعرض وجداول مكثفة لإدارة أكبر عدد بيانات' }
     ];
 
+    function renderTgBotHub() {
+      const bh = (STATE && STATE.bot_health) || {};
+      const st = (STATE && STATE.stats) || {};
+      const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setT('tgKpiUsers', String(bh.total_users ?? st.users_count ?? 0));
+      setT('tgKpiVisitsToday', String(bh.bot_visits_today ?? st.bot_visits_today ?? 0));
+      setT('tgKpiOnline', String(bh.bot_visits_online ?? st.bot_visits_online ?? 0));
+      setT('tgKpiGroup', String(bh.group_member_count ?? st.group_member_count ?? 0));
+      setT('tgKpiBanned', String(bh.banned_users ?? 0));
+      const badge = document.getElementById('tgBotLiveBadge');
+      if (badge) {
+        badge.textContent = _LIVE_SERVER_OK ? '🟢 متصل ومزامن لايف' : '🟡 وضع المعاينة';
+        badge.className = _LIVE_SERVER_OK ? 'badge badge-success' : 'badge badge-warn';
+      }
+    }
+
     function applyAdminTheme(id, persistToServer = true) {
       const allIds = _ADMIN_THEMES_CATALOG.map(t => t.id);
       allIds.forEach(t => document.body.classList.remove('theme-' + t));
       if (allIds.includes(id) && id !== 'midnight') {
         document.body.classList.add('theme-' + id);
       } else if (!allIds.includes(id)) {
-        id = 'linear_pro';
-        document.body.classList.add('theme-linear_pro');
+        id = 'saas_nebula';
+        document.body.classList.add('theme-saas_nebula');
       }
       localStorage.setItem('ss_theme', id);
       const sel = document.getElementById('adminThemeSelect');
@@ -13463,7 +13533,7 @@
     }
 
     function _syncDashStudioActive() {
-      const curT = localStorage.getItem('ss_theme') || 'linear_pro';
+      const curT = localStorage.getItem('ss_theme') || 'saas_nebula';
       const curS = localStorage.getItem('ss_ui_shape') || 'bento_3d';
       document.querySelectorAll('[data-studio-theme]').forEach(el => {
         el.classList.toggle('active', el.getAttribute('data-studio-theme') === curT);
@@ -13657,7 +13727,7 @@
       }
     }
 
-    applyAdminTheme(localStorage.getItem('ss_theme') || 'linear_pro', false);
+    applyAdminTheme(localStorage.getItem('ss_theme') || 'saas_nebula', false);
     applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
     if (localStorage.getItem('ss_sidebar_collapsed') === '1') {
       document.body.classList.add('saas-sidebar-collapsed');
