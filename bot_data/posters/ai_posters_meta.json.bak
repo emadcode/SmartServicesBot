@@ -200,8 +200,8 @@
     "123": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and magenta neon lighting, rich depth, frosted glassmorphism elements, expansive dark negative space on the left, strictly no text, letters, or watermarks., no text, no words, no watermark",
-        "updated_at": 1797457990
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and gold lighting, extreme depth, glossy glassmorphism elements, vast dark negative space on the left, strictly no text, no letters, no watermarks., no text, no words, no watermark",
+        "updated_at": 1797495693
     },
     "101": {
         "ai_generated": true,
