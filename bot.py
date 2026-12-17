@@ -416,6 +416,7 @@ EXTERNAL_PROVIDERS_FILE = os.path.join(DATA_DIR, 'external_providers.json')
 COUPONS_FILE = os.path.join(DATA_DIR, 'coupons.json')
 SUPPORT_TICKETS_FILE = os.path.join(DATA_DIR, 'support_tickets.json')
 AUDIT_LOGS_FILE = os.path.join(DATA_DIR, 'audit_logs.json')
+WALLET_LEDGER_FILE = os.path.join(DATA_DIR, 'wallet_ledger.json')
 SERVICE_OVERRIDES_FILE = os.path.join(DATA_DIR, 'service_overrides.json')
 VISITS_FILE = os.path.join(DATA_DIR, 'site_visits.json')
 GROUP_STATS_FILE = os.path.join(DATA_DIR, 'group_stats.json')
@@ -665,6 +666,9 @@ COUPONS = load_json_file(COUPONS_FILE, {
 })
 SUPPORT_TICKETS = load_json_file(SUPPORT_TICKETS_FILE, {})
 AUDIT_LOGS = load_json_file(AUDIT_LOGS_FILE, [])
+WALLET_LEDGER = load_json_file(WALLET_LEDGER_FILE, [])
+if not isinstance(WALLET_LEDGER, list):
+    WALLET_LEDGER = []
 SERVICE_OVERRIDES = load_json_file(SERVICE_OVERRIDES_FILE, {})
 PROMO_CARDS_FILE = os.path.join(DATA_DIR, 'promo_cards.json')
 PROMO_CAMPAIGNS_FILE = os.path.join(DATA_DIR, 'promo_campaigns.json')
@@ -1307,9 +1311,35 @@ def _record_audit(actor, action, target="", details=""):
         if not isinstance(AUDIT_LOGS, list):
             AUDIT_LOGS = []
         AUDIT_LOGS.insert(0, entry)
-        if len(AUDIT_LOGS) > 300:
-            AUDIT_LOGS = AUDIT_LOGS[:300]
+        if len(AUDIT_LOGS) > 2000:
+            AUDIT_LOGS = AUDIT_LOGS[:2000]
         save_json_file(AUDIT_LOGS_FILE, AUDIT_LOGS)
+
+
+def _record_wallet_tx(uid_str, amount, prev_bal, new_bal, op_type="adjustment", admin_actor="System", reason="", status="completed"):
+    """تسجيل كل حركة رصيد في سجل المحفظة الدائم بدون تعديل السجلات السابقة."""
+    global WALLET_LEDGER
+    entry = {
+        "tx_id": "wtx_" + uuid.uuid4().hex[:10],
+        "customer_id": str(uid_str),
+        "amount": round(float(amount), 2),
+        "prev_balance": round(float(prev_bal), 2),
+        "new_balance": round(float(new_bal), 2),
+        "operation_type": str(op_type or "adjustment"),
+        "admin_id": str(admin_actor or "System"),
+        "timestamp": _format_egypt_time(time.time()),
+        "ts": time.time(),
+        "reason": str(reason or "")[:200],
+        "status": str(status or "completed"),
+    }
+    with DB_LOCK:
+        if not isinstance(WALLET_LEDGER, list):
+            WALLET_LEDGER = []
+        WALLET_LEDGER.insert(0, entry)
+        if len(WALLET_LEDGER) > 3000:
+            WALLET_LEDGER = WALLET_LEDGER[:3000]
+        save_json_file(WALLET_LEDGER_FILE, WALLET_LEDGER)
+    return entry
 
 DEFAULT_PRODUCTS_CACHE = {}
 try:
@@ -2379,7 +2409,7 @@ def get_user(user_id, username=None, full_name=None, first_name=None, last_name=
                 save_db(db)
         return dict(db[uid_str])
 
-def update_balance(user_id, amount):
+def update_balance(user_id, amount, op_type="balance_update", admin_actor="System", reason=""):
     import math
     try:
         amt = float(amount)
@@ -2393,12 +2423,15 @@ def update_balance(user_id, amount):
         if uid_str not in db:
             db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
         cur_bal = float(db[uid_str].get('balance', 0.0) or 0.0)
-        db[uid_str]['balance'] = max(0.0, round(cur_bal + amt, 2))
+        new_bal = max(0.0, round(cur_bal + amt, 2))
+        db[uid_str]['balance'] = new_bal
         db[uid_str]['balance_updated_at'] = time.time()
         save_db(db)
-        return True
+    if amt != 0:
+        _record_wallet_tx(uid_str, amt, cur_bal, new_bal, op_type=op_type, admin_actor=admin_actor, reason=reason)
+    return True
 
-def try_deduct(user_id, amount):
+def try_deduct(user_id, amount, reason="Order purchase"):
     """يخصم المبلغ فقط لو الرصيد يكفي، كله داخل القفل. يرجع True/False."""
     import math
     try:
@@ -2413,10 +2446,12 @@ def try_deduct(user_id, amount):
         cur_bal = float(db.get(uid_str, {}).get('balance', 0.0) or 0.0)
         if uid_str not in db or cur_bal < amt:
             return False
-        db[uid_str]['balance'] = max(0.0, round(cur_bal - amt, 2))
+        new_bal = max(0.0, round(cur_bal - amt, 2))
+        db[uid_str]['balance'] = new_bal
         db[uid_str]['balance_updated_at'] = time.time()
         save_db(db)
-        return True
+    _record_wallet_tx(uid_str, -amt, cur_bal, new_bal, op_type="purchase_deduct", admin_actor="System", reason=reason)
+    return True
 
 
 def _record_purchase_transaction(uid_str, order_id, amount_egp, method_desc, balance_after):
@@ -5210,7 +5245,10 @@ def admin_api_state():
                 "orders_preview": prev_s,
                 "reseller_discount": float(RESELLERS.get(uid_s, {}).get("discount_percent", 0.0)),
                 "custom_discount": float(info.get("custom_discount_percent", 0.0)),
-                "per_service_discounts": dict(info.get("per_service_discounts") or {}) if isinstance(info.get("per_service_discounts"), dict) else {}
+                "per_service_discounts": dict(info.get("per_service_discounts") or {}) if isinstance(info.get("per_service_discounts"), dict) else {},
+                "banned": bool(info.get("banned", False)),
+                "ban_reason": str(info.get("ban_reason") or ""),
+                "admin_note": str(info.get("admin_note") or "")
             })
         pending_deps = [
             {"id": k, "user_id": v.get("user_id"), "username": v.get("username"), "amount": v.get("amount"), "phone": v.get("phone")}
@@ -5736,6 +5774,15 @@ def admin_api_state():
             "unpaid_count": ledger.get("unpaid_count", 0),
             "usd_egp": get_usd_egp_rate()
         }, ext_prov_out),
+        "wallet_ledger": list(WALLET_LEDGER[:250]) if isinstance(WALLET_LEDGER, list) else [],
+        "bot_health": {
+            "total_users": len(users_out),
+            "banned_users": sum(1 for u in users_out if u.get("banned")),
+            "total_wallet_egp": round(sum(float(u.get("balance") or 0) for u in users_out), 2),
+            "bot_visits_today": _v_sum["bot_today"],
+            "bot_visits_online": _v_sum["bot_online"],
+            "group_member_count": _grp_report.get("member_count") or 0,
+        },
     })
 
 @app.route('/admin/api/customer/lookup', methods=['GET'])
@@ -5769,6 +5816,49 @@ def admin_api_customer_detail(uid):
     if not prof:
         return jsonify({"ok": False, "error": "not_found", "message": "لم يتم العثور على العميل"}), 404
     return jsonify({"ok": True, "customer": prof})
+
+
+@app.route('/admin/api/customer/ban', methods=['POST'])
+def admin_api_customer_ban():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get('user_id') or '').strip()
+    banned = bool(data.get('banned', True))
+    reason = str(data.get('reason') or '').strip()[:200]
+    if not uid:
+        return jsonify({"ok": False, "error": "missing_user_id"}), 400
+    with DB_LOCK:
+        db = load_db()
+        if uid not in db:
+            return jsonify({"ok": False, "error": "not_found"}), 404
+        db[uid]['banned'] = banned
+        if banned and reason:
+            db[uid]['ban_reason'] = reason
+        elif not banned:
+            db[uid]['ban_reason'] = ''
+        save_db(db)
+    _record_audit("Admin", "customer_ban" if banned else "customer_unban", uid, reason or ("Banned" if banned else "Unbanned"))
+    return jsonify({"ok": True, "user_id": uid, "banned": banned, "message": f"{'🚫 تم حظر العميل' if banned else '✅ تم فك حظر العميل'} {uid}"})
+
+
+@app.route('/admin/api/customer/note', methods=['POST'])
+def admin_api_customer_note():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get('user_id') or '').strip()
+    note = str(data.get('note') or '').strip()[:500]
+    if not uid:
+        return jsonify({"ok": False, "error": "missing_user_id"}), 400
+    with DB_LOCK:
+        db = load_db()
+        if uid not in db:
+            return jsonify({"ok": False, "error": "not_found"}), 404
+        db[uid]['admin_note'] = note
+        save_db(db)
+    _record_audit("Admin", "customer_note", uid, note[:120])
+    return jsonify({"ok": True, "user_id": uid, "note": note, "message": "✅ تم حفظ ملاحظة العميل"})
 
 
 @app.route('/admin/api/payments-ledger', methods=['GET'])
