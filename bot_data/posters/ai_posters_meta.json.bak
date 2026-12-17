@@ -265,9 +265,9 @@
     },
     "98": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant neon violet and gold lighting, layered translucent glassmorphism shapes, depth of field, vast dark negative space on the left, strictly no text, no letters, no watermarks., no text, no words, n",
-        "updated_at": 1797491245
+        "engine": "pollinations_ai",
+        "prompt": "warm amber glowing futuristic crystal intelligence core on sleek matte slate, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no num",
+        "updated_at": 1797511981
     },
     "ext_extp00e123_355": {
         "ai_generated": true,
