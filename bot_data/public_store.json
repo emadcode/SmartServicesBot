@@ -1,7 +1,7 @@
 {
     "store_name": "SMART SERVICE",
     "bot_username": "TheSmartServices_bot",
-    "public_api_url": "https://assist-routines-own-navigation.trycloudflare.com",
+    "public_api_url": "",
     "permanent_api_url": "https://smartservicesbot.pages.dev",
     "group_url": "https://t.me/gaminipro",
     "welcome_banner_url": "",
@@ -189,7 +189,7 @@
             "price_egp": 20.0,
             "price_usd": 0.35,
             "old_price_egp": 27,
-            "stock": 7852,
+            "stock": 7851,
             "sold_count": 0,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
