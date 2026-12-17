@@ -46,7 +46,7 @@
         "redeem_egp_per_point": 0.25
     },
     "proof_stats": {
-        "delivered_orders_count": 55,
+        "delivered_orders_count": 56,
         "reviewed_products_count": 0,
         "reviews_count": 0
     },
@@ -202,8 +202,8 @@
             "price_egp": 15.0,
             "price_usd": 0.27,
             "old_price_egp": 20,
-            "stock": 237,
-            "sold_count": 1,
+            "stock": 236,
+            "sold_count": 2,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
             "warranty": "حسب شروط الباقة",
