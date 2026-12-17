@@ -2357,12 +2357,22 @@
       background: #0E1311 !important; border: 1px solid rgba(181, 255, 54, 0.24) !important; border-radius: 20px !important;
     }
 
-    /* hide legacy chrome only inside this theme (all features still reachable) */
-    body:not(.theme-holo_emerald) .vx-only { display: none !important; }
+    /* Keep VX navigation & topbar active in holo_emerald AND light mode */
+    body:not(.theme-holo_emerald):not(.theme-light) .vx-only { display: none !important; }
     body.theme-holo_emerald:not(.vx-legacy-open) #dashTabsNav,
-    body.theme-holo_emerald:not(.vx-legacy-open) #sidebarTabSearch { display: none !important; }
-    body.theme-holo_emerald #dashNavGroupBar, body.theme-holo_emerald #dashSubTabsBar { display: none !important; }
-    body.theme-holo_emerald:not(.vx-legacy-top) .saas-main > .topbar { display: none !important; }
+    body.theme-holo_emerald:not(.vx-legacy-open) #sidebarTabSearch,
+    body.theme-light:not(.vx-legacy-open) #dashTabsNav,
+    body.theme-light:not(.vx-legacy-open) #sidebarTabSearch { display: none !important; }
+    body.theme-holo_emerald #dashNavGroupBar, body.theme-holo_emerald #dashSubTabsBar,
+    body.theme-light #dashNavGroupBar, body.theme-light #dashSubTabsBar { display: none !important; }
+    body.theme-holo_emerald:not(.vx-legacy-top) .saas-main > .topbar,
+    body.theme-light:not(.vx-legacy-top) .saas-main > .topbar { display: none !important; }
+    body.theme-light .vx-topnav { background: rgba(255, 255, 255, 0.92); border-color: #e2e8f0; }
+    body.theme-light .vx-card, body.theme-light .vx-kpi { background: #ffffff !important; border-color: #e2e8f0 !important; color: #0f172a !important; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06) !important; }
+    body.theme-light .vx-h1, body.theme-light .vx-ttl, body.theme-light .vx-kpi-val, body.theme-light .vx-big, body.theme-light .vx-clock, body.theme-light .vx-crumb b { color: #0f172a !important; }
+    body.theme-light .vx-mode button.on { background: #e2e8f0 !important; color: #0f172a !important; }
+    /* Keep Overview clean & uncluttered like the video (legacy master widgets toggleable) */
+    body.theme-holo_emerald:not(.vx-show-legacy-ov) #tab-master > :not(#vxOverview):not(#vxLegacyOvToggleWrap) { display: none !important; }
 
     /* ---------- sidebar nav ---------- */
     .vx-nav { display: flex; flex-direction: column; gap: 3px; padding: 4px 2px 10px; }
@@ -3133,6 +3143,9 @@
           <div class="vx-pager" id="vxOrdPager"></div>
         </section>
         <div class="vx-tip" id="vxTip"></div>
+      </div>
+      <div id="vxLegacyOvToggleWrap" class="vx-only" style="display:flex; justify-content:center; margin:16px 0 6px;">
+        <button type="button" class="vx-ghost" onclick="document.body.classList.toggle('vx-show-legacy-ov'); this.textContent = document.body.classList.contains('vx-show-legacy-ov') ? '▲ إخفاء الأدوات التفصيلية القديمة' : '▼ عرض الأدوات التفصيلية الإضافية (الزيارات والمراقبة)'">▼ عرض الأدوات التفصيلية الإضافية (الزيارات والمراقبة)</button>
       </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -7359,7 +7372,7 @@
             const stSet = (STATE && STATE.settings) || {};
             if (!_UI_THEME_SYNCED_FROM_SERVER) {
               _UI_THEME_SYNCED_FROM_SERVER = true;
-              if (stSet.dash_theme) applyAdminTheme(stSet.dash_theme, false);
+              if (stSet.dash_theme === 'holo_emerald' || stSet.dash_theme === 'light') applyAdminTheme(stSet.dash_theme, false);
               if (stSet.dash_shape) applyAdminUiShape(stSet.dash_shape, false);
             }
             if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
@@ -15185,6 +15198,10 @@
       }
     }
 
+    if (localStorage.getItem('ss_vx_migrated_v2') !== '1') {
+      localStorage.setItem('ss_theme', 'holo_emerald');
+      localStorage.setItem('ss_vx_migrated_v2', '1');
+    }
     applyAdminTheme(localStorage.getItem('ss_theme') || 'holo_emerald', false);
     applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
     if (localStorage.getItem('ss_sidebar_collapsed') === '1') {
