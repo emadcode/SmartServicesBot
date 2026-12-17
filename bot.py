@@ -5099,25 +5099,79 @@ def public_list_tickets(uid):
 def admin_api_options(subpath):
     return ('', 204)
 
-def _is_admin_web_authorized():
+def _get_admin_identity():
+    auth_hdr = (request.headers.get('Authorization') or '').strip()
+    bearer_tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith('bearer ') else ''
+    k_str = str(request.headers.get('X-Admin-Key') or bearer_tok or '').strip()
+    if not k_str:
+        return None, None
+    for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN):
+        if secret and hmac.compare_digest(k_str.encode('utf-8'), secret.encode('utf-8')):
+            return "super_admin", "Super Admin"
+    kh = hashlib.sha256(k_str.encode('utf-8')).hexdigest()
+    for stf in (PRICE_SETTINGS.get('staff_accounts') or []):
+        if isinstance(stf, dict) and stf.get('active', True) and stf.get('token_hash'):
+            if hmac.compare_digest(kh, str(stf['token_hash'])):
+                return str(stf.get('role') or 'readonly'), str(stf.get('name') or 'Staff')
+    return None, None
+
+
+def _is_admin_web_authorized(required_roles=None):
     ip = _get_client_ip()
     if _is_sec_ip_blocked(ip):
         return False
-    auth_hdr = (request.headers.get('Authorization') or '').strip()
-    bearer_tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith('bearer ') else ''
-    key = (
-        request.headers.get('X-Admin-Key')
-        or bearer_tok
-        or ''
-    )
-    k_str = str(key).strip()
-    ok = bool(k_str) and any(
-        hmac.compare_digest(k_str.encode('utf-8'), secret.encode('utf-8'))
-        for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN) if secret
-    )
+    role, _ = _get_admin_identity()
+    ok = bool(role)
+    if ok and role == 'readonly' and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        return False
+    if ok and required_roles and role != 'super_admin' and role not in required_roles:
+        return False
     if not ok:
         _record_sec_auth_failure("admin_panel", ip, max_fails=5, window_sec=60, block_sec=900, log_only_ip_time=True)
     return ok
+
+
+@app.route('/admin/api/staff-roles', methods=['GET', 'POST', 'DELETE'])
+def admin_api_staff_roles():
+    if not _is_admin_web_authorized(required_roles=('super_admin',)):
+        return jsonify({"ok": False, "error": "unauthorized_super_admin_only"}), 403
+    if request.method == 'GET':
+        role, name = _get_admin_identity()
+        safe_staff = [
+            {"id": s.get("id"), "name": s.get("name"), "role": s.get("role"), "active": s.get("active", True), "created_at": s.get("created_at")}
+            for s in (PRICE_SETTINGS.get('staff_accounts') or []) if isinstance(s, dict)
+        ]
+        return jsonify({"ok": True, "current_role": role, "current_name": name, "staff": safe_staff})
+    data = request.get_json(silent=True) or {}
+    if request.method == 'DELETE':
+        sid = str(data.get('id') or '').strip()
+        with DB_LOCK:
+            cur = [s for s in (PRICE_SETTINGS.get('staff_accounts') or []) if isinstance(s, dict) and s.get('id') != sid]
+            PRICE_SETTINGS['staff_accounts'] = cur
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        _record_audit("SuperAdmin", "staff_delete", sid, "Removed staff account")
+        return jsonify({"ok": True, "message": "🗑️ تم حذف حساب المشرف"})
+    name = str(data.get('name') or '').strip()[:60]
+    role = str(data.get('role') or 'readonly').strip().lower()
+    pin = str(data.get('pin') or '').strip()
+    valid_roles = ('admin', 'finance', 'support', 'services', 'readonly')
+    if not name or role not in valid_roles or len(pin) < 6:
+        return jsonify({"ok": False, "error": "الاسم والدور ورمز دخول (6 أحرف على الأقل) مطلوبة"}), 400
+    entry = {
+        "id": "stf_" + uuid.uuid4().hex[:8],
+        "name": name,
+        "role": role,
+        "token_hash": hashlib.sha256(pin.encode('utf-8')).hexdigest(),
+        "active": True,
+        "created_at": _format_egypt_time(time.time()),
+    }
+    with DB_LOCK:
+        cur = list(PRICE_SETTINGS.get('staff_accounts') or [])
+        cur.append(entry)
+        PRICE_SETTINGS['staff_accounts'] = cur
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _record_audit("SuperAdmin", "staff_create", entry["id"], f"{name} ({role})")
+    return jsonify({"ok": True, "staff": {k: v for k, v in entry.items() if k != 'token_hash'}, "message": f"✅ تم إضافة {name} بصلاحية {role}"})
 
 
 @app.route('/admin', methods=['GET'])
@@ -5783,6 +5837,11 @@ def admin_api_state():
             "bot_visits_online": _v_sum["bot_online"],
             "group_member_count": _grp_report.get("member_count") or 0,
         },
+        "admin_role": (_get_admin_identity()[0] or "super_admin"),
+        "staff_accounts": [
+            {"id": s.get("id"), "name": s.get("name"), "role": s.get("role"), "active": s.get("active", True), "created_at": s.get("created_at")}
+            for s in (PRICE_SETTINGS.get("staff_accounts") or []) if isinstance(s, dict)
+        ],
     })
 
 @app.route('/admin/api/customer/lookup', methods=['GET'])

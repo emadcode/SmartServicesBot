@@ -2290,6 +2290,7 @@
         <button class="tab" data-group="system" id="tabBtn-api_monitor" onclick="showTab('api_monitor', this)">🛰️ <span class="nav-lbl">مراقبة API المزودين</span></button>
         <button class="tab" data-group="system" id="tabBtn-settings" onclick="showTab('settings', this)">⚙️ <span class="nav-lbl">إعدادات المتجر والدفع</span></button>
         <button class="tab" data-group="system" id="tabBtn-backups" onclick="showTab('backups', this)">🛡️ <span class="nav-lbl">النسخ الاحتياطي اليومي</span></button>
+        <button class="tab" data-group="system" id="tabBtn-security" onclick="showTab('security', this)">🔐 <span class="nav-lbl">الأمان والصلاحيات</span></button>
       </div>
       <div class="saas-sidebar-footer" style="margin-top:auto; padding-top:10px; border-top:1px solid var(--saas-border-soft); font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:6px;">
         <button type="button" class="btn-muted" style="width:100%; font-size:11.5px; padding:7px 10px;" onclick="pingApiMonitoringNow()">🛰️ فحص حي لجميع الـ APIs</button>
@@ -2421,8 +2422,18 @@
             <h2 style="margin:0; font-size:22px; color:#f8fafc; font-weight:800;">👋 أهلاً بعودتك، Emad!</h2>
             <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">لوحة القيادة الحية متزامنة مع البوت، المتجر الإلكتروني، والمحافظ لحظياً.</p>
           </div>
-          <div class="row" style="gap:8px; flex-wrap:wrap;">
-            <span id="holoDateRange" style="padding:7px 12px; border-radius:10px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); font-size:12px; color:#cbd5e1;">📅 آخر 7 أيام</span>
+          <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+            <div style="display:inline-flex; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); border-radius:10px; padding:2px; gap:2px;">
+              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11.5px; border:none; border-radius:8px;" onclick="applyAdminTheme('light')">☀️ Light</button>
+              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11.5px; border:none; border-radius:8px; color:#a3e635;" onclick="applyAdminTheme('holo_emerald')">🌙 Dark</button>
+            </div>
+            <select id="holoRangeSelect" onchange="renderHoloOverviewBento()" style="padding:6px 10px; border-radius:10px; font-size:12px;">
+              <option value="7d">📅 آخر 7 أيام</option>
+              <option value="30d">📅 آخر 30 يوم</option>
+              <option value="month">📅 هذا الشهر</option>
+              <option value="all">📅 كل السجل</option>
+            </select>
+            <span id="holoDateRange" style="display:none;"></span>
             <button type="button" class="holo-cta-lime" onclick="loadState(false, true)">⚡ مزامنة وتحديث حي</button>
           </div>
         </div>
@@ -3460,6 +3471,7 @@
           <button type="button" class="btn-ok" onclick="exportReturnsCsv()">↩️ تصدير المرتجعات CSV</button>
           <button type="button" class="btn-ok" onclick="exportWalletLedgerCsv()">💎 تصدير سجل المحافظ CSV</button>
           <button type="button" class="btn-ok" onclick="exportAuditLogsCsv()">🛡️ تصدير سجل النشاط CSV</button>
+          <button type="button" class="btn-ok" onclick="exportOrdersExcel()">📗 تصدير الطلبات Excel</button>
           <button type="button" class="btn-primary" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
         </div>
       </div>
@@ -3492,6 +3504,42 @@
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
           <code>/start</code> <code>/services</code> <code>/products</code> <code>/support</code> <code>/admin</code>
         </div>
+      </div>
+    </div>
+
+    <!-- Standalone Tab: Security & Role-Based Permissions (RBAC) -->
+    <div id="tab-security" class="section card">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0; color:#a3e635;">🔐 الأمان وصلاحيات المشرفين (RBAC)</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">إضافة مشرفين بأدوار محددة مع تشفير رموز الدخول (SHA-256) على السيرفر بدون كشف أي مفاتيح.</p>
+        </div>
+        <span id="secCurrentRoleBadge" class="badge badge-success">👑 Super Admin</span>
+      </div>
+      <div class="card" style="margin-bottom:14px; background:rgba(163,230,53,0.05); border:1px solid rgba(163,230,53,0.28);">
+        <h3 style="margin:0 0 10px; font-size:14px; color:#a3e635;">➕ إضافة مشرف / موظف جديد</h3>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+          <div><label style="font-size:11.5px; color:var(--muted);">الاسم</label><input id="stfName" placeholder="مثال: أحمد (الدعم)" style="width:94%;"></div>
+          <div><label style="font-size:11.5px; color:var(--muted);">الدور / الصلاحية</label>
+            <select id="stfRole" style="width:100%;">
+              <option value="admin">Admin (مدير)</option>
+              <option value="finance">Financial Manager (مالية)</option>
+              <option value="support">Support Agent (دعم فني)</option>
+              <option value="services">Services Manager (خدمات)</option>
+              <option value="readonly">Read-only Staff (مشاهدة فقط)</option>
+            </select>
+          </div>
+          <div><label style="font-size:11.5px; color:var(--muted);">رمز الدخول السري (6+ أحرف)</label><input id="stfPin" type="password" placeholder="••••••" style="width:94%;"></div>
+        </div>
+        <div class="row" style="justify-content:flex-end; margin-top:10px;">
+          <button type="button" class="holo-cta-lime" onclick="createStaffRoleAccount()">💾 حفظ المشرف</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>المعرّف</th><th>الاسم</th><th>الدور</th><th>تاريخ الإضافة</th><th>إجراء</th></tr></thead>
+          <tbody id="secStaffBody"><tr><td colspan="5" style="text-align:center; color:var(--muted);">لا يوجد مشرفون إضافيون بعد.</td></tr></tbody>
+        </table>
       </div>
     </div>
         <button class="btn-muted" onclick="downloadCustomersBackup()">👥 تحميل نسخة بيانات العملاء كاملة (.json)</button>
@@ -6844,7 +6892,8 @@
           ['renderUnifiedActivityCenter', () => { if (typeof renderUnifiedActivityCenter === 'function') renderUnifiedActivityCenter(); }],
           ['syncMasterControlUI', () => { if (typeof syncMasterControlUI === 'function') syncMasterControlUI(); }],
           ['renderTgBotHub', () => { if (typeof renderTgBotHub === 'function') renderTgBotHub(); }],
-          ['renderHoloOverviewBento', () => { if (typeof renderHoloOverviewBento === 'function') renderHoloOverviewBento(); }]
+          ['renderHoloOverviewBento', () => { if (typeof renderHoloOverviewBento === 'function') renderHoloOverviewBento(); }],
+          ['renderSecurityTab', () => { if (typeof renderSecurityTab === 'function') renderSecurityTab(); }]
         ];
         for (const [taskName, taskFn] of _uiRenderTasks) {
           try {
@@ -13714,7 +13763,19 @@
 
     function renderHoloOverviewBento() {
       const st = (STATE && STATE.stats) || {};
-      const orders = (STATE && STATE.orders) || [];
+      const allOrd = (STATE && STATE.orders) || [];
+      const rangeVal = (document.getElementById('holoRangeSelect')?.value || '7d');
+      const nowMs = Date.now() + 2 * 3600 * 1000;
+      const monthPfx = new Date(nowMs).toISOString().slice(0, 7);
+      const cut7 = new Date(nowMs - 7 * 86400 * 1000).toISOString().slice(0, 10);
+      const cut30 = new Date(nowMs - 30 * 86400 * 1000).toISOString().slice(0, 10);
+      const orders = allOrd.filter(o => {
+        const dk = String(o.date || '').slice(0, 10);
+        if (rangeVal === '7d') return !dk || dk >= cut7;
+        if (rangeVal === '30d') return !dk || dk >= cut30;
+        if (rangeVal === 'month') return dk.startsWith(monthPfx);
+        return true;
+      });
       const badSt = new Set(['failed', 'cancelled', 'refunded', 'rejected']);
 
       const clkEl = document.getElementById('holoLiveClock');
@@ -13857,6 +13918,53 @@
           </tr>`;
         }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد طلبات بعد.</td></tr>';
       }
+    }
+
+    function exportOrdersExcel() {
+      const list = (STATE && STATE.orders) || [];
+      if (!list.length) return toast('⚠️ لا توجد طلبات لتصديرها', true);
+      const rows = list.map(o => `<tr><td>${_escOrdHtml(o.order_id)}</td><td>${_escOrdHtml(o.source)}</td><td>${_escOrdHtml(o.user_id)}</td><td>${_escOrdHtml(o.username)}</td><td>${_escOrdHtml(o.items_summary)}</td><td>${o.total || 0}</td><td>${_escOrdHtml(o.status)}</td><td>${_escOrdHtml(o.date)}</td></tr>`).join('');
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table border="1"><tr><th>OrderID</th><th>Source</th><th>UserID</th><th>Username</th><th>Service</th><th>TotalEGP</th><th>Status</th><th>Date</th></tr>${rows}</table></body></html>`;
+      const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `orders_report_${new Date().toISOString().slice(0, 10)}.xls`;
+      a.click();
+      toast('📗 تم تصدير تقرير الطلبات Excel');
+    }
+
+    function renderSecurityTab() {
+      const roleEl = document.getElementById('secCurrentRoleBadge');
+      if (roleEl) roleEl.textContent = `🔐 الدور الحالي: ${(STATE && STATE.admin_role) || 'super_admin'}`;
+      const tb = document.getElementById('secStaffBody');
+      if (!tb) return;
+      const list = (STATE && STATE.staff_accounts) || [];
+      tb.innerHTML = list.length ? list.map(s => `<tr><td><code>${_escOrdHtml(s.id)}</code></td><td><b>${_escOrdHtml(s.name)}</b></td><td><span class="badge badge-blue">${_escOrdHtml(s.role)}</span></td><td>${_escOrdHtml(s.created_at || '—')}</td><td><button type="button" class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deleteStaffRoleAccount('${_escOrdHtml(s.id)}')">🗑️ حذف</button></td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا يوجد مشرفون إضافيون بعد.</td></tr>';
+    }
+
+    async function createStaffRoleAccount() {
+      const name = (document.getElementById('stfName')?.value || '').trim();
+      const role = document.getElementById('stfRole')?.value || 'readonly';
+      const pin = (document.getElementById('stfPin')?.value || '').trim();
+      if (!name || pin.length < 6) return toast('⚠️ أدخل الاسم ورمز دخول (6 أحرف على الأقل)', true);
+      const r = await api('/admin/api/staff-roles', { name, role, pin });
+      toast(r.message || r.error || 'تم الحفظ', !!r.error);
+      if (!r.error) {
+        if (document.getElementById('stfName')) document.getElementById('stfName').value = '';
+        if (document.getElementById('stfPin')) document.getElementById('stfPin').value = '';
+        loadState(true);
+      }
+    }
+
+    async function deleteStaffRoleAccount(id) {
+      if (!confirm('تأكيد حذف هذا المشرف؟')) return;
+      const r = await fetch(API_BASE + '/admin/api/staff-roles', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY },
+        body: JSON.stringify({ id })
+      }).then(x => x.json()).catch(e => ({ error: e.message }));
+      toast(r.message || r.error || 'تم الحذف', !!r.error);
+      if (!r.error) loadState(true);
     }
 
     function applyAdminTheme(id, persistToServer = true) {
