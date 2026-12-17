@@ -2357,22 +2357,146 @@
       background: #0E1311 !important; border: 1px solid rgba(181, 255, 54, 0.24) !important; border-radius: 20px !important;
     }
 
-    /* Keep VX navigation & topbar active in holo_emerald AND light mode */
-    body:not(.theme-holo_emerald):not(.theme-light) .vx-only { display: none !important; }
-    body.theme-holo_emerald:not(.vx-legacy-open) #dashTabsNav,
-    body.theme-holo_emerald:not(.vx-legacy-open) #sidebarTabSearch,
-    body.theme-light:not(.vx-legacy-open) #dashTabsNav,
-    body.theme-light:not(.vx-legacy-open) #sidebarTabSearch { display: none !important; }
-    body.theme-holo_emerald #dashNavGroupBar, body.theme-holo_emerald #dashSubTabsBar,
-    body.theme-light #dashNavGroupBar, body.theme-light #dashSubTabsBar { display: none !important; }
-    body.theme-holo_emerald:not(.vx-legacy-top) .saas-main > .topbar,
-    body.theme-light:not(.vx-legacy-top) .saas-main > .topbar { display: none !important; }
-    body.theme-light .vx-topnav { background: rgba(255, 255, 255, 0.92); border-color: #e2e8f0; }
-    body.theme-light .vx-card, body.theme-light .vx-kpi { background: #ffffff !important; border-color: #e2e8f0 !important; color: #0f172a !important; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06) !important; }
-    body.theme-light .vx-h1, body.theme-light .vx-ttl, body.theme-light .vx-kpi-val, body.theme-light .vx-big, body.theme-light .vx-clock, body.theme-light .vx-crumb b { color: #0f172a !important; }
-    body.theme-light .vx-mode button.on { background: #e2e8f0 !important; color: #0f172a !important; }
-    /* Keep Overview clean & uncluttered like the video (legacy master widgets toggleable) */
-    body.theme-holo_emerald:not(.vx-show-legacy-ov) #tab-master > :not(#vxOverview):not(#vxLegacyOvToggleWrap) { display: none !important; }
+    /* Keep VX navigation, topbar & Bento Overview active across ALL themes */
+    body:not(.vx-legacy-open) #dashTabsNav,
+    body:not(.vx-legacy-open) #sidebarTabSearch { display: none !important; }
+    #dashNavGroupBar, #dashSubTabsBar { display: none !important; }
+    body:not(.vx-legacy-top) .saas-main > .topbar { display: none !important; }
+    body:not(.vx-show-legacy-ov) #tab-master > :not(#vxOverview):not(#vxLegacyOvToggleWrap) { display: none !important; }
+
+    /* ================= FULL HIGH-CONTRAST LIGHT MODE (Shopify Polaris / Stripe Light) ================= */
+    body.theme-light {
+      color-scheme: light;
+      --bg1: #f4f6f8 !important; --bg2: #ffffff !important; --card: #ffffff !important;
+      --border: #e2e8f0 !important; --accent: #059669 !important; --accent2: #047857 !important;
+      --text: #0f172a !important; --muted: #475569 !important;
+      background: #f4f6f8 !important; background-image: none !important; color: #0f172a !important;
+    }
+    body.theme-light .saas-sidebar { background: #ffffff !important; border-color: #e2e8f0 !important; box-shadow: 2px 0 18px rgba(15, 23, 42, 0.04) !important; }
+    body.theme-light .saas-brand-txt { color: #0f172a !important; }
+    body.theme-light .saas-brand-sub, body.theme-light .vx-nav-cap { color: #64748b !important; }
+    body.theme-light .vx-nav-item { color: #334155 !important; }
+    body.theme-light .vx-nav-item:hover { background: #f1f5f9 !important; color: #0f172a !important; }
+    body.theme-light .vx-nav-item.on {
+      background: linear-gradient(135deg, #059669, #10b981) !important; color: #ffffff !important;
+      box-shadow: 0 6px 18px rgba(5, 150, 105, 0.25) !important;
+    }
+    body.theme-light .vx-nav-more { border-color: #cbd5e1 !important; color: #475569 !important; }
+    body.theme-light .vx-topnav { background: rgba(255, 255, 255, 0.94) !important; border-color: #e2e8f0 !important; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); }
+    body.theme-light .vx-crumb { color: #64748b !important; }
+    body.theme-light .vx-crumb b { color: #0f172a !important; }
+    body.theme-light .vx-icobtn, body.theme-light .vx-select, body.theme-light .vx-ghost,
+    body.theme-light .vx-range button, body.theme-light .vx-range span, body.theme-light .vx-exp,
+    body.theme-light .vx-pager-btns button, body.theme-light .vx-act button {
+      background: #ffffff !important; border-color: #cbd5e1 !important; color: #1e293b !important;
+    }
+    body.theme-light .vx-icobtn:hover, body.theme-light .vx-ghost:hover, body.theme-light .vx-exp:hover {
+      border-color: #059669 !important; color: #047857 !important; background: #ecfdf5 !important;
+    }
+    body.theme-light .vx-search input { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    body.theme-light .vx-search input::placeholder { color: #64748b !important; }
+    body.theme-light .vx-mode, body.theme-light .vx-seg { background: #f1f5f9 !important; border-color: #e2e8f0 !important; }
+    body.theme-light .vx-mode button, body.theme-light .vx-seg button { color: #475569 !important; }
+    body.theme-light .vx-mode button.on, body.theme-light .vx-seg button.on { background: #ffffff !important; color: #047857 !important; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1) !important; }
+    body.theme-light .vx-live { background: #ecfdf5 !important; border-color: #a7f3d0 !important; color: #047857 !important; }
+    body.theme-light .vx-live i { background: #059669 !important; box-shadow: 0 0 8px #10b981 !important; }
+    body.theme-light .vx-cta { background: linear-gradient(135deg, #059669, #10b981) !important; color: #ffffff !important; box-shadow: 0 6px 18px rgba(5, 150, 105, 0.28) !important; }
+    body.theme-light .vx-badge { background: #059669 !important; color: #ffffff !important; box-shadow: none !important; }
+    body.theme-light .vx-pop, body.theme-light .vx-drop, body.theme-light .vx-tip {
+      background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.14) !important;
+    }
+    body.theme-light .vx-pop-h { color: #64748b !important; border-color: #e2e8f0 !important; }
+    body.theme-light .vx-pop > button, body.theme-light .vx-notif, body.theme-light .vx-drop button { color: #1e293b !important; }
+    body.theme-light .vx-pop > button:hover, body.theme-light .vx-notif:hover, body.theme-light .vx-drop button:hover { background: #ecfdf5 !important; color: #047857 !important; }
+    body.theme-light .vx-notif b { background: #dcfce7 !important; color: #15803d !important; }
+    body.theme-light .vx-prof b { color: #0f172a !important; }
+    body.theme-light .vx-prof small { color: #059669 !important; }
+    body.theme-light .vx-ov { color: #0f172a !important; }
+    body.theme-light .vx-card, body.theme-light .vx-kpi, body.theme-light .section.card {
+      background: #ffffff !important; border: 1px solid #e2e8f0 !important; color: #0f172a !important;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
+    }
+    body.theme-light #tab-master.card { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+    body.theme-light .vx-h1, body.theme-light .vx-ttl, body.theme-light .vx-kpi-val, body.theme-light .vx-big,
+    body.theme-light .vx-ai-big, body.theme-light .vx-clock, body.theme-light .vx-section-h h2,
+    body.theme-light .vx-row b, body.theme-light .vx-hb-top b, body.theme-light .vx-tl-t,
+    body.theme-light .vx-li-t, body.theme-light .vx-cust b, body.theme-light .vx-mini b, body.theme-light .vx-ai-stat b { color: #0f172a !important; }
+    body.theme-light .vx-sub, body.theme-light .vx-muted, body.theme-light .vx-kpi-lbl, body.theme-light .vx-kpi-cmp,
+    body.theme-light .vx-unit, body.theme-light .vx-ttl small, body.theme-light .vx-section-h p,
+    body.theme-light .vx-row span, body.theme-light .vx-hb-top span, body.theme-light .vx-tl-s,
+    body.theme-light .vx-tl-time, body.theme-light .vx-li-s, body.theme-light .vx-cust small,
+    body.theme-light .vx-mini small, body.theme-light .vx-ai-stat small, body.theme-light .vx-pager { color: #475569 !important; }
+    body.theme-light .vx-clock-box, body.theme-light .vx-ai-panel, body.theme-light .vx-ai-stat,
+    body.theme-light .vx-mini, body.theme-light .vx-li, body.theme-light .vx-tl-ic {
+      background: #f8fafc !important; border-color: #e2e8f0 !important;
+    }
+    body.theme-light .vx-clock-sub, body.theme-light .vx-oid { color: #047857 !important; }
+    body.theme-light .vx-delta, body.theme-light .vx-pill.ok, body.theme-light .vx-chip {
+      background: #dcfce7 !important; color: #15803d !important; border-color: #86efac !important;
+    }
+    body.theme-light .vx-delta.down, body.theme-light .vx-pill.bad { background: #fee2e2 !important; color: #b91c1c !important; }
+    body.theme-light .vx-delta.flat, body.theme-light .vx-pill.mut { background: #f1f5f9 !important; color: #475569 !important; }
+    body.theme-light .vx-pill.pend { background: #fef3c7 !important; color: #b45309 !important; }
+    body.theme-light .vx-pill.proc { background: #d1fae5 !important; color: #047857 !important; }
+    body.theme-light .vx-ai-rec { background: #ecfdf5 !important; border-color: #a7f3d0 !important; color: #065f46 !important; }
+    body.theme-light .vx-table thead th { background: #f8fafc !important; color: #475569 !important; border-bottom: 1px solid #e2e8f0 !important; }
+    body.theme-light .vx-table tbody td { color: #1e293b !important; border-color: #f1f5f9 !important; }
+    body.theme-light .vx-table tbody td b[style*="#B5FF36"] { color: #047857 !important; }
+    body.theme-light .vx-table tbody tr:hover { background: #f8fafc !important; }
+    body.theme-light .vx-pager-btns button.on { background: #059669 !important; color: #ffffff !important; border-color: #059669 !important; }
+    body.theme-light .vx-hb-track { background: #e2e8f0 !important; }
+    body.theme-light .vx-hb-fill { background: linear-gradient(90deg, #059669, #10b981) !important; }
+    body.theme-light .vx-chart svg rect[fill="#F5F7F5"], body.theme-light .vx-chart svg rect[fill="rgba(245,247,245,.82)"] { fill: #cbd5e1 !important; }
+    body.theme-light .vx-chart svg rect[fill="#B5FF36"] { fill: #059669 !important; }
+    body.theme-light .vx-chart svg rect[fill="rgba(245,247,245,.05)"] { fill: #f1f5f9 !important; }
+    body.theme-light .vx-chart svg text, body.theme-light #vxFinDonut text { fill: #334155 !important; }
+    body.theme-light #vxFinDonut circle[stroke="rgba(245,247,245,.06)"] { stroke: #e2e8f0 !important; }
+    body.theme-light #vxFinDonut circle[stroke="#B5FF36"] { stroke: #059669 !important; }
+    body.theme-light .vx-spark polyline, body.theme-light #vxAiSpark polyline { stroke: #059669 !important; }
+    /* Light mode inner-tab contrast hardening (zero white-on-white or dark boxes) */
+    body.theme-light .section .card,
+    body.theme-light .section [style*="rgba(15,23,42"],
+    body.theme-light .section [style*="background:#101925"],
+    body.theme-light .section [style*="background:#080d16"],
+    body.theme-light .section [style*="background:#0f172a"],
+    body.theme-light .srv-card,
+    body.theme-light .modal-box {
+      background: #ffffff !important; border-color: #e2e8f0 !important; color: #0f172a !important;
+    }
+    body.theme-light .section [style*="color:#f8fafc"],
+    body.theme-light .section [style*="color:#e2e8f0"] { color: #0f172a !important; }
+    body.theme-light .section [style*="color:#cbd5e1"],
+    body.theme-light .section [style*="color:#94a3b8"] { color: #475569 !important; }
+    body.theme-light .section [style*="color:#34d399"],
+    body.theme-light .section [style*="color:#a3e635"] { color: #047857 !important; }
+    body.theme-light .section [style*="color:#38bdf8"],
+    body.theme-light .section [style*="color:#22d3ee"] { color: #0369a1 !important; }
+    body.theme-light .section [style*="color:#fbbf24"] { color: #b45309 !important; }
+    body.theme-light .section [style*="color:#f87171"],
+    body.theme-light .section [style*="color:#fca5a5"] { color: #b91c1c !important; }
+    body.theme-light code { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #e2e8f0; }
+    body.theme-light .btn-muted { background: #f1f5f9 !important; color: #1e293b !important; border: 1px solid #cbd5e1 !important; }
+    body.theme-light .btn-ok, body.theme-light .btn-primary { background: linear-gradient(135deg, #059669, #10b981) !important; color: #ffffff !important; }
+    body.theme-light .btn-danger { background: #fee2e2 !important; color: #b91c1c !important; border: 1px solid #fca5a5 !important; }
+    body.theme-light table td { color: #1e293b !important; border-color: #e2e8f0 !important; }
+    body.theme-light table th { background: #f8fafc !important; color: #334155 !important; border-color: #e2e8f0 !important; }
+
+    /* ================= FAMOUS SAAS THEMES (Raycast Ember, Stripe, Linear, Vercel) ================= */
+    body.theme-raycast_ember {
+      --bg1: #0d0a0b; --bg2: #161113; --card: #181214; --border: rgba(255, 99, 99, 0.16);
+      --accent: #ff6363; --accent2: #fb7185; --text: #faf5f5; --muted: #a8999c;
+      background: #0d0a0b !important;
+      background-image: radial-gradient(900px 460px at 0% 100%, rgba(255, 99, 99, 0.14), transparent 60%), radial-gradient(800px 420px at 100% 0%, rgba(251, 113, 133, 0.08), transparent 58%) !important;
+    }
+    body.theme-raycast_ember .vx-nav-item.on { background: linear-gradient(90deg, #e11d48, #ff6363) !important; color: #ffffff !important; }
+    body.theme-raycast_ember .vx-cta { background: linear-gradient(135deg, #ff6363, #fb7185) !important; color: #ffffff !important; }
+    body.theme-stripe_fintech .vx-nav-item.on { background: linear-gradient(90deg, #635bff, #00d4ff) !important; color: #ffffff !important; }
+    body.theme-stripe_fintech .vx-cta { background: linear-gradient(135deg, #635bff, #00d4ff) !important; color: #ffffff !important; }
+    body.theme-linear_pro .vx-nav-item.on { background: linear-gradient(90deg, #5e6ad2, #818cf8) !important; color: #ffffff !important; }
+    body.theme-linear_pro .vx-cta { background: #5e6ad2 !important; color: #ffffff !important; }
+    body.theme-vercel_mono .vx-nav-item.on { background: #ffffff !important; color: #000000 !important; }
+    body.theme-vercel_mono .vx-cta { background: #ffffff !important; color: #000000 !important; }
 
     /* ---------- sidebar nav ---------- */
     .vx-nav { display: flex; flex-direction: column; gap: 3px; padding: 4px 2px 10px; }
@@ -2862,6 +2986,13 @@
             <button type="button" onclick="vxNavGo('settings','','settings')">⚙️ إعدادات المتجر والدفع</button>
             <button type="button" onclick="vxNavGo('security','','')">🔐 الأمان والصلاحيات</button>
             <button type="button" onclick="vxNavGo('backups','','')">🛡️ النسخ الاحتياطي والتقارير</button>
+            <div class="vx-pop-h">🎨 ستايلات عالمية جاهزة</div>
+            <button type="button" onclick="applyAdminTheme('holo_emerald');vxCloseAllPops()">🟢 Holo Neon (الأسود النيون)</button>
+            <button type="button" onclick="applyAdminTheme('light');vxCloseAllPops()">☀️ Shopify Polaris (النهاري)</button>
+            <button type="button" onclick="applyAdminTheme('stripe_fintech');vxCloseAllPops()">💳 Stripe Executive</button>
+            <button type="button" onclick="applyAdminTheme('linear_pro');vxCloseAllPops()">🌌 Linear Dark</button>
+            <button type="button" onclick="applyAdminTheme('vercel_mono');vxCloseAllPops()">▲ Vercel Geist Mono</button>
+            <button type="button" onclick="applyAdminTheme('raycast_ember');vxCloseAllPops()">🔥 Raycast Ember</button>
             <button type="button" onclick="vxToggleLegacyTop()">🧰 شريط الأدوات المتقدم (الثيمات واللغة)</button>
             <button type="button" onclick="if(typeof toggleAdminLang==='function')toggleAdminLang()">🌐 English / عربي</button>
             <button type="button" onclick="if(typeof lockAdminDashboard==='function')lockAdminDashboard()">🔒 قفل اللوحة</button>
@@ -3143,9 +3274,6 @@
           <div class="vx-pager" id="vxOrdPager"></div>
         </section>
         <div class="vx-tip" id="vxTip"></div>
-      </div>
-      <div id="vxLegacyOvToggleWrap" class="vx-only" style="display:flex; justify-content:center; margin:16px 0 6px;">
-        <button type="button" class="vx-ghost" onclick="document.body.classList.toggle('vx-show-legacy-ov'); this.textContent = document.body.classList.contains('vx-show-legacy-ov') ? '▲ إخفاء الأدوات التفصيلية القديمة' : '▼ عرض الأدوات التفصيلية الإضافية (الزيارات والمراقبة)'">▼ عرض الأدوات التفصيلية الإضافية (الزيارات والمراقبة)</button>
       </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -7372,7 +7500,7 @@
             const stSet = (STATE && STATE.settings) || {};
             if (!_UI_THEME_SYNCED_FROM_SERVER) {
               _UI_THEME_SYNCED_FROM_SERVER = true;
-              if (stSet.dash_theme === 'holo_emerald' || stSet.dash_theme === 'light') applyAdminTheme(stSet.dash_theme, false);
+              if (stSet.dash_theme) applyAdminTheme(stSet.dash_theme, false);
               if (stSet.dash_shape) applyAdminUiShape(stSet.dash_shape, false);
             }
             if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
@@ -14366,6 +14494,7 @@
       { id: 'arctic', name: '❄️ زجاجي قطبي', desc: 'سماوي هادئ ومريح', sw: ['#0b1220', '#38bdf8', '#7dd3fc'] },
       { id: 'obsidian', name: '🖤 أوبسيديان ذهبي', desc: 'داكن بلمسة كهرمانية', sw: ['#060608', '#f59e0b', '#fbbf24'] },
       { id: 'holo_emerald', name: '🟢 Holo Obsidian', desc: 'داكن فاخر بلمسات نيون خضراء', sw: ['#070a0c', '#22c55e', '#a3e635'] },
+      { id: 'raycast_ember', name: '🔥 Raycast Ember', desc: 'أسود قرمزي حديث من Raycast', sw: ['#0d0a0b', '#ff6363', '#fb7185'] },
       { id: 'saas_nebula', name: '🌌 SaaS Nebula', desc: 'كحلي وبنفسجي وسماوي زجاجي', sw: ['#050816', '#8b5cf6', '#22d3ee'] },
       { id: 'royal_violet', name: '👑 بنفسجي ملكي', desc: 'بنفسجي عميق فاخر', sw: ['#0b0718', '#a855f7', '#e879f9'] },
       { id: 'cyber_neon', name: '⚡ سايبر نيون', desc: 'سيان نيون تقني', sw: ['#040914', '#06b6d4', '#22d3ee'] },
@@ -14980,6 +15109,10 @@
       localStorage.setItem('ss_theme', id);
       const sel = document.getElementById('adminThemeSelect');
       if (sel) sel.value = id;
+      document.querySelectorAll('.vx-mode button').forEach(b => {
+        const isL = b.textContent.includes('Light');
+        b.classList.toggle('on', id === 'light' ? isL : !isL);
+      });
       _syncDashStudioActive();
       if (persistToServer && API_BASE && ADMIN_KEY && _LIVE_SERVER_OK) {
         api('/admin/api/site-appearance', { dash_theme: id }).catch(() => { });
@@ -15198,10 +15331,6 @@
       }
     }
 
-    if (localStorage.getItem('ss_vx_migrated_v2') !== '1') {
-      localStorage.setItem('ss_theme', 'holo_emerald');
-      localStorage.setItem('ss_vx_migrated_v2', '1');
-    }
     applyAdminTheme(localStorage.getItem('ss_theme') || 'holo_emerald', false);
     applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
     if (localStorage.getItem('ss_sidebar_collapsed') === '1') {
