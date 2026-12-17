@@ -5189,6 +5189,68 @@ def admin_web_dashboard():
     resp.headers['Cache-Control'] = 'no-store'
     return resp
 
+def _build_vx_metrics(users_out, all_orders):
+    """مؤشرات حقيقية مجمعة من السجلات الكاملة (بدون أي تعديل) لواجهة الداشبورد الجديدة."""
+    out = {
+        "transactions_total": 0, "wallet_ledger_total": 0,
+        "payments_paid_total": 0, "payments_pending_total": 0, "payments_failed_total": 0,
+        "payments_paid_egp": 0.0, "payments_pending_egp": 0.0, "payments_failed_egp": 0.0,
+        "ai_verified_total": 0, "payment_methods": {}, "active_customers_30d": 0,
+    }
+    try:
+        txs = load_json_file(TRANSACTIONS_FILE, [])
+        out["transactions_total"] = len(txs) if isinstance(txs, list) else 0
+    except Exception:
+        pass
+    try:
+        out["wallet_ledger_total"] = len(WALLET_LEDGER) if isinstance(WALLET_LEDGER, list) else 0
+    except Exception:
+        pass
+    try:
+        with DB_LOCK:
+            pp_items = [dict(v) for v in (PENDING_PAYMENTS.values() if isinstance(PENDING_PAYMENTS, dict) else []) if isinstance(v, dict)]
+        for req in pp_items:
+            st = str(req.get('status') or 'pending')
+            amt = float(req.get('amount_egp') or req.get('amount') or 0.0)
+            if st in ('approved', 'completed_ai'):
+                out["payments_paid_total"] += 1
+                out["payments_paid_egp"] += amt
+                if st == 'completed_ai':
+                    out["ai_verified_total"] += 1
+            elif st in ('failed', 'rejected'):
+                out["payments_failed_total"] += 1
+                out["payments_failed_egp"] += amt
+            else:
+                out["payments_pending_total"] += 1
+                out["payments_pending_egp"] += amt
+    except Exception:
+        pass
+    for k in ("payments_paid_egp", "payments_pending_egp", "payments_failed_egp"):
+        out[k] = round(out[k], 2)
+    try:
+        pm = {}
+        for o in (all_orders or []):
+            if str(o.get("status") or "").lower() in ("failed", "cancelled", "refunded", "rejected"):
+                continue
+            m = str(o.get("payment_method") or "wallet").strip().lower() or "wallet"
+            ent = pm.setdefault(m, {"count": 0, "total": 0.0})
+            ent["count"] += 1
+            ent["total"] = round(ent["total"] + float(o.get("total") or 0.0), 2)
+        out["payment_methods"] = pm
+    except Exception:
+        pass
+    try:
+        cutoff = _format_egypt_time(time.time() - 30 * 86400)
+        active_ids = {str(u.get("id")) for u in (users_out or []) if str(u.get("last_seen") or "") >= cutoff}
+        for o in (all_orders or []):
+            if str(o.get("date") or "") >= cutoff and o.get("user_id"):
+                active_ids.add(str(o.get("user_id")))
+        out["active_customers_30d"] = len(active_ids)
+    except Exception:
+        pass
+    return out
+
+
 @app.route('/admin/api/state', methods=['GET'])
 def admin_api_state():
     if not _is_admin_web_authorized():
@@ -5837,6 +5899,7 @@ def admin_api_state():
             "bot_visits_online": _v_sum["bot_online"],
             "group_member_count": _grp_report.get("member_count") or 0,
         },
+        "vx_metrics": _build_vx_metrics(users_out, all_orders),
         "admin_role": (_get_admin_identity()[0] or "super_admin"),
         "staff_accounts": [
             {"id": s.get("id"), "name": s.get("name"), "role": s.get("role"), "active": s.get("active", True), "created_at": s.get("created_at")}

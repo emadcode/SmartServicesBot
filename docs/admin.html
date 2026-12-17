@@ -2205,6 +2205,381 @@
         width: calc(100% - 16px) !important;
       }
     }
+  <style id="vxThemeStyles">
+    /* ===================== VX_THEME_V1 : Black + Neon Green premium SaaS layer ===================== */
+    body.theme-holo_emerald {
+      --bg1: #080B0A; --bg2: #101512; --card: #121815; --border: rgba(146, 155, 148, 0.14);
+      --accent: #B5FF36; --accent2: #39D98A; --violet: #39D98A; --sky: #B5FF36;
+      --text: #F5F7F5; --muted: #929B94;
+      --vx-bg: #080B0A; --vx-bg2: #101512; --vx-side: #0B0E0D; --vx-card: #121815; --vx-card2: #0E1311;
+      --vx-line: rgba(146, 155, 148, 0.13); --vx-line2: rgba(181, 255, 54, 0.18);
+      --vx-neon: #B5FF36; --vx-green: #39D98A; --vx-text: #F5F7F5; --vx-muted: #929B94;
+      background: #080B0A !important;
+      background-image:
+        radial-gradient(1100px 560px at 0% 100%, rgba(57, 217, 138, 0.13), transparent 62%),
+        radial-gradient(900px 460px at 100% 0%, rgba(181, 255, 54, 0.06), transparent 60%) !important;
+      background-attachment: fixed !important;
+      color: var(--vx-text);
+    }
+    body.theme-holo_emerald .saas-sidebar {
+      background: var(--vx-side) !important; border-color: var(--vx-line) !important;
+      box-shadow: none !important; backdrop-filter: none !important;
+    }
+    body.theme-holo_emerald .card,
+    body.theme-holo_emerald .section.card {
+      background: var(--vx-card) !important; border: 1px solid var(--vx-line) !important;
+      border-radius: 20px !important; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35) !important;
+    }
+    body.theme-holo_emerald #tab-master.card {
+      background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;
+    }
+    body.theme-holo_emerald .section.active { animation: vxFadeUp .35s ease both; }
+    body.theme-holo_emerald input, body.theme-holo_emerald select, body.theme-holo_emerald textarea {
+      background: #0E1311 !important; border-color: var(--vx-line) !important; color: var(--vx-text) !important;
+    }
+    body.theme-holo_emerald input:focus, body.theme-holo_emerald select:focus, body.theme-holo_emerald textarea:focus {
+      border-color: rgba(181, 255, 54, 0.55) !important; box-shadow: 0 0 0 3px rgba(181, 255, 54, 0.10) !important; outline: none;
+    }
+    body.theme-holo_emerald .btn-ok, body.theme-holo_emerald .btn-primary {
+      background: linear-gradient(135deg, #B5FF36, #39D98A) !important; color: #071008 !important; font-weight: 800 !important; border: none !important;
+    }
+    body.theme-holo_emerald th { background: #0E1311 !important; color: var(--vx-muted) !important; }
+    body.theme-holo_emerald td { border-color: var(--vx-line) !important; }
+    body.theme-holo_emerald .badge-success { background: rgba(181, 255, 54, 0.12) !important; color: #B5FF36 !important; border-color: rgba(181, 255, 54, 0.3) !important; }
+
+    /* hide legacy chrome only inside this theme (all features still reachable) */
+    body:not(.theme-holo_emerald) .vx-only { display: none !important; }
+    body.theme-holo_emerald:not(.vx-legacy-open) #dashTabsNav,
+    body.theme-holo_emerald:not(.vx-legacy-open) #sidebarTabSearch { display: none !important; }
+    body.theme-holo_emerald #dashNavGroupBar, body.theme-holo_emerald #dashSubTabsBar { display: none !important; }
+    body.theme-holo_emerald:not(.vx-legacy-top) .saas-main > .topbar { display: none !important; }
+
+    /* ---------- sidebar nav ---------- */
+    .vx-nav { display: flex; flex-direction: column; gap: 3px; padding: 4px 2px 10px; }
+    .vx-nav-cap { font-size: 10.5px; letter-spacing: 1.4px; color: #5d665f; font-weight: 700; margin: 12px 12px 6px; }
+    .vx-nav-item {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: start;
+      padding: 10px 14px; border-radius: 12px; background: transparent !important; border: 1px solid transparent !important;
+      color: #a7b0a9 !important; font-size: 13.5px; font-weight: 600; cursor: pointer; box-shadow: none !important;
+      transition: background .2s ease, color .2s ease, transform .2s ease;
+    }
+    .vx-nav-item .vx-ic { flex-shrink: 0; opacity: .9; }
+    .vx-nav-item:hover { background: rgba(245, 247, 245, 0.04) !important; color: #F5F7F5 !important; }
+    .vx-nav-item.on {
+      background: linear-gradient(90deg, #1f8f62 0%, #39D98A 45%, #B5FF36 100%) !important;
+      color: #061008 !important; font-weight: 800; box-shadow: 0 8px 24px rgba(181, 255, 54, 0.22) !important;
+    }
+    [dir="rtl"] .vx-nav-item.on { background: linear-gradient(270deg, #1f8f62 0%, #39D98A 45%, #B5FF36 100%) !important; }
+    .vx-nav-more { margin-top: 8px; border: 1px dashed rgba(146, 155, 148, 0.22) !important; color: #7f8981 !important; font-size: 12.5px; }
+    body.vx-legacy-open .vx-nav-more { color: #B5FF36 !important; border-color: rgba(181, 255, 54, 0.35) !important; }
+    body.saas-sidebar-collapsed .vx-nl, body.saas-sidebar-collapsed .vx-nav-cap { display: none !important; }
+    body.saas-sidebar-collapsed .vx-nav-item { justify-content: center; padding: 11px 0; }
+
+    /* ---------- top navigation ---------- */
+    .vx-topnav {
+      position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; margin: 0 0 18px; border-radius: 18px; flex-wrap: wrap;
+      background: rgba(11, 14, 13, 0.86); border: 1px solid var(--vx-line, rgba(146,155,148,.13));
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .vx-top-l, .vx-top-r { display: flex; align-items: center; gap: 8px; }
+    .vx-icobtn {
+      position: relative; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+      background: #121815 !important; border: 1px solid rgba(146, 155, 148, 0.14) !important; color: #c9d0ca !important;
+      padding: 0 !important; cursor: pointer; box-shadow: none !important; transition: border-color .2s, color .2s, transform .2s;
+    }
+    .vx-icobtn:hover { color: #B5FF36 !important; border-color: rgba(181, 255, 54, 0.4) !important; transform: translateY(-1px); }
+    .vx-mob { display: none !important; }
+    .vx-crumb { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8c958e; margin-inline-start: 6px; white-space: nowrap; }
+    .vx-crumb i { font-style: normal; color: #4b534d; }
+    .vx-crumb b { color: #F5F7F5; font-weight: 600; }
+    .vx-search { position: relative; flex: 1; min-width: 200px; max-width: 460px; display: flex; align-items: center; }
+    .vx-search > .vx-ic { position: absolute; inset-inline-start: 12px; color: #6f7871; pointer-events: none; }
+    .vx-search input {
+      width: 100%; padding: 10px 14px; padding-inline-start: 36px !important; border-radius: 12px !important;
+      background: #0E1311 !important; border: 1px solid rgba(146, 155, 148, 0.14) !important; color: #F5F7F5 !important; font-size: 13px;
+    }
+    .vx-search-sm { min-width: 180px; max-width: 260px; }
+    .vx-search-sm input { padding: 8px 12px; padding-inline-start: 32px !important; font-size: 12.5px; }
+    .vx-drop {
+      display: none; position: absolute; top: calc(100% + 8px); inset-inline: 0; z-index: 90; max-height: 340px; overflow-y: auto;
+      background: #0F1412; border: 1px solid rgba(181, 255, 54, 0.18); border-radius: 14px; padding: 6px; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+    }
+    .vx-drop.open { display: block; animation: vxPop .16s ease both; }
+    .vx-drop button {
+      display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; text-align: start;
+      background: transparent !important; border: none !important; box-shadow: none !important; color: #dfe5e0 !important;
+      padding: 8px 10px !important; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+    }
+    .vx-drop button:hover { background: rgba(181, 255, 54, 0.08) !important; color: #B5FF36 !important; }
+    .vx-drop small { color: #7d877f; font-weight: 500; }
+    .vx-select {
+      padding: 9px 12px !important; border-radius: 12px !important; background: #121815 !important;
+      border: 1px solid rgba(146, 155, 148, 0.14) !important; color: #F5F7F5 !important; font-size: 12.5px; font-weight: 600;
+    }
+    .vx-live { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 12px; background: #121815; border: 1px solid rgba(146,155,148,.14); font-size: 12px; font-weight: 700; color: #B5FF36; }
+    .vx-live i { width: 8px; height: 8px; border-radius: 50%; background: #B5FF36; box-shadow: 0 0 10px #B5FF36; animation: vxBlink 1.8s ease-in-out infinite; }
+    .vx-live.off { color: #f5b83d; } .vx-live.off i { background: #f5b83d; box-shadow: 0 0 10px #f5b83d; }
+    .vx-mode { display: inline-flex; padding: 3px; gap: 2px; border-radius: 13px; background: #0E1311; border: 1px solid rgba(146,155,148,.14); }
+    .vx-mode button {
+      padding: 7px 12px !important; border-radius: 10px !important; background: transparent !important; border: none !important;
+      box-shadow: none !important; color: #8c958e !important; font-size: 12.5px; font-weight: 600;
+    }
+    .vx-mode button.on { background: #1a221e !important; color: #B5FF36 !important; }
+    .vx-avatar { width: 42px; height: 42px; border-radius: 50%; padding: 0 !important; overflow: hidden; border: 2px solid rgba(181,255,54,.35) !important; background: #121815 !important; box-shadow: none !important; cursor: pointer; }
+    .vx-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .vx-badge { position: absolute; top: -5px; inset-inline-end: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #B5FF36; color: #071008; font-size: 10.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(181,255,54,.6); }
+    .vx-pop-wrap { position: relative; }
+    .vx-pop {
+      display: none; position: absolute; top: calc(100% + 10px); inset-inline-end: 0; z-index: 95; min-width: 250px;
+      background: #0F1412; border: 1px solid rgba(181, 255, 54, 0.16); border-radius: 16px; padding: 8px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+    }
+    .vx-pop.open { display: block; animation: vxPop .18s ease both; }
+    .vx-pop-wide { min-width: 330px; }
+    .vx-pop-h { font-size: 12px; color: #8c958e; font-weight: 700; padding: 6px 10px 8px; border-bottom: 1px solid rgba(146,155,148,.12); margin-bottom: 6px; }
+    .vx-pop > button, .vx-notif {
+      display: flex; width: 100%; align-items: center; gap: 8px; text-align: start; padding: 9px 10px !important;
+      background: transparent !important; border: none !important; box-shadow: none !important; color: #e3e9e4 !important;
+      border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .vx-pop > button:hover, .vx-notif:hover { background: rgba(181, 255, 54, 0.07) !important; color: #B5FF36 !important; }
+    .vx-pop .vx-danger { color: #ff8f84 !important; }
+    .vx-notif { justify-content: space-between; }
+    .vx-notif b { min-width: 26px; text-align: center; padding: 2px 8px; border-radius: 8px; background: rgba(181,255,54,.12); color: #B5FF36; font-size: 12px; }
+    .vx-prof { display: flex; align-items: center; gap: 10px; padding: 8px 10px 12px; border-bottom: 1px solid rgba(146,155,148,.12); margin-bottom: 6px; }
+    .vx-prof img { width: 38px; height: 38px; border-radius: 50%; }
+    .vx-prof b { display: block; color: #F5F7F5; font-size: 14px; }
+    .vx-prof small { color: #B5FF36; font-size: 11.5px; font-weight: 700; }
+
+    /* ---------- overview ---------- */
+    .vx-ov { --vxc: #121815; color: #F5F7F5; }
+    .vx-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin: 4px 2px 18px; }
+    .vx-h1 { margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -.4px; color: #F5F7F5; direction: ltr; text-align: start; }
+    .vx-sub { margin: 6px 0 0; color: #929B94; font-size: 13.5px; direction: ltr; text-align: start; }
+    .vx-hero-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .vx-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 13px; background: #101512; border: 1px solid rgba(146,155,148,.13); }
+    .vx-seg button { padding: 8px 14px !important; border-radius: 10px !important; background: transparent !important; border: none !important; box-shadow: none !important; color: #8c958e !important; font-size: 12.5px; font-weight: 700; }
+    .vx-seg button.on { background: #1b241f !important; color: #B5FF36 !important; }
+    .vx-range { display: inline-flex; align-items: center; gap: 6px; }
+    .vx-range button { width: 38px; height: 38px; border-radius: 11px !important; padding: 0 !important; background: #121815 !important; border: 1px solid rgba(146,155,148,.14) !important; color: #c9d0ca !important; font-size: 18px; box-shadow: none !important; }
+    .vx-range span { padding: 9px 14px; border-radius: 11px; background: #121815; border: 1px solid rgba(146,155,148,.14); font-size: 12.5px; color: #dfe5e0; white-space: nowrap; direction: ltr; }
+    .vx-cta { padding: 10px 18px !important; border-radius: 12px !important; border: none !important; background: #B5FF36 !important; color: #071008 !important; font-weight: 800 !important; font-size: 13.5px; box-shadow: 0 8px 26px rgba(181,255,54,.28) !important; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+    .vx-cta:hover { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(181,255,54,.38) !important; }
+
+    .vx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .vx-kpi {
+      position: relative; overflow: hidden; background: #121815; border: 1px solid rgba(146,155,148,.13); border-radius: 18px; padding: 15px 16px 12px;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+    }
+    .vx-kpi:hover, .vx-card:hover { transform: translateY(-2px); border-color: rgba(181,255,54,.24); box-shadow: 0 16px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(181,255,54,.05); }
+    .vx-kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .vx-kpi-lbl { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #a7b0a9; font-weight: 600; }
+    .vx-kpi-ic { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: rgba(181,255,54,.08); color: #B5FF36; border: 1px solid rgba(181,255,54,.16); }
+    .vx-kpi-val { font-size: 25px; font-weight: 700; color: #F5F7F5; letter-spacing: -.3px; font-variant-numeric: tabular-nums; direction: ltr; text-align: start; }
+    .vx-kpi-val small { font-size: 12px; color: #8c958e; font-weight: 600; margin-inline-start: 4px; }
+    .vx-kpi-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: 6px; }
+    .vx-kpi-cmp { font-size: 11px; color: #7d877f; line-height: 1.5; }
+    .vx-spark { width: 92px; height: 34px; flex-shrink: 0; }
+    .vx-delta { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 8px; font-size: 11.5px; font-weight: 800; direction: ltr; background: rgba(181,255,54,.12); color: #B5FF36; }
+    .vx-delta.down { background: rgba(255,107,91,.12); color: #ff8f84; }
+    .vx-delta.flat { background: rgba(146,155,148,.12); color: #a7b0a9; }
+
+    .vx-grid { display: grid; gap: 14px; margin-bottom: 14px; }
+    .vx-grid-a { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+    .vx-grid-b { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .vx-grid-c { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vx-card {
+      position: relative; background: #121815; border: 1px solid rgba(146,155,148,.13); border-radius: 20px; padding: 18px;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; min-width: 0;
+    }
+    .vx-card-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .vx-card-h.vx-wrap { flex-wrap: wrap; }
+    .vx-ttl { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: #F5F7F5; }
+    .vx-ttl small { font-size: 11.5px; color: #6f7871; font-weight: 500; }
+    .vx-exp { width: 34px; height: 34px; padding: 0 !important; border-radius: 10px !important; background: #1a211d !important; border: 1px solid rgba(146,155,148,.14) !important; color: #a7b0a9 !important; box-shadow: none !important; font-size: 14px; cursor: pointer; }
+    .vx-exp:hover { color: #B5FF36 !important; border-color: rgba(181,255,54,.35) !important; }
+    .vx-big-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .vx-big { font-size: 34px; font-weight: 500; letter-spacing: -.6px; font-variant-numeric: tabular-nums; direction: ltr; display: inline-block; }
+    .vx-big-sm { font-size: 26px; }
+    .vx-unit { font-size: 14px; color: #8c958e; margin-inline-start: 6px; }
+    .vx-muted { font-size: 12.5px; color: #929B94; }
+    .vx-chart { position: relative; width: 100%; height: 210px; margin-top: 8px; }
+    .vx-chart svg { width: 100%; height: 100%; overflow: visible; }
+    .vx-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: #8c958e; margin-top: 6px; }
+    .vx-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-inline-end: 6px; vertical-align: middle; }
+    .vx-empty { display: flex; height: 100%; min-height: 120px; align-items: center; justify-content: center; color: #6f7871; font-size: 12.5px; border: 1px dashed rgba(146,155,148,.18); border-radius: 14px; }
+
+    .vx-donut-wrap { display: flex; justify-content: center; margin: 4px 0 12px; }
+    .vx-rows { display: flex; flex-direction: column; }
+    .vx-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px dashed rgba(146,155,148,.18); font-size: 13px; }
+    .vx-row:last-child { border-bottom: none; }
+    .vx-row span { display: inline-flex; align-items: center; gap: 8px; color: #dfe5e0; }
+    .vx-row span i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .vx-row b { font-weight: 600; color: #F5F7F5; direction: ltr; }
+    .vx-row small { color: #7d877f; margin-inline-start: 6px; }
+
+    .vx-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px; background: rgba(181,255,54,.1); color: #B5FF36; font-size: 11.5px; font-weight: 800; border: 1px solid rgba(181,255,54,.22); }
+    .vx-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; animation: vxBlink 1.8s infinite; }
+    .vx-chip.off { color: #f5b83d; background: rgba(245,184,61,.1); border-color: rgba(245,184,61,.25); }
+
+    .vx-ai { overflow: hidden; }
+    .vx-orb-wrap { position: relative; height: 158px; display: flex; align-items: center; justify-content: center; perspective: 700px; }
+    .vx-orb-wrap::before { content: ""; position: absolute; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle, rgba(181,255,54,.26), rgba(57,217,138,.08) 45%, transparent 68%); filter: blur(16px); animation: vxPulse 4.2s ease-in-out infinite; }
+    .vx-orb { position: relative; width: 124px; height: 124px; transform-style: preserve-3d; animation: vxFloat 6s ease-in-out infinite; }
+    .vx-orb-core { position: absolute; inset: 15px; border-radius: 50%; overflow: hidden;
+      background: radial-gradient(circle at 32% 26%, #f6ffe0 0%, #d4ff7a 12%, #8ef05c 26%, #39D98A 42%, #11603f 66%, #041a10 86%);
+      box-shadow: inset -16px -20px 32px rgba(0,0,0,.72), inset 8px 10px 22px rgba(255,255,255,.18), 0 0 44px rgba(57,217,138,.38), 0 0 90px rgba(181,255,54,.14); }
+    .vx-orb-core::after { content: ""; position: absolute; inset: -35%; mix-blend-mode: screen; filter: blur(7px);
+      background: conic-gradient(from 0deg, transparent 0 18%, rgba(181,255,54,.6) 26%, transparent 38% 58%, rgba(57,217,138,.55) 70%, transparent 84%);
+      animation: vxSpin 7s linear infinite; }
+    .vx-orb-core::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; border: 1px solid rgba(245,255,220,.22); filter: blur(.5px); animation: vxSpin 11s linear infinite reverse; }
+    .vx-orb-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(181,255,54,.55); box-shadow: 0 0 14px rgba(181,255,54,.35), inset 0 0 12px rgba(57,217,138,.22); }
+    .vx-orb-ring.r1 { animation: vxRing1 9s linear infinite; }
+    .vx-orb-ring.r2 { inset: 7px; border-color: rgba(57,217,138,.5); animation: vxRing2 12s linear infinite; }
+    .vx-orb-ring.r3 { inset: -10px; border-width: 1px; border-color: rgba(245,247,245,.2); box-shadow: none; animation: vxRing3 16s linear infinite; }
+    .vx-orb-shine { position: absolute; top: 26px; left: 34px; width: 34px; height: 17px; border-radius: 50%; background: rgba(255,255,255,.6); filter: blur(6px); transform: rotate(-32deg); }
+    .vx-ai-panel { position: relative; margin-top: -6px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(18,24,21,.4), rgba(14,19,17,.95)); border: 1px solid rgba(146,155,148,.12); backdrop-filter: blur(6px); }
+    .vx-ai-big { font-size: 34px; font-weight: 500; color: #F5F7F5; margin: 4px 0 8px; direction: ltr; text-align: start; font-variant-numeric: tabular-nums; }
+    .vx-ai-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-bottom: 8px; }
+    .vx-ai-stat { padding: 7px 8px; border-radius: 11px; background: rgba(245,247,245,.03); border: 1px solid rgba(146,155,148,.1); }
+    .vx-ai-stat b { display: block; font-size: 15px; color: #F5F7F5; direction: ltr; text-align: start; }
+    .vx-ai-stat small { font-size: 10.5px; color: #7d877f; }
+    .vx-ai-stat.warn b { color: #f5b83d; }
+    .vx-ai-recs { display: flex; flex-direction: column; gap: 5px; margin-bottom: 4px; }
+    .vx-ai-rec { font-size: 11.8px; color: #cfd6d0; padding: 6px 9px; border-radius: 10px; background: rgba(181,255,54,.05); border: 1px solid rgba(181,255,54,.1); cursor: pointer; }
+    .vx-ai-rec:hover { border-color: rgba(181,255,54,.3); color: #B5FF36; }
+    .vx-hatch { width: 100%; height: 70px; display: block; margin-top: 6px; }
+
+    .vx-timeline { display: flex; flex-direction: column; gap: 2px; max-height: 470px; overflow-y: auto; padding-inline-end: 2px; }
+    .vx-tl { display: flex; gap: 10px; align-items: flex-start; padding: 9px 6px; border-radius: 12px; transition: background .2s; }
+    .vx-tl:hover { background: rgba(245,247,245,.03); }
+    .vx-tl-ic { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; background: #1a211d; border: 1px solid rgba(146,155,148,.14); }
+    .vx-tl-b { min-width: 0; flex: 1; }
+    .vx-tl-t { font-size: 13px; font-weight: 600; color: #F5F7F5; }
+    .vx-tl-s { font-size: 11.5px; color: #8c958e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vx-tl-time { font-size: 10.5px; color: #6f7871; white-space: nowrap; }
+
+    .vx-clock-box { text-align: center; padding: 16px 12px; border-radius: 16px; background: #0E1311; border: 1px solid rgba(146,155,148,.12); }
+    .vx-clock { font-size: 40px; font-weight: 500; color: #F5F7F5; letter-spacing: 1px; font-variant-numeric: tabular-nums; direction: ltr; margin: 4px 0; }
+    .vx-clock span { color: #8c958e; }
+    .vx-clock-sub { font-size: 12.5px; color: #B5FF36; font-weight: 700; }
+    .vx-mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-top: 10px; }
+    .vx-mini { padding: 9px 8px; border-radius: 12px; background: rgba(245,247,245,.03); border: 1px solid rgba(146,155,148,.1); }
+    .vx-mini b { display: block; font-size: 16px; color: #F5F7F5; direction: ltr; text-align: start; font-variant-numeric: tabular-nums; }
+    .vx-mini small { font-size: 10.5px; color: #7d877f; }
+    .vx-list { display: flex; flex-direction: column; gap: 6px; }
+    .vx-li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(245,247,245,.025); border: 1px solid rgba(146,155,148,.08); }
+    .vx-li-l { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .vx-li-av { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #071008; background: linear-gradient(135deg, #B5FF36, #39D98A); flex-shrink: 0; }
+    .vx-li-t { font-size: 12.5px; font-weight: 600; color: #F5F7F5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vx-li-s { font-size: 10.8px; color: #7d877f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .vx-section-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 22px 2px 12px; }
+    .vx-section-h h2 { margin: 0; font-size: 19px; font-weight: 600; color: #F5F7F5; }
+    .vx-section-h p { margin: 4px 0 0; font-size: 12.5px; color: #929B94; }
+    .vx-row-btns, .vx-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .vx-ghost { padding: 8px 13px !important; border-radius: 11px !important; background: #121815 !important; border: 1px solid rgba(146,155,148,.16) !important; color: #dfe5e0 !important; font-size: 12.5px; font-weight: 700; box-shadow: none !important; cursor: pointer; }
+    .vx-ghost:hover { color: #B5FF36 !important; border-color: rgba(181,255,54,.35) !important; }
+
+    .vx-hbars { display: flex; flex-direction: column; gap: 11px; }
+    .vx-hb-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 5px; }
+    .vx-hb-top span { color: #dfe5e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vx-hb-top b { color: #F5F7F5; font-weight: 600; direction: ltr; white-space: nowrap; }
+    .vx-hb-track { height: 9px; border-radius: 99px; background: rgba(245,247,245,.06); overflow: hidden; }
+    .vx-hb-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #39D98A, #B5FF36); width: 0; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+    [dir="rtl"] .vx-hb-fill { background: linear-gradient(270deg, #39D98A, #B5FF36); }
+
+    .vx-table-wrap { overflow-x: auto; border-radius: 14px; }
+    .vx-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.8px; margin: 0 !important; }
+    .vx-table thead th { background: #0E1311 !important; color: #7d877f !important; font-weight: 600; font-size: 11.8px; padding: 12px 12px !important; border: none !important; text-align: start; white-space: nowrap; }
+    .vx-table tbody td { padding: 12px 12px !important; border: none !important; border-bottom: 1px solid rgba(146,155,148,.1) !important; color: #e3e9e4; vertical-align: middle; }
+    .vx-table tbody tr { transition: background .18s; }
+    .vx-table tbody tr:hover { background: rgba(245,247,245,.025); }
+    .vx-oid { font-family: ui-monospace, monospace; font-size: 11.5px; color: #B5FF36; direction: ltr; display: inline-block; }
+    .vx-cust b { display: block; font-weight: 600; color: #F5F7F5; }
+    .vx-cust small { color: #7d877f; font-size: 11px; direction: ltr; display: inline-block; }
+    .vx-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .vx-pill.ok { background: rgba(181,255,54,.12); color: #B5FF36; }
+    .vx-pill.pend { background: rgba(245,184,61,.12); color: #f5c25c; }
+    .vx-pill.proc { background: rgba(57,217,138,.12); color: #5fe3a2; }
+    .vx-pill.bad { background: rgba(255,107,91,.12); color: #ff8f84; }
+    .vx-pill.mut { background: rgba(146,155,148,.14); color: #b6beb8; }
+    .vx-act { display: inline-flex; gap: 6px; align-items: center; }
+    .vx-act button { width: 32px; height: 32px; padding: 0 !important; border-radius: 50% !important; background: #1a211d !important; border: 1px solid rgba(146,155,148,.14) !important; color: #F5F7F5 !important; box-shadow: none !important; cursor: pointer; font-size: 12px; }
+    .vx-act button:hover { color: #071008 !important; background: #B5FF36 !important; border-color: #B5FF36 !important; }
+    .vx-act select { padding: 5px 7px !important; font-size: 11.5px; border-radius: 9px !important; max-width: 110px; }
+    .vx-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: #8c958e; }
+    .vx-pager-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+    .vx-pager-btns button { min-width: 34px; height: 32px; padding: 0 10px !important; border-radius: 10px !important; background: #121815 !important; border: 1px solid rgba(146,155,148,.14) !important; color: #c9d0ca !important; box-shadow: none !important; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .vx-pager-btns button.on { background: #B5FF36 !important; color: #071008 !important; border-color: #B5FF36 !important; }
+    .vx-pager-btns button:disabled { opacity: .35; cursor: default; }
+
+    .vx-tip {
+      position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translate(-50%, -110%) scale(.96);
+      transition: opacity .14s ease, transform .14s ease; padding: 8px 11px; border-radius: 11px;
+      background: rgba(20, 27, 23, .96); border: 1px solid rgba(181,255,54,.28); color: #F5F7F5; font-size: 12px; line-height: 1.5;
+      box-shadow: 0 12px 30px rgba(0,0,0,.55); white-space: nowrap; direction: rtl;
+    }
+    .vx-tip.show { opacity: 1; transform: translate(-50%, -125%) scale(1); }
+    .vx-tip b { color: #B5FF36; }
+    .vx-bar { cursor: pointer; transition: opacity .2s; }
+    .vx-chart:hover .vx-bar { opacity: .55; }
+    .vx-chart .vx-bar:hover { opacity: 1; }
+
+    .vx-skel { position: relative; overflow: hidden; border-radius: 12px; background: #161d19; }
+    .vx-skel::after, .vx-loading .vx-kpi-val::after, .vx-loading .vx-big::after {
+      content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(181,255,54,.07), transparent); animation: vxShimmer 1.3s infinite;
+    }
+    .vx-loading .vx-kpi-val, .vx-loading .vx-big { position: relative; color: transparent !important; background: #161d19; border-radius: 8px; min-width: 90px; overflow: hidden; }
+
+    @keyframes vxFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes vxPop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes vxBlink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+    @keyframes vxShimmer { to { transform: translateX(100%); } }
+    @keyframes vxSpin { to { transform: rotate(360deg); } }
+    @keyframes vxPulse { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+    @keyframes vxFloat { 0%, 100% { transform: translateY(0) rotateZ(0deg); } 50% { transform: translateY(-8px) rotateZ(5deg); } }
+    @keyframes vxRing1 { from { transform: rotateX(70deg) rotateZ(0deg); } to { transform: rotateX(70deg) rotateZ(360deg); } }
+    @keyframes vxRing2 { from { transform: rotateY(66deg) rotateZ(0deg); } to { transform: rotateY(66deg) rotateZ(-360deg); } }
+    @keyframes vxRing3 { from { transform: rotateX(42deg) rotateY(28deg) rotateZ(0deg); } to { transform: rotateX(42deg) rotateY(28deg) rotateZ(360deg); } }
+    @keyframes vxGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    .vx-grow { transform-box: fill-box; transform-origin: bottom; animation: vxGrow .6s cubic-bezier(.2,.8,.2,1) both; }
+    @media (prefers-reduced-motion: reduce) {
+      .vx-orb, .vx-orb *, .vx-orb-wrap::before, .vx-grow, .vx-live i, .vx-chip i, .section.active { animation: none !important; }
+    }
+
+    @media (max-width: 1280px) {
+      .vx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .vx-grid-b { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .vx-grid-b > .vx-ai { grid-column: 1 / -1; }
+    }
+    @media (max-width: 1024px) {
+      .vx-grid-a, .vx-grid-c { grid-template-columns: minmax(0, 1fr); }
+      .vx-mob { display: inline-flex !important; }
+      .vx-desk { display: none !important; }
+      .vx-topnav { position: relative; }
+      .vx-search { order: 3; flex-basis: 100%; max-width: none; }
+    }
+    @media (max-width: 680px) {
+      .vx-kpis, .vx-grid-b { grid-template-columns: minmax(0, 1fr); }
+      .vx-h1 { font-size: 23px; }
+      .vx-hero-act { width: 100%; }
+      .vx-seg { flex: 1; justify-content: space-between; }
+      .vx-cta { flex: 1; }
+      .vx-mode, .vx-live span, .vx-crumb span, .vx-crumb i { display: none; }
+      .vx-top-r { flex-wrap: wrap; gap: 6px; }
+      .vx-pop, .vx-pop-wide { position: fixed; top: 70px; inset-inline: 10px; min-width: 0; }
+      .vx-table thead { display: none; }
+      .vx-table, .vx-table tbody, .vx-table tr, .vx-table td { display: block; width: 100%; }
+      .vx-table tr { padding: 10px 4px; border-bottom: 1px solid rgba(146,155,148,.12); }
+      .vx-table tbody td { border: none !important; padding: 4px 8px !important; display: flex; justify-content: space-between; gap: 10px; }
+      .vx-table tbody td::before { content: attr(data-l); color: #7d877f; font-size: 11px; }
+      .vx-chart { height: 180px; }
+      .vx-clock { font-size: 32px; }
+    }
+  </style>
   </style>
 </head>
 
@@ -2250,6 +2625,28 @@
         </div>
         <button type="button" id="sidebarCollapseBtn" class="saas-collapse-btn" onclick="toggleSaasSidebar()" title="طي / توسيع القائمة الجانبية">⇄</button>
       </div>
+      <!-- VX: Compact premium navigation (maps to existing tabs, nothing removed) -->
+      <nav class="vx-nav vx-only" id="vxSideNav" aria-label="Primary">
+        <div class="vx-nav-cap">MAIN</div>
+        <button type="button" class="vx-nav-item" data-vx-key="overview" data-vx-tab="master" title="Overview" onclick="vxNavGo('master','','overview')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span class="vx-nl">نظرة عامة</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="customers" data-vx-tab="users" title="Customers" onclick="vxNavGo('users','','customers')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="vx-nl">العملاء</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="orders" data-vx-tab="orders" title="Orders" onclick="vxNavGo('orders','','orders')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><span class="vx-nl">الطلبات</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="services" data-vx-tab="prices" title="Services" onclick="vxNavGo('prices','','services')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg><span class="vx-nl">الخدمات والأسعار</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="products" data-vx-tab="add_service" title="Products" onclick="vxNavGo('add_service','','products')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg><span class="vx-nl">المنتجات</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="payments" data-vx-tab="deposits" title="Payments" onclick="vxNavGo('deposits','','payments')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg><span class="vx-nl">المدفوعات والشحن</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="wallets" data-vx-tab="finance" title="Wallets" onclick="vxNavGo('finance','walletAuditLedgerBody','wallets')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg><span class="vx-nl">المحافظ</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="transactions" data-vx-tab="finance" title="Transactions" onclick="vxNavGo('finance','adminWalletTxBody','transactions')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-4-4"/><path d="M17 17H4l4 4"/></svg><span class="vx-nl">المعاملات</span></button>
+        <div class="vx-nav-cap">OTHERS</div>
+        <button type="button" class="vx-nav-item" data-vx-key="telegram" data-vx-tab="tg_bot" title="Telegram Bot" onclick="vxNavGo('tg_bot','','telegram')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="vx-nl">بوت تيليجرام</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="broadcast" data-vx-tab="broadcast" title="Broadcast Center" onclick="vxNavGo('broadcast','','broadcast')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="vx-nl">مركز الإشعارات</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="marketing" data-vx-tab="campaigns" title="Marketing" onclick="vxNavGo('campaigns','','marketing')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg><span class="vx-nl">التسويق والحملات</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="coupons" data-vx-tab="coupons" title="Coupons" onclick="vxNavGo('coupons','','coupons')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg><span class="vx-nl">الكوبونات</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="reports" data-vx-tab="master" title="Reports & Analytics" onclick="vxNavGo('master','vxAnalyticsSection','reports')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span class="vx-nl">التقارير والتحليلات</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="logs" data-vx-tab="tickets" title="Activity Logs" onclick="vxNavGo('tickets','auditSearch','logs')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="vx-nl">سجل النشاط</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="api" data-vx-tab="extapi" title="API Integrations" onclick="vxNavGo('extapi','','api')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg><span class="vx-nl">الربط الخارجي API</span></button>
+        <button type="button" class="vx-nav-item" data-vx-key="settings" data-vx-tab="settings" title="Settings" onclick="vxNavGo('settings','','settings')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="vx-nl">الإعدادات</span></button>
+        <button type="button" class="vx-nav-item vx-nav-more" onclick="vxToggleLegacyNav()" title="All sections"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="vx-nl" id="vxLegacyNavLbl">كل الأقسام المتقدمة</span></button>
+      </nav>
       <input type="search" id="sidebarTabSearch" class="saas-sidebar-search" placeholder="🔎 بحث سريع في الأقسام..." oninput="filterSidebarTabs(this.value)">
       <div class="tabs" id="dashTabsNav">
         <div class="saas-sidebar-group-title"><span>🏠 الرئيسية والعمليات</span></div>
@@ -2299,6 +2696,60 @@
     </aside>
 
     <div class="saas-main">
+    <!-- VX: Premium top navigation (breadcrumb / search / range / alerts / quick actions / profile) -->
+    <header class="vx-topnav vx-only" id="vxTopNav">
+      <div class="vx-top-l">
+        <button type="button" class="vx-icobtn vx-mob" onclick="toggleMobileSidebar()" title="القائمة"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button>
+        <button type="button" class="vx-icobtn vx-desk" onclick="toggleSaasSidebar()" title="طي / توسيع القائمة"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16"/></svg></button>
+        <button type="button" class="vx-icobtn vx-desk" onclick="vxNavGo('master','','overview')" title="المفضلة: النظرة العامة"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></button>
+        <div class="vx-crumb"><span>Main</span><i>/</i><b id="vxCrumb">Overview</b></div>
+      </div>
+      <div class="vx-search"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="vxGlobalSearch" type="search" autocomplete="off" placeholder="ابحث عن طلب، عميل، خدمة أو قسم..." oninput="vxSearchSuggest(this.value)" onkeydown="if(event.key==='Enter'){vxGlobalSearch(this.value)}">
+        <div class="vx-drop" id="vxSearchDrop"></div>
+      </div>
+      <div class="vx-top-r">
+        <select id="vxTopRange" class="vx-select" onchange="vxSetPeriod(this.value)" title="الفترة الزمنية">
+          <option value="day">اليوم</option><option value="week" selected>هذا الأسبوع</option><option value="month">آخر 30 يوم</option><option value="year">هذه السنة</option>
+        </select>
+        <div class="vx-live" id="vxLivePill" title="حالة الاتصال بالسيرفر والبوت"><i></i><span>Live</span></div>
+        <div class="vx-mode" role="group" aria-label="Theme">
+          <button type="button" onclick="applyAdminTheme('light')">☀ Light</button>
+          <button type="button" class="on" onclick="applyAdminTheme('holo_emerald')">☾ Dark</button>
+        </div>
+        <div class="vx-pop-wrap">
+          <button type="button" class="vx-icobtn" onclick="vxTogglePop('vxQuickPop', event)" title="إجراءات سريعة"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></button>
+          <div class="vx-pop" id="vxQuickPop">
+            <div class="vx-pop-h">⚡ إجراءات سريعة</div>
+            <button type="button" onclick="vxQuick('offbot')">🧾 تسجيل طلب / خدمة يدوية</button>
+            <button type="button" onclick="vxQuick('add_service')">➕ إضافة خدمة جديدة</button>
+            <button type="button" onclick="vxQuick('broadcast')">📢 إرسال إشعار جماعي</button>
+            <button type="button" onclick="vxQuick('deposits')">📥 مراجعة طلبات الشحن</button>
+            <button type="button" onclick="vxQuick('returns')">↩️ المرتجعات والاسترداد</button>
+            <button type="button" onclick="vxQuick('backup')">☁️ نسخة احتياطية كاملة الآن</button>
+            <button type="button" onclick="vxQuick('refresh')">🔄 مزامنة البيانات الآن</button>
+            <button type="button" onclick="vxQuick('site')">🌐 فتح المتجر الإلكتروني</button>
+          </div>
+        </div>
+        <div class="vx-pop-wrap">
+          <button type="button" class="vx-icobtn" onclick="vxTogglePop('vxNotifPop', event)" title="الإشعارات"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="vx-badge" id="vxNotifBadge" style="display:none;">0</span></button>
+          <div class="vx-pop vx-pop-wide" id="vxNotifPop"><div class="vx-pop-h">🔔 مركز الإشعارات</div><div id="vxNotifList"></div></div>
+        </div>
+        <div class="vx-pop-wrap">
+          <button type="button" class="vx-avatar" onclick="vxTogglePop('vxProfilePop', event)" title="حساب الأدمن"><img src="./bot_logo.png" alt="Admin"></button>
+          <div class="vx-pop" id="vxProfilePop">
+            <div class="vx-prof"><img src="./bot_logo.png" alt=""><div><b>Admin</b><small id="vxRoleLbl">Super Admin</small></div></div>
+            <button type="button" onclick="vxNavGo('settings','','settings')">⚙️ إعدادات المتجر والدفع</button>
+            <button type="button" onclick="vxNavGo('security','','')">🔐 الأمان والصلاحيات</button>
+            <button type="button" onclick="vxNavGo('backups','','')">🛡️ النسخ الاحتياطي والتقارير</button>
+            <button type="button" onclick="vxToggleLegacyTop()">🧰 شريط الأدوات المتقدم (الثيمات واللغة)</button>
+            <button type="button" onclick="if(typeof toggleAdminLang==='function')toggleAdminLang()">🌐 English / عربي</button>
+            <button type="button" onclick="if(typeof lockAdminDashboard==='function')lockAdminDashboard()">🔒 قفل اللوحة</button>
+            <button type="button" class="vx-danger" onclick="if(typeof logoutAdmin==='function')logoutAdmin()">🚪 تسجيل الخروج</button>
+          </div>
+        </div>
+      </div>
+    </header>
     <!-- Top Navigation Bar -->
     <div class="topbar">
       <div style="display:flex; align-items:center; gap:12px;">
@@ -2415,114 +2866,163 @@
 
     <!-- Tab 0: Master Admin Enterprise SaaS Overview Hub -->
     <div id="tab-master" class="section active card">
-      <!-- Holo Emerald Bento Overview (Live Data) -->
-      <div id="holoOverviewBento" style="margin-bottom:18px;">
-        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <!-- VX Overview: video-style premium dashboard (100% live data from /admin/api/state) -->
+      <div id="vxOverview" class="vx-ov vx-loading">
+        <div class="vx-hero">
           <div>
-            <h2 style="margin:0; font-size:22px; color:#f8fafc; font-weight:800;">👋 أهلاً بعودتك، Emad!</h2>
-            <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">لوحة القيادة الحية متزامنة مع البوت، المتجر الإلكتروني، والمحافظ لحظياً.</p>
+            <h1 class="vx-h1">Welcome back, Admin!</h1>
+            <p class="vx-sub">Here's what's happening with your SmartServicesBot platform.</p>
           </div>
-          <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
-            <div style="display:inline-flex; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); border-radius:10px; padding:2px; gap:2px;">
-              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11.5px; border:none; border-radius:8px;" onclick="applyAdminTheme('light')">☀️ Light</button>
-              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11.5px; border:none; border-radius:8px; color:#a3e635;" onclick="applyAdminTheme('holo_emerald')">🌙 Dark</button>
+          <div class="vx-hero-act">
+            <div class="vx-seg" id="vxPeriodSeg">
+              <button type="button" data-p="day" onclick="vxSetPeriod('day')">Day</button>
+              <button type="button" data-p="week" class="on" onclick="vxSetPeriod('week')">Week</button>
+              <button type="button" data-p="month" onclick="vxSetPeriod('month')">Month</button>
+              <button type="button" data-p="year" onclick="vxSetPeriod('year')">Year</button>
             </div>
-            <select id="holoRangeSelect" onchange="renderHoloOverviewBento()" style="padding:6px 10px; border-radius:10px; font-size:12px;">
-              <option value="7d">📅 آخر 7 أيام</option>
-              <option value="30d">📅 آخر 30 يوم</option>
-              <option value="month">📅 هذا الشهر</option>
-              <option value="all">📅 كل السجل</option>
-            </select>
-            <span id="holoDateRange" style="display:none;"></span>
-            <button type="button" class="holo-cta-lime" onclick="loadState(false, true)">⚡ مزامنة وتحديث حي</button>
-          </div>
-        </div>
-
-        <div class="holo-bento-top">
-          <!-- Card 1: Weekly Sales Progress -->
-          <div class="holo-card">
-            <div class="holo-card-hdr">
-              <span>⚡ مبيعات الأسبوع (7 أيام)</span>
-              <button type="button" class="holo-expand-btn" onclick="showTabById('orders')" title="عرض كل الطلبات">↗</button>
+            <div class="vx-range">
+              <button type="button" onclick="vxShiftPeriod(-1)" title="الفترة السابقة">&#8249;</button>
+              <span id="vxRangeLbl">—</span>
+              <button type="button" onclick="vxShiftPeriod(1)" title="الفترة التالية">&#8250;</button>
             </div>
-            <div style="display:flex; align-items:baseline; gap:8px;">
-              <div id="holoWeekRev" style="font-size:26px; font-weight:800; color:#f8fafc;">0 EGP</div>
-              <span id="holoWeekOrdersBadge" class="badge badge-success" style="font-size:11px;">0 طلب</span>
-            </div>
-            <div id="holoWeekBars" class="holo-bars-wrap"></div>
-          </div>
-
-          <!-- Card 2: Live Bot & Store Pulse + Recent Activity -->
-          <div class="holo-card">
-            <div class="holo-card-hdr">
-              <span>⏱️ نبض البوت والمتجر المباشر</span>
-              <button type="button" class="holo-expand-btn" onclick="showTabById('tg_bot')" title="إدارة البوت">↗</button>
-            </div>
-            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:12px; text-align:center; margin-bottom:12px;">
-              <div style="font-size:11px; color:var(--muted);">المتصلون الآن • توقيت القاهرة</div>
-              <div id="holoLiveClock" style="font-size:28px; font-weight:800; color:#f8fafc; font-variant-numeric:tabular-nums; letter-spacing:1px; margin:3px 0;">00:00:00</div>
-              <div id="holoLiveStatusSub" style="font-size:11.5px; color:#a3e635; font-weight:700;">▶ 0 زائر أونلاين • البوت متصل</div>
-            </div>
-            <div style="font-size:11.5px; color:var(--muted); margin-bottom:6px;">أحدث الطلبات الواردة</div>
-            <div id="holoRecentTasksList" style="display:flex; flex-direction:column; gap:7px;"></div>
-          </div>
-
-          <!-- Card 3: Order Status Segmented Donut -->
-          <div class="holo-card">
-            <div class="holo-card-hdr">
-              <span>🍩 ملخص حالات الطلبات</span>
-              <button type="button" class="holo-expand-btn" onclick="showTabById('returns')" title="المرتجعات والطلبات">↗</button>
-            </div>
-            <div style="display:flex; justify-content:center; align-items:center; margin:4px 0 10px;">
-              <svg id="holoDonutSvg" width="142" height="142" viewBox="0 0 142 142"></svg>
-            </div>
-            <div id="holoDonutLegend" style="display:flex; flex-direction:column; gap:5px; font-size:12px;"></div>
+            <button type="button" class="vx-cta" onclick="vxTogglePop('vxQuickPop', event)">⚡ Quick Actions</button>
           </div>
         </div>
 
-        <div class="holo-bento-bottom">
-          <!-- Card 4: Revenue & Profit Sparkline with 3D Emerald Glass Orb -->
-          <div class="holo-card" style="display:flex; flex-direction:column; justify-content:space-between; overflow:hidden;">
-            <div class="holo-card-hdr">
-              <span>✨ مؤشر الأرباح والإيرادات</span>
-              <button type="button" class="holo-expand-btn" onclick="showTabById('finance')" title="التقارير المالية">↗</button>
+        <div class="vx-kpis" id="vxKpis"></div>
+
+        <div class="vx-grid vx-grid-a">
+          <section class="vx-card">
+            <div class="vx-card-h">
+              <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg> Revenue Trends <small>اتجاه الإيرادات</small></div>
+              <button type="button" class="vx-exp" onclick="showTabById('orders')" title="كل الطلبات">&#8599;</button>
             </div>
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 8px;">
-              <div>
-                <div style="font-size:12px; color:var(--muted);">إيراد المتجر والبوت الكلي</div>
-                <div id="holoTotalRevBig" style="font-size:28px; font-weight:800; color:#a3e635; margin:4px 0;">0 EGP</div>
-                <div id="holoTodayRevSub" style="font-size:12px; color:#cbd5e1;">اليوم: 0 EGP • الشهر: 0 EGP</div>
+            <div class="vx-big-row">
+              <div><b class="vx-big" id="vxRevBig">0</b><span class="vx-unit">EGP</span></div>
+              <span class="vx-delta" id="vxRevDelta">—</span>
+            </div>
+            <div class="vx-muted" id="vxRevSub">—</div>
+            <div class="vx-chart" id="vxRevChart"></div>
+            <div class="vx-legend"><span><i style="background:#B5FF36"></i>الفترة الحالية</span><span><i style="background:rgba(245,247,245,.35)"></i>الفترة السابقة</span></div>
+          </section>
+
+          <section class="vx-card">
+            <div class="vx-card-h">
+              <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg> Financial Overview <small>المدفوعات</small></div>
+              <button type="button" class="vx-exp" onclick="showTabById('deposits')" title="طلبات الشحن">&#8599;</button>
+            </div>
+            <div class="vx-donut-wrap"><svg id="vxFinDonut" viewBox="0 0 200 200" width="178" height="178"></svg></div>
+            <div class="vx-rows" id="vxFinRows"></div>
+          </section>
+        </div>
+
+        <div class="vx-grid vx-grid-b">
+          <section class="vx-card vx-ai">
+            <div class="vx-card-h">
+              <div class="vx-ttl">✦ AI Assistant <small>المساعد الذكي</small></div>
+              <span class="vx-chip" id="vxAiStatus"><i></i>Online</span>
+            </div>
+            <div class="vx-orb-wrap" aria-hidden="true">
+              <div class="vx-orb">
+                <div class="vx-orb-core"></div>
+                <div class="vx-orb-ring r1"></div>
+                <div class="vx-orb-ring r2"></div>
+                <div class="vx-orb-ring r3"></div>
+                <div class="vx-orb-shine"></div>
               </div>
-              <div style="width:74px; height:74px; border-radius:50%; background:radial-gradient(circle at 32% 28%, #d9f99d 0%, #22c55e 38%, #065f46 72%, #020617 100%); box-shadow:0 0 28px rgba(163,230,53,0.35), inset -8px -10px 18px rgba(0,0,0,0.65); flex-shrink:0; animation:holoOrbFloat 4.5s ease-in-out infinite;"></div>
             </div>
-            <svg id="holoSparkSvg" viewBox="0 0 320 90" style="width:100%; height:90px; margin-top:6px;"></svg>
-          </div>
-          <style>@keyframes holoOrbFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.03)}}</style>
+            <div class="vx-ai-panel">
+              <div class="vx-muted">Auto-verified payments • تحقق ذكي من الإيصالات</div>
+              <div class="vx-ai-big" id="vxAiBig">0</div>
+              <div class="vx-ai-stats" id="vxAiStats"></div>
+              <div class="vx-ai-recs" id="vxAiRecs"></div>
+              <svg class="vx-hatch" id="vxAiSpark" viewBox="0 0 320 70" preserveAspectRatio="none"></svg>
+            </div>
+          </section>
 
-          <!-- Card 5: Recent Orders History Table -->
-          <div class="holo-card">
-            <div class="holo-card-hdr">
-              <span>🧾 سجل أحدث الطلبات والمعاملات</span>
-              <button type="button" class="holo-expand-btn" onclick="showTabById('orders')" title="كل الطلبات">↗</button>
+          <section class="vx-card">
+            <div class="vx-card-h">
+              <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg> Activity Timeline <small>آخر النشاطات</small></div>
+              <button type="button" class="vx-exp" onclick="vxNavGo('tickets','auditSearch','logs')" title="سجل النشاط">&#8599;</button>
             </div>
-            <div style="overflow-x:auto;">
-              <table style="font-size:12px; margin:0;">
-                <thead>
-                  <tr>
-                    <th>الخدمة</th>
-                    <th>العميل</th>
-                    <th>المبلغ</th>
-                    <th>الحالة</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="holoHistoryBody">
-                  <tr><td colspan="5" style="text-align:center; color:var(--muted);">جاري التحميل...</td></tr>
-                </tbody>
-              </table>
+            <div class="vx-timeline" id="vxTimeline"></div>
+          </section>
+
+          <section class="vx-card">
+            <div class="vx-card-h">
+              <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg> Telegram Bot <small>نشاط البوت</small></div>
+              <button type="button" class="vx-exp" onclick="vxNavGo('tg_bot','','telegram')" title="إدارة البوت">&#8599;</button>
             </div>
+            <div class="vx-clock-box">
+              <div class="vx-muted" id="vxBotState">Awaiting live sync</div>
+              <div class="vx-clock" id="vxBotClock">00:00<span>:00</span></div>
+              <div class="vx-clock-sub" id="vxBotOnline">▶ 0 online now</div>
+            </div>
+            <div class="vx-mini-grid" id="vxBotGrid"></div>
+            <div class="vx-muted" style="margin:10px 0 6px;">Recent bot activity</div>
+            <div class="vx-list" id="vxBotRecent"></div>
+          </section>
+        </div>
+
+        <div class="vx-section-h" id="vxAnalyticsSection">
+          <div>
+            <h2>Analytics &amp; Reports</h2>
+            <p>تحليلات تفاعلية من السجلات الحقيقية • استخدم Day / Week / Month / Year بالأعلى</p>
+          </div>
+          <div class="vx-row-btns">
+            <button type="button" class="vx-ghost" onclick="if(typeof exportOrdersCsv==='function')exportOrdersCsv()">⬇ CSV</button>
+            <button type="button" class="vx-ghost" onclick="if(typeof exportOrdersExcel==='function')exportOrdersExcel()">⬇ Excel</button>
+            <button type="button" class="vx-ghost" onclick="window.print()">⬇ PDF</button>
           </div>
         </div>
+
+        <div class="vx-grid vx-grid-c">
+          <section class="vx-card">
+            <div class="vx-card-h"><div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg> Orders Overview <small>المنشأة مقابل المكتملة</small></div></div>
+            <div class="vx-chart" id="vxOrdChart"></div>
+            <div class="vx-legend"><span><i style="background:rgba(245,247,245,.85)"></i>Created</span><span><i style="background:#B5FF36"></i>Completed</span></div>
+          </section>
+          <section class="vx-card">
+            <div class="vx-card-h"><div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Customer Growth <small>نمو العملاء</small></div></div>
+            <div class="vx-big-row"><div><b class="vx-big vx-big-sm" id="vxCustBig">0</b><span class="vx-unit">عميل</span></div><span class="vx-delta" id="vxCustDelta">—</span></div>
+            <div class="vx-chart" id="vxCustChart"></div>
+          </section>
+          <section class="vx-card">
+            <div class="vx-card-h"><div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg> Payment Methods <small>طرق الدفع</small></div></div>
+            <div class="vx-hbars" id="vxPayMethods"></div>
+          </section>
+          <section class="vx-card">
+            <div class="vx-card-h"><div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg> Service Performance <small>أفضل الخدمات</small></div></div>
+            <div class="vx-hbars" id="vxSrvPerf"></div>
+          </section>
+        </div>
+
+        <section class="vx-card vx-orders">
+          <div class="vx-card-h vx-wrap">
+            <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg> Recent Orders <small>أحدث الطلبات</small></div>
+            <div class="vx-tools">
+              <div class="vx-search vx-search-sm"><svg class="vx-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="vxOrdSearch" type="search" placeholder="رقم الطلب، العميل، الخدمة..." oninput="VX.page=1;vxRenderOrdersTable()"></div>
+              <select id="vxOrdStatus" class="vx-select" onchange="VX.page=1;vxRenderOrdersTable()">
+                <option value="">كل الحالات</option>
+                <option value="completed">Completed</option>
+                <option value="processing">Processing</option>
+                <option value="pending">Pending</option>
+                <option value="refunded">Refunded</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="failed">Failed</option>
+              </select>
+              <button type="button" class="vx-ghost" onclick="showTabById('orders')">كل الطلبات &#8599;</button>
+            </div>
+          </div>
+          <div class="vx-table-wrap">
+            <table class="vx-table">
+              <thead><tr><th>Order ID</th><th>Customer</th><th>Service</th><th>Amount</th><th>Payment</th><th>Status</th><th>Date</th><th></th></tr></thead>
+              <tbody id="vxOrdBody"><tr><td colspan="8"><div class="vx-skel" style="height:110px;"></div></td></tr></tbody>
+            </table>
+          </div>
+          <div class="vx-pager" id="vxOrdPager"></div>
+        </section>
+        <div class="vx-tip" id="vxTip"></div>
       </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -13761,162 +14261,528 @@
       { id: 'compact_pro', name: '📊 مضغوط للبيانات', desc: 'مساحة أعرض وجداول مكثفة لإدارة أكبر عدد بيانات' }
     ];
 
-    function renderHoloOverviewBento() {
-      const st = (STATE && STATE.stats) || {};
-      const allOrd = (STATE && STATE.orders) || [];
-      const rangeVal = (document.getElementById('holoRangeSelect')?.value || '7d');
-      const nowMs = Date.now() + 2 * 3600 * 1000;
-      const monthPfx = new Date(nowMs).toISOString().slice(0, 7);
-      const cut7 = new Date(nowMs - 7 * 86400 * 1000).toISOString().slice(0, 10);
-      const cut30 = new Date(nowMs - 30 * 86400 * 1000).toISOString().slice(0, 10);
-      const orders = allOrd.filter(o => {
-        const dk = String(o.date || '').slice(0, 10);
-        if (rangeVal === '7d') return !dk || dk >= cut7;
-        if (rangeVal === '30d') return !dk || dk >= cut30;
-        if (rangeVal === 'month') return dk.startsWith(monthPfx);
-        return true;
+    // ===================== VX_ENGINE_V1 : Premium Black + Neon Green Dashboard Engine =====================
+    const VX = { period: 'week', offset: 0, page: 1, pageSize: 8, activeKey: 'overview' };
+    const _VX_BAD_ST = new Set(['failed', 'cancelled', 'refunded', 'rejected']);
+
+    function _vxEsc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function _vxFmt(n, dec = 0) {
+      const v = Number(n || 0);
+      return isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '0';
+    }
+    function _vxCairoNow() {
+      return new Date(Date.now() + 2 * 3600 * 1000);
+    }
+    function _vxIsoDay(d) {
+      return d.toISOString().slice(0, 10);
+    }
+    function _vxPeriodBounds(period, offset) {
+      const now = _vxCairoNow();
+      const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      let days = 7;
+      if (period === 'day') days = 1;
+      else if (period === 'month') days = 30;
+      else if (period === 'year') days = 365;
+      end.setUTCDate(end.getUTCDate() + offset * days);
+      const start = new Date(end.getTime() - (days - 1) * 86400000);
+      const prevEnd = new Date(start.getTime() - 86400000);
+      const prevStart = new Date(prevEnd.getTime() - (days - 1) * 86400000);
+      return {
+        days,
+        startKey: _vxIsoDay(start),
+        endKey: _vxIsoDay(end),
+        prevStartKey: _vxIsoDay(prevStart),
+        prevEndKey: _vxIsoDay(prevEnd),
+        start, end
+      };
+    }
+
+    function vxNavGo(tab, anchor, key) {
+      VX.activeKey = key || tab;
+      if (typeof showTabById === 'function') showTabById(tab);
+      document.querySelectorAll('#vxSideNav .vx-nav-item').forEach(b => {
+        b.classList.toggle('on', b.getAttribute('data-vx-key') === VX.activeKey);
       });
-      const badSt = new Set(['failed', 'cancelled', 'refunded', 'rejected']);
+      const crumb = document.getElementById('vxCrumb');
+      const btn = document.querySelector(`#vxSideNav .vx-nav-item[data-vx-key="${VX.activeKey}"]`);
+      if (crumb && btn) crumb.textContent = btn.getAttribute('title') || btn.textContent.trim();
+      if (anchor) {
+        setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      }
+      if (window.innerWidth <= 1024 && typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
+    }
 
-      const clkEl = document.getElementById('holoLiveClock');
-      if (clkEl) {
-        try {
-          clkEl.textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour12: false });
-        } catch (e) {
-          clkEl.textContent = new Date().toTimeString().slice(0, 8);
-        }
+    function vxToggleLegacyNav() {
+      document.body.classList.toggle('vx-legacy-open');
+      const lbl = document.getElementById('vxLegacyNavLbl');
+      if (lbl) lbl.textContent = document.body.classList.contains('vx-legacy-open') ? 'إخفاء الأقسام المتقدمة' : 'كل الأقسام المتقدمة';
+    }
+    function vxToggleLegacyTop() {
+      document.body.classList.toggle('vx-legacy-top');
+      vxCloseAllPops();
+    }
+    function vxCloseAllPops() {
+      document.querySelectorAll('.vx-pop.open, .vx-drop.open').forEach(el => el.classList.remove('open'));
+    }
+    function vxTogglePop(id, ev) {
+      if (ev) ev.stopPropagation();
+      const el = document.getElementById(id);
+      if (!el) return;
+      const wasOpen = el.classList.contains('open');
+      vxCloseAllPops();
+      if (!wasOpen) el.classList.add('open');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest || (!e.target.closest('.vx-pop-wrap') && !e.target.closest('.vx-search'))) {
+        vxCloseAllPops();
       }
-      const subEl = document.getElementById('holoLiveStatusSub');
-      if (subEl) {
-        const onl = Number(st.visits_online ?? 0);
-        subEl.textContent = `▶ ${onl} زائر أونلاين الآن • ${_LIVE_SERVER_OK ? 'البوت متصل لايف' : 'وضع المعاينة'}`;
-      }
+    });
 
-      const daysArr = [];
-      const dayLabels = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
-      for (let i = 6; i >= 0; i--) {
-        const dt = new Date(Date.now() + 2 * 3600 * 1000 - i * 86400 * 1000);
-        const key = dt.toISOString().slice(0, 10);
-        daysArr.push({ key, lbl: dayLabels[dt.getUTCDay()], rev: 0, cnt: 0, isToday: i === 0 });
-      }
-      const dayMap = Object.fromEntries(daysArr.map(d => [d.key, d]));
-      orders.forEach(o => {
-        if (badSt.has(String(o.status || '').toLowerCase())) return;
-        const dk = String(o.date || '').slice(0, 10);
-        if (dayMap[dk]) {
-          dayMap[dk].rev += Number(o.total || 0);
-          dayMap[dk].cnt += 1;
+    function vxQuick(act) {
+      vxCloseAllPops();
+      if (act === 'backup') return typeof runDailyFullBackupNow === 'function' && runDailyFullBackupNow();
+      if (act === 'refresh') return typeof refreshDashboardLive === 'function' ? refreshDashboardLive() : loadState(false, true);
+      if (act === 'site') return typeof openLiveWebsite === 'function' && openLiveWebsite();
+      vxNavGo(act, '', act);
+    }
+
+    function vxSearchSuggest(rawQ) {
+      const drop = document.getElementById('vxSearchDrop');
+      if (!drop) return;
+      const q = (rawQ || '').trim().toLowerCase();
+      if (!q) { drop.classList.remove('open'); drop.innerHTML = ''; return; }
+      const hits = [];
+      ((STATE && STATE.orders) || []).forEach(o => {
+        if (hits.length >= 4) return;
+        const hay = `${o.order_id} ${o.user_id} ${o.username} ${o.items_summary}`.toLowerCase();
+        if (hay.includes(q)) hits.push({ lbl: `📦 ${o.order_id} — ${o.items_summary || 'طلب'}`, sub: `${o.total || 0} EGP`, fn: `openOrderDetail('${_vxEsc(o.order_id)}')` });
+      });
+      ((STATE && STATE.users) || []).forEach(u => {
+        if (hits.length >= 7) return;
+        const hay = `${u.id} ${u.username} ${u.full_name} ${(u.phones || []).join(' ')}`.toLowerCase();
+        if (hay.includes(q)) hits.push({ lbl: `👤 ${u.full_name || u.username || u.id}`, sub: `${u.balance || 0} EGP`, fn: `openCustomerDetailModal('${_vxEsc(u.id)}')` });
+      });
+      ((STATE && STATE.services) || []).forEach(s => {
+        if (hits.length >= 10) return;
+        if (`${s.id} ${s.name} ${s.category}`.toLowerCase().includes(q)) {
+          hits.push({ lbl: `⚡ ${s.name || s.id}`, sub: `${s.selling_price || 0} EGP`, fn: `vxNavGo('prices','','services')` });
         }
       });
-      const weekRev = daysArr.reduce((a, b) => a + b.rev, 0);
-      const weekCnt = daysArr.reduce((a, b) => a + b.cnt, 0);
-      const wrEl = document.getElementById('holoWeekRev');
-      if (wrEl) wrEl.textContent = `${+weekRev.toFixed(2)} EGP`;
-      const wbEl = document.getElementById('holoWeekOrdersBadge');
-      if (wbEl) wbEl.textContent = `${weekCnt} طلب`;
-      const drEl = document.getElementById('holoDateRange');
-      if (drEl && daysArr.length) drEl.textContent = `📅 ${daysArr[0].key} → ${daysArr[6].key}`;
+      drop.innerHTML = hits.length
+        ? hits.map(h => `<button type="button" onclick="vxCloseAllPops();${h.fn}"><span>${_vxEsc(h.lbl)}</span><small>${_vxEsc(h.sub)}</small></button>`).join('')
+        : '<div style="padding:10px; font-size:12px; color:#7d877f;">لا توجد نتائج مطابقة</div>';
+      drop.classList.add('open');
+    }
+    function vxGlobalSearch(q) {
+      vxSearchSuggest(q);
+    }
 
-      const maxDayRev = Math.max(1, ...daysArr.map(d => d.rev));
-      const barsEl = document.getElementById('holoWeekBars');
-      if (barsEl) {
-        barsEl.innerHTML = daysArr.map(d => {
-          const pct = d.rev > 0 ? Math.max(16, Math.round((d.rev / maxDayRev) * 100)) : 8;
-          return `
-            <div class="holo-bar-col ${d.isToday ? 'is-today' : ''}" title="${d.key}: ${+d.rev.toFixed(2)} EGP (${d.cnt} طلب)">
-              ${d.isToday ? `<div style="position:absolute; top:-16px; display:flex; flex-direction:column; align-items:center; gap:3px; z-index:2;"><span style="background:#a3e635; color:#090d0a; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:6px; white-space:nowrap;">+${d.cnt} طلب</span><span style="background:rgba(20,24,30,0.95); border:1px solid rgba(255,255,255,0.12); color:#f8fafc; font-size:10px; font-weight:700; padding:2px 6px; border-radius:7px; white-space:nowrap;">${+d.rev.toFixed(0)} EGP</span></div>` : ''}
-              <div class="holo-bar-track"><div class="holo-bar-fill" style="height:${pct}%"></div></div>
-              ${d.isToday ? `<span style="width:6px; height:6px; border-radius:50%; background:#a3e635; box-shadow:0 0 8px #a3e635; margin-top:-4px;"></span>` : ''}
-              <span style="font-size:10.5px; color:${d.isToday ? '#a3e635' : '#6b7280'}; font-weight:${d.isToday ? '800' : '500'};">${d.lbl}</span>
-            </div>`;
-        }).join('');
-      }
+    function vxSetPeriod(p) {
+      if (!['day', 'week', 'month', 'year'].includes(p)) p = 'week';
+      VX.period = p;
+      VX.offset = 0;
+      const topSel = document.getElementById('vxTopRange');
+      if (topSel) topSel.value = p;
+      document.querySelectorAll('#vxPeriodSeg button').forEach(b => b.classList.toggle('on', b.getAttribute('data-p') === p));
+      renderHoloOverviewBento();
+    }
+    function vxShiftPeriod(dir) {
+      VX.offset = Math.min(0, VX.offset + dir);
+      renderHoloOverviewBento();
+    }
 
-      const rtEl = document.getElementById('holoRecentTasksList');
-      if (rtEl) {
-        const rec3 = orders.slice(0, 3);
-        const icCols = ['#8b5cf6', '#06b6d4', '#f97316'];
-        rtEl.innerHTML = rec3.length ? rec3.map((o, idx) => `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
-            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-              <span style="width:26px; height:26px; border-radius:50%; background:${icCols[idx % 3]}22; border:1px solid ${icCols[idx % 3]}55; color:${icCols[idx % 3]}; display:inline-flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">⚡</span>
-              <div style="min-width:0;">
-                <div style="font-size:12px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escOrdHtml(o.items_summary || 'خدمة')}</div>
-                <div style="font-size:10.5px; color:#9ca3af;">${_escOrdHtml(o.username ? '@' + o.username : (o.user_id || '—'))}</div>
-              </div>
-            </div>
-            <b style="color:#a3e635; font-size:12px; white-space:nowrap;">${o.total || 0} EGP</b>
-          </div>`).join('') : '<div style="font-size:12px; color:var(--muted);">لا توجد طلبات مسجلة بعد.</div>';
-      }
+    function vxShowTip(ev, html) {
+      const tip = document.getElementById('vxTip');
+      if (!tip) return;
+      tip.innerHTML = html;
+      tip.style.left = (ev.clientX || 0) + 'px';
+      tip.style.top = (ev.clientY || 0) + 'px';
+      tip.classList.add('show');
+    }
+    function vxHideTip() {
+      const tip = document.getElementById('vxTip');
+      if (tip) tip.classList.remove('show');
+    }
 
-      const compCnt = orders.filter(o => String(o.status || '').toLowerCase() === 'completed').length;
-      const pendCnt = orders.filter(o => ['pending', 'processing', 'paid', 'awaiting_payment', 'payment_review'].includes(String(o.status || '').toLowerCase())).length;
-      const retCnt = orders.filter(o => badSt.has(String(o.status || '').toLowerCase())).length;
-      const totCnt = Math.max(1, compCnt + pendCnt + retCnt);
-      const segs = [
-        { lbl: 'مكتمل', cnt: compCnt, col: '#f97316' },
-        { lbl: 'قيد التنفيذ / معلق', cnt: pendCnt, col: '#a3e635' },
-        { lbl: 'مرتجع / ملغي', cnt: retCnt, col: '#06b6d4' }
-      ];
-      const dSvg = document.getElementById('holoDonutSvg');
-      if (dSvg) {
-        const r = 52, cx = 71, cy = 71, circ = 2 * Math.PI * r;
-        let off = 0;
-        const arcs = segs.map(s => {
-          const frac = s.cnt / totCnt;
-          const dash = Math.max(0, frac * circ - 6);
-          const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cy})"/>`;
-          off += frac * circ;
-          return el;
-        }).join('');
-        dSvg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14"/>${arcs}<text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">${orders.length}</text>`;
-      }
-      const dLeg = document.getElementById('holoDonutLegend');
-      if (dLeg) {
-        dLeg.innerHTML = segs.map(s => {
-          const pct = orders.length ? Math.round((s.cnt / totCnt) * 100) : 0;
-          return `<div style="display:flex; justify-content:space-between; align-items:center;"><span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${s.col}; margin-left:6px;"></span>${s.lbl}</span><b>${s.cnt} (${pct}%)</b></div>`;
-        }).join('');
-      }
+    function _vxDeltaHtml(cur, prev) {
+      if (!prev && !cur) return '<span class="vx-delta flat">0%</span>';
+      if (!prev && cur > 0) return '<span class="vx-delta">+100%</span>';
+      const pct = Math.round(((cur - prev) / Math.max(1, prev)) * 100);
+      const cls = pct > 0 ? '' : (pct < 0 ? ' down' : ' flat');
+      return `<span class="vx-delta${cls}">${pct > 0 ? '+' : ''}${pct}%</span>`;
+    }
+    function _vxMiniSpark(vals) {
+      const arr = vals.length ? vals : [0, 0, 0, 0, 0, 0, 0];
+      const mx = Math.max(1, ...arr);
+      const pts = arr.map((v, i) => `${Math.round((i / Math.max(1, arr.length - 1)) * 86) + 3},${30 - Math.round((v / mx) * 24)}`).join(' ');
+      return `<svg class="vx-spark" viewBox="0 0 92 34"><polyline points="${pts}" fill="none" stroke="#B5FF36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
 
-      const trEl = document.getElementById('holoTotalRevBig');
-      if (trEl) trEl.textContent = `${Number(st.revenue_total ?? 0).toLocaleString()} EGP`;
-      const tsEl = document.getElementById('holoTodayRevSub');
-      if (tsEl) tsEl.textContent = `اليوم: ${st.revenue_today ?? 0} EGP • الشهر: ${st.revenue_month ?? 0} EGP`;
-      const spSvg = document.getElementById('holoSparkSvg');
-      if (spSvg) {
-        const pts = daysArr.map((d, idx) => {
-          const x = Math.round((idx / 6) * 300) + 10;
-          const y = 78 - Math.round((d.rev / maxDayRev) * 60);
-          return `${x},${y}`;
+    function _vxBuckets(orders, users, bounds) {
+      const nBuckets = VX.period === 'year' ? 12 : (VX.period === 'month' ? 10 : (VX.period === 'day' ? 6 : 7));
+      const buckets = [];
+      const dayLbls = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      const monLbls = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (VX.period === 'year') {
+        for (let i = 11; i >= 0; i--) {
+          const dt = new Date(Date.UTC(bounds.end.getUTCFullYear(), bounds.end.getUTCMonth() - i, 1));
+          const key = dt.toISOString().slice(0, 7);
+          buckets.push({ key, lbl: monLbls[dt.getUTCMonth()], rev: 0, prevRev: 0, created: 0, completed: 0, users: 0, active: i === 0 });
+        }
+        orders.forEach(o => {
+          const mk = String(o.date || '').slice(0, 7);
+          const b = buckets.find(x => x.key === mk);
+          if (!b) return;
+          b.created++;
+          if (String(o.status || '').toLowerCase() === 'completed') b.completed++;
+          if (!_VX_BAD_ST.has(String(o.status || '').toLowerCase())) b.rev += Number(o.total || 0);
         });
-        spSvg.innerHTML = `<defs><pattern id="hDiagHatch" width="8" height="8" patternTransform="rotate(32 0 0)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="8" stroke="#a3e635" stroke-opacity="0.32" stroke-width="2.5"/></pattern><linearGradient id="hSpkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a3e635" stop-opacity="0.28"/><stop offset="100%" stop-color="#a3e635" stop-opacity="0.02"/></linearGradient></defs><polygon points="10,85 ${pts.join(' ')} 310,85" fill="url(#hDiagHatch)"/><polygon points="10,85 ${pts.join(' ')} 310,85" fill="url(#hSpkG)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#a3e635" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-      }
-
-      if (!window._holoClockTimer) {
-        window._holoClockTimer = setInterval(() => {
-          const cEl = document.getElementById('holoLiveClock');
-          if (!cEl) return;
-          try { cEl.textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour12: false }); }
-          catch (e) { cEl.textContent = new Date().toTimeString().slice(0, 8); }
-        }, 1000);
-      }
-
-      const hb = document.getElementById('holoHistoryBody');
-      if (hb) {
-        const top5 = orders.slice(0, 5);
-        hb.innerHTML = top5.length ? top5.map(o => {
+        users.forEach(u => {
+          const mk = String(u.joined_at || '').slice(0, 7);
+          const b = buckets.find(x => x.key === mk);
+          if (b) b.users++;
+        });
+      } else {
+        const span = Math.max(1, Math.ceil(bounds.days / nBuckets));
+        for (let i = 0; i < nBuckets; i++) {
+          const bStart = new Date(bounds.start.getTime() + i * span * 86400000);
+          const bEnd = new Date(Math.min(bounds.end.getTime(), bStart.getTime() + (span - 1) * 86400000));
+          const sK = _vxIsoDay(bStart), eK = _vxIsoDay(bEnd);
+          const lbl = VX.period === 'week' ? dayLbls[bStart.getUTCDay()] : sK.slice(5);
+          buckets.push({ sK, eK, lbl, rev: 0, prevRev: 0, created: 0, completed: 0, users: 0, active: i === nBuckets - 1 });
+        }
+        const prevSpanMs = bounds.days * 86400000;
+        orders.forEach(o => {
+          const dk = String(o.date || '').slice(0, 10);
+          if (!dk) return;
           const stL = String(o.status || '').toLowerCase();
-          const pillCls = stL === 'completed' ? 'badge-success' : (badSt.has(stL) ? 'badge-danger' : 'badge-blue');
-          const oidEsc = _escOrdHtml(o.order_id);
+          const b = buckets.find(x => dk >= x.sK && dk <= x.eK);
+          if (b) {
+            b.created++;
+            if (stL === 'completed') b.completed++;
+            if (!_VX_BAD_ST.has(stL)) b.rev += Number(o.total || 0);
+          } else if (dk >= bounds.prevStartKey && dk <= bounds.prevEndKey && !_VX_BAD_ST.has(stL)) {
+            const dMs = Date.parse(dk + 'T00:00:00Z');
+            if (isFinite(dMs)) {
+              const shifted = _vxIsoDay(new Date(dMs + prevSpanMs));
+              const pb = buckets.find(x => shifted >= x.sK && shifted <= x.eK);
+              if (pb) pb.prevRev += Number(o.total || 0);
+            }
+          }
+        });
+        users.forEach(u => {
+          const dk = String(u.joined_at || '').slice(0, 10);
+          const b = buckets.find(x => dk >= x.sK && dk <= x.eK);
+          if (b) b.users++;
+        });
+      }
+      return buckets;
+    }
+
+    function vxRenderOrdersTable() {
+      const tbody = document.getElementById('vxOrdBody');
+      const pager = document.getElementById('vxOrdPager');
+      if (!tbody) return;
+      const q = (document.getElementById('vxOrdSearch')?.value || '').trim().toLowerCase();
+      const sf = (document.getElementById('vxOrdStatus')?.value || '').toLowerCase();
+      const all = (STATE && STATE.orders) || [];
+      const filtered = all.filter(o => {
+        if (sf && String(o.status || '').toLowerCase() !== sf) return false;
+        if (!q) return true;
+        return `${o.order_id} ${o.user_id} ${o.username} ${o.items_summary} ${o.payment_method}`.toLowerCase().includes(q);
+      });
+      const totalPages = Math.max(1, Math.ceil(filtered.length / VX.pageSize));
+      VX.page = Math.max(1, Math.min(VX.page, totalPages));
+      const slice = filtered.slice((VX.page - 1) * VX.pageSize, VX.page * VX.pageSize);
+      if (!slice.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:26px; color:#7d877f;">لا توجد طلبات مطابقة.</td></tr>';
+      } else {
+        tbody.innerHTML = slice.map(o => {
+          const stL = String(o.status || 'pending').toLowerCase();
+          const stCls = stL === 'completed' ? 'ok' : (_VX_BAD_ST.has(stL) ? 'bad' : (stL === 'processing' ? 'proc' : 'pend'));
+          const payOk = stL === 'completed' || stL === 'paid' || stL === 'processing';
+          const oidEsc = _vxEsc(o.order_id);
           return `<tr>
-            <td><b>${_escOrdHtml(o.items_summary || 'خدمة')}</b></td>
-            <td>${_escOrdHtml(o.username ? '@' + o.username : (o.user_id || '—'))}</td>
-            <td><b>${o.total || 0} EGP</b></td>
-            <td><span class="badge ${pillCls}">${_escOrdHtml(o.status)}</span></td>
-            <td><button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="openOrderDetail('${oidEsc}')">🔍</button></td>
+            <td data-l="Order ID"><span class="vx-oid">${oidEsc}</span></td>
+            <td data-l="Customer"><div class="vx-cust"><b>${_vxEsc(o.username ? '@' + o.username : (o.user_id || '—'))}</b><small>${_vxEsc(o.user_id || '')}</small></div></td>
+            <td data-l="Service">${_vxEsc((o.items_summary || 'خدمة').slice(0, 42))}</td>
+            <td data-l="Amount"><b style="color:#B5FF36; direction:ltr; display:inline-block;">${_vxFmt(o.total, 2)} EGP</b></td>
+            <td data-l="Payment"><span class="vx-pill ${payOk ? 'ok' : 'mut'}">${_vxEsc(o.payment_method || 'wallet')}</span></td>
+            <td data-l="Status"><span class="vx-pill ${stCls}">${_vxEsc(o.status || 'pending')}</span></td>
+            <td data-l="Date" style="color:#8c958e; font-size:11.5px; direction:ltr;">${_vxEsc(String(o.date || '—').slice(0, 16))}</td>
+            <td data-l="Actions"><div class="vx-act">
+              <button type="button" onclick="openOrderDetail('${oidEsc}')" title="تفاصيل الطلب">▶</button>
+              <select onchange="if(this.value)updateOrderStatus('${oidEsc}',this.value)" title="تحديث الحالة">
+                <option value="">حالة...</option><option value="processing">processing</option><option value="completed">completed</option><option value="refunded">refunded</option><option value="cancelled">cancelled</option>
+              </select>
+            </div></td>
           </tr>`;
-        }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد طلبات بعد.</td></tr>';
+        }).join('');
+      }
+      if (pager) {
+        pager.innerHTML = `<span>عرض ${slice.length} من أصل ${filtered.length} طلب (صفحة ${VX.page} / ${totalPages})</span>
+          <div class="vx-pager-btns">
+            <button type="button" ${VX.page <= 1 ? 'disabled' : ''} onclick="VX.page--;vxRenderOrdersTable()">السابق</button>
+            <button type="button" class="on">${VX.page}</button>
+            <button type="button" ${VX.page >= totalPages ? 'disabled' : ''} onclick="VX.page++;vxRenderOrdersTable()">التالي</button>
+          </div>`;
+      }
+    }
+
+    function renderHoloOverviewBento() {
+      const ov = document.getElementById('vxOverview');
+      if (ov) ov.classList.remove('vx-loading');
+      const st = (STATE && STATE.stats) || {};
+      const bh = (STATE && STATE.bot_health) || {};
+      const vm = (STATE && STATE.vx_metrics) || {};
+      const orders = (STATE && STATE.orders) || [];
+      const users = (STATE && STATE.users) || [];
+      const pl = (STATE && STATE.payments_ledger) || {};
+      const bounds = _vxPeriodBounds(VX.period, VX.offset);
+
+      // Update live pill & role label
+      const livePill = document.getElementById('vxLivePill');
+      if (livePill) {
+        livePill.classList.toggle('off', !_LIVE_SERVER_OK);
+        const sp = livePill.querySelector('span');
+        if (sp) sp.textContent = _LIVE_SERVER_OK ? 'Live' : 'Preview';
+      }
+      const roleLbl = document.getElementById('vxRoleLbl');
+      if (roleLbl) roleLbl.textContent = (STATE && STATE.admin_role) || 'Super Admin';
+      const rngLbl = document.getElementById('vxRangeLbl');
+      if (rngLbl) rngLbl.textContent = `${bounds.startKey} → ${bounds.endKey}`;
+
+      // Filter orders in current vs previous period
+      const curOrd = orders.filter(o => { const d = String(o.date || '').slice(0, 10); return d >= bounds.startKey && d <= bounds.endKey; });
+      const prevOrd = orders.filter(o => { const d = String(o.date || '').slice(0, 10); return d >= bounds.prevStartKey && d <= bounds.prevEndKey; });
+      const sumRev = arr => arr.reduce((a, o) => a + (_VX_BAD_ST.has(String(o.status || '').toLowerCase()) ? 0 : Number(o.total || 0)), 0);
+      const curRev = sumRev(curOrd), prevRev = sumRev(prevOrd);
+      const buckets = _vxBuckets(orders, users, bounds);
+      const revSeries = buckets.map(b => b.rev);
+      const ordSeries = buckets.map(b => b.created);
+      const usrSeries = buckets.map(b => b.users);
+
+      // 1. 8 Statistics Cards (100% real DB)
+      const totTx = Number(vm.transactions_total || (STATE.wallet_transactions || []).length || 0);
+      const actCust = Number(vm.active_customers_30d || 0);
+      const kpiDefs = [
+        { lbl: 'Total Revenue', ar: 'إجمالي الإيرادات', val: `${_vxFmt(st.revenue_total || 0)}<small>EGP</small>`, delta: _vxDeltaHtml(curRev, prevRev), cmp: `الفترة: ${_vxFmt(curRev)} EGP`, sp: revSeries },
+        { lbl: "Today's Revenue", ar: 'إيراد اليوم', val: `${_vxFmt(st.revenue_today || 0)}<small>EGP</small>`, delta: _vxDeltaHtml(Number(st.revenue_today || 0), curRev / Math.max(1, bounds.days)), cmp: `الشهر: ${_vxFmt(st.revenue_month || 0)} EGP`, sp: revSeries },
+        { lbl: 'Total Customers', ar: 'إجمالي العملاء', val: _vxFmt(st.users_count || users.length), delta: _vxDeltaHtml(Number(st.new_users_today || 0), 1), cmp: `جدد اليوم: ${st.new_users_today || 0}`, sp: usrSeries },
+        { lbl: 'Active Customers', ar: 'العملاء النشطون (30d)', val: _vxFmt(actCust), delta: `<span class="vx-delta">${users.length ? Math.round((actCust / users.length) * 100) : 0}%</span>`, cmp: `أونلاين الآن: ${st.visits_online || 0}`, sp: usrSeries },
+        { lbl: 'Total Orders', ar: 'إجمالي الطلبات', val: _vxFmt(st.orders_total_count || orders.length), delta: _vxDeltaHtml(curOrd.length, prevOrd.length), cmp: `الفترة: ${curOrd.length} طلب`, sp: ordSeries },
+        { lbl: 'Pending Orders', ar: 'طلبات قيد التنفيذ', val: _vxFmt(st.orders_pending || 0), delta: `<span class="vx-delta flat">${orders.length ? Math.round(((st.orders_pending || 0) / orders.length) * 100) : 0}%</span>`, cmp: `مرتجع/فشل: ${st.orders_refunded || 0}`, sp: ordSeries },
+        { lbl: 'Completed Orders', ar: 'الطلبات المكتملة', val: _vxFmt(st.orders_completed || 0), delta: `<span class="vx-delta">${orders.length ? Math.round(((st.orders_completed || 0) / orders.length) * 100) : 0}%</span>`, cmp: `معدل الإنجاز الفعلي`, sp: buckets.map(b => b.completed) },
+        { lbl: 'Total Transactions', ar: 'إجمالي المعاملات', val: _vxFmt(totTx), delta: `<span class="vx-delta">${_vxFmt(st.total_user_balance || 0)} EGP</span>`, cmp: `حركات المحفظة: ${vm.wallet_ledger_total || 0}`, sp: ordSeries }
+      ];
+      const kpiEl = document.getElementById('vxKpis');
+      if (kpiEl) {
+        kpiEl.innerHTML = kpiDefs.map(k => `
+          <div class="vx-kpi">
+            <div class="vx-kpi-top"><span class="vx-kpi-lbl">${k.lbl}</span>${k.delta}</div>
+            <div class="vx-kpi-val">${k.val}</div>
+            <div class="vx-kpi-foot"><div class="vx-kpi-cmp">${k.ar}<br>${k.cmp}</div>${_vxMiniSpark(k.sp)}</div>
+          </div>`).join('');
+      }
+
+      // 2. Revenue Trends pill-bar chart (matching video's white + neon lime bars)
+      const rb = document.getElementById('vxRevBig'); if (rb) rb.textContent = _vxFmt(curRev, 2);
+      const rd = document.getElementById('vxRevDelta'); if (rd) rd.outerHTML = _vxDeltaHtml(curRev, prevRev).replace('class="vx-delta', 'id="vxRevDelta" class="vx-delta');
+      const rs = document.getElementById('vxRevSub'); if (rs) rs.textContent = `مقارنة بالفترة السابقة: ${_vxFmt(prevRev, 2)} EGP • ${curOrd.length} طلب`;
+      const rc = document.getElementById('vxRevChart');
+      if (rc) {
+        const mx = Math.max(1, ...buckets.map(b => Math.max(b.rev, b.prevRev)));
+        const W = 520, H = 195, bw = 16;
+        const step = W / Math.max(1, buckets.length);
+        const bars = buckets.map((b, i) => {
+          const cx = Math.round(step * i + step / 2);
+          const h = b.rev > 0 ? Math.max(14, Math.round((b.rev / mx) * 135)) : 8;
+          const ph = b.prevRev > 0 ? Math.max(8, Math.round((b.prevRev / mx) * 135)) : 0;
+          const col = b.active ? '#B5FF36' : '#F5F7F5';
+          const tip = `<b>${_vxEsc(b.lbl)}</b><br>الإيراد: <b>${_vxFmt(b.rev, 2)} EGP</b><br>الطلبات: ${b.created}`;
+          return `<g class="vx-bar" onmousemove="vxShowTip(event,'${tip.replace(/'/g, "\\'")}')" onmouseleave="vxHideTip()">
+            <rect x="${cx - bw / 2}" y="20" width="${bw}" height="140" rx="8" fill="rgba(245,247,245,.05)"/>
+            ${ph ? `<rect x="${cx - bw / 2 - 6}" y="${160 - ph}" width="4" height="${ph}" rx="2" fill="rgba(245,247,245,.28)"/>` : ''}
+            <rect class="vx-grow" x="${cx - bw / 2}" y="${160 - h}" width="${bw}" height="${h}" rx="8" fill="${col}"/>
+            ${b.active ? `<circle cx="${cx}" cy="168" r="3.5" fill="#B5FF36"/>` : ''}
+            <text x="${cx}" y="188" text-anchor="middle" fill="${b.active ? '#B5FF36' : '#7d877f'}" font-size="11" font-weight="${b.active ? '800' : '500'}">${_vxEsc(b.lbl)}</text>
+          </g>`;
+        }).join('');
+        rc.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${bars}</svg>`;
+      }
+
+      // 3. Financial Overview Donut (Successful / Pending / Failed payments)
+      const pPaid = Number(vm.payments_paid_total ?? pl.paid_count ?? 0);
+      const pPend = Number(vm.payments_pending_total ?? pl.unpaid_count ?? 0);
+      const pFail = Number(vm.payments_failed_total ?? pl.failed_count ?? 0);
+      const pTot = Math.max(1, pPaid + pPend + pFail);
+      const finSegs = [
+        { lbl: 'Successful Payments', ar: 'مدفوعات ناجحة', cnt: pPaid, egp: vm.payments_paid_egp || 0, col: '#B5FF36' },
+        { lbl: 'Pending Payments', ar: 'بانتظار المراجعة', cnt: pPend, egp: vm.payments_pending_egp || 0, col: '#39D98A' },
+        { lbl: 'Failed Payments', ar: 'فاشلة / مرفوضة', cnt: pFail, egp: vm.payments_failed_egp || 0, col: '#ff6b5b' }
+      ];
+      const fSvg = document.getElementById('vxFinDonut');
+      if (fSvg) {
+        const r = 72, cx = 100, cy = 100, circ = 2 * Math.PI * r;
+        let off = 0;
+        const arcs = finSegs.map(s => {
+          const f = s.cnt / pTot, d = Math.max(0, f * circ - 8);
+          const out = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.col}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${d} ${circ}" stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cy})"/>`;
+          off += f * circ;
+          return out;
+        }).join('');
+        fSvg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(245,247,245,.06)" stroke-width="18"/>${arcs}
+          <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#F5F7F5" font-size="24" font-weight="700">${pPaid + pPend + pFail}</text>
+          <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="#8c958e" font-size="11">Transactions</text>`;
+      }
+      const fRows = document.getElementById('vxFinRows');
+      if (fRows) {
+        fRows.innerHTML = finSegs.map(s => `<div class="vx-row"><span><i style="background:${s.col}"></i>${s.ar}</span><b>${s.cnt}<small>(${_vxFmt(s.egp)} EGP)</small></b></div>`).join('');
+      }
+
+      // 4. AI Assistant Card (real AI verification & smart insights)
+      const aiSt = document.getElementById('vxAiStatus');
+      if (aiSt) { aiSt.classList.toggle('off', !_LIVE_SERVER_OK); aiSt.innerHTML = `<i></i>${_LIVE_SERVER_OK ? 'AI Active' : 'Standby'}`; }
+      const aiBig = document.getElementById('vxAiBig');
+      if (aiBig) aiBig.textContent = `+${vm.ai_verified_total || 0}`;
+      const blockedH = Number((STATE.reports && STATE.reports.blocked_duplicate_hashes) || 0);
+      const unclaimedC = Number(st.unclaimed_count || (STATE.unclaimed_payments || []).length || 0);
+      const pendDepC = Number(st.pending_deposits || (STATE.pending_deposits || []).length || 0);
+      const aiStats = document.getElementById('vxAiStats');
+      if (aiStats) {
+        aiStats.innerHTML = `
+          <div class="vx-ai-stat"><b>${blockedH}</b><small>بصمات مكررة</small></div>
+          <div class="vx-ai-stat ${unclaimedC ? 'warn' : ''}"><b>${unclaimedC}</b><small>تحويلات غير مربوطة</small></div>
+          <div class="vx-ai-stat ${pendDepC ? 'warn' : ''}"><b>${pendDepC}</b><small>شحن بانتظارك</small></div>`;
+      }
+      const recs = [];
+      if (pendDepC > 0) recs.push({ txt: `📥 يوجد ${pendDepC} طلب شحن بانتظار المراجعة — اضغط للفتح`, tab: 'deposits' });
+      if (unclaimedC > 0) recs.push({ txt: `📱 ${unclaimedC} تحويل SMS غير مربوط بعميل بعد`, tab: 'phone_feed' });
+      if ((st.orders_pending || 0) > 0) recs.push({ txt: `📦 ${st.orders_pending} طلب قيد التنفيذ يحتاج متابعة`, tab: 'orders' });
+      if (!recs.length) recs.push({ txt: '✅ جميع المدفوعات والطلبات مستقرة ولا توجد تنبيهات مشبوهة', tab: 'receipt_ai' });
+      const aiRecs = document.getElementById('vxAiRecs');
+      if (aiRecs) aiRecs.innerHTML = recs.slice(0, 2).map(r => `<div class="vx-ai-rec" onclick="showTabById('${r.tab}')">${r.txt}</div>`).join('');
+      const aiSp = document.getElementById('vxAiSpark');
+      if (aiSp) {
+        const mx = Math.max(1, ...revSeries);
+        const pts = revSeries.map((v, i) => `${Math.round((i / Math.max(1, revSeries.length - 1)) * 300) + 10},${60 - Math.round((v / mx) * 46)}`).join(' ');
+        aiSp.innerHTML = `<defs><pattern id="vxHatchP" width="7" height="7" patternTransform="rotate(35 0 0)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="7" stroke="#B5FF36" stroke-opacity="0.32" stroke-width="2"/></pattern></defs><polygon points="10,66 ${pts} 310,66" fill="url(#vxHatchP)"/><polyline points="${pts}" fill="none" stroke="#B5FF36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+
+      // 5. Activity Timeline (real orders + audit logs + deposits + bot visits)
+      const tlItems = [];
+      orders.slice(0, 4).forEach(o => tlItems.push({ ic: '📦', t: `طلب: ${o.items_summary || o.order_id}`, s: `${o.username ? '@' + o.username : o.user_id} • ${o.total || 0} EGP`, tm: String(o.date || '').slice(5, 16) }));
+      (STATE.audit_logs || []).slice(0, 4).forEach(a => tlItems.push({ ic: '🛡️', t: `${a.action || 'event'}`, s: `${a.actor || 'Admin'} • ${a.details || a.target || ''}`, tm: String(a.time || '').slice(5, 16) }));
+      (STATE.bot_recent_visits || []).slice(0, 3).forEach(v => tlItems.push({ ic: '🤖', t: `تفاعل بوت: ${v.name || v.username || v.user_id}`, s: v.action || 'visit', tm: v.time || '' }));
+      const tlEl = document.getElementById('vxTimeline');
+      if (tlEl) {
+        tlEl.innerHTML = tlItems.length
+          ? tlItems.slice(0, 8).map(it => `<div class="vx-tl"><span class="vx-tl-ic">${it.ic}</span><div class="vx-tl-b"><div class="vx-tl-t">${_vxEsc(it.t)}</div><div class="vx-tl-s">${_vxEsc(it.s)}</div></div><span class="vx-tl-time">${_vxEsc(it.tm)}</span></div>`).join('')
+          : '<div class="vx-empty">لا توجد نشاطات حديثة بعد.</div>';
+      }
+
+      // 6. Telegram Bot Widget (live clock + real stats + recent visits)
+      const bSt = document.getElementById('vxBotState'); if (bSt) bSt.textContent = _LIVE_SERVER_OK ? 'Connected • Cairo Time' : 'Preview Mode';
+      const bOn = document.getElementById('vxBotOnline'); if (bOn) bOn.textContent = `▶ ${bh.bot_visits_online ?? st.bot_visits_online ?? 0} online • ${st.bot_visits_today ?? 0} today`;
+      const bGrid = document.getElementById('vxBotGrid');
+      if (bGrid) {
+        bGrid.innerHTML = `
+          <div class="vx-mini"><b>${_vxFmt(bh.total_users ?? st.users_count ?? 0)}</b><small>مستخدمو البوت</small></div>
+          <div class="vx-mini"><b>${_vxFmt(st.new_users_today ?? 0)}</b><small>جدد اليوم</small></div>
+          <div class="vx-mini"><b>${_vxFmt(bh.group_member_count ?? st.group_member_count ?? 0)}</b><small>أعضاء القناة</small></div>`;
+      }
+      const bRec = document.getElementById('vxBotRecent');
+      if (bRec) {
+        const bv = (STATE.bot_recent_visits || []).slice(0, 3);
+        bRec.innerHTML = bv.length ? bv.map(v => `<div class="vx-li"><div class="vx-li-l"><span class="vx-li-av">${_vxEsc((v.name || v.username || 'U').slice(0, 1).toUpperCase())}</span><div style="min-width:0;"><div class="vx-li-t">${_vxEsc(v.name || v.username || v.user_id)}</div><div class="vx-li-s">${_vxEsc(v.action || 'visit')}</div></div></div><small style="color:#7d877f;">${_vxEsc(v.time || '')}</small></div>`).join('')
+          : '<div class="vx-muted">لا يوجد تفاعل بوت مسجل حديثاً.</div>';
+      }
+
+      // 7. Analytics Section: Orders Created vs Completed, Customer Growth, Payment Methods, Top Services
+      const oc = document.getElementById('vxOrdChart');
+      if (oc) {
+        const mx = Math.max(1, ...buckets.map(b => b.created));
+        const W = 440, H = 190, step = W / Math.max(1, buckets.length);
+        oc.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${buckets.map((b, i) => {
+          const cx = Math.round(step * i + step / 2);
+          const h1 = b.created ? Math.max(10, Math.round((b.created / mx) * 130)) : 4;
+          const h2 = b.completed ? Math.max(10, Math.round((b.completed / mx) * 130)) : 0;
+          const tip = `<b>${_vxEsc(b.lbl)}</b><br>منشأة: ${b.created} • مكتملة: <b>${b.completed}</b>`;
+          return `<g class="vx-bar" onmousemove="vxShowTip(event,'${tip.replace(/'/g, "\\'")}')" onmouseleave="vxHideTip()">
+            <rect class="vx-grow" x="${cx - 11}" y="${158 - h1}" width="9" height="${h1}" rx="4" fill="rgba(245,247,245,.82)"/>
+            ${h2 ? `<rect class="vx-grow" x="${cx + 2}" y="${158 - h2}" width="9" height="${h2}" rx="4" fill="#B5FF36"/>` : ''}
+            <text x="${cx}" y="180" text-anchor="middle" fill="#7d877f" font-size="10.5">${_vxEsc(b.lbl)}</text>
+          </g>`;
+        }).join('')}</svg>`;
+      }
+      const cb = document.getElementById('vxCustBig'); if (cb) cb.textContent = _vxFmt(users.length);
+      const cd = document.getElementById('vxCustDelta'); if (cd) cd.textContent = `+${usrSeries.reduce((a, b) => a + b, 0)} في الفترة`;
+      const cc = document.getElementById('vxCustChart');
+      if (cc) {
+        const mx = Math.max(1, ...usrSeries);
+        const W = 440, H = 165, step = W / Math.max(1, buckets.length);
+        cc.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${buckets.map((b, i) => {
+          const cx = Math.round(step * i + step / 2);
+          const h = b.users ? Math.max(10, Math.round((b.users / mx) * 115)) : 4;
+          return `<g class="vx-bar" onmousemove="vxShowTip(event,'<b>${_vxEsc(b.lbl)}</b><br>عملاء جدد: <b>${b.users}</b>')" onmouseleave="vxHideTip()">
+            <rect class="vx-grow" x="${cx - 7}" y="${138 - h}" width="14" height="${h}" rx="7" fill="${b.active ? '#B5FF36' : '#39D98A'}"/>
+            <text x="${cx}" y="158" text-anchor="middle" fill="#7d877f" font-size="10.5">${_vxEsc(b.lbl)}</text>
+          </g>`;
+        }).join('')}</svg>`;
+      }
+      const pmEl = document.getElementById('vxPayMethods');
+      if (pmEl) {
+        const pmEntries = Object.entries(vm.payment_methods || {}).sort((a, b) => (b[1].total || 0) - (a[1].total || 0)).slice(0, 5);
+        const maxPm = Math.max(1, ...pmEntries.map(e => Number(e[1].total || 0)));
+        pmEl.innerHTML = pmEntries.length ? pmEntries.map(([m, info]) => {
+          const pct = Math.max(8, Math.round((Number(info.total || 0) / maxPm) * 100));
+          return `<div><div class="vx-hb-top"><span>${_vxEsc(m)} (${info.count || 0})</span><b>${_vxFmt(info.total || 0)} EGP</b></div><div class="vx-hb-track"><div class="vx-hb-fill" style="width:${pct}%"></div></div></div>`;
+        }).join('') : '<div class="vx-empty">لا توجد بيانات طرق دفع بعد.</div>';
+      }
+      const spEl = document.getElementById('vxSrvPerf');
+      if (spEl) {
+        const sMap = {};
+        orders.forEach(o => {
+          if (_VX_BAD_ST.has(String(o.status || '').toLowerCase())) return;
+          const k = String(o.items_summary || 'خدمة').slice(0, 36);
+          if (!sMap[k]) sMap[k] = { cnt: 0, rev: 0 };
+          sMap[k].cnt++; sMap[k].rev += Number(o.total || 0);
+        });
+        const topS = Object.entries(sMap).sort((a, b) => b[1].rev - a[1].rev).slice(0, 5);
+        const maxS = Math.max(1, ...topS.map(e => e[1].rev));
+        spEl.innerHTML = topS.length ? topS.map(([nm, info]) => {
+          const pct = Math.max(8, Math.round((info.rev / maxS) * 100));
+          return `<div><div class="vx-hb-top"><span>${_vxEsc(nm)} (${info.cnt})</span><b>${_vxFmt(info.rev)} EGP</b></div><div class="vx-hb-track"><div class="vx-hb-fill" style="width:${pct}%"></div></div></div>`;
+        }).join('') : '<div class="vx-empty">لا توجد مبيعات خدمات مسجلة بعد.</div>';
+      }
+
+      // 8. Notifications popover badge
+      const notifCnt = pendDepC + unclaimedC + (STATE.tickets || []).filter(t => t.status !== 'closed').length;
+      const nb = document.getElementById('vxNotifBadge');
+      if (nb) { nb.textContent = String(notifCnt); nb.style.display = notifCnt > 0 ? 'inline-flex' : 'none'; }
+      const nl = document.getElementById('vxNotifList');
+      if (nl) {
+        nl.innerHTML = `
+          <div class="vx-notif" onclick="vxCloseAllPops();showTabById('deposits')"><span>📥 طلبات شحن معلقة</span><b>${pendDepC}</b></div>
+          <div class="vx-notif" onclick="vxCloseAllPops();showTabById('phone_feed')"><span>📱 تحويلات SMS غير مربوطة</span><b>${unclaimedC}</b></div>
+          <div class="vx-notif" onclick="vxCloseAllPops();showTabById('tickets')"><span>🎫 تذاكر دعم مفتوحة</span><b>${(STATE.tickets || []).filter(t => t.status !== 'closed').length}</b></div>`;
+      }
+
+      // 9. Recent Orders table + Live Clock timer
+      vxRenderOrdersTable();
+      if (!window._vxClockTimer) {
+        const tick = () => {
+          const el = document.getElementById('vxBotClock');
+          if (!el) return;
+          try {
+            const t = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour12: false });
+            el.innerHTML = `${t.slice(0, 5)}<span>:${t.slice(6, 8)}</span>`;
+          } catch (e) {}
+        };
+        tick();
+        window._vxClockTimer = setInterval(tick, 1000);
       }
     }
 
