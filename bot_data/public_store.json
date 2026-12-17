@@ -102,15 +102,15 @@
             "title": "🎵 باقة الترفيه والاتصالات",
             "description": "تطبيقات البث والاتصال بأفضل توفير",
             "discount_percent": 10,
-            "original_total": 471.25,
-            "discount_amount": 47.12,
-            "bundle_price": 424.13,
+            "original_total": 372.55,
+            "discount_amount": 37.26,
+            "bundle_price": 335.29,
             "items": [
                 {
-                    "id": "115",
-                    "name": "شاهد VIP لمدة ٣ شهور",
-                    "price_egp": 362.5,
-                    "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/shahid.png"
+                    "id": "108",
+                    "name": "Spotify Premium 3M Account (7DW)",
+                    "price_egp": 263.8,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/spotify.png"
                 },
                 {
                     "id": "8",
@@ -1127,6 +1127,42 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "حساب ChatGPT Go جاهز لمدة ٣ شهور، بضمان ٢٥ يوم من تاريخ الشراء. هتستلم البريد الإلكتروني وكلمة المرور وبيانات التحقق بخطوتين. بعد تسجيل الدخول تقدر تستخدم الحساب ضمن حدود باقة Go.",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
+            "id": "108",
+            "name": "Spotify Premium 3M Account (7DW)",
+            "category": "Spotify",
+            "cat_label": "📺 الترفيه والمشاهدة",
+            "price_egp": 263.8,
+            "price_usd": 4.67,
+            "old_price_egp": 356,
+            "stock": 13,
+            "sold_count": 0,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "3 أشهر",
+            "warranty": "حسب شروط الباقة",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/spotify.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/108.jpg?v=1797512793",
+            "video_url": "https://www.youtube.com/watch?v=s-1NjoCa41s",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/s-1NjoCa41s/hqdefault.jpg",
+            "video_title": "Spotify Premium — Features & Playback Demo",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "Spotify Premium 3M Account (7DW)",
+            "feature_badge": "🛡️ حسب شروط الباقة",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: حسب شروط الباقة",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Spotify Premium Standard جاهز لمدة 3 أشهر.\nالتسليم على حساب مُجهز مسبقًا.\nالضمان 7 أيام من الاستلام.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
