@@ -2447,9 +2447,9 @@
               <span>⏱️ نبض البوت والمتجر المباشر</span>
               <button type="button" class="holo-expand-btn" onclick="showTabById('tg_bot')" title="إدارة البوت">↗</button>
             </div>
-            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:12px; text-align:center; margin-bottom:12px;">
+            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:12px; text-align:center; margin-bottom:12px;">
               <div style="font-size:11px; color:var(--muted);">المتصلون الآن • توقيت القاهرة</div>
-              <div id="holoLiveClock" style="font-size:26px; font-weight:800; color:#f8fafc; font-variant-numeric:tabular-nums; margin:2px 0;">00:00:00</div>
+              <div id="holoLiveClock" style="font-size:28px; font-weight:800; color:#f8fafc; font-variant-numeric:tabular-nums; letter-spacing:1px; margin:3px 0;">00:00:00</div>
               <div id="holoLiveStatusSub" style="font-size:11.5px; color:#a3e635; font-weight:700;">▶ 0 زائر أونلاين • البوت متصل</div>
             </div>
             <div style="font-size:11.5px; color:var(--muted); margin-bottom:6px;">أحدث الطلبات الواردة</div>
@@ -2470,19 +2470,23 @@
         </div>
 
         <div class="holo-bento-bottom">
-          <!-- Card 4: Revenue & Profit Sparkline -->
-          <div class="holo-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <!-- Card 4: Revenue & Profit Sparkline with 3D Emerald Glass Orb -->
+          <div class="holo-card" style="display:flex; flex-direction:column; justify-content:space-between; overflow:hidden;">
             <div class="holo-card-hdr">
-              <span>✨ إجمالي الإيرادات والنمو</span>
+              <span>✨ مؤشر الأرباح والإيرادات</span>
               <button type="button" class="holo-expand-btn" onclick="showTabById('finance')" title="التقارير المالية">↗</button>
             </div>
-            <div>
-              <div style="font-size:12px; color:var(--muted);">إيراد المتجر والبوت الكلي</div>
-              <div id="holoTotalRevBig" style="font-size:28px; font-weight:800; color:#a3e635; margin:4px 0;">0 EGP</div>
-              <div id="holoTodayRevSub" style="font-size:12px; color:#cbd5e1;">اليوم: 0 EGP • الشهر: 0 EGP</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 8px;">
+              <div>
+                <div style="font-size:12px; color:var(--muted);">إيراد المتجر والبوت الكلي</div>
+                <div id="holoTotalRevBig" style="font-size:28px; font-weight:800; color:#a3e635; margin:4px 0;">0 EGP</div>
+                <div id="holoTodayRevSub" style="font-size:12px; color:#cbd5e1;">اليوم: 0 EGP • الشهر: 0 EGP</div>
+              </div>
+              <div style="width:74px; height:74px; border-radius:50%; background:radial-gradient(circle at 32% 28%, #d9f99d 0%, #22c55e 38%, #065f46 72%, #020617 100%); box-shadow:0 0 28px rgba(163,230,53,0.35), inset -8px -10px 18px rgba(0,0,0,0.65); flex-shrink:0; animation:holoOrbFloat 4.5s ease-in-out infinite;"></div>
             </div>
-            <svg id="holoSparkSvg" viewBox="0 0 320 90" style="width:100%; height:90px; margin-top:10px;"></svg>
+            <svg id="holoSparkSvg" viewBox="0 0 320 90" style="width:100%; height:90px; margin-top:6px;"></svg>
           </div>
+          <style>@keyframes holoOrbFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.03)}}</style>
 
           <!-- Card 5: Recent Orders History Table -->
           <div class="holo-card">
@@ -13759,8 +13763,9 @@
           const pct = d.rev > 0 ? Math.max(16, Math.round((d.rev / maxDayRev) * 100)) : 8;
           return `
             <div class="holo-bar-col ${d.isToday ? 'is-today' : ''}" title="${d.key}: ${+d.rev.toFixed(2)} EGP (${d.cnt} طلب)">
-              ${d.isToday ? `<span style="position:absolute; top:-4px; background:#a3e635; color:#090d0a; font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:6px; white-space:nowrap;">${+d.rev.toFixed(0)}</span>` : ''}
+              ${d.isToday ? `<div style="position:absolute; top:-16px; display:flex; flex-direction:column; align-items:center; gap:3px; z-index:2;"><span style="background:#a3e635; color:#090d0a; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:6px; white-space:nowrap;">+${d.cnt} طلب</span><span style="background:rgba(20,24,30,0.95); border:1px solid rgba(255,255,255,0.12); color:#f8fafc; font-size:10px; font-weight:700; padding:2px 6px; border-radius:7px; white-space:nowrap;">${+d.rev.toFixed(0)} EGP</span></div>` : ''}
               <div class="holo-bar-track"><div class="holo-bar-fill" style="height:${pct}%"></div></div>
+              ${d.isToday ? `<span style="width:6px; height:6px; border-radius:50%; background:#a3e635; box-shadow:0 0 8px #a3e635; margin-top:-4px;"></span>` : ''}
               <span style="font-size:10.5px; color:${d.isToday ? '#a3e635' : '#6b7280'}; font-weight:${d.isToday ? '800' : '500'};">${d.lbl}</span>
             </div>`;
         }).join('');
@@ -13769,11 +13774,15 @@
       const rtEl = document.getElementById('holoRecentTasksList');
       if (rtEl) {
         const rec3 = orders.slice(0, 3);
-        rtEl.innerHTML = rec3.length ? rec3.map(o => `
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
-            <div style="min-width:0;">
-              <div style="font-size:12px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escOrdHtml(o.items_summary || 'خدمة')}</div>
-              <div style="font-size:10.5px; color:#9ca3af;">${_escOrdHtml(o.username ? '@' + o.username : (o.user_id || '—'))}</div>
+        const icCols = ['#8b5cf6', '#06b6d4', '#f97316'];
+        rtEl.innerHTML = rec3.length ? rec3.map((o, idx) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <span style="width:26px; height:26px; border-radius:50%; background:${icCols[idx % 3]}22; border:1px solid ${icCols[idx % 3]}55; color:${icCols[idx % 3]}; display:inline-flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;">⚡</span>
+              <div style="min-width:0;">
+                <div style="font-size:12px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escOrdHtml(o.items_summary || 'خدمة')}</div>
+                <div style="font-size:10.5px; color:#9ca3af;">${_escOrdHtml(o.username ? '@' + o.username : (o.user_id || '—'))}</div>
+              </div>
             </div>
             <b style="color:#a3e635; font-size:12px; white-space:nowrap;">${o.total || 0} EGP</b>
           </div>`).join('') : '<div style="font-size:12px; color:var(--muted);">لا توجد طلبات مسجلة بعد.</div>';
@@ -13820,7 +13829,16 @@
           const y = 78 - Math.round((d.rev / maxDayRev) * 60);
           return `${x},${y}`;
         });
-        spSvg.innerHTML = `<defs><linearGradient id="hSpkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a3e635" stop-opacity="0.35"/><stop offset="100%" stop-color="#a3e635" stop-opacity="0"/></linearGradient></defs><polygon points="10,85 ${pts.join(' ')} 310,85" fill="url(#hSpkG)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#a3e635" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+        spSvg.innerHTML = `<defs><pattern id="hDiagHatch" width="8" height="8" patternTransform="rotate(32 0 0)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="8" stroke="#a3e635" stroke-opacity="0.32" stroke-width="2.5"/></pattern><linearGradient id="hSpkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a3e635" stop-opacity="0.28"/><stop offset="100%" stop-color="#a3e635" stop-opacity="0.02"/></linearGradient></defs><polygon points="10,85 ${pts.join(' ')} 310,85" fill="url(#hDiagHatch)"/><polygon points="10,85 ${pts.join(' ')} 310,85" fill="url(#hSpkG)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#a3e635" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+
+      if (!window._holoClockTimer) {
+        window._holoClockTimer = setInterval(() => {
+          const cEl = document.getElementById('holoLiveClock');
+          if (!cEl) return;
+          try { cEl.textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour12: false }); }
+          catch (e) { cEl.textContent = new Date().toTimeString().slice(0, 8); }
+        }, 1000);
       }
 
       const hb = document.getElementById('holoHistoryBody');
