@@ -75,6 +75,133 @@
       --muted: #c4b5fd;
     }
 
+    body.theme-holo_emerald {
+      --bg1: #070a0c;
+      --bg2: #0c1215;
+      --card: rgba(17, 20, 25, 0.92);
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #a3e635;
+      --accent2: #10b981;
+      --violet: #22d3ee;
+      --sky: #84cc16;
+      --text: #f8fafc;
+      --muted: #9ca3af;
+      background-image:
+        radial-gradient(circle at 6% 18%, rgba(16, 185, 129, 0.22) 0%, transparent 40%),
+        radial-gradient(circle at 92% 82%, rgba(132, 204, 22, 0.16) 0%, transparent 42%),
+        radial-gradient(circle at 50% 4%, rgba(6, 182, 212, 0.10) 0%, transparent 40%) !important;
+    }
+    body.theme-holo_emerald .saas-sidebar {
+      background: rgba(10, 13, 16, 0.94) !important;
+      border-color: rgba(255, 255, 255, 0.07) !important;
+    }
+    body.theme-holo_emerald .card,
+    body.theme-holo_emerald .topbar {
+      background: rgba(18, 21, 27, 0.90) !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+      border-radius: 18px !important;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    body.theme-holo_emerald .saas-sidebar .tabs .tab.active,
+    body.theme-holo_emerald .tab.active {
+      background: linear-gradient(90deg, #0d9488 0%, #22c55e 58%, #a3e635 100%) !important;
+      color: #05130d !important;
+      font-weight: 800 !important;
+      border-color: transparent !important;
+      box-shadow: 0 6px 22px rgba(34, 197, 94, 0.28) !important;
+    }
+    .holo-cta-lime {
+      background: #a3e635 !important;
+      color: #090d0a !important;
+      font-weight: 800 !important;
+      border: none !important;
+      border-radius: 10px !important;
+      padding: 8px 14px !important;
+      box-shadow: 0 4px 16px rgba(163, 230, 53, 0.28);
+    }
+    .holo-bento-top {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .holo-bento-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1.65fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .holo-card {
+      background: rgba(15, 18, 23, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 16px;
+      position: relative;
+    }
+    .holo-card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #e5e7eb;
+    }
+    .holo-expand-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #9ca3af;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .holo-bars-wrap {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      height: 145px;
+      padding-top: 22px;
+    }
+    .holo-bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      height: 100%;
+      justify-content: flex-end;
+      position: relative;
+    }
+    .holo-bar-track {
+      width: 11px;
+      height: 110px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .holo-bar-fill {
+      width: 100%;
+      border-radius: 999px;
+      background: #f8fafc;
+      transition: height 0.4s ease;
+    }
+    .holo-bar-col.is-today .holo-bar-fill {
+      background: linear-gradient(180deg, #bef264, #22c55e);
+      box-shadow: 0 0 14px rgba(163, 230, 53, 0.55);
+    }
+    @media (max-width: 1080px) {
+      .holo-bento-top { grid-template-columns: 1fr; }
+      .holo-bento-bottom { grid-template-columns: 1fr; }
+    }
+
     body.theme-saas_nebula {
       --bg1: #050816;
       --bg2: #140b2e;
@@ -2081,7 +2208,7 @@
   </style>
 </head>
 
-<body class="theme-saas_nebula">
+<body class="theme-holo_emerald">
   <!-- Strict Admin Auth Lock Gate -->
   <div id="adminAuthGate"
     style="width:calc(100% - 20px); max-width:440px; margin:60px auto; background:rgba(15,23,42,0.94); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
@@ -2218,6 +2345,7 @@
           <option value="midnight">💎 زمردي ليلي (Midnight)</option>
           <option value="arctic">❄️ زجاجي قطبي (Arctic)</option>
           <option value="obsidian">🖤 أوبسيديان ذهبي (Obsidian)</option>
+          <option value="holo_emerald">🟢 Holo Obsidian (الافتراضي الجديد)</option>
           <option value="saas_nebula">🌌 SaaS Nebula (نيون كحلي وبنفسجي)</option>
           <option value="royal_violet">👑 بنفسجي ملكي (Royal)</option>
           <option value="cyber_neon">⚡ سايبر نيون (Cyber)</option>
@@ -2286,6 +2414,102 @@
 
     <!-- Tab 0: Master Admin Enterprise SaaS Overview Hub -->
     <div id="tab-master" class="section active card">
+      <!-- Holo Emerald Bento Overview (Live Data) -->
+      <div id="holoOverviewBento" style="margin-bottom:18px;">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:22px; color:#f8fafc; font-weight:800;">👋 أهلاً بعودتك، Emad!</h2>
+            <p style="margin:3px 0 0; color:var(--muted); font-size:12.5px;">لوحة القيادة الحية متزامنة مع البوت، المتجر الإلكتروني، والمحافظ لحظياً.</p>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <span id="holoDateRange" style="padding:7px 12px; border-radius:10px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); font-size:12px; color:#cbd5e1;">📅 آخر 7 أيام</span>
+            <button type="button" class="holo-cta-lime" onclick="loadState(false, true)">⚡ مزامنة وتحديث حي</button>
+          </div>
+        </div>
+
+        <div class="holo-bento-top">
+          <!-- Card 1: Weekly Sales Progress -->
+          <div class="holo-card">
+            <div class="holo-card-hdr">
+              <span>⚡ مبيعات الأسبوع (7 أيام)</span>
+              <button type="button" class="holo-expand-btn" onclick="showTabById('orders')" title="عرض كل الطلبات">↗</button>
+            </div>
+            <div style="display:flex; align-items:baseline; gap:8px;">
+              <div id="holoWeekRev" style="font-size:26px; font-weight:800; color:#f8fafc;">0 EGP</div>
+              <span id="holoWeekOrdersBadge" class="badge badge-success" style="font-size:11px;">0 طلب</span>
+            </div>
+            <div id="holoWeekBars" class="holo-bars-wrap"></div>
+          </div>
+
+          <!-- Card 2: Live Bot & Store Pulse + Recent Activity -->
+          <div class="holo-card">
+            <div class="holo-card-hdr">
+              <span>⏱️ نبض البوت والمتجر المباشر</span>
+              <button type="button" class="holo-expand-btn" onclick="showTabById('tg_bot')" title="إدارة البوت">↗</button>
+            </div>
+            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:12px; text-align:center; margin-bottom:12px;">
+              <div style="font-size:11px; color:var(--muted);">المتصلون الآن • توقيت القاهرة</div>
+              <div id="holoLiveClock" style="font-size:26px; font-weight:800; color:#f8fafc; font-variant-numeric:tabular-nums; margin:2px 0;">00:00:00</div>
+              <div id="holoLiveStatusSub" style="font-size:11.5px; color:#a3e635; font-weight:700;">▶ 0 زائر أونلاين • البوت متصل</div>
+            </div>
+            <div style="font-size:11.5px; color:var(--muted); margin-bottom:6px;">أحدث الطلبات الواردة</div>
+            <div id="holoRecentTasksList" style="display:flex; flex-direction:column; gap:7px;"></div>
+          </div>
+
+          <!-- Card 3: Order Status Segmented Donut -->
+          <div class="holo-card">
+            <div class="holo-card-hdr">
+              <span>🍩 ملخص حالات الطلبات</span>
+              <button type="button" class="holo-expand-btn" onclick="showTabById('returns')" title="المرتجعات والطلبات">↗</button>
+            </div>
+            <div style="display:flex; justify-content:center; align-items:center; margin:4px 0 10px;">
+              <svg id="holoDonutSvg" width="142" height="142" viewBox="0 0 142 142"></svg>
+            </div>
+            <div id="holoDonutLegend" style="display:flex; flex-direction:column; gap:5px; font-size:12px;"></div>
+          </div>
+        </div>
+
+        <div class="holo-bento-bottom">
+          <!-- Card 4: Revenue & Profit Sparkline -->
+          <div class="holo-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div class="holo-card-hdr">
+              <span>✨ إجمالي الإيرادات والنمو</span>
+              <button type="button" class="holo-expand-btn" onclick="showTabById('finance')" title="التقارير المالية">↗</button>
+            </div>
+            <div>
+              <div style="font-size:12px; color:var(--muted);">إيراد المتجر والبوت الكلي</div>
+              <div id="holoTotalRevBig" style="font-size:28px; font-weight:800; color:#a3e635; margin:4px 0;">0 EGP</div>
+              <div id="holoTodayRevSub" style="font-size:12px; color:#cbd5e1;">اليوم: 0 EGP • الشهر: 0 EGP</div>
+            </div>
+            <svg id="holoSparkSvg" viewBox="0 0 320 90" style="width:100%; height:90px; margin-top:10px;"></svg>
+          </div>
+
+          <!-- Card 5: Recent Orders History Table -->
+          <div class="holo-card">
+            <div class="holo-card-hdr">
+              <span>🧾 سجل أحدث الطلبات والمعاملات</span>
+              <button type="button" class="holo-expand-btn" onclick="showTabById('orders')" title="كل الطلبات">↗</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="font-size:12px; margin:0;">
+                <thead>
+                  <tr>
+                    <th>الخدمة</th>
+                    <th>العميل</th>
+                    <th>المبلغ</th>
+                    <th>الحالة</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="holoHistoryBody">
+                  <tr><td colspan="5" style="text-align:center; color:var(--muted);">جاري التحميل...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
         <div>
           <h2 style="margin:0; color:#f8fafc; font-size:19px;">👑 مركز تحكم الأدمن الشامل (Enterprise Overview)</h2>
@@ -6615,7 +6839,8 @@
           ['renderSmartAlertsCenter', () => { if (typeof renderSmartAlertsCenter === 'function') renderSmartAlertsCenter(); }],
           ['renderUnifiedActivityCenter', () => { if (typeof renderUnifiedActivityCenter === 'function') renderUnifiedActivityCenter(); }],
           ['syncMasterControlUI', () => { if (typeof syncMasterControlUI === 'function') syncMasterControlUI(); }],
-          ['renderTgBotHub', () => { if (typeof renderTgBotHub === 'function') renderTgBotHub(); }]
+          ['renderTgBotHub', () => { if (typeof renderTgBotHub === 'function') renderTgBotHub(); }],
+          ['renderHoloOverviewBento', () => { if (typeof renderHoloOverviewBento === 'function') renderHoloOverviewBento(); }]
         ];
         for (const [taskName, taskFn] of _uiRenderTasks) {
           try {
@@ -8861,76 +9086,6 @@
         if (res.error) return toast('❌ ' + res.error, true);
         const thumb = document.getElementById('srvThumb_' + serviceId) || document.getElementById('srvThumbTbl_' + serviceId);
         if (thumb) {
-          thumb.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
-        }
-        toast(res.message || '✨ تم توليد صورة AI بنجاح');
-      } catch (e) {
-        toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
-      } finally {
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✨ AI صورة'; }
-      }
-    }
-
-    async function generateOverrideAiPoster() {
-      const sid = document.getElementById('ovSid')?.value || '';
-      const name = (document.getElementById('ovName')?.value || '').trim();
-      const category = (document.getElementById('ovCategory')?.value || '').trim();
-      const prompt = (document.getElementById('ovAiPrompt')?.value || '').trim();
-      const btn = document.getElementById('ovGenAiBtn');
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التوليد بـ AI...'; }
-      try {
-        const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
-        if (res.error) return toast('❌ ' + res.error, true);
-        const prev = document.getElementById('ovImgPreview');
-        if (prev) {
-          prev.src = res.image_data || ((typeof API_BASE !== 'undefined' && API_BASE) ? `${API_BASE}${res.image_url}` : res.image_url);
-        }
-        const thumb = document.getElementById('srvThumb_' + sid) || document.getElementById('srvThumbTbl_' + sid);
-        if (thumb && prev) thumb.src = prev.src;
-        if (document.getElementById('ovImgUrl')) document.getElementById('ovImgUrl').value = `/api/poster/${sid}.jpg`;
-        _ovImageData = '';
-        toast(res.message || '✨ تم توليد صورة AI وحفظها للخدمة');
-      } catch (e) {
-        toast('❌ ' + (e.message || 'تعذر التوليد بـ AI'), true);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد صورة AI الآن'; }
-      }
-    }
-
-    async function generateCustomFormAiPoster() {
-      const sid = (document.getElementById('csId')?.value || '').trim();
-      const name = (document.getElementById('csName')?.value || '').trim();
-      const category = (document.getElementById('csCategory')?.value || '').trim();
-      const prompt = (document.getElementById('csAiPrompt')?.value || '').trim();
-      if (!name && !sid) return toast('⚠️ أدخل اسم الخدمة أولاً ليولّد الذكاء الاصطناعي صورة مناسبة', true);
-      const btn = document.getElementById('csGenAiBtn');
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ AI...'; }
-      try {
-        const res = await api('/admin/api/posters/generate-ai', { service_id: sid, name, category, prompt });
-        if (res.error) return toast('❌ ' + res.error, true);
-        const pEl = document.getElementById('csImgPreview');
-        if (res.preview_only && res.image_data) {
-          _csAiImageData = res.image_data;
-          if (pEl) pEl.src = res.image_data;
-        } else if (res.image_url && typeof API_BASE !== 'undefined' && API_BASE) {
-          _csAiImageData = '';
-          if (pEl) pEl.src = `${API_BASE}${res.image_url}`;
-          if (document.getElementById('csImgUrl')) document.getElementById('csImgUrl').value = `/api/poster/${sid}.jpg`;
-        }
-        toast(res.message || '✨ تم توليد صورة AI بنجاح');
-      } catch (e) {
-        toast('❌ ' + (e.message || 'تعذر توليد صورة AI'), true);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد صورة AI'; }
-      }
-    }
-
-    const BOT_STYLE_CATALOG = {
-      telegram_premium: { label: '✨ تليجرام بريميم الفاخر', primary_btn: 'primary', secondary_btn: '', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
-      calm_glass: { label: '💎 الزجاجي الهادئ (الافتراضي)', primary_btn: 'success', secondary_btn: '', avail_btn: 'primary', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
-      emerald_pro: { label: '💚 الأخضر الزمردي (Luxury)', primary_btn: 'success', secondary_btn: 'success', avail_btn: 'success', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'success', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
-      royal_blue: { label: '👑 الأزرق الملكي', primary_btn: 'primary', secondary_btn: 'primary', avail_btn: 'primary', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'primary', menu_columns: 2, card_layout: 'poster_details' },
-      minimal_clean: { label: '🤍 بسيط وهادئ تماماً', primary_btn: '', secondary_btn: '', avail_btn: 'none', footer_btn: 'none', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
       classic_cards: { label: '🖼️ كلاسيكي (بوستر + تفاصيل)', primary_btn: 'success', secondary_btn: '', avail_btn: 'success', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'none', home_btn: 'none', menu_columns: 2, card_layout: 'poster_details' },
       luxury_gold: { label: '🏆 الفاخر الذهبي', primary_btn: 'success', secondary_btn: 'primary', avail_btn: 'success', footer_btn: 'primary', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'none', menu_columns: 2, card_layout: 'single_photo' },
       midnight_cyber: { label: '🌌 ميدنايت سايبر', primary_btn: 'primary', secondary_btn: 'success', avail_btn: 'primary', footer_btn: 'success', unavail_btn: 'danger', nav_btn: 'primary', home_btn: 'primary', menu_columns: 2, card_layout: 'single_photo' },
@@ -13463,6 +13618,7 @@
       { id: 'midnight', name: '💎 زمردي ليلي', desc: 'الزمردي الكلاسيكي', sw: ['#080d16', '#10b981', '#22d3ee'] },
       { id: 'arctic', name: '❄️ زجاجي قطبي', desc: 'سماوي هادئ ومريح', sw: ['#0b1220', '#38bdf8', '#7dd3fc'] },
       { id: 'obsidian', name: '🖤 أوبسيديان ذهبي', desc: 'داكن بلمسة كهرمانية', sw: ['#060608', '#f59e0b', '#fbbf24'] },
+      { id: 'holo_emerald', name: '🟢 Holo Obsidian', desc: 'داكن فاخر بلمسات نيون خضراء', sw: ['#070a0c', '#22c55e', '#a3e635'] },
       { id: 'saas_nebula', name: '🌌 SaaS Nebula', desc: 'كحلي وبنفسجي وسماوي زجاجي', sw: ['#050816', '#8b5cf6', '#22d3ee'] },
       { id: 'royal_violet', name: '👑 بنفسجي ملكي', desc: 'بنفسجي عميق فاخر', sw: ['#0b0718', '#a855f7', '#e879f9'] },
       { id: 'cyber_neon', name: '⚡ سايبر نيون', desc: 'سيان نيون تقني', sw: ['#040914', '#06b6d4', '#22d3ee'] },
@@ -13482,19 +13638,136 @@
       { id: 'compact_pro', name: '📊 مضغوط للبيانات', desc: 'مساحة أعرض وجداول مكثفة لإدارة أكبر عدد بيانات' }
     ];
 
-    function renderTgBotHub() {
-      const bh = (STATE && STATE.bot_health) || {};
+    function renderHoloOverviewBento() {
       const st = (STATE && STATE.stats) || {};
-      const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      setT('tgKpiUsers', String(bh.total_users ?? st.users_count ?? 0));
-      setT('tgKpiVisitsToday', String(bh.bot_visits_today ?? st.bot_visits_today ?? 0));
-      setT('tgKpiOnline', String(bh.bot_visits_online ?? st.bot_visits_online ?? 0));
-      setT('tgKpiGroup', String(bh.group_member_count ?? st.group_member_count ?? 0));
-      setT('tgKpiBanned', String(bh.banned_users ?? 0));
-      const badge = document.getElementById('tgBotLiveBadge');
-      if (badge) {
-        badge.textContent = _LIVE_SERVER_OK ? '🟢 متصل ومزامن لايف' : '🟡 وضع المعاينة';
-        badge.className = _LIVE_SERVER_OK ? 'badge badge-success' : 'badge badge-warn';
+      const orders = (STATE && STATE.orders) || [];
+      const badSt = new Set(['failed', 'cancelled', 'refunded', 'rejected']);
+
+      const clkEl = document.getElementById('holoLiveClock');
+      if (clkEl) {
+        try {
+          clkEl.textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour12: false });
+        } catch (e) {
+          clkEl.textContent = new Date().toTimeString().slice(0, 8);
+        }
+      }
+      const subEl = document.getElementById('holoLiveStatusSub');
+      if (subEl) {
+        const onl = Number(st.visits_online ?? 0);
+        subEl.textContent = `▶ ${onl} زائر أونلاين الآن • ${_LIVE_SERVER_OK ? 'البوت متصل لايف' : 'وضع المعاينة'}`;
+      }
+
+      const daysArr = [];
+      const dayLabels = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date(Date.now() + 2 * 3600 * 1000 - i * 86400 * 1000);
+        const key = dt.toISOString().slice(0, 10);
+        daysArr.push({ key, lbl: dayLabels[dt.getUTCDay()], rev: 0, cnt: 0, isToday: i === 0 });
+      }
+      const dayMap = Object.fromEntries(daysArr.map(d => [d.key, d]));
+      orders.forEach(o => {
+        if (badSt.has(String(o.status || '').toLowerCase())) return;
+        const dk = String(o.date || '').slice(0, 10);
+        if (dayMap[dk]) {
+          dayMap[dk].rev += Number(o.total || 0);
+          dayMap[dk].cnt += 1;
+        }
+      });
+      const weekRev = daysArr.reduce((a, b) => a + b.rev, 0);
+      const weekCnt = daysArr.reduce((a, b) => a + b.cnt, 0);
+      const wrEl = document.getElementById('holoWeekRev');
+      if (wrEl) wrEl.textContent = `${+weekRev.toFixed(2)} EGP`;
+      const wbEl = document.getElementById('holoWeekOrdersBadge');
+      if (wbEl) wbEl.textContent = `${weekCnt} طلب`;
+      const drEl = document.getElementById('holoDateRange');
+      if (drEl && daysArr.length) drEl.textContent = `📅 ${daysArr[0].key} → ${daysArr[6].key}`;
+
+      const maxDayRev = Math.max(1, ...daysArr.map(d => d.rev));
+      const barsEl = document.getElementById('holoWeekBars');
+      if (barsEl) {
+        barsEl.innerHTML = daysArr.map(d => {
+          const pct = d.rev > 0 ? Math.max(16, Math.round((d.rev / maxDayRev) * 100)) : 8;
+          return `
+            <div class="holo-bar-col ${d.isToday ? 'is-today' : ''}" title="${d.key}: ${+d.rev.toFixed(2)} EGP (${d.cnt} طلب)">
+              ${d.isToday ? `<span style="position:absolute; top:-4px; background:#a3e635; color:#090d0a; font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:6px; white-space:nowrap;">${+d.rev.toFixed(0)}</span>` : ''}
+              <div class="holo-bar-track"><div class="holo-bar-fill" style="height:${pct}%"></div></div>
+              <span style="font-size:10.5px; color:${d.isToday ? '#a3e635' : '#6b7280'}; font-weight:${d.isToday ? '800' : '500'};">${d.lbl}</span>
+            </div>`;
+        }).join('');
+      }
+
+      const rtEl = document.getElementById('holoRecentTasksList');
+      if (rtEl) {
+        const rec3 = orders.slice(0, 3);
+        rtEl.innerHTML = rec3.length ? rec3.map(o => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+            <div style="min-width:0;">
+              <div style="font-size:12px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_escOrdHtml(o.items_summary || 'خدمة')}</div>
+              <div style="font-size:10.5px; color:#9ca3af;">${_escOrdHtml(o.username ? '@' + o.username : (o.user_id || '—'))}</div>
+            </div>
+            <b style="color:#a3e635; font-size:12px; white-space:nowrap;">${o.total || 0} EGP</b>
+          </div>`).join('') : '<div style="font-size:12px; color:var(--muted);">لا توجد طلبات مسجلة بعد.</div>';
+      }
+
+      const compCnt = orders.filter(o => String(o.status || '').toLowerCase() === 'completed').length;
+      const pendCnt = orders.filter(o => ['pending', 'processing', 'paid', 'awaiting_payment', 'payment_review'].includes(String(o.status || '').toLowerCase())).length;
+      const retCnt = orders.filter(o => badSt.has(String(o.status || '').toLowerCase())).length;
+      const totCnt = Math.max(1, compCnt + pendCnt + retCnt);
+      const segs = [
+        { lbl: 'مكتمل', cnt: compCnt, col: '#f97316' },
+        { lbl: 'قيد التنفيذ / معلق', cnt: pendCnt, col: '#a3e635' },
+        { lbl: 'مرتجع / ملغي', cnt: retCnt, col: '#06b6d4' }
+      ];
+      const dSvg = document.getElementById('holoDonutSvg');
+      if (dSvg) {
+        const r = 52, cx = 71, cy = 71, circ = 2 * Math.PI * r;
+        let off = 0;
+        const arcs = segs.map(s => {
+          const frac = s.cnt / totCnt;
+          const dash = Math.max(0, frac * circ - 6);
+          const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cy})"/>`;
+          off += frac * circ;
+          return el;
+        }).join('');
+        dSvg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14"/>${arcs}<text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">${orders.length}</text>`;
+      }
+      const dLeg = document.getElementById('holoDonutLegend');
+      if (dLeg) {
+        dLeg.innerHTML = segs.map(s => {
+          const pct = orders.length ? Math.round((s.cnt / totCnt) * 100) : 0;
+          return `<div style="display:flex; justify-content:space-between; align-items:center;"><span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${s.col}; margin-left:6px;"></span>${s.lbl}</span><b>${s.cnt} (${pct}%)</b></div>`;
+        }).join('');
+      }
+
+      const trEl = document.getElementById('holoTotalRevBig');
+      if (trEl) trEl.textContent = `${Number(st.revenue_total ?? 0).toLocaleString()} EGP`;
+      const tsEl = document.getElementById('holoTodayRevSub');
+      if (tsEl) tsEl.textContent = `اليوم: ${st.revenue_today ?? 0} EGP • الشهر: ${st.revenue_month ?? 0} EGP`;
+      const spSvg = document.getElementById('holoSparkSvg');
+      if (spSvg) {
+        const pts = daysArr.map((d, idx) => {
+          const x = Math.round((idx / 6) * 300) + 10;
+          const y = 78 - Math.round((d.rev / maxDayRev) * 60);
+          return `${x},${y}`;
+        });
+        spSvg.innerHTML = `<defs><linearGradient id="hSpkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a3e635" stop-opacity="0.35"/><stop offset="100%" stop-color="#a3e635" stop-opacity="0"/></linearGradient></defs><polygon points="10,85 ${pts.join(' ')} 310,85" fill="url(#hSpkG)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#a3e635" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+
+      const hb = document.getElementById('holoHistoryBody');
+      if (hb) {
+        const top5 = orders.slice(0, 5);
+        hb.innerHTML = top5.length ? top5.map(o => {
+          const stL = String(o.status || '').toLowerCase();
+          const pillCls = stL === 'completed' ? 'badge-success' : (badSt.has(stL) ? 'badge-danger' : 'badge-blue');
+          const oidEsc = _escOrdHtml(o.order_id);
+          return `<tr>
+            <td><b>${_escOrdHtml(o.items_summary || 'خدمة')}</b></td>
+            <td>${_escOrdHtml(o.username ? '@' + o.username : (o.user_id || '—'))}</td>
+            <td><b>${o.total || 0} EGP</b></td>
+            <td><span class="badge ${pillCls}">${_escOrdHtml(o.status)}</span></td>
+            <td><button type="button" class="btn-muted" style="padding:3px 7px; font-size:11px;" onclick="openOrderDetail('${oidEsc}')">🔍</button></td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد طلبات بعد.</td></tr>';
       }
     }
 
@@ -13504,8 +13777,8 @@
       if (allIds.includes(id) && id !== 'midnight') {
         document.body.classList.add('theme-' + id);
       } else if (!allIds.includes(id)) {
-        id = 'saas_nebula';
-        document.body.classList.add('theme-saas_nebula');
+        id = 'holo_emerald';
+        document.body.classList.add('theme-holo_emerald');
       }
       localStorage.setItem('ss_theme', id);
       const sel = document.getElementById('adminThemeSelect');
@@ -13533,7 +13806,7 @@
     }
 
     function _syncDashStudioActive() {
-      const curT = localStorage.getItem('ss_theme') || 'saas_nebula';
+      const curT = localStorage.getItem('ss_theme') || 'holo_emerald';
       const curS = localStorage.getItem('ss_ui_shape') || 'bento_3d';
       document.querySelectorAll('[data-studio-theme]').forEach(el => {
         el.classList.toggle('active', el.getAttribute('data-studio-theme') === curT);
@@ -13551,6 +13824,7 @@
       { id: 'midnight', label: '💎 زمردي ليلي (Midnight)' },
       { id: 'arctic', label: '❄️ زجاجي قطبي (Arctic)' },
       { id: 'obsidian', label: '🖤 أوبسيديان ذهبي (Obsidian)' },
+      { id: 'holo_emerald', label: '🟢 Holo Obsidian (الافتراضي الجديد)' },
       { id: 'saas_nebula', label: '🌌 SaaS Nebula (كحلي وبنفسجي زجاجي)' },
       { id: 'royal_violet', label: '👑 بنفسجي ملكي (Royal)' },
       { id: 'cyber_neon', label: '⚡ سايبر نيون (Cyber)' },
@@ -13727,7 +14001,7 @@
       }
     }
 
-    applyAdminTheme(localStorage.getItem('ss_theme') || 'saas_nebula', false);
+    applyAdminTheme(localStorage.getItem('ss_theme') || 'holo_emerald', false);
     applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
     if (localStorage.getItem('ss_sidebar_collapsed') === '1') {
       document.body.classList.add('saas-sidebar-collapsed');
