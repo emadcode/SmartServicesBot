@@ -2565,6 +2565,139 @@
     }
     body.theme-vision_ui .vx-orb-ring { border-color: rgba(44, 217, 255, 0.6) !important; }
 
+    body.theme-vision_ui .vx-orb-ring { border-color: rgba(44, 217, 255, 0.6) !important; }
+
+    /* ================= 6 EXTRA RICH THEMES (Cyber Grid, Aurora Mesh, Royal Gold, Sunset, Ocean) ================= */
+    body.theme-cyber_grid {
+      --bg1: #040711; --bg2: #0a1024; --card: rgba(8, 14, 30, 0.88); --border: rgba(0, 245, 212, 0.24);
+      --accent: #00f5d4; --accent2: #9b5de5; --text: #f0fdfa; --muted: #8fb8c9;
+      background: #040711 !important;
+      background-image:
+        linear-gradient(rgba(0, 245, 212, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 245, 212, 0.06) 1px, transparent 1px),
+        radial-gradient(800px 480px at 15% 15%, rgba(155, 93, 229, 0.24), transparent 60%),
+        radial-gradient(760px 440px at 88% 85%, rgba(0, 245, 212, 0.20), transparent 60%) !important;
+      background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100% !important;
+    }
+    body.theme-cyber_grid .vx-nav-item.on, body.theme-cyber_grid .vx-cta, body.theme-cyber_grid .btn-ok {
+      background: linear-gradient(135deg, #00f5d4, #9b5de5) !important; color: #041014 !important; font-weight: 800 !important;
+    }
+    body.theme-cyber_grid .vx-card, body.theme-cyber_grid .vx-kpi, body.theme-cyber_grid .section.card {
+      background: rgba(8, 14, 30, 0.86) !important; border: 1px solid rgba(0, 245, 212, 0.22) !important;
+      box-shadow: 0 0 28px rgba(0, 245, 212, 0.08) !important;
+    }
+    body.theme-cyber_grid .vx-chart svg rect[fill="#B5FF36"] { fill: #00f5d4 !important; }
+    body.theme-cyber_grid .vx-hb-fill { background: linear-gradient(90deg, #9b5de5, #00f5d4) !important; }
+
+    body.theme-aurora_mesh {
+      --bg1: #070b18; --bg2: #12122b; --card: rgba(16, 20, 44, 0.72); --border: rgba(236, 72, 153, 0.24);
+      --accent: #ec4899; --accent2: #14b8a6; --text: #f8fafc; --muted: #a5b4fc;
+      background: #070b18 !important;
+      background-image:
+        radial-gradient(920px 540px at 10% 12%, rgba(20, 184, 166, 0.28), transparent 55%),
+        radial-gradient(880px 520px at 90% 18%, rgba(236, 72, 153, 0.26), transparent 55%),
+        radial-gradient(860px 520px at 50% 95%, rgba(99, 102, 241, 0.28), transparent 58%) !important;
+    }
+    body.theme-aurora_mesh .vx-nav-item.on, body.theme-aurora_mesh .vx-cta, body.theme-aurora_mesh .btn-ok {
+      background: linear-gradient(135deg, #14b8a6, #6366f1, #ec4899) !important; color: #ffffff !important; font-weight: 800 !important;
+    }
+    body.theme-aurora_mesh .vx-card, body.theme-aurora_mesh .vx-kpi, body.theme-aurora_mesh .section.card {
+      background: rgba(16, 20, 44, 0.68) !important; backdrop-filter: blur(24px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    }
+    body.theme-aurora_mesh .vx-chart svg rect[fill="#B5FF36"] { fill: #ec4899 !important; }
+    body.theme-aurora_mesh .vx-hb-fill { background: linear-gradient(90deg, #14b8a6, #ec4899) !important; }
+
+    body.theme-royal_gold {
+      --bg1: #090806; --bg2: #14110b; --card: rgba(22, 18, 12, 0.92); --border: rgba(245, 158, 11, 0.26);
+      --accent: #fbbf24; --accent2: #d97706; --text: #fefce8; --muted: #b8a88a;
+      background: #090806 !important;
+      background-image:
+        radial-gradient(900px 500px at 8% 8%, rgba(245, 158, 11, 0.18), transparent 56%),
+        radial-gradient(760px 440px at 92% 92%, rgba(217, 119, 6, 0.15), transparent 56%) !important;
+    }
+    body.theme-royal_gold .vx-nav-item.on, body.theme-royal_gold .vx-cta, body.theme-royal_gold .btn-ok {
+      background: linear-gradient(135deg, #f59e0b, #fde047) !important; color: #1a1204 !important; font-weight: 800 !important;
+    }
+    body.theme-royal_gold .vx-card, body.theme-royal_gold .vx-kpi, body.theme-royal_gold .section.card {
+      background: rgba(20, 17, 11, 0.92) !important; border: 1px solid rgba(245, 158, 11, 0.22) !important;
+    }
+    body.theme-royal_gold .vx-chart svg rect[fill="#B5FF36"] { fill: #fbbf24 !important; }
+    body.theme-royal_gold .vx-hb-fill { background: linear-gradient(90deg, #d97706, #fde047) !important; }
+
+    body.theme-sunset_vapor {
+      --bg1: #110619; --bg2: #1e0b2b; --card: rgba(28, 12, 42, 0.86); --border: rgba(249, 115, 22, 0.26);
+      --accent: #f97316; --accent2: #ec4899; --text: #fff7ed; --muted: #d6b4d8;
+      background: #110619 !important;
+      background-image:
+        radial-gradient(900px 520px at 85% 15%, rgba(249, 115, 22, 0.24), transparent 56%),
+        radial-gradient(900px 520px at 15% 88%, rgba(236, 72, 153, 0.24), transparent 56%) !important;
+    }
+    body.theme-sunset_vapor .vx-nav-item.on, body.theme-sunset_vapor .vx-cta, body.theme-sunset_vapor .btn-ok {
+      background: linear-gradient(135deg, #f97316, #ec4899) !important; color: #ffffff !important; font-weight: 800 !important;
+    }
+    body.theme-sunset_vapor .vx-card, body.theme-sunset_vapor .vx-kpi, body.theme-sunset_vapor .section.card {
+      background: rgba(26, 11, 40, 0.86) !important; border: 1px solid rgba(249, 115, 22, 0.22) !important;
+    }
+    body.theme-sunset_vapor .vx-chart svg rect[fill="#B5FF36"] { fill: #f97316 !important; }
+    body.theme-sunset_vapor .vx-hb-fill { background: linear-gradient(90deg, #ec4899, #f97316) !important; }
+
+    body.theme-ocean_depth {
+      --bg1: #031120; --bg2: #071e36; --card: rgba(8, 28, 50, 0.86); --border: rgba(14, 165, 233, 0.26);
+      --accent: #0ea5e9; --accent2: #2dd4bf; --text: #f0f9ff; --muted: #93c5fd;
+      background: #031120 !important;
+      background-image:
+        radial-gradient(900px 520px at 10% 85%, rgba(14, 165, 233, 0.24), transparent 56%),
+        radial-gradient(840px 480px at 90% 15%, rgba(45, 212, 191, 0.20), transparent 56%) !important;
+    }
+    body.theme-ocean_depth .vx-nav-item.on, body.theme-ocean_depth .vx-cta, body.theme-ocean_depth .btn-ok {
+      background: linear-gradient(135deg, #0ea5e9, #2dd4bf) !important; color: #031522 !important; font-weight: 800 !important;
+    }
+    body.theme-ocean_depth .vx-card, body.theme-ocean_depth .vx-kpi, body.theme-ocean_depth .section.card {
+      background: rgba(8, 28, 50, 0.86) !important; border: 1px solid rgba(14, 165, 233, 0.22) !important;
+    }
+    body.theme-ocean_depth .vx-chart svg rect[fill="#B5FF36"] { fill: #2dd4bf !important; }
+    body.theme-ocean_depth .vx-hb-fill { background: linear-gradient(90deg, #0ea5e9, #2dd4bf) !important; }
+
+    /* ================= SHAPE & DECORATIVE GRAPHICS MODES ================= */
+    body.vx-shape-sharp .vx-card, body.vx-shape-sharp .vx-kpi, body.vx-shape-sharp .section.card, body.vx-shape-sharp .vx-topnav { border-radius: 6px !important; }
+    body.vx-shape-pill .vx-card, body.vx-shape-pill .vx-kpi, body.vx-shape-pill .section.card, body.vx-shape-pill .vx-topnav { border-radius: 28px !important; }
+    body.vx-pat-dots::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    body.vx-pat-grid::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    body.vx-pat-orbs::after {
+      content: ""; position: fixed; top: -120px; right: -120px; width: 420px; height: 420px; border-radius: 50%;
+      background: radial-gradient(circle, var(--accent, #0075ff), transparent 70%); opacity: 0.14; filter: blur(60px); pointer-events: none; z-index: 0;
+      animation: vxPulse 6s ease-in-out infinite;
+    }
+    .vx-studio-modal {
+      display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(2, 6, 16, 0.72);
+      backdrop-filter: blur(10px); align-items: center; justify-content: center; padding: 16px;
+    }
+    .vx-studio-modal.open { display: flex; }
+    .vx-studio-box {
+      width: min(820px, 96vw); max-height: 88vh; overflow-y: auto; border-radius: 22px; padding: 20px;
+      background: #0d1322; border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+    }
+    .vx-studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .vx-swatch-card {
+      cursor: pointer; padding: 11px; border-radius: 14px; background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid rgba(255, 255, 255, 0.10); transition: transform .18s, border-color .18s;
+      text-align: start;
+    }
+    .vx-swatch-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.35); }
+    .vx-swatch-card.on { border-color: #2cd9ff; background: rgba(0, 117, 255, 0.14); }
+    .vx-swatch-bar { height: 28px; border-radius: 9px; margin-bottom: 8px; display: flex; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
+    .vx-swatch-bar span { flex: 1; }
+
     /* ================= FAMOUS SAAS THEMES (Raycast Ember, Stripe, Linear, Vercel) ================= */
     body.theme-raycast_ember {
       --bg1: #0d0a0b; --bg2: #161113; --card: #181214; --border: rgba(255, 99, 99, 0.16);
@@ -3040,6 +3173,7 @@
           <option value="day">اليوم</option><option value="week" selected>هذا الأسبوع</option><option value="month">آخر 30 يوم</option><option value="year">هذه السنة</option>
         </select>
         <div class="vx-live" id="vxLivePill" title="حالة الاتصال بالسيرفر والبوت"><i></i><span>Live</span></div>
+        <button type="button" class="vx-ghost" onclick="vxOpenDesignStudio()" title="استوديو تصاميم وأشكال الداش بورد" style="white-space:nowrap;">🎨 التصاميم (12)</button>
         <div class="vx-mode" role="group" aria-label="Theme">
           <button type="button" onclick="applyAdminTheme('light')">☀ Light</button>
           <button type="button" class="on" onclick="applyAdminTheme('holo_emerald')">☾ Dark</button>
@@ -3358,6 +3492,30 @@
           <div class="vx-pager" id="vxOrdPager"></div>
         </section>
         <div class="vx-tip" id="vxTip"></div>
+      </div>
+      <!-- VX Design & Shapes Studio Modal -->
+      <div id="vxStudioModal" class="vx-studio-modal" onclick="if(event.target===this)vxCloseDesignStudio()">
+        <div class="vx-studio-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0; font-size:18px; color:#f8fafc;">🎨 استوديو تصاميم وأشكال الداش بورد (12 ثيم + أنماط)</h3>
+              <p style="margin:3px 0 0; font-size:12.5px; color:#94a3b8;">اختر أي تصميم لتغيير الألوان، الكروت، الرسوم البيانية، والخلفيات فوراً مع حفظ تلقائي.</p>
+            </div>
+            <button type="button" class="vx-icobtn" onclick="vxCloseDesignStudio()">✕</button>
+          </div>
+          <div style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:6px;">✨ الثيمات والتصاميم العالمية</div>
+          <div id="vxStudioThemesGrid" class="vx-studio-grid"></div>
+          <div style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:6px;">🔷 شكل الكروت والرسومات الخلفية</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+            <button type="button" class="vx-ghost" onclick="vxSetCardShape('default')">⬜ Bento متوازن (20px)</button>
+            <button type="button" class="vx-ghost" onclick="vxSetCardShape('pill')">🫧 زجاجي ناعم (28px)</button>
+            <button type="button" class="vx-ghost" onclick="vxSetCardShape('sharp')">▲ هندسي حاد (6px)</button>
+            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('none')">🌑 خلفية نقية</button>
+            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('dots')">⚫ نقاط هندسية (Dots)</button>
+            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('grid')">🕸️ شبكة تقنية (Cyber Grid)</button>
+            <button type="button" class="vx-ghost" onclick="vxSetBgPattern('orbs')">🌌 توهج وأشكال متحركة</button>
+          </div>
+        </div>
       </div>
 
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
@@ -14578,6 +14736,11 @@
       { id: 'arctic', name: '❄️ زجاجي قطبي', desc: 'سماوي هادئ ومريح', sw: ['#0b1220', '#38bdf8', '#7dd3fc'] },
       { id: 'obsidian', name: '🖤 أوبسيديان ذهبي', desc: 'داكن بلمسة كهرمانية', sw: ['#060608', '#f59e0b', '#fbbf24'] },
       { id: 'vision_ui', name: '🌌 Vision UI Glass', desc: 'زجاجي كحلي وأزرق سيان من Vision UI React', sw: ['#060b26', '#0075ff', '#2cd9ff'] },
+      { id: 'cyber_grid', name: '⚡ Cyber Matrix HUD', desc: 'شبكة سايبر نيون + تدرج سيان وبنفسجي', sw: ['#040711', '#00f5d4', '#9b5de5'] },
+      { id: 'aurora_mesh', name: '🌈 Aurora Mesh Pro', desc: 'تدرجات أورورا زجاجية متوهجة', sw: ['#070b18', '#14b8a6', '#ec4899'] },
+      { id: 'royal_gold', name: '👑 Luxury Gold Vault', desc: 'أسود ملكي مع ذهبي فاخر', sw: ['#090806', '#f59e0b', '#fde047'] },
+      { id: 'sunset_vapor', name: '🌅 Sunset Synthwave', desc: 'بنفسجي غروب وبرتقالي نيون', sw: ['#110619', '#f97316', '#ec4899'] },
+      { id: 'ocean_depth', name: '🌊 Deep Ocean Wave', desc: 'أزرق محيطي عميق مع تيركواز', sw: ['#031120', '#0ea5e9', '#2dd4bf'] },
       { id: 'holo_emerald', name: '🟢 Holo Obsidian', desc: 'داكن فاخر بلمسات نيون خضراء', sw: ['#070a0c', '#22c55e', '#a3e635'] },
       { id: 'raycast_ember', name: '🔥 Raycast Ember', desc: 'أسود قرمزي حديث من Raycast', sw: ['#0d0a0b', '#ff6363', '#fb7185'] },
       { id: 'saas_nebula', name: '🌌 SaaS Nebula', desc: 'كحلي وبنفسجي وسماوي زجاجي', sw: ['#050816', '#8b5cf6', '#22d3ee'] },
@@ -15181,6 +15344,42 @@
       toast(r.message || r.error || 'تم الحذف', !!r.error);
       if (!r.error) loadState(true);
     }
+
+    function vxOpenDesignStudio() {
+      const m = document.getElementById('vxStudioModal');
+      const g = document.getElementById('vxStudioThemesGrid');
+      const cur = localStorage.getItem('ss_theme') || 'vision_ui';
+      const featuredIds = ['vision_ui', 'holo_emerald', 'light', 'cyber_grid', 'aurora_mesh', 'royal_gold', 'sunset_vapor', 'ocean_depth', 'stripe_fintech', 'linear_pro', 'vercel_mono', 'raycast_ember'];
+      const list = featuredIds.map(id => _ADMIN_THEMES_CATALOG.find(t => t.id === id)).filter(Boolean);
+      if (g) {
+        g.innerHTML = list.map(t => `<div class="vx-swatch-card ${t.id === cur ? 'on' : ''}" onclick="applyAdminTheme('${t.id}');vxOpenDesignStudio()">
+          <div class="vx-swatch-bar">${(t.sw || ['#080b0a','#0075ff','#2cd9ff']).map(c => `<span style="background:${c}"></span>`).join('')}</div>
+          <div style="font-size:13px; font-weight:800; color:#f8fafc;">${t.name}</div>
+          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">${t.desc || ''}</div>
+        </div>`).join('');
+      }
+      if (m) m.classList.add('open');
+    }
+    function vxCloseDesignStudio() {
+      document.getElementById('vxStudioModal')?.classList.remove('open');
+    }
+    function vxSetCardShape(sh) {
+      document.body.classList.remove('vx-shape-sharp', 'vx-shape-pill');
+      if (sh === 'sharp') document.body.classList.add('vx-shape-sharp');
+      if (sh === 'pill') document.body.classList.add('vx-shape-pill');
+      localStorage.setItem('ss_vx_shape', sh);
+      toast('✨ تم تحديث شكل الكروت');
+    }
+    function vxSetBgPattern(pat) {
+      document.body.classList.remove('vx-pat-dots', 'vx-pat-grid', 'vx-pat-orbs');
+      if (['dots', 'grid', 'orbs'].includes(pat)) document.body.classList.add('vx-pat-' + pat);
+      localStorage.setItem('ss_vx_pat', pat);
+      toast('🌌 تم تحديث رسومات الخلفية');
+    }
+    (function _vxRestoreShapeAndPat() {
+      const sh = localStorage.getItem('ss_vx_shape'); if (sh) vxSetCardShape(sh);
+      const pt = localStorage.getItem('ss_vx_pat'); if (pt) vxSetBgPattern(pt);
+    })();
 
     function applyAdminTheme(id, persistToServer = true) {
       const allIds = _ADMIN_THEMES_CATALOG.map(t => t.id);
