@@ -80,8 +80,8 @@
     "50": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant cyan and purple lighting, depth, glassmorphism floating geometric shapes, dark negative space on the left, sleek premium abstract tech design, strictly no text., no text, no words, no watermark",
-        "updated_at": 1797432462
+        "prompt": "Luxury dark 3D digital poster backdrop, vibrant cyan and purple lighting, depth, floating glassmorphism shapes, dark negative space on the left, sleek abstract tech aesthetic, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797467116
     },
     "102": {
         "ai_generated": true,
