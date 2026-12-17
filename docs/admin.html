@@ -2200,9 +2200,11 @@
         max-width: none !important;
       }
       #adminAuthGate {
-        margin: 24px auto !important;
-        padding: 20px 16px !important;
-        width: calc(100% - 16px) !important;
+        padding: 16px 12px !important;
+      }
+      .vx-auth-card {
+        padding: 26px 20px 22px !important;
+        border-radius: 22px !important;
       }
     }
   <style id="vxThemeStyles">
@@ -2291,7 +2293,7 @@
     body.theme-holo_emerald details { background: #0B0E0D; border: 1px solid rgba(146, 155, 148, 0.14); border-radius: 12px; padding: 8px 12px; }
     body.theme-holo_emerald summary { color: #39D98A !important; font-weight: 700; cursor: pointer; }
     body.theme-holo_emerald .modal, body.theme-holo_emerald [id$="Modal"] { backdrop-filter: blur(8px); }
-    body.theme-holo_emerald .modal-box, body.theme-holo_emerald #adminAuthGate {
+    body.theme-holo_emerald .modal-box {
       background: #0E1311 !important; border: 1px solid rgba(181, 255, 54, 0.24) !important;
       border-radius: 20px !important; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
     }
@@ -3039,35 +3041,454 @@
       .vx-chart { height: 180px; }
       .vx-clock { font-size: 32px; }
     }
-  </style>
+
+    /* ===================== VX_AUTH_GATE_V1 : Premium Admin Login Screen ===================== */
+    #adminAuthGate {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      padding: 28px 16px;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+    .vx-auth-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(circle at 50% 45%, #000 18%, transparent 78%);
+      -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 18%, transparent 78%);
+    }
+    .vx-auth-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(85px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: .55;
+      animation: vxAuthFloat 11s ease-in-out infinite alternate;
+    }
+    .vx-auth-orb-1 {
+      width: 360px; height: 360px;
+      top: -90px; right: -80px;
+      background: radial-gradient(circle, var(--accent, #0075FF), transparent 70%);
+    }
+    .vx-auth-orb-2 {
+      width: 340px; height: 340px;
+      bottom: -90px; left: -80px;
+      background: radial-gradient(circle, var(--accent2, #7551FF), transparent 70%);
+      animation-delay: -5s;
+    }
+    @keyframes vxAuthFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, -20px) scale(1.1); }
+    }
+    .vx-auth-stage {
+      position: relative;
+      z-index: 2;
+      min-height: calc(100vh - 56px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .vx-auth-themes {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    }
+    .vx-auth-themes button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted, #a0aec0);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all .2s ease;
+    }
+    .vx-auth-themes button:hover {
+      color: var(--text, #fff);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .vx-auth-card {
+      position: relative;
+      width: 100%;
+      max-width: 452px;
+      border-radius: 26px;
+      padding: 34px 30px 26px;
+      text-align: center;
+      overflow: hidden;
+      background: linear-gradient(155deg, rgba(15, 23, 56, 0.88) 0%, rgba(10, 14, 38, 0.94) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.58),
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+      animation: vxFadeUp .45s cubic-bezier(.16, 1, .3, 1) both;
+    }
+    .vx-auth-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 12%; right: 12%;
+      height: 2.5px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, transparent, var(--accent, #0075FF), var(--accent2, #7551FF), transparent);
+      opacity: .95;
+    }
+    .vx-auth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      color: var(--accent, #38bdf8);
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      margin-bottom: 18px;
+    }
+    .vx-auth-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
+      animation: vxAuthPulse 2s infinite;
+    }
+    @keyframes vxAuthPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+      50% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0.04); }
+    }
+    .vx-auth-logo-wrap {
+      width: 82px; height: 82px;
+      margin: 0 auto 16px;
+      padding: 5px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, var(--accent, #0075FF), var(--accent2, #7551FF));
+      box-shadow: 0 14px 36px rgba(0, 117, 255, 0.34);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .vx-auth-logo-wrap img {
+      width: 100%; height: 100%;
+      border-radius: 19px;
+      object-fit: cover;
+      background: #0b1224;
+      display: block;
+    }
+    .vx-auth-brand {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--accent, #38bdf8);
+      margin-bottom: 4px;
+    }
+    .vx-auth-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text, #f8fafc);
+      letter-spacing: -.2px;
+    }
+    .vx-auth-desc {
+      margin: 0 0 18px;
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--muted, #a0aec0);
+    }
+    .vx-auth-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 20px;
+    }
+    .vx-auth-pills span {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: var(--muted, #cbd5e1);
+    }
+    .vx-auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: right;
+    }
+    .vx-auth-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted, #cbd5e1);
+      margin-bottom: -4px;
+      padding-right: 4px;
+    }
+    .vx-auth-field {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .vx-auth-field-ico {
+      position: absolute;
+      right: 13px;
+      font-size: 15px;
+      opacity: .78;
+      pointer-events: none;
+    }
+    .vx-auth-field input {
+      width: 100%;
+      height: 48px;
+      padding: 0 42px 0 46px !important;
+      border-radius: 14px !important;
+      font-size: 14px !important;
+      font-weight: 600;
+      background: rgba(6, 11, 30, 0.65) !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      color: var(--text, #fff) !important;
+      transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .vx-auth-field input:focus {
+      outline: none;
+      border-color: var(--accent, #0075FF) !important;
+      box-shadow: 0 0 0 4px rgba(0, 117, 255, 0.18) !important;
+    }
+    .vx-auth-eye {
+      position: absolute;
+      left: 8px;
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      border: none;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted, #cbd5e1);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      transition: background .2s, color .2s;
+    }
+    .vx-auth-eye:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--text, #fff);
+    }
+    #gateApiInput {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px !important;
+      border-radius: 13px !important;
+      font-size: 13px !important;
+      direction: ltr;
+      text-align: left;
+      background: rgba(6, 11, 30, 0.65) !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      color: var(--text, #fff) !important;
+    }
+    .vx-auth-submit {
+      width: 100%;
+      height: 49px;
+      margin-top: 4px;
+      border: none !important;
+      border-radius: 14px !important;
+      font-size: 15px !important;
+      font-weight: 800 !important;
+      letter-spacing: .2px;
+      cursor: pointer;
+      color: #fff !important;
+      background: linear-gradient(135deg, var(--accent, #0075FF), var(--accent2, #7551FF)) !important;
+      box-shadow: 0 12px 28px rgba(0, 117, 255, 0.34);
+      transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    .vx-auth-submit:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      box-shadow: 0 16px 34px rgba(0, 117, 255, 0.44);
+    }
+    .vx-auth-submit:active { transform: translateY(0); }
+    #authGateErr {
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: rgba(248, 113, 113, 0.10);
+      border: 1px solid rgba(248, 113, 113, 0.28);
+      text-align: center;
+    }
+    .vx-auth-foot {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .vx-auth-foot a {
+      text-decoration: none;
+      color: var(--muted, #94a3b8);
+      transition: color .2s;
+    }
+    .vx-auth-foot a:first-child { color: var(--accent, #38bdf8); }
+    .vx-auth-foot a:hover { color: var(--text, #fff); }
+
+    /* Theme-specific polish for Auth Gate */
+    body.theme-holo_emerald .vx-auth-card {
+      background: linear-gradient(160deg, rgba(18, 24, 21, 0.94), rgba(11, 14, 13, 0.97)) !important;
+      border-color: rgba(181, 255, 54, 0.24) !important;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 0 40px rgba(181, 255, 54, 0.07) !important;
+    }
+    body.theme-holo_emerald .vx-auth-badge {
+      color: #B5FF36;
+      background: rgba(181, 255, 54, 0.10);
+      border-color: rgba(181, 255, 54, 0.28);
+    }
+    body.theme-holo_emerald .vx-auth-logo-wrap {
+      box-shadow: 0 14px 36px rgba(181, 255, 54, 0.24);
+    }
+    body.theme-holo_emerald .vx-auth-submit {
+      color: #071008 !important;
+      box-shadow: 0 12px 28px rgba(181, 255, 54, 0.26);
+    }
+    body.theme-light .vx-auth-grid {
+      background-image:
+        linear-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+    }
+    body.theme-light .vx-auth-orb { opacity: .22; }
+    body.theme-light .vx-auth-themes {
+      background: rgba(255, 255, 255, 0.88) !important;
+      border-color: #dbe3ee !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07) !important;
+    }
+    body.theme-light .vx-auth-themes button { color: #475569 !important; }
+    body.theme-light .vx-auth-themes button:hover { color: #0f172a !important; background: #eef2f7 !important; }
+    body.theme-light .vx-auth-card {
+      background: rgba(255, 255, 255, 0.96) !important;
+      border: 1px solid #dbe3ee !important;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.11), 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+    }
+    body.theme-light .vx-auth-title { color: #0f172a !important; }
+    body.theme-light .vx-auth-desc { color: #475569 !important; }
+    body.theme-light .vx-auth-badge {
+      color: #1d4ed8 !important;
+      background: #eff6ff !important;
+      border-color: #bfdbfe !important;
+    }
+    body.theme-light .vx-auth-pills span {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+      color: #334155 !important;
+    }
+    body.theme-light .vx-auth-label { color: #334155 !important; }
+    body.theme-light .vx-auth-field input,
+    body.theme-light #gateApiInput {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.theme-light .vx-auth-field input:focus {
+      background: #ffffff !important;
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14) !important;
+    }
+    body.theme-light .vx-auth-eye {
+      background: #eef2f7 !important;
+      color: #334155 !important;
+    }
+    body.theme-light .vx-auth-submit {
+      background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
+      color: #ffffff !important;
+      box-shadow: 0 12px 26px rgba(37, 99, 235, 0.28) !important;
+    }
+    body.theme-light .vx-auth-foot { border-top-color: #e2e8f0 !important; }
+    body.theme-light .vx-auth-foot a { color: #475569 !important; }
+    body.theme-light .vx-auth-foot a:first-child { color: #2563eb !important; }
+    body.theme-light #authGateErr {
+      background: #fef2f2 !important;
+      border-color: #fecaca !important;
+    }
   </style>
 </head>
 
-<body class="theme-holo_emerald">
+<body class="theme-vision_ui">
   <!-- Strict Admin Auth Lock Gate -->
-  <div id="adminAuthGate"
-    style="width:calc(100% - 20px); max-width:440px; margin:60px auto; background:rgba(15,23,42,0.94); border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.65); text-align:center;">
-    <img src="./bot_logo.png" style="width:68px; height:68px; border-radius:16px; margin-bottom:12px;" alt="Admin">
-    <h2 style="margin:0 0 8px; color:#f8fafc;">🔒 دخول لوحة تحكم الأدمن</h2>
-    <p id="authGateDesc" style="color:var(--muted); font-size:13.5px; line-height:1.7; margin:0 0 16px;">
-      أدخل <b>مفتاح الأدمن السري</b> (المتوفر داخل لوحة البوت على تيليجرام) للتحكم في البوت والموقع:
-    </p>
-    <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
-      style="width:100%; margin-bottom:10px; display:none;">
-    <div style="position:relative; margin-bottom:12px;">
-      <input id="gateKeyInput" type="password" placeholder="أدخل مفتاح الأدمن السري..."
-        style="width:100%; padding-left:42px;" onkeydown="if(event.key==='Enter')unlockWithGateKey()">
-      <button type="button"
-        onclick="const inp=document.getElementById('gateKeyInput'); inp.type=inp.type==='password'?'text':'password';"
-        style="position:absolute; left:6px; top:50%; transform:translateY(-50%); background:transparent; border:none; padding:4px 8px; cursor:pointer; font-size:15px;">👁️</button>
-    </div>
-    <button class="btn-ok" style="width:100%; padding:11px; font-size:14.5px;" onclick="unlockWithGateKey()">🔓 تحقق
-      ودخول</button>
-    <div id="authGateErr" style="color:#f87171; font-size:12.5px; margin-top:10px; display:none;"></div>
-    <div style="margin-top:16px; display:flex; justify-content:space-between; font-size:13px;">
-      <a href="./index.html" style="color:#38bdf8; text-decoration:none;">← العودة للمتجر</a>
-      <a href="javascript:void(0)" onclick="document.getElementById('gateApiInput').style.display='block';"
-        style="color:#94a3b8; text-decoration:none;">⚙️ تغيير رابط السيرفر</a>
+  <div id="adminAuthGate">
+    <div class="vx-auth-grid"></div>
+    <div class="vx-auth-orb vx-auth-orb-1"></div>
+    <div class="vx-auth-orb vx-auth-orb-2"></div>
+    <div class="vx-auth-stage">
+      <div class="vx-auth-themes" aria-label="اختيار سريع للتصميم">
+        <button type="button" onclick="applyAdminTheme('vision_ui',false)">🌌 Vision</button>
+        <button type="button" onclick="applyAdminTheme('holo_emerald',false)">🟢 Neon</button>
+        <button type="button" onclick="applyAdminTheme('light',false)">☀️ نهاري</button>
+        <button type="button" onclick="applyAdminTheme('royal_gold',false)">👑 ذهبي</button>
+        <button type="button" onclick="applyAdminTheme('cyber_grid',false)">🌆 سايبر</button>
+      </div>
+      <div class="vx-auth-card">
+        <div class="vx-auth-badge">
+          <span class="vx-auth-dot"></span>
+          <span>بوابة الأدمن المحمية • SmartServicesBot</span>
+        </div>
+        <div class="vx-auth-logo-wrap">
+          <img src="./bot_logo.png" alt="SMART SERVICE Admin">
+        </div>
+        <div class="vx-auth-brand">SMART SERVICE ENTERPRISE</div>
+        <h2 class="vx-auth-title">دخول لوحة تحكم الأدمن</h2>
+        <p id="authGateDesc" class="vx-auth-desc">
+          أدخل <b>مفتاح الأدمن السري</b> (المتوفر داخل لوحة البوت على تيليجرام) للتحكم الكامل في البوت والموقع:
+        </p>
+        <div class="vx-auth-pills">
+          <span>🔐 اتصال مشفّر</span>
+          <span>⚡ مزامنة فورية</span>
+          <span>🛡️ وصول مصرح</span>
+        </div>
+        <div class="vx-auth-form">
+          <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
+            style="display:none;">
+          <label for="gateKeyInput" class="vx-auth-label">مفتاح الأدمن السري</label>
+          <div class="vx-auth-field">
+            <span class="vx-auth-field-ico">🔑</span>
+            <input id="gateKeyInput" type="password" autocomplete="current-password"
+              placeholder="أدخل الرقم السري / مفتاح الأدمن..."
+              onkeydown="if(event.key==='Enter')unlockWithGateKey()">
+            <button type="button" class="vx-auth-eye" title="إظهار / إخفاء المفتاح"
+              onclick="const inp=document.getElementById('gateKeyInput'); const isPwd=inp.type==='password'; inp.type=isPwd?'text':'password'; this.textContent=isPwd?'🙈':'👁️';">👁️</button>
+          </div>
+          <button type="button" class="btn-ok vx-auth-submit" onclick="unlockWithGateKey()">🔓 تحقق ودخول للوحة التحكم</button>
+        </div>
+        <div id="authGateErr" style="display:none;"></div>
+        <div class="vx-auth-foot">
+          <a href="./index.html">← العودة للمتجر</a>
+          <a href="javascript:void(0)"
+            onclick="const el=document.getElementById('gateApiInput'); el.style.display=el.style.display==='none'?'block':'none';">⚙️ تغيير رابط السيرفر</a>
+        </div>
+      </div>
     </div>
   </div>
 
