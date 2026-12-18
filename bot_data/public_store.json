@@ -46,7 +46,7 @@
         "redeem_egp_per_point": 0.25
     },
     "proof_stats": {
-        "delivered_orders_count": 60,
+        "delivered_orders_count": 61,
         "reviewed_products_count": 0,
         "reviews_count": 0
     },
@@ -130,8 +130,8 @@
             "price_egp": 25.0,
             "price_usd": 0.44,
             "old_price_egp": 34,
-            "stock": 99,
-            "sold_count": 7,
+            "stock": 98,
+            "sold_count": 8,
             "delivery_type": "📩 تفعيل بدعوة رسمية على بريدك الإلكتروني",
             "duration": "باقة فورية",
             "warranty": "حسب شروط الباقة",
