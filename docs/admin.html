@@ -3549,10 +3549,74 @@
     body.theme-holo_emerald ::-webkit-scrollbar-track { background: #070812 !important; }
     body.theme-holo_emerald ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.32) !important; }
     body.theme-holo_emerald ::-webkit-scrollbar-thumb:hover { background: rgba(167, 139, 250, 0.58) !important; }
+
+    /* Real Fixed Ambient Aurora Orbs (Visible behind frosted glass everywhere) */
+    .aurora-fixed-bg {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+      background: #070812;
+    }
+    body.theme-light .aurora-fixed-bg { display: none !important; }
+    .aurora-fixed-bg span {
+      position: absolute; border-radius: 50%; filter: blur(95px); opacity: 0.55;
+      animation: auroraDrift 14s ease-in-out infinite alternate;
+    }
+    .aurora-fixed-bg .ao1 {
+      width: 560px; height: 560px; top: -140px; left: -90px;
+      background: radial-gradient(circle, #4F46E5 0%, rgba(79,70,229,0) 72%);
+    }
+    .aurora-fixed-bg .ao2 {
+      width: 540px; height: 540px; top: -110px; right: -80px;
+      background: radial-gradient(circle, #0D9488 0%, rgba(13,148,136,0) 72%);
+      animation-delay: -5s;
+    }
+    .aurora-fixed-bg .ao3 {
+      width: 620px; height: 480px; bottom: -160px; left: 28%;
+      background: radial-gradient(circle, #A21CAF 0%, rgba(162,28,175,0) 72%);
+      opacity: 0.42; animation-delay: -9s;
+    }
+    @keyframes auroraDrift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(28px, -22px) scale(1.08); }
+    }
+    #adminWrap, #adminAuthGate { position: relative; z-index: 2; }
+
+    /* AI Voice Greeting Toast */
+    #aiWelcomeToast {
+      display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 12000;
+      padding: 11px 20px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(22, 26, 54, 0.92), rgba(14, 17, 38, 0.94));
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 28px rgba(139, 92, 246, 0.32);
+      color: #F8FAFC; font-size: 13.5px; font-weight: 700;
+      align-items: center; gap: 10px; direction: ltr;
+      animation: vxFadeUp .35s ease both;
+    }
+    #aiWelcomeToast.show { display: inline-flex; }
+    .ai-wave { display: inline-flex; align-items: center; gap: 2.5px; height: 14px; }
+    .ai-wave i {
+      display: block; width: 2.5px; height: 100%; border-radius: 99px;
+      background: linear-gradient(180deg, #22D3EE, #8B5CF6);
+      animation: aiWavePulse 0.9s ease-in-out infinite alternate;
+    }
+    .ai-wave i:nth-child(2) { animation-delay: 0.2s; }
+    .ai-wave i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes aiWavePulse { 0% { height: 4px; } 100% { height: 14px; } }
   </style>
 </head>
 
 <body class="theme-holo_emerald">
+  <!-- Real Animated Aurora Glass Backdrop (Exact 1.mp4 aesthetic) -->
+  <div class="aurora-fixed-bg" aria-hidden="true">
+    <span class="ao1"></span>
+    <span class="ao2"></span>
+    <span class="ao3"></span>
+  </div>
+  <!-- AI English Welcome Voice Toast -->
+  <div id="aiWelcomeToast" role="status" aria-live="polite">
+    <span class="ai-wave"><i></i><i></i><i></i></span>
+    <span id="aiWelcomeToastTxt">✦ AI: Welcome, Emad!</span>
+  </div>
   <!-- Strict Admin Auth Lock Gate -->
   <div id="adminAuthGate">
     <div class="vx-auth-grid"></div>
@@ -3848,8 +3912,14 @@
       <div id="vxOverview" class="vx-ov vx-loading">
         <div class="vx-hero">
           <div>
-            <h1 class="vx-h1">Welcome back, Admin!</h1>
-            <p class="vx-sub">Here's what's happening with your SmartServicesBot platform.</p>
+            <h1 class="vx-h1" id="vxHeroTitle" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span id="vxHeroGreetTxt">Welcome, Emad!</span>
+              <button type="button" onclick="playAiWelcomeEmad(true)" title="Replay AI Voice Greeting"
+                style="padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; cursor:pointer; background:rgba(139,92,246,0.18); border:1px solid rgba(167,139,250,0.38); color:#C4B5FD; display:inline-flex; align-items:center; gap:5px;">
+                🔊 AI Greet
+              </button>
+            </h1>
+            <p class="vx-sub" id="vxHeroSubTxt">Good to see you, Emad • Here's what's happening with your SmartServicesBot platform.</p>
           </div>
           <div class="vx-hero-act">
             <div class="vx-seg" id="vxPeriodSeg">
@@ -3881,7 +3951,7 @@
             </div>
             <div class="vx-muted" id="vxRevSub">—</div>
             <div class="vx-chart" id="vxRevChart"></div>
-            <div class="vx-legend"><span><i style="background:#B5FF36"></i>الفترة الحالية</span><span><i style="background:rgba(245,247,245,.35)"></i>الفترة السابقة</span></div>
+            <div class="vx-legend"><span><i style="background:#A78BFA"></i>الفترة الحالية</span><span><i style="background:#22D3EE"></i>الفترة السابقة</span></div>
           </section>
 
           <section class="vx-card">
@@ -8196,6 +8266,42 @@
       }
     }
 
+    let _AI_GREETED_SESSION = false;
+    function _getEmadEnglishGreeting() {
+      const h = new Date().getHours();
+      if (h < 12) return 'Good morning, Emad!';
+      if (h < 18) return 'Good afternoon, Emad!';
+      return 'Good evening, Emad!';
+    }
+    function playAiWelcomeEmad(forceSpeak = false) {
+      const greet = _getEmadEnglishGreeting();
+      const greetEl = document.getElementById('vxHeroGreetTxt');
+      if (greetEl) greetEl.textContent = greet;
+      const toastEl = document.getElementById('aiWelcomeToast');
+      const toastTxt = document.getElementById('aiWelcomeToastTxt');
+      if (toastTxt) toastTxt.textContent = `✦ AI Assistant: ${greet}`;
+      if (toastEl) {
+        toastEl.classList.add('show');
+        clearTimeout(window._aiGreetTimer);
+        window._aiGreetTimer = setTimeout(() => toastEl.classList.remove('show'), 5200);
+      }
+      if (!forceSpeak && _AI_GREETED_SESSION) return;
+      _AI_GREETED_SESSION = true;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(`${greet} Welcome back to Smart Services dashboard.`);
+          u.lang = 'en-US';
+          u.rate = 0.98;
+          u.pitch = 1.03;
+          const voices = window.speechSynthesis.getVoices() || [];
+          const pref = voices.find(v => /en-(US|GB)/i.test(v.lang) && /(Samantha|Google|Aria|Jenny|Natural|Microsoft)/i.test(v.name)) || voices.find(v => /en/i.test(v.lang));
+          if (pref) u.voice = pref;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) { }
+    }
+
     function unlockAdminDashboard() {
       const gate = document.getElementById('adminAuthGate');
       const wrap = document.getElementById('adminWrap');
@@ -8207,6 +8313,7 @@
         cleanUrl.searchParams.delete('token');
         history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
       }
+      setTimeout(() => playAiWelcomeEmad(false), 300);
     }
 
     async function unlockWithGateKey() {
@@ -15624,30 +15731,72 @@
           </div>`).join('');
       }
 
-      // 2. Revenue Trends pill-bar chart (matching video's white + neon lime bars)
+      // 2. Revenue Trends glowing smooth spline area chart (Exact 1.mp4 Starloom 2027 style)
       const rb = document.getElementById('vxRevBig'); if (rb) rb.textContent = _vxFmt(curRev, 2);
       const rd = document.getElementById('vxRevDelta'); if (rd) rd.outerHTML = _vxDeltaHtml(curRev, prevRev).replace('class="vx-delta', 'id="vxRevDelta" class="vx-delta');
       const rs = document.getElementById('vxRevSub'); if (rs) rs.textContent = `مقارنة بالفترة السابقة: ${_vxFmt(prevRev, 2)} EGP • ${curOrd.length} طلب`;
       const rc = document.getElementById('vxRevChart');
       if (rc) {
         const mx = Math.max(1, ...buckets.map(b => Math.max(b.rev, b.prevRev)));
-        const W = 520, H = 195, bw = 16;
-        const step = W / Math.max(1, buckets.length);
-        const bars = buckets.map((b, i) => {
-          const cx = Math.round(step * i + step / 2);
-          const h = b.rev > 0 ? Math.max(14, Math.round((b.rev / mx) * 135)) : 8;
-          const ph = b.prevRev > 0 ? Math.max(8, Math.round((b.prevRev / mx) * 135)) : 0;
-          const col = b.active ? '#22D3EE' : '#A78BFA';
-          const tip = `<b>${_vxEsc(b.lbl)}</b><br>الإيراد: <b>${_vxFmt(b.rev, 2)} EGP</b><br>الطلبات: ${b.created}`;
-          return `<g class="vx-bar" onmousemove="vxShowTip(event,'${tip.replace(/'/g, "\\'")}')" onmouseleave="vxHideTip()">
-            <rect x="${cx - bw / 2}" y="20" width="${bw}" height="140" rx="8" fill="rgba(245,247,245,.05)"/>
-            ${ph ? `<rect x="${cx - bw / 2 - 6}" y="${160 - ph}" width="4" height="${ph}" rx="2" fill="rgba(245,247,245,.28)"/>` : ''}
-            <rect class="vx-grow" x="${cx - bw / 2}" y="${160 - h}" width="${bw}" height="${h}" rx="8" fill="${col}"/>
-            ${b.active ? `<circle cx="${cx}" cy="168" r="3.5" fill="#22D3EE"/>` : ''}
-            <text x="${cx}" y="188" text-anchor="middle" fill="${b.active ? '#22D3EE' : '#94A3B8'}" font-size="11" font-weight="${b.active ? '800' : '500'}">${_vxEsc(b.lbl)}</text>
+        const W = 560, H = 200, padL = 22, padR = 22, padT = 22, padB = 34;
+        const innerW = W - padL - padR, innerH = H - padT - padB;
+        const n = Math.max(1, buckets.length);
+        const mkPts = (key) => buckets.map((b, i) => [
+          padL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW),
+          padT + innerH - Math.round((Math.max(0, Number(b[key] || 0)) / mx) * (innerH - 8))
+        ]);
+        const smoothPath = (pts) => {
+          if (!pts.length) return '';
+          if (pts.length === 1) return `M ${pts[0][0]},${pts[0][1]}`;
+          let d = `M ${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+          for (let i = 1; i < pts.length; i++) {
+            const cx = ((pts[i - 1][0] + pts[i][0]) / 2).toFixed(1);
+            d += ` C ${cx},${pts[i - 1][1].toFixed(1)} ${cx},${pts[i][1].toFixed(1)} ${pts[i][0].toFixed(1)},${pts[i][1].toFixed(1)}`;
+          }
+          return d;
+        };
+        const curPts = mkPts('rev');
+        const prevPts = mkPts('prevRev');
+        const curLine = smoothPath(curPts);
+        const prevLine = smoothPath(prevPts);
+        const baseY = padT + innerH;
+        const areaPath = curPts.length ? `${curLine} L ${curPts[curPts.length - 1][0].toFixed(1)},${baseY} L ${curPts[0][0].toFixed(1)},${baseY} Z` : '';
+        const grid = [0, 0.33, 0.66, 1].map(f => {
+          const gy = Math.round(padT + innerH * f);
+          return `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4"/>`;
+        }).join('');
+        const dots = buckets.map((b, i) => {
+          const [px, py] = curPts[i];
+          const tip = `<b>${_vxEsc(b.lbl)}</b><br>الإيراد: <b>${_vxFmt(b.rev, 2)} EGP</b><br>السابقة: ${_vxFmt(b.prevRev, 2)} EGP<br>الطلبات: ${b.created}`;
+          return `<g onmousemove="vxShowTip(event,'${tip.replace(/'/g, "\\'")}')" onmouseleave="vxHideTip()">
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="12" fill="transparent" style="cursor:pointer"/>
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${b.active ? 5 : 3.5}" fill="${b.active ? '#22D3EE' : '#A78BFA'}" stroke="#070812" stroke-width="2"/>
+            <text x="${px.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${b.active ? '#22D3EE' : '#94A3B8'}" font-size="11" font-weight="${b.active ? '800' : '500'}">${_vxEsc(b.lbl)}</text>
           </g>`;
         }).join('');
-        rc.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${bars}</svg>`;
+        rc.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
+          <defs>
+            <linearGradient id="vxAuroraArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.46"/>
+              <stop offset="55%" stop-color="#6366F1" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#070812" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="vxAuroraStroke" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#A78BFA"/>
+              <stop offset="60%" stop-color="#8B5CF6"/>
+              <stop offset="100%" stop-color="#22D3EE"/>
+            </linearGradient>
+            <filter id="vxLineGlow" x="-10%" y="-25%" width="120%" height="150%">
+              <feGaussianBlur stdDeviation="3.5" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          ${grid}
+          ${prevLine ? `<path d="${prevLine}" fill="none" stroke="rgba(34,211,238,0.42)" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>` : ''}
+          ${areaPath ? `<path d="${areaPath}" fill="url(#vxAuroraArea)"/>` : ''}
+          ${curLine ? `<path d="${curLine}" fill="none" stroke="url(#vxAuroraStroke)" stroke-width="3" stroke-linecap="round" filter="url(#vxLineGlow)"/>` : ''}
+          ${dots}
+        </svg>`;
       }
 
       // 3. Financial Overview Donut (Successful / Pending / Failed payments)
