@@ -9014,6 +9014,47 @@ def admin_api_ai_config():
     _record_audit("Admin", "gemini_key_updated", "ai_assistant", f"Verified with {test_model}")
     return jsonify({"ok": True, "model": test_model, "message": f"✅ تم ربط وحفظ مفتاح Gemini API بنجاح ({test_model})!"})
 
+_GEMINI_MODELS_CACHE = {"key_hash": "", "ts": 0.0, "models": []}
+
+def _get_live_gemini_models(api_key):
+    """اكتشاف الموديلات الحية المتاحة فعلياً لمفتاح Gemini API لتفادي أخطاء 404 نهائياً."""
+    k = str(api_key or "").strip()
+    if not k:
+        return []
+    kh = hashlib.sha256(k.encode('utf-8')).hexdigest()[:12]
+    now = time.time()
+    if _GEMINI_MODELS_CACHE["key_hash"] == kh and (now - _GEMINI_MODELS_CACHE["ts"]) < 3600 and _GEMINI_MODELS_CACHE["models"]:
+        return list(_GEMINI_MODELS_CACHE["models"])
+    try:
+        lm = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={k}", timeout=12)
+        if lm.ok:
+            raw_models = []
+            for m in (lm.json().get("models") or []):
+                methods = m.get("supportedGenerationMethods") or []
+                name = str(m.get("name") or "").replace("models/", "").strip()
+                low = name.lower()
+                if "generateContent" not in methods or "gemini" not in low:
+                    continue
+                if any(skip in low for skip in ("tts", "image", "embedding", "imagen", "veo", "aqa", "learnlm")):
+                    continue
+                raw_models.append(name)
+            preferred = []
+            for p in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-1.5-pro"):
+                if p in raw_models and p not in preferred:
+                    preferred.append(p)
+            for n in raw_models:
+                if n not in preferred and "flash" in n.lower():
+                    preferred.append(n)
+            for n in raw_models:
+                if n not in preferred:
+                    preferred.append(n)
+            if preferred:
+                _GEMINI_MODELS_CACHE.update({"key_hash": kh, "ts": now, "models": preferred[:8]})
+                return list(preferred[:8])
+    except Exception as e:
+        logger.warning(f"[AIAssistant] model discovery err: {e}")
+    return ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
+
 @app.route('/admin/api/ai-assistant/chat', methods=['POST'])
 def admin_api_ai_chat():
     if not _is_admin_web_authorized():
@@ -9046,8 +9087,9 @@ def admin_api_ai_chat():
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
         )
         pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
+        live_models = _get_live_gemini_models(gemini_key)
         model_order = []
-        for m_cand in (pref_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash-lite"):
+        for m_cand in [pref_model] + live_models:
             if m_cand and m_cand not in model_order:
                 model_order.append(m_cand)
         # Clean, universally compatible Gemini payload (no thinkingConfig that causes 400 on some versions)
