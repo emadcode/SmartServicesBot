@@ -18933,6 +18933,49 @@ def handle_site_shortcut(message):
     )
     bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="Markdown")
 
+@bot.message_handler(commands=['shop', 'services'])
+def handle_shop_command(message):
+    try:
+        show_services_categories(message.chat.id)
+    except Exception as e:
+        logger.warning("[/shop] failed: %s", e)
+
+@bot.message_handler(commands=['topup', 'deposit'])
+def handle_topup_command(message):
+    try:
+        start_recharge(message)
+    except Exception as e:
+        logger.warning("[/topup] failed: %s", e)
+
+@bot.message_handler(commands=['orders'])
+def handle_orders_command(message):
+    try:
+        show_user_orders(message.chat.id)
+    except Exception as e:
+        logger.warning("[/orders] failed: %s", e)
+
+@bot.message_handler(commands=['profile', 'account'])
+def handle_profile_command(message):
+    try:
+        fake_msg = type('Msg', (), {'chat': message.chat, 'from_user': message.from_user, 'text': 'حسابي'})()
+        basic_buttons(fake_msg)
+    except Exception as e:
+        logger.warning("[/profile] failed: %s", e)
+
+@bot.message_handler(commands=['support', 'help'])
+def handle_support_command(message):
+    lang, _ = get_user_lang_curr(message.chat.id)
+    support_url = _get_support_url()
+    mk = InlineKeyboardMarkup()
+    mk.row(mk_inline_btn("💬 Contact Support" if lang == 'en' else "💬 تواصل مع الدعم الفني", 'menu_support', style="primary", url=support_url))
+    mk.row(mk_inline_btn("🛍️ Browse Services" if lang == 'en' else "🛍️ تصفح الخدمات", 'menu_services', style="success", callback_data="view_services"))
+    txt = (
+        "💬 <b>Customer Support</b>\nTap the button below to contact our support team directly."
+        if lang == 'en' else
+        "💬 <b>الدعم الفني المباشر</b>\nاضغط على الزر بالأسفل للتواصل المباشر مع فريق الدعم:"
+    )
+    bot.send_message(message.chat.id, txt, reply_markup=mk, parse_mode="HTML")
+
 def _lri(val):
     """عزل النص الإنجليزي/الرقمي داخل رسائل تيليجرام العربية لمنع تداخل الاتجاه (Bidi)."""
     return f"\u2066{_html.escape(str(val or ''))}\u2069"
@@ -24416,6 +24459,43 @@ def self_keep_alive_loop():
         except Exception:
             pass
 
+def _setup_bot_menu_button():
+    """تفعيل زر Menu الأزرق في تيليجرام وتسجيل قائمة الأوامر للعملاء والأدمن."""
+    try:
+        BotCommand = telebot.types.BotCommand
+        user_cmds = [
+            BotCommand("start", "🏠 القائمة الرئيسية والترحيب"),
+            BotCommand("shop", "🛍️ المتجر والخدمات والأسعار"),
+            BotCommand("topup", "💳 المحفظة وشحن الرصيد"),
+            BotCommand("orders", "📦 طلباتي واشتراكاتي"),
+            BotCommand("profile", "👤 حسابي ورصيدي"),
+            BotCommand("points", "🎁 النقاط والمكافآت"),
+            BotCommand("ref", "🤝 دعوة الأصدقاء والربح"),
+            BotCommand("site", "🌐 الموقع الإلكتروني للمتجر"),
+            BotCommand("support", "💬 الدعم الفني المباشر"),
+        ]
+        bot.set_my_commands(user_cmds)
+        try:
+            bot.set_chat_menu_button(menu_button=telebot.types.MenuButtonCommands())
+        except Exception as mb_err:
+            logger.warning("[BotMenu] set_chat_menu_button failed: %s", mb_err)
+        try:
+            if ADMIN_ID:
+                admin_cmds = [
+                    BotCommand("admin", "🛡️ لوحة تحكم الأدمن"),
+                    BotCommand("user", "🔎 بحث عن عميل"),
+                    BotCommand("charge", "⚡ شحن رصيد سريع لعميل"),
+                ] + user_cmds
+                bot.set_my_commands(
+                    admin_cmds,
+                    scope=telebot.types.BotCommandScopeChat(chat_id=int(ADMIN_ID)),
+                )
+        except Exception as adm_err:
+            logger.warning("[BotMenu] admin scope commands skipped: %s", adm_err)
+        logger.info("[BotMenu] Telegram Menu button & commands registered successfully.")
+    except Exception as e:
+        logger.warning("[BotMenu] setup failed: %s", e)
+
 def start_polling_once():
     global _poll_started
     if _poll_started: return
@@ -24445,6 +24525,7 @@ def start_polling_once():
     _start_auto_tunnel_if_needed()
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     threading.Thread(target=_validate_custom_emojis_startup, args=(bot,), daemon=True).start()
+    threading.Thread(target=_setup_bot_menu_button, daemon=True).start()
     _start_ntfy_payment_listener()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()
