@@ -8522,23 +8522,33 @@
       if (h < 18) return 'Good afternoon, Emad!';
       return 'Good evening, Emad!';
     }
+    let _AI_GREETED_THIS_LOAD = false;
     function playAiWelcomeEmad(forceSpeak = false) {
       const greet = _getEmadEnglishGreeting();
       const greetEl = document.getElementById('vxHeroGreetTxt');
       if (greetEl) greetEl.textContent = greet;
-      const alreadyGreeted = sessionStorage.getItem('ss_ai_greeted_v1') === '1';
-      if (!forceSpeak && alreadyGreeted) return;
-      sessionStorage.setItem('ss_ai_greeted_v1', '1');
+      if (!forceSpeak && _AI_GREETED_THIS_LOAD) return;
+      _AI_GREETED_THIS_LOAD = true;
       const toastEl = document.getElementById('aiWelcomeToast');
       const toastTxt = document.getElementById('aiWelcomeToastTxt');
       if (toastTxt) toastTxt.textContent = `✦ AI Assistant: ${greet}`;
       if (toastEl) {
         toastEl.classList.add('show');
         clearTimeout(window._aiGreetTimer);
-        window._aiGreetTimer = setTimeout(() => toastEl.classList.remove('show'), 4800);
+        window._aiGreetTimer = setTimeout(() => toastEl.classList.remove('show'), 5200);
       }
       if (typeof aiSpeakText === 'function') {
         aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, !!forceSpeak);
+      }
+      // If browser blocked autoplay before user gesture, speak once on the first click anywhere
+      if (!forceSpeak) {
+        const onceClick = () => {
+          document.removeEventListener('click', onceClick);
+          if (typeof aiSpeakText === 'function' && !_AI_SPEAKING && !_AI_MUTED) {
+            aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, false);
+          }
+        };
+        document.addEventListener('click', onceClick, { once: true });
       }
     }
 
@@ -18417,9 +18427,16 @@
       }
     }
 
+    const _DIRECT_VOICE_CMD_RE = /(?:افتح\s*(?:الطلبات|العملاء|المدفوعات|الشحن|الخدمات|الاسعار|الأسعار|البوت|تيليجرام|المرتجعات|الاعدادات|الإعدادات|المالية|المحافظ|الموقع|الرئيسية|اسعار التجار)|open\s*(?:orders|customers|users|payments|deposits|services|prices|bot|telegram|returns|settings|finance|site|website|home)|حدّث البيانات|حدث البيانات|وضع ليلي|وضع نهاري|dark mode|light mode|تقرير)/i;
+
     function _startGogoWakeLoop() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return toast('⚠️ ميزة «هاي Gogo» مدعومة في Chrome / Edge فقط', true);
+      const isBraveBrowser = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
+      if (!SR || isBraveBrowser) {
+        toggleAiAssistantDrawer(true);
+        toast('🎙️ في متصفح Brave اضغط زر المايك داخل الشات للتحدث مع Gemini مباشرة');
+        return;
+      }
       if (!_GOGO_WAKE_ON || _AI_LISTENING) return;
       try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
       try {
@@ -18433,8 +18450,9 @@
           const last = ev.results?.[ev.results.length - 1];
           const spoken = String(last?.[0]?.transcript || '').trim();
           if (!spoken) return;
-          if (_GOGO_AWAITING_CMD) {
+          if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
             _GOGO_AWAITING_CMD = false;
+            toast('🎤 سمعتك: ' + spoken);
             toggleAiAssistantDrawer(true);
             const inp = document.getElementById('aiChatInput');
             if (inp) inp.value = spoken;
@@ -18446,6 +18464,7 @@
             toggleAiAssistantDrawer(true);
             const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
             if (after.length >= 2) {
+              toast('🎤 سمعتك: ' + after);
               const inp = document.getElementById('aiChatInput');
               if (inp) inp.value = after;
               sendAiChatMessage();
@@ -18454,7 +18473,6 @@
               const isAr = /[\u0600-\u06FF]/.test(spoken);
               const ack = isAr ? 'أيوة يا عماد، سمعاك! قولي عايز إيه؟' : "Yes Emad, I'm listening! How can I help?";
               _appendAiMsg(ack, 'bot');
-              // Pause wake listener while speaking to prevent echo loop
               try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); } } catch (e) {}
               aiSpeakText(ack, true, () => {
                 if (_GOGO_WAKE_ON) setTimeout(_startGogoWakeLoop, 300);
