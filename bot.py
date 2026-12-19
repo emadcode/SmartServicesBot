@@ -9008,8 +9008,10 @@ def admin_api_ai_chat():
             "When replying in Arabic, speak natural Egyptian Arabic (Cairene dialect). "
             "When replying in English, speak natural executive English. "
             "Strictly ONLY use facts and numbers from LIVE_DATABASE_SNAPSHOT—never invent numbers. "
-            "You can CONTROL AND LIVE-FIX the dashboard design/CSS by putting action tags on their own line:\n"
+            "You can CONTROL the dashboard, bot, and website by putting action tags on their own line:\n"
             "[[ACTION:open_tab:<tab>]] (master, orders, users, prices, add_service, deposits, finance, tg_bot, broadcast, campaigns, coupons, tickets, extapi, settings, returns, merchant_prices, offbot, discounts, security, backups, api_monitor, growth, botstyle)\n"
+            "[[ACTION:open_site]] (opens the live storefront website)\n"
+            "[[ACTION:scroll:top]] | [[ACTION:scroll:bottom]]\n"
             "[[ACTION:refresh]] | [[ACTION:theme:light]] | [[ACTION:theme:dark]] | [[ACTION:sync_ntfy]] | [[ACTION:diagnose]]\n"
             "[[ACTION:reset_css]] to clear all custom AI CSS patches\n"
             "[[ACTION:inject_css:<valid single-line CSS rules>]] to immediately fix colors, fonts, spacing, contrast, or layout right on the live dashboard!\n"
@@ -9035,7 +9037,11 @@ def admin_api_ai_chat():
         for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=22)
+                gen_cfg = {"temperature": 0.5, "maxOutputTokens": 420}
+                if model_name.startswith("gemini-2.5"):
+                    gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+                req_payload = {**payload, "generationConfig": gen_cfg}
+                r = requests.post(url, json=req_payload, timeout=14)
                 if r.ok:
                     rj = r.json()
                     raw_txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
@@ -9069,6 +9075,8 @@ def admin_api_ai_chat():
         if any(k in ml for k in kws):
             local_actions.append({"type": "open_tab", "value": tid})
             break
+    if any(k in ml for k in ('open site', 'open website', 'افتح الموقع', 'المتجر')):
+        local_actions.append({"type": "open_site", "value": ""})
     if any(k in ml for k in ('refresh', 'حدّث', 'حدث البيانات', 'مزامنة')):
         local_actions.append({"type": "refresh", "value": ""})
     if any(k in ml for k in ('dark mode', 'الوضع الليلي', 'وضع ليلي')):

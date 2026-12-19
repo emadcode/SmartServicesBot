@@ -4163,9 +4163,9 @@
                 style="padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; cursor:pointer; background:rgba(139,92,246,0.18); border:1px solid rgba(167,139,250,0.38); color:#C4B5FD; display:inline-flex; align-items:center; gap:5px;">
                 🔊 AI Greet
               </button>
-              <button type="button" id="gogoWakeHeroBtn" onclick="toggleGogoWakeWord()" title="Enable Hands-Free Wake Word: Hey Gogo / هاي جوجو"
+              <button type="button" id="gogoWakeHeroBtn" onclick="toggleGogoWakeWord()" title="Enable Hands-Free Wake Word: Hey Nour / هاي نور"
                 style="padding:4px 11px; border-radius:999px; font-size:11.5px; font-weight:700; cursor:pointer; background:rgba(34,211,238,0.12); border:1px solid rgba(34,211,238,0.34); color:#67E8F9; display:inline-flex; align-items:center; gap:5px;">
-                🎙️ Hey Gogo: OFF
+                🎙️ Hey Nour: OFF
               </button>
             </h1>
             <p class="vx-sub" id="vxHeroSubTxt">Good to see you, Emad • Here's what's happening with your SmartServicesBot platform.</p>
@@ -17827,7 +17827,7 @@
       </select>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
-      <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Gogo' or 'هاي جوجو'"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Gogo</label>
+      <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Nour' or 'هاي نور' (does NOT trigger phone Google Assistant)"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Nour</label>
       <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="1" style="width:52px;"></label>
     </div>
     <div class="ai-drw-foot">
@@ -18004,6 +18004,7 @@
       try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     }
 
+    const _AI_TTS_CACHE = new Map();
     async function aiSpeakText(text, force = false, onEnd = null) {
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
       const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -18015,29 +18016,38 @@
       // Pause wake listener so Nour never hears her own voice
       try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
 
-      // 1) Try real natural female voice from Google AI (Gemini TTS) with locked voice & 1 automatic retry
+      // 1) Try real natural female voice from Google AI (Gemini TTS) with 0ms client cache & locked voice
       if (typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
         const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Aoede';
         localStorage.setItem('ss_ai_gvoice', gVoice);
+        const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
+        const playUrl = async (url) => {
+          const audio = new Audio(url);
+          audio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
+          _AI_CURRENT_AUDIO = audio;
+          audio.onended = () => {
+            if (mySeq !== _AI_SPEAK_SEQ) return;
+            _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+            if (onEnd) onEnd();
+          };
+          audio.onerror = () => {
+            if (mySeq !== _AI_SPEAK_SEQ) return;
+            _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+            if (onEnd) onEnd();
+          };
+          await audio.play();
+        };
+        if (_AI_TTS_CACHE.has(cacheKey)) {
+          try { await playUrl(_AI_TTS_CACHE.get(cacheKey)); return; } catch (e) {}
+        }
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice });
             if (mySeq !== _AI_SPEAK_SEQ) return;
             if (res && res.ok && res.audio_url) {
-              const audio = new Audio(res.audio_url);
-              audio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
-              _AI_CURRENT_AUDIO = audio;
-              audio.onended = () => {
-                if (mySeq !== _AI_SPEAK_SEQ) return;
-                _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
-                if (onEnd) onEnd();
-              };
-              audio.onerror = () => {
-                if (mySeq !== _AI_SPEAK_SEQ) return;
-                _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
-                if (onEnd) onEnd();
-              };
-              await audio.play();
+              if (_AI_TTS_CACHE.size > 30) _AI_TTS_CACHE.clear();
+              _AI_TTS_CACHE.set(cacheKey, res.audio_url);
+              await playUrl(res.audio_url);
               return;
             }
           } catch (e) { /* retry once before fallback */ }
@@ -18136,6 +18146,12 @@
           toast('🔄 Nour refreshed live data');
         } else if (a.type === 'theme' && typeof applyAdminTheme === 'function') {
           applyAdminTheme(a.value === 'light' ? 'light' : 'holo_emerald');
+        } else if (a.type === 'open_site') {
+          if (typeof openLiveWebsite === 'function') openLiveWebsite();
+          else window.open('https://smartservicesbot.pages.dev', '_blank');
+          toast('🌐 Opening live website...');
+        } else if (a.type === 'scroll') {
+          window.scrollTo({ top: a.value === 'bottom' ? document.body.scrollHeight : 0, behavior: 'smooth' });
         } else if (a.type === 'sync_ntfy' && typeof syncPhoneNotificationsNow === 'function') {
           syncPhoneNotificationsNow();
         } else if (a.type === 'inject_css' && a.value) {
@@ -18387,14 +18403,14 @@
     let _GOGO_WAKE_ON = false;
     let _GOGO_WAKE_RECOG = null;
     let _GOGO_AWAITING_CMD = false;
-    const _GOGO_WAKE_RE = /(?:hey\s+gogo|hi\s+gogo|hello\s+gogo|ok\s+gogo|gogo|go\s+go|هاي\s*جوجو|هااي\s*جوجو|هاى\s*جوجو|يا\s*جوجو|اهلا\s*جوجو|أهلا\s*جوجو|هاي\s*قوقو|يا\s*قوقو|هاي\s*gogo|hi\s*جوجو|جوجو)/i;
+    const _GOGO_WAKE_RE = /(?:hey\s+nour|hi\s+nour|hello\s+nour|hey\s+noor|hi\s+noor|hey\s+smart|هاي\s*نور|هااي\s*نور|هاى\s*نور|يا\s*نور|اهلا\s*نور|أهلا\s*نور|يا\s*سمارت|هاي\s*سمارت|hey\s+gogo|hi\s+gogo|هاي\s*جوجو|يا\s*جوجو)/i;
 
     function _syncGogoWakeUi() {
       const hBtn = document.getElementById('gogoWakeHeroBtn');
       const chk = document.getElementById('aiWakeGogoChk');
       if (chk) chk.checked = _GOGO_WAKE_ON;
       if (hBtn) {
-        hBtn.textContent = _GOGO_WAKE_ON ? '🎙️ Hey Gogo: ON' : '🎙️ Hey Gogo: OFF';
+        hBtn.textContent = _GOGO_WAKE_ON ? '🎙️ Hey Nour: ON' : '🎙️ Hey Nour: OFF';
         hBtn.style.background = _GOGO_WAKE_ON ? 'rgba(16,185,129,0.22)' : 'rgba(34,211,238,0.12)';
         hBtn.style.borderColor = _GOGO_WAKE_ON ? 'rgba(52,211,153,0.55)' : 'rgba(34,211,238,0.34)';
         hBtn.style.color = _GOGO_WAKE_ON ? '#34D399' : '#67E8F9';
@@ -18479,7 +18495,7 @@
       localStorage.setItem('ss_gogo_wake', _GOGO_WAKE_ON ? '1' : '0');
       _syncGogoWakeUi();
       if (_GOGO_WAKE_ON) {
-        toast('🎙️ تم تفعيل «هاي Gogo» — قول: هاي جوجو أو Hey Gogo');
+        toast('🎙️ تم تفعيل «هاي نور» — قول: هاي نور أو Hey Nour (مش هيصحّي جوجل الهاتف!)');
         _startGogoWakeLoop();
       } else {
         _GOGO_AWAITING_CMD = false;
