@@ -9385,7 +9385,14 @@ def admin_api_ai_transcribe():
     payload = {
         "contents": [{
             "parts": [
-                {"text": "Transcribe this short audio clip verbatim (Egyptian Arabic or English). Return ONLY the transcribed text, nothing else."},
+                {"text": (
+                    "Transcribe this short voice clip accurately in Egyptian Arabic (or English if spoken in English). "
+                    "Domain hints: نور, نورا, هاي نور, يا نور, عماد, SmartServicesBot, الداشبورد, البوت, تيليجرام, "
+                    "انستاباي, فودافون كاش, اورانج كاش, اتصالات كاش, الطلبات, الإيرادات, العملاء, الخدمات, "
+                    "المدفوعات, التحويلات, المرتجعات, الكوبونات, الأسعار, الإعدادات, افتح, اقفل, حدّث, وضع ليلي, وضع نهاري. "
+                    "If the clip contains ONLY silence, static, typing, coughing, or background noise with no clear human speech, return an empty string. "
+                    "Return ONLY the exact spoken words, nothing else."
+                )},
                 {"inline_data": {"mime_type": mime, "data": b64}},
             ]
         }],

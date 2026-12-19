@@ -18719,7 +18719,7 @@
     let _GOGO_WAKE_ON = false;
     let _GOGO_WAKE_RECOG = null;
     let _GOGO_AWAITING_CMD = false;
-    const _GOGO_WAKE_RE = /(?:hey\s+nour|hi\s+nour|hello\s+nour|hey\s+nora|hi\s+nora|hey\s+noor|hi\s+noor|\bnour\b|\bnoor\b|hey\s+smart|هاي\s*نور[اهة]?|هااي\s*نور[اهة]?|هاى\s*نور[اهة]?|يا\s*نور[اهة]?|يانور[اهة]?|اهلا\s*نور[اهة]?|أهلا\s*نور[اهة]?|الو\s*نور[اهة]?|هالو\s*نور[اهة]?|يا\s*سمارت|هاي\s*سمارت|hey\s+gogo|hi\s+gogo|هاي\s*جوجو|هااي\s*جوجو|يا\s*جوجو|ياجوجو|جوجو|انتي\s*فين|إنتي\s*فين|فينك)/i;
+    const _GOGO_WAKE_RE = /(?:hey\s+nour|hi\s+nour|hello\s+nour|hey\s+nora|hi\s+nora|hey\s+noor|hi\s+noor|\bnour\b|\bnoor\b|\bnora\b|\bnor\b|hey\s+smart|هاي\s*نور[اهة]?|هااي\s*نور[اهة]?|هاى\s*نور[اهة]?|يا\s*نور[اهة]?|يانور[اهة]?|النور|نوره|نورا|\bنور\b|اهلا\s*نور[اهة]?|أهلا\s*نور[اهة]?|الو\s*نور[اهة]?|هالو\s*نور[اهة]?|الو|ألو|هالو|هاي|يا\s*سمارت|هاي\s*سمارت|hey\s+gogo|hi\s+gogo|هاي\s*جوجو|هااي\s*جوجو|يا\s*جوجو|ياجوجو|جوجو|انتي\s*فين|إنتي\s*فين|فينك|سامعاني|سمعاني|اسمعي|بقولك|بصي|قولي)/i;
 
     function _syncGogoWakeUi() {
       const hBtn = document.getElementById('gogoWakeHeroBtn');
@@ -18822,7 +18822,7 @@
           if (!speaking && voiceEnergy < noiseFloor + 12) {
             noiseFloor = noiseFloor * 0.96 + voiceEnergy * 0.04;
           }
-          const threshold = Math.max(34, noiseFloor * 3.1);
+          const threshold = Math.max(22, noiseFloor * 2.15);
           const isVoice = voiceEnergy > threshold;
           const inCooldown = (now - lastClipSentAt) < 850;
           // Keep wake UI calm: NEVER flash recording state on random room sounds!
@@ -18834,20 +18834,20 @@
             if (isVoice) {
               loudFrames++;
               lastLoud = now;
-              if (!speaking && loudFrames >= 4) {
+              if (!speaking && loudFrames >= 2) {
                 speaking = true;
                 speechStart = now;
                 chunks = [];
                 try {
                   let rec;
-                  try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }); }
+                  try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 }); }
                   catch (_optsErr) { rec = new MediaRecorder(stream); }
                   _VAD_REC = rec;
                   rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
                   rec.onstop = async () => {
                     const dur = Date.now() - speechStart;
                     const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-                    if (dur < 650 || blob.size < 2500) return;
+                    if (dur < 320 || blob.size < 900) return;
                     lastClipSentAt = Date.now();
                     _VAD_BUSY = true;
                     if (hBtn) hBtn.textContent = '⏳ Processing...';
