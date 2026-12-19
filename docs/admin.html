@@ -18016,41 +18016,71 @@
       // Pause wake listener so Nour never hears her own voice
       try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
 
-      // 1) Try real natural female voice from Google AI (Gemini TTS) with 0ms client cache & locked voice
+      // 1) Try real natural female voice from Google AI (Gemini TTS / Google MP3 fallback) using unlocked <audio> element
+      const stAudio = document.getElementById('aiDrwStatus');
+      let gAudio = document.getElementById('aiGlobalAudioEl');
+      if (!gAudio) {
+        gAudio = document.createElement('audio');
+        gAudio.id = 'aiGlobalAudioEl';
+        gAudio.preload = 'auto';
+        document.body.appendChild(gAudio);
+      }
       if (typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
         const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Aoede';
         localStorage.setItem('ss_ai_gvoice', gVoice);
         const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
         const playUrl = async (url) => {
-          const audio = new Audio(url);
-          audio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
-          _AI_CURRENT_AUDIO = audio;
-          audio.onended = () => {
+          gAudio.src = url;
+          gAudio.muted = false;
+          gAudio.volume = 1.0;
+          gAudio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
+          _AI_CURRENT_AUDIO = gAudio;
+          gAudio.onended = () => {
             if (mySeq !== _AI_SPEAK_SEQ) return;
             _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+            if (stAudio) stAudio.textContent = '● Live Database Connected';
             if (onEnd) onEnd();
           };
-          audio.onerror = () => {
+          gAudio.onerror = (errEv) => {
             if (mySeq !== _AI_SPEAK_SEQ) return;
             _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+            if (stAudio) stAudio.textContent = '⚠️ Audio decode error';
             if (onEnd) onEnd();
           };
-          await audio.play();
+          if (stAudio) stAudio.textContent = '🔊 Playing voice...';
+          await gAudio.play();
         };
         if (_AI_TTS_CACHE.has(cacheKey)) {
-          try { await playUrl(_AI_TTS_CACHE.get(cacheKey)); return; } catch (e) {}
+          try { await playUrl(_AI_TTS_CACHE.get(cacheKey)); return; } catch (pe) {
+            toast('⚠️ المتصفح منع الصوت: اضغط أي مكان في الصفحة ثم أعد الضغط على Speak', true);
+          }
         }
+        let lastTtsErr = '';
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
+            if (stAudio && attempt === 0) stAudio.textContent = '⏳ Preparing voice...';
             const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice });
             if (mySeq !== _AI_SPEAK_SEQ) return;
             if (res && res.ok && res.audio_url) {
               if (_AI_TTS_CACHE.size > 30) _AI_TTS_CACHE.clear();
               _AI_TTS_CACHE.set(cacheKey, res.audio_url);
-              await playUrl(res.audio_url);
-              return;
+              try {
+                await playUrl(res.audio_url);
+                return;
+              } catch (pe) {
+                toast('⚠️ اضغط أي مكان في الصفحة للسماح بالصوت ثم أعد الضغط على 🔊 Speak', true);
+                lastTtsErr = pe.message || 'autoplay_blocked';
+                break;
+              }
+            } else {
+              lastTtsErr = (res && (res.message || res.error)) || 'empty_tts';
             }
-          } catch (e) { /* retry once before fallback */ }
+          } catch (e) {
+            lastTtsErr = e.message || 'tts_network_err';
+          }
+        }
+        if (lastTtsErr && force) {
+          toast('⚠️ الصوت: ' + lastTtsErr, true);
         }
       }
       if (mySeq !== _AI_SPEAK_SEQ) return;
