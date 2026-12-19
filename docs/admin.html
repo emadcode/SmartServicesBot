@@ -18510,6 +18510,9 @@
         _VAD_STREAM = stream;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          try { await ctx.resume(); } catch (e) {}
+        }
         _VAD_CTX = ctx;
         const src = ctx.createMediaStreamSource(stream);
         // Human voice bandpass filter: strips AC/fan hum (<300Hz) and sharp clicks/hiss (>3400Hz)
@@ -18571,14 +18574,17 @@
                 speechStart = now;
                 chunks = [];
                 try {
-                  const rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+                  let rec;
+                  try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }); }
+                  catch (_optsErr) { rec = new MediaRecorder(stream); }
                   _VAD_REC = rec;
                   rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
                   rec.onstop = async () => {
                     const dur = Date.now() - speechStart;
                     const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-                    if (dur < 450 || blob.size < 1400) return;
+                    if (dur < 450 || blob.size < 1200) return;
                     _VAD_BUSY = true;
+                    if (hBtn) hBtn.textContent = '⏳ Processing...';
                     try {
                       const fd = new FormData();
                       fd.append('audio', blob, 'wake.webm');
@@ -18588,11 +18594,15 @@
                         body: fd,
                       });
                       const js = await r.json();
-                      const spoken = String((js && js.text) || '').trim();
+                      if (!js || !js.ok) {
+                        toast('⚠️ تعذر فهم الصوت: ' + ((js && (js.message || js.error)) || 'تحقق من مفتاح Gemini API'), true);
+                        return;
+                      }
+                      const spoken = String(js.text || '').trim();
                       if (spoken) {
+                        toast('🎤 سمعتك: ' + spoken);
                         if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
                           _GOGO_AWAITING_CMD = false;
-                          toast('🎤 ' + spoken);
                           toggleAiAssistantDrawer(true);
                           const inp = document.getElementById('aiChatInput');
                           if (inp) inp.value = spoken;
@@ -18602,7 +18612,6 @@
                           if (m) {
                             toggleAiAssistantDrawer(true);
                             const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
-                            toast('🎤 ' + spoken);
                             if (after.length >= 2) {
                               const inp = document.getElementById('aiChatInput');
                               if (inp) inp.value = after;
@@ -18616,7 +18625,9 @@
                           }
                         }
                       }
-                    } catch (e) { }
+                    } catch (e) {
+                      toast('⚠️ خطأ إرسال الصوت للسيرفر: ' + e.message, true);
+                    }
                     finally { _VAD_BUSY = false; }
                   };
                   rec.start();

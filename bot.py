@@ -9185,17 +9185,28 @@ def admin_api_ai_transcribe():
         }],
         "generationConfig": {"temperature": 0.0, "maxOutputTokens": 200},
     }
-    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
+    live_models = _get_live_gemini_models(gemini_key)
+    model_order = []
+    for m_cand in [pref_model] + live_models:
+        if m_cand and m_cand not in model_order:
+            model_order.append(m_cand)
+    last_t_err = ""
+    for model_name in model_order:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-            r = requests.post(url, json=payload, timeout=25)
+            r = requests.post(url, json=payload, timeout=20)
             if r.ok:
                 txt = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
                 if txt is not None:
                     return jsonify({"ok": True, "text": txt.strip(), "model": model_name})
+            else:
+                last_t_err = f"{model_name} HTTP {r.status_code}: {(r.text or '')[:140]}"
+                logger.warning(f"[AITranscribe] {last_t_err}")
         except Exception as e:
-            logger.warning(f"[AITranscribe] {model_name} err: {e}")
-    return jsonify({"ok": False, "error": "transcribe_failed"}), 502
+            last_t_err = f"{model_name} err: {str(e)[:120]}"
+            logger.warning(f"[AITranscribe] {last_t_err}")
+    return jsonify({"ok": False, "error": last_t_err or "transcribe_failed"}), 502
 
 @app.route('/admin/api/ai-assistant/tts', methods=['POST'])
 def admin_api_ai_tts():
