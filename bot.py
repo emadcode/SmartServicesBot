@@ -8895,15 +8895,75 @@ def _build_ai_live_snapshot():
         "alerts": alerts,
     }
 
-def _local_ai_reply(msg, snap, lang='auto'):
-    m = str(msg or '').lower()
-    is_ar = (lang == 'ar') or (lang == 'auto' and any('\u0600' <= ch <= '\u06FF' for ch in msg))
-    # Rich Egyptian Arabic / Modern Standard Arabic / Franco-Arabic colloquial dictionary
-    egy_norm = (
-        m.replace('إ', 'ا').replace('أ', 'ا').replace('آ', 'ا')
-         .replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+_AR_DICT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bot_data', 'arabic_dictionary.json')
+_AR_DICT_CACHE = {"mtime": 0.0, "data": {}}
+
+def _load_arabic_dictionary():
+    try:
+        if os.path.exists(_AR_DICT_PATH):
+            mt = os.path.getmtime(_AR_DICT_PATH)
+            if mt != _AR_DICT_CACHE["mtime"] or not _AR_DICT_CACHE["data"]:
+                with open(_AR_DICT_PATH, 'r', encoding='utf-8') as f:
+                    _AR_DICT_CACHE["data"] = json.load(f)
+                    _AR_DICT_CACHE["mtime"] = mt
+    except Exception as e:
+        logger.warning(f"[ArabicDict] load err: {e}")
+    return _AR_DICT_CACHE["data"] or {}
+
+def _normalize_arabic_speech(text):
+    """تطبيع ذكي للنص العربي واللهجة المصرية وأخطاء تحويل الصوت لنص باستخدام arabic_dictionary.json."""
+    raw = str(text or '').strip()
+    if not raw:
+        return "", "", []
+    d = _load_arabic_dictionary()
+    cleaned = raw
+    # Strip tashkeel / tatweel and collapse repeated stretched chars (e.g., هاااااي -> هاي)
+    cleaned = re.sub(r'[\u0617-\u061A\u064B-\u0652\u0640]', '', cleaned)
+    cleaned = re.sub(r'(.)\1{2,}', r'\1\1', cleaned)
+    # Apply voice-to-text corrections
+    for wrong, right in (d.get("voice_corrections") or {}).items():
+        if wrong in cleaned:
+            cleaned = cleaned.replace(wrong, right)
+    norm = (
+        cleaned.lower()
+        .replace('إ', 'ا').replace('أ', 'ا').replace('آ', 'ا')
+        .replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
     )
-    if any(k in egy_norm for k in ('revenue', 'sales', 'money', 'profit', 'cash', 'ايراد', 'مبيعات', 'كسب', 'مكسب', 'فلوس', 'ارباح', 'ربح', 'دخل', 'دخلنا', 'جبنا', 'بكام', 'كام جنيه', 'الحساب', 'الدخل', 'الماليه', 'بزنس')):
+    norm = re.sub(r'\s+', ' ', norm).strip()
+    glosses = []
+    for phrase, meaning in (d.get("slang_glossary") or {}).items():
+        p_norm = (
+            phrase.lower()
+            .replace('إ', 'ا').replace('أ', 'ا').replace('آ', 'ا')
+            .replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+        )
+        if p_norm and p_norm in norm:
+            glosses.append(f"{phrase} = {meaning}")
+            if len(glosses) >= 8:
+                break
+    return cleaned, norm, glosses
+
+@app.route('/admin/api/ai-assistant/dictionary', methods=['GET'])
+def admin_api_ai_dictionary():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    d = _load_arabic_dictionary()
+    return jsonify({
+        "ok": True,
+        "version": d.get("version", "1.0.0"),
+        "voice_corrections_count": len(d.get("voice_corrections") or {}),
+        "slang_glossary_count": len(d.get("slang_glossary") or {}),
+        "intent_groups": list((d.get("intent_synonyms") or {}).keys()),
+    })
+
+def _local_ai_reply(msg, snap, lang='auto'):
+    _cleaned, egy_norm, _glosses = _normalize_arabic_speech(msg)
+    is_ar = (lang == 'ar') or (lang == 'auto' and any('\u0600' <= ch <= '\u06FF' for ch in msg))
+    syns = (_load_arabic_dictionary().get("intent_synonyms") or {})
+    def _hit(group, defaults):
+        words = syns.get(group) or defaults
+        return any(k in egy_norm for k in words)
+    if _hit('revenue', ('revenue', 'sales', 'money', 'profit', 'ايراد', 'مبيعات', 'كسب', 'مكسب', 'فلوس', 'ارباح')):
         if is_ar:
             return f"النهارده عملنا {snap['today_revenue']:g} جنيه، وإيراد الشهر لحد دلوقتي {snap['monthly_revenue']:g} جنيه، والإجمالي كله {snap['total_revenue']:g} جنيه. وأرصدة المحافظ معاك {snap['total_wallet_balance']:g} جنيه."
         return f"Today's revenue is {snap['today_revenue']:g} EGP, monthly is {snap['monthly_revenue']:g} EGP, and all-time is {snap['total_revenue']:g} EGP. Total wallet balance is {snap['total_wallet_balance']:g} EGP."
@@ -9187,6 +9247,10 @@ def admin_api_ai_chat():
     if not user_msg:
         return jsonify({"ok": False, "error": "empty_message"}), 400
     snap = _build_ai_live_snapshot()
+    cleaned_user_msg, _norm_user_msg, matched_glosses = _normalize_arabic_speech(user_msg)
+    if cleaned_user_msg:
+        user_msg = cleaned_user_msg
+    colloquial_ctx = ("; ".join(matched_glosses)) if matched_glosses else "none"
     mem_data = _load_noor_memory()
     saved_mems = mem_data.get("memories") or []
     mem_block = "\n".join(f"- [{m.get('category','note')}] {m.get('text','')}" for m in saved_mems[-20:]) or "No saved memories yet."
@@ -9199,7 +9263,6 @@ def admin_api_ai_chat():
             "You are Noor (نور), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
             "Identity & Style:\n"
             "- Default to natural Cairene Egyptian Arabic unless Emad speaks English. Talk like a real smart friend/colleague—never like a customer service script or robotic FAQ.\n"
-            "- STRICT ANTI-AI VOICE RULE: Never sound like ChatGPT or an FAQ! Avoid robotic Arabic phrases like 'بالتأكيد', 'إليك التفاصيل', 'يسعدني مساعدتك', 'لا تتردد في', 'بناءً على', 'إلى جانب ذلك'. Never use markdown bold/bullets/headers or emojis in normal conversation—write plain, warm, relaxed spoken Cairo Egyptian as if sending a natural voice note to a close coworker.\n"
             "- Understand incomplete sentences, slang, typos, voice-transcription mistakes, and indirect follow-ups using conversation context.\n"
             "- Think critically: identify the real problem, weigh pros/cons briefly, disagree politely if an idea isn't practical, and ask at most ONE clear clarifying question when needed.\n"
             "- Keep casual/voice answers concise (1–3 natural sentences). Give structured detail only when solving a complex technical problem or asked for a report.\n"
@@ -9219,6 +9282,7 @@ def admin_api_ai_chat():
             "[[MEMORY:<category>:<short fact>]]\n"
             "For code fixes, wrap clean code in fenced markdown blocks (```python ... ``` or ```js ... ```).\n"
             f"CURRENT_DASHBOARD_TAB: {current_tab or 'unknown'}\n"
+            f"ARABIC_SLANG_MEANINGS: {colloquial_ctx}\n"
             f"SAVED_MEMORIES:\n{mem_block}\n"
             f"Preferred language: {lang}\n"
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
@@ -9241,7 +9305,7 @@ def admin_api_ai_chat():
         full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNour:"
         clean_payload = {
             "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
-            "generationConfig": {"temperature": 0.82, "maxOutputTokens": 480},
+            "generationConfig": {"temperature": 0.7, "maxOutputTokens": 520},
         }
         last_g_err = ""
         for model_name in model_order:
@@ -9341,7 +9405,8 @@ def admin_api_ai_transcribe():
             if r.ok:
                 txt = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
                 if txt is not None:
-                    return jsonify({"ok": True, "text": txt.strip(), "model": model_name})
+                    norm_txt, _n2, _g2 = _normalize_arabic_speech(txt.strip())
+                    return jsonify({"ok": True, "text": norm_txt or txt.strip(), "model": model_name})
             else:
                 last_t_err = f"{model_name} HTTP {r.status_code}: {(r.text or '')[:140]}"
                 logger.warning(f"[AITranscribe] {last_t_err}")
@@ -9362,64 +9427,16 @@ def admin_api_ai_tts():
     import wave
     data = request.get_json(silent=True) or {}
     text = str(data.get('text') or '').strip()[:700]
-    voice_name = str(data.get('voice') or 'Salma').strip()
-    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Aoede', 'Kore', 'Leda', 'Zephyr'):
-        voice_name = 'Salma'
+    voice_name = str(data.get('voice') or 'Aoede').strip()
+    if voice_name not in ('Aoede', 'Kore', 'Leda', 'Zephyr'):
+        voice_name = 'Aoede'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+    prefer_fast = bool(data.get('fast'))
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-
-    # Humanize spoken text before TTS (strip markdown, links, robotic fillers)
-    spoken_text = re.sub(r'```[\s\S]*?```', ' ', text)
-    spoken_text = re.sub(r'https?://\S+', ' ', spoken_text)
-    spoken_text = re.sub(r'[*_`#•|]+', ' ', spoken_text)
-    spoken_text = re.sub(r'\s*\n+\s*', '، ', spoken_text)
-    spoken_text = re.sub(r'\s+', ' ', spoken_text).strip(' ،.')
-    for _bad in ('بالتأكيد،', 'بالتأكيد', 'يسعدني مساعدتك', 'لا تتردد في', 'إليك التفاصيل:'):
-        spoken_text = spoken_text.replace(_bad, '')
-    spoken_text = spoken_text.strip() or text
-
-    edge_voice_map = {
-        'Salma': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'Zariyah': 'ar-SA-ZariyahNeural' if is_ar else 'en-US-AriaNeural',
-        'Fatima': 'ar-AE-FatimaNeural' if is_ar else 'en-US-JennyNeural',
-        'Ava': 'en-US-AvaMultilingualNeural',
-        'Aoede': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'Kore': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AriaNeural',
-        'Leda': 'ar-EG-SalmaNeural' if is_ar else 'en-US-JennyNeural',
-        'Zephyr': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-    }
-
-    def _try_edge_tts_json():
-        try:
-            import asyncio
-            import edge_tts
-            chosen_edge = edge_voice_map.get(voice_name, 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural')
-            async def _synth_edge():
-                # Natural 0% rate / 0Hz pitch sounds most human and least synthetic!
-                comm = edge_tts.Communicate(spoken_text, chosen_edge, rate='+0%', pitch='+0Hz')
-                buf = bytearray()
-                async for ch in comm.stream():
-                    if ch.get('type') == 'audio':
-                        buf.extend(ch['data'])
-                return bytes(buf)
-            mp3_bytes = asyncio.run(_synth_edge())
-            if mp3_bytes and len(mp3_bytes) > 800:
-                mp3_b64 = base64.b64encode(mp3_bytes).decode('ascii')
-                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": chosen_edge, "engine": f"edge_neural:{chosen_edge}"})
-        except Exception as e:
-            logger.warning(f"[AITTS] edge-tts fallback: {e}")
-        return None
-
-    prefer_gemini = voice_name in ('Aoede', 'Kore', 'Leda', 'Zephyr') and bool(gemini_key) and time.time() >= _GEMINI_TTS_SKIP_UNTIL
-    if not prefer_gemini:
-        edge_resp = _try_edge_tts_json()
-        if edge_resp is not None:
-            return edge_resp
-
-    if gemini_key and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
+    if gemini_key and not prefer_fast and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
         try:
             prompt = (
                 f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
@@ -9463,12 +9480,7 @@ def admin_api_ai_tts():
             logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
             _GEMINI_TTS_SKIP_UNTIL = time.time() + 180
 
-    if prefer_gemini:
-        edge_resp = _try_edge_tts_json()
-        if edge_resp is not None:
-            return edge_resp
-
-    # 3) Last-resort Google TTS MP3 fallback (only if both edge-tts and Gemini TTS fail)
+    # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
     try:
         tl = "ar" if is_ar else "en"
         words = text[:380].split()
