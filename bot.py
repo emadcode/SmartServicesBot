@@ -8722,6 +8722,221 @@ def admin_api_delete_old_brand_photos():
         "message": ("🗑️ " + " • ".join(removed)) if removed else "ℹ️ لم تكن هناك صور قديمة محددة للحذف",
     })
 
+def _build_ai_live_snapshot():
+    """تجميع ملخص حي وحقيقي 100% من قاعدة البيانات للمساعد الذكي بدون أي أرقام وهمية."""
+    now_eg = datetime.fromtimestamp(time.time() + 2 * 3600)
+    today_prefix = now_eg.strftime("%Y-%m-%d")
+    month_prefix = now_eg.strftime("%Y-%m")
+    hour_eg = now_eg.hour
+
+    with DB_LOCK:
+        users_db = load_db() if callable(globals().get('load_db')) else {}
+        bot_orders = list(USER_ORDERS.values()) if isinstance(globals().get('USER_ORDERS'), dict) else (list(USER_ORDERS) if isinstance(globals().get('USER_ORDERS'), list) else [])
+        web_orders = list(WEB_ORDERS.values()) if isinstance(globals().get('WEB_ORDERS'), dict) else (list(WEB_ORDERS) if isinstance(globals().get('WEB_ORDERS'), list) else [])
+        pend_pays = list(PENDING_PAYMENTS.values()) if isinstance(globals().get('PENDING_PAYMENTS'), dict) else []
+        tickets = list(SUPPORT_TICKETS.values()) if isinstance(globals().get('SUPPORT_TICKETS'), dict) else []
+        grp_stats = dict(GROUP_STATS) if isinstance(globals().get('GROUP_STATS'), dict) else {}
+        visits = dict(SITE_VISITS) if isinstance(globals().get('SITE_VISITS'), dict) else {}
+        ntfy_h = dict(_NTFY_HEALTH) if isinstance(globals().get('_NTFY_HEALTH'), dict) else {}
+
+    all_orders = [o for o in (bot_orders + web_orders) if isinstance(o, dict)]
+    def _o_date(o):
+        return str(o.get('date') or o.get('created_at') or '')
+    def _o_total(o):
+        try: return float(o.get('total') or o.get('price') or o.get('amount') or 0)
+        except Exception: return 0.0
+    def _o_status(o):
+        return str(o.get('status') or '').lower()
+
+    today_orders = [o for o in all_orders if _o_date(o).startswith(today_prefix)]
+    month_orders = [o for o in all_orders if _o_date(o).startswith(month_prefix)]
+    completed_orders = [o for o in all_orders if _o_status(o) in ('completed', 'done', 'delivered', 'success', 'paid')]
+    pending_orders = [o for o in all_orders if _o_status(o) in ('pending', 'processing', 'new', 'waiting', '')]
+    failed_orders = [o for o in all_orders if _o_status(o) in ('failed', 'cancelled', 'refunded', 'rejected')]
+
+    today_rev = round(sum(_o_total(o) for o in today_orders if _o_status(o) not in ('failed', 'cancelled', 'refunded', 'rejected')), 2)
+    month_rev = round(sum(_o_total(o) for o in month_orders if _o_status(o) not in ('failed', 'cancelled', 'refunded', 'rejected')), 2)
+    total_rev = round(sum(_o_total(o) for o in all_orders if _o_status(o) not in ('failed', 'cancelled', 'refunded', 'rejected')), 2)
+
+    total_customers = len(users_db) if isinstance(users_db, dict) else 0
+    total_wallet = round(sum(float(u.get('balance', 0) or 0) for u in users_db.values() if isinstance(u, dict)), 2) if isinstance(users_db, dict) else 0.0
+    banned_cnt = sum(1 for u in users_db.values() if isinstance(u, dict) and u.get('banned')) if isinstance(users_db, dict) else 0
+
+    newest_customers = []
+    if isinstance(users_db, dict):
+        items_u = [(uid, u) for uid, u in users_db.items() if isinstance(u, dict)]
+        items_u.sort(key=lambda kv: float(kv[1].get('joined_at') or kv[1].get('created_at') or kv[1].get('balance_updated_at') or 0), reverse=True)
+        for uid, u in items_u[:5]:
+            newest_customers.append({
+                "id": str(uid),
+                "username": str(u.get('username') or u.get('name') or 'بدون اسم'),
+                "balance": round(float(u.get('balance', 0) or 0), 2),
+            })
+
+    pending_payments_cnt = sum(1 for p in pend_pays if isinstance(p, dict) and str(p.get('status') or '') == 'pending')
+    failed_payments_cnt = sum(1 for p in pend_pays if isinstance(p, dict) and str(p.get('status') or '') in ('failed', 'rejected'))
+    open_tickets_cnt = sum(1 for t in tickets if isinstance(t, dict) and str(t.get('status') or '').lower() not in ('closed', 'resolved'))
+
+    srv_map = {}
+    for o in all_orders:
+        if _o_status(o) in ('failed', 'cancelled', 'refunded', 'rejected'):
+            continue
+        sn = str(o.get('items_summary') or o.get('service_name') or o.get('name') or 'خدمة').strip()[:60]
+        entry = srv_map.setdefault(sn, {"name": sn, "orders": 0, "revenue": 0.0})
+        entry["orders"] += 1
+        entry["revenue"] = round(entry["revenue"] + _o_total(o), 2)
+    top_services = sorted(srv_map.values(), key=lambda x: x["revenue"], reverse=True)[:5]
+
+    try:
+        srvs = get_available_services() or []
+        total_services = len(srvs)
+        active_services = sum(1 for s in srvs if isinstance(s, dict) and s.get('available', True))
+    except Exception:
+        total_services, active_services = 0, 0
+
+    group_members = int(grp_stats.get('member_count') or grp_stats.get('members') or 0)
+    visitors_today = int(visits.get('today') or visits.get('daily_visits') or 0)
+    visitors_total = int(visits.get('total') or visits.get('total_visits') or 0)
+
+    if hour_eg < 12:
+        g_en = "Good morning, Emad!"
+        g_ar = "صباح الخير يا عماد"
+    elif hour_eg < 18:
+        g_en = "Good afternoon, Emad!"
+        g_ar = "مساء الخير يا عماد"
+    else:
+        g_en = "Good evening, Emad!"
+        g_ar = "مساء الفل يا عماد"
+
+    alerts = []
+    if pending_payments_cnt > 0:
+        alerts.append(f"{pending_payments_cnt} مدفوعات بانتظار المراجعة")
+    if len(failed_orders) > 0:
+        alerts.append(f"{len(failed_orders)} طلبات فاشلة أو مستردة")
+    if open_tickets_cnt > 0:
+        alerts.append(f"{open_tickets_cnt} تذاكر دعم مفتوحة")
+    if not ntfy_h.get("connected"):
+        alerts.append("مراقبة إشعارات ntfy غير متصلة حالياً")
+
+    return {
+        "date": today_prefix,
+        "hour_cairo": hour_eg,
+        "greeting_en": f"{g_en} Welcome back to SmartServicesBot. You have {len(today_orders)} orders today, {pending_payments_cnt} pending payments, and {today_rev:g} EGP revenue.",
+        "greeting_ar": f"{g_ar}، نورت SmartServicesBot! النهارده عندنا {len(today_orders)} طلب بإيراد {today_rev:g} جنيه، و{pending_payments_cnt} عملية دفع مستنية مراجعة. تحب أراجع معاك التفاصيل؟",
+        "today_orders": len(today_orders),
+        "total_orders": len(all_orders),
+        "completed_orders": len(completed_orders),
+        "pending_orders": len(pending_orders),
+        "failed_orders": len(failed_orders),
+        "today_revenue": today_rev,
+        "monthly_revenue": month_rev,
+        "total_revenue": total_rev,
+        "total_customers": total_customers,
+        "banned_customers": banned_cnt,
+        "total_wallet_balance": total_wallet,
+        "newest_customers": newest_customers,
+        "pending_payments": pending_payments_cnt,
+        "failed_payments": failed_payments_cnt,
+        "open_tickets": open_tickets_cnt,
+        "total_services": total_services,
+        "active_services": active_services,
+        "top_services": top_services,
+        "group_members": group_members,
+        "visitors_today": visitors_today,
+        "visitors_total": visitors_total,
+        "ntfy_connected": bool(ntfy_h.get("connected")),
+        "ntfy_last_msg": str(ntfy_h.get("last_msg_str") or ""),
+        "alerts": alerts,
+    }
+
+def _local_ai_reply(msg, snap, lang='auto'):
+    m = str(msg or '').lower()
+    is_ar = (lang == 'ar') or (lang == 'auto' and any('\u0600' <= ch <= '\u06FF' for ch in msg))
+    if any(k in m for k in ('revenue', 'sales', 'money', 'ايراد', 'إيراد', 'مبيعات', 'كسب', 'فلوس', 'ارباح', 'أرباح')):
+        if is_ar:
+            return f"💰 الإيرادات الحالية من قاعدة البيانات:\n• إيراد النهارده: {snap['today_revenue']:g} جنيه\n• إيراد الشهر ده: {snap['monthly_revenue']:g} جنيه\n• إجمالي الإيرادات: {snap['total_revenue']:g} جنيه\n• إجمالي أرصدة المحافظ: {snap['total_wallet_balance']:g} جنيه"
+        return f"💰 Live revenue from your database:\n• Today: {snap['today_revenue']:g} EGP\n• This month: {snap['monthly_revenue']:g} EGP\n• All-time: {snap['total_revenue']:g} EGP\n• Total wallet balance: {snap['total_wallet_balance']:g} EGP"
+    if any(k in m for k in ('pending', 'payment', 'failed', 'دفع', 'مدفوع', 'شحن', 'فشل', 'معلق')):
+        if is_ar:
+            return f"💳 حالة المدفوعات دلوقتي:\n• عمليات دفع معلقة محتاجة مراجعة: {snap['pending_payments']}\n• عمليات دفع فاشلة/مرفوضة: {snap['failed_payments']}\n• حالة ربط برنامج الإشعارات (ntfy): {'متصل 🟢' if snap['ntfy_connected'] else 'محتاج فحص 🟡'}"
+        return f"💳 Payment status right now:\n• Pending payments: {snap['pending_payments']}\n• Failed/rejected payments: {snap['failed_payments']}\n• Notification app (ntfy): {'Connected 🟢' if snap['ntfy_connected'] else 'Check connection 🟡'}"
+    if any(k in m for k in ('order', 'طلب', 'طلبات')):
+        if is_ar:
+            return f"📦 ملخص الطلبات الحقيقي:\n• طلبات النهارده: {snap['today_orders']}\n• إجمالي الطلبات: {snap['total_orders']}\n• مكتملة: {snap['completed_orders']} | معلقة: {snap['pending_orders']} | فاشلة/مستردة: {snap['failed_orders']}"
+        return f"📦 Live orders summary:\n• Today's orders: {snap['today_orders']}\n• Total orders: {snap['total_orders']}\n• Completed: {snap['completed_orders']} | Pending: {snap['pending_orders']} | Failed/Refunded: {snap['failed_orders']}"
+    if any(k in m for k in ('customer', 'user', 'عميل', 'عملاء', 'مستخدم', 'جديد')):
+        names = ", ".join(f"{c['username']} ({c['balance']:g} EGP)" for c in snap['newest_customers'][:4]) or "—"
+        if is_ar:
+            return f"👥 عندك دلوقتي {snap['total_customers']} عميل مسجل ({snap['banned_customers']} محظور).\n• آخر العملاء: {names}"
+        return f"👥 You have {snap['total_customers']} registered customers ({snap['banned_customers']} banned).\n• Latest customers: {names}"
+    if any(k in m for k in ('service', 'top', 'best', 'خدمة', 'خدمات', 'افضل', 'أفضل', 'اكثر', 'أكثر')):
+        top_txt = "\n".join(f"• {s['name']}: {s['revenue']:g} EGP ({s['orders']} طلب)" for s in snap['top_services'][:5]) or "لا توجد مبيعات مسجلة بعد"
+        if is_ar:
+            return f"🏆 أعلى الخدمات تحقيقاً للإيرادات (من {snap['active_services']}/{snap['total_services']} خدمة):\n{top_txt}"
+        return f"🏆 Top revenue services ({snap['active_services']}/{snap['total_services']} active):\n" + top_txt
+    if any(k in m for k in ('bot', 'channel', 'telegram', 'status', 'بوت', 'تيليجرام', 'قناه', 'قناة', 'جروب', 'حاله', 'حالة')):
+        if is_ar:
+            return f"🤖 حالة البوت والموقع:\n• ربط إشعارات ntfy: {'متصل 24/7 🟢' if snap['ntfy_connected'] else 'غير متصل حالياً 🟡'}\n• أعضاء الجروب/القناة: {snap['group_members']}\n• زيارات الموقع اليوم: {snap['visitors_today']} (الإجمالي: {snap['visitors_total']})\n• تذاكر الدعم المفتوحة: {snap['open_tickets']}"
+        return f"🤖 Bot & Website Status:\n• ntfy listener: {'Connected 24/7 🟢' if snap['ntfy_connected'] else 'Not connected 🟡'}\n• Group/Channel members: {snap['group_members']}\n• Website visits today: {snap['visitors_today']} (Total: {snap['visitors_total']})\n• Open support tickets: {snap['open_tickets']}"
+    if any(k in m for k in ('improve', 'report', 'tip', 'تقرير', 'أحسن', 'احسن', 'تحسين', 'نصيحة')):
+        tips = []
+        if snap['pending_payments'] > 0:
+            tips.append(f"راجع {snap['pending_payments']} عملية دفع معلقة فوراً" if is_ar else f"Review {snap['pending_payments']} pending payments immediately")
+        if snap['open_tickets'] > 0:
+            tips.append(f"رد على {snap['open_tickets']} تذكرة دعم مفتوحة" if is_ar else f"Reply to {snap['open_tickets']} open support tickets")
+        if not snap['ntfy_connected']:
+            tips.append("افحص ربط تطبيق الإشعارات ntfy لضمان الشحن التلقائي" if is_ar else "Check ntfy app connection for instant auto-crediting")
+        if not tips:
+            tips.append("الأداء مستقر جداً! تقدر تطلق عرض أو كوبون جديد لزيادة الطلبات" if is_ar else "Everything looks healthy! Consider launching a promo coupon to boost orders")
+        if is_ar:
+            return f"📊 تقرير الأداء السريع يا عماد:\n• الطلبات اليوم: {snap['today_orders']} | الإيراد اليوم: {snap['today_revenue']:g} جنيه\n• العملاء: {snap['total_customers']} | المعلق: {snap['pending_payments']} دفع\n\n💡 أهم حاجة نبدأ بيها النهارده:\n• " + "\n• ".join(tips)
+        return f"📊 Quick Business Report for Emad:\n• Today: {snap['today_orders']} orders | {snap['today_revenue']:g} EGP\n• Customers: {snap['total_customers']} | Pending payments: {snap['pending_payments']}\n\n💡 Recommended next steps:\n• " + "\n• ".join(tips)
+    return snap['greeting_ar'] if is_ar else snap['greeting_en']
+
+@app.route('/admin/api/ai-assistant/brief', methods=['GET'])
+def admin_api_ai_brief():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    snap = _build_ai_live_snapshot()
+    return jsonify({"ok": True, "brief": snap})
+
+@app.route('/admin/api/ai-assistant/chat', methods=['POST'])
+def admin_api_ai_chat():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    user_msg = str(data.get('message') or '').strip()[:1000]
+    lang = str(data.get('lang') or 'auto').strip().lower()
+    if not user_msg:
+        return jsonify({"ok": False, "error": "empty_message"}), 400
+    snap = _build_ai_live_snapshot()
+    gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+    if gemini_key:
+        try:
+            sys_prompt = (
+                "You are Nour, Emad's intelligent, warm, professional female personal AI assistant for SmartServicesBot. "
+                "When replying in Arabic, use friendly natural Egyptian Arabic (Cairene dialect). "
+                "When replying in English, use natural clear executive English. "
+                "Strictly ONLY use facts and numbers from the LIVE_DATABASE_SNAPSHOT JSON below—never fabricate any number. "
+                "Keep answers concise, helpful, and easy to speak aloud. "
+                f"User language preference: {lang}. "
+                f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
+            )
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": f"{sys_prompt}\n\nEmad asks: {user_msg}"}]}],
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450},
+            }
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
+            r = requests.post(url, json=payload, timeout=18)
+            if r.ok:
+                rj = r.json()
+                txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
+                if txt:
+                    return jsonify({"ok": True, "reply": txt.strip(), "source": "gemini_ai", "snapshot": snap})
+        except Exception as e:
+            logger.warning(f"[AIAssistant] Gemini fallback: {e}")
+    return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "source": "live_db_engine", "snapshot": snap})
+
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
 def admin_api_bot_branding():
     """إدارة وتحديث صور وتفاصيل البوت والجروب/القناة المربوطة مباشرة من الداشبورد."""
