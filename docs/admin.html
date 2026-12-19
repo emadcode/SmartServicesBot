@@ -3642,6 +3642,22 @@
       transition: transform .25s ease, box-shadow .25s ease;
     }
     .ai-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+    #nourCardAvatar, #nourHeadAvatar { transition: transform .35s ease, box-shadow .35s ease, border-color .35s ease; animation: nourBreathe 4.2s ease-in-out infinite; }
+    @keyframes nourBreathe { 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-2px) scale(1.015); } }
+    .ai-avatar.thinking, #nourCardAvatar.thinking, #aiFabBtn.thinking {
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.45), 0 0 26px rgba(124,58,237,0.65) !important;
+      animation: nourThink 1.3s ease-in-out infinite !important;
+    }
+    @keyframes nourThink { 0%,100%{ filter: brightness(1); transform: scale(1); } 50%{ filter: brightness(1.18); transform: scale(1.04); } }
+    .ai-avatar.happy, #nourCardAvatar.happy, #aiFabBtn.happy {
+      box-shadow: 0 0 0 3px rgba(52,211,153,0.48), 0 0 24px rgba(16,185,129,0.55) !important;
+    }
+    .ai-avatar.concerned, #nourCardAvatar.concerned, #aiFabBtn.concerned {
+      box-shadow: 0 0 0 3px rgba(251,191,36,0.5), 0 0 24px rgba(245,158,11,0.5) !important;
+    }
+    .ai-avatar.error, #nourCardAvatar.error, #aiFabBtn.error {
+      box-shadow: 0 0 0 3px rgba(244,63,94,0.55), 0 0 24px rgba(225,29,72,0.55) !important;
+    }
     .ai-avatar.speaking, #nourCardAvatar.speaking, #aiFabBtn.speaking {
       animation: nourSpeakPulse 0.85s ease-in-out infinite alternate !important;
       box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.32), 0 0 28px rgba(139, 92, 246, 0.72) !important;
@@ -17812,8 +17828,11 @@
           <div id="aiDrwStatus" style="font-size:11px; color:#34D399; font-weight:600;">● Live Database Connected</div>
         </div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiApiConfigPanel()" title="Gemini API Settings">⚙️</button>
+      <div style="display:flex; gap:5px;">
+        <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="toggleAiMemoryPanel()" title="Noor Memory & Context">🧠</button>
+        <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="repeatLastNoorReply()" title="Repeat last reply">🔁</button>
+        <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="_aiStopAllAudio()" title="Stop speaking">⏹️</button>
+        <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="toggleAiApiConfigPanel()" title="Gemini API Settings">⚙️</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="clearAiChatHistory()" title="Clear Chat">🧹</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiMute()" id="aiMuteBtn" title="Mute / Unmute Voice">🔊</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiAssistantDrawer(false)" title="Close">✕</button>
@@ -17825,6 +17844,17 @@
         <input id="aiGeminiKeyInput" type="password" dir="ltr" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1; min-width:0; height:34px; padding:0 9px; border-radius:9px; font-size:11.5px;">
         <button type="button" class="btn-ok" onclick="saveAiGeminiKeyLive()" style="padding:0 12px; height:34px; border-radius:9px; font-size:11.5px; white-space:nowrap;">💾 Save &amp; Test</button>
       </div>
+    </div>
+    <div id="aiMemoryPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.88); border-bottom:1px solid rgba(56,189,248,0.22); font-size:11.5px; max-height:190px; overflow-y:auto;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <strong style="color:#67E8F9;">🧠 ذاكرة نور الدائمة</strong>
+        <button type="button" onclick="clearNoorServerHistory()" style="background:rgba(244,63,94,0.16); border:1px solid rgba(244,63,94,0.35); color:#fda4af; border-radius:7px; padding:2px 7px; font-size:10.5px; cursor:pointer;">مسح سجل المحادثة</button>
+      </div>
+      <div style="display:flex; gap:5px; margin-bottom:7px;">
+        <input id="aiNewMemInput" type="text" placeholder="أضف معلومة أو تفضيل تحفظه نور..." style="flex:1; min-width:0; height:30px; padding:0 8px; border-radius:8px; font-size:11px;">
+        <button type="button" class="btn-ok" onclick="addNoorMemoryFromUi()" style="height:30px; padding:0 10px; border-radius:8px; font-size:11px;">حفظ</button>
+      </div>
+      <div id="aiMemoryList" style="display:flex; flex-direction:column; gap:5px; color:#cbd5e1;">⏳ جاري التحميل...</div>
     </div>
     <div class="ai-drw-msgs" id="aiDrwMsgs"></div>
     <div class="ai-chips">
@@ -17851,7 +17881,8 @@
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Nour' or 'هاي نور' (does NOT trigger phone Google Assistant)"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Nour</label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="1" style="width:52px;"></label>
+      <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="1" style="width:46px;"></label>
+      <label style="display:inline-flex; align-items:center; gap:4px;">Vol <input type="range" id="aiVoiceVol" min="0.1" max="1" step="0.05" value="1" style="width:46px;"></label>
     </div>
     <div class="ai-drw-foot">
       <button type="button" id="aiMicBtn" class="ai-ico-btn" onclick="toggleAiMicInput()" title="Talk with microphone (Speech-to-Text)">🎙️</button>
@@ -17908,7 +17939,10 @@
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = rate || 1;
-      src.connect(ctx.destination);
+      const gainNode = ctx.createGain();
+      gainNode.gain.value = Math.max(0.05, Math.min(1, parseFloat(document.getElementById('aiVoiceVol')?.value || '1') || 1));
+      src.connect(gainNode);
+      gainNode.connect(ctx.destination);
       _AI_BUFFER_SRC = src;
       _setNourVisualState('speaking');
       if (stAudio) stAudio.textContent = '🔊 Playing voice...';
@@ -18072,13 +18106,91 @@
     let _AI_SPEAK_SEQ = 0;
     let _AI_SPEAKING = false;
 
+    let _NOOR_LAST_REPLY = '';
+    const _NOOR_STATES = ['speaking', 'listening', 'thinking', 'happy', 'concerned', 'error'];
     function _setNourVisualState(state) {
       ['nourHeadAvatar', 'nourCardAvatar', 'aiFabBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.classList.remove('speaking', 'listening');
-        if (state === 'speaking' || state === 'listening') el.classList.add(state);
+        _NOOR_STATES.forEach(s => el.classList.remove(s));
+        if (_NOOR_STATES.includes(state)) el.classList.add(state);
       });
+    }
+    function repeatLastNoorReply() {
+      if (!_NOOR_LAST_REPLY) return toast('مفيش رد سابق أعيده دلوقتي', true);
+      aiSpeakText(_NOOR_LAST_REPLY, true);
+    }
+    function _getCurrentDashboardTab() {
+      const active = document.querySelector('.tab-pane.active, .vx-nav-item.active, [data-tab].active');
+      if (!active) return '';
+      return String(active.getAttribute('data-tab') || active.id || active.textContent || '').trim().slice(0, 48);
+    }
+    async function _renderNoorMemories(memories) {
+      const box = document.getElementById('aiMemoryList');
+      if (!box) return;
+      if (!Array.isArray(memories) || !memories.length) {
+        box.innerHTML = '<div style="opacity:.75;">لسه مفيش ذكريات محفوظة — لما تقولي تفضيل أو قرار مهم نور هتحفظه تلقائياً.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      memories.slice().reverse().forEach(m => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border-radius:8px; background:rgba(255,255,255,0.05);';
+        const span = document.createElement('span');
+        span.textContent = `[${m.category || 'note'}] ${m.text || ''}`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '✕';
+        del.style.cssText = 'background:transparent; border:none; color:#fb7185; cursor:pointer; font-size:12px;';
+        del.onclick = async () => {
+          try {
+            const res = await fetch((API_BASE || '') + '/admin/api/ai-assistant/memory/' + encodeURIComponent(m.id), {
+              method: 'DELETE',
+              headers: { 'X-Admin-Key': ADMIN_KEY || '' },
+            });
+            const js = await res.json();
+            if (js && js.ok) _renderNoorMemories(js.memories || []);
+          } catch (e) {}
+        };
+        row.appendChild(span);
+        row.appendChild(del);
+        box.appendChild(row);
+      });
+    }
+    async function toggleAiMemoryPanel() {
+      const p = document.getElementById('aiMemoryPanel');
+      if (!p) return;
+      const show = p.style.display === 'none';
+      p.style.display = show ? 'block' : 'none';
+      if (show) {
+        try {
+          const res = await api('/admin/api/ai-assistant/memory', null, 'GET');
+          if (res && res.ok) _renderNoorMemories(res.memories || []);
+        } catch (e) {
+          const box = document.getElementById('aiMemoryList');
+          if (box) box.textContent = '⚠️ تعذر تحميل الذاكرة';
+        }
+      }
+    }
+    async function addNoorMemoryFromUi() {
+      const inp = document.getElementById('aiNewMemInput');
+      const txt = String(inp ? inp.value : '').trim();
+      if (!txt) return;
+      try {
+        const res = await api('/admin/api/ai-assistant/memory', { text: txt, category: 'preference' });
+        if (res && res.ok) {
+          if (inp) inp.value = '';
+          _renderNoorMemories(res.memories || []);
+          toast('🧠 تم حفظ المعلومة في ذاكرة نور');
+        }
+      } catch (e) { toast('⚠️ تعذر الحفظ: ' + e.message, true); }
+    }
+    async function clearNoorServerHistory() {
+      try {
+        await api('/admin/api/ai-assistant/memory', { clear_history: true });
+        clearAiChatHistory();
+        toast('🧹 تم مسح سجل المحادثة مع الاحتفاظ بالذكريات المهمة');
+      } catch (e) {}
     }
 
     function _aiStopAllAudio() {
@@ -18126,7 +18238,7 @@
         const playUrl = async (url) => {
           gAudio.src = url;
           gAudio.muted = false;
-          gAudio.volume = 1.0;
+          gAudio.volume = Math.max(0.05, Math.min(1, parseFloat(document.getElementById('aiVoiceVol')?.value || '1') || 1));
           gAudio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
           _AI_CURRENT_AUDIO = gAudio;
           gAudio.onended = () => {
@@ -18391,9 +18503,12 @@
       typEl.innerHTML = '<div class="ai-typing"><i></i><i></i><i></i></div>';
       if (msgBox) { msgBox.appendChild(typEl); msgBox.scrollTop = msgBox.scrollHeight; }
       try {
-        const res = await api('/admin/api/ai-assistant/chat', { message: txt, lang, history: _AI_CHAT_HISTORY.slice(0, -1) });
+        _setNourVisualState('thinking');
+        const res = await api('/admin/api/ai-assistant/chat', { message: txt, lang, current_tab: _getCurrentDashboardTab(), history: _AI_CHAT_HISTORY.slice(0, -1) });
         if (typEl.parentNode) typEl.remove();
         const reply = (res && res.reply) || 'Could not reach the assistant right now.';
+        _NOOR_LAST_REPLY = reply;
+        if (res && res.emotion) _setNourVisualState(res.emotion);
         _appendAiMsg(reply, 'bot');
         _AI_CHAT_HISTORY.push({ role: 'assistant', text: reply });
         if (_AI_CHAT_HISTORY.length > 16) _AI_CHAT_HISTORY = _AI_CHAT_HISTORY.slice(-16);
@@ -18604,7 +18719,7 @@
     let _GOGO_WAKE_ON = false;
     let _GOGO_WAKE_RECOG = null;
     let _GOGO_AWAITING_CMD = false;
-    const _GOGO_WAKE_RE = /(?:hey\s+nour|hi\s+nour|hello\s+nour|hey\s+noor|hi\s+noor|hey\s+smart|هاي\s*نور|هااي\s*نور|هاى\s*نور|يا\s*نور|يانور|اهلا\s*نور|أهلا\s*نور|يا\s*سمارت|هاي\s*سمارت|hey\s+gogo|hi\s+gogo|هاي\s*جوجو|هااي\s*جوجو|يا\s*جوجو|ياجوجو|جوجو|انتي\s*فين|إنتي\s*فين|فينك)/i;
+    const _GOGO_WAKE_RE = /(?:hey\s+nour|hi\s+nour|hello\s+nour|hey\s+nora|hi\s+nora|hey\s+noor|hi\s+noor|\bnour\b|\bnoor\b|hey\s+smart|هاي\s*نور[اهة]?|هااي\s*نور[اهة]?|هاى\s*نور[اهة]?|يا\s*نور[اهة]?|يانور[اهة]?|اهلا\s*نور[اهة]?|أهلا\s*نور[اهة]?|الو\s*نور[اهة]?|هالو\s*نور[اهة]?|يا\s*سمارت|هاي\s*سمارت|hey\s+gogo|hi\s+gogo|هاي\s*جوجو|هااي\s*جوجو|يا\s*جوجو|ياجوجو|جوجو|انتي\s*فين|إنتي\s*فين|فينك)/i;
 
     function _syncGogoWakeUi() {
       const hBtn = document.getElementById('gogoWakeHeroBtn');
@@ -18768,8 +18883,9 @@
                             } else {
                               _GOGO_AWAITING_CMD = true;
                               const ack = 'أيوة يا عماد، سمعاك! قولي عايز إيه؟';
+                              _NOOR_LAST_REPLY = ack;
                               _appendAiMsg(ack, 'bot');
-                              aiSpeakText(ack, true);
+                              aiSpeakText(ack, true, () => { lastClipSentAt = Date.now(); });
                             }
                           }
                         }
@@ -18877,6 +18993,8 @@
     async function toggleGogoWakeWord(forceState) {
       const wantOn = typeof forceState === 'boolean' ? forceState : !_GOGO_WAKE_ON;
       if (wantOn) {
+        // Unlock both HTMLAudioElement and AudioContext inside this click gesture so Nour ALWAYS speaks when called!
+        try { if (typeof _unlockAiAudioOnce === 'function') _unlockAiAudioOnce(); } catch (e) {}
         const okMic = await _ensureMicPermission();
         if (!okMic) { _GOGO_WAKE_ON = false; _syncGogoWakeUi(); return; }
       }

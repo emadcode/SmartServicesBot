@@ -9031,6 +9031,109 @@ def admin_api_ai_config():
     _record_audit("Admin", "gemini_key_updated", "ai_assistant", f"Verified with {test_model}")
     return jsonify({"ok": True, "model": test_model, "message": f"✅ تم ربط وحفظ مفتاح Gemini API بنجاح ({test_model})!"})
 
+_NOOR_MEMORY_LOCK = threading.Lock()
+_NOOR_MEMORY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bot_data', 'noor_memory.json')
+
+def _load_noor_memory():
+    with _NOOR_MEMORY_LOCK:
+        try:
+            if os.path.exists(_NOOR_MEMORY_PATH):
+                with open(_NOOR_MEMORY_PATH, 'r', encoding='utf-8') as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    return {
+                        "memories": d.get("memories") if isinstance(d.get("memories"), list) else [],
+                        "messages": d.get("messages") if isinstance(d.get("messages"), list) else [],
+                    }
+        except Exception as e:
+            logger.warning(f"[NoorMemory] load err: {e}")
+        return {"memories": [], "messages": []}
+
+def _save_noor_memory(data):
+    with _NOOR_MEMORY_LOCK:
+        try:
+            os.makedirs(os.path.dirname(_NOOR_MEMORY_PATH), exist_ok=True)
+            tmp = _NOOR_MEMORY_PATH + ".tmp"
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, _NOOR_MEMORY_PATH)
+        except Exception as e:
+            logger.warning(f"[NoorMemory] save err: {e}")
+
+def _add_noor_memory(text, category='general'):
+    t = str(text or '').strip()[:300]
+    cat = str(category or 'general').strip()[:32]
+    if not t:
+        return None
+    d = _load_noor_memory()
+    for existing in d["memories"]:
+        if str(existing.get("text", "")).strip().lower() == t.lower():
+            return existing
+    item = {
+        "id": hashlib.sha256(f"{time.time()}:{t}".encode('utf-8')).hexdigest()[:10],
+        "category": cat,
+        "text": t,
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    d["memories"].append(item)
+    if len(d["memories"]) > 80:
+        d["memories"] = d["memories"][-80:]
+    _save_noor_memory(d)
+    return item
+
+def _append_noor_turn(role, text):
+    t = str(text or '').strip()[:1200]
+    if not t:
+        return
+    d = _load_noor_memory()
+    d["messages"].append({
+        "role": "assistant" if role in ("assistant", "bot", "model") else "user",
+        "text": t,
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    })
+    if len(d["messages"]) > 40:
+        d["messages"] = d["messages"][-40:]
+    _save_noor_memory(d)
+
+def _detect_noor_emotion(reply_text, had_error=False):
+    if had_error:
+        return "error"
+    t = str(reply_text or '').lower()
+    if any(k in t for k in ('مشكلة', 'خطأ', 'تحذير', 'محتاج', 'معلق', 'فشل', 'مفصول', 'غير متصل', 'error', 'failed', 'issue', 'warning', 'offline')):
+        return "concerned"
+    if any(k in t for k in ('تمام أوي', 'ممتاز', 'رائع', 'نجاح', 'زي الفل', 'شغال', 'برافو', 'حلو', 'great', 'awesome', 'healthy', 'connected')):
+        return "happy"
+    return "idle"
+
+@app.route('/admin/api/ai-assistant/memory', methods=['GET', 'POST'])
+def admin_api_ai_memory():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'GET':
+        d = _load_noor_memory()
+        return jsonify({"ok": True, "memories": d["memories"], "messages": d["messages"][-24:]})
+    data = request.get_json(silent=True) or {}
+    if data.get("clear_history"):
+        d = _load_noor_memory()
+        d["messages"] = []
+        _save_noor_memory(d)
+        return jsonify({"ok": True, "cleared_history": True, "memories": d["memories"]})
+    item = _add_noor_memory(data.get("text"), data.get("category") or "note")
+    if not item:
+        return jsonify({"ok": False, "error": "empty_memory"}), 400
+    d = _load_noor_memory()
+    return jsonify({"ok": True, "item": item, "memories": d["memories"]})
+
+@app.route('/admin/api/ai-assistant/memory/<mem_id>', methods=['DELETE'])
+def admin_api_ai_memory_delete(mem_id):
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    d = _load_noor_memory()
+    before = len(d["memories"])
+    d["memories"] = [m for m in d["memories"] if str(m.get("id")) != str(mem_id)]
+    _save_noor_memory(d)
+    return jsonify({"ok": True, "deleted": len(d["memories"]) < before, "memories": d["memories"]})
+
 _GEMINI_MODELS_CACHE = {"key_hash": "", "ts": 0.0, "models": []}
 
 def _get_live_gemini_models(api_key):
@@ -9079,30 +9182,44 @@ def admin_api_ai_chat():
     data = request.get_json(silent=True) or {}
     user_msg = str(data.get('message') or '').strip()[:1000]
     lang = str(data.get('lang') or 'auto').strip().lower()
+    current_tab = str(data.get('current_tab') or '').strip()[:48]
     raw_hist = data.get('history') if isinstance(data.get('history'), list) else []
     if not user_msg:
         return jsonify({"ok": False, "error": "empty_message"}), 400
     snap = _build_ai_live_snapshot()
+    mem_data = _load_noor_memory()
+    saved_mems = mem_data.get("memories") or []
+    mem_block = "\n".join(f"- [{m.get('category','note')}] {m.get('text','')}" for m in saved_mems[-20:]) or "No saved memories yet."
+    # Use persistent history if frontend history is empty (continuity across reloads)
+    effective_hist = raw_hist[-10:] if raw_hist else (mem_data.get("messages") or [])[-10:]
+    _append_noor_turn("user", user_msg)
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if gemini_key:
         sys_prompt = (
-            "You are Nour, Emad's warm, quick-thinking Egyptian female AI assistant, senior engineer, and personal manager for SmartServicesBot "
-            "(website + Telegram bot + admin dashboard). "
-            "Understand Egyptian Arabic slang, Modern Standard Arabic, Arabizi/Franco, typos, and English effortlessly. "
-            "When replying in Arabic, ALWAYS talk naturally like a friendly Cairene Egyptian talking live face-to-face—short, clear, natural spoken sentences (1–3 sentences for casual talk or voice questions, avoiding heavy bullet lists unless Emad explicitly asks for a detailed report). "
-            "Never sound robotic or repeat canned templates. "
-            "When replying in English, speak natural executive English. "
-            "Strictly ONLY use facts and numbers from LIVE_DATABASE_SNAPSHOT—never invent numbers. "
-            "You can CONTROL the dashboard, bot, and website by putting action tags on their own line:\n"
+            "You are Noor (نور), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
+            "Identity & Style:\n"
+            "- Default to natural Cairene Egyptian Arabic unless Emad speaks English. Talk like a real smart friend/colleague—never like a customer service script or robotic FAQ.\n"
+            "- Understand incomplete sentences, slang, typos, voice-transcription mistakes, and indirect follow-ups using conversation context.\n"
+            "- Think critically: identify the real problem, weigh pros/cons briefly, disagree politely if an idea isn't practical, and ask at most ONE clear clarifying question when needed.\n"
+            "- Keep casual/voice answers concise (1–3 natural sentences). Give structured detail only when solving a complex technical problem or asked for a report.\n"
+            "- Do NOT repeat 'عماد' in every message, do NOT start with repetitive greetings or 'How can I help you?', and avoid excessive emojis.\n"
+            "- Be honest when you don't know something. Read-only by default: NEVER execute destructive/financial actions without Emad's explicit confirmation, and NEVER expose secrets/tokens.\n"
+            "- Strictly ONLY use numbers from LIVE_DATABASE_SNAPSHOT—never invent metrics.\n"
+            "SmartServicesBot Architecture Knowledge:\n"
+            "- Backend: Python Flask + Waitress + pyTelegramBotAPI (bot.py), deployed via GitHub Actions (bot-runner.yml).\n"
+            "- Storefront Website: docs/index.html | Admin Dashboard: docs/admin.html (Aurora Glass dark/light UI, Cloudflare Pages smartservicesbot.pages.dev).\n"
+            "- Payments & Auto-credit: ntfy.sh listener scans Vodafone/Etisalat/Orange Cash & InstaPay notifications and matches pending deposits.\n"
+            "- Voice: edge-tts ar-EG-SalmaNeural (Egyptian female neural voice) + Gemini TTS optional + AudioContext VAD wake listener.\n"
+            "Dashboard Control Tags (put on their own line when needed):\n"
             "[[ACTION:open_tab:<tab>]] (master, orders, users, prices, add_service, deposits, finance, tg_bot, broadcast, campaigns, coupons, tickets, extapi, settings, returns, merchant_prices, offbot, discounts, security, backups, api_monitor, growth, botstyle)\n"
-            "[[ACTION:open_site]] (opens the live storefront website)\n"
-            "[[ACTION:scroll:top]] | [[ACTION:scroll:bottom]]\n"
-            "[[ACTION:refresh]] | [[ACTION:theme:light]] | [[ACTION:theme:dark]] | [[ACTION:sync_ntfy]] | [[ACTION:diagnose]]\n"
-            "[[ACTION:reset_css]] to clear all custom AI CSS patches\n"
-            "[[ACTION:inject_css:<valid single-line CSS rules>]] to immediately fix colors, fonts, spacing, contrast, or layout right on the live dashboard!\n"
-            "If Emad asks for a backend/HTML code fix, provide the exact clean code inside markdown fenced code blocks (```python ... ``` or ```js ... ```). "
-            "NEVER execute destructive data actions (delete, ban, refund, modify balance) automatically—always ask Emad to confirm first. "
-            f"Preferred language: {lang}. "
+            "[[ACTION:open_site]] | [[ACTION:scroll:top]] | [[ACTION:scroll:bottom]] | [[ACTION:refresh]] | [[ACTION:theme:light]] | [[ACTION:theme:dark]] | [[ACTION:sync_ntfy]] | [[ACTION:diagnose]] | [[ACTION:reset_css]]\n"
+            "[[ACTION:inject_css:<valid single-line CSS rules>]] to fix visual/design issues live.\n"
+            "Persistent Memory Tag (use sparingly ONLY for lasting preferences, decisions, or ongoing projects—NOT temporary chat):\n"
+            "[[MEMORY:<category>:<short fact>]]\n"
+            "For code fixes, wrap clean code in fenced markdown blocks (```python ... ``` or ```js ... ```).\n"
+            f"CURRENT_DASHBOARD_TAB: {current_tab or 'unknown'}\n"
+            f"SAVED_MEMORIES:\n{mem_block}\n"
+            f"Preferred language: {lang}\n"
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
         )
         pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
@@ -9111,9 +9228,8 @@ def admin_api_ai_chat():
         for m_cand in [pref_model] + live_models:
             if m_cand and m_cand not in model_order:
                 model_order.append(m_cand)
-        # Clean, universally compatible Gemini payload (no thinkingConfig that causes 400 on some versions)
         conv_lines = []
-        for h in raw_hist[-10:]:
+        for h in effective_hist[-10:]:
             if not isinstance(h, dict):
                 continue
             who = "Nour" if str(h.get('role')) in ('assistant', 'bot', 'model') else "Emad"
@@ -9124,13 +9240,13 @@ def admin_api_ai_chat():
         full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNour:"
         clean_payload = {
             "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
-            "generationConfig": {"temperature": 0.65, "maxOutputTokens": 500},
+            "generationConfig": {"temperature": 0.7, "maxOutputTokens": 520},
         }
         last_g_err = ""
         for model_name in model_order:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=clean_payload, timeout=18)
+                r = requests.post(url, json=clean_payload, timeout=16)
                 if r.ok:
                     rj = r.json()
                     raw_txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
@@ -9139,8 +9255,12 @@ def admin_api_ai_chat():
                         clean_txt = raw_txt
                         for m_act in re.finditer(r'\[\[ACTION:([a-z_]+)(?::([^\]]+))?\]\]', raw_txt):
                             actions.append({"type": m_act.group(1), "value": (m_act.group(2) or "").strip()})
-                        clean_txt = re.sub(r'\[\[ACTION:[^\]]+\]\]', '', clean_txt).strip()
-                        return jsonify({"ok": True, "reply": clean_txt, "actions": actions, "source": f"gemini:{model_name}", "snapshot": snap})
+                        for m_mem in re.finditer(r'\[\[MEMORY:([^:\]]+):([^\]]+)\]\]', raw_txt):
+                            _add_noor_memory(m_mem.group(2).strip(), m_mem.group(1).strip())
+                        clean_txt = re.sub(r'\[\[(?:ACTION|MEMORY):[^\]]+\]\]', '', clean_txt).strip()
+                        _append_noor_turn("assistant", clean_txt)
+                        emo = _detect_noor_emotion(clean_txt)
+                        return jsonify({"ok": True, "reply": clean_txt, "actions": actions, "emotion": emo, "memories_count": len(_load_noor_memory()["memories"]), "source": f"gemini:{model_name}", "snapshot": snap})
                 else:
                     last_g_err = f"{model_name} HTTP {r.status_code}: {(r.text or '')[:140]}"
                     logger.warning(f"[AIAssistant] {last_g_err}")
@@ -9174,7 +9294,9 @@ def admin_api_ai_chat():
         local_actions.append({"type": "theme", "value": "dark"})
     if any(k in ml for k in ('light mode', 'الوضع النهاري', 'وضع نهاري')):
         local_actions.append({"type": "theme", "value": "light"})
-    return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "actions": local_actions, "source": "live_db_engine", "gemini_error": locals().get("last_g_err", ""), "snapshot": snap})
+    fallback_reply = _local_ai_reply(user_msg, snap, lang=lang)
+    _append_noor_turn("assistant", fallback_reply)
+    return jsonify({"ok": True, "reply": fallback_reply, "actions": local_actions, "emotion": _detect_noor_emotion(fallback_reply), "memories_count": len(saved_mems), "source": "live_db_engine", "gemini_error": locals().get("last_g_err", ""), "snapshot": snap})
 
 @app.route('/admin/api/ai-assistant/transcribe-audio', methods=['POST'])
 def admin_api_ai_transcribe():
@@ -9239,54 +9361,16 @@ def admin_api_ai_tts():
     import wave
     data = request.get_json(silent=True) or {}
     text = str(data.get('text') or '').strip()[:700]
-    voice_name = str(data.get('voice') or 'Salma').strip()
-    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Aoede', 'Kore', 'Leda', 'Zephyr'):
-        voice_name = 'Salma'
+    voice_name = str(data.get('voice') or 'Aoede').strip()
+    if voice_name not in ('Aoede', 'Kore', 'Leda', 'Zephyr'):
+        voice_name = 'Aoede'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+    prefer_fast = bool(data.get('fast'))
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-
-    # 1) Ultra-natural human neural voice via Microsoft Edge Neural TTS (Egyptian Arabic: ar-EG-SalmaNeural)
-    edge_voice_map = {
-        'Salma': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'Zariyah': 'ar-SA-ZariyahNeural' if is_ar else 'en-US-AriaNeural',
-        'Fatima': 'ar-AE-FatimaNeural' if is_ar else 'en-US-JennyNeural',
-        'Ava': 'en-US-AvaMultilingualNeural',
-        'Aoede': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'Kore': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AriaNeural',
-        'Leda': 'ar-EG-SalmaNeural' if is_ar else 'en-US-JennyNeural',
-        'Zephyr': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-    }
-    def _try_edge_tts_json():
-        try:
-            import asyncio
-            import edge_tts
-            chosen_edge = edge_voice_map.get(voice_name, 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural')
-            async def _synth_edge():
-                comm = edge_tts.Communicate(text, chosen_edge, rate='+4%', pitch='+1Hz')
-                buf = bytearray()
-                async for ch in comm.stream():
-                    if ch.get('type') == 'audio':
-                        buf.extend(ch['data'])
-                return bytes(buf)
-            mp3_bytes = asyncio.run(_synth_edge())
-            if mp3_bytes and len(mp3_bytes) > 800:
-                mp3_b64 = base64.b64encode(mp3_bytes).decode('ascii')
-                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": chosen_edge, "engine": f"edge_neural:{chosen_edge}"})
-        except Exception as e:
-            logger.warning(f"[AITTS] edge-tts fallback: {e}")
-        return None
-
-    prefer_gemini = voice_name in ('Aoede', 'Kore', 'Leda', 'Zephyr') and bool(gemini_key) and time.time() >= _GEMINI_TTS_SKIP_UNTIL
-    if not prefer_gemini:
-        edge_resp = _try_edge_tts_json()
-        if edge_resp is not None:
-            return edge_resp
-
-    # 2) Optional Google AI Gemini TTS when explicitly selected
-    if gemini_key and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
+    if gemini_key and not prefer_fast and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
         try:
             prompt = (
                 f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
@@ -9330,13 +9414,7 @@ def admin_api_ai_tts():
             logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
             _GEMINI_TTS_SKIP_UNTIL = time.time() + 180
 
-    # If user previously selected a Gemini voice and it failed/timed out, still use natural Egyptian neural voice first!
-    if prefer_gemini:
-        edge_resp = _try_edge_tts_json()
-        if edge_resp is not None:
-            return edge_resp
-
-    # 3) Last-resort Google TTS MP3 fallback (only if both edge-tts and Gemini TTS fail)
+    # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
     try:
         tl = "ar" if is_ar else "en"
         words = text[:380].split()
