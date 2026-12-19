@@ -8898,54 +8898,70 @@ def _build_ai_live_snapshot():
 def _local_ai_reply(msg, snap, lang='auto'):
     m = str(msg or '').lower()
     is_ar = (lang == 'ar') or (lang == 'auto' and any('\u0600' <= ch <= '\u06FF' for ch in msg))
-    if any(k in m for k in ('revenue', 'sales', 'money', 'ايراد', 'إيراد', 'مبيعات', 'كسب', 'فلوس', 'ارباح', 'أرباح')):
+    # Rich Egyptian Arabic / Modern Standard Arabic / Franco-Arabic colloquial dictionary
+    egy_norm = (
+        m.replace('إ', 'ا').replace('أ', 'ا').replace('آ', 'ا')
+         .replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+    )
+    if any(k in egy_norm for k in ('revenue', 'sales', 'money', 'profit', 'cash', 'ايراد', 'مبيعات', 'كسب', 'مكسب', 'فلوس', 'ارباح', 'ربح', 'دخل', 'دخلنا', 'جبنا', 'بكام', 'كام جنيه', 'الحساب', 'الدخل', 'الماليه', 'بزنس')):
         if is_ar:
-            return f"💰 الإيرادات الحالية من قاعدة البيانات:\n• إيراد النهارده: {snap['today_revenue']:g} جنيه\n• إيراد الشهر ده: {snap['monthly_revenue']:g} جنيه\n• إجمالي الإيرادات: {snap['total_revenue']:g} جنيه\n• إجمالي أرصدة المحافظ: {snap['total_wallet_balance']:g} جنيه"
-        return f"💰 Live revenue from your database:\n• Today: {snap['today_revenue']:g} EGP\n• This month: {snap['monthly_revenue']:g} EGP\n• All-time: {snap['total_revenue']:g} EGP\n• Total wallet balance: {snap['total_wallet_balance']:g} EGP"
-    if any(k in m for k in ('pending', 'payment', 'failed', 'دفع', 'مدفوع', 'شحن', 'فشل', 'معلق')):
+            return f"النهارده عملنا {snap['today_revenue']:g} جنيه، وإيراد الشهر لحد دلوقتي {snap['monthly_revenue']:g} جنيه، والإجمالي كله {snap['total_revenue']:g} جنيه. وأرصدة المحافظ معاك {snap['total_wallet_balance']:g} جنيه."
+        return f"Today's revenue is {snap['today_revenue']:g} EGP, monthly is {snap['monthly_revenue']:g} EGP, and all-time is {snap['total_revenue']:g} EGP. Total wallet balance is {snap['total_wallet_balance']:g} EGP."
+    if any(k in egy_norm for k in ('pending', 'payment', 'failed', 'transfer', 'instapay', 'vodafone', 'دفع', 'مدفوع', 'شحن', 'فشل', 'معلق', 'تحويل', 'تحويلات', 'انستا', 'فودافون', 'اورانج', 'اتصالات', 'محفظه', 'واقف', 'مستني', 'الفلوس وصلت', 'تأكيد')):
         if is_ar:
-            return f"💳 حالة المدفوعات دلوقتي:\n• عمليات دفع معلقة محتاجة مراجعة: {snap['pending_payments']}\n• عمليات دفع فاشلة/مرفوضة: {snap['failed_payments']}\n• حالة ربط برنامج الإشعارات (ntfy): {'متصل 🟢' if snap['ntfy_connected'] else 'محتاج فحص 🟡'}"
-        return f"💳 Payment status right now:\n• Pending payments: {snap['pending_payments']}\n• Failed/rejected payments: {snap['failed_payments']}\n• Notification app (ntfy): {'Connected 🟢' if snap['ntfy_connected'] else 'Check connection 🟡'}"
-    if any(k in m for k in ('order', 'طلب', 'طلبات')):
+            ntfy_txt = 'شغال وزي الفل' if snap['ntfy_connected'] else 'محتاج نراجعه'
+            return f"عندك دلوقتي {snap['pending_payments']} عملية دفع معلقة مستنية مراجعة، و{snap['failed_payments']} مرفوضة أو فاشلة. وربط تطبيق الإشعارات {ntfy_txt}."
+        return f"You have {snap['pending_payments']} pending payments and {snap['failed_payments']} failed/rejected ones. Notification app (ntfy) is {'connected' if snap['ntfy_connected'] else 'disconnected'}."
+    if any(k in egy_norm for k in ('order', 'طلب', 'طلبات', 'اوردر', 'اوردرات', 'شراء', 'باع', 'بعنا', 'مبيعات اليوم')):
         if is_ar:
-            return f"📦 ملخص الطلبات الحقيقي:\n• طلبات النهارده: {snap['today_orders']}\n• إجمالي الطلبات: {snap['total_orders']}\n• مكتملة: {snap['completed_orders']} | معلقة: {snap['pending_orders']} | فاشلة/مستردة: {snap['failed_orders']}"
-        return f"📦 Live orders summary:\n• Today's orders: {snap['today_orders']}\n• Total orders: {snap['total_orders']}\n• Completed: {snap['completed_orders']} | Pending: {snap['pending_orders']} | Failed/Refunded: {snap['failed_orders']}"
-    if any(k in m for k in ('customer', 'user', 'عميل', 'عملاء', 'مستخدم', 'جديد')):
-        names = ", ".join(f"{c['username']} ({c['balance']:g} EGP)" for c in snap['newest_customers'][:4]) or "—"
+            return f"النهارده جالنا {snap['today_orders']} طلب، وإجمالي الطلبات {snap['total_orders']}. المكتمل {snap['completed_orders']}، المعلق {snap['pending_orders']}، والفاشل أو المسترد {snap['failed_orders']}."
+        return f"Today we have {snap['today_orders']} orders out of {snap['total_orders']} total: {snap['completed_orders']} completed, {snap['pending_orders']} pending, and {snap['failed_orders']} failed/refunded."
+    if any(k in egy_norm for k in ('customer', 'user', 'client', 'عميل', 'عملاء', 'عملا', 'مستخدم', 'مستخدمين', 'زباين', 'زبون', 'ناس', 'اعضاء', 'جديد', 'جداد', 'مشترك')):
+        names = "، ".join(f"{c['username']}" for c in snap['newest_customers'][:4]) or "مفيش لسه"
         if is_ar:
-            return f"👥 عندك دلوقتي {snap['total_customers']} عميل مسجل ({snap['banned_customers']} محظور).\n• آخر العملاء: {names}"
-        return f"👥 You have {snap['total_customers']} registered customers ({snap['banned_customers']} banned).\n• Latest customers: {names}"
-    if any(k in m for k in ('service', 'top', 'best', 'خدمة', 'خدمات', 'افضل', 'أفضل', 'اكثر', 'أكثر')):
-        top_txt = "\n".join(f"• {s['name']}: {s['revenue']:g} EGP ({s['orders']} طلب)" for s in snap['top_services'][:5]) or "لا توجد مبيعات مسجلة بعد"
+            return f"عندك {snap['total_customers']} عميل مسجل، منهم {snap['banned_customers']} محظور. وآخر ناس دخلت: {names}."
+        return f"You have {snap['total_customers']} registered customers ({snap['banned_customers']} banned). Latest: {names}."
+    if any(k in egy_norm for k in ('service', 'top', 'best', 'product', 'خدمه', 'خدمات', 'منتج', 'منتجات', 'افضل', 'احسن حاجه', 'اكثر', 'اكتر', 'مطلوب', 'بيتباع', 'شغال اكتر')):
+        top_txt = "، و".join(f"{s['name']} بـ {s['revenue']:g} جنيه" for s in snap['top_services'][:3]) or "لسه مفيش مبيعات مسجلة"
         if is_ar:
-            return f"🏆 أعلى الخدمات تحقيقاً للإيرادات (من {snap['active_services']}/{snap['total_services']} خدمة):\n{top_txt}"
-        return f"🏆 Top revenue services ({snap['active_services']}/{snap['total_services']} active):\n" + top_txt
-    if any(k in m for k in ('bot', 'channel', 'telegram', 'status', 'بوت', 'تيليجرام', 'قناه', 'قناة', 'جروب', 'حاله', 'حالة')):
+            return f"أكثر خدمات بتجيبلك فلوس من أصل {snap['active_services']} خدمة شغالة هي: {top_txt}."
+        return f"Top services ({snap['active_services']}/{snap['total_services']} active): " + ", ".join(f"{s['name']} ({s['revenue']:g} EGP)" for s in snap['top_services'][:3])
+    if any(k in egy_norm for k in ('bot', 'channel', 'telegram', 'status', 'website', 'بوت', 'تيليجرام', 'تليجرام', 'قناه', 'جروب', 'حاله', 'موقع', 'سايت', 'زيارات', 'زوار', 'تذاكر', 'دعم', 'شغال')):
         if is_ar:
-            return f"🤖 حالة البوت والموقع:\n• ربط إشعارات ntfy: {'متصل 24/7 🟢' if snap['ntfy_connected'] else 'غير متصل حالياً 🟡'}\n• أعضاء الجروب/القناة: {snap['group_members']}\n• زيارات الموقع اليوم: {snap['visitors_today']} (الإجمالي: {snap['visitors_total']})\n• تذاكر الدعم المفتوحة: {snap['open_tickets']}"
-        return f"🤖 Bot & Website Status:\n• ntfy listener: {'Connected 24/7 🟢' if snap['ntfy_connected'] else 'Not connected 🟡'}\n• Group/Channel members: {snap['group_members']}\n• Website visits today: {snap['visitors_today']} (Total: {snap['visitors_total']})\n• Open support tickets: {snap['open_tickets']}"
-    if any(k in m for k in ('improve', 'report', 'tip', 'تقرير', 'أحسن', 'احسن', 'تحسين', 'نصيحة')):
+            ntfy_s = 'متصل 24 ساعة' if snap['ntfy_connected'] else 'مفصول دلوقتي'
+            return f"البوت والموقع تمام! ربط الإشعارات {ntfy_s}، أعضاء الجروب {snap['group_members']}، زيارات الموقع النهارده {snap['visitors_today']}، وعندك {snap['open_tickets']} تذكرة دعم مفتوحة."
+        return f"Bot & site look good! ntfy is {'connected' if snap['ntfy_connected'] else 'offline'}, group members: {snap['group_members']}, site visits today: {snap['visitors_today']}, open tickets: {snap['open_tickets']}."
+    if any(k in egy_norm for k in ('improve', 'report', 'tip', 'advice', 'تقرير', 'ملخص', 'تحسين', 'نصيحه', 'اعمل ايه', 'ايه الاخبار', 'اخبار الدنيا', 'الدنيا ماشيه ازاي', 'الشغل ماشي ازاي', 'طمني', 'تنصحني')):
         tips = []
         if snap['pending_payments'] > 0:
-            tips.append(f"راجع {snap['pending_payments']} عملية دفع معلقة فوراً" if is_ar else f"Review {snap['pending_payments']} pending payments immediately")
+            tips.append(f"نراجع الـ {snap['pending_payments']} عملية دفع معلقة" if is_ar else f"review {snap['pending_payments']} pending payments")
         if snap['open_tickets'] > 0:
-            tips.append(f"رد على {snap['open_tickets']} تذكرة دعم مفتوحة" if is_ar else f"Reply to {snap['open_tickets']} open support tickets")
+            tips.append(f"نرد على {snap['open_tickets']} تذكرة دعم" if is_ar else f"answer {snap['open_tickets']} open tickets")
         if not snap['ntfy_connected']:
-            tips.append("افحص ربط تطبيق الإشعارات ntfy لضمان الشحن التلقائي" if is_ar else "Check ntfy app connection for instant auto-crediting")
+            tips.append("نشيّك على ربط تطبيق الإشعارات" if is_ar else "check the ntfy listener")
         if not tips:
-            tips.append("الأداء مستقر جداً! تقدر تطلق عرض أو كوبون جديد لزيادة الطلبات" if is_ar else "Everything looks healthy! Consider launching a promo coupon to boost orders")
+            tips.append("كل حاجة مستقرة وزي الفل، ممكن نعمل عرض أو كوبون جديد النهارده" if is_ar else "everything is healthy — great time for a promo coupon")
         if is_ar:
-            return f"📊 تقرير الأداء السريع يا عماد:\n• الطلبات اليوم: {snap['today_orders']} | الإيراد اليوم: {snap['today_revenue']:g} جنيه\n• العملاء: {snap['total_customers']} | المعلق: {snap['pending_payments']} دفع\n\n💡 أهم حاجة نبدأ بيها النهارده:\n• " + "\n• ".join(tips)
-        return f"📊 Quick Business Report for Emad:\n• Today: {snap['today_orders']} orders | {snap['today_revenue']:g} EGP\n• Customers: {snap['total_customers']} | Pending payments: {snap['pending_payments']}\n\n💡 Recommended next steps:\n• " + "\n• ".join(tips)
-    if any(k in m for k in ('فينك', 'موجود', 'معايا', 'سامعاني', 'سمعاني', 'انتي هنا', 'where are you', 'are you there')):
-        return ("أنا هنا يا عماد معاك على طول 😊 قولي محتاج إيه في البوت أو الموقع أو الداشبورد؟" if is_ar else "Right here with you, Emad! What do you need help with?")
-    if any(k in m for k in ('ازيك', 'إزيك', 'عامله ايه', 'عاملة ايه', 'عامل ايه', 'اخبارك', 'أخبارك', 'how are you')):
-        return (f"الحمد لله تمام أوي يا عماد! الداشبورد شغالة زي الفل والنهارده عندنا {snap['today_orders']} طلب بإيراد {snap['today_revenue']:g} جنيه. إنت عامل إيه؟" if is_ar else f"Doing great, Emad! We have {snap['today_orders']} orders today totaling {snap['today_revenue']:g} EGP. How are you?")
-    if any(k in m for k in ('شكرا', 'شكراً', 'تسلمي', 'تسلم', 'برافو', 'جامد', 'حلو', 'ممتاز', 'thanks', 'thank you')):
-        return ("العفو يا عماد، أي خدمة! لو احتجت أي حاجة تانية قوليلي بس." if is_ar else "Anytime, Emad! Just let me know if you need anything else.")
-    if any(k in m for k in ('اهلا', 'أهلا', 'سلام', 'هاي', 'هالو', 'صباح', 'مساء', 'hi', 'hello', 'hey')):
-        return ("أهلاً بيك يا عماد! نورتني، عايزني أراجع معاك إيه النهارده؟" if is_ar else "Hey Emad! What would you like me to check for you today?")
-    return snap['greeting_ar'] if is_ar else snap['greeting_en']
+            return f"النهارده عندنا {snap['today_orders']} طلب بإيراد {snap['today_revenue']:g} جنيه من {snap['total_customers']} عميل. أهم خطوة أنصحك بيها دلوقتي إننا {'، و'.join(tips)}."
+        return f"Quick report: {snap['today_orders']} orders today totaling {snap['today_revenue']:g} EGP. Best next step: {', '.join(tips)}."
+    if any(k in egy_norm for k in ('ساعه كام', 'الوقت', 'تاريخ', 'النهارده ايه', 'what time', 'date')):
+        dt_now = datetime.now()
+        return (f"الساعة دلوقتي {dt_now.strftime('%I:%M %p')}، والنهارده {dt_now.strftime('%Y-%m-%d')}." if is_ar else f"It's {dt_now.strftime('%I:%M %p')} on {dt_now.strftime('%Y-%m-%d')}.")
+    if any(k in egy_norm for k in ('بتعملي ايه', 'تقدري تعملي', 'ساعديني', 'مساعده', 'مين انت', 'انتي مين', 'عرفي نفسك', 'what can you do', 'who are you', 'help')):
+        return ("أنا نور مساعدتك الذكية يا عماد! بقدر أراجعلك الطلبات والإيرادات والمدفوعات، أفتحلك أي قسم في الداشبورد بصوتك، أتابعلك البوت والموقع، وأرد عليك بالصوت على طول. قولّي بس محتاج إيه!" if is_ar else "I'm Nour, your AI assistant! I can check orders, revenue, payments, open any dashboard tab, monitor the bot and website, and talk with you live.")
+    if any(k in egy_norm for k in ('فينك', 'موجود', 'معايا', 'سامعاني', 'سمعاني', 'انتي هنا', 'بتسمعيني', 'where are you', 'are you there', 'can you hear')):
+        return ("معاك يا عماد على طول وسامعاك كويس أوي! قولي عايزني أعملك إيه؟" if is_ar else "Right here with you, Emad! I can hear you clearly. What do you need?")
+    if any(k in egy_norm for k in ('ازيك', 'عامله ايه', 'عامل ايه', 'اخبارك', 'ايه الدنيا', 'الاخبار', 'ezayek', '3amla eh', 'how are you', 'what up', 'whats up')):
+        return (f"الحمد لله تمام أوي يا عماد! الدنيا ماشية حلو والنهارده فيه {snap['today_orders']} طلب بـ {snap['today_revenue']:g} جنيه. إنت إيه أخبارك؟" if is_ar else f"Doing great, Emad! We're at {snap['today_orders']} orders today totaling {snap['today_revenue']:g} EGP. How are you doing?")
+    if any(k in egy_norm for k in ('تمام', 'حاضر', 'ماشي', 'اوكي', 'اوك', 'خلاص', 'فهمت', 'جميل', 'ok', 'okay', 'got it', 'cool', 'nice')):
+        return ("تمام يا عماد، لو احتجتني في أي وقت نادي عليا بس!" if is_ar else "Sounds good, Emad! Just call me anytime you need something.")
+    if any(k in egy_norm for k in ('شكرا', 'تسلمي', 'تسلم', 'برافو', 'جامد', 'حلو', 'ممتاز', 'شاطره', 'حبيبتي', 'thanks', 'thank you', 'awesome', 'great')):
+        return ("العفو يا عماد، على إيه بس! أنا دايماً تحت أمرك." if is_ar else "Anytime, Emad! Always happy to help.")
+    if any(k in egy_norm for k in ('سلام', 'باي', 'تصبح علي خير', 'مع السلامه', 'اشوفك', 'bye', 'goodbye', 'goodnight')):
+        return ("مع السلامة يا عماد! يومك سعيد، وأنا موجودة لو احتجت أي حاجة." if is_ar else "Take care, Emad! I'll be right here whenever you need me.")
+    if any(k in egy_norm for k in ('اهلا', 'سلام عليكم', 'هاي', 'هالو', 'صباح', 'مساء', 'الو', 'يا نور', 'يا نورة', 'hi', 'hello', 'hey', 'good morning', 'good evening')):
+        return ("أهلاً بيك يا عماد! نورتني، قولّي أساعدك في إيه النهارده؟" if is_ar else "Hey Emad! Good to hear you. What can I check for you?")
+    return (f"فاهماك يا عماد! النهارده معانا {snap['today_orders']} طلب بإيراد {snap['today_revenue']:g} جنيه و{snap['pending_payments']} دفع معلق. تحب نفتح حاجة أو أقولك التفاصيل؟" if is_ar else snap['greeting_en'])
 
 @app.route('/admin/api/ai-assistant/brief', methods=['GET'])
 def admin_api_ai_brief():
@@ -9070,9 +9086,11 @@ def admin_api_ai_chat():
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if gemini_key:
         sys_prompt = (
-            "You are Nour, Emad's senior full-stack AI engineer, UI/UX designer, and personal manager for SmartServicesBot "
+            "You are Nour, Emad's warm, quick-thinking Egyptian female AI assistant, senior engineer, and personal manager for SmartServicesBot "
             "(website + Telegram bot + admin dashboard). "
-            "When replying in Arabic, speak natural Egyptian Arabic (Cairene dialect). "
+            "Understand Egyptian Arabic slang, Modern Standard Arabic, Arabizi/Franco, typos, and English effortlessly. "
+            "When replying in Arabic, ALWAYS talk naturally like a friendly Cairene Egyptian talking live face-to-face—short, clear, natural spoken sentences (1–3 sentences for casual talk or voice questions, avoiding heavy bullet lists unless Emad explicitly asks for a detailed report). "
+            "Never sound robotic or repeat canned templates. "
             "When replying in English, speak natural executive English. "
             "Strictly ONLY use facts and numbers from LIVE_DATABASE_SNAPSHOT—never invent numbers. "
             "You can CONTROL the dashboard, bot, and website by putting action tags on their own line:\n"
@@ -9209,9 +9227,12 @@ def admin_api_ai_transcribe():
             logger.warning(f"[AITranscribe] {last_t_err}")
     return jsonify({"ok": False, "error": last_t_err or "transcribe_failed"}), 502
 
+_GEMINI_TTS_SKIP_UNTIL = 0.0
+
 @app.route('/admin/api/ai-assistant/tts', methods=['POST'])
 def admin_api_ai_tts():
-    """تحويل نص المساعدة الذكية لصوت أنثوي طبيعي عبر Google AI Gemini TTS (Aoede / Kore)."""
+    """تحويل نص المساعدة الذكية لصوت أنثوي طبيعي عبر Google AI Gemini TTS (Aoede / Kore) مع كاش ذكي لمنع أي انتظار."""
+    global _GEMINI_TTS_SKIP_UNTIL
     if not _is_admin_web_authorized():
         return jsonify({"ok": False, "error": "unauthorized"}), 403
     import base64
@@ -9227,7 +9248,7 @@ def admin_api_ai_tts():
     prefer_fast = bool(data.get('fast'))
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-    if gemini_key and not prefer_fast:
+    if gemini_key and not prefer_fast and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
         try:
             prompt = (
                 f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
@@ -9246,7 +9267,7 @@ def admin_api_ai_tts():
                 }
             }
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={gemini_key}"
-            r = requests.post(url, json=payload, timeout=9)
+            r = requests.post(url, json=payload, timeout=7)
             if r.ok:
                 rj = r.json()
                 part = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0]
@@ -9264,8 +9285,12 @@ def admin_api_ai_tts():
                     return jsonify({"ok": True, "audio_url": f"data:audio/wav;base64,{wav_b64}", "voice": voice_name, "engine": "google_gemini_tts"})
             else:
                 logger.warning(f"[AITTS] gemini-2.5-flash-preview-tts HTTP {r.status_code}: {r.text[:140]}")
+                # Avoid hanging 7s on every single reply if Gemini TTS is unavailable/quota-limited
+                if r.status_code in (400, 403, 404, 429):
+                    _GEMINI_TTS_SKIP_UNTIL = time.time() + 600
         except Exception as e:
             logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
+            _GEMINI_TTS_SKIP_UNTIL = time.time() + 180
 
     # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
     try:

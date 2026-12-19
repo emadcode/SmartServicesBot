@@ -17883,7 +17883,45 @@
     });
     // Unlock persistent HTMLAudioElement on very first user gesture so Brave/Chrome never block TTS after await fetch()
     let _AI_AUDIO_UNLOCKED = false;
+    let _AI_AUDIO_CTX = null;
+    let _AI_BUFFER_SRC = null;
+    function _getAiAudioCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!_AI_AUDIO_CTX || _AI_AUDIO_CTX.state === 'closed') _AI_AUDIO_CTX = new AC();
+      if (_AI_AUDIO_CTX.state === 'suspended') { try { _AI_AUDIO_CTX.resume(); } catch (e) {} }
+      return _AI_AUDIO_CTX;
+    }
+    async function _playDataUrlViaWebAudio(dataUrl, rate, mySeq, onEnd, stAudio) {
+      const ctx = _getAiAudioCtx();
+      if (!ctx) throw new Error('no_audiocontext');
+      if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
+      const b64 = String(dataUrl).split(',')[1] || '';
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const buf = await ctx.decodeAudioData(bytes.buffer.slice(0));
+      if (mySeq !== _AI_SPEAK_SEQ) return;
+      try { if (_AI_BUFFER_SRC) { _AI_BUFFER_SRC.onended = null; _AI_BUFFER_SRC.stop(); } } catch (e) {}
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate || 1;
+      src.connect(ctx.destination);
+      _AI_BUFFER_SRC = src;
+      _setNourVisualState('speaking');
+      if (stAudio) stAudio.textContent = '🔊 Playing voice...';
+      src.onended = () => {
+        if (mySeq !== _AI_SPEAK_SEQ) return;
+        _AI_BUFFER_SRC = null;
+        _AI_SPEAKING = false;
+        _setNourVisualState('idle');
+        if (stAudio) stAudio.textContent = '● Live Database Connected';
+        if (onEnd) onEnd();
+      };
+      src.start(0);
+    }
     function _unlockAiAudioOnce() {
+      _getAiAudioCtx();
       if (_AI_AUDIO_UNLOCKED) return;
       _AI_AUDIO_UNLOCKED = true;
       try {
@@ -18054,6 +18092,7 @@
           _AI_CURRENT_AUDIO = null;
         }
       } catch (e) {}
+      try { if (_AI_BUFFER_SRC) { _AI_BUFFER_SRC.onended = null; _AI_BUFFER_SRC.stop(); _AI_BUFFER_SRC = null; } } catch (e) {}
       try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     }
 
@@ -18107,8 +18146,15 @@
           await gAudio.play();
         };
         if (_AI_TTS_CACHE.has(cacheKey)) {
-          try { await playUrl(_AI_TTS_CACHE.get(cacheKey)); return; } catch (pe) {
-            toast('⚠️ المتصفح منع الصوت: اضغط أي مكان في الصفحة ثم أعد الضغط على Speak', true);
+          const cachedUrl = _AI_TTS_CACHE.get(cacheKey);
+          try { await playUrl(cachedUrl); return; } catch (pe) {
+            try {
+              const rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
+              await _playDataUrlViaWebAudio(cachedUrl, rate, mySeq, onEnd, stAudio);
+              return;
+            } catch (we) {
+              toast('⚠️ المتصفح منع الصوت: اضغط أي مكان في الصفحة ثم أعد المحاولة', true);
+            }
           }
         }
         let lastTtsErr = '';
@@ -18124,9 +18170,15 @@
                 await playUrl(res.audio_url);
                 return;
               } catch (pe) {
-                toast('⚠️ اضغط أي مكان في الصفحة للسماح بالصوت ثم أعد الضغط على 🔊 Speak', true);
-                lastTtsErr = pe.message || 'autoplay_blocked';
-                break;
+                try {
+                  const rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
+                  await _playDataUrlViaWebAudio(res.audio_url, rate, mySeq, onEnd, stAudio);
+                  return;
+                } catch (we) {
+                  toast('⚠️ اضغط أي مكان في الصفحة للسماح بالصوت ثم أعد المحاولة', true);
+                  lastTtsErr = (we && we.message) || (pe && pe.message) || 'autoplay_blocked';
+                  break;
+                }
               }
             } else {
               lastTtsErr = (res && (res.message || res.error)) || 'empty_tts';
@@ -18655,7 +18707,7 @@
           }
           const threshold = Math.max(34, noiseFloor * 3.1);
           const isVoice = voiceEnergy > threshold;
-          const inCooldown = (now - lastClipSentAt) < 1800;
+          const inCooldown = (now - lastClipSentAt) < 850;
           // Keep wake UI calm: NEVER flash recording state on random room sounds!
           if (hBtn && !_AI_SPEAKING && !_VAD_BUSY) {
             const wantLbl = _GOGO_AWAITING_CMD ? '🎙️ Say your command...' : '🎙️ Hey Nour: ON';
@@ -18732,7 +18784,7 @@
               }
             } else {
               loudFrames = Math.max(0, loudFrames - 1);
-              if (speaking && now - lastLoud > 650) {
+              if (speaking && now - lastLoud > 480) {
                 finishClip();
               }
             }
