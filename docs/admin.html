@@ -17792,9 +17792,17 @@
         </div>
       </div>
       <div style="display:flex; gap:6px;">
+        <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiApiConfigPanel()" title="Gemini API Settings">⚙️</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="clearAiChatHistory()" title="Clear Chat">🧹</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiMute()" id="aiMuteBtn" title="Mute / Unmute Voice">🔊</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiAssistantDrawer(false)" title="Close">✕</button>
+      </div>
+    </div>
+    <div id="aiApiConfigPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.82); border-bottom:1px solid rgba(167,139,250,0.22); font-size:11.5px;">
+      <div id="aiApiCfgStatus" style="margin-bottom:6px; color:#cbd5e1;">⏳ Checking Gemini API status...</div>
+      <div style="display:flex; gap:6px;">
+        <input id="aiGeminiKeyInput" type="password" dir="ltr" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1; min-width:0; height:34px; padding:0 9px; border-radius:9px; font-size:11.5px;">
+        <button type="button" class="btn-ok" onclick="saveAiGeminiKeyLive()" style="padding:0 12px; height:34px; border-radius:9px; font-size:11.5px; white-space:nowrap;">💾 Save &amp; Test</button>
       </div>
     </div>
     <div class="ai-drw-msgs" id="aiDrwMsgs"></div>
@@ -17865,11 +17873,83 @@
 
     function _formatAiMarkdownSafe(raw) {
       const esc = String(raw || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return esc
+      const codeBlocks = [];
+      let txt = esc.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_m, lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre dir="ltr" style="text-align:left; background:rgba(5,7,18,0.88); border:1px solid rgba(167,139,250,0.28); border-radius:10px; padding:9px 10px; overflow-x:auto; font-size:11px; margin:6px 0; color:#e2e8f0;"><code>${code.trim()}</code></pre>`);
+        return `__AICODE_${idx}__`;
+      });
+      txt = txt
         .replace(/`([^`\n]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
         .replace(/\n/g, '<br>');
+      codeBlocks.forEach((blk, idx) => { txt = txt.replace(`__AICODE_${idx}__`, blk); });
+      return txt;
     }
+
+    async function toggleAiApiConfigPanel() {
+      const p = document.getElementById('aiApiConfigPanel');
+      if (!p) return;
+      const show = p.style.display === 'none';
+      p.style.display = show ? 'block' : 'none';
+      if (show) {
+        const st = document.getElementById('aiApiCfgStatus');
+        try {
+          const res = await api('/admin/api/ai-assistant/config', null, 'GET');
+          if (res && res.has_key) {
+            if (st) st.innerHTML = `<span style="color:#34D399; font-weight:700;">✦ Gemini API Connected</span> (${res.source} • <code>${res.masked_key}</code>)`;
+          } else {
+            if (st) st.innerHTML = `<span style="color:#fbbf24; font-weight:700;">⚠️ No Gemini API Key yet</span> — paste your free key from Google AI Studio below:`;
+          }
+        } catch (e) {
+          if (st) st.textContent = '⚠️ Could not check API status';
+        }
+      }
+    }
+
+    async function saveAiGeminiKeyLive() {
+      const inp = document.getElementById('aiGeminiKeyInput');
+      const st = document.getElementById('aiApiCfgStatus');
+      const key = String(inp ? inp.value : '').trim();
+      if (!key) return toast('⚠️ أدخل مفتاح Gemini API أولاً', true);
+      if (st) st.textContent = '⏳ Verifying key with Google AI...';
+      try {
+        const res = await api('/admin/api/ai-assistant/config', { gemini_api_key: key });
+        if (res && res.ok) {
+          if (inp) inp.value = '';
+          if (st) st.innerHTML = `<span style="color:#34D399; font-weight:700;">${res.message || '✅ Connected!'}</span>`;
+          const hdrSt = document.getElementById('aiDrwStatus');
+          if (hdrSt) hdrSt.textContent = `✦ Connected (${res.model || 'gemini'})`;
+          toast(res.message || '✅ Gemini API Connected!');
+        } else {
+          if (st) st.innerHTML = `<span style="color:#f87171;">❌ ${(res && res.error) || 'Failed'}</span>`;
+        }
+      } catch (e) {
+        if (st) st.innerHTML = `<span style="color:#f87171;">❌ ${e.message}</span>`;
+      }
+    }
+
+    function _applyAiLiveCss(cssRule, append = true) {
+      let el = document.getElementById('aiLiveFixStyles');
+      if (!el) {
+        el = document.createElement('style');
+        el.id = 'aiLiveFixStyles';
+        document.head.appendChild(el);
+      }
+      const prev = append ? (localStorage.getItem('ss_ai_live_css') || '') : '';
+      const next = (prev ? prev + '\n' : '') + cssRule;
+      el.textContent = next;
+      localStorage.setItem('ss_ai_live_css', next);
+    }
+    (function _restoreAiLiveCss() {
+      const saved = localStorage.getItem('ss_ai_live_css');
+      if (saved) {
+        const el = document.createElement('style');
+        el.id = 'aiLiveFixStyles';
+        el.textContent = saved;
+        document.head.appendChild(el);
+      }
+    })();
 
     function clearAiChatHistory() {
       _AI_CHAT_HISTORY = [];
@@ -18058,6 +18138,23 @@
           applyAdminTheme(a.value === 'light' ? 'light' : 'holo_emerald');
         } else if (a.type === 'sync_ntfy' && typeof syncPhoneNotificationsNow === 'function') {
           syncPhoneNotificationsNow();
+        } else if (a.type === 'inject_css' && a.value) {
+          _applyAiLiveCss(a.value, true);
+          toast('🎨 Nour applied a live CSS design fix!');
+        } else if (a.type === 'reset_css') {
+          localStorage.removeItem('ss_ai_live_css');
+          const el = document.getElementById('aiLiveFixStyles');
+          if (el) el.textContent = '';
+          toast('↺ All AI CSS patches cleared');
+        } else if (a.type === 'diagnose') {
+          const isHttps = window.isSecureContext;
+          const hasMicApi = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+          const theme = document.body.className;
+          const cssLen = (localStorage.getItem('ss_ai_live_css') || '').length;
+          _appendAiMsg(
+            `🩺 **Live Dashboard Diagnostics:**\n• HTTPS Secure Context: ${isHttps ? '✅ Yes' : '❌ No'}\n• Microphone API: ${hasMicApi ? '✅ Ready' : '❌ Missing'}\n• Active Theme: \`${theme}\`\n• Live Server Connected: ${typeof _LIVE_SERVER_OK !== 'undefined' && _LIVE_SERVER_OK ? '✅ Online' : '⚠️ Offline/Checking'}\n• AI CSS Patches: ${cssLen > 0 ? cssLen + ' chars active' : 'None'}`,
+            'bot'
+          );
         }
       });
     }

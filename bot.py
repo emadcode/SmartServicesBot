@@ -8945,6 +8945,50 @@ def admin_api_ai_brief():
     snap = _build_ai_live_snapshot()
     return jsonify({"ok": True, "brief": snap})
 
+@app.route('/admin/api/ai-assistant/config', methods=['GET', 'POST'])
+def admin_api_ai_config():
+    """عرض أو حفظ واختبار مفتاح Google Gemini API بشكل آمن على السيرفر فقط."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'GET':
+        env_k = (os.environ.get("GEMINI_API_KEY") or "").strip()
+        cfg_k = (PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+        active_k = env_k or cfg_k
+        masked = (active_k[:6] + "..." + active_k[-4:]) if len(active_k) > 12 else ("***" if active_k else "")
+        return jsonify({
+            "ok": True,
+            "has_key": bool(active_k),
+            "source": "env" if env_k else ("dashboard" if cfg_k else "none"),
+            "masked_key": masked,
+            "models": ["gemini-2.5-flash", "gemini-2.0-flash"],
+        })
+    data = request.get_json(silent=True) or {}
+    new_key = str(data.get('gemini_api_key') or '').strip()
+    if not new_key:
+        return jsonify({"ok": False, "error": "أدخل مفتاح Gemini API أولاً (يبدأ بـ AIza...)"}), 400
+    # اختبار فعلي سريع للمفتاح قبل الحفظ
+    test_ok = False
+    test_model = ""
+    test_err = ""
+    for m_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent?key={new_key}"
+            r = requests.post(url, json={"contents": [{"parts": [{"text": "Reply with OK"}]}]}, timeout=12)
+            if r.ok:
+                test_ok = True
+                test_model = m_name
+                break
+            test_err = f"HTTP {r.status_code}"
+        except Exception as e:
+            test_err = str(e)[:120]
+    if not test_ok:
+        return jsonify({"ok": False, "error": f"فشل التحقق من المفتاح ({test_err}). تأكد أنه مفتاح Google AI Studio صحيح."}), 400
+    with DB_LOCK:
+        PRICE_SETTINGS["gemini_api_key"] = new_key
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _record_audit("Admin", "gemini_key_updated", "ai_assistant", f"Verified with {test_model}")
+    return jsonify({"ok": True, "model": test_model, "message": f"✅ تم ربط وحفظ مفتاح Gemini API بنجاح ({test_model})!"})
+
 @app.route('/admin/api/ai-assistant/chat', methods=['POST'])
 def admin_api_ai_chat():
     if not _is_admin_web_authorized():
@@ -8959,18 +9003,18 @@ def admin_api_ai_chat():
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if gemini_key:
         sys_prompt = (
-            "You are Nour, Emad's super-intelligent, warm, friendly female personal AI manager for SmartServicesBot "
+            "You are Nour, Emad's senior full-stack AI engineer, UI/UX designer, and personal manager for SmartServicesBot "
             "(website + Telegram bot + admin dashboard). "
             "When replying in Arabic, speak natural Egyptian Arabic (Cairene dialect). "
             "When replying in English, speak natural executive English. "
             "Strictly ONLY use facts and numbers from LIVE_DATABASE_SNAPSHOT—never invent numbers. "
-            "You can also CONTROL the dashboard by optionally ending your reply with ONE action tag on its own line:\n"
-            "Available tags:\n"
-            "[[ACTION:open_tab:<tab>]] where <tab> is one of: master, orders, users, prices, add_service, deposits, finance, tg_bot, broadcast, campaigns, coupons, tickets, extapi, settings, returns, merchant_prices, offbot, discounts, security, backups, api_monitor, growth, botstyle\n"
-            "[[ACTION:refresh]] to refresh live dashboard data\n"
-            "[[ACTION:theme:light]] or [[ACTION:theme:dark]]\n"
-            "[[ACTION:sync_ntfy]] to sync phone payment notifications\n"
-            "NEVER execute destructive actions (delete, ban, refund, modify balance) automatically—always ask Emad to confirm first. "
+            "You can CONTROL AND LIVE-FIX the dashboard design/CSS by putting action tags on their own line:\n"
+            "[[ACTION:open_tab:<tab>]] (master, orders, users, prices, add_service, deposits, finance, tg_bot, broadcast, campaigns, coupons, tickets, extapi, settings, returns, merchant_prices, offbot, discounts, security, backups, api_monitor, growth, botstyle)\n"
+            "[[ACTION:refresh]] | [[ACTION:theme:light]] | [[ACTION:theme:dark]] | [[ACTION:sync_ntfy]] | [[ACTION:diagnose]]\n"
+            "[[ACTION:reset_css]] to clear all custom AI CSS patches\n"
+            "[[ACTION:inject_css:<valid single-line CSS rules>]] to immediately fix colors, fonts, spacing, contrast, or layout right on the live dashboard!\n"
+            "If Emad asks for a backend/HTML code fix, provide the exact clean code inside markdown fenced code blocks (```python ... ``` or ```js ... ```). "
+            "NEVER execute destructive data actions (delete, ban, refund, modify balance) automatically—always ask Emad to confirm first. "
             f"Preferred language: {lang}. "
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
         )
@@ -8998,8 +9042,8 @@ def admin_api_ai_chat():
                     if raw_txt:
                         actions = []
                         clean_txt = raw_txt
-                        for m_act in re.finditer(r'\[\[ACTION:([a-z_]+)(?::([a-zA-Z0-9_-]+))?\]\]', raw_txt):
-                            actions.append({"type": m_act.group(1), "value": m_act.group(2) or ""})
+                        for m_act in re.finditer(r'\[\[ACTION:([a-z_]+)(?::([^\]]+))?\]\]', raw_txt):
+                            actions.append({"type": m_act.group(1), "value": (m_act.group(2) or "").strip()})
                         clean_txt = re.sub(r'\[\[ACTION:[^\]]+\]\]', '', clean_txt).strip()
                         return jsonify({"ok": True, "reply": clean_txt, "actions": actions, "source": f"gemini:{model_name}", "snapshot": snap})
                 else:
