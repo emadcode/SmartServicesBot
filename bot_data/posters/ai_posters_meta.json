@@ -31,9 +31,9 @@
     },
     "26": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "glowing emerald neural AI orb floating above obsidian glass pedestal, holographic circuits, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no l",
-        "updated_at": 1797606307
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial digital backdrop, glassmorphism glowing abstract shapes, vibrant neon purple and cyan lighting, deep shadows, rich depth of field, ample dark negative space on the left, zero text, photorealistic., no text, no words, no watermark",
+        "updated_at": 1797632598
     },
     "80": {
         "ai_generated": true,
@@ -80,8 +80,8 @@
     "50": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant cyan and purple lighting, depth, floating glassmorphism shapes, dark negative space on the left, sleek abstract tech aesthetic, strictly no text., no text, no words, no watermark",
-        "updated_at": 1797467116
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and purple lighting, stunning depth, sleek glassmorphism floating elements, ample dark negative space on the left, strictly no text, no letters, no watermarks., no text, no words, no water",
+        "updated_at": 1797634731
     },
     "102": {
         "ai_generated": true,
@@ -169,9 +169,9 @@
     },
     "59": {
         "ai_generated": true,
-        "engine": "pollinations_ai",
-        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Muse AI 1 (Muse AI), glowing #7c3aed and #4c1d95 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no t",
-        "updated_at": 1797622351
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury 3D commercial product poster backdrop featuring glowing vibrant purple and cyan lighting, glassmorphism elements, deep shadows, and vast dark negative space on the left. Strictly no text, letters, or watermarks., no text, no words, no watermark",
+        "updated_at": 1797632394
     },
     "126": {
         "ai_generated": true,
