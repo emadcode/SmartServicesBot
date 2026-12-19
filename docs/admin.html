@@ -18175,6 +18175,54 @@
       });
     }
 
+    function _tryRunInstantCommand(rawTxt) {
+      const m = String(rawTxt || '').toLowerCase();
+      const map = [
+        ['orders', ['افتح الطلبات', 'هات الطلبات', 'وديني للطلبات', 'الطلبات', 'open orders', 'show orders']],
+        ['users', ['افتح العملاء', 'افتح المستخدمين', 'العملاء', 'المستخدمين', 'open users', 'open customers']],
+        ['deposits', ['افتح المدفوعات', 'افتح الشحن', 'طلبات الشحن', 'المدفوعات', 'open payments', 'open deposits']],
+        ['prices', ['افتح الخدمات', 'افتح الاسعار', 'افتح الأسعار', 'الخدمات', 'open services', 'open prices']],
+        ['add_service', ['اضافه خدمه', 'إضافة خدمة', 'افتح المنتجات', 'add service']],
+        ['tg_bot', ['افتح البوت', 'بوت تيليجرام', 'غير اللوجو', 'تغيير اللوجو', 'open bot', 'open telegram']],
+        ['returns', ['افتح المرتجعات', 'المرتجعات', 'open returns']],
+        ['merchant_prices', ['اسعار التجار', 'أسعار التجار', 'merchant prices']],
+        ['finance', ['افتح المالية', 'افتح المحافظ', 'المالية', 'المحافظ', 'open finance', 'open wallet']],
+        ['coupons', ['افتح الكوبونات', 'الكوبونات', 'open coupons']],
+        ['broadcast', ['افتح الاشعارات', 'افتح الإشعارات', 'open broadcast']],
+        ['settings', ['افتح الاعدادات', 'افتح الإعدادات', 'الاعدادات', 'الإعدادات', 'open settings']],
+        ['security', ['افتح الامان', 'افتح الأمان', 'الصلاحيات', 'open security']],
+        ['master', ['افتح الرئيسية', 'نظرة عامة', 'الرئيسية', 'open home', 'open overview']],
+      ];
+      for (const [tab, kws] of map) {
+        if (kws.some(k => m.includes(k)) && typeof showTabById === 'function') {
+          showTabById(tab);
+          toast(`✦ تم فتح قسم: ${tab}`);
+          return true;
+        }
+      }
+      if (['افتح الموقع', 'افتح المتجر', 'open site', 'open website'].some(k => m.includes(k))) {
+        if (typeof openLiveWebsite === 'function') openLiveWebsite();
+        else window.open('https://smartservicesbot.pages.dev', '_blank');
+        return true;
+      }
+      if (['وضع ليلي', 'الوضع الليلي', 'dark mode'].some(k => m.includes(k)) && typeof applyAdminTheme === 'function') {
+        applyAdminTheme('holo_emerald'); return true;
+      }
+      if (['وضع نهاري', 'الوضع النهاري', 'light mode'].some(k => m.includes(k)) && typeof applyAdminTheme === 'function') {
+        applyAdminTheme('light'); return true;
+      }
+      if (['حدّث', 'حدث البيانات', 'مزامنة', 'refresh'].some(k => m.includes(k)) && typeof loadState === 'function') {
+        loadState(true); return true;
+      }
+      if (['اطلع فوق', 'scroll top'].some(k => m.includes(k))) {
+        window.scrollTo({ top: 0, behavior: 'smooth' }); return true;
+      }
+      if (['انزل تحت', 'scroll bottom'].some(k => m.includes(k))) {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); return true;
+      }
+      return false;
+    }
+
     let _AI_CHAT_HISTORY = [];
     async function sendAiChatMessage() {
       const inp = document.getElementById('aiChatInput');
@@ -18183,6 +18231,8 @@
       inp.value = '';
       _aiStopAllAudio();
       _appendAiMsg(txt, 'me');
+      // Execute instant dashboard navigation/theme/scroll commands right away in 0ms!
+      _tryRunInstantCommand(txt);
       _AI_CHAT_HISTORY.push({ role: 'user', text: txt });
       if (_AI_CHAT_HISTORY.length > 12) _AI_CHAT_HISTORY = _AI_CHAT_HISTORY.slice(-12);
       const lang = document.getElementById('aiVoiceLang')?.value || 'auto';
@@ -18205,7 +18255,10 @@
         if (stEl) {
           stEl.textContent = (res && String(res.source || '').startsWith('gemini:'))
             ? `✦ Gemini Live (${res.source.replace('gemini:', '')})`
-            : '● Live DB' + (res && res.gemini_error ? ' (Gemini Err)' : '');
+            : '● Live DB' + (res && res.gemini_error ? ' (Check Key)' : '');
+        }
+        if (res && res.gemini_error) {
+          _appendAiMsg('⚠️ ملاحظة Gemini API: ' + res.gemini_error, 'bot');
         }
         if (res && Array.isArray(res.actions) && res.actions.length) {
           _executeAiActions(res.actions);
