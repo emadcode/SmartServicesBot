@@ -2803,6 +2803,7 @@ def _rewrite_docs_relative_assets(html_text):
             .replace('./products.json', '/api/public/store')
             .replace('./posters/', '/api/poster/')
             .replace('./bot_logo.png', '/docs/bot_logo.png')
+            .replace('./nour_avatar.jpg', '/docs/nour_avatar.jpg')
             .replace('./bs_icon.png', '/docs/bs_icon.png')
             .replace('./hero_ai.jpg', '/docs/hero_ai.jpg')
             .replace('./banner.jpg', '/docs/banner.jpg')

@@ -3636,10 +3636,31 @@
       background: rgba(139, 92, 246, 0.10);
     }
     .ai-avatar {
-      width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-      background: linear-gradient(135deg, #8B5CF6, #22D3EE); font-size: 18px;
-      box-shadow: 0 6px 18px rgba(139, 92, 246, 0.42);
+      width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #8B5CF6, #22D3EE); padding: 2px; overflow: hidden; flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(139, 92, 246, 0.45);
+      transition: transform .25s ease, box-shadow .25s ease;
     }
+    .ai-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+    .ai-avatar.speaking, #nourCardAvatar.speaking {
+      animation: nourSpeakPulse 0.85s ease-in-out infinite alternate !important;
+      box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.32), 0 0 28px rgba(139, 92, 246, 0.72) !important;
+    }
+    .ai-avatar.listening, #nourCardAvatar.listening {
+      animation: nourListenPulse 0.75s ease-in-out infinite alternate !important;
+      box-shadow: 0 0 0 6px rgba(244, 114, 182, 0.38), 0 0 30px rgba(244, 114, 182, 0.65) !important;
+    }
+    @keyframes nourSpeakPulse { 0% { transform: scale(1); } 100% { transform: scale(1.07); } }
+    @keyframes nourListenPulse { 0% { transform: scale(0.98); } 100% { transform: scale(1.06); } }
+    #nourCardAvatar {
+      width: 118px; height: 118px; border-radius: 50%; padding: 3px; cursor: pointer;
+      background: linear-gradient(135deg, #8B5CF6, #22D3EE, #F472B6);
+      box-shadow: 0 0 36px rgba(139, 92, 246, 0.45);
+      position: relative; z-index: 2;
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    #nourCardAvatar:hover { transform: scale(1.04); }
+    #nourCardAvatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: #070812; }
     .ai-drw-msgs {
       flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
     }
@@ -4219,14 +4240,12 @@
               <div class="vx-ttl">✦ AI Assistant <small>المساعد الذكي</small></div>
               <span class="vx-chip" id="vxAiStatus"><i></i>Online</span>
             </div>
-            <div class="vx-orb-wrap" aria-hidden="true">
-              <div class="vx-orb">
-                <div class="vx-orb-core"></div>
-                <div class="vx-orb-ring r1"></div>
-                <div class="vx-orb-ring r2"></div>
-                <div class="vx-orb-ring r3"></div>
-                <div class="vx-orb-shine"></div>
+            <div class="vx-orb-wrap">
+              <div id="nourCardAvatar" onclick="toggleAiAssistantDrawer(true)" title="اضغط للتحدث مع نور • AI Assistant">
+                <img src="./nour_avatar.jpg" alt="Nour AI Assistant">
               </div>
+              <div class="vx-orb-ring r1" aria-hidden="true"></div>
+              <div class="vx-orb-ring r2" aria-hidden="true"></div>
             </div>
             <div class="vx-ai-panel">
               <div class="vx-muted">Auto-verified payments • تحقق ذكي من الإيصالات</div>
@@ -17779,13 +17798,14 @@
     }
   </script>
   <!-- Floating AI Personal Assistant & Female Voice Widget -->
-  <button type="button" id="aiFabBtn" onclick="toggleAiAssistantDrawer()" title="Open Nour — AI Personal Assistant">
-    <span>✦</span><span>AI Assistant</span>
+  <button type="button" id="aiFabBtn" onclick="toggleAiAssistantDrawer()" title="Open Nour — AI Personal Assistant" style="padding:5px 15px 5px 6px;">
+    <img src="./nour_avatar.jpg" alt="Nour" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid rgba(255,255,255,0.55);">
+    <span>Nour AI</span>
   </button>
   <aside id="aiAssistantDrawer" aria-label="AI Personal Assistant">
     <div class="ai-drw-head">
       <div style="display:flex; align-items:center; gap:10px;">
-        <div class="ai-avatar">👩🏻‍💻</div>
+        <div class="ai-avatar" id="nourHeadAvatar"><img src="./nour_avatar.jpg" alt="Nour"></div>
         <div>
           <div style="font-weight:800; font-size:14px;">Nour • AI Assistant</div>
           <div id="aiDrwStatus" style="font-size:11px; color:#34D399; font-weight:600;">● Live Database Connected</div>
@@ -17989,9 +18009,19 @@
     let _AI_SPEAK_SEQ = 0;
     let _AI_SPEAKING = false;
 
+    function _setNourVisualState(state) {
+      ['nourHeadAvatar', 'nourCardAvatar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('speaking', 'listening');
+        if (state === 'speaking' || state === 'listening') el.classList.add(state);
+      });
+    }
+
     function _aiStopAllAudio() {
       _AI_SPEAK_SEQ++;
       _AI_SPEAKING = false;
+      _setNourVisualState('idle');
       try {
         if (_AI_CURRENT_AUDIO) {
           _AI_CURRENT_AUDIO.onended = null;
@@ -18038,15 +18068,18 @@
           gAudio.onended = () => {
             if (mySeq !== _AI_SPEAK_SEQ) return;
             _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+            _setNourVisualState('idle');
             if (stAudio) stAudio.textContent = '● Live Database Connected';
             if (onEnd) onEnd();
           };
           gAudio.onerror = (errEv) => {
             if (mySeq !== _AI_SPEAK_SEQ) return;
             _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+            _setNourVisualState('idle');
             if (stAudio) stAudio.textContent = '⚠️ Audio decode error';
             if (onEnd) onEnd();
           };
+          _setNourVisualState('speaking');
           if (stAudio) stAudio.textContent = '🔊 Playing voice...';
           await gAudio.play();
         };
