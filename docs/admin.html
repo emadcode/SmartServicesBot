@@ -18474,12 +18474,145 @@
 
     const _DIRECT_VOICE_CMD_RE = /(?:افتح\s*(?:الطلبات|العملاء|المدفوعات|الشحن|الخدمات|الاسعار|الأسعار|البوت|تيليجرام|المرتجعات|الاعدادات|الإعدادات|المالية|المحافظ|الموقع|الرئيسية|اسعار التجار)|open\s*(?:orders|customers|users|payments|deposits|services|prices|bot|telegram|returns|settings|finance|site|website|home)|حدّث البيانات|حدث البيانات|وضع ليلي|وضع نهاري|dark mode|light mode|تقرير)/i;
 
+    let _VAD_STREAM = null;
+    let _VAD_CTX = null;
+    let _VAD_RAF = null;
+    let _VAD_REC = null;
+    let _VAD_BUSY = false;
+
+    function _stopVadWakeLoop() {
+      if (_VAD_RAF) { cancelAnimationFrame(_VAD_RAF); _VAD_RAF = null; }
+      try { if (_VAD_REC && _VAD_REC.state === 'recording') _VAD_REC.stop(); } catch (e) {}
+      _VAD_REC = null;
+      try { if (_VAD_CTX) { _VAD_CTX.close(); _VAD_CTX = null; } } catch (e) {}
+      try { if (_VAD_STREAM) { _VAD_STREAM.getTracks().forEach(t => t.stop()); _VAD_STREAM = null; } } catch (e) {}
+      _VAD_BUSY = false;
+    }
+
+    async function _startVadWakeLoop() {
+      _stopVadWakeLoop();
+      if (!_GOGO_WAKE_ON) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        return toast('⚠️ متصفحك لا يدعم تسجيل الميكروفون', true);
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!_GOGO_WAKE_ON) { stream.getTracks().forEach(t => t.stop()); return; }
+        _VAD_STREAM = stream;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        _VAD_CTX = ctx;
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const hBtn = document.getElementById('gogoWakeHeroBtn');
+
+        let speaking = false;
+        let speechStart = 0;
+        let lastLoud = 0;
+        let chunks = [];
+
+        const finishClip = () => {
+          if (_VAD_REC && _VAD_REC.state === 'recording') {
+            try { _VAD_REC.stop(); } catch (e) {}
+          }
+          speaking = false;
+        };
+
+        const tick = () => {
+          if (!_GOGO_WAKE_ON || !_VAD_CTX) return;
+          analyser.getByteFrequencyData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) sum += data[i];
+          const avg = sum / data.length;
+          const now = Date.now();
+          if (hBtn && !_AI_SPEAKING) {
+            hBtn.textContent = avg > 20 ? '🔊 Hearing you...' : '🎙️ Hey Nour: ON';
+          }
+          if (!_AI_SPEAKING && !_VAD_BUSY && !_AI_LISTENING) {
+            if (avg > 22) {
+              lastLoud = now;
+              if (!speaking) {
+                speaking = true;
+                speechStart = now;
+                chunks = [];
+                try {
+                  const rec = new MediaRecorder(stream);
+                  _VAD_REC = rec;
+                  rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+                  rec.onstop = async () => {
+                    const dur = Date.now() - speechStart;
+                    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+                    if (dur < 550 || blob.size < 1800) return;
+                    _VAD_BUSY = true;
+                    try {
+                      const fd = new FormData();
+                      fd.append('audio', blob, 'wake.webm');
+                      const r = await fetch((API_BASE || '') + '/admin/api/ai-assistant/transcribe-audio', {
+                        method: 'POST',
+                        headers: { 'X-Admin-Key': ADMIN_KEY || '' },
+                        body: fd,
+                      });
+                      const js = await r.json();
+                      const spoken = String((js && js.text) || '').trim();
+                      if (spoken) {
+                        if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
+                          _GOGO_AWAITING_CMD = false;
+                          toast('🎤 ' + spoken);
+                          toggleAiAssistantDrawer(true);
+                          const inp = document.getElementById('aiChatInput');
+                          if (inp) inp.value = spoken;
+                          sendAiChatMessage();
+                        } else {
+                          const m = spoken.match(_GOGO_WAKE_RE);
+                          if (m) {
+                            toggleAiAssistantDrawer(true);
+                            const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
+                            toast('🎤 ' + spoken);
+                            if (after.length >= 2) {
+                              const inp = document.getElementById('aiChatInput');
+                              if (inp) inp.value = after;
+                              sendAiChatMessage();
+                            } else {
+                              _GOGO_AWAITING_CMD = true;
+                              const ack = 'أيوة يا عماد، سمعاك! قولي عايز إيه؟';
+                              _appendAiMsg(ack, 'bot');
+                              aiSpeakText(ack, true);
+                            }
+                          }
+                        }
+                      }
+                    } catch (e) { }
+                    finally { _VAD_BUSY = false; }
+                  };
+                  rec.start();
+                } catch (e) { speaking = false; }
+              } else if (now - speechStart > 7500) {
+                finishClip();
+              }
+            } else if (speaking && now - lastLoud > 1150) {
+              finishClip();
+            }
+          }
+          _VAD_RAF = requestAnimationFrame(tick);
+        };
+        _VAD_RAF = requestAnimationFrame(tick);
+        toast('🎙️ النداء الصوتي شغال (متوافق مع Brave) — اتكلم وقول: هاي نور أو هاي جوجو');
+      } catch (err) {
+        _GOGO_WAKE_ON = false;
+        _syncGogoWakeUi();
+        toast('⚠️ اسمح بصلاحية الميكروفون من أيقونة القفل لتفعيل النداء الصوتي', true);
+      }
+    }
+
     function _startGogoWakeLoop() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const isBraveBrowser = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
       if (!SR || isBraveBrowser) {
-        toggleAiAssistantDrawer(true);
-        toast('🎙️ في متصفح Brave اضغط زر المايك داخل الشات للتحدث مع Gemini مباشرة');
+        // Use real cross-browser AudioContext VAD + Gemini transcription for Brave!
+        _startVadWakeLoop();
         return;
       }
       if (!_GOGO_WAKE_ON || _AI_LISTENING) return;
@@ -18562,6 +18695,7 @@
         _startGogoWakeLoop();
       } else {
         _GOGO_AWAITING_CMD = false;
+        _stopVadWakeLoop();
         try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
         toast('🔇 تم إيقاف الاستماع التلقائي');
       }
