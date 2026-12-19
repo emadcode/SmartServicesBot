@@ -8723,7 +8723,52 @@ def admin_api_delete_old_brand_photos():
     })
 
 def _build_ai_live_snapshot():
-    """تجميع ملخص حي وحقيقي 100% من قاعدة البيانات للمساعد الذكي بدون أي أرقام وهمية."""
+    """تجميع ملخص حي وحقيقي 100% من قاعدة البيانات للمساعد الذكي بدون أي أرقام وهمية أو استثناءات."""
+    def _sfloat(v, default=0.0):
+        try:
+            return float(v) if v is not None and str(v).strip() != '' else default
+        except Exception:
+            return default
+
+    def _sint(v, default=0):
+        try:
+            return int(float(v)) if v is not None and str(v).strip() != '' else default
+        except Exception:
+            return default
+
+    def _ts_key(v):
+        if isinstance(v, (int, float)):
+            return float(v)
+        s = str(v or '').strip()
+        if not s:
+            return 0.0
+        try:
+            return float(s)
+        except Exception:
+            pass
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(s[:len(fmt) + 2].strip(), fmt).timestamp()
+            except Exception:
+                continue
+        return 0.0
+
+    def _flatten_orders(obj):
+        out = []
+        if isinstance(obj, dict):
+            for val in obj.values():
+                if isinstance(val, dict):
+                    out.append(val)
+                elif isinstance(val, list):
+                    for item in val:
+                        if isinstance(item, dict):
+                            out.append(item)
+        elif isinstance(obj, list):
+            for val in obj:
+                if isinstance(val, dict):
+                    out.append(val)
+        return out
+
     now_eg = datetime.fromtimestamp(time.time() + 2 * 3600)
     today_prefix = now_eg.strftime("%Y-%m-%d")
     month_prefix = now_eg.strftime("%Y-%m")
@@ -8731,20 +8776,21 @@ def _build_ai_live_snapshot():
 
     with DB_LOCK:
         users_db = load_db() if callable(globals().get('load_db')) else {}
-        bot_orders = list(USER_ORDERS.values()) if isinstance(globals().get('USER_ORDERS'), dict) else (list(USER_ORDERS) if isinstance(globals().get('USER_ORDERS'), list) else [])
-        web_orders = list(WEB_ORDERS.values()) if isinstance(globals().get('WEB_ORDERS'), dict) else (list(WEB_ORDERS) if isinstance(globals().get('WEB_ORDERS'), list) else [])
-        pend_pays = list(PENDING_PAYMENTS.values()) if isinstance(globals().get('PENDING_PAYMENTS'), dict) else []
-        tickets = list(SUPPORT_TICKETS.values()) if isinstance(globals().get('SUPPORT_TICKETS'), dict) else []
+        if not isinstance(users_db, dict):
+            users_db = {}
+        bot_orders = _flatten_orders(globals().get('USER_ORDERS'))
+        web_orders = _flatten_orders(globals().get('WEB_ORDERS'))
+        pend_pays = _flatten_orders(globals().get('PENDING_PAYMENTS'))
+        tickets = _flatten_orders(globals().get('SUPPORT_TICKETS'))
         grp_stats = dict(GROUP_STATS) if isinstance(globals().get('GROUP_STATS'), dict) else {}
         visits = dict(SITE_VISITS) if isinstance(globals().get('SITE_VISITS'), dict) else {}
         ntfy_h = dict(_NTFY_HEALTH) if isinstance(globals().get('_NTFY_HEALTH'), dict) else {}
 
-    all_orders = [o for o in (bot_orders + web_orders) if isinstance(o, dict)]
+    all_orders = bot_orders + web_orders
     def _o_date(o):
         return str(o.get('date') or o.get('created_at') or '')
     def _o_total(o):
-        try: return float(o.get('total') or o.get('price') or o.get('amount') or 0)
-        except Exception: return 0.0
+        return _sfloat(o.get('total') or o.get('price') or o.get('amount'), 0.0)
     def _o_status(o):
         return str(o.get('status') or '').lower()
 
@@ -8758,24 +8804,23 @@ def _build_ai_live_snapshot():
     month_rev = round(sum(_o_total(o) for o in month_orders if _o_status(o) not in ('failed', 'cancelled', 'refunded', 'rejected')), 2)
     total_rev = round(sum(_o_total(o) for o in all_orders if _o_status(o) not in ('failed', 'cancelled', 'refunded', 'rejected')), 2)
 
-    total_customers = len(users_db) if isinstance(users_db, dict) else 0
-    total_wallet = round(sum(float(u.get('balance', 0) or 0) for u in users_db.values() if isinstance(u, dict)), 2) if isinstance(users_db, dict) else 0.0
-    banned_cnt = sum(1 for u in users_db.values() if isinstance(u, dict) and u.get('banned')) if isinstance(users_db, dict) else 0
+    total_customers = len(users_db)
+    total_wallet = round(sum(_sfloat(u.get('balance'), 0.0) for u in users_db.values() if isinstance(u, dict)), 2)
+    banned_cnt = sum(1 for u in users_db.values() if isinstance(u, dict) and u.get('banned'))
 
     newest_customers = []
-    if isinstance(users_db, dict):
-        items_u = [(uid, u) for uid, u in users_db.items() if isinstance(u, dict)]
-        items_u.sort(key=lambda kv: float(kv[1].get('joined_at') or kv[1].get('created_at') or kv[1].get('balance_updated_at') or 0), reverse=True)
-        for uid, u in items_u[:5]:
-            newest_customers.append({
-                "id": str(uid),
-                "username": str(u.get('username') or u.get('name') or 'بدون اسم'),
-                "balance": round(float(u.get('balance', 0) or 0), 2),
-            })
+    items_u = [(uid, u) for uid, u in users_db.items() if isinstance(u, dict)]
+    items_u.sort(key=lambda kv: _ts_key(kv[1].get('joined_at') or kv[1].get('created_at') or kv[1].get('balance_updated_at')), reverse=True)
+    for uid, u in items_u[:5]:
+        newest_customers.append({
+            "id": str(uid),
+            "username": str(u.get('username') or u.get('name') or 'بدون اسم'),
+            "balance": round(_sfloat(u.get('balance'), 0.0), 2),
+        })
 
-    pending_payments_cnt = sum(1 for p in pend_pays if isinstance(p, dict) and str(p.get('status') or '') == 'pending')
-    failed_payments_cnt = sum(1 for p in pend_pays if isinstance(p, dict) and str(p.get('status') or '') in ('failed', 'rejected'))
-    open_tickets_cnt = sum(1 for t in tickets if isinstance(t, dict) and str(t.get('status') or '').lower() not in ('closed', 'resolved'))
+    pending_payments_cnt = sum(1 for p in pend_pays if str(p.get('status') or '') == 'pending')
+    failed_payments_cnt = sum(1 for p in pend_pays if str(p.get('status') or '') in ('failed', 'rejected'))
+    open_tickets_cnt = sum(1 for t in tickets if str(t.get('status') or '').lower() not in ('closed', 'resolved'))
 
     srv_map = {}
     for o in all_orders:
@@ -8794,9 +8839,9 @@ def _build_ai_live_snapshot():
     except Exception:
         total_services, active_services = 0, 0
 
-    group_members = int(grp_stats.get('member_count') or grp_stats.get('members') or 0)
-    visitors_today = int(visits.get('today') or visits.get('daily_visits') or 0)
-    visitors_total = int(visits.get('total') or visits.get('total_visits') or 0)
+    group_members = _sint(grp_stats.get('member_count') or grp_stats.get('members'), 0)
+    visitors_today = _sint(visits.get('today') or visits.get('daily_visits'), 0)
+    visitors_total = _sint(visits.get('total') or visits.get('total_visits'), 0)
 
     if hour_eg < 12:
         g_en = "Good morning, Emad!"
@@ -8907,34 +8952,48 @@ def admin_api_ai_chat():
     data = request.get_json(silent=True) or {}
     user_msg = str(data.get('message') or '').strip()[:1000]
     lang = str(data.get('lang') or 'auto').strip().lower()
+    raw_hist = data.get('history') if isinstance(data.get('history'), list) else []
     if not user_msg:
         return jsonify({"ok": False, "error": "empty_message"}), 400
     snap = _build_ai_live_snapshot()
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if gemini_key:
-        try:
-            sys_prompt = (
-                "You are Nour, Emad's intelligent, warm, professional female personal AI assistant for SmartServicesBot. "
-                "When replying in Arabic, use friendly natural Egyptian Arabic (Cairene dialect). "
-                "When replying in English, use natural clear executive English. "
-                "Strictly ONLY use facts and numbers from the LIVE_DATABASE_SNAPSHOT JSON below—never fabricate any number. "
-                "Keep answers concise, helpful, and easy to speak aloud. "
-                f"User language preference: {lang}. "
-                f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
-            )
-            payload = {
-                "contents": [{"role": "user", "parts": [{"text": f"{sys_prompt}\n\nEmad asks: {user_msg}"}]}],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450},
-            }
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
-            r = requests.post(url, json=payload, timeout=18)
-            if r.ok:
-                rj = r.json()
-                txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
-                if txt:
-                    return jsonify({"ok": True, "reply": txt.strip(), "source": "gemini_ai", "snapshot": snap})
-        except Exception as e:
-            logger.warning(f"[AIAssistant] Gemini fallback: {e}")
+        sys_prompt = (
+            "You are Nour, Emad's intelligent, warm, friendly, professional female personal AI assistant for SmartServicesBot. "
+            "When replying in Arabic, speak natural Egyptian Arabic (Cairene dialect). "
+            "When replying in English, speak clear natural executive English. "
+            "Strictly ONLY use facts and numbers from LIVE_DATABASE_SNAPSHOT—never invent numbers. "
+            "Keep replies concise, conversational, and interactive (like chatting with a smart coworker). "
+            f"Preferred language: {lang}. "
+            f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
+        )
+        contents = []
+        for h in raw_hist[-10:]:
+            if not isinstance(h, dict):
+                continue
+            r_role = "model" if str(h.get('role')) in ('assistant', 'bot', 'model') else "user"
+            r_txt = str(h.get('text') or '').strip()[:800]
+            if r_txt:
+                contents.append({"role": r_role, "parts": [{"text": r_txt}]})
+        contents.append({"role": "user", "parts": [{"text": user_msg}]})
+        payload = {
+            "system_instruction": {"parts": [{"text": sys_prompt}]},
+            "contents": contents,
+            "generationConfig": {"temperature": 0.55, "maxOutputTokens": 500},
+        }
+        for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
+                r = requests.post(url, json=payload, timeout=20)
+                if r.ok:
+                    rj = r.json()
+                    txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
+                    if txt:
+                        return jsonify({"ok": True, "reply": txt.strip(), "source": f"gemini:{model_name}", "snapshot": snap})
+                else:
+                    logger.warning(f"[AIAssistant] {model_name} HTTP {r.status_code}")
+            except Exception as e:
+                logger.warning(f"[AIAssistant] {model_name} error: {e}")
     return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "source": "live_db_engine", "snapshot": snap})
 
 @app.route('/admin/api/ai-assistant/tts', methods=['POST'])
