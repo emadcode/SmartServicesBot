@@ -5,7 +5,7 @@
     "permanent_api_url": "https://smartservicesbot.pages.dev",
     "group_url": "https://t.me/gaminipro",
     "welcome_banner_url": "",
-    "bot_logo_url": "",
+    "bot_logo_url": "/api/public/asset/bot_logo?v=1797706140",
     "support_contact": "https://t.me/emadabdelhailm",
     "payment_number": "01028835231",
     "usd_egp": 56.5,
