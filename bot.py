@@ -11786,9 +11786,11 @@ def ai_extract_payment_from_text(raw_text, reception_time_str="", app_name=""):
 
     # استبعاد التحويلات الصادرة وأي رسائل ليست استلام تحويل فعلي (مع السماح للذكاء الاصطناعي بقراءة أي رسالة مالية محتملة)
     incoming_hints = [
-        'تم استلام', 'استلام مبلغ', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ', 'إيداع نقدي',
-        'إلى محفظتك', 'الي محفظتك', 'لحسابك', 'وصل لك', 'وصلتك حوالة', 'حوالة واردة', 'تحويل وارد', 'حولت لك', 'تم تحويل مبلغ لك',
-        'instapay credit', 'instant transfer', 'payment received', 'binance pay', 'deposit successful', 'usdt received',
+        'تم استلام', 'استلام مبلغ', 'استلام تحويل', 'استلمت', 'اضافة', 'إضافة', 'تم إيداع', 'تم ايداع', 'إيداع مبلغ', 'ايداع مبلغ', 'إيداع نقدي',
+        'إلى محفظتك', 'الي محفظتك', 'تم شحن محفظتك', 'لحسابك', 'وصل لك', 'وصلتك حوالة', 'حوالة وصلت', 'حوالة واردة', 'تحويل وارد', 'تحويل لك',
+        'حولت لك', 'تم تحويل مبلغ لك', 'تم تحويل اليك', 'تم تحويل إليك', 'مبلغ مستلم',
+        'instapay credit', 'instant transfer', 'incoming transfer', 'payment received', 'money received', 'you have received',
+        'binance pay', 'deposit successful', 'usdt received',
         'received', 'credited', 'deposit', 'deposited', 'got money', 'sent you', 'you got',
         'transferred to you', 'transferred to your'
     ]
@@ -12416,6 +12418,7 @@ def admin_api_notify_sync():
         "ok": True,
         "ntfy_topic": NTFY_TOPIC,
         "ntfy_url": f"https://ntfy.sh/{NTFY_TOPIC}",
+        "ntfy_health": dict(_NTFY_HEALTH),
         "webhook_url": f"{pub_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}" if pub_url else "",
         "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash?secret={WEBHOOK_SECRET}" if pub_url else "",
         "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay?secret={WEBHOOK_SECRET}" if pub_url else "",
@@ -12788,6 +12791,16 @@ if _RAW_NTFY_TOPIC == "ssbot_pay_1941469722_v9k4m2":
     _RAW_NTFY_TOPIC = ""
 NTFY_TOPIC = _RAW_NTFY_TOPIC or ("sspay_" + hmac.new(f"{BOT_TOKEN}:{ADMIN_ID}".encode('utf-8'), b"ntfy_v2", 'sha256').hexdigest()[:20])
 _INGESTED_NTFY_IDS = set()
+_NTFY_HEALTH = {
+    "connected": False,
+    "last_poll_ts": 0,
+    "last_poll_str": "",
+    "last_msg_ts": 0,
+    "last_msg_str": "",
+    "last_status_code": 0,
+    "last_error": "",
+    "received_count": 0,
+}
 
 def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=None, keep_admin_photo_pending=False):
     """إنهاء أي طلبات شحن معلّقة سابقة لنفس المستخدم قبل بدء طلب أو انتظار جديد."""
@@ -13424,11 +13437,11 @@ def _ingest_ntfy_event(ev):
         if isinstance(parsed_body, dict):
             def _flatten_field(val):
                 if isinstance(val, dict):
-                    return " ".join(_flatten_field(val.get(subk)) for subk in ("title", "content", "text", "body", "message") if val.get(subk)).strip()
+                    return " ".join(_flatten_field(val.get(subk)) for subk in ("title", "content", "text", "body", "message", "msg", "sms", "sms_text", "sms_body", "big_text", "bigText") if val.get(subk)).strip()
                 return str(val or "").strip()
             parts = [
                 _flatten_field(parsed_body.get(k))
-                for k in ("title", "notification_title", "text", "notification_body", "message", "content", "bigText", "subText", "sub_text", "body", "sms")
+                for k in ("title", "notification_title", "text", "notification_body", "message", "msg", "content", "bigText", "big_text", "subText", "sub_text", "body", "sms", "sms_text", "sms_body", "ticker", "notification", "data")
                 if parsed_body.get(k)
             ]
             parts = [p for p in parts if p]
@@ -13702,51 +13715,102 @@ def _reconcile_delayed_payments(pull_since=None, deep_scan=False):
     return len(credited_users) + len(auto_credited)
 
 def _start_ntfy_payment_listener():
-    """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت مع مراجعة تلقائية للعمليات المتأخرة."""
+    """مستقبل إشعارات فوري مجاني 24/7 (عبر ntfy.sh) يعمل داخل نفس البوت مع مراجعة تلقائية وشحن فوري."""
     def _poll_loop():
-        seen_ids = list(PRICE_SETTINGS.get("ntfy_seen_ids") or [])[-100:]
+        seen_ids = list(PRICE_SETTINGS.get("ntfy_seen_ids") or [])[-200:]
         seen_set = set(seen_ids)
         last_cursor = int(PRICE_SETTINGS.get("last_ntfy_ts") or 0)
-        last_since = str(last_cursor) if last_cursor > 0 else str(int(time.time()) - 90)
+        # عند أول تشغيل أو عدم وجود مؤشر محفوظ: افحص آخر 24 ساعة حتى لا يضيع أي تحويل أُرسل أثناء إعادة التشغيل
+        last_since = str(max(0, last_cursor - 60)) if last_cursor > 0 else "24h"
         last_reconcile = 0.0
+        last_deep_scan = 0.0
+        backoff = 5
         while True:
             try:
                 url = f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since={last_since}"
-                r = requests.get(url, timeout=12)
-                if r.status_code == 200 and r.text.strip():
-                    for line in r.text.strip().splitlines():
-                        try:
-                            ev = json.loads(line)
-                        except Exception:
-                            continue
-                        if ev.get("event") != "message":
-                            continue
-                        mid = ev.get("id")
-                        if not mid or mid in seen_set:
-                            continue
-                        seen_set.add(mid)
-                        seen_ids.append(mid)
-                        if len(seen_ids) > 100:
-                            seen_ids = seen_ids[-80:]
-                            seen_set = set(seen_ids)
-                        msg_ts = ev.get("time")
-                        if msg_ts:
-                            last_since = str(int(msg_ts))
-                            with DB_LOCK:
-                                PRICE_SETTINGS["last_ntfy_ts"] = int(msg_ts)
-                                PRICE_SETTINGS["ntfy_seen_ids"] = list(seen_ids)
-                                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
-                        _ingest_ntfy_event(ev)
-                    _reconcile_delayed_payments()
-                    _request_live_bot_data_sync()
-                elif r.status_code == 200:
-                    last_since = str(int(time.time()) - 120)
+                r = requests.get(url, timeout=15, headers={"User-Agent": "SmartServicesBot/1.0"})
+                now_ts = time.time()
+                _NTFY_HEALTH["last_poll_ts"] = int(now_ts)
+                _NTFY_HEALTH["last_poll_str"] = _format_egypt_time(now_ts)
+                _NTFY_HEALTH["last_status_code"] = r.status_code
+
+                if r.status_code == 429:
+                    _NTFY_HEALTH["connected"] = False
+                    _NTFY_HEALTH["last_error"] = "rate_limited_429"
+                    backoff = min(backoff * 2, 60)
+                    logger.warning(f"[NtfyLive] Rate limited (429); backing off {backoff}s")
+                    time.sleep(backoff)
+                    continue
+
+                if r.status_code == 200:
+                    _NTFY_HEALTH["connected"] = True
+                    _NTFY_HEALTH["last_error"] = ""
+                    backoff = 5
+                    new_events = 0
+                    max_msg_ts = last_cursor
+                    if r.text.strip():
+                        for line in r.text.strip().splitlines():
+                            try:
+                                ev = json.loads(line)
+                            except Exception:
+                                continue
+                            if ev.get("event") != "message":
+                                continue
+                            mid = ev.get("id")
+                            if not mid or mid in seen_set:
+                                continue
+                            seen_set.add(mid)
+                            seen_ids.append(mid)
+                            if len(seen_ids) > 200:
+                                seen_ids = seen_ids[-160:]
+                                seen_set = set(seen_ids)
+                            msg_ts = ev.get("time")
+                            if msg_ts:
+                                try:
+                                    mts_int = int(msg_ts)
+                                    if mts_int > max_msg_ts:
+                                        max_msg_ts = mts_int
+                                except Exception:
+                                    pass
+                            _ingest_ntfy_event(ev)
+                            new_events += 1
+                            _NTFY_HEALTH["last_msg_ts"] = int(now_ts)
+                            _NTFY_HEALTH["last_msg_str"] = _format_egypt_time(now_ts)
+                            _NTFY_HEALTH["received_count"] = int(_NTFY_HEALTH.get("received_count") or 0) + 1
+                    if new_events > 0 or max_msg_ts > last_cursor:
+                        last_cursor = max_msg_ts
+                        last_since = str(max(0, last_cursor - 60)) if last_cursor > 0 else "24h"
+                        with DB_LOCK:
+                            PRICE_SETTINGS["last_ntfy_ts"] = int(last_cursor)
+                            PRICE_SETTINGS["ntfy_seen_ids"] = list(seen_ids)
+                            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+                        credited = _reconcile_delayed_payments()
+                        if credited:
+                            logger.info(f"[NtfyLive] Auto-credited {credited} payment(s) immediately.")
+                        _request_live_bot_data_sync()
+                    elif last_cursor == 0:
+                        # إذا لم يصل أي إشعار بعد، أبقِ النافذة على 12 ساعة حتى لا نفوت أي إشعار متأخر
+                        last_since = "12h"
+                else:
+                    _NTFY_HEALTH["connected"] = False
+                    _NTFY_HEALTH["last_error"] = f"http_{r.status_code}"
+                    logger.warning(f"[NtfyLive] Unexpected HTTP {r.status_code} from ntfy.sh")
+                    backoff = min(backoff * 2, 45)
+
+                # فحص دوري كل 8 ثوانٍ لمطابقة التحويلات مع الطلبات المعلقة وشحن العملاء تلقائياً
                 if time.time() - last_reconcile > 8:
                     last_reconcile = time.time()
                     _reconcile_delayed_payments()
+                # مسح عميق كل 5 دقائق للتأكد من عدم ضياع أي إشعار خلال آخر 24 ساعة
+                if time.time() - last_deep_scan > 300:
+                    last_deep_scan = time.time()
+                    _reconcile_delayed_payments(pull_since="24h", deep_scan=True)
             except Exception as e:
-                logger.debug(f"[NtfyLive] Poll error: {e}")
-            time.sleep(3)
+                _NTFY_HEALTH["connected"] = False
+                _NTFY_HEALTH["last_error"] = str(e)[:120]
+                logger.warning(f"[NtfyLive] Poll error: {e}")
+                backoff = min(backoff * 2, 45)
+            time.sleep(backoff)
 
     threading.Thread(target=_poll_loop, daemon=True).start()
 
@@ -18467,28 +18531,28 @@ def handle_webhook_info(message):
     if str(message.chat.id) != str(ADMIN_ID):
         return
     ntfy_url = f"https://ntfy.sh/{NTFY_TOPIC}"
+    pub_url = get_public_base_url()
+    direct_wh = f"{pub_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}" if pub_url else "غير متاح مؤقتاً (استخدم رابط ntfy الثابت)"
+    conn_lbl = "🟢 متصل ويعمل 24/7" if _NTFY_HEALTH.get("connected") else f"🟡 قيد الفحص ({_NTFY_HEALTH.get('last_error') or 'انتظر ثواني'})"
+    last_msg = _NTFY_HEALTH.get("last_msg_str") or "لا يوجد بعد"
 
     bot.send_message(
         message.chat.id,
-        f"⚡ **بدائل الشحن التلقائي المجانية 100% مدى الحياة (بدون فترة تجريبية) للمحفظة (`{PAYMENT_NUMBER}`):**\n"
+        f"⚡ **ربط برنامج الإشعارات والشحن التلقائي للمحفظة (`{PAYMENT_NUMBER}`)**\n"
+        f"📡 حالة الاتصال بـ ntfy: **{conn_lbl}**\n"
+        f"🕒 آخر إشعار مستلم: `{last_msg}`\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"1️⃣ **تطبيق Automate (LlamaLab) — مجاني للأبد من Google Play (الأسهل):**\n"
-        f"• نزّل **Automate** من Google Play (مجاني تماماً حتى 30 بلوك والربط يحتاج 3 بلوكات فقط).\n"
-        f"• أنشئ Flow بسيط من 3 بلوكات:\n"
-        f"  1) `SMS received` (أو `Notification posted` لإنستاباي) → احفظ النص في متغير `msg`.\n"
-        f"  2) `HTTP request` → Method: `POST` | Request URL:\n"
+        f"1️⃣ **رابط ntfy الثابت (لا يتغير أبداً — الأفضل):**\n"
         f"`{ntfy_url}`\n"
-        f"     Request body: `msg` (نص الرسالة).\n"
-        f"  3) وصّل `OK` مرة أخرى للبلوك الأول ليظل يعمل 24/7.\n"
-        f"• *الرابط أعلاه ثابت مدى الحياة ولا يتغير أبداً!*\n\n"
-        f"2️⃣ **أو تطبيق SmsForwarder (مفتوح المصدر 100% مجاني بدون اشتراك من GitHub):**\n"
-        f"• أضف قناة Webhook (POST) لنفس الرابط الثابت:\n"
-        f"`{ntfy_url}`\n\n"
-        f"3️⃣ **بدون أي تطبيق نهائياً — التوجيه المباشر هنا في تيليجرام:**\n"
-        f"• انسخ أو وجّه أي رسالة تحويل (فودافون كاش / إنستاباي) وأرسلها هنا للبوت مباشرة (أو عبر `/sms <نص الرسالة>`).\n"
-        f"• البوت سيقرأها تلقائياً ويطابق الرقم والمبلغ ويشحن رصيد العميل فوراً!\n\n"
-        f"4️⃣ **فحص صور الإيصالات بالذكاء الاصطناعي مجاناً (بدون تطبيق هاتف):**\n"
-        f"• فعّل مفتاح مجاني عبر `/set_gemini <مفتاحك>` ليقبل البوت صور الإيصالات ويشحن تلقائياً.",
+        f"• ضعه في تطبيق **Automate** أو **MacroDroid** أو **SmsForwarder** كـ `HTTP POST`.\n"
+        f"• أرسل نص الرسالة/الإشعار في الـ Body مباشرة.\n"
+        f"• البوت يقرأ التحويل ويضيف الرصيد **تلقائياً وفوراً** لأي عميل له طلب معلق أو رقمه محفوظ.\n\n"
+        f"2️⃣ **رابط Webhook المباشر (بديل إضافي):**\n"
+        f"`{direct_wh}`\n\n"
+        f"3️⃣ **توجيه يدوي سريع من تيليجرام:**\n"
+        f"• `/sms <نص رسالة التحويل>` — البوت يحللها ويشحن العميل فوراً.\n\n"
+        f"4️⃣ **فحص صور الإيصالات بالـ AI:**\n"
+        f"• فعّل مفتاح مجاني عبر `/set_gemini <مفتاحك>`.",
         parse_mode="Markdown"
     )
 
