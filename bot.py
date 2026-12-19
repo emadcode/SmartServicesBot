@@ -8963,28 +8963,44 @@ def admin_api_ai_config():
             "models": ["gemini-2.5-flash", "gemini-2.0-flash"],
         })
     data = request.get_json(silent=True) or {}
-    new_key = str(data.get('gemini_api_key') or '').strip()
+    raw_key = str(data.get('gemini_api_key') or '').strip()
+    # تنظيف ذكي لو المستخدم لصق سطر .env مثل GEMINI_API_KEY=AIza... أو علامات تنصيص
+    raw_key = re.sub(r'^(?:GEMINI_API_KEY|API_KEY)\s*=\s*', '', raw_key, flags=re.IGNORECASE).strip().strip('"\' ')
+    new_key = raw_key
     if not new_key:
         return jsonify({"ok": False, "error": "أدخل مفتاح Gemini API أولاً (يبدأ بـ AIza...)"}), 400
-    # اختبار فعلي سريع للمفتاح قبل الحفظ
+    # اختبار فعلي للمفتاح عبر قائمة الموديلات الرسمية أولاً (أدق وأسرع ولا يستهلك كوتا)
     test_ok = False
     test_model = ""
     test_err = ""
-    for m_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent?key={new_key}"
-            r = requests.post(url, json={"contents": [{"parts": [{"text": "Reply with OK"}]}]}, timeout=12)
-            if r.ok:
-                test_ok = True
-                test_model = m_name
-                break
-            test_err = f"HTTP {r.status_code}"
-        except Exception as e:
-            test_err = str(e)[:120]
+    try:
+        lm = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={new_key}", timeout=12)
+        if lm.ok:
+            names = [
+                str(m.get("name") or "").replace("models/", "")
+                for m in (lm.json().get("models") or [])
+                if "generateContent" in (m.get("supportedGenerationMethods") or [])
+            ]
+            for pref in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash-lite"):
+                if pref in names:
+                    test_model = pref
+                    break
+            if not test_model:
+                test_model = next((n for n in names if "gemini" in n and "flash" in n), (names[0] if names else "gemini-2.0-flash"))
+            test_ok = True
+        else:
+            try:
+                g_err = ((lm.json() or {}).get("error") or {}).get("message") or ""
+            except Exception:
+                g_err = (lm.text or "")[:140]
+            test_err = f"HTTP {lm.status_code}: {g_err[:120]}" if g_err else f"HTTP {lm.status_code}"
+    except Exception as e:
+        test_err = str(e)[:120]
     if not test_ok:
-        return jsonify({"ok": False, "error": f"فشل التحقق من المفتاح ({test_err}). تأكد أنه مفتاح Google AI Studio صحيح."}), 400
+        return jsonify({"ok": False, "error": f"فشل التحقق من المفتاح ({test_err})."}), 400
     with DB_LOCK:
         PRICE_SETTINGS["gemini_api_key"] = new_key
+        PRICE_SETTINGS["gemini_model"] = test_model
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
     _record_audit("Admin", "gemini_key_updated", "ai_assistant", f"Verified with {test_model}")
     return jsonify({"ok": True, "model": test_model, "message": f"✅ تم ربط وحفظ مفتاح Gemini API بنجاح ({test_model})!"})
