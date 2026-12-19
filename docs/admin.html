@@ -18496,22 +18496,47 @@
         return toast('⚠️ متصفحك لا يدعم تسجيل الميكروفون', true);
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Hardware noise suppression + echo cancellation + mono 16kHz for crisp human voice & tiny fast uploads
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+            sampleRate: 16000,
+          }
+        });
         if (!_GOGO_WAKE_ON) { stream.getTracks().forEach(t => t.stop()); return; }
         _VAD_STREAM = stream;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
         _VAD_CTX = ctx;
         const src = ctx.createMediaStreamSource(stream);
+        // Human voice bandpass filter: strips AC/fan hum (<300Hz) and sharp clicks/hiss (>3400Hz)
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 300;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 3400;
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 512;
-        src.connect(analyser);
+        analyser.smoothingTimeConstant = 0.45;
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(analyser);
         const data = new Uint8Array(analyser.frequencyBinCount);
+        const nyquist = (ctx.sampleRate || 48000) / 2;
+        const binHz = nyquist / analyser.frequencyBinCount;
+        const minBin = Math.max(1, Math.floor(300 / binHz));
+        const maxBin = Math.min(analyser.frequencyBinCount - 1, Math.ceil(3400 / binHz));
         const hBtn = document.getElementById('gogoWakeHeroBtn');
 
         let speaking = false;
         let speechStart = 0;
         let lastLoud = 0;
+        let loudFrames = 0;
+        let noiseFloor = 8;
         let chunks = [];
 
         const finishClip = () => {
@@ -18519,33 +18544,40 @@
             try { _VAD_REC.stop(); } catch (e) {}
           }
           speaking = false;
+          loudFrames = 0;
         };
 
         const tick = () => {
           if (!_GOGO_WAKE_ON || !_VAD_CTX) return;
           analyser.getByteFrequencyData(data);
-          let sum = 0;
-          for (let i = 0; i < data.length; i++) sum += data[i];
-          const avg = sum / data.length;
+          let sum = 0, cnt = 0;
+          for (let i = minBin; i <= maxBin; i++) { sum += data[i]; cnt++; }
+          const voiceEnergy = cnt > 0 ? (sum / cnt) : 0;
           const now = Date.now();
+          if (!speaking && voiceEnergy < noiseFloor + 12) {
+            noiseFloor = noiseFloor * 0.96 + voiceEnergy * 0.04;
+          }
+          const threshold = Math.max(20, noiseFloor * 2.25);
+          const isVoice = voiceEnergy > threshold;
           if (hBtn && !_AI_SPEAKING) {
-            hBtn.textContent = avg > 20 ? '🔊 Hearing you...' : '🎙️ Hey Nour: ON';
+            hBtn.textContent = isVoice ? '🔊 Hearing Voice...' : '🎙️ Hey Nour: ON';
           }
           if (!_AI_SPEAKING && !_VAD_BUSY && !_AI_LISTENING) {
-            if (avg > 22) {
+            if (isVoice) {
+              loudFrames++;
               lastLoud = now;
-              if (!speaking) {
+              if (!speaking && loudFrames >= 2) {
                 speaking = true;
                 speechStart = now;
                 chunks = [];
                 try {
-                  const rec = new MediaRecorder(stream);
+                  const rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
                   _VAD_REC = rec;
                   rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
                   rec.onstop = async () => {
                     const dur = Date.now() - speechStart;
                     const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-                    if (dur < 550 || blob.size < 1800) return;
+                    if (dur < 450 || blob.size < 1400) return;
                     _VAD_BUSY = true;
                     try {
                       const fd = new FormData();
@@ -18588,18 +18620,21 @@
                     finally { _VAD_BUSY = false; }
                   };
                   rec.start();
-                } catch (e) { speaking = false; }
-              } else if (now - speechStart > 7500) {
+                } catch (e) { speaking = false; loudFrames = 0; }
+              } else if (speaking && now - speechStart > 5000) {
                 finishClip();
               }
-            } else if (speaking && now - lastLoud > 1150) {
-              finishClip();
+            } else {
+              loudFrames = Math.max(0, loudFrames - 1);
+              if (speaking && now - lastLoud > 650) {
+                finishClip();
+              }
             }
           }
           _VAD_RAF = requestAnimationFrame(tick);
         };
         _VAD_RAF = requestAnimationFrame(tick);
-        toast('🎙️ النداء الصوتي شغال (متوافق مع Brave) — اتكلم وقول: هاي نور أو هاي جوجو');
+        toast('🎙️ تم تفعيل عزل الضوضاء للصوت البشري فقط (استجابة سريعة ⚡)');
       } catch (err) {
         _GOGO_WAKE_ON = false;
         _syncGogoWakeUi();
