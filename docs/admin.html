@@ -17841,10 +17841,12 @@
         <option value="ar">مصري (AR)</option>
         <option value="auto">Auto</option>
       </select>
-      <select id="aiGoogleVoice" onchange="localStorage.setItem('ss_ai_gvoice', this.value)" style="padding:3px 6px; border-radius:8px; font-size:11px;" title="Google AI Female Voice">
-        <option value="Aoede">Aoede (Female)</option>
-        <option value="Kore">Kore (Female)</option>
-        <option value="Leda">Leda (Female)</option>
+      <select id="aiGoogleVoice" onchange="localStorage.setItem('ss_ai_gvoice', this.value)" style="padding:3px 6px; border-radius:8px; font-size:11px;" title="Natural Neural Female Voice">
+        <option value="Salma">Salma (مصري طبيعي)</option>
+        <option value="Zariyah">Zariyah (عربي ناعم)</option>
+        <option value="Fatima">Fatima (خليجي طبيعي)</option>
+        <option value="Aoede">Aoede (Google Gemini)</option>
+        <option value="Kore">Kore (Google Gemini)</option>
       </select>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
@@ -17868,7 +17870,7 @@
       const lSel = document.getElementById('aiVoiceLang');
       if (lSel) lSel.value = localStorage.getItem('ss_ai_lang') || 'en';
       const gSel = document.getElementById('aiGoogleVoice');
-      if (gSel) gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Aoede';
+      if (gSel) gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Salma';
       const ag = document.getElementById('aiAutoGreetChk');
       if (ag) ag.checked = localStorage.getItem('ss_ai_autogreet') !== '0';
       const mb = document.getElementById('aiMuteBtn');
@@ -18118,7 +18120,7 @@
         document.body.appendChild(gAudio);
       }
       if (typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
-        const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Aoede';
+        const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Salma';
         localStorage.setItem('ss_ai_gvoice', gVoice);
         const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
         const playUrl = async (url) => {

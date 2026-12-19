@@ -9239,16 +9239,54 @@ def admin_api_ai_tts():
     import wave
     data = request.get_json(silent=True) or {}
     text = str(data.get('text') or '').strip()[:700]
-    voice_name = str(data.get('voice') or 'Aoede').strip()
-    if voice_name not in ('Aoede', 'Kore', 'Leda', 'Zephyr'):
-        voice_name = 'Aoede'
+    voice_name = str(data.get('voice') or 'Salma').strip()
+    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Aoede', 'Kore', 'Leda', 'Zephyr'):
+        voice_name = 'Salma'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    prefer_fast = bool(data.get('fast'))
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-    if gemini_key and not prefer_fast and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
+
+    # 1) Ultra-natural human neural voice via Microsoft Edge Neural TTS (Egyptian Arabic: ar-EG-SalmaNeural)
+    edge_voice_map = {
+        'Salma': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
+        'Zariyah': 'ar-SA-ZariyahNeural' if is_ar else 'en-US-AriaNeural',
+        'Fatima': 'ar-AE-FatimaNeural' if is_ar else 'en-US-JennyNeural',
+        'Ava': 'en-US-AvaMultilingualNeural',
+        'Aoede': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
+        'Kore': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AriaNeural',
+        'Leda': 'ar-EG-SalmaNeural' if is_ar else 'en-US-JennyNeural',
+        'Zephyr': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
+    }
+    def _try_edge_tts_json():
+        try:
+            import asyncio
+            import edge_tts
+            chosen_edge = edge_voice_map.get(voice_name, 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural')
+            async def _synth_edge():
+                comm = edge_tts.Communicate(text, chosen_edge, rate='+4%', pitch='+1Hz')
+                buf = bytearray()
+                async for ch in comm.stream():
+                    if ch.get('type') == 'audio':
+                        buf.extend(ch['data'])
+                return bytes(buf)
+            mp3_bytes = asyncio.run(_synth_edge())
+            if mp3_bytes and len(mp3_bytes) > 800:
+                mp3_b64 = base64.b64encode(mp3_bytes).decode('ascii')
+                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": chosen_edge, "engine": f"edge_neural:{chosen_edge}"})
+        except Exception as e:
+            logger.warning(f"[AITTS] edge-tts fallback: {e}")
+        return None
+
+    prefer_gemini = voice_name in ('Aoede', 'Kore', 'Leda', 'Zephyr') and bool(gemini_key) and time.time() >= _GEMINI_TTS_SKIP_UNTIL
+    if not prefer_gemini:
+        edge_resp = _try_edge_tts_json()
+        if edge_resp is not None:
+            return edge_resp
+
+    # 2) Optional Google AI Gemini TTS when explicitly selected
+    if gemini_key and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
         try:
             prompt = (
                 f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
@@ -9292,7 +9330,13 @@ def admin_api_ai_tts():
             logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
             _GEMINI_TTS_SKIP_UNTIL = time.time() + 180
 
-    # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
+    # If user previously selected a Gemini voice and it failed/timed out, still use natural Egyptian neural voice first!
+    if prefer_gemini:
+        edge_resp = _try_edge_tts_json()
+        if edge_resp is not None:
+            return edge_resp
+
+    # 3) Last-resort Google TTS MP3 fallback (only if both edge-tts and Gemini TTS fail)
     try:
         tl = "ar" if is_ar else "en"
         words = text[:380].split()
