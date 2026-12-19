@@ -4015,6 +4015,10 @@
                 style="padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; cursor:pointer; background:rgba(139,92,246,0.18); border:1px solid rgba(167,139,250,0.38); color:#C4B5FD; display:inline-flex; align-items:center; gap:5px;">
                 🔊 AI Greet
               </button>
+              <button type="button" id="gogoWakeHeroBtn" onclick="toggleGogoWakeWord()" title="Enable Hands-Free Wake Word: Hey Gogo / هاي جوجو"
+                style="padding:4px 11px; border-radius:999px; font-size:11.5px; font-weight:700; cursor:pointer; background:rgba(34,211,238,0.12); border:1px solid rgba(34,211,238,0.34); color:#67E8F9; display:inline-flex; align-items:center; gap:5px;">
+                🎙️ Hey Gogo: OFF
+              </button>
             </h1>
             <p class="vx-sub" id="vxHeroSubTxt">Good to see you, Emad • Here's what's happening with your SmartServicesBot platform.</p>
           </div>
@@ -17675,6 +17679,7 @@
       </select>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
+      <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Gogo' or 'هاي جوجو'"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Gogo</label>
       <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="1" style="width:52px;"></label>
     </div>
     <div class="ai-drw-foot">
@@ -17892,6 +17897,97 @@
         r.start();
       } catch (e) {
         toast('⚠️ Microphone permission error: ' + e.message, true);
+      }
+    }
+
+    // ============ Hands-Free Wake-Word Listener: "Hey Gogo" / "هاي جوجو" ============
+    let _GOGO_WAKE_ON = false;
+    let _GOGO_WAKE_RECOG = null;
+    let _GOGO_AWAITING_CMD = false;
+    const _GOGO_WAKE_RE = /(?:hey\s+gogo|hi\s+gogo|hello\s+gogo|ok\s+gogo|gogo|go\s+go|هاي\s*جوجو|هااي\s*جوجو|هاى\s*جوجو|يا\s*جوجو|اهلا\s*جوجو|أهلا\s*جوجو|هاي\s*قوقو|يا\s*قوقو|هاي\s*gogo|hi\s*جوجو|جوجو)/i;
+
+    function _syncGogoWakeUi() {
+      const hBtn = document.getElementById('gogoWakeHeroBtn');
+      const chk = document.getElementById('aiWakeGogoChk');
+      if (chk) chk.checked = _GOGO_WAKE_ON;
+      if (hBtn) {
+        hBtn.textContent = _GOGO_WAKE_ON ? '🎙️ Hey Gogo: ON' : '🎙️ Hey Gogo: OFF';
+        hBtn.style.background = _GOGO_WAKE_ON ? 'rgba(16,185,129,0.22)' : 'rgba(34,211,238,0.12)';
+        hBtn.style.borderColor = _GOGO_WAKE_ON ? 'rgba(52,211,153,0.55)' : 'rgba(34,211,238,0.34)';
+        hBtn.style.color = _GOGO_WAKE_ON ? '#34D399' : '#67E8F9';
+      }
+    }
+
+    function _startGogoWakeLoop() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return toast('⚠️ Wake-word needs Chrome or Edge browser', true);
+      if (!_GOGO_WAKE_ON) return;
+      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.stop(); } } catch (e) {}
+      try {
+        const r = new SR();
+        _GOGO_WAKE_RECOG = r;
+        r.continuous = true;
+        r.interimResults = false;
+        const prefLang = document.getElementById('aiVoiceLang')?.value || 'auto';
+        r.lang = prefLang === 'en' ? 'en-US' : 'ar-EG';
+        r.onresult = (ev) => {
+          const last = ev.results?.[ev.results.length - 1];
+          const spoken = String(last?.[0]?.transcript || '').trim();
+          if (!spoken) return;
+          if (_GOGO_AWAITING_CMD) {
+            _GOGO_AWAITING_CMD = false;
+            toggleAiAssistantDrawer(true);
+            const inp = document.getElementById('aiChatInput');
+            if (inp) inp.value = spoken;
+            sendAiChatMessage();
+            return;
+          }
+          const m = spoken.match(_GOGO_WAKE_RE);
+          if (m) {
+            toggleAiAssistantDrawer(true);
+            const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
+            if (after.length >= 2) {
+              const inp = document.getElementById('aiChatInput');
+              if (inp) inp.value = after;
+              sendAiChatMessage();
+            } else {
+              _GOGO_AWAITING_CMD = true;
+              const isAr = /[\u0600-\u06FF]/.test(spoken);
+              const ack = isAr ? 'أيوة يا عماد، سمعاك! قولي عايز إيه؟' : "Yes Emad, I'm listening! How can I help?";
+              _appendAiMsg(ack, 'bot');
+              aiSpeakText(ack, true);
+            }
+          }
+        };
+        r.onerror = (ev) => {
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+            _GOGO_WAKE_ON = false;
+            _syncGogoWakeUi();
+            toast('⚠️ اسمح بصلاحية الميكروفون من المتصفح لتفعيل «هاي جوجو»', true);
+          }
+        };
+        r.onend = () => {
+          if (_GOGO_WAKE_ON && !_AI_LISTENING) {
+            setTimeout(_startGogoWakeLoop, 350);
+          }
+        };
+        r.start();
+      } catch (e) {
+        setTimeout(() => { if (_GOGO_WAKE_ON) _startGogoWakeLoop(); }, 1000);
+      }
+    }
+
+    function toggleGogoWakeWord(forceState) {
+      _GOGO_WAKE_ON = typeof forceState === 'boolean' ? forceState : !_GOGO_WAKE_ON;
+      localStorage.setItem('ss_gogo_wake', _GOGO_WAKE_ON ? '1' : '0');
+      _syncGogoWakeUi();
+      if (_GOGO_WAKE_ON) {
+        toast('🎙️ تم تفعيل «هاي Gogo» — قول: هاي جوجو أو Hey Gogo');
+        _startGogoWakeLoop();
+      } else {
+        _GOGO_AWAITING_CMD = false;
+        try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.stop(); } } catch (e) {}
+        toast('🔇 تم إيقاف الاستماع التلقائي');
       }
     }
   </script>
