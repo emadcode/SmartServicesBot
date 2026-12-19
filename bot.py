@@ -9223,49 +9223,62 @@ def admin_api_ai_tts():
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    if not gemini_key:
-        return jsonify({"ok": False, "error": "no_gemini_key", "message": "مفتاح Google AI (GEMINI_API_KEY) غير مضبوط على السيرفر بعد."}), 400
-    try:
-        is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-        prompt = (
-            f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
-            if is_ar else
-            f"Say warmly, clearly, and naturally like a friendly executive female assistant: {text}"
-        )
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseModalities": ["AUDIO"],
-                "speechConfig": {
-                    "voiceConfig": {
-                        "prebuiltVoiceConfig": {"voiceName": voice_name}
+    import urllib.parse
+    is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
+    if gemini_key:
+        try:
+            prompt = (
+                f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
+                if is_ar else
+                f"Say warmly, clearly, and naturally like a friendly executive female assistant: {text}"
+            )
+            payload = {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": {
+                        "voiceConfig": {
+                            "prebuiltVoiceConfig": {"voiceName": voice_name}
+                        }
                     }
                 }
             }
-        }
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={gemini_key}"
-        r = requests.post(url, json=payload, timeout=25)
-        if not r.ok:
-            logger.warning(f"[AITTS] Gemini TTS HTTP {r.status_code}: {r.text[:160]}")
-            return jsonify({"ok": False, "error": f"tts_http_{r.status_code}"}), 502
-        rj = r.json()
-        part = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0]
-        inline = part.get("inlineData") or {}
-        b64_pcm = inline.get("data") or ""
-        if not b64_pcm:
-            return jsonify({"ok": False, "error": "empty_audio"}), 502
-        pcm_bytes = base64.b64decode(b64_pcm)
-        wav_buf = io.BytesIO()
-        with wave.open(wav_buf, 'wb') as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(24000)
-            wf.writeframes(pcm_bytes)
-        wav_b64 = base64.b64encode(wav_buf.getvalue()).decode('ascii')
-        return jsonify({"ok": True, "audio_url": f"data:audio/wav;base64,{wav_b64}", "voice": voice_name, "engine": "google_gemini_tts"})
+            for tts_model in ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"):
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{tts_model}:generateContent?key={gemini_key}"
+                r = requests.post(url, json=payload, timeout=16)
+                if not r.ok:
+                    logger.warning(f"[AITTS] {tts_model} HTTP {r.status_code}: {r.text[:140]}")
+                    continue
+                rj = r.json()
+                part = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0]
+                inline = part.get("inlineData") or {}
+                b64_pcm = inline.get("data") or ""
+                if b64_pcm:
+                    pcm_bytes = base64.b64decode(b64_pcm)
+                    wav_buf = io.BytesIO()
+                    with wave.open(wav_buf, 'wb') as wf:
+                        wf.setnchannels(1)
+                        wf.setsampwidth(2)
+                        wf.setframerate(24000)
+                        wf.writeframes(pcm_bytes)
+                    wav_b64 = base64.b64encode(wav_buf.getvalue()).decode('ascii')
+                    return jsonify({"ok": True, "audio_url": f"data:audio/wav;base64,{wav_b64}", "voice": voice_name, "engine": f"google_{tts_model}"})
+        except Exception as e:
+            logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
+
+    # 2) Guaranteed natural Google TTS MP3 fallback (Arabic/English, zero silence, works in Brave/Chrome/Edge)
+    try:
+        tl = "ar" if is_ar else "en"
+        chunk = text[:190]
+        q = urllib.parse.quote(chunk, safe='')
+        mp3_url = f"https://translate.googleapis.com/translate_tts?ie=UTF-8&tl={tl}&client=tw-ob&q={q}"
+        mr = requests.get(mp3_url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+        if mr.ok and mr.content and len(mr.content) > 500:
+            mp3_b64 = base64.b64encode(mr.content).decode('ascii')
+            return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": voice_name, "engine": "google_tts_mp3"})
     except Exception as e:
-        logger.warning(f"[AITTS] error: {e}")
-        return jsonify({"ok": False, "error": "tts_failed"}), 502
+        logger.warning(f"[AITTS] Google MP3 fallback err: {e}")
+    return jsonify({"ok": False, "error": "tts_failed"}), 502
 
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
 def admin_api_bot_branding():
