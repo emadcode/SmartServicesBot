@@ -17864,39 +17864,105 @@
       }
     }
 
-    function toggleAiMicInput(autoStart = false) {
+    async function _ensureMicPermission() {
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        toast('⚠️ الميكروفون يتطلب فتح الداشبورد عبر HTTPS', true);
+        return false;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+        return true;
+      } catch (err) {
+        const msg = err && err.name === 'NotAllowedError'
+          ? '⚠️ تم رفض إذن الميكروفون — اضغط أيقونة القفل بجانب الرابط واسمح بالمايك'
+          : (err && err.name === 'NotFoundError'
+            ? '⚠️ لا يوجد ميكروفون متصل بالجهاز'
+            : ('⚠️ خطأ الميكروفون: ' + (err.message || err.name)));
+        toast(msg, true);
+        return false;
+      }
+    }
+
+    function _stopAllRecognizers() {
+      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
+      try { if (_AI_RECOG) { _AI_RECOG.onend = null; _AI_RECOG.abort(); _AI_RECOG = null; } } catch (e) {}
+      _AI_LISTENING = false;
+      const btn = document.getElementById('aiMicBtn');
+      if (btn) btn.classList.remove('listening');
+    }
+
+    async function toggleAiMicInput(autoStart = false) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const btn = document.getElementById('aiMicBtn');
-      if (!SR) return toast('⚠️ Voice recognition is not supported in this browser (try Chrome/Edge)', true);
+      const inp = document.getElementById('aiChatInput');
+      const stEl = document.getElementById('aiDrwStatus');
+      if (!SR) return toast('⚠️ التحدث الصوتي مدعوم في Google Chrome و Microsoft Edge فقط', true);
       if (_AI_LISTENING && !autoStart && _AI_RECOG) {
-        _AI_RECOG.stop();
+        try { _AI_RECOG.stop(); } catch (e) {}
         return;
       }
+      const okMic = await _ensureMicPermission();
+      if (!okMic) return;
+      // Pause wake-word listener cleanly so Chrome never conflicts on two SpeechRecognition sessions
+      _stopAllRecognizers();
       try {
         const r = new SR();
         _AI_RECOG = r;
-        const lang = document.getElementById('aiVoiceLang')?.value || 'en';
-        r.lang = lang === 'ar' ? 'ar-EG' : 'en-US';
-        r.interimResults = false;
+        const lang = document.getElementById('aiVoiceLang')?.value || 'auto';
+        r.lang = lang === 'en' ? 'en-US' : 'ar-EG';
+        r.continuous = false;
+        r.interimResults = true;
         r.maxAlternatives = 1;
-        r.onstart = () => { _AI_LISTENING = true; if (btn) btn.classList.add('listening'); };
-        r.onend = () => { _AI_LISTENING = false; if (btn) btn.classList.remove('listening'); };
+        let finalText = '';
+        r.onstart = () => {
+          _AI_LISTENING = true;
+          if (btn) btn.classList.add('listening');
+          if (stEl) stEl.textContent = '🎙️ Listening... speak now';
+          if (inp) inp.placeholder = lang === 'en' ? 'Listening... speak now' : '🎙️ بسمعك دلوقتي... اتكلم';
+        };
+        r.onresult = (ev) => {
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const tr = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalText += tr + ' ';
+            else interim += tr;
+          }
+          if (inp) inp.value = (finalText + interim).trim();
+        };
         r.onerror = (ev) => {
           _AI_LISTENING = false;
           if (btn) btn.classList.remove('listening');
-          if (ev.error !== 'no-speech') toast('🎙️ Mic error: ' + ev.error, true);
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+            toast('⚠️ اسمح للمتصفح باستخدام الميكروفون (أيقونة القفل)', true);
+          } else if (ev.error === 'audio-capture') {
+            toast('⚠️ لا يوجد ميكروفون متاح أو هناك برنامج آخر يستخدمه', true);
+          } else if (ev.error === 'network') {
+            toast('⚠️ خدمة تحويل الصوت لنص تحتاج اتصال إنترنت مستقر', true);
+          } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+            toast('🎙️ خطأ الميكروفون: ' + ev.error, true);
+          }
         };
-        r.onresult = (ev) => {
-          const spoken = ev.results?.[0]?.[0]?.transcript || '';
+        r.onend = () => {
+          _AI_LISTENING = false;
+          _AI_RECOG = null;
+          if (btn) btn.classList.remove('listening');
+          if (inp) inp.placeholder = 'Ask Nour in English or Arabic...';
+          if (stEl) stEl.textContent = '● Live Database Connected';
+          const spoken = (finalText || (inp ? inp.value : '')).trim();
           if (spoken) {
-            const inp = document.getElementById('aiChatInput');
             if (inp) inp.value = spoken;
             sendAiChatMessage();
+          } else if (_GOGO_WAKE_ON) {
+            setTimeout(_startGogoWakeLoop, 400);
           }
         };
         r.start();
       } catch (e) {
-        toast('⚠️ Microphone permission error: ' + e.message, true);
+        _AI_LISTENING = false;
+        if (btn) btn.classList.remove('listening');
+        toast('⚠️ تعذر تشغيل الميكروفون: ' + e.message, true);
       }
     }
 
@@ -17920,9 +17986,9 @@
 
     function _startGogoWakeLoop() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return toast('⚠️ Wake-word needs Chrome or Edge browser', true);
-      if (!_GOGO_WAKE_ON) return;
-      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.stop(); } } catch (e) {}
+      if (!SR) return toast('⚠️ ميزة «هاي Gogo» مدعومة في Chrome / Edge فقط', true);
+      if (!_GOGO_WAKE_ON || _AI_LISTENING) return;
+      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
       try {
         const r = new SR();
         _GOGO_WAKE_RECOG = r;
@@ -17955,7 +18021,11 @@
               const isAr = /[\u0600-\u06FF]/.test(spoken);
               const ack = isAr ? 'أيوة يا عماد، سمعاك! قولي عايز إيه؟' : "Yes Emad, I'm listening! How can I help?";
               _appendAiMsg(ack, 'bot');
-              aiSpeakText(ack, true);
+              // Pause wake listener while speaking to prevent echo loop
+              try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); } } catch (e) {}
+              aiSpeakText(ack, true, () => {
+                if (_GOGO_WAKE_ON) setTimeout(_startGogoWakeLoop, 300);
+              });
             }
           }
         };
@@ -17963,22 +18033,32 @@
           if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
             _GOGO_WAKE_ON = false;
             _syncGogoWakeUi();
-            toast('⚠️ اسمح بصلاحية الميكروفون من المتصفح لتفعيل «هاي جوجو»', true);
+            toast('⚠️ اسمح بصلاحية الميكروفون من أيقونة القفل لتفعيل «هاي جوجو»', true);
+          } else if (ev.error === 'audio-capture') {
+            _GOGO_WAKE_ON = false;
+            _syncGogoWakeUi();
+            toast('⚠️ لا يوجد ميكروفون متاح حالياً', true);
           }
         };
         r.onend = () => {
+          _GOGO_WAKE_RECOG = null;
           if (_GOGO_WAKE_ON && !_AI_LISTENING) {
-            setTimeout(_startGogoWakeLoop, 350);
+            setTimeout(_startGogoWakeLoop, 450);
           }
         };
         r.start();
       } catch (e) {
-        setTimeout(() => { if (_GOGO_WAKE_ON) _startGogoWakeLoop(); }, 1000);
+        setTimeout(() => { if (_GOGO_WAKE_ON && !_AI_LISTENING) _startGogoWakeLoop(); }, 1000);
       }
     }
 
-    function toggleGogoWakeWord(forceState) {
-      _GOGO_WAKE_ON = typeof forceState === 'boolean' ? forceState : !_GOGO_WAKE_ON;
+    async function toggleGogoWakeWord(forceState) {
+      const wantOn = typeof forceState === 'boolean' ? forceState : !_GOGO_WAKE_ON;
+      if (wantOn) {
+        const okMic = await _ensureMicPermission();
+        if (!okMic) { _GOGO_WAKE_ON = false; _syncGogoWakeUi(); return; }
+      }
+      _GOGO_WAKE_ON = wantOn;
       localStorage.setItem('ss_gogo_wake', _GOGO_WAKE_ON ? '1' : '0');
       _syncGogoWakeUi();
       if (_GOGO_WAKE_ON) {
@@ -17986,7 +18066,7 @@
         _startGogoWakeLoop();
       } else {
         _GOGO_AWAITING_CMD = false;
-        try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.stop(); } } catch (e) {}
+        try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
         toast('🔇 تم إيقاف الاستماع التلقائي');
       }
     }
