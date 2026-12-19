@@ -8537,18 +8537,8 @@
         clearTimeout(window._aiGreetTimer);
         window._aiGreetTimer = setTimeout(() => toastEl.classList.remove('show'), 5200);
       }
-      if (typeof aiSpeakText === 'function') {
-        aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, !!forceSpeak);
-      }
-      // If browser blocked autoplay before user gesture, speak once on the first click anywhere
-      if (!forceSpeak) {
-        const onceClick = () => {
-          document.removeEventListener('click', onceClick);
-          if (typeof aiSpeakText === 'function' && !_AI_SPEAKING && !_AI_MUTED) {
-            aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, false);
-          }
-        };
-        document.addEventListener('click', onceClick, { once: true });
+      if (typeof aiSpeakText === 'function' && forceSpeak) {
+        aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, true);
       }
     }
 
@@ -18214,20 +18204,22 @@
         try { sessionStorage.setItem('ss_ai_hist_v1', JSON.stringify(_AI_CHAT_HISTORY)); } catch (e) {}
         if (stEl) {
           stEl.textContent = (res && String(res.source || '').startsWith('gemini:'))
-            ? `✦ Connected (${res.source.replace('gemini:', '')})`
-            : '● Live Database Connected';
+            ? `✦ Gemini Live (${res.source.replace('gemini:', '')})`
+            : '● Live DB' + (res && res.gemini_error ? ' (Gemini Err)' : '');
         }
         if (res && Array.isArray(res.actions) && res.actions.length) {
           _executeAiActions(res.actions);
         }
+        // Only speak aloud when Emad explicitly asks (اتكلم / اشرح / speak / explain) OR clicks Speak!
+        const wantsVoice = /(?:اتكلم|إتكلم|تكلم|اشرح|قولي|قول|بصوت|اقر[أا]|speak|talk|explain|read aloud)/i.test(txt);
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
-        aiSpeakText(reply, false, () => {
-          if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
-            setTimeout(() => toggleAiMicInput(true), 250);
-          } else if (_GOGO_WAKE_ON) {
-            setTimeout(_startGogoWakeLoop, 300);
-          }
-        });
+        if (wantsVoice || loop) {
+          aiSpeakText(reply, true, () => {
+            if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
+              setTimeout(() => toggleAiMicInput(true), 250);
+            }
+          });
+        }
       } catch (e) {
         if (typEl.parentNode) typEl.remove();
         if (stEl) stEl.textContent = '● Reconnecting...';

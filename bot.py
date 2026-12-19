@@ -9036,28 +9036,31 @@ def admin_api_ai_chat():
             f"Preferred language: {lang}. "
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
         )
-        contents = []
-        for h in raw_hist[-12:]:
+        pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
+        model_order = []
+        for m_cand in (pref_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+            if m_cand and m_cand not in model_order:
+                model_order.append(m_cand)
+        # Clean, universally compatible Gemini payload (no thinkingConfig that causes 400 on some versions)
+        conv_lines = []
+        for h in raw_hist[-10:]:
             if not isinstance(h, dict):
                 continue
-            r_role = "model" if str(h.get('role')) in ('assistant', 'bot', 'model') else "user"
+            who = "Nour" if str(h.get('role')) in ('assistant', 'bot', 'model') else "Emad"
             r_txt = str(h.get('text') or '').strip()[:900]
             if r_txt:
-                contents.append({"role": r_role, "parts": [{"text": r_txt}]})
-        contents.append({"role": "user", "parts": [{"text": user_msg}]})
-        payload = {
-            "system_instruction": {"parts": [{"text": sys_prompt}]},
-            "contents": contents,
-            "generationConfig": {"temperature": 0.55, "maxOutputTokens": 600},
+                conv_lines.append(f"{who}: {r_txt}")
+        hist_block = ("\n\nRECENT_CONVERSATION:\n" + "\n".join(conv_lines)) if conv_lines else ""
+        full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNour:"
+        clean_payload = {
+            "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
+            "generationConfig": {"temperature": 0.65, "maxOutputTokens": 500},
         }
-        for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        last_g_err = ""
+        for model_name in model_order:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                gen_cfg = {"temperature": 0.5, "maxOutputTokens": 420}
-                if model_name.startswith("gemini-2.5"):
-                    gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
-                req_payload = {**payload, "generationConfig": gen_cfg}
-                r = requests.post(url, json=req_payload, timeout=14)
+                r = requests.post(url, json=clean_payload, timeout=18)
                 if r.ok:
                     rj = r.json()
                     raw_txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
@@ -9069,9 +9072,11 @@ def admin_api_ai_chat():
                         clean_txt = re.sub(r'\[\[ACTION:[^\]]+\]\]', '', clean_txt).strip()
                         return jsonify({"ok": True, "reply": clean_txt, "actions": actions, "source": f"gemini:{model_name}", "snapshot": snap})
                 else:
-                    logger.warning(f"[AIAssistant] {model_name} HTTP {r.status_code}")
+                    last_g_err = f"{model_name} HTTP {r.status_code}: {(r.text or '')[:140]}"
+                    logger.warning(f"[AIAssistant] {last_g_err}")
             except Exception as e:
-                logger.warning(f"[AIAssistant] {model_name} error: {e}")
+                last_g_err = f"{model_name} err: {str(e)[:120]}"
+                logger.warning(f"[AIAssistant] {last_g_err}")
     # Local fallback also supports instant tab control by Egyptian Arabic / English commands
     local_actions = []
     ml = user_msg.lower()
@@ -9099,7 +9104,7 @@ def admin_api_ai_chat():
         local_actions.append({"type": "theme", "value": "dark"})
     if any(k in ml for k in ('light mode', 'الوضع النهاري', 'وضع نهاري')):
         local_actions.append({"type": "theme", "value": "light"})
-    return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "actions": local_actions, "source": "live_db_engine", "snapshot": snap})
+    return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "actions": local_actions, "source": "live_db_engine", "gemini_error": locals().get("last_g_err", ""), "snapshot": snap})
 
 @app.route('/admin/api/ai-assistant/transcribe-audio', methods=['POST'])
 def admin_api_ai_transcribe():
