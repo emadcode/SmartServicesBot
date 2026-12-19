@@ -8959,42 +8959,119 @@ def admin_api_ai_chat():
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if gemini_key:
         sys_prompt = (
-            "You are Nour, Emad's intelligent, warm, friendly, professional female personal AI assistant for SmartServicesBot. "
+            "You are Nour, Emad's super-intelligent, warm, friendly female personal AI manager for SmartServicesBot "
+            "(website + Telegram bot + admin dashboard). "
             "When replying in Arabic, speak natural Egyptian Arabic (Cairene dialect). "
-            "When replying in English, speak clear natural executive English. "
+            "When replying in English, speak natural executive English. "
             "Strictly ONLY use facts and numbers from LIVE_DATABASE_SNAPSHOT—never invent numbers. "
-            "Keep replies concise, conversational, and interactive (like chatting with a smart coworker). "
+            "You can also CONTROL the dashboard by optionally ending your reply with ONE action tag on its own line:\n"
+            "Available tags:\n"
+            "[[ACTION:open_tab:<tab>]] where <tab> is one of: master, orders, users, prices, add_service, deposits, finance, tg_bot, broadcast, campaigns, coupons, tickets, extapi, settings, returns, merchant_prices, offbot, discounts, security, backups, api_monitor, growth, botstyle\n"
+            "[[ACTION:refresh]] to refresh live dashboard data\n"
+            "[[ACTION:theme:light]] or [[ACTION:theme:dark]]\n"
+            "[[ACTION:sync_ntfy]] to sync phone payment notifications\n"
+            "NEVER execute destructive actions (delete, ban, refund, modify balance) automatically—always ask Emad to confirm first. "
             f"Preferred language: {lang}. "
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
         )
         contents = []
-        for h in raw_hist[-10:]:
+        for h in raw_hist[-12:]:
             if not isinstance(h, dict):
                 continue
             r_role = "model" if str(h.get('role')) in ('assistant', 'bot', 'model') else "user"
-            r_txt = str(h.get('text') or '').strip()[:800]
+            r_txt = str(h.get('text') or '').strip()[:900]
             if r_txt:
                 contents.append({"role": r_role, "parts": [{"text": r_txt}]})
         contents.append({"role": "user", "parts": [{"text": user_msg}]})
         payload = {
             "system_instruction": {"parts": [{"text": sys_prompt}]},
             "contents": contents,
-            "generationConfig": {"temperature": 0.55, "maxOutputTokens": 500},
+            "generationConfig": {"temperature": 0.55, "maxOutputTokens": 600},
         }
         for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=20)
+                r = requests.post(url, json=payload, timeout=22)
                 if r.ok:
                     rj = r.json()
-                    txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
-                    if txt:
-                        return jsonify({"ok": True, "reply": txt.strip(), "source": f"gemini:{model_name}", "snapshot": snap})
+                    raw_txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
+                    if raw_txt:
+                        actions = []
+                        clean_txt = raw_txt
+                        for m_act in re.finditer(r'\[\[ACTION:([a-z_]+)(?::([a-zA-Z0-9_-]+))?\]\]', raw_txt):
+                            actions.append({"type": m_act.group(1), "value": m_act.group(2) or ""})
+                        clean_txt = re.sub(r'\[\[ACTION:[^\]]+\]\]', '', clean_txt).strip()
+                        return jsonify({"ok": True, "reply": clean_txt, "actions": actions, "source": f"gemini:{model_name}", "snapshot": snap})
                 else:
                     logger.warning(f"[AIAssistant] {model_name} HTTP {r.status_code}")
             except Exception as e:
                 logger.warning(f"[AIAssistant] {model_name} error: {e}")
-    return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "source": "live_db_engine", "snapshot": snap})
+    # Local fallback also supports instant tab control by Egyptian Arabic / English commands
+    local_actions = []
+    ml = user_msg.lower()
+    tab_kw = [
+        ('orders', ('open orders', 'show orders', 'افتح الطلبات', 'هات الطلبات', 'الطلبات')),
+        ('users', ('open customers', 'open users', 'افتح العملاء', 'المستخدمين')),
+        ('deposits', ('open payments', 'open deposits', 'افتح المدفوعات', 'افتح الشحن', 'طلبات الشحن')),
+        ('prices', ('open services', 'open prices', 'افتح الخدمات', 'افتح الاسعار', 'افتح الأسعار')),
+        ('tg_bot', ('open bot', 'open telegram', 'افتح البوت', 'بوت تيليجرام', 'غير اللوجو', 'تغيير اللوجو')),
+        ('returns', ('open returns', 'افتح المرتجعات', 'المرتجعات')),
+        ('merchant_prices', ('merchant prices', 'اسعار التجار', 'أسعار التجار')),
+        ('settings', ('open settings', 'افتح الاعدادات', 'افتح الإعدادات')),
+        ('finance', ('open finance', 'open wallet', 'افتح المالية', 'افتح المحافظ')),
+        ('master', ('open home', 'open overview', 'افتح الرئيسية', 'نظرة عامة')),
+    ]
+    for tid, kws in tab_kw:
+        if any(k in ml for k in kws):
+            local_actions.append({"type": "open_tab", "value": tid})
+            break
+    if any(k in ml for k in ('refresh', 'حدّث', 'حدث البيانات', 'مزامنة')):
+        local_actions.append({"type": "refresh", "value": ""})
+    if any(k in ml for k in ('dark mode', 'الوضع الليلي', 'وضع ليلي')):
+        local_actions.append({"type": "theme", "value": "dark"})
+    if any(k in ml for k in ('light mode', 'الوضع النهاري', 'وضع نهاري')):
+        local_actions.append({"type": "theme", "value": "light"})
+    return jsonify({"ok": True, "reply": _local_ai_reply(user_msg, snap, lang=lang), "actions": local_actions, "source": "live_db_engine", "snapshot": snap})
+
+@app.route('/admin/api/ai-assistant/transcribe-audio', methods=['POST'])
+def admin_api_ai_transcribe():
+    """تحويل تسجيل صوتي (من Brave / Chrome / أي متصفح) إلى نص مصري أو إنجليزي عبر Google Gemini AI."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    import base64
+    gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+    if not gemini_key:
+        return jsonify({"ok": False, "error": "no_gemini_key", "message": "مفتاح GEMINI_API_KEY غير مضبوط على السيرفر"}), 400
+    f = request.files.get('audio')
+    if not f:
+        return jsonify({"ok": False, "error": "no_audio"}), 400
+    raw_bytes = f.read(6 * 1024 * 1024)
+    if not raw_bytes:
+        return jsonify({"ok": False, "error": "empty_audio"}), 400
+    mime = (f.mimetype or 'audio/webm').split(';')[0].strip()
+    if not mime.startswith('audio/'):
+        mime = 'audio/webm'
+    b64 = base64.b64encode(raw_bytes).decode('ascii')
+    payload = {
+        "contents": [{
+            "parts": [
+                {"text": "Transcribe this short audio clip verbatim (Egyptian Arabic or English). Return ONLY the transcribed text, nothing else."},
+                {"inline_data": {"mime_type": mime, "data": b64}},
+            ]
+        }],
+        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 200},
+    }
+    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
+            r = requests.post(url, json=payload, timeout=25)
+            if r.ok:
+                txt = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
+                if txt is not None:
+                    return jsonify({"ok": True, "text": txt.strip(), "model": model_name})
+        except Exception as e:
+            logger.warning(f"[AITranscribe] {model_name} err: {e}")
+    return jsonify({"ok": False, "error": "transcribe_failed"}), 502
 
 @app.route('/admin/api/ai-assistant/tts', methods=['POST'])
 def admin_api_ai_tts():

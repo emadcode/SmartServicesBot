@@ -8378,29 +8378,20 @@
       const greet = _getEmadEnglishGreeting();
       const greetEl = document.getElementById('vxHeroGreetTxt');
       if (greetEl) greetEl.textContent = greet;
+      const alreadyGreeted = sessionStorage.getItem('ss_ai_greeted_v1') === '1';
+      if (!forceSpeak && alreadyGreeted) return;
+      sessionStorage.setItem('ss_ai_greeted_v1', '1');
       const toastEl = document.getElementById('aiWelcomeToast');
       const toastTxt = document.getElementById('aiWelcomeToastTxt');
       if (toastTxt) toastTxt.textContent = `✦ AI Assistant: ${greet}`;
       if (toastEl) {
         toastEl.classList.add('show');
         clearTimeout(window._aiGreetTimer);
-        window._aiGreetTimer = setTimeout(() => toastEl.classList.remove('show'), 5200);
+        window._aiGreetTimer = setTimeout(() => toastEl.classList.remove('show'), 4800);
       }
-      if (!forceSpeak && _AI_GREETED_SESSION) return;
-      _AI_GREETED_SESSION = true;
-      try {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(`${greet} Welcome back to Smart Services dashboard.`);
-          u.lang = 'en-US';
-          u.rate = 0.98;
-          u.pitch = 1.03;
-          const voices = window.speechSynthesis.getVoices() || [];
-          const pref = voices.find(v => /en-(US|GB)/i.test(v.lang) && /(Samantha|Google|Aria|Jenny|Natural|Microsoft)/i.test(v.name)) || voices.find(v => /en/i.test(v.lang));
-          if (pref) u.voice = pref;
-          aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, true);
-        }
-      } catch (e) { }
+      if (typeof aiSpeakText === 'function') {
+        aiSpeakText(`${greet} Welcome back to Smart Services dashboard.`, !!forceSpeak);
+      }
     }
 
     function unlockAdminDashboard() {
@@ -17731,30 +17722,63 @@
     }
 
     let _AI_CURRENT_AUDIO = null;
+    let _AI_SPEAK_SEQ = 0;
+    let _AI_SPEAKING = false;
+
+    function _aiStopAllAudio() {
+      _AI_SPEAK_SEQ++;
+      _AI_SPEAKING = false;
+      try {
+        if (_AI_CURRENT_AUDIO) {
+          _AI_CURRENT_AUDIO.onended = null;
+          _AI_CURRENT_AUDIO.onerror = null;
+          _AI_CURRENT_AUDIO.pause();
+          _AI_CURRENT_AUDIO.currentTime = 0;
+          _AI_CURRENT_AUDIO = null;
+        }
+      } catch (e) {}
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    }
+
     async function aiSpeakText(text, force = false, onEnd = null) {
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
       const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#]/gu, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) { if (onEnd) onEnd(); return; }
-      try { if (_AI_CURRENT_AUDIO) { _AI_CURRENT_AUDIO.pause(); _AI_CURRENT_AUDIO = null; } } catch (e) {}
-      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      // Strict single-voice lock: always cancel any previous speech/audio and tag this request with seq
+      _aiStopAllAudio();
+      const mySeq = _AI_SPEAK_SEQ;
+      _AI_SPEAKING = true;
+      // Pause wake listener so Nour never hears her own voice
+      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
+
       // 1) Try real natural female voice from Google AI (Gemini TTS)
       if (typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
         try {
           const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Aoede';
           const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice });
+          if (mySeq !== _AI_SPEAK_SEQ) return; // superseded by newer speech request -> do NOT overlap!
           if (res && res.ok && res.audio_url) {
             const audio = new Audio(res.audio_url);
             audio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
             _AI_CURRENT_AUDIO = audio;
-            audio.onended = () => { _AI_CURRENT_AUDIO = null; if (onEnd) onEnd(); };
-            audio.onerror = () => { _AI_CURRENT_AUDIO = null; if (onEnd) onEnd(); };
+            audio.onended = () => {
+              if (mySeq !== _AI_SPEAK_SEQ) return;
+              _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+              if (onEnd) onEnd();
+            };
+            audio.onerror = () => {
+              if (mySeq !== _AI_SPEAK_SEQ) return;
+              _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+              if (onEnd) onEnd();
+            };
             await audio.play();
             return;
           }
         } catch (e) { /* fallback cleanly to browser female voice */ }
       }
+      if (mySeq !== _AI_SPEAK_SEQ) return;
       // 2) Fallback: best available browser female voice
-      if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
+      if (!('speechSynthesis' in window)) { _AI_SPEAKING = false; if (onEnd) onEnd(); return; }
       const isAr = /[\u0600-\u06FF]/.test(clean);
       try {
         const u = new SpeechSynthesisUtterance(clean);
@@ -17763,10 +17787,11 @@
         u.pitch = 1.06;
         const v = _pickFemaleVoice(isAr);
         if (v) u.voice = v;
-        u.onend = () => { if (onEnd) onEnd(); };
-        u.onerror = () => { if (onEnd) onEnd(); };
+        u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; if (onEnd) onEnd(); } };
+        u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; if (onEnd) onEnd(); } };
         window.speechSynthesis.speak(u);
       } catch (e) {
+        _AI_SPEAKING = false;
         if (onEnd) onEnd();
       }
     }
@@ -17829,12 +17854,31 @@
       sendAiChatMessage();
     }
 
+    function _executeAiActions(actions) {
+      if (!Array.isArray(actions)) return;
+      actions.forEach(a => {
+        if (!a || !a.type) return;
+        if (a.type === 'open_tab' && a.value && typeof showTabById === 'function') {
+          showTabById(a.value);
+          toast(`✦ Nour opened: ${a.value}`);
+        } else if (a.type === 'refresh' && typeof loadState === 'function') {
+          loadState(true);
+          toast('🔄 Nour refreshed live data');
+        } else if (a.type === 'theme' && typeof applyAdminTheme === 'function') {
+          applyAdminTheme(a.value === 'light' ? 'light' : 'holo_emerald');
+        } else if (a.type === 'sync_ntfy' && typeof syncPhoneNotificationsNow === 'function') {
+          syncPhoneNotificationsNow();
+        }
+      });
+    }
+
     let _AI_CHAT_HISTORY = [];
     async function sendAiChatMessage() {
       const inp = document.getElementById('aiChatInput');
       const txt = String(inp ? inp.value : '').trim();
       if (!txt) return;
       inp.value = '';
+      _aiStopAllAudio();
       _appendAiMsg(txt, 'me');
       _AI_CHAT_HISTORY.push({ role: 'user', text: txt });
       if (_AI_CHAT_HISTORY.length > 12) _AI_CHAT_HISTORY = _AI_CHAT_HISTORY.slice(-12);
@@ -17852,15 +17896,85 @@
             ? `✦ Connected (${res.source.replace('gemini:', '')})`
             : '● Live Database Connected';
         }
+        if (res && Array.isArray(res.actions) && res.actions.length) {
+          _executeAiActions(res.actions);
+        }
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
         aiSpeakText(reply, false, () => {
           if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
             setTimeout(() => toggleAiMicInput(true), 250);
+          } else if (_GOGO_WAKE_ON) {
+            setTimeout(_startGogoWakeLoop, 300);
           }
         });
       } catch (e) {
         if (stEl) stEl.textContent = '● Reconnecting...';
         _appendAiMsg('⚠️ Error: ' + e.message, 'bot');
+      }
+    }
+
+    let _AI_MEDIA_REC = null;
+    let _AI_REC_CHUNKS = [];
+
+    async function _toggleGeminiAudioRecord() {
+      const btn = document.getElementById('aiMicBtn');
+      const stEl = document.getElementById('aiDrwStatus');
+      const inp = document.getElementById('aiChatInput');
+      if (_AI_MEDIA_REC && _AI_MEDIA_REC.state === 'recording') {
+        _AI_MEDIA_REC.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        return toast('⚠️ متصفحك لا يدعم تسجيل الصوت — اسمح بالمايك في Brave/Chrome', true);
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        _AI_REC_CHUNKS = [];
+        const rec = new MediaRecorder(stream);
+        _AI_MEDIA_REC = rec;
+        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) _AI_REC_CHUNKS.push(e.data); };
+        rec.onstart = () => {
+          _AI_LISTENING = true;
+          if (btn) btn.classList.add('listening');
+          if (stEl) stEl.textContent = '🎙️ Recording (tap mic to send)...';
+        };
+        rec.onstop = async () => {
+          _AI_LISTENING = false;
+          if (btn) btn.classList.remove('listening');
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(_AI_REC_CHUNKS, { type: rec.mimeType || 'audio/webm' });
+          if (blob.size < 400) return;
+          if (stEl) stEl.textContent = '⏳ Transcribing with Gemini...';
+          try {
+            const fd = new FormData();
+            fd.append('audio', blob, 'voice.webm');
+            const r = await fetch((API_BASE || '') + '/admin/api/ai-assistant/transcribe-audio', {
+              method: 'POST',
+              headers: { 'X-Admin-Key': ADMIN_KEY || '' },
+              body: fd,
+            });
+            const data = await r.json();
+            if (data && data.ok && data.text) {
+              if (inp) inp.value = data.text;
+              sendAiChatMessage();
+            } else {
+              toast('⚠️ تعذر تحويل الصوت: ' + ((data && (data.message || data.error)) || 'حاول مرة أخرى'), true);
+              if (stEl) stEl.textContent = '● Live Database Connected';
+            }
+          } catch (err) {
+            toast('⚠️ خطأ إرسال التسجيل: ' + err.message, true);
+            if (stEl) stEl.textContent = '● Live Database Connected';
+          }
+        };
+        rec.start();
+      } catch (err) {
+        const isBrave = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
+        const msg = err && err.name === 'NotAllowedError'
+          ? (isBrave
+            ? '⚠️ في Brave: افتح brave://settings/content/microphone واسمح لهذا الموقع بالمايك (ثم Ctrl+F5)'
+            : '⚠️ تم رفض إذن الميكروفون — اضغط أيقونة القفل بجانب الرابط واسمح بالمايك')
+          : ('⚠️ خطأ الميكروفون: ' + (err.message || err.name));
+        toast(msg, true);
       }
     }
 
@@ -17875,8 +17989,11 @@
         stream.getTracks().forEach(t => t.stop());
         return true;
       } catch (err) {
+        const isBrave = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
         const msg = err && err.name === 'NotAllowedError'
-          ? '⚠️ تم رفض إذن الميكروفون — اضغط أيقونة القفل بجانب الرابط واسمح بالمايك'
+          ? (isBrave
+            ? '⚠️ في Brave: افتح brave://settings/content/microphone واسمح للموقع بالمايك وأعد التحميل'
+            : '⚠️ تم رفض إذن الميكروفون — اضغط أيقونة القفل بجانب الرابط واسمح بالمايك')
           : (err && err.name === 'NotFoundError'
             ? '⚠️ لا يوجد ميكروفون متصل بالجهاز'
             : ('⚠️ خطأ الميكروفون: ' + (err.message || err.name)));
@@ -17898,7 +18015,11 @@
       const btn = document.getElementById('aiMicBtn');
       const inp = document.getElementById('aiChatInput');
       const stEl = document.getElementById('aiDrwStatus');
-      if (!SR) return toast('⚠️ التحدث الصوتي مدعوم في Google Chrome و Microsoft Edge فقط', true);
+      // Brave often blocks Web Speech API -> automatically use Gemini MediaRecorder!
+      const isBraveBrowser = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
+      if (!SR || isBraveBrowser) {
+        return _toggleGeminiAudioRecord();
+      }
       if (_AI_LISTENING && !autoStart && _AI_RECOG) {
         try { _AI_RECOG.stop(); } catch (e) {}
         return;
