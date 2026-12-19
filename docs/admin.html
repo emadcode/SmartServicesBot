@@ -4728,6 +4728,7 @@
           <div class="row" style="gap:10px; flex-wrap:wrap; align-items:center;">
             <input id="brandLogoExtraGroup" type="text" placeholder="معرّف جروب/قناة إضافية اختياري (مثال: @mygroup أو -100...)" style="flex:1; min-width:220px; padding:9px 12px; border-radius:11px; font-size:12.5px;">
             <button type="button" id="brandLogoApplyBtn" class="btn-ok" style="padding:10px 20px; font-size:13.5px; font-weight:800;" onclick="applyBrandLogoEverywhere()">🚀 تطبيق الصورة الجديدة على الكل الآن</button>
+            <button type="button" id="brandLogoDeleteOldBtn" class="btn-danger" style="padding:10px 14px; font-size:13px; font-weight:700;" onclick="deleteOldBrandPhotos()" title="حذف الصور القديمة من الأماكن المحددة أعلاه">🗑️ حذف الصور القديمة</button>
           </div>
           <div id="brandLogoResultBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:11px; font-size:12.5px; line-height:1.7;"></div>
         </div>
@@ -17027,6 +17028,49 @@
         toast('❌ فشل التحديث: ' + e.message, true);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🚀 تطبيق الصورة الجديدة على الكل الآن'; }
+      }
+    }
+
+    async function deleteOldBrandPhotos() {
+      const delBot = !!document.getElementById('blTargetBotPhoto')?.checked;
+      const delGrp = !!document.getElementById('blTargetGroupPhoto')?.checked;
+      const delLogo = !!document.getElementById('blTargetSiteLogo')?.checked;
+      const delBanner = !!document.getElementById('blTargetWelcomeBanner')?.checked;
+      if (!delBot && !delGrp && !delLogo && !delBanner) {
+        return toast('⚠️ حدد مكان واحد على الأقل لحذف صورته القديمة', true);
+      }
+      if (!confirm('هل أنت متأكد من حذف الصور القديمة من الأماكن المحددة؟')) return;
+      const btn = document.getElementById('brandLogoDeleteOldBtn');
+      const box = document.getElementById('brandLogoResultBox');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحذف...'; }
+      try {
+        const res = await api('/admin/api/brand-logo/delete-old', {
+          delete_bot_photo: delBot,
+          delete_group_photo: delGrp,
+          delete_custom_logo: delLogo,
+          delete_welcome_banner: delBanner,
+          extra_group_id: (document.getElementById('brandLogoExtraGroup')?.value || '').trim(),
+        });
+        const removed = Array.isArray(res.removed) ? res.removed : [];
+        const warns = Array.isArray(res.warnings) ? res.warnings : [];
+        if (delLogo && res.logo_url) {
+          const bust = (API_BASE ? API_BASE.replace(/\/+$/, '') : '') + res.logo_url;
+          document.querySelectorAll('img[src*="bot_logo"]').forEach(el => { el.src = bust; });
+        }
+        if (box) {
+          box.style.display = 'block';
+          box.style.background = warns.length && !removed.length ? 'rgba(248,113,113,0.12)' : 'rgba(57,217,138,0.10)';
+          box.style.border = warns.length && !removed.length ? '1px solid rgba(248,113,113,0.35)' : '1px solid rgba(146,155,148,0.28)';
+          const safeEsc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          box.innerHTML =
+            (removed.length ? '<div style="color:#34d399; font-weight:700;">' + removed.map(a => '🗑️ ' + safeEsc(a)).join('<br>') + '</div>' : '') +
+            (warns.length ? '<div style="color:#fbbf24; margin-top:4px;">' + warns.map(w => '⚠️ ' + safeEsc(w)).join('<br>') + '</div>' : '');
+        }
+        toast(removed.length ? '🗑️ تم حذف الصور القديمة بنجاح!' : 'ℹ️ تحقّق من الملاحظات بالأسفل', !removed.length);
+      } catch (e) {
+        toast('❌ فشل الحذف: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🗑️ حذف الصور القديمة'; }
       }
     }
   </script>

@@ -8642,6 +8642,86 @@ def _try_update_telegram_bot_profile_photo(jpg_bytes):
     except Exception as e:
         return False, str(e)
 
+def _try_remove_telegram_bot_profile_photo():
+    """حذف صورة البروفايل القديمة للبوت عبر Bot API removeMyProfilePhoto."""
+    if not BOT_TOKEN:
+        return False, "BOT_TOKEN غير مضبوط"
+    try:
+        url = f"https://api.telegram.org/bot{BOT_TOKEN}/removeMyProfilePhoto"
+        r = requests.post(url, timeout=15)
+        res = r.json() if r.content else {}
+        if r.ok and res.get("ok"):
+            return True, ""
+        return False, str(res.get("description") or f"HTTP {r.status_code}")
+    except Exception as e:
+        return False, str(e)
+
+@app.route('/admin/api/brand-logo/delete-old', methods=['POST'])
+def admin_api_delete_old_brand_photos():
+    """حذف الصور القديمة (صورة البوت، صورة الجروب/القناة، الشعار المخصص، أو بانر الترحيب المخصص)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    removed = []
+    warnings = []
+
+    if data.get('delete_bot_photo'):
+        ok_rm, err_rm = _try_remove_telegram_bot_profile_photo()
+        if ok_rm:
+            removed.append("تم حذف صورة البروفايل القديمة للبوت على تيليجرام")
+        else:
+            warnings.append(f"صورة البوت: {err_rm} (يمكن حذفها يدوياً من @BotFather)")
+
+    if data.get('delete_group_photo'):
+        group_targets = []
+        for gt in (
+            _get_required_group_target(),
+            str(PRICE_SETTINGS.get("orders_log_group") or "").strip(),
+            str(data.get("extra_group_id") or "").strip(),
+        ):
+            if gt and gt not in group_targets:
+                group_targets.append(gt)
+        if not group_targets:
+            warnings.append("لا يوجد جروب/قناة مربوطة لحذف صورتها")
+        for gt in group_targets:
+            try:
+                bot.delete_chat_photo(gt)
+                removed.append(f"تم حذف الصورة القديمة للجروب/القناة ({gt})")
+            except Exception as e:
+                warnings.append(f"حذف صورة الجروب ({gt}): {e}")
+
+    with DB_LOCK:
+        if data.get('delete_custom_logo'):
+            if os.path.exists(CUSTOM_BOT_LOGO_PATH):
+                try:
+                    os.remove(CUSTOM_BOT_LOGO_PATH)
+                    removed.append("تم حذف شعار البوت/الموقع المخصص القديم")
+                except Exception as e:
+                    warnings.append(f"حذف ملف الشعار المخصص: {e}")
+            PRICE_SETTINGS.pop('bot_logo_url', None)
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+
+        if data.get('delete_welcome_banner'):
+            STICKERS.pop('welcome_banner_url', None)
+            STICKERS.pop('welcome_banner_id', None)
+            if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
+                try:
+                    os.remove(CUSTOM_WELCOME_BANNER_PATH)
+                except Exception as e:
+                    warnings.append(f"حذف ملف بانر الترحيب: {e}")
+            save_json_file(STICKERS_FILE, STICKERS)
+            removed.append("تم حذف بانر الترحيب المخصص القديم واستعادة الافتراضي")
+
+    _record_audit("Admin", "brand_photo_delete", _get_store_name(), "; ".join(removed[:3]) or "none")
+    _request_live_bot_data_sync()
+    return jsonify({
+        "ok": True,
+        "removed": removed,
+        "warnings": warnings,
+        "logo_url": f"/docs/bot_logo.png?v={int(time.time())}",
+        "message": ("🗑️ " + " • ".join(removed)) if removed else "ℹ️ لم تكن هناك صور قديمة محددة للحذف",
+    })
+
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
 def admin_api_bot_branding():
     """إدارة وتحديث صور وتفاصيل البوت والجروب/القناة المربوطة مباشرة من الداشبورد."""
