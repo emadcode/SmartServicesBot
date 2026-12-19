@@ -3699,6 +3699,154 @@
     body.theme-light .ai-msg.bot { background: #f1f5f9 !important; color: #0f172a !important; border-color: #e2e8f0 !important; }
     body.theme-light .ai-chips button { background: #f8fafc !important; color: #334155 !important; border-color: #cbd5e1 !important; }
     body.theme-light .ai-voice-bar, body.theme-light .ai-drw-foot { background: #f8fafc !important; border-color: #e2e8f0 !important; }
+
+    /* Natural AI Chat Typing Indicator & Markdown Styling */
+    .ai-typing { display: inline-flex; align-items: center; gap: 4px; padding: 6px 4px; }
+    .ai-typing i {
+      width: 6px; height: 6px; border-radius: 50%; background: #A78BFA; display: block;
+      animation: aiDotBounce 1.1s infinite ease-in-out;
+    }
+    .ai-typing i:nth-child(2) { animation-delay: 0.16s; background: #22D3EE; }
+    .ai-typing i:nth-child(3) { animation-delay: 0.32s; background: #F472B6; }
+    @keyframes aiDotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: .45; }
+      40% { transform: translateY(-5px); opacity: 1; }
+    }
+    .ai-msg code {
+      background: rgba(139, 92, 246, 0.22); color: #E9D5FF; padding: 1px 5px; border-radius: 5px; font-size: 11.8px;
+    }
+    .ai-msg strong { font-weight: 800; color: #FFFFFF; }
+    body.theme-light .ai-msg strong { color: #0f172a; }
+    body.theme-light .ai-msg code { background: #e2e8f0; color: #1e293b; }
+
+    /* ===================== FULL LIGHT MODE CONTRAST HARDENING ===================== */
+    body.theme-light {
+      background: #f1f5f9 !important;
+      color: #0f172a !important;
+    }
+    body.theme-light .saas-sidebar {
+      background: #ffffff !important; border-color: #dbe3ee !important;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06) !important;
+    }
+    body.theme-light .vx-topnav {
+      background: rgba(255, 255, 255, 0.94) !important; border-color: #dbe3ee !important;
+      color: #0f172a !important;
+    }
+    body.theme-light .vx-card,
+    body.theme-light .vx-kpi,
+    body.theme-light .section.card,
+    body.theme-light .section .card,
+    body.theme-light .srv-card,
+    body.theme-light .modal-box {
+      background: #ffffff !important;
+      border: 1px solid #dbe3ee !important;
+      color: #0f172a !important;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05) !important;
+    }
+    body.theme-light #tab-master.card {
+      background: transparent !important; border: none !important; box-shadow: none !important;
+    }
+    body.theme-light .vx-h1,
+    body.theme-light .vx-kpi-val,
+    body.theme-light .vx-big,
+    body.theme-light .vx-clock,
+    body.theme-light .vx-ttl,
+    body.theme-light .vx-crumb b,
+    body.theme-light .saas-brand-txt,
+    body.theme-light .section h2,
+    body.theme-light .section h3,
+    body.theme-light .section strong,
+    body.theme-light .section b {
+      color: #0f172a !important;
+    }
+    body.theme-light .vx-sub,
+    body.theme-light .vx-kpi-lbl,
+    body.theme-light .vx-kpi-cmp,
+    body.theme-light .vx-muted,
+    body.theme-light .vx-crumb,
+    body.theme-light .saas-brand-sub {
+      color: #475569 !important;
+    }
+    body.theme-light .vx-nav-group {
+      background: #f8fafc !important; border-color: #e2e8f0 !important; box-shadow: none !important;
+    }
+    body.theme-light .vx-nav-cap {
+      color: #4338ca !important; border-bottom-color: #e2e8f0 !important;
+    }
+    body.theme-light .vx-nav-item { color: #334155 !important; }
+    body.theme-light .vx-nav-item:hover {
+      background: #eef2ff !important; border-color: #c7d2fe !important; color: #3730a3 !important;
+    }
+    body.theme-light .vx-nav-item.on {
+      background: linear-gradient(135deg, #4f46e5, #6366f1) !important; color: #ffffff !important;
+      border-color: #4f46e5 !important;
+    }
+    body.theme-light .vx-icobtn,
+    body.theme-light .vx-select,
+    body.theme-light .vx-mode,
+    body.theme-light .vx-seg,
+    body.theme-light .vx-range button,
+    body.theme-light .vx-range span,
+    body.theme-light .vx-search input,
+    body.theme-light input,
+    body.theme-light select,
+    body.theme-light textarea {
+      background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+    }
+    body.theme-light .vx-mode button.on,
+    body.theme-light .vx-seg button.on {
+      background: #4f46e5 !important; color: #ffffff !important;
+    }
+    body.theme-light .vx-cta,
+    body.theme-light .btn-ok,
+    body.theme-light .btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #0284c7) !important; color: #ffffff !important;
+    }
+    body.theme-light .btn-muted {
+      background: #eef2f7 !important; color: #1e293b !important; border: 1px solid #cbd5e1 !important;
+    }
+    body.theme-light .vx-table th, body.theme-light th {
+      background: #f1f5f9 !important; color: #334155 !important; border-bottom-color: #cbd5e1 !important;
+    }
+    body.theme-light .vx-table td, body.theme-light td {
+      color: #0f172a !important; border-color: #e2e8f0 !important;
+    }
+    body.theme-light .vx-drop, body.theme-light .vx-pop {
+      background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14) !important;
+    }
+    body.theme-light .vx-pop > button, body.theme-light .vx-drop button { color: #1e293b !important; }
+    body.theme-light .vx-pop > button:hover, body.theme-light .vx-drop button:hover {
+      background: #eef2ff !important; color: #4338ca !important;
+    }
+    body.theme-light .section [style*="rgba(15,23,42"],
+    body.theme-light .section [style*="rgba(8,12,11"],
+    body.theme-light .section [style*="rgba(16,28,24"] {
+      background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+    }
+    body.theme-light .section [style*="color:#f8fafc"],
+    body.theme-light .section [style*="color:#e2e8f0"],
+    body.theme-light .section [style*="color:#F5F7F5"],
+    body.theme-light .section [style*="color:#F8FAFC"] {
+      color: #0f172a !important;
+    }
+    body.theme-light .section [style*="color:#A78BFA"],
+    body.theme-light .section [style*="color:#C4B5FD"] {
+      color: #4f46e5 !important;
+    }
+    body.theme-light .section [style*="color:#22D3EE"],
+    body.theme-light .section [style*="color:#67E8F9"] {
+      color: #0284c7 !important;
+    }
+    body.theme-light #aiWelcomeToast {
+      background: #ffffff !important; color: #0f172a !important; border-color: #c7d2fe !important;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14) !important;
+    }
+    body.theme-light .ai-drw-head { background: #eef2ff !important; border-bottom-color: #dbe3ee !important; }
+    body.theme-light .ai-msg.me {
+      background: linear-gradient(135deg, #4f46e5, #0284c7) !important; color: #ffffff !important; border: none !important;
+    }
+    body.theme-light .ai-msg-spk { background: #e0f2fe !important; color: #0369a1 !important; border-color: #bae6fd !important; }
   </style>
 </head>
 
@@ -17644,6 +17792,7 @@
         </div>
       </div>
       <div style="display:flex; gap:6px;">
+        <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="clearAiChatHistory()" title="Clear Chat">🧹</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiMute()" id="aiMuteBtn" title="Mute / Unmute Voice">🔊</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiAssistantDrawer(false)" title="Close">✕</button>
       </div>
@@ -17689,12 +17838,47 @@
     function _syncAiVoicePrefs() {
       const lSel = document.getElementById('aiVoiceLang');
       if (lSel) lSel.value = localStorage.getItem('ss_ai_lang') || 'en';
+      const gSel = document.getElementById('aiGoogleVoice');
+      if (gSel) gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Aoede';
       const ag = document.getElementById('aiAutoGreetChk');
       if (ag) ag.checked = localStorage.getItem('ss_ai_autogreet') !== '0';
       const mb = document.getElementById('aiMuteBtn');
       if (mb) mb.textContent = _AI_MUTED ? '🔇' : '🔊';
     }
     _syncAiVoicePrefs();
+
+    let _LOCKED_BROWSER_VOICE_NAME = localStorage.getItem('ss_ai_locked_browser_voice') || '';
+    function _getConsistentFallbackVoice(isArabic) {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (_LOCKED_BROWSER_VOICE_NAME) {
+        const exact = voices.find(v => v.name === _LOCKED_BROWSER_VOICE_NAME);
+        if (exact && ((isArabic && /^ar/i.test(exact.lang)) || (!isArabic && /^en/i.test(exact.lang)))) return exact;
+      }
+      const picked = _pickFemaleVoice(isArabic);
+      if (picked && !isArabic) {
+        _LOCKED_BROWSER_VOICE_NAME = picked.name;
+        localStorage.setItem('ss_ai_locked_browser_voice', picked.name);
+      }
+      return picked;
+    }
+
+    function _formatAiMarkdownSafe(raw) {
+      const esc = String(raw || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return esc
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function clearAiChatHistory() {
+      _AI_CHAT_HISTORY = [];
+      sessionStorage.removeItem('ss_ai_hist_v1');
+      const box = document.getElementById('aiDrwMsgs');
+      if (box) box.innerHTML = '';
+      _AI_BRIEF_LOADED = false;
+      loadAiBriefAndGreet(false);
+    }
 
     function toggleAiMute() {
       _AI_MUTED = !_AI_MUTED;
@@ -17751,41 +17935,44 @@
       // Pause wake listener so Nour never hears her own voice
       try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
 
-      // 1) Try real natural female voice from Google AI (Gemini TTS)
+      // 1) Try real natural female voice from Google AI (Gemini TTS) with locked voice & 1 automatic retry
       if (typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
-        try {
-          const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Aoede';
-          const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice });
-          if (mySeq !== _AI_SPEAK_SEQ) return; // superseded by newer speech request -> do NOT overlap!
-          if (res && res.ok && res.audio_url) {
-            const audio = new Audio(res.audio_url);
-            audio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
-            _AI_CURRENT_AUDIO = audio;
-            audio.onended = () => {
-              if (mySeq !== _AI_SPEAK_SEQ) return;
-              _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
-              if (onEnd) onEnd();
-            };
-            audio.onerror = () => {
-              if (mySeq !== _AI_SPEAK_SEQ) return;
-              _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
-              if (onEnd) onEnd();
-            };
-            await audio.play();
-            return;
-          }
-        } catch (e) { /* fallback cleanly to browser female voice */ }
+        const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Aoede';
+        localStorage.setItem('ss_ai_gvoice', gVoice);
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice });
+            if (mySeq !== _AI_SPEAK_SEQ) return;
+            if (res && res.ok && res.audio_url) {
+              const audio = new Audio(res.audio_url);
+              audio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
+              _AI_CURRENT_AUDIO = audio;
+              audio.onended = () => {
+                if (mySeq !== _AI_SPEAK_SEQ) return;
+                _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+                if (onEnd) onEnd();
+              };
+              audio.onerror = () => {
+                if (mySeq !== _AI_SPEAK_SEQ) return;
+                _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
+                if (onEnd) onEnd();
+              };
+              await audio.play();
+              return;
+            }
+          } catch (e) { /* retry once before fallback */ }
+        }
       }
       if (mySeq !== _AI_SPEAK_SEQ) return;
-      // 2) Fallback: best available browser female voice
+      // 2) Consistent locked fallback female voice (never switches mid-chat!)
       if (!('speechSynthesis' in window)) { _AI_SPEAKING = false; if (onEnd) onEnd(); return; }
       const isAr = /[\u0600-\u06FF]/.test(clean);
       try {
         const u = new SpeechSynthesisUtterance(clean);
         u.lang = isAr ? 'ar-EG' : 'en-US';
         u.rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
-        u.pitch = 1.06;
-        const v = _pickFemaleVoice(isAr);
+        u.pitch = 1.05;
+        const v = _getConsistentFallbackVoice(isAr);
         if (v) u.voice = v;
         u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; if (onEnd) onEnd(); } };
         u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; if (onEnd) onEnd(); } };
@@ -17801,15 +17988,18 @@
       if (!box) return;
       const div = document.createElement('div');
       div.className = 'ai-msg ' + who;
-      div.textContent = text;
       if (who === 'bot') {
+        const body = document.createElement('div');
+        body.innerHTML = _formatAiMarkdownSafe(text);
+        div.appendChild(body);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ai-msg-spk';
         btn.textContent = '🔊 Speak';
         btn.onclick = () => aiSpeakText(text, true);
-        div.appendChild(document.createElement('br'));
         div.appendChild(btn);
+      } else {
+        div.textContent = text;
       }
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
@@ -17885,12 +18075,20 @@
       const lang = document.getElementById('aiVoiceLang')?.value || 'auto';
       const stEl = document.getElementById('aiDrwStatus');
       if (stEl) stEl.textContent = '● Thinking...';
+      // Show animated typing dots bubble while Gemini thinks
+      const msgBox = document.getElementById('aiDrwMsgs');
+      const typEl = document.createElement('div');
+      typEl.className = 'ai-msg bot';
+      typEl.innerHTML = '<div class="ai-typing"><i></i><i></i><i></i></div>';
+      if (msgBox) { msgBox.appendChild(typEl); msgBox.scrollTop = msgBox.scrollHeight; }
       try {
         const res = await api('/admin/api/ai-assistant/chat', { message: txt, lang, history: _AI_CHAT_HISTORY.slice(0, -1) });
+        if (typEl.parentNode) typEl.remove();
         const reply = (res && res.reply) || 'Could not reach the assistant right now.';
         _appendAiMsg(reply, 'bot');
         _AI_CHAT_HISTORY.push({ role: 'assistant', text: reply });
-        if (_AI_CHAT_HISTORY.length > 12) _AI_CHAT_HISTORY = _AI_CHAT_HISTORY.slice(-12);
+        if (_AI_CHAT_HISTORY.length > 16) _AI_CHAT_HISTORY = _AI_CHAT_HISTORY.slice(-16);
+        try { sessionStorage.setItem('ss_ai_hist_v1', JSON.stringify(_AI_CHAT_HISTORY)); } catch (e) {}
         if (stEl) {
           stEl.textContent = (res && String(res.source || '').startsWith('gemini:'))
             ? `✦ Connected (${res.source.replace('gemini:', '')})`
@@ -17908,6 +18106,7 @@
           }
         });
       } catch (e) {
+        if (typEl.parentNode) typEl.remove();
         if (stEl) stEl.textContent = '● Reconnecting...';
         _appendAiMsg('⚠️ Error: ' + e.message, 'bot');
       }
