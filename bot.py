@@ -2954,15 +2954,51 @@ def _check_public_rate_limit(bucket, ip, max_hits=45, window_sec=60):
             _SEC_PUB_HITS.clear()
         return True
 
+_ALLOWED_ADMIN_ORIGINS_DEFAULT = {
+    "https://smartservicesbot.pages.dev",
+    "https://emadcode.github.io",
+}
+_EXTRA_ORIGINS = {o.strip().rstrip('/') for o in (os.environ.get("ALLOWED_ORIGINS") or "").split(",") if o.strip()}
+
+def _resolve_cors_origin(req_path):
+    origin = (request.headers.get("Origin") or "").strip().rstrip("/")
+    if not req_path.startswith("/admin/api/"):
+        return "*"
+    if not origin:
+        return None
+    if origin in _ALLOWED_ADMIN_ORIGINS_DEFAULT or origin in _EXTRA_ORIGINS:
+        return origin
+    if origin.endswith(".smartservicesbot.pages.dev") or origin.startswith(("http://localhost:", "http://127.0.0.1:")) or origin in ("http://localhost", "http://127.0.0.1"):
+        return origin
+    # Same-host tunnel origin
+    host_origin = (request.host_url or "").strip().rstrip("/")
+    if host_origin and origin == host_origin:
+        return origin
+    return None
+
+def _apply_cors_and_security_headers(response):
+    p = request.path or ""
+    cors_origin = _resolve_cors_origin(p)
+    if cors_origin:
+        response.headers['Access-Control-Allow-Origin'] = cors_origin
+        if cors_origin != "*":
+            response.headers['Vary'] = 'Origin'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    response.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+    if p.startswith('/admin') or p.startswith('/api/'):
+        response.headers.setdefault('X-Frame-Options', 'DENY')
+    return response
+
 @app.before_request
 def handle_preflight_cors():
     """معالجة كافة طلبات OPTIONS التمهيدية ومنع العناوين المحظورة أمنياً."""
     if request.method == "OPTIONS":
         res = app.make_default_options_response()
-        res.headers['Access-Control-Allow-Origin'] = '*'
-        res.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key'
-        res.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
-        return res
+        return _apply_cors_and_security_headers(res)
     p = request.path or ''
     if p.startswith(('/admin/api/', '/api/v1/webhook/', '/webhook/', '/api/reseller/')):
         if _is_sec_ip_blocked(_get_client_ip()):
@@ -2970,11 +3006,19 @@ def handle_preflight_cors():
 
 @app.after_request
 def add_admin_cors_headers(response):
-    """السماح للموقع ولوحة التحكم المنفصلة على GitHub Pages بالاتصال بمسارات البوت بدون أي عوائق."""
-    response.headers['Access-Control-Allow-Origin'] = '*'
-    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key'
-    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
-    return response
+    """إضافة ترويسات الأمان وتقييد CORS لمسارات الأدمن مع إبقاء المتجر العام متاحاً."""
+    return _apply_cors_and_security_headers(response)
+
+# حد أقصى آمن لحجم الطلبات المرفوعة (10MB) + إخفاء تفاصيل الأخطاء الداخلية في الإنتاج
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
+
+@app.errorhandler(413)
+def handle_payload_too_large(_e):
+    return jsonify({"ok": False, "error": "payload_too_large", "message": "حجم الملف أو البيانات أكبر من الحد المسموح (10MB)."}), 413
+
+@app.errorhandler(500)
+def handle_internal_server_error(_e):
+    return jsonify({"ok": False, "error": "internal_error", "message": "حدث خطأ غير متوقع في الخادم."}), 500
 
 _BOT_UNAME_CACHE = {"uname": ""}
 
@@ -4571,10 +4615,10 @@ def public_checkout_api():
     if total_amount <= 0:
         return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
     items = sanitized_items
-    coupon_code = (data.get('coupon_code') or '').strip().upper()
-    customer_name = (data.get('customer_name') or '').strip()
-    customer_contact = (data.get('customer_contact') or '').strip()
-    notes = (data.get('notes') or '').strip()
+    coupon_code = (data.get('coupon_code') or '').strip().upper()[:40]
+    customer_name = (data.get('customer_name') or '').strip()[:120]
+    customer_contact = (data.get('customer_contact') or '').strip()[:120]
+    notes = (data.get('notes') or '').strip()[:600]
     use_loyalty = bool(data.get('use_loyalty_points', False))
 
     # حساب الخصم المعتمد (كوبون + خصم الباقة التلقائي + نقاط الولاء على السيرفر)
@@ -5099,6 +5143,24 @@ def public_list_tickets(uid):
 def admin_api_options(subpath):
     return ('', 204)
 
+def _hash_staff_pin(pin: str) -> str:
+    salt = os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8'), bytes.fromhex(salt), 200_000).hex()
+    return f"pbkdf2_sha256$200000${salt}${dk}"
+
+def _verify_staff_pin(pin: str, stored_hash: str) -> bool:
+    sh = str(stored_hash or '').strip()
+    if sh.startswith("pbkdf2_sha256$"):
+        try:
+            _, iters_s, salt_hex, expected_hex = sh.split("$", 3)
+            dk = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8'), bytes.fromhex(salt_hex), int(iters_s)).hex()
+            return hmac.compare_digest(dk, expected_hex)
+        except Exception:
+            return False
+    # توافق عكسي مع الهاشات القديمة (SHA-256)
+    legacy = hashlib.sha256(pin.encode('utf-8')).hexdigest()
+    return hmac.compare_digest(legacy, sh)
+
 def _get_admin_identity():
     auth_hdr = (request.headers.get('Authorization') or '').strip()
     bearer_tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith('bearer ') else ''
@@ -5108,10 +5170,9 @@ def _get_admin_identity():
     for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN):
         if secret and hmac.compare_digest(k_str.encode('utf-8'), secret.encode('utf-8')):
             return "super_admin", "Super Admin"
-    kh = hashlib.sha256(k_str.encode('utf-8')).hexdigest()
     for stf in (PRICE_SETTINGS.get('staff_accounts') or []):
         if isinstance(stf, dict) and stf.get('active', True) and stf.get('token_hash'):
-            if hmac.compare_digest(kh, str(stf['token_hash'])):
+            if _verify_staff_pin(k_str, stf['token_hash']):
                 return str(stf.get('role') or 'readonly'), str(stf.get('name') or 'Staff')
     return None, None
 
@@ -5161,7 +5222,7 @@ def admin_api_staff_roles():
         "id": "stf_" + uuid.uuid4().hex[:8],
         "name": name,
         "role": role,
-        "token_hash": hashlib.sha256(pin.encode('utf-8')).hexdigest(),
+        "token_hash": _hash_staff_pin(pin),
         "active": True,
         "created_at": _format_egypt_time(time.time()),
     }
