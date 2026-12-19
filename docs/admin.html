@@ -3642,7 +3642,7 @@
       transition: transform .25s ease, box-shadow .25s ease;
     }
     .ai-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-    .ai-avatar.speaking, #nourCardAvatar.speaking {
+    .ai-avatar.speaking, #nourCardAvatar.speaking, #aiFabBtn.speaking {
       animation: nourSpeakPulse 0.85s ease-in-out infinite alternate !important;
       box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.32), 0 0 28px rgba(139, 92, 246, 0.72) !important;
     }
@@ -18033,7 +18033,7 @@
     let _AI_SPEAKING = false;
 
     function _setNourVisualState(state) {
-      ['nourHeadAvatar', 'nourCardAvatar'].forEach(id => {
+      ['nourHeadAvatar', 'nourCardAvatar', 'aiFabBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('speaking', 'listening');
@@ -18286,6 +18286,12 @@
           return true;
         }
       }
+      if (['افتح الشات', 'افتح المحادثة', 'افتح المساعد', 'open chat'].some(k => m.includes(k))) {
+        toggleAiAssistantDrawer(true); return true;
+      }
+      if (['اقفل الشات', 'أقفل الشات', 'اغلق الشات', 'close chat'].some(k => m.includes(k))) {
+        toggleAiAssistantDrawer(false); return true;
+      }
       if (['افتح الموقع', 'افتح المتجر', 'open site', 'open website'].some(k => m.includes(k))) {
         if (typeof openLiveWebsite === 'function') openLiveWebsite();
         else window.open('https://smartservicesbot.pages.dev', '_blank');
@@ -18353,7 +18359,6 @@
         const wantsVoice = /(?:اتكلم|إتكلم|تكلم|اشرح|قولي|قول|بصوت|اقر[أا]|speak|talk|explain|read aloud)/i.test(txt);
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
         if (fromVoice || wantsVoice || loop) {
-          if (fromVoice && !wantsVoice) window._AI_TTS_FAST_ONCE = true;
           aiSpeakText(reply, true, () => {
             if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
               setTimeout(() => toggleAiMicInput(true), 250);
@@ -18695,14 +18700,12 @@
                         toast('🎤 سمعتك: ' + spoken);
                         if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
                           _GOGO_AWAITING_CMD = false;
-                          toggleAiAssistantDrawer(true);
                           const inp = document.getElementById('aiChatInput');
                           if (inp) inp.value = spoken;
                           sendAiChatMessage(true);
                         } else {
                           const m = spoken.match(_GOGO_WAKE_RE);
                           if (m) {
-                            toggleAiAssistantDrawer(true);
                             const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
                             if (after.length >= 2) {
                               const inp = document.getElementById('aiChatInput');
@@ -18712,7 +18715,6 @@
                               _GOGO_AWAITING_CMD = true;
                               const ack = 'أيوة يا عماد، سمعاك! قولي عايز إيه؟';
                               _appendAiMsg(ack, 'bot');
-                              window._AI_TTS_FAST_ONCE = true;
                               aiSpeakText(ack, true);
                             }
                           }
@@ -18770,7 +18772,6 @@
           if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
             _GOGO_AWAITING_CMD = false;
             toast('🎤 سمعتك: ' + spoken);
-            toggleAiAssistantDrawer(true);
             const inp = document.getElementById('aiChatInput');
             if (inp) inp.value = spoken;
             sendAiChatMessage(true);
@@ -18778,13 +18779,12 @@
           }
           const m = spoken.match(_GOGO_WAKE_RE);
           if (m) {
-            toggleAiAssistantDrawer(true);
             const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
             if (after.length >= 2) {
               toast('🎤 سمعتك: ' + after);
               const inp = document.getElementById('aiChatInput');
               if (inp) inp.value = after;
-              sendAiChatMessage();
+              sendAiChatMessage(true);
             } else {
               _GOGO_AWAITING_CMD = true;
               const isAr = /[\u0600-\u06FF]/.test(spoken);

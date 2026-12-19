@@ -9246,7 +9246,7 @@ def admin_api_ai_tts():
                 }
             }
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={gemini_key}"
-            r = requests.post(url, json=payload, timeout=5)
+            r = requests.post(url, json=payload, timeout=9)
             if r.ok:
                 rj = r.json()
                 part = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0]
