@@ -9199,6 +9199,7 @@ def admin_api_ai_chat():
             "You are Noor (نور), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
             "Identity & Style:\n"
             "- Default to natural Cairene Egyptian Arabic unless Emad speaks English. Talk like a real smart friend/colleague—never like a customer service script or robotic FAQ.\n"
+            "- STRICT ANTI-AI VOICE RULE: Never sound like ChatGPT or an FAQ! Avoid robotic Arabic phrases like 'بالتأكيد', 'إليك التفاصيل', 'يسعدني مساعدتك', 'لا تتردد في', 'بناءً على', 'إلى جانب ذلك'. Never use markdown bold/bullets/headers or emojis in normal conversation—write plain, warm, relaxed spoken Cairo Egyptian as if sending a natural voice note to a close coworker.\n"
             "- Understand incomplete sentences, slang, typos, voice-transcription mistakes, and indirect follow-ups using conversation context.\n"
             "- Think critically: identify the real problem, weigh pros/cons briefly, disagree politely if an idea isn't practical, and ask at most ONE clear clarifying question when needed.\n"
             "- Keep casual/voice answers concise (1–3 natural sentences). Give structured detail only when solving a complex technical problem or asked for a report.\n"
@@ -9240,7 +9241,7 @@ def admin_api_ai_chat():
         full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNour:"
         clean_payload = {
             "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
-            "generationConfig": {"temperature": 0.7, "maxOutputTokens": 520},
+            "generationConfig": {"temperature": 0.82, "maxOutputTokens": 480},
         }
         last_g_err = ""
         for model_name in model_order:
@@ -9361,16 +9362,64 @@ def admin_api_ai_tts():
     import wave
     data = request.get_json(silent=True) or {}
     text = str(data.get('text') or '').strip()[:700]
-    voice_name = str(data.get('voice') or 'Aoede').strip()
-    if voice_name not in ('Aoede', 'Kore', 'Leda', 'Zephyr'):
-        voice_name = 'Aoede'
+    voice_name = str(data.get('voice') or 'Salma').strip()
+    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Aoede', 'Kore', 'Leda', 'Zephyr'):
+        voice_name = 'Salma'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    prefer_fast = bool(data.get('fast'))
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-    if gemini_key and not prefer_fast and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
+
+    # Humanize spoken text before TTS (strip markdown, links, robotic fillers)
+    spoken_text = re.sub(r'```[\s\S]*?```', ' ', text)
+    spoken_text = re.sub(r'https?://\S+', ' ', spoken_text)
+    spoken_text = re.sub(r'[*_`#•|]+', ' ', spoken_text)
+    spoken_text = re.sub(r'\s*\n+\s*', '، ', spoken_text)
+    spoken_text = re.sub(r'\s+', ' ', spoken_text).strip(' ،.')
+    for _bad in ('بالتأكيد،', 'بالتأكيد', 'يسعدني مساعدتك', 'لا تتردد في', 'إليك التفاصيل:'):
+        spoken_text = spoken_text.replace(_bad, '')
+    spoken_text = spoken_text.strip() or text
+
+    edge_voice_map = {
+        'Salma': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
+        'Zariyah': 'ar-SA-ZariyahNeural' if is_ar else 'en-US-AriaNeural',
+        'Fatima': 'ar-AE-FatimaNeural' if is_ar else 'en-US-JennyNeural',
+        'Ava': 'en-US-AvaMultilingualNeural',
+        'Aoede': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
+        'Kore': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AriaNeural',
+        'Leda': 'ar-EG-SalmaNeural' if is_ar else 'en-US-JennyNeural',
+        'Zephyr': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
+    }
+
+    def _try_edge_tts_json():
+        try:
+            import asyncio
+            import edge_tts
+            chosen_edge = edge_voice_map.get(voice_name, 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural')
+            async def _synth_edge():
+                # Natural 0% rate / 0Hz pitch sounds most human and least synthetic!
+                comm = edge_tts.Communicate(spoken_text, chosen_edge, rate='+0%', pitch='+0Hz')
+                buf = bytearray()
+                async for ch in comm.stream():
+                    if ch.get('type') == 'audio':
+                        buf.extend(ch['data'])
+                return bytes(buf)
+            mp3_bytes = asyncio.run(_synth_edge())
+            if mp3_bytes and len(mp3_bytes) > 800:
+                mp3_b64 = base64.b64encode(mp3_bytes).decode('ascii')
+                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": chosen_edge, "engine": f"edge_neural:{chosen_edge}"})
+        except Exception as e:
+            logger.warning(f"[AITTS] edge-tts fallback: {e}")
+        return None
+
+    prefer_gemini = voice_name in ('Aoede', 'Kore', 'Leda', 'Zephyr') and bool(gemini_key) and time.time() >= _GEMINI_TTS_SKIP_UNTIL
+    if not prefer_gemini:
+        edge_resp = _try_edge_tts_json()
+        if edge_resp is not None:
+            return edge_resp
+
+    if gemini_key and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
         try:
             prompt = (
                 f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
@@ -9414,7 +9463,12 @@ def admin_api_ai_tts():
             logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
             _GEMINI_TTS_SKIP_UNTIL = time.time() + 180
 
-    # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
+    if prefer_gemini:
+        edge_resp = _try_edge_tts_json()
+        if edge_resp is not None:
+            return edge_resp
+
+    # 3) Last-resort Google TTS MP3 fallback (only if both edge-tts and Gemini TTS fail)
     try:
         tl = "ar" if is_ar else "en"
         words = text[:380].split()
