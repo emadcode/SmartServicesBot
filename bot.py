@@ -2859,7 +2859,9 @@ def serve_public_branding_asset(kind):
 
 @app.route('/docs/<path:filename>')
 def serve_docs_asset(filename):
-    """تقديم ملفات الواجهة الساكنة عند فتح المتجر أو لوحة التحكم مباشرة من سيرفر البوت."""
+    """تقديم ملفات الواجهة الساكنة مع أولوية الشعار المخصص المرفوع من الداشبورد."""
+    if filename == 'bot_logo.png' and os.path.exists(CUSTOM_BOT_LOGO_PATH):
+        return send_from_directory(os.path.dirname(CUSTOM_BOT_LOGO_PATH), os.path.basename(CUSTOM_BOT_LOGO_PATH))
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs')
     return send_from_directory(docs_dir, filename)
 
@@ -8529,30 +8531,104 @@ def admin_api_verify_custom_emojis():
         "preview_error": preview_err,
     })
 
+def _normalize_branding_image(img_bytes, out_format='PNG', max_size=1024):
+    """التحقق الفعلي من الصورة بـ Pillow وتحويلها لصيغة آمنة ونظيفة (PNG/JPEG)."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(img_bytes))
+    im.load()
+    if out_format.upper() == 'JPEG':
+        if im.mode in ('RGBA', 'LA', 'P'):
+            bg = Image.new('RGB', im.size, (8, 12, 24))
+            alpha = im.convert('RGBA')
+            bg.paste(alpha, mask=alpha.split()[-1])
+            im = bg
+        else:
+            im = im.convert('RGB')
+        im.thumbnail((max_size, max_size))
+        buf = io.BytesIO()
+        im.save(buf, format='JPEG', quality=92, optimize=True)
+        return buf.getvalue()
+    im = im.convert('RGBA')
+    im.thumbnail((max_size, max_size))
+    buf = io.BytesIO()
+    im.save(buf, format='PNG', optimize=True)
+    return buf.getvalue()
+
 def _decode_branding_image_bytes(data_or_url):
-    """فك صورة Base64 أو تحميلها من رابط HTTPS بصيغة بايتات جاهزة للحفظ أو الإرسال لتيليجرام."""
+    """فك صورة Base64 أو تحميلها من رابط HTTPS والتحقق من كونها صورة حقيقية بـ Pillow."""
     import base64
     raw = str(data_or_url or "").strip()
     if not raw:
         return None, ""
+    img_bytes = None
     if raw.startswith("data:image/"):
         try:
-            header, b64_part = raw.split(",", 1)
+            _header, b64_part = raw.split(",", 1)
             img_bytes = base64.b64decode(b64_part)
             if len(img_bytes) > 6 * 1024 * 1024:
                 return None, "حجم الصورة يتجاوز 6MB"
-            return img_bytes, ""
         except Exception as e:
             return None, f"تعذر فك الصورة: {e}"
-    if raw.startswith(("https://", "http://")):
+    elif raw.startswith(("https://", "http://")):
         try:
-            resp = requests.get(raw, timeout=12)
+            resp = requests.get(raw, timeout=15)
             if resp.ok and resp.content and len(resp.content) <= 6 * 1024 * 1024:
-                return resp.content, ""
-            return None, f"تعذر تحميل الصورة ({resp.status_code})"
+                img_bytes = resp.content
+            else:
+                return None, f"تعذر تحميل الصورة ({resp.status_code})"
         except Exception as e:
             return None, f"خطأ تحميل الرابط: {e}"
-    return None, "صيغة صورة غير مدعومة"
+    else:
+        return None, "صيغة صورة غير مدعومة"
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(img_bytes)) as test_im:
+            test_im.verify()
+    except Exception:
+        return None, "الملف ليس صورة صالحة"
+    return img_bytes, ""
+
+@app.route('/admin/api/brand-logo/generate-ai', methods=['POST'])
+def admin_api_generate_ai_logo():
+    """توليد تصميم لوجو احترافي بالذكاء الاصطناعي من السيرفر وإرجاعه للمعاينة الفورية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    import base64
+    import urllib.parse
+    data = request.get_json(silent=True) or {}
+    user_prompt = str(data.get('prompt') or '').strip()[:300]
+    style = str(data.get('style') or 'modern tech SaaS neon glass').strip()[:120]
+    if not user_prompt:
+        user_prompt = f"minimal iconic app logo emblem for {_get_store_name()} digital services store"
+    full_prompt = f"{user_prompt}, {style}, centered square vector app icon logo, clean dark background, crisp edges, high contrast, no text clutter, ultra sharp 4k"
+    encoded = urllib.parse.quote(full_prompt, safe='')
+    seed = int(time.time()) % 999999
+    gen_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1024&height=1024&nologo=true&seed={seed}"
+    try:
+        r = requests.get(gen_url, timeout=45, headers={"User-Agent": "SmartServicesBot/1.0"})
+        if not r.ok or not r.content:
+            return jsonify({"ok": False, "error": f"فشل توليد الصورة من محرك الذكاء الاصطناعي ({r.status_code})"}), 502
+        png_bytes = _normalize_branding_image(r.content, out_format='PNG', max_size=1024)
+        b64 = base64.b64encode(png_bytes).decode('ascii')
+        return jsonify({"ok": True, "image_data": f"data:image/png;base64,{b64}", "message": "✨ تم توليد تصميم اللوجو بالذكاء الاصطناعي بنجاح!"})
+    except Exception as e:
+        logger.warning(f"[AILogoGen] failed: {e}")
+        return jsonify({"ok": False, "error": "تعذر الاتصال بمولّد الصور حالياً، حاول مرة أخرى."}), 502
+
+def _try_update_telegram_bot_profile_photo(jpg_bytes):
+    """تحديث صورة البروفايل الرسمية للبوت عبر Bot API setMyProfilePhoto إن كان مدعوماً."""
+    if not BOT_TOKEN:
+        return False, "BOT_TOKEN غير مضبوط"
+    try:
+        photo_meta = json.dumps({"type": "static", "photo": "attach://avatar"})
+        url = f"https://api.telegram.org/bot{BOT_TOKEN}/setMyProfilePhoto"
+        r = requests.post(url, data={"photo": photo_meta}, files={"avatar": ("avatar.jpg", jpg_bytes, "image/jpeg")}, timeout=20)
+        res = r.json() if r.content else {}
+        if r.ok and res.get("ok"):
+            return True, ""
+        return False, str(res.get("description") or f"HTTP {r.status_code}")
+    except Exception as e:
+        return False, str(e)
 
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
 def admin_api_bot_branding():
@@ -8643,19 +8719,72 @@ def admin_api_bot_branding():
                 STICKERS.pop('welcome_banner_url', None)
             save_json_file(STICKERS_FILE, STICKERS)
 
+        unified_logo_url = ""
         if data.get('bot_logo_data'):
             logo_b, err_l = _decode_branding_image_bytes(data.get('bot_logo_data'))
             if logo_b:
+                try:
+                    png_b = _normalize_branding_image(logo_b, out_format='PNG', max_size=1024)
+                    jpg_b = _normalize_branding_image(logo_b, out_format='JPEG', max_size=1024)
+                except Exception as norm_e:
+                    png_b, jpg_b = logo_b, logo_b
+                    logger.debug(f"[LogoNormalize] fallback: {norm_e}")
                 with open(CUSTOM_BOT_LOGO_PATH, 'wb') as f:
-                    f.write(logo_b)
-                PRICE_SETTINGS['bot_logo_url'] = '/api/public/asset/bot_logo'
-                tg_results.append("تم تحديث شعار البوت والمتجر")
+                    f.write(png_b)
+                try:
+                    docs_logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'bot_logo.png')
+                    with open(docs_logo_path, 'wb') as f_doc:
+                        f_doc.write(png_b)
+                except Exception:
+                    pass
+                unified_logo_url = f"/api/public/asset/bot_logo?v={int(time.time())}"
+                PRICE_SETTINGS['bot_logo_url'] = unified_logo_url
+                tg_results.append("تم تحديث شعار الموقع ولوحة التحكم فوراً")
+                if data.get('update_welcome_banner'):
+                    with open(CUSTOM_WELCOME_BANNER_PATH, 'wb') as fb:
+                        fb.write(jpg_b)
+                    STICKERS.pop('welcome_banner_url', None)
+                    STICKERS.pop('welcome_banner_id', None)
+                    save_json_file(STICKERS_FILE, STICKERS)
+                    tg_results.append("تم تحديث بانر الترحيب /start")
             elif err_l:
                 warnings.append(f"شعار البوت: {err_l}")
 
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
 
     if data.get('apply_telegram', True):
+        # إذا طُلب تعميم الشعار الجديد على البوت والجروبات معاً
+        apply_everywhere = bool(data.get('apply_logo_everywhere'))
+        if apply_everywhere and data.get('bot_logo_data') and not warnings:
+            try:
+                raw_logo_b, _ = _decode_branding_image_bytes(data.get('bot_logo_data'))
+                jpg_avatar = _normalize_branding_image(raw_logo_b, out_format='JPEG', max_size=1024) if raw_logo_b else None
+            except Exception:
+                jpg_avatar = None
+            if jpg_avatar:
+                if data.get('update_bot_profile_photo', True):
+                    ok_p, err_p = _try_update_telegram_bot_profile_photo(jpg_avatar)
+                    if ok_p:
+                        tg_results.append("تم تحديث صورة بروفايل البوت على تيليجرام!")
+                    else:
+                        warnings.append(f"صورة بروفايل البوت: {err_p} (يمكن رفعها يدوياً من @BotFather إن لم يدعم الحساب التعديل الآلي)")
+                if data.get('update_group_photo', True):
+                    group_targets = []
+                    for gt in (
+                        _get_required_group_target(),
+                        str(PRICE_SETTINGS.get("orders_log_group") or "").strip(),
+                        str(data.get("extra_group_id") or "").strip(),
+                    ):
+                        if gt and gt not in group_targets:
+                            group_targets.append(gt)
+                    if not group_targets:
+                        warnings.append("لم يتم العثور على جروب/قناة مربوطة — يمكنك كتابة @username أو Chat ID في الحقل المخصص.")
+                    for gt in group_targets:
+                        try:
+                            bot.set_chat_photo(gt, io.BytesIO(jpg_avatar))
+                            tg_results.append(f"تم تحديث صورة الجروب/القناة ({gt})!")
+                        except Exception as e:
+                            warnings.append(f"صورة الجروب ({gt}): {e}")
         if data.get('bot_name'):
             try:
                 bot.set_my_name(name=str(data['bot_name']).strip()[:64])
@@ -8707,6 +8836,7 @@ def admin_api_bot_branding():
         "status": "ok",
         "applied": tg_results,
         "warnings": warnings,
+        "logo_url": PRICE_SETTINGS.get("bot_logo_url", ""),
         "message": ("✅ " + " • ".join(tg_results)) if tg_results else "✅ تم حفظ تفاصيل وتعديلات البوت والجروب بنجاح!",
     })
 

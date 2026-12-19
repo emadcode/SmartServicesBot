@@ -4665,10 +4665,67 @@
         <button type="button" class="btn-muted" onclick="showTabById('growth')">📈 مركز نمو القناة</button>
         <button type="button" class="btn-muted" onclick="showTabById('tickets')">🛡️ مراجعة سجل الأنشطة</button>
       </div>
-      <div style="background:rgba(15,23,42,0.72); border:1px solid var(--border); border-radius:12px; padding:12px;">
+      <div style="background:rgba(15,23,42,0.72); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:16px;">
         <b style="color:#a78bfa;">⌨️ الأوامر النشطة في البوت:</b>
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
-          <code>/start</code> <code>/services</code> <code>/products</code> <code>/support</code> <code>/admin</code>
+          <code>/start</code> <code>/shop</code> <code>/topup</code> <code>/orders</code> <code>/profile</code> <code>/points</code> <code>/ref</code> <code>/site</code> <code>/support</code> <code>/admin</code> <code>/ntfy</code>
+        </div>
+      </div>
+
+      <!-- Unified Brand Logo Studio: Bot + Telegram Group + Website + Dashboard -->
+      <div class="card" style="background:linear-gradient(155deg, rgba(16,28,24,0.88), rgba(10,16,14,0.92)); border:1px solid rgba(57,217,138,0.28); padding:18px;">
+        <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0; font-size:16.5px; color:#B5FF36;">🎨 استوديو تغيير اللوجو الموحّد (البوت + الجروب + الموقع + الداشبورد)</h3>
+            <p style="margin:4px 0 0; font-size:12.5px; color:var(--muted);">ارفع صورة من الكمبيوتر أو الموبايل، أو ولّد تصميماً بالذكاء الاصطناعي — وطبّقه بضغطة واحدة على كل الأماكن معاً.</p>
+          </div>
+          <span class="badge badge-success">تطبيق شامل 1-Click</span>
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; align-items:start;">
+          <!-- Preview & Upload from PC/Phone -->
+          <div style="background:rgba(8,12,11,0.72); border:1px dashed rgba(181,255,54,0.32); border-radius:16px; padding:16px; text-align:center;"
+               ondragover="event.preventDefault(); this.style.borderColor='#B5FF36';"
+               ondragleave="this.style.borderColor='rgba(181,255,54,0.32)';"
+               ondrop="event.preventDefault(); this.style.borderColor='rgba(181,255,54,0.32)'; handleBrandLogoFile(event.dataTransfer.files[0]);">
+            <img id="brandLogoPreviewImg" src="./bot_logo.png" alt="معاينة اللوجو"
+                 style="width:118px; height:118px; border-radius:26px; object-fit:cover; border:2px solid rgba(181,255,54,0.45); box-shadow:0 12px 30px rgba(0,0,0,0.45); margin-bottom:12px;">
+            <div style="font-size:12px; color:var(--muted); margin-bottom:10px;" id="brandLogoSourceLabel">اسحب الصورة هنا أو اختر من جهازك (PNG / JPG / WEBP — حتى 5MB)</div>
+            <input type="file" id="brandLogoFileInput" accept="image/*" style="display:none;" onchange="handleBrandLogoFile(this.files[0])">
+            <div class="row" style="justify-content:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-ok" onclick="document.getElementById('brandLogoFileInput').click()" style="padding:8px 14px; font-size:12.5px;">📁 رفع من الكمبيوتر / التليفون</button>
+              <button type="button" class="btn-muted" onclick="resetBrandLogoPreview()" style="padding:8px 12px; font-size:12px;">↺ إلغاء المعاينة</button>
+            </div>
+          </div>
+
+          <!-- AI Logo Generator -->
+          <div style="background:rgba(8,12,11,0.72); border:1px solid rgba(146,155,148,0.2); border-radius:16px; padding:16px;">
+            <div style="font-weight:800; font-size:13.5px; color:#39D98A; margin-bottom:8px;">✨ تصميم لوجو بالذكاء الاصطناعي (AI)</div>
+            <textarea id="brandLogoAiPrompt" rows="2" placeholder="مثال: درع ماسي متوهج بألوان نيون خضراء وسوداء لمتجر خدمات رقمية..." style="width:100%; border-radius:12px; padding:10px; font-size:12.5px; margin-bottom:8px;"></textarea>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11px;" onclick="setBrandAiStyle('neon futuristic emerald diamond glass')">🟢 نيون أخضر</button>
+              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11px;" onclick="setBrandAiStyle('luxury 24k gold royal dark emblem')">👑 ذهبي فاخر</button>
+              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11px;" onclick="setBrandAiStyle('3D glossy isometric sapphire cyber icon')">🧊 3D لامع</button>
+              <button type="button" class="btn-muted" style="padding:4px 9px; font-size:11px;" onclick="setBrandAiStyle('minimal flat modern fintech vector logo')">▲ مينيمال حديث</button>
+            </div>
+            <button type="button" id="brandLogoAiGenBtn" class="btn-primary" style="width:100%; padding:9px; font-size:13px;" onclick="generateBrandLogoWithAi()">✨ توليد تصميم جديد بالـ AI</button>
+          </div>
+        </div>
+
+        <!-- Apply Targets -->
+        <div style="margin-top:14px; padding:12px; border-radius:14px; background:rgba(8,12,11,0.58); border:1px solid rgba(146,155,148,0.16);">
+          <div style="font-weight:700; font-size:12.5px; color:#e2e8f0; margin-bottom:8px;">🎯 أماكن تطبيق الصورة الجديدة (مفعّل على الكل افتراضياً):</div>
+          <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; margin-bottom:10px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="blTargetBotPhoto" checked> 🤖 صورة البوت على تيليجرام</label>
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="blTargetGroupPhoto" checked> 📢 صورة الجروب / القناة المربوطة</label>
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="blTargetSiteLogo" checked> 🌐 لوجو الموقع والداشبورد</label>
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="blTargetWelcomeBanner"> 🖼️ تحديث بانر الترحيب /start أيضاً</label>
+          </div>
+          <div class="row" style="gap:10px; flex-wrap:wrap; align-items:center;">
+            <input id="brandLogoExtraGroup" type="text" placeholder="معرّف جروب/قناة إضافية اختياري (مثال: @mygroup أو -100...)" style="flex:1; min-width:220px; padding:9px 12px; border-radius:11px; font-size:12.5px;">
+            <button type="button" id="brandLogoApplyBtn" class="btn-ok" style="padding:10px 20px; font-size:13.5px; font-weight:800;" onclick="applyBrandLogoEverywhere()">🚀 تطبيق الصورة الجديدة على الكل الآن</button>
+          </div>
+          <div id="brandLogoResultBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:11px; font-size:12.5px; line-height:1.7;"></div>
         </div>
       </div>
     </div>
@@ -16844,6 +16901,107 @@
       setInterval(() => {
         if (!document.hidden && ADMIN_KEY && !_LIVE_SERVER_OK) _runAutoPing();
       }, 15000);
+    }
+    // ============ Unified Brand Logo Studio (Upload from PC/Phone + AI Generator + Apply Everywhere) ============
+    let _PENDING_BRAND_LOGO_DATA = '';
+    let _BRAND_AI_STYLE = 'neon futuristic emerald diamond glass';
+
+    function setBrandAiStyle(styleStr) {
+      _BRAND_AI_STYLE = styleStr;
+      toast('✨ تم اختيار الستايل: ' + styleStr.split(' ').slice(0, 2).join(' '));
+    }
+
+    function handleBrandLogoFile(file) {
+      if (!file) return;
+      if (!String(file.type || '').startsWith('image/')) {
+        return toast('⚠️ اختر ملف صورة صالح فقط (PNG / JPG / WEBP)', true);
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return toast('⚠️ حجم الصورة كبير جداً (الحد الأقصى 5MB)', true);
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = String(ev.target && ev.target.result || '');
+        if (!dataUrl.startsWith('data:image/')) return toast('⚠️ تعذر قراءة الصورة', true);
+        _PENDING_BRAND_LOGO_DATA = dataUrl;
+        const img = document.getElementById('brandLogoPreviewImg');
+        if (img) img.src = dataUrl;
+        const lbl = document.getElementById('brandLogoSourceLabel');
+        if (lbl) lbl.textContent = `✅ جاهز للتطبيق: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetBrandLogoPreview() {
+      _PENDING_BRAND_LOGO_DATA = '';
+      const img = document.getElementById('brandLogoPreviewImg');
+      if (img) img.src = './bot_logo.png?v=' + Date.now();
+      const inp = document.getElementById('brandLogoFileInput');
+      if (inp) inp.value = '';
+      const lbl = document.getElementById('brandLogoSourceLabel');
+      if (lbl) lbl.textContent = 'اسحب الصورة هنا أو اختر من جهازك (PNG / JPG / WEBP — حتى 5MB)';
+    }
+
+    async function generateBrandLogoWithAi() {
+      const btn = document.getElementById('brandLogoAiGenBtn');
+      const promptTxt = (document.getElementById('brandLogoAiPrompt')?.value || '').trim();
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري توليد التصميم بالذكاء الاصطناعي...'; }
+      try {
+        const res = await api('/admin/api/brand-logo/generate-ai', { prompt: promptTxt, style: _BRAND_AI_STYLE });
+        if (!res || !res.ok || !res.image_data) {
+          return toast('❌ ' + ((res && res.error) || 'تعذر توليد التصميم حالياً'), true);
+        }
+        _PENDING_BRAND_LOGO_DATA = res.image_data;
+        const img = document.getElementById('brandLogoPreviewImg');
+        if (img) img.src = res.image_data;
+        const lbl = document.getElementById('brandLogoSourceLabel');
+        if (lbl) lbl.textContent = '✨ تصميم جديد جاهز من الذكاء الاصطناعي — اضغط تطبيق بالأسفل';
+        toast(res.message || '✨ تم توليد التصميم بنجاح!');
+      } catch (e) {
+        toast('❌ تعذر توليد الصورة: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ توليد تصميم جديد بالـ AI'; }
+      }
+    }
+
+    async function applyBrandLogoEverywhere() {
+      if (!_PENDING_BRAND_LOGO_DATA) {
+        return toast('⚠️ ارفع صورة من جهازك أو ولّد تصميماً بالـ AI أولاً', true);
+      }
+      const btn = document.getElementById('brandLogoApplyBtn');
+      const box = document.getElementById('brandLogoResultBox');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التعميم على البوت والجروب والموقع...'; }
+      try {
+        const res = await api('/admin/api/bot-branding', {
+          bot_logo_data: _PENDING_BRAND_LOGO_DATA,
+          apply_telegram: true,
+          apply_logo_everywhere: true,
+          update_bot_profile_photo: !!document.getElementById('blTargetBotPhoto')?.checked,
+          update_group_photo: !!document.getElementById('blTargetGroupPhoto')?.checked,
+          update_welcome_banner: !!document.getElementById('blTargetWelcomeBanner')?.checked,
+          extra_group_id: (document.getElementById('brandLogoExtraGroup')?.value || '').trim(),
+        });
+        const applied = Array.isArray(res.applied) ? res.applied : [];
+        const warns = Array.isArray(res.warnings) ? res.warnings : [];
+        if (res.logo_url) {
+          const bust = (API_BASE ? API_BASE.replace(/\/+$/, '') : '') + res.logo_url;
+          document.querySelectorAll('img[src*="bot_logo"]').forEach(el => { el.src = bust; });
+        }
+        if (box) {
+          box.style.display = 'block';
+          box.style.background = warns.length && !applied.length ? 'rgba(248,113,113,0.12)' : 'rgba(57,217,138,0.12)';
+          box.style.border = warns.length && !applied.length ? '1px solid rgba(248,113,113,0.35)' : '1px solid rgba(57,217,138,0.35)';
+          const safeEsc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          box.innerHTML =
+            (applied.length ? '<div style="color:#34d399; font-weight:700;">' + applied.map(a => '✅ ' + safeEsc(a)).join('<br>') + '</div>' : '') +
+            (warns.length ? '<div style="color:#fbbf24; margin-top:4px;">' + warns.map(w => '⚠️ ' + safeEsc(w)).join('<br>') + '</div>' : '');
+        }
+        toast(applied.length ? '🚀 تم تحديث اللوجو بنجاح!' : '⚠️ تحقّق من ملاحظات التحديث بالأسفل', !applied.length);
+      } catch (e) {
+        toast('❌ فشل التحديث: ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🚀 تطبيق الصورة الجديدة على الكل الآن'; }
+      }
     }
   </script>
 </body>
