@@ -9224,9 +9224,10 @@ def admin_api_ai_tts():
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+    prefer_fast = bool(data.get('fast'))
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
-    if gemini_key:
+    if gemini_key and not prefer_fast:
         try:
             prompt = (
                 f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
@@ -9244,12 +9245,9 @@ def admin_api_ai_tts():
                     }
                 }
             }
-            for tts_model in ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"):
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{tts_model}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=16)
-                if not r.ok:
-                    logger.warning(f"[AITTS] {tts_model} HTTP {r.status_code}: {r.text[:140]}")
-                    continue
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={gemini_key}"
+            r = requests.post(url, json=payload, timeout=5)
+            if r.ok:
                 rj = r.json()
                 part = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0]
                 inline = part.get("inlineData") or {}
@@ -9263,19 +9261,37 @@ def admin_api_ai_tts():
                         wf.setframerate(24000)
                         wf.writeframes(pcm_bytes)
                     wav_b64 = base64.b64encode(wav_buf.getvalue()).decode('ascii')
-                    return jsonify({"ok": True, "audio_url": f"data:audio/wav;base64,{wav_b64}", "voice": voice_name, "engine": f"google_{tts_model}"})
+                    return jsonify({"ok": True, "audio_url": f"data:audio/wav;base64,{wav_b64}", "voice": voice_name, "engine": "google_gemini_tts"})
+            else:
+                logger.warning(f"[AITTS] gemini-2.5-flash-preview-tts HTTP {r.status_code}: {r.text[:140]}")
         except Exception as e:
             logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
 
-    # 2) Guaranteed natural Google TTS MP3 fallback (Arabic/English, zero silence, works in Brave/Chrome/Edge)
+    # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
     try:
         tl = "ar" if is_ar else "en"
-        chunk = text[:190]
-        q = urllib.parse.quote(chunk, safe='')
-        mp3_url = f"https://translate.googleapis.com/translate_tts?ie=UTF-8&tl={tl}&client=tw-ob&q={q}"
-        mr = requests.get(mp3_url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
-        if mr.ok and mr.content and len(mr.content) > 500:
-            mp3_b64 = base64.b64encode(mr.content).decode('ascii')
+        words = text[:380].split()
+        chunks, cur = [], ""
+        for w in words:
+            if len(cur) + len(w) + 1 <= 185:
+                cur = f"{cur} {w}".strip()
+            else:
+                if cur:
+                    chunks.append(cur)
+                cur = w
+                if len(chunks) >= 2:
+                    break
+        if cur and len(chunks) < 2:
+            chunks.append(cur)
+        mp3_parts = []
+        for ch in chunks:
+            q = urllib.parse.quote(ch, safe='')
+            mp3_url = f"https://translate.googleapis.com/translate_tts?ie=UTF-8&tl={tl}&client=tw-ob&q={q}"
+            mr = requests.get(mp3_url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+            if mr.ok and mr.content and len(mr.content) > 500:
+                mp3_parts.append(mr.content)
+        if mp3_parts:
+            mp3_b64 = base64.b64encode(b"".join(mp3_parts)).decode('ascii')
             return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": voice_name, "engine": "google_tts_mp3"})
     except Exception as e:
         logger.warning(f"[AITTS] Google MP3 fallback err: {e}")
