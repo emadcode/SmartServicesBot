@@ -8571,7 +8571,19 @@ def _decode_branding_image_bytes(data_or_url):
             return None, f"تعذر فك الصورة: {e}"
     elif raw.startswith(("https://", "http://")):
         try:
-            resp = requests.get(raw, timeout=15)
+            import urllib.parse, ipaddress, socket
+            parsed = urllib.parse.urlparse(raw)
+            host = (parsed.hostname or "").strip().lower()
+            if not host or host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
+                return None, "رابط محلي غير مسموح به"
+            try:
+                resolved = socket.getaddrinfo(host, None)[0][4][0]
+                ip_obj = ipaddress.ip_address(resolved)
+                if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+                    return None, "رابط داخلي غير مسموح به"
+            except Exception:
+                return None, "تعذر التحقق من نطاق الرابط"
+            resp = requests.get(raw, timeout=15, headers={"User-Agent": "SmartServicesBot/1.0"})
             if resp.ok and resp.content and len(resp.content) <= 6 * 1024 * 1024:
                 img_bytes = resp.content
             else:

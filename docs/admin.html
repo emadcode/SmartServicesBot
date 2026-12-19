@@ -4692,9 +4692,13 @@
                  style="width:118px; height:118px; border-radius:26px; object-fit:cover; border:2px solid rgba(181,255,54,0.45); box-shadow:0 12px 30px rgba(0,0,0,0.45); margin-bottom:12px;">
             <div style="font-size:12px; color:var(--muted); margin-bottom:10px;" id="brandLogoSourceLabel">اسحب الصورة هنا أو اختر من جهازك (PNG / JPG / WEBP — حتى 5MB)</div>
             <input type="file" id="brandLogoFileInput" accept="image/*" style="display:none;" onchange="handleBrandLogoFile(this.files[0])">
-            <div class="row" style="justify-content:center; gap:8px; flex-wrap:wrap;">
+            <div class="row" style="justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
               <button type="button" class="btn-ok" onclick="document.getElementById('brandLogoFileInput').click()" style="padding:8px 14px; font-size:12.5px;">📁 رفع من الكمبيوتر / التليفون</button>
               <button type="button" class="btn-muted" onclick="resetBrandLogoPreview()" style="padding:8px 12px; font-size:12px;">↺ إلغاء المعاينة</button>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
+              <input id="brandLogoUrlInput" type="url" dir="ltr" placeholder="https://example.com/logo.png" style="flex:1; min-width:0; padding:8px 10px; border-radius:10px; font-size:12px; text-align:left;" onkeydown="if(event.key==='Enter')loadBrandLogoFromUrl()">
+              <button type="button" class="btn-primary" onclick="loadBrandLogoFromUrl()" style="padding:8px 12px; font-size:12px; white-space:nowrap;">🔗 معاينة</button>
             </div>
           </div>
 
@@ -16932,12 +16936,34 @@
       reader.readAsDataURL(file);
     }
 
+    function loadBrandLogoFromUrl() {
+      const inp = document.getElementById('brandLogoUrlInput');
+      const url = String(inp ? inp.value : '').trim();
+      if (!url || !/^https?:\/\/\S+/i.test(url)) {
+        return toast('⚠️ أدخل رابط صورة صحيح يبدأ بـ https:// أو http://', true);
+      }
+      _PENDING_BRAND_LOGO_DATA = url;
+      const img = document.getElementById('brandLogoPreviewImg');
+      const lbl = document.getElementById('brandLogoSourceLabel');
+      if (lbl) lbl.textContent = '⏳ جاري معاينة الصورة من الرابط...';
+      if (img) {
+        img.onload = () => { if (lbl) lbl.textContent = '✅ جاهز للتطبيق من الرابط — اضغط تطبيق بالأسفل'; };
+        img.onerror = () => {
+          if (lbl) lbl.textContent = '⚠️ تعذر معاينة الرابط في المتصفح (سيحاول السيرفر تحميله عند التطبيق)';
+        };
+        img.src = url;
+      }
+      toast('🔗 تم تحديد رابط الصورة — اضغط «تطبيق الصورة الجديدة على الكل الآن»');
+    }
+
     function resetBrandLogoPreview() {
       _PENDING_BRAND_LOGO_DATA = '';
       const img = document.getElementById('brandLogoPreviewImg');
-      if (img) img.src = './bot_logo.png?v=' + Date.now();
+      if (img) { img.onload = null; img.onerror = null; img.src = './bot_logo.png?v=' + Date.now(); }
       const inp = document.getElementById('brandLogoFileInput');
       if (inp) inp.value = '';
+      const uInp = document.getElementById('brandLogoUrlInput');
+      if (uInp) uInp.value = '';
       const lbl = document.getElementById('brandLogoSourceLabel');
       if (lbl) lbl.textContent = 'اسحب الصورة هنا أو اختر من جهازك (PNG / JPG / WEBP — حتى 5MB)';
     }
