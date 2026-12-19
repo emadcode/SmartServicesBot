@@ -8936,6 +8936,14 @@ def _local_ai_reply(msg, snap, lang='auto'):
         if is_ar:
             return f"📊 تقرير الأداء السريع يا عماد:\n• الطلبات اليوم: {snap['today_orders']} | الإيراد اليوم: {snap['today_revenue']:g} جنيه\n• العملاء: {snap['total_customers']} | المعلق: {snap['pending_payments']} دفع\n\n💡 أهم حاجة نبدأ بيها النهارده:\n• " + "\n• ".join(tips)
         return f"📊 Quick Business Report for Emad:\n• Today: {snap['today_orders']} orders | {snap['today_revenue']:g} EGP\n• Customers: {snap['total_customers']} | Pending payments: {snap['pending_payments']}\n\n💡 Recommended next steps:\n• " + "\n• ".join(tips)
+    if any(k in m for k in ('فينك', 'موجود', 'معايا', 'سامعاني', 'سمعاني', 'انتي هنا', 'where are you', 'are you there')):
+        return ("أنا هنا يا عماد معاك على طول 😊 قولي محتاج إيه في البوت أو الموقع أو الداشبورد؟" if is_ar else "Right here with you, Emad! What do you need help with?")
+    if any(k in m for k in ('ازيك', 'إزيك', 'عامله ايه', 'عاملة ايه', 'عامل ايه', 'اخبارك', 'أخبارك', 'how are you')):
+        return (f"الحمد لله تمام أوي يا عماد! الداشبورد شغالة زي الفل والنهارده عندنا {snap['today_orders']} طلب بإيراد {snap['today_revenue']:g} جنيه. إنت عامل إيه؟" if is_ar else f"Doing great, Emad! We have {snap['today_orders']} orders today totaling {snap['today_revenue']:g} EGP. How are you?")
+    if any(k in m for k in ('شكرا', 'شكراً', 'تسلمي', 'تسلم', 'برافو', 'جامد', 'حلو', 'ممتاز', 'thanks', 'thank you')):
+        return ("العفو يا عماد، أي خدمة! لو احتجت أي حاجة تانية قوليلي بس." if is_ar else "Anytime, Emad! Just let me know if you need anything else.")
+    if any(k in m for k in ('اهلا', 'أهلا', 'سلام', 'هاي', 'هالو', 'صباح', 'مساء', 'hi', 'hello', 'hey')):
+        return ("أهلاً بيك يا عماد! نورتني، عايزني أراجع معاك إيه النهارده؟" if is_ar else "Hey Emad! What would you like me to check for you today?")
     return snap['greeting_ar'] if is_ar else snap['greeting_en']
 
 @app.route('/admin/api/ai-assistant/brief', methods=['GET'])
@@ -9002,6 +9010,7 @@ def admin_api_ai_config():
         PRICE_SETTINGS["gemini_api_key"] = new_key
         PRICE_SETTINGS["gemini_model"] = test_model
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    _request_live_bot_data_sync()
     _record_audit("Admin", "gemini_key_updated", "ai_assistant", f"Verified with {test_model}")
     return jsonify({"ok": True, "model": test_model, "message": f"✅ تم ربط وحفظ مفتاح Gemini API بنجاح ({test_model})!"})
 
@@ -9038,7 +9047,7 @@ def admin_api_ai_chat():
         )
         pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
         model_order = []
-        for m_cand in (pref_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+        for m_cand in (pref_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash-lite"):
             if m_cand and m_cand not in model_order:
                 model_order.append(m_cand)
         # Clean, universally compatible Gemini payload (no thinkingConfig that causes 400 on some versions)
