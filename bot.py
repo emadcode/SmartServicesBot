@@ -8895,7 +8895,7 @@ def _build_ai_live_snapshot():
         "alerts": alerts,
     }
 
-_AR_DICT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bot_data', 'arabic_dictionary.json')
+_AR_DICT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arabic_dictionary.json')
 _AR_DICT_CACHE = {"mtime": 0.0, "data": {}}
 
 def _load_arabic_dictionary():
