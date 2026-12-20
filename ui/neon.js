@@ -30,7 +30,7 @@ function neonSpark(values,tone){
 }
 function neonChart(bins){
   const el=ccEl('ccChart');if(!el)return;
-  const w=600,h=218,l=43,r=15,t=16,b=30;
+  const w=480,h=190,l=40,r=12,t=14,b=28;
   const maxR=Math.max(1,...bins.map(x=>x.revenue)),maxO=Math.max(1,...bins.map(x=>x.orders));
   const x=i=>l+i*(w-l-r)/Math.max(1,bins.length-1),y=(v,max)=>h-b-v/max*(h-t-b);
   const rev=bins.map((v,i)=>[x(i),y(v.revenue,maxR)]),ord=bins.map((v,i)=>[x(i),y(v.orders,maxO)]);

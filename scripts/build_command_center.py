@@ -27,14 +27,16 @@ def sidebar():
     out = ['<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark">' + mark +
            '</span><div class="neon-brand-name"><strong>SmartServicesBot</strong><small>AI WORKSPACE</small></div>' +
            '<button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>']
-    for title, links in GROUPS:
-        out.append(f'<div class="cc-nav-group"><div class="cc-nav-label">{escape(title)}</div>')
+    for index, (title, links) in enumerate(GROUPS):
+        opened = ' open' if index < 2 else ''
+        out.append(f'<details class="cc-nav-group"{opened}><summary class="cc-nav-label">{escape(title)}</summary>')
         for key, label, symbol in links:
             current = ' aria-current="page"' if key == "master" else ""
             out.append(f'<button type="button" class="cc-nav-item" data-cc-key="{key}"{current} onclick="ssV3Navigate(&quot;{key}&quot;)">{icon(symbol)}<span>{escape(label)}</span></button>')
         if title == "التشغيل":
+            out.append(f'<button type="button" class="cc-nav-item" data-cc-key="broadcast" onclick="ssV3Navigate(&quot;broadcast&quot;)">{icon("megaphone")}<span>نشر العروض</span></button>')
             out.append(f'<button type="button" class="cc-nav-item" data-cc-key="bot_emojis" onclick="ssV3Navigate(&quot;bot_emojis&quot;)">{icon("spark")}<span>استوديو الإيموجي</span></button>')
-        out.append('</div>')
+        out.append('</details>')
     out.append('</nav><div class="cc-side-foot"><span class="cc-avatar">S</span><div><strong>مساحة الإدارة</strong><small id="ccRole">لوحة المتجر</small></div></div></aside><div id="ccBackdrop" onclick="ssV3Menu(false)"></div>')
     return "\n".join(out)
 
@@ -99,22 +101,37 @@ def build():
     neon_js = (ROOT / "ui/neon.js").read_text(encoding="utf-8")
     experience_css = (ROOT / "ui/neon-experience.css").read_text(encoding="utf-8")
     experience_js = (ROOT / "ui/neon-experience.js").read_text(encoding="utf-8")
+    layout_css = (ROOT / "ui/layout-refresh.css").read_text(encoding="utf-8")
+    offer_js = (ROOT / "ui/offer-studio.js").read_text(encoding="utf-8")
     text = replace(text, "styles", '<style id="ccStyles">\n' + css + '\n</style>', '</head>', True)
     text = re.sub(r'<!-- cc-studio-styles:start -->.*?<!-- cc-studio-styles:end -->\n?', '', text, count=1, flags=re.S)
     text = replace(text, "neon-styles", '<style id="neonStyles">\n' + neon_css + '\n</style>', '</head>', True)
     text = replace(text, "experience-styles", '<style id="experienceStyles">\n' + experience_css + '\n</style>', '</head>', True)
+    text = replace(text, "layout-styles", '<style id="layoutStyles">\n' + layout_css + '\n</style>', '</head>', True)
+    if "offer_emoji_id: document.getElementById('offerEmojiId')" not in text:
+        start = text.index('    async function sendPromoCard() {')
+        end = text.index('\n    }', start)
+        part = text[start:end]
+        part = part.replace('          service_id,\n          card_type,', "          service_id,\n          card_type,\n          offer_emoji_id: document.getElementById('offerEmojiId')?.value || '',", 1)
+        if 'offer_emoji_id:' not in part:
+            raise ValueError('Missing offer payload')
+        part = part.replace("        toast(r.message || '🔥 تم نشر كارت العرض بنجاح!');",
+                            "        if (r.error || r.ok === false) throw new Error(r.error || 'تعذر النشر');\n        toast(r.message || 'تم إرسال كارت العرض');")
+        text = text[:start] + part + text[end:]
     pattern = r'<!-- cc-script:start -->.*?<!-- cc-script:end -->\n?'
     text = re.sub(pattern, '', text, count=1, flags=re.S)
     text = re.sub(r'<!-- cc-studio-script:start -->.*?<!-- cc-studio-script:end -->\n?', '', text, count=1, flags=re.S)
     text = re.sub(r'<!-- cc-neon-script:start -->.*?<!-- cc-neon-script:end -->\n?', '', text, count=1, flags=re.S)
     text = re.sub(r'<!-- cc-experience-script:start -->.*?<!-- cc-experience-script:end -->\n?', '', text, count=1, flags=re.S)
+    text = re.sub(r'<!-- cc-offer-script:start -->.*?<!-- cc-offer-script:end -->\n?', '', text, count=1, flags=re.S)
     before, closing, after = text.rpartition('</body>')
     if not closing:
         raise ValueError("Missing body")
     text = (before + block("script", '<script id="ccScript">\n' + js + '\n</script>') + '\n' +
             block("studio-script", '<script id="studioScript">\n' + studio_js + '\n</script>') + '\n' +
             block("neon-script", '<script id="neonScript">\n' + neon_js + '\n</script>') + '\n' +
-            block("experience-script", '<script id="experienceScript">\n' + experience_js + '\n</script>') + '\n' + closing + after)
+            block("experience-script", '<script id="experienceScript">\n' + experience_js + '\n</script>') + '\n' +
+            block("offer-script", '<script id="offerStudioScript">\n' + offer_js + '\n</script>') + '\n' + closing + after)
     PAGE.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
 
 

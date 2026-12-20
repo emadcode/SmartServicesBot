@@ -1,7 +1,7 @@
 <main id="ssV3Overview" dir="rtl" class="neon-overview">
   <header class="neon-hero">
     <div>
-      <div class="neon-kicker"><i></i> SMART SERVICES / COMMAND CENTER</div>
+      <div class="neon-kicker"><i></i> مساحة العمل / نظرة عامة</div>
       <h1>مركز العمليات</h1>
       <p>أداء المتجر ونشاط العملاء في مساحة واحدة.</p>
     </div>
@@ -9,37 +9,12 @@
       <button type="button" class="cc-btn" onclick="ssV3Refresh()">تحديث البيانات</button>
       <button type="button" class="cc-btn cc-primary" onclick="ssV3Navigate('nora')">✦ اسأل نورا</button>
     </div>
-    <div class="neon-hero-art" aria-hidden="true">
-      <svg viewBox="0 0 300 180" fill="none">
-        <defs>
-          <radialGradient id="heroGlow"><stop stop-color="#8157ff" stop-opacity=".65"/><stop offset="1" stop-color="#8057ff" stop-opacity="0"/></radialGradient>
-          <linearGradient id="heroRing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b497ff"/><stop offset=".45" stop-color="#8057ff"/><stop offset=".75" stop-color="#20d9e8"/><stop offset="1" stop-color="#e64ba8"/></linearGradient>
-          <radialGradient id="heroSphere" cx=".3" cy=".2" r=".85"><stop stop-color="#b69dff"/><stop offset=".3" stop-color="#6042bc"/><stop offset=".7" stop-color="#20224f"/><stop offset="1" stop-color="#111b38"/></radialGradient>
-        </defs>
-        <ellipse cx="145" cy="90" rx="140" ry="88" fill="url(#heroGlow)"/>
-        <g transform="rotate(-20 150 90)" stroke="url(#heroRing)">
-          <ellipse cx="150" cy="90" rx="118" ry="39" stroke-width="1" opacity=".45"/>
-          <ellipse cx="150" cy="90" rx="105" ry="32" stroke-width="2" opacity=".85"/>
-          <ellipse cx="150" cy="90" rx="91" ry="25" stroke-width="1" opacity=".5"/>
-        </g>
-        <circle cx="150" cy="85" r="47" fill="url(#heroSphere)" stroke="#a58aff" stroke-width="1.5"/>
-        <g stroke="url(#heroRing)" stroke-width=".8" opacity=".65">
-          <ellipse cx="150" cy="85" rx="23" ry="47"/><ellipse cx="150" cy="85" rx="38" ry="47"/>
-          <path d="M150 38v94M103 85h94M108 65q42 16 84 0M108 105q42-16 84 0M119 49q31 15 62 0M119 121q31-15 62 0"/>
-        </g>
-        <g transform="rotate(-20 150 90)" stroke="url(#heroRing)">
-          <path d="M45 90a105 32 0 0 0 210 0" stroke-width="3"/>
-          <circle cx="61" cy="107" r="3" fill="#20d9e8" stroke="none"/>
-          <circle cx="245" cy="104" r="3" fill="#e64ba8" stroke="none"/>
-        </g>
-      </svg>
-    </div>
   </header>
   <div id="ccMetrics" class="neon-metrics" aria-label="مؤشرات الأداء"></div>
   <div class="neon-primary-grid">
     <section class="neon-panel neon-revenue" id="ssV3Analytics">
       <div class="neon-panel-head">
-        <div><span class="neon-overline">ANALYTICS</span><h2>الإيرادات والطلبات</h2><p>تطور الأداء خلال الفترة المختارة</p></div>
+        <div><span class="neon-overline">الأداء المالي</span><h2>الإيرادات والطلبات</h2><p>تطور الأداء خلال الفترة المختارة</p></div>
         <div class="cc-period" aria-label="الفترة الزمنية">
           <button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button>
           <button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button>
@@ -50,28 +25,28 @@
       <div class="neon-legend"><span><i class="purple"></i> الإيرادات</span><span><i class="cyan"></i> الطلبات</span></div>
     </section>
     <section class="neon-panel neon-distribution">
-      <div class="neon-panel-head"><div><span class="neon-overline">DISTRIBUTION</span><h2>حالات الطلبات</h2></div></div>
+      <div class="neon-panel-head"><div><span class="neon-overline">التوزيع</span><h2>حالات الطلبات</h2></div></div>
       <div id="neonOrderDonut" class="neon-donut"><div><b>—</b><small>طلب</small></div></div>
       <div id="neonOrderLegend" class="neon-status-legend"></div>
     </section>
   </div>
   <div class="neon-secondary-grid">
-    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">GROWTH</span><h2>نمو العملاء</h2></div></div><div id="neonGrowth" class="neon-small-chart"></div></section>
-    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">PAYMENTS</span><h2>طرق الدفع</h2></div></div><div id="neonPayments" class="neon-bars"></div></section>
-    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">SERVICES</span><h2>أفضل الخدمات</h2></div></div><div id="neonServices" class="neon-bars"></div></section>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">العملاء</span><h2>نمو العملاء</h2></div></div><div id="neonGrowth" class="neon-small-chart"></div></section>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">التحصيل</span><h2>طرق الدفع</h2></div></div><div id="neonPayments" class="neon-bars"></div></section>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">الكتالوج</span><h2>أفضل الخدمات</h2></div></div><div id="neonServices" class="neon-bars"></div></section>
   </div>
   <div class="neon-primary-grid">
     <section class="neon-panel">
-      <div class="neon-panel-head"><div><span class="neon-overline">RECENT ACTIVITY</span><h2>آخر الطلبات</h2></div><button type="button" class="cc-btn" onclick="ssV3Navigate('orders')">كل الطلبات</button></div>
+      <div class="neon-panel-head"><div><span class="neon-overline">النشاط الأخير</span><h2>آخر الطلبات</h2></div><button type="button" class="cc-btn" onclick="ssV3Navigate('orders')">كل الطلبات</button></div>
       <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div>
     </section>
-    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">LIVE FEED</span><h2>متابعة العمليات</h2></div></div>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">المتابعة</span><h2>متابعة العمليات</h2></div></div>
       <div id="ccInsights" class="neon-status-legend"></div>
       <button type="button" class="cc-btn" onclick="ssV3Navigate('nora')">✦ افتح مساحة نورا</button>
     </section>
   </div>
   <section class="neon-panel neon-map-panel">
-    <div class="neon-panel-head"><div><span class="neon-overline">PURCHASE MAP</span><h2>خريطة المشتريات</h2><p>اختر بلدًا لعرض مشترياته المكتملة حسب البيانات المسجلة</p></div></div>
+    <div class="neon-panel-head"><div><span class="neon-overline">التوزيع الجغرافي</span><h2>خريطة المشتريات</h2><p>اختر بلدًا لعرض مشترياته المكتملة حسب البيانات المسجلة</p></div></div>
     <div id="neonWorld" class="neon-world"></div>
   </section>
 </main>

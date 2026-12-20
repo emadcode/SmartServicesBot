@@ -7157,7 +7157,14 @@ def admin_api_promo_card():
             return f"{val} EGP"
 
     import html as _html
+    from offer_emoji import animated_offer_emoji
+    try:
+        offer_tag = animated_offer_emoji(bot, data.get('offer_emoji_id'), (CUSTOM_EMOJIS or {}).get('fire'))
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
     def _em(key, fallback):
+        if key in ('fire', 'price_up', 'price_down'):
+            return offer_tag
         eid = str((CUSTOM_EMOJIS or {}).get(key) or '').strip()
         return f'<tg-emoji emoji-id="{eid}">{fallback}</tg-emoji>' if eid.isdigit() else fallback
 
@@ -7241,8 +7248,8 @@ def admin_api_promo_card():
             lines.extend(["", d_esc])
         caption = "\n".join([x for x in lines if x]).strip()[:1020]
     else:
-        parse_mode = None
-        lines = [title, ""]
+        parse_mode = "HTML"
+        lines = [f"{offer_tag} <b>{_html.escape(_strip_tags(title))}</b>", ""]
         if service_name:
             lines.append(f"الخدمة: {_strip_tags(service_name)}")
         if price_egp is not None and str(price_egp).strip() != "":
@@ -7252,7 +7259,7 @@ def admin_api_promo_card():
         if details:
             lines.append("")
             lines.append(_strip_tags(details))
-        caption = "\n".join(lines).strip()[:1020]
+        caption = lines[0] + "\n" + _html.escape("\n".join(lines[1:]).strip()[:800])
 
     # تطبيق السعر الجديد أو العرض فوراً في البوت والموقع إذا تم تفعيل الخيار
     apply_price_now = bool(data.get('apply_price_now', True))
@@ -8919,7 +8926,7 @@ def admin_api_import_emoji_pack():
             thumb = getattr(st, 'thumbnail', None) or getattr(st, 'thumb', None)
             thumb_id = str(getattr(thumb, 'file_id', '') or ('' if (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False)) else getattr(st, 'file_id', '')) or '').strip()
             if ceid:
-                items.append({"index": idx, "custom_emoji_id": ceid, "emoji": em, "thumb_id": thumb_id})
+                items.append({"index": idx, "custom_emoji_id": ceid, "emoji": em, "thumb_id": thumb_id, "is_animated": bool(getattr(st, "is_animated", False) or getattr(st, "is_video", False))})
         if data.get('auto_apply') and items:
             with DB_LOCK:
                 saved_packs = PRICE_SETTINGS.get("premium_emoji_packs") if isinstance(PRICE_SETTINGS.get("premium_emoji_packs"), list) else []
