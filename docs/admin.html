@@ -22247,6 +22247,118 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
+<style id="studio-ui">
+html body #adminWrap.ss-v3-app .saas-main .section.active :is(#ordSearch,#usrSearch,#srvSearch){display:block!important;visibility:visible!important;min-width:min(185px,75vw)!important;flex:1 1 200px!important}
+html body #adminWrap.ss-v3-app .saas-main>.section.active{animation:none!important;opacity:1!important}
+@media(max-width:600px){html body #adminWrap #ssV3Top .cc-search{display:none!important}html body #adminWrap #ssV3Top{justify-content:space-between}html body #adminWrap #ssV3Top .cc-btn{white-space:nowrap!important;padding-inline:7px!important;font-size:12px!important}}
+#adminWrap{--st-bg:#101b2a;--st-panel:#162538;--st-line:#304257;--st-text:#f2f7ff;--st-dim:#b3c6da;--st-accent:#60e2ca;--st-tint:#183e42}
+.theme-light #adminWrap{--st-bg:#eff4f8;--st-panel:#fff;--st-line:#d3dfe9;--st-text:#13283c;--st-dim:#46607a;--st-accent:#086659;--st-tint:#d8f6ef}
+body #adminWrap.ss-v3-app .saas-main{background:var(--st-bg)!important;min-width:0}
+body #adminWrap.ss-v3-app :is(#ssV3Sidebar,#ssV3Top,.cc-side-foot,.neon-stat,.neon-panel,.cc-pop,.ss-workspace-page,.saas-main>.section.card:not(#tab-master)){background:var(--st-panel)!important;border-color:var(--st-line)!important;box-shadow:none!important}
+#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-item{min-height:41px!important;border-radius:10px!important;font-size:14px!important;gap:11px!important;color:var(--st-dim)!important}
+#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-item:is([aria-current=page],:hover){color:var(--st-accent)!important;background:var(--st-tint)!important;box-shadow:inset -3px 0 var(--st-accent)!important}
+#adminWrap #ssV3Sidebar .cc-nav-label{font-size:12px!important;color:var(--st-dim)!important;padding-block:10px!important}
+#adminWrap.ss-v3-app .saas-main :is(.neon-stat,.neon-panel,.section.card){border-radius:16px!important}
+#adminWrap.ss-v3-app .saas-main :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea){border-radius:10px!important;border-color:var(--st-line)!important;max-width:100%;min-height:40px}
+#adminWrap .saas-main :is(input,textarea,select,button):focus-visible{outline:3px solid var(--st-accent)!important;outline-offset:2px}
+#adminWrap .saas-main table :is(td,th){padding:12px 14px!important;border-color:var(--st-line)!important}
+#adminWrap .saas-main table tbody tr:hover{background:var(--st-tint)!important}
+#adminWrap.ss-v3-app #ssV3Overview .neon-hero{background:linear-gradient(110deg,var(--st-tint),var(--st-panel) 74%)!important;border:1px solid var(--st-line)!important;border-radius:18px!important;padding:22px!important;margin-bottom:0!important;box-shadow:none!important}
+#adminWrap #ssV3Overview .neon-hero h1{font-size:28px!important;color:var(--st-text)!important}
+#adminWrap #ssV3Overview .neon-kicker{color:var(--st-accent)!important}
+#adminWrap #stLinks,#adminWrap #stList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#adminWrap :is(#stLinks,#stList,#stBox) button,#adminWrap #ssV3Top #stOpen{display:flex!important;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:9px 12px!important;margin:0!important;font:600 14px/1.5 Tahoma,Arial,sans-serif!important;background:var(--st-panel)!important;color:var(--st-text)!important;border:1px solid var(--st-line)!important;border-radius:12px!important;box-shadow:none!important;cursor:pointer;white-space:normal}
+#adminWrap :is(#stLinks,#stList) button{justify-content:flex-start!important;text-align:start}
+#adminWrap :is(#stLinks,#stList) svg,#adminWrap #stOpen svg{width:20px;height:20px;flex:none;color:var(--st-accent)}
+#adminWrap :is(#stLinks,#stList,#stBox) button:hover,#adminWrap #ssV3Top #stOpen{background:var(--st-tint)!important;color:var(--st-accent)!important;border-color:var(--st-accent)!important}
+#adminWrap #ssV3Top #stOpen{flex:none;min-height:38px;white-space:nowrap;padding:7px 10px!important}
+#adminWrap #stBox{direction:rtl;width:min(590px,94vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:22px;margin:auto;background:var(--st-bg);color:var(--st-text);border:1px solid var(--st-line);border-radius:20px;box-shadow:0 24px 90px #0005}
+#stBox::backdrop{background:#061021b8;backdrop-filter:blur(5px)}
+#adminWrap #stBox .stRow{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#adminWrap #stBox #stText{flex:1;min-width:0;width:100%;margin:0;background:var(--st-panel)!important;color:var(--st-text)!important;padding:12px!important;font-size:16px!important;border:1px solid var(--st-line);border-radius:10px}
+#adminWrap #stBox p{color:var(--st-dim)!important;font:14px/1.8 Tahoma,Arial,sans-serif!important;margin:12px 0}
+#adminWrap #stBox #stMic{background:#65e4cb!important;color:#072c2a!important}
+#adminWrap #stBox #stMic[aria-pressed=true]{background:#ffbac0!important;color:#551629!important}
+#adminWrap #stList{grid-template-columns:repeat(2,minmax(0,1fr));max-height:34dvh;overflow:auto}
+@media(max-width:1150px){#adminWrap #stOpen span{display:none}#adminWrap #ssV3Top .cc-crumb{display:none!important}}
+@media(max-width:760px){#adminWrap #stLinks{grid-template-columns:1fr 1fr;gap:7px}#adminWrap #ssV3Top{gap:5px!important;padding-inline:6px!important}#adminWrap #ssV3Top .cc-search{min-width:0!important;flex:1}#adminWrap #ssV3Top .cc-search input{min-width:0;width:100%}#adminWrap #stBox{padding:14px}#adminWrap #stList{grid-template-columns:1fr}#adminWrap #ssV3Overview .neon-hero{padding:15px!important}#adminWrap #stLinks button{font-size:13px!important;padding:8px!important}}
+</style>
+<script>
+(()=>{
+const by=id=>document.getElementById(id),root=by('adminWrap'),top=by('ssV3Top');
+if(!root||!top||by('stOpen'))return;
+const buttons=[...root.querySelectorAll('#ssV3Sidebar button[data-cc-key]')];
+const aliases={master:'الرئيسية|الرئيسيه|الرئيسية للمتجر',orders:'طلبات|الاوردرات',users:'المستخدمين|عملاء',prices:'الاسعار|الخدمات|المنتجات',deposits:'الشحن',finance:'المالية|الارباح',reports:'التقارير|التحليلات',payments:'المدفوعات|الدفع',nora:'نورا|نوره',bot_emojis:'الايموجي|الايموجيات|الرموز',tg_bot:'البوت|تيليجرام',backups:'النسخ الاحتياطية',website:'الموقع',broadcast:'العروض',security:'الامان',campaigns:'التسويق',automation:'الاتمتة',monitoring:'المراقبة'};
+const norm=s=>s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[ً-ٟـ]/g,'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const pages=buttons.map(b=>{const key=b.dataset.ccKey,label=b.textContent.trim();return {key,label,icon:b.querySelector('svg'),terms:[label,...(aliases[key]||'').split('|')].filter(Boolean).map(norm)}});
+top.insertAdjacentHTML('afterbegin','<button id="stOpen" type="button" aria-label="الأوامر الصوتية والبحث" title="الأوامر الصوتية والبحث · Ctrl + Shift + K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M9 22h6"/></svg><span>أوامر صوتية</span></button>');
+root.insertAdjacentHTML('beforeend',`<dialog id="stBox" aria-labelledby="stTitle"><div class="stRow"><strong id="stTitle">التحكم بالصوت والكتابة</strong><button type="button" id="stClose" aria-label="إغلاق">×</button></div>
+<p>جرّب «افتح الطلبات» أو «ابحث عن كانفا» أو «تحديث البيانات». الاختصار Ctrl + Shift + K</p>
+<div class="stRow"><input id="stText" type="search" aria-label="اكتب أمرًا" placeholder="اكتب أمرًا أو اسم قسم" autocomplete="off"><button type="button" id="stMic" aria-pressed="false">تسجيل</button></div>
+<p id="stMsg" role="status"></p><div id="stList"></div>
+<p>التسجيل اختياري لمدة ٨ ثوانٍ. يُرسل الصوت لخادم البوت لتفريغه عبر Gemini. الأوامر هنا للتنقل والبحث والتحديث فقط.</p></dialog>`);
+const box=by('stBox'),input=by('stText'),list=by('stList'),mic=by('stMic'),say=t=>by('stMsg').textContent=t;
+let rec,stream,timer,seq=0,abort;
+function cancel(){seq++;clearTimeout(timer);abort?.abort();if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop());rec=stream=null;mic.disabled=false;mic.textContent='تسجيل';mic.setAttribute('aria-pressed','false')}
+function exit(){cancel();box.close()}
+function go(key){exit();ssV3Navigate(key)}
+function item(parent,p,action){const b=document.createElement('button');b.type='button';if(p.icon)b.append(p.icon.cloneNode(true));b.append(document.createTextNode(p.label));b.onclick=action;parent.append(b)}
+const hero=by('ssV3Overview')?.querySelector('.neon-hero');
+if(hero){const links=document.createElement('div');links.id='stLinks';hero.after(links);for(const k of ['orders','prices','users','bot_emojis']){const p=pages.find(x=>x.key===k);if(p)item(links,p,()=>go(k))}}
+function render(run=false){
+ list.replaceChildren();
+ const raw=input.value.trim().replace(/[.،؟!]+$/,'');
+ const q=norm(raw).replace(/^(?:يا نور[اه] |من فضلك )/,'').replace(/^(?:افتح|افتحي|اعرض|روح|روحى|وديني|وريني)(?: لي)? (?:قسم |صفحه |علي |الي )?/,'');
+ const m=raw.match(/^(?:ا?بحث|دوّر|دور|ابحثي)\s+(?:في\s+)?(الطلبات|العملاء|الخدمات|المنتجات)?\s*(?:عن\s+)?(.+)$/);
+ let action,label;
+ if(m&&m[2].trim()){
+ const [key,id]=m[1]==='الطلبات'?['orders','ordSearch']:m[1]==='العملاء'?['users','usrSearch']:['prices','srvSearch'];
+ const value=m[2].trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);
+ label='بحث في '+(m[1]||'الخدمات')+' عن '+value;
+ action=()=>{go(key);requestAnimationFrame(()=>{const el=by(id);if(el){for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true;el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();el.scrollIntoView({block:'center'})}})};
+ }else if(['حدث البيانات','تحديث البيانات','تحديث'].includes(q)){label='تحديث البيانات';action=()=>{exit();ssV3Refresh()}}
+ if(action){if(run)return action();item(list,{label},action);say('اضغط Enter للتنفيذ');return}
+ const matches=pages.filter(p=>p.terms.some(t=>t.includes(q)));
+ const exact=matches.filter(p=>p.terms.includes(q));
+ if(run&&exact.length===1)return go(exact[0].key);
+ for(const p of matches)item(list,p,()=>go(p.key));
+ say(!matches.length?'الأمر غير معروف. جرّب اسم القسم أو اكتب «ابحث عن» ثم اسم الخدمة.':q?'اختر القسم المطلوب':'كل الأقسام');
+}
+by('stOpen').onclick=()=>{if(!box.open){box.showModal();input.value='';render();input.focus()}};
+by('stClose').onclick=exit;box.oncancel=cancel;
+input.oninput=()=>render();input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();render(true)}};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.code==="KeyK"&&top.getClientRects().length){e.preventDefault();by('stOpen').click()}});
+mic.onclick=async()=>{
+ if(rec?.state==='recording'){rec.stop();return}
+ if(typeof _GOGO_WAKE_ON!=='undefined'&&_GOGO_WAKE_ON||typeof _AI_LISTENING!=='undefined'&&_AI_LISTENING){say('أوقف الاستماع في نورا أولًا ثم أعد المحاولة.');return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say('التسجيل غير متاح في المتصفح. استخدم الكتابة.');return}
+ const turn=++seq;mic.disabled=true;say('بانتظار إذن الميكروفون…');
+ try{
+ const audio=await navigator.mediaDevices.getUserMedia({audio:true});
+ if(turn!==seq){audio.getTracks().forEach(t=>t.stop());return}
+ stream=audio;const chunks=[],r=rec=new MediaRecorder(audio);
+ r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ r.onerror=()=>{if(turn===seq){cancel();say('تعذر التسجيل. جرّب الكتابة.')}};
+ r.onstop=async()=>{
+ audio.getTracks().forEach(t=>t.stop());if(turn!==seq)return;
+ clearTimeout(timer);mic.disabled=true;mic.textContent='انتظر';mic.setAttribute('aria-pressed','false');say('جاري تحويل الصوت إلى نص…');
+ try{
+ const fd=new FormData();fd.append('audio',new Blob(chunks,{type:r.mimeType}),(r.mimeType||'').includes('mp4')?'voice.mp4':'voice.webm');
+ abort=new AbortController();timer=setTimeout(()=>abort.abort(),30000);
+ const res=await fetch((API_BASE||'')+'/admin/api/ai-assistant/transcribe-audio',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY||''},body:fd,signal:abort.signal});
+ const data=await res.json();if(turn!==seq)return;
+ if(!res.ok||!data.ok||!data.text?.trim())throw Error();
+ input.value=data.text.trim();render(true);
+ }catch{if(turn===seq)say('تعذر تحويل الصوت. راجع إعدادات Gemini أو اكتب الأمر.')}
+ finally{if(turn===seq)cancel()}
+ };
+ r.start();mic.disabled=false;mic.textContent='إيقاف';mic.setAttribute('aria-pressed','true');say('بسمعك… اضغط إيقاف عند الانتهاء');timer=setTimeout(()=>{if(r.state==='recording')r.stop()},8000);
+ }catch{if(turn===seq){cancel();say('تعذر تشغيل الميكروفون. راجع إذن المتصفح أو اكتب الأمر.')}}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&box.open)exit()});
+})();
+</script>
+
 </body>
 
 </html>
