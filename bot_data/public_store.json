@@ -1476,6 +1476,42 @@
             "description": "كوبون رسمي فردي لتفعيل Canva Business على حسابك لمدة 3 أشهر.\nيلزم استخدام بطاقة دفع للتفعيل. لا يوجد ضمان بعد التفعيل.",
             "reviews_count": 0,
             "rating_avg": 0.0
+        },
+        {
+            "id": "129",
+            "name": "Express Vpn 1M (25DW)",
+            "category": "🛡️ خدمات VPN وحماية",
+            "cat_label": "🛡️ خدمات VPN وحماية",
+            "price_egp": 218.73,
+            "price_usd": 3.87,
+            "old_price_egp": 295,
+            "stock": 20,
+            "sold_count": 0,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "شهر كامل (30 يوم)",
+            "warranty": "25 يوماً",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/expressvpn.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/129.jpg?v=1797797591",
+            "video_url": "https://www.youtube.com/watch?v=yUohIOADpyk",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/yUohIOADpyk/hqdefault.jpg",
+            "video_title": "ExpressVPN — Setup & Protection Walkthrough",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "Express Vpn 1M (25DW)",
+            "feature_badge": "🛡️ 25 يوماً",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: 25 يوماً",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "كاملة\n⁇ mail - pass - key\nالحساب الخاص\n?\"? ?\"?",
+            "reviews_count": 0,
+            "rating_avg": 0.0
         }
     ],
     "news": [
