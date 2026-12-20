@@ -7703,6 +7703,7 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
               <input id="botEmojiPackInput" type="text" dir="ltr" placeholder="https://t.me/addemoji/PackName" style="flex:1; min-width:210px;">
               <button type="button" class="btn-ok" id="botEmojiImportBtn" onclick="importBotEmojiPackAuto()">⚡ استيراد وتوزيع تلقائي</button>
               <button type="button" class="btn-primary" id="botEmojiVisionBtn" onclick="analyzeBotEmojiPackWithAi()">🧠 تحليل الصور بالـ AI وربطها صح</button>
+              <button type="button" class="btn-ok" id="botEmojiBuildBrandBtn" onclick="buildOfficialBrandEmojiPack()">🏗️ توليد شعارات الخدمات الرسمية (100% مطابقة)</button>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px;">
               <span style="color:var(--muted);">حزم جاهزة:</span>
@@ -19319,6 +19320,33 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
         toast('❌ ' + e.message, true);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🧠 تحليل الصور بالـ AI وربطها صح'; }
+      }
+    }
+    async function buildOfficialBrandEmojiPack() {
+      const btn = document.getElementById('botEmojiBuildBrandBtn');
+      const resEl = document.getElementById('botEmojiImportResult');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري توليد حزمة الشعارات...'; }
+      if (resEl) resEl.textContent = '🏗️ جاري رفع الـ 44 شعار رسمي من المتجر إلى تيليجرام وربط كل شعار بخدمته...';
+      try {
+        const r = await api('/admin/api/custom-emojis/build-brand-pack', { force: false });
+        if (r && r.status === 'ok') {
+          const url = String(r.pack_url || '');
+          if (resEl) {
+            resEl.innerHTML = `<span style="color:#34D399; font-weight:700;">✅ تم ربط ${r.mapped_count} شعار رسمي حقيقي بخدماته (100% مطابقة)!</span>` +
+              (url ? ` <a href="${url}" target="_blank" rel="noopener" style="color:#38BDF8; text-decoration:underline;">افتح الحزمة على تيليجرام ↗</a>` : '');
+          }
+          if (r.custom_emojis) _renderBotEmojiTable(r.custom_emojis);
+          toast(`✅ تم توليد وربط ${r.mapped_count} شعار رسمي على البوت!`);
+        } else {
+          const errTxt = (r && r.error) || 'فشل توليد الحزمة';
+          if (resEl) resEl.textContent = '❌ ' + errTxt;
+          toast('❌ ' + errTxt, true);
+        }
+      } catch (e) {
+        if (resEl) resEl.textContent = '❌ ' + e.message;
+        toast('❌ ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🏗️ توليد شعارات الخدمات الرسمية (100% مطابقة)'; }
       }
     }
     async function saveSingleServiceEmoji(clearOnly = false) {

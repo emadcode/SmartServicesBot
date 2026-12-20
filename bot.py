@@ -1524,6 +1524,159 @@ def _md_title_to_html(text):
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     return s
 
+_OFFICIAL_BRAND_LOGO_PACK_SPECS = [
+    ("chatgpt", "chatgpt.png", "🤖"),
+    ("chatgpt api", "chatgpt.png", "🔌"),
+    ("gemini", "gemini.png", "✨"),
+    ("claude api", "claude.png", "✴️"),
+    ("grok", "grok.png", "⚡"),
+    ("canva", "canva.png", "🎨"),
+    ("adobe", "adobe.png", "🅰️"),
+    ("figma", "figma.png", "🟣"),
+    ("capcut", "capcut.png", "🎬"),
+    ("notion", "notion.png", "📓"),
+    ("grammarly", "grammarly.png", "✍️"),
+    ("autodesk", "autodesk.png", "📐"),
+    ("cursor", "cursor.png", "⌨️"),
+    ("replit", "replit.png", "🟠"),
+    ("lovable", "lovable.png", "💖"),
+    ("railway", "railway.png", "🚆"),
+    ("render", "render.png", "☁️"),
+    ("warp", "warp.png", "⚡"),
+    ("n8n", "n8n.png", "🔗"),
+    ("telegram", "telegram.png", "✈️"),
+    ("proton vpn", "proton.png", "🛡️"),
+    ("surfshark vpn", "surfshark.png", "🦈"),
+    ("vpn", "express.png", "🔒"),
+    ("netflix", "netflix.png", "🟥"),
+    ("prime video", "prime.png", "📦"),
+    ("youtube", "youtube.png", "▶️"),
+    ("spotify", "spotify.png", "🎧"),
+    ("udemy", "udemy.png", "🎓"),
+    ("coursera", "coursera.png", "📘"),
+    ("edx", "edx.png", "🏛️"),
+    ("duolingo", "duolingo.png", "🦉"),
+    ("linkedin", "linkedin.png", "🔷"),
+    ("zoom", "zoom.png", "📹"),
+    ("windows", "ms365.png", "🪟"),
+    ("outlook", "outlook.png", "📧"),
+    ("eleven labs", "eleven.png", "🎙️"),
+    ("heygen", "heygen.png", "🎬"),
+    ("kling", "kling.png", "🎞️"),
+    ("higgsfield", "higgsfield.png", "🎥"),
+    ("gamma", "gamma.png", "📊"),
+    ("muse ai", "muse.png", "♾️"),
+    ("manus", "manus.png", "🪄"),
+    ("wispr flow", "wispr.png", "🗣️"),
+    ("leonardo ai", "midjourney.png", "🌌"),
+]
+
+def _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False):
+    """إنشاء أو تحميل حزمة إيموجيات تيليجرام الرسمية الخاصة بالبوت من شعارات docs/logos الحقيقية (مطابقة 100%)."""
+    if not bot_instance:
+        return {"ok": False, "error": "no_bot"}
+    try:
+        from PIL import Image, ImageDraw
+        me = bot_instance.get_me()
+        bot_user = str(getattr(me, 'username', '') or '').strip().lower()
+        if not bot_user:
+            return {"ok": False, "error": "no_bot_username"}
+        pack_name = f"ss_brand_logos_v1_by_{bot_user}"
+        pack_url = f"https://t.me/addemoji/{pack_name}"
+        owner_id = int(str(ADMIN_ID).strip())
+        token = str(getattr(bot_instance, 'token', '') or os.environ.get('TG_TOKEN', '')).strip()
+
+        st_set = None
+        if force_recreate and token:
+            try:
+                requests.post(
+                    f"https://api.telegram.org/bot{token}/deleteStickerSet",
+                    json={"name": pack_name},
+                    timeout=15,
+                )
+            except Exception:
+                pass
+        else:
+            try:
+                st_set = bot_instance.get_sticker_set(pack_name)
+            except Exception:
+                st_set = None
+
+        if st_set is None:
+            if not token:
+                return {"ok": False, "error": "missing_bot_token"}
+            logos_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'logos')
+            stickers_meta = []
+            files_payload = {}
+            valid_keys = []
+            for i, (bkey, fname, em) in enumerate(_OFFICIAL_BRAND_LOGO_PACK_SPECS):
+                fpath = os.path.join(logos_dir, fname)
+                if not os.path.exists(fpath):
+                    continue
+                im = Image.open(fpath).convert('RGBA')
+                im.thumbnail((96, 96), Image.LANCZOS)
+                canvas = Image.new('RGBA', (100, 100), (0, 0, 0, 0))
+                canvas.paste(im, ((100 - im.width) // 2, (100 - im.height) // 2), im)
+                if bkey == 'chatgpt api':
+                    dr = ImageDraw.Draw(canvas)
+                    dr.rounded_rectangle([42, 68, 98, 98], radius=7, fill=(6, 182, 212, 245), outline=(255, 255, 255, 255), width=2)
+                    dr.text((52, 77), "API", fill=(255, 255, 255, 255))
+                buf = io.BytesIO()
+                canvas.save(buf, format='PNG', optimize=True)
+                field = f"s{len(valid_keys)}"
+                files_payload[field] = (f"{field}.png", buf.getvalue(), "image/png")
+                stickers_meta.append({"sticker": f"attach://{field}", "format": "static", "emoji_list": [em]})
+                valid_keys.append(bkey)
+            if not valid_keys:
+                return {"ok": False, "error": "no_logo_files"}
+            resp = requests.post(
+                f"https://api.telegram.org/bot{token}/createNewStickerSet",
+                data={
+                    "user_id": owner_id,
+                    "name": pack_name,
+                    "title": "SmartService Official Logos",
+                    "sticker_type": "custom_emoji",
+                    "stickers": json.dumps(stickers_meta, ensure_ascii=False),
+                },
+                files=files_payload,
+                timeout=45,
+            )
+            rj = {}
+            try:
+                rj = resp.json()
+            except Exception:
+                pass
+            logger.info(f"[OfficialBrandPack] createNewStickerSet ok={rj.get('ok')} desc={rj.get('description', '')}")
+            if not rj.get('ok'):
+                return {"ok": False, "error": str(rj.get('description') or f"HTTP {resp.status_code}")}
+            st_set = bot_instance.get_sticker_set(pack_name)
+
+        brand_keys = [
+            bkey for (bkey, fname, _em) in _OFFICIAL_BRAND_LOGO_PACK_SPECS
+            if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'logos', fname))
+        ]
+        st_list = list(getattr(st_set, 'stickers', []) or [])
+        mapped_count = 0
+        with DB_LOCK:
+            for idx, bkey in enumerate(brand_keys):
+                if idx >= len(st_list):
+                    break
+                ceid = str(getattr(st_list[idx], 'custom_emoji_id', '') or '').strip()
+                if ceid and ceid.isdigit():
+                    CUSTOM_EMOJIS[bkey] = ceid
+                    _INVALID_CUSTOM_EMOJI_IDS.discard(ceid)
+                    mapped_count += 1
+            if 'outlook' in CUSTOM_EMOJIS:
+                CUSTOM_EMOJIS['mails'] = CUSTOM_EMOJIS['outlook']
+            if 'chatgpt api' in CUSTOM_EMOJIS:
+                CUSTOM_EMOJIS['codex api'] = CUSTOM_EMOJIS['chatgpt api']
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        logger.info(f"[OfficialBrandPack] Mapped {mapped_count} official logos from '{pack_name}'")
+        return {"ok": True, "pack": pack_name, "pack_url": pack_url, "mapped_count": mapped_count}
+    except Exception as exc:
+        logger.warning(f"[OfficialBrandPack] error: {exc}")
+        return {"ok": False, "error": str(exc)}
+
 _DEFAULT_PREMIUM_EMOJI_PACKS = [
     "emoji_86196_by_TgEmojis_bot",
     "namlc1Emoji",
@@ -1535,7 +1688,7 @@ _DEFAULT_PREMIUM_EMOJI_PACKS = [
 ]
 
 def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
-    """جلب حزم إيموجيات تيليجرام بريميم المتحركة تلقائياً وربط معرفاتها الحقيقية بشكل فريد لكل خدمة وزر."""
+    """جلب حزم إيموجيات تيليجرام بريميم المتحركة لأزرار القائمة والتفاعل بمطابقة صارمة فقط (بدون توزيع عشوائي)."""
     packs = pack_names if isinstance(pack_names, (list, tuple)) else ([pack_names] if pack_names else list(_DEFAULT_PREMIUM_EMOJI_PACKS))
     if not packs or not bot_instance:
         return 0
@@ -1560,55 +1713,12 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         if not stickers:
             logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in packs {packs}")
             return 0
-        # Prioritize user's top 2 packs first, and animated/video stickers first within them
         stickers.sort(key=lambda item: (0 if item[0] < 2 else 1, 0 if item[1] else 1, item[0], item[3]))
         anim_total = sum(1 for item in stickers if item[1])
         logger.info(f"[CustomEmojiPack] Total unique={len(stickers)} (animated/video={anim_total})")
-        for _pi, is_anim, p_nm, idx, em, ceid in stickers[:60]:
-            logger.info(f"[CustomEmojiPack] {'[ANIM]' if is_anim else '[STAT]'} {p_nm}#{idx:02d} emoji={em!r} id={ceid}")
 
+        # ONLY UI / menu / interactive button keys — brand logos come strictly from _ensure_official_brand_emoji_pack()!
         emoji_hints = {
-            'chatgpt': ('🤖', '🟢', '💬', '🧠'),
-            'chatgpt api': ('🔌', '⚙️', '🔑', '💻'),
-            'gemini': ('✨', '💎', '🌟', '⭐'),
-            'claude api': ('✴️', '🧠', '🟠', '🤖'),
-            'grok': ('⚡', '⚫', '✖️', '🚀'),
-            'canva': ('🎨', '🖌️', '🔵', '✨'),
-            'adobe': ('🅰️', '🎨', '🔴', '🎬'),
-            'figma': ('🟣', '🎨', '📐'),
-            'capcut': ('✂️', '🎬', '🎥', '🎞️'),
-            'notion': ('📓', '📝', '📄', '🗒️'),
-            'grammarly': ('✍️', '📝', '🟢', '✅'),
-            'autodesk': ('📐', '🏗️', '⚙️'),
-            'cursor': ('⌨️', '💻', '🖱️'),
-            'codex api': ('🧩', '💻', '⚙️'),
-            'replit': ('🟠', '🌀', '💻'),
-            'lovable': ('💖', '❤️', '💜'),
-            'telegram': ('✈️', '📨', '💙', '💎'),
-            'vpn': ('🛡️', '🔒', '🌐'),
-            'proton vpn': ('🛡️', '🟣', '🔒'),
-            'surfshark vpn': ('🦈', '🛡️', '🌊'),
-            'netflix': ('🟥', '🍿', '🎬', '📺'),
-            'prime video': ('📦', '🍿', '📺', '▶️'),
-            'youtube': ('▶️', '📺', '🔴'),
-            'spotify': ('🎧', '🎵', '🟢'),
-            'udemy': ('🎓', '📚', '🟣'),
-            'coursera': ('📘', '🎓', '🔵'),
-            'edx': ('🏛️', '🎓'),
-            'duolingo': ('🦉', '🟢', '🎓'),
-            'linkedin': ('🔷', '💼', '💎'),
-            'zoom': ('📹', '🎥', '🔵'),
-            'windows': ('🪟', '💻', '🔵'),
-            'mails': ('📧', '✉️', '📬'),
-            'outlook': ('📧', '✉️', '🔵'),
-            'eleven labs': ('🎙️', '🔊', '🎵'),
-            'heygen': ('🧑‍💼', '🎬', '🎥'),
-            'kling': ('🎞️', '🎬'),
-            'higgsfield': ('🎥', '🎬'),
-            'gamma': ('📊', '📈'),
-            'muse ai': ('♾️', '🎙️'),
-            'n8n': ('🔗', '⚙️'),
-            'ready accounts': ('🔐', '🔑'),
             'menu_website': ('🌐', '🚀', '✨'),
             'menu_services': ('🛍️', '🔥', '💎', '✨'),
             'menu_topup': ('💲', '💰', '💳', '⚡'),
@@ -1636,8 +1746,8 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
             'home': ('🏠', '🏡'),
         }
 
-        used_cycle = 0
         assigned_ids = set()
+        strict_matched = 0
         with DB_LOCK:
             for slot, hints in emoji_hints.items():
                 matched_id = None
@@ -1645,20 +1755,15 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
                     if ceid not in assigned_ids and em and any(h in em for h in hints):
                         matched_id = ceid
                         break
-                if not matched_id:
-                    for _pi, _an, _p, _i, _em, ceid in stickers:
-                        if ceid not in assigned_ids:
-                            matched_id = ceid
-                            break
-                if not matched_id:
-                    matched_id = stickers[used_cycle % len(stickers)][5]
-                    used_cycle += 1
-                assigned_ids.add(matched_id)
-                CUSTOM_EMOJIS[slot] = matched_id
-                _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
+                if matched_id:
+                    assigned_ids.add(matched_id)
+                    CUSTOM_EMOJIS[slot] = matched_id
+                    _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
+                    strict_matched += 1
             for _pi, _an, p_nm, idx, _em, ceid in stickers:
                 CUSTOM_EMOJIS[f"pack_{p_nm.lower()}_{idx}"] = ceid
             save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        logger.info(f"[CustomEmojiPack] Strictly matched {strict_matched}/{len(emoji_hints)} UI buttons (0 random assignments)")
         return len(stickers)
     except Exception as exc:
         logger.warning(f"[CustomEmojiPack] Failed to load packs {packs}: {exc}")
@@ -1845,11 +1950,10 @@ def _validate_custom_emojis_startup(bot_instance):
             if ps and ps not in all_packs:
                 all_packs.append(ps)
     _autoload_premium_emoji_pack(bot_instance, all_packs)
-    for vp in ("emoji_86196_by_TgEmojis_bot", "namlc1Emoji"):
-        try:
-            _analyze_pack_visually_with_ai(bot_instance, vp, force=False)
-        except Exception as ve:
-            logger.warning(f"[EmojiVision] startup err for '{vp}': {ve}")
+    try:
+        _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False)
+    except Exception as be:
+        logger.warning(f"[OfficialBrandPack] startup err: {be}")
     try:
         ids = []
         seen = set()
@@ -8921,6 +9025,24 @@ def admin_api_emoji_thumb(file_id):
         return Response(buf.getvalue(), mimetype='image/png', headers={'Cache-Control': 'private, max-age=86400'})
     except Exception as exc:
         return jsonify({"error": f"thumb_err:{exc}"}), 404
+
+@app.route('/admin/api/custom-emojis/build-brand-pack', methods=['POST'])
+def admin_api_build_brand_emoji_pack():
+    """إنشاء أو تحديث حزمة إيموجيات تيليجرام الرسمية للبوت من شعارات docs/logos الحقيقية (مطابقة 100%)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    res = _ensure_official_brand_emoji_pack(bot, force_recreate=bool(data.get('force')))
+    if not res.get('ok'):
+        return jsonify({"status": "error", "error": res.get('error') or 'build_failed'}), 400
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "pack": res.get("pack"),
+        "pack_url": res.get("pack_url"),
+        "mapped_count": res.get("mapped_count", 0),
+        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+    })
 
 @app.route('/admin/api/custom-emojis/verify', methods=['POST'])
 def admin_api_verify_custom_emojis():
