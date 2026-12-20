@@ -4070,6 +4070,7 @@
         <div class="vx-nav-group">
           <div class="vx-nav-cap">🤖 البوت والتسويق</div>
           <button type="button" class="vx-nav-item" data-vx-key="telegram" data-vx-tab="tg_bot" title="Telegram Bot" onclick="vxNavGo('tg_bot','','telegram')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="vx-nl">بوت تيليجرام</span></button>
+          <button type="button" class="vx-nav-item" data-vx-key="bot_emojis" data-vx-tab="bot_emojis" title="Bot Premium Emojis" onclick="vxNavGo('bot_emojis','','bot_emojis'); loadBotEmojisSection();"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg><span class="vx-nl">✨ إيموجي البوت</span></button>
           <button type="button" class="vx-nav-item" data-vx-key="broadcast" data-vx-tab="broadcast" title="Broadcast Center" onclick="vxNavGo('broadcast','','broadcast')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="vx-nl">مركز الإشعارات</span></button>
           <button type="button" class="vx-nav-item" data-vx-key="marketing" data-vx-tab="campaigns" title="Marketing" onclick="vxNavGo('campaigns','','marketing')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg><span class="vx-nl">التسويق والحملات</span></button>
           <button type="button" class="vx-nav-item" data-vx-key="coupons" data-vx-tab="coupons" title="Coupons" onclick="vxNavGo('coupons','','coupons')"><svg class="vx-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg><span class="vx-nl">الكوبونات</span></button>
@@ -4117,6 +4118,7 @@
         <button class="tab" data-group="marketing" id="tabBtn-campaigns" onclick="showTab('campaigns', this)">📣 <span class="nav-lbl">حملات النشر</span></button>
         <button class="tab" data-group="marketing" id="tabBtn-growth" onclick="showTab('growth', this)">📈 <span class="nav-lbl">مركز نمو القناة</span></button>
         <button class="tab" data-group="marketing" id="tabBtn-botstyle" onclick="showTab('botstyle', this)">🎨 <span class="nav-lbl">استايل البوت</span></button>
+        <button class="tab" data-group="marketing" id="tabBtn-bot_emojis" onclick="showTab('bot_emojis', this); loadBotEmojisSection();">✨ <span class="nav-lbl">إيموجي البوت (تلقائي)</span></button>
 
         <div class="saas-sidebar-group-title"><span>🛰️ المراقبة والنظام</span></div>
         <button class="tab" data-group="system" id="tabBtn-tg_bot" onclick="showTab('tg_bot', this)">🤖 <span class="nav-lbl">إدارة بوت تيليجرام</span></button>
@@ -6990,7 +6992,105 @@
     </div>
 
     <!-- Tab 10: Bot Style Studio -->
-    <div id="tab-botstyle" class="section card">
+    <div id="tab-bot_emojis" class="section card">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;">✨ إدارة إيموجي البوت والتوزيع التلقائي حسب نوع الخدمة</h2>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">أضف رابط حزمة إيموجي تيليجرام بريميم (<code>t.me/addemoji/...</code>) ليتم توزيع الإيموجيات تلقائياً على كل خدمة حسب نوعها، أو اربط إيموجي معين لأي خدمة بضغطة واحدة.</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-ok" onclick="loadBotEmojisSection()">🔄 تحديث القائمة</button>
+            <button type="button" class="btn-primary" onclick="verifyBotEmojisNow(true)">🧪 فحص وإرسال اختبار في البوت</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:14px; margin-bottom:16px;">
+          <div class="card" style="padding:16px; margin:0;">
+            <h3 style="margin:0 0 10px;">📦 استيراد حزمة تيليجرام بريميم + توزيع تلقائي</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <input id="botEmojiPackInput" type="text" dir="ltr" placeholder="https://t.me/addemoji/PackName" style="flex:1; min-width:210px;">
+              <button type="button" class="btn-ok" id="botEmojiImportBtn" onclick="importBotEmojiPackAuto()">⚡ استيراد وتوزيع تلقائي</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px;">
+              <span style="color:var(--muted);">حزم جاهزة:</span>
+              <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="document.getElementById('botEmojiPackInput').value='https://t.me/addemoji/Lumpre_by_fStikBot'; importBotEmojiPackAuto();">Lumpre_by_fStikBot</button>
+              <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="document.getElementById('botEmojiPackInput').value='https://t.me/addemoji/IslomjonAnimeEmoji'; importBotEmojiPackAuto();">IslomjonAnimeEmoji</button>
+            </div>
+            <div id="botEmojiImportResult" style="margin-top:10px; font-size:12.5px; color:var(--muted);"></div>
+          </div>
+
+          <div class="card" style="padding:16px; margin:0;">
+            <h3 style="margin:0 0 10px;">🎯 ربط إيموجي مخصص لخدمة أو زر معين</h3>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+              <select id="botEmojiServiceKey">
+                <option value="chatgpt">🟢 ChatGPT</option>
+                <option value="gemini">✨ Gemini</option>
+                <option value="claude api">✴️ Claude API</option>
+                <option value="grok">⚫ Grok</option>
+                <option value="canva">🖌️ Canva</option>
+                <option value="adobe">🅰️ Adobe</option>
+                <option value="figma">🟣 Figma</option>
+                <option value="capcut">✂️ CapCut</option>
+                <option value="notion">📓 Notion</option>
+                <option value="grammarly">✍️ Grammarly</option>
+                <option value="autodesk">📐 Autodesk</option>
+                <option value="cursor">⌨️ Cursor</option>
+                <option value="codex api">🧩 Codex API</option>
+                <option value="telegram">✈️ Telegram</option>
+                <option value="vpn">🔒 VPN</option>
+                <option value="proton vpn">🛡️ Proton VPN</option>
+                <option value="surfshark vpn">🦈 Surfshark VPN</option>
+                <option value="netflix">🟥 Netflix</option>
+                <option value="prime video">📦 Prime Video</option>
+                <option value="youtube">▶️ YouTube</option>
+                <option value="spotify">🎧 Spotify</option>
+                <option value="udemy">🎓 Udemy</option>
+                <option value="coursera">📘 Coursera</option>
+                <option value="duolingo">🦉 Duolingo</option>
+                <option value="linkedin">🔷 LinkedIn</option>
+                <option value="zoom">📹 Zoom</option>
+                <option value="windows">🪟 Microsoft / Windows</option>
+                <option value="outlook">📧 Outlook / Mails</option>
+                <option value="eleven labs">🎙️ ElevenLabs</option>
+                <option value="menu_website">🌐 زر الموقع</option>
+                <option value="menu_services">🛍️ زر المتجر</option>
+                <option value="menu_topup">💲 زر المحفظة</option>
+                <option value="menu_account">👤 زر حسابي</option>
+                <option value="menu_support">💬 زر الدعم</option>
+                <option value="menu_guide">🔑 زر API الموزعين</option>
+              </select>
+              <input id="botEmojiCustomIdInput" type="text" dir="ltr" placeholder="custom_emoji_id (19 رقم)">
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-ok" onclick="saveSingleServiceEmoji(false)">💾 حفظ وربط بالخدمة</button>
+              <button type="button" class="btn-danger" onclick="saveSingleServiceEmoji(true)">🗑️ إزالة إيموجي الخدمة</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="botEmojiStickerGalleryWrap" style="display:none; margin-bottom:16px;">
+          <h3 style="margin:0 0 8px;">🎨 الإيموجيات المسحوبة من الحزمة (اضغط على أي إيموجي لتحديده وربطه بأي خدمة)</h3>
+          <div id="botEmojiStickerGallery" style="display:flex; flex-wrap:wrap; gap:6px; max-height:170px; overflow-y:auto; padding:10px; border-radius:12px; background:rgba(255,255,255,0.03); border:1px solid var(--vx-line);"></div>
+        </div>
+
+        <h3 style="margin:0 0 8px;">📋 الإيموجيات المربوطة حالياً بالخدمات والأزرار</h3>
+        <div class="table-wrap" style="max-height:360px; overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>الخدمة / الزر</th>
+                <th>معرّف الإيموجي (custom_emoji_id)</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="botEmojiMapTableBody">
+              <tr><td colspan="3" style="text-align:center; opacity:.7;">اضغط «تحديث القائمة» لعرض الإيموجيات المربوطة</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+<div id="tab-botstyle" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
         <div>
           <h2 style="margin:0; color:#a78bfa;">🎨 استوديو تخصيص البوت والقوائم + المعاينة الحية (Live Bot Designer)</h2>
@@ -18321,6 +18421,116 @@
         _NORA_AMP_RAF = requestAnimationFrame(loop);
       };
       _NORA_AMP_RAF = requestAnimationFrame(loop);
+    }
+    function _renderBotEmojiTable(mapObj) {
+      const tb = document.getElementById('botEmojiMapTableBody');
+      if (!tb) return;
+      const entries = Object.entries(mapObj || {}).filter(([k]) => !k.startsWith('pack_'));
+      if (!entries.length) {
+        tb.innerHTML = '<tr><td colspan="3" style="text-align:center; opacity:.7;">لا توجد إيموجيات مخصصة مربوطة بعد — استورد حزمة بالأعلى للتوزيع التلقائي.</td></tr>';
+        return;
+      }
+      tb.innerHTML = '';
+      entries.sort((a, b) => a[0].localeCompare(b[0])).forEach(([k, v]) => {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        td1.style.fontWeight = '700';
+        td1.textContent = k;
+        const td2 = document.createElement('td');
+        td2.innerHTML = `<code dir="ltr">${String(v).replace(/</g,'&lt;')}</code>`;
+        const td3 = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-secondary';
+        btn.style.cssText = 'padding:3px 9px; font-size:11px;';
+        btn.textContent = 'تعديل';
+        btn.onclick = () => {
+          const sel = document.getElementById('botEmojiServiceKey');
+          const inp = document.getElementById('botEmojiCustomIdInput');
+          if (sel) {
+            if (!Array.from(sel.options).some(o => o.value === k)) {
+              const o = document.createElement('option'); o.value = k; o.textContent = k; sel.appendChild(o);
+            }
+            sel.value = k;
+          }
+          if (inp) inp.value = v;
+        };
+        td3.appendChild(btn);
+        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+        tb.appendChild(tr);
+      });
+    }
+    async function loadBotEmojisSection() {
+      try {
+        const r = await api('/admin/api/custom-emojis', null, 'GET');
+        if (r && r.custom_emojis) _renderBotEmojiTable(r.custom_emojis);
+      } catch (e) { toast('⚠️ تعذر تحميل إيموجي البوت: ' + e.message, true); }
+    }
+    async function importBotEmojiPackAuto() {
+      const inp = document.getElementById('botEmojiPackInput');
+      const btn = document.getElementById('botEmojiImportBtn');
+      const resEl = document.getElementById('botEmojiImportResult');
+      const pack = String(inp ? inp.value : '').trim();
+      if (!pack) return toast('⚠️ أدخل رابط حزمة t.me/addemoji/... أولاً', true);
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الاستيراد...'; }
+      if (resEl) resEl.textContent = '⏳ جاري سحب الحزمة من تيليجرام وتوزيع الإيموجيات حسب نوع الخدمة...';
+      try {
+        const r = await api('/admin/api/custom-emojis/import-pack', { pack, auto_apply: true });
+        if (r && r.status === 'ok') {
+          if (resEl) resEl.innerHTML = `<span style="color:#34D399; font-weight:700;">✅ تم استيراد ${r.count} إيموجي من «${String(r.title || r.pack).replace(/</g,'&lt;')}» وتوزيعها تلقائياً على الخدمات!</span>`;
+          if (r.custom_emojis) _renderBotEmojiTable(r.custom_emojis);
+          const wrap = document.getElementById('botEmojiStickerGalleryWrap');
+          const gal = document.getElementById('botEmojiStickerGallery');
+          if (wrap && gal && Array.isArray(r.stickers) && r.stickers.length) {
+            wrap.style.display = 'block';
+            gal.innerHTML = '';
+            r.stickers.forEach(st => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'btn-secondary';
+              b.style.cssText = 'padding:5px 9px; font-size:13px; border-radius:9px;';
+              b.title = 'ID: ' + st.custom_emoji_id;
+              b.textContent = `${st.emoji || '✨'} #${st.index}`;
+              b.onclick = () => {
+                const ci = document.getElementById('botEmojiCustomIdInput');
+                if (ci) ci.value = st.custom_emoji_id;
+                toast(`✅ تم اختيار الإيموجي #${st.index} — اضغط «حفظ وربط بالخدمة»`);
+              };
+              gal.appendChild(b);
+            });
+          }
+          toast('✅ تم توزيع الإيموجيات تلقائياً على خدمات البوت!');
+        } else {
+          if (resEl) resEl.textContent = '❌ ' + ((r && r.error) || 'فشل الاستيراد');
+          toast('❌ ' + ((r && r.error) || 'فشل الاستيراد'), true);
+        }
+      } catch (e) {
+        if (resEl) resEl.textContent = '❌ ' + e.message;
+        toast('❌ ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ استيراد وتوزيع تلقائي'; }
+      }
+    }
+    async function saveSingleServiceEmoji(clearOnly = false) {
+      const key = document.getElementById('botEmojiServiceKey')?.value || '';
+      const ceid = clearOnly ? '' : String(document.getElementById('botEmojiCustomIdInput')?.value || '').trim();
+      if (!key) return toast('⚠️ اختر الخدمة أولاً', true);
+      if (!clearOnly && !ceid) return toast('⚠️ أدخل custom_emoji_id أو اختر إيموجي من الحزمة', true);
+      try {
+        const r = await api('/admin/api/custom-emojis/set-service', { key, custom_emoji_id: ceid });
+        if (r && r.status === 'ok') {
+          if (r.custom_emojis) _renderBotEmojiTable(r.custom_emojis);
+          toast(clearOnly ? `🗑️ تمت إزالة الإيموجي المخصص لـ ${key}` : `✅ تم ربط الإيموجي بالخدمة ${key} بنجاح!`);
+        } else {
+          toast('❌ ' + ((r && r.error) || 'فشل الحفظ'), true);
+        }
+      } catch (e) { toast('❌ ' + e.message, true); }
+    }
+    async function verifyBotEmojisNow(sendTest = true) {
+      try {
+        const r = await api('/admin/api/custom-emojis/verify', { send_test: !!sendTest });
+        toast(r && r.status === 'ok' ? '✅ تم الفحص وإرسال رسالة اختبار على تيليجرام!' : '⚠️ تحقّق من صلاحية الحزمة');
+      } catch (e) { toast('❌ ' + e.message, true); }
     }
     function toggleNoraFullscreen() {
       const drw = document.getElementById('aiAssistantDrawer');

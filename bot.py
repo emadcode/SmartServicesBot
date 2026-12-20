@@ -1624,7 +1624,14 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
 def _validate_custom_emojis_startup(bot_instance):
     """التحقق التلقائي من صلاحية جميع معرفات Custom Emoji في الخلفية عند بدء البوت."""
     global _VALIDATED_CUSTOM_EMOJIS_AT
-    _autoload_premium_emoji_pack(bot_instance, _DEFAULT_PREMIUM_EMOJI_PACKS)
+    saved_packs = PRICE_SETTINGS.get("premium_emoji_packs") if isinstance(PRICE_SETTINGS, dict) else None
+    all_packs = list(_DEFAULT_PREMIUM_EMOJI_PACKS)
+    if isinstance(saved_packs, list):
+        for p in saved_packs:
+            ps = str(p or "").strip()
+            if ps and ps not in all_packs:
+                all_packs.append(ps)
+    _autoload_premium_emoji_pack(bot_instance, all_packs)
     try:
         ids = []
         seen = set()
@@ -8585,13 +8592,14 @@ def admin_api_import_emoji_pack():
             if ceid:
                 items.append({"index": idx, "custom_emoji_id": ceid, "emoji": em})
         if data.get('auto_apply') and items:
-            ui_slots = ['fire', 'spark', 'check', 'rocket', 'buy', 'menu_services', 'menu_orders', 'menu_account', 'menu_topup', 'support', 'all_services', 'search']
             with DB_LOCK:
-                for i, slot in enumerate(ui_slots):
-                    pick = items[i % len(items)]
-                    CUSTOM_EMOJIS[slot] = pick['custom_emoji_id']
-                    _INVALID_CUSTOM_EMOJI_IDS.discard(pick['custom_emoji_id'])
-                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+                saved_packs = PRICE_SETTINGS.get("premium_emoji_packs") if isinstance(PRICE_SETTINGS.get("premium_emoji_packs"), list) else []
+                if pack_name not in saved_packs:
+                    saved_packs.append(pack_name)
+                PRICE_SETTINGS["premium_emoji_packs"] = saved_packs
+                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+            all_packs = [pack_name] + [p for p in _DEFAULT_PREMIUM_EMOJI_PACKS if p != pack_name]
+            _autoload_premium_emoji_pack(bot, all_packs)
             _request_live_bot_data_sync()
         return jsonify({
             "status": "ok",
@@ -8599,10 +8607,38 @@ def admin_api_import_emoji_pack():
             "title": str(getattr(st_set, 'title', pack_name) or pack_name),
             "count": len(items),
             "stickers": items[:80],
+            "saved_packs": list(PRICE_SETTINGS.get("premium_emoji_packs") or _DEFAULT_PREMIUM_EMOJI_PACKS),
             "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
         })
     except Exception as exc:
         return jsonify({"error": f"تعذر جلب الحزمة ({pack_name}): {exc}"}), 400
+
+@app.route('/admin/api/custom-emojis/set-service', methods=['POST'])
+def admin_api_set_service_emoji():
+    """ربط أو تعديل أو حذف إيموجي مخصص (custom_emoji_id) لخدمة أو زر معين في البوت."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    key = str(data.get('key') or '').strip().lower()
+    ceid = str(data.get('custom_emoji_id') or '').strip()
+    if not key:
+        return jsonify({"error": "اختر نوع الخدمة أو الزر أولاً"}), 400
+    with DB_LOCK:
+        if not ceid:
+            CUSTOM_EMOJIS.pop(key, None)
+        else:
+            if not ceid.isdigit() or len(ceid) < 10:
+                return jsonify({"error": "معرّف الإيموجي (custom_emoji_id) يجب أن يكون رقماً صحيحاً"}), 400
+            CUSTOM_EMOJIS[key] = ceid
+            _INVALID_CUSTOM_EMOJI_IDS.discard(ceid)
+        save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "key": key,
+        "custom_emoji_id": ceid,
+        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+    })
 
 @app.route('/admin/api/custom-emojis/verify', methods=['POST'])
 def admin_api_verify_custom_emojis():
