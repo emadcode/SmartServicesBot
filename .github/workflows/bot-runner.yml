@@ -312,11 +312,12 @@ jobs:
             rm -rf "$PRIV_DIR"
           fi
 
-          TMP_WORK=/tmp/bot_data_push
-          rm -rf "$TMP_WORK"
-          git worktree prune 2>/dev/null || true
-          git fetch origin bot-data 2>/dev/null || true
-          git worktree add --force -B bot-data "$TMP_WORK" origin/bot-data 2>/dev/null || git worktree add --orphan -B bot-data "$TMP_WORK" 2>/dev/null || true
+          # The live synchronizer may already have bot-data checked out.
+          # Keep this final public metadata push independent of that worktree.
+          TMP_WORK="$RUNNER_TEMP/public-store-$GITHUB_RUN_ID"
+          git fetch origin refs/heads/bot-data
+          git worktree add --detach "$TMP_WORK" FETCH_HEAD
+          git -C "$TMP_WORK" rev-parse --is-inside-work-tree
           mkdir -p "$TMP_WORK/bot_data"
           if [ "$PRIV_SYNCED" -eq 1 ]; then
             rm -rf "$TMP_WORK/backups"
@@ -336,7 +337,7 @@ jobs:
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "Sync clean public storefront metadata"
-            git push origin bot-data || (git pull --rebase origin bot-data && git push origin bot-data)
+            git push origin HEAD:refs/heads/bot-data || (git fetch origin refs/heads/bot-data && git rebase FETCH_HEAD && git push origin HEAD:refs/heads/bot-data)
           fi
 
       - name: Hand Off to Next 24/7 Runner
