@@ -8935,7 +8935,7 @@ def admin_api_import_emoji_pack():
             "pack": pack_name,
             "title": str(getattr(st_set, 'title', pack_name) or pack_name),
             "count": len(items),
-            "stickers": items[:80],
+            "stickers": items,
             "saved_packs": list(PRICE_SETTINGS.get("premium_emoji_packs") or _DEFAULT_PREMIUM_EMOJI_PACKS),
             "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
         })

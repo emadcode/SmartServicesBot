@@ -21092,7 +21092,7 @@ async function studioImport() {
     const r=await api('/admin/api/custom-emojis/import-pack',{pack:parsed.pack,auto_apply:false});
     if(r.status!=='ok'||!Array.isArray(r.stickers))throw new Error(r.error||'تعذر تحميل الحزمة');
     studioPack=parsed.pack;studioGallery(r.stickers);ccEl('ccEmojiAI').disabled=!r.stickers.length;
-    studioFeedback('تم تحميل '+r.count+' إيموجي للمعاينة.');
+    studioFeedback('تم تحميل '+r.stickers.length+' من '+r.count+' إيموجي للمعاينة.');
   }catch(e){studioFeedback('تعذر تحميل الحزمة: '+e.message);}
   finally{btn.disabled=false;}
 }
