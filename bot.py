@@ -1524,10 +1524,10 @@ def _md_title_to_html(text):
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     return s
 
-_DEFAULT_PREMIUM_EMOJI_PACKS = ["Lumpre_by_fStikBot", "IslomjonAnimeEmoji"]
+_DEFAULT_PREMIUM_EMOJI_PACKS = ["UIcons", "Lumpre_by_fStikBot", "IslomjonAnimeEmoji", "NewsEmoji", "AnimatedEmojies"]
 
 def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
-    """جلب حزم إيموجيات تيليجرام بريميم تلقائياً وربط معرفاتها الحقيقية بأزرار الخدمات والواجهة."""
+    """جلب حزم إيموجيات تيليجرام بريميم المتحركة تلقائياً وربط معرفاتها الحقيقية بشكل فريد لكل خدمة وزر."""
     packs = pack_names if isinstance(pack_names, (list, tuple)) else ([pack_names] if pack_names else list(_DEFAULT_PREMIUM_EMOJI_PACKS))
     if not packs or not bot_instance:
         return 0
@@ -1541,9 +1541,10 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
                 for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
                     ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
                     em = str(getattr(st, 'emoji', '') or '').strip()
+                    is_anim = bool(getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))
                     if ceid and ceid.isdigit() and ceid not in seen_ids:
                         seen_ids.add(ceid)
-                        stickers.append((pack_name, idx, em, ceid))
+                        stickers.append((is_anim, pack_name, idx, em, ceid))
                         p_cnt += 1
                 logger.info(f"[CustomEmojiPack] Loaded '{pack_name}' ({getattr(st_set, 'title', '')}): {p_cnt} stickers")
             except Exception as pe:
@@ -1551,11 +1552,16 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         if not stickers:
             logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in packs {packs}")
             return 0
-        for p_nm, idx, em, ceid in stickers[:80]:
-            logger.info(f"[CustomEmojiPack] {p_nm}#{idx:02d} emoji={em!r} id={ceid}")
+        # Sort so animated/video stickers come FIRST for interactive animated service buttons
+        stickers.sort(key=lambda item: (0 if item[0] else 1, item[2]))
+        anim_total = sum(1 for item in stickers if item[0])
+        logger.info(f"[CustomEmojiPack] Total unique={len(stickers)} (animated/video={anim_total})")
+        for is_anim, p_nm, idx, em, ceid in stickers[:60]:
+            logger.info(f"[CustomEmojiPack] {'[ANIM]' if is_anim else '[STAT]'} {p_nm}#{idx:02d} emoji={em!r} id={ceid}")
 
         emoji_hints = {
             'chatgpt': ('🤖', '🟢', '💬', '🧠'),
+            'chatgpt api': ('🔌', '⚙️', '🔑', '💻'),
             'gemini': ('✨', '💎', '🌟', '⭐'),
             'claude api': ('✴️', '🧠', '🟠', '🤖'),
             'grok': ('⚡', '⚫', '✖️', '🚀'),
@@ -1613,19 +1619,26 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         }
 
         used_cycle = 0
+        assigned_ids = set()
         with DB_LOCK:
             for slot, hints in emoji_hints.items():
                 matched_id = None
-                for _p, _i, em, ceid in stickers:
-                    if em and any(h in em for h in hints):
+                for _an, _p, _i, em, ceid in stickers:
+                    if ceid not in assigned_ids and em and any(h in em for h in hints):
                         matched_id = ceid
                         break
                 if not matched_id:
-                    matched_id = stickers[used_cycle % len(stickers)][3]
+                    for _an, _p, _i, _em, ceid in stickers:
+                        if ceid not in assigned_ids:
+                            matched_id = ceid
+                            break
+                if not matched_id:
+                    matched_id = stickers[used_cycle % len(stickers)][4]
                     used_cycle += 1
+                assigned_ids.add(matched_id)
                 CUSTOM_EMOJIS[slot] = matched_id
                 _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
-            for p_nm, idx, _em, ceid in stickers:
+            for _an, p_nm, idx, _em, ceid in stickers:
                 CUSTOM_EMOJIS[f"pack_{p_nm.lower()}_{idx}"] = ceid
             save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         return len(stickers)
@@ -22625,7 +22638,7 @@ def categorize_service(p):
     combined = f"{cat} {name}"
     if any(k in combined for k in ['vpn', 'surfshark', 'express', 'nord', 'proton', 'mullvad', 'cyberghost', 'proxy']):
         return 'vpn', '🛡️ خدمات VPN وحماية'
-    if any(k in combined for k in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp', 'n8n', 'factory', 'claude api', 'github', 'jetbrains']):
+    if any(k in combined for k in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp', 'n8n', 'factory', 'claude api', 'chatgpt api', 'openai api', 'github', 'jetbrains']):
         return 'dev', '💻 البرمجة وأدوات المطورين'
     if any(k in combined for k in ['chatgpt', 'claude', 'eleven', 'heygen', 'gpt', 'ai', 'openai', 'gemini', 'grok', 'manus', 'gamma', 'higgsfield', 'kling', 'leonardo', 'muse', 'wispr', 'perplexity', 'midjourney', 'runway', 'suno']):
         return 'ai', '🤖 الذكاء الاصطناعي'
@@ -22643,6 +22656,7 @@ def categorize_service(p):
 
 BRAND_LABELS = {
     'chatgpt': 'شات GPT',
+    'chatgpt api': 'API شات GPT',
     'gemini': 'جيمناي',
     'claude api': 'Claude API',
     'udemy': 'يوديمي',
@@ -22693,6 +22707,7 @@ BRAND_LABELS = {
 
 BRAND_LABELS_EN = {
     'chatgpt': 'ChatGPT',
+    'chatgpt api': 'ChatGPT API',
     'gemini': 'Gemini',
     'claude api': 'Claude API',
     'udemy': 'Udemy',
@@ -22765,6 +22780,20 @@ def _service_btn_style(service, brand_key=None):
         return (None if st == "none" else st), 'available'
     return cfg.get("avail_btn_style", "primary"), 'available'
 
+def _resolve_service_brand_key(service, default_fallback='other'):
+    """تحديد مفتاح القسم/العلامة التجارية بدقة مع الفصل الواضح بين اشتراكات ChatGPT و ChatGPT API."""
+    raw_cat = (service.get('category') or '').strip()
+    s_name = (service.get('name') or service.get('title') or '').strip()
+    comb = f"{raw_cat} {s_name}".lower()
+    is_gpt_brand = any(k in comb for k in ('chatgpt', 'gpt', 'openai', 'شات gpt', 'شات جي بي تي'))
+    is_api_item = bool(re.search(r'\b(api|codex|tokens?|credits?|api[\s_-]*key)\b', comb)) or any(k in comb for k in ('مفتاح api', 'رصيد api', 'اي بي اي'))
+    if is_gpt_brand and is_api_item:
+        return 'chatgpt api'
+    if raw_cat:
+        return raw_cat.lower()
+    first_tok = (s_name.split()[0] if s_name else '').strip().lower()
+    return first_tok or default_fallback
+
 def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     """إنشاء زر الخدمة بألوان متناسقة حسب إعدادات الاستايل وحالة توفرها من الـ API بدون أي إيموجي نصي قديم."""
     s_id = str(service.get('id') or service.get('product_id'))
@@ -22782,7 +22811,7 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     stock = raw_stock if raw_stock is not None else '∞'
     btn_text = f"{s_name} — {format_price(s_price, user_curr)} ({stock})"
     eff_style = style if style in ("danger", "primary", "success") else "success"
-    return mk_inline_btn(btn_text, brand_key=(service.get('category') or categorize_service(service)[0]), style=eff_style, callback_data=f"srv_{s_id}")
+    return mk_inline_btn(btn_text, brand_key=_resolve_service_brand_key(service, default_fallback=categorize_service(service)[0]), style=eff_style, callback_data=f"srv_{s_id}")
 
 def _get_brand_list(services, lang='ar', include_hidden=False):
     """تجميع الخدمات حسب القسم/العلامة مع تطبيق تخصيص الألوان والترتيب واللغة، ووضع غير المتاح في آخر القائمة."""
@@ -22797,7 +22826,7 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
         raw_cat = (s.get('category') or '').strip()
         if not raw_cat:
             raw_cat = (s.get('name') or ('Other' if lang == 'en' else 'أخرى')).split()[0]
-        key = raw_cat.lower()
+        key = _resolve_service_brand_key(s, default_fallback=raw_cat.lower())
         if key not in brands:
             ov = cat_ov.get(key) if isinstance(cat_ov.get(key), dict) else {}
             raw_en = (s.get('category_en') or raw_cat).strip()
