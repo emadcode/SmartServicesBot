@@ -17933,6 +17933,8 @@
       <button type="button" onclick="runNoraTool('check_telegram_bot_status')">🤖 Bot Health</button>
       <button type="button" onclick="runNoraTool('get_top_services')">🏆 Top Services</button>
       <button type="button" onclick="runNoraTool('create_business_report')">📄 Report</button>
+      <button type="button" onclick="runNoraTool('get_system_health')">🩺 Health</button>
+      <button type="button" onclick="runNoraTool('get_api_providers_health')">🔌 Providers</button>
     </div>
     <div id="aiMemoryPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.88); border-bottom:1px solid rgba(56,189,248,0.22); font-size:11.5px; max-height:190px; overflow-y:auto;">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
@@ -17966,6 +17968,7 @@
         <option value="Fatima">Fatima (خليجي طبيعي)</option>
         <option value="Aoede">Aoede (Google Gemini)</option>
         <option value="Kore">Kore (Google Gemini)</option>
+        <option value="OpenAI_Coral">Coral (OpenAI HD)</option>
       </select>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
@@ -18034,8 +18037,12 @@
       src.playbackRate.value = rate || 1;
       const gainNode = ctx.createGain();
       gainNode.gain.value = Math.max(0.05, Math.min(1, parseFloat(document.getElementById('aiVoiceVol')?.value || '1') || 1));
-      src.connect(gainNode);
+      const ampAn = ctx.createAnalyser();
+      ampAn.fftSize = 256;
+      src.connect(ampAn);
+      ampAn.connect(gainNode);
       gainNode.connect(ctx.destination);
+      _startNoraAmpSync(ampAn);
       _AI_BUFFER_SRC = src;
       _setNourVisualState('speaking');
       if (stAudio) stAudio.textContent = '🔊 ' + (window._AI_LAST_ENGINE_LABEL || 'Playing voice...');
@@ -18043,7 +18050,8 @@
         if (mySeq !== _AI_SPEAK_SEQ) return;
         _AI_BUFFER_SRC = null;
         _AI_SPEAKING = false;
-        _setNourVisualState('idle');
+        _stopNoraAmpSync();
+      _setNourVisualState('idle');
         if (stAudio) stAudio.textContent = '● Live Database Connected';
         if (onEnd) onEnd();
       };
@@ -18278,6 +18286,42 @@
         }
       } catch (e) { toast('⚠️ تعذر الحفظ: ' + e.message, true); }
     }
+    function openNoraFullscreen() {
+      toggleAiAssistantDrawer(true);
+      const drw = document.getElementById('aiAssistantDrawer');
+      const btn = document.getElementById('noraExpandBtn');
+      if (drw && !drw.classList.contains('expanded')) {
+        drw.classList.add('expanded');
+        if (btn) btn.textContent = '🗗';
+      }
+    }
+    let _NORA_AMP_RAF = null;
+    function _stopNoraAmpSync() {
+      if (_NORA_AMP_RAF) { cancelAnimationFrame(_NORA_AMP_RAF); _NORA_AMP_RAF = null; }
+      ['nourHeadAvatar', 'nourCardAvatar', 'aiFabBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.transform = '';
+      });
+    }
+    function _startNoraAmpSync(analyser) {
+      _stopNoraAmpSync();
+      if (!analyser) return;
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      const loop = () => {
+        if (!_AI_SPEAKING) { _stopNoraAmpSync(); return; }
+        analyser.getByteFrequencyData(bins);
+        let s = 0;
+        for (let i = 2; i < Math.min(48, bins.length); i++) s += bins[i];
+        const amp = Math.min(1, (s / 46) / 145);
+        const sc = (1 + amp * 0.085).toFixed(3);
+        ['nourHeadAvatar', 'nourCardAvatar'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.style.transform = `scale(${sc})`;
+        });
+        _NORA_AMP_RAF = requestAnimationFrame(loop);
+      };
+      _NORA_AMP_RAF = requestAnimationFrame(loop);
+    }
     function toggleNoraFullscreen() {
       const drw = document.getElementById('aiAssistantDrawer');
       const btn = document.getElementById('noraExpandBtn');
@@ -18395,7 +18439,7 @@
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             if (stAudio && attempt === 0) stAudio.textContent = '⏳ Preparing voice...';
-            const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice, fast: !!window._AI_TTS_FAST_ONCE }); window._AI_TTS_FAST_ONCE = false;
+            const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice, emotion: window._NOOR_LAST_EMOTION || 'idle', fast: !!window._AI_TTS_FAST_ONCE }); window._AI_TTS_FAST_ONCE = false;
             if (mySeq !== _AI_SPEAK_SEQ) return;
             if (res && res.ok && res.audio_url) {
               const _eng = String(res.engine || '');
@@ -18630,6 +18674,7 @@
         if (typEl.parentNode) typEl.remove();
         const reply = (res && res.reply) || 'Could not reach the assistant right now.';
         _NOOR_LAST_REPLY = reply;
+        window._NOOR_LAST_EMOTION = (res && res.emotion) || 'idle';
         if (res && res.emotion) _setNourVisualState(res.emotion);
         _appendAiMsg(reply, 'bot');
         _AI_CHAT_HISTORY.push({ role: 'assistant', text: reply });
@@ -18951,6 +18996,14 @@
           if (hBtn && !_AI_SPEAKING && !_VAD_BUSY) {
             const wantLbl = _GOGO_AWAITING_CMD ? '🎙️ Say your command...' : '🎙️ Hey Nour: ON';
             if (hBtn.textContent !== wantLbl) hBtn.textContent = wantLbl;
+          }
+          if (_AI_SPEAKING && voiceEnergy > Math.max(46, noiseFloor * 3.8)) {
+            loudFrames++;
+            if (loudFrames >= 3) {
+              loudFrames = 0;
+              _aiStopAllAudio();
+              lastClipSentAt = 0;
+            }
           }
           if (!_AI_SPEAKING && !_VAD_BUSY && !_AI_LISTENING && !inCooldown) {
             if (isVoice) {
