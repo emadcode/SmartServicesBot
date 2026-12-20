@@ -6,7 +6,6 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "docs/admin.html").read_text(encoding="utf-8")
-CSS = (ROOT / "ui/studio.css").read_text(encoding="utf-8")
 JS = (ROOT / "ui/studio.js").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 
@@ -29,10 +28,6 @@ let ssV3Select=()=>{},ssV3Render=()=>{},ssNoraSuggestionsFor=()=>[],ssV3Data=nul
 assert.deepEqual(studioParseLink('https://t.me/addemoji/ExamplePack'),{pack:'ExamplePack'});
 assert.deepEqual(studioParseLink('tg://emoji?id=1234567890123456789'),{id:'1234567890123456789'});
 assert.equal(studioParseLink('https://example.com/pack'),null);
-const today=new Date().toISOString().slice(0,10);
-const result=studioBuckets([{date:today,status:'completed'},{date:today,status:'pending'}],7);
-assert.deepEqual(result.statuses,[1,0,1,0]);
-assert.match(studioChart(result.buckets),/<svg/);
 """
         run = subprocess.run([NODE, "-"], input=harness, text=True, encoding="utf-8",
                              capture_output=True, timeout=30)

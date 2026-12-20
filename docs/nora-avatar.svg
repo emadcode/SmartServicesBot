@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 260" role="img" aria-label="نورا">
+  <defs>
+    <linearGradient id="noraAvatar-bg" x2="1" y2="1"><stop stop-color="#5444a7"/><stop offset=".55" stop-color="#192b55"/><stop offset="1" stop-color="#117584"/></linearGradient>
+    <linearGradient id="noraAvatar-hair" x2=".8" y2="1"><stop stop-color="#37233f"/><stop offset=".45" stop-color="#211a36"/><stop offset="1" stop-color="#49315c"/></linearGradient>
+    <linearGradient id="noraAvatar-skin" x2=".9" y2="1"><stop stop-color="#ffd9b6"/><stop offset=".55" stop-color="#eaa987"/><stop offset="1" stop-color="#c47764"/></linearGradient>
+    <linearGradient id="noraAvatar-coat" x2="1" y2="1"><stop stop-color="#9277ff"/><stop offset=".48" stop-color="#493b91"/><stop offset="1" stop-color="#1e315b"/></linearGradient>
+  </defs>
+  <rect width="240" height="260" rx="35" fill="url(#noraAvatar-bg)"/>
+  <g fill="none" stroke="#a79aff" opacity=".28"><circle cx="120" cy="105" r="92"/><circle cx="120" cy="105" r="106"/><path d="M8 181q112-45 224 0"/></g>
+  <path d="M53 157C37 107 48 46 84 28c24-15 69-15 92 15 23 29 22 85 12 119l12 37H42z" fill="url(#noraAvatar-hair)"/>
+  <path d="M20 260c3-36 23-55 62-67l18-12h40l18 12c39 12 59 31 62 67" fill="url(#noraAvatar-coat)"/>
+  <path d="M98 151h44v43l-22 24-23-24z" fill="url(#noraAvatar-skin)"/>
+  <path d="m82 192 17-7 21 32 21-32 18 7-21 43-18-18-18 18z" fill="#b4a5ff"/>
+  <path d="M65 92c0-45 24-63 55-63s55 18 55 63c0 45-26 76-55 76S65 137 65 92" fill="url(#noraAvatar-skin)"/>
+  <path d="M61 94c-2-41 15-72 55-76 40-5 66 20 65 72-9-18-19-31-35-43-16 20-42 32-83 36z" fill="url(#noraAvatar-hair)"/>
+  <path d="M72 69q49-9 70-35M80 52q25-22 57-25" stroke="#725181" stroke-width="2" fill="none" opacity=".8"/>
+  <path d="M79 91q13-9 27-1M134 90q14-8 27 1" stroke="#563446" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <g transform="translate(0 101)">
+   <g>
+    <animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 .08;1 1;1 1" keyTimes="0;.88;.91;.94;1" dur="5s" repeatCount="indefinite"/>
+    <g transform="translate(0 -101)" class="nora-eyes">
+    <path d="M79 101q13-12 27 0-14 12-27 0M134 101q13-12 27 0-14 12-27 0" fill="#fff4e9"/>
+    <g fill="#564076"><ellipse cx="93" cy="101" rx="6" ry="8"/><ellipse cx="147" cy="101" rx="6" ry="8"/></g>
+    <g fill="#24213c"><ellipse cx="93" cy="102" rx="3" ry="5"/><ellipse cx="147" cy="102" rx="3" ry="5"/></g>
+    <g fill="white"><circle cx="91" cy="98" r="2"/><circle cx="145" cy="98" r="2"/></g>
+    </g>
+   </g>
+  </g>
+  <path d="m119 104-5 19 8 3" stroke="#bb7966" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path class="nora-mouth" d="M105 136q15 12 30 0-15 4-30 0" fill="#a84e66"/>
+  <g fill="#76e5ed"><circle cx="64" cy="116" r="3"/><circle cx="176" cy="116" r="3"/><path d="m64 120-4 9 4 6 4-6zM176 120l-4 9 4 6 4-6z"/></g>
+  <path d="M37 247q25-29 49-37M203 247q-25-29-49-37" stroke="#b9a9ff" stroke-width="2" fill="none" opacity=".7"/>
+</svg>

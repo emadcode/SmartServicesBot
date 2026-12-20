@@ -58,6 +58,24 @@ def overview():
 
 def build():
     text = PAGE.read_text(encoding="utf-8")
+    # Open Nora as soon as the existing wake listener recognizes her name.
+    wake = "const m = spoken.match(_GOGO_WAKE_RE);"
+    wake_hook = "if (m) toggleAiAssistantDrawer(true); // Nora wake"
+    if wake_hook not in text:
+        text = text.replace(wake, wake + "\n              " + wake_hook)
+    command_hook = "// Neon local command response"
+    if command_hook not in text:
+        text = text.replace("      _tryRunInstantCommand(txt);", """      // Neon local command response
+      if (_tryRunInstantCommand(txt)) {
+        const ack = 'تم تنفيذ طلبك في اللوحة.';
+        _appendAiMsg(ack, 'bot');
+        const loop = !!document.getElementById('aiContVoiceChk')?.checked;
+        if (fromVoice || loop) aiSpeakText(ack, true, () => {
+          if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open'))
+            setTimeout(() => toggleAiMicInput(true), 250);
+        });
+        return;
+      }""", 1)
     text = text.replace('class="wrap saas-shell" id="adminWrap"', 'class="wrap saas-shell ss-v3-app" id="adminWrap"', 1)
     for signature, hook in (
         ("    function showTab(name, btn) {", "      if (typeof ssV3Select === 'function') ssV3Select(name);"),
@@ -75,19 +93,24 @@ def build():
     studio_js = (ROOT / "ui/studio.js").read_text(encoding="utf-8")
     neon_css = (ROOT / "ui/neon.css").read_text(encoding="utf-8")
     neon_js = (ROOT / "ui/neon.js").read_text(encoding="utf-8")
+    experience_css = (ROOT / "ui/neon-experience.css").read_text(encoding="utf-8")
+    experience_js = (ROOT / "ui/neon-experience.js").read_text(encoding="utf-8")
     text = replace(text, "styles", '<style id="ccStyles">\n' + css + '\n</style>', '</head>', True)
     text = re.sub(r'<!-- cc-studio-styles:start -->.*?<!-- cc-studio-styles:end -->\n?', '', text, count=1, flags=re.S)
     text = replace(text, "neon-styles", '<style id="neonStyles">\n' + neon_css + '\n</style>', '</head>', True)
+    text = replace(text, "experience-styles", '<style id="experienceStyles">\n' + experience_css + '\n</style>', '</head>', True)
     pattern = r'<!-- cc-script:start -->.*?<!-- cc-script:end -->\n?'
     text = re.sub(pattern, '', text, count=1, flags=re.S)
     text = re.sub(r'<!-- cc-studio-script:start -->.*?<!-- cc-studio-script:end -->\n?', '', text, count=1, flags=re.S)
     text = re.sub(r'<!-- cc-neon-script:start -->.*?<!-- cc-neon-script:end -->\n?', '', text, count=1, flags=re.S)
+    text = re.sub(r'<!-- cc-experience-script:start -->.*?<!-- cc-experience-script:end -->\n?', '', text, count=1, flags=re.S)
     before, closing, after = text.rpartition('</body>')
     if not closing:
         raise ValueError("Missing body")
     text = (before + block("script", '<script id="ccScript">\n' + js + '\n</script>') + '\n' +
             block("studio-script", '<script id="studioScript">\n' + studio_js + '\n</script>') + '\n' +
-            block("neon-script", '<script id="neonScript">\n' + neon_js + '\n</script>') + '\n' + closing + after)
+            block("neon-script", '<script id="neonScript">\n' + neon_js + '\n</script>') + '\n' +
+            block("experience-script", '<script id="experienceScript">\n' + experience_js + '\n</script>') + '\n' + closing + after)
     PAGE.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
 
 
