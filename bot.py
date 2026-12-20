@@ -1888,13 +1888,16 @@ def _sync_atlas_services(bot_instance):
         animated = {str(st.custom_emoji_id) for st in pack.stickers
                     if str(getattr(st, 'custom_emoji_id', '')).isdigit()
                     and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
-        _ATLAS_STATUS = {'state': 'matching', 'animated': len(animated)}
+        eligible = {str(st.custom_emoji_id) for st in pack.stickers
+                    if str(getattr(st, 'custom_emoji_id', '')).isdigit()}
+        _ATLAS_STATUS = {'state': 'matching', 'animated': len(animated),
+                         'static': len(eligible - animated)}
         result = (_analyze_pack_visually_with_ai(bot_instance, _ATLAS_PACK, apply=False)
-                  if animated else {})
+                  if eligible else {})
         matches = result.get('matched') or {}
         brands = _VISION_ALLOWED_KEYS[:_VISION_ALLOWED_KEYS.index('menu_website')]
         _ATLAS_LOGOS = {k: matches[k] for k in sorted(brands, key=len, reverse=True)
-                        if matches.get(k) in animated}
+                        if matches.get(k) in eligible}
         services = get_available_services(include_unavailable=True) or []
         updates = {}
         for service in services:
@@ -1910,7 +1913,8 @@ def _sync_atlas_services(bot_instance):
         if fresh:
             _request_live_bot_data_sync()
         _ATLAS_STATUS = dict(_ATLAS_STATUS, state='ready' if result.get('ok') else 'no_mapping',
-                             logos=len(_ATLAS_LOGOS), matched=len(updates), added=len(fresh))
+                             logos=len(_ATLAS_LOGOS), matched=len(updates), added=len(fresh),
+                             static_added=sum(v not in animated for v in fresh.values()))
     except Exception as exc:
         logger.warning('[Atlas] %s', type(exc).__name__)
         _ATLAS_STATUS = dict(_ATLAS_STATUS, state='error')
@@ -1951,7 +1955,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
 
     tiles = []
     for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
-        if len(tiles) >= 150:
+        if apply and len(tiles) >= 150:
             break
         ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
         if not ceid or not ceid.isdigit():
@@ -1974,6 +1978,11 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
     models = _get_live_gemini_models(gemini_key) or ["gemini-2.5-flash", "gemini-2.0-flash"]
     cols, rows, cell_w, cell_h = 5, 5, 104, 118
 
+    if not apply:
+        moving_ids = {str(st.custom_emoji_id) for st in st_set.stickers
+                      if getattr(st, 'custom_emoji_id', None)
+                      and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
+        tiles.sort(key=lambda tile: tile[2] not in moving_ids)
     for start in range(0, len(tiles), 25):
         batch = tiles[start:start + 25]
         sheet = Image.new('RGB', (cols * cell_w, rows * cell_h), (20, 24, 36))
@@ -1993,6 +2002,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
 
         prompt = (
             "Inspect this numbered contact sheet of Telegram custom emoji/logo tiles (#index label beneath each icon). "
+            "If the same logo appears several times, prefer the first matching tile. "
             "Identify ONLY icons that genuinely match any of these brand/UI keys visually:\n"
             + ", ".join(_VISION_ALLOWED_KEYS) + "\n"
             "Do NOT guess unrelated emojis. Return ONLY a strict JSON object mapping key -> integer index "
