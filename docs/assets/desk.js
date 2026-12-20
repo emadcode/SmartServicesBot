@@ -28,13 +28,19 @@ async function sculpture(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,20);cam.position.z=4.1;
  const object=new T.Group(),geo=new T.IcosahedronGeometry(1,0);
- const solid=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x48605f,flatShading:true,metalness:.42,roughness:.34}));
- const lines=new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0x91dbca,transparent:true,opacity:.85}));
- const lattice=new T.LineSegments(new T.EdgesGeometry(new T.OctahedronGeometry(1.21)),new T.LineBasicMaterial({color:0x8ac6bd,transparent:true,opacity:.45}));
- object.add(solid,lines,lattice);scene.add(object,new T.HemisphereLight(0xd5faff,0x263038,1.45));
- const light=new T.DirectionalLight(0xd4ffff,3);light.position.set(-2,4,2);scene.add(light);
- const rim=new T.DirectionalLight(0x75cdc0,2);rim.position.set(2,-1,-1);scene.add(rim);
- const tones={idle:0x9fd5cc,listening:0x45ffad,thinking:0xffca68,speaking:0x6fd7ff,alert:0xff7766};
+ const solid=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x1e2547,flatShading:true,metalness:.58,roughness:.28}));
+ const lines=new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0xa78bfa,transparent:true,opacity:.9}));
+ const lattice=new T.LineSegments(new T.EdgesGeometry(new T.OctahedronGeometry(1.21)),new T.LineBasicMaterial({color:0x22d3ee,transparent:true,opacity:.52}));
+ const ring=new T.Mesh(new T.TorusGeometry(1.52,.015,10,64),new T.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:.68}));
+ ring.rotation.x=Math.PI*.36;ring.rotation.y=Math.PI*.14;
+ const pCount=64,pPos=new Float32Array(pCount*3);
+ for(let i=0;i<pCount;i++){const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=1.35+Math.random()*.55;pPos[i*3]=r*Math.sin(ph)*Math.cos(th);pPos[i*3+1]=r*Math.sin(ph)*Math.sin(th);pPos[i*3+2]=r*Math.cos(ph)}
+ const pGeo=new T.BufferGeometry();pGeo.setAttribute('position',new T.BufferAttribute(pPos,3));
+ const stars=new T.Points(pGeo,new T.PointsMaterial({color:0xa5f3fc,size:.042,transparent:true,opacity:.72}));
+ object.add(solid,lines,lattice,ring,stars);scene.add(object,new T.HemisphereLight(0xdbeafe,0x1e1b4b,1.55));
+ const light=new T.DirectionalLight(0xe0e7ff,3);light.position.set(-2,4,2);scene.add(light);
+ const rim=new T.DirectionalLight(0x22d3ee,2.2);rim.position.set(2,-1,-1);scene.add(rim);
+ const tones={idle:0x22d3ee,listening:0x34d399,thinking:0xa78bfa,speaking:0x38bdf8,alert:0xf472b6};
  let x=0,y=0,prev=0,angle=0,slow=0;
  hero.addEventListener('pointermove',e=>{const b=hero.getBoundingClientRect();x=(e.clientX-b.x)/b.width-.5;y=(e.clientY-b.y)/b.height-.5});
  hero.addEventListener('pointerleave',()=>{x=y=0});
@@ -48,8 +54,9 @@ async function sculpture(){
   activity*=Math.exp(-dt*1.5);angle+=dt*(.22+activity*.6+(voice==='thinking'?.55:0));
   object.rotation.y=angle+x*.6;object.rotation.x+=(.35+y*.6-object.rotation.x)*.07;
   lattice.rotation.z=-angle*.8;lattice.rotation.x=angle*.31;
+  ring.rotation.z=angle*.55;stars.rotation.y=-angle*.32;
   object.scale.setScalar(.95+amp*.16+activity*.06);
-  lines.material.color.setHex(tones[voice]);rim.color.setHex(tones[voice]);rim.intensity=2+amp*4+activity*2;
+  lines.material.color.setHex(tones[voice]);rim.color.setHex(tones[voice]);rim.intensity=2.2+amp*4+activity*2;
   renderer.render(scene,cam);frame=requestAnimationFrame(paint);
  }
  const resume=()=>{if(!frame&&!dead)frame=requestAnimationFrame(paint)};
@@ -62,7 +69,9 @@ async function sculpture(){
 const startArt=new IntersectionObserver(([e])=>{if(e.isIntersecting){startArt.disconnect();sculpture()}});startArt.observe(art);
 
 const home=$('ssV3Overview');
-hero.insertAdjacentHTML('beforebegin','<div id="daily"><div><small>SMART / OPERATIONS</small><h1>يوم المتجر</h1></div><time></time></div>');
+const hrNow=new Date().getHours();
+const greetText=hrNow<12?'صباح الخير يا عماد · يوم المتجر':hrNow<18?'أهلاً بيك يا عماد · يوم المتجر':'مساء الخير يا عماد · يوم المتجر';
+hero.insertAdjacentHTML('beforebegin','<div id="daily"><div><small>SMART / AI OPERATIONS</small><h1>'+greetText+'</h1></div><time></time></div>');
 $('daily').querySelector('time').textContent=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long'}).format(new Date());
 const summary=hero.firstElementChild,actions=hero.querySelector('.cc-actions');
 summary.replaceChildren(node('span','إيراد النهارده'));
@@ -78,7 +87,29 @@ for(const [title,fn] of [['اختبر الصوت',()=> $('deskTry').click()],['�
  const b=node('button',title);b.type='button';b.onclick=fn;controls.append(b)
 }
 window.deskAudioError=()=>{const msg='تعذّر تشغيل الرد. راجع صوت الجهاز ومزوّد الصوت في الإعدادات.';toast(msg,true);$('deskInfo').textContent=msg};
-const rail=node('div','');rail.id='workQueue';hero.after(rail);
+const cmdWrap=node('div','');cmdWrap.id='deskCmdWrap';
+cmdWrap.innerHTML=`<form id="deskCmdBar" autocomplete="off"><span id="deskCmdSpark" aria-hidden="true">✦</span><input id="deskCmdInput" type="text" placeholder="اسأل نورا أو نفّذ أمر فوري (مثل: تقرير اليوم، افتح الطلبات، خريطة النشاط، الوضع النهاري)..." aria-label="أمر سريع لنورا"><button type="button" id="deskCmdMic" title="تحدث مع نورا" aria-label="تحدث بالصوت">🎙</button><button type="submit" id="deskCmdSend">إرسال ↵</button></form><div id="deskChips" aria-label="أوامر ذكية سريعة"><button type="button" data-prompt="تقرير اليوم">📊 تقرير اليوم</button><button type="button" data-prompt="طلبات اليوم">⏳ الطلبات المعلقة</button><button type="button" data-nav="deposits">💳 طلبات الشحن</button><button type="button" data-scroll="neonWorld">🌍 خريطة النشاط</button><button type="button" data-nav="bot_emojis">✨ استوديو الإيموجي</button></div>`;
+const rail=node('div','');rail.id='workQueue';hero.after(cmdWrap,rail);
+cmdWrap.querySelector('#deskCmdBar').addEventListener('submit',e=>{
+ e.preventDefault();
+ const inp=$('deskCmdInput'),q=inp.value.trim();
+ if(!q){ssV3Navigate('nora');return}
+ if(typeof window.deskCommand==='function'&&window.deskCommand(q,false)){inp.value='';return}
+ if(typeof _tryRunInstantCommand==='function'&&_tryRunInstantCommand(q)){inp.value='';return}
+ ssV3Navigate('nora');inp.value='';
+ setTimeout(()=>{const ci=$('aiChatInput');if(ci){ci.value=q;if(typeof sendAiChatMessage==='function')sendAiChatMessage()}},140);
+});
+cmdWrap.querySelector('#deskCmdMic').addEventListener('click',()=>{
+ const wake=$('neonWake');
+ if(_GOGO_WAKE_ON&&typeof window.deskInterrupt==='function'){window.deskInterrupt();return}
+ if(wake){wake.click();return}
+ ssV3Navigate('nora');setTimeout(()=>{if(typeof toggleAiMicInput==='function')toggleAiMicInput()},160);
+});
+cmdWrap.querySelectorAll('#deskChips button').forEach(b=>b.addEventListener('click',()=>{
+ if(b.dataset.nav){ssV3Navigate(b.dataset.nav);return}
+ if(b.dataset.scroll){$(b.dataset.scroll)?.scrollIntoView({behavior:'smooth',block:'center'});return}
+ if(b.dataset.prompt){const inp=$('deskCmdInput');inp.value=b.dataset.prompt;cmdWrap.querySelector('#deskCmdBar').requestSubmit();}
+}));
 for(const [label,key,field] of [['طلبات قيد التنفيذ','orders','orders_pending'],['شحن في انتظار المراجعة','deposits','pending_deposits'],['إجمالي العملاء','users','users_count']]){
  const b=node('button','');b.type='button';b.onclick=()=>ssV3Navigate(key);
  const n=node('b','—');n.dataset.metric=field;b.append(n,node('span',label),node('i','←'));rail.append(b)
