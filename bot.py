@@ -128,7 +128,7 @@ import time
 from datetime import datetime
 import hmac
 import random
-from flask import Flask, render_template_string, request, jsonify, send_from_directory, make_response
+from flask import Flask, render_template_string, request, jsonify, send_from_directory, make_response, Response
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 # ==========================================
@@ -1664,6 +1664,176 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         logger.warning(f"[CustomEmojiPack] Failed to load packs {packs}: {exc}")
         return 0
 
+_EMOJI_VISION_CACHE_PATH = os.path.join(DATA_DIR, 'emoji_vision_cache.json')
+_EMOJI_THUMB_CACHE = {}
+
+_VISION_ALLOWED_KEYS = [
+    'chatgpt', 'chatgpt api', 'gemini', 'claude api', 'grok', 'canva', 'adobe', 'figma',
+    'capcut', 'notion', 'grammarly', 'autodesk', 'cursor', 'codex api', 'replit', 'lovable',
+    'railway', 'render', 'warp', 'n8n', 'telegram', 'vpn', 'proton vpn', 'surfshark vpn',
+    'netflix', 'prime video', 'youtube', 'spotify', 'udemy', 'coursera', 'edx', 'duolingo',
+    'linkedin', 'zoom', 'windows', 'outlook', 'mails', 'eleven labs', 'heygen', 'kling',
+    'higgsfield', 'gamma', 'muse ai', 'manus', 'ready accounts',
+    'menu_website', 'menu_services', 'menu_topup', 'menu_more', 'menu_account',
+    'menu_support', 'menu_guide', 'menu_clear', 'menu_vendor', 'search', 'refresh', 'home', 'back',
+]
+
+def _get_sticker_thumb_bytes(bot_instance, st):
+    """جلب بايتات الصورة المصغرة الحقيقية لإيموجي تيليجرام مع كاش بالذاكرة."""
+    thumb = getattr(st, 'thumbnail', None) or getattr(st, 'thumb', None)
+    fid = str(getattr(thumb, 'file_id', '') or '').strip()
+    if not fid and not (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False)):
+        fid = str(getattr(st, 'file_id', '') or '').strip()
+    if not fid:
+        return None
+    if fid in _EMOJI_THUMB_CACHE:
+        return _EMOJI_THUMB_CACHE[fid]
+    try:
+        finfo = bot_instance.get_file(fid)
+        raw = bot_instance.download_file(finfo.file_path)
+        if raw and len(raw) > 80:
+            if len(_EMOJI_THUMB_CACHE) > 300:
+                _EMOJI_THUMB_CACHE.clear()
+            _EMOJI_THUMB_CACHE[fid] = raw
+            return raw
+    except Exception:
+        return None
+    return None
+
+def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False):
+    """تحليل الصور الفعلية لحزمة إيموجيات تيليجرام باستخدام Gemini Vision وربط كل شعار بالخدمة الصح."""
+    import base64
+    from PIL import Image, ImageDraw
+    pname = str(pack_name or '').strip()
+    if not pname or not bot_instance:
+        return {"ok": False, "error": "invalid_pack"}
+    cache_data = load_json_file(_EMOJI_VISION_CACHE_PATH, {})
+    if not isinstance(cache_data, dict):
+        cache_data = {}
+    if not force and pname in cache_data and isinstance(cache_data[pname], dict) and cache_data[pname]:
+        cached_map = {str(k): str(v) for k, v in cache_data[pname].items() if str(v or '').isdigit()}
+        if cached_map:
+            with DB_LOCK:
+                for mk, mv in cached_map.items():
+                    CUSTOM_EMOJIS[mk] = mv
+                    _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+            logger.info(f"[EmojiVision] Applied cached map for '{pname}': {len(cached_map)} keys")
+            return {"ok": True, "pack": pname, "cached": True, "matched_count": len(cached_map), "matched": cached_map}
+
+    gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+    if not gemini_key:
+        return {"ok": False, "error": "no_gemini_key"}
+
+    try:
+        st_set = bot_instance.get_sticker_set(pname)
+    except Exception as exc:
+        return {"ok": False, "error": f"pack_fetch_failed:{exc}"}
+
+    tiles = []
+    for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
+        if len(tiles) >= 75:
+            break
+        ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
+        if not ceid or not ceid.isdigit():
+            continue
+        raw = _get_sticker_thumb_bytes(bot_instance, st)
+        if not raw:
+            continue
+        try:
+            im = Image.open(io.BytesIO(raw)).convert('RGBA')
+            im.thumbnail((84, 84), Image.LANCZOS)
+            tiles.append((len(tiles), idx, ceid, im))
+        except Exception:
+            continue
+
+    if not tiles:
+        return {"ok": False, "error": "no_decodable_thumbnails"}
+
+    allowed_set = set(_VISION_ALLOWED_KEYS)
+    matched = {}
+    models = _get_live_gemini_models(gemini_key) or ["gemini-2.5-flash", "gemini-2.0-flash"]
+    cols, rows, cell_w, cell_h = 5, 5, 104, 118
+
+    for start in range(0, len(tiles), 25):
+        batch = tiles[start:start + 25]
+        sheet = Image.new('RGB', (cols * cell_w, rows * cell_h), (20, 24, 36))
+        draw = ImageDraw.Draw(sheet)
+        for pos, (local_i, _orig_i, _ceid, im) in enumerate(batch):
+            r_i, c_i = divmod(pos, cols)
+            x0, y0 = c_i * cell_w, r_i * cell_h
+            draw.rectangle([x0 + 3, y0 + 3, x0 + cell_w - 4, y0 + cell_h - 4], outline=(48, 56, 82), width=1)
+            px = x0 + (cell_w - im.width) // 2
+            py = y0 + 8 + (84 - im.height) // 2
+            sheet.paste(im, (px, py), im)
+            draw.text((x0 + cell_w // 2 - 12, y0 + 96), f"#{local_i}", fill=(240, 244, 255))
+
+        buf = io.BytesIO()
+        sheet.save(buf, format='PNG')
+        b64_img = base64.b64encode(buf.getvalue()).decode('ascii')
+
+        prompt = (
+            "Inspect this numbered contact sheet of Telegram custom emoji/logo tiles (#index label beneath each icon). "
+            "Identify ONLY icons that genuinely match any of these brand/UI keys visually:\n"
+            + ", ".join(_VISION_ALLOWED_KEYS) + "\n"
+            "Do NOT guess unrelated emojis. Return ONLY a strict JSON object mapping key -> integer index "
+            "(for example: {\"chatgpt\": 3, \"canva\": 7, \"adobe\": 12}). Return {} if none match."
+        )
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": "image/png", "data": b64_img}},
+                ]
+            }],
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 600},
+        }
+        txt_out = ""
+        for mname in models[:3]:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{mname}:generateContent?key={gemini_key}"
+                r = requests.post(url, json=payload, timeout=25)
+                if r.ok:
+                    txt_out = str((((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text") or "")
+                    if txt_out:
+                        break
+                else:
+                    logger.warning(f"[EmojiVision] {mname} HTTP {r.status_code}: {r.text[:120]}")
+            except Exception as ge:
+                logger.warning(f"[EmojiVision] {mname} err: {ge}")
+        if not txt_out:
+            continue
+        jm = re.search(r'\{[\s\S]*\}', txt_out)
+        if not jm:
+            continue
+        try:
+            parsed = json.loads(jm.group(0))
+        except Exception:
+            continue
+        if isinstance(parsed, dict):
+            idx_lookup = {local_i: ceid for (local_i, _oi, ceid, _im) in batch}
+            for rk, rv in parsed.items():
+                key = str(rk or '').strip().lower()
+                if key not in allowed_set or key in matched:
+                    continue
+                try:
+                    li = int(rv)
+                except Exception:
+                    continue
+                if li in idx_lookup:
+                    matched[key] = idx_lookup[li]
+                    logger.info(f"[EmojiVision] matched {key} -> #{li} ({idx_lookup[li]})")
+
+    if matched:
+        with DB_LOCK:
+            for mk, mv in matched.items():
+                CUSTOM_EMOJIS[mk] = mv
+                _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        cache_data[pname] = matched
+        save_json_file(_EMOJI_VISION_CACHE_PATH, cache_data)
+    return {"ok": True, "pack": pname, "cached": False, "matched_count": len(matched), "matched": matched}
+
 def _validate_custom_emojis_startup(bot_instance):
     """التحقق التلقائي من صلاحية جميع معرفات Custom Emoji في الخلفية عند بدء البوت."""
     global _VALIDATED_CUSTOM_EMOJIS_AT
@@ -1675,6 +1845,11 @@ def _validate_custom_emojis_startup(bot_instance):
             if ps and ps not in all_packs:
                 all_packs.append(ps)
     _autoload_premium_emoji_pack(bot_instance, all_packs)
+    for vp in ("emoji_86196_by_TgEmojis_bot", "namlc1Emoji"):
+        try:
+            _analyze_pack_visually_with_ai(bot_instance, vp, force=False)
+        except Exception as ve:
+            logger.warning(f"[EmojiVision] startup err for '{vp}': {ve}")
     try:
         ids = []
         seen = set()
@@ -8637,8 +8812,10 @@ def admin_api_import_emoji_pack():
         for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
             ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
             em = str(getattr(st, 'emoji', '') or '✨').strip()
+            thumb = getattr(st, 'thumbnail', None) or getattr(st, 'thumb', None)
+            thumb_id = str(getattr(thumb, 'file_id', '') or ('' if (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False)) else getattr(st, 'file_id', '')) or '').strip()
             if ceid:
-                items.append({"index": idx, "custom_emoji_id": ceid, "emoji": em})
+                items.append({"index": idx, "custom_emoji_id": ceid, "emoji": em, "thumb_id": thumb_id})
         if data.get('auto_apply') and items:
             with DB_LOCK:
                 saved_packs = PRICE_SETTINGS.get("premium_emoji_packs") if isinstance(PRICE_SETTINGS.get("premium_emoji_packs"), list) else []
@@ -8687,6 +8864,63 @@ def admin_api_set_service_emoji():
         "custom_emoji_id": ceid,
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
     })
+
+@app.route('/admin/api/custom-emojis/vision-map', methods=['POST'])
+def admin_api_vision_map_emojis():
+    """تحليل صور حزمة الإيموجي بالـ AI (Gemini Vision) وربط كل شعار بالخدمة المناسبة تلقائياً."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    raw_pack = str(data.get('pack') or data.get('url') or '').strip()
+    pack_name = _extract_pack_name(raw_pack) if raw_pack else ''
+    targets = [pack_name] if pack_name else ["emoji_86196_by_TgEmojis_bot", "namlc1Emoji"]
+    merged = {}
+    errors = []
+    for p in targets:
+        res = _analyze_pack_visually_with_ai(bot, p, force=True)
+        if res.get("ok"):
+            merged.update(res.get("matched") or {})
+        else:
+            errors.append(f"{p}: {res.get('error')}")
+    if merged:
+        _request_live_bot_data_sync()
+    if not merged and errors:
+        return jsonify({"status": "error", "error": " | ".join(errors)}), 400
+    return jsonify({
+        "status": "ok",
+        "packs": targets,
+        "matched_count": len(merged),
+        "matched": merged,
+        "errors": errors,
+        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+    })
+
+@app.route('/admin/api/custom-emojis/thumb/<file_id>', methods=['GET'])
+def admin_api_emoji_thumb(file_id):
+    """عرض الصورة المصغرة الحقيقية للإيموجي داخل معرض الداش بورد (محمية بصلاحية الأدمن)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    fid = str(file_id or '').strip()
+    if not re.fullmatch(r'[A-Za-z0-9_-]{12,140}', fid):
+        return jsonify({"error": "invalid_file_id"}), 400
+    try:
+        from PIL import Image
+        raw = _EMOJI_THUMB_CACHE.get(fid)
+        if not raw:
+            finfo = bot.get_file(fid)
+            raw = bot.download_file(finfo.file_path)
+            if raw and len(raw) > 80:
+                if len(_EMOJI_THUMB_CACHE) > 300:
+                    _EMOJI_THUMB_CACHE.clear()
+                _EMOJI_THUMB_CACHE[fid] = raw
+        if not raw:
+            return jsonify({"error": "not_found"}), 404
+        im = Image.open(io.BytesIO(raw)).convert('RGBA')
+        buf = io.BytesIO()
+        im.save(buf, format='PNG')
+        return Response(buf.getvalue(), mimetype='image/png', headers={'Cache-Control': 'private, max-age=86400'})
+    except Exception as exc:
+        return jsonify({"error": f"thumb_err:{exc}"}), 404
 
 @app.route('/admin/api/custom-emojis/verify', methods=['POST'])
 def admin_api_verify_custom_emojis():

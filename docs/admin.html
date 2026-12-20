@@ -7655,6 +7655,7 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
               <input id="botEmojiPackInput" type="text" dir="ltr" placeholder="https://t.me/addemoji/PackName" style="flex:1; min-width:210px;">
               <button type="button" class="btn-ok" id="botEmojiImportBtn" onclick="importBotEmojiPackAuto()">⚡ استيراد وتوزيع تلقائي</button>
+              <button type="button" class="btn-primary" id="botEmojiVisionBtn" onclick="analyzeBotEmojiPackWithAi()">🧠 تحليل الصور بالـ AI وربطها صح</button>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px;">
               <span style="color:var(--muted);">حزم جاهزة:</span>
@@ -19207,9 +19208,25 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
               const b = document.createElement('button');
               b.type = 'button';
               b.className = 'btn-secondary';
-              b.style.cssText = 'padding:5px 9px; font-size:13px; border-radius:9px;';
+              b.style.cssText = 'padding:5px 7px; font-size:11px; border-radius:9px; min-width:50px; text-align:center;';
               b.title = 'ID: ' + st.custom_emoji_id;
-              b.textContent = `${st.emoji || '✨'} #${st.index}`;
+              if (st.thumb_id) {
+                const img = document.createElement('img');
+                img.alt = '#' + st.index;
+                img.style.cssText = 'width:34px; height:34px; object-fit:contain; display:block; margin:0 auto 2px; border-radius:6px;';
+                b.appendChild(img);
+                const lbl = document.createElement('span');
+                lbl.textContent = '#' + st.index;
+                b.appendChild(lbl);
+                fetch((API_BASE || '') + '/admin/api/custom-emojis/thumb/' + encodeURIComponent(st.thumb_id), {
+                  headers: { 'X-Admin-Key': ADMIN_KEY || '' }
+                }).then(resp => resp.ok ? resp.blob() : null).then(blob => {
+                  if (blob) img.src = URL.createObjectURL(blob);
+                  else { img.remove(); lbl.textContent = `${st.emoji || '✨'} #${st.index}`; }
+                }).catch(() => { img.remove(); lbl.textContent = `${st.emoji || '✨'} #${st.index}`; });
+              } else {
+                b.textContent = `${st.emoji || '✨'} #${st.index}`;
+              }
               b.onclick = () => {
                 const ci = document.getElementById('botEmojiCustomIdInput');
                 if (ci) ci.value = st.custom_emoji_id;
@@ -19228,6 +19245,33 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
         toast('❌ ' + e.message, true);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '⚡ استيراد وتوزيع تلقائي'; }
+      }
+    }
+    async function analyzeBotEmojiPackWithAi() {
+      const inp = document.getElementById('botEmojiPackInput');
+      const btn = document.getElementById('botEmojiVisionBtn');
+      const resEl = document.getElementById('botEmojiImportResult');
+      const pack = String(inp ? inp.value : '').trim();
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التحليل البصري...'; }
+      if (resEl) resEl.textContent = '🧠 جاري فحص صور الإيموجيات الفعلية بالـ Gemini Vision ومطابقتها مع كل خدمة...';
+      try {
+        const r = await api('/admin/api/custom-emojis/vision-map', { pack });
+        if (r && r.status === 'ok') {
+          const keys = Object.keys(r.matched || {});
+          const preview = keys.slice(0, 18).join('، ');
+          if (resEl) resEl.innerHTML = `<span style="color:#34D399; font-weight:700;">✅ تم التعرف على ${r.matched_count} شعار وربطه بالخدمة الصح:</span> ${preview ? String(preview).replace(/</g,'&lt;') : '—'}`;
+          if (r.custom_emojis) _renderBotEmojiTable(r.custom_emojis);
+          toast(`✅ تم ربط ${r.matched_count} إيموجي بصرياً بالخدمات الصحيحة!`);
+        } else {
+          const errTxt = (r && r.error) || 'فشل التحليل البصري';
+          if (resEl) resEl.textContent = '❌ ' + errTxt;
+          toast('❌ ' + errTxt, true);
+        }
+      } catch (e) {
+        if (resEl) resEl.textContent = '❌ ' + e.message;
+        toast('❌ ' + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🧠 تحليل الصور بالـ AI وربطها صح'; }
       }
     }
     async function saveSingleServiceEmoji(clearOnly = false) {
