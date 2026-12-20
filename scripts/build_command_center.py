@@ -101,7 +101,8 @@ def build():
     neon_js = (ROOT / "ui/neon.js").read_text(encoding="utf-8")
     experience_css = (ROOT / "ui/neon-experience.css").read_text(encoding="utf-8")
     experience_js = (ROOT / "ui/neon-experience.js").read_text(encoding="utf-8")
-    layout_css = (ROOT / "ui/layout-refresh.css").read_text(encoding="utf-8")
+    layout_css = ((ROOT / "ui/layout-refresh.css").read_text(encoding="utf-8") + "\n" +
+                  (ROOT / "ui/light-contrast.css").read_text(encoding="utf-8"))
     offer_js = (ROOT / "ui/offer-studio.js").read_text(encoding="utf-8")
     text = replace(text, "styles", '<style id="ccStyles">\n' + css + '\n</style>', '</head>', True)
     text = re.sub(r'<!-- cc-studio-styles:start -->.*?<!-- cc-studio-styles:end -->\n?', '', text, count=1, flags=re.S)

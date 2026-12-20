@@ -57,6 +57,10 @@ function neonDistribution(orders){
   const total=orders.length;let position=0;
   const stops=groups.map((g,i)=>{const start=position;position+=total?g[1]/total*100:0;return colors[i]+' '+start+'% '+position+'%';});
   const donut=ccEl('neonOrderDonut'),legend=ccEl('neonOrderLegend');
+  let dayPosition=0;
+  const dayColors=['#007985','#633ac4','#b52e75','#52637b'];
+  const dayStops=groups.map((g,i)=>{const start=dayPosition;dayPosition+=total?g[1]/total*100:0;return dayColors[i]+' '+start+'% '+dayPosition+'%';});
+  if(donut)donut.style.setProperty('--donut-day',total?'conic-gradient('+dayStops.join(',')+')':'#d5deeb');
   if(donut){donut.style.background=total?'conic-gradient('+stops.join(',')+')':'#283451';donut.innerHTML='<div><b>'+neonNumber(total)+'</b><small>طلب</small></div>';}
   if(legend){legend.replaceChildren();groups.forEach(([label,n],i)=>{const row=document.createElement('div');const name=document.createElement('span'),dot=document.createElement('i'),val=document.createElement('b');dot.style.background=colors[i];name.append(dot,document.createTextNode(label));val.textContent=neonNumber(n);row.append(name,val);legend.append(row);});}
 }
