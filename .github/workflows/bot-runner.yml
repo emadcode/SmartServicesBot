@@ -81,6 +81,19 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
           BASE_URL: ${{ secrets.BASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          CUSTOM_AI_API_KEY: ${{ secrets.CUSTOM_AI_API_KEY }}
+          CUSTOM_AI_BASE_URL: ${{ secrets.CUSTOM_AI_BASE_URL }}
+          CUSTOM_AI_MODEL: ${{ secrets.CUSTOM_AI_MODEL }}
+          STORE_HUB_LAT: ${{ secrets.STORE_HUB_LAT }}
+          STORE_HUB_LNG: ${{ secrets.STORE_HUB_LNG }}
           AVENOR_KEY_ID: ${{ secrets.AVENOR_KEY_ID }}
           AVENOR_SECRET: ${{ secrets.AVENOR_SECRET }}
           AVENOR_WEBHOOK_SECRET: ${{ secrets.AVENOR_WEBHOOK_SECRET }}
