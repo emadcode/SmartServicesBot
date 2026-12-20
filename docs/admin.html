@@ -4053,6 +4053,155 @@
     @media(max-width:760px){.ss-command{padding:16px!important}.vx-kpi-foot{flex-wrap:wrap}.vx-spark{width:60px!important}}
     @media(prefers-reduced-motion:reduce){.vx-card,.vx-kpi,.saas-sidebar{transition:none!important;animation:none!important}}
   </style>
+  <style id="ss-workspace-design">
+    /* Workspace shell */
+    body.theme-holo_emerald{
+      --ss-surface:#151b30;--ss-panel:#1a2139;--ss-line:#303956;
+      --ss-ink:#f1f3ff;--ss-sub:#aab5d0;--ss-purple:#a99bff;--ss-cyan:#55d9e9;
+      --card:var(--ss-surface);--border:var(--ss-line);--text:var(--ss-ink);
+      --muted:var(--ss-sub);--accent:var(--ss-purple);--accent2:var(--ss-cyan);
+      background-color:#090d1b!important;
+      background-image:radial-gradient(ellipse at 42% 0%,#39317b65,transparent 40%),
+        radial-gradient(ellipse at 100% 80%,#0b718c35,transparent 38%),
+        radial-gradient(ellipse at 0% 90%,#702f7535,transparent 38%)!important;
+    }
+    .wrap.saas-shell{max-width:1680px;gap:20px}
+    body.theme-holo_emerald .saas-sidebar{
+      background:linear-gradient(180deg,#151a30ed,#11172aee)!important;
+      border:1px solid var(--ss-line)!important;border-radius:20px!important;
+      padding:14px 12px!important;box-shadow:0 12px 36px #06091645!important;
+    }
+    .saas-sidebar-head{padding:4px 3px 15px!important;border-bottom:1px solid var(--border)}
+    .saas-brand-txt{font-size:16px!important;letter-spacing:.035em}
+    .saas-brand-sub{font-size:11px!important;letter-spacing:0!important}
+    .vx-nav{gap:10px!important;padding:8px 0!important}
+    body.theme-holo_emerald .vx-nav-group{
+      background:transparent!important;border:none!important;padding:0!important;gap:3px!important;box-shadow:none!important
+    }
+    .vx-nav-cap{font-size:11px!important;color:var(--muted)!important;padding:8px 10px 3px!important;font-weight:650!important}
+    .vx-nav-item{min-height:39px!important;border-radius:10px!important;gap:11px!important;font-size:13px!important}
+    .vx-nav-item .vx-ic{opacity:.85}
+    body.theme-holo_emerald .vx-nav-item.on{
+      background:linear-gradient(100deg,#3e356c,#292f52)!important;
+      border:1px solid #7768c36b!important;color:#f3eeff!important;
+    }
+    body.theme-holo_emerald .vx-topnav{
+      background:#141a2de8!important;border:1px solid var(--ss-line)!important;
+      border-radius:16px!important;box-shadow:0 8px 25px #05081525!important;
+      margin-bottom:4px!important;padding:9px 13px!important;backdrop-filter:blur(16px)
+    }
+    .vx-topnav .vx-crumb{font-size:13px!important}
+    .vx-topnav .vx-search{max-width:480px}
+    .vx-topnav .vx-search input{border-radius:10px!important}
+    .ss-search-key{position:absolute;inset-inline-end:10px;pointer-events:none;font-size:10px;font-weight:600;line-height:1.4;
+      color:var(--muted);border:1px solid var(--border);border-radius:5px;padding:2px 5px}
+    .vx-topnav .vx-search input{padding-inline-end:57px!important}
+    /* Overview */
+    .ss-page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0 22px;direction:rtl}
+    .ss-page-kicker{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--muted)}
+    .ss-page-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px #a99bff77}
+    .ss-page-heading h1{margin:5px 0 2px;font-size:clamp(28px,3vw,42px);line-height:1.25;font-weight:800;color:var(--text)}
+    .ss-page-heading p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+    .ss-heading-sep{padding:0 3px;opacity:.6}
+    .ss-heading-actions,.ss-period-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .ss-heading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font:inherit;font-size:13px;font-weight:700}
+    .ss-open-nour{background:linear-gradient(120deg,#b5a8ff,#8d7ae9)!important;color:#17122e!important;border:1px solid #c4b9ff!important;border-radius:12px!important;padding:11px 16px!important}
+    .ss-heading-icon{width:42px;height:42px;border-radius:12px!important;background:var(--card)!important;border:1px solid var(--border)!important;color:var(--text)!important;padding:0!important}
+    .ss-overview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+    .ss-toolbar-title{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:750;color:var(--text)}
+    .ss-toolbar-title span{width:4px;height:17px;border-radius:4px;background:linear-gradient(var(--accent),var(--accent2))}
+    .ss-period-control .vx-range button{width:31px;height:31px!important}
+    .ss-period-control .vx-range span{padding:7px 9px!important;font-size:11px!important}
+    .ss-period-control .vx-seg button{padding:6px 10px!important}
+    #vxOverview .vx-kpis{gap:12px!important;margin-bottom:12px!important}
+    body.theme-holo_emerald #vxOverview .vx-kpi,
+    body.theme-holo_emerald #vxOverview .vx-card{
+      background:linear-gradient(145deg,#1b2340ed,#141b30ef)!important;
+      border:1px solid var(--ss-line)!important;border-radius:16px!important;
+      box-shadow:0 8px 22px #05091826!important;
+    }
+    body.theme-holo_emerald #vxOverview .vx-kpi:nth-child(4n+2){background:linear-gradient(145deg,#19364aee,#151d33ef)!important}
+    body.theme-holo_emerald #vxOverview .vx-kpi:nth-child(4n+3){background:linear-gradient(145deg,#30264cee,#191d36ef)!important}
+    body.theme-holo_emerald #vxOverview .vx-kpi:nth-child(4n+4){background:linear-gradient(145deg,#382640ee,#1c2036ef)!important}
+    #vxOverview .vx-kpi{padding:15px!important;min-width:0}
+    .vx-kpi-top{gap:5px;flex-wrap:wrap}
+    .vx-kpi-lbl{font-size:12px!important}
+    .vx-kpi-val{font-size:clamp(20px,2vw,29px)!important;font-weight:750!important}
+    .vx-kpi-foot{align-items:center!important}
+    #vxOverview .vx-grid{gap:12px!important;margin-bottom:12px!important}
+    #vxOverview .vx-grid-a{grid-template-columns:minmax(0,2fr) minmax(235px,.85fr)}
+    #vxOverview .vx-grid-b,#vxOverview .vx-grid-c{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #vxOverview .vx-card{padding:18px!important;min-width:0}
+    .vx-card-h{margin-bottom:14px!important}
+    .vx-ttl{font-size:14px!important;font-weight:700!important;flex-wrap:wrap}
+    .vx-ttl .vx-ic{color:var(--accent)}
+    .ss-card-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:15px}
+    .ss-card-kicker{font-size:11px;color:var(--muted);font-weight:600}
+    .ss-card-heading h2{margin:2px 0 0;font-size:19px;color:var(--text)}
+    .ss-attention-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#a99bff20;color:var(--accent);font-size:19px}
+    .ss-attention-list{display:flex;flex-direction:column;gap:7px}
+    .ss-attention-list button{
+      display:flex;align-items:center;gap:8px;text-align:start;width:100%;
+      padding:12px 10px!important;border:1px solid var(--border)!important;border-radius:10px!important;
+      background:#ffffff08!important;color:var(--text)!important;box-shadow:none!important;cursor:pointer
+    }
+    .ss-attention-list button:hover{border-color:var(--accent)!important}
+    .ss-attention-label{flex:1;font-size:12px;font-weight:600}
+    .ss-attention-list b{font-size:14px;color:var(--muted)}
+    .ss-attention-list b.ss-has-items{color:var(--accent)}
+    .ss-attention-list i{font-style:normal;color:var(--muted);font-size:19px}
+    .ss-attention-foot{margin-top:13px;color:var(--muted);font-size:11px}
+    #vxOverview .vx-ai{grid-column:auto!important}
+    #vxOverview .vx-orb-wrap{height:115px!important;margin:4px 0!important;transform:scale(.78);transform-origin:center}
+    #vxOverview .vx-chart{height:190px!important}
+    #vxOverview .vx-section-h{margin:24px 0 12px!important}
+    .ss-more-metrics{margin:0 0 12px!important}
+    .ss-more-metrics summary{font-size:12px}
+    /* Shared section surfaces */
+    body.theme-holo_emerald .saas-main .section.card:not(#tab-master){
+      background:linear-gradient(145deg,#1b2340eb,#141b30ef)!important;
+      border:1px solid var(--ss-line)!important;border-radius:18px!important;
+      padding:clamp(15px,2vw,26px)!important;box-shadow:0 8px 24px #05091826!important
+    }
+    .saas-main table{border-collapse:separate;border-spacing:0}
+    .saas-main th{font-weight:700}
+    body.theme-holo_emerald .saas-main .section:not(#tab-master) :is(th,thead){
+      background:#252d49!important;color:var(--ss-ink)!important
+    }
+    body.theme-holo_emerald .saas-main .section:not(#tab-master) td{
+      border-bottom:1px solid #30395680!important
+    }
+    body.theme-holo_emerald .saas-main .section:not(#tab-master) :is(input,select,textarea){
+      border-radius:10px!important
+    }
+    .saas-main .section:not(#tab-master) :is(h2,h3){line-height:1.45;letter-spacing:-.015em}
+    #aiAssistantDrawer .ai-drw-head{gap:8px;flex-wrap:wrap}
+    #aiAssistantDrawer .ai-voice-bar{flex-wrap:wrap;gap:7px}
+    .saas-main :is(button,input,select,textarea):focus-visible,
+    #aiAssistantDrawer :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    #aiAssistantDrawer{border-radius:18px!important}
+    @media(max-width:1200px){
+      #vxOverview .vx-grid-a{grid-template-columns:minmax(0,1.6fr) minmax(220px,.9fr)}
+    }
+    @media(max-width:900px){
+      #vxOverview .vx-grid-a,#vxOverview .vx-grid-b,#vxOverview .vx-grid-c{grid-template-columns:minmax(0,1fr)}
+      #vxOverview .vx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    }
+    @media(max-width:560px){
+      .ss-search-key{display:none}
+      .vx-topnav .vx-search input{padding-inline-end:10px!important}
+      .ss-page-heading{align-items:flex-start;flex-direction:column;margin:5px 0 16px}
+      .ss-heading-actions{width:100%}
+      .ss-open-nour{flex:1}
+      .ss-period-control{width:100%;justify-content:space-between}
+      #vxOverview .vx-kpi{padding:11px!important}
+      #vxOverview .vx-kpi-foot{flex-wrap:wrap}
+      #vxOverview .vx-card{padding:13px!important}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .saas-sidebar,.vx-card,.vx-kpi,.ss-heading-actions button{animation:none!important;transition:none!important}
+    }
+  </style>
 </head>
 
 <body class="theme-holo_emerald">
@@ -4232,7 +4381,8 @@
         <div class="vx-crumb"><span>Main</span><i>/</i><b id="vxCrumb">Overview</b></div>
       </div>
       <div class="vx-search"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="vxGlobalSearch" type="search" autocomplete="off" placeholder="ابحث عن طلب، عميل، خدمة أو قسم..." oninput="vxSearchSuggest(this.value)" onkeydown="if(event.key==='Enter'){vxGlobalSearch(this.value)}">
+        <input id="vxGlobalSearch" type="search" autocomplete="off" placeholder="ابحث عن طلب، عميل، خدمة أو قسم..." oninput="vxSearchSuggest(this.value)" onkeydown="if(event.key==='Enter'){vxGlobalSearch(this.value)}" aria-label="البحث في اللوحة">
+        <kbd class="ss-search-key" aria-hidden="true">Ctrl K</kbd>
         <div class="vx-drop" id="vxSearchDrop"></div>
       </div>
       <div class="vx-top-r">
@@ -4362,22 +4512,28 @@
     <div id="tab-master" class="section active card">
       <!-- VX Overview: video-style premium dashboard (100% live data from /admin/api/state) -->
       <div id="vxOverview" class="vx-ov vx-loading">
-        <header class="ss-command">
-          <div class="ss-command-main">
-            <div class="ss-eyebrow"><span class="ss-mark" aria-hidden="true"></span> SMART SERVICES <span class="ss-divider"></span> مركز العمليات</div>
-            <h1 id="vxHeroTitle"><span id="vxHeroGreetTxt">أهلًا يا عماد</span></h1>
-            <p id="vxHeroSubTxt">تابع أداء متجرك وطلباتك ونشاط البوت من مكان واحد.</p>
-            <div class="ss-command-actions">
-              <button type="button" class="ss-voice" onclick="toggleAiAssistantDrawer(true); toggleAiMicInput(true)">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
-                تحدث مع نور
-              </button>
-              <button type="button" class="ss-secondary" onclick="toggleAiAssistantDrawer(true)">فتح المساعد</button>
-              <button type="button" class="ss-secondary" id="gogoWakeHeroBtn" onclick="toggleGogoWakeWord()">🎙️ هاي نور: إيقاف</button>
-            </div>
+        <header class="ss-page-heading">
+          <div>
+            <div class="ss-page-kicker"><span class="ss-page-dot"></span> مركز العمليات</div>
+            <h1 id="vxHeroTitle">نظرة عامة</h1>
+            <p><span id="vxHeroGreetTxt">أهلًا يا عماد</span> <span class="ss-heading-sep">·</span> <span id="vxHeroSubTxt">ملخص أداء المتجر والبوت</span></p>
           </div>
-          <div class="ss-command-side">
-            <div class="ss-period-label">الفترة الزمنية</div>
+          <div class="ss-heading-actions">
+            <button type="button" class="ss-open-nour" onclick="toggleAiAssistantDrawer(true)">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>
+              مساعد نور
+            </button>
+            <button type="button" class="ss-heading-icon" onclick="toggleAiAssistantDrawer(true); toggleAiMicInput(true)" title="تحدث مع نور" aria-label="تحدث مع نور">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
+            </button>
+            <button type="button" class="ss-heading-icon" onclick="loadState(true)" title="تحديث البيانات" aria-label="تحديث البيانات">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A8 8 0 0 1 20 12M4 12a8 8 0 0 0 14.4 3"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="ss-overview-toolbar">
+          <div class="ss-toolbar-title"><span></span> مؤشرات الأداء</div>
+          <div class="ss-period-control">
             <div class="vx-seg" id="vxPeriodSeg">
               <button type="button" data-p="day" onclick="vxSetPeriod('day')">يوم</button>
               <button type="button" data-p="week" class="on" onclick="vxSetPeriod('week')">أسبوع</button>
@@ -4385,21 +4541,12 @@
               <button type="button" data-p="year" onclick="vxSetPeriod('year')">سنة</button>
             </div>
             <div class="vx-range">
-              <button type="button" onclick="vxShiftPeriod(-1)" title="الفترة السابقة" aria-label="الفترة السابقة">&#8249;</button>
+              <button type="button" onclick="vxShiftPeriod(-1)" aria-label="الفترة السابقة">&#8249;</button>
               <span id="vxRangeLbl">—</span>
-              <button type="button" onclick="vxShiftPeriod(1)" title="الفترة التالية" aria-label="الفترة التالية">&#8250;</button>
+              <button type="button" onclick="vxShiftPeriod(1)" aria-label="الفترة التالية">&#8250;</button>
             </div>
-            <button type="button" class="ss-secondary" onclick="vxTogglePop('vxQuickPop', event)">إجراءات سريعة</button>
           </div>
-        </header>
-        <nav class="ss-shortcuts" aria-label="اختصارات لوحة التحكم">
-          <button type="button" onclick="showTabById('orders')"><span>▤</span> الطلبات</button>
-          <button type="button" onclick="showTabById('deposits')"><span>◈</span> طلبات الشحن</button>
-          <button type="button" onclick="showTabById('prices')"><span>▦</span> الخدمات والأسعار</button>
-          <button type="button" onclick="showTabById('users')"><span>◎</span> العملاء</button>
-          <button type="button" onclick="loadState(true)"><span>↻</span> تحديث البيانات</button>
-        </nav>
-
+        </div>
         <div class="vx-kpis" id="vxKpis"></div>
         <details class="ss-more-metrics">
           <summary>مؤشرات إضافية</summary>
@@ -4420,7 +4567,18 @@
             <div class="vx-chart" id="vxRevChart"></div>
             <div class="vx-legend"><span><i style="background:#A78BFA"></i>الفترة الحالية</span><span><i style="background:#22D3EE"></i>الفترة السابقة</span></div>
           </section>
-
+          <section class="vx-card ss-attention">
+            <div class="ss-card-heading"><div><span class="ss-card-kicker">العمليات</span><h2>تحتاج متابعة</h2></div>
+              <span class="ss-attention-icon" aria-hidden="true">◈</span></div>
+            <div class="ss-attention-list">
+              <button type="button" onclick="showTabById('orders')"><span class="ss-attention-label">طلبات قيد التنفيذ</span><b id="ssPendingOrders">—</b><i aria-hidden="true">‹</i></button>
+              <button type="button" onclick="showTabById('deposits')"><span class="ss-attention-label">طلبات الشحن المعلقة</span><b id="ssPendingDeposits">—</b><i aria-hidden="true">‹</i></button>
+              <button type="button" onclick="showTabById('tickets')"><span class="ss-attention-label">تذاكر الدعم المفتوحة</span><b id="ssOpenTickets">—</b><i aria-hidden="true">‹</i></button>
+            </div>
+            <div class="ss-attention-foot">افتح أي بند لعرض تفاصيله</div>
+          </section>
+        </div>
+        <div class="vx-grid vx-grid-b">
           <section class="vx-card">
             <div class="vx-card-h">
               <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg> Financial Overview <small>المدفوعات</small></div>
@@ -4429,9 +4587,6 @@
             <div class="vx-donut-wrap"><svg id="vxFinDonut" viewBox="0 0 200 200" width="178" height="178"></svg></div>
             <div class="vx-rows" id="vxFinRows"></div>
           </section>
-        </div>
-
-        <div class="vx-grid vx-grid-b">
           <section class="vx-card vx-ai">
             <div class="vx-card-h">
               <div class="vx-ttl">✦ AI Assistant <small>المساعد الذكي</small></div>
@@ -4452,7 +4607,6 @@
               <svg class="vx-hatch" id="vxAiSpark" viewBox="0 0 320 70" preserveAspectRatio="none"></svg>
             </div>
           </section>
-
           <section class="vx-card">
             <div class="vx-card-h">
               <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg> Activity Timeline <small>آخر النشاطات</small></div>
@@ -4460,7 +4614,6 @@
             </div>
             <div class="vx-timeline" id="vxTimeline"></div>
           </section>
-
           <section class="vx-card">
             <div class="vx-card-h">
               <div class="vx-ttl"><svg class="vx-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg> Telegram Bot <small>نشاط البوت</small></div>
@@ -16001,11 +16154,15 @@
       const items = Array.from(document.querySelectorAll('#vxSideNav .vx-nav-item[data-vx-tab]'));
       let matched = explicitKey ? items.find(b => b.getAttribute('data-vx-key') === explicitKey) : null;
       if (!matched) matched = items.find(b => b.getAttribute('data-vx-tab') === tab);
-      items.forEach(b => b.classList.toggle('on', b === matched));
+      items.forEach(b => {
+        b.classList.toggle('on', b === matched);
+        if (b === matched) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
       const crumb = document.getElementById('vxCrumb');
       if (crumb) {
         if (matched) {
-          crumb.textContent = matched.getAttribute('title') || matched.textContent.trim();
+          crumb.textContent = matched.querySelector('.vx-nl')?.textContent.trim() || matched.getAttribute('title') || matched.textContent.trim();
         } else {
           const legacyBtn = document.getElementById('tabBtn-' + tab);
           crumb.textContent = legacyBtn ? legacyBtn.textContent.trim().replace(/\s+/g, ' ') : tab;
@@ -16053,6 +16210,14 @@
       const q = (rawQ || '').trim().toLowerCase();
       if (!q) { drop.classList.remove('open'); drop.innerHTML = ''; return; }
       const hits = [];
+      document.querySelectorAll('#dashTabsNav .tab[id^="tabBtn-"]').forEach(btn => {
+        if (hits.length >= 4) return;
+        const tab = btn.id.slice('tabBtn-'.length);
+        const label = btn.querySelector('.nav-lbl')?.textContent.trim() || '';
+        if (/^[a-z_]+$/.test(tab) && label.toLowerCase().includes(q)) {
+          hits.push({lbl: label, sub: 'قسم', fn: "document.getElementById('tabBtn-" + tab + "').click()"});
+        }
+      });
       ((STATE && STATE.orders) || []).forEach(o => {
         if (hits.length >= 4) return;
         const hay = `${o.order_id} ${o.user_id} ${o.username} ${o.items_summary}`.toLowerCase();
@@ -16077,6 +16242,18 @@
     function vxGlobalSearch(q) {
       vxSearchSuggest(q);
     }
+    document.addEventListener('keydown', event => {
+      const search = document.getElementById('vxGlobalSearch');
+      if (!search) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        search.focus();
+        search.select();
+      } else if (event.key === 'Escape' && document.activeElement === search) {
+        vxCloseAllPops();
+        search.blur();
+      }
+    });
 
     function vxSetPeriod(p) {
       if (!['day', 'week', 'month', 'year'].includes(p)) p = 'week';
@@ -16233,7 +16410,28 @@
       }
     }
 
+    function ssAttentionValues(state, connected) {
+      if (!connected || !state) return [null, null, null];
+      const stats = state.stats || {};
+      const count = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+      return [
+        count(stats.orders_pending),
+        Array.isArray(state.pending_deposits) ? state.pending_deposits.length : count(stats.pending_deposits),
+        Array.isArray(state.tickets) ? state.tickets.filter(ticket => ticket && ticket.status !== 'closed').length : null
+      ];
+    }
+    function ssRenderAttention(state, connected) {
+      const ids = ['ssPendingOrders', 'ssPendingDeposits', 'ssOpenTickets'];
+      ssAttentionValues(state, connected).forEach((value, index) => {
+        const el = document.getElementById(ids[index]);
+        if (!el) return;
+        el.textContent = value === null ? '—' : new Intl.NumberFormat('ar-EG').format(value);
+        el.classList.toggle('ss-has-items', value !== null && value > 0);
+      });
+    }
+
     function renderHoloOverviewBento() {
+      ssRenderAttention(STATE, _LIVE_SERVER_OK);
       const ov = document.getElementById('vxOverview');
       if (ov) ov.classList.remove('vx-loading');
       const st = (STATE && STATE.stats) || {};
@@ -16286,7 +16484,7 @@
           <div class="vx-kpi">
             <div class="vx-kpi-top"><span class="vx-kpi-lbl">${k.lbl}</span>${k.delta}</div>
             <div class="vx-kpi-val">${k.val}</div>
-            <div class="vx-kpi-foot"><div class="vx-kpi-cmp">${k.ar}<br>${k.cmp}</div>${_vxMiniSpark(k.sp)}</div>
+            <div class="vx-kpi-foot"><div class="vx-kpi-cmp">${k.cmp}</div>${_vxMiniSpark(k.sp)}</div>
           </div>`).join('');
         kpiEl.innerHTML = renderKpis(orderedKpis.slice(0, 4));
         const extra = document.getElementById('vxExtraKpis');
