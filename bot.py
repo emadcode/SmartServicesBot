@@ -1524,7 +1524,15 @@ def _md_title_to_html(text):
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     return s
 
-_DEFAULT_PREMIUM_EMOJI_PACKS = ["UIcons", "Lumpre_by_fStikBot", "IslomjonAnimeEmoji", "NewsEmoji", "AnimatedEmojies"]
+_DEFAULT_PREMIUM_EMOJI_PACKS = [
+    "emoji_86196_by_TgEmojis_bot",
+    "namlc1Emoji",
+    "UIcons",
+    "Lumpre_by_fStikBot",
+    "IslomjonAnimeEmoji",
+    "NewsEmoji",
+    "AnimatedEmojies",
+]
 
 def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
     """جلب حزم إيموجيات تيليجرام بريميم المتحركة تلقائياً وربط معرفاتها الحقيقية بشكل فريد لكل خدمة وزر."""
@@ -1534,7 +1542,7 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
     try:
         stickers = []
         seen_ids = set()
-        for pack_name in packs:
+        for pack_idx, pack_name in enumerate(packs):
             try:
                 st_set = bot_instance.get_sticker_set(pack_name)
                 p_cnt = 0
@@ -1544,7 +1552,7 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
                     is_anim = bool(getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))
                     if ceid and ceid.isdigit() and ceid not in seen_ids:
                         seen_ids.add(ceid)
-                        stickers.append((is_anim, pack_name, idx, em, ceid))
+                        stickers.append((pack_idx, is_anim, pack_name, idx, em, ceid))
                         p_cnt += 1
                 logger.info(f"[CustomEmojiPack] Loaded '{pack_name}' ({getattr(st_set, 'title', '')}): {p_cnt} stickers")
             except Exception as pe:
@@ -1552,11 +1560,11 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         if not stickers:
             logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in packs {packs}")
             return 0
-        # Sort so animated/video stickers come FIRST for interactive animated service buttons
-        stickers.sort(key=lambda item: (0 if item[0] else 1, item[2]))
-        anim_total = sum(1 for item in stickers if item[0])
+        # Prioritize user's top 2 packs first, and animated/video stickers first within them
+        stickers.sort(key=lambda item: (0 if item[0] < 2 else 1, 0 if item[1] else 1, item[0], item[3]))
+        anim_total = sum(1 for item in stickers if item[1])
         logger.info(f"[CustomEmojiPack] Total unique={len(stickers)} (animated/video={anim_total})")
-        for is_anim, p_nm, idx, em, ceid in stickers[:60]:
+        for _pi, is_anim, p_nm, idx, em, ceid in stickers[:60]:
             logger.info(f"[CustomEmojiPack] {'[ANIM]' if is_anim else '[STAT]'} {p_nm}#{idx:02d} emoji={em!r} id={ceid}")
 
         emoji_hints = {
@@ -1608,6 +1616,16 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
             'menu_account': ('👤', '💎', '🪪'),
             'menu_support': ('💬', '🎧', '❓'),
             'menu_guide': ('🔑', '⚙️', '📖'),
+            'menu_clear': ('🧹', '🗑️', '❌', '♻️'),
+            'menu_vendor': ('🤝', '💼', '👑', '⭐'),
+            'menu_orders': ('📦', '🧾', '🛍️'),
+            'menu_referrals': ('🎁', '👥', '💎'),
+            'menu_lang': ('🌐', '🗣️'),
+            'prev': ('⬅️', '◀️', '‹'),
+            'next': ('➡️', '▶️', '›'),
+            'back': ('🔙', '↩️', '⬅️'),
+            'support': ('💬', '🎧', '❓'),
+            'all_services': ('🚀', '🛍️', '✨'),
             'fire': ('🔥', '⚡', '✨'),
             'spark': ('✨', '🌟', '💎'),
             'check': ('✅', '✔️', '🟢'),
@@ -1623,22 +1641,22 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         with DB_LOCK:
             for slot, hints in emoji_hints.items():
                 matched_id = None
-                for _an, _p, _i, em, ceid in stickers:
+                for _pi, _an, _p, _i, em, ceid in stickers:
                     if ceid not in assigned_ids and em and any(h in em for h in hints):
                         matched_id = ceid
                         break
                 if not matched_id:
-                    for _an, _p, _i, _em, ceid in stickers:
+                    for _pi, _an, _p, _i, _em, ceid in stickers:
                         if ceid not in assigned_ids:
                             matched_id = ceid
                             break
                 if not matched_id:
-                    matched_id = stickers[used_cycle % len(stickers)][4]
+                    matched_id = stickers[used_cycle % len(stickers)][5]
                     used_cycle += 1
                 assigned_ids.add(matched_id)
                 CUSTOM_EMOJIS[slot] = matched_id
                 _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
-            for _an, p_nm, idx, _em, ceid in stickers:
+            for _pi, _an, p_nm, idx, _em, ceid in stickers:
                 CUSTOM_EMOJIS[f"pack_{p_nm.lower()}_{idx}"] = ceid
             save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         return len(stickers)
@@ -16273,9 +16291,9 @@ def welcome_inline_markup(lang='ar', user_id=None):
         mk.row(
             mk_inline_btn("💬 Support", 'menu_support', style="primary", url=support_url),
             mk_inline_btn("🔑 Reseller API", 'menu_guide', style="success", callback_data="reseller_api_docs"),
-            mk_inline_btn("🧹 Clear Chat", None, style="danger", callback_data="clear_chat_cb"),
+            mk_inline_btn("🧹 Clear Chat", 'menu_clear', style="danger", callback_data="clear_chat_cb"),
         )
-        mk.row(mk_inline_btn("🤝 Become Our Vendor", None, style="success", callback_data="become_vendor_cb"))
+        mk.row(mk_inline_btn("🤝 Become Our Vendor", 'menu_vendor', style="success", callback_data="become_vendor_cb"))
     else:
         mk.row(mk_inline_btn("🌐 الشراء من الموقع", 'menu_website', style="success", **web_btn_kw))
         mk.row(mk_inline_btn("🛍️ المتجر والخدمات", 'menu_services', style="primary", callback_data="view_services"))
@@ -16287,9 +16305,9 @@ def welcome_inline_markup(lang='ar', user_id=None):
         mk.row(
             mk_inline_btn("💬 الدعم", 'menu_support', style="primary", url=support_url),
             mk_inline_btn("🔑 API الموزعين", 'menu_guide', style="success", callback_data="reseller_api_docs"),
-            mk_inline_btn("🧹 مسح المحادثة", None, style="danger", callback_data="clear_chat_cb"),
+            mk_inline_btn("🧹 مسح المحادثة", 'menu_clear', style="danger", callback_data="clear_chat_cb"),
         )
-        mk.row(mk_inline_btn("🤝 كن موزعاً / شريكاً معنا", None, style="success", callback_data="become_vendor_cb"))
+        mk.row(mk_inline_btn("🤝 كن موزعاً / شريكاً معنا", 'menu_vendor', style="success", callback_data="become_vendor_cb"))
     return mk
 
 
@@ -23054,7 +23072,7 @@ def show_category_services(call):
     for s in filtered:
         markup.add(_build_service_button(s, user_curr=user_curr, lang=lang, user_id=call.message.chat.id))
 
-    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", style=cfg.get("home_btn_style"), callback_data="view_services"))
+    markup.add(mk_inline_btn("🔙 Back to Categories" if lang == 'en' else "🔙 العودة للأقسام", 'back', style=cfg.get("home_btn_style"), callback_data="view_services"))
 
     text = (
         f"📁 **{clabel}**\n"
