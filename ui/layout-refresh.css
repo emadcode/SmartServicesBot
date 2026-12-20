@@ -133,8 +133,9 @@ body.theme-light .offer-preview-price {color:#087c80}
   #ssV3Top .cc-crumb,#ssV3Top .neon-live {display:none}
   .neon-hero {align-items:flex-start;flex-direction:column;gap:10px}
   .neon-secondary-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .offer-layout {grid-template-columns:minmax(0,1fr)}
-  .offer-side {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .offer-layout {grid-template-columns:minmax(0,1.3fr) minmax(185px,.75fr);gap:10px}
+  .offer-block {padding:12px}
+  .offer-fields {gap:8px}
 }
 @media(max-width:760px){
   .neon-overview {padding:15px 11px 26px}
@@ -143,5 +144,11 @@ body.theme-light .offer-preview-price {color:#087c80}
   .neon-panel,.offer-block {padding:12px}
   .neon-hero .cc-actions {justify-content:flex-start}
   .offer-field-wide {grid-column:auto}
+  .offer-layout,.offer-side {grid-template-columns:minmax(0,1fr)}
+  .offer-layout {display:flex;flex-direction:column}
+  .offer-form {width:100%;order:0}
+  .offer-side {display:contents}
+  .offer-side>.offer-block {width:100%;order:1}
+  .offer-side>.offer-block:first-child {order:-1}
 }
 @media(prefers-reduced-motion:reduce){.offer-emoji-badge span{animation:none}}

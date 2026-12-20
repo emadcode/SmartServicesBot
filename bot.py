@@ -7175,13 +7175,14 @@ def admin_api_promo_card():
         t = re.sub(r'<br\s*/?>', '\n', str(t or ''), flags=re.IGNORECASE)
         t = re.sub(r'</?(b|strong|i|em|u|s|code|pre|p|div|span)[^>]*>', '', t, flags=re.IGNORECASE)
         return _html.unescape(t).strip()
+    offer_heading = _html.escape(re.sub(r"^[\s🔥📈📉📣⚡🤖🛒]+|[\s⚡]+$", "", _strip_tags(title)).strip())
     s_esc = _html.escape(_strip_tags(service_name))
     d_esc = _html.escape(_strip_tags(details))
 
     parse_mode = "HTML"
     if card_type == 'price_increase':
         lines = [
-            f"{_em('price_up', '📈')} <b>زيادة السعر / Price increased</b>",
+            f"{_em('price_up', '📈')} <b>{offer_heading or 'زيادة السعر / Price increased'}</b>",
             "",
             f"<b>{s_esc}</b>" if s_esc else "",
             "",
@@ -7205,7 +7206,7 @@ def admin_api_promo_card():
         except Exception:
             pass
         lines = [
-            f"{_em('price_down', '📉')} <b>انخفاض السعر / Price decreased</b>",
+            f"{_em('price_down', '📉')} <b>{offer_heading or 'انخفاض السعر / Price decreased'}</b>",
             "",
             f"<b>{s_esc}</b>" if s_esc else "",
             "",
@@ -7229,7 +7230,7 @@ def admin_api_promo_card():
         except Exception:
             pass
         lines = [
-            f"{_em('fire', '🔥')} <b>عرض لفترة محدودة | LIMITED-TIME OFFER</b> {_em('bolt', '⚡')}",
+            f"{_em('fire', '🔥')} <b>{offer_heading or 'عرض لفترة محدودة | LIMITED-TIME OFFER'}</b>",
             "",
             f"<b>{s_esc}</b>" if s_esc else "",
             "",

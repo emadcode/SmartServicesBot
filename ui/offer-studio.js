@@ -93,7 +93,7 @@ function offerMount() {
     if(url&&(/^(https?:\/\/|blob:)/i.test(url))){const img=document.createElement('img');img.alt='صورة العرض';img.src=url;img.onerror=()=>{box.textContent='تعذر عرض الصورة';};box.append(img);}
     else{const icon=document.createElement('span');icon.textContent=file?'▶':'✦';box.append(icon);}
   };
-  ['pcTitle','pcName','pcPrice','pcDetails','pcServiceSelect'].forEach(id=>{ccEl(id)?.addEventListener('input',preview);ccEl(id)?.addEventListener('change',preview);});
+  ['pcType','pcTitle','pcName','pcPrice','pcDetails','pcServiceSelect'].forEach(id=>{ccEl(id)?.addEventListener('input',preview);ccEl(id)?.addEventListener('change',preview);});
   ccEl('pcImgUrl')?.addEventListener('change',media);ccEl('pcImgFile')?.addEventListener('change',media);
   preview();media();
 }
