@@ -16,7 +16,7 @@ class DashboardV2Tests(unittest.TestCase):
     def test_v2_assets_are_linked_in_admin_html(self):
         for asset in (
             "./assets/v2-tokens.css?v=1",
-            "./assets/v2-components.css?v=1",
+            "./assets/v2-components.css?v=2",
             "./assets/v2-voice.js?v=1",
             "./assets/desk.css?v=12",
             "./assets/desk.js?v=12",

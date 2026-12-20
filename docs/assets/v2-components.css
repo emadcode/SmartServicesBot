@@ -1110,7 +1110,7 @@ html body #adminWrap.ss-v3-app #deskAtlas {
   border-radius: var(--v2-r-md) !important;
   padding: 12px !important;
   height: auto !important;
-  min-height: 220px !important;
+  min-height: 0 !important;
   overflow: hidden !important;
 }
 html body #adminWrap.ss-v3-app #deskAtlas > svg {
@@ -1121,7 +1121,7 @@ html body #adminWrap.ss-v3-app #deskAtlas > svg {
   aspect-ratio: 720 / 300;
   max-height: none !important;
 }
-@media (max-width: 820px) {
+@media (max-width: 1120px) {
   html body #adminWrap.ss-v3-app #neonWorld {
     grid-template-columns: 1fr !important;
   }
@@ -1427,4 +1427,185 @@ html body #adminWrap #deskReview {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- Sidebar Group Chevron Alignment ---------- */
+html body #adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-label {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+/* ---------- Sub-page Tables: Prevent Vertical Character Wrapping ---------- */
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) {
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) div[style*="overflow-x:auto"] {
+  border: 1px solid var(--v2-border) !important;
+  border-radius: var(--v2-r-md) !important;
+  background: var(--v2-surface) !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table {
+  border-collapse: collapse !important;
+  width: 100% !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table:not(.cc-table) {
+  min-width: 780px !important;
+}
+html body #adminWrap.ss-v3-app #tab-users table {
+  min-width: 1060px !important;
+  table-layout: auto !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap !important;
+  background: var(--v2-surface-2) !important;
+  color: var(--v2-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--v2-border-mid) !important;
+  text-align: right;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table td {
+  padding: 12px 14px !important;
+  vertical-align: middle !important;
+  border-bottom: 1px solid var(--v2-border) !important;
+  color: var(--v2-fg) !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table tbody tr:hover td {
+  background: var(--v2-accent-soft) !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table td :is(code, .badge, button) {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) table td code {
+  display: inline-block;
+  font-family: var(--v2-mono) !important;
+  font-size: 12px !important;
+  padding: 4px 8px !important;
+  border-radius: var(--v2-r-xs) !important;
+  background: var(--v2-accent-soft) !important;
+  border: 1px solid var(--v2-border-strong) !important;
+  color: var(--v2-accent) !important;
+  direction: ltr;
+}
+
+/* Specific column ergonomics for Customers (#tab-users) */
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(1) { min-width: 126px !important; white-space: nowrap !important; }
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(2) { min-width: 215px !important; white-space: normal !important; overflow-wrap: break-word !important; }
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(3) { min-width: 136px !important; white-space: nowrap !important; }
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(4) { min-width: 112px !important; white-space: nowrap !important; }
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(5) { min-width: 128px !important; white-space: nowrap !important; }
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(6) { min-width: 245px !important; }
+html body #adminWrap.ss-v3-app #tab-users table :is(th, td):nth-child(7) { min-width: 175px !important; }
+html body #adminWrap.ss-v3-app #tab-users table td:nth-child(6) > * {
+  vertical-align: middle;
+  margin-block: 2px;
+}
+html body #adminWrap.ss-v3-app #tab-users table td:nth-child(6) input {
+  width: 82px !important;
+  min-width: 72px !important;
+  padding: 6px 8px !important;
+}
+html body #adminWrap.ss-v3-app #tab-users table td:nth-child(6) button {
+  padding: 5px 9px !important;
+  min-height: 30px !important;
+}
+html body #adminWrap.ss-v3-app #tab-users table td:nth-child(7) input {
+  width: 62px !important;
+  padding: 5px 8px !important;
+}
+
+/* Unified V2 Badges */
+html body #adminWrap.ss-v3-app .section .badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  border-radius: var(--v2-r-pill) !important;
+  padding: 4px 11px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3 !important;
+}
+html body #adminWrap.ss-v3-app .section .badge.badge-success {
+  background: var(--v2-ok-bg) !important;
+  border: 1px solid var(--v2-ok-border) !important;
+  color: var(--v2-ok) !important;
+}
+html body #adminWrap.ss-v3-app .section .badge.badge-blue {
+  background: var(--v2-accent-soft) !important;
+  border: 1px solid var(--v2-border-strong) !important;
+  color: var(--v2-accent) !important;
+}
+
+/* Unified V2 Sub-page Action Buttons (remove legacy purple gradients) */
+html body:not(.theme-light) #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) :is(.btn-ok, .btn-primary),
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) :is(.btn-ok, .btn-primary) {
+  background: var(--v2-blue) !important;
+  background-image: none !important;
+  color: #030405 !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--v2-r-sm) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+html body.theme-light #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) :is(.btn-ok, .btn-primary) {
+  background: var(--v2-blue-2) !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) .btn-danger {
+  background: var(--v2-danger-bg) !important;
+  background-image: none !important;
+  color: var(--v2-danger) !important;
+  border: 1px solid var(--v2-danger-border) !important;
+  border-radius: var(--v2-r-sm) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) :is(.btn-muted, td button:not(.btn-ok):not(.btn-primary):not(.btn-danger)) {
+  background: var(--v2-surface-2) !important;
+  background-image: none !important;
+  color: var(--v2-fg) !important;
+  border: 1px solid var(--v2-border-mid) !important;
+  border-radius: var(--v2-r-sm) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+html body #adminWrap.ss-v3-app .saas-main > .section:not(#tab-master) :is(.btn-ok, .btn-primary, .btn-danger, .btn-muted):hover {
+  filter: brightness(1.06);
+}
+
+/* Light-mode safety for Customers badges/code/buttons */
+html body.theme-light #adminWrap.ss-v3-app .section td span.badge.badge-success {
+  background: var(--v2-ok-bg) !important;
+  color: var(--v2-ok) !important;
+}
+html body.theme-light #adminWrap.ss-v3-app .section td span.badge.badge-blue {
+  background: var(--v2-accent-soft) !important;
+  color: var(--v2-accent) !important;
+}
+html body.theme-light #adminWrap.ss-v3-app .section td code {
+  background: var(--v2-accent-soft) !important;
+  color: var(--v2-accent) !important;
 }
