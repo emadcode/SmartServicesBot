@@ -162,11 +162,16 @@ function _setNourVisualState(){}
 function _getConsistentFallbackVoice(){return {name:'Arabic voice'}}
 function SpeechSynthesisUtterance(text){this.text=text}
 const window = {speechSynthesis:{speak: u => {spoken=u}}};
-const document = {getElementById: id => id==='aiGoogleVoice' ? {value:'browser'} :
+const synthPreference = {checked:false};
+const document = {getElementById: id => id==='vSynth' ? synthPreference : id==='aiGoogleVoice' ? {value:'browser'} :
   id==='aiVoiceSpeed' ? {value:'0.95'} : id==='aiGlobalAudioEl' ? {} : null};
 function api(){throw Error('Cloud voice must not be called')}
 """ + code + """
-aiSpeakText('أهلًا بك').then(() => {
+aiSpeakText('صامت').then(() => {
+  assert.equal(spoken,undefined);
+  synthPreference.checked=true;
+  return aiSpeakText('أهلًا بك');
+}).then(() => {
   assert.equal(spoken.text,'أهلًا بك');
   assert.equal(spoken.lang,'ar-EG');
   assert.equal(spoken.rate,0.95);
