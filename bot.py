@@ -9259,6 +9259,54 @@ def admin_api_ai_tool():
                     f"مدفوعات معلقة {snap['pending_payments']}، تذاكر مفتوحة {snap['open_tickets']}، وزيارات اليوم {snap['visitors_today']}."
                 ),
             })
+        if tool == 'get_pending_recharge_requests':
+            pend = []
+            with DB_LOCK:
+                if isinstance(PENDING_DEPOSITS, dict):
+                    for k, v in list(PENDING_DEPOSITS.items())[-15:]:
+                        if isinstance(v, dict):
+                            pend.append({
+                                "id": str(k),
+                                "user_id": str(v.get("user_id") or ""),
+                                "amount": float(v.get("amount") or 0),
+                                "method": str(v.get("method") or v.get("provider") or "—"),
+                                "status": str(v.get("status") or "pending"),
+                            })
+            return jsonify({"ok": True, "tool": tool, "count": len(pend), "data": pend, "summary": (
+                f"عندك {len(pend)} طلب شحن معلق حالياً في قائمة الانتظار."
+            )})
+        if tool == 'get_backup_status':
+            bdir = os.path.join(DATA_DIR, 'backups') if 'DATA_DIR' in globals() else 'bot_data/backups'
+            files = sorted(os.listdir(bdir))[-5:] if os.path.isdir(bdir) else []
+            return jsonify({"ok": True, "tool": tool, "count": len(files), "data": files, "summary": (
+                f"آخر نسخ احتياطية محفوظة: {len(files)} ملف" + (f" (أحدث نسخة: {files[-1]})" if files else " (مفيش نسخ محلية حالياً)")
+            )})
+        if tool == 'get_website_health':
+            store_url = _get_store_url() if '_get_store_url' in globals() else 'https://smartservicesbot.pages.dev'
+            t0 = time.time()
+            code, ok_web = 0, False
+            try:
+                wr = requests.get(store_url, timeout=6)
+                code = wr.status_code
+                ok_web = wr.ok
+            except Exception:
+                pass
+            ms = int((time.time() - t0) * 1000)
+            return jsonify({"ok": True, "tool": tool, "data": {"url": store_url, "status_code": code, "ok": ok_web, "latency_ms": ms}, "summary": (
+                f"فحص الموقع ({store_url}): {'شغال ✅' if ok_web else 'مشكلة ⚠️'} (HTTP {code}، استجابة {ms}ms)."
+            )})
+        if tool == 'get_recent_activity':
+            logs = []
+            try:
+                log_path = os.path.join(DATA_DIR, 'audit_log.json') if 'DATA_DIR' in globals() else 'bot_data/audit_log.json'
+                raw_l = load_json_file(log_path, [])
+                if isinstance(raw_l, list):
+                    logs = raw_l[-12:][::-1]
+            except Exception:
+                pass
+            return jsonify({"ok": True, "tool": tool, "count": len(logs), "data": logs, "summary": (
+                f"آخر {len(logs)} عملية مسجلة في سجل النشاط."
+            )})
         return jsonify({"ok": False, "error": f"unknown_tool:{tool}"}), 400
     except Exception as e:
         logger.warning(f"[NoraTool] {tool} err: {e}")
@@ -16088,58 +16136,17 @@ def fetch_digital_services_news(lang='ar'):
         print(f"News fetch error: {e}")
     return items_out or cached_items
 
+_OLD_EMOJI_PREFIX_RE = re.compile(r'^[\s\U0001F000-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\u2B00-\u2BFF\uFE0F\u200D]+')
+
+def _strip_service_emojis(name):
+    """إزالة أي إيموجي نصي قديم من بداية اسم الخدمة أو القسم للاعتماد فقط على إيموجي تيليجرام بريميم الرسمي."""
+    raw = str(name or '').strip()
+    cleaned = _OLD_EMOJI_PREFIX_RE.sub('', raw).strip()
+    return cleaned or raw
+
 def get_service_icon(name):
-    n = (name or '').lower()
-    if any(x in n for x in ['gemini', 'جيميناي', 'جيمناي']): return '✨'
-    if any(x in n for x in ['gpt', 'chatgpt', 'openai']): return '🟢'
-    if any(x in n for x in ['claude', 'كلود']): return '✴️'
-    if any(x in n for x in ['grok', 'جروك']): return '⚫'
-    if any(x in n for x in ['cursor']): return '⌨️'
-    if any(x in n for x in ['codex']): return '🧩'
-    if any(x in n for x in ['replit']): return '🟠'
-    if any(x in n for x in ['lovable']): return '💖'
-    if any(x in n for x in ['railway']): return '🚆'
-    if any(x in n for x in ['render']): return '☁️'
-    if any(x in n for x in ['warp']): return '⚡'
-    if any(x in n for x in ['midjourney', 'ميدجورني', 'leonardo']): return '🌌'
-    if any(x in n for x in ['higgsfield']): return '🎥'
-    if any(x in n for x in ['kling']): return '🎞️'
-    if any(x in n for x in ['eleven']): return '🎙️'
-    if any(x in n for x in ['heygen']): return '🧑‍💼'
-    if any(x in n for x in ['muse']): return '♾️'
-    if any(x in n for x in ['wispr']): return '🗣️'
-    if any(x in n for x in ['manus']): return '🪄'
-    if any(x in n for x in ['factory']): return '🏭'
-    if any(x in n for x in ['gamma']): return '📊'
-    if any(x in n for x in ['notion', 'نوشن']): return '📓'
-    if any(x in n for x in ['grammarly']): return '✍️'
-    if any(x in n for x in ['zoom']): return '📹'
-    if any(x in n for x in ['ms365', 'microsoft', 'windows', 'ويندوز', 'مايكروسوفت']): return '🪟'
-    if any(x in n for x in ['capcut', 'كاب كات']): return '✂️'
-    if any(x in n for x in ['canva', 'كانفا']): return '🖌️'
-    if any(x in n for x in ['adobe', 'creative cloud', 'أدوبي', 'ادوبي']): return '🅰️'
-    if any(x in n for x in ['figma', 'فيجما']): return '🟣'
-    if any(x in n for x in ['autodesk']): return '📐'
-    if any(x in n for x in ['n8n', 'automation']): return '🔗'
-    if any(x in n for x in ['surfshark']): return '🦈'
-    if any(x in n for x in ['proton']): return '🛡️'
-    if any(x in n for x in ['express', 'vpn', 'في بي إن']): return '🔒'
-    if any(x in n for x in ['netflix', 'نتفلكس']): return '🟥'
-    if any(x in n for x in ['prime']): return '📦'
-    if any(x in n for x in ['youtube', 'يوتيوب']): return '▶️'
-    if any(x in n for x in ['shahid', 'شاهد']): return '📺'
-    if any(x in n for x in ['spotify', 'أنغامي']): return '🎧'
-    if any(x in n for x in ['duolingo', 'دولينجو']): return '🦉'
-    if any(x in n for x in ['coursera']): return '📘'
-    if any(x in n for x in ['edx']): return '🏛️'
-    if any(x in n for x in ['udemy', 'يوديمي']): return '🎓'
-    if any(x in n for x in ['linkedin']): return '🔷'
-    if any(x in n for x in ['telegram', 'تليجرام', 'تيليجرام']): return '✈️'
-    if any(x in n for x in ['outlook', 'mail', 'اوتلوك']): return '📧'
-    if any(x in n for x in ['ready']): return '🔐'
-    if any(x in n for x in ['pubg', 'ببجي', 'game']): return '🎮'
-    if any(x in n for x in ['ai', 'ذكاء']): return '🤖'
-    return '💠'
+    """تم إزالة الإيموجي النصي القديم من الخدمات للاعتماد الكامل على أيقونات تيليجرام بريميم المخصصة (icon_custom_emoji_id)."""
+    return ''
 
 # ==========================================
 # 5. قاموس واجهة البوت وتنسيقات العرض الفاخرة
@@ -22618,103 +22625,103 @@ def categorize_service(p):
     return 'other', '🌐 خدمات أخرى متنوعة'
 
 BRAND_LABELS = {
-    'chatgpt': '🟢 شات GPT',
-    'gemini': '✨ جيمناي',
-    'claude api': '✴️ Claude API',
-    'udemy': '🎓 يوديمي',
-    'canva': '🖌️ كانفا',
-    'capcut': '✂️ كاب كات',
-    'notion': '📓 نوشن',
-    'adobe': '🅰️ أدوبي',
-    'grammarly': '✍️ Grammarly',
-    'leonardo ai': '🌌 Leonardo.AI',
-    'duolingo': '🦉 دولينجو',
-    'telegram': '✈️ تيليجرام',
-    'windows': '🪟 مايكروسوفت',
-    'figma': '🟣 فيجما',
-    'autodesk': '📐 Autodesk',
-    'manus': '🪄 مانوس',
-    'n8n': '🔗 N8N',
-    'replit': '🟠 Replit',
-    'warp': '⚡ Warp',
-    'render': '☁️ Render',
-    'railway': '🚆 Railway',
-    'factory': '🏭 Factory',
-    'lovable': '💖 Lovable',
-    'higgsfield': '🎥 Higgsfield',
-    'eleven labs': '🎙️ ElevenLabs',
-    'ready accounts': '🔐 حسابات جاهزة',
-    'zoom': '📹 Zoom',
-    'vpn': '🔒 VPN',
-    'proton vpn': '🛡️ Proton VPN',
-    'surfshark vpn': '🦈 Surfshark',
-    'coursera': '📘 Coursera',
-    'edx': '🏛️ edX',
-    'grok': '⚫ Grok',
-    'cursor': '⌨️ Cursor',
-    'codex api': '🧩 Codex API',
-    'heygen': '🧑‍💼 HeyGen',
-    'kling': '🎞️ Kling',
-    'gamma': '📊 Gamma',
-    'linkedin': '🔷 LinkedIn',
-    'mails': '📧 Mails',
-    'outlook': '📧 Outlook',
-    'muse ai': '♾️ Muse AI',
-    'netflix': '🟥 Netflix',
-    'prime video': '📦 Prime Video',
-    'youtube': '▶️ YouTube',
-    'spotify': '🎧 Spotify',
-    'wispr flow': '🗣️ Wispr Flow',
+    'chatgpt': 'شات GPT',
+    'gemini': 'جيمناي',
+    'claude api': 'Claude API',
+    'udemy': 'يوديمي',
+    'canva': 'كانفا',
+    'capcut': 'كاب كات',
+    'notion': 'نوشن',
+    'adobe': 'أدوبي',
+    'grammarly': 'Grammarly',
+    'leonardo ai': 'Leonardo.AI',
+    'duolingo': 'دولينجو',
+    'telegram': 'تيليجرام',
+    'windows': 'مايكروسوفت',
+    'figma': 'فيجما',
+    'autodesk': 'Autodesk',
+    'manus': 'مانوس',
+    'n8n': 'N8N',
+    'replit': 'Replit',
+    'warp': 'Warp',
+    'render': 'Render',
+    'railway': 'Railway',
+    'factory': 'Factory',
+    'lovable': 'Lovable',
+    'higgsfield': 'Higgsfield',
+    'eleven labs': 'ElevenLabs',
+    'ready accounts': 'حسابات جاهزة',
+    'zoom': 'Zoom',
+    'vpn': 'VPN',
+    'proton vpn': 'Proton VPN',
+    'surfshark vpn': 'Surfshark',
+    'coursera': 'Coursera',
+    'edx': 'edX',
+    'grok': 'Grok',
+    'cursor': 'Cursor',
+    'codex api': 'Codex API',
+    'heygen': 'HeyGen',
+    'kling': 'Kling',
+    'gamma': 'Gamma',
+    'linkedin': 'LinkedIn',
+    'mails': 'Mails',
+    'outlook': 'Outlook',
+    'muse ai': 'Muse AI',
+    'netflix': 'Netflix',
+    'prime video': 'Prime Video',
+    'youtube': 'YouTube',
+    'spotify': 'Spotify',
+    'wispr flow': 'Wispr Flow',
 }
 
 BRAND_LABELS_EN = {
-    'chatgpt': '🟢 ChatGPT',
-    'gemini': '✨ Gemini',
-    'claude api': '✴️ Claude API',
-    'udemy': '🎓 Udemy',
-    'canva': '🖌️ Canva',
-    'capcut': '✂️ CapCut',
-    'notion': '📓 Notion',
-    'adobe': '🅰️ Adobe',
-    'grammarly': '✍️ Grammarly',
-    'leonardo ai': '🌌 Leonardo.AI',
-    'duolingo': '🦉 Duolingo',
-    'telegram': '✈️ Telegram',
-    'windows': '🪟 Microsoft',
-    'figma': '🟣 Figma',
-    'autodesk': '📐 Autodesk',
-    'manus': '🪄 Manus',
-    'n8n': '🔗 N8N',
-    'replit': '🟠 Replit',
-    'warp': '⚡ Warp',
-    'render': '☁️ Render',
-    'railway': '🚆 Railway',
-    'factory': '🏭 Factory',
-    'lovable': '💖 Lovable',
-    'higgsfield': '🎥 Higgsfield',
-    'eleven labs': '🎙️ ElevenLabs',
-    'ready accounts': '🔐 Ready Accounts',
-    'zoom': '📹 Zoom',
-    'vpn': '🔒 VPN',
-    'proton vpn': '🛡️ Proton VPN',
-    'surfshark vpn': '🦈 Surfshark',
-    'coursera': '📘 Coursera',
-    'edx': '🏛️ edX',
-    'grok': '⚫ Grok',
-    'cursor': '⌨️ Cursor',
-    'codex api': '🧩 Codex API',
-    'heygen': '🧑‍💼 HeyGen',
-    'kling': '🎞️ Kling',
-    'gamma': '📊 Gamma',
-    'linkedin': '🔷 LinkedIn',
-    'mails': '📧 Mails',
-    'outlook': '📧 Outlook',
-    'muse ai': '♾️ Muse AI',
-    'netflix': '🟥 Netflix',
-    'prime video': '📦 Prime Video',
-    'youtube': '▶️ YouTube',
-    'spotify': '🎧 Spotify',
-    'wispr flow': '🗣️ Wispr Flow',
+    'chatgpt': 'ChatGPT',
+    'gemini': 'Gemini',
+    'claude api': 'Claude API',
+    'udemy': 'Udemy',
+    'canva': 'Canva',
+    'capcut': 'CapCut',
+    'notion': 'Notion',
+    'adobe': 'Adobe',
+    'grammarly': 'Grammarly',
+    'leonardo ai': 'Leonardo.AI',
+    'duolingo': 'Duolingo',
+    'telegram': 'Telegram',
+    'windows': 'Microsoft',
+    'figma': 'Figma',
+    'autodesk': 'Autodesk',
+    'manus': 'Manus',
+    'n8n': 'N8N',
+    'replit': 'Replit',
+    'warp': 'Warp',
+    'render': 'Render',
+    'railway': 'Railway',
+    'factory': 'Factory',
+    'lovable': 'Lovable',
+    'higgsfield': 'Higgsfield',
+    'eleven labs': 'ElevenLabs',
+    'ready accounts': 'Ready Accounts',
+    'zoom': 'Zoom',
+    'vpn': 'VPN',
+    'proton vpn': 'Proton VPN',
+    'surfshark vpn': 'Surfshark',
+    'coursera': 'Coursera',
+    'edx': 'edX',
+    'grok': 'Grok',
+    'cursor': 'Cursor',
+    'codex api': 'Codex API',
+    'heygen': 'HeyGen',
+    'kling': 'Kling',
+    'gamma': 'Gamma',
+    'linkedin': 'LinkedIn',
+    'mails': 'Mails',
+    'outlook': 'Outlook',
+    'muse ai': 'Muse AI',
+    'netflix': 'Netflix',
+    'prime video': 'Prime Video',
+    'youtube': 'YouTube',
+    'spotify': 'Spotify',
+    'wispr flow': 'Wispr Flow',
 }
 
 CAT_BTN_STYLE = {
@@ -22742,23 +22749,21 @@ def _service_btn_style(service, brand_key=None):
     return cfg.get("avail_btn_style", "primary"), 'available'
 
 def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
-    """إنشاء زر الخدمة بألوان متناسقة حسب إعدادات الاستايل وحالة توفرها من الـ API."""
+    """إنشاء زر الخدمة بألوان متناسقة حسب إعدادات الاستايل وحالة توفرها من الـ API بدون أي إيموجي نصي قديم."""
     s_id = str(service.get('id') or service.get('product_id'))
-    s_name = service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة')
-    icon = get_service_icon(s_name)
+    s_name = _strip_service_emojis(service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة'))
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
         out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
-        return mk_inline_btn(f"🔴 {s_name} | {out_lbl}", style=style, callback_data="out_of_stock")
+        return mk_inline_btn(f"{s_name} | {out_lbl}", style=style, callback_data="out_of_stock")
     if avail == 'unavailable':
         unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
-        return mk_inline_btn(f"⛔ {s_name} | {unavail_lbl}", style=style, callback_data="unavailable_service")
+        return mk_inline_btn(f"{s_name} | {unavail_lbl}", style=style, callback_data="unavailable_service")
 
     s_price = get_effective_price_for_user(service, user_id=user_id)
     raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
     stock = raw_stock if raw_stock is not None else '∞'
-    offer_tag = " 🔥" if s_id in ACTIVE_OFFERS else ""
-    btn_text = f"{icon} {s_name}{offer_tag} — {format_price(s_price, user_curr)} 📦 {stock}"
+    btn_text = f"{s_name} — {format_price(s_price, user_curr)} ({stock})"
     eff_style = style if style in ("danger", "primary", "success") else "success"
     return mk_inline_btn(btn_text, brand_key=(service.get('category') or categorize_service(service)[0]), style=eff_style, callback_data=f"srv_{s_id}")
 
@@ -22779,10 +22784,10 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
         if key not in brands:
             ov = cat_ov.get(key) if isinstance(cat_ov.get(key), dict) else {}
             raw_en = (s.get('category_en') or raw_cat).strip()
-            default_ar = BRAND_LABELS.get(key) or f"{get_service_icon(raw_cat)} {raw_cat}"
-            default_en = BRAND_LABELS_EN.get(key) or f"{get_service_icon(raw_cat)} {raw_en.title()}"
-            lbl_ar = (ov.get("label_ar") or "").strip() or default_ar
-            lbl_en = (ov.get("label_en") or "").strip() or default_en
+            default_ar = BRAND_LABELS.get(key) or _strip_service_emojis(raw_cat)
+            default_en = BRAND_LABELS_EN.get(key) or _strip_service_emojis(raw_en.title())
+            lbl_ar = _strip_service_emojis((ov.get("label_ar") or "").strip()) or default_ar
+            lbl_en = _strip_service_emojis((ov.get("label_en") or "").strip()) or default_en
             label = lbl_en if lang == 'en' else lbl_ar
             cat_key, _ = categorize_service(s)
             brands[key] = {
@@ -22809,11 +22814,8 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
         if has_avail:
             cst = b['custom_style']
             b['style'] = (None if cst == 'none' else cst) if cst else avail_st
-            if b['has_hot'] and '🔥' not in b['label']:
-                b['label'] = f"🔥 {b['label']}"
         else:
             b['style'] = unavail_st
-            b['label'] = f"❌ {b['label']}"
         out_brands.append(b)
 
     if unavail_place == 'inline':
@@ -22872,12 +22874,11 @@ def show_services_categories(chat_id, message_id=None, page=0):
     home_st = cfg.get("home_btn_style") or footer_st
     for fs in featured_svcs:
         fs_id = str(fs.get('id') or fs.get('product_id'))
-        fs_name = (fs.get('name') or fs.get('title') or 'Service').strip()
-        fs_icon = get_service_icon(fs_name)
+        fs_name = _strip_service_emojis(fs.get('name') or fs.get('title') or 'Service')
         fs_price = get_effective_price_for_user(fs, user_id=chat_id)
         raw_stock = fs.get('stock') if fs.get('stock') is not None else fs.get('quantity')
         fs_stock = raw_stock if raw_stock is not None else '∞'
-        fs_txt = f"{fs_icon} {fs_name} — {format_price(fs_price, user_curr)} 📦 {fs_stock}"
+        fs_txt = f"{fs_name} — {format_price(fs_price, user_curr)} ({fs_stock})"
         markup.row(mk_inline_btn(fs_txt, fs.get('category') or categorize_service(fs)[0], style=avail_st, callback_data=f"srv_{fs_id}"))
 
     # Footer: Search | Refresh products, then Main Menu
