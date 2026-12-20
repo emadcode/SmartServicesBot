@@ -111,3 +111,11 @@ body.theme-light #ssNoraDialog .ai-msg.bot {background:#e8eafa!important;color:#
   #neonThemeToggle:after {content:"☀";font-size:17px}
   #neonThemeToggle[aria-pressed=true]:after {content:"☾"}
 }
+.neon-world .experience-map-land svg {position:static;inset:auto}
+#ssNoraDialog .ss-nora-portrait {flex:none}
+#ssNoraDialog .ss-nora-profile {position:relative}
+#ssNoraDialog .cc-nora-close {display:block!important;position:absolute;top:7px;left:8px;margin:0!important;padding:3px 9px!important;z-index:2}
+#ssNoraDialog .ai-drw-head img {display:none!important}
+#ssNoraDialog .ai-drw-head {background:#151d34!important;border-bottom:1px solid #303b58!important}
+body.theme-light #ssNoraDialog .ai-drw-head {background:#e8eafa!important;border-color:#c5d1e5!important}
+@media(max-width:760px){#ssNoraDialog .cc-nora-close {position:static;padding:4px!important}}
