@@ -59,6 +59,13 @@
 @media(prefers-reduced-motion:reduce){#ssV3Sidebar{transition:none!important}}
 #ssNoraDialog{width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important}
 #ssNoraDialog #noraExpandBtn{display:none!important}
+/* Explicit placement keeps the existing application grid rules from moving the page. */
+#adminWrap.ss-v3-app>#ssV3Sidebar{grid-column:1!important;grid-row:1!important}
+#adminWrap.ss-v3-app>.saas-main{grid-column:2!important;grid-row:1!important}
+html body #adminWrap.ss-v3-app #tab-master.section.card>#ssV3Overview{display:block!important}
+body:has(#adminWrap.ss-v3-app){padding:0!important;margin:0!important}
+body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
+@media(max-width:850px){#adminWrap.ss-v3-app>.saas-main{grid-column:1!important}}
 @media(max-width:1100px){#adminWrap.ss-v3-app{grid-template-columns:210px minmax(0,1fr)!important}#ssV3Top{padding:0 18px}.cc-metric{padding:12px}.cc-mini{width:35px}.cc-grid{grid-template-columns:minmax(0,1.7fr) minmax(195px,.9fr)}}
 @media(max-width:850px){#adminWrap.ss-v3-app{grid-template-columns:minmax(0,1fr)!important}#ssV3Sidebar{position:fixed;top:0;left:0;bottom:0;width:255px;transform:translateX(-105%);transition:transform .2s;z-index:101}#adminWrap.cc-menu-open #ssV3Sidebar{transform:translateX(0)}#ccBackdrop{display:none;position:fixed;inset:0;background:#0008;z-index:100}#adminWrap.cc-menu-open #ccBackdrop{display:block}.cc-mobile-only{display:inline-flex!important}.cc-crumb{display:none}#ssV3Top{height:60px;gap:9px}.cc-search{max-width:none}.cc-grid{grid-template-columns:minmax(0,1.7fr) minmax(190px,.9fr)}}
 @media(max-width:600px){#ssV3Overview{padding:18px 13px 30px}.cc-heading{align-items:flex-start;flex-direction:column;margin-bottom:15px}.cc-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:13px}.cc-metric:nth-child(2){border-inline-end:0}.cc-metric:nth-child(-n+2){border-bottom:1px solid var(--cc-line)}.cc-grid{grid-template-columns:1fr;gap:13px;margin-bottom:13px}.cc-panel-head{padding:13px 12px 8px;flex-wrap:wrap}.cc-search kbd{display:none}#ssV3Top{padding:0 10px}.cc-table th,.cc-table td{padding:10px 12px}}
