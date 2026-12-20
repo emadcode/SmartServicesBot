@@ -81,6 +81,38 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
 .cc-order-tools{margin-top:16px;border:1px solid var(--cc-line);border-radius:14px;padding:14px;background:var(--cc-panel)}
 .cc-order-tools>summary{cursor:pointer;color:var(--cc-muted);font:600 13px Tahoma,Arial,sans-serif}
 .cc-order-tools[open]>summary{margin-bottom:16px}
+#ccOrderWorkspace .cc-table{table-layout:fixed;white-space:normal}
+#ccOrderWorkspace .cc-table :is(th,td){overflow-wrap:anywhere}
+#ccOrderWorkspace .cc-table th:nth-child(1){width:19%}
+#ccOrderWorkspace .cc-table th:nth-child(2){width:15%}
+#ccOrderWorkspace .cc-table th:nth-child(3){width:25%}
+#ccOrderWorkspace .cc-table th:nth-child(4){width:13%}
+#ccOrderWorkspace .cc-table th:nth-child(5){width:14%}
+#ccOrderWorkspace .cc-table th:nth-child(6){width:14%}
+#adminWrap #ccOrderWorkspace .cc-table button{font-size:11px!important;padding:6px!important;min-height:30px}
+.cc-nora-actions{display:contents}
+.cc-nora-close{display:none!important}
+@media(max-width:650px){
+  #adminWrap .cc-table{display:block;white-space:normal}
+  #adminWrap .cc-table thead{display:none!important}
+  #adminWrap .cc-table tbody{display:block}
+  #adminWrap .cc-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;border-top:1px solid var(--cc-line);padding:12px}
+  #adminWrap .cc-table tbody td{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0!important;border:0!important;overflow-wrap:anywhere;min-width:0}
+  #adminWrap .cc-table tbody td::before{content:attr(data-label);font-size:10px;color:var(--cc-muted)}
+  #adminWrap .cc-table tbody td:first-child{grid-column:1/-1}
+  #adminWrap #ccOrderWorkspace .cc-table tbody td:nth-child(3){grid-column:1/-1}
+  #ssNoraDialog[open]{grid-template-columns:1fr!important;grid-template-rows:auto minmax(0,1fr)!important}
+  #ssNoraDialog .ss-nora-profile{display:grid!important;grid-template-columns:36px minmax(0,1fr) auto 32px!important;grid-template-rows:auto auto;gap:3px 8px!important;padding:9px 11px!important;overflow:visible!important}
+  #ssNoraDialog .ss-nora-portrait{grid-column:1;grid-row:1/3;width:34px;height:34px}
+  #ssNoraDialog .ss-nora-profile h2{grid-column:2;grid-row:1}
+  #ssNoraDialog .ss-nora-state{grid-column:2;grid-row:2;font-size:10px}
+  #ssNoraDialog #ssNoraTalk{grid-column:3;grid-row:1/3;font-size:11px;padding:6px!important}
+  #ssNoraDialog .cc-nora-close{display:block!important;grid-column:4;grid-row:1/3;padding:4px!important;margin:0!important;font-size:20px}
+  #ssNoraDialog .cc-nora-actions{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap}
+  #ssNoraDialog .cc-nora-actions button{font-size:10px!important;padding:5px 7px!important;margin:0!important;white-space:nowrap}
+  #ssNoraDialog .ss-nora-profile :is(p,hr,.ss-nora-wave,.ss-nora-prompts){display:none!important}
+  #ssNoraDialog .ai-drw-head{display:none!important}
+}
 @media(max-width:1100px){#adminWrap.ss-v3-app{grid-template-columns:210px minmax(0,1fr)!important}#ssV3Top{padding:0 18px}.cc-metric{padding:12px}.cc-mini{width:35px}.cc-grid{grid-template-columns:minmax(0,1.7fr) minmax(195px,.9fr)}}
 @media(max-width:850px){#adminWrap.ss-v3-app{grid-template-columns:minmax(0,1fr)!important}#ssV3Sidebar{position:fixed;top:0;left:0;bottom:0;width:255px;transform:translateX(-105%);transition:transform .2s;z-index:101}#adminWrap.cc-menu-open #ssV3Sidebar{transform:translateX(0)}#ccBackdrop{display:none;position:fixed;inset:0;background:#0008;z-index:100}#adminWrap.cc-menu-open #ccBackdrop{display:block}.cc-mobile-only{display:inline-flex!important}.cc-crumb{display:none}#ssV3Top{height:60px;gap:9px}.cc-search{max-width:none}.cc-grid{grid-template-columns:minmax(0,1.7fr) minmax(190px,.9fr)}}
 @media(max-width:600px){#ssV3Overview{padding:18px 13px 30px}.cc-heading{align-items:flex-start;flex-direction:column;margin-bottom:15px}.cc-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:13px}.cc-metric:nth-child(2){border-inline-end:0}.cc-metric:nth-child(-n+2){border-bottom:1px solid var(--cc-line)}.cc-grid{grid-template-columns:1fr;gap:13px;margin-bottom:13px}.cc-panel-head{padding:13px 12px 8px;flex-wrap:wrap}.cc-search kbd{display:none}#ssV3Top{padding:0 10px}.cc-table th,.cc-table td{padding:10px 12px}}

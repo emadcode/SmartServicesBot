@@ -13,6 +13,10 @@ const ssV3Titles = {
 };
 const ccEl = id => document.getElementById(id);
 const ccNumber = n => Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-US',{maximumFractionDigits:2}) : '0';
+const ccShortOrderId = id => {
+  const s=String(id ?? '—');
+  return s.length>17?s.slice(0,15)+'…':s;
+};
 function ssV3Menu(open) { ccEl('adminWrap')?.classList.toggle('cc-menu-open', open); }
 function ssV3Pop(id) {
   const el = ccEl(id);
@@ -96,8 +100,8 @@ function ssV3OrderRender() {
     const tr=document.createElement('tr');
     [o.order_id??'—',o.username||o.user_id||'—',o.items_summary||'—',ccNumber(o.total)+' EGP',
       ({completed:'مكتمل',processing:'قيد التنفيذ',pending:'معلق',refunded:'مرتجع',cancelled:'ملغي',failed:'فشل'})[String(o.status||'').toLowerCase()]||o.status||'—',String(o.date||'').slice(0,10)].forEach((v,i)=>{
-      const td=document.createElement('td');
-      if(i===0 && o.order_id!=null){const b=document.createElement('button');b.type='button';b.className='cc-btn';b.textContent=String(v);b.addEventListener('click',()=>openOrderDetail(o.order_id));td.append(b);}
+      const td=document.createElement('td');td.dataset.label=['الطلب','العميل','الخدمة','الإجمالي','الحالة','التاريخ'][i];
+      if(i===0 && o.order_id!=null){const b=document.createElement('button');b.type='button';b.className='cc-btn';b.textContent=ccShortOrderId(v);b.title=String(v);b.setAttribute('aria-label','تفاصيل الطلب '+v);b.addEventListener('click',()=>openOrderDetail(o.order_id));td.append(b);}
       else td.textContent=String(v);
       tr.append(td);
     });body.append(tr);
@@ -188,9 +192,9 @@ function ssV3Render(state, live) {
     const tr=document.createElement('tr');
     const cells=[o.order_id ?? '—',o.username || o.user_id || '—',ccNumber(o.total)+' EGP',o.status || '—',String(o.date || '').slice(0,10)];
     cells.forEach((value,i)=>{
-      const td=document.createElement('td');
+      const td=document.createElement('td');td.dataset.label=['الطلب','العميل','الإجمالي','الحالة','التاريخ'][i];
       if(i===0 && o.order_id != null){
-        const btn=document.createElement('button');btn.type='button';btn.className='cc-btn';btn.textContent=String(value);
+        const btn=document.createElement('button');btn.type='button';btn.className='cc-btn';btn.textContent=ccShortOrderId(value);btn.title=String(value);btn.setAttribute('aria-label','تفاصيل الطلب '+value);
         btn.addEventListener('click',()=>{if(typeof openOrderDetail==='function')openOrderDetail(o.order_id);});td.append(btn);
       } else if(i===3){
         const badge=document.createElement('span');const status=String(value).toLowerCase();
@@ -229,3 +233,18 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#ccQuick') && !e.target.closest('[onclick*="ccQuick"]') && ccEl('ccQuick'))ccEl('ccQuick').hidden=true;
 });
 ssV3MountPages();
+function ssV3PrepareNora() {
+  const profile=document.querySelector('#ssNoraDialog .ss-nora-profile');
+  if(!profile || profile.querySelector('.cc-nora-close')) return;
+  const close=document.createElement('button');close.type='button';close.className='cc-nora-close';
+  close.textContent='×';close.setAttribute('aria-label','إغلاق مساحة نورا');
+  close.addEventListener('click',()=>toggleAiAssistantDrawer(false));profile.append(close);
+  const interrupt=profile.querySelector('button[onclick="ssNoraInterrupt()"]');
+  const extra=profile.querySelector('.ss-nora-extra');
+  if(interrupt && extra){
+    const group=document.createElement('div');group.className='cc-nora-actions';
+    interrupt.before(group);group.append(interrupt,extra);
+  }
+  const input=ccEl('aiChatInput');if(input)input.placeholder='اكتب رسالتك لنورا...';
+}
+ssV3PrepareNora();
