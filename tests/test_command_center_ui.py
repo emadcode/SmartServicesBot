@@ -44,7 +44,7 @@ class CommandCenterTests(unittest.TestCase):
     def test_series_and_chart(self):
         harness = """
 const assert=require('node:assert/strict');
-const document={addEventListener(){}};
+const document={addEventListener(){},querySelector(){return null;}};
 """ + JS + """
 const today=new Date().toISOString().slice(0,10);
 const buckets=ssV3Series([{date:today,total:25},{date:today,total:10}],7);

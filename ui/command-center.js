@@ -45,6 +45,8 @@ function ssV3Select(name) {
   document.querySelectorAll('.cc-page-head').forEach(h => h.remove());
   const section = ccEl('tab-' + name);
   if (section && name !== 'master' && section.classList.contains('section')) {
+    const originalTitle = section.querySelector('h1,h2');
+    if (originalTitle && !originalTitle.closest('.ss-module-card,.cc-order-tools')) originalTitle.classList.add('cc-legacy-title');
     const head = document.createElement('header');
     head.className = 'cc-page-head';
     const kicker = document.createElement('div'); kicker.className = 'cc-eyebrow';
@@ -53,6 +55,57 @@ function ssV3Select(name) {
     head.append(kicker,title);
     section.prepend(head);
   }
+}
+function ssV3MountPages() {
+  const main = document.querySelector('#adminWrap > .saas-main');
+  if (!main) return;
+  document.querySelectorAll('body > [id^="tab-"]').forEach(section => main.append(section));
+  const backup = ccEl('tab-backups');
+  if (backup) {
+    const actions = Array.from(main.children).filter(e => e.matches('button[onclick="downloadCustomersBackup()"],button[onclick="recoverOldOrders()"]'));
+    if (actions.length) {
+      const group = document.createElement('div'); group.className = 'cc-extra-actions';
+      group.append(...actions); backup.append(group);
+    }
+  }
+  const orders = ccEl('tab-orders');
+  if (orders && !ccEl('ccOrderWorkspace')) {
+    const tools = document.createElement('details'); tools.className='cc-order-tools';
+    const summary = document.createElement('summary'); summary.textContent='أدوات إدارة الطلبات المتقدمة';
+    tools.append(summary);
+    while (orders.firstChild) tools.append(orders.firstChild);
+    const workspace = document.createElement('section'); workspace.id='ccOrderWorkspace'; workspace.className='cc-panel';
+    workspace.innerHTML='<div class="cc-panel-head"><div><h3>سجل الطلبات</h3><p>البحث والتصفية وعرض تفاصيل الطلبات</p></div></div><div class="cc-order-filters"><input id="ccOrderQuery" type="search" placeholder="ابحث برقم الطلب أو العميل أو الخدمة" aria-label="البحث في الطلبات"><select id="ccOrderStatus" aria-label="حالة الطلب"><option value="">كل الحالات</option><option value="completed">مكتمل</option><option value="processing">قيد التنفيذ</option><option value="pending">معلق</option><option value="refunded">مرتجع</option><option value="cancelled">ملغي</option><option value="failed">فشل</option></select></div><div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الخدمة</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrderRows"></tbody></table></div><div class="cc-order-pager"><button type="button" class="cc-btn" id="ccOrderPrev">السابق</button><span id="ccOrderCount"></span><button type="button" class="cc-btn" id="ccOrderNext">التالي</button></div>';
+    orders.append(workspace,tools);
+    ccEl('ccOrderQuery').addEventListener('input',()=>{ssV3OrderPage=0;ssV3OrderRender();});
+    ccEl('ccOrderStatus').addEventListener('change',()=>{ssV3OrderPage=0;ssV3OrderRender();});
+    ccEl('ccOrderPrev').addEventListener('click',()=>{ssV3OrderPage=Math.max(0,ssV3OrderPage-1);ssV3OrderRender();});
+    ccEl('ccOrderNext').addEventListener('click',()=>{ssV3OrderPage++;ssV3OrderRender();});
+  }
+}
+let ssV3OrderPage=0;
+function ssV3OrderRender() {
+  const body=ccEl('ccOrderRows'); if(!body)return;
+  const q=ccEl('ccOrderQuery').value.trim().toLowerCase(), status=ccEl('ccOrderStatus').value;
+  const orders=Array.isArray(ssV3Data?.orders)?ssV3Data.orders:[];
+  const filtered=orders.filter(o=>(!status || String(o.status||'').toLowerCase()===status) &&
+    (!q || [o.order_id,o.username,o.user_id,o.items_summary].some(v=>String(v??'').toLowerCase().includes(q))));
+  const size=12;ssV3OrderPage=Math.min(ssV3OrderPage,Math.max(0,Math.ceil(filtered.length/size)-1));
+  body.replaceChildren();
+  filtered.slice(ssV3OrderPage*size,(ssV3OrderPage+1)*size).forEach(o=>{
+    const tr=document.createElement('tr');
+    [o.order_id??'—',o.username||o.user_id||'—',o.items_summary||'—',ccNumber(o.total)+' EGP',
+      ({completed:'مكتمل',processing:'قيد التنفيذ',pending:'معلق',refunded:'مرتجع',cancelled:'ملغي',failed:'فشل'})[String(o.status||'').toLowerCase()]||o.status||'—',String(o.date||'').slice(0,10)].forEach((v,i)=>{
+      const td=document.createElement('td');
+      if(i===0 && o.order_id!=null){const b=document.createElement('button');b.type='button';b.className='cc-btn';b.textContent=String(v);b.addEventListener('click',()=>openOrderDetail(o.order_id));td.append(b);}
+      else td.textContent=String(v);
+      tr.append(td);
+    });body.append(tr);
+  });
+  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='cc-empty';td.textContent='لا توجد طلبات مطابقة';tr.append(td);body.append(tr);}
+  ccEl('ccOrderCount').textContent=ccNumber(filtered.length)+' طلب';
+  ccEl('ccOrderPrev').disabled=ssV3OrderPage===0;
+  ccEl('ccOrderNext').disabled=(ssV3OrderPage+1)*size>=filtered.length;
 }
 function ssV3Period(range) {
   if (!['week','month','year'].includes(range)) return;
@@ -99,6 +152,7 @@ function ssV3Chart(buckets) {
 function ssV3Render(state, live) {
   if (!state || !ccEl('ccMetrics')) return;
   ssV3Data=state; ssV3Live=live;
+  ssV3OrderRender();
   const st=state.stats || {}, orders=Array.isArray(state.orders)?state.orders:[];
   const users=Array.isArray(state.users)?state.users:[];
   const defs=[
@@ -174,3 +228,4 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.cc-search') && ccEl('ccSearchResults'))ccEl('ccSearchResults').hidden=true;
   if(!e.target.closest('#ccQuick') && !e.target.closest('[onclick*="ccQuick"]') && ccEl('ccQuick'))ccEl('ccQuick').hidden=true;
 });
+ssV3MountPages();
