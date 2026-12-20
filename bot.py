@@ -1860,18 +1860,77 @@ def _get_sticker_thumb_bytes(bot_instance, st):
         return None
     return None
 
-def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False):
+_ATLAS_PACK = 'atlas_store_2_by_Atlas_Storebot'
+_ATLAS_STATUS = {'state': 'loading'}
+_ATLAS_LOGOS = {}
+
+
+def _atlas_logo(service):
+    name = str(service.get('name') or service.get('title') or '').casefold()
+    name = re.sub(r'[\W_]+', ' ', name).strip()
+    for alias, brand in (('شات جي بي تي', 'chatgpt'), ('كانفا', 'canva'),
+                         ('نتفليكس', 'netflix'), ('يوتيوب', 'youtube'),
+                         ('سبوتيفاي', 'spotify'), ('تيليجرام', 'telegram'),
+                         ('جيميني', 'gemini'), ('كاب كت', 'capcut')):
+        name = name.replace(alias, brand)
+    name = name.replace('chat gpt', 'chatgpt').replace('you tube', 'youtube')
+    for brand, eid in _ATLAS_LOGOS.items():
+        if eid not in _INVALID_CUSTOM_EMOJI_IDS and re.search(
+                r'(?<![a-z0-9])' + re.escape(brand) + r'(?![a-z0-9])', name):
+            return eid
+    return None
+
+
+def _sync_atlas_services(bot_instance):
+    global _ATLAS_LOGOS, _ATLAS_STATUS
+    try:
+        pack = bot_instance.get_sticker_set(_ATLAS_PACK)
+        animated = {str(st.custom_emoji_id) for st in pack.stickers
+                    if str(getattr(st, 'custom_emoji_id', '')).isdigit()
+                    and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
+        _ATLAS_STATUS = {'state': 'matching', 'animated': len(animated)}
+        result = (_analyze_pack_visually_with_ai(bot_instance, _ATLAS_PACK, apply=False)
+                  if animated else {})
+        matches = result.get('matched') or {}
+        brands = _VISION_ALLOWED_KEYS[:_VISION_ALLOWED_KEYS.index('menu_website')]
+        _ATLAS_LOGOS = {k: matches[k] for k in sorted(brands, key=len, reverse=True)
+                        if matches.get(k) in animated}
+        services = get_available_services(include_unavailable=True) or []
+        updates = {}
+        for service in services:
+            sid = str(service.get('id') or service.get('product_id') or '').strip()
+            eid = _atlas_logo(service)
+            if sid and eid:
+                updates['srv_' + sid.lower()] = eid
+        with DB_LOCK:
+            fresh = {k: v for k, v in updates.items() if not CUSTOM_EMOJIS.get(k)}
+            if fresh:
+                CUSTOM_EMOJIS.update(fresh)
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        if fresh:
+            _request_live_bot_data_sync()
+        _ATLAS_STATUS = dict(_ATLAS_STATUS, state='ready' if result.get('ok') else 'no_mapping',
+                             logos=len(_ATLAS_LOGOS), matched=len(updates), added=len(fresh))
+    except Exception as exc:
+        logger.warning('[Atlas] %s', type(exc).__name__)
+        _ATLAS_STATUS = dict(_ATLAS_STATUS, state='error')
+
+
+def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=True):
     """تحليل الصور الفعلية لحزمة إيموجيات تيليجرام باستخدام Gemini Vision وربط كل شعار بالخدمة الصح."""
     import base64
     from PIL import Image, ImageDraw
     pname = str(pack_name or '').strip()
     if not pname or not bot_instance:
         return {"ok": False, "error": "invalid_pack"}
-    cache_data = load_json_file(_EMOJI_VISION_CACHE_PATH, {})
+    cache_path = _EMOJI_VISION_CACHE_PATH if apply else str(_EMOJI_VISION_CACHE_PATH) + '.atlas.json'
+    cache_data = load_json_file(cache_path, {})
     if not isinstance(cache_data, dict):
         cache_data = {}
     if not force and pname in cache_data and isinstance(cache_data[pname], dict) and cache_data[pname]:
         cached_map = {str(k): str(v) for k, v in cache_data[pname].items() if str(v or '').isdigit()}
+        if cached_map and not apply:
+            return {"ok": True, "matched": cached_map}
         if cached_map:
             with DB_LOCK:
                 for mk, mv in cached_map.items():
@@ -1989,13 +2048,17 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False):
             matched['mails'] = matched['outlook']
         if 'chatgpt api' in matched and 'codex api' not in matched:
             matched['codex api'] = matched['chatgpt api']
+        if not apply:
+            cache_data[pname] = matched
+            save_json_file(cache_path, cache_data)
+            return {"ok": True, "matched": matched}
         with DB_LOCK:
             for mk, mv in matched.items():
                 CUSTOM_EMOJIS[mk] = mv
                 _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
             save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         cache_data[pname] = matched
-        save_json_file(_EMOJI_VISION_CACHE_PATH, cache_data)
+        save_json_file(cache_path, cache_data)
     return {"ok": True, "pack": pname, "cached": False, "matched_count": len(matched), "matched": matched}
 
 def _validate_custom_emojis_startup(bot_instance):
@@ -3300,7 +3363,7 @@ def is_btn(msg, key):
 @app.route('/')
 @app.route('/health')
 def health_check():
-    return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time()}
+    return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time(), "atlas": _ATLAS_STATUS}
 
 def _rewrite_docs_relative_assets(html_text):
     """توحيد مسارات ملفات docs/ عند تقديم index.html أو admin.html مباشرة من سيرفر Flask."""
@@ -23327,7 +23390,7 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     s_name = _strip_service_emojis(service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة'))
     srv_key = f"srv_{s_id}"
     manual = _resolve_custom_emoji_id(srv_key)
-    animation = manual or _service_animation(service, s_name)
+    animation = manual or _atlas_logo(service) or _service_animation(service, s_name)
     eff_brand_key = _resolve_service_brand_key(service, default_fallback=categorize_service(service)[0])
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
@@ -26692,6 +26755,7 @@ def start_polling_once():
     _start_auto_tunnel_if_needed()
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     threading.Thread(target=_validate_custom_emojis_startup, args=(bot,), daemon=True).start()
+    threading.Thread(target=_sync_atlas_services, args=(bot,), daemon=True).start()
     threading.Thread(target=_setup_bot_menu_button, daemon=True).start()
     _start_ntfy_payment_listener()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
