@@ -13,7 +13,8 @@ NODE = shutil.which("node")
 
 class StudioTests(unittest.TestCase):
     def test_assets_embedded(self):
-        self.assertIn('<style id="studioStyles">\n' + CSS + '\n</style>', HTML)
+        neon = (ROOT / "ui/neon.css").read_text(encoding="utf-8")
+        self.assertIn('<style id="neonStyles">\n' + neon + '\n</style>', HTML)
         self.assertIn('<script id="studioScript">\n' + JS + '\n</script>', HTML)
 
     @unittest.skipUnless(NODE, "Node.js is required")

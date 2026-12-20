@@ -4552,126 +4552,243 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
 
 </style>
 <!-- cc-styles:end -->
-<!-- cc-studio-styles:start -->
-<style id="studioStyles">
-/* Forest and teal workspace */
-#adminWrap.ss-v3-app{
-  --cc-bg:#101c19;--cc-panel:#1a2b26;--cc-line:#30463c;--cc-muted:#a1b5aa;
-  --cc-text:#eff8f1;--cc-accent:#58dfbd;--cc-blue:#ff997d;
-  grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto 1fr!important;
-  background:#101c19!important;color:var(--cc-text)
+<!-- cc-neon-styles:start -->
+<style id="neonStyles">
+/* SmartServicesBot neon workspace */
+body:has(#adminWrap.ss-v3-app) {
+  --bg:#080b16;--card:#11182b;--border:#283451;--text:#f5f7ff;--muted:#929bb5;
+  background:#080b16!important;color:#f5f7ff!important;color-scheme:dark;
 }
-#adminWrap.ss-v3-app>#ssV3Sidebar{
+#adminWrap.ss-v3-app {
+  --cc-bg:#080b16;--cc-panel:#11182b;--cc-line:#283451;--cc-text:#f5f7ff;
+  --cc-muted:#929bb5;--cc-accent:#a28aff;--cc-blue:#20d9e8;
+  display:grid;grid-template-columns:238px minmax(0,1fr)!important;grid-template-rows:auto!important;
+  min-height:100dvh;background:#080b16!important;isolation:isolate;
+}
+#adminWrap.ss-v3-app>#ssV3Sidebar {
   position:sticky!important;top:0!important;left:auto!important;transform:none!important;
-  grid-column:1!important;grid-row:1!important;width:100%!important;height:64px!important;
-  display:flex!important;flex-direction:row;align-items:center;gap:20px;
-  padding:0 24px;background:#14241f;border:0;border-bottom:1px solid var(--cc-line);z-index:40
+  grid-column:1!important;grid-row:1!important;height:100dvh!important;width:auto!important;
+  display:flex!important;flex-direction:column;gap:0;padding:0;
+  background:linear-gradient(180deg,#101528f5,#0b1020fa 65%,#0c1120);
+  border:0;border-inline-end:1px solid #25304c;z-index:45;
 }
-#ssV3Sidebar .cc-brand{height:auto;padding:0;flex:none;border:0;gap:9px}
-#ssV3Sidebar .cc-brand strong{font-size:15px;white-space:nowrap}
-#ssV3Sidebar .cc-brand small{font-size:10px;letter-spacing:0;direction:rtl;text-align:left;color:var(--cc-muted)}
-#ssV3Sidebar .cc-mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#66ebc6,#159b80);color:#10241c;box-shadow:0 4px 16px #2bd1a12e}
-#ssV3Sidebar nav{display:flex;align-items:center;gap:4px;flex:1;overflow:visible;padding:0;direction:rtl}
-#ssV3Sidebar .cc-nav-group{display:contents}
-#ssV3Sidebar .cc-nav-label,#ssV3Sidebar .cc-side-foot,#ssV3Sidebar .cc-nav-extra{display:none!important}
-#adminWrap #ssV3Sidebar .cc-nav-item{width:auto;min-height:35px;white-space:nowrap;margin:0!important;padding:8px 10px!important;border:1px solid transparent!important;font-size:12px}
-#ssV3Sidebar .cc-nav-item svg{width:16px;height:16px}
-#adminWrap #ssV3Sidebar .cc-nav-item[aria-current=page]{background:#224539!important;color:#74ebcc!important;border-color:#386b56!important}
-#ssV3Sidebar .cc-nav-item[aria-current=page]:before{display:none}
-#adminWrap #ssV3Sidebar .cc-nav-item:hover{background:#263b32!important}
-#adminWrap.ss-v3-app>.saas-main{grid-column:1!important;grid-row:2!important;background:var(--cc-bg)!important;position:relative;isolation:isolate}
-#adminWrap.ss-v3-app>.saas-main:before{
-  content:"";position:absolute;inset:0 0 auto;height:340px;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse at 85% 0%,#24513c88,transparent 65%),
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='270' viewBox='0 0 420 270'%3E%3Cg fill='none' stroke='%235ca788' stroke-opacity='.19' stroke-width='1.2'%3E%3Cpath d='M425 260Q320 130 280 -15M370 180Q300 180 263 120Q322 126 370 180M340 120Q275 98 251 37Q310 55 340 120M310 55Q263 28 246 -20M382 195Q414 125 405 74Q372 125 382 195M350 135Q379 70 368 20Q339 75 350 135M318 68Q344 12 337 -25'/%3E%3C/g%3E%3C/svg%3E") right top/420px 270px no-repeat;
-  mask-image:linear-gradient(#000,transparent)
+#ssV3Sidebar .cc-brand {height:76px;flex:none;padding:0 15px;gap:10px;border-bottom:1px solid #25304c}
+#ssV3Sidebar .cc-mark {
+  width:39px;height:39px;border-radius:13px;color:white;
+  background:linear-gradient(145deg,#8057ff,#398bff 65%,#20d9e8);
+  box-shadow:0 0 22px #8057ff55;
 }
-#ssV3Top{position:relative;height:53px;background:#15231eaa;backdrop-filter:blur(12px);padding:0 28px;border-bottom:1px solid var(--cc-line)}
-#adminWrap .cc-search{background:#1c3027;border-color:#355041}
-#adminWrap .cc-btn,#adminWrap .cc-icon-btn{background:#20352b!important;border-color:#365141!important;color:var(--cc-text)!important}
-#adminWrap .cc-btn:hover,#adminWrap .cc-icon-btn:hover{background:#2b4738!important}
-#adminWrap .cc-primary{background:#58dfbd!important;color:#10271d!important;border-color:#58dfbd!important}
-#adminWrap .cc-pop,#adminWrap .cc-studio-more-menu{background:#20332a;border-color:#3a5546}
-#adminWrap .cc-pop button:hover,#adminWrap .cc-studio-more-menu button:hover{background:#2e493b!important}
-.cc-studio-more{position:relative;flex:none}
-.cc-studio-more>summary{list-style:none;cursor:pointer;font:600 12px Tahoma,Arial,sans-serif;color:var(--cc-muted);padding:9px 12px;border:1px solid var(--cc-line);border-radius:9px;white-space:nowrap}
-.cc-studio-more>summary::-webkit-details-marker{display:none}
-.cc-studio-more-menu{position:absolute;top:calc(100% + 8px);left:0;width:215px;max-height:70vh;overflow:auto;border:1px solid #3a5546;border-radius:12px;padding:6px;box-shadow:0 16px 40px #0007;z-index:60}
-#adminWrap .cc-studio-more-menu button{display:flex;width:100%;justify-content:flex-start;gap:10px;padding:9px!important;background:transparent!important;border:0!important;border-radius:7px!important;color:var(--cc-text)!important;cursor:pointer;font:13px Tahoma,Arial,sans-serif;text-align:right}
-#adminWrap .cc-studio-more-menu svg{width:16px;height:16px}
-.cc-studio-more[open]>summary{color:var(--cc-accent);border-color:#47826a}
-#ssV3Overview{padding-top:25px}
-.cc-eyebrow{color:#79e8c9}.cc-eyebrow i{background:#58dfbd;box-shadow:0 0 10px #58dfbd80}
-.cc-metrics,.cc-panel{background:linear-gradient(145deg,#1d3028,#192a23);border-color:var(--cc-line)}
-.cc-metric-top .cc-icon,.cc-insight-icon{background:#274a39;color:#70e7c4}
-.cc-metric{position:relative;overflow:hidden}
-.cc-metric-value{font-size:clamp(22px,2.5vw,36px);letter-spacing:-.6px}
-.cc-metric-foot{min-height:25px;justify-content:space-between}
-.cc-studio-spark{width:68px;height:23px;flex:none}
-.cc-grid{grid-template-columns:minmax(0,2.2fr) minmax(230px,.85fr)}
-.cc-period{background:#122219;border-color:#355040}
-.cc-period button[aria-pressed=true]{background:#2a503e!important;color:#81ebca!important}
-.cc-chart-note .cc-legend{background:#58dfbd}
-.cc-insight{display:block;background:linear-gradient(145deg,#1f342a,#192a23);padding:17px}
-.cc-insight .cc-btn{margin-top:10px!important}
-.cc-studio-donut{display:flex;align-items:center;justify-content:center;margin:7px auto 12px;width:110px;height:110px;border-radius:50%;position:relative;background:#30463c}
-.cc-studio-donut>div{width:78px;height:78px;border-radius:50%;background:#1b2d24;display:grid;place-content:center;text-align:center;line-height:1.3}
-.cc-studio-donut b{font:700 22px Arial,sans-serif;color:var(--cc-text)}.cc-studio-donut small{font:10px Tahoma,Arial,sans-serif;color:var(--cc-muted)}
-.cc-studio-legend{display:grid;gap:7px}.cc-studio-legend>div{display:flex;align-items:center;gap:8px;font:12px Tahoma,Arial,sans-serif;color:var(--cc-muted)}
-.cc-studio-legend i{width:8px;height:8px;border-radius:3px}.cc-studio-legend b{margin-inline-start:auto;color:var(--cc-text)}
-.cc-studio-follow{margin-bottom:20px;display:flex;align-items:center;gap:14px;padding:14px 17px}
-.cc-studio-follow .cc-insight-list{flex:1;margin:0;display:flex;gap:16px;flex-wrap:wrap}
-.cc-studio-follow .cc-insight-row{border:0;padding:0;gap:8px}
-.cc-studio-follow .cc-btn{flex:none}
-.cc-table th{background:#21382b}.cc-status.done{color:#77e5bf;background:#214333;border-color:#35624b}
-.cc-status.pending{color:#ffc494;background:#463425;border-color:#624933}
-.cc-order-filters :is(input,select){background:#1c3026!important;border-color:#365141!important}
-.cc-order-tools{background:var(--cc-panel)}
-#adminWrap.ss-v3-app .saas-main>.section:not(#tab-master) :is(.card,.panel,.ss-module-card){background:var(--cc-panel)!important;border-color:var(--cc-line)!important}
-#adminWrap.ss-v3-app .saas-main>.section:not(#tab-master) th{background:#21382b}
-#ccEmojiStudio{display:grid;gap:15px;margin-bottom:16px}
-.cc-emoji-intro{display:grid;grid-template-columns:1fr 1fr;gap:15px}
-.cc-emoji-card{padding:17px}
-.cc-emoji-card h3{margin:0 0 5px!important;font:700 17px Tahoma,Arial,sans-serif!important;color:var(--cc-text)!important}
-.cc-emoji-card p{margin:0 0 13px!important;font:12px/1.7 Tahoma,Arial,sans-serif!important;color:var(--cc-muted)!important}
-.cc-emoji-field{display:grid;gap:6px;margin-bottom:10px;color:var(--cc-muted);font:12px Tahoma,Arial,sans-serif}
-#adminWrap .cc-emoji-field :is(input,select){width:100%;min-width:0;background:#14241c!important;color:var(--cc-text)!important;border:1px solid #375241!important;padding:10px!important;border-radius:9px!important;font:13px Tahoma,Arial,sans-serif}
-.cc-emoji-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px;max-height:260px;overflow:auto;margin-top:12px}
-#adminWrap .cc-emoji-tile{display:grid;place-items:center;gap:4px;background:#20362a!important;border:1px solid #365541!important;border-radius:10px!important;color:var(--cc-text)!important;padding:7px!important;cursor:pointer;font:11px Arial,sans-serif;margin:0!important}
-#adminWrap .cc-emoji-tile[aria-pressed=true]{border-color:#65e8c2!important;background:#2c4e3c!important}
-.cc-emoji-tile img,.cc-emoji-preview img{width:32px;height:32px;object-fit:contain}
-.cc-emoji-preview{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0;color:var(--cc-muted);font:12px Tahoma,Arial,sans-serif}
-.cc-emoji-feedback{font:12px/1.6 Tahoma,Arial,sans-serif;color:var(--cc-muted);min-height:18px}
-.cc-emoji-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px;margin-top:12px}
-#adminWrap .cc-map-item{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#20352a!important;border:1px solid var(--cc-line)!important;color:var(--cc-text)!important;border-radius:9px!important;padding:9px!important;cursor:pointer;font:12px Tahoma,Arial,sans-serif;margin:0!important}
-.cc-map-item small{color:var(--cc-muted);direction:ltr}
-.cc-emoji-legacy{border:1px solid var(--cc-line);border-radius:12px;padding:12px;background:var(--cc-panel)}
-.cc-emoji-legacy>summary{cursor:pointer;color:var(--cc-muted);font:600 13px Tahoma,Arial,sans-serif}
-#ssNoraDialog{--ws-accent:#58dfbd;--ws-line:#30463c;--ws-panel:#192a23;--ws-raised:#23372c;--ws-text:#eff8f1;--ws-muted:#a1b5aa}
-#ssNoraDialog .ss-nora-profile{background:#182a21}
-#ssNoraDialog .ai-msg.me{background:#285440!important}
+#ssV3Sidebar .neon-brand-name strong {font:700 15px Arial,sans-serif;letter-spacing:-.4px;color:#f5f7ff}
+#ssV3Sidebar .neon-brand-name small {font:600 9px Arial,sans-serif;letter-spacing:1.7px;color:#a49ad1;margin-top:5px}
+#neonCollapse {background:transparent!important;border:1px solid #303b58!important;border-radius:8px!important;color:#a5b0cb!important;width:24px;height:27px;padding:0!important;margin:0 0 0 auto!important;cursor:pointer}
+#ssV3Sidebar nav {display:block;overflow:auto;padding:15px 11px;direction:rtl;scrollbar-width:thin;scrollbar-color:#333d60 transparent}
+#ssV3Sidebar .cc-nav-group {display:block;margin:0 0 15px}
+#ssV3Sidebar .cc-nav-label {display:block!important;color:#7886a6;font-size:10px;letter-spacing:.4px;padding:5px 12px 8px}
+#adminWrap #ssV3Sidebar .cc-nav-item {
+  display:flex!important;width:100%;min-height:37px;justify-content:flex-start;gap:11px;
+  padding:8px 11px!important;margin:2px 0!important;border:1px solid transparent!important;
+  color:#a6b1cc!important;background:transparent!important;font:500 13px Tahoma,Arial,sans-serif;
+  transition:background .18s,color .18s,border-color .18s;
+}
+#ssV3Sidebar .cc-nav-item svg {width:19px;height:19px;flex:none}
+#adminWrap #ssV3Sidebar .cc-nav-item:hover {background:#222944!important;color:#fff!important}
+#adminWrap #ssV3Sidebar .cc-nav-item[aria-current=page] {
+  color:#e9e4ff!important;background:linear-gradient(100deg,#30245b,#1b3047)!important;
+  border-color:#7055b9!important;box-shadow:0 0 16px #8057ff27,inset 0 0 13px #8057ff17!important;
+}
+#ssV3Sidebar .cc-nav-item[aria-current=page]:before {background:linear-gradient(#a580ff,#20d9e8);box-shadow:0 0 9px #8057ff}
+#ssV3Sidebar .cc-side-foot {display:flex!important;border-top:1px solid #25304c;padding:15px}
+#ssV3Sidebar .cc-avatar,#ssV3Top .cc-avatar {background:linear-gradient(145deg,#483587,#174763);color:#e7dcff;border-color:#6653a2}
+#adminWrap.ss-v3-app>.saas-main {
+  grid-column:2!important;grid-row:1!important;position:relative;isolation:isolate;
+  background:radial-gradient(ellipse at 12% 0%,#34246b65,transparent 32%),
+             radial-gradient(ellipse at 91% 8%,#08667850,transparent 28%),
+             radial-gradient(ellipse at 90% 65%,#75184b23,transparent 32%),#080b16!important;
+}
+#ssV3Top {
+  position:sticky;top:0;z-index:30;height:65px;padding:0 clamp(15px,2.3vw,32px);
+  gap:12px;background:#0d1222ed;backdrop-filter:blur(18px);border-bottom:1px solid #26314c;
+}
+.cc-crumb {font-size:12px;color:#929bb5}.cc-crumb b{color:#f5f7ff}
+#adminWrap .cc-search {background:#141c30;border:1px solid #303d5b;height:37px}
+#adminWrap .cc-btn,#adminWrap .cc-icon-btn {
+  background:#151e33!important;border:1px solid #303d5b!important;color:#e4eaff!important;
+  transition:background .18s,border-color .18s,box-shadow .18s;
+}
+#adminWrap .cc-btn:hover,#adminWrap .cc-icon-btn:hover {background:#222d47!important;border-color:#6754a0!important;box-shadow:0 0 12px #8057ff22}
+#adminWrap .cc-primary {
+  color:#fff!important;border-color:#9876ff!important;
+  background:linear-gradient(110deg,#8057ff,#516cf5 65%,#238dbd)!important;
+  box-shadow:0 4px 20px #8057ff37!important;
+}
+#neonDate {width:auto;max-width:125px;background:#151e33;color:#e1e7fb;border:1px solid #303d5b;border-radius:9px;padding:8px;font:12px Tahoma,Arial,sans-serif}
+.neon-live {display:flex;align-items:center;gap:6px;color:#a6e9db;font:11px Tahoma,Arial,sans-serif;white-space:nowrap}
+.neon-live i,.neon-kicker i {width:7px;height:7px;border-radius:50%;background:#20d9e8;box-shadow:0 0 10px #20d9e8}
+.neon-live.off {color:#a5aec4}.neon-live.off i{background:#707c98;box-shadow:none}
+.neon-profile {position:relative}.neon-profile summary{list-style:none;cursor:pointer}.neon-profile summary::-webkit-details-marker{display:none}
+.neon-profile .cc-pop {left:0;right:auto;width:150px}
+.cc-pop {background:#17213a;border-color:#354567}
+.cc-pop[hidden]{display:none!important}
+#adminWrap .cc-pop button:hover {background:#29365a!important}
+.neon-overview {padding:26px clamp(16px,2.4vw,38px) 40px;max-width:1720px;margin:0 auto;direction:rtl}
+.neon-hero {display:flex;align-items:flex-end;justify-content:space-between;gap:15px;margin:0 0 22px}
+.neon-kicker {display:flex;align-items:center;gap:8px;direction:ltr;justify-content:flex-end;font:700 10px Arial,sans-serif;letter-spacing:1.6px;color:#b5a7ff}
+#adminWrap .neon-hero h1 {font:700 clamp(29px,3vw,44px) Tahoma,Arial,sans-serif!important;letter-spacing:-1.5px;color:#f5f7ff!important;margin:9px 0 3px!important}
+#adminWrap .neon-hero p {color:#a4aec8!important;font:14px/1.6 Tahoma,Arial,sans-serif!important;margin:0!important}
+.neon-metrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px;margin-bottom:15px}
+.neon-stat,.neon-panel {
+  background:linear-gradient(145deg,#151d34e8,#10172bea);border:1px solid #2b3654;
+  border-radius:16px;box-shadow:0 8px 25px #02051230,inset 0 1px 0 #ffffff07;min-width:0;
+}
+.neon-stat {position:relative;overflow:hidden;padding:14px 13px 10px;transition:transform .18s,border-color .18s}
+.neon-stat:before {content:"";position:absolute;top:0;inset-inline:15%;height:1px;background:linear-gradient(90deg,transparent,var(--tone),transparent)}
+.neon-stat:hover,.neon-panel:hover {border-color:#505c86}
+.neon-stat:hover {transform:translateY(-2px)}
+.neon-stat-top {display:flex;align-items:center;justify-content:space-between;gap:5px;color:#a6b0c9;font:12px Tahoma,Arial,sans-serif}
+.neon-stat-icon {width:29px;height:29px;display:grid;place-items:center;flex:none;border-radius:9px;color:var(--tone);background:color-mix(in srgb,var(--tone) 15%,transparent)}
+.neon-stat-icon svg {width:17px;height:17px}
+.neon-stat-value {direction:ltr;text-align:right;white-space:nowrap;font:700 clamp(19px,2vw,31px) Arial,sans-serif;color:#f5f7ff;margin:10px 0 3px;letter-spacing:-.8px}
+.neon-stat-value small {font:600 10px Arial,sans-serif;color:#929bb5;letter-spacing:0}
+.neon-stat-foot {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:21px;color:#929bb5;font:10px Tahoma,Arial,sans-serif}
+.neon-stat-foot svg {width:58px;height:21px;flex:none}
+.neon-primary-grid {display:grid;grid-template-columns:minmax(0,2.15fr) minmax(220px,.85fr);gap:14px;direction:ltr;margin-bottom:14px}
+.neon-secondary-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.neon-primary-grid>* {direction:rtl}
+.neon-panel {padding:16px;overflow:hidden}
+.neon-panel-head {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.neon-overline {display:block;font:700 9px Arial,sans-serif;letter-spacing:1.7px;color:#9e8fff;direction:ltr;text-align:right;margin-bottom:4px}
+#adminWrap .neon-panel h2 {font:700 18px Tahoma,Arial,sans-serif!important;margin:0!important;color:#f5f7ff!important}
+#adminWrap .neon-panel p {font:12px/1.6 Tahoma,Arial,sans-serif!important;color:#929bb5!important;margin:4px 0 0!important}
+.cc-period {background:#0b1122;border:1px solid #293552}
+#adminWrap .cc-period button[aria-pressed=true] {background:#302652!important;color:#d6c8ff!important}
+.neon-chart {position:relative;direction:ltr;min-height:145px}
+.neon-chart svg,.neon-small-chart svg {display:block;width:100%;height:auto;overflow:visible}
+.neon-chart-tooltip {position:absolute;pointer-events:none;z-index:3;background:#1b2440;color:#f5f7ff;border:1px solid #4a5882;border-radius:8px;padding:7px 10px;font:11px/1.6 Tahoma,Arial,sans-serif;box-shadow:0 6px 20px #0006;direction:rtl;white-space:nowrap}
+.neon-chart-tooltip[hidden] {display:none}
+.neon-legend {display:flex;gap:16px;align-items:center;color:#a5afc9;font:11px Tahoma,Arial,sans-serif}
+.neon-legend span,.neon-status-legend>div {display:flex;align-items:center;gap:7px}
+.neon-legend i,.neon-status-legend i {width:8px;height:8px;border-radius:50%;flex:none}
+.neon-legend .purple {background:#8057ff;box-shadow:0 0 8px #8057ff}.neon-legend .cyan {background:#20d9e8;box-shadow:0 0 8px #20d9e8}
+.neon-donut {width:132px;height:132px;border-radius:50%;display:grid;place-items:center;margin:9px auto 15px;background:#283451;box-shadow:0 0 22px #8057ff20}
+.neon-donut>div {width:101px;height:101px;border-radius:50%;display:grid;place-content:center;text-align:center;background:#12192d;border:1px solid #303b58}
+.neon-donut b {font:700 27px Arial,sans-serif;color:#fff}.neon-donut small {font:11px Tahoma,Arial,sans-serif;color:#929bb5}
+.neon-status-legend {display:grid;gap:8px;color:#a6b1ca;font:12px Tahoma,Arial,sans-serif}
+.neon-status-legend>div {display:flex;justify-content:space-between;gap:8px}
+.neon-status-legend b {color:#edf1ff}
+.neon-small-chart {min-height:110px;direction:ltr}
+.neon-bars {display:grid;gap:10px}
+.neon-bar-label {display:flex;justify-content:space-between;gap:8px;color:#c4cce1;font:11px Tahoma,Arial,sans-serif}
+.neon-bar-label span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.neon-bar-track {height:5px;border-radius:9px;background:#25304b;margin-top:5px;overflow:hidden}
+.neon-bar-track i {display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#8057ff,#20d9e8)}
+.neon-map-panel {margin-top:14px}.neon-world {position:relative;max-width:700px;margin:auto;direction:ltr}
+.neon-world img,.neon-world svg {display:block;width:100%;height:auto}
+.neon-world svg {position:absolute;inset:0}
+.neon-empty {color:#929bb5;font:12px/1.7 Tahoma,Arial,sans-serif;padding:12px}
+#adminWrap.ss-v3-app .saas-main>.section:not(#tab-master) {background:#0b1020!important}
+#adminWrap.ss-v3-app .saas-main>.section:not(#tab-master) :is(.card,.panel,.ss-module-card,.cc-panel) {background:#11182b!important;border-color:#2c3858!important}
+#adminWrap .cc-page-head {border-color:#283451}
+#adminWrap .cc-page-head h2 {color:#f5f7ff!important}
+#adminWrap .cc-panel {background:#11182b;border-color:#293552}
+#adminWrap .cc-table th {background:#17213a;color:#a9b5d1}
+#adminWrap .cc-order-filters :is(input,select),#adminWrap .cc-emoji-field :is(input,select) {background:#111a30!important;border-color:#35425f!important;color:#edf1ff!important}
+#ccEmojiStudio {display:grid;gap:14px;margin-bottom:16px}
+.cc-emoji-intro {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cc-emoji-card {padding:17px}.cc-emoji-card h3 {margin:0 0 7px!important;color:#f5f7ff!important}
+.cc-emoji-card p,.cc-emoji-feedback {color:#a3aec7!important;font:12px/1.7 Tahoma,Arial,sans-serif}
+.cc-emoji-field {display:grid;gap:6px;margin:10px 0;color:#a3aec7;font:12px Tahoma,Arial,sans-serif}
+.cc-emoji-gallery,.cc-emoji-map {display:grid;grid-template-columns:repeat(auto-fill,minmax(65px,1fr));gap:7px;max-height:300px;overflow:auto}
+.cc-emoji-map {grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+#adminWrap .cc-emoji-tile,#adminWrap .cc-map-item {background:#18223a!important;border:1px solid #344262!important;color:#e7ecff!important;border-radius:9px!important;padding:8px!important;margin:0!important;cursor:pointer}
+#adminWrap .cc-emoji-tile {display:grid;place-items:center;gap:4px}
+#adminWrap .cc-emoji-tile[aria-pressed=true] {border-color:#20d9e8!important}
+.cc-emoji-tile img,.cc-emoji-preview img {width:32px;height:32px;object-fit:contain}
+.cc-emoji-preview {display:flex;align-items:center;gap:8px;color:#a3aec7;font-size:12px;margin:10px 0}
+.cc-emoji-legacy {background:#11182b;border:1px solid #283451;padding:12px;border-radius:12px}
+.cc-emoji-legacy summary {cursor:pointer;color:#a3aec7}
+#ssNoraDialog {width:100vw!important;height:100dvh!important;margin:0!important;border-radius:0!important;
+  --ws-accent:#a28aff;--ws-line:#303b5e;--ws-panel:#10172b;--ws-raised:#19233c;--ws-text:#f5f7ff;--ws-muted:#a2afca}
+#ssNoraDialog .ss-nora-profile {background:radial-gradient(ellipse at 50% 10%,#47307888,transparent 48%),#11182b;padding:22px 16px}
+#ssNoraDialog .ss-nora-portrait {width:104px;height:104px;background:linear-gradient(135deg,#8057ff,#20d9e8);box-shadow:0 0 30px #8057ff55}
+#ssNoraDialog[data-state=speaking] .ss-nora-portrait,#ssNoraDialog[data-state=listening] .ss-nora-portrait {animation:neon-pulse 1.2s ease-in-out infinite}
+#ssNoraDialog[data-state=thinking] .ss-nora-portrait {animation:neon-pulse 2s ease-in-out infinite}
+#ssNoraDialog[data-state=error] .ss-nora-portrait {box-shadow:0 0 20px #e64ba8}
+#ssNoraDialog .ai-msg.me {background:#393065!important}
+#ssNoraDialog .cc-nora-close {display:none!important}
+.neon-catalog-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.neon-product {background:linear-gradient(145deg,#18203b,#11182b);border:1px solid #303c5c;border-radius:15px;padding:12px;min-width:0}
+.neon-product-image {height:82px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(135deg,#36265e,#17374c);overflow:hidden;color:#c7b8ff;font:700 28px Arial,sans-serif}
+.neon-product-image img {max-width:85%;max-height:70px;object-fit:contain}
+.neon-product h3 {font:700 14px/1.5 Tahoma,Arial,sans-serif!important;margin:9px 0 4px!important}
+.neon-product-meta {display:flex;justify-content:space-between;gap:6px;color:#a5b1ca;font:11px Tahoma,Arial,sans-serif;margin:7px 0}
+.neon-catalog-tools {display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.neon-catalog-tools :is(input,select) {background:#151e33!important;border:1px solid #35425f!important;color:#edf1ff!important;padding:9px!important;border-radius:9px!important}
+.neon-legacy {margin-top:16px;border:1px solid #303b5e;border-radius:12px;padding:12px;background:#11182b}
+.neon-legacy summary {cursor:pointer;color:#aab4ce;font:600 13px Tahoma,Arial,sans-serif}
+#adminWrap.neon-collapsed {grid-template-columns:68px minmax(0,1fr)!important}
+.neon-collapsed #ssV3Sidebar .neon-brand-name,.neon-collapsed #ssV3Sidebar .cc-nav-label,
+.neon-collapsed #ssV3Sidebar .cc-nav-item span,.neon-collapsed #ssV3Sidebar .cc-side-foot>div {display:none!important}
+.neon-collapsed #ssV3Sidebar .cc-brand {padding:0 8px;gap:2px;flex-direction:column;justify-content:center}
+.neon-collapsed #ssV3Sidebar nav {padding:10px 8px}
+.neon-collapsed #ssV3Sidebar .cc-nav-item {justify-content:center!important;padding:8px!important}
+.neon-collapsed #ssV3Sidebar .cc-side-foot {padding:12px 15px}
+@keyframes neon-pulse {50%{box-shadow:0 0 35px #20d9e877;transform:scale(1.025)}}
+@keyframes neon-enter {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.neon-stat,.neon-panel {animation:neon-enter .3s ease both}
+.neon-chart svg path {stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1350px){.neon-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.neon-stat-value{font-size:27px}}
 @media(max-width:1050px){
- #adminWrap.ss-v3-app>#ssV3Sidebar{padding:0 14px;gap:10px}
- #adminWrap #ssV3Sidebar .cc-nav-item{padding:7px!important;font-size:11px}
- #ssV3Sidebar .cc-nav-item svg{display:none}
- #ssV3Sidebar .cc-nav-group>[data-cc-key="users"],#ssV3Sidebar .cc-nav-group>[data-cc-key="tg_bot"]{display:none!important}
+  #adminWrap.ss-v3-app{grid-template-columns:68px minmax(0,1fr)!important}
+  #ssV3Sidebar .neon-brand-name,#ssV3Sidebar .cc-nav-label,#ssV3Sidebar .cc-nav-item span,#ssV3Sidebar .cc-side-foot>div{display:none!important}
+  #ssV3Sidebar .cc-brand{padding:0 8px;gap:2px;flex-direction:column;justify-content:center}
+  #ssV3Sidebar nav{padding:10px 8px}
+  #adminWrap #ssV3Sidebar .cc-nav-item{justify-content:center!important;padding:8px!important}
+  #ssV3Sidebar .cc-side-foot{padding:12px 15px}
+  .neon-secondary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .neon-live{display:none}
 }
 @media(max-width:760px){
- #adminWrap.ss-v3-app>#ssV3Sidebar{height:55px!important;z-index:40}
- #ssV3Sidebar nav{justify-content:flex-end}
- #ssV3Sidebar .cc-nav-group>.cc-nav-item,#ssV3Sidebar nav>.cc-nav-item{display:none!important}
- #ssV3Sidebar .cc-studio-more-menu{right:auto;left:0;width:min(270px,85vw)}
- #ssV3Top{height:48px;padding:0 10px;gap:7px}
- #ssV3Top .cc-mobile-only{display:none!important}
- #ssV3Top .cc-crumb{display:none}
- #adminWrap #ccBackdrop{display:none!important}
- .cc-grid,.cc-emoji-intro{grid-template-columns:1fr}
- .cc-studio-follow{flex-wrap:wrap}
+  #adminWrap.ss-v3-app,#adminWrap.neon-collapsed{grid-template-columns:minmax(0,1fr)!important}
+  #adminWrap.ss-v3-app>.saas-main{grid-column:1!important;grid-row:1!important}
+  #adminWrap.ss-v3-app>#ssV3Sidebar{position:fixed!important;top:0!important;left:0!important;width:255px!important;transform:translateX(-105%)!important;transition:transform .2s;z-index:101}
+  #adminWrap.cc-menu-open>#ssV3Sidebar{transform:translateX(0)!important}
+  #ssV3Sidebar .neon-brand-name,#ssV3Sidebar .cc-nav-label,#ssV3Sidebar .cc-nav-item span,#ssV3Sidebar .cc-side-foot>div{display:block!important}
+  #ssV3Sidebar .cc-brand{flex-direction:row;padding:0 14px;gap:9px}
+  #adminWrap #ssV3Sidebar .cc-nav-item{justify-content:flex-start!important}
+  #neonCollapse{display:none}
+  #adminWrap #ccBackdrop{display:none}
+  #adminWrap.cc-menu-open #ccBackdrop{display:block;position:fixed;inset:0;background:#0009;z-index:100}
+  #ssV3Top{height:56px;padding:0 10px;gap:7px}
+  #ssV3Top .cc-crumb,#neonDate,.neon-profile{display:none}
+  .cc-search kbd{display:none}
+  .neon-overview{padding:18px 12px 28px}
+  .neon-hero{align-items:flex-start;flex-direction:column}
+  .neon-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .neon-stat{padding:10px}.neon-stat-value{font-size:21px}
+  .neon-primary-grid,.neon-secondary-grid,.cc-emoji-intro{grid-template-columns:1fr}
+  .neon-panel{padding:12px}
+  .neon-panel-head{flex-wrap:wrap}
+  #ssNoraDialog[open]{grid-template-columns:1fr!important;grid-template-rows:auto minmax(0,1fr)!important}
+  #ssNoraDialog .ss-nora-profile{padding:8px!important}
+  #ssNoraDialog .ss-nora-portrait{width:38px;height:38px}
+  #ssNoraDialog .cc-nora-close{display:block!important}
 }
-#adminWrap #ssV3Sidebar .cc-studio-more-menu .cc-nav-item{width:100%;display:flex!important;justify-content:flex-start;white-space:normal}
+@media(min-width:901px) and (max-width:1050px){
+  #adminWrap.ss-v3-app{grid-template-columns:190px minmax(0,1fr)!important}
+  #ssV3Sidebar .neon-brand-name,#ssV3Sidebar .cc-nav-label,#ssV3Sidebar .cc-nav-item span,#ssV3Sidebar .cc-side-foot>div{display:block!important}
+  #ssV3Sidebar .cc-brand{padding:0 9px;gap:6px;flex-direction:row}
+  #adminWrap #ssV3Sidebar .cc-nav-item{justify-content:flex-start!important;padding:8px 11px!important}
+  .neon-live{display:flex}
+}
+.neon-small-chart svg {width:100%;height:75px}
+.neon-growth-number {font:700 25px Arial,sans-serif;color:#f5f7ff;direction:ltr;text-align:right}
+.neon-growth-number small {font:11px Tahoma,Arial,sans-serif;color:#929bb5}
+.neon-legacy {margin-top:16px;padding:14px;border:1px solid #303b58;border-radius:12px;background:#11182b}
+.neon-legacy>summary {cursor:pointer;color:#b5c1dc;font:600 13px Tahoma,Arial,sans-serif}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 </style>
-<!-- cc-studio-styles:end -->
+<!-- cc-neon-styles:end -->
 </head>
 
 <body class="theme-holo_emerald">
@@ -4737,7 +4854,7 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
   <div class="saas-sidebar-backdrop" id="saasSidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
   <div class="wrap saas-shell ss-v3-app" id="adminWrap" style="display:none;">
 <!-- cc-sidebar:start -->
-<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V7l8 8 8-8v10M4 7l8 8 8-8"/></svg></span><div><strong>SMART SERVICES</strong><small>WORKSPACE</small></div></div><nav>
+<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V7l8 8 8-8v10M4 7l8 8 8-8"/></svg></span><div class="neon-brand-name"><strong>SmartServicesBot</strong><small>AI WORKSPACE</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>
 <div class="cc-nav-group"><div class="cc-nav-label">مساحة العمل</div>
 <button type="button" class="cc-nav-item" data-cc-key="master" aria-current="page" onclick="ssV3Navigate(&quot;master&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>نظرة عامة</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="nora" onclick="ssV3Navigate(&quot;nora&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>مساعدة نورا</span></button>
@@ -4760,6 +4877,7 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
 <button type="button" class="cc-nav-item" data-cc-key="extapi" onclick="ssV3Navigate(&quot;extapi&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>تكاملات API</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="monitoring" onclick="ssV3Navigate(&quot;monitoring&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>مراقبة النظام</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="backups" onclick="ssV3Navigate(&quot;backups&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>النسخ الاحتياطي</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="bot_emojis" onclick="ssV3Navigate(&quot;bot_emojis&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>استوديو الإيموجي</span></button>
 </div>
 <div class="cc-nav-group"><div class="cc-nav-label">الإدارة</div>
 <button type="button" class="cc-nav-item" data-cc-key="settings" onclick="ssV3Navigate(&quot;settings&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>الإعدادات</span></button>
@@ -4866,9 +4984,12 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
       <button type="button" class="cc-icon-btn cc-mobile-only" aria-label="القائمة" onclick="ssV3Menu(true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button>
       <div class="cc-crumb"><span>مساحة العمل</span><span> / </span><b id="ccCrumb">نظرة عامة</b></div>
       <div class="cc-search cc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 4 3 5-8"/></svg><input id="ccSearch" type="search" placeholder="ابحث في الأقسام..." autocomplete="off" aria-label="البحث في الأقسام" oninput="ssV3Search(this.value)"><kbd>Ctrl K</kbd><div id="ccSearchResults" class="cc-pop" hidden></div></div>
+      <select id="neonDate" aria-label="الفترة الزمنية" onchange="ssV3Period(this.value)"><option value="week">آخر 7 أيام</option><option value="month">آخر 30 يومًا</option><option value="year">آخر سنة</option></select>
+      <span id="neonLive" class="neon-live"><i></i><span>بانتظار البيانات</span></span>
       <button type="button" class="cc-icon-btn" title="الإشعارات" aria-label="الإشعارات" onclick="ssV3Navigate('notifications')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 9H3c0-1 3-2 3-9M10 21h4"/></svg></button>
       <div style="position:relative"><button type="button" class="cc-btn" onclick="ssV3Pop('ccQuick')" aria-expanded="false">＋ <span>إجراء سريع</span></button>
       <div id="ccQuick" class="cc-pop" hidden><button type="button" onclick="ssV3Navigate('orders')">عرض الطلبات</button><button type="button" onclick="ssV3Navigate('deposits')">مراجعة الشحن</button><button type="button" onclick="ssV3Navigate('nora')">اسأل نورا</button><button type="button" onclick="ssV3Refresh()">تحديث البيانات</button></div></div>
+      <details class="neon-profile"><summary aria-label="حساب الإدارة"><span class="cc-avatar">S</span></summary><div class="cc-pop"><button type="button" onclick="ssV3Navigate('settings');this.closest('details').open=false">إعدادات الحساب</button></div></details>
     </header>
 <!-- cc-top:end -->
     <!-- VX: Premium top navigation (breadcrumb / search / range / alerts / quick actions / profile) -->
@@ -5055,19 +5176,59 @@ body:has(#adminWrap.ss-v3-app[style*="grid"]) #aiFabBtn{display:none!important}
     <!-- Tab 0: Master Admin Enterprise SaaS Overview Hub -->
     <div id="tab-master" class="section active card">
 <!-- cc-overview:start -->
-<main id="ssV3Overview" dir="rtl">
-      <div class="cc-heading"><div><div class="cc-eyebrow"><i></i> مركز العمليات</div><h1>لوحة القيادة</h1><p>نظرة مباشرة على أداء المتجر والطلبات ونشاط العملاء.</p></div>
-      <div class="cc-actions"><button type="button" class="cc-btn" onclick="ssV3Refresh()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg> تحديث</button><button type="button" class="cc-btn cc-primary" onclick="ssV3Navigate('nora')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> اسأل نورا</button></div></div>
-      <div id="ccMetrics" class="cc-metrics" aria-label="مؤشرات الأداء"></div>
-      <div class="cc-grid">
-        <section class="cc-panel" id="ssV3Analytics"><div class="cc-panel-head"><div><h2>أداء الإيرادات</h2><p>توزيع الإيرادات خلال الفترة المحددة</p></div>
-        <div class="cc-period"><button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button><button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button><button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button></div></div>
-        <div id="ccChart" class="cc-chart"></div><div class="cc-chart-note"><i class="cc-legend"></i><span>الإيرادات بالجنيه المصري</span></div></section>
-        <aside class="cc-panel cc-insight"><div class="cc-insight-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg></div><h2>ملخص المتابعة</h2><p>بنود تستحق المراجعة وفق بيانات اللوحة الحالية.</p><div class="cc-insight-list" id="ccInsights"></div><button type="button" class="cc-btn" onclick="ssV3Navigate('nora')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> افتح مساحة نورا</button></aside>
+<main id="ssV3Overview" dir="rtl" class="neon-overview">
+  <header class="neon-hero">
+    <div>
+      <div class="neon-kicker"><i></i> SMART SERVICES / COMMAND CENTER</div>
+      <h1>مركز العمليات</h1>
+      <p>أداء المتجر ونشاط العملاء في مساحة واحدة.</p>
+    </div>
+    <div class="cc-actions">
+      <button type="button" class="cc-btn" onclick="ssV3Refresh()">تحديث البيانات</button>
+      <button type="button" class="cc-btn cc-primary" onclick="ssV3Navigate('nora')">✦ اسأل نورا</button>
+    </div>
+  </header>
+  <div id="ccMetrics" class="neon-metrics" aria-label="مؤشرات الأداء"></div>
+  <div class="neon-primary-grid">
+    <section class="neon-panel neon-revenue" id="ssV3Analytics">
+      <div class="neon-panel-head">
+        <div><span class="neon-overline">ANALYTICS</span><h2>الإيرادات والطلبات</h2><p>تطور الأداء خلال الفترة المختارة</p></div>
+        <div class="cc-period" aria-label="الفترة الزمنية">
+          <button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button>
+          <button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button>
+          <button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button>
+        </div>
       </div>
-      <section class="cc-panel"><div class="cc-panel-head"><div><h2>آخر الطلبات</h2><p>أحدث نشاط للطلبات في المتجر</p></div><button type="button" class="cc-btn" onclick="ssV3Navigate('orders')">كل الطلبات</button></div>
-      <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div></section>
-    </main>
+      <div id="ccChart" class="neon-chart"></div>
+      <div class="neon-legend"><span><i class="purple"></i> الإيرادات</span><span><i class="cyan"></i> الطلبات</span></div>
+    </section>
+    <section class="neon-panel neon-distribution">
+      <div class="neon-panel-head"><div><span class="neon-overline">DISTRIBUTION</span><h2>حالات الطلبات</h2></div></div>
+      <div id="neonOrderDonut" class="neon-donut"><div><b>—</b><small>طلب</small></div></div>
+      <div id="neonOrderLegend" class="neon-status-legend"></div>
+    </section>
+  </div>
+  <div class="neon-secondary-grid">
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">GROWTH</span><h2>نمو العملاء</h2></div></div><div id="neonGrowth" class="neon-small-chart"></div></section>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">PAYMENTS</span><h2>طرق الدفع</h2></div></div><div id="neonPayments" class="neon-bars"></div></section>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">SERVICES</span><h2>أفضل الخدمات</h2></div></div><div id="neonServices" class="neon-bars"></div></section>
+  </div>
+  <div class="neon-primary-grid">
+    <section class="neon-panel">
+      <div class="neon-panel-head"><div><span class="neon-overline">RECENT ACTIVITY</span><h2>آخر الطلبات</h2></div><button type="button" class="cc-btn" onclick="ssV3Navigate('orders')">كل الطلبات</button></div>
+      <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div>
+    </section>
+    <section class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">LIVE FEED</span><h2>متابعة العمليات</h2></div></div>
+      <div id="ccInsights" class="neon-status-legend"></div>
+      <button type="button" class="cc-btn" onclick="ssV3Navigate('nora')">✦ افتح مساحة نورا</button>
+    </section>
+  </div>
+  <section class="neon-panel neon-map-panel">
+    <div class="neon-panel-head"><div><span class="neon-overline">GEOGRAPHY</span><h2>النشاط الجغرافي</h2><p>توزيع العملاء حسب البلد المسجل</p></div></div>
+    <div id="neonWorld" class="neon-world"></div>
+  </section>
+</main>
+
 <!-- cc-overview:end -->
       <!-- VX Overview: video-style premium dashboard (100% live data from /admin/api/state) -->
       <div id="vxOverview" class="vx-ov vx-loading">
@@ -21116,7 +21277,7 @@ async function studioAnalyze() {
   finally{btn.disabled=false;}
 }
 function studioInit() {
-  studioNavigation();studioOverview();studioEmojiMount();
+  studioEmojiMount();
   const suggestions=ssNoraSuggestionsFor;
   ssNoraSuggestionsFor=function(tab){
     const contextual={
@@ -21129,14 +21290,195 @@ function studioInit() {
   };
   const select=ssV3Select;
   ssV3Select=function(name){select(name);if(name==='bot_emojis')studioLoad();};
-  const render=ssV3Render;
-  ssV3Render=function(state,live){render(state,live);studioRender(state);};
-  if(ssV3Data)studioRender(ssV3Data);
 }
 studioInit();
 
 </script>
 <!-- cc-studio-script:end -->
+<!-- cc-neon-script:start -->
+<script id="neonScript">
+/* Neon workspace visualizations. All figures are derived from the loaded store. */
+const neonColors=['#8057ff','#20d9e8','#e64ba8','#398bff','#f4b760','#8493b5'];
+function neonNumber(v){return v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});}
+function neonBuckets(orders,days){
+  const count=days===7?7:days===30?10:12, now=new Date();
+  const end=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()), start=end-(days-1)*86400000;
+  const bins=Array.from({length:count},(_,i)=>({date:new Date(start+Math.floor(i*days/count)*86400000),revenue:0,orders:0}));
+  orders.forEach(o=>{
+    const day=Date.parse(String(o.date||'').slice(0,10)+'T00:00:00Z');
+    const i=Math.floor((day-start)/86400000*count/days);
+    if(!Number.isFinite(i)||i<0||i>=count)return;
+    bins[i].orders++;
+    if(!(typeof _VX_BAD_ST!=='undefined'&&_VX_BAD_ST.has(String(o.status||'').toLowerCase())))bins[i].revenue+=Number(o.total)||0;
+  });
+  return bins;
+}
+function neonSmooth(points){
+  if(!points.length)return '';
+  let d='M'+points[0].join(' ');
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],x=(a[0]+b[0])/2;
+    d+=' C'+x+' '+a[1]+' '+x+' '+b[1]+' '+b[0]+' '+b[1];
+  }
+  return d;
+}
+function neonSpark(values,tone){
+  if(!values.length||values.every(v=>v===0))return '';
+  const max=Math.max(1,...values),pts=values.map((v,i)=>[i*56/Math.max(1,values.length-1),19-v/max*16]);
+  return '<svg viewBox="0 0 58 22" aria-hidden="true"><path d="'+neonSmooth(pts)+'" fill="none" stroke="'+tone+'" stroke-width="2"/></svg>';
+}
+function neonChart(bins){
+  const el=ccEl('ccChart');if(!el)return;
+  const w=600,h=218,l=43,r=15,t=16,b=30;
+  const maxR=Math.max(1,...bins.map(x=>x.revenue)),maxO=Math.max(1,...bins.map(x=>x.orders));
+  const x=i=>l+i*(w-l-r)/Math.max(1,bins.length-1),y=(v,max)=>h-b-v/max*(h-t-b);
+  const rev=bins.map((v,i)=>[x(i),y(v.revenue,maxR)]),ord=bins.map((v,i)=>[x(i),y(v.orders,maxO)]);
+  const grid=Array.from({length:5},(_,i)=>{
+    const yy=y(maxR*i/4,maxR);
+    const label=Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(maxR*i/4);
+    return '<path d="M'+l+' '+yy+' H'+(w-r)+'" stroke="#303b57" stroke-dasharray="3 5"/><text x="'+(l-7)+'" y="'+(yy+4)+'" text-anchor="end" fill="#929bb5" font-size="10">'+label+'</text>';
+  }).join('');
+  const labels=bins.map((v,i)=>i%2&&bins.length>7&&i!==bins.length-1?'':'<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle" fill="#929bb5" font-size="10">'+new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(v.date)+'</text>').join('');
+  const area=neonSmooth(rev)+' L'+x(bins.length-1)+' '+(h-b)+' L'+l+' '+(h-b)+' Z';
+  el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="الإيرادات والطلبات خلال الفترة"><defs><linearGradient id="neonArea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8057ff" stop-opacity=".42"/><stop offset="1" stop-color="#8057ff" stop-opacity=".015"/></linearGradient></defs>'+grid+'<path d="'+area+'" fill="url(#neonArea)"/><path d="'+neonSmooth(rev)+'" fill="none" stroke="#a580ff" stroke-width="3"/><path d="'+neonSmooth(ord)+'" fill="none" stroke="#20d9e8" stroke-width="2.5"/>'+labels+
+    bins.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+rev[i][1]+'" r="3" fill="#a580ff"/><rect tabindex="0" data-bin="'+i+'" x="'+Math.max(l,x(i)-(w-l-r)/Math.max(1,bins.length-1)/2)+'" y="'+t+'" width="'+((w-l-r)/Math.max(1,bins.length-1)/2*(i===0||i===bins.length-1?1:2))+'" height="'+(h-t-b)+'" fill="transparent"><title>'+neonNumber(v.revenue)+' EGP · '+v.orders+' طلب</title></rect>').join('')+'</svg><div class="neon-chart-tooltip" hidden></div>';
+  const tip=el.querySelector('.neon-chart-tooltip');
+  el.querySelectorAll('[data-bin]').forEach(rect=>{
+    const show=()=>{const v=bins[Number(rect.dataset.bin)];tip.textContent=neonNumber(v.revenue)+' EGP · '+v.orders+' طلب';tip.hidden=false;tip.style.left=Math.min(72,Math.max(0,Number(rect.dataset.bin)*78/Math.max(1,bins.length-1)))+'%';tip.style.top='4px';};
+    rect.addEventListener('pointerenter',show);rect.addEventListener('focus',show);
+    rect.addEventListener('pointerleave',()=>tip.hidden=true);rect.addEventListener('blur',()=>tip.hidden=true);
+  });
+}
+function neonDistribution(orders){
+  const colors=['#20d9e8','#8057ff','#e64ba8','#657391'];
+  const groups=[['مكتمل',0],['قيد التنفيذ',0],['معلق',0],['أخرى',0]];
+  orders.forEach(o=>{const s=String(o.status||'').toLowerCase();groups[s==='completed'?0:s==='processing'?1:s==='pending'?2:3][1]++;});
+  const total=orders.length;let position=0;
+  const stops=groups.map((g,i)=>{const start=position;position+=total?g[1]/total*100:0;return colors[i]+' '+start+'% '+position+'%';});
+  const donut=ccEl('neonOrderDonut'),legend=ccEl('neonOrderLegend');
+  if(donut){donut.style.background=total?'conic-gradient('+stops.join(',')+')':'#283451';donut.innerHTML='<div><b>'+neonNumber(total)+'</b><small>طلب</small></div>';}
+  if(legend){legend.replaceChildren();groups.forEach(([label,n],i)=>{const row=document.createElement('div');const name=document.createElement('span'),dot=document.createElement('i'),val=document.createElement('b');dot.style.background=colors[i];name.append(dot,document.createTextNode(label));val.textContent=neonNumber(n);row.append(name,val);legend.append(row);});}
+}
+function neonBars(id,entries){
+  const el=ccEl(id);if(!el)return;el.replaceChildren();
+  if(!entries.length){el.textContent='لا توجد بيانات متاحة للفترة الحالية';return;}
+  const max=Math.max(1,...entries.map(e=>e[1]));
+  entries.slice(0,5).forEach(([label,value],i)=>{
+    const row=document.createElement('div'),head=document.createElement('div'),bar=document.createElement('div'),fill=document.createElement('i');
+    row.className='neon-bar-row';head.className='neon-bar-label';bar.className='neon-bar-track';
+    const name=document.createElement('span'),n=document.createElement('b');name.textContent=label;n.textContent=neonNumber(value);head.append(name,n);
+    fill.style.width=Math.max(0,value/max*100)+'%';fill.style.background=neonColors[i%neonColors.length];bar.append(fill);row.append(head,bar);el.append(row);
+  });
+}
+function neonWorld(users){
+  const el=ccEl('neonWorld');if(!el)return;
+  const countries={EG:[30,27],SA:[45,24],AE:[54,24],KW:[47,29],QA:[51,25],BH:[50,26],OM:[57,21],JO:[36,31],IQ:[44,33],MA:[-7,32],DZ:[3,28],TN:[10,34],LY:[17,27],SD:[30,15],US:[-98,39],GB:[-2,54],DE:[10,51],FR:[2,46],TR:[35,39],IN:[79,22],CA:[-106,57],AU:[134,-25]};
+  const counts={};
+  users.forEach(u=>{const code=String(u.country_code||u.country||'').trim().toUpperCase();if(countries[code])counts[code]=(counts[code]||0)+1;});
+  const max=Math.max(1,...Object.values(counts));
+  const dots=Object.entries(counts).map(([code,n])=>{const [lon,lat]=countries[code];return '<circle cx="'+((lon+180)*2)+'" cy="'+((85-lat)*2)+'" r="'+(4+8*n/max)+'" fill="#20d9e8" fill-opacity=".8" stroke="#b5fbff" stroke-width="1.5"><title>'+code+' · '+n+'</title></circle>';}).join('');
+  el.innerHTML='<div class="neon-map-art"><img src="./world-map.svg" alt="خريطة العالم"><svg viewBox="0 0 720 300" aria-label="مواقع البلدان المسجلة">'+dots+'</svg></div><p>'+(dots?'البلدان المسجلة في بيانات العملاء':'لا توجد رموز بلدان معروفة في بيانات العملاء الحالية')+'</p>';
+}
+function neonRender(state,live){
+  if(!state)return;
+  const st=state.stats||{},orders=Array.isArray(state.orders)?state.orders:[],users=Array.isArray(state.users)?state.users:[];
+  const days=ssV3Range==='week'?7:ssV3Range==='month'?30:365,bins=neonBuckets(orders,days);
+  const metrics=ccEl('ccMetrics');if(!metrics)return;
+  const defs=[
+    ['إجمالي الإيرادات',st.revenue_total,'EGP','finance',neonColors[0],bins.map(b=>b.revenue)],
+    ['إجمالي الطلبات',st.orders_total_count??orders.length,'','orders',neonColors[1],bins.map(b=>b.orders)],
+    ['العملاء',st.users_count??users.length,'','users',neonColors[2],[]],
+    ['إيرادات اليوم',st.revenue_today,'EGP','finance',neonColors[3],[]],
+    ['قيد التنفيذ',st.orders_pending,'','monitoring',neonColors[4],[]],
+    ['شحن معلق',st.pending_deposits??state.pending_deposits?.length,'','deposits',neonColors[0],[]]
+  ];
+  metrics.replaceChildren();
+  defs.forEach(([label,value,unit,key,tone,series])=>{
+    const card=document.createElement('article');card.className='neon-stat';card.style.setProperty('--tone',tone);
+    const top=document.createElement('div'),name=document.createElement('span'),symbol=document.createElement('span');
+    top.className='neon-stat-top';name.textContent=label;symbol.className='neon-stat-icon';
+    symbol.innerHTML=ccEl('ssV3Sidebar')?.querySelector('[data-cc-key="'+key+'"] svg')?.outerHTML||'✦';top.append(name,symbol);
+    const val=document.createElement('div');val.className='neon-stat-value';val.textContent=neonNumber(value)+' ';
+    if(unit){const small=document.createElement('small');small.textContent=unit;val.append(small);}
+    const foot=document.createElement('div');foot.className='neon-stat-foot';const txt=document.createElement('span');txt.textContent=series.length?'نشاط الفترة':'إجمالي المتجر';foot.append(txt);foot.insertAdjacentHTML('beforeend',neonSpark(series,tone));
+    card.append(top,val,foot);metrics.append(card);
+  });
+  neonChart(bins);neonDistribution(orders);neonWorld(users);
+  const growth=ccEl('neonGrowth'),cg=Array.isArray(state.analytics?.customer_growth)?state.analytics.customer_growth.slice(-10):[];
+  if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'#20d9e8'):'لا توجد بيانات نمو متاحة';}
+  const pm=state.vx_metrics?.payment_methods||{};
+  neonBars('neonPayments',Object.entries(pm).map(([k,v])=>[k,Number(v.total)||0]).sort((a,b)=>b[1]-a[1]));
+  const services=new Map();
+  orders.forEach(o=>{if(typeof _VX_BAD_ST!=='undefined'&&_VX_BAD_ST.has(String(o.status||'').toLowerCase()))return;const label=String(o.items_summary||'').trim();if(label)services.set(label,(services.get(label)||0)+1);});
+  neonBars('neonServices',Array.from(services).sort((a,b)=>b[1]-a[1]));
+  const status=ccEl('neonLive');if(status){status.classList.toggle('off',!live);status.querySelector('span').textContent=live?'متصل مباشرة':'بيانات محفوظة';}
+  if(ccEl('neonDate'))ccEl('neonDate').value=ssV3Range;
+  neonCatalogRender(state);
+}
+function neonCatalogRender(state){
+  const grid=ccEl('neonCatalogGrid');if(!grid||!state)return;
+  const q=ccEl('neonCatalogQuery').value.trim().toLowerCase(),category=ccEl('neonCatalogCategory').value;
+  const services=Array.isArray(state.services)?state.services:[];
+  const select=ccEl('neonCatalogCategory'),previous=select.value;
+  const cats=[...new Set(services.map(s=>String(s.category||'')).filter(Boolean))].sort();
+  select.replaceChildren(new Option('كل التصنيفات',''),...cats.map(c=>new Option(c,c)));select.value=cats.includes(previous)?previous:'';
+  grid.replaceChildren();
+  services.filter(s=>(!q||String(s.name||'').toLowerCase().includes(q))&&(!category||s.category===category)).forEach(s=>{
+    const card=document.createElement('article');card.className='neon-panel neon-product';
+    const icon=document.createElement('span');icon.className='neon-product-image';icon.textContent=String(s.name||'S').slice(0,1).toUpperCase();
+    const title=document.createElement('h3');title.textContent=s.name||'خدمة';
+    const sub=document.createElement('p');sub.textContent=s.category||'خدمات';
+    const price=document.createElement('b');price.textContent=neonNumber(s.price_egp??s.selling_price)+' EGP';
+    const custom=(state.custom_services||[]).find(x=>String(x.id)===String(s.id));
+    const edit=document.createElement('button');edit.type='button';edit.className='cc-btn';edit.textContent=custom?'تعديل الخدمة':'تفاصيل الإدارة';
+    edit.addEventListener('click',()=>{const legacy=ccEl('neonCatalogLegacy');if(legacy)legacy.open=true;if(custom&&typeof editCustomService==='function'){editCustomService(custom);ccEl('csName')?.scrollIntoView({behavior:'smooth',block:'center'});}else legacy?.scrollIntoView({behavior:'smooth',block:'start'});});
+    const meta=document.createElement('div');meta.className='neon-product-meta';
+    const availability=document.createElement('span');availability.textContent=s.is_active===false||s.is_out_of_stock?'غير متاحة':'متاحة';meta.append(price,availability);
+    card.append(icon,title,sub,meta,edit);grid.append(card);
+  });
+  if(!grid.children.length)grid.textContent='لا توجد خدمات مطابقة.';
+}
+function neonCatalogMount(){
+  const tab=ccEl('tab-prices');if(!tab||ccEl('neonCatalog'))return;
+  const legacy=document.createElement('details');legacy.id='neonCatalogLegacy';legacy.className='neon-legacy';
+  const summary=document.createElement('summary');summary.textContent='أدوات إدارة الخدمات المتقدمة';legacy.append(summary);
+  while(tab.firstChild)legacy.append(tab.firstChild);
+  const section=document.createElement('section');section.id='neonCatalog';
+  section.innerHTML='<div class="neon-catalog-tools"><input id="neonCatalogQuery" type="search" placeholder="ابحث عن خدمة" aria-label="البحث عن خدمة"><select id="neonCatalogCategory" aria-label="تصنيف الخدمات"><option value="">كل التصنيفات</option></select></div><div id="neonCatalogGrid" class="neon-catalog-grid"></div>';
+  tab.append(section,legacy);
+  ccEl('neonCatalogQuery').addEventListener('input',()=>neonCatalogRender(ssV3Data));
+  ccEl('neonCatalogCategory').addEventListener('change',()=>neonCatalogRender(ssV3Data));
+}
+const neonRenderPrevious=ssV3Render;
+ssV3Render=function(state,live){neonRenderPrevious(state,live);neonRender(state,live);neonFinanceRender(state);};
+const neonSelectPrevious=ssV3Select;
+ssV3Select=function(name){if(name==='prices')neonCatalogMount();if(name==='finance')neonFinanceMount();neonSelectPrevious(name);if(name==='prices')neonCatalogRender(ssV3Data);if(name==='finance')neonFinanceRender(ssV3Data);};
+function neonFinanceMount(){
+  const tab=ccEl('tab-finance');if(!tab||ccEl('neonFinance'))return;
+  const legacy=document.createElement('details');legacy.className='neon-legacy';
+  const summary=document.createElement('summary');summary.textContent='أدوات المركز المالي';legacy.append(summary);
+  while(tab.firstChild)legacy.append(tab.firstChild);
+  const section=document.createElement('section');section.id='neonFinance';
+  section.innerHTML='<div id="neonFinanceMetrics" class="neon-metrics"></div><div class="neon-panel"><div class="neon-panel-head"><div><span class="neon-overline">FINANCE WORKSPACE</span><h2>متابعة المدفوعات</h2><p>انتقل إلى مساحة العمل المناسبة لمراجعة العمليات.</p></div></div><div class="neon-catalog-tools"><button class="cc-btn" data-finance-tab="deposits">طلبات الشحن</button><button class="cc-btn" data-finance-tab="payments">إدارة المدفوعات</button></div></div>';
+  section.querySelectorAll('[data-finance-tab]').forEach(b=>b.addEventListener('click',()=>ssV3Navigate(b.dataset.financeTab)));
+  tab.append(section,legacy);
+}
+function neonFinanceRender(state){
+  const el=ccEl('neonFinanceMetrics');if(!el||!state)return;
+  const st=state.stats||{},ov=state.analytics?.overview||{};
+  el.replaceChildren();
+  [['الإيرادات',st.revenue_total,'EGP'],['صافي الربح',ov.net_profit_egp,'EGP'],['أرصدة العملاء',st.total_user_balance,'EGP'],['طلبات شحن معلقة',st.pending_deposits,'']].forEach(([label,value,unit],i)=>{
+    const card=document.createElement('article');card.className='neon-stat';card.style.setProperty('--tone',neonColors[i]);
+    const name=document.createElement('div'),num=document.createElement('div');name.className='neon-stat-top';name.textContent=label;num.className='neon-stat-value';num.textContent=neonNumber(value)+' '+unit;card.append(name,num);el.append(card);
+  });
+}
+ccEl('neonCollapse')?.addEventListener('click',()=>{
+  const app=ccEl('adminWrap'),collapsed=app.classList.toggle('neon-collapsed'),btn=ccEl('neonCollapse');
+  btn.textContent=collapsed?'›':'‹';btn.title=collapsed?'فتح القائمة':'طي القائمة';btn.setAttribute('aria-label',btn.title);
+});
+
+</script>
+<!-- cc-neon-script:end -->
 </body>
 
 </html>

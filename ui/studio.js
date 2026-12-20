@@ -233,7 +233,7 @@ async function studioAnalyze() {
   finally{btn.disabled=false;}
 }
 function studioInit() {
-  studioNavigation();studioOverview();studioEmojiMount();
+  studioEmojiMount();
   const suggestions=ssNoraSuggestionsFor;
   ssNoraSuggestionsFor=function(tab){
     const contextual={
@@ -246,8 +246,5 @@ function studioInit() {
   };
   const select=ssV3Select;
   ssV3Select=function(name){select(name);if(name==='bot_emojis')studioLoad();};
-  const render=ssV3Render;
-  ssV3Render=function(state,live){render(state,live);studioRender(state);};
-  if(ssV3Data)studioRender(ssV3Data);
 }
 studioInit();
