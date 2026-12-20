@@ -4953,9 +4953,11 @@ body.theme-light #ssNoraDialog .ai-msg.bot {background:#e8eafa!important;color:#
 #ssNoraDialog .ss-nora-portrait {flex:none}
 #ssNoraDialog .ss-nora-profile {position:relative}
 #ssNoraDialog .cc-nora-close {display:block!important;position:absolute;top:7px;left:8px;margin:0!important;padding:3px 9px!important;z-index:2}
-#ssNoraDialog .ai-drw-head img {display:none!important}
+#ssNoraDialog .ai-drw-head #nourHeadAvatar img {display:block!important;width:100%;height:100%;object-fit:cover;border-radius:50%}
 #ssNoraDialog .ai-drw-head {background:#151d34!important;border-bottom:1px solid #303b58!important}
 body.theme-light #ssNoraDialog .ai-drw-head {background:#e8eafa!important;border-color:#c5d1e5!important}
+body.theme-light #ssNoraDialog .ai-drw-head {color:#172440!important}
+body.theme-light #ssNoraDialog .ai-drw-head button {background:#dce4f4!important;color:#273854!important;border-color:#b9c7df!important;opacity:1}
 @media(max-width:760px){#ssNoraDialog .cc-nora-close {position:static;padding:4px!important}}
 
 </style>
@@ -21701,6 +21703,14 @@ function experienceStore(key,value){try{if(value)localStorage.setItem('ss_experi
 function experienceAvatar(key,url){
   const target=key==='nora'?document.querySelector('#ssNoraDialog .ss-nora-portrait'):ccEl('neonProfileImage');
   if(!target)return;
+  if(key==='nora'){
+    const head=ccEl('nourHeadAvatar'),asset=ccEl('experienceNoraAsset');
+    if(head&&(url||asset)){
+      const img=document.createElement('img');img.alt='';
+      img.src=url||'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asset.content.querySelector('svg').outerHTML);
+      head.replaceChildren(img);
+    }
+  }
   target.replaceChildren();
   if(key==='profile'&&!url){target.textContent='S';return;}
   if(key==='nora'&&!url){

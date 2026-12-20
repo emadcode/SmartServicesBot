@@ -81,6 +81,14 @@ function experienceStore(key,value){try{if(value)localStorage.setItem('ss_experi
 function experienceAvatar(key,url){
   const target=key==='nora'?document.querySelector('#ssNoraDialog .ss-nora-portrait'):ccEl('neonProfileImage');
   if(!target)return;
+  if(key==='nora'){
+    const head=ccEl('nourHeadAvatar'),asset=ccEl('experienceNoraAsset');
+    if(head&&(url||asset)){
+      const img=document.createElement('img');img.alt='';
+      img.src=url||'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asset.content.querySelector('svg').outerHTML);
+      head.replaceChildren(img);
+    }
+  }
   target.replaceChildren();
   if(key==='profile'&&!url){target.textContent='S';return;}
   if(key==='nora'&&!url){
