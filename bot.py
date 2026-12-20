@@ -1404,29 +1404,41 @@ def _resolve_custom_emoji_id(brand_key):
         return None
     return eid
 
+_BTN_LEADING_EMOJI_RE = re.compile(r'^[\s\U0001F000-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\u2B00-\u2BFF\uFE0F\u200D\u20E3]+')
+
+def _strip_leading_btn_emoji(text):
+    """إزالة أي إيموجي نصي في بداية نص الزر عند وجود إيموجي بريميم مخصص لمنع ظهور إيموجيين معاً."""
+    raw = str(text or '').strip()
+    cleaned = _BTN_LEADING_EMOJI_RE.sub('', raw).strip()
+    return cleaned or raw
+
 def mk_inline_btn(text, brand_key=None, style="primary", **kwargs):
-    """إنشاء زر إنلاين متوافق مع أي نسخة من pyTelegramBotAPI مع دعم الألوان والأيقونات المتحركة."""
+    """إنشاء زر إنلاين متوافق مع أي نسخة من pyTelegramBotAPI مع دعم الألوان وإيموجي واحد فقط."""
     extra = {}
     if style and 'style' in _INLINE_BTN_PARAMS:
         extra['style'] = style
     emoji_id = _resolve_custom_emoji_id(brand_key)
+    btn_label = text
     if emoji_id and 'icon_custom_emoji_id' in _INLINE_BTN_PARAMS:
         extra['icon_custom_emoji_id'] = str(emoji_id)
+        btn_label = _strip_leading_btn_emoji(text)
     try:
-        return InlineKeyboardButton(text, **extra, **kwargs)
+        return InlineKeyboardButton(btn_label, **extra, **kwargs)
     except TypeError:
         return InlineKeyboardButton(text, **kwargs)
 
 def mk_reply_btn(text, brand_key=None, style=None):
-    """إنشاء زر قائمة سفلية بألوان هادئة ومتناسقة مع واجهة تيليجرام."""
+    """إنشاء زر قائمة سفلية بألوان هادئة وإيموجي واحد فقط."""
     extra = {}
     if style and 'style' in _REPLY_BTN_PARAMS:
         extra['style'] = style
     emoji_id = _resolve_custom_emoji_id(brand_key)
+    btn_label = text
     if emoji_id and 'icon_custom_emoji_id' in _REPLY_BTN_PARAMS:
         extra['icon_custom_emoji_id'] = str(emoji_id)
+        btn_label = _strip_leading_btn_emoji(text)
     try:
-        return KeyboardButton(text, **extra)
+        return KeyboardButton(btn_label, **extra)
     except TypeError:
         return KeyboardButton(text)
 
@@ -2898,9 +2910,14 @@ def is_btn(msg, key):
     if key in btn_keywords:
         if any(k in txt for k in btn_keywords[key]):
             return True
+    txt_clean = _strip_leading_btn_emoji(txt).lower()
     for lang_dict in LANGS.values():
         target = lang_dict.get(key, '')
-        if target and (txt == target.lower() or txt.replace(' ', '') == target.lower().replace(' ', '')):
+        if not target:
+            continue
+        t_low = target.lower()
+        t_clean = _strip_leading_btn_emoji(target).lower()
+        if txt == t_low or txt_clean == t_clean or txt.replace(' ', '') == t_low.replace(' ', ''):
             return True
     return False
 
