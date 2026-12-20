@@ -1512,26 +1512,35 @@ def _md_title_to_html(text):
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     return s
 
-_DEFAULT_PREMIUM_EMOJI_PACK = "Lumpre_by_fStikBot"
+_DEFAULT_PREMIUM_EMOJI_PACKS = ["Lumpre_by_fStikBot", "IslomjonAnimeEmoji"]
 
-def _autoload_premium_emoji_pack(bot_instance, pack_name=_DEFAULT_PREMIUM_EMOJI_PACK):
-    """جلب حزمة إيموجيات تيليجرام بريميم تلقائياً وربط معرفاتها الحقيقية بأزرار الخدمات والواجهة."""
-    if not pack_name or not bot_instance:
+def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
+    """جلب حزم إيموجيات تيليجرام بريميم تلقائياً وربط معرفاتها الحقيقية بأزرار الخدمات والواجهة."""
+    packs = pack_names if isinstance(pack_names, (list, tuple)) else ([pack_names] if pack_names else list(_DEFAULT_PREMIUM_EMOJI_PACKS))
+    if not packs or not bot_instance:
         return 0
     try:
-        st_set = bot_instance.get_sticker_set(pack_name)
         stickers = []
-        for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
-            ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
-            em = str(getattr(st, 'emoji', '') or '').strip()
-            if ceid and ceid.isdigit():
-                stickers.append((idx, em, ceid))
+        seen_ids = set()
+        for pack_name in packs:
+            try:
+                st_set = bot_instance.get_sticker_set(pack_name)
+                p_cnt = 0
+                for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
+                    ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
+                    em = str(getattr(st, 'emoji', '') or '').strip()
+                    if ceid and ceid.isdigit() and ceid not in seen_ids:
+                        seen_ids.add(ceid)
+                        stickers.append((pack_name, idx, em, ceid))
+                        p_cnt += 1
+                logger.info(f"[CustomEmojiPack] Loaded '{pack_name}' ({getattr(st_set, 'title', '')}): {p_cnt} stickers")
+            except Exception as pe:
+                logger.warning(f"[CustomEmojiPack] Pack '{pack_name}' err: {pe}")
         if not stickers:
-            logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in pack '{pack_name}'")
+            logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in packs {packs}")
             return 0
-        logger.info(f"[CustomEmojiPack] Loaded '{pack_name}' ({getattr(st_set, 'title', '')}): {len(stickers)} stickers")
-        for idx, em, ceid in stickers[:60]:
-            logger.info(f"[CustomEmojiPack] #{idx:02d} emoji={em!r} id={ceid}")
+        for p_nm, idx, em, ceid in stickers[:80]:
+            logger.info(f"[CustomEmojiPack] {p_nm}#{idx:02d} emoji={em!r} id={ceid}")
 
         emoji_hints = {
             'chatgpt': ('🤖', '🟢', '💬', '🧠'),
@@ -1595,27 +1604,27 @@ def _autoload_premium_emoji_pack(bot_instance, pack_name=_DEFAULT_PREMIUM_EMOJI_
         with DB_LOCK:
             for slot, hints in emoji_hints.items():
                 matched_id = None
-                for _i, em, ceid in stickers:
+                for _p, _i, em, ceid in stickers:
                     if em and any(h in em for h in hints):
                         matched_id = ceid
                         break
                 if not matched_id:
-                    matched_id = stickers[used_cycle % len(stickers)][2]
+                    matched_id = stickers[used_cycle % len(stickers)][3]
                     used_cycle += 1
                 CUSTOM_EMOJIS[slot] = matched_id
                 _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
-            for idx, _em, ceid in stickers:
-                CUSTOM_EMOJIS[f"pack_{pack_name.lower()}_{idx}"] = ceid
+            for p_nm, idx, _em, ceid in stickers:
+                CUSTOM_EMOJIS[f"pack_{p_nm.lower()}_{idx}"] = ceid
             save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         return len(stickers)
     except Exception as exc:
-        logger.warning(f"[CustomEmojiPack] Failed to load '{pack_name}': {exc}")
+        logger.warning(f"[CustomEmojiPack] Failed to load packs {packs}: {exc}")
         return 0
 
 def _validate_custom_emojis_startup(bot_instance):
     """التحقق التلقائي من صلاحية جميع معرفات Custom Emoji في الخلفية عند بدء البوت."""
     global _VALIDATED_CUSTOM_EMOJIS_AT
-    _autoload_premium_emoji_pack(bot_instance, _DEFAULT_PREMIUM_EMOJI_PACK)
+    _autoload_premium_emoji_pack(bot_instance, _DEFAULT_PREMIUM_EMOJI_PACKS)
     try:
         ids = []
         seen = set()
