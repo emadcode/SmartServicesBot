@@ -18,8 +18,8 @@
 .neon-profile .experience-image-control {padding:7px}
 .neon-profile .experience-image-control button {font-size:11px!important;padding:6px!important}
 .experience-map {position:relative}
-.experience-map img,.experience-map svg {display:block;width:100%;height:auto}
-.experience-map svg {position:absolute;inset:0;overflow:visible}
+.experience-map svg {display:block;width:100%;height:auto}
+.experience-map>svg {position:absolute;inset:0;overflow:visible}
 .experience-marker {cursor:pointer;outline:none}
 .experience-marker:focus circle:last-child,.experience-marker:hover circle:last-child {stroke:#fff;stroke-width:3}
 .experience-ring {fill:none;stroke:#20d9e8;stroke-width:1.5;opacity:.6;transform-box:fill-box;transform-origin:center;animation:experience-ring 2s ease-out infinite}
@@ -28,6 +28,9 @@
 .experience-map-info {display:flex;align-items:center;gap:8px;margin:10px 0;color:#b5c1dc;font:12px Tahoma,Arial,sans-serif;cursor:pointer}
 .experience-indicator {width:8px;height:8px;border-radius:50%;background:#20d9e8;box-shadow:0 0 9px #20d9e8}
 .experience-events {display:flex;gap:6px;flex-wrap:wrap;direction:rtl}
+.experience-event-item {display:flex;gap:4px;align-items:center}
+.experience-country-select {max-width:125px;font:11px Tahoma,Arial,sans-serif;background:#18243c;color:#d4dff6;border:1px solid #354462;border-radius:8px;padding:5px}
+body.theme-light .experience-country-select {background:#fff;color:#273854;border-color:#bcc9df}
 #adminWrap .experience-event {background:#18243c!important;border:1px solid #354462!important;border-radius:8px!important;color:#d4dff6!important;font:11px Tahoma,Arial,sans-serif;padding:6px 9px!important;margin:0!important;cursor:pointer}
 #adminWrap .experience-event:hover {border-color:#8057ff!important}
 #neonWake[aria-pressed=true] {border-color:#20d9e8!important;color:#8ff5ef!important}
@@ -103,3 +106,8 @@ body.theme-light #ssNoraDialog .ai-msg.bot {background:#e8eafa!important;color:#
 }
 @media(prefers-reduced-motion:reduce){.experience-ring,#ssNoraDialog .ss-nora-portrait img {animation:none!important}}
 @media(max-width:760px){#ssV3Top .neon-profile{display:block}#ssV3Top .neon-profile .cc-pop{z-index:70}}
+@media(max-width:1050px){
+  #neonThemeToggle {font-size:0!important;width:35px;height:35px;flex:none}
+  #neonThemeToggle:after {content:"☀";font-size:17px}
+  #neonThemeToggle[aria-pressed=true]:after {content:"☾"}
+}

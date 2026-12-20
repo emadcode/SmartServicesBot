@@ -15,13 +15,15 @@ for(const code of Object.keys(experienceCountries)){
   }
 }
 function experienceCountry(value){return experienceCountryNames.get(String(value||'').trim().toUpperCase())||null;}
+function experienceLocations(){try{return JSON.parse(localStorage.getItem('ss_experience_locations')||'{}')||{};}catch(_){return {};}}
 let experienceSeen=null,experienceEvents=[],experienceSelected=null,experienceFresh=new Map();
 function experiencePurchases(state){
   const users=new Map((Array.isArray(state?.users)?state.users:[]).map(u=>[String(u.user_id??u.id),u]));
+  const locations=experienceLocations();
   return (Array.isArray(state?.orders)?state.orders:[]).filter(o=>String(o.status||'').toLowerCase()==='completed').map(o=>{
     const u=users.get(String(o.user_id))||{};
     return {id:String(o.order_id??o.id??''),date:String(o.date||''),total:Number(o.total)||0,
-      country:experienceCountry(o.country_code||o.country||u.country_code||u.country)};
+      country:experienceCountry(o.country_code||o.country||u.country_code||u.country)||experienceCountry(locations[String(o.order_id??o.id??'')])};
   }).filter(o=>o.id);
 }
 function experienceWorld(users){
@@ -38,7 +40,9 @@ function experienceWorld(users){
     const [lon,lat]=experienceCountries[code],x=(lon+180)*2,y=(85-lat)*2;
     return '<g class="experience-marker '+(experienceFresh.get(code)>Date.now()?'experience-new':'')+'" tabindex="0" role="button" data-country="'+code+'" aria-label="'+code+'، '+n+' طلب"><circle class="experience-ring" cx="'+x+'" cy="'+y+'" r="10"/><circle cx="'+x+'" cy="'+y+'" r="5" fill="#20d9e8" stroke="#e6ffff" stroke-width="1.5"/></g>';
   }).join('');
-  host.innerHTML='<div class="experience-map"><img src="./world-map.svg" alt="خريطة البلدان المسجلة"><svg viewBox="0 0 720 300" aria-label="مشتريات حسب البلد">'+dots+'</svg></div><div class="experience-map-info"><span class="experience-indicator"></span><span id="experienceMapInfo"></span></div><div class="experience-events" id="experienceEvents"></div>';
+  host.innerHTML='<div class="experience-map"><div class="experience-map-land" role="img" aria-label="خريطة البلدان المسجلة"></div><svg viewBox="0 0 720 300" aria-label="مشتريات حسب البلد">'+dots+'</svg></div><div class="experience-map-info"><span class="experience-indicator"></span><span id="experienceMapInfo"></span></div><div class="experience-events" id="experienceEvents"></div>';
+  const mapAsset=ccEl('experienceMapAsset');
+  if(mapAsset)host.querySelector('.experience-map-land').append(mapAsset.content.cloneNode(true));
   const info=ccEl('experienceMapInfo'),list=ccEl('experienceEvents');
   const countryName=code=>{try{return new Intl.DisplayNames(['ar'],{type:'region'}).of(code);}catch(_){return code;}};
   const draw=()=>{
@@ -47,10 +51,19 @@ function experienceWorld(users){
     list.replaceChildren();
     const filtered=experienceEvents.filter(o=>!selected||o.country===selected);
     filtered.slice(0,8).forEach(o=>{
-      const row=document.createElement('button');row.type='button';row.className='experience-event';
+      const item=document.createElement('div'),row=document.createElement('button');item.className='experience-event-item';row.type='button';row.className='experience-event';
       row.textContent='#'+o.id.slice(-8)+' · '+(o.country?countryName(o.country):'بلد غير مسجل')+' · '+neonNumber(o.total)+' EGP';
       row.addEventListener('click',()=>{ssV3Navigate('orders');const q=ccEl('ccOrderQuery');if(q){q.value=o.id;q.dispatchEvent(new Event('input'));}});
-      list.append(row);
+      item.append(row);
+      if(!o.country){
+        const select=document.createElement('select');select.className='experience-country-select';select.setAttribute('aria-label','تحديد بلد الطلب محليًا');
+        select.add(new Option('تحديد البلد محليًا',''));
+        Object.keys(experienceCountries).sort().forEach(code=>select.add(new Option(countryName(code),code)));
+        select.addEventListener('change',()=>{if(!select.value)return;const locations=experienceLocations();locations[o.id]=select.value;
+          try{localStorage.setItem('ss_experience_locations',JSON.stringify(locations));experienceWorld(users);}catch(_){toast('تعذر حفظ البلد محليًا',true);}});
+        item.append(select);
+      }
+      list.append(item);
     });
     if(!filtered.length)list.textContent='لا توجد مشتريات مطابقة في السجل المتاح.';
   };
@@ -68,20 +81,18 @@ function experienceStore(key,value){try{if(value)localStorage.setItem('ss_experi
 function experienceAvatar(key,url){
   const target=key==='nora'?document.querySelector('#ssNoraDialog .ss-nora-portrait'):ccEl('neonProfileImage');
   if(!target)return;
-  target.replaceChildren();const img=document.createElement('img');img.src=url||(key==='nora'?'./nora-avatar.svg':'');
-  img.alt=key==='nora'?'صورة نورا':'صورة الحساب';
+  target.replaceChildren();
   if(key==='profile'&&!url){target.textContent='S';return;}
-  target.append(img);
   if(key==='nora'&&!url){
-    fetch('./nora-avatar.svg').then(r=>{if(!r.ok)throw new Error('avatar');return r.text();}).then(svg=>{
-      if(img.parentNode!==target)return;
-      const parsed=new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
-      if(parsed.localName!=='svg')return;
-      const avatar=document.importNode(parsed,true);avatar.setAttribute('aria-label','شخصية نورا');
+    const asset=ccEl('experienceNoraAsset');
+    if(asset){
+      const fragment=asset.content.cloneNode(true),avatar=fragment.querySelector('svg');
+      avatar.setAttribute('aria-label','شخصية نورا');
       if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)avatar.querySelectorAll('animateTransform').forEach(n=>n.remove());
-      img.replaceWith(avatar);
-    }).catch(()=>{});
+      target.append(fragment);return;
+    }
   }
+  const img=document.createElement('img');img.src=url||'';img.alt=key==='nora'?'صورة نورا':'صورة الحساب';target.append(img);
 }
 function experienceImageInput(key,label){
   const wrap=document.createElement('div');wrap.className='experience-image-control';
@@ -123,8 +134,7 @@ function experienceInit(){
     if(pop)pop.append(experienceImageInput('profile','تغيير صورة الحساب'));
   }
   const nora=document.querySelector('#ssNoraDialog .ss-nora-profile');
-  if(nora){const portrait=nora.querySelector('.ss-nora-portrait');if(portrait){portrait.replaceChildren();
-    const img=document.createElement('img');img.src=experienceStored('nora')||'./nora-avatar.svg';img.alt='شخصية نورا';portrait.append(img);}
+  if(nora){
     nora.append(experienceImageInput('nora','تغيير صورة نورا'));
     const note=document.createElement('p');note.className='experience-voice-note';
     note.textContent='لتفعيل «يا نور»، استخدم زر الاستماع في مركز العمليات. يحتاج الميكروفون إلى إذن المتصفح وقد تُرسل مقاطع الصوت لخدمة التفريغ.';nora.append(note);}

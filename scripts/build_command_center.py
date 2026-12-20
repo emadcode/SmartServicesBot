@@ -54,7 +54,11 @@ def top():
 
 
 def overview():
-    return (ROOT / "ui/neon-overview.html").read_text(encoding="utf-8")
+    html = (ROOT / "ui/neon-overview.html").read_text(encoding="utf-8")
+    assets = (("experienceMapAsset", "docs/world-map.svg"), ("experienceNoraAsset", "docs/nora-avatar.svg"))
+    templates = "\n".join('<template id="' + key + '">' + (ROOT / path).read_text(encoding="utf-8") + '</template>'
+                          for key, path in assets)
+    return html.replace("</main>", templates + "\n</main>")
 
 def build():
     text = PAGE.read_text(encoding="utf-8")
