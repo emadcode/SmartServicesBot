@@ -20191,6 +20191,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
 
     const _AI_TTS_CACHE = new Map();
     async function aiSpeakText(text, force = false, onEnd = null) {
+      if (!document.getElementById('vSynth')?.checked) {if (onEnd) setTimeout(onEnd,250); return;}
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
       const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#]/gu, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) { if (onEnd) onEnd(); return; }
@@ -22301,7 +22302,7 @@ const box=by('stBox'),input=by('stText'),list=by('stList'),mic=by('stMic'),say=t
 let rec,stream,timer,seq=0,abort;
 function cancel(){seq++;clearTimeout(timer);abort?.abort();if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop());rec=stream=null;mic.disabled=false;mic.textContent='تسجيل';mic.setAttribute('aria-pressed','false')}
 function exit(){cancel();box.close()}
-function go(key){exit();ssV3Navigate(key)}
+function go(key,kind='open'){exit();ssV3Navigate(key);window.stHumanReply?.(kind)}
 function item(parent,p,action){const b=document.createElement('button');b.type='button';if(p.icon)b.append(p.icon.cloneNode(true));b.append(document.createTextNode(p.label));b.onclick=action;parent.append(b)}
 const hero=by('ssV3Overview')?.querySelector('.neon-hero');
 if(hero){const links=document.createElement('div');links.id='stLinks';hero.after(links);for(const k of ['orders','prices','users','bot_emojis']){const p=pages.find(x=>x.key===k);if(p)item(links,p,()=>go(k))}}
@@ -22315,12 +22316,13 @@ function render(run=false){
  const [key,id]=m[1]==='الطلبات'?['orders','ordSearch']:m[1]==='العملاء'?['users','usrSearch']:['prices','srvSearch'];
  const value=m[2].trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);
  label='بحث في '+(m[1]||'الخدمات')+' عن '+value;
- action=()=>{go(key);requestAnimationFrame(()=>{const el=by(id);if(el){for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true;el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();el.scrollIntoView({block:'center'})}})};
- }else if(['حدث البيانات','تحديث البيانات','تحديث'].includes(q)){label='تحديث البيانات';action=()=>{exit();ssV3Refresh()}}
+ action=()=>{go(key,'find');requestAnimationFrame(()=>{const el=by(id);if(id==='srvSearch'&&by('neonCatalogQuery')){by('neonCatalogQuery').value=value;by('neonCatalogQuery').dispatchEvent(new Event('input'))}if(el){for(let a=el.parentElement;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true;el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();el.scrollIntoView({block:'center'})}})};
+ }else if(['حدث البيانات','تحديث البيانات','تحديث'].includes(q)){label='تحديث البيانات';action=()=>{exit();ssV3Refresh();window.stHumanReply?.('reload')}}
  if(action){if(run)return action();item(list,{label},action);say('اضغط Enter للتنفيذ');return}
  const matches=pages.filter(p=>p.terms.some(t=>t.includes(q)));
  const exact=matches.filter(p=>p.terms.includes(q));
  if(run&&exact.length===1)return go(exact[0].key);
+ if(run&&!matches.length)window.stHumanReply?.('unknown');
  for(const p of matches)item(list,p,()=>go(p.key));
  say(!matches.length?'الأمر غير معروف. جرّب اسم القسم أو اكتب «ابحث عن» ثم اسم الخدمة.':q?'اختر القسم المطلوب':'كل الأقسام');
 }
@@ -22359,6 +22361,158 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&box.open)e
 })();
 </script>
 
+<style id="orbitLayout">
+html body:not(.theme-light) #adminWrap.ss-v3-app{--st-bg:#080d1b;--st-panel:#12182e;--st-line:#ffffff20;--st-dim:#bcc2dc;--st-accent:#c6beff;--st-tint:#8275fc33;--pane:linear-gradient(130deg,#ffffff0b,#ffffff03),#0e142a82;--cc-line:#ffffff18;--cc-muted:#b1bad3;--cc-text:#f4f4ff;background:radial-gradient(ellipse 42% 65% at 24% 5%,#443cb1aa,transparent),radial-gradient(ellipse 42% 65% at 95% 12%,#007f8f99,transparent),radial-gradient(ellipse 52% 70% at 61% 107%,#89275f9c,transparent),#070b18!important;background-attachment:fixed!important}
+html body #adminWrap.ss-v3-app{--pane:#ffffffed;--edge:1px solid var(--st-line);--gap:clamp(10px,1vw,18px)}
+html body #adminWrap.ss-v3-app .saas-main,html body #adminWrap.ss-v3-app #tab-master.active,html body #adminWrap.ss-v3-app #ssV3Overview,html body #adminWrap.ss-v3-app #ssV3Overview .neon-hero{background:transparent!important;box-shadow:none!important;border:0!important}
+html body #adminWrap.ss-v3-app :is(#ssV3Sidebar,.neon-stat,.neon-panel,.saas-main>.section.card:not(#tab-master),.ss-module-card,.cc-panel,.card .card){background:var(--pane)!important;border:var(--edge)!important;border-radius:14px!important;box-shadow:inset 0 1px #ffffff07,0 5px 18px #0509160c!important}
+html body #adminWrap.ss-v3-app #ssV3Top{background:var(--pane)!important;backdrop-filter:blur(24px);height:58px;border-bottom:var(--edge);padding-inline:18px;gap:10px}
+html body #adminWrap #ssV3Top .cc-crumb{display:none!important}
+html body #adminWrap.ss-v3-app #ssV3Top :is(.cc-search,button,select,.neon-profile>summary){border:var(--edge)!important;box-shadow:none!important;border-radius:9px!important}
+html body #adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-group,html body #adminWrap.ss-v3-app #ssV3Sidebar .cc-side-foot{background:none!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0 0 5px!important}
+html body #adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-item{min-height:34px!important;padding:7px 12px!important;font-size:13px!important;border:1px solid transparent!important}
+html body #adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-item[aria-current=page]{background:#9685ff30!important;box-shadow:none!important;border-color:#ac9aff55!important;color:var(--st-text)!important}
+html body #adminWrap #ssV3Sidebar .cc-nav-label{padding:9px 12px!important;opacity:.8;font-size:11px!important}
+#adminWrap #ssV3Sidebar .cc-brand small,#aiFabBtn,#adminWrap #ssV3Overview :is(.neon-kicker,.neon-overline,.neon-panel-head p),#adminWrap #ssV3Overview .neon-stat:before{display:none!important}
+@media(min-width:1121px){html body #adminWrap.ss-v3-app>#ssV3Sidebar{top:12px!important;left:12px!important;height:calc(100dvh - 24px)!important;max-height:calc(100dvh - 24px)!important;padding:8px!important;backdrop-filter:blur(18px)}html body #adminWrap.ss-v3-app .saas-main{padding-left:12px!important}}
+@media(max-width:1120px){html body #adminWrap.ss-v3-app>#ssV3Sidebar{background:var(--st-panel)!important}}
+html body #adminWrap.ss-v3-app #ssV3Overview{padding:14px 18px 28px!important}
+html body #adminWrap.ss-v3-app #ssV3Overview .neon-hero{padding:0!important;margin:0 0 14px!important;align-items:center}
+html body #adminWrap.ss-v3-app #ssV3Overview .neon-hero h1{font-size:24px!important;margin:0!important;letter-spacing:0}
+html body #adminWrap.ss-v3-app #ssV3Overview .neon-hero p{font-size:12px!important;color:var(--st-dim)!important}
+html body #adminWrap.ss-v3-app #ssV3Overview :is(.cc-btn,.cc-period button){font:12px Tahoma,Arial,sans-serif!important;min-height:32px;padding:6px 11px!important;border-radius:8px!important;box-shadow:none!important}
+html body #adminWrap.ss-v3-app #ssV3Overview .cc-primary{background:#6358d8!important;color:white!important}
+html body #adminWrap #ssV3Overview .neon-panel{padding:14px!important}
+html body #adminWrap #ssV3Overview .neon-panel h2{font-size:15px!important}
+html body #adminWrap #ssV3Overview .neon-panel-head{margin-bottom:9px!important}
+html body #adminWrap #ccMetrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap);direction:ltr}
+html body #adminWrap #ccMetrics .neon-stat{direction:rtl;cursor:pointer;padding:12px 15px!important}
+html body #adminWrap #ccMetrics .neon-stat-top{justify-content:flex-start;gap:9px;color:var(--st-text);flex-direction:row-reverse;direction:ltr}
+html body #adminWrap #ccMetrics .neon-stat-value{font-size:clamp(20px,2vw,31px)!important;margin:5px 0;font-variant-numeric:tabular-nums}
+html body #adminWrap #ccMetrics .neon-stat-foot svg{width:76px;height:26px}
+#adminWrap #orbitPending{display:flex;gap:12px;flex-wrap:wrap;border-top:var(--edge);margin:12px 0;padding-top:12px}
+#adminWrap #orbitPending .neon-stat{flex:1;padding:6px!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+#adminWrap #orbitPending .neon-stat-value{font-size:19px!important}
+#orbitPending .neon-stat-foot{display:none}
+#adminWrap #ssV3Overview :is(.neon-primary-grid,.neon-secondary-grid){gap:var(--gap);margin-bottom:var(--gap)}
+#adminWrap #ssV3Overview #ccChart{height:clamp(185px,24vh,280px);min-height:0}
+#adminWrap #ccChart svg{width:100%;height:100%}
+#adminWrap #ssV3Overview #neonOrderDonut{width:116px;height:116px;margin:6px auto}
+#adminWrap #ssV3Overview #neonOrderDonut>div{width:92px;height:92px}
+#adminWrap #ssV3Overview #neonOrderLegend{gap:6px}
+#adminWrap #ssV3Overview .neon-status-legend>div{padding-block:3px}
+#adminWrap #ssV3Overview .cc-table :is(th,td){font-size:12px!important;padding:9px!important}
+#adminWrap #ssV3Overview .cc-table th{background:#8592c411!important}
+#adminWrap #ssV3Overview #stLinks button{background:var(--pane)!important;font-size:13px!important}
+#adminWrap #stBox .orbitVoices{padding:10px;border:var(--edge);border-radius:10px;font-size:13px}
+#adminWrap #stBox .orbitVoices summary{cursor:pointer}
+#adminWrap #stBox .orbitVoices .stRow{flex-wrap:wrap;margin:8px 0}
+#adminWrap #stBox .orbitVoices button{font-size:12px!important;min-height:32px;padding:5px 9px!important}
+#adminWrap #stBox .orbitVoices select{max-width:100%;padding:8px;background:var(--st-panel);color:var(--st-text);border:var(--edge);border-radius:8px}
+@media(prefers-reduced-motion:no-preference){
+@keyframes glassSlide{from{transform:translateY(9px)}to{transform:none}}
+@keyframes glassTrace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+#adminWrap .section.active :is(.neon-panel,.neon-stat,.ss-module-card){animation:glassSlide .35s ease-out}
+#adminWrap .section.active #ccChart svg{animation:glassTrace .7s ease-out}
+#adminWrap .section.active .neon-panel:hover{border-color:#998af66b!important}}
+@media(max-width:900px){html body #adminWrap #ccMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}html body #adminWrap.ss-v3-app #ssV3Overview{padding:12px!important}html body #adminWrap #ccMetrics .neon-stat{padding:10px!important}#adminWrap #ccMetrics .neon-stat-foot span{font-size:9px}html body #adminWrap #ccMetrics .neon-stat-foot svg{width:52px}}
+@media(max-width:600px){html body #adminWrap.ss-v3-app #ssV3Overview .neon-hero{align-items:stretch}#adminWrap #ssV3Overview .cc-actions{gap:5px;display:flex;flex-wrap:wrap}html body #adminWrap.ss-v3-app #ssV3Overview .cc-actions button{min-width:0!important;flex:1;width:auto!important;font-size:11px!important;padding:6px!important}#adminWrap #stBox{max-height:92dvh}}
+#aiWelcomeToast{display:none!important}
+#adminWrap #ssV3Top #neonThemeToggle:after{content:"☀";font-size:17px}
+#adminWrap #ssV3Top #neonThemeToggle[aria-pressed=true]:after{content:"☾"}
+html body #adminWrap.ss-v3-app #ssV3Top .cc-search{min-width:0!important;max-width:320px;flex:1}
+html body #adminWrap.ss-v3-app #ssV3Top #neonThemeToggle{font-size:0!important;width:36px!important;min-width:36px!important}
+#adminWrap #orbitUsers{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:12px;margin-bottom:16px;direction:ltr}
+#adminWrap #orbitUsers>section{direction:rtl}
+#adminWrap #tab-finance #ssV3Analytics{margin-block:16px}
+#adminWrap #tab-finance #ccChart{height:270px}
+@media(max-width:850px){#adminWrap #orbitUsers{grid-template-columns:1fr}}
+</style>
+<script>
+(()=>{
+const id=k=>document.getElementById(k),overview=id('ssV3Overview'),metrics=id('ccMetrics');
+if(!overview||!metrics)return;
+const hero=overview.querySelector('.neon-hero');
+hero.querySelector('h1').textContent='نظرة عامة';
+hero.querySelector('p').textContent='المبيعات وحركة الطلبات والعملاء';
+hero.querySelector('.cc-primary').textContent='مساعدة نورا';
+const primary=overview.querySelectorAll('.neon-primary-grid');
+primary[0].after(primary[1]);
+primary[1].after(id('stLinks'),overview.querySelector('.neon-popular'));
+const pending=document.createElement('div');pending.id='orbitPending';id('ccInsights').after(pending);
+function arrange(){
+ const cards=[...metrics.children];if(cards.length!==6)return;
+ pending.replaceChildren(...cards.slice(4));
+ cards.forEach((card,i)=>{
+  card.tabIndex=0;card.setAttribute('role','button');
+  card.onclick=()=>ssV3Navigate(['finance','orders','users','finance','orders','deposits'][i]);
+  card.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();card.click()}};
+ });
+}
+new MutationObserver(arrange).observe(metrics,{childList:true});arrange();
+const map=overview.querySelector('.neon-map-panel'),anchor=document.createComment('map');map.before(anchor);
+const usersGrid=document.createElement('div');usersGrid.id='orbitUsers';
+const growth=id('neonGrowth').closest('section'),growthStart=document.createComment('growth');
+growth.before(growthStart);
+const graph=id('ssV3Analytics'),graphStart=document.createComment('graph');graph.before(graphStart);
+const select=ssV3Select;
+ssV3Select=function(key){
+ const result=select(key);
+ if(key==='users'){const section=id('tab-users');const head=section?.querySelector('.cc-page-head');usersGrid.append(map,growth);if(head)head.after(usersGrid);else section?.prepend(usersGrid)}
+ else {anchor.after(map);growthStart.after(growth);usersGrid.remove()}
+ if(key==='finance'&&id('neonFinanceMetrics'))id('neonFinanceMetrics').after(graph);else graphStart.after(graph);
+ return result;
+};
+const dlg=id('stBox');
+dlg.insertAdjacentHTML('beforeend',`<details class="orbitVoices"><summary>الردود بصوت بشري</summary>
+<p>سجّل جملة قصيرة لكل حالة أو اختر ملف صوت. الردود محفوظة في المتصفح على جهازك فقط. من غير تسجيل، يظهر الرد كتابة.</p>
+<select id="vKind" aria-label="نوع الرد"><option value="open">فتح قسم</option><option value="find">عرض نتائج البحث</option><option value="reload">بدء تحديث البيانات</option><option value="unknown">أمر غير مفهوم</option></select>
+<div class="stRow"><button type="button" id="vRec">سجّل ردّك</button><button type="button" id="vImport">اختيار ملف</button><button type="button" id="vPlay">استماع</button><button type="button" id="vClear">إزالة</button></div>
+<input id="vFile" type="file" accept="audio/*" hidden><p id="vState" role="status"></p>
+<label><input type="checkbox" id="vSynth"> السماح بصوت نورا الصناعي في المحادثة</label></details>`);
+const key=()=> 'ss-human-'+id('vKind').value,note=t=>id('vState').textContent=t;
+const get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
+const synth=id('vSynth');synth.checked=get('ss-allow-synth')==='yes';
+synth.onchange=()=>{try{localStorage.setItem('ss-allow-synth',synth.checked?'yes':'no')}catch{}};
+let player,rec,mic,clock,token=0;
+function info(){const saved=!!get(key());note(saved?'الرد محفوظ على الجهاز':'مفيش تسجيل للحالة دي');id('vPlay').disabled=id('vClear').disabled=!saved}
+id('vKind').onchange=info;info();
+function play(k){
+ const data=get(k);if(!data.startsWith('data:audio/'))return;
+ player?.pause();player=new Audio(data);player.play().catch(()=>note('تعذر التشغيل، جرّب ملف صوتي آخر'));
+}
+window.stHumanReply=kind=>play('ss-human-'+kind);
+id('vPlay').onclick=()=>play(key());
+id('vClear').onclick=()=>{player?.pause();localStorage.removeItem(key());info()};
+function save(blob,k){
+ if(!blob?.size||blob.size>600000||!blob.type.startsWith('audio/'))return note('اختار ملف صوت حجمه أقل من ٦٠٠ كيلوبايت');
+ const reader=new FileReader();reader.onload=()=>{try{localStorage.setItem(k,reader.result);info()}catch{note('مساحة التخزين غير كافية')}};reader.readAsDataURL(blob)
+}
+id('vImport').onclick=()=>id('vFile').click();
+id('vFile').onchange=e=>{save(e.target.files[0],key());e.target.value=''};
+function stop(){
+ token++;clearTimeout(clock);if(rec?.state==='recording')rec.stop();mic?.getTracks().forEach(t=>t.stop());rec=mic=null;
+ id('vRec').textContent='سجّل ردّك';for(const k of ['stMic','vKind','vImport','vPlay','vClear','vRec'])id(k).disabled=false;info();
+}
+dlg.addEventListener('close',()=>{if(mic||id('vRec').disabled)stop()});
+id('vRec').onclick=async()=>{
+ if(rec?.state==='recording'){rec.stop();return}
+ if(id('stMic').disabled||id('stMic').getAttribute('aria-pressed')==='true'||_AI_LISTENING||_GOGO_WAKE_ON)return note('أوقف الاستماع للأوامر الأول');
+ player?.pause();const t=++token,k=key(),chunks=[];
+ for(const b of ['stMic','vKind','vImport','vPlay','vClear','vRec'])id(b).disabled=true;
+ try{
+ const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+ if(t!==token||!dlg.open){stream.getTracks().forEach(a=>a.stop());return}
+ mic=stream;const r=rec=new MediaRecorder(stream);
+ r.ondataavailable=e=>chunks.push(e.data);
+ r.onstop=()=>{if(t===token){stop();save(new Blob(chunks,{type:r.mimeType||'audio/webm'}),k)}};
+ r.onerror=()=>{stop();note('تعذر حفظ التسجيل')};
+ r.start();id('vRec').disabled=false;id('vRec').textContent='إيقاف وحفظ';note('جاري تسجيل الرد لمدة ٥ ثوانٍ…');
+ clock=setTimeout(()=>{if(r.state==='recording')r.stop()},5000);
+ }catch{stop();note('تعذر التسجيل، راجع إذن الميكروفون أو اختر ملفًا')}
+};
+})();
+</script>
 </body>
 
 </html>
