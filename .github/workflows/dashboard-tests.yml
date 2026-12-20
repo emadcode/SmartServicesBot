@@ -8,6 +8,7 @@ on:
       - tests/test_dashboard_ui.py
       - tests/test_workspace_ui.py
       - tests/test_command_center_ui.py
+      - tests/test_studio_ui.py
       - ui/**
       - scripts/build_dashboard_workspace.py
       - scripts/build_command_center.py
@@ -18,6 +19,7 @@ on:
       - tests/test_dashboard_ui.py
       - tests/test_workspace_ui.py
       - tests/test_command_center_ui.py
+      - tests/test_studio_ui.py
       - ui/**
       - scripts/build_dashboard_workspace.py
       - scripts/build_command_center.py
@@ -38,3 +40,4 @@ jobs:
       - run: python -B -m unittest discover -s tests -p test_dashboard_ui.py -v
       - run: python -B -m unittest discover -s tests -p test_workspace_ui.py -v
       - run: python -B -m unittest discover -s tests -p test_command_center_ui.py -v
+      - run: python -B -m unittest discover -s tests -p test_studio_ui.py -v

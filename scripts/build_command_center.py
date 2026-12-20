@@ -79,13 +79,18 @@ def build():
     text = replace(text, "overview", overview(), '<div id="tab-master" class="section active card">')
     css = (ROOT / "ui/command-center.css").read_text(encoding="utf-8")
     js = (ROOT / "ui/command-center.js").read_text(encoding="utf-8")
+    studio_css = (ROOT / "ui/studio.css").read_text(encoding="utf-8")
+    studio_js = (ROOT / "ui/studio.js").read_text(encoding="utf-8")
     text = replace(text, "styles", '<style id="ccStyles">\n' + css + '\n</style>', '</head>', True)
+    text = replace(text, "studio-styles", '<style id="studioStyles">\n' + studio_css + '\n</style>', '</head>', True)
     pattern = r'<!-- cc-script:start -->.*?<!-- cc-script:end -->\n?'
     text = re.sub(pattern, '', text, count=1, flags=re.S)
+    text = re.sub(r'<!-- cc-studio-script:start -->.*?<!-- cc-studio-script:end -->\n?', '', text, count=1, flags=re.S)
     before, closing, after = text.rpartition('</body>')
     if not closing:
         raise ValueError("Missing body")
-    text = before + block("script", '<script id="ccScript">\n' + js + '\n</script>') + '\n' + closing + after
+    text = (before + block("script", '<script id="ccScript">\n' + js + '\n</script>') + '\n' +
+            block("studio-script", '<script id="studioScript">\n' + studio_js + '\n</script>') + '\n' + closing + after)
     PAGE.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
 
 
