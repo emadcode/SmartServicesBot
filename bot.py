@@ -1512,9 +1512,110 @@ def _md_title_to_html(text):
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     return s
 
+_DEFAULT_PREMIUM_EMOJI_PACK = "Lumpre_by_fStikBot"
+
+def _autoload_premium_emoji_pack(bot_instance, pack_name=_DEFAULT_PREMIUM_EMOJI_PACK):
+    """جلب حزمة إيموجيات تيليجرام بريميم تلقائياً وربط معرفاتها الحقيقية بأزرار الخدمات والواجهة."""
+    if not pack_name or not bot_instance:
+        return 0
+    try:
+        st_set = bot_instance.get_sticker_set(pack_name)
+        stickers = []
+        for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
+            ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
+            em = str(getattr(st, 'emoji', '') or '').strip()
+            if ceid and ceid.isdigit():
+                stickers.append((idx, em, ceid))
+        if not stickers:
+            logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in pack '{pack_name}'")
+            return 0
+        logger.info(f"[CustomEmojiPack] Loaded '{pack_name}' ({getattr(st_set, 'title', '')}): {len(stickers)} stickers")
+        for idx, em, ceid in stickers[:60]:
+            logger.info(f"[CustomEmojiPack] #{idx:02d} emoji={em!r} id={ceid}")
+
+        emoji_hints = {
+            'chatgpt': ('🤖', '🟢', '💬', '🧠'),
+            'gemini': ('✨', '💎', '🌟', '⭐'),
+            'claude api': ('✴️', '🧠', '🟠', '🤖'),
+            'grok': ('⚡', '⚫', '✖️', '🚀'),
+            'canva': ('🎨', '🖌️', '🔵', '✨'),
+            'adobe': ('🅰️', '🎨', '🔴', '🎬'),
+            'figma': ('🟣', '🎨', '📐'),
+            'capcut': ('✂️', '🎬', '🎥', '🎞️'),
+            'notion': ('📓', '📝', '📄', '🗒️'),
+            'grammarly': ('✍️', '📝', '🟢', '✅'),
+            'autodesk': ('📐', '🏗️', '⚙️'),
+            'cursor': ('⌨️', '💻', '🖱️'),
+            'codex api': ('🧩', '💻', '⚙️'),
+            'replit': ('🟠', '🌀', '💻'),
+            'lovable': ('💖', '❤️', '💜'),
+            'telegram': ('✈️', '📨', '💙', '💎'),
+            'vpn': ('🛡️', '🔒', '🌐'),
+            'proton vpn': ('🛡️', '🟣', '🔒'),
+            'surfshark vpn': ('🦈', '🛡️', '🌊'),
+            'netflix': ('🟥', '🍿', '🎬', '📺'),
+            'prime video': ('📦', '🍿', '📺', '▶️'),
+            'youtube': ('▶️', '📺', '🔴'),
+            'spotify': ('🎧', '🎵', '🟢'),
+            'udemy': ('🎓', '📚', '🟣'),
+            'coursera': ('📘', '🎓', '🔵'),
+            'edx': ('🏛️', '🎓'),
+            'duolingo': ('🦉', '🟢', '🎓'),
+            'linkedin': ('🔷', '💼', '💎'),
+            'zoom': ('📹', '🎥', '🔵'),
+            'windows': ('🪟', '💻', '🔵'),
+            'mails': ('📧', '✉️', '📬'),
+            'outlook': ('📧', '✉️', '🔵'),
+            'eleven labs': ('🎙️', '🔊', '🎵'),
+            'heygen': ('🧑‍💼', '🎬', '🎥'),
+            'kling': ('🎞️', '🎬'),
+            'higgsfield': ('🎥', '🎬'),
+            'gamma': ('📊', '📈'),
+            'muse ai': ('♾️', '🎙️'),
+            'n8n': ('🔗', '⚙️'),
+            'ready accounts': ('🔐', '🔑'),
+            'menu_website': ('🌐', '🚀', '✨'),
+            'menu_services': ('🛍️', '🔥', '💎', '✨'),
+            'menu_topup': ('💲', '💰', '💳', '⚡'),
+            'menu_more': ('🎁', '🎉', '⭐'),
+            'menu_account': ('👤', '💎', '🪪'),
+            'menu_support': ('💬', '🎧', '❓'),
+            'menu_guide': ('🔑', '⚙️', '📖'),
+            'fire': ('🔥', '⚡', '✨'),
+            'spark': ('✨', '🌟', '💎'),
+            'check': ('✅', '✔️', '🟢'),
+            'rocket': ('🚀', '⚡', '✨'),
+            'buy': ('✅', '🛍️', '💳'),
+            'search': ('🔍', '🔎'),
+            'refresh': ('🔄', '♻️'),
+            'home': ('🏠', '🏡'),
+        }
+
+        used_cycle = 0
+        with DB_LOCK:
+            for slot, hints in emoji_hints.items():
+                matched_id = None
+                for _i, em, ceid in stickers:
+                    if em and any(h in em for h in hints):
+                        matched_id = ceid
+                        break
+                if not matched_id:
+                    matched_id = stickers[used_cycle % len(stickers)][2]
+                    used_cycle += 1
+                CUSTOM_EMOJIS[slot] = matched_id
+                _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
+            for idx, _em, ceid in stickers:
+                CUSTOM_EMOJIS[f"pack_{pack_name.lower()}_{idx}"] = ceid
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        return len(stickers)
+    except Exception as exc:
+        logger.warning(f"[CustomEmojiPack] Failed to load '{pack_name}': {exc}")
+        return 0
+
 def _validate_custom_emojis_startup(bot_instance):
     """التحقق التلقائي من صلاحية جميع معرفات Custom Emoji في الخلفية عند بدء البوت."""
     global _VALIDATED_CUSTOM_EMOJIS_AT
+    _autoload_premium_emoji_pack(bot_instance, _DEFAULT_PREMIUM_EMOJI_PACK)
     try:
         ids = []
         seen = set()
