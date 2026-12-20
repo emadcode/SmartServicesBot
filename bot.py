@@ -1678,6 +1678,7 @@ def _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False):
         return {"ok": False, "error": str(exc)}
 
 _DEFAULT_PREMIUM_EMOJI_PACKS = [
+    "atlas_store_by_Atlas_Storebot",
     "emoji_86196_by_TgEmojis_bot",
     "namlc1Emoji",
     "UIcons",
@@ -1837,7 +1838,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False):
 
     tiles = []
     for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
-        if len(tiles) >= 75:
+        if len(tiles) >= 150:
             break
         ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
         if not ceid or not ceid.isdigit():
@@ -1930,6 +1931,10 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False):
                     logger.info(f"[EmojiVision] matched {key} -> #{li} ({idx_lookup[li]})")
 
     if matched:
+        if 'outlook' in matched and 'mails' not in matched:
+            matched['mails'] = matched['outlook']
+        if 'chatgpt api' in matched and 'codex api' not in matched:
+            matched['codex api'] = matched['chatgpt api']
         with DB_LOCK:
             for mk, mv in matched.items():
                 CUSTOM_EMOJIS[mk] = mv
@@ -1954,6 +1959,10 @@ def _validate_custom_emojis_startup(bot_instance):
         _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False)
     except Exception as be:
         logger.warning(f"[OfficialBrandPack] startup err: {be}")
+    try:
+        _analyze_pack_visually_with_ai(bot_instance, "atlas_store_by_Atlas_Storebot", force=False)
+    except Exception as ve:
+        logger.warning(f"[EmojiVision] startup err for 'atlas_store_by_Atlas_Storebot': {ve}")
     try:
         ids = []
         seen = set()
@@ -8985,7 +8994,7 @@ def admin_api_vision_map_emojis():
     data = request.get_json(silent=True) or {}
     raw_pack = str(data.get('pack') or data.get('url') or '').strip()
     pack_name = _extract_pack_name(raw_pack) if raw_pack else ''
-    targets = [pack_name] if pack_name else ["emoji_86196_by_TgEmojis_bot", "namlc1Emoji"]
+    targets = [pack_name] if pack_name else ["atlas_store_by_Atlas_Storebot"]
     merged = {}
     errors = []
     for p in targets:

@@ -5124,6 +5124,16 @@ body.theme-light .offer-preview-price {color:#087c80}
   .offer-side>.offer-block:first-child {order:-1}
 }
 @media(prefers-reduced-motion:reduce){.offer-emoji-badge span{animation:none}}
+.neon-popular-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.neon-popular-card{display:grid;grid-template-columns:38px 1fr;gap:5px 10px;text-align:start;padding:15px;border:1px solid var(--cc-line,#7775);border-radius:14px;background:var(--cc-panel,#202336);color:inherit;cursor:pointer;min-width:0}
+.neon-popular-card:hover,.neon-popular-card:focus-visible{border-color:#8071f4;outline-color:#8071f4}
+.neon-popular-rank{grid-row:span 2;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#7660e526;color:#a18eff;font-weight:800}
+.neon-popular-card strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.neon-popular-card small{opacity:.8;font-size:12px}
+.neon-popular-track{grid-column:1/-1;height:5px;border-radius:9px;background:#8883;overflow:hidden;margin-top:7px}
+.neon-popular-track i{display:block;height:100%;background:linear-gradient(90deg,#6855dc,#aa83ff);border-radius:inherit}
+@media(max-width:950px){.neon-popular-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.neon-popular-grid{grid-template-columns:1fr}}
 
 /* Day mode colors for the workspace, including nested controls and states. */
 body.theme-light:has(#adminWrap.ss-v3-app) {
@@ -5619,6 +5629,10 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     </div>
   </header>
   <div id="ccMetrics" class="neon-metrics" aria-label="مؤشرات الأداء"></div>
+  <section class="neon-panel neon-popular">
+    <div class="neon-panel-head"><div><span class="neon-overline">أداء المتجر</span><h2>الأكثر شراءً</h2><p>الخدمات حسب عدد الطلبات المكتملة عبر البوت والموقع</p></div></div>
+    <div id="neonPopular" class="neon-popular-grid"></div>
+  </section>
   <div class="neon-primary-grid">
     <section class="neon-panel neon-revenue" id="ssV3Analytics">
       <div class="neon-panel-head">
@@ -8446,13 +8460,14 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           <div class="card" style="padding:16px; margin:0;">
             <h3 style="margin:0 0 10px;">📦 استيراد حزمة تيليجرام بريميم + توزيع تلقائي</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-              <input id="botEmojiPackInput" type="text" dir="ltr" placeholder="https://t.me/addemoji/PackName" style="flex:1; min-width:210px;">
+              <input id="botEmojiPackInput" type="text" dir="ltr" value="https://t.me/addemoji/atlas_store_by_Atlas_Storebot" placeholder="https://t.me/addemoji/PackName" style="flex:1; min-width:210px;">
               <button type="button" class="btn-ok" id="botEmojiImportBtn" onclick="importBotEmojiPackAuto()">⚡ استيراد وتوزيع تلقائي</button>
               <button type="button" class="btn-primary" id="botEmojiVisionBtn" onclick="analyzeBotEmojiPackWithAi()">🧠 تحليل الصور بالـ AI وربطها صح</button>
               <button type="button" class="btn-ok" id="botEmojiBuildBrandBtn" onclick="buildOfficialBrandEmojiPack()">🏗️ توليد شعارات الخدمات الرسمية (100% مطابقة)</button>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px;">
               <span style="color:var(--muted);">حزم جاهزة:</span>
+              <button type="button" class="btn-ok" style="padding:4px 10px; font-size:11.5px;" onclick="document.getElementById('botEmojiPackInput').value='https://t.me/addemoji/atlas_store_by_Atlas_Storebot'; importAndVisionMapAtlas();">⭐ Atlas Store (توزيع بصري تلقائي)</button>
               <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="document.getElementById('botEmojiPackInput').value='https://t.me/addemoji/emoji_86196_by_TgEmojis_bot'; importBotEmojiPackAuto();">TgEmojis (86196)</button>
               <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="document.getElementById('botEmojiPackInput').value='https://t.me/addemoji/namlc1Emoji'; importBotEmojiPackAuto();">namlc1Emoji</button>
               <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11.5px;" onclick="document.getElementById('botEmojiPackInput').value='https://t.me/addemoji/Lumpre_by_fStikBot'; importBotEmojiPackAuto();">Lumpre_by_fStikBot</button>
@@ -20097,6 +20112,10 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         if (btn) { btn.disabled = false; btn.textContent = '🏗️ توليد شعارات الخدمات الرسمية (100% مطابقة)'; }
       }
     }
+    async function importAndVisionMapAtlas() {
+      await importBotEmojiPackAuto();
+      await analyzeBotEmojiPackWithAi();
+    }
     async function saveSingleServiceEmoji(clearOnly = false) {
       const key = document.getElementById('botEmojiServiceKey')?.value || '';
       const ceid = clearOnly ? '' : String(document.getElementById('botEmojiCustomIdInput')?.value || '').trim();
@@ -21756,6 +21775,27 @@ function neonWorld(users){
   const dots=Object.entries(counts).map(([code,n])=>{const [lon,lat]=countries[code];return '<circle cx="'+((lon+180)*2)+'" cy="'+((85-lat)*2)+'" r="'+(4+8*n/max)+'" fill="#20d9e8" fill-opacity=".8" stroke="#b5fbff" stroke-width="1.5"><title>'+code+' · '+n+'</title></circle>';}).join('');
   el.innerHTML='<div class="neon-map-art"><img src="./world-map.svg" alt="خريطة العالم"><svg viewBox="0 0 720 300" aria-label="مواقع البلدان المسجلة">'+dots+'</svg></div><p>'+(dots?'البلدان المسجلة في بيانات العملاء':'لا توجد رموز بلدان معروفة في بيانات العملاء الحالية')+'</p>';
 }
+function neonPopularRender(state){
+  const el=ccEl('neonPopular');if(!el)return;
+  const rows=Array.isArray(state.popular_services)?state.popular_services.slice(0,4):[];
+  el.replaceChildren();
+  if(!rows.length){el.textContent='لا توجد مشتريات مكتملة مسجلة للعرض بعد.';return;}
+  const max=Math.max(1,...rows.map(r=>Number(r.orders)||0));
+  rows.forEach((r,i)=>{
+    const card=document.createElement('button');card.type='button';card.className='neon-popular-card';
+    const rank=document.createElement('span');rank.className='neon-popular-rank';rank.textContent=String(i+1).padStart(2,'0');
+    const name=document.createElement('strong');name.textContent=r.name;
+    const count=document.createElement('small');count.textContent=neonNumber(r.orders)+' طلب مكتمل';
+    const bar=document.createElement('span');bar.className='neon-popular-track';
+    const fill=document.createElement('i');fill.style.width=(100*Number(r.orders)/max)+'%';bar.append(fill);
+    card.append(rank,name,count,bar);
+    card.addEventListener('click',()=>{
+      ssV3Navigate('prices');
+      const q=ccEl('neonCatalogQuery');if(q){q.value=r.name;q.dispatchEvent(new Event('input'));}
+    });
+    el.append(card);
+  });
+}
 function neonRender(state,live){
   if(!state)return;
   const st=state.stats||{},orders=Array.isArray(state.orders)?state.orders:[],users=Array.isArray(state.users)?state.users:[];
@@ -21780,7 +21820,7 @@ function neonRender(state,live){
     const foot=document.createElement('div');foot.className='neon-stat-foot';const txt=document.createElement('span');txt.textContent=series.length?'نشاط الفترة':'إجمالي المتجر';foot.append(txt);foot.insertAdjacentHTML('beforeend',neonSpark(series,tone));
     card.append(top,val,foot);metrics.append(card);
   });
-  neonChart(bins);neonDistribution(orders);neonWorld(users);
+  neonChart(bins);neonDistribution(orders);neonWorld(users);neonPopularRender(state);
   const growth=ccEl('neonGrowth'),cg=Array.isArray(state.analytics?.customer_growth)?state.analytics.customer_growth.slice(-10):[];
   if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'#20d9e8'):'لا توجد بيانات نمو متاحة';}
   const pm=state.vx_metrics?.payment_methods||{};
