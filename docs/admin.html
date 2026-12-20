@@ -3885,6 +3885,85 @@
     }
     body.theme-light .ai-msg-spk { background: #e0f2fe !important; color: #0369a1 !important; border-color: #bae6fd !important; }
   </style>
+  <style id="enterpriseSaasTokens">
+    /* ===== Enterprise SaaS Design System (Linear / Stripe / Vercel inspired) ===== */
+    body.theme-holo_emerald {
+      --vx-bg: #090b0f; --vx-bg2: #0d1016; --vx-side: #0b0e14;
+      --vx-card: rgba(16, 19, 25, 0.90); --vx-card2: rgba(12, 15, 20, 0.92);
+      --vx-line: rgba(255, 255, 255, 0.075); --vx-line2: rgba(99, 102, 241, 0.28);
+      --vx-neon: #6366f1; --vx-green: #10b981; --accent: #6366f1; --accent2: #38bdf8;
+      --vx-text: #f4f4f5; --vx-muted: #a1a1aa;
+      background: #090b0f !important;
+      background-image:
+        radial-gradient(920px 460px at 85% -8%, rgba(99, 102, 241, 0.11), transparent 62%),
+        radial-gradient(760px 420px at 10% 100%, rgba(56, 189, 248, 0.07), transparent 60%) !important;
+    }
+    body.theme-holo_emerald .aurora-fixed-bg { opacity: 0.35 !important; filter: blur(95px) saturate(1.05) !important; }
+    body.theme-holo_emerald .saas-sidebar {
+      background: rgba(11, 14, 20, 0.96) !important;
+      border-color: rgba(255, 255, 255, 0.07) !important;
+    }
+    body.theme-holo_emerald .card,
+    body.theme-holo_emerald .section.card,
+    body.theme-holo_emerald .vx-card {
+      background: rgba(16, 19, 25, 0.88) !important;
+      border: 1px solid rgba(255, 255, 255, 0.075) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 10px 28px rgba(0, 0, 0, 0.32) !important;
+      backdrop-filter: blur(12px);
+    }
+    body.theme-holo_emerald .vx-card:hover {
+      border-color: rgba(99, 102, 241, 0.28) !important;
+    }
+    body.theme-holo_emerald .btn-ok,
+    body.theme-holo_emerald .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28) !important;
+    }
+    body.theme-holo_emerald table th {
+      background: rgba(255, 255, 255, 0.03) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+      color: #a1a1aa !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.02em;
+    }
+    body.theme-holo_emerald table td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    }
+    #aiAssistantDrawer {
+      background: rgba(13, 16, 22, 0.96) !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58) !important;
+      transition: width .24s ease, height .24s ease, right .24s ease, bottom .24s ease, border-radius .24s ease, opacity .2s ease, transform .22s ease;
+    }
+    #aiAssistantDrawer.expanded {
+      width: min(980px, calc(100vw - 32px)) !important;
+      height: min(86vh, calc(100vh - 36px)) !important;
+      right: 16px !important;
+      bottom: 16px !important;
+      border-radius: 18px !important;
+    }
+    .nora-tools-bar {
+      display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: rgba(9, 11, 15, 0.45);
+    }
+    .nora-tools-bar button {
+      background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.28);
+      color: #c7d2fe; border-radius: 8px; padding: 4px 8px; font-size: 10.5px;
+      font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s;
+    }
+    .nora-tools-bar button:hover { background: rgba(99, 102, 241, 0.24); border-color: rgba(129, 140, 248, 0.55); }
+    body.theme-light #aiAssistantDrawer {
+      background: rgba(255, 255, 255, 0.98) !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    body.theme-light .nora-tools-bar { background: #f8fafc; border-color: #e2e8f0; }
+    body.theme-light .nora-tools-bar button { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+  </style>
 </head>
 
 <body class="theme-holo_emerald">
@@ -17835,7 +17914,8 @@
         <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="toggleAiApiConfigPanel()" title="Gemini API Settings">⚙️</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="clearAiChatHistory()" title="Clear Chat">🧹</button>
         <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiMute()" id="aiMuteBtn" title="Mute / Unmute Voice">🔊</button>
-        <button type="button" class="ai-ico-btn" style="width:32px; height:32px; font-size:13px;" onclick="toggleAiAssistantDrawer(false)" title="Close">✕</button>
+        <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="toggleNoraFullscreen()" id="noraExpandBtn" title="Expand / Fullscreen Mode">⛶</button>
+        <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="toggleAiAssistantDrawer(false)" title="Close">✕</button>
       </div>
     </div>
     <div id="aiApiConfigPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.82); border-bottom:1px solid rgba(167,139,250,0.22); font-size:11.5px;">
@@ -17844,6 +17924,15 @@
         <input id="aiGeminiKeyInput" type="password" dir="ltr" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1; min-width:0; height:34px; padding:0 9px; border-radius:9px; font-size:11.5px;">
         <button type="button" class="btn-ok" onclick="saveAiGeminiKeyLive()" style="padding:0 12px; height:34px; border-radius:9px; font-size:11.5px; white-space:nowrap;">💾 Save &amp; Test</button>
       </div>
+    </div>
+    <div class="nora-tools-bar" aria-label="Nora Live Backend Tools">
+      <button type="button" onclick="runNoraTool('get_dashboard_statistics')">📊 Stats</button>
+      <button type="button" onclick="runNoraTool('get_orders', {limit: 8})">📦 Orders</button>
+      <button type="button" onclick="runNoraTool('get_payment_transactions')">💳 Payments</button>
+      <button type="button" onclick="runNoraTool('search_customers', {query: ''})">👥 Customers</button>
+      <button type="button" onclick="runNoraTool('check_telegram_bot_status')">🤖 Bot Health</button>
+      <button type="button" onclick="runNoraTool('get_top_services')">🏆 Top Services</button>
+      <button type="button" onclick="runNoraTool('create_business_report')">📄 Report</button>
     </div>
     <div id="aiMemoryPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.88); border-bottom:1px solid rgba(56,189,248,0.22); font-size:11.5px; max-height:190px; overflow-y:auto;">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
@@ -18188,6 +18277,33 @@
           toast('🧠 تم حفظ المعلومة في ذاكرة نور');
         }
       } catch (e) { toast('⚠️ تعذر الحفظ: ' + e.message, true); }
+    }
+    function toggleNoraFullscreen() {
+      const drw = document.getElementById('aiAssistantDrawer');
+      const btn = document.getElementById('noraExpandBtn');
+      if (!drw) return;
+      const exp = drw.classList.toggle('expanded');
+      if (btn) btn.textContent = exp ? '🗗' : '⛶';
+    }
+    async function runNoraTool(tool, args = {}) {
+      const stEl = document.getElementById('aiDrwStatus');
+      _setNourVisualState('thinking');
+      if (stEl) stEl.textContent = '⚙️ Running tool: ' + tool + '...';
+      try {
+        const res = await api('/admin/api/ai-assistant/tool', { tool, args });
+        if (res && res.ok) {
+          _NOOR_LAST_REPLY = res.summary || 'Done';
+          _appendAiMsg(res.summary || 'تم تنفيذ الأداة بنجاح.', 'bot');
+          _setNourVisualState('happy');
+          if (stEl) stEl.textContent = '● Live Tool Executed ✓';
+        } else {
+          _appendAiMsg('⚠️ Tool error: ' + ((res && res.error) || 'failed'), 'bot');
+          _setNourVisualState('error');
+        }
+      } catch (e) {
+        _appendAiMsg('⚠️ Tool error: ' + e.message, 'bot');
+        _setNourVisualState('error');
+      }
     }
     async function clearNoorServerHistory() {
       try {

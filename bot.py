@@ -8956,6 +8956,125 @@ def admin_api_ai_dictionary():
         "intent_groups": list((d.get("intent_synonyms") or {}).keys()),
     })
 
+@app.route('/admin/api/ai-assistant/tool', methods=['POST'])
+def admin_api_ai_tool():
+    """تنفيذ أدوات قراءة وتحليل آمنة للبيانات الحقيقية لصالح Nora AI (مقفول بصلاحية الأدمن)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    tool = str(data.get('tool') or '').strip()
+    args = data.get('args') if isinstance(data.get('args'), dict) else {}
+    snap = _build_ai_live_snapshot()
+    try:
+        if tool == 'get_dashboard_statistics':
+            return jsonify({"ok": True, "tool": tool, "data": snap, "summary": (
+                f"إيراد النهارده {snap['today_revenue']:g} جنيه ({snap['today_orders']} طلب)، "
+                f"إيراد الشهر {snap['monthly_revenue']:g} جنيه، العملاء {snap['total_customers']}، "
+                f"ومدفوعات معلقة {snap['pending_payments']}."
+            )})
+        if tool == 'get_orders':
+            limit = max(1, min(20, int(args.get('limit') or 10)))
+            orders_out = []
+            with DB_LOCK:
+                if isinstance(USER_ORDERS, dict):
+                    for uid, lst in USER_ORDERS.items():
+                        for o in (lst if isinstance(lst, list) else []):
+                            if isinstance(o, dict):
+                                orders_out.append({
+                                    "source": "bot",
+                                    "user_id": str(uid),
+                                    "service": str(o.get('service') or o.get('name') or '—'),
+                                    "price": float(o.get('price') or 0),
+                                    "status": str(o.get('status') or 'completed'),
+                                    "date": str(o.get('date') or o.get('timestamp') or ''),
+                                })
+                if isinstance(WEB_ORDERS, dict):
+                    for oid, o in WEB_ORDERS.items():
+                        if isinstance(o, dict):
+                            orders_out.append({
+                                "source": "web",
+                                "order_id": str(oid),
+                                "service": str(o.get('service_name') or o.get('product_name') or '—'),
+                                "price": float(o.get('total_amount') or 0),
+                                "status": str(o.get('status') or 'pending'),
+                                "date": str(o.get('created_at') or ''),
+                            })
+            orders_out = orders_out[-limit:][::-1]
+            return jsonify({"ok": True, "tool": tool, "count": len(orders_out), "data": orders_out, "summary": (
+                f"عرض آخر {len(orders_out)} طلب من قاعدة البيانات الحقيقية (المكتمل: {snap['completed_orders']} | المعلق: {snap['pending_orders']} | الفاشل: {snap['failed_orders']})."
+            )})
+        if tool == 'search_customers':
+            q = str(args.get('query') or '').strip().lower()
+            hits = []
+            db = load_db() or {}
+            for uid, u in db.items():
+                if not isinstance(u, dict):
+                    continue
+                un = str(u.get('username') or '')
+                fn = str(u.get('first_name') or '')
+                if not q or q in str(uid).lower() or q in un.lower() or q in fn.lower():
+                    hits.append({
+                        "user_id": str(uid),
+                        "name": fn or un or str(uid),
+                        "username": f"@{un.lstrip('@')}" if un else "—",
+                        "balance": float(u.get('balance') or 0),
+                        "banned": bool(u.get('banned')),
+                    })
+                    if len(hits) >= 12:
+                        break
+            return jsonify({"ok": True, "tool": tool, "count": len(hits), "data": hits, "summary": (
+                f"لقيت {len(hits)} عميل مطابق من أصل {snap['total_customers']} عميل مسجل."
+            )})
+        if tool == 'get_payment_transactions':
+            return jsonify({"ok": True, "tool": tool, "data": {
+                "pending_payments": snap['pending_payments'],
+                "failed_payments": snap['failed_payments'],
+                "ntfy_connected": snap['ntfy_connected'],
+                "total_wallet_balance": snap['total_wallet_balance'],
+            }, "summary": (
+                f"المدفوعات المعلقة: {snap['pending_payments']}، الفاشلة: {snap['failed_payments']}، "
+                f"إجمالي المحافظ: {snap['total_wallet_balance']:g} جنيه، "
+                f"وربط ntfy: {'متصل' if snap['ntfy_connected'] else 'محتاج فحص'}."
+            )})
+        if tool == 'check_telegram_bot_status':
+            return jsonify({"ok": True, "tool": tool, "data": {
+                "ntfy_connected": snap['ntfy_connected'],
+                "group_members": snap['group_members'],
+                "visitors_today": snap['visitors_today'],
+                "open_tickets": snap['open_tickets'],
+                "total_customers": snap['total_customers'],
+            }, "summary": (
+                f"البوت شغال مع {snap['total_customers']} عميل و{snap['group_members']} عضو بالجروب، "
+                f"زيارات الموقع اليوم {snap['visitors_today']}، وتذاكر الدعم المفتوحة {snap['open_tickets']}."
+            )})
+        if tool == 'get_top_services':
+            return jsonify({"ok": True, "tool": tool, "data": snap['top_services'], "summary": (
+                f"أعلى خدمات مبيعاً: " + ("، ".join(f"{s['name']} ({s['revenue']:g} EGP)" for s in snap['top_services'][:4]) or "لا توجد مبيعات بعد")
+            )})
+        if tool == 'create_business_report':
+            recs = []
+            if snap['pending_payments'] > 0:
+                recs.append(f"راجع {snap['pending_payments']} عملية دفع معلقة.")
+            if snap['open_tickets'] > 0:
+                recs.append(f"رد على {snap['open_tickets']} تذكرة دعم مفتوحة.")
+            if not snap['ntfy_connected']:
+                recs.append("افحص ربط تطبيق الإشعارات ntfy لتفعيل الشحن التلقائي.")
+            if not recs:
+                recs.append("الوضع ممتاز ومستقر، يمكنك إطلاق عرض أو كوبون جديد لزيادة المبيعات.")
+            report = (
+                f"تقرير SmartServicesBot المباشر:\n"
+                f"• الطلبات اليوم: {snap['today_orders']} (الإجمالي: {snap['total_orders']})\n"
+                f"• إيراد اليوم: {snap['today_revenue']:g} EGP | الشهر: {snap['monthly_revenue']:g} EGP | الكلي: {snap['total_revenue']:g} EGP\n"
+                f"• العملاء: {snap['total_customers']} | أرصدة المحافظ: {snap['total_wallet_balance']:g} EGP\n"
+                f"• المدفوعات المعلقة: {snap['pending_payments']} | الفاشلة: {snap['failed_payments']}\n"
+                f"• توصيات:\n- " + "\n- ".join(recs)
+            )
+            return jsonify({"ok": True, "tool": tool, "data": snap, "summary": report})
+        return jsonify({"ok": False, "error": f"unknown_tool:{tool}"}), 400
+    except Exception as e:
+        logger.warning(f"[NoraTool] {tool} err: {e}")
+        return jsonify({"ok": False, "error": str(e)[:160]}), 500
+
 def _local_ai_reply(msg, snap, lang='auto'):
     _cleaned, egy_norm, _glosses = _normalize_arabic_speech(msg)
     is_ar = (lang == 'ar') or (lang == 'auto' and any('\u0600' <= ch <= '\u06FF' for ch in msg))
@@ -15755,55 +15874,28 @@ def fetch_digital_services_news(lang='ar'):
 
 def get_service_icon(name):
     n = (name or '').lower()
-    if any(x in n for x in ['gemini', 'جيميناي', 'جيمناي']): return '✨'
-    if any(x in n for x in ['gpt', 'chatgpt', 'openai']): return '🟢'
-    if any(x in n for x in ['claude', 'كلود']): return '✴️'
-    if any(x in n for x in ['grok', 'جروك']): return '⚫'
-    if any(x in n for x in ['cursor']): return '⌨️'
-    if any(x in n for x in ['codex']): return '🧩'
-    if any(x in n for x in ['replit']): return '🟠'
-    if any(x in n for x in ['lovable']): return '💖'
-    if any(x in n for x in ['railway']): return '🚆'
-    if any(x in n for x in ['render']): return '☁️'
-    if any(x in n for x in ['warp']): return '⚡'
-    if any(x in n for x in ['midjourney', 'ميدجورني', 'leonardo']): return '🌌'
-    if any(x in n for x in ['higgsfield']): return '🎥'
-    if any(x in n for x in ['kling']): return '🎞️'
-    if any(x in n for x in ['eleven']): return '🎙️'
-    if any(x in n for x in ['heygen']): return '🧑‍💼'
-    if any(x in n for x in ['muse']): return '♾️'
-    if any(x in n for x in ['wispr']): return '🗣️'
-    if any(x in n for x in ['manus']): return '🪄'
-    if any(x in n for x in ['factory']): return '🏭'
-    if any(x in n for x in ['gamma']): return '📊'
-    if any(x in n for x in ['notion', 'نوشن']): return '📓'
-    if any(x in n for x in ['grammarly']): return '✍️'
-    if any(x in n for x in ['zoom']): return '📹'
-    if any(x in n for x in ['ms365', 'microsoft', 'windows', 'ويندوز', 'مايكروسوفت']): return '🪟'
-    if any(x in n for x in ['capcut', 'كاب كات']): return '✂️'
-    if any(x in n for x in ['canva', 'كانفا']): return '🖌️'
-    if any(x in n for x in ['adobe', 'creative cloud', 'أدوبي', 'ادوبي']): return '🅰️'
-    if any(x in n for x in ['figma', 'فيجما']): return '🟣'
-    if any(x in n for x in ['autodesk']): return '📐'
-    if any(x in n for x in ['n8n', 'automation']): return '🔗'
-    if any(x in n for x in ['surfshark']): return '🦈'
-    if any(x in n for x in ['proton']): return '🛡️'
-    if any(x in n for x in ['express', 'vpn', 'في بي إن']): return '🔒'
-    if any(x in n for x in ['netflix', 'نتفلكس']): return '🟥'
-    if any(x in n for x in ['prime']): return '📦'
-    if any(x in n for x in ['youtube', 'يوتيوب']): return '▶️'
+    if any(x in n for x in ['gemini', 'جيميناي']): return '✨'
+    if any(x in n for x in ['gpt', 'chatgpt', 'openai']): return '🤖'
+    if any(x in n for x in ['claude', 'كلود']): return '🧠'
+    if any(x in n for x in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp']): return '💻'
+    if any(x in n for x in ['grok', 'جروك']): return '⚡'
+    if any(x in n for x in ['midjourney', 'ميدجورني', 'leonardo', 'kling', 'higgsfield']): return '🌌'
+    if any(x in n for x in ['eleven', 'heygen', 'muse']): return '🎙️'
+    if any(x in n for x in ['gamma', 'notion', 'ms365', 'microsoft', 'zoom']): return '💼'
+    if any(x in n for x in ['ai', 'ذكاء', 'manus', 'wispr', 'factory']): return '🪄'
+    if any(x in n for x in ['capcut', 'كاب كات']): return '🎬'
+    if any(x in n for x in ['creative', 'adobe', 'cloud', 'canva', 'figma', 'autodesk', 'تصميم']): return '🎨'
+    if any(x in n for x in ['n8n', 'bot', 'automation']): return '⚙️'
+    if any(x in n for x in ['vpn', 'في بي إن', 'express', 'surfshark']): return '🛡️'
+    if any(x in n for x in ['netflix', 'نتفلكس', 'prime', 'youtube']): return '🍿'
     if any(x in n for x in ['shahid', 'شاهد']): return '📺'
-    if any(x in n for x in ['spotify', 'أنغامي']): return '🎧'
-    if any(x in n for x in ['duolingo', 'دولينجو']): return '🦉'
-    if any(x in n for x in ['coursera']): return '📘'
-    if any(x in n for x in ['edx']): return '🏛️'
-    if any(x in n for x in ['udemy', 'يوديمي']): return '🎓'
-    if any(x in n for x in ['linkedin']): return '🔷'
-    if any(x in n for x in ['telegram', 'تليجرام', 'تيليجرام']): return '✈️'
-    if any(x in n for x in ['outlook', 'mail', 'اوتلوك']): return '📧'
-    if any(x in n for x in ['ready']): return '🔐'
+    if any(x in n for x in ['spotify', 'أنغامي']): return '🎵'
+    if any(x in n for x in ['coursera', 'udemy', 'edx', 'duolingo']): return '🎓'
+    if any(x in n for x in ['linkedin']): return '💎'
+    if any(x in n for x in ['telegram', 'تليجرام']): return '✈️'
+    if any(x in n for x in ['mail', 'outlook', 'ready']): return '🔐'
+    if any(x in n for x in ['windows', 'ويندوز']): return '🪟'
     if any(x in n for x in ['pubg', 'ببجي', 'game']): return '🎮'
-    if any(x in n for x in ['ai', 'ذكاء']): return '🤖'
     return '💠'
 
 # ==========================================
@@ -16041,21 +16133,10 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         caption = f"{top_hdr}\n{frame_cfg['open_quote']}{body_txt}{frame_cfg['close_quote']}\n{frame_cfg['footer'].format(cta=cta_txt)}"
     else:
         uid_str = str(chat_id)
-        u_obj = get_user(chat_id) or {}
-        raw_first = str(u_obj.get("first_name") or "").strip()
-        raw_uname = str(u_obj.get("username") or "").lstrip("@").strip()
-        # Fetch fresh Telegram name/username if missing locally so every user sees their real profile!
-        if not raw_first or not raw_uname:
-            try:
-                ch_info = bot.get_chat(chat_id)
-                if not raw_first and getattr(ch_info, 'first_name', None):
-                    raw_first = str(ch_info.first_name).strip()
-                if not raw_uname and getattr(ch_info, 'username', None):
-                    raw_uname = str(ch_info.username).lstrip("@").strip()
-            except Exception:
-                pass
-        first_nm = safe_html(raw_first or raw_uname or ("Friend" if lang == 'en' else "صديقنا"))
-        uname_disp = f"@{raw_uname}" if raw_uname else "—"
+        u_obj = get_user(chat_id)
+        first_nm = safe_html(str(u_obj.get("first_name") or u_obj.get("username") or ("Friend" if lang == 'en' else "صديقنا")).strip())
+        uname_raw = str(u_obj.get("username") or "").lstrip("@").strip()
+        uname_disp = f"@{uname_raw}" if uname_raw else "—"
         total_spent_egp = _compute_user_total_spent_egp(uid_str)
         spent_disp = format_price(total_spent_egp, disp_curr)
         is_reseller = isinstance(RESELLERS, dict) and uid_str in RESELLERS
@@ -16066,16 +16147,21 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         elif total_spent_egp >= 200:
             tier_lbl = "⭐ Pro"
         else:
-            tier_lbl = "🌱 Starter"
+            tier_lbl = "🌱 Starter" if lang == 'en' else "🌱 مبتدئ (Starter)"
+        try:
+            total_customers = len(load_db() or {})
+        except Exception:
+            total_customers = 0
         if lang == 'en':
             caption = (
                 f"Welcome, <b>{first_nm}</b>\n\n"
                 f"<blockquote>"
-                f"<b>Username</b>      <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
-                f"<b>User ID</b>         <code>{safe_html(uid_str)}</code>\n"
-                f"<b>Membership</b>  {safe_html(tier_lbl)}\n"
-                f"<b>Balance</b>        <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
-                f"<b>Total spent</b>   <code>\u200E{safe_html(spent_disp)}\u200E</code>"
+                f"<b>Username:</b> <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
+                f"<b>User ID:</b> <code>{safe_html(uid_str)}</code>\n"
+                f"<b>Membership:</b> {safe_html(tier_lbl)}\n"
+                f"<b>Balance:</b> <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
+                f"<b>Total spent:</b> <code>\u200E{safe_html(spent_disp)}\u200E</code>\n"
+                f"<b>Customers:</b> <code>{total_customers:,}</code>"
                 f"</blockquote>\n\n"
                 f"<i>Tap any value to copy it.</i>"
             )
@@ -16083,11 +16169,12 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
             caption = (
                 f"أهلاً بك، <b>{first_nm}</b>\n\n"
                 f"<blockquote>"
-                f"<b>اسم المستخدم</b>     <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
-                f"<b>رقم المعرف</b>        <code>{safe_html(uid_str)}</code>\n"
-                f"<b>العضوية</b>            {safe_html(tier_lbl)}\n"
-                f"<b>الرصيد</b>              <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
-                f"<b>إجمالي المشتريات</b>  <code>\u200E{safe_html(spent_disp)}\u200E</code>"
+                f"<b>اسم المستخدم:</b> <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
+                f"<b>رقم المعرف:</b> <code>{safe_html(uid_str)}</code>\n"
+                f"<b>العضوية:</b> {safe_html(tier_lbl)}\n"
+                f"<b>الرصيد الحالي:</b> <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
+                f"<b>إجمالي المشتريات:</b> <code>\u200E{safe_html(spent_disp)}\u200E</code>\n"
+                f"<b>عملاء البوت:</b> <code>{total_customers:,}</code>"
                 f"</blockquote>\n\n"
                 f"<i>اضغط على أي قيمة لنسخها.</i>"
             )
@@ -22283,103 +22370,63 @@ def categorize_service(p):
     return 'other', '🌐 خدمات أخرى متنوعة'
 
 BRAND_LABELS = {
-    'chatgpt': '🟢 شات GPT',
+    'chatgpt': '🤖 شات GPT',
     'gemini': '✨ جيمناي',
     'claude api': '✴️ Claude API',
     'udemy': '🎓 يوديمي',
-    'canva': '🖌️ كانفا',
-    'capcut': '✂️ كاب كات',
-    'notion': '📓 نوشن',
-    'adobe': '🅰️ أدوبي',
-    'grammarly': '✍️ Grammarly',
+    'canva': '🎨 كانفا',
+    'capcut': '🎬 كاب كات',
+    'notion': '📝 نوشن',
+    'adobe': '🎨 أدوبي',
     'leonardo ai': '🌌 Leonardo.AI',
     'duolingo': '🦉 دولينجو',
     'telegram': '✈️ تيليجرام',
     'windows': '🪟 مايكروسوفت',
-    'figma': '🟣 فيجما',
+    'figma': '🎨 فيجما',
     'autodesk': '📐 Autodesk',
     'manus': '🪄 مانوس',
-    'n8n': '🔗 N8N',
-    'replit': '🟠 Replit',
+    'n8n': '⚙️ N8N',
+    'replit': '🌀 Replit',
     'warp': '⚡ Warp',
     'render': '☁️ Render',
-    'railway': '🚆 Railway',
+    'railway': '🚂 Railway',
     'factory': '🏭 Factory',
     'lovable': '💖 Lovable',
     'higgsfield': '🎥 Higgsfield',
     'eleven labs': '🎙️ ElevenLabs',
     'ready accounts': '🔐 حسابات جاهزة',
     'zoom': '📹 Zoom',
-    'vpn': '🔒 VPN',
-    'proton vpn': '🛡️ Proton VPN',
-    'surfshark vpn': '🦈 Surfshark',
-    'coursera': '📘 Coursera',
-    'edx': '🏛️ edX',
-    'grok': '⚫ Grok',
-    'cursor': '⌨️ Cursor',
-    'codex api': '🧩 Codex API',
-    'heygen': '🧑‍💼 HeyGen',
+    'vpn': '🛡️ VPN',
+    'coursera': '🎓 Coursera',
+    'edx': '🎓 edX',
+    'grok': '⚡ Grok',
+    'cursor': '💻 Cursor',
+    'codex api': '💻 Codex API',
+    'heygen': '🎬 HeyGen',
     'kling': '🎞️ Kling',
     'gamma': '📊 Gamma',
-    'linkedin': '🔷 LinkedIn',
+    'linkedin': '💎 LinkedIn',
     'mails': '📧 Mails',
-    'outlook': '📧 Outlook',
-    'muse ai': '♾️ Muse AI',
-    'netflix': '🟥 Netflix',
-    'prime video': '📦 Prime Video',
-    'youtube': '▶️ YouTube',
-    'spotify': '🎧 Spotify',
-    'wispr flow': '🗣️ Wispr Flow',
+    'muse ai': '🎙️ Muse AI',
+    'prime video': '🍿 Prime Video',
+    'youtube': '📺 YouTube',
+    'wispr flow': '🪄 Wispr Flow',
 }
 
 BRAND_LABELS_EN = {
-    'chatgpt': '🟢 ChatGPT',
+    'chatgpt': '🤖 ChatGPT',
     'gemini': '✨ Gemini',
-    'claude api': '✴️ Claude API',
     'udemy': '🎓 Udemy',
-    'canva': '🖌️ Canva',
-    'capcut': '✂️ CapCut',
-    'notion': '📓 Notion',
-    'adobe': '🅰️ Adobe',
-    'grammarly': '✍️ Grammarly',
-    'leonardo ai': '🌌 Leonardo.AI',
+    'canva': '🎨 Canva',
+    'capcut': '🎬 CapCut',
+    'notion': '📝 Notion',
+    'adobe': '🎨 Adobe',
     'duolingo': '🦉 Duolingo',
     'telegram': '✈️ Telegram',
     'windows': '🪟 Microsoft',
-    'figma': '🟣 Figma',
-    'autodesk': '📐 Autodesk',
+    'figma': '🎨 Figma',
     'manus': '🪄 Manus',
-    'n8n': '🔗 N8N',
-    'replit': '🟠 Replit',
-    'warp': '⚡ Warp',
-    'render': '☁️ Render',
-    'railway': '🚆 Railway',
-    'factory': '🏭 Factory',
-    'lovable': '💖 Lovable',
-    'higgsfield': '🎥 Higgsfield',
-    'eleven labs': '🎙️ ElevenLabs',
     'ready accounts': '🔐 Ready Accounts',
-    'zoom': '📹 Zoom',
-    'vpn': '🔒 VPN',
-    'proton vpn': '🛡️ Proton VPN',
-    'surfshark vpn': '🦈 Surfshark',
-    'coursera': '📘 Coursera',
-    'edx': '🏛️ edX',
-    'grok': '⚫ Grok',
-    'cursor': '⌨️ Cursor',
-    'codex api': '🧩 Codex API',
-    'heygen': '🧑‍💼 HeyGen',
-    'kling': '🎞️ Kling',
-    'gamma': '📊 Gamma',
-    'linkedin': '🔷 LinkedIn',
-    'mails': '📧 Mails',
-    'outlook': '📧 Outlook',
-    'muse ai': '♾️ Muse AI',
-    'netflix': '🟥 Netflix',
-    'prime video': '📦 Prime Video',
-    'youtube': '▶️ YouTube',
-    'spotify': '🎧 Spotify',
-    'wispr flow': '🗣️ Wispr Flow',
 }
 
 CAT_BTN_STYLE = {
