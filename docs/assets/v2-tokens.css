@@ -1,0 +1,232 @@
+/* ==========================================================================
+   SmartServicesBot — Dashboard V2 Centralized Design Tokens
+   Direction: Linear / Vercel / Raycast restraint + Dribbble AI Dashboard V2
+   Core palette: #030405 · #0F1E56 · #6990F2 · #37509D · #A0ADBC · #F4F3F7
+   ========================================================================== */
+
+:root {
+  /* Required Brand Palette */
+  --v2-black: #030405;
+  --v2-navy: #0F1E56;
+  --v2-blue: #6990F2;
+  --v2-blue-2: #37509D;
+  --v2-muted-raw: #A0ADBC;
+  --v2-fg-raw: #F4F3F7;
+
+  /* Typography */
+  --v2-font: 'Inter', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --v2-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, monospace;
+
+  /* Spacing Scale */
+  --v2-sp-1: 4px;
+  --v2-sp-2: 8px;
+  --v2-sp-3: 12px;
+  --v2-sp-4: 16px;
+  --v2-sp-5: 20px;
+  --v2-sp-6: 24px;
+  --v2-sp-8: 32px;
+
+  /* Radius Scale */
+  --v2-r-xs: 6px;
+  --v2-r-sm: 8px;
+  --v2-r-md: 12px;
+  --v2-r-lg: 16px;
+  --v2-r-xl: 20px;
+  --v2-r-pill: 999px;
+
+  /* Motion */
+  --v2-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --v2-dur-fast: 150ms;
+  --v2-dur: 220ms;
+}
+
+/* Dark Theme (Default) */
+html body:not(.theme-light),
+html body:not(.theme-light) #adminWrap.ss-v3-app {
+  color-scheme: dark;
+  --v2-bg: #030405;
+  --v2-rail: #06080E;
+  --v2-surface: #0A0D14;
+  --v2-surface-2: #101521;
+  --v2-surface-3: #172033;
+  --v2-elevated: #0E1320;
+  --v2-accent: #6990F2;
+  --v2-accent-2: #37509D;
+  --v2-accent-ink: #030405;
+  --v2-accent-soft: rgba(105, 144, 242, 0.13);
+  --v2-accent-ring: rgba(105, 144, 242, 0.28);
+  --v2-navy-wash: rgba(15, 30, 86, 0.42);
+  --v2-fg: #F4F3F7;
+  --v2-muted: #A0ADBC;
+  --v2-dim: #6E7B90;
+  --v2-border: rgba(244, 243, 247, 0.08);
+  --v2-border-mid: rgba(244, 243, 247, 0.14);
+  --v2-border-strong: rgba(105, 144, 242, 0.36);
+
+  /* Semantic Status */
+  --v2-ok: #34D399;
+  --v2-ok-bg: rgba(52, 211, 153, 0.12);
+  --v2-ok-border: rgba(52, 211, 153, 0.28);
+  --v2-warn: #FBBF24;
+  --v2-warn-bg: rgba(251, 191, 36, 0.12);
+  --v2-warn-border: rgba(251, 191, 36, 0.28);
+  --v2-danger: #F87171;
+  --v2-danger-bg: rgba(248, 113, 113, 0.12);
+  --v2-danger-border: rgba(248, 113, 113, 0.28);
+  --v2-info: #6990F2;
+  --v2-info-bg: rgba(105, 144, 242, 0.13);
+
+  /* Shadows */
+  --v2-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --v2-shadow-md: 0 10px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(244, 243, 247, 0.04);
+  --v2-shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(244, 243, 247, 0.06);
+
+  /* Bridge legacy variable names to V2 tokens */
+  --bg: var(--v2-bg);
+  --surface: var(--v2-surface);
+  --raised: var(--v2-surface-2);
+  --rule: var(--v2-border);
+  --line: var(--v2-border-mid);
+  --ink: var(--v2-fg);
+  --quiet: var(--v2-muted);
+  --signal: var(--v2-accent);
+  --accent: var(--v2-accent);
+  --soft: var(--v2-accent-soft);
+  --cc-bg: var(--v2-bg);
+  --cc-panel: var(--v2-surface);
+  --cc-line: var(--v2-border);
+  --cc-muted: var(--v2-muted);
+  --cc-text: var(--v2-fg);
+  --cc-accent: var(--v2-accent);
+  --cc-blue: var(--v2-accent);
+  --st-bg: var(--v2-bg);
+  --st-panel: var(--v2-surface);
+  --st-text: var(--v2-fg);
+  --st-line: var(--v2-border);
+  --st-accent: var(--v2-accent);
+  --st-dim: var(--v2-muted);
+  --st-tint: var(--v2-accent-soft);
+  --pane: var(--v2-surface);
+  --muted: var(--v2-muted);
+  --text: var(--v2-fg);
+  --card: var(--v2-surface);
+}
+
+/* Light Theme (High-Contrast Studio Daylight) */
+html body.theme-light,
+html body.theme-light #adminWrap.ss-v3-app {
+  color-scheme: light;
+  --v2-bg: #F5F7FB;
+  --v2-rail: #FFFFFF;
+  --v2-surface: #FFFFFF;
+  --v2-surface-2: #EEF2F8;
+  --v2-surface-3: #E2E9F5;
+  --v2-elevated: #FFFFFF;
+  --v2-accent: #37509D;
+  --v2-accent-2: #0F1E56;
+  --v2-accent-ink: #FFFFFF;
+  --v2-accent-soft: rgba(55, 80, 157, 0.09);
+  --v2-accent-ring: rgba(55, 80, 157, 0.22);
+  --v2-navy-wash: rgba(15, 30, 86, 0.055);
+  --v2-fg: #0B1220;
+  --v2-muted: #4A576B;
+  --v2-dim: #64748B;
+  --v2-border: #DCE3F0;
+  --v2-border-mid: #C4CFE3;
+  --v2-border-strong: #6990F2;
+
+  /* Accessible Light Semantic Status */
+  --v2-ok: #047857;
+  --v2-ok-bg: #ECFDF5;
+  --v2-ok-border: #A7F3D0;
+  --v2-warn: #B45309;
+  --v2-warn-bg: #FFFBEB;
+  --v2-warn-border: #FDE68A;
+  --v2-danger: #B91C1C;
+  --v2-danger-bg: #FEF2F2;
+  --v2-danger-border: #FECACA;
+  --v2-info: #37509D;
+  --v2-info-bg: #EEF2FF;
+
+  /* Light Shadows */
+  --v2-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --v2-shadow-md: 0 4px 18px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --v2-shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.09);
+
+  /* Bridge legacy variable names */
+  --bg: var(--v2-bg);
+  --surface: var(--v2-surface);
+  --raised: var(--v2-surface-2);
+  --rule: var(--v2-border);
+  --line: var(--v2-border-mid);
+  --ink: var(--v2-fg);
+  --quiet: var(--v2-muted);
+  --signal: var(--v2-accent);
+  --accent: var(--v2-accent);
+  --soft: var(--v2-accent-soft);
+  --cc-bg: var(--v2-bg);
+  --cc-panel: var(--v2-surface);
+  --cc-line: var(--v2-border);
+  --cc-muted: var(--v2-muted);
+  --cc-text: var(--v2-fg);
+  --cc-accent: var(--v2-accent);
+  --cc-blue: var(--v2-accent);
+  --st-bg: var(--v2-bg);
+  --st-panel: var(--v2-surface);
+  --st-text: var(--v2-fg);
+  --st-line: var(--v2-border);
+  --st-accent: var(--v2-accent);
+  --st-dim: var(--v2-muted);
+  --st-tint: var(--v2-accent-soft);
+  --pane: var(--v2-surface);
+  --muted: var(--v2-muted);
+  --text: var(--v2-fg);
+  --card: var(--v2-surface);
+}
+
+/* Shared Utility States: Skeleton / Empty / Error */
+.v2-skel {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--v2-r-sm);
+  background: var(--v2-surface-2);
+  color: transparent !important;
+  min-height: 18px;
+  pointer-events: none;
+}
+.v2-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(105, 144, 242, 0.14), transparent);
+  animation: v2Shimmer 1.4s ease-in-out infinite;
+}
+@keyframes v2Shimmer {
+  100% { transform: translateX(100%); }
+}
+
+.v2-empty,
+.v2-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 18px;
+  border-radius: var(--v2-r-md);
+  border: 1px dashed var(--v2-border-mid);
+  color: var(--v2-muted);
+  text-align: center;
+  font-size: 13px;
+}
+.v2-error {
+  border-style: solid;
+  border-color: var(--v2-danger-border);
+  background: var(--v2-danger-bg);
+  color: var(--v2-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-skel::after { animation: none !important; }
+}

@@ -28,19 +28,33 @@ async function sculpture(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,20);cam.position.z=4.1;
  const object=new T.Group(),geo=new T.IcosahedronGeometry(1,0);
- const solid=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x1e2547,flatShading:true,metalness:.58,roughness:.28}));
- const lines=new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0xa78bfa,transparent:true,opacity:.9}));
- const lattice=new T.LineSegments(new T.EdgesGeometry(new T.OctahedronGeometry(1.21)),new T.LineBasicMaterial({color:0x22d3ee,transparent:true,opacity:.52}));
- const ring=new T.Mesh(new T.TorusGeometry(1.52,.015,10,64),new T.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:.68}));
+ const solid=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x0F1E56,flatShading:true,metalness:.52,roughness:.30}));
+ const lines=new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0x6990F2,transparent:true,opacity:.92}));
+ const lattice=new T.LineSegments(new T.EdgesGeometry(new T.OctahedronGeometry(1.21)),new T.LineBasicMaterial({color:0x37509D,transparent:true,opacity:.58}));
+ const ring=new T.Mesh(new T.TorusGeometry(1.52,.015,10,64),new T.MeshBasicMaterial({color:0x6990F2,transparent:true,opacity:.72}));
  ring.rotation.x=Math.PI*.36;ring.rotation.y=Math.PI*.14;
  const pCount=64,pPos=new Float32Array(pCount*3);
  for(let i=0;i<pCount;i++){const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=1.35+Math.random()*.55;pPos[i*3]=r*Math.sin(ph)*Math.cos(th);pPos[i*3+1]=r*Math.sin(ph)*Math.sin(th);pPos[i*3+2]=r*Math.cos(ph)}
  const pGeo=new T.BufferGeometry();pGeo.setAttribute('position',new T.BufferAttribute(pPos,3));
- const stars=new T.Points(pGeo,new T.PointsMaterial({color:0xa5f3fc,size:.042,transparent:true,opacity:.72}));
- object.add(solid,lines,lattice,ring,stars);scene.add(object,new T.HemisphereLight(0xdbeafe,0x1e1b4b,1.55));
- const light=new T.DirectionalLight(0xe0e7ff,3);light.position.set(-2,4,2);scene.add(light);
- const rim=new T.DirectionalLight(0x22d3ee,2.2);rim.position.set(2,-1,-1);scene.add(rim);
- const tones={idle:0x22d3ee,listening:0x34d399,thinking:0xa78bfa,speaking:0x38bdf8,alert:0xf472b6};
+ const stars=new T.Points(pGeo,new T.PointsMaterial({color:0xA0ADBC,size:.040,transparent:true,opacity:.68}));
+ object.add(solid,lines,lattice,ring,stars);
+ const hemi=new T.HemisphereLight(0xF4F3F7,0x0F1E56,1.65);scene.add(object,hemi);
+ const light=new T.DirectionalLight(0xF4F3F7,2.8);light.position.set(-2,4,2);scene.add(light);
+ const rim=new T.DirectionalLight(0x6990F2,2.2);rim.position.set(2,-1,-1);scene.add(rim);
+ const syncTheme=()=>{
+  const lt=document.body.classList.contains('theme-light');
+  solid.material.color.setHex(lt?0x37509D:0x0F1E56);
+  solid.material.metalness=lt?.28:.52;
+  solid.material.roughness=lt?.38:.30;
+  hemi.intensity=lt?2.1:1.65;
+  lattice.material.color.setHex(lt?0x6990F2:0x37509D);
+  stars.material.color.setHex(lt?0x37509D:0xA0ADBC);
+  ring.material.color.setHex(lt?0x37509D:0x6990F2);
+ };
+ syncTheme();
+ const themeObs=new MutationObserver(syncTheme);
+ themeObs.observe(document.body,{attributes:true,attributeFilter:['class']});
+ const tones={idle:0x6990F2,listening:0x34D399,thinking:0x93B4FF,speaking:0x52C4F5,alert:0xF87171};
  let x=0,y=0,prev=0,angle=0,slow=0;
  hero.addEventListener('pointermove',e=>{const b=hero.getBoundingClientRect();x=(e.clientX-b.x)/b.width-.5;y=(e.clientY-b.y)/b.height-.5});
  hero.addEventListener('pointerleave',()=>{x=y=0});
@@ -62,7 +76,8 @@ async function sculpture(){
  const resume=()=>{if(!frame&&!dead)frame=requestAnimationFrame(paint)};
  const io=new IntersectionObserver(([event])=>{visible=event.isIntersecting;resume()});io.observe(art);
  document.addEventListener('visibilitychange',resume);reduce.addEventListener('change',resume);
- canvas.addEventListener('webglcontextlost',()=>{dead=true;cancelAnimationFrame(frame);io.disconnect();resize.disconnect();canvas.remove();renderer.dispose()});
+ const themeObsCleanup=()=>{try{themeObs.disconnect()}catch{}};
+ canvas.addEventListener('webglcontextlost',()=>{dead=true;themeObsCleanup();cancelAnimationFrame(frame);io.disconnect();resize.disconnect();canvas.remove();renderer.dispose()});
  art.prepend(canvas);
  }catch{renderer?.dispose();art.querySelector('canvas')?.remove()}
 }
