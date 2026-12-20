@@ -1254,20 +1254,20 @@ def _get_bot_style_cfg():
         vv = PRICE_SETTINGS.get(key)
         return None if vv in (None, "", "none") else str(vv)
 
-    base["avail_btn_style"] = _norm_st("avail_btn_style", base.get("avail_btn", "success"))
+    base["avail_btn_style"] = _norm_st("avail_btn_style", base.get("avail_btn", "primary"))
     base["unavail_btn_style"] = _norm_st("unavail_btn_style", base.get("unavail_btn", "danger"))
     base["unavail_placement"] = str(PRICE_SETTINGS.get("unavail_placement") or "bottom")
     base["footer_btn_style"] = _norm_st("footer_btn_style", base.get("footer_btn", "primary"))
     base["nav_btn_style"] = _norm_st("nav_btn_style", base.get("nav_btn"))
     base["home_btn_style"] = _norm_st("home_btn_style", base.get("home_btn"))
     try:
-        base["menu_columns"] = max(1, min(3, int(PRICE_SETTINGS.get("menu_columns") or base.get("menu_columns") or 3)))
+        base["menu_columns"] = max(1, min(3, int(PRICE_SETTINGS.get("menu_columns") or base.get("menu_columns") or 2)))
     except Exception:
-        base["menu_columns"] = 3
+        base["menu_columns"] = 2
     try:
-        base["menu_page_size"] = max(6, min(36, int(PRICE_SETTINGS.get("menu_page_size") or 24)))
+        base["menu_page_size"] = max(6, min(36, int(PRICE_SETTINGS.get("menu_page_size") or 12)))
     except Exception:
-        base["menu_page_size"] = 24
+        base["menu_page_size"] = 12
     base["categories_title_ar"] = str(PRICE_SETTINGS.get("categories_title_ar") or "🛍️ **اختر الخدمة:**")
     base["categories_title_en"] = str(PRICE_SETTINGS.get("categories_title_en") or "🛍️ **Choose a Service Category:**")
     base["footer_order"] = str(PRICE_SETTINGS.get("footer_order") or "refresh_first")
@@ -22674,7 +22674,7 @@ BRAND_LABELS = {
     'surfshark vpn': 'Surfshark',
     'coursera': 'Coursera',
     'edx': 'edX',
-    'grok': 'Grok',
+    'grok': 'جروك',
     'cursor': 'Cursor',
     'codex api': 'Codex API',
     'heygen': 'HeyGen',
@@ -22842,7 +22842,7 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
     return out_brands
 
 def show_services_categories(chat_id, message_id=None, page=0):
-    """عرض جميع العلامات التجارية والمنتجات بتخطيط 3 أعمدة وقائمة عروض سريعة."""
+    """عرض جميع العلامات التجارية والأقسام بتخطيط عمودين أنيق (6 صفوف × 2 عمود) بدون صفوف منتجات طويلة."""
     lang, user_curr = get_user_lang_curr(chat_id)
     cfg = _get_bot_style_cfg()
     services = get_available_services(include_unavailable=True)
@@ -22856,8 +22856,8 @@ def show_services_categories(chat_id, message_id=None, page=0):
         return
 
     brands = _get_brand_list(services, lang=lang)
-    cols = max(1, min(3, int(cfg.get("menu_columns") or 3)))
-    PAGE_SIZE = max(6, min(36, int(cfg.get("menu_page_size") or 30)))
+    cols = 2
+    PAGE_SIZE = max(6, min(24, int(cfg.get("menu_page_size") or 12)))
     total_pages = max(1, (len(brands) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
     page_brands = brands[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
@@ -22865,7 +22865,12 @@ def show_services_categories(chat_id, message_id=None, page=0):
     markup = InlineKeyboardMarkup(row_width=cols)
     for i in range(0, len(page_brands), cols):
         row_btns = [
-            mk_inline_btn(page_brands[j]['label'], page_brands[j]['key'], style=page_brands[j]['style'], callback_data=f"cat_{page_brands[j]['key']}")
+            mk_inline_btn(
+                page_brands[j]['label'],
+                page_brands[j]['key'],
+                style=(page_brands[j]['custom_style'] or 'primary') if page_brands[j]['has_available'] else 'danger',
+                callback_data=f"cat_{page_brands[j]['key']}"
+            )
             for j in range(i, min(i + cols, len(page_brands)))
         ]
         markup.row(*row_btns)
@@ -22882,22 +22887,8 @@ def show_services_categories(chat_id, message_id=None, page=0):
         if nav:
             markup.row(*nav)
 
-    # Hot / featured products rows directly under categories (like the screenshot)
-    avail_svcs = [s for s in services if (s.get('_availability') or _service_availability(s)) == 'available']
-    hot_svcs = [s for s in avail_svcs if str(s.get('id') or s.get('product_id')) in ACTIVE_OFFERS]
-    featured_svcs = (hot_svcs + [s for s in avail_svcs if s not in hot_svcs])[:5]
-    avail_st = cfg.get("avail_btn_style", "success")
     footer_st = cfg.get("footer_btn_style", "primary")
     home_st = cfg.get("home_btn_style") or footer_st
-    for fs in featured_svcs:
-        fs_id = str(fs.get('id') or fs.get('product_id'))
-        fs_name = _strip_service_emojis(fs.get('name') or fs.get('title') or 'Service')
-        fs_price = get_effective_price_for_user(fs, user_id=chat_id)
-        raw_stock = fs.get('stock') if fs.get('stock') is not None else fs.get('quantity')
-        fs_stock = raw_stock if raw_stock is not None else '∞'
-        fs_txt = f"{fs_name} — {format_price(fs_price, user_curr)} ({fs_stock})"
-        markup.row(mk_inline_btn(fs_txt, fs.get('category') or categorize_service(fs)[0], style=avail_st, callback_data=f"srv_{fs_id}"))
-
     # Footer: Search | Refresh products, then Main Menu
     markup.row(
         mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", 'search', style=footer_st, callback_data="srv_search"),
