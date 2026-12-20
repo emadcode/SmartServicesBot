@@ -4786,6 +4786,51 @@ body:has(#adminWrap.ss-v3-app) {
 .neon-legacy {margin-top:16px;padding:14px;border:1px solid #303b58;border-radius:12px;background:#11182b}
 .neon-legacy>summary {cursor:pointer;color:#b5c1dc;font:600 13px Tahoma,Arial,sans-serif}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.neon-hero {
+  position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;
+  flex-direction:column;gap:10px;min-height:170px;padding:18px 22px;
+  border:1px solid #594899;border-radius:19px;
+  background:radial-gradient(ellipse at 18% 45%,#6241b34f,transparent 45%),
+             radial-gradient(ellipse at 95% 0%,#1b626c55,transparent 48%),
+             linear-gradient(115deg,#202043,#151c36 55%,#101d32);
+  box-shadow:0 5px 25px #05051355,inset 0 1px 0 #a58aff25;
+}
+.neon-hero:before {
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.22;
+  background-image:linear-gradient(#8a78d32b 1px,transparent 1px),linear-gradient(90deg,#8a78d32b 1px,transparent 1px);
+  background-size:24px 24px;mask-image:linear-gradient(90deg,#000,transparent 65%);
+}
+.neon-hero>div:not(.neon-hero-art) {position:relative;z-index:1}
+.neon-hero-art {position:absolute;left:0;top:50%;transform:translateY(-50%);width:36%;max-width:300px;pointer-events:none}
+.neon-hero-art svg {display:block;width:100%;height:auto;filter:drop-shadow(0 0 9px #8057ff44)}
+.neon-hero .cc-actions {margin:0!important}
+#adminWrap .neon-hero h1 {margin:5px 0 2px!important}
+.neon-hero .neon-kicker {justify-content:flex-end}
+.neon-stat {background:linear-gradient(140deg,color-mix(in srgb,var(--tone) 9%,#151d34),#10172b)}
+.neon-panel {box-shadow:0 8px 25px #02051230,inset 0 1px 0 #aaaaff0a}
+@media(min-width:761px) and (max-width:1050px){
+  #adminWrap.ss-v3-app:not(.neon-collapsed){grid-template-columns:190px minmax(0,1fr)!important}
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .neon-brand-name,
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .cc-nav-label,
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .cc-nav-item span,
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .cc-side-foot>div {display:block!important}
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .cc-brand {flex-direction:row;padding:0 9px;gap:6px}
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .cc-mark {width:30px;height:30px;border-radius:10px}
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .neon-brand-name strong {font-size:12px}
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .neon-brand-name small {font-size:8px;letter-spacing:1px}
+  #adminWrap:not(.neon-collapsed) #ssV3Sidebar .cc-nav-item {justify-content:flex-start!important;padding:8px 10px!important}
+  #ssV3Top .cc-mobile-only {display:none!important}
+  #ssV3Top .cc-crumb,#ssV3Top .neon-live {display:none}
+  #ssV3Top {gap:8px;padding:0 12px}
+  #ssV3Top .cc-search {min-width:85px}
+  #ssV3Top .cc-search kbd,#ssV3Top .cc-btn>span {display:none}
+}
+@media(max-width:760px){
+  .neon-hero {padding:14px;min-height:155px;gap:9px}
+  .neon-hero-art {width:32%;opacity:.55}
+  .neon-hero .neon-kicker {font-size:8px;letter-spacing:.7px}
+}
+@media(max-width:460px){.neon-hero-art{display:none}}
 
 </style>
 <!-- cc-neon-styles:end -->
@@ -5186,6 +5231,31 @@ body:has(#adminWrap.ss-v3-app) {
     <div class="cc-actions">
       <button type="button" class="cc-btn" onclick="ssV3Refresh()">تحديث البيانات</button>
       <button type="button" class="cc-btn cc-primary" onclick="ssV3Navigate('nora')">✦ اسأل نورا</button>
+    </div>
+    <div class="neon-hero-art" aria-hidden="true">
+      <svg viewBox="0 0 300 180" fill="none">
+        <defs>
+          <radialGradient id="heroGlow"><stop stop-color="#8157ff" stop-opacity=".65"/><stop offset="1" stop-color="#8057ff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="heroRing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b497ff"/><stop offset=".45" stop-color="#8057ff"/><stop offset=".75" stop-color="#20d9e8"/><stop offset="1" stop-color="#e64ba8"/></linearGradient>
+          <radialGradient id="heroSphere" cx=".3" cy=".2" r=".85"><stop stop-color="#b69dff"/><stop offset=".3" stop-color="#6042bc"/><stop offset=".7" stop-color="#20224f"/><stop offset="1" stop-color="#111b38"/></radialGradient>
+        </defs>
+        <ellipse cx="145" cy="90" rx="140" ry="88" fill="url(#heroGlow)"/>
+        <g transform="rotate(-20 150 90)" stroke="url(#heroRing)">
+          <ellipse cx="150" cy="90" rx="118" ry="39" stroke-width="1" opacity=".45"/>
+          <ellipse cx="150" cy="90" rx="105" ry="32" stroke-width="2" opacity=".85"/>
+          <ellipse cx="150" cy="90" rx="91" ry="25" stroke-width="1" opacity=".5"/>
+        </g>
+        <circle cx="150" cy="85" r="47" fill="url(#heroSphere)" stroke="#a58aff" stroke-width="1.5"/>
+        <g stroke="url(#heroRing)" stroke-width=".8" opacity=".65">
+          <ellipse cx="150" cy="85" rx="23" ry="47"/><ellipse cx="150" cy="85" rx="38" ry="47"/>
+          <path d="M150 38v94M103 85h94M108 65q42 16 84 0M108 105q42-16 84 0M119 49q31 15 62 0M119 121q31-15 62 0"/>
+        </g>
+        <g transform="rotate(-20 150 90)" stroke="url(#heroRing)">
+          <path d="M45 90a105 32 0 0 0 210 0" stroke-width="3"/>
+          <circle cx="61" cy="107" r="3" fill="#20d9e8" stroke="none"/>
+          <circle cx="245" cy="104" r="3" fill="#e64ba8" stroke="none"/>
+        </g>
+      </svg>
     </div>
   </header>
   <div id="ccMetrics" class="neon-metrics" aria-label="مؤشرات الأداء"></div>

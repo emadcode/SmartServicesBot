@@ -9,6 +9,31 @@
       <button type="button" class="cc-btn" onclick="ssV3Refresh()">تحديث البيانات</button>
       <button type="button" class="cc-btn cc-primary" onclick="ssV3Navigate('nora')">✦ اسأل نورا</button>
     </div>
+    <div class="neon-hero-art" aria-hidden="true">
+      <svg viewBox="0 0 300 180" fill="none">
+        <defs>
+          <radialGradient id="heroGlow"><stop stop-color="#8157ff" stop-opacity=".65"/><stop offset="1" stop-color="#8057ff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="heroRing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b497ff"/><stop offset=".45" stop-color="#8057ff"/><stop offset=".75" stop-color="#20d9e8"/><stop offset="1" stop-color="#e64ba8"/></linearGradient>
+          <radialGradient id="heroSphere" cx=".3" cy=".2" r=".85"><stop stop-color="#b69dff"/><stop offset=".3" stop-color="#6042bc"/><stop offset=".7" stop-color="#20224f"/><stop offset="1" stop-color="#111b38"/></radialGradient>
+        </defs>
+        <ellipse cx="145" cy="90" rx="140" ry="88" fill="url(#heroGlow)"/>
+        <g transform="rotate(-20 150 90)" stroke="url(#heroRing)">
+          <ellipse cx="150" cy="90" rx="118" ry="39" stroke-width="1" opacity=".45"/>
+          <ellipse cx="150" cy="90" rx="105" ry="32" stroke-width="2" opacity=".85"/>
+          <ellipse cx="150" cy="90" rx="91" ry="25" stroke-width="1" opacity=".5"/>
+        </g>
+        <circle cx="150" cy="85" r="47" fill="url(#heroSphere)" stroke="#a58aff" stroke-width="1.5"/>
+        <g stroke="url(#heroRing)" stroke-width=".8" opacity=".65">
+          <ellipse cx="150" cy="85" rx="23" ry="47"/><ellipse cx="150" cy="85" rx="38" ry="47"/>
+          <path d="M150 38v94M103 85h94M108 65q42 16 84 0M108 105q42-16 84 0M119 49q31 15 62 0M119 121q31-15 62 0"/>
+        </g>
+        <g transform="rotate(-20 150 90)" stroke="url(#heroRing)">
+          <path d="M45 90a105 32 0 0 0 210 0" stroke-width="3"/>
+          <circle cx="61" cy="107" r="3" fill="#20d9e8" stroke="none"/>
+          <circle cx="245" cy="104" r="3" fill="#e64ba8" stroke="none"/>
+        </g>
+      </svg>
+    </div>
   </header>
   <div id="ccMetrics" class="neon-metrics" aria-label="مؤشرات الأداء"></div>
   <div class="neon-primary-grid">
