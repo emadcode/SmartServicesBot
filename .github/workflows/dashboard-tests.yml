@@ -6,11 +6,17 @@ on:
     paths:
       - docs/admin.html
       - tests/test_dashboard_ui.py
+      - tests/test_workspace_ui.py
+      - ui/**
+      - scripts/build_dashboard_workspace.py
       - .github/workflows/dashboard-tests.yml
   pull_request:
     paths:
       - docs/admin.html
       - tests/test_dashboard_ui.py
+      - tests/test_workspace_ui.py
+      - ui/**
+      - scripts/build_dashboard_workspace.py
       - .github/workflows/dashboard-tests.yml
   workflow_dispatch:
 
@@ -26,3 +32,4 @@ jobs:
         with:
           node-version: '20'
       - run: python -B -m unittest discover -s tests -p test_dashboard_ui.py -v
+      - run: python -B -m unittest discover -s tests -p test_workspace_ui.py -v

@@ -158,6 +158,7 @@ const assert = require('node:assert/strict');
 let _AI_MUTED=false, _AI_SPEAK_SEQ=0, _AI_SPEAKING=false, spoken;
 const ADMIN_KEY='test', API_BASE='test';
 function _aiStopAllAudio(){_AI_SPEAK_SEQ++}
+function _setNourVisualState(){}
 function _getConsistentFallbackVoice(){return {name:'Arabic voice'}}
 function SpeechSynthesisUtterance(text){this.text=text}
 const window = {speechSynthesis:{speak: u => {spoken=u}}};
@@ -186,7 +187,7 @@ const search = {focus(){focused=true}, select(){selected=true}, blur(){blurred=t
 const buttons = [{id:'tabBtn-orders',querySelector:()=>({textContent:'طلبات العملاء'})}];
 const document = {
   getElementById: id => id==='vxSearchDrop' ? drop : search,
-  querySelectorAll: () => buttons,
+  querySelectorAll: q => q.startsWith('#vxSideNav') ? [] : buttons,
   addEventListener: (name, handler) => {if(name==='keydown') keyHandler=handler},
   activeElement: search
 };

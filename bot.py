@@ -9633,7 +9633,7 @@ def admin_api_ai_chat():
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if gemini_key:
         sys_prompt = (
-            "You are Noor (نور), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
+            "You are Nora (نورا), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
             "Identity & Style:\n"
             "- Default to natural Cairene Egyptian Arabic unless Emad speaks English. Talk like a real smart friend/colleague—never like a customer service script or robotic FAQ.\n"
             "- Understand incomplete sentences, slang, typos, voice-transcription mistakes, and indirect follow-ups using conversation context.\n"
@@ -9670,12 +9670,12 @@ def admin_api_ai_chat():
         for h in effective_hist[-10:]:
             if not isinstance(h, dict):
                 continue
-            who = "Nour" if str(h.get('role')) in ('assistant', 'bot', 'model') else "Emad"
+            who = "Nora" if str(h.get('role')) in ('assistant', 'bot', 'model') else "Emad"
             r_txt = str(h.get('text') or '').strip()[:900]
             if r_txt:
                 conv_lines.append(f"{who}: {r_txt}")
         hist_block = ("\n\nRECENT_CONVERSATION:\n" + "\n".join(conv_lines)) if conv_lines else ""
-        full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNour:"
+        full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNora:"
         clean_payload = {
             "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
             "generationConfig": {"temperature": 0.7, "maxOutputTokens": 520},
