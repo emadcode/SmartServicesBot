@@ -1412,12 +1412,12 @@ def _strip_leading_btn_emoji(text):
     cleaned = _BTN_LEADING_EMOJI_RE.sub('', raw).strip()
     return cleaned or raw
 
-def mk_inline_btn(text, brand_key=None, style="primary", **kwargs):
+def mk_inline_btn(text, brand_key=None, style="primary", *, animation_id=None, **kwargs):
     """إنشاء زر إنلاين متوافق مع أي نسخة من pyTelegramBotAPI مع دعم الألوان وإيموجي واحد فقط."""
     extra = {}
     if style and 'style' in _INLINE_BTN_PARAMS:
         extra['style'] = style
-    emoji_id = _resolve_custom_emoji_id(brand_key)
+    emoji_id = animation_id or _resolve_custom_emoji_id(brand_key)
     btn_label = text
     if emoji_id and 'icon_custom_emoji_id' in _INLINE_BTN_PARAMS:
         extra['icon_custom_emoji_id'] = str(emoji_id)
@@ -1688,6 +1688,59 @@ _DEFAULT_PREMIUM_EMOJI_PACKS = [
     "AnimatedEmojies",
 ]
 
+_SERVICE_ANIMATIONS = {}
+_SERVICE_HINTS = (
+    (r'\b(api|codex|tokens?|github|cursor|replit|برمجة)\b', '💻⚙🔑'),
+    (r'spotify|music|anghami|موسيقى|أنغامي', '🎵🎧🎶'),
+    (r'netflix|youtube|شاهد|نتفليكس|يوتيوب|disney', '🎬📺🍿'),
+    (r'telegram|تليجرام|تيليجرام', '✈💬📱'),
+    (r'instagram|انستجرام|انستقرام', '📸📷❤'),
+    (r'tiktok|تيك توك|ريلز', '🎵🎥🔥'),
+    (r'followers|متابع|members|أعضاء', '👥👤📈'),
+    (r'views|مشاهدات', '👀👁📈'),
+    (r'likes|لايك|إعجاب', '❤👍🔥'),
+    (r'chat\s*gpt|openai|claude|gemini|شات جي بي تي|ذكاء', '🤖🧠💡'),
+    (r'canva|adobe|تصميم|كانفا', '🎨🖌✏'),
+    (r'vpn|حماية|بروكسي', '🛡🔒🌐'),
+    (r'pubg|ببجي|ألعاب|بلايستيشن', '🎮🕹🏆'),
+    (r'تعليم|كورس|دورة', '🎓📚📖'),
+    (r'تخزين|icloud|drive|cloud', '☁💾📁'),
+    (r'gift|بطاقة|هدية', '🎁💳💎'),
+)
+_SERVICE_GROUP_HINTS = {
+    'vpn': '🛡🔒🌐', 'dev': '💻⚙🔑', 'ai': '🤖🧠💡',
+    'design': '🎨🖌✏', 'edu': '🎓📚📖', 'stream': '📺🎬🍿',
+    'games': '🎮🕹🏆', 'prod': '💼📋💻',
+}
+
+
+def _index_service_animations(stickers):
+    global _SERVICE_ANIMATIONS
+    index = {}
+    for _, animated, _, _, symbol, eid in stickers:
+        if animated and symbol:
+            index.setdefault(symbol.replace('\ufe0f', ''), []).append(eid)
+    if index:
+        _SERVICE_ANIMATIONS = index
+
+
+def _service_animation(service, name):
+    index = _SERVICE_ANIMATIONS
+    if not index:
+        return None
+    normalized = ' '.join(name.casefold().replace('_', ' ').split())
+    group = categorize_service({'name': normalized})[0]
+    hints = next((icons for pattern, icons in _SERVICE_HINTS if re.search(pattern, normalized)), '')
+    seed = int(hashlib.sha256(normalized.encode()).hexdigest()[:16], 16)
+    for symbols in (hints, _SERVICE_GROUP_HINTS.get(group, ''),
+                    _SERVICE_GROUP_HINTS.get(categorize_service(service)[0], ''), '✨💎⭐🚀🔥⚡🎁'):
+        choices = [eid for sym in symbols for eid in index.get(sym, ())
+                   if eid not in _INVALID_CUSTOM_EMOJI_IDS]
+        if choices:
+            return choices[seed % len(choices)]
+    return None
+
+
 def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
     """جلب حزم إيموجيات تيليجرام بريميم المتحركة لأزرار القائمة والتفاعل بمطابقة صارمة فقط (بدون توزيع عشوائي)."""
     packs = pack_names if isinstance(pack_names, (list, tuple)) else ([pack_names] if pack_names else list(_DEFAULT_PREMIUM_EMOJI_PACKS))
@@ -1715,6 +1768,7 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
             logger.warning(f"[CustomEmojiPack] No custom_emoji_id found in packs {packs}")
             return 0
         stickers.sort(key=lambda item: (0 if item[0] < 2 else 1, 0 if item[1] else 1, item[0], item[3]))
+        _index_service_animations(stickers)
         anim_total = sum(1 for item in stickers if item[1])
         logger.info(f"[CustomEmojiPack] Total unique={len(stickers)} (animated/video={anim_total})")
 
@@ -23272,21 +23326,23 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     s_id = str(service.get('id') or service.get('product_id'))
     s_name = _strip_service_emojis(service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة'))
     srv_key = f"srv_{s_id}"
-    eff_brand_key = srv_key if _resolve_custom_emoji_id(srv_key) else _resolve_service_brand_key(service, default_fallback=categorize_service(service)[0])
+    manual = _resolve_custom_emoji_id(srv_key)
+    animation = manual or _service_animation(service, s_name)
+    eff_brand_key = _resolve_service_brand_key(service, default_fallback=categorize_service(service)[0])
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
         out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
-        return mk_inline_btn(f"{s_name} | {out_lbl}", brand_key=eff_brand_key, style=style, callback_data="out_of_stock")
+        return mk_inline_btn(f"{s_name} | {out_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data="out_of_stock")
     if avail == 'unavailable':
         unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
-        return mk_inline_btn(f"{s_name} | {unavail_lbl}", brand_key=eff_brand_key, style=style, callback_data="unavailable_service")
+        return mk_inline_btn(f"{s_name} | {unavail_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data="unavailable_service")
 
     s_price = get_effective_price_for_user(service, user_id=user_id)
     raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
     stock = raw_stock if raw_stock is not None else '∞'
     btn_text = f"{s_name} — {format_price(s_price, user_curr)} ({stock})"
     eff_style = style if style in ("danger", "primary", "success") else "success"
-    return mk_inline_btn(btn_text, brand_key=eff_brand_key, style=eff_style, callback_data=f"srv_{s_id}")
+    return mk_inline_btn(btn_text, brand_key=eff_brand_key, animation_id=animation, style=eff_style, callback_data=f"srv_{s_id}")
 
 def _get_brand_list(services, lang='ar', include_hidden=False):
     """تجميع الخدمات حسب القسم/العلامة مع تطبيق تخصيص الألوان والترتيب واللغة، ووضع غير المتاح في آخر القائمة."""
