@@ -20611,7 +20611,8 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
               if (inp) inp.value = data.text;
               sendAiChatMessage(true);
             } else {
-              toast('⚠️ تعذر تحويل الصوت: ' + ((data && (data.message || data.error)) || 'حاول مرة أخرى'), true);
+              const _eTxt = (data && (data.message || (typeof data.error === 'string' ? data.error : data.error?.message))) || 'حاول مرة أخرى';
+              toast('⚠️ تعذر تحويل الصوت: ' + _eTxt, true);
               if (stEl) stEl.textContent = '● Live Database Connected';
             }
           } catch (err) {
@@ -20902,7 +20903,8 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
                       const js = await r.json();
                       if(!_GOGO_WAKE_ON||_VAD_CTX!==ctx)return;
                       if (!js || !js.ok) {
-                        toast('⚠️ تعذر فهم الصوت: ' + ((js && (js.message || js.error)) || 'تحقق من مفتاح Gemini API'), true);
+                        const _eTxt = (js && (js.message || (typeof js.error === 'string' ? js.error : js.error?.message))) || 'تحقق من إعدادات الصوت في نور';
+                        toast('⚠️ تعذر فهم الصوت: ' + _eTxt, true);
                         return;
                       }
                       const spoken = String(js.text || '').trim();

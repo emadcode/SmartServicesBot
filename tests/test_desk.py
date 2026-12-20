@@ -37,3 +37,19 @@ class DeskTests(unittest.TestCase):
             with patch.object(noor, 'brain', side_effect=[ValueError(), 'reply']):
                 result = noor.route('brain', folder, {'gemini_api_key':'test','openai_api_key':'test'}, 'hello')
                 self.assertEqual(result, ('reply','gpt-4o-mini'))
+
+    def test_stt_error_contract_and_routing_order(self):
+        root = Path(__file__).resolve().parents[1]
+        bot_src = (root / 'bot.py').read_text(encoding='utf-8')
+        html_src = (root / 'docs' / 'admin.html').read_text(encoding='utf-8')
+        noor_src = (root / 'smart_core' / 'noor.py').read_text(encoding='utf-8')
+        local_src = (root / 'smart_core' / 'local_speech.py').read_text(encoding='utf-8')
+        proxy_src = (root / 'functions' / '[[path]].js').read_text(encoding='utf-8')
+
+        self.assertIn("jsonify(ok=False,error='خدمة تفريغ الصوت غير متاحة حالياً، راجع إعدادات نور'),424", bot_src)
+        self.assertNotIn("jsonify(ok=False,error='خدمة تفريغ الصوت غير متاحة، راجع إعدادات نور'),503", bot_src)
+        self.assertIn("data.error?.message", html_src)
+        self.assertIn("js.error?.message", html_src)
+        self.assertIn("'listen':['groq','whisper-1','deepgram','gemini','local-whisper']", noor_src)
+        self.assertIn("return text or '[silence]'", local_src)
+        self.assertIn("!ct.includes('application/json')", proxy_src)

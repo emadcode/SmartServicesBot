@@ -19,13 +19,16 @@ def warmup():
 def _decode(raw):
     from faster_whisper.audio import decode_audio
     samples = decode_audio(io.BytesIO(raw), sampling_rate=16000)
-    if not 1600 <= len(samples) <= 16000 * 32:
+    if len(samples) < 1600:
+        return '[silence]'
+    if len(samples) > 16000 * 32:
         return ''
     segments, _ = warmup().transcribe(
         samples, language='ar', beam_size=2, condition_on_previous_text=False,
         max_new_tokens=96, hotwords='نور طلبات مدفوعات إيموجي إعدادات',
     )
-    return ' '.join(s.text.strip() for s in segments if s.no_speech_prob < 0.65).strip()
+    text = ' '.join(s.text.strip() for s in segments if s.no_speech_prob < 0.65).strip()
+    return text or '[silence]'
 
 
 def transcribe(raw, timeout):

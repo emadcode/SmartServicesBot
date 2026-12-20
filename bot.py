@@ -10361,7 +10361,7 @@ def admin_api_ai_transcribe():
         return jsonify(ok=False,error='invalid_size'),413
     text,engine=noor_router.route('listen',DATA_DIR,PRICE_SETTINGS,raw,f.mimetype)
     if not text:
-        return jsonify(ok=False,error='خدمة تفريغ الصوت غير متاحة، راجع إعدادات نور'),503
+        return jsonify(ok=False,error='خدمة تفريغ الصوت غير متاحة حالياً، راجع إعدادات نور'),424
     return jsonify(ok=True,text='' if text=='[silence]' else text,engine=engine)
 
 

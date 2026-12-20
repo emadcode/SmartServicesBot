@@ -255,7 +255,8 @@ export async function onRequest(context) {
     if (!origin) continue;
     try {
       const candidateResp = await forwardOnce(origin, request, bodyBuf);
-      if ([502, 503, 521, 530].includes(candidateResp.status)) {
+      const ct = (candidateResp.headers.get('content-type') || '').toLowerCase();
+      if ([502, 521, 530].includes(candidateResp.status) || (candidateResp.status === 503 && !ct.includes('application/json'))) {
         _cachedApiUrl = '';
         await waitMs(1000);
         origin = await resolveBackendOrigin(true, origin);
@@ -284,6 +285,8 @@ export async function onRequest(context) {
   if (!resp) {
     return new Response(
       JSON.stringify({
+        ok: false,
+        message: 'السيرفر يعيد الاتصال حالياً، جرّب مرة أخرى بعد ثوانٍ.',
         error: { message: 'Bot backend is finishing an update/reconnect. Retry in a few seconds.' },
         proxy: 'cloudflare_pages',
         status: 'upstream_reconnecting',

@@ -153,7 +153,7 @@ def speech(model, token, timeout, text):
 def route(kind, folder, settings, *args, preferred=None):
     model = preferences(folder)[kind]
     defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
-                'listen':['groq','whisper-1','deepgram','local-whisper','gemini'],
+                'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','ar-EG-SalmaNeural','Aoede']}
     if model=='auto' and preferred in CHOICES[kind]:
         model=preferred
