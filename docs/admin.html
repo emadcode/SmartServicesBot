@@ -3995,6 +3995,64 @@
     @media(max-width:760px){.ss-command{align-items:stretch;flex-direction:column;gap:18px;border-radius:18px}.ss-command-side{min-width:0;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center}.ss-period-label{width:100%}.ss-shortcuts button{flex:1 1 auto}}
     @media(prefers-reduced-motion:reduce){.ss-command button,.ss-shortcuts button{transition:none}}
   </style>
+  <style id="reference-dashboard">
+    body.theme-holo_emerald {
+      --bg1:#090b17;--bg2:#101426;--card:rgba(20,25,47,.86);
+      --border:rgba(158,172,225,.17);--accent:#a99aff;--accent2:#43d8ed;
+      --text:#f3f4ff;--muted:#aeb7d3;
+      --vx-card:rgba(20,25,47,.84);--vx-side:#111629;--vx-line:rgba(158,172,225,.17);
+      background-color:#090b17!important;
+      background-image:radial-gradient(ellipse at 30% 5%,#34317b70,transparent 43%),
+        radial-gradient(ellipse at 96% 72%,#08798a45,transparent 40%),
+        radial-gradient(ellipse at 5% 95%,#a32c7140,transparent 38%)!important;
+      background-attachment:fixed!important;
+    }
+    body.theme-holo_emerald .aurora-fixed-bg{opacity:.16!important}
+    body.theme-holo_emerald .saas-sidebar,
+    body.theme-holo_emerald .saas-main .topbar{
+      background:rgba(15,20,38,.88)!important;border:1px solid var(--border)!important;
+      box-shadow:0 12px 32px #05071635!important;backdrop-filter:blur(16px)!important
+    }
+    body.theme-holo_emerald .saas-sidebar .tabs .tab.active{
+      background:linear-gradient(100deg,#3e3672,#293352)!important;
+      border-color:#8175d85e!important;color:#f4f1ff!important
+    }
+    body.theme-holo_emerald .section.card:not(#tab-master),
+    body.theme-holo_emerald .vx-card,body.theme-holo_emerald .vx-kpi{
+      background:linear-gradient(145deg,rgba(32,38,67,.87),rgba(17,23,43,.88))!important;
+      border:1px solid var(--border)!important;border-radius:17px!important;
+      box-shadow:0 8px 24px #05071628,inset 0 1px 0 #ffffff08!important
+    }
+    body.theme-holo_emerald .vx-kpi{padding:16px!important}
+    body.theme-holo_emerald .vx-kpi:nth-child(4n+2){background:linear-gradient(145deg,#183246e8,#151c34e8)!important}
+    body.theme-holo_emerald .vx-kpi:nth-child(4n+3){background:linear-gradient(145deg,#32234be8,#181b37e8)!important}
+    body.theme-holo_emerald .vx-kpi:nth-child(4n+4){background:linear-gradient(145deg,#392344e8,#1a1d38e8)!important}
+    .ss-command{padding:20px 24px!important;gap:16px!important;border-radius:18px!important;
+      border-color:#827ad647!important;background:linear-gradient(110deg,#18394c 0%,#25254d 52%,#232043 100%)!important}
+    .ss-command:after{display:none}
+    .ss-command h1{font-size:clamp(25px,2.6vw,36px)!important;margin:5px 0 2px!important}
+    .ss-command p,.ss-period-label{color:#bdc6e1!important}
+    .ss-eyebrow{color:#b8adff!important}
+    .ss-mark{background:#ac9bff!important;box-shadow:0 0 14px #a99aff66!important}
+    .ss-command-actions{margin-top:12px!important}
+    .ss-command .ss-voice{background:#a99aff!important;border-color:#a99aff!important;color:#15122d!important;box-shadow:0 4px 18px #9986ff30!important}
+    .ss-command .ss-voice:hover{background:#c2b6ff!important}
+    .ss-command .ss-secondary{background:#ffffff0d!important;border-color:#ffffff25!important;color:#e1e2f8!important}
+    .ss-command .vx-seg button.on{background:#6553b1!important;color:#fff!important}
+    .ss-shortcuts{margin-bottom:14px!important}
+    body.theme-holo_emerald .vx-ttl small,body.theme-holo_emerald .vx-kpi-cmp,
+    body.theme-holo_emerald .vx-muted{color:#abb5d0!important}
+    body.theme-holo_emerald .vx-ttl,body.theme-holo_emerald .vx-kpi-val{color:#f3f4ff!important}
+    .vx-kpi-top .vx-kpi-lbl{font-size:13px}
+    .vx-kpi-foot{gap:4px!important}.vx-spark{width:clamp(50px,6vw,92px)!important}
+    .ss-more-metrics{margin:0 0 14px;color:var(--muted);font-size:13px}
+    .ss-more-metrics summary{cursor:pointer;width:fit-content;padding:6px 2px;font-weight:650}
+    .ss-more-metrics .vx-kpis{margin-top:8px}
+    #aiAssistantDrawer .ai-voice-bar{flex-wrap:wrap}
+    @media(min-width:1250px){.vx-kpis{gap:12px!important}.vx-grid{gap:12px!important}}
+    @media(max-width:760px){.ss-command{padding:16px!important}.vx-kpi-foot{flex-wrap:wrap}.vx-spark{width:60px!important}}
+    @media(prefers-reduced-motion:reduce){.vx-card,.vx-kpi,.saas-sidebar{transition:none!important;animation:none!important}}
+  </style>
 </head>
 
 <body class="theme-holo_emerald">
@@ -4343,6 +4401,10 @@
         </nav>
 
         <div class="vx-kpis" id="vxKpis"></div>
+        <details class="ss-more-metrics">
+          <summary>مؤشرات إضافية</summary>
+          <div class="vx-kpis" id="vxExtraKpis"></div>
+        </details>
 
         <div class="vx-grid vx-grid-a">
           <section class="vx-card">
@@ -8770,7 +8832,7 @@
     let _AI_GREETED_SESSION = false;
     function _getArabicGreeting() {
       const hour = new Date().getHours();
-      return hour < 12 ? 'صباح الخير يا عماد' : hour < 18 ? 'مساء الخير يا عماد' : 'مساء الخير يا عماد';
+      return hour < 12 ? 'صباح الخير يا عماد' : 'مساء الخير يا عماد';
     }
     function _getEmadEnglishGreeting() {
       const h = new Date().getHours();
@@ -16208,23 +16270,27 @@
       const totTx = Number(vm.transactions_total || (STATE.wallet_transactions || []).length || 0);
       const actCust = Number(vm.active_customers_30d || 0);
       const kpiDefs = [
-        { lbl: 'Total Revenue', ar: 'إجمالي الإيرادات', val: `${_vxFmt(st.revenue_total || 0)}<small>EGP</small>`, delta: _vxDeltaHtml(curRev, prevRev), cmp: `الفترة: ${_vxFmt(curRev)} EGP`, sp: revSeries },
-        { lbl: "Today's Revenue", ar: 'إيراد اليوم', val: `${_vxFmt(st.revenue_today || 0)}<small>EGP</small>`, delta: _vxDeltaHtml(Number(st.revenue_today || 0), curRev / Math.max(1, bounds.days)), cmp: `الشهر: ${_vxFmt(st.revenue_month || 0)} EGP`, sp: revSeries },
-        { lbl: 'Total Customers', ar: 'إجمالي العملاء', val: _vxFmt(st.users_count || users.length), delta: _vxDeltaHtml(Number(st.new_users_today || 0), 1), cmp: `جدد اليوم: ${st.new_users_today || 0}`, sp: usrSeries },
-        { lbl: 'Active Customers', ar: 'العملاء النشطون (30d)', val: _vxFmt(actCust), delta: `<span class="vx-delta">${users.length ? Math.round((actCust / users.length) * 100) : 0}%</span>`, cmp: `أونلاين الآن: ${st.visits_online || 0}`, sp: usrSeries },
-        { lbl: 'Total Orders', ar: 'إجمالي الطلبات', val: _vxFmt(st.orders_total_count || orders.length), delta: _vxDeltaHtml(curOrd.length, prevOrd.length), cmp: `الفترة: ${curOrd.length} طلب`, sp: ordSeries },
-        { lbl: 'Pending Orders', ar: 'طلبات قيد التنفيذ', val: _vxFmt(st.orders_pending || 0), delta: `<span class="vx-delta flat">${orders.length ? Math.round(((st.orders_pending || 0) / orders.length) * 100) : 0}%</span>`, cmp: `مرتجع/فشل: ${st.orders_refunded || 0}`, sp: ordSeries },
-        { lbl: 'Completed Orders', ar: 'الطلبات المكتملة', val: _vxFmt(st.orders_completed || 0), delta: `<span class="vx-delta">${orders.length ? Math.round(((st.orders_completed || 0) / orders.length) * 100) : 0}%</span>`, cmp: `معدل الإنجاز الفعلي`, sp: buckets.map(b => b.completed) },
-        { lbl: 'Total Transactions', ar: 'إجمالي المعاملات', val: _vxFmt(totTx), delta: `<span class="vx-delta">${_vxFmt(st.total_user_balance || 0)} EGP</span>`, cmp: `حركات المحفظة: ${vm.wallet_ledger_total || 0}`, sp: ordSeries }
+        { lbl: 'إجمالي الإيرادات', ar: 'إجمالي الإيرادات', val: `${_vxFmt(st.revenue_total || 0)}<small>EGP</small>`, delta: _vxDeltaHtml(curRev, prevRev), cmp: `الفترة: ${_vxFmt(curRev)} EGP`, sp: revSeries },
+        { lbl: 'إيراد اليوم', ar: 'إيراد اليوم', val: `${_vxFmt(st.revenue_today || 0)}<small>EGP</small>`, delta: _vxDeltaHtml(Number(st.revenue_today || 0), curRev / Math.max(1, bounds.days)), cmp: `الشهر: ${_vxFmt(st.revenue_month || 0)} EGP`, sp: revSeries },
+        { lbl: 'إجمالي العملاء', ar: 'إجمالي العملاء', val: _vxFmt(st.users_count || users.length), delta: _vxDeltaHtml(Number(st.new_users_today || 0), 1), cmp: `جدد اليوم: ${st.new_users_today || 0}`, sp: usrSeries },
+        { lbl: 'العملاء النشطون', ar: 'العملاء النشطون (30d)', val: _vxFmt(actCust), delta: `<span class="vx-delta">${users.length ? Math.round((actCust / users.length) * 100) : 0}%</span>`, cmp: `أونلاين الآن: ${st.visits_online || 0}`, sp: usrSeries },
+        { lbl: 'إجمالي الطلبات', ar: 'إجمالي الطلبات', val: _vxFmt(st.orders_total_count || orders.length), delta: _vxDeltaHtml(curOrd.length, prevOrd.length), cmp: `الفترة: ${curOrd.length} طلب`, sp: ordSeries },
+        { lbl: 'طلبات قيد التنفيذ', ar: 'طلبات قيد التنفيذ', val: _vxFmt(st.orders_pending || 0), delta: `<span class="vx-delta flat">${orders.length ? Math.round(((st.orders_pending || 0) / orders.length) * 100) : 0}%</span>`, cmp: `مرتجع/فشل: ${st.orders_refunded || 0}`, sp: ordSeries },
+        { lbl: 'الطلبات المكتملة', ar: 'الطلبات المكتملة', val: _vxFmt(st.orders_completed || 0), delta: `<span class="vx-delta">${orders.length ? Math.round(((st.orders_completed || 0) / orders.length) * 100) : 0}%</span>`, cmp: `معدل الإنجاز الفعلي`, sp: buckets.map(b => b.completed) },
+        { lbl: 'إجمالي المعاملات', ar: 'إجمالي المعاملات', val: _vxFmt(totTx), delta: `<span class="vx-delta">${_vxFmt(st.total_user_balance || 0)} EGP</span>`, cmp: `حركات المحفظة: ${vm.wallet_ledger_total || 0}`, sp: ordSeries }
       ];
       const kpiEl = document.getElementById('vxKpis');
       if (kpiEl) {
-        kpiEl.innerHTML = kpiDefs.map(k => `
+        const orderedKpis = [kpiDefs[0], kpiDefs[4], kpiDefs[2], kpiDefs[5], kpiDefs[1], kpiDefs[3], kpiDefs[6], kpiDefs[7]];
+        const renderKpis = list => list.map(k => `
           <div class="vx-kpi">
             <div class="vx-kpi-top"><span class="vx-kpi-lbl">${k.lbl}</span>${k.delta}</div>
             <div class="vx-kpi-val">${k.val}</div>
             <div class="vx-kpi-foot"><div class="vx-kpi-cmp">${k.ar}<br>${k.cmp}</div>${_vxMiniSpark(k.sp)}</div>
           </div>`).join('');
+        kpiEl.innerHTML = renderKpis(orderedKpis.slice(0, 4));
+        const extra = document.getElementById('vxExtraKpis');
+        if (extra) extra.innerHTML = renderKpis(orderedKpis.slice(4));
       }
 
       // 2. Revenue Trends glowing smooth spline area chart (Exact 1.mp4 Starloom 2027 style)
@@ -18109,6 +18175,7 @@
       </select>
       <select id="aiGoogleVoice" onchange="localStorage.setItem('ss_ai_gvoice', this.value)" style="padding:3px 6px; border-radius:8px; font-size:11px;" title="Natural Neural Female Voice">
         <option value="Salma">Salma (مصري طبيعي)</option>
+        <option value="browser">صوت الجهاز</option>
         <option value="Zariyah">Zariyah (عربي ناعم)</option>
         <option value="Fatima">Fatima (خليجي طبيعي)</option>
         <option value="Aoede">Aoede (Google Gemini)</option>
@@ -18118,7 +18185,7 @@
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Nour' or 'هاي نور' (does NOT trigger phone Google Assistant)"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Nour</label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="1" style="width:46px;"></label>
+      <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="0.95" style="width:46px;"></label>
       <label style="display:inline-flex; align-items:center; gap:4px;">Vol <input type="range" id="aiVoiceVol" min="0.1" max="1" step="0.05" value="1" style="width:46px;"></label>
     </div>
     <div class="ai-drw-foot">
@@ -18136,7 +18203,7 @@
 
     function _syncAiVoicePrefs() {
       const lSel = document.getElementById('aiVoiceLang');
-      if (lSel) lSel.value = localStorage.getItem('ss_ai_lang') || 'en';
+      if (lSel) lSel.value = localStorage.getItem('ss_ai_lang') || 'auto';
       if (!localStorage.getItem('ss_ai_voice_v2')) {
         localStorage.setItem('ss_ai_gvoice', 'Salma');
         localStorage.setItem('ss_ai_voice_v2', '1');
@@ -18650,7 +18717,7 @@
         gAudio.preload = 'auto';
         document.body.appendChild(gAudio);
       }
-      if (typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
+      if (document.getElementById('aiGoogleVoice')?.value !== 'browser' && typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
         const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Salma';
         localStorage.setItem('ss_ai_gvoice', gVoice);
         const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
@@ -18734,7 +18801,7 @@
         const u = new SpeechSynthesisUtterance(clean);
         u.lang = isAr ? 'ar-EG' : 'en-US';
         u.rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
-        u.pitch = 1.05;
+        u.pitch = 1;
         const v = _getConsistentFallbackVoice(isAr);
         if (v) u.voice = v;
         u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; if (onEnd) onEnd(); } };
