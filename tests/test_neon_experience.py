@@ -14,7 +14,8 @@ class ExperienceTests(unittest.TestCase):
         ET.parse(ROOT / "docs/nora-avatar.svg")
         html = (ROOT / "docs/admin.html").read_text(encoding="utf-8")
         self.assertIn('<script id="experienceScript">\n' + JS + '\n</script>', html)
-        self.assertIn("if (m) toggleAiAssistantDrawer(true); // Nora wake", html)
+        self.assertNotIn("if (m) toggleAiAssistantDrawer(true);", html)
+        self.assertIn("if(spoken)window.deskHeard(spoken)", html)
         self.assertIn("Neon local command response", html)
 
     @unittest.skipUnless(NODE, "Node.js is required")

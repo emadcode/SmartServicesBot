@@ -3373,12 +3373,13 @@ def is_btn(msg, key):
 @app.route('/')
 @app.route('/health')
 def health_check():
-    return {"status": "ok", "bot": "SmartServicesBot", "timestamp": time.time(), "atlas": _ATLAS_STATUS}
+    return {"status": "ok", "bot": "SmartServicesBot", "release": os.getenv("GITHUB_SHA","")[:8], "timestamp": time.time(), "atlas": _ATLAS_STATUS}
 
 def _rewrite_docs_relative_assets(html_text):
     """توحيد مسارات ملفات docs/ عند تقديم index.html أو admin.html مباشرة من سيرفر Flask."""
     return (
         str(html_text or '')
+            .replace('./assets/', '/docs/assets/')
             .replace('./sync.js', '/docs/sync.js')
             .replace('./products.json', '/api/public/store')
             .replace('./posters/', '/api/poster/')
@@ -4646,6 +4647,57 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
+from smart_core import geo as store_geo, noor as noor_router
+
+
+@app.route('/api/public/geo-visit', methods=['POST'])
+def track_store_visit():
+    if not _check_public_rate_limit("pub_visit", _get_client_ip(), max_hits=60):
+        return jsonify(error="rate_limit"), 429
+    try:
+        token = store_geo.visit(DATA_DIR, request.headers)
+        return jsonify(visit=token, located="lat" in store_geo.capture(request.headers))
+    except Exception:
+        logger.warning("Visit telemetry unavailable")
+        return jsonify(visit=None), 503
+
+
+@app.route('/admin/api/noor-health', methods=['GET'])
+def noor_health():
+    if not _is_admin_web_authorized():
+        return jsonify(error='unauthorized'), 403
+    try:
+        telegram = bool(bot.get_me(timeout=4))
+    except Exception:
+        telegram = False
+    fresh = time.time() - float(_NTFY_HEALTH.get('last_poll_ts') or 0) < 180
+    return jsonify(telegram=telegram, ntfy=bool(_NTFY_HEALTH.get('connected') and fresh)), 200, {'Cache-Control':'no-store'}
+
+
+@app.route('/admin/api/geo', methods=['GET'])
+def dashboard_geo():
+    if not _is_admin_web_authorized():
+        return jsonify(error='unauthorized'), 403
+    return jsonify(store_geo.summary(DATA_DIR)), 200, {'Cache-Control':'no-store'}
+
+
+@app.route('/admin/api/ai-assistant/providers', methods=['GET','POST'])
+def assistant_providers():
+    if not _is_admin_web_authorized():
+        return jsonify(error='unauthorized'), 403
+    try:
+        update = request.get_json(silent=True) if request.method=='POST' else None
+        prefs = noor_router.preferences(DATA_DIR,update)
+    except (ValueError, OSError):
+        return jsonify(error='invalid_preferences'),400
+    choices = noor_router.CHOICES
+    available = {m:noor_router.available(noor_router.vendor(m),PRICE_SETTINGS)
+                 for group in choices.values() for m in group if m!='auto'}
+    with noor_router.LOCK:
+        checks = dict(noor_router.STATUS)
+    return jsonify(ok=True, choices=choices, prefs=prefs, available=available, checks=checks)
+
+
 @app.route('/api/public/store', methods=['GET'])
 def public_store_api():
     """واجهة عامة للموقع لعرض الخدمات والأسعار والأخبار مباشرة من البوت مع كامل الصور والعلامات التجارية."""
@@ -5252,6 +5304,7 @@ def public_checkout_api():
             return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
 
         order_record = {
+            "geo": store_geo.checkout(request.headers, data.get("visit_ref")),
             "order_id": order_id,
             "telegram_id": telegram_id,
             "customer_name": customer_name or telegram_id or "عميل المتجر",
@@ -5326,6 +5379,7 @@ def public_checkout_api():
             for old_oid in [k for k, v in _PENDING_WEB_WALLET_CONFIRMS.items() if now_c - float(v.get('created_at', 0)) > 900]:
                 _PENDING_WEB_WALLET_CONFIRMS.pop(old_oid, None)
             _PENDING_WEB_WALLET_CONFIRMS[order_id] = {
+                "geo": store_geo.checkout(request.headers, data.get("visit_ref")),
                 "order_id": order_id,
                 "telegram_id": telegram_id,
                 "customer_name": customer_name or user.get('username') or telegram_id,
@@ -5391,6 +5445,7 @@ def public_checkout_api():
             matched_sms_id, matched_sms_un = None, None
 
         order_record = {
+            "geo": store_geo.checkout(request.headers, data.get("visit_ref")),
             "order_id": order_id,
             "telegram_id": telegram_id or sender_phone or "Guest",
             "customer_name": customer_name or "عميل المتجر",
@@ -6090,6 +6145,7 @@ def admin_api_state():
                 "base_cost": wo.get("base_cost"),
                 "extra_fees": wo.get("extra_fees"),
                 "items_summary": w_summary,
+                "geo": wo.get("geo") or {},
                 "total": w_tot,
                 "cost": w_cost,
                 "cost_amount": w_cost,
@@ -6340,6 +6396,9 @@ def admin_api_state():
         "live_activity": _LIVE_ACTIVITY[:30],
         "users": users_out,
         "orders": all_orders[:2000],
+        "geo_purchases": [{"geo":o.get("geo") or {}, "date":o.get("date"),
+                           "service":o.get("items_summary"),"amount":o.get("total")}
+                          for o in all_orders if o.get("status")=="completed"],
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
@@ -6468,7 +6527,7 @@ def admin_api_state():
             "required_group": PRICE_SETTINGS.get("required_group", ""),
             "required_group_url": _get_required_group_url(),
             "orders_log_group": PRICE_SETTINGS.get("orders_log_group", ""),
-            "gemini_api_key": PRICE_SETTINGS.get("gemini_api_key", ""),
+            "gemini_configured": bool(noor_router.key("GEMINI", PRICE_SETTINGS)),
             "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
@@ -6721,7 +6780,7 @@ def admin_api_settings():
         for k in ('payment_number', 'binance_id', 'binance_api_key', 'binance_api_secret', 'paypal_account', 'telegram_channel', 'required_group', 'required_group_url', 'gemini_api_key', 'avenor_key_id', 'avenor_secret', 'avenor_webhook_secret', 'public_api_url', 'gh_pat'):
             if data.get(k) is not None:
                 v = str(data.get(k)).strip()
-                if k == 'gh_pat' and not v:
+                if k in ('gh_pat', 'gemini_api_key') and not v:
                     continue
                 PRICE_SETTINGS[k] = v.rstrip('/') if k == 'public_api_url' else v
                 if k == 'payment_number': PAYMENT_NUMBER = v
@@ -9975,7 +10034,7 @@ def admin_api_ai_config():
             "ok": True,
             "has_key": bool(active_k),
             "source": "env" if env_k else ("dashboard" if cfg_k else "none"),
-            "masked_key": masked,
+            "masked_key": "••••" if active_k else "",
             "models": ["gemini-2.5-flash", "gemini-2.0-flash"],
         })
     data = request.get_json(silent=True) or {}
@@ -10013,7 +10072,7 @@ def admin_api_ai_config():
     except Exception as e:
         test_err = str(e)[:120]
     if not test_ok:
-        return jsonify({"ok": False, "error": f"فشل التحقق من المفتاح ({test_err})."}), 400
+        return jsonify({"ok": False, "error": f"فشل التحقق من المفتاح."}), 400
     with DB_LOCK:
         PRICE_SETTINGS["gemini_api_key"] = new_key
         PRICE_SETTINGS["gemini_model"] = test_model
@@ -10109,6 +10168,17 @@ def admin_api_ai_memory():
         d["messages"] = []
         _save_noor_memory(d)
         return jsonify({"ok": True, "cleared_history": True, "memories": d["memories"]})
+    if data.get('edit_id'):
+        value=str(data.get('text') or '').strip()[:500]
+        if not value:
+            return jsonify(ok=False,error='empty_memory'),400
+        d=_load_noor_memory()
+        for entry in d['memories']:
+            if str(entry.get('id'))==str(data['edit_id']):
+                entry['text']=value
+                _save_noor_memory(d)
+                return jsonify(ok=True,memories=d['memories'])
+        return jsonify(ok=False,error='unknown_memory'),404
     item = _add_noor_memory(data.get("text"), data.get("category") or "note")
     if not item:
         return jsonify({"ok": False, "error": "empty_memory"}), 400
@@ -10186,12 +10256,12 @@ def admin_api_ai_chat():
     saved_mems = mem_data.get("memories") or []
     mem_block = "\n".join(f"- [{m.get('category','note')}] {m.get('text','')}" for m in saved_mems[-20:]) or "No saved memories yet."
     # Use persistent history if frontend history is empty (continuity across reloads)
-    effective_hist = raw_hist[-10:] if raw_hist else (mem_data.get("messages") or [])[-10:]
+    effective_hist = (mem_data.get('messages') or raw_hist)[-10:]
     _append_noor_turn("user", user_msg)
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    if gemini_key:
+    if any(noor_router.available(noor_router.vendor(m), PRICE_SETTINGS) for m in noor_router.CHOICES["brain"][1:]):
         sys_prompt = (
-            "You are Nora (نورا), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
+            "You are Noor (نور), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
             "Identity & Style:\n"
             "- Default to natural Cairene Egyptian Arabic unless Emad speaks English. Talk like a real smart friend/colleague—never like a customer service script or robotic FAQ.\n"
             "- STRICT CAIRO EGYPTIAN RULE: NEVER use stiff Modern Standard Arabic words like 'الآن', 'يوجد', 'لا يوجد', 'كيف', 'لماذا', 'سأقوم', 'حسناً', 'دعني', 'بالتأكيد', 'إليك التفاصيل', 'يسعدني مساعدتك'. ALWAYS use warm spoken Cairene Egyptian instead: 'دلوقتي', 'فيه', 'مفيش', 'إزاي', 'ليه', 'هعمل', 'تمام', 'خليني', 'بص', 'أيوة', 'عشان', 'أوي'.\n"
@@ -10215,7 +10285,7 @@ def admin_api_ai_chat():
             "Dashboard Control Tags (put on their own line when needed):\n"
             "[[ACTION:open_tab:<tab>]] (master, orders, users, prices, add_service, deposits, finance, tg_bot, broadcast, campaigns, coupons, tickets, extapi, settings, returns, merchant_prices, offbot, discounts, security, backups, api_monitor, growth, botstyle)\n"
             "[[ACTION:open_site]] | [[ACTION:scroll:top]] | [[ACTION:scroll:bottom]] | [[ACTION:refresh]] | [[ACTION:theme:light]] | [[ACTION:theme:dark]] | [[ACTION:sync_ntfy]] | [[ACTION:diagnose]] | [[ACTION:reset_css]]\n"
-            "[[ACTION:inject_css:<valid single-line CSS rules>]] to fix visual/design issues live.\n"
+            "Never generate CSS or executable code as an action.\n"
             "Persistent Memory Tag (use sparingly ONLY for lasting preferences, decisions, or ongoing projects—NOT temporary chat):\n"
             "[[MEMORY:<category>:<short fact>]]\n"
             "For code fixes, wrap clean code in fenced markdown blocks (```python ... ``` or ```js ... ```).\n"
@@ -10223,14 +10293,8 @@ def admin_api_ai_chat():
             f"ARABIC_SLANG_MEANINGS: {colloquial_ctx}\n"
             f"SAVED_MEMORIES:\n{mem_block}\n"
             f"Preferred language: {lang}\n"
-            f"LIVE_DATABASE_SNAPSHOT: {json.dumps(snap, ensure_ascii=False)}"
+            f"LIVE_DATABASE_SNAPSHOT: {json.dumps(dict((k,v) for k,v in snap.items() if isinstance(v,(int,float))), ensure_ascii=False)}"
         )
-        pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
-        live_models = _get_live_gemini_models(gemini_key)
-        model_order = []
-        for m_cand in [pref_model] + live_models:
-            if m_cand and m_cand not in model_order:
-                model_order.append(m_cand)
         conv_lines = []
         for h in effective_hist[-10:]:
             if not isinstance(h, dict):
@@ -10241,35 +10305,18 @@ def admin_api_ai_chat():
                 conv_lines.append(f"{who}: {r_txt}")
         hist_block = ("\n\nRECENT_CONVERSATION:\n" + "\n".join(conv_lines)) if conv_lines else ""
         full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNora:"
-        clean_payload = {
-            "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
-            "generationConfig": {"temperature": 0.7, "maxOutputTokens": 520},
-        }
-        last_g_err = ""
-        for model_name in model_order:
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=clean_payload, timeout=16)
-                if r.ok:
-                    rj = r.json()
-                    raw_txt = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
-                    if raw_txt:
-                        actions = []
-                        clean_txt = raw_txt
-                        for m_act in re.finditer(r'\[\[ACTION:([a-z_]+)(?::([^\]]+))?\]\]', raw_txt):
-                            actions.append({"type": m_act.group(1), "value": (m_act.group(2) or "").strip()})
-                        for m_mem in re.finditer(r'\[\[MEMORY:([^:\]]+):([^\]]+)\]\]', raw_txt):
-                            _add_noor_memory(m_mem.group(2).strip(), m_mem.group(1).strip())
-                        clean_txt = re.sub(r'\[\[(?:ACTION|MEMORY):[^\]]+\]\]', '', clean_txt).strip()
-                        _append_noor_turn("assistant", clean_txt)
-                        emo = _detect_noor_emotion(clean_txt)
-                        return jsonify({"ok": True, "reply": clean_txt, "actions": actions, "emotion": emo, "memories_count": len(_load_noor_memory()["memories"]), "source": f"gemini:{model_name}", "snapshot": snap})
-                else:
-                    last_g_err = f"{model_name} HTTP {r.status_code}: {(r.text or '')[:140]}"
-                    logger.warning(f"[AIAssistant] {last_g_err}")
-            except Exception as e:
-                last_g_err = f"{model_name} err: {str(e)[:120]}"
-                logger.warning(f"[AIAssistant] {last_g_err}")
+        raw_txt, engine = noor_router.route('brain', DATA_DIR, PRICE_SETTINGS, full_prompt)
+        if raw_txt:
+            allowed = {'open_tab','refresh','theme','scroll','open_site','diagnose'}
+            actions = [{"type":m[1],"value":(m[2] or "").strip()}
+                       for m in re.finditer(r'\[\[ACTION:([a-z_]+)(?::([^\]]+))?\]\]',raw_txt)
+                       if m[1] in allowed]
+            clean_txt = re.sub(r'\[\[(?:ACTION|MEMORY):[^\]]+\]\]', '', raw_txt).strip()
+            if clean_txt:
+                _append_noor_turn("assistant", clean_txt)
+                return jsonify(ok=True, reply=clean_txt, actions=actions, source=engine,
+                               emotion=_detect_noor_emotion(clean_txt), memories_count=len(saved_mems))
+        last_g_err = 'تعذر الاتصال بمزودي المحادثة، الرد من بيانات اللوحة.'
     # Local fallback also supports instant tab control by Egyptian Arabic / English commands
     local_actions = []
     ml = user_msg.lower()
@@ -10306,66 +10353,21 @@ def admin_api_ai_transcribe():
     """تحويل تسجيل صوتي (من Brave / Chrome / أي متصفح) إلى نص مصري أو إنجليزي عبر Google Gemini AI."""
     if not _is_admin_web_authorized():
         return jsonify({"ok": False, "error": "unauthorized"}), 403
-    import base64
-    gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    if not gemini_key:
-        return jsonify({"ok": False, "error": "no_gemini_key", "message": "مفتاح GEMINI_API_KEY غير مضبوط على السيرفر"}), 400
-    f = request.files.get('audio')
-    if not f:
-        return jsonify({"ok": False, "error": "no_audio"}), 400
-    raw_bytes = f.read(6 * 1024 * 1024)
-    if not raw_bytes:
-        return jsonify({"ok": False, "error": "empty_audio"}), 400
-    mime = (f.mimetype or 'audio/webm').split(';')[0].strip()
-    if not mime.startswith('audio/'):
-        mime = 'audio/webm'
-    b64 = base64.b64encode(raw_bytes).decode('ascii')
-    payload = {
-        "contents": [{
-            "parts": [
-                {"text": (
-                    "Transcribe this short voice clip accurately in Egyptian Arabic (or English if spoken in English). "
-                    "Domain hints: نور, نورا, هاي نور, يا نور, عماد, SmartServicesBot, الداشبورد, البوت, تيليجرام, "
-                    "انستاباي, فودافون كاش, اورانج كاش, اتصالات كاش, الطلبات, الإيرادات, العملاء, الخدمات, "
-                    "المدفوعات, التحويلات, المرتجعات, الكوبونات, الأسعار, الإعدادات, افتح, اقفل, حدّث, وضع ليلي, وضع نهاري. "
-                    "If the clip contains ONLY silence, static, typing, coughing, or background noise with no clear human speech, return an empty string. "
-                    "Return ONLY the exact spoken words, nothing else."
-                )},
-                {"inline_data": {"mime_type": mime, "data": b64}},
-            ]
-        }],
-        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 200},
-    }
-    pref_model = str(PRICE_SETTINGS.get("gemini_model") or "").strip()
-    live_models = _get_live_gemini_models(gemini_key)
-    model_order = []
-    for m_cand in [pref_model] + live_models:
-        if m_cand and m_cand not in model_order:
-            model_order.append(m_cand)
-    last_t_err = ""
-    for model_name in model_order:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-            r = requests.post(url, json=payload, timeout=20)
-            if r.ok:
-                txt = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
-                if txt is not None:
-                    norm_txt, _n2, _g2 = _normalize_arabic_speech(txt.strip())
-                    return jsonify({"ok": True, "text": norm_txt or txt.strip(), "model": model_name})
-            else:
-                last_t_err = f"{model_name} HTTP {r.status_code}: {(r.text or '')[:140]}"
-                logger.warning(f"[AITranscribe] {last_t_err}")
-        except Exception as e:
-            last_t_err = f"{model_name} err: {str(e)[:120]}"
-            logger.warning(f"[AITranscribe] {last_t_err}")
-    return jsonify({"ok": False, "error": last_t_err or "transcribe_failed"}), 502
+    f=request.files.get('audio')
+    if not f or not f.mimetype.startswith('audio/'):
+        return jsonify(ok=False,error='invalid_audio'),400
+    raw=f.read(6291457)
+    if not raw or len(raw)>6291456:
+        return jsonify(ok=False,error='invalid_size'),413
+    text,engine=noor_router.route('listen',DATA_DIR,PRICE_SETTINGS,raw,f.mimetype)
+    if not text:
+        return jsonify(ok=False,error='خدمة تفريغ الصوت غير متاحة، راجع إعدادات نور'),503
+    return jsonify(ok=True,text='' if text=='[silence]' else text,engine=engine)
 
-_GEMINI_TTS_SKIP_UNTIL = 0.0
 
 @app.route('/admin/api/ai-assistant/tts', methods=['POST'])
 def admin_api_ai_tts():
-    """تحويل نص المساعدة الذكية لصوت أنثوي طبيعي عبر Google AI Gemini TTS (Aoede / Kore) مع كاش ذكي لمنع أي انتظار."""
-    global _GEMINI_TTS_SKIP_UNTIL
+    """Route speech across configured server providers."""
     if not _is_admin_web_authorized():
         return jsonify({"ok": False, "error": "unauthorized"}), 403
     import base64
@@ -10378,10 +10380,6 @@ def admin_api_ai_tts():
         voice_name = 'Salma'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
-    gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    openai_key = (os.environ.get("OPENAI_API_KEY") or PRICE_SETTINGS.get("openai_api_key") or "").strip()
-    eleven_key = (os.environ.get("ELEVENLABS_API_KEY") or PRICE_SETTINGS.get("elevenlabs_api_key") or "").strip()
-    import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
 
     def _egyptianize_for_speech(raw_t):
@@ -10425,159 +10423,14 @@ def admin_api_ai_tts():
 
     spoken_text = _egyptianize_for_speech(text)
 
-    # Optional studio-grade ElevenLabs natural multilingual voice when ELEVENLABS_API_KEY is configured
-    if eleven_key and voice_name in ('Salma', 'Zariyah', 'Fatima', 'Ava'):
-        try:
-            el_vid = (os.environ.get("ELEVENLABS_VOICE_ID") or PRICE_SETTINGS.get("elevenlabs_voice_id") or "EXAVITQu4vr4xnSDxMaL").strip()
-            el_r = requests.post(
-                f"https://api.elevenlabs.io/v1/text-to-speech/{el_vid}",
-                headers={"xi-api-key": eleven_key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
-                json={"text": spoken_text, "model_id": "eleven_multilingual_v2", "voice_settings": {"stability": 0.42, "similarity_boost": 0.78}},
-                timeout=12,
-            )
-            if el_r.ok and len(el_r.content) > 800:
-                mp3_b64 = base64.b64encode(el_r.content).decode('ascii')
-                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": "elevenlabs", "engine": "elevenlabs:multilingual_v2"})
-        except Exception as e:
-            logger.warning(f"[AITTS] ElevenLabs fallback: {e}")
+    preferred = {'OpenAI_Coral':'gpt-4o-mini-tts'}.get(voice_name,voice_name)
+    audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred)
+    if not audio:
+        return jsonify(ok=False,error='خدمات الصوت مش متاحة. راجع إعدادات نور.'),424
+    mime='wav' if audio.startswith(b'RIFF') else 'mpeg'
+    return jsonify(ok=True,engine=engine,voice=engine,
+                   audio_url='data:audio/'+mime+';base64,'+base64.b64encode(audio).decode())
 
-    # Optional studio-grade OpenAI TTS when explicitly configured via OPENAI_API_KEY
-    if openai_key and voice_name == 'OpenAI_Coral':
-        try:
-            o_r = requests.post(
-                "https://api.openai.com/v1/audio/speech",
-                headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
-                json={"model": "gpt-4o-mini-tts", "voice": "coral", "input": spoken_text, "response_format": "mp3"},
-                timeout=10,
-            )
-            if o_r.ok and len(o_r.content) > 800:
-                mp3_b64 = base64.b64encode(o_r.content).decode('ascii')
-                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": "coral", "engine": "openai_tts:coral"})
-        except Exception as e:
-            logger.warning(f"[AITTS] OpenAI TTS fallback: {e}")
-
-    # Warm, brisk Cairo Egyptian speech rhythm for ar-EG-SalmaNeural (never slow flat +0%)
-    emo_prosody = {
-        'happy': ('+8%', '+4Hz'),
-        'concerned': ('+1%', '+0Hz'),
-        'error': ('+0%', '-1Hz'),
-        'calm': ('+3%', '+1Hz'),
-    }
-    e_rate, e_pitch = emo_prosody.get(emotion, ('+6%', '+2Hz'))
-
-    edge_voice_map = {
-        'Salma': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'Zariyah': 'ar-SA-ZariyahNeural' if is_ar else 'en-US-AriaNeural',
-        'Fatima': 'ar-AE-FatimaNeural' if is_ar else 'en-US-JennyNeural',
-        'Ava': 'en-US-AvaMultilingualNeural',
-        'Aoede': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'Kore': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AriaNeural',
-        'Leda': 'ar-EG-SalmaNeural' if is_ar else 'en-US-JennyNeural',
-        'Zephyr': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-        'OpenAI_Coral': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
-    }
-
-    def _try_edge_tts_json():
-        chosen_edge = edge_voice_map.get(voice_name, 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural')
-        for attempt in range(2):
-            try:
-                import asyncio
-                import edge_tts
-                async def _synth_edge():
-                    comm = edge_tts.Communicate(spoken_text, chosen_edge, rate=e_rate, pitch=e_pitch)
-                    buf = bytearray()
-                    async for ch in comm.stream():
-                        if ch.get('type') == 'audio':
-                            buf.extend(ch['data'])
-                    return bytes(buf)
-                mp3_bytes = asyncio.run(_synth_edge())
-                if mp3_bytes and len(mp3_bytes) > 800:
-                    logger.info(f"[AITTS] edge-tts OK ({chosen_edge}, {len(mp3_bytes)} bytes)")
-                    mp3_b64 = base64.b64encode(mp3_bytes).decode('ascii')
-                    return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": chosen_edge, "engine": f"edge_neural:{chosen_edge}"})
-            except Exception as e:
-                logger.warning(f"[AITTS] edge-tts attempt {attempt+1} err ({chosen_edge}): {e}")
-        return None
-
-    # Always prefer natural Egyptian Arabic Neural Voice (ar-EG-SalmaNeural) first!
-    edge_resp = _try_edge_tts_json()
-    if edge_resp is not None:
-        return edge_resp
-
-    # Secondary fallback: Gemini TTS only if edge-tts is unavailable
-    if gemini_key and time.time() >= _GEMINI_TTS_SKIP_UNTIL:
-        try:
-            prompt = (
-                f"Say warmly and naturally like a friendly Egyptian female assistant in Cairene Arabic: {text}"
-                if is_ar else
-                f"Say warmly, clearly, and naturally like a friendly executive female assistant: {text}"
-            )
-            payload = {
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "responseModalities": ["AUDIO"],
-                    "speechConfig": {
-                        "voiceConfig": {
-                            "prebuiltVoiceConfig": {"voiceName": voice_name}
-                        }
-                    }
-                }
-            }
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={gemini_key}"
-            r = requests.post(url, json=payload, timeout=7)
-            if r.ok:
-                rj = r.json()
-                part = (((rj.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0]
-                inline = part.get("inlineData") or {}
-                b64_pcm = inline.get("data") or ""
-                if b64_pcm:
-                    pcm_bytes = base64.b64decode(b64_pcm)
-                    wav_buf = io.BytesIO()
-                    with wave.open(wav_buf, 'wb') as wf:
-                        wf.setnchannels(1)
-                        wf.setsampwidth(2)
-                        wf.setframerate(24000)
-                        wf.writeframes(pcm_bytes)
-                    wav_b64 = base64.b64encode(wav_buf.getvalue()).decode('ascii')
-                    return jsonify({"ok": True, "audio_url": f"data:audio/wav;base64,{wav_b64}", "voice": voice_name, "engine": "google_gemini_tts"})
-            else:
-                logger.warning(f"[AITTS] gemini-2.5-flash-preview-tts HTTP {r.status_code}: {r.text[:140]}")
-                # Avoid hanging 7s on every single reply if Gemini TTS is unavailable/quota-limited
-                if r.status_code in (400, 403, 404, 429):
-                    _GEMINI_TTS_SKIP_UNTIL = time.time() + 600
-        except Exception as e:
-            logger.warning(f"[AITTS] Gemini TTS fallback: {e}")
-            _GEMINI_TTS_SKIP_UNTIL = time.time() + 180
-
-    # 2) Guaranteed fast natural Google TTS MP3 fallback (Arabic/English, multi-chunk up to ~380 chars, zero silence)
-    try:
-        tl = "ar" if is_ar else "en"
-        words = text[:380].split()
-        chunks, cur = [], ""
-        for w in words:
-            if len(cur) + len(w) + 1 <= 185:
-                cur = f"{cur} {w}".strip()
-            else:
-                if cur:
-                    chunks.append(cur)
-                cur = w
-                if len(chunks) >= 2:
-                    break
-        if cur and len(chunks) < 2:
-            chunks.append(cur)
-        mp3_parts = []
-        for ch in chunks:
-            q = urllib.parse.quote(ch, safe='')
-            mp3_url = f"https://translate.googleapis.com/translate_tts?ie=UTF-8&tl={tl}&client=tw-ob&q={q}"
-            mr = requests.get(mp3_url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
-            if mr.ok and mr.content and len(mr.content) > 500:
-                mp3_parts.append(mr.content)
-        if mp3_parts:
-            mp3_b64 = base64.b64encode(b"".join(mp3_parts)).decode('ascii')
-            return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": voice_name, "engine": "google_tts_mp3"})
-    except Exception as e:
-        logger.warning(f"[AITTS] Google MP3 fallback err: {e}")
-    return jsonify({"ok": False, "error": "tts_failed"}), 502
 
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
 def admin_api_bot_branding():
@@ -25334,6 +25187,7 @@ def handle_web_wallet_confirm(call):
         })
         _save_user_orders()
         save_web_order(order_id, {
+            "geo": rec.get("geo") or {},
             "order_id": order_id,
             "telegram_id": tg_id,
             "customer_name": rec.get("customer_name") or tg_id,

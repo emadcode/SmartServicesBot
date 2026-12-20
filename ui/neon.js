@@ -84,6 +84,27 @@ function neonWorld(users){
   const dots=Object.entries(counts).map(([code,n])=>{const [lon,lat]=countries[code];return '<circle cx="'+((lon+180)*2)+'" cy="'+((85-lat)*2)+'" r="'+(4+8*n/max)+'" fill="#20d9e8" fill-opacity=".8" stroke="#b5fbff" stroke-width="1.5"><title>'+code+' · '+n+'</title></circle>';}).join('');
   el.innerHTML='<div class="neon-map-art"><img src="./world-map.svg" alt="خريطة العالم"><svg viewBox="0 0 720 300" aria-label="مواقع البلدان المسجلة">'+dots+'</svg></div><p>'+(dots?'البلدان المسجلة في بيانات العملاء':'لا توجد رموز بلدان معروفة في بيانات العملاء الحالية')+'</p>';
 }
+function neonPopularRender(state){
+  const el=ccEl('neonPopular');if(!el)return;
+  const rows=Array.isArray(state.popular_services)?state.popular_services.slice(0,4):[];
+  el.replaceChildren();
+  if(!rows.length){el.textContent='لا توجد مشتريات مكتملة مسجلة للعرض بعد.';return;}
+  const max=Math.max(1,...rows.map(r=>Number(r.orders)||0));
+  rows.forEach((r,i)=>{
+    const card=document.createElement('button');card.type='button';card.className='neon-popular-card';
+    const rank=document.createElement('span');rank.className='neon-popular-rank';rank.textContent=String(i+1).padStart(2,'0');
+    const name=document.createElement('strong');name.textContent=r.name;
+    const count=document.createElement('small');count.textContent=neonNumber(r.orders)+' طلب مكتمل';
+    const bar=document.createElement('span');bar.className='neon-popular-track';
+    const fill=document.createElement('i');fill.style.width=(100*Number(r.orders)/max)+'%';bar.append(fill);
+    card.append(rank,name,count,bar);
+    card.addEventListener('click',()=>{
+      ssV3Navigate('prices');
+      const q=ccEl('neonCatalogQuery');if(q){q.value=r.name;q.dispatchEvent(new Event('input'));}
+    });
+    el.append(card);
+  });
+}
 function neonRender(state,live){
   if(!state)return;
   const st=state.stats||{},orders=Array.isArray(state.orders)?state.orders:[],users=Array.isArray(state.users)?state.users:[];
@@ -108,7 +129,7 @@ function neonRender(state,live){
     const foot=document.createElement('div');foot.className='neon-stat-foot';const txt=document.createElement('span');txt.textContent=series.length?'نشاط الفترة':'إجمالي المتجر';foot.append(txt);foot.insertAdjacentHTML('beforeend',neonSpark(series,tone));
     card.append(top,val,foot);metrics.append(card);
   });
-  neonChart(bins);neonDistribution(orders);neonWorld(users);
+  neonChart(bins);neonDistribution(orders);neonWorld(users);neonPopularRender(state);
   const growth=ccEl('neonGrowth'),cg=Array.isArray(state.analytics?.customer_growth)?state.analytics.customer_growth.slice(-10):[];
   if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'#20d9e8'):'لا توجد بيانات نمو متاحة';}
   const pm=state.vx_metrics?.payment_methods||{};

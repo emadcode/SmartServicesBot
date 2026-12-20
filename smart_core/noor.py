@@ -1,0 +1,185 @@
+"""Server-only provider routing. Only model identifiers are editable in the browser."""
+import asyncio
+import base64
+import io
+import json
+import os
+import re
+import time
+import wave
+from pathlib import Path
+from threading import RLock
+from urllib.parse import urlparse
+
+import requests
+
+CHOICES = {
+    'brain': ['auto', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
+              'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
+    'speech': ['auto', 'ar-EG-SalmaNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
+               'gpt-4o-mini-tts', 'Aoede', 'Kore', 'Leda'],
+    'listen': ['auto', 'gemini', 'whisper-1', 'groq', 'deepgram']
+}
+LOCK = RLock()
+STATUS = {}
+
+
+def vendor(model):
+    for prefix, name in [('gpt-', 'OPENAI'), ('whisper-', 'OPENAI'), ('claude-', 'ANTHROPIC'),
+                         ('eleven_', 'ELEVENLABS'), ('gemini', 'GEMINI')]:
+        if model.startswith(prefix):
+            return name
+    return {'custom': 'CUSTOM_AI', 'openrouter': 'OPENROUTER', 'groq': 'GROQ',
+            'deepgram': 'DEEPGRAM', 'ar-EG-SalmaNeural': 'EDGE'}.get(model, 'GEMINI')
+
+
+def key(name, settings):
+    return (os.getenv(name + '_API_KEY') or settings.get(name.lower() + '_api_key') or '').strip()
+
+
+def available(name, settings):
+    if name == 'EDGE':
+        return True
+    if name == 'CUSTOM_AI':
+        url = urlparse(os.getenv('CUSTOM_AI_BASE_URL', ''))
+        if url.scheme != 'https' or not url.hostname or url.username or not os.getenv('CUSTOM_AI_MODEL'):
+            return False
+    return bool(key(name, settings))
+
+
+def preferences(folder, updates=None):
+    path = Path(folder) / 'noor_providers.json'
+    with LOCK:
+        data = json.loads(path.read_text(encoding='utf8')) if path.exists() else {}
+        result = {k: data.get(k) if data.get(k) in vals else 'auto' for k, vals in CHOICES.items()}
+        if updates is not None:
+            if not isinstance(updates, dict) or any(k not in CHOICES or v not in CHOICES[k] for k,v in updates.items()):
+                raise ValueError('unsupported choice')
+            result.update(updates)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(result), encoding='utf8')
+            tmp.replace(path)
+        return result
+
+
+def post(url, token, timeout, headers=None, **kwargs):
+    response = requests.post(url, headers=headers or {'Authorization': 'Bearer ' + token},
+                             allow_redirects=False, timeout=(3, timeout), **kwargs)
+    if response.status_code != 200:
+        raise ValueError('provider failed')
+    return response
+
+
+def google(model, token, parts, timeout, **config):
+    payload = dict(contents=[dict(parts=parts)], generationConfig=config)
+    result = post('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
+                  token, timeout, headers={'x-goog-api-key': token}, json=payload).json()
+    return result['candidates'][0]['content']['parts']
+
+
+def brain(model, token, timeout, prompt):
+    if model.startswith('gemini'):
+        parts = google(model, token, [{'text': prompt}], timeout, maxOutputTokens=1200,
+                       **({'thinkingConfig': {'thinkingBudget': 0}} if model.endswith('flash') else {}))
+        return ''.join(p.get('text', '') for p in parts if not p.get('thought')).strip()
+    messages = [{'role': 'user', 'content': prompt}]
+    if model.startswith('claude'):
+        resp = post('https://api.anthropic.com/v1/messages', token, timeout,
+                    headers={'x-api-key': token, 'anthropic-version': '2023-06-01'},
+                    json=dict(model=model, messages=messages, max_tokens=640))
+        return resp.json()['content'][0]['text'].strip()
+    url = 'https://api.openai.com/v1'
+    if model == 'openrouter':
+        url, model = 'https://openrouter.ai/api/v1', os.getenv('OPENROUTER_MODEL') or 'openai/gpt-4o-mini'
+    elif model == 'custom':
+        url, model = os.environ['CUSTOM_AI_BASE_URL'].rstrip('/'), os.environ['CUSTOM_AI_MODEL']
+    resp = post(url + '/chat/completions', token, timeout, json=dict(model=model, messages=messages, max_tokens=640))
+    return resp.json()['choices'][0]['message']['content'].strip()
+
+
+def listen(model, token, timeout, raw, mime):
+    if model == 'gemini':
+        parts = google('gemini-2.5-flash', token, [
+            {'text': 'Transcribe speech verbatim, preserving Egyptian Arabic or English. No reply. For silence output [silence].'},
+            {'inline_data': {'mime_type': mime, 'data': base64.b64encode(raw).decode()}}
+        ], timeout, temperature=0, thinkingConfig={'thinkingBudget': 0})
+        return parts[0]['text'].strip()
+    if model == 'deepgram':
+        resp = post('https://api.deepgram.com/v1/listen?model=nova-3&language=ar', token, timeout,
+                    headers={'Authorization': 'Token '+token, 'Content-Type': mime}, data=raw)
+        return resp.json()['results']['channels'][0]['alternatives'][0]['transcript'].strip()
+    base = 'https://api.openai.com/v1' if model != 'groq' else 'https://api.groq.com/openai/v1'
+    ext = {'audio/mp4':'m4a','audio/ogg':'ogg','audio/wav':'wav','audio/mpeg':'mp3'}.get(mime,'webm')
+    resp = post(base+'/audio/transcriptions', token, timeout, files={'file':('voice.'+ext, raw, mime)},
+                data={'model':'whisper-large-v3-turbo' if model == 'groq' else model, 'temperature':'0'})
+    return resp.json()['text'].strip()
+
+
+def speech(model, token, timeout, text):
+    if model == 'ar-EG-SalmaNeural':
+        import edge_tts
+        async def synth():
+            comm = edge_tts.Communicate(text, model, rate='+3%')
+            return b''.join([m['data'] async for m in comm.stream() if m['type']=='audio'])
+        return asyncio.run(asyncio.wait_for(synth(), timeout))
+    if model.startswith('eleven'):
+        vid = os.getenv('ELEVENLABS_VOICE_ID') or 'EXAVITQu4vr4xnSDxMaL'
+        if not re.fullmatch('[a-zA-Z0-9_-]+', vid):
+            return None
+        return post('https://api.elevenlabs.io/v1/text-to-speech/'+vid, token, timeout,
+                    headers={'xi-api-key': token}, json=dict(text=text, model_id=model)).content
+    if model.startswith('gpt'):
+        return post('https://api.openai.com/v1/audio/speech',token,timeout,
+                    json=dict(model=model,voice='coral',input=text,
+                              instructions='Speak warmly in conversational Cairene Egyptian Arabic.')).content
+    parts = google('gemini-2.5-flash-preview-tts',token,
+                   [{'text':'Read this in a warm natural Cairo accent: '+text}],timeout,
+                   responseModalities=['AUDIO'],speechConfig={'voiceConfig':{'prebuiltVoiceConfig':{'voiceName':model}}})
+    pcm = base64.b64decode(parts[0]['inlineData']['data'])
+    out = io.BytesIO()
+    with wave.open(out,'wb') as stream:
+        stream.setparams((1,2,24000,0,'NONE','NONE'))
+        stream.writeframes(pcm)
+    return out.getvalue()
+
+
+def route(kind, folder, settings, *args, preferred=None):
+    model = preferences(folder)[kind]
+    defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
+                'listen':['groq','whisper-1','deepgram','gemini'],
+                'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','ar-EG-SalmaNeural','Aoede']}
+    if model=='auto' and preferred in CHOICES[kind]:
+        model=preferred
+    end = time.monotonic()+19
+    candidates = [model]+defaults[kind]
+    tried=set()
+    for option in candidates:
+        if option=='auto':
+            continue
+        provider=vendor(option)
+        if not available(provider,settings) or provider in tried:
+            continue
+        tried.add(provider)
+        for attempt in range(2):
+            left=end-time.monotonic()
+            if left<1:
+                return None,None
+            try:
+                value={'brain':brain,'listen':listen,'speech':speech}[kind](
+                    option,key(provider,settings),min(7,left),*args)
+                if kind=='speech' and (not value or len(value)<128):
+                    raise ValueError('empty audio')
+                if not value:
+                    break
+                with LOCK:
+                    STATUS[kind]={'model':option,'ok':True}
+                return value,option
+            except (requests.ConnectionError,requests.Timeout):
+                if attempt or time.monotonic()+12>end:
+                    break
+            except Exception:
+                break
+        with LOCK:
+            STATUS[kind]={'model':option,'ok':False}
+    return None,None

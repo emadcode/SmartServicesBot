@@ -14693,7 +14693,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
       if (savedSettings.required_group_url && document.getElementById('reqGroupUrl')) document.getElementById('reqGroupUrl').value = savedSettings.required_group_url;
       if (savedSettings.orders_log_group !== undefined && document.getElementById('ordersLogGroup')) document.getElementById('ordersLogGroup').value = savedSettings.orders_log_group;
       if (savedSettings.support_contact) document.getElementById('supportContact').value = savedSettings.support_contact;
-      if (savedSettings.gemini_api_key && document.getElementById('geminiKey')) document.getElementById('geminiKey').value = savedSettings.gemini_api_key;
+      if(document.getElementById('geminiKey')) document.getElementById('geminiKey').value='';
       const sp = srvSettings.seller_profile || {};
       const pg = srvSettings.site_pages || {};
       const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = String(v); };
@@ -19689,6 +19689,10 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     function _unlockAiAudioOnce() {
       _getAiAudioCtx();
       if (_AI_AUDIO_UNLOCKED) return;
+      if (!document.getElementById('aiGlobalAudioEl')) {
+        const audio=document.createElement('audio');
+        audio.id='aiGlobalAudioEl';audio.preload='auto';document.body.append(audio);
+      }
       _AI_AUDIO_UNLOCKED = true;
       try {
         const a = document.getElementById('aiGlobalAudioEl');
@@ -19839,6 +19843,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     let _NOOR_LAST_REPLY = '';
     const _NOOR_STATES = ['speaking', 'listening', 'thinking', 'happy', 'concerned', 'error'];
     function _setNourVisualState(state) {
+      window.deskVoiceState?.(['error','concerned'].includes(state)?'alert':state);
       if (typeof ssNoraSetState === 'function') ssNoraSetState(state);
       ['nourHeadAvatar', 'nourCardAvatar', 'aiFabBtn'].forEach(id => {
         const el = document.getElementById(id);
@@ -19885,6 +19890,15 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           } catch (e) {}
         };
         row.appendChild(span);
+        const edit=document.createElement('button');
+        edit.type='button';edit.textContent='تعديل';
+        edit.onclick=async()=>{
+          const value=prompt('تعديل المعلومة المحفوظة',m.text);
+          if(!value?.trim())return;
+          try{const result=await api('/admin/api/ai-assistant/memory',{edit_id:m.id,text:value});_renderNoorMemories(result.memories)}
+          catch{toast('تعذر حفظ التعديل',true)}
+        };
+        row.appendChild(edit);
         row.appendChild(del);
         box.appendChild(row);
       });
@@ -19944,6 +19958,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         let s = 0;
         for (let i = 2; i < Math.min(48, bins.length); i++) s += bins[i];
         const amp = Math.min(1, (s / 46) / 145);
+        window.deskVoiceState?.('speaking',amp);
         const sc = (1 + amp * 0.085).toFixed(3);
         ['nourHeadAvatar', 'nourCardAvatar'].forEach(id => {
           const el = document.getElementById(id);
@@ -20191,7 +20206,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
 
     const _AI_TTS_CACHE = new Map();
     async function aiSpeakText(text, force = false, onEnd = null) {
-      if (!document.getElementById('vSynth')?.checked) {if (onEnd) setTimeout(onEnd,250); return;}
+      if (!document.getElementById('vSynth')?.checked && !window.deskTest && !(typeof _GOGO_WAKE_ON !== 'undefined' && _GOGO_WAKE_ON)) {if (onEnd) setTimeout(onEnd,250); return;}
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
       const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#]/gu, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) { if (onEnd) onEnd(); return; }
@@ -20216,6 +20231,13 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         localStorage.setItem('ss_ai_gvoice', gVoice);
         const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
         const playUrl = async (url) => {
+          if (typeof _getAiAudioCtx==='function') {
+            const ctx=_getAiAudioCtx();
+            if(ctx?.state==='running'){
+              try {await _playDataUrlViaWebAudio(url,parseFloat(document.getElementById('aiVoiceSpeed')?.value)||1,mySeq,onEnd,stAudio);return}
+              catch {if(mySeq!==_AI_SPEAK_SEQ)return}
+            }
+          }
           gAudio.src = url;
           gAudio.muted = false;
           gAudio.volume = Math.max(0.05, Math.min(1, parseFloat(document.getElementById('aiVoiceVol')?.value || '1') || 1));
@@ -20229,6 +20251,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
             if (onEnd) onEnd();
           };
           gAudio.onerror = (errEv) => {
+            if(mySeq===_AI_SPEAK_SEQ)window.deskAudioError?.();
             if (mySeq !== _AI_SPEAK_SEQ) return;
             _AI_CURRENT_AUDIO = null; _AI_SPEAKING = false;
             _setNourVisualState('idle');
@@ -20239,6 +20262,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           if (stAudio) stAudio.textContent = '🔊 ' + (window._AI_LAST_ENGINE_LABEL || 'Playing voice...');
           await gAudio.play();
         };
+        window.deskVoiceState?.('thinking');
         if (_AI_TTS_CACHE.has(cacheKey)) {
           const cachedUrl = _AI_TTS_CACHE.get(cacheKey);
           try { await playUrl(cachedUrl); return; } catch (pe) {
@@ -20252,7 +20276,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           }
         }
         let lastTtsErr = '';
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < 1; attempt++) {
           try {
             if (stAudio && attempt === 0) stAudio.textContent = '⏳ Preparing voice...';
             const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice, emotion: window._NOOR_LAST_EMOTION || 'idle', fast: !!window._AI_TTS_FAST_ONCE }); window._AI_TTS_FAST_ONCE = false;
@@ -20289,7 +20313,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
       }
       if (mySeq !== _AI_SPEAK_SEQ) return;
       // 2) Consistent locked fallback female voice (never switches mid-chat!)
-      if (!('speechSynthesis' in window)) { _AI_SPEAKING = false; if (onEnd) onEnd(); return; }
+      if (!('speechSynthesis' in window)) { window.deskAudioError?.(); _AI_SPEAKING = false; if (onEnd) onEnd(); return; }
       const isAr = /[\u0600-\u06FF]/.test(clean);
       try {
         const u = new SpeechSynthesisUtterance(clean);
@@ -20299,7 +20323,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         const v = _getConsistentFallbackVoice(isAr);
         if (v) u.voice = v;
         u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
-        u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
+        u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { window.deskAudioError?.(); _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
         _setNourVisualState('speaking');
         window.speechSynthesis.speak(u);
       } catch (e) {
@@ -20475,9 +20499,9 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
       inp.value = '';
       _aiStopAllAudio();
       _appendAiMsg(txt, 'me');
-      // Execute instant dashboard navigation/theme/scroll commands right away in 0ms!
+      if (window.deskCommand?.(txt,fromVoice))return;
       // Neon local command response
-      if (_tryRunInstantCommand(txt)) {
+      if (!window.deskCommand && _tryRunInstantCommand(txt)) {
         const ack = 'تم تنفيذ طلبك في اللوحة.';
         _appendAiMsg(ack, 'bot');
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
@@ -20519,7 +20543,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           _appendAiMsg('⚠️ ملاحظة Gemini API: ' + res.gemini_error, 'bot');
         }
         if (res && Array.isArray(res.actions) && res.actions.length) {
-          _executeAiActions(res.actions);
+          if(!fromVoice && ssVoiceEpoch===ssNoraVoiceEpoch)_executeAiActions(res.actions.filter(a=>['refresh','scroll','theme','diagnose','open_tab'].includes(a.type)));
         }
         // Only speak aloud when Emad explicitly asks (اتكلم / اشرح / speak / explain) OR clicks Speak!
         const wantsVoice = /(?:اتكلم|إتكلم|تكلم|اشرح|قولي|قول|بصوت|اقر[أا]|speak|talk|explain|read aloud)/i.test(txt);
@@ -20534,6 +20558,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         }
       } catch (e) {
         if (typEl.parentNode) typEl.remove();
+        _setNourVisualState('error');if(fromVoice)toast('تعذر الرد. راجع الاتصال وحاول تاني.',true);
         if (stEl) stEl.textContent = '● Reconnecting...';
         _appendAiMsg('⚠️ Error: ' + e.message, 'bot');
       }
@@ -20576,7 +20601,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           try {
             const fd = new FormData();
             fd.append('audio', blob, 'voice.webm');
-            const r = await fetch((API_BASE || '') + '/admin/api/ai-assistant/transcribe-audio', {
+            const r = await fetch((API_BASE || '') + '/admin/api/ai-assistant/transcribe-audio', {signal:AbortSignal.timeout(24500),
               method: 'POST',
               headers: { 'X-Admin-Key': ADMIN_KEY || '' },
               body: fd,
@@ -20645,7 +20670,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
       const stEl = document.getElementById('aiDrwStatus');
       // Brave often blocks Web Speech API -> automatically use Gemini MediaRecorder!
       const isBraveBrowser = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
-      if (!SR || isBraveBrowser) {
+      if (window.MediaRecorder || !SR || isBraveBrowser) {
         return _toggleGeminiAudioRecord();
       }
       if (_AI_LISTENING && !autoStart && _AI_RECOG) {
@@ -20744,6 +20769,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     let _VAD_BUSY = false;
 
     function _stopVadWakeLoop() {
+      if (_VAD_REC) _VAD_REC.onstop=null;
       if (_VAD_RAF) { cancelAnimationFrame(_VAD_RAF); _VAD_RAF = null; }
       try { if (_VAD_REC && _VAD_REC.state === 'recording') _VAD_REC.stop(); } catch (e) {}
       _VAD_REC = null;
@@ -20815,7 +20841,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         };
 
         const tick = () => {
-          if (!_GOGO_WAKE_ON || !_VAD_CTX) return;
+          if (!_GOGO_WAKE_ON || ctx!==_VAD_CTX) return;
           analyser.getByteFrequencyData(data);
           let sum = 0, cnt = 0;
           for (let i = minBin; i <= maxBin; i++) { sum += data[i]; cnt++; }
@@ -20832,11 +20858,12 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
             const wantLbl = _GOGO_AWAITING_CMD ? '🎙️ Say your command...' : '🎙️ Hey Nour: ON';
             if (hBtn.textContent !== wantLbl) hBtn.textContent = wantLbl;
           }
-          if (_AI_SPEAKING && voiceEnergy > Math.max(46, noiseFloor * 3.8)) {
+          if(_AI_SPEAKING && voiceEnergy<=Math.max(46,noiseFloor*3.8)) loudFrames=0;
+          if (_AI_SPEAKING && (window.deskPlaying || false) && voiceEnergy > Math.max(46, noiseFloor * 3.8)) {
             loudFrames++;
             if (loudFrames >= 3) {
               loudFrames = 0;
-              _aiStopAllAudio();
+              window.deskInterrupt();
               lastClipSentAt = 0;
             }
           }
@@ -20846,6 +20873,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
               lastLoud = now;
               if (!speaking && loudFrames >= 2) {
                 speaking = true;
+                window.deskVoiceState?.('listening',.35);
                 speechStart = now;
                 chunks = [];
                 try {
@@ -20857,50 +20885,28 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
                   rec.onstop = async () => {
                     const dur = Date.now() - speechStart;
                     const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-                    if (dur < 320 || blob.size < 900) return;
+                    if (!_GOGO_WAKE_ON||ctx!==_VAD_CTX)return;
+                    window.deskVoiceState?.('idle');
+                    if (dur < 280 || blob.size < 320) return;
                     lastClipSentAt = Date.now();
                     _VAD_BUSY = true;
                     if (hBtn) hBtn.textContent = '⏳ Processing...';
                     try {
                       const fd = new FormData();
-                      fd.append('audio', blob, 'wake.webm');
-                      const r = await fetch((API_BASE || '') + '/admin/api/ai-assistant/transcribe-audio', {
+                      fd.append('audio', blob, blob.type.includes('mp4')?'wake.m4a':'wake.webm');
+                      const r = await fetch((API_BASE || '') + '/admin/api/ai-assistant/transcribe-audio', {signal:AbortSignal.timeout(24500),
                         method: 'POST',
                         headers: { 'X-Admin-Key': ADMIN_KEY || '' },
                         body: fd,
                       });
                       const js = await r.json();
+                      if(!_GOGO_WAKE_ON||_VAD_CTX!==ctx)return;
                       if (!js || !js.ok) {
                         toast('⚠️ تعذر فهم الصوت: ' + ((js && (js.message || js.error)) || 'تحقق من مفتاح Gemini API'), true);
                         return;
                       }
                       const spoken = String(js.text || '').trim();
-                      if (spoken) {
-                        toast('🎤 سمعتك: ' + spoken);
-                        if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
-                          _GOGO_AWAITING_CMD = false;
-                          const inp = document.getElementById('aiChatInput');
-                          if (inp) inp.value = spoken;
-                          sendAiChatMessage(true);
-                        } else {
-                          const m = spoken.match(_GOGO_WAKE_RE);
-              if (m) toggleAiAssistantDrawer(true); // Nora wake
-                          if (m) {
-                            const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
-                            if (after.length >= 2) {
-                              const inp = document.getElementById('aiChatInput');
-                              if (inp) inp.value = after;
-                              sendAiChatMessage(true);
-                            } else {
-                              _GOGO_AWAITING_CMD = true;
-                              const ack = 'أيوة يا عماد، سمعاك! قولي عايز إيه؟';
-                              _NOOR_LAST_REPLY = ack;
-                              _appendAiMsg(ack, 'bot');
-                              aiSpeakText(ack, true, () => { lastClipSentAt = Date.now(); });
-                            }
-                          }
-                        }
-                      }
+                      if(spoken)window.deskHeard(spoken);
                     } catch (e) {
                       toast('⚠️ خطأ إرسال الصوت للسيرفر: ' + e.message, true);
                     }
@@ -20908,7 +20914,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
                   };
                   rec.start();
                 } catch (e) { speaking = false; loudFrames = 0; }
-              } else if (speaking && now - speechStart > 5000) {
+              } else if (speaking && now - speechStart > 13000) {
                 finishClip();
               }
             } else {
@@ -20930,87 +20936,22 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     }
 
     function _startGogoWakeLoop() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const isBraveBrowser = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
-      if (!SR || isBraveBrowser) {
-        // Use real cross-browser AudioContext VAD + Gemini transcription for Brave!
-        _startVadWakeLoop();
-        return;
-      }
-      if (!_GOGO_WAKE_ON || _AI_LISTENING) return;
-      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
-      try {
-        const r = new SR();
-        _GOGO_WAKE_RECOG = r;
-        r.continuous = true;
-        r.interimResults = false;
-        const prefLang = document.getElementById('aiVoiceLang')?.value || 'auto';
-        r.lang = prefLang === 'en' ? 'en-US' : 'ar-EG';
-        r.onresult = (ev) => {
-          const last = ev.results?.[ev.results.length - 1];
-          const spoken = String(last?.[0]?.transcript || '').trim();
-          if (!spoken) return;
-          if (_GOGO_AWAITING_CMD || _DIRECT_VOICE_CMD_RE.test(spoken)) {
-            _GOGO_AWAITING_CMD = false;
-            toast('🎤 سمعتك: ' + spoken);
-            const inp = document.getElementById('aiChatInput');
-            if (inp) inp.value = spoken;
-            sendAiChatMessage(true);
-            return;
-          }
-          const m = spoken.match(_GOGO_WAKE_RE);
-              if (m) toggleAiAssistantDrawer(true); // Nora wake
-          if (m) {
-            const after = spoken.slice(spoken.indexOf(m[0]) + m[0].length).replace(/^[,\s،.!?-]+/, '').trim();
-            if (after.length >= 2) {
-              toast('🎤 سمعتك: ' + after);
-              const inp = document.getElementById('aiChatInput');
-              if (inp) inp.value = after;
-              sendAiChatMessage(true);
-            } else {
-              _GOGO_AWAITING_CMD = true;
-              const isAr = /[\u0600-\u06FF]/.test(spoken);
-              const ack = isAr ? 'أيوة يا عماد، سمعاك! قولي عايز إيه؟' : "Yes Emad, I'm listening! How can I help?";
-              _appendAiMsg(ack, 'bot');
-              try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); } } catch (e) {}
-              aiSpeakText(ack, true, () => {
-                if (_GOGO_WAKE_ON) setTimeout(_startGogoWakeLoop, 300);
-              });
-            }
-          }
-        };
-        r.onerror = (ev) => {
-          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-            _GOGO_WAKE_ON = false;
-            _syncGogoWakeUi();
-            toast('⚠️ اسمح بصلاحية الميكروفون من أيقونة القفل لتفعيل «هاي جوجو»', true);
-          } else if (ev.error === 'audio-capture') {
-            _GOGO_WAKE_ON = false;
-            _syncGogoWakeUi();
-            toast('⚠️ لا يوجد ميكروفون متاح حالياً', true);
-          }
-        };
-        r.onend = () => {
-          _GOGO_WAKE_RECOG = null;
-          if (_GOGO_WAKE_ON && !_AI_LISTENING) {
-            setTimeout(_startGogoWakeLoop, 450);
-          }
-        };
-        r.start();
-      } catch (e) {
-        setTimeout(() => { if (_GOGO_WAKE_ON && !_AI_LISTENING) _startGogoWakeLoop(); }, 1000);
-      }
+      if(_GOGO_WAKE_ON&&!_VAD_CTX)_startVadWakeLoop();
     }
 
     async function toggleGogoWakeWord(forceState) {
       const wantOn = typeof forceState === 'boolean' ? forceState : !_GOGO_WAKE_ON;
       if (wantOn) {
+        if (!navigator.mediaDevices || !window.MediaRecorder) return toast('التسجيل غير متاح في المتصفح',true);
+        if(!confirm('تفعيل يا نور؟ طول ما الوضع شغّال، مقاطع الكلام بتتبعت لخدمة التفريغ حتى قبل التعرّف على النداء، وهتسمع ردود بصوت مولّد. تقدر توقفه في أي وقت.'))return;
         // Unlock both HTMLAudioElement and AudioContext inside this click gesture so Nour ALWAYS speaks when called!
         try { if (typeof _unlockAiAudioOnce === 'function') _unlockAiAudioOnce(); } catch (e) {}
         const okMic = await _ensureMicPermission();
         if (!okMic) { _GOGO_WAKE_ON = false; _syncGogoWakeUi(); return; }
       }
       _GOGO_WAKE_ON = wantOn;
+      if(!wantOn){ssNoraVoiceEpoch++;_aiStopAllAudio()}
+      if(typeof experienceWakeSync==='function')experienceWakeSync();
       localStorage.setItem('ss_gogo_wake', _GOGO_WAKE_ON ? '1' : '0');
       _syncGogoWakeUi();
       if (_GOGO_WAKE_ON) {
@@ -22297,7 +22238,7 @@ root.insertAdjacentHTML('beforeend',`<dialog id="stBox" aria-labelledby="stTitle
 <p>جرّب «افتح الطلبات» أو «ابحث عن كانفا» أو «تحديث البيانات». الاختصار Ctrl + Shift + K</p>
 <div class="stRow"><input id="stText" type="search" aria-label="اكتب أمرًا" placeholder="اكتب أمرًا أو اسم قسم" autocomplete="off"><button type="button" id="stMic" aria-pressed="false">تسجيل</button></div>
 <p id="stMsg" role="status"></p><div id="stList"></div>
-<p>التسجيل اختياري لمدة ٨ ثوانٍ. يُرسل الصوت لخادم البوت لتفريغه عبر Gemini. الأوامر هنا للتنقل والبحث والتحديث فقط.</p></dialog>`);
+<p>التسجيل اختياري لمدة ٨ ثوانٍ. يُرسل الصوت لخادم البوت ومزوّد التفريغ المحدد. الأوامر هنا للتنقل والبحث والتحديث فقط.</p></dialog>`);
 const box=by('stBox'),input=by('stText'),list=by('stList'),mic=by('stMic'),say=t=>by('stMsg').textContent=t;
 let rec,stream,timer,seq=0,abort;
 function cancel(){seq++;clearTimeout(timer);abort?.abort();if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop());rec=stream=null;mic.disabled=false;mic.textContent='تسجيل';mic.setAttribute('aria-pressed','false')}
@@ -22306,10 +22247,11 @@ function go(key,kind='open'){exit();ssV3Navigate(key);window.stHumanReply?.(kind
 function item(parent,p,action){const b=document.createElement('button');b.type='button';if(p.icon)b.append(p.icon.cloneNode(true));b.append(document.createTextNode(p.label));b.onclick=action;parent.append(b)}
 const hero=by('ssV3Overview')?.querySelector('.neon-hero');
 if(hero){const links=document.createElement('div');links.id='stLinks';hero.after(links);for(const k of ['orders','prices','users','bot_emojis']){const p=pages.find(x=>x.key===k);if(p)item(links,p,()=>go(k))}}
-function render(run=false){
+function render(run=false,spoken=false){
  list.replaceChildren();
  const raw=input.value.trim().replace(/[.،؟!]+$/,'');
  const q=norm(raw).replace(/^(?:يا نور[اه] |من فضلك )/,'').replace(/^(?:افتح|افتحي|اعرض|روح|روحى|وديني|وريني)(?: لي)? (?:قسم |صفحه |علي |الي )?/,'');
+ if(run&&raw&&window.deskCommand?.(raw,spoken)){exit();return}
  const m=raw.match(/^(?:ا?بحث|دوّر|دور|ابحثي)\s+(?:في\s+)?(الطلبات|العملاء|الخدمات|المنتجات)?\s*(?:عن\s+)?(.+)$/);
  let action,label;
  if(m&&m[2].trim()){
@@ -22350,7 +22292,7 @@ mic.onclick=async()=>{
  const res=await fetch((API_BASE||'')+'/admin/api/ai-assistant/transcribe-audio',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY||''},body:fd,signal:abort.signal});
  const data=await res.json();if(turn!==seq)return;
  if(!res.ok||!data.ok||!data.text?.trim())throw Error();
- input.value=data.text.trim();render(true);
+ input.value=data.text.trim();render(true,true);
  }catch{if(turn===seq)say('تعذر تحويل الصوت. راجع إعدادات Gemini أو اكتب الأمر.')}
  finally{if(turn===seq)cancel()}
  };
@@ -22513,6 +22455,8 @@ id('vRec').onclick=async()=>{
 };
 })();
 </script>
+<link rel="stylesheet" href="./assets/desk.css?v=9">
+<script src="./assets/desk.js?v=9"></script>
 </body>
 
 </html>

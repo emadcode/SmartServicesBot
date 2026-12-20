@@ -2169,6 +2169,7 @@ async function submitCheckoutOrder() {
       coupon_code: APPLIED_COUPON ? APPLIED_COUPON.code : '',
       use_loyalty_points: !!(document.getElementById('useLoyaltyChk')?.checked)
     };
+    if (window.storeVisitRef) payload.visit_ref = window.storeVisitRef;
     const res = await SmartSync.fetchApi('/api/public/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idemKey },
@@ -4068,6 +4069,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (SmartSync.getApiUrl()) reportStorefrontVisit(true);
   }, 25000);
 });
+</script>
+<script>
+if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
+  const visit = () => fetch('/api/public/geo-visit',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer'})
+    .then(r=>r.ok?r.json():null).then(d=>{if(d?.visit)window.storeVisitRef=d.visit}).catch(()=>{});
+  if(document.visibilityState==='visible')visit();
+  else document.addEventListener('visibilitychange',visit,{once:true});
+}
 </script>
 </body>
 </html>

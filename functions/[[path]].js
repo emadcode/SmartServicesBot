@@ -173,6 +173,13 @@ async function forwardOnce(backendOrigin, request, bodyBuf) {
   if (cfIp && !fwdHeaders.get('X-Forwarded-For')) {
     fwdHeaders.set('X-Forwarded-For', cfIp);
   }
+  // Forward only coarse visitor geography from the Pages edge, never browser overrides.
+  const cf = request.cf || {};
+  for (const [label, field] of Object.entries({Country:'country',City:'city',Lat:'latitude',Lng:'longitude'})) {
+    const header = 'X-Store-' + label;
+    fwdHeaders.delete(header);
+    if (cf[field] != null) fwdHeaders.set(header, encodeURIComponent(String(cf[field])));
+  }
   fwdHeaders.delete('host');
 
   const init = {
