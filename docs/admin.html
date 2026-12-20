@@ -20205,8 +20205,8 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     }
 
     const _AI_TTS_CACHE = new Map();
-    async function aiSpeakText(text, force = false, onEnd = null) {
-      if (!document.getElementById('vSynth')?.checked && !window.deskTest && !(typeof _GOGO_WAKE_ON !== 'undefined' && _GOGO_WAKE_ON)) {if (onEnd) setTimeout(onEnd,250); return;}
+    async function aiSpeakText(text, force = false, onEnd = null, voiceRequest = false) {
+      if (!voiceRequest && !document.getElementById('vSynth')?.checked && !window.deskTest && !(typeof _GOGO_WAKE_ON !== 'undefined' && _GOGO_WAKE_ON)) {if (onEnd) setTimeout(onEnd,250); return;}
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
       const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#]/gu, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) { if (onEnd) onEnd(); return; }
@@ -20554,7 +20554,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
             if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
               setTimeout(() => toggleAiMicInput(true), 250);
             }
-          });
+          }, fromVoice);
         }
       } catch (e) {
         if (typEl.parentNode) typEl.remove();
@@ -22292,8 +22292,10 @@ mic.onclick=async()=>{
  const res=await fetch((API_BASE||'')+'/admin/api/ai-assistant/transcribe-audio',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY||''},body:fd,signal:abort.signal});
  const data=await res.json();if(turn!==seq)return;
  if(!res.ok||!data.ok||!data.text?.trim())throw Error();
- input.value=data.text.trim();render(true,true);
- }catch{if(turn===seq)say('تعذر تحويل الصوت. راجع إعدادات Gemini أو اكتب الأمر.')}
+ input.value=data.text.trim();
+ if(window.deskHeard){const utterance=input.value;exit();window.deskHeard(utterance,true);return}
+ render(true,true);
+ }catch{if(turn===seq)say('تعذر تحويل الصوت. راجع إعدادات التفريغ أو اكتب الأمر.')}
  finally{if(turn===seq)cancel()}
  };
  r.start();mic.disabled=false;mic.textContent='إيقاف';mic.setAttribute('aria-pressed','true');say('بسمعك… اضغط إيقاف عند الانتهاء');timer=setTimeout(()=>{if(r.state==='recording')r.stop()},8000);
@@ -22455,8 +22457,8 @@ id('vRec').onclick=async()=>{
 };
 })();
 </script>
-<link rel="stylesheet" href="./assets/desk.css?v=9">
-<script src="./assets/desk.js?v=9"></script>
+<link rel="stylesheet" href="./assets/desk.css?v=10">
+<script src="./assets/desk.js?v=10"></script>
 </body>
 
 </html>

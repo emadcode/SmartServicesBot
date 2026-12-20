@@ -200,7 +200,7 @@ const nav=key=>{if(key!=='nora'&&$('ssNoraDialog')?.open)toggleAiAssistantDrawer
 let turn=0;
 function answer(text,spoken){
  _NOOR_LAST_REPLY=text;_appendAiMsg(text,'bot');toast(text);
- if(spoken){window.deskTest=true;aiSpeakText(text,true).finally(()=>window.deskTest=false)}else _setNourVisualState('idle');
+ if(spoken)aiSpeakText(text,true,null,true);else _setNourVisualState('idle');
 }
 window.deskCommand=(raw,spoken)=>{
  const text=clean(raw),id=++turn;
@@ -243,13 +243,14 @@ window.deskCommand=(raw,spoken)=>{
  return false
 };
 window.deskInterrupt=()=>{turn++;ssNoraVoiceEpoch++;_aiStopAllAudio();_GOGO_AWAITING_CMD=true;window.deskUntil=Date.now()+15000;window.deskVoiceState('listening')};
-window.deskHeard=spoken=>{
- if(!_GOGO_WAKE_ON)return;
+window.deskHeard=(spoken,manual=false)=>{
+ if(!_GOGO_WAKE_ON&&!manual)return;
+ spoken=spoken.replace(/[ً-ٟـ]/g,'').replace(/[،,]/g,' ').trim();
  const m=spoken.match(/(?:[اإ]نت[يى]?\s+فين\s+)?(?:يا\s*نور[اهة]?|ها[يى]\s*نور[اهة]?|(?:hey|hi)\s+no(?:o|u)r\b)/i);
- if(!m&&(!_GOGO_AWAITING_CMD||Date.now()>window.deskUntil))return;
- const text=(m?spoken.slice(m.index+m[0].length):spoken).replace(/^[\s،,.؟!?-]+/,'').trim();
- _GOGO_AWAITING_CMD=true;window.deskUntil=Date.now()+22000;
- if(!text){_NOOR_LAST_REPLY='أيوة يا عماد، أنا معاك أهو! عايز نعمل إيه؟';aiSpeakText(_NOOR_LAST_REPLY,true);return}
+ if(!manual&&!m&&(!_GOGO_AWAITING_CMD||Date.now()>window.deskUntil))return;
+ const text=(m?(spoken.slice(m.index+m[0].length).trim()||spoken.slice(0,m.index)):spoken).replace(/^[\s،,.؟!?-]+|[\s،,.؟!?-]+$/g,'').trim();
+ _GOGO_AWAITING_CMD=_GOGO_WAKE_ON;window.deskUntil=Date.now()+22000;
+ if(!text){_NOOR_LAST_REPLY='أيوة يا عماد، أنا معاك أهو! عايز نعمل إيه؟';aiSpeakText(_NOOR_LAST_REPLY,true,null,true);return}
  $('aiChatInput').value=text;sendAiChatMessage(true)
 };
 window.addEventListener('pagehide',()=>{if(_GOGO_WAKE_ON)toggleGogoWakeWord(false)});
