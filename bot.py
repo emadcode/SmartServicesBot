@@ -15755,28 +15755,55 @@ def fetch_digital_services_news(lang='ar'):
 
 def get_service_icon(name):
     n = (name or '').lower()
-    if any(x in n for x in ['gemini', 'جيميناي']): return '✨'
-    if any(x in n for x in ['gpt', 'chatgpt', 'openai']): return '🤖'
-    if any(x in n for x in ['claude', 'كلود']): return '🧠'
-    if any(x in n for x in ['cursor', 'codex', 'replit', 'lovable', 'railway', 'render', 'warp']): return '💻'
-    if any(x in n for x in ['grok', 'جروك']): return '⚡'
-    if any(x in n for x in ['midjourney', 'ميدجورني', 'leonardo', 'kling', 'higgsfield']): return '🌌'
-    if any(x in n for x in ['eleven', 'heygen', 'muse']): return '🎙️'
-    if any(x in n for x in ['gamma', 'notion', 'ms365', 'microsoft', 'zoom']): return '💼'
-    if any(x in n for x in ['ai', 'ذكاء', 'manus', 'wispr', 'factory']): return '🪄'
-    if any(x in n for x in ['capcut', 'كاب كات']): return '🎬'
-    if any(x in n for x in ['creative', 'adobe', 'cloud', 'canva', 'figma', 'autodesk', 'تصميم']): return '🎨'
-    if any(x in n for x in ['n8n', 'bot', 'automation']): return '⚙️'
-    if any(x in n for x in ['vpn', 'في بي إن', 'express', 'surfshark']): return '🛡️'
-    if any(x in n for x in ['netflix', 'نتفلكس', 'prime', 'youtube']): return '🍿'
+    if any(x in n for x in ['gemini', 'جيميناي', 'جيمناي']): return '✨'
+    if any(x in n for x in ['gpt', 'chatgpt', 'openai']): return '🟢'
+    if any(x in n for x in ['claude', 'كلود']): return '✴️'
+    if any(x in n for x in ['grok', 'جروك']): return '⚫'
+    if any(x in n for x in ['cursor']): return '⌨️'
+    if any(x in n for x in ['codex']): return '🧩'
+    if any(x in n for x in ['replit']): return '🟠'
+    if any(x in n for x in ['lovable']): return '💖'
+    if any(x in n for x in ['railway']): return '🚆'
+    if any(x in n for x in ['render']): return '☁️'
+    if any(x in n for x in ['warp']): return '⚡'
+    if any(x in n for x in ['midjourney', 'ميدجورني', 'leonardo']): return '🌌'
+    if any(x in n for x in ['higgsfield']): return '🎥'
+    if any(x in n for x in ['kling']): return '🎞️'
+    if any(x in n for x in ['eleven']): return '🎙️'
+    if any(x in n for x in ['heygen']): return '🧑‍💼'
+    if any(x in n for x in ['muse']): return '♾️'
+    if any(x in n for x in ['wispr']): return '🗣️'
+    if any(x in n for x in ['manus']): return '🪄'
+    if any(x in n for x in ['factory']): return '🏭'
+    if any(x in n for x in ['gamma']): return '📊'
+    if any(x in n for x in ['notion', 'نوشن']): return '📓'
+    if any(x in n for x in ['grammarly']): return '✍️'
+    if any(x in n for x in ['zoom']): return '📹'
+    if any(x in n for x in ['ms365', 'microsoft', 'windows', 'ويندوز', 'مايكروسوفت']): return '🪟'
+    if any(x in n for x in ['capcut', 'كاب كات']): return '✂️'
+    if any(x in n for x in ['canva', 'كانفا']): return '🖌️'
+    if any(x in n for x in ['adobe', 'creative cloud', 'أدوبي', 'ادوبي']): return '🅰️'
+    if any(x in n for x in ['figma', 'فيجما']): return '🟣'
+    if any(x in n for x in ['autodesk']): return '📐'
+    if any(x in n for x in ['n8n', 'automation']): return '🔗'
+    if any(x in n for x in ['surfshark']): return '🦈'
+    if any(x in n for x in ['proton']): return '🛡️'
+    if any(x in n for x in ['express', 'vpn', 'في بي إن']): return '🔒'
+    if any(x in n for x in ['netflix', 'نتفلكس']): return '🟥'
+    if any(x in n for x in ['prime']): return '📦'
+    if any(x in n for x in ['youtube', 'يوتيوب']): return '▶️'
     if any(x in n for x in ['shahid', 'شاهد']): return '📺'
-    if any(x in n for x in ['spotify', 'أنغامي']): return '🎵'
-    if any(x in n for x in ['coursera', 'udemy', 'edx', 'duolingo']): return '🎓'
-    if any(x in n for x in ['linkedin']): return '💎'
-    if any(x in n for x in ['telegram', 'تليجرام']): return '✈️'
-    if any(x in n for x in ['mail', 'outlook', 'ready']): return '🔐'
-    if any(x in n for x in ['windows', 'ويندوز']): return '🪟'
+    if any(x in n for x in ['spotify', 'أنغامي']): return '🎧'
+    if any(x in n for x in ['duolingo', 'دولينجو']): return '🦉'
+    if any(x in n for x in ['coursera']): return '📘'
+    if any(x in n for x in ['edx']): return '🏛️'
+    if any(x in n for x in ['udemy', 'يوديمي']): return '🎓'
+    if any(x in n for x in ['linkedin']): return '🔷'
+    if any(x in n for x in ['telegram', 'تليجرام', 'تيليجرام']): return '✈️'
+    if any(x in n for x in ['outlook', 'mail', 'اوتلوك']): return '📧'
+    if any(x in n for x in ['ready']): return '🔐'
     if any(x in n for x in ['pubg', 'ببجي', 'game']): return '🎮'
+    if any(x in n for x in ['ai', 'ذكاء']): return '🤖'
     return '💠'
 
 # ==========================================
@@ -16014,10 +16041,21 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         caption = f"{top_hdr}\n{frame_cfg['open_quote']}{body_txt}{frame_cfg['close_quote']}\n{frame_cfg['footer'].format(cta=cta_txt)}"
     else:
         uid_str = str(chat_id)
-        u_obj = get_user(chat_id)
-        first_nm = safe_html(str(u_obj.get("first_name") or u_obj.get("username") or ("Friend" if lang == 'en' else "صديقنا")).strip())
-        uname_raw = str(u_obj.get("username") or "").lstrip("@").strip()
-        uname_disp = f"@{uname_raw}" if uname_raw else "—"
+        u_obj = get_user(chat_id) or {}
+        raw_first = str(u_obj.get("first_name") or "").strip()
+        raw_uname = str(u_obj.get("username") or "").lstrip("@").strip()
+        # Fetch fresh Telegram name/username if missing locally so every user sees their real profile!
+        if not raw_first or not raw_uname:
+            try:
+                ch_info = bot.get_chat(chat_id)
+                if not raw_first and getattr(ch_info, 'first_name', None):
+                    raw_first = str(ch_info.first_name).strip()
+                if not raw_uname and getattr(ch_info, 'username', None):
+                    raw_uname = str(ch_info.username).lstrip("@").strip()
+            except Exception:
+                pass
+        first_nm = safe_html(raw_first or raw_uname or ("Friend" if lang == 'en' else "صديقنا"))
+        uname_disp = f"@{raw_uname}" if raw_uname else "—"
         total_spent_egp = _compute_user_total_spent_egp(uid_str)
         spent_disp = format_price(total_spent_egp, disp_curr)
         is_reseller = isinstance(RESELLERS, dict) and uid_str in RESELLERS
@@ -16028,21 +16066,16 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         elif total_spent_egp >= 200:
             tier_lbl = "⭐ Pro"
         else:
-            tier_lbl = "🌱 Starter" if lang == 'en' else "🌱 مبتدئ (Starter)"
-        try:
-            total_customers = len(load_db() or {})
-        except Exception:
-            total_customers = 0
+            tier_lbl = "🌱 Starter"
         if lang == 'en':
             caption = (
                 f"Welcome, <b>{first_nm}</b>\n\n"
                 f"<blockquote>"
-                f"<b>Username:</b> <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
-                f"<b>User ID:</b> <code>{safe_html(uid_str)}</code>\n"
-                f"<b>Membership:</b> {safe_html(tier_lbl)}\n"
-                f"<b>Balance:</b> <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
-                f"<b>Total spent:</b> <code>\u200E{safe_html(spent_disp)}\u200E</code>\n"
-                f"<b>Customers:</b> <code>{total_customers:,}</code>"
+                f"<b>Username</b>      <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
+                f"<b>User ID</b>         <code>{safe_html(uid_str)}</code>\n"
+                f"<b>Membership</b>  {safe_html(tier_lbl)}\n"
+                f"<b>Balance</b>        <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
+                f"<b>Total spent</b>   <code>\u200E{safe_html(spent_disp)}\u200E</code>"
                 f"</blockquote>\n\n"
                 f"<i>Tap any value to copy it.</i>"
             )
@@ -16050,12 +16083,11 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
             caption = (
                 f"أهلاً بك، <b>{first_nm}</b>\n\n"
                 f"<blockquote>"
-                f"<b>اسم المستخدم:</b> <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
-                f"<b>رقم المعرف:</b> <code>{safe_html(uid_str)}</code>\n"
-                f"<b>العضوية:</b> {safe_html(tier_lbl)}\n"
-                f"<b>الرصيد الحالي:</b> <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
-                f"<b>إجمالي المشتريات:</b> <code>\u200E{safe_html(spent_disp)}\u200E</code>\n"
-                f"<b>عملاء البوت:</b> <code>{total_customers:,}</code>"
+                f"<b>اسم المستخدم</b>     <code>\u200E{safe_html(uname_disp)}\u200E</code>\n"
+                f"<b>رقم المعرف</b>        <code>{safe_html(uid_str)}</code>\n"
+                f"<b>العضوية</b>            {safe_html(tier_lbl)}\n"
+                f"<b>الرصيد</b>              <code>\u200E{safe_html(bal_disp)}\u200E</code>\n"
+                f"<b>إجمالي المشتريات</b>  <code>\u200E{safe_html(spent_disp)}\u200E</code>"
                 f"</blockquote>\n\n"
                 f"<i>اضغط على أي قيمة لنسخها.</i>"
             )
@@ -22251,63 +22283,103 @@ def categorize_service(p):
     return 'other', '🌐 خدمات أخرى متنوعة'
 
 BRAND_LABELS = {
-    'chatgpt': '🤖 شات GPT',
+    'chatgpt': '🟢 شات GPT',
     'gemini': '✨ جيمناي',
     'claude api': '✴️ Claude API',
     'udemy': '🎓 يوديمي',
-    'canva': '🎨 كانفا',
-    'capcut': '🎬 كاب كات',
-    'notion': '📝 نوشن',
-    'adobe': '🎨 أدوبي',
+    'canva': '🖌️ كانفا',
+    'capcut': '✂️ كاب كات',
+    'notion': '📓 نوشن',
+    'adobe': '🅰️ أدوبي',
+    'grammarly': '✍️ Grammarly',
     'leonardo ai': '🌌 Leonardo.AI',
     'duolingo': '🦉 دولينجو',
     'telegram': '✈️ تيليجرام',
     'windows': '🪟 مايكروسوفت',
-    'figma': '🎨 فيجما',
+    'figma': '🟣 فيجما',
     'autodesk': '📐 Autodesk',
     'manus': '🪄 مانوس',
-    'n8n': '⚙️ N8N',
-    'replit': '🌀 Replit',
+    'n8n': '🔗 N8N',
+    'replit': '🟠 Replit',
     'warp': '⚡ Warp',
     'render': '☁️ Render',
-    'railway': '🚂 Railway',
+    'railway': '🚆 Railway',
     'factory': '🏭 Factory',
     'lovable': '💖 Lovable',
     'higgsfield': '🎥 Higgsfield',
     'eleven labs': '🎙️ ElevenLabs',
     'ready accounts': '🔐 حسابات جاهزة',
     'zoom': '📹 Zoom',
-    'vpn': '🛡️ VPN',
-    'coursera': '🎓 Coursera',
-    'edx': '🎓 edX',
-    'grok': '⚡ Grok',
-    'cursor': '💻 Cursor',
-    'codex api': '💻 Codex API',
-    'heygen': '🎬 HeyGen',
+    'vpn': '🔒 VPN',
+    'proton vpn': '🛡️ Proton VPN',
+    'surfshark vpn': '🦈 Surfshark',
+    'coursera': '📘 Coursera',
+    'edx': '🏛️ edX',
+    'grok': '⚫ Grok',
+    'cursor': '⌨️ Cursor',
+    'codex api': '🧩 Codex API',
+    'heygen': '🧑‍💼 HeyGen',
     'kling': '🎞️ Kling',
     'gamma': '📊 Gamma',
-    'linkedin': '💎 LinkedIn',
+    'linkedin': '🔷 LinkedIn',
     'mails': '📧 Mails',
-    'muse ai': '🎙️ Muse AI',
-    'prime video': '🍿 Prime Video',
-    'youtube': '📺 YouTube',
-    'wispr flow': '🪄 Wispr Flow',
+    'outlook': '📧 Outlook',
+    'muse ai': '♾️ Muse AI',
+    'netflix': '🟥 Netflix',
+    'prime video': '📦 Prime Video',
+    'youtube': '▶️ YouTube',
+    'spotify': '🎧 Spotify',
+    'wispr flow': '🗣️ Wispr Flow',
 }
 
 BRAND_LABELS_EN = {
-    'chatgpt': '🤖 ChatGPT',
+    'chatgpt': '🟢 ChatGPT',
     'gemini': '✨ Gemini',
+    'claude api': '✴️ Claude API',
     'udemy': '🎓 Udemy',
-    'canva': '🎨 Canva',
-    'capcut': '🎬 CapCut',
-    'notion': '📝 Notion',
-    'adobe': '🎨 Adobe',
+    'canva': '🖌️ Canva',
+    'capcut': '✂️ CapCut',
+    'notion': '📓 Notion',
+    'adobe': '🅰️ Adobe',
+    'grammarly': '✍️ Grammarly',
+    'leonardo ai': '🌌 Leonardo.AI',
     'duolingo': '🦉 Duolingo',
     'telegram': '✈️ Telegram',
     'windows': '🪟 Microsoft',
-    'figma': '🎨 Figma',
+    'figma': '🟣 Figma',
+    'autodesk': '📐 Autodesk',
     'manus': '🪄 Manus',
+    'n8n': '🔗 N8N',
+    'replit': '🟠 Replit',
+    'warp': '⚡ Warp',
+    'render': '☁️ Render',
+    'railway': '🚆 Railway',
+    'factory': '🏭 Factory',
+    'lovable': '💖 Lovable',
+    'higgsfield': '🎥 Higgsfield',
+    'eleven labs': '🎙️ ElevenLabs',
     'ready accounts': '🔐 Ready Accounts',
+    'zoom': '📹 Zoom',
+    'vpn': '🔒 VPN',
+    'proton vpn': '🛡️ Proton VPN',
+    'surfshark vpn': '🦈 Surfshark',
+    'coursera': '📘 Coursera',
+    'edx': '🏛️ edX',
+    'grok': '⚫ Grok',
+    'cursor': '⌨️ Cursor',
+    'codex api': '🧩 Codex API',
+    'heygen': '🧑‍💼 HeyGen',
+    'kling': '🎞️ Kling',
+    'gamma': '📊 Gamma',
+    'linkedin': '🔷 LinkedIn',
+    'mails': '📧 Mails',
+    'outlook': '📧 Outlook',
+    'muse ai': '♾️ Muse AI',
+    'netflix': '🟥 Netflix',
+    'prime video': '📦 Prime Video',
+    'youtube': '▶️ YouTube',
+    'spotify': '🎧 Spotify',
+    'wispr flow': '🗣️ Wispr Flow',
 }
 
 CAT_BTN_STYLE = {
