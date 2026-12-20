@@ -17900,6 +17900,10 @@
     function _syncAiVoicePrefs() {
       const lSel = document.getElementById('aiVoiceLang');
       if (lSel) lSel.value = localStorage.getItem('ss_ai_lang') || 'en';
+      if (!localStorage.getItem('ss_ai_voice_v2')) {
+        localStorage.setItem('ss_ai_gvoice', 'Salma');
+        localStorage.setItem('ss_ai_voice_v2', '1');
+      }
       const gSel = document.getElementById('aiGoogleVoice');
       if (gSel) gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Salma';
       const ag = document.getElementById('aiAutoGreetChk');
@@ -17945,7 +17949,7 @@
       gainNode.connect(ctx.destination);
       _AI_BUFFER_SRC = src;
       _setNourVisualState('speaking');
-      if (stAudio) stAudio.textContent = '🔊 Playing voice...';
+      if (stAudio) stAudio.textContent = '🔊 ' + (window._AI_LAST_ENGINE_LABEL || 'Playing voice...');
       src.onended = () => {
         if (mySeq !== _AI_SPEAK_SEQ) return;
         _AI_BUFFER_SRC = null;
@@ -18256,7 +18260,7 @@
             if (onEnd) onEnd();
           };
           _setNourVisualState('speaking');
-          if (stAudio) stAudio.textContent = '🔊 Playing voice...';
+          if (stAudio) stAudio.textContent = '🔊 ' + (window._AI_LAST_ENGINE_LABEL || 'Playing voice...');
           await gAudio.play();
         };
         if (_AI_TTS_CACHE.has(cacheKey)) {
@@ -18278,6 +18282,8 @@
             const res = await api('/admin/api/ai-assistant/tts', { text: clean.slice(0, 650), voice: gVoice, fast: !!window._AI_TTS_FAST_ONCE }); window._AI_TTS_FAST_ONCE = false;
             if (mySeq !== _AI_SPEAK_SEQ) return;
             if (res && res.ok && res.audio_url) {
+              const _eng = String(res.engine || '');
+              window._AI_LAST_ENGINE_LABEL = _eng.includes('SalmaNeural') ? 'Salma (مصري طبيعي)' : (_eng.includes('edge_neural') ? 'Neural Voice' : (_eng.includes('gemini') ? 'Gemini Voice' : 'Fallback MP3'));
               if (_AI_TTS_CACHE.size > 30) _AI_TTS_CACHE.clear();
               _AI_TTS_CACHE.set(cacheKey, res.audio_url);
               try {
