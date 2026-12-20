@@ -1455,5 +1455,42 @@
             "rating_avg": 0.0
         }
     ],
-    "news": []
+    "news": [
+        {
+            "title": "بلغت قيمة أسهم شركة أنثروبيك 1,000 دولار عند طرحها الأولي بسعر 83 دولارًا، بينما تبلغ قيمتها الآن 1,458 دولارًا. - FourWeekMBA",
+            "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQVmFKOXVJTEUzZmd3YUJFWE54T3h5MXVDS000LTFfYmhTdE5VQnFTTXhBcU9GcHJic2FGeDNHYU5rTjhzd1NXblFTSlVib01NaEFobDVhcnhTMFBxVkxsM29NZXhpRGh6NnVzWXZ2eWlMZG8wUDZPRlNfbzdyeW9hR0ctTVZ6SVE?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
+            "source": "FourWeekMBA"
+        },
+        {
+            "title": "أسعار اشتراكات جوجل للذكاء الاصطناعي 2026: هل 100 دولار كافية؟ - عرب هاردوير",
+            "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE4yOUc5X2E3WGlEbWVBek1XeXVKOC1lT1k3V015clA5TlFMT1NuMDgwcnNaZDJjM185RS1iLVBndlBHZjNrWW8tcW1FeDFublJrMFZ3a080dXNlX09pRVZNNEdXd1lFV0QtRkxuSQ?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=arabhardware.net&sz=256",
+            "source": "عرب هاردوير"
+        },
+        {
+            "title": "الاكتتاب العام الأولي لشركة أنثروبيك يوماً بيوم: التسعير في 18 نوفمبر، والتداول في 19 نوفمبر - FourWeekMBA",
+            "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQTjBCMjFxVXQ0bnJlaVdPQ19DQmZLdXdpR1pzWWIzYmp1Nmt0VnZDbzUxYXZOMzJFYlBmOXVTemNuRFBNclFaN3M4WU1HMzJNZ1JjWmdQUmNDWEc5NmVqaENVd0ZBLThPMEFuQnZUb0xiVWl2dW9vWnB3czRIRHFQa2ZUZE9Kang1UTRBTGxTUmI5VW1TcHc1R1ZfSEh2SDBUaWhFb0VhN1NxWGNiR29oNU0yWlZlcU4ybzE1bk5BV3hEUQ?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
+            "source": "FourWeekMBA"
+        },
+        {
+            "title": "افتتح موقع Polymarket سهم Databricks Perp؛ وقدّر المتداولون قيمته بـ 236 مليار دولار. - FourWeekMBA",
+            "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxPWHZUdWFzSjkxNjgtYWtXVWhzZ0tjOVAyOV9MbVZISFN4RW9WWHR1WjU2Z3FQQnV3UF9GYVdBRmVhcWF2eWVQM3RSdmZWYkJTV0w5Y05hLTdhcVAtQWNtVGI2aWQ2clNCY1RBZEh5ODFwYUFCWmUzdkFXNWRRZElaQVRxTTdfZkJscFB2T3pxUmJ5dw?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=fourweekmba.com&sz=256",
+            "source": "FourWeekMBA"
+        },
+        {
+            "title": "OpenAI, Meta Platforms Explore Potential Partnerships With Indian Reliance Industries To Expand AI Offerings - followict",
+            "url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxPcjdjOHFPRWJfMnJCMXZMYnZSdy0yRU9LbkttbTU1V2E3UzVpTVJwZmRxWXMxcFBUQTZIWGZqUy1nVFhadjdsdDAtZXcwNEpoTXBkaDZ1NU5BQnFDQ1VfTHhiRnhtRVliZjZwTnBKbDZ0RTBtWDBJM0l1Z0lXRG1tc0hPVUh4SXo0YkliSVRpc2RoWDFyaldvaTNLQ3Y1Rlh6VEplNkFMNGNYMm00SDJSSUplcHdBdmdDN01ER0pHelkxUXVsNllYalFRWVozZXM?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=followict.news&sz=256",
+            "source": "followict"
+        },
+        {
+            "title": "منصة WATCH IT تعلن خريطة أسعار اشتراكات جديدة مخفضة ومدعومة بالإعلانات - اليوم السابع",
+            "url": "https://news.google.com/rss/articles/CBMixwNBVV95cUxNalNKWTk1LTVxUUZycWZIZ05RUk5QbXI2WHY5bE11WkUzZERndHpUWXd0dGtxVTdmMjlQRmlJbklpZHhxY0NYbWdZQ0Fqc05rcmJOZmdHWE1zQUlNY0M0UzdNemFqLUZfV00zdDJaekZjcXV4WXllcHNTNzgzRG40Sk8xTkxDXzk3UnB3TFBhcE5uT01kMzJrcUNlVDRrdUdiWHRxYkJDUE9PUWZhVlhRWnM0TXE3Nm15dUFnMkZfTFRzSzhQZ1dGaHRIU2NwSTZmVm45NkxnTmF6X09lQnNCUG9HOTFUamV1MExwQjhSb2c0eEZkTGpDREdnZFZaRVRMTjZuTzJpMkZidU4wLXE0LVV0Q1l3dTFoSEZCWnVzd2xTV2ZaZDR3ZHRyU2FDcll5NWVsdFpyMW1qYkhCQUU3ZXMwOUtmblhjUm9ITXNPcE9BT0g4aUx5Z0xHUmw0NTRZMkU1aVZQZ0doR2FLTU10VHp1bllMcERnaVRUamVkdk5ELUxIcW9NRjNEUDZXQi1lYWQyQ2V1a2dhU3ZTZklrSjVueklIM2dXUUx5elZ1cjI2SDd3MGdISGhzQ3ZuVGJyczE5RUczd9IBwgNBVV95cUxONWliVld1Vm1hbV9oSXhlQWl6THo1N3RwcXJDV3EzblV6MG1aQm9lb1owTjFPSm1OTk1TR0RGazRnNXotN090emswLUdjWUNtZ2ZHOHY4TTFiY0xzNC1VYjRMTVVGQnhJdFZDenNIeVAyVWp6TzJfUXlJTnNSZkdQUUNUS20zenYwMjNzc0MtUGRkMmlCVTZ1Ni1VUlZUWExWejVMTWN4NndCemhTejJpekdIVTZORXFCVmVPcmVhZnVUTnVXcjVMZEJ0M2JBQ2lMaHFuMHp4eDZjeHc5Zm8tVnlUTzB1WXBGVFpOckl1VHpyeUtiVnZtRFR6SF91NHNTbmJYaFdTbEJNWGxjVDRXTVBTNVhnRk9hR2p5cko3aEtQVHBqbFNETEYzNE9oWnl2NC1wNmFqSzE0VWotUFppVVFWakRXUE00YVpnejVnZUROU0s3QjBPNjltbGlfXzdzZl9iYW9Rd0tsNVdQSlpuaXo0TGNJUkJQVUs0NU1UbFBKV1dUS0VQV0k4MTNUeDB2LXdBSzV4VzJjZFZmT2tleFYzZVFoZjNCbTN3MFQyTDJoZW9QQ1NQc2JXWWlHS0lieFE?oc=5",
+            "image": "https://www.google.com/s2/favicons?domain=www.youm7.com&sz=256",
+            "source": "اليوم السابع"
+        }
+    ]
 }
