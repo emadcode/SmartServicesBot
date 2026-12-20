@@ -26633,7 +26633,18 @@ def start_polling_once():
 if os.environ.get("START_BOT", "1") == "1":
     start_polling_once()
 
+def _warm_noor_stt():
+    try:
+        from smart_core.local_speech import warmup
+        warmup()
+        logger.info("Noor local transcription ready")
+    except Exception:
+        logger.warning("Local transcription unavailable; configured providers remain active")
+
+
 if __name__ == '__main__':
+    if os.getenv('GITHUB_ACTIONS') == 'true':
+        threading.Thread(target=_warm_noor_stt, daemon=True).start()
     if not acquire_single_instance_lock():
         print("⚠️ [تنبيه] هناك نسخة أخرى من البوت تعمل بالفعل على جهازك!")
         print("💡 تم إغلاق هذه المحاولة تلقائياً لمنع تضارب الاتصال وتوقف الأزرار.")

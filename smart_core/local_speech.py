@@ -1,0 +1,39 @@
+"""CPU transcription for short admin commands. Audio remains in memory."""
+import io
+from threading import Lock
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
+
+_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='noor-local')
+_gate = Lock()
+_model = None
+
+
+def warmup():
+    global _model
+    if _model is None:
+        from faster_whisper import WhisperModel
+        _model = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
+    return _model
+
+
+def _decode(raw):
+    from faster_whisper.audio import decode_audio
+    samples = decode_audio(io.BytesIO(raw), sampling_rate=16000)
+    if not 1600 <= len(samples) <= 16000 * 32:
+        return ''
+    segments, _ = warmup().transcribe(
+        samples, language='ar', beam_size=2, condition_on_previous_text=False,
+        max_new_tokens=96, hotwords='نور طلبات مدفوعات إيموجي إعدادات',
+    )
+    return ' '.join(s.text.strip() for s in segments if s.no_speech_prob < 0.65).strip()
+
+
+def transcribe(raw, timeout):
+    if not _gate.acquire(blocking=False):
+        return ''
+    task = _pool.submit(_decode, raw)
+    task.add_done_callback(lambda _: _gate.release())
+    try:
+        return task.result(timeout=timeout)
+    except TimeoutError:
+        return ''

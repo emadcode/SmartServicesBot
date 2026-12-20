@@ -18,7 +18,7 @@ CHOICES = {
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
     'speech': ['auto', 'ar-EG-SalmaNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
                'gpt-4o-mini-tts', 'Aoede', 'Kore', 'Leda'],
-    'listen': ['auto', 'gemini', 'whisper-1', 'groq', 'deepgram']
+    'listen': ['auto', 'gemini', 'whisper-1', 'groq', 'deepgram', 'local-whisper']
 }
 LOCK = RLock()
 STATUS = {}
@@ -29,7 +29,7 @@ def vendor(model):
                          ('eleven_', 'ELEVENLABS'), ('gemini', 'GEMINI')]:
         if model.startswith(prefix):
             return name
-    return {'custom': 'CUSTOM_AI', 'openrouter': 'OPENROUTER', 'groq': 'GROQ',
+    return {'local-whisper':'LOCAL', 'custom': 'CUSTOM_AI', 'openrouter': 'OPENROUTER', 'groq': 'GROQ',
             'deepgram': 'DEEPGRAM', 'ar-EG-SalmaNeural': 'EDGE'}.get(model, 'GEMINI')
 
 
@@ -38,6 +38,9 @@ def key(name, settings):
 
 
 def available(name, settings):
+    if name == 'LOCAL':
+        from importlib.util import find_spec
+        return find_spec('faster_whisper') is not None
     if name == 'EDGE':
         return True
     if name == 'CUSTOM_AI':
@@ -99,6 +102,9 @@ def brain(model, token, timeout, prompt):
 
 
 def listen(model, token, timeout, raw, mime):
+    if model == 'local-whisper':
+        from .local_speech import transcribe
+        return transcribe(raw,timeout)
     if model == 'gemini':
         parts = google('gemini-2.5-flash', token, [
             {'text': 'Transcribe speech verbatim, preserving Egyptian Arabic or English. No reply. For silence output [silence].'},
@@ -147,7 +153,7 @@ def speech(model, token, timeout, text):
 def route(kind, folder, settings, *args, preferred=None):
     model = preferences(folder)[kind]
     defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
-                'listen':['groq','whisper-1','deepgram','gemini'],
+                'listen':['groq','whisper-1','deepgram','local-whisper','gemini'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','ar-EG-SalmaNeural','Aoede']}
     if model=='auto' and preferred in CHOICES[kind]:
         model=preferred
@@ -167,7 +173,7 @@ def route(kind, folder, settings, *args, preferred=None):
                 return None,None
             try:
                 value={'brain':brain,'listen':listen,'speech':speech}[kind](
-                    option,key(provider,settings),min(7,left),*args)
+                    option,key(provider,settings),min(13 if provider=="LOCAL" else 7,left),*args)
                 if kind=='speech' and (not value or len(value)<128):
                     raise ValueError('empty audio')
                 if not value:
