@@ -8910,9 +8910,36 @@ def admin_api_custom_emojis():
                 save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         _record_audit("Admin", "custom_emojis", str(len(CUSTOM_EMOJIS)), f"effects={PRICE_SETTINGS.get('enable_animated_effects', True)}")
         _request_live_bot_data_sync()
+    brands_out = []
+    services_out = []
+    try:
+        all_svcs = get_available_services(include_unavailable=True) or []
+        for b in (_get_brand_list(all_svcs, lang='ar', include_hidden=True) or []):
+            brands_out.append({
+                "key": str(b.get("key") or ""),
+                "label": str(b.get("label") or b.get("key") or ""),
+                "available": bool(b.get("has_available")),
+                "count": len(b.get("items") or []),
+            })
+        for s in all_svcs:
+            sid = str(s.get('id') or s.get('product_id') or '').strip()
+            if not sid:
+                continue
+            avail = str(s.get('_availability') or _service_availability(s) or 'available')
+            services_out.append({
+                "key": f"srv_{sid}",
+                "id": sid,
+                "name": _strip_service_emojis(s.get('name') or s.get('title') or sid),
+                "category": _resolve_service_brand_key(s),
+                "availability": avail,
+            })
+    except Exception as _ce_err:
+        logger.warning(f"[CustomEmojis] catalog build err: {_ce_err}")
     return jsonify({
         "status": "ok",
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        "brands": brands_out,
+        "services": services_out,
         "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
         "free_effects": dict(_FREE_EFFECT_IDS),
         "invalid_ids": sorted(_INVALID_CUSTOM_EMOJI_IDS),
@@ -10040,6 +10067,7 @@ def admin_api_ai_chat():
             "You are Nora (نورا), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
             "Identity & Style:\n"
             "- Default to natural Cairene Egyptian Arabic unless Emad speaks English. Talk like a real smart friend/colleague—never like a customer service script or robotic FAQ.\n"
+            "- STRICT CAIRO EGYPTIAN RULE: NEVER use stiff Modern Standard Arabic words like 'الآن', 'يوجد', 'لا يوجد', 'كيف', 'لماذا', 'سأقوم', 'حسناً', 'دعني', 'بالتأكيد', 'إليك التفاصيل', 'يسعدني مساعدتك'. ALWAYS use warm spoken Cairene Egyptian instead: 'دلوقتي', 'فيه', 'مفيش', 'إزاي', 'ليه', 'هعمل', 'تمام', 'خليني', 'بص', 'أيوة', 'عشان', 'أوي'.\n"
             "- Understand incomplete sentences, slang, typos, voice-transcription mistakes, and indirect follow-ups using conversation context.\n"
             "- Think critically: identify the real problem, weigh pros/cons briefly, disagree politely if an idea isn't practical, and ask at most ONE clear clarifying question when needed.\n"
             "- Keep casual/voice answers concise (1–3 natural sentences). Give structured detail only when solving a complex technical problem or asked for a report.\n"
@@ -10225,18 +10253,66 @@ def admin_api_ai_tts():
         return jsonify({"ok": False, "error": "empty_text"}), 400
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     openai_key = (os.environ.get("OPENAI_API_KEY") or PRICE_SETTINGS.get("openai_api_key") or "").strip()
+    eleven_key = (os.environ.get("ELEVENLABS_API_KEY") or PRICE_SETTINGS.get("elevenlabs_api_key") or "").strip()
     import urllib.parse
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
 
-    # Humanize spoken text before TTS (strip markdown, links, robotic fillers)
-    spoken_text = re.sub(r'```[\s\S]*?```', ' ', text)
-    spoken_text = re.sub(r'https?://\S+', ' ', spoken_text)
-    spoken_text = re.sub(r'[*_`#•|]+', ' ', spoken_text)
-    spoken_text = re.sub(r'\s*\n+\s*', '، ', spoken_text)
-    spoken_text = re.sub(r'\s+', ' ', spoken_text).strip(' ،.')
-    for _bad in ('بالتأكيد،', 'بالتأكيد', 'يسعدني مساعدتك', 'لا تتردد في', 'إليك التفاصيل:'):
-        spoken_text = spoken_text.replace(_bad, '')
-    spoken_text = spoken_text.strip() or text
+    def _egyptianize_for_speech(raw_t):
+        out = re.sub(r'```[\s\S]*?```', ' ', raw_t)
+        out = re.sub(r'https?://\S+', ' ', out)
+        out = re.sub(r'[*_`#•|]+', ' ', out)
+        out = re.sub(r'\s*\n+\s*', '، ', out)
+        for _bad in ('بالتأكيد،', 'بالتأكيد', 'يسعدني مساعدتك', 'لا تتردد في', 'إليك التفاصيل:'):
+            out = out.replace(_bad, '')
+        if is_ar:
+            en_to_ar = [
+                (r'\bSmartServicesBot\b', 'سمارت سيرفيس'),
+                (r'\bSmartServices\b', 'سمارت سيرفيس'),
+                (r'\bEGP\b', 'جنيه'),
+                (r'\bUSDT?\b', 'دولار'),
+                (r'\bAPI\b', 'إيه بي آي'),
+                (r'\bntfy\b', 'تطبيق الإشعارات'),
+                (r'\bVIP\b', 'في آي بي'),
+                (r'24/7', 'أربعة وعشرين ساعة'),
+                (r'\bOnline\b', 'شغال'),
+                (r'\bOffline\b', 'مفصول'),
+            ]
+            for pat, rep in en_to_ar:
+                out = re.sub(pat, rep, out, flags=re.I)
+            msa_to_egy = [
+                ('حسناً', 'تمام'), ('حسنا', 'تمام'),
+                ('نعم', 'أيوة'),
+                ('لا يوجد', 'مفيش'), ('يوجد', 'فيه'),
+                ('الآن', 'دلوقتي'),
+                ('كيف', 'إزاي'), ('لماذا', 'ليه'), ('ماذا', 'إيه'),
+                ('شكراً لك', 'تسلم'), ('شكرا لك', 'تسلم'),
+                ('جداً', 'أوي'),
+                ('يمكنك', 'تقدر'),
+                ('سأقوم', 'هعمل'),
+                ('دعني', 'خليني'),
+            ]
+            for msa, egy in msa_to_egy:
+                out = out.replace(msa, egy)
+        out = re.sub(r'\s+', ' ', out).strip(' ،.')
+        return out or raw_t
+
+    spoken_text = _egyptianize_for_speech(text)
+
+    # Optional studio-grade ElevenLabs natural multilingual voice when ELEVENLABS_API_KEY is configured
+    if eleven_key and voice_name in ('Salma', 'Zariyah', 'Fatima', 'Ava'):
+        try:
+            el_vid = (os.environ.get("ELEVENLABS_VOICE_ID") or PRICE_SETTINGS.get("elevenlabs_voice_id") or "EXAVITQu4vr4xnSDxMaL").strip()
+            el_r = requests.post(
+                f"https://api.elevenlabs.io/v1/text-to-speech/{el_vid}",
+                headers={"xi-api-key": eleven_key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+                json={"text": spoken_text, "model_id": "eleven_multilingual_v2", "voice_settings": {"stability": 0.42, "similarity_boost": 0.78}},
+                timeout=12,
+            )
+            if el_r.ok and len(el_r.content) > 800:
+                mp3_b64 = base64.b64encode(el_r.content).decode('ascii')
+                return jsonify({"ok": True, "audio_url": f"data:audio/mpeg;base64,{mp3_b64}", "voice": "elevenlabs", "engine": "elevenlabs:multilingual_v2"})
+        except Exception as e:
+            logger.warning(f"[AITTS] ElevenLabs fallback: {e}")
 
     # Optional studio-grade OpenAI TTS when explicitly configured via OPENAI_API_KEY
     if openai_key and voice_name == 'OpenAI_Coral':
@@ -10253,14 +10329,14 @@ def admin_api_ai_tts():
         except Exception as e:
             logger.warning(f"[AITTS] OpenAI TTS fallback: {e}")
 
-    # Subtle emotional prosody modulation for natural Egyptian Arabic neural voice
+    # Warm, brisk Cairo Egyptian speech rhythm for ar-EG-SalmaNeural (never slow flat +0%)
     emo_prosody = {
-        'happy': ('+2%', '+2Hz'),
-        'concerned': ('-3%', '-1Hz'),
-        'error': ('-4%', '-2Hz'),
-        'calm': ('-2%', '+0Hz'),
+        'happy': ('+8%', '+4Hz'),
+        'concerned': ('+1%', '+0Hz'),
+        'error': ('+0%', '-1Hz'),
+        'calm': ('+3%', '+1Hz'),
     }
-    e_rate, e_pitch = emo_prosody.get(emotion, ('+0%', '+0Hz'))
+    e_rate, e_pitch = emo_prosody.get(emotion, ('+6%', '+2Hz'))
 
     edge_voice_map = {
         'Salma': 'ar-EG-SalmaNeural' if is_ar else 'en-US-AvaMultilingualNeural',
@@ -23192,23 +23268,25 @@ def _resolve_service_brand_key(service, default_fallback='other'):
     return first_tok or default_fallback
 
 def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
-    """إنشاء زر الخدمة بألوان متناسقة حسب إعدادات الاستايل وحالة توفرها من الـ API بدون أي إيموجي نصي قديم."""
+    """إنشاء زر الخدمة بألوان متناسقة مع دعم إيموجي مخصص لكل خدمة فردية (srv_<id>) أو لقسمها."""
     s_id = str(service.get('id') or service.get('product_id'))
     s_name = _strip_service_emojis(service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة'))
+    srv_key = f"srv_{s_id}"
+    eff_brand_key = srv_key if _resolve_custom_emoji_id(srv_key) else _resolve_service_brand_key(service, default_fallback=categorize_service(service)[0])
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
         out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
-        return mk_inline_btn(f"{s_name} | {out_lbl}", style=style, callback_data="out_of_stock")
+        return mk_inline_btn(f"{s_name} | {out_lbl}", brand_key=eff_brand_key, style=style, callback_data="out_of_stock")
     if avail == 'unavailable':
         unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
-        return mk_inline_btn(f"{s_name} | {unavail_lbl}", style=style, callback_data="unavailable_service")
+        return mk_inline_btn(f"{s_name} | {unavail_lbl}", brand_key=eff_brand_key, style=style, callback_data="unavailable_service")
 
     s_price = get_effective_price_for_user(service, user_id=user_id)
     raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
     stock = raw_stock if raw_stock is not None else '∞'
     btn_text = f"{s_name} — {format_price(s_price, user_curr)} ({stock})"
     eff_style = style if style in ("danger", "primary", "success") else "success"
-    return mk_inline_btn(btn_text, brand_key=_resolve_service_brand_key(service, default_fallback=categorize_service(service)[0]), style=eff_style, callback_data=f"srv_{s_id}")
+    return mk_inline_btn(btn_text, brand_key=eff_brand_key, style=eff_style, callback_data=f"srv_{s_id}")
 
 def _get_brand_list(services, lang='ar', include_hidden=False):
     """تجميع الخدمات حسب القسم/العلامة مع تطبيق تخصيص الألوان والترتيب واللغة، ووضع غير المتاح في آخر القائمة."""
