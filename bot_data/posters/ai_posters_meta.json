@@ -266,13 +266,19 @@
     "98": {
         "ai_generated": true,
         "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury 3D commercial digital backdrop, vibrant neon cyan and purple lighting, depth, elegant glassmorphism floating shapes, dark negative space on the left, photorealistic, strictly no text or letters., no text, no words, no watermark",
-        "updated_at": 1797785483
+        "prompt": "Luxury dark 3D commercial digital product poster backdrop, vibrant cyan and purple neon lighting, deep depth of field, sleek glassmorphism floating geometric shapes, vast dark negative space on the left, strictly no text., no text, no words, no watermark",
+        "updated_at": 1797798644
     },
     "ext_extp00e123_355": {
         "ai_generated": true,
         "engine": "pollinations_ai",
         "prompt": "iridescent blue-violet cosmic prism with aurora light beams, futuristic AI core, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no text, no words, no letters, no ",
         "updated_at": 1797359715
+    },
+    "129": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "A luxury 3D commercial digital product poster backdrop for a VPN, featuring vibrant cyan and emerald lighting, glassmorphism elements, deep shadows, and rich dark negative space on the left. Strictly no text., no text, no words, no watermark",
+        "updated_at": 1797797591
     }
 }
