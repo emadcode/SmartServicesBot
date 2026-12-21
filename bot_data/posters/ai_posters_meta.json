@@ -169,9 +169,9 @@
     },
     "59": {
         "ai_generated": true,
-        "engine": "gemini_directed+pollinations_ai",
-        "prompt": "Luxury dark 3D digital poster backdrop, vibrant glowing cyan and violet lighting, depth, sophisticated glassmorphism geometric shapes, dark negative space on the left, strictly no text, no letters, no watermarks, commercial render., no text, no words, no water",
-        "updated_at": 1797722948
+        "engine": "pollinations_ai",
+        "prompt": "sleek futuristic 3D abstract centerpiece inspired by Muse AI 1 (Muse AI), glowing #7c3aed and #4c1d95 accents, 3D isometric frosted glassmorphism sculpture, vibrant neon rim light, clean dark negative space on left edge, ultra crisp commercial key visual, no t",
+        "updated_at": 1797849607
     },
     "126": {
         "ai_generated": true,
