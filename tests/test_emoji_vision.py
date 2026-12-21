@@ -1,0 +1,149 @@
+import io
+import os
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+_TEST_TMP_DIR = tempfile.TemporaryDirectory(prefix="ssbot_emoji_vision_")
+os.environ.setdefault("DATA_DIR", _TEST_TMP_DIR.name)
+os.environ.setdefault("BOT_TOKEN", "12345678:TEST_TOKEN_DO_NOT_USE")
+os.environ.setdefault("ADMIN_ID", "1941469722")
+os.environ.setdefault("PAYMENT_NUMBER", "01028835231")
+os.environ["START_BOT"] = "0"
+os.environ["SSBOT_DISABLE_AI_IMAGES"] = "1"
+os.environ["SSBOT_DISABLE_DOCS_POSTER_COPY"] = "1"
+
+import bot  # noqa: E402
+
+
+class _FakeResp:
+    def __init__(self, status_code, payload=None, text=""):
+        self.status_code = status_code
+        self.ok = 200 <= status_code < 300
+        self._payload = payload or {}
+        self.text = text
+
+    def json(self):
+        return self._payload
+
+
+def _make_png_bytes():
+    buf = io.BytesIO()
+    Image.new("RGBA", (32, 32), (80, 120, 240, 255)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class EmojiVisionTests(unittest.TestCase):
+    def test_prunes_404_models_and_parses_multipart_thinking_response(self):
+        png_bytes = _make_png_bytes()
+        stickers = [
+            types.SimpleNamespace(
+                custom_emoji_id=str(500000000000 + i),
+                is_animated=(i == 0),
+                is_video=False,
+                file_id=f"file_{i}",
+                thumbnail=types.SimpleNamespace(file_id=f"thumb_{i}"),
+            )
+            for i in range(40)  # 2 batches of 36 tiles
+        ]
+        fake_bot = types.SimpleNamespace(
+            get_sticker_set=lambda _name: types.SimpleNamespace(stickers=stickers)
+        )
+        calls = []
+
+        def fake_post(url, json=None, timeout=None):
+            calls.append((url, json))
+            if "gemini-2.5-flash:" in url:
+                return _FakeResp(404, text='{"error":{"message":"no longer available to new users"}}')
+            if "gemini-flash-latest:" in url:
+                # Batch 1 returns chatgpt -> 0, Batch 2 returns canva -> 1
+                batch_no = sum(1 for u, _ in calls if "gemini-flash-latest:" in u)
+                text_json = '{"chatgpt": 0}' if batch_no == 1 else '{"canva": 37}'
+                return _FakeResp(
+                    200,
+                    payload={
+                        "candidates": [{
+                            "content": {
+                                "parts": [
+                                    {"thought": True, "text": "thinking about logos..."},
+                                    {"text": text_json},
+                                ]
+                            }
+                        }]
+                    },
+                )
+            return _FakeResp(500, text="unexpected model")
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=False), \
+             patch.dict(bot.CUSTOM_EMOJIS, {}, clear=True), \
+             patch.object(bot, "load_json_file", return_value={}), \
+             patch.object(bot, "save_json_file", return_value=True), \
+             patch.object(bot, "_get_sticker_thumb_bytes", return_value=png_bytes), \
+             patch.object(bot, "_get_live_gemini_models", return_value=["gemini-2.5-flash", "gemini-flash-latest"]), \
+             patch.object(bot, "get_available_services", return_value=[]), \
+             patch.object(bot.time, "sleep", return_value=None), \
+             patch.object(bot.requests, "post", side_effect=fake_post):
+            res = bot._analyze_pack_visually_with_ai(fake_bot, "hubxemoji", force=True, apply=True)
+
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["matched_count"], 2)
+            self.assertEqual(res["matched"]["chatgpt"], "500000000000")
+            self.assertEqual(res["matched"]["canva"], "500000000037")
+            self.assertEqual(bot.CUSTOM_EMOJIS["chatgpt"], "500000000000")
+            self.assertEqual(bot.CUSTOM_EMOJIS["canva"], "500000000037")
+
+        # gemini-2.5-flash must only be tried once (pruned after HTTP 404 on batch 1)
+        m25_calls = [u for u, _ in calls if "gemini-2.5-flash:" in u]
+        mflash_calls = [u for u, _ in calls if "gemini-flash-latest:" in u]
+        self.assertEqual(len(m25_calls), 1)
+        self.assertEqual(len(mflash_calls), 2)
+
+        # Ensure generationConfig includes thinkingBudget: 0 and responseMimeType
+        gen_cfg = calls[0][1]["generationConfig"]
+        self.assertEqual(gen_cfg.get("responseMimeType"), "application/json")
+        self.assertEqual(gen_cfg.get("thinkingConfig"), {"thinkingBudget": 0})
+        self.assertEqual(gen_cfg.get("maxOutputTokens"), 1500)
+
+    def test_apply_brand_matches_to_services_maps_srv_ids(self):
+        services = [
+            {"id": "101", "name": "ChatGPT Plus 1 Month", "category": "ChatGPT"},
+            {"id": "102", "name": "OpenAI Codex API Credits", "category": "ChatGPT"},
+            {"id": "103", "name": "Canva Pro Yearly", "category": "Canva"},
+            {"id": "104", "name": "Unrelated Mystery Item", "category": "Other"},
+        ]
+        matches = {
+            "chatgpt": "511111111111",
+            "chatgpt api": "522222222222",
+            "canva": "533333333333",
+            "menu_website": "599999999999",
+        }
+        eligible = {"511111111111", "522222222222", "533333333333", "599999999999"}
+        orig_atlas = dict(bot._ATLAS_LOGOS)
+        try:
+            with patch.dict(bot.CUSTOM_EMOJIS, {}, clear=True), \
+                 patch.object(bot, "save_json_file", return_value=True), \
+                 patch.object(bot, "get_available_services", return_value=services):
+                updates = bot._apply_brand_matches_to_services(matches, eligible_ids=eligible)
+                self.assertEqual(updates, {
+                    "srv_101": "511111111111",
+                    "srv_102": "522222222222",
+                    "srv_103": "533333333333",
+                })
+                self.assertEqual(bot.CUSTOM_EMOJIS["srv_101"], "511111111111")
+                self.assertEqual(bot.CUSTOM_EMOJIS["srv_102"], "522222222222")
+                self.assertEqual(bot.CUSTOM_EMOJIS["srv_103"], "533333333333")
+                self.assertNotIn("menu_website", bot._ATLAS_LOGOS)
+        finally:
+            bot._ATLAS_LOGOS = orig_atlas
+
+
+if __name__ == "__main__":
+    unittest.main()

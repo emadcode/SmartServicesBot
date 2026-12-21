@@ -1899,6 +1899,48 @@ def _atlas_logo(service):
     return None
 
 
+_EMOJI_VISION_LOCK = threading.Lock()
+
+
+def _apply_brand_matches_to_services(matches, eligible_ids=None):
+    global _ATLAS_LOGOS
+    matches = matches if isinstance(matches, dict) else {}
+    ui_keys = set(_VISION_ALLOWED_KEYS[_VISION_ALLOWED_KEYS.index('menu_website'):])
+    brand_keys = set(_VISION_ALLOWED_KEYS[:_VISION_ALLOWED_KEYS.index('menu_website')])
+    candidate_keys = [k for k in matches.keys() if k not in ui_keys and (k in brand_keys or (2 <= len(str(k)) <= 40))]
+    new_logos = {
+        k: str(matches[k])
+        for k in sorted(candidate_keys, key=len, reverse=True)
+        if str(matches.get(k) or '').isdigit()
+        and (eligible_ids is None or str(matches[k]) in eligible_ids)
+    }
+    if eligible_ids is not None:
+        _ATLAS_LOGOS = new_logos
+    elif new_logos:
+        merged_logos = dict(_ATLAS_LOGOS)
+        merged_logos.update(new_logos)
+        _ATLAS_LOGOS = {k: merged_logos[k] for k in sorted(merged_logos.keys(), key=len, reverse=True)}
+    services = get_available_services(include_unavailable=True) or []
+    if not services:
+        try:
+            services = get_available_services(force_refresh=True, include_unavailable=True) or []
+        except Exception:
+            services = []
+    updates = {}
+    for service in services:
+        sid = str(service.get('id') or service.get('product_id') or '').strip()
+        eid = _atlas_logo(service)
+        if sid and eid:
+            updates['srv_' + sid.lower()] = eid
+    if updates or matches:
+        with DB_LOCK:
+            for k, v in updates.items():
+                CUSTOM_EMOJIS[k] = v
+                _INVALID_CUSTOM_EMOJI_IDS.discard(v)
+            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+    return updates
+
+
 def _sync_atlas_services(bot_instance):
     global _ATLAS_LOGOS, _ATLAS_STATUS
     try:
@@ -1918,22 +1960,7 @@ def _sync_atlas_services(bot_instance):
         result = (_analyze_pack_visually_with_ai(bot_instance, _ATLAS_PACK, force=False, apply=True)
                   if eligible else {})
         matches = result.get('matched') or {}
-        brands = _VISION_ALLOWED_KEYS[:_VISION_ALLOWED_KEYS.index('menu_website')]
-        _ATLAS_LOGOS = {k: matches[k] for k in sorted(brands, key=len, reverse=True)
-                        if matches.get(k) in eligible}
-        services = get_available_services(include_unavailable=True) or []
-        updates = {}
-        for service in services:
-            sid = str(service.get('id') or service.get('product_id') or '').strip()
-            eid = _atlas_logo(service)
-            if sid and eid:
-                updates['srv_' + sid.lower()] = eid
-        with DB_LOCK:
-            for k, v in updates.items():
-                CUSTOM_EMOJIS[k] = v
-                _INVALID_CUSTOM_EMOJI_IDS.discard(v)
-            if updates or matches:
-                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        updates = _apply_brand_matches_to_services(matches, eligible_ids=eligible)
         if updates or matches:
             _request_live_bot_data_sync()
         _ATLAS_STATUS = dict(_ATLAS_STATUS, state='ready' if result.get('ok') else 'no_mapping',
@@ -1952,148 +1979,234 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
     pname = str(pack_name or '').strip()
     if not pname or not bot_instance:
         return {"ok": False, "error": "invalid_pack"}
-    cache_path = _EMOJI_VISION_CACHE_PATH if apply else str(_EMOJI_VISION_CACHE_PATH) + '.atlas.json'
-    cache_data = load_json_file(cache_path, {})
-    if not isinstance(cache_data, dict):
-        cache_data = {}
-    if not force and pname in cache_data and isinstance(cache_data[pname], dict) and cache_data[pname]:
-        cached_map = {str(k): str(v) for k, v in cache_data[pname].items() if str(v or '').isdigit()}
-        if cached_map and not apply:
-            return {"ok": True, "matched": cached_map}
-        if cached_map:
+    with _EMOJI_VISION_LOCK:
+        cache_path = _EMOJI_VISION_CACHE_PATH if apply else str(_EMOJI_VISION_CACHE_PATH) + '.atlas.json'
+        cache_data = load_json_file(cache_path, {})
+        if not isinstance(cache_data, dict):
+            cache_data = {}
+        if not force and pname in cache_data and isinstance(cache_data[pname], dict) and cache_data[pname]:
+            cached_map = {str(k): str(v) for k, v in cache_data[pname].items() if str(v or '').isdigit()}
+            if cached_map and not apply:
+                return {"ok": True, "matched": cached_map}
+            if cached_map:
+                with DB_LOCK:
+                    for mk, mv in cached_map.items():
+                        CUSTOM_EMOJIS[mk] = mv
+                        _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
+                    save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+                logger.info(f"[EmojiVision] Applied cached map for '{pname}': {len(cached_map)} keys")
+                return {"ok": True, "pack": pname, "cached": True, "matched_count": len(cached_map), "matched": cached_map}
+
+        gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
+        if not gemini_key:
+            return {"ok": False, "error": "no_gemini_key"}
+
+        try:
+            st_set = bot_instance.get_sticker_set(pname)
+        except Exception as exc:
+            return {"ok": False, "error": f"pack_fetch_failed:{exc}"}
+
+        tiles = []
+        for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
+            if apply and len(tiles) >= 200:
+                break
+            ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
+            if not ceid or not ceid.isdigit():
+                continue
+            raw = _get_sticker_thumb_bytes(bot_instance, st)
+            if not raw:
+                continue
+            try:
+                im = Image.open(io.BytesIO(raw)).convert('RGBA')
+                im.thumbnail((84, 84), Image.LANCZOS)
+                tiles.append((len(tiles), idx, ceid, im))
+            except Exception:
+                continue
+
+        if not tiles:
+            return {"ok": False, "error": "no_decodable_thumbnails"}
+
+        dynamic_keys = list(_VISION_ALLOWED_KEYS)
+        seen_keys = set(dynamic_keys)
+        try:
+            live_svcs = get_available_services(include_unavailable=True) or []
+            for br in (_get_brand_list(live_svcs) or []):
+                bk = str((br or {}).get('key') or '').strip().lower()
+                if bk and 2 <= len(bk) <= 40 and bk not in seen_keys:
+                    seen_keys.add(bk)
+                    dynamic_keys.append(bk)
+        except Exception:
+            pass
+        allowed_set = set(dynamic_keys)
+        matched = {}
+        models = _get_live_gemini_models(gemini_key) or ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.0-flash"]
+        cols, rows, cell_w, cell_h = 6, 6, 104, 118
+        batch_size = cols * rows
+
+        moving_ids = {str(st.custom_emoji_id) for st in st_set.stickers
+                      if getattr(st, 'custom_emoji_id', None)
+                      and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
+        tiles.sort(key=lambda tile: tile[2] not in moving_ids)
+
+        dead_models = set()
+        working_model = None
+        for start in range(0, len(tiles), batch_size):
+            batch = tiles[start:start + batch_size]
+            sheet = Image.new('RGB', (cols * cell_w, rows * cell_h), (20, 24, 36))
+            draw = ImageDraw.Draw(sheet)
+            for pos, (local_i, _orig_i, _ceid, im) in enumerate(batch):
+                r_i, c_i = divmod(pos, cols)
+                x0, y0 = c_i * cell_w, r_i * cell_h
+                draw.rectangle([x0 + 3, y0 + 3, x0 + cell_w - 4, y0 + cell_h - 4], outline=(48, 56, 82), width=1)
+                px = x0 + (cell_w - im.width) // 2
+                py = y0 + 8 + (84 - im.height) // 2
+                sheet.paste(im, (px, py), im)
+                draw.text((x0 + cell_w // 2 - 12, y0 + 96), f"#{local_i}", fill=(240, 244, 255))
+
+            buf = io.BytesIO()
+            sheet.save(buf, format='PNG')
+            b64_img = base64.b64encode(buf.getvalue()).decode('ascii')
+
+            prompt = (
+                "Inspect this numbered contact sheet of Telegram custom emoji/logo tiles (#index label beneath each icon). "
+                "If the same logo appears several times, prefer the first matching tile. "
+                "Identify ONLY icons that genuinely match any of these brand/UI keys visually:\n"
+                + ", ".join(dynamic_keys) + "\n"
+                "Do NOT guess unrelated emojis. Return ONLY a strict JSON object mapping key -> integer index "
+                "(for example: {\"chatgpt\": 3, \"canva\": 7, \"adobe\": 12}). Return {} if none match."
+            )
+            gen_cfg = {
+                "temperature": 0.1,
+                "maxOutputTokens": 1500,
+                "responseMimeType": "application/json",
+                "thinkingConfig": {"thinkingBudget": 0},
+            }
+            cand_models = []
+            if working_model and working_model not in dead_models:
+                cand_models.append(working_model)
+            for m in models[:10]:
+                if m and m not in cand_models and m not in dead_models:
+                    cand_models.append(m)
+
+            txt_out = ""
+            saw_throttle = False
+            for mname in cand_models:
+                payload = {
+                    "contents": [{
+                        "parts": [
+                            {"text": prompt},
+                            {"inline_data": {"mime_type": "image/png", "data": b64_img}},
+                        ]
+                    }],
+                    "generationConfig": dict(gen_cfg),
+                }
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{mname}:generateContent?key={gemini_key}"
+                try:
+                    r = requests.post(url, json=payload, timeout=45)
+                    if r.status_code == 400 and "thinkingConfig" in payload["generationConfig"]:
+                        payload["generationConfig"].pop("thinkingConfig", None)
+                        r = requests.post(url, json=payload, timeout=45)
+                    if r.ok:
+                        parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                        txt_out = "".join(
+                            str(p.get("text") or "")
+                            for p in parts
+                            if isinstance(p, dict) and not p.get("thought")
+                        ).strip()
+                        if txt_out:
+                            working_model = mname
+                            break
+                    elif r.status_code in (403, 404):
+                        dead_models.add(mname)
+                        logger.warning(f"[EmojiVision] {mname} HTTP {r.status_code} (pruned): {r.text[:120]}")
+                    elif r.status_code in (429, 503):
+                        saw_throttle = True
+                        logger.warning(f"[EmojiVision] {mname} HTTP {r.status_code}: {r.text[:120]}")
+                        time.sleep(2.5)
+                    else:
+                        logger.warning(f"[EmojiVision] {mname} HTTP {r.status_code}: {r.text[:120]}")
+                except Exception as ge:
+                    logger.warning(f"[EmojiVision] {mname} err: {ge}")
+
+            if not txt_out and saw_throttle:
+                retry_models = [m for m in cand_models if m not in dead_models]
+                if retry_models:
+                    rmodel = retry_models[0]
+                    time.sleep(5.0)
+                    retry_payload = {
+                        "contents": [{
+                            "parts": [
+                                {"text": prompt},
+                                {"inline_data": {"mime_type": "image/png", "data": b64_img}},
+                            ]
+                        }],
+                        "generationConfig": dict(gen_cfg),
+                    }
+                    rurl = f"https://generativelanguage.googleapis.com/v1beta/models/{rmodel}:generateContent?key={gemini_key}"
+                    try:
+                        rr = requests.post(rurl, json=retry_payload, timeout=45)
+                        if rr.status_code == 400 and "thinkingConfig" in retry_payload["generationConfig"]:
+                            retry_payload["generationConfig"].pop("thinkingConfig", None)
+                            rr = requests.post(rurl, json=retry_payload, timeout=45)
+                        if rr.ok:
+                            rparts = (((rr.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                            txt_out = "".join(
+                                str(p.get("text") or "")
+                                for p in rparts
+                                if isinstance(p, dict) and not p.get("thought")
+                            ).strip()
+                            if txt_out:
+                                working_model = rmodel
+                        else:
+                            logger.warning(f"[EmojiVision] retry {rmodel} HTTP {rr.status_code}: {rr.text[:120]}")
+                    except Exception as ge:
+                        logger.warning(f"[EmojiVision] retry {rmodel} err: {ge}")
+
+            if txt_out:
+                parsed = None
+                try:
+                    parsed = json.loads(txt_out)
+                except Exception:
+                    jm = re.search(r'\{[\s\S]*\}', txt_out)
+                    if jm:
+                        try:
+                            parsed = json.loads(jm.group(0))
+                        except Exception:
+                            parsed = None
+                if isinstance(parsed, dict):
+                    idx_lookup = {local_i: ceid for (local_i, _oi, ceid, _im) in batch}
+                    for rk, rv in parsed.items():
+                        key = str(rk or '').strip().lower()
+                        if key not in allowed_set or key in matched:
+                            continue
+                        try:
+                            li = int(rv)
+                        except Exception:
+                            continue
+                        if li in idx_lookup:
+                            matched[key] = idx_lookup[li]
+                            logger.info(f"[EmojiVision] matched {key} -> #{li} ({idx_lookup[li]})")
+
+            if start + batch_size < len(tiles):
+                time.sleep(2.0)
+
+        if matched:
+            if 'outlook' in matched and 'mails' not in matched:
+                matched['mails'] = matched['outlook']
+            if 'chatgpt api' in matched and 'codex api' not in matched:
+                matched['codex api'] = matched['chatgpt api']
+            if not apply:
+                cache_data[pname] = matched
+                save_json_file(cache_path, cache_data)
+                return {"ok": True, "matched": matched}
             with DB_LOCK:
-                for mk, mv in cached_map.items():
+                for mk, mv in matched.items():
                     CUSTOM_EMOJIS[mk] = mv
                     _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
                 save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
-            logger.info(f"[EmojiVision] Applied cached map for '{pname}': {len(cached_map)} keys")
-            return {"ok": True, "pack": pname, "cached": True, "matched_count": len(cached_map), "matched": cached_map}
-
-    gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    if not gemini_key:
-        return {"ok": False, "error": "no_gemini_key"}
-
-    try:
-        st_set = bot_instance.get_sticker_set(pname)
-    except Exception as exc:
-        return {"ok": False, "error": f"pack_fetch_failed:{exc}"}
-
-    tiles = []
-    for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
-        if apply and len(tiles) >= 200:
-            break
-        ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
-        if not ceid or not ceid.isdigit():
-            continue
-        raw = _get_sticker_thumb_bytes(bot_instance, st)
-        if not raw:
-            continue
-        try:
-            im = Image.open(io.BytesIO(raw)).convert('RGBA')
-            im.thumbnail((84, 84), Image.LANCZOS)
-            tiles.append((len(tiles), idx, ceid, im))
-        except Exception:
-            continue
-
-    if not tiles:
-        return {"ok": False, "error": "no_decodable_thumbnails"}
-
-    allowed_set = set(_VISION_ALLOWED_KEYS)
-    matched = {}
-    models = _get_live_gemini_models(gemini_key) or ["gemini-2.5-flash", "gemini-2.0-flash"]
-    cols, rows, cell_w, cell_h = 5, 5, 104, 118
-
-    moving_ids = {str(st.custom_emoji_id) for st in st_set.stickers
-                  if getattr(st, 'custom_emoji_id', None)
-                  and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
-    tiles.sort(key=lambda tile: tile[2] not in moving_ids)
-    for start in range(0, len(tiles), 25):
-        batch = tiles[start:start + 25]
-        sheet = Image.new('RGB', (cols * cell_w, rows * cell_h), (20, 24, 36))
-        draw = ImageDraw.Draw(sheet)
-        for pos, (local_i, _orig_i, _ceid, im) in enumerate(batch):
-            r_i, c_i = divmod(pos, cols)
-            x0, y0 = c_i * cell_w, r_i * cell_h
-            draw.rectangle([x0 + 3, y0 + 3, x0 + cell_w - 4, y0 + cell_h - 4], outline=(48, 56, 82), width=1)
-            px = x0 + (cell_w - im.width) // 2
-            py = y0 + 8 + (84 - im.height) // 2
-            sheet.paste(im, (px, py), im)
-            draw.text((x0 + cell_w // 2 - 12, y0 + 96), f"#{local_i}", fill=(240, 244, 255))
-
-        buf = io.BytesIO()
-        sheet.save(buf, format='PNG')
-        b64_img = base64.b64encode(buf.getvalue()).decode('ascii')
-
-        prompt = (
-            "Inspect this numbered contact sheet of Telegram custom emoji/logo tiles (#index label beneath each icon). "
-            "If the same logo appears several times, prefer the first matching tile. "
-            "Identify ONLY icons that genuinely match any of these brand/UI keys visually:\n"
-            + ", ".join(_VISION_ALLOWED_KEYS) + "\n"
-            "Do NOT guess unrelated emojis. Return ONLY a strict JSON object mapping key -> integer index "
-            "(for example: {\"chatgpt\": 3, \"canva\": 7, \"adobe\": 12}). Return {} if none match."
-        )
-        payload = {
-            "contents": [{
-                "parts": [
-                    {"text": prompt},
-                    {"inline_data": {"mime_type": "image/png", "data": b64_img}},
-                ]
-            }],
-            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 600},
-        }
-        txt_out = ""
-        for mname in models[:3]:
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{mname}:generateContent?key={gemini_key}"
-                r = requests.post(url, json=payload, timeout=25)
-                if r.ok:
-                    txt_out = str((((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text") or "")
-                    if txt_out:
-                        break
-                else:
-                    logger.warning(f"[EmojiVision] {mname} HTTP {r.status_code}: {r.text[:120]}")
-            except Exception as ge:
-                logger.warning(f"[EmojiVision] {mname} err: {ge}")
-        if not txt_out:
-            continue
-        jm = re.search(r'\{[\s\S]*\}', txt_out)
-        if not jm:
-            continue
-        try:
-            parsed = json.loads(jm.group(0))
-        except Exception:
-            continue
-        if isinstance(parsed, dict):
-            idx_lookup = {local_i: ceid for (local_i, _oi, ceid, _im) in batch}
-            for rk, rv in parsed.items():
-                key = str(rk or '').strip().lower()
-                if key not in allowed_set or key in matched:
-                    continue
-                try:
-                    li = int(rv)
-                except Exception:
-                    continue
-                if li in idx_lookup:
-                    matched[key] = idx_lookup[li]
-                    logger.info(f"[EmojiVision] matched {key} -> #{li} ({idx_lookup[li]})")
-
-    if matched:
-        if 'outlook' in matched and 'mails' not in matched:
-            matched['mails'] = matched['outlook']
-        if 'chatgpt api' in matched and 'codex api' not in matched:
-            matched['codex api'] = matched['chatgpt api']
-        if not apply:
             cache_data[pname] = matched
             save_json_file(cache_path, cache_data)
-            return {"ok": True, "matched": matched}
-        with DB_LOCK:
-            for mk, mv in matched.items():
-                CUSTOM_EMOJIS[mk] = mv
-                _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
-            save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
-        cache_data[pname] = matched
-        save_json_file(cache_path, cache_data)
-    return {"ok": True, "pack": pname, "cached": False, "matched_count": len(matched), "matched": matched}
+        return {"ok": True, "pack": pname, "cached": False, "matched_count": len(matched), "matched": matched}
 
 def _validate_custom_emojis_startup(bot_instance):
     """التحقق التلقائي من صلاحية جميع معرفات Custom Emoji في الخلفية عند بدء البوت."""
@@ -2110,10 +2223,6 @@ def _validate_custom_emojis_startup(bot_instance):
         _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False)
     except Exception as be:
         logger.warning(f"[OfficialBrandPack] startup err: {be}")
-    try:
-        _analyze_pack_visually_with_ai(bot_instance, "hubxemoji", force=False, apply=True)
-    except Exception as ve:
-        logger.warning(f"[EmojiVision] startup err for 'hubxemoji': {ve}")
     try:
         ids = []
         seen = set()
@@ -9252,7 +9361,9 @@ def admin_api_vision_map_emojis():
             merged.update(res.get("matched") or {})
         else:
             errors.append(f"{p}: {res.get('error')}")
+    srv_updates = {}
     if merged:
+        srv_updates = _apply_brand_matches_to_services(merged)
         _request_live_bot_data_sync()
     if not merged and errors:
         return jsonify({"status": "error", "error": " | ".join(errors)}), 400
@@ -9260,6 +9371,7 @@ def admin_api_vision_map_emojis():
         "status": "ok",
         "packs": targets,
         "matched_count": len(merged),
+        "services_matched": len(srv_updates),
         "matched": merged,
         "errors": errors,
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
@@ -10252,11 +10364,11 @@ def _get_live_gemini_models(api_key):
                 low = name.lower()
                 if "generateContent" not in methods or "gemini" not in low:
                     continue
-                if any(skip in low for skip in ("tts", "image", "embedding", "imagen", "veo", "aqa", "learnlm")):
+                if any(skip in low for skip in ("tts", "image", "embedding", "imagen", "veo", "aqa", "learnlm", "robotics", "computer-use", "deep-research", "audio")):
                     continue
                 raw_models.append(name)
             preferred = []
-            for p in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-1.5-pro"):
+            for p in ("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.0-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-2.5-flash", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-2.5-pro"):
                 if p in raw_models and p not in preferred:
                     preferred.append(p)
             for n in raw_models:
@@ -10266,11 +10378,11 @@ def _get_live_gemini_models(api_key):
                 if n not in preferred:
                     preferred.append(n)
             if preferred:
-                _GEMINI_MODELS_CACHE.update({"key_hash": kh, "ts": now, "models": preferred[:8]})
-                return list(preferred[:8])
+                _GEMINI_MODELS_CACHE.update({"key_hash": kh, "ts": now, "models": preferred[:12]})
+                return list(preferred[:12])
     except Exception as e:
         logger.warning(f"[AIAssistant] model discovery err: {e}")
-    return ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
+    return ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.0-flash", "gemini-2.5-flash"]
 
 @app.route('/admin/api/ai-assistant/chat', methods=['POST'])
 def admin_api_ai_chat():
