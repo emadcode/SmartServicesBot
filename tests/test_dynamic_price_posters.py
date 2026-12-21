@@ -123,19 +123,22 @@ class DynamicPricePostersTests(unittest.TestCase):
         self.assertNotEqual(b1, b2)
         self.assertTrue(b._load_poster_prices_map().get(sid, "").startswith("450.00|"))
 
-        # Test noor-health auth & caching
+        # Test noor-health auth & caching (use real no-arg signature matching TeleBot.get_me)
         unauth = client.get("/admin/api/noor-health")
         self.assertEqual(unauth.status_code, 403)
         b._TG_HEALTH_CACHE["ok"] = False
         b._TG_HEALTH_CACHE["ts"] = 0.0
+        fake_me = type("BotInfo", (), {"id": 123456, "username": "SmartServicesTestBot"})()
         with patch.object(b, "_is_admin_web_authorized", return_value=True), \
-             patch.object(b.bot, "get_me", return_value=object()) as mock_me:
+             patch.object(b.bot, "get_me", return_value=fake_me) as mock_me:
             h1 = client.get("/admin/api/noor-health")
             h2 = client.get("/admin/api/noor-health")
             self.assertEqual(h1.status_code, 200)
-            self.assertTrue(h1.get_json()["telegram"])
+            j1 = h1.get_json()
+            self.assertTrue(j1["telegram"])
+            self.assertEqual(j1["bot_username"], "SmartServicesTestBot")
             self.assertTrue(h2.get_json()["telegram"])
-            self.assertEqual(mock_me.call_count, 1, "Expected 25s positive cache on bot.get_me")
+            mock_me.assert_called_once_with()
 
 
 if __name__ == "__main__":

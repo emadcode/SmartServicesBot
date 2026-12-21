@@ -5176,12 +5176,20 @@ def noor_health():
     if not _is_admin_web_authorized():
         return jsonify(error='unauthorized'), 403
     now_ts = time.time()
+    bot_username = str(_BOT_UNAME_CACHE.get('uname') or '').strip() if isinstance(_BOT_UNAME_CACHE, dict) else ''
     if _TG_HEALTH_CACHE.get('ok') and (now_ts - float(_TG_HEALTH_CACHE.get('ts') or 0.0)) < 25.0:
         telegram = True
     else:
         try:
-            telegram = bool(bot.get_me(timeout=4))
-        except Exception:
+            me = bot.get_me()
+            telegram = bool(me and getattr(me, 'id', None))
+            uname = str(getattr(me, 'username', '') or '').strip()
+            if uname:
+                bot_username = uname
+                if isinstance(_BOT_UNAME_CACHE, dict):
+                    _BOT_UNAME_CACHE['uname'] = uname
+        except Exception as _tg_err:
+            logger.warning("noor_health telegram check failed: %s", _tg_err)
             telegram = False
         if telegram:
             _TG_HEALTH_CACHE['ok'] = True
@@ -5189,7 +5197,7 @@ def noor_health():
         else:
             _TG_HEALTH_CACHE['ok'] = False
     fresh = now_ts - float(_NTFY_HEALTH.get('last_poll_ts') or 0) < 180
-    return jsonify(telegram=telegram, ntfy=bool(_NTFY_HEALTH.get('connected') and fresh)), 200, {'Cache-Control':'no-store'}
+    return jsonify(telegram=telegram, bot_username=bot_username, ntfy=bool(_NTFY_HEALTH.get('connected') and fresh)), 200, {'Cache-Control':'no-store'}
 
 
 @app.route('/admin/api/geo', methods=['GET'])
