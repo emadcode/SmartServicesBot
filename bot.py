@@ -4632,6 +4632,48 @@ def serve_service_poster(sid):
             svc = next((x for x in (get_available_services(include_unavailable=True) or []) if str(x.get('id') or x.get('product_id')) == safe_sid), None)
     except Exception:
         svc = None
+
+    # Live preview mode (?p=<offer_price>&o=<old_price>&offer=1): render in-memory without mutating DB or disk poster
+    preview_p = None
+    preview_o = None
+    raw_p = request.args.get('p')
+    if raw_p is not None and str(raw_p).strip() != '':
+        try:
+            pv = round(float(raw_p), 2)
+            if 0 < pv <= 1_000_000:
+                preview_p = pv
+        except Exception:
+            preview_p = None
+    raw_o = request.args.get('o')
+    if raw_o is not None and str(raw_o).strip() != '':
+        try:
+            ov_v = round(float(raw_o), 2)
+            if 0 < ov_v <= 1_000_000:
+                preview_o = ov_v
+        except Exception:
+            preview_o = None
+    force_offer = str(request.args.get('offer') or '').strip().lower() in ('1', 'true', 'yes')
+
+    if svc and preview_p is not None:
+        svc_prev = dict(svc)
+        svc_prev['selling_price'] = preview_p
+        svc_prev['price_egp'] = preview_p
+        if preview_o is not None and preview_o > preview_p:
+            svc_prev['old_price_egp'] = preview_o
+            svc_prev['is_offer'] = True
+        elif force_offer:
+            svc_prev['is_offer'] = True
+        buf = generate_service_poster_bytes(
+            svc_prev,
+            use_ai=False,
+            price_override=preview_p,
+            old_price_override=(preview_o if (preview_o and preview_o > preview_p) else 0),
+        )
+        if buf:
+            from flask import Response
+            raw_jpg = buf.getvalue() if hasattr(buf, "getvalue") else buf
+            return Response(raw_jpg, mimetype='image/jpeg', headers={'Cache-Control': 'no-store'})
+
     if svc:
         ensure_service_poster(svc, use_ai=False)
     elif not os.path.exists(path):
@@ -8110,50 +8152,108 @@ def admin_api_promo_card():
                         }
                         save_json_file(OFFERS_FILE, ACTIVE_OFFERS)
                 _record_audit("Admin", "promo_price_apply", sid, f"type={card_type}, price={new_p}, hrs={duration_hours}")
+                _SERVICES_CACHE["last_fetched"] = 0.0
+                _invalidate_and_refresh_posters([sid])
                 _request_live_bot_data_sync()
                 price_updated_msg = f" • وتم تحديث سعر الخدمة فوراً إلى {new_p:g} EGP (ينتهي {cairo_end})" if card_type == 'limited_offer' else f" • وتم تحديث سعر الخدمة فوراً إلى {new_p:g} EGP"
         except Exception:
             pass
 
+    # Parse clean price/old-price for crisp non-overlapping price card on the offer image
+    _p_val = None
+    _o_val = None
+    try:
+        if str(price_egp or '').strip() != "":
+            _pv = float(price_egp)
+            if _pv > 0:
+                _p_val = round(_pv, 2)
+    except Exception:
+        _p_val = None
+    try:
+        if str(old_price_egp or '').strip() != "":
+            _ov = float(old_price_egp)
+            if _ov > 0:
+                _o_val = round(_ov, 2)
+    except Exception:
+        _o_val = None
+    _is_off_card = bool(card_type == 'limited_offer' or card_type == 'price_decrease' or (_o_val and _p_val and _o_val > _p_val))
+    _accent_rgb = (220, 38, 38) if card_type == 'price_increase' else ((16, 185, 129) if _is_off_card else (37, 99, 235))
+    _usd_val = round(_p_val / fx, 2) if (_p_val and fx > 0) else 0.0
+
     photo_bytes = None
+    used_auto_poster = False
+    is_video_data = bool(image_data and image_data.lower().startswith('data:video/'))
+    is_video_url = bool(image_url and re.search(r'\.(mp4|webm|mov)(\?|$)', image_url, flags=re.IGNORECASE))
+    is_custom_ext_url = bool(
+        image_url
+        and image_url.startswith('http')
+        and not is_video_url
+        and '/api/poster/' not in image_url
+        and '/posters/' not in image_url
+    )
+
     if image_data and 'base64,' in image_data:
         try:
             import base64
             photo_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
         except Exception:
             photo_bytes = None
-    # إذا لم يرفع الأدمن صورة ولم يضع رابط إنترنت مخصص، نستخدم بوستر الخدمة الجاهز تلقائياً
-    if not photo_bytes and not (image_url and image_url.startswith('http')) and sid:
-        for _pdir in (POSTERS_DIR, os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters")):
-            _cand = os.path.join(_pdir, f"{sid}.jpg")
-            if os.path.exists(_cand):
-                try:
-                    with open(_cand, 'rb') as pf:
-                        photo_bytes = pf.read()
-                    break
-                except Exception:
-                    pass
-
-    is_video_data = bool(image_data and image_data.lower().startswith('data:video/'))
-    is_video_url = bool(image_url and re.search(r'\.(mp4|webm|mov)(\?|$)', image_url, flags=re.IGNORECASE))
-
-    # طباعة السعر الجديد على صورة العرض بشكل احترافي عند تعديل السعر
-    if photo_bytes and not is_video_data and str(price_egp or '').strip() != "":
+    elif is_custom_ext_url and _is_safe_external_url(image_url):
         try:
-            from PIL import Image, ImageDraw
+            _rr_img = requests.get(image_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+            if _rr_img.status_code == 200 and _rr_img.content:
+                photo_bytes = _rr_img.content
+        except Exception:
+            photo_bytes = None
+
+    # Auto-generate crisp live-price poster from clean {sid}.base.jpg (zero double-stamping!)
+    if not photo_bytes and not is_video_data and not is_video_url and sid:
+        try:
+            _svc_card = None
+            if isinstance(CUSTOM_SERVICES, dict) and sid in CUSTOM_SERVICES:
+                _svc_card = dict(CUSTOM_SERVICES[sid])
+            if not _svc_card:
+                _cached_c = _SERVICES_CACHE.get("avail") or _SERVICES_CACHE.get("all") or []
+                _svc_card = next((x for x in _cached_c if isinstance(x, dict) and str(x.get('id') or x.get('product_id')) == sid), None)
+            if not _svc_card:
+                _svc_card = next((x for x in (get_available_services(include_unavailable=True) or []) if str(x.get('id') or x.get('product_id')) == sid), None)
+            if _svc_card:
+                _svc_card = dict(_svc_card)
+                if service_name:
+                    _svc_card['name'] = service_name
+                if _p_val is not None:
+                    _svc_card['price_egp'] = _p_val
+                    _svc_card['selling_price'] = _p_val
+                if _o_val is not None and _p_val is not None and _o_val > _p_val:
+                    _svc_card['old_price_egp'] = _o_val
+                _svc_card['is_offer'] = _is_off_card
+                _p_buf = generate_service_poster_bytes(
+                    _svc_card,
+                    use_ai=False,
+                    price_override=_p_val,
+                    old_price_override=(_o_val if (_o_val and _p_val and _o_val > _p_val) else 0),
+                )
+                if _p_buf:
+                    photo_bytes = _p_buf.getvalue() if hasattr(_p_buf, "getvalue") else _p_buf
+                    used_auto_poster = True
+        except Exception as _ap_err:
+            logger.warning("Auto offer poster generation failed for %s: %s", sid, _ap_err)
+
+    # Stamp clean commercial price card ONLY on custom uploaded / external images (auto poster already has it!)
+    if photo_bytes and not used_auto_poster and not is_video_data and _p_val is not None:
+        try:
+            from PIL import Image
             p_im = Image.open(io.BytesIO(photo_bytes)).convert("RGBA")
-            pw, ph = p_im.size
-            p_draw = ImageDraw.Draw(p_im)
-            p_val = float(price_egp)
-            badge_txt = f"{p_val:g} EGP"
-            bw, bh = max(170, int(pw * 0.22)), max(52, int(ph * 0.11))
-            bx1, by1 = pw - bw - 24, 22
-            bx2, by2 = pw - 24, by1 + bh
-            bg_col = (220, 38, 38, 235) if card_type == 'price_increase' else (16, 185, 129, 235)
-            p_draw.rounded_rectangle([bx1, by1, bx2, by2], radius=14, fill=bg_col, outline=(255, 255, 255, 210), width=2)
-            p_draw.text(((bx1 + bx2) // 2, (by1 + by2) // 2), badge_txt, fill=(255, 255, 255, 255), font=_poster_font("bold", max(22, int(bh * 0.48))), anchor="mm")
+            p_stamped = _draw_price_badge_on_poster(
+                p_im,
+                _p_val,
+                old_price_egp=(_o_val if (_o_val and _o_val > _p_val) else 0.0),
+                is_offer=_is_off_card,
+                accent_rgb=_accent_rgb,
+                usd_price=_usd_val,
+            )
             out_buf = io.BytesIO()
-            p_im.convert("RGB").save(out_buf, format="JPEG", quality=92)
+            p_stamped.convert("RGB").save(out_buf, format="JPEG", quality=92)
             photo_bytes = out_buf.getvalue()
         except Exception:
             pass
@@ -8172,11 +8272,12 @@ def admin_api_promo_card():
                 share_photo_url = f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/promos/{promo_id}.jpg"
         except Exception:
             pass
-    if not share_photo_url and image_url and image_url.startswith("http") and not is_video_url:
+    if not share_photo_url and is_custom_ext_url:
         share_photo_url = image_url
     if not share_photo_url and sid:
         pub_base = get_public_base_url()
-        share_photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
+        _pq = f"?p={_p_val:g}" if _p_val else ""
+        share_photo_url = f"{pub_base}/api/poster/{sid}.jpg{_pq}" if pub_base.startswith("https://") else _poster_public_url(sid, price_egp=_p_val)
 
     with DB_LOCK:
         PROMO_CARDS[promo_id] = {
@@ -8255,7 +8356,7 @@ def admin_api_promo_card():
                 if isinstance(cid, str) and (cid.startswith('@') or cid.lstrip('-').isdigit()):
                     notify_admin(f"⚠️ تعذر نشر كارت العرض في `{cid}`: `{safe_md(str(e))}`")
     threading.Thread(target=_send_promo, daemon=True).start()
-    return jsonify({"ok": True, "sent_count": len(chat_targets), "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
+    return jsonify({"ok": True, "sent_count": len(chat_targets), "promo_preview_url": share_photo_url, "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
 
 
 @app.route('/admin/api/campaigns/save', methods=['POST'])
@@ -9244,12 +9345,25 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
             cap = "\n".join(lines)[:1020]
 
             photo_bytes = None
-            if isinstance(service_obj, dict):
-                ensure_service_poster(service_obj)
-            poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
-            if os.path.exists(poster_path):
-                with open(poster_path, "rb") as pf:
-                    photo_bytes = pf.read()
+            svc_grp = dict(service_obj) if isinstance(service_obj, dict) else {"id": sid, "name": s_name}
+            svc_grp["price_egp"] = new_price
+            svc_grp["selling_price"] = new_price
+            if old_price and float(old_price) > float(new_price):
+                svc_grp["old_price_egp"] = old_price
+            svc_grp["is_offer"] = True
+            _grp_buf = generate_service_poster_bytes(
+                svc_grp,
+                use_ai=False,
+                price_override=new_price,
+                old_price_override=(old_price if (old_price and float(old_price) > float(new_price)) else 0),
+            )
+            if _grp_buf:
+                photo_bytes = _grp_buf.getvalue() if hasattr(_grp_buf, "getvalue") else _grp_buf
+            if not photo_bytes:
+                poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+                if os.path.exists(poster_path):
+                    with open(poster_path, "rb") as pf:
+                        photo_bytes = pf.read()
 
             promo_id = uuid.uuid4().hex[:10]
             pub_base = get_public_base_url()

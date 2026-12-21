@@ -140,6 +140,29 @@ class DynamicPricePostersTests(unittest.TestCase):
             self.assertTrue(h2.get_json()["telegram"])
             mock_me.assert_called_once_with()
 
+    def test_offer_preview_query_params_render_without_mutating_stored_price(self):
+        b = self.bot_mod
+        sid = "test_preview_offer_srv"
+        b.CUSTOM_SERVICES[sid] = {"id": sid, "product_id": sid, "name": "Surfshark VPN — شهرين", "category": "VPN", "price_egp": 250, "is_active": True}
+        b.CUSTOM_PRICES[sid] = 250
+        b.ACTIVE_OFFERS.pop(sid, None)
+        b._POSTER_MEM_CACHE.clear()
+
+        client = b.app.test_client()
+        r_base = client.get(f"/api/poster/{sid}.jpg")
+        r_prev = client.get(f"/api/poster/{sid}.jpg?p=325.24&o=450&offer=1")
+        r_prev2 = client.get(f"/api/poster/{sid}.jpg?p=199&o=300&offer=1")
+        self.assertEqual(r_base.status_code, 200)
+        self.assertEqual(r_prev.status_code, 200)
+        self.assertEqual(r_prev2.status_code, 200)
+        self.assertIn("no-store", r_prev.headers.get("Cache-Control", ""))
+        self.assertNotEqual(r_base.data, r_prev.data)
+        self.assertNotEqual(r_prev.data, r_prev2.data)
+        # Stored DB price MUST remain untouched during preview!
+        self.assertEqual(b.CUSTOM_PRICES[sid], 250)
+        if SCRATCH.exists():
+            (SCRATCH / "sample_surfshark_325.jpg").write_bytes(r_prev.data)
+
 
 if __name__ == "__main__":
     unittest.main()

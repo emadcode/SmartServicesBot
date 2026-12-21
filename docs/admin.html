@@ -18,7 +18,8 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=5">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=6">
+  <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
 </head>
 
 <body data-theme="light" class="theme-light">
@@ -491,9 +492,8 @@
 
     <!-- Tab 2: Users & Resellers -->
     <div id="tab-users" class="section card">
-      <div
-        style="background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.3); border-radius:12px; padding:14px; margin-bottom:16px;">
-        <h3 style="margin:0 0 8px; color:#38bdf8;">⚡ إضافة أو خصم رصيد لأي شخص مباشرة</h3>
+      <details class="customer-credit">
+        <summary>تعديل رصيد عميل</summary>
         <div class="row">
           <input id="quickBalTarget" type="text" placeholder="الاسم أو ID تيليجرام أو @username أو رقم الهاتف..."
             style="flex:2; min-width:210px;">
@@ -503,20 +503,14 @@
           <button class="btn-ok" onclick="quickAdjBal(1)">+ إضافة رصيد</button>
           <button class="btn-danger" onclick="quickAdjBal(-1)" title="خصم صامت لا يظهر للعميل">- خصم صامت</button>
         </div>
-      </div>
-
-      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
-        <div>
-          <h2 style="margin:0;">👥 المستخدمين والأرصدة والموزعين</h2>
-          <p id="usersBalSummary" style="margin:4px 0 0; color:#10b981; font-size:13px; font-weight:700;">جاري حساب
-            إجمالي الأرصدة...</p>
-        </div>
-        <div class="row" style="flex-wrap:wrap; gap:8px;">
+      </details>
+      <div id="usersBalSummary"></div>
+      <div class="customer-toolbar">
           <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12.5px;">
-            <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> 🟢 برصيد فقط
+            <input id="usrOnlyBal" type="checkbox" onchange="renderUsers()"> برصيد فقط
           </label>
           <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12.5px;">
-            <input id="usrOnlyOrders" type="checkbox" onchange="renderUsers()"> 📦 لديهم طلبات فقط
+            <input id="usrOnlyOrders" type="checkbox" onchange="renderUsers()"> لديهم طلبات
           </label>
           <select id="usrSort" onchange="renderUsers()" style="width:auto; padding:6px 10px; font-size:12.5px;">
             <option value="balance">الأعلى رصيداً</option>
@@ -527,16 +521,20 @@
           <button type="button" class="btn-muted" onclick="openFirstMatchedCustomer()" title="فتح ملف أول عميل مطابق بالاسم أو المعرف">🔍 عرض ملف العميل</button>
           <button class="btn-ok" onclick="syncGithubBackupNow()" title="مزامنة البيانات إلى GitHub">☁️ مزامنة
             GitHub</button>
-          <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">👥 نسخة العملاء
+          <button class="btn-muted" onclick="downloadCustomersBackup()" title="تحميل نسخة العملاء كاملة">نسخة العملاء
             JSON</button>
-        </div>
       </div>
-      <div style="overflow-x:auto; max-height:580px;">
+      <div class="customer-paging">
+        <strong id="customerRange" aria-live="polite"></strong>
+        <button type="button" id="customerPrev" onclick="customerPage--;renderUsers()">السابق</button>
+        <button type="button" id="customerNext" onclick="customerPage++;renderUsers()">التالي</button>
+      </div>
+      <div class="customer-table">
         <table>
           <thead>
             <tr>
               <th>ID</th>
-              <th>العميل / الاسم / اليوزر</th>
+              <th>بيانات العميل</th>
               <th>الرصيد</th>
               <th>المشتريات</th>
               <th>تفاصيل</th>
@@ -7986,6 +7984,7 @@
       });
     }
 
+    let customerPage = 0, customerFilter = '';
     function renderUsers() {
       const allUsers = STATE.users || [];
       const totalBal = allUsers.reduce((acc, u) => acc + Number(u.balance || 0), 0);
@@ -7993,7 +7992,13 @@
       const withOrders = allUsers.filter(u => Number(u.orders_count || 0) > 0).length;
       const sumEl = document.getElementById('usersBalSummary');
       if (sumEl) {
-        sumEl.textContent = `👥 إجمالي العملاء: ${allUsers.length} • 🟢 برصيد: ${withBal} • 📦 لديهم مشتريات: ${withOrders} • 💼 مجموع الأرصدة: ${totalBal.toFixed(2)} EGP`;
+        sumEl.replaceChildren();
+        for (const [label,value] of [['كل العملاء',allUsers.length],['لديهم رصيد',withBal],['لديهم مشتريات',withOrders],['إجمالي الأرصدة بالجنيه',totalBal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})]]) {
+          const card=document.createElement('div'),number=document.createElement('strong');
+          number.textContent=value;
+          card.append(label,number);
+          sumEl.append(card);
+        }
       }
       const rawQ = (document.getElementById('usrSearch')?.value || '').trim();
       const q = rawQ.replace(/^@/, '').toLowerCase();
@@ -8024,12 +8029,21 @@
           return Number(b.balance || 0) - Number(a.balance || 0) || Number(b.orders_count || 0) - Number(a.orders_count || 0);
         });
       _LAST_FILTERED_USERS = list;
+      const filter = JSON.stringify([rawQ,onlyBal,onlyOrd,sortBy]);
+      if (filter !== customerFilter) customerPage = 0;
+      customerFilter = filter;
+      const size = 25, last = Math.max(0,Math.ceil(list.length/size)-1);
+      customerPage = Math.max(0,Math.min(last,customerPage));
+      const start = customerPage*size;
+      document.getElementById('customerPrev').disabled = customerPage===0;
+      document.getElementById('customerNext').disabled = customerPage===last;
+      document.getElementById('customerRange').textContent = list.length ? (start+1)+' – '+Math.min(start+size,list.length)+' من '+list.length+' عميل' : 'لا توجد نتائج';
       const tbody = document.getElementById('usrBody');
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">لا توجد بيانات عملاء مطابقة للبحث حالياً.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map(u => {
+      tbody.innerHTML = list.slice(start,start+size).map(u => {
         const bal = Number(u.balance || 0);
         const balUsd = Number(u.balance_usd ?? (bal / usdRate)).toFixed(2);
         const uidEsc = _escCatHtml(String(u.id || ''));
@@ -8059,16 +8073,17 @@
       </td>
       <td><button type="button" class="btn-muted" style="padding:5px 9px; font-size:12px;" onclick="openCustomerDetailModal('${uidEsc}')">👤 ملف وطلبات</button></td>
       <td>
-        <input id="ub_${uidEsc}" type="number" step="1" placeholder="المبلغ" style="width:78px">
+        <details><summary>إدارة الحساب</summary><div class="customer-actions">
+        <input aria-label="مبلغ تعديل الرصيد" id="ub_${uidEsc}" type="number" step="1" placeholder="المبلغ" style="width:78px">
         <button class="btn-ok" onclick="adjBal('${uidEsc}', 1)" title="إضافة رصيد (يصل إشعار للعميل)">+</button>
         <button class="btn-danger" onclick="adjBal('${uidEsc}', -1)" title="خصم صامت (لا يظهر للعميل)">-</button>
         <button type="button" class="${u.banned ? 'btn-ok' : 'btn-danger'}" style="padding:4px 7px; font-size:11px;" onclick="toggleCustomerBan('${uidEsc}', ${u.banned ? 'false' : 'true'})" title="${u.banned ? 'فك الحظر' : 'حظر العميل'}">${u.banned ? '✅ فك حظر' : '🚫 حظر'}</button>
-        <button type="button" class="btn-muted" style="padding:4px 7px; font-size:11px;" onclick="editCustomerNote('${uidEsc}')" title="ملاحظة إدارية للعميل">📝</button>
+        <button type="button" class="btn-muted" style="padding:4px 7px; font-size:11px;" onclick="editCustomerNote('${uidEsc}')" title="ملاحظة إدارية للعميل">ملاحظة</button></div></details>
       </td>
       <td>
         <div class="row" style="gap:4px; flex-wrap:wrap; align-items:center;">
-          <input id="rd_${uidEsc}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:60px">
-          <button onclick="setResellerDisc('${uidEsc}')">حفظ</button>
+          <input aria-label="نسبة الخصم" id="rd_${uidEsc}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:60px">
+          <button class="btn-muted" onclick="setResellerDisc('${uidEsc}')">حفظ</button>
           <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uidEsc}')" title="تحديد خصم على منتج واحد أو كل المنتجات لهذا العميل">🏷️ خصم</button>
         </div>
         ${u.banned ? `<div style="font-size:11px; color:#f87171; margin-top:3px;">🚫 محظور${u.ban_reason ? ': ' + _escCatHtml(u.ban_reason) : ''}</div>` : ''}
@@ -10121,10 +10136,13 @@
       }
       document.getElementById('pcPrice').value = s.selling_price || '';
       document.getElementById('pcStock').value = s.stock ? `⏳ إجمالي المتاح: ${s.stock}` : '';
-      document.getElementById('pcImgUrl').value = s.image_url || '';
+      const _rawImgU = String(s.image_url || '').trim();
+      const _isExtImgU = /^https?:\/\//i.test(_rawImgU) && !/\/api\/poster\/|\/posters\//i.test(_rawImgU);
+      document.getElementById('pcImgUrl').value = _isExtImgU ? _rawImgU : '';
       if (s.description) document.getElementById('pcDetails').value = s.description;
       document.getElementById('pcBtnUrl').value = `https://t.me/TheSmartServices_bot?start=srv_${s.id}`;
       onPromoPriceInput();
+      if (typeof window.ssRefreshOfferPreview === 'function') window.ssRefreshOfferPreview();
       checkPromoDistributorLive(false);
     }
 
@@ -10183,6 +10201,7 @@
       }
       updatePromoProfitBreakdown();
       updatePromoPreview();
+      if (typeof window.ssRefreshOfferPreview === 'function') window.ssRefreshOfferPreview();
     }
 
     function onPromoPriceInput() {
@@ -10194,6 +10213,7 @@
       }
       updatePromoProfitBreakdown();
       updatePromoPreview();
+      if (typeof window.ssRefreshOfferPreview === 'function') window.ssRefreshOfferPreview();
     }
 
     function updatePromoProfitBreakdown() {
@@ -10724,7 +10744,9 @@
           apply_price_now: !!document.getElementById('pcApplyPrice')?.checked
         });
         if (r.error || r.ok === false) throw new Error(r.error || 'تعذر النشر');
+        window._SS_PRICE_VER = Date.now();
         toast(r.message || 'تم إرسال كارت العرض');
+        if (typeof window.ssRefreshOfferPreview === 'function') window.ssRefreshOfferPreview(true);
         if (document.getElementById('pcApplyPrice')?.checked) loadState(true);
       } catch (e) {
         toast('❌ تعذر نشر كارت العرض: ' + e.message, true);
@@ -11191,7 +11213,7 @@
       ['📢 إرسال إشعار عاجل لجميع مستخدمي البوت', '📢 Urgent Broadcast to All Bot Users'],
       ['👥 المستخدمين والأرصدة والموزعين', '👥 Users, Balances & Resellers'],
       ['☁️ مزامنة GitHub', '☁️ GitHub Sync'],
-      ['👥 نسخة العملاء JSON', '👥 Customers JSON'],
+      ['نسخة العملاء JSON', '👥 Customers JSON'],
       ['☁️ مزامنة النسخة على GitHub الآن', '☁️ Sync Backup to GitHub Now'],
       ['👥 تحميل نسخة بيانات العملاء كاملة (.json)', '👥 Download Full Customers Backup (.json)'],
       ['📦 تحميل نسخة احتياطية كاملة (.zip)', '📦 Download Full Backup (.zip)'],
@@ -13615,6 +13637,15 @@
         <input id="aiGeminiKeyInput" type="password" dir="ltr" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1; min-width:0; height:34px; padding:0 9px; border-radius:9px; font-size:11.5px;">
         <button type="button" class="btn-ok" onclick="saveAiGeminiKeyLive()" style="padding:0 12px; height:34px; border-radius:9px; font-size:11.5px; white-space:nowrap;">💾 Save &amp; Test</button>
       </div>
+      <div id="noraGroq">
+        <b>محادثة وتفريغ صوت عبر Groq</b>
+        <p>عند التفعيل، يُرسل سؤالك ومؤشرات المتجر إلى Groq، والتسجيل عند استخدام التفريغ السحابي. الحصة المجانية محدودة.</p>
+        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">إنشاء مفتاح Groq</a>
+        <input id="noraGroqKey" type="password" autocomplete="off" dir="ltr" aria-label="مفتاح Groq" placeholder="gsk_…">
+        <button type="button" class="ss-btn ss-btn-primary" onclick="configureNoraGroq(this)">تفعيل Groq</button>
+        <button type="button" class="ss-btn" onclick="configureNoraGroq(this,true)">اختيار تلقائي</button>
+        <div role="status" id="noraGroqStatus"></div>
+      </div>
     </div>
     <div class="nora-tools-bar" aria-label="Nora Live Backend Tools">
       <button type="button" onclick="runNoraTool('get_dashboard_statistics')">📊 Stats</button>
@@ -13802,6 +13833,28 @@
         .replace(/\n/g, '<br>');
       codeBlocks.forEach((blk, idx) => { txt = txt.replace(`__AICODE_${idx}__`, blk); });
       return txt;
+    }
+
+    async function configureNoraGroq(button, auto=false) {
+      const key = document.getElementById('noraGroqKey');
+      const status = document.getElementById('noraGroqStatus');
+      button.disabled = true;
+      try {
+        if (!auto && key.value.trim()) {
+          if (!key.value.trim().startsWith('gsk_')) { status.textContent='راجع صيغة المفتاح'; return; }
+          const saved = await api('/admin/api/ai-assistant/credentials',{groq_api_key:key.value.trim()});
+          if (!saved?.ok) throw new Error();
+          key.value = '';
+        }
+        const current = await api('/admin/api/ai-assistant/providers');
+        if (!auto && !current?.choices?.brain?.includes('groq')) { status.textContent='حدّث سيرفر البوت لدعم محادثة Groq'; return; }
+        if (!auto && !current.available.groq) { status.textContent='أدخل مفتاح Groq أولًا'; return; }
+        const provider = auto ? 'auto' : 'groq';
+        const result = await api('/admin/api/ai-assistant/providers',{brain:provider, listen:provider});
+        if (!result?.ok) throw new Error();
+        status.textContent = auto ? 'تم اختيار المزوّد تلقائيًا' : 'تم حفظ الاختيار. جرّب إرسال سؤال للتحقق من الخدمة.';
+      } catch { status.textContent='تعذر حفظ الإعدادات. راجع اتصال السيرفر.'; }
+      finally { button.disabled=false; }
     }
 
     async function toggleAiApiConfigPanel() {
@@ -14445,8 +14498,8 @@
         const res = await api('/admin/api/ai-assistant/brief', null, 'GET');
         if (!res || !res.ok || !res.brief) return;
         const b = res.brief;
-        const prefLang = localStorage.getItem('ss_ai_lang') || 'en';
-        const msg = prefLang === 'ar' ? b.greeting_ar : b.greeting_en;
+        const prefLang = localStorage.getItem('ss_ai_lang') || 'ar';
+        const msg = prefLang === 'en' ? b.greeting_en : b.greeting_ar;
         const box = document.getElementById('aiDrwMsgs');
         if (box && !_AI_BRIEF_LOADED) {
           _appendAiMsg(msg, 'bot');
@@ -14609,7 +14662,9 @@
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
         if (fromVoice || loop) aiSpeakText(ack, true, () => {
           if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open'))
-            setTimeout(() => toggleAiMicInput(true), 250);
+            setTimeout(() => {
+              if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
+            }, 250);
         });
         return;
       }
@@ -14654,7 +14709,9 @@
         if (fromVoice || wantsVoice || loop) {
           aiSpeakText(reply, true, () => {
             if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
-              setTimeout(() => toggleAiMicInput(true), 250);
+              setTimeout(() => {
+              if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
+            }, 250);
             }
           }, fromVoice);
         }
@@ -14668,7 +14725,36 @@
     }
 
     let _AI_MEDIA_REC = null;
-    let _AI_REC_CHUNKS = [];
+    let noraRecordingPending = false;
+    function watchNoraSilence(rec) {
+      let context, timer, started = 0, lastVoice = 0;
+      const stop = () => { if (rec.state === 'recording') rec.stop(); };
+      const limit = setTimeout(stop, 30000);
+      rec.addEventListener('stop', () => {
+        clearTimeout(limit);
+        clearInterval(timer);
+        context?.close().catch(()=>{});
+      }, {once:true});
+      try {
+        context = new (window.AudioContext || window.webkitAudioContext)();
+        const analyser = context.createAnalyser();
+        context.createMediaStreamSource(rec.stream).connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        timer = setInterval(() => {
+          analyser.getFloatTimeDomainData(samples);
+          if (ssNoraRms(samples) > 0.022) {
+            started++;
+            lastVoice = performance.now();
+          } else if (started >= 3 && performance.now()-lastVoice > 1250) stop();
+        }, 80);
+      } catch { /* Manual stop and the recording limit remain available. */ }
+    }
+    function resetNoraVoice() {
+      const loop = document.getElementById('aiContVoiceChk');
+      loop.checked = false;
+      loop.dispatchEvent(new Event('change'));
+      ssNoraSetState('idle');
+    }
 
     async function _toggleGeminiAudioRecord() {
       const btn = document.getElementById('aiMicBtn');
@@ -14681,12 +14767,18 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         return toast('⚠️ متصفحك لا يدعم تسجيل الصوت — اسمح بالمايك في Brave/Chrome', true);
       }
+      if (noraRecordingPending) return;
+      noraRecordingPending = true;
+      const epoch = ssNoraVoiceEpoch;
+      let stream;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        _AI_REC_CHUNKS = [];
+        _stopAllRecognizers();
+        stream = await navigator.mediaDevices.getUserMedia({ audio: {echoCancellation:true,noiseSuppression:true} });
+        if (epoch !== ssNoraVoiceEpoch) { stream.getTracks().forEach(t=>t.stop()); return; }
+        const chunks = [];
         const rec = new MediaRecorder(stream);
         _AI_MEDIA_REC = rec;
-        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) _AI_REC_CHUNKS.push(e.data); };
+        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
         rec.onstart = () => {
           _AI_LISTENING = true;
           if (typeof ssNoraSetState === 'function') ssNoraSetState('listening');
@@ -14698,9 +14790,10 @@
           if (typeof ssNoraSetState === 'function') ssNoraSetState('thinking');
           if (btn) btn.classList.remove('listening');
           stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(_AI_REC_CHUNKS, { type: rec.mimeType || 'audio/webm' });
-          if (blob.size < 400) return;
-          if (stEl) stEl.textContent = '⏳ Transcribing with Gemini...';
+          const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+          if (epoch !== ssNoraVoiceEpoch) return;
+          if (blob.size < 400) { resetNoraVoice(); return; }
+          if (stEl) stEl.textContent = '⏳ جاري تحويل الصوت إلى نص…';
           try {
             const fd = new FormData();
             fd.append('audio', blob, 'voice.webm');
@@ -14710,21 +14803,28 @@
               body: fd,
             });
             const data = await r.json();
+            if (epoch !== ssNoraVoiceEpoch || rec !== _AI_MEDIA_REC) return;
             if (data && data.ok && data.text) {
               if (inp) inp.value = data.text;
               sendAiChatMessage(true);
             } else {
+              resetNoraVoice();
               const _eTxt = (data && (data.message || (typeof data.error === 'string' ? data.error : data.error?.message))) || 'حاول مرة أخرى';
               toast('⚠️ تعذر تحويل الصوت: ' + _eTxt, true);
               if (stEl) stEl.textContent = document.getElementById('neonLive')?.dataset.state === 'online' ? '● متصل بالسيرفر' : '● غير متصل';
             }
           } catch (err) {
+            if (epoch !== ssNoraVoiceEpoch || rec !== _AI_MEDIA_REC) return;
+            resetNoraVoice();
             toast('⚠️ خطأ إرسال التسجيل: ' + err.message, true);
             if (stEl) stEl.textContent = document.getElementById('neonLive')?.dataset.state === 'online' ? '● متصل بالسيرفر' : '● غير متصل';
           }
         };
         rec.start();
+        watchNoraSilence(rec);
       } catch (err) {
+        stream?.getTracks().forEach(t=>t.stop());
+        resetNoraVoice();
         const isBrave = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
         const msg = err && err.name === 'NotAllowedError'
           ? (isBrave
@@ -14732,7 +14832,7 @@
             : '⚠️ تم رفض إذن الميكروفون — اضغط أيقونة القفل بجانب الرابط واسمح بالمايك')
           : ('⚠️ خطأ الميكروفون: ' + (err.message || err.name));
         toast(msg, true);
-      }
+      } finally { noraRecordingPending = false; }
     }
 
     async function _ensureMicPermission() {
@@ -14774,7 +14874,7 @@
       const stEl = document.getElementById('aiDrwStatus');
       // Brave often blocks Web Speech API -> automatically use Gemini MediaRecorder!
       const isBraveBrowser = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
-      if (window.MediaRecorder || !SR || isBraveBrowser) {
+      if (!SR || (isBraveBrowser && window.MediaRecorder) || _AI_MEDIA_REC?.state === "recording") {
         return _toggleGeminiAudioRecord();
       }
       if (_AI_LISTENING && !autoStart && _AI_RECOG) {
@@ -14793,7 +14893,8 @@
         r.continuous = false;
         r.interimResults = true;
         r.maxAlternatives = 1;
-        let finalText = '';
+        let finalText = '', partial = '', failed = false;
+        const epoch = ssNoraVoiceEpoch;
         r.onstart = () => {
           _AI_LISTENING = true;
           if (typeof ssNoraSetState === 'function') ssNoraSetState('listening');
@@ -14808,9 +14909,20 @@
             if (ev.results[i].isFinal) finalText += tr + ' ';
             else interim += tr;
           }
+          partial = interim;
           if (inp) inp.value = (finalText + interim).trim();
         };
         r.onerror = (ev) => {
+          failed = true;
+          if (ev.error === 'network' && window.MediaRecorder && epoch === ssNoraVoiceEpoch) {
+            r.onend = null;
+            _AI_RECOG = null;
+            _AI_LISTENING = false;
+            toast('اتكلم مرة تانية، هستخدم تسجيل الصوت');
+            _toggleGeminiAudioRecord();
+            return;
+          }
+          resetNoraVoice();
           _AI_LISTENING = false;
           if (btn) btn.classList.remove('listening');
           if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
@@ -14830,7 +14942,8 @@
           if (btn) btn.classList.remove('listening');
           if (inp) inp.placeholder = 'Ask Nour in English or Arabic...';
           if (stEl) stEl.textContent = document.getElementById('neonLive')?.dataset.state === 'online' ? '● متصل بالسيرفر' : '● غير متصل';
-          const spoken = (finalText || (inp ? inp.value : '')).trim();
+          if (failed || epoch !== ssNoraVoiceEpoch) return;
+          const spoken = (finalText || partial).trim();
           if (spoken) {
             if (inp) inp.value = spoken;
             sendAiChatMessage(true);
@@ -16113,6 +16226,7 @@ function offerMount() {
     <section class="offer-block"><h3>السعر والمدة</h3><div class="offer-fields" id="offerPricing"></div><div id="offerExtra"></div></section>
     <section class="offer-block"><h3>النشر</h3><div class="offer-fields" id="offerTarget"></div><div class="offer-submit"><button type="button" class="cc-btn cc-primary" id="offerPublish">نشر العرض</button></div></section>
     </div><aside class="offer-side">
+    <section class="offer-block"><h3>معاينة العرض</h3><p>يتم توليد صورة العرض تلقائياً وتحديث السعر عليها مباشرة قبل النشر.</p><div class="offer-preview"><div class="offer-preview-media" id="offerPreviewMedia"><span>✦</span></div><div class="offer-preview-actions"><button type="button" class="cc-btn" id="offerRegenAiBtn">✨ توليد تصميم AI جديد</button><button type="button" class="cc-btn" id="offerRefreshImgBtn">🔄 تحديث السعر على الصورة</button></div><div class="offer-preview-copy"><strong id="offerPreviewTitle"></strong><div id="offerPreviewName"></div><b id="offerPreviewPrice"></b><p id="offerPreviewDetails"></p></div></div></section>
     <section class="offer-block"><h3>الإيموجي المتحرك</h3><p>أدخل معرّف إيموجي تيليجرام أو رابط حزمة، ثم اختر إيموجيًا متحركًا.</p>
     <label for="offerEmojiLink">رابط الحزمة أو المعرّف</label><input class="offer-emoji-input" id="offerEmojiLink" placeholder="https://t.me/addemoji/..." dir="ltr">
     <button class="cc-btn" type="button" id="offerImport">تحميل الإيموجي</button>
@@ -16121,7 +16235,6 @@ function offerMount() {
     <div class="offer-emoji-badge"><span>✨</span> إيموجي العرض</div>
     <button class="cc-btn" type="button" id="offerDefault">حفظ كافتراضي لهذا المتصفح</button><p id="offerFeedback" role="status"></p></section>
     <section class="offer-block"><h3>وسائط العرض</h3><div class="offer-fields" id="offerMedia"></div></section>
-    <section class="offer-block"><h3>معاينة العرض</h3><p>معاينة تقريبية للنص والصورة قبل النشر.</p><div class="offer-preview"><div class="offer-preview-media" id="offerPreviewMedia"><span>✦</span></div><div class="offer-preview-copy"><strong id="offerPreviewTitle"></strong><div id="offerPreviewName"></div><b id="offerPreviewPrice"></b><p id="offerPreviewDetails"></p></div></div></section>
     </aside></div>`;
   const labels = {pcType:'نوع العرض',pcServiceSelect:'الخدمة',pcTitle:'عنوان العرض',pcName:'اسم الخدمة',pcDetails:'تفاصيل العرض',pcOldPrice:'السعر السابق',pcPrice:'السعر الجديد',pcDurationHrs:'المدة بالساعات',pcStock:'نص المخزون',pcTarget:'وجهة النشر',pcCustomChat:'معرّف القناة أو المجموعة',pcBtnText:'نص الزر',pcBtnUrl:'رابط الزر',pcImgUrl:'رابط الصورة',pcImgFile:'رفع صورة أو فيديو'};
   const move = (target, ids) => ids.forEach(id => {
@@ -16183,22 +16296,86 @@ function offerMount() {
   let objectUrl='';
   const preview=()=>{
     const value=id=>ccEl(id)?.value||'';
-    ccEl('offerPreviewTitle').textContent=value('pcTitle')||'عنوان العرض';
-    ccEl('offerPreviewName').textContent=value('pcName');
-    ccEl('offerPreviewPrice').textContent=value('pcPrice')?value('pcPrice')+' ج.م':'';
-    ccEl('offerPreviewDetails').textContent=value('pcDetails');
+    const tEl=ccEl('offerPreviewTitle'),nEl=ccEl('offerPreviewName'),pEl=ccEl('offerPreviewPrice'),dEl=ccEl('offerPreviewDetails');
+    if(tEl)tEl.textContent=value('pcTitle')||'عنوان العرض';
+    if(nEl)nEl.textContent=value('pcName');
+    if(pEl)pEl.textContent=value('pcPrice')?value('pcPrice')+' ج.م':'';
+    if(dEl)dEl.textContent=value('pcDetails');
   };
-  const media=()=>{
-    const box=ccEl('offerPreviewMedia'),file=ccEl('pcImgFile')?.files?.[0];
-    if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}
-    box.replaceChildren();
-    const url=file&&file.type.startsWith('image/')?(objectUrl=URL.createObjectURL(file)):(!file?ccEl('pcImgUrl').value.trim():'');
-    if(url&&(/^(https?:\/\/|blob:)/i.test(url))){const img=document.createElement('img');img.alt='صورة العرض';img.src=url;img.onerror=()=>{box.textContent='تعذر عرض الصورة';};box.append(img);}
-    else{const icon=document.createElement('span');icon.textContent=file?'▶':'✦';box.append(icon);}
+  let mediaTimer=null;
+  const media=(immediate=false)=>{
+    clearTimeout(mediaTimer);
+    const run=()=>{
+      const box=ccEl('offerPreviewMedia'),file=ccEl('pcImgFile')?.files?.[0];
+      if(!box)return;
+      if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}
+      box.replaceChildren();
+      const customUrl=(!file?(ccEl('pcImgUrl')?.value||'').trim():'');
+      const sid=(ccEl('pcServiceSelect')?.value||'').trim();
+      const priceNum=parseFloat(ccEl('pcPrice')?.value||'0')||0;
+      const oldNum=parseFloat(ccEl('pcOldPrice')?.value||'0')||0;
+      const cardType=ccEl('pcType')?.value||'limited_offer';
+      const isCustomExt=/^https?:\/\//i.test(customUrl)&&!/\/api\/poster\/|\/posters\//i.test(customUrl);
+      const localUrl=file&&file.type.startsWith('image/')?(objectUrl=URL.createObjectURL(file)):(isCustomExt?customUrl:'');
+      if(localUrl){
+        const img=document.createElement('img');img.alt='صورة العرض';img.src=localUrl;img.onerror=()=>{box.textContent='تعذر عرض الصورة';};box.append(img);
+        if(priceNum>0){
+          const ov=document.createElement('span');ov.className='offer-preview-price-ov';ov.textContent=priceNum+' EGP';
+          box.append(ov);
+        }
+        return;
+      }
+      if(sid){
+        const apiOrigin=(typeof window.getAdminApiBase==='function'?window.getAdminApiBase():'')||window.API_BASE||'';
+        const qs=new URLSearchParams();
+        if(priceNum>0)qs.set('p',String(priceNum));
+        if(oldNum>priceNum && priceNum>0)qs.set('o',String(oldNum));
+        if(cardType==='limited_offer')qs.set('offer','1');
+        qs.set('v',String(window._SS_PRICE_VER||Date.now()));
+        const posterUrl=apiOrigin?`${apiOrigin}/api/poster/${encodeURIComponent(sid)}.jpg?${qs.toString()}`:`./posters/${encodeURIComponent(sid)}.jpg?${qs.toString()}`;
+        const pill=document.createElement('span');pill.className='offer-preview-loading';pill.textContent='⏳ جاري تحديث السعر على الصورة...';
+        const img=document.createElement('img');img.alt='بوستر العرض التلقائي';
+        img.onload=()=>{pill.remove();};
+        img.onerror=()=>{
+          pill.remove();
+          if(!img.dataset.fb && apiOrigin){img.dataset.fb='1';img.src=`./posters/${encodeURIComponent(sid)}.jpg?v=${Date.now()}`;}
+          else{box.replaceChildren();const sp=document.createElement('span');sp.textContent='✦';box.append(sp);}
+        };
+        img.src=posterUrl;
+        box.append(img,pill);
+        return;
+      }
+      const icon=document.createElement('span');icon.textContent=file?'▶':'✦';box.append(icon);
+    };
+    if(immediate)run();
+    else mediaTimer=setTimeout(run,280);
   };
-  ['pcType','pcTitle','pcName','pcPrice','pcDetails','pcServiceSelect'].forEach(id=>{ccEl(id)?.addEventListener('input',preview);ccEl(id)?.addEventListener('change',preview);});
-  ccEl('pcImgUrl')?.addEventListener('change',media);ccEl('pcImgFile')?.addEventListener('change',media);
-  preview();media();
+  window.ssRefreshOfferPreview=(immediate=false)=>{preview();media(immediate);};
+  ccEl('offerRefreshImgBtn')?.addEventListener('click',()=>{window._SS_PRICE_VER=Date.now();media(true);});
+  ccEl('offerRegenAiBtn')?.addEventListener('click',async()=>{
+    const sid=(ccEl('pcServiceSelect')?.value||'').trim();
+    if(!sid)return toast('اختر الخدمة أولاً لتوليد تصميم AI لها',true);
+    const btn=ccEl('offerRegenAiBtn');if(btn){btn.disabled=true;btn.textContent='⏳ جاري التوليد...';}
+    try{
+      const r=await api('/admin/api/posters/generate-ai',{service_id:sid,name:(ccEl('pcName')?.value||'').trim()});
+      if(r&&r.error)throw new Error(r.error);
+      window._SS_PRICE_VER=Date.now();
+      toast(r?.message||'✨ تم توليد تصميم AI جديد للعرض!');
+      media(true);
+    }catch(e){
+      toast('❌ تعذر توليد التصميم: '+((e&&e.message)||e),true);
+    }finally{
+      if(btn){btn.disabled=false;btn.textContent='✨ توليد تصميم AI جديد';}
+    }
+  });
+  ['pcType','pcTitle','pcName','pcPrice','pcOldPrice','pcDetails','pcServiceSelect'].forEach(id=>{
+    ccEl(id)?.addEventListener('input',()=>{preview();if(['pcServiceSelect','pcPrice','pcOldPrice','pcType'].includes(id))media(false);});
+    ccEl(id)?.addEventListener('change',()=>{preview();if(['pcServiceSelect','pcPrice','pcOldPrice','pcType'].includes(id))media(true);});
+  });
+  ccEl('pcImgUrl')?.addEventListener('input',()=>media(false));
+  ccEl('pcImgUrl')?.addEventListener('change',()=>media(true));
+  ccEl('pcImgFile')?.addEventListener('change',()=>media(true));
+  preview();media(true);
 }
 const offerPreviousSelect=ssV3Select;
 ssV3Select=function(name){
