@@ -6546,6 +6546,7 @@ def admin_api_state():
     force = request.args.get('refresh') == '1'
     services = get_available_services(force_refresh=force, include_unavailable=True)
     usd_rate_cur = max(1.0, float(get_usd_egp_rate() or 50.0))
+    sales_by_service = _store_sales()
     srv_out = []
     for s in services:
         sid = str(s.get('id') or s.get('product_id'))
@@ -6561,7 +6562,7 @@ def admin_api_state():
         disp_desc_clean = _clean_provider_desc_lines(s.get('description') or s.get('desc') or '')
         fmt_desc_ar = _format_customer_service_description(s, lang='ar')
         deliv_lbl = _provider_delivery_label(s, lang='ar')
-        sold_cnt = s.get('sold') or s.get('sales') or s.get('sold_count') or (int(sid) % 19 + 5 if sid.isdigit() else 12)
+        sold_cnt = sales_by_service.get(sid, 0)
         srv_out.append({
             "id": sid,
             "name": s.get('name') or s.get('title') or 'خدمة',
@@ -6955,6 +6956,11 @@ def admin_api_state():
     )
     return jsonify({
         "services": srv_out,
+        "popular_services": sorted(
+            [{"id": row["id"], "name": row["name"], "orders": row["sold_count"]}
+             for row in srv_out if row["sold_count"]],
+            key=lambda row: -row["orders"]
+        )[:20],
         "analytics": _saas_analytics,
         "api_monitoring": _api_monitoring,
         "smart_alerts": _smart_alerts,
@@ -9473,7 +9479,7 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
     today_key = _format_egypt_time(now_ts)[:10]
     vid_str = str(vid)[:64]
     is_admin_probe = vid_str == "admin_dash"
-    is_bot_src = (source == "bot") or vid_str.startswith("bot_")
+    is_bot_src = source == "bot"
     with DB_LOCK:
         if not is_admin_probe:
             _ACTIVE_VISITORS[vid_str] = now_ts
@@ -9571,6 +9577,18 @@ def public_record_visit():
         "device": dev,
     }
     return jsonify(_record_visit_hit(vid, is_ping=is_ping, source="web", meta=meta))
+
+@app.route('/admin/api/bot-presence', methods=['GET'])
+def admin_bot_presence():
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    now = time.time()
+    with DB_LOCK:
+        active = sum(0 <= now - ts <= 300 for ts in _ACTIVE_BOT_VISITORS.values())
+    response = jsonify({"active": active, "window_seconds": 300})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 @app.route('/admin/api/group-report', methods=['GET'])
 def admin_api_group_report():
@@ -24036,8 +24054,19 @@ def _service_btn_style(service, brand_key=None):
         return (None if st == "none" else st), 'available'
     return cfg.get("avail_btn_style", "primary"), 'available'
 
+from service_merchandising import service_brand_key, completed_sales_counts
+
+
+def _store_sales():
+    with DB_LOCK:
+        return completed_sales_counts(USER_ORDERS, WEB_ORDERS)
+
+
 def _resolve_service_brand_key(service, default_fallback='other'):
     """تحديد مفتاح القسم/العلامة التجارية بدقة مع الفصل الواضح بين اشتراكات ChatGPT و ChatGPT API."""
+    matched = service_brand_key({"name": service.get("name") or service.get("title")}, "")
+    if matched:
+        return matched
     raw_cat = (service.get('category') or '').strip()
     s_name = (service.get('name') or service.get('title') or '').strip()
     comb = f"{raw_cat} {s_name}".lower()
@@ -24107,10 +24136,13 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
             }
         brands[key]['items'].append(s)
 
+    sales = _store_sales()
     out_brands = []
     for b in brands.values():
         if not include_hidden and not b['visible']:
             continue
+        b['items'].sort(key=lambda it: -sales.get(str(it.get('id') or it.get('product_id')), 0))
+        b['sales'] = sum(sales.get(str(it.get('id') or it.get('product_id')), 0) for it in b['items'])
         b['items'].sort(key=lambda it: 0 if (it.get('_availability') or _service_availability(it)) == 'available' else 1)
         has_avail = any((it.get('_availability') or _service_availability(it)) == 'available' for it in b['items'])
         b['has_available'] = has_avail
@@ -24125,9 +24157,9 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
         out_brands.append(b)
 
     if unavail_place == 'inline':
-        out_brands.sort(key=lambda b: (b['order'], b['_orig_idx']))
+        out_brands.sort(key=lambda b: (-b['sales'], b['order'], b['_orig_idx']))
     else:
-        out_brands.sort(key=lambda b: (0 if b['has_available'] else 1, b['order'], b['_orig_idx']))
+        out_brands.sort(key=lambda b: (0 if b['has_available'] else 1, -b['sales'], b['order'], b['_orig_idx']))
     return out_brands
 
 def show_services_categories(chat_id, message_id=None, page=0):
@@ -24337,6 +24369,8 @@ def show_all_services_paginated(call):
     page = int(raw_p) if raw_p.isdigit() else 0
     lang, user_curr = get_user_lang_curr(call.message.chat.id)
     services = get_available_services(include_unavailable=True)
+    sales = _store_sales()
+    services = sorted(services, key=lambda it: -sales.get(str(it.get('id') or it.get('product_id')), 0))
     cfg = _get_bot_style_cfg()
     if cfg.get("unavail_placement") == "hide":
         services = [s for s in services if (s.get('_availability') or _service_availability(s)) == 'available']

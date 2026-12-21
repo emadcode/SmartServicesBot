@@ -1456,3 +1456,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+#ssPresence{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 18px;margin-block:12px 18px;border:1px solid var(--ss-border);border-radius:16px;background:var(--ss-surface);color:var(--ss-text)}
+#ssActiveCount{font:700 26px system-ui;min-width:54px;text-align:center;border-radius:12px;padding:6px;background:#8996aa22}
+#ssPresence[data-live="true"] #ssActiveCount{background:#ccfbef;color:#075c4b}
+#ssPresence small{display:block;color:var(--ss-muted);font-size:13px;line-height:1.7}
+#ssActiveTime{margin-inline-start:auto;font-variant-numeric:tabular-nums}

@@ -47,8 +47,8 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertEqual(dups, [], f"Duplicate HTML IDs found: {dups}")
 
     def test_single_unified_design_system_and_obsolete_files_deleted(self):
-        self.assertIn('./assets/smart-saas.css?v=3', ADMIN_HTML)
-        self.assertIn('./assets/smart-saas.js?v=3', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.css?v=4', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.js?v=4', ADMIN_HTML)
         for obsolete in (
             "v2-tokens.css",
             "v2-components.css",

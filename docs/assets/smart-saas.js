@@ -532,6 +532,36 @@
       });
     });
 
+    const presence = document.getElementById('ssPresence');
+    let checking = false, lastPresence = "";
+    function showPresence(count, label) {
+      if (!presence) return;
+      const valid = Number.isInteger(count) && count >= 0;
+      if (valid) lastPresence = new Date().toLocaleTimeString('ar-EG');
+      presence.dataset.live = String(valid);
+      document.getElementById('ssActiveCount').textContent = valid ? String(count) : '—';
+      document.getElementById('ssActiveTime').textContent = valid
+        ? label + ' · ' + lastPresence : 'تعذر تحديث النشاط' + (lastPresence ? ' · آخر قراءة ' + lastPresence : '');
+    }
+    async function pollPresence() {
+      if (checking || document.hidden || !presence?.getClientRects().length ||
+          document.getElementById('adminAuthGate')?.getClientRects().length) return;
+      checking = true;
+      try {
+        const result = await window.api('/admin/api/bot-presence');
+        showPresence(result.active, 'آخر تحديث');
+      } catch {
+        showPresence(null);
+      } finally {
+        checking = false;
+      }
+    }
+    setTimeout(pollPresence, 1000);
+    setInterval(pollPresence, 15000);
+    document.addEventListener('visibilitychange', pollPresence);
+    window.addEventListener('offline', () => showPresence(null));
+    window.addEventListener('online', pollPresence);
+
     setupFloatingNora();
     renderChoropleth({ governorates: [], unknown: { orders: 0, revenue: 0, sales_pct: 0 }, totals: { orders: 0 }, products: [] });
 
@@ -541,6 +571,7 @@
       const wrapped = function (state, live) {
         const res = orig.call(this, state, live);
         updateExecKpis(state);
+        showPresence(live ? state?.stats?.bot_visits_online : null, 'آخر مزامنة');
         if (state && state.geo_analytics) renderChoropleth(state.geo_analytics);
         if (live) checkLiveConnections();
         return res;
