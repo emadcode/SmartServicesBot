@@ -215,6 +215,15 @@ config.innerHTML=`<h2>نور · المحادثة والصوت</h2><p class="desk
 <div class="deskLine"><button type="button" class="cc-btn" id="deskSave" disabled>حفظ اختيارات نور</button><button type="button" class="cc-btn" id="deskLoad">إعادة الفحص</button><button type="button" class="cc-btn" id="deskTry">تجربة الصوت</button><output class="deskNote" id="deskInfo"></output></div>
 <p class="deskNote">وضع «يا نور» بيستخدم الميكروفون طول فترة تشغيله. مقاطع الكلام بتتبعت للتفريغ حتى قبل التعرّف على النداء. الردود هنا بصوت مولّد. لإيقاف الاستماع اضغط زر الميكروفون المفعّل.</p>`;
 $('tab-settings').prepend(config);
+config.insertAdjacentHTML('beforeend',`<details><summary>ربط API للمحادثة والصوت</summary><p>المفتاح بيتحفظ على الخادم. ترك الخانة فاضية بيحافظ على المفتاح الحالي.</p><label>الخدمة<select id="deskVendor"><option>OpenAI</option><option>Gemini</option><option>Anthropic</option><option>OpenRouter</option><option>Groq</option><option>Deepgram</option><option>ElevenLabs</option></select></label><label>مفتاح API<input id="deskSecret" type="password" autocomplete="new-password" dir="ltr"></label><button type="button" id="deskConnect">حفظ الربط</button><output id="deskConnectStatus"></output></details>`);
+$('deskConnect').onclick=async()=>{
+ const key=$('deskSecret').value.trim();if(!key)return;
+ $('deskConnect').disabled=true;
+ try{await api('/admin/api/ai-assistant/credentials',{[$('deskVendor').value.toLowerCase()+'_api_key']:key});$('deskSecret').value='';$('deskConnectStatus').textContent='اتحفظ المفتاح. اختار المزوّد فوق واضغط اختبر الصوت.';settings()}
+ catch{$('deskConnectStatus').textContent='تعذّر الحفظ. راجع الاتصال.'}
+ finally{$('deskConnect').disabled=false}
+};
+
 async function settings(save=false){
  const fields=['brain','speech','listen'];
  $('deskSave').disabled=true;$('deskInfo').textContent='جاري الاتصال…';
@@ -241,6 +250,7 @@ root.insertAdjacentHTML('beforeend',`<dialog class="orbit-sheet" id="deskReview"
 $('reviewNo').onclick=()=>$('deskReview').close();
 const clean=t=>t.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[ً-ٟـ]/g,'').replace(/[،.!؟?]/g,' ').replace(/\s+/g,' ').trim();
 const tabs=[...root.querySelectorAll('#ssV3Sidebar button[data-cc-key]')];
+for(const b of tabs){b.title=b.textContent.trim();b.setAttribute('aria-label',b.title)}
 const aliases={'استوديو الايموجي':'bot_emojis',الطلبات:'orders',العملاء:'users',الرئيسيه:'master',الشات:'nora',المحادثه:'nora',المدفوعات:'payments',الشحن:'deposits',البوت:'tg_bot',الماليه:'finance',الخدمات:'prices',المنتجات:'prices',المستخدمين:'users',التقارير:'reports',الاحصائيات:'reports',الايموجيات:'bot_emojis',الايموجي:'bot_emojis',الاعدادات:'settings',الموقع:'website',المراقبه:'monitoring',الخريطه:'users',الاشعارات:'notifications'};
 const nav=key=>{if(key!=='nora'&&$('ssNoraDialog')?.open)toggleAiAssistantDrawer(false);ssV3Navigate(key)};
 let turn=0;

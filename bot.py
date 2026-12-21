@@ -4681,6 +4681,18 @@ def dashboard_geo():
     return jsonify(store_geo.summary(DATA_DIR)), 200, {'Cache-Control':'no-store'}
 
 
+@app.route('/admin/api/ai-assistant/credentials', methods=['POST'])
+def assistant_credentials():
+    if not _is_admin_web_authorized():
+        return jsonify(error='unauthorized'),403
+    try:
+        noor_router.credentials(DATA_DIR,request.get_json(silent=True))
+        _request_live_bot_data_sync()
+        return jsonify(ok=True)
+    except (ValueError,OSError):
+        return jsonify(error='invalid_credentials'),400
+
+
 @app.route('/admin/api/ai-assistant/providers', methods=['GET','POST'])
 def assistant_providers():
     if not _is_admin_web_authorized():
@@ -4691,7 +4703,7 @@ def assistant_providers():
     except (ValueError, OSError):
         return jsonify(error='invalid_preferences'),400
     choices = noor_router.CHOICES
-    available = {m:noor_router.available(noor_router.vendor(m),PRICE_SETTINGS)
+    available = {m:noor_router.available(noor_router.vendor(m),dict(PRICE_SETTINGS, **noor_router.credentials(DATA_DIR)))
                  for group in choices.values() for m in group if m!='auto'}
     with noor_router.LOCK:
         checks = dict(noor_router.STATUS)
@@ -10259,7 +10271,7 @@ def admin_api_ai_chat():
     effective_hist = (mem_data.get('messages') or raw_hist)[-10:]
     _append_noor_turn("user", user_msg)
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-    if any(noor_router.available(noor_router.vendor(m), PRICE_SETTINGS) for m in noor_router.CHOICES["brain"][1:]):
+    if any(noor_router.available(noor_router.vendor(m), dict(PRICE_SETTINGS, **noor_router.credentials(DATA_DIR))) for m in noor_router.CHOICES["brain"][1:]):
         sys_prompt = (
             "You are Noor (نور), Emad's intelligent, warm, friendly, independent-minded female personal AI assistant and senior technical business partner for SmartServicesBot.\n"
             "Identity & Style:\n"

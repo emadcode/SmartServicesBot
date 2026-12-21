@@ -150,7 +150,24 @@ def speech(model, token, timeout, text):
     return out.getvalue()
 
 
+def credentials(folder, updates=None):
+    path = Path(folder)/'noor_credentials.json'
+    with LOCK:
+        data = json.loads(path.read_text()) if path.exists() else {}
+        if updates is not None:
+            allowed = {x.lower()+'_api_key' for x in ['OPENAI','GEMINI','ANTHROPIC','OPENROUTER','GROQ','DEEPGRAM','ELEVENLABS']}
+            if not isinstance(updates,dict) or any(k not in allowed or not isinstance(v,str) or len(v)>1024 for k,v in updates.items()):
+                raise ValueError('invalid credentials')
+            data.update({k:v.strip() for k,v in updates.items() if v.strip()})
+            tmp=path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(data))
+            tmp.chmod(0o600)
+            tmp.replace(path)
+        return data
+
+
 def route(kind, folder, settings, *args, preferred=None):
+    settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
     defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
