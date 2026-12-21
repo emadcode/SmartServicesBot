@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 import requests
 
 CHOICES = {
-    'brain': ['auto', 'groq', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
+    'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
     'speech': ['auto', 'ar-EG-SalmaNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
                'gpt-4o-mini-tts', 'Aoede', 'Kore', 'Leda'],
@@ -70,7 +70,9 @@ def post(url, token, timeout, headers=None, **kwargs):
     response = requests.post(url, headers=headers or {'Authorization': 'Bearer ' + token},
                              allow_redirects=False, timeout=(3, timeout), **kwargs)
     if response.status_code != 200:
-        raise ValueError('provider failed')
+        error = ValueError('provider failed')
+        error.status_code = response.status_code
+        raise error
     return response
 
 
@@ -84,7 +86,7 @@ def google(model, token, parts, timeout, **config):
 def brain(model, token, timeout, prompt):
     if model.startswith('gemini'):
         parts = google(model, token, [{'text': prompt}], timeout, maxOutputTokens=1200,
-                       **({'thinkingConfig': {'thinkingBudget': 0}} if model.endswith('flash') else {}))
+                       **({'thinkingConfig': {'thinkingBudget': 0}} if model == 'gemini-2.5-flash' else {}))
         return ''.join(p.get('text', '') for p in parts if not p.get('thought')).strip()
     messages = [{'role': 'user', 'content': prompt}]
     if model.startswith('claude'):
@@ -116,10 +118,10 @@ def listen(model, token, timeout, raw, mime):
         from .local_speech import transcribe
         return transcribe(raw,timeout)
     if model == 'gemini':
-        parts = google('gemini-2.5-flash', token, [
+        parts = google('gemini-3.5-flash-lite', token, [
             {'text': 'Transcribe speech verbatim, preserving Egyptian Arabic or English. No reply. For silence output [silence].'},
             {'inline_data': {'mime_type': mime, 'data': base64.b64encode(raw).decode()}}
-        ], timeout, temperature=0, thinkingConfig={'thinkingBudget': 0})
+        ], timeout, temperature=0)
         return parts[0]['text'].strip()
     if model == 'deepgram':
         resp = post('https://api.deepgram.com/v1/listen?model=nova-3&language=ar', token, timeout,
@@ -179,12 +181,14 @@ def credentials(folder, updates=None):
 def route(kind, folder, settings, *args, preferred=None):
     settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
-    defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
+    defaults = {'brain':['gemini-3.5-flash-lite','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','ar-EG-SalmaNeural','Aoede']}
     if model=='auto' and preferred in CHOICES[kind]:
         model=preferred
-    end = time.monotonic()+19
+    if kind == 'brain' and model == 'gemini-2.5-flash':
+        model = 'gemini-3.5-flash-lite'
+    end = time.monotonic()+17
     candidates = [model]+defaults[kind]
     tried=set()
     for option in candidates:
@@ -194,6 +198,7 @@ def route(kind, folder, settings, *args, preferred=None):
         if not available(provider,settings) or provider in tried:
             continue
         tried.add(provider)
+        reason = 'empty'
         for attempt in range(2):
             left=end-time.monotonic()
             if left<1:
@@ -209,10 +214,13 @@ def route(kind, folder, settings, *args, preferred=None):
                     STATUS[kind]={'model':option,'ok':True}
                 return value,option
             except (requests.ConnectionError,requests.Timeout):
+                reason = 'network'
                 if attempt or time.monotonic()+12>end:
                     break
-            except Exception:
+            except Exception as exc:
+                status = getattr(exc, 'status_code', None)
+                reason = {400:'invalid_request',401:'auth',403:'auth',404:'model',429:'quota'}.get(status,'provider')
                 break
         with LOCK:
-            STATUS[kind]={'model':option,'ok':False}
+            STATUS[kind]={'model':option,'ok':False,'reason':reason}
     return None,None

@@ -17,3 +17,18 @@ class NoraGroqTest(unittest.TestCase):
             self.assertNotIn(value,text)
         self.assertIn("سؤال",text)
         self.assertIn("orders",text)
+
+    def test_provider_errors_and_default_model(self):
+        import os
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=True), patch.object(noor.requests, 'post') as post:
+            for code, reason in [(403,'auth'),(404,'model'),(429,'quota'),(500,'provider')]:
+                post.return_value.status_code = code
+                result = noor.route('brain',folder,{'gemini_api_key':'test'},'hello')
+                self.assertEqual(result,(None,None))
+                self.assertEqual(noor.STATUS['brain']['reason'],reason)
+                self.assertIn('gemini-3.5-flash-lite',post.call_args.args[0])
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {'candidates':[{'content':{'parts':[{'text':'تمام'}]}}]}
+            self.assertEqual(noor.route('brain',folder,{'gemini_api_key':'test'},'hello')[0],'تمام')
+            self.assertNotIn('reason',noor.STATUS['brain'])

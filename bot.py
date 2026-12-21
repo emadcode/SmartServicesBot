@@ -11259,7 +11259,18 @@ def admin_api_ai_chat():
                 _append_noor_turn("assistant", clean_txt)
                 return jsonify(ok=True, reply=clean_txt, actions=actions, source=engine,
                                emotion=_detect_noor_emotion(clean_txt), memories_count=len(saved_mems))
-        last_g_err = 'تعذر الاتصال بمزودي المحادثة، الرد من بيانات اللوحة.'
+        with noor_router.LOCK:
+            failure = noor_router.STATUS.get('brain', {}).get('reason')
+        last_g_err = {
+            'auth': 'المزوّد رفض المفتاح أو صلاحياته. راجع إعدادات الاتصال.',
+            'quota': 'وصلت لحد استخدام المزوّد. جرّب لاحقًا أو اختر مزوّدًا آخر.',
+            'network': 'الاتصال بمزوّد المحادثة اتأخر أو انقطع.',
+            'invalid_request': 'المزوّد رفض صيغة الطلب. راجع إعدادات النموذج.',
+            'model': 'نموذج المحادثة غير متاح لهذا الحساب.',
+            'empty': 'المزوّد رجّع ردًا فارغًا.',
+        }.get(failure, 'تعذر الحصول على رد من مزوّد المحادثة.')
+    else:
+        last_g_err = 'لم يتم ضبط مفتاح للمحادثة. افتح المزيد ثم إعدادات الاتصال.'
     # Local fallback also supports instant tab control by Egyptian Arabic / English commands
     local_actions = []
     ml = user_msg.lower()

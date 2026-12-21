@@ -13672,6 +13672,7 @@
       </div>
       <div id="aiMemoryList" style="display:flex; flex-direction:column; gap:5px; color:#cbd5e1;">⏳ جاري التحميل...</div>
     </div>
+    <div id="noraProviderNotice" role="status" hidden style="padding:8px 12px;font-size:13px;color:var(--ss-ink);background:var(--ss-warn-soft)"></div>
     <div class="ai-drw-msgs" id="aiDrwMsgs" role="log" aria-label="رسائل نورا" aria-live="polite"></div>
     <div class="ai-chips">
       <button type="button" onclick="sendAiQuick('How many orders today?')">📦 Orders today</button>
@@ -14692,12 +14693,13 @@
         if (_AI_CHAT_HISTORY.length > 16) _AI_CHAT_HISTORY = _AI_CHAT_HISTORY.slice(-16);
         try { sessionStorage.setItem('ss_ai_hist_v1', JSON.stringify(_AI_CHAT_HISTORY)); } catch (e) {}
         if (stEl) {
-          stEl.textContent = (res && String(res.source || '').startsWith('gemini:'))
-            ? `✦ Gemini Live (${res.source.replace('gemini:', '')})`
-            : '● Live DB' + (res && res.gemini_error ? ' (Check Key)' : '');
+          stEl.textContent = res?.source && res.source !== 'live_db_engine'
+            ? 'متصل عبر ' + res.source : 'الرد من بيانات اللوحة';
         }
-        if (res && res.gemini_error) {
-          _appendAiMsg('⚠️ ملاحظة Gemini API: ' + res.gemini_error, 'bot');
+        const notice = document.getElementById('noraProviderNotice');
+        if (notice) {
+          notice.hidden = !res?.gemini_error;
+          notice.textContent = res?.gemini_error ? 'الرد من بيانات اللوحة. ' + res.gemini_error.replace('، الرد من بيانات اللوحة.', '.') : '';
         }
         if (res && Array.isArray(res.actions) && res.actions.length) {
           if(!fromVoice && ssVoiceEpoch===ssNoraVoiceEpoch)_executeAiActions(res.actions.filter(a=>['refresh','scroll','theme','diagnose','open_tab'].includes(a.type)));
