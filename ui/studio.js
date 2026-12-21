@@ -165,9 +165,19 @@ async function studioAnalyze() {
   if(!studioPack||!confirm('سيحاول التحليل ربط شعارات الحزمة بالخدمات تلقائيًا وقد يحدّث روابط موجودة. متابعة؟'))return;
   const btn=ccEl('ccEmojiAI');btn.disabled=true;studioFeedback('جاري تحليل صور الحزمة...');
   try{
-    const r=await api('/admin/api/custom-emojis/vision-map',{pack:studioPack});
-    if(r.status!=='ok')throw new Error(r.error||'تعذر التحليل');
-    studioMap(r.custom_emojis);studioFeedback('تم ربط '+r.matched_count+' إيموجي بعد التحليل.');
+    let r=await api('/admin/api/custom-emojis/vision-map',{pack:studioPack});
+    if(r&&r.status==='running'){
+      studioFeedback('جاري تحليل صور الحزمة في الخلفية بالذكاء الاصطناعي...');
+      for(let i=1;i<=45;i++){
+        await new Promise(res=>setTimeout(res,3000));
+        r=await api('/admin/api/custom-emojis/vision-map/status');
+        if(!r||r.status!=='running')break;
+        studioFeedback('جاري تحليل صور الحزمة بالذكاء الاصطناعي... ('+(r.elapsed_sec||(i*3))+'ث)');
+      }
+    }
+    if(!r||r.status!=='ok')throw new Error((r&&r.error)||'تعذر التحليل');
+    studioMap(r.custom_emojis);
+    studioFeedback('تم ربط '+r.matched_count+' قسم'+(r.services_matched?(' و '+r.services_matched+' خدمة'):'')+' بنجاح.');
   }catch(e){studioFeedback('تعذر التحليل: '+e.message);}
   finally{btn.disabled=false;}
 }

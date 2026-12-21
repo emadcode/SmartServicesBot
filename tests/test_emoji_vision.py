@@ -144,6 +144,87 @@ class EmojiVisionTests(unittest.TestCase):
         finally:
             bot._ATLAS_LOGOS = orig_atlas
 
+    def test_vision_map_endpoint_returns_instant_cached_result(self):
+        client = bot.app.test_client()
+        headers = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+        services = [{"id": "201", "name": "ChatGPT Plus", "category": "ChatGPT"}]
+        cached_matches = {"chatgpt": "544444444444"}
+        orig_atlas = dict(bot._ATLAS_LOGOS)
+        try:
+            with patch.dict(bot.CUSTOM_EMOJIS, {}, clear=True), \
+                 patch.object(bot, "load_json_file", return_value={"hubxemoji": cached_matches}), \
+                 patch.object(bot, "save_json_file", return_value=True), \
+                 patch.object(bot, "get_available_services", return_value=services), \
+                 patch.object(bot, "_request_live_bot_data_sync", return_value=None):
+                resp = client.post(
+                    "/admin/api/custom-emojis/vision-map",
+                    json={"pack": "hubxemoji"},
+                    headers=headers,
+                )
+                data = resp.get_json()
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(data["status"], "ok")
+                self.assertTrue(data["cached"])
+                self.assertEqual(data["matched_count"], 1)
+                self.assertEqual(data["services_matched"], 1)
+                self.assertEqual(data["custom_emojis"]["chatgpt"], "544444444444")
+                self.assertEqual(data["custom_emojis"]["srv_201"], "544444444444")
+        finally:
+            bot._ATLAS_LOGOS = orig_atlas
+
+    def test_vision_map_endpoint_runs_async_and_reports_status(self):
+        import time
+        client = bot.app.test_client()
+        headers = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+        services = [{"id": "301", "name": "Canva Pro", "category": "Canva"}]
+        orig_atlas = dict(bot._ATLAS_LOGOS)
+        orig_job = dict(bot._VISION_MAP_JOB)
+
+        def fake_analyze(_bot, pack_name, force=False, apply=True):
+            return {"ok": True, "pack": pack_name, "matched": {"canva": "555555555555"}}
+
+        try:
+            with bot._VISION_MAP_JOB_LOCK:
+                bot._VISION_MAP_JOB.update({
+                    "running": False, "done": False, "ok": False, "pack": "",
+                    "matched_count": 0, "services_matched": 0, "matched": {},
+                    "error": "", "started_at": 0.0, "finished_at": 0.0,
+                })
+            with patch.dict(bot.CUSTOM_EMOJIS, {"canva": "555555555555"}, clear=True), \
+                 patch.object(bot, "load_json_file", return_value={}), \
+                 patch.object(bot, "save_json_file", return_value=True), \
+                 patch.object(bot, "get_available_services", return_value=services), \
+                 patch.object(bot, "_request_live_bot_data_sync", return_value=None), \
+                 patch.object(bot, "_analyze_pack_visually_with_ai", side_effect=fake_analyze):
+                resp = client.post(
+                    "/admin/api/custom-emojis/vision-map",
+                    json={"pack": "newpack_test"},
+                    headers=headers,
+                )
+                self.assertEqual(resp.status_code, 200)
+                start_data = resp.get_json()
+                self.assertEqual(start_data["status"], "running")
+
+                final_data = None
+                for _ in range(30):
+                    sresp = client.get("/admin/api/custom-emojis/vision-map/status", headers=headers)
+                    self.assertEqual(sresp.status_code, 200)
+                    final_data = sresp.get_json()
+                    if final_data["status"] != "running":
+                        break
+                    time.sleep(0.05)
+
+                self.assertIsNotNone(final_data)
+                self.assertEqual(final_data["status"], "ok")
+                self.assertEqual(final_data["matched_count"], 1)
+                self.assertEqual(final_data["services_matched"], 1)
+                self.assertEqual(final_data["custom_emojis"]["srv_301"], "555555555555")
+        finally:
+            bot._ATLAS_LOGOS = orig_atlas
+            with bot._VISION_MAP_JOB_LOCK:
+                bot._VISION_MAP_JOB.clear()
+                bot._VISION_MAP_JOB.update(orig_job)
+
 
 if __name__ == "__main__":
     unittest.main()

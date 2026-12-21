@@ -9344,6 +9344,29 @@ def admin_api_set_service_emoji():
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
     })
 
+_VISION_MAP_JOB_LOCK = threading.Lock()
+_VISION_MAP_JOB = {
+    "running": False,
+    "done": False,
+    "ok": False,
+    "pack": "",
+    "matched_count": 0,
+    "services_matched": 0,
+    "matched": {},
+    "error": "",
+    "started_at": 0.0,
+    "finished_at": 0.0,
+}
+
+
+def _has_cached_vision_pack(pack_name):
+    pname = str(pack_name or '').strip()
+    if not pname:
+        return False
+    cache_data = load_json_file(_EMOJI_VISION_CACHE_PATH, {})
+    return isinstance(cache_data, dict) and isinstance(cache_data.get(pname), dict) and bool(cache_data.get(pname))
+
+
 @app.route('/admin/api/custom-emojis/vision-map', methods=['POST'])
 def admin_api_vision_map_emojis():
     """تحليل صور حزمة الإيموجي بالـ AI (Gemini Vision) وربط كل شعار بالخدمة المناسبة تلقائياً."""
@@ -9351,31 +9374,130 @@ def admin_api_vision_map_emojis():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     raw_pack = str(data.get('pack') or data.get('url') or '').strip()
-    pack_name = _extract_pack_name(raw_pack) if raw_pack else ''
-    targets = [pack_name] if pack_name else ["hubxemoji"]
-    merged = {}
-    errors = []
-    for p in targets:
-        res = _analyze_pack_visually_with_ai(bot, p, force=True)
-        if res.get("ok"):
-            merged.update(res.get("matched") or {})
-        else:
-            errors.append(f"{p}: {res.get('error')}")
-    srv_updates = {}
-    if merged:
-        srv_updates = _apply_brand_matches_to_services(merged)
-        _request_live_bot_data_sync()
-    if not merged and errors:
-        return jsonify({"status": "error", "error": " | ".join(errors)}), 400
+    pack_name = _extract_pack_name(raw_pack) if raw_pack else 'hubxemoji'
+    if not pack_name:
+        pack_name = 'hubxemoji'
+    force = bool(data.get('force', False))
+
+    if not force and _has_cached_vision_pack(pack_name):
+        res = _analyze_pack_visually_with_ai(bot, pack_name, force=False, apply=True)
+        if not res.get("ok"):
+            return jsonify({"status": "error", "error": str(res.get("error") or "تعذر تحليل الحزمة")}), 400
+        merged = dict(res.get("matched") or {})
+        srv_updates = _apply_brand_matches_to_services(merged) if merged else {}
+        if merged or srv_updates:
+            _request_live_bot_data_sync()
+        return jsonify({
+            "status": "ok",
+            "cached": True,
+            "packs": [pack_name],
+            "matched_count": len(merged),
+            "services_matched": len(srv_updates),
+            "matched": merged,
+            "errors": [],
+            "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        })
+
+    with _VISION_MAP_JOB_LOCK:
+        if _VISION_MAP_JOB.get("running"):
+            return jsonify({
+                "status": "running",
+                "pack": _VISION_MAP_JOB.get("pack") or pack_name,
+                "message": "جاري تحليل صور الحزمة في الخلفية...",
+            })
+        _VISION_MAP_JOB.update({
+            "running": True,
+            "done": False,
+            "ok": False,
+            "pack": pack_name,
+            "matched_count": 0,
+            "services_matched": 0,
+            "matched": {},
+            "error": "",
+            "started_at": time.time(),
+            "finished_at": 0.0,
+        })
+
+    def _run_vision_job(target_pack, force_flag):
+        try:
+            res = _analyze_pack_visually_with_ai(bot, target_pack, force=force_flag, apply=True)
+            if res.get("ok"):
+                matched = dict(res.get("matched") or {})
+                srv_updates = _apply_brand_matches_to_services(matched) if matched else {}
+                if matched or srv_updates:
+                    _request_live_bot_data_sync()
+                with _VISION_MAP_JOB_LOCK:
+                    _VISION_MAP_JOB.update({
+                        "running": False,
+                        "done": True,
+                        "ok": True,
+                        "pack": target_pack,
+                        "matched_count": len(matched),
+                        "services_matched": len(srv_updates),
+                        "matched": matched,
+                        "error": "",
+                        "finished_at": time.time(),
+                    })
+            else:
+                with _VISION_MAP_JOB_LOCK:
+                    _VISION_MAP_JOB.update({
+                        "running": False,
+                        "done": True,
+                        "ok": False,
+                        "pack": target_pack,
+                        "error": str(res.get("error") or "تعذر تحليل الحزمة"),
+                        "finished_at": time.time(),
+                    })
+        except Exception as exc:
+            logger.warning("[EmojiVision] async job err for '%s': %s", target_pack, exc)
+            with _VISION_MAP_JOB_LOCK:
+                _VISION_MAP_JOB.update({
+                    "running": False,
+                    "done": True,
+                    "ok": False,
+                    "pack": target_pack,
+                    "error": str(exc),
+                    "finished_at": time.time(),
+                })
+
+    threading.Thread(target=_run_vision_job, args=(pack_name, force), daemon=True).start()
     return jsonify({
-        "status": "ok",
-        "packs": targets,
-        "matched_count": len(merged),
-        "services_matched": len(srv_updates),
-        "matched": merged,
-        "errors": errors,
-        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        "status": "running",
+        "pack": pack_name,
+        "message": "جاري تحليل صور الحزمة في الخلفية...",
     })
+
+
+@app.route('/admin/api/custom-emojis/vision-map/status', methods=['GET'])
+def admin_api_vision_map_status():
+    """متابعة حالة تحليل صور الإيموجي بالذكاء الاصطناعي في الخلفية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    with _VISION_MAP_JOB_LOCK:
+        snap = dict(_VISION_MAP_JOB)
+    if snap.get("running"):
+        elapsed = int(max(0.0, time.time() - float(snap.get("started_at") or time.time())))
+        return jsonify({
+            "status": "running",
+            "pack": snap.get("pack") or "",
+            "elapsed_sec": elapsed,
+        })
+    if snap.get("done") and snap.get("ok"):
+        return jsonify({
+            "status": "ok",
+            "pack": snap.get("pack") or "",
+            "matched_count": int(snap.get("matched_count") or 0),
+            "services_matched": int(snap.get("services_matched") or 0),
+            "matched": dict(snap.get("matched") or {}),
+            "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+        })
+    if snap.get("done") and not snap.get("ok"):
+        return jsonify({
+            "status": "error",
+            "pack": snap.get("pack") or "",
+            "error": snap.get("error") or "تعذر تحليل الحزمة",
+        })
+    return jsonify({"status": "idle"})
 
 @app.route('/admin/api/custom-emojis/thumb/<file_id>', methods=['GET'])
 def admin_api_emoji_thumb(file_id):
