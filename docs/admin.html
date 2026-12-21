@@ -14534,7 +14534,7 @@
           setTimeout(() => copy.textContent = 'نسخ', 1800);
         };
         div.appendChild(copy);
-        btn.onclick = () => aiSpeakText(text, true);
+        btn.onclick = () => aiSpeakText(text, true, null, true);
         div.appendChild(btn);
       } else {
         div.textContent = text;
@@ -15175,7 +15175,7 @@
                         return;
                       }
                       const spoken = String(js.text || '').trim();
-                      if(spoken)window.deskHeard(spoken);
+                      if (spoken && /(?:يا\s*نور(?:ا|ة|ه)?|hey\s+n(?:ou|oo|o)r(?:a)?)/i.test(spoken)) { toggleAiAssistantDrawer(true); const ack = 'أيوه، سامعاك. قول لي عايز إيه؟'; _appendAiMsg(ack, 'bot'); aiSpeakText(ack, false, null, true); }
                     } catch (e) {
                       toast('⚠️ خطأ إرسال الصوت للسيرفر: ' + e.message, true);
                     }
