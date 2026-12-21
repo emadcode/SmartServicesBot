@@ -241,4 +241,17 @@
 
   tintCharts();
   tintDonut();
+
+  /* ---------- 7. Pre-load primary Emoji Studio pack link (hubxemoji) ---------- */
+  const prefillHubX = () => {
+    const inp = $('ccEmojiLink');
+    if (inp && !inp.value.trim()) inp.value = 'https://t.me/addemoji/hubxemoji';
+  };
+  prefillHubX();
+  const emojiTab = $('tab-bot_emojis');
+  if (emojiTab) {
+    new MutationObserver(() => {
+      if (emojiTab.classList.contains('active')) prefillHubX();
+    }).observe(emojiTab, { attributes: true, attributeFilter: ['class'] });
+  }
 })();

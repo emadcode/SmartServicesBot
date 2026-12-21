@@ -17,7 +17,7 @@ class DashboardV2Tests(unittest.TestCase):
         for asset in (
             "./assets/v2-tokens.css?v=1",
             "./assets/v2-components.css?v=2",
-            "./assets/v2-voice.js?v=1",
+            "./assets/v2-voice.js?v=2",
             "./assets/desk.css?v=13",
             "./assets/desk.js?v=13",
         ):

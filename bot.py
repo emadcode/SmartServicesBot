@@ -1678,6 +1678,7 @@ def _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False):
         return {"ok": False, "error": str(exc)}
 
 _DEFAULT_PREMIUM_EMOJI_PACKS = [
+    "hubxemoji",
     "atlas_store_by_Atlas_Storebot",
     "emoji_86196_by_TgEmojis_bot",
     "namlc1Emoji",
@@ -1834,6 +1835,10 @@ _VISION_ALLOWED_KEYS = [
     'netflix', 'prime video', 'youtube', 'spotify', 'udemy', 'coursera', 'edx', 'duolingo',
     'linkedin', 'zoom', 'windows', 'outlook', 'mails', 'eleven labs', 'heygen', 'kling',
     'higgsfield', 'gamma', 'muse ai', 'manus', 'ready accounts',
+    'leonardo ai', 'factory', 'wispr flow', 'perplexity', 'midjourney', 'freepik', 'envato',
+    'microsoft', 'office', 'apple', 'google', 'gmail', 'discord', 'steam', 'playstation',
+    'xbox', 'pubg', 'roblox', 'shahid', 'disney', 'osn', 'tiktok', 'instagram', 'facebook',
+    'snapchat', 'x', 'github', 'proxy',
     'menu_website', 'menu_services', 'menu_topup', 'menu_more', 'menu_account',
     'menu_support', 'menu_guide', 'menu_clear', 'menu_vendor', 'search', 'refresh', 'home', 'back',
 ]
@@ -1860,18 +1865,31 @@ def _get_sticker_thumb_bytes(bot_instance, st):
         return None
     return None
 
-_ATLAS_PACK = 'atlas_store_2_by_Atlas_Storebot'
-_ATLAS_STATUS = {'state': 'loading'}
+_ATLAS_PACK = 'hubxemoji'
+_ATLAS_STATUS = {'state': 'loading', 'pack': _ATLAS_PACK}
 _ATLAS_LOGOS = {}
 
 
 def _atlas_logo(service):
+    bkey = _resolve_service_brand_key(service)
+    if bkey in _ATLAS_LOGOS and _ATLAS_LOGOS[bkey] not in _INVALID_CUSTOM_EMOJI_IDS:
+        return _ATLAS_LOGOS[bkey]
     name = str(service.get('name') or service.get('title') or '').casefold()
     name = re.sub(r'[\W_]+', ' ', name).strip()
-    for alias, brand in (('شات جي بي تي', 'chatgpt'), ('كانفا', 'canva'),
-                         ('نتفليكس', 'netflix'), ('يوتيوب', 'youtube'),
-                         ('سبوتيفاي', 'spotify'), ('تيليجرام', 'telegram'),
-                         ('جيميني', 'gemini'), ('كاب كت', 'capcut')):
+    for alias, brand in (
+        ('شات جي بي تي', 'chatgpt'), ('كانفا', 'canva'), ('أدوبي', 'adobe'),
+        ('ادوبي', 'adobe'), ('نوشن', 'notion'), ('دولينجو', 'duolingo'),
+        ('جروك', 'grok'), ('كلود', 'claude api'), ('يوديمي', 'udemy'),
+        ('لينكدإن', 'linkedin'), ('لينكدان', 'linkedin'), ('فيجما', 'figma'),
+        ('نتفليكس', 'netflix'), ('يوتيوب', 'youtube'), ('سبوتيفاي', 'spotify'),
+        ('تيليجرام', 'telegram'), ('تليجرام', 'telegram'), ('جيميني', 'gemini'),
+        ('جيمني', 'gemini'), ('كاب كت', 'capcut'), ('تيك توك', 'tiktok'),
+        ('إنستجرام', 'instagram'), ('انستجرام', 'instagram'), ('انستقرام', 'instagram'),
+        ('ديسكورد', 'discord'), ('ستيم', 'steam'), ('ببجي', 'pubg'),
+        ('شاهد', 'shahid'), ('ليوناردو', 'leonardo ai'), ('ميدجورني', 'midjourney'),
+        ('بيربلكسيتي', 'perplexity'), ('بروكسي', 'proxy'), ('في بي إن', 'vpn'),
+        ('مايكروسوفت', 'microsoft'), ('اوفيس', 'office'), ('أوفيس', 'office'),
+    ):
         name = name.replace(alias, brand)
     name = name.replace('chat gpt', 'chatgpt').replace('you tube', 'youtube')
     for brand, eid in _ATLAS_LOGOS.items():
@@ -1884,15 +1902,20 @@ def _atlas_logo(service):
 def _sync_atlas_services(bot_instance):
     global _ATLAS_LOGOS, _ATLAS_STATUS
     try:
+        with DB_LOCK:
+            saved_packs = PRICE_SETTINGS.get("premium_emoji_packs") if isinstance(PRICE_SETTINGS.get("premium_emoji_packs"), list) else []
+            if _ATLAS_PACK not in saved_packs:
+                PRICE_SETTINGS["premium_emoji_packs"] = [_ATLAS_PACK] + [p for p in saved_packs if p != _ATLAS_PACK]
+                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
         pack = bot_instance.get_sticker_set(_ATLAS_PACK)
         animated = {str(st.custom_emoji_id) for st in pack.stickers
                     if str(getattr(st, 'custom_emoji_id', '')).isdigit()
                     and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
         eligible = {str(st.custom_emoji_id) for st in pack.stickers
                     if str(getattr(st, 'custom_emoji_id', '')).isdigit()}
-        _ATLAS_STATUS = {'state': 'matching', 'animated': len(animated),
+        _ATLAS_STATUS = {'state': 'matching', 'pack': _ATLAS_PACK, 'animated': len(animated),
                          'static': len(eligible - animated)}
-        result = (_analyze_pack_visually_with_ai(bot_instance, _ATLAS_PACK, apply=False)
+        result = (_analyze_pack_visually_with_ai(bot_instance, _ATLAS_PACK, force=False, apply=True)
                   if eligible else {})
         matches = result.get('matched') or {}
         brands = _VISION_ALLOWED_KEYS[:_VISION_ALLOWED_KEYS.index('menu_website')]
@@ -1906,18 +1929,20 @@ def _sync_atlas_services(bot_instance):
             if sid and eid:
                 updates['srv_' + sid.lower()] = eid
         with DB_LOCK:
-            fresh = {k: v for k, v in updates.items() if not CUSTOM_EMOJIS.get(k)}
-            if fresh:
-                CUSTOM_EMOJIS.update(fresh)
+            for k, v in updates.items():
+                CUSTOM_EMOJIS[k] = v
+                _INVALID_CUSTOM_EMOJI_IDS.discard(v)
+            if updates or matches:
                 save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
-        if fresh:
+        if updates or matches:
             _request_live_bot_data_sync()
         _ATLAS_STATUS = dict(_ATLAS_STATUS, state='ready' if result.get('ok') else 'no_mapping',
-                             logos=len(_ATLAS_LOGOS), matched=len(updates), added=len(fresh),
-                             static_added=sum(v not in animated for v in fresh.values()))
+                             pack=_ATLAS_PACK, categories_matched=len(matches),
+                             logos=len(_ATLAS_LOGOS), matched=len(updates), added=len(updates),
+                             static_added=sum(v not in animated for v in updates.values()))
     except Exception as exc:
-        logger.warning('[Atlas] %s', type(exc).__name__)
-        _ATLAS_STATUS = dict(_ATLAS_STATUS, state='error')
+        logger.warning('[HubXEmoji] %s', type(exc).__name__)
+        _ATLAS_STATUS = dict(_ATLAS_STATUS, state='error', pack=_ATLAS_PACK)
 
 
 def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=True):
@@ -1955,7 +1980,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
 
     tiles = []
     for idx, st in enumerate(getattr(st_set, 'stickers', []) or []):
-        if apply and len(tiles) >= 150:
+        if apply and len(tiles) >= 200:
             break
         ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
         if not ceid or not ceid.isdigit():
@@ -1978,11 +2003,10 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
     models = _get_live_gemini_models(gemini_key) or ["gemini-2.5-flash", "gemini-2.0-flash"]
     cols, rows, cell_w, cell_h = 5, 5, 104, 118
 
-    if not apply:
-        moving_ids = {str(st.custom_emoji_id) for st in st_set.stickers
-                      if getattr(st, 'custom_emoji_id', None)
-                      and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
-        tiles.sort(key=lambda tile: tile[2] not in moving_ids)
+    moving_ids = {str(st.custom_emoji_id) for st in st_set.stickers
+                  if getattr(st, 'custom_emoji_id', None)
+                  and (getattr(st, 'is_animated', False) or getattr(st, 'is_video', False))}
+    tiles.sort(key=lambda tile: tile[2] not in moving_ids)
     for start in range(0, len(tiles), 25):
         batch = tiles[start:start + 25]
         sheet = Image.new('RGB', (cols * cell_w, rows * cell_h), (20, 24, 36))
@@ -2087,9 +2111,9 @@ def _validate_custom_emojis_startup(bot_instance):
     except Exception as be:
         logger.warning(f"[OfficialBrandPack] startup err: {be}")
     try:
-        _analyze_pack_visually_with_ai(bot_instance, "atlas_store_by_Atlas_Storebot", force=False)
+        _analyze_pack_visually_with_ai(bot_instance, "hubxemoji", force=False, apply=True)
     except Exception as ve:
-        logger.warning(f"[EmojiVision] startup err for 'atlas_store_by_Atlas_Storebot': {ve}")
+        logger.warning(f"[EmojiVision] startup err for 'hubxemoji': {ve}")
     try:
         ids = []
         seen = set()
@@ -9219,7 +9243,7 @@ def admin_api_vision_map_emojis():
     data = request.get_json(silent=True) or {}
     raw_pack = str(data.get('pack') or data.get('url') or '').strip()
     pack_name = _extract_pack_name(raw_pack) if raw_pack else ''
-    targets = [pack_name] if pack_name else ["atlas_store_by_Atlas_Storebot"]
+    targets = [pack_name] if pack_name else ["hubxemoji"]
     merged = {}
     errors = []
     for p in targets:
