@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 import requests
 
 CHOICES = {
-    'brain': ['auto', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
+    'brain': ['auto', 'groq', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
     'speech': ['auto', 'ar-EG-SalmaNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
                'gpt-4o-mini-tts', 'Aoede', 'Kore', 'Leda'],
@@ -93,7 +93,17 @@ def brain(model, token, timeout, prompt):
                     json=dict(model=model, messages=messages, max_tokens=640))
         return resp.json()['content'][0]['text'].strip()
     url = 'https://api.openai.com/v1'
-    if model == 'openrouter':
+    if model == 'groq':
+        url, model = 'https://api.groq.com/openai/v1', 'openai/gpt-oss-20b'
+        # Keep saved memories and previous conversations out of this opt-in provider.
+        prefix, _, tail = prompt.partition('SAVED_MEMORIES:')
+        if _:
+            snapshot = tail.partition('LIVE_DATABASE_SNAPSHOT:')[2].splitlines()
+            question = prompt.rpartition('\n\nEmad: ')[2]
+            prompt = prefix + '\n' + (snapshot[0] if snapshot else '') + '\n' + question
+        prompt = re.sub(r'[\w.+-]+@[\w.-]+|(?<!\w)\+?\d{7,}|(?:gsk_|AIza|sk-)[\w-]+', '[خاص]', prompt)
+        messages = [{'role':'user','content':prompt}]
+    elif model == 'openrouter':
         url, model = 'https://openrouter.ai/api/v1', os.getenv('OPENROUTER_MODEL') or 'openai/gpt-4o-mini'
     elif model == 'custom':
         url, model = os.environ['CUSTOM_AI_BASE_URL'].rstrip('/'), os.environ['CUSTOM_AI_MODEL']
