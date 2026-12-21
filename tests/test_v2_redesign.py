@@ -18,8 +18,8 @@ class DashboardV2Tests(unittest.TestCase):
             "./assets/v2-tokens.css?v=1",
             "./assets/v2-components.css?v=2",
             "./assets/v2-voice.js?v=1",
-            "./assets/desk.css?v=12",
-            "./assets/desk.js?v=12",
+            "./assets/desk.css?v=13",
+            "./assets/desk.js?v=13",
         ):
             with self.subTest(asset=asset):
                 self.assertIn(asset, ADMIN_HTML)
