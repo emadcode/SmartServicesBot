@@ -18,7 +18,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=4">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=5">
 </head>
 
 <body data-theme="light" class="theme-light">
@@ -13641,7 +13641,7 @@
       </div>
       <div id="aiMemoryList" style="display:flex; flex-direction:column; gap:5px; color:#cbd5e1;">⏳ جاري التحميل...</div>
     </div>
-    <div class="ai-drw-msgs" id="aiDrwMsgs"></div>
+    <div class="ai-drw-msgs" id="aiDrwMsgs" role="log" aria-label="رسائل نورا" aria-live="polite"></div>
     <div class="ai-chips">
       <button type="button" onclick="sendAiQuick('How many orders today?')">📦 Orders today</button>
       <button type="button" onclick="sendAiQuick('Show me today revenue')">💰 Revenue</button>
@@ -13673,8 +13673,8 @@
     </div>
     <div class="ai-drw-foot">
       <button type="button" id="aiMicBtn" class="ai-ico-btn" onclick="toggleAiMicInput()" title="Talk with microphone (Speech-to-Text)">🎙️</button>
-      <input id="aiChatInput" type="text" placeholder="Ask Nour in English or Arabic..." onkeydown="if(event.key==='Enter')sendAiChatMessage()">
-      <button type="button" class="ai-ico-btn send" onclick="sendAiChatMessage()" title="Send">➤</button>
+      <textarea id="aiChatInput" rows="1" dir="auto" aria-label="رسالتك لنورا" placeholder="اكتب رسالتك لنورا…"></textarea>
+      <button type="button" class="ai-ico-btn send" onclick="sendAiChatMessage()" title="إرسال" aria-label="إرسال">◀</button>
     </div>
   </aside>
   <script>
@@ -14420,7 +14420,17 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ai-msg-spk';
-        btn.textContent = '🔊 Speak';
+        btn.textContent = 'استماع';
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'ai-msg-spk';
+        copy.textContent = 'نسخ';
+        copy.onclick = async () => {
+          try { await navigator.clipboard.writeText(body.innerText); copy.textContent = 'تم النسخ'; }
+          catch { copy.textContent = 'تعذر النسخ'; }
+          setTimeout(() => copy.textContent = 'نسخ', 1800);
+        };
+        div.appendChild(copy);
         btn.onclick = () => aiSpeakText(text, true);
         div.appendChild(btn);
       } else {
@@ -14467,8 +14477,12 @@
 
     function sendAiQuick(txt) {
       const inp = document.getElementById('aiChatInput');
-      if (inp) inp.value = txt;
+      if (!inp) return;
+      const draft = inp.value;
+      inp.value = txt;
       sendAiChatMessage();
+      inp.value = draft;
+      inp.dispatchEvent(new Event('input'));
     }
 
     function _executeAiActions(actions) {
@@ -14573,8 +14587,20 @@
       const txt = String(inp ? inp.value : '').trim();
       if (!txt) return;
       inp.value = '';
+      inp.style.height = '';
       _aiStopAllAudio();
       _appendAiMsg(txt, 'me');
+      if (/^(نشاط البوت|كام واحد فاتح البوت|عدد النشطين)[؟?]?$/.test(txt)) {
+        let answer;
+        try {
+          const result = await api('/admin/api/bot-presence');
+          if (!Number.isInteger(result?.active)) throw new Error();
+          answer = 'عدد الأشخاص اللي تفاعلوا مع البوت في آخر ٥ دقايق هو **' + result.active + '**. كل شخص بيتحسب مرة واحدة.';
+        } catch { answer = 'تعذر جلب نشاط البوت دلوقتي. جرّب تاني بعد شوية.'; }
+        _appendAiMsg(answer, 'bot');
+        if (fromVoice && ssVoiceEpoch === ssNoraVoiceEpoch) aiSpeakText(answer, true);
+        return;
+      }
       if (window.deskCommand?.(txt,fromVoice))return;
       // Neon local command response
       if (!window.deskCommand && _tryRunInstantCommand(txt)) {
@@ -14596,7 +14622,7 @@
       const msgBox = document.getElementById('aiDrwMsgs');
       const typEl = document.createElement('div');
       typEl.className = 'ai-msg bot';
-      typEl.innerHTML = '<div class="ai-typing"><i></i><i></i><i></i></div>';
+      typEl.innerHTML = '<div class="ai-typing">نورا بتراجع طلبك <i></i><i></i><i></i></div>';
       if (msgBox) { msgBox.appendChild(typEl); msgBox.scrollTop = msgBox.scrollHeight; }
       try {
         _setNourVisualState('thinking');
@@ -14636,7 +14662,8 @@
         if (typEl.parentNode) typEl.remove();
         _setNourVisualState('error');if(fromVoice)toast('تعذر الرد. راجع الاتصال وحاول تاني.',true);
         if (stEl) stEl.textContent = '● Reconnecting...';
-        _appendAiMsg('⚠️ Error: ' + e.message, 'bot');
+        _appendAiMsg('تعذر استلام الرد. راجع الاتصال وحاول تاني.', 'bot');
+        if (inp && !inp.value) inp.value = txt;
       }
     }
 
@@ -15072,10 +15099,14 @@ function ssMountNoraWorkspace() {
   const anchor = document.createComment('Nora drawer position');
   drawer.before(anchor);
   dialog._drawerAnchor = anchor;
+  drawer.classList.add('in-nora-dialog');
   mount.appendChild(drawer);
   dialog.dataset.state = 'idle';
   ssUpdateNoraSuggestions();
-  dialog.showModal();
+  dialog.classList.remove('ss-nora-minimized');
+  dialog.show();
+  document.getElementById('aiDrwMsgs').scrollTop = document.getElementById('aiDrwMsgs').scrollHeight;
+  document.getElementById('aiChatInput')?.focus();
 }
 
 function ssNoraSuggestionsFor(tab) {
@@ -15114,10 +15145,12 @@ function ssUnmountNoraWorkspace() {
   ssStopNoraInput();
   if (typeof _aiStopAllAudio === 'function') _aiStopAllAudio();
   document.getElementById('ssNoraTalk')?.setAttribute('aria-pressed', 'false');
+  drawer.classList.remove('in-nora-dialog', 'open');
+  dialog.removeAttribute('data-menu');
   dialog._drawerAnchor.replaceWith(drawer);
   dialog._drawerAnchor = null;
   const talk = document.getElementById('ssNoraTalk');
-  if (talk) talk.textContent = 'ابدأ محادثة صوتية';
+  if (talk) talk.textContent = 'صوت';
   if (dialog.open) dialog.close();
 }
 
@@ -15233,7 +15266,7 @@ function ssNoraToggleConversation() {
   if (!loop || !button) return;
   loop.checked = !loop.checked;
   button.setAttribute('aria-pressed', String(loop.checked));
-  button.textContent = loop.checked ? 'إيقاف المحادثة الصوتية' : 'ابدأ محادثة صوتية';
+  button.textContent = loop.checked ? 'إيقاف' : 'صوت';
   if (loop.checked) toggleAiMicInput(true);
   else {
     ssStopNoraInput();
@@ -15269,7 +15302,7 @@ function ssInitWorkspace() {
     const talk = document.getElementById('ssNoraTalk');
     if (!talk) return;
     talk.setAttribute('aria-pressed', String(loop.checked));
-    talk.textContent = loop.checked ? 'إيقاف المحادثة الصوتية' : 'ابدأ محادثة صوتية';
+    talk.textContent = loop.checked ? 'إيقاف' : 'صوت';
     if (!loop.checked) ssStopNoraBargeMonitor();
   });
   const dialog = document.getElementById('ssNoraDialog');
@@ -16177,7 +16210,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=4"></script>
+<script src="./assets/smart-saas.js?v=5"></script>
 </body>
 
 </html>

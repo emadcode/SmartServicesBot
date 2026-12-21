@@ -423,11 +423,16 @@
 
       const minBtn = document.createElement('button');
       minBtn.type = 'button'; minBtn.className = 'ss-nora-hdr-btn'; minBtn.title = 'تصغير'; minBtn.textContent = '−';
-      minBtn.addEventListener('click', () => dlg.classList.toggle('ss-nora-minimized'));
+      minBtn.addEventListener('click', () => {
+        const small = dlg.classList.toggle('ss-nora-minimized');
+        minBtn.textContent = small ? '+' : '−';
+        minBtn.title = small ? 'استعادة المحادثة' : 'تصغير';
+        minBtn.setAttribute('aria-label', minBtn.title);
+      });
 
       const expBtn = document.createElement('button');
       expBtn.type = 'button'; expBtn.className = 'ss-nora-hdr-btn'; expBtn.title = 'توسيع'; expBtn.textContent = '⤢';
-      expBtn.addEventListener('click', () => { dlg.classList.remove('ss-nora-minimized'); dlg.classList.toggle('ss-nora-expanded'); });
+      expBtn.addEventListener('click', () => { if (dlg.classList.contains('ss-nora-minimized')) minBtn.click(); dlg.classList.toggle('ss-nora-expanded'); });
 
       const clsBtn = document.createElement('button');
       clsBtn.type = 'button'; clsBtn.className = 'ss-nora-hdr-btn'; clsBtn.title = 'إغلاق'; clsBtn.textContent = '×';
@@ -436,15 +441,55 @@
 
       const quick = document.createElement('div');
       quick.className = 'ss-nora-quick';
-      for (const lbl of ['ملخص اليوم', 'الطلبات المعلقة', 'حالة البوت', 'أفضل محافظة']) {
-        const qb = document.createElement('button');
-        qb.type = 'button'; qb.textContent = lbl;
-        qb.addEventListener('click', () => {
-          const inp = dlg.querySelector('input[type="text"], textarea');
-          if (inp) { inp.value = lbl; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); }
-        });
-        quick.appendChild(qb);
+      const input = document.getElementById('aiChatInput');
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          if (!event.repeat) window.sendAiChatMessage();
+        }
+      });
+      input.addEventListener('input', () => {
+        input.style.height = 'auto';
+        input.style.height = Math.min(110, input.scrollHeight + 2) + 'px';
+      });
+      const drawer = document.getElementById('aiAssistantDrawer');
+      const names = ['الإحصائيات','الطلبات','المدفوعات','العملاء','حالة البوت','الأكثر مبيعًا','تقرير المتجر','حالة النظام','المزودون','الموقع','طلبات الشحن','النسخ الاحتياطي'];
+      drawer.querySelectorAll('.nora-tools-bar button').forEach((b,i) => {
+        if (names[i]) b.textContent = names[i];
+      });
+      const menus = [['tools','أدوات المتجر'],['voice','الصوت'],['options','المزيد']];
+      for (const [id,label] of menus) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.dataset.menu = id;
+        button.setAttribute('aria-expanded','false');
+        button.onclick = () => {
+          dlg.dataset.menu = dlg.dataset.menu === id ? '' : id;
+          quick.querySelectorAll('button').forEach(b => b.setAttribute('aria-expanded',String(b.dataset.menu === dlg.dataset.menu)));
+        };
+        quick.append(button);
       }
+      const prompts = document.getElementById('ssNoraPrompts');
+      drawer.querySelector('.ai-drw-foot').before(prompts);
+      const active = document.createElement('button');
+      active.type = 'button';
+      active.textContent = 'نشاط البوت';
+      active.onclick = () => window.sendAiQuick('نشاط البوت');
+      quick.prepend(active);
+      dlg.addEventListener('close', () => {
+        minBtn.textContent = '−';
+        minBtn.title = 'تصغير';
+        minBtn.setAttribute('aria-label', minBtn.title);
+        if (!dlg.open && dlg._drawerAnchor) window.toggleAiAssistantDrawer(false);
+        quick.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded','false'));
+      });
+      drawer.querySelectorAll('.nora-tools-bar button').forEach(button => button.addEventListener('click', () => {
+        dlg.removeAttribute('data-menu');
+        quick.querySelector('[data-menu="tools"]').setAttribute('aria-expanded','false');
+      }));
+      talk?.setAttribute('title','بدء أو إيقاف المحادثة الصوتية');
+      for (const b of [minBtn,expBtn,clsBtn]) b.setAttribute('aria-label', b.title);
       prof.after(quick);
     }
 
@@ -453,14 +498,11 @@
       fab = document.createElement('button');
       fab.type = 'button';
       fab.id = 'ssNoraFab';
-      fab.setAttribute('aria-label', 'فتح المساعدة نور');
-      fab.innerHTML = '<i></i><span>اسأل نور</span>';
+      fab.setAttribute('aria-label', 'فتح المساعدة نورا');
+      fab.innerHTML = '<i></i><span>اسأل نورا</span>';
       fab.addEventListener('click', () => {
         dlg.classList.remove('ss-nora-minimized');
-        const mount = document.getElementById('ssNoraMount');
-        const drw = document.getElementById('aiAssistantDrawer');
-        if (mount && drw && !mount.contains(drw)) { drw.classList.add('in-nora-dialog'); mount.appendChild(drw); }
-        dlg.open ? dlg.close() : (typeof dlg.show === 'function' ? dlg.show() : dlg.setAttribute('open', ''));
+        window.toggleAiAssistantDrawer(!dlg.open);
       });
       document.body.appendChild(fab);
     }
