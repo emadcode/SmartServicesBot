@@ -8016,15 +8016,41 @@ def admin_api_promo_card():
             return f"{val} EGP"
 
     import html as _html
-    from offer_emoji import animated_offer_emoji
+    from offer_emoji import resolve_offer_emoji_tag
+    _em_map = CUSTOM_EMOJIS if isinstance(CUSTOM_EMOJIS, dict) else {}
+    _header_fb = '📈' if card_type == 'price_increase' else ('📉' if card_type == 'price_decrease' else '🔥')
+    _header_keys = ['price_up', 'fire', 'bolt', 'spark', 'rocket'] if card_type == 'price_increase' else (
+        ['price_down', 'fire', 'spark', 'diamond', 'rocket'] if card_type == 'price_decrease' else
+        ['fire', 'spark', 'bolt', 'rocket', 'diamond']
+    )
+    _header_cands = [_em_map.get(k) for k in _header_keys if _em_map.get(k)]
+    _header_cands.extend(list(_DEFAULT_CUSTOM_EMOJI_SEEDS.values()))
+    _header_cands.extend([v for k, v in _em_map.items() if str(k).startswith('pack_')][:8])
     try:
-        offer_tag = animated_offer_emoji(bot, data.get('offer_emoji_id'), (CUSTOM_EMOJIS or {}).get('fire'))
+        offer_tag = resolve_offer_emoji_tag(bot, data.get('offer_emoji_id'), candidates=_header_cands, fallback_emoji=_header_fb)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
+
+    # Resolve service-specific animated/brand custom emoji (just like the supplier!)
+    _srv_cands = []
+    if sid:
+        _srv_cands.append(_em_map.get(f"srv_{sid.lower()}"))
+        _srv_cands.append(_em_map.get(sid.lower()))
+    if service_name:
+        _low_sn = service_name.lower()
+        for _bk in sorted(_em_map.keys(), key=len, reverse=True):
+            if _bk.startswith(('srv_', 'pack_', 'ui_', 'menu_')) or len(_bk) < 3:
+                continue
+            if _bk.lower() in _low_sn:
+                _srv_cands.append(_em_map.get(_bk))
+                break
+    _svc_emoji_tag = resolve_offer_emoji_tag(bot, "", candidates=[x for x in _srv_cands if x], fallback_emoji="", allow_static_fallback=True)
+    _svc_prefix = f"{_svc_emoji_tag} " if _svc_emoji_tag else ""
+
     def _em(key, fallback):
         if key in ('fire', 'price_up', 'price_down'):
             return offer_tag
-        eid = str((CUSTOM_EMOJIS or {}).get(key) or '').strip()
+        eid = str(_em_map.get(key) or '').strip()
         return f'<tg-emoji emoji-id="{eid}">{fallback}</tg-emoji>' if eid.isdigit() else fallback
 
     now_ts = time.time()
@@ -8043,7 +8069,7 @@ def admin_api_promo_card():
         lines = [
             f"{_em('price_up', '📈')} <b>{offer_heading or 'زيادة السعر / Price increased'}</b>",
             "",
-            f"<b>{s_esc}</b>" if s_esc else "",
+            f"<b>{_svc_prefix}{s_esc}</b>" if s_esc else "",
             "",
             f"السعر السابق / Previous: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
             "",
@@ -8067,7 +8093,7 @@ def admin_api_promo_card():
         lines = [
             f"{_em('price_down', '📉')} <b>{offer_heading or 'انخفاض السعر / Price decreased'}</b>",
             "",
-            f"<b>{s_esc}</b>" if s_esc else "",
+            f"<b>{_svc_prefix}{s_esc}</b>" if s_esc else "",
             "",
             f"السعر السابق / Previous: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
             f"{_em('diamond', '💎')} السعر الجديد / New price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
@@ -8091,7 +8117,7 @@ def admin_api_promo_card():
         lines = [
             f"{_em('fire', '🔥')} <b>{offer_heading or 'عرض لفترة محدودة | LIMITED-TIME OFFER'}</b>",
             "",
-            f"<b>{s_esc}</b>" if s_esc else "",
+            f"<b>{_svc_prefix}{s_esc}</b>" if s_esc else "",
             "",
             f"{_em('diamond', '💎')} سعر العرض / Offer price: <b>{_fmt_p(price_egp)}</b>" if str(price_egp or '').strip() else "",
             f"{_em('was', '↗️')} قبل العرض / Was: <s>{_fmt_p(old_price_egp)}</s>" if str(old_price_egp or '').strip() else "",
@@ -8355,8 +8381,16 @@ def admin_api_promo_card():
                 print(f"Promo card error for {cid}: {e}")
                 if isinstance(cid, str) and (cid.startswith('@') or cid.lstrip('-').isdigit()):
                     notify_admin(f"⚠️ تعذر نشر كارت العرض في `{cid}`: `{safe_md(str(e))}`")
+    if not chat_targets:
+        return jsonify({
+            "ok": True,
+            "sent_count": 0,
+            "offer_emoji_used": offer_tag,
+            "promo_preview_url": share_photo_url,
+            "message": f"⚠️ لا توجد قناة/جروب مربوط أو مستخدمون لإرسال الرسالة{price_updated_msg}. اربط جروب العروض أو أدخل معرّف القناة."
+        })
     threading.Thread(target=_send_promo, daemon=True).start()
-    return jsonify({"ok": True, "sent_count": len(chat_targets), "promo_preview_url": share_photo_url, "message": f"🔥 جاري نشر كارت العرض إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
+    return jsonify({"ok": True, "sent_count": len(chat_targets), "offer_emoji_used": offer_tag, "promo_preview_url": share_photo_url, "message": f"🔥 جاري نشر كارت العرض بإيموجي متحرك إلى {len(chat_targets)} وجهة{price_updated_msg}!"})
 
 
 @app.route('/admin/api/campaigns/save', methods=['POST'])
@@ -9326,12 +9360,32 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
             btn_url = f"https://t.me/{bot_uname}?start=srv_{sid}"
             new_usd = round(float(new_price) / fx, 2) if fx > 0 else 0.0
             old_usd = round(float(old_price) / fx, 2) if fx > 0 else 0.0
+            from offer_emoji import resolve_offer_emoji_tag as _res_off_em
+            _grp_em_map = CUSTOM_EMOJIS if isinstance(CUSTOM_EMOJIS, dict) else {}
+            _grp_fire = _res_off_em(
+                bot,
+                "",
+                candidates=[_grp_em_map.get(k) for k in ('fire', 'spark', 'bolt', 'rocket') if _grp_em_map.get(k)] + list(_DEFAULT_CUSTOM_EMOJI_SEEDS.values()),
+                fallback_emoji="🔥",
+            )
+            _grp_svc_cands = [_grp_em_map.get(f"srv_{str(sid).lower()}")]
+            _low_gn = str(s_name or '').lower()
+            for _gbk in sorted(_grp_em_map.keys(), key=len, reverse=True):
+                if _gbk.startswith(('srv_', 'pack_', 'ui_', 'menu_')) or len(_gbk) < 3:
+                    continue
+                if _gbk.lower() in _low_gn:
+                    _grp_svc_cands.append(_grp_em_map.get(_gbk))
+                    break
+            _grp_svc_em = _res_off_em(bot, "", candidates=[x for x in _grp_svc_cands if x], fallback_emoji="", allow_static_fallback=True)
+            _grp_svc_prefix = f"{_grp_svc_em} " if _grp_svc_em else ""
+            _grp_bolt = _res_off_em(bot, "", candidates=[_grp_em_map.get('bolt'), _grp_em_map.get('spark')], fallback_emoji="⚡")
+            _grp_diam = _res_off_em(bot, "", candidates=[_grp_em_map.get('diamond'), _grp_em_map.get('rocket')], fallback_emoji="💎")
             lines = [
-                "🔥 <b>عرض خاص لفترة محدودة | SPECIAL OFFER</b> ⚡",
+                f"{_grp_fire} <b>عرض خاص لفترة محدودة | SPECIAL OFFER</b> {_grp_bolt}",
                 "",
-                f"<b>{safe_html(s_name)}</b>",
+                f"<b>{_grp_svc_prefix}{safe_html(s_name)}</b>",
                 "",
-                f"💎 سعر العرض / Offer price: <b>{float(new_price):g} EGP - ${new_usd}</b>",
+                f"{_grp_diam} سعر العرض / Offer price: <b>{float(new_price):g} EGP - ${new_usd}</b>",
             ]
             if disc_pct > 0 and old_price > new_price:
                 sv = round(float(old_price) - float(new_price), 2)

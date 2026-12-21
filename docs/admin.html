@@ -18,7 +18,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=6">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=7">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
 </head>
 
@@ -10723,6 +10723,16 @@
         image_data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result || ''); r.readAsDataURL(f); });
       }
       toast('⏳ جاري نشر كارت العرض الاحترافي...');
+      const _pubBtn = document.getElementById('offerPublish');
+      const _pubFb = document.getElementById('offerFeedback');
+      const _setPubFb = (m, isErr = false) => {
+        if (!_pubFb) return;
+        _pubFb.textContent = m;
+        _pubFb.style.color = isErr ? '#f43f5e' : '#10b981';
+        _pubFb.style.fontWeight = '700';
+      };
+      if (_pubBtn) { _pubBtn.disabled = true; _pubBtn.textContent = '⏳ جاري النشر...'; }
+      _setPubFb('⏳ جاري تجهيز الصورة والإيموجي المتحرك ونشر العرض...');
       try {
         const r = await api('/admin/api/promo-card', {
           service_id,
@@ -10745,11 +10755,17 @@
         });
         if (r.error || r.ok === false) throw new Error(r.error || 'تعذر النشر');
         window._SS_PRICE_VER = Date.now();
-        toast(r.message || 'تم إرسال كارت العرض');
+        const okMsg = r.message || 'تم إرسال كارت العرض';
+        toast(okMsg, r.sent_count === 0);
+        _setPubFb(okMsg, r.sent_count === 0);
         if (typeof window.ssRefreshOfferPreview === 'function') window.ssRefreshOfferPreview(true);
         if (document.getElementById('pcApplyPrice')?.checked) loadState(true);
       } catch (e) {
-        toast('❌ تعذر نشر كارت العرض: ' + e.message, true);
+        const errMsg = '❌ تعذر نشر كارت العرض: ' + e.message;
+        toast(errMsg, true);
+        _setPubFb(errMsg, true);
+      } finally {
+        if (_pubBtn) { _pubBtn.disabled = false; _pubBtn.textContent = 'نشر العرض'; }
       }
     }
 
@@ -16234,7 +16250,7 @@ function offerMount() {
     <button class="cc-btn" type="button" id="offerImport">تحميل الإيموجي</button>
     <div class="offer-gallery" id="offerGallery"></div>
     <label for="offerEmojiId">معرّف الإيموجي المختار</label><input class="offer-emoji-input" id="offerEmojiId" inputmode="numeric" dir="ltr" placeholder="معرّف تيليجرام">
-    <div class="offer-emoji-badge"><span>✨</span> إيموجي العرض</div>
+    <div class="offer-emoji-badge"><span>✨</span> إيموجي العرض (تلقائي حسب الخدمة عند تركه فارغًا)</div>
     <button class="cc-btn" type="button" id="offerDefault">حفظ كافتراضي لهذا المتصفح</button><p id="offerFeedback" role="status"></p></section>
     <section class="offer-block"><h3>وسائط العرض</h3><div class="offer-fields" id="offerMedia"></div></section>
     </aside></div>`;
