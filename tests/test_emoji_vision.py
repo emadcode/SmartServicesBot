@@ -42,6 +42,24 @@ def _make_png_bytes():
 
 
 class EmojiVisionTests(unittest.TestCase):
+    def test_service_icon_propagation_and_manual_priority(self):
+        product = {"id":"AB12", "name":"Canva Pro"}
+        direct, brand, atlas = "555555555501", "555555555502", "555555555503"
+        with patch.dict(bot.CUSTOM_EMOJIS, {"srv_ab12":direct, "canva":brand}, clear=True), \
+             patch.dict(bot.PRICE_SETTINGS, {"manual_custom_emoji_keys":["srv_ab12","canva"]}), \
+             patch.object(bot, "_ATLAS_LOGOS", {}), patch.object(bot,"save_json_file"), \
+             patch.object(bot,"get_available_services",return_value=[product]):
+            bot._apply_brand_matches_to_services({"canva":atlas})
+            self.assertEqual(bot._service_icon("AB12",service=product),direct)
+            self.assertEqual(bot._service_icon("other","Canva Pro"),brand)
+            card = {"sid":"AB12","service_name":"Canva Pro","service_icon":atlas,
+                    "caption":bot._service_tag(atlas)+" Canva Pro"}
+            self.assertEqual(bot._promo_caption(card),bot._service_tag(direct)+" Canva Pro")
+            self.assertIn(direct,bot._build_channel_safe_markup("شراء","https://t.me/test",sid="AB12").to_json())
+            del bot.CUSTOM_EMOJIS["srv_ab12"]
+            self.assertEqual(bot._service_icon("AB12","Canva Pro"),brand)
+            self.assertNotIn(direct,bot._promo_caption(card))
+
     def test_prunes_404_models_and_parses_multipart_thinking_response(self):
         png_bytes = _make_png_bytes()
         stickers = [

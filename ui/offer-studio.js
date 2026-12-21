@@ -43,6 +43,7 @@ function offerMount() {
   [...tab.childNodes].filter(n=>n!==workspace).forEach(n=>legacy.append(n));tab.append(legacy);
   const feedback = msg => {ccEl('offerFeedback').textContent=msg;};
   const select = id => {
+    if(ccEl('offerEmojiId').readOnly)return;
     ccEl('offerEmojiId').value=id;
     ccEl('offerGallery').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));
     feedback('تم اختيار الإيموجي. يتحقق الخادم من الحركة عند النشر.');
@@ -82,6 +83,7 @@ function offerMount() {
     const value=id=>ccEl(id)?.value||'';
     ccEl('offerPreviewTitle').textContent=value('pcTitle')||'عنوان العرض';
     ccEl('offerPreviewName').textContent=value('pcName');
+    syncOfferIcon();
     ccEl('offerPreviewPrice').textContent=value('pcPrice')?value('pcPrice')+' ج.م':'';
     ccEl('offerPreviewDetails').textContent=value('pcDetails');
   };
@@ -99,7 +101,7 @@ function offerMount() {
 }
 const offerPreviousSelect=ssV3Select;
 ssV3Select=function(name){
-  if(name==='broadcast')offerMount();
+  if(name==='broadcast'){offerMount();studioLoad();}
   const active=[...document.querySelectorAll('#ssV3Sidebar [data-cc-key]')].find(b=>b.dataset.ccKey===name);
   if(active&&!document.getElementById('adminWrap')?.classList.contains('neon-collapsed')){const group=active.closest('details');if(group)group.open=true;}
   return offerPreviousSelect(name);

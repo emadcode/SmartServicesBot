@@ -1671,7 +1671,7 @@ def _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False):
                 if idx >= len(st_list):
                     break
                 ceid = str(getattr(st_list[idx], 'custom_emoji_id', '') or '').strip()
-                if ceid and ceid.isdigit():
+                if ceid and ceid.isdigit() and bkey not in (PRICE_SETTINGS.get('manual_custom_emoji_keys') or []):
                     CUSTOM_EMOJIS[bkey] = ceid
                     _INVALID_CUSTOM_EMOJI_IDS.discard(ceid)
                     mapped_count += 1
@@ -1837,6 +1837,44 @@ _ATLAS_STATUS = {'state': 'loading', 'pack': _ATLAS_PACK}
 _ATLAS_LOGOS = {}
 
 
+def _service_icon(sid, name="", service=None):
+    """Respect direct choices ahead of brand choices and generated pack matches."""
+    data = service if isinstance(service, dict) and service else {"name": name}
+    key = "srv_" + str(sid or "").strip().lower()
+    brand = _resolve_service_brand_key(data, default_fallback="")
+    manual = set(PRICE_SETTINGS.get("manual_custom_emoji_keys") or [])
+    for candidate in (key, brand):
+        if candidate in manual:
+            selected = _resolve_custom_emoji_id(candidate)
+            if selected:
+                return selected
+    return (_resolve_custom_emoji_id(key) or _resolve_custom_emoji_id(brand)
+            or (_atlas_logo(data) if name or service else None))
+
+
+def _service_tag(eid):
+    if not eid:
+        return ""
+    return f'<tg-emoji emoji-id="{eid}">✨</tg-emoji>'
+
+
+def _promo_caption(pc):
+    caption = pc.get("caption") or pc.get("service_name") or "عرض خاص"
+    if not pc.get("sid") or str(pc.get("parse_mode") or "HTML").upper() != "HTML":
+        return caption[:1024]
+    current = _service_icon(pc["sid"], pc.get("service_name"))
+    old = pc.get("service_icon")
+    if old and current != old:
+        caption = re.sub(r'<tg-emoji emoji-id="' + re.escape(str(old)) + r'">[^<]*</tg-emoji>', _service_tag(current), caption)
+    elif current and not old and f'emoji-id="{current}"' not in caption:
+        name = safe_html(pc.get("service_name") or "")
+        if name and name in caption:
+            before, _, after = caption.partition(name)
+            before = re.sub(r'<tg-emoji emoji-id="[0-9]+">[^<]*</tg-emoji>\s*$', '', before)
+            caption = before + _service_tag(current) + " " + name + after
+    return caption[:1024]
+
+
 def _atlas_logo(service):
     bkey = _resolve_service_brand_key(service)
     if bkey in _ATLAS_LOGOS and _ATLAS_LOGOS[bkey] not in _INVALID_CUSTOM_EMOJI_IDS:
@@ -1901,6 +1939,10 @@ def _apply_brand_matches_to_services(matches, eligible_ids=None):
             updates['srv_' + sid.lower()] = eid
     if updates or matches:
         with DB_LOCK:
+            protected = set(PRICE_SETTINGS.get("manual_custom_emoji_keys") or [])
+            for k in list(updates):
+                if k in protected:
+                    del updates[k]
             for k, v in updates.items():
                 CUSTOM_EMOJIS[k] = v
                 _INVALID_CUSTOM_EMOJI_IDS.discard(v)
@@ -1956,7 +1998,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
             if cached_map and not apply:
                 return {"ok": True, "matched": cached_map}
             if cached_map:
-                manual_keys = set() if force else {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
+                manual_keys = {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
                 with DB_LOCK:
                     for mk, mv in cached_map.items():
                         if mk in manual_keys:
@@ -2169,7 +2211,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
                 cache_data[pname] = matched
                 save_json_file(cache_path, cache_data)
                 return {"ok": True, "matched": matched}
-            manual_keys = set() if force else {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
+            manual_keys = {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
             with DB_LOCK:
                 for mk, mv in matched.items():
                     if mk in manual_keys:
@@ -7977,10 +8019,10 @@ def _is_channel_chat(cid):
     except Exception:
         return False
 
-def _build_channel_safe_markup(btn_text, btn_url, promo_id=None, sid=None):
+def _build_channel_safe_markup(btn_text, btn_url, promo_id=None, sid=None, icon=None):
     """إنشاء أزرار متوافقة 100% مع القنوات (زر الشراء المباشر فقط)."""
     mk = InlineKeyboardMarkup(row_width=1)
-    mk.add(InlineKeyboardButton(btn_text, url=btn_url))
+    mk.add(mk_inline_btn(btn_text, animation_id=icon or _service_icon(sid), url=btn_url))
     return mk
 
 @app.route('/admin/api/promo-card', methods=['POST'])
@@ -8026,26 +8068,15 @@ def admin_api_promo_card():
     _header_cands = [_em_map.get(k) for k in _header_keys if _em_map.get(k)]
     _header_cands.extend(list(_DEFAULT_CUSTOM_EMOJI_SEEDS.values()))
     _header_cands.extend([v for k, v in _em_map.items() if str(k).startswith('pack_')][:8])
+    service_icon = _service_icon(sid, service_name) if sid else None
     try:
-        offer_tag = resolve_offer_emoji_tag(bot, data.get('offer_emoji_id'), candidates=_header_cands, fallback_emoji=_header_fb)
+        offer_tag = resolve_offer_emoji_tag(bot, service_icon or data.get('offer_emoji_id'), candidates=_header_cands,
+                                             fallback_emoji=_header_fb, allow_static_fallback=bool(service_icon))
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
-
-    # Resolve service-specific animated/brand custom emoji (just like the supplier!)
-    _srv_cands = []
-    if sid:
-        _srv_cands.append(_em_map.get(f"srv_{sid.lower()}"))
-        _srv_cands.append(_em_map.get(sid.lower()))
-    if service_name:
-        _low_sn = service_name.lower()
-        for _bk in sorted(_em_map.keys(), key=len, reverse=True):
-            if _bk.startswith(('srv_', 'pack_', 'ui_', 'menu_')) or len(_bk) < 3:
-                continue
-            if _bk.lower() in _low_sn:
-                _srv_cands.append(_em_map.get(_bk))
-                break
-    _svc_emoji_tag = resolve_offer_emoji_tag(bot, "", candidates=[x for x in _srv_cands if x], fallback_emoji="", allow_static_fallback=True)
-    _svc_prefix = f"{_svc_emoji_tag} " if _svc_emoji_tag else ""
+    if service_icon and '<tg-emoji' not in offer_tag:
+        offer_tag = _service_tag(service_icon)
+    _svc_prefix = (offer_tag + " ") if service_icon else ""
 
     def _em(key, fallback):
         if key in ('fire', 'price_up', 'price_down'):
@@ -8137,7 +8168,7 @@ def admin_api_promo_card():
         parse_mode = "HTML"
         lines = [f"{offer_tag} <b>{_html.escape(_strip_tags(title))}</b>", ""]
         if service_name:
-            lines.append(f"الخدمة: {_strip_tags(service_name)}")
+            lines.append(f"الخدمة: {_svc_prefix}{_html.escape(_strip_tags(service_name))}")
         if price_egp is not None and str(price_egp).strip() != "":
             lines.append(f"💰 السعر: {_fmt_p(price_egp)}")
         if stock_text:
@@ -8312,6 +8343,7 @@ def admin_api_promo_card():
             "service_name": service_name or title,
             "price_egp": price_egp,
             "caption": caption,
+            "service_icon": service_icon,
             "parse_mode": parse_mode,
             "btn_text": btn_text,
             "btn_url": btn_url,
@@ -8326,11 +8358,11 @@ def admin_api_promo_card():
     _request_live_bot_data_sync()
 
     markup_url = InlineKeyboardMarkup(row_width=1)
-    markup_url.add(InlineKeyboardButton(btn_text, url=btn_url))
-    markup_channel = _build_channel_safe_markup(btn_text, btn_url, promo_id=promo_id, sid=sid)
+    markup_url.add(mk_inline_btn(btn_text, animation_id=service_icon, url=btn_url))
+    markup_channel = _build_channel_safe_markup(btn_text, btn_url, promo_id=promo_id, sid=sid, icon=service_icon)
     markup_cb = InlineKeyboardMarkup(row_width=1)
     if sid:
-        markup_cb.add(InlineKeyboardButton(btn_text, callback_data=f"srv_{sid}"))
+        markup_cb.add(mk_inline_btn(btn_text, animation_id=service_icon, callback_data=f"srv_{sid}"))
     else:
         markup_cb.add(InlineKeyboardButton(btn_text, url=btn_url))
 
@@ -9329,7 +9361,8 @@ def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
     def _worker():
         disc_line = f"🔥 <b>خصم {int(disc_pct)}% لفترة محدودة!</b>\n" if disc_pct > 0 else "🔥 <b>عرض خاص متاح الآن لفترة محدودة!</b>\n"
         price_line = f"💵 السعر الآن: <code>{new_price} EGP</code>" + (f" (بدلاً من <s>{old_price} EGP</s>)" if disc_pct > 0 and old_price > new_price else "")
-        mk = InlineKeyboardMarkup().add(mk_inline_btn("🛒 اطلب العرض الآن", style="success", callback_data=f"srv_{sid}"))
+        icon = _service_icon(sid, s_name)
+        mk = InlineKeyboardMarkup().add(mk_inline_btn("🛒 اطلب العرض الآن", animation_id=icon, style="success", callback_data=f"srv_{sid}"))
         for uid, info in list(db.items()):
             try:
                 u_name = (info.get('username') or '').strip()
@@ -9337,7 +9370,7 @@ def _broadcast_offer_personalized(sid, s_name, old_price, new_price, disc_pct):
                 txt = (
                     f"{greet}\n"
                     f"<blockquote>{disc_line}"
-                    f"✨ <b>الخدمة:</b> {safe_html(s_name)}\n"
+                    f"{_service_tag(icon) or '✨'} <b>الخدمة:</b> {safe_html(s_name)}\n"
                     f"{price_line}</blockquote>\n"
                     f"👇 اضغط بالأسفل للاستفادة من العرض قبل انتهائه:"
                 )
@@ -9368,15 +9401,10 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
                 candidates=[_grp_em_map.get(k) for k in ('fire', 'spark', 'bolt', 'rocket') if _grp_em_map.get(k)] + list(_DEFAULT_CUSTOM_EMOJI_SEEDS.values()),
                 fallback_emoji="🔥",
             )
-            _grp_svc_cands = [_grp_em_map.get(f"srv_{str(sid).lower()}")]
-            _low_gn = str(s_name or '').lower()
-            for _gbk in sorted(_grp_em_map.keys(), key=len, reverse=True):
-                if _gbk.startswith(('srv_', 'pack_', 'ui_', 'menu_')) or len(_gbk) < 3:
-                    continue
-                if _gbk.lower() in _low_gn:
-                    _grp_svc_cands.append(_grp_em_map.get(_gbk))
-                    break
-            _grp_svc_em = _res_off_em(bot, "", candidates=[x for x in _grp_svc_cands if x], fallback_emoji="", allow_static_fallback=True)
+            group_icon = _service_icon(sid, s_name, service_obj)
+            _grp_svc_em = _service_tag(group_icon)
+            if group_icon:
+                _grp_fire = _grp_svc_em
             _grp_svc_prefix = f"{_grp_svc_em} " if _grp_svc_em else ""
             _grp_bolt = _res_off_em(bot, "", candidates=[_grp_em_map.get('bolt'), _grp_em_map.get('spark')], fallback_emoji="⚡")
             _grp_diam = _res_off_em(bot, "", candidates=[_grp_em_map.get('diamond'), _grp_em_map.get('rocket')], fallback_emoji="💎")
@@ -9425,6 +9453,7 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
             with DB_LOCK:
                 PROMO_CARDS[promo_id] = {
                     "id": promo_id,
+                    "service_icon": group_icon,
                     "sid": sid,
                     "service_name": s_name,
                     "price_egp": new_price,
@@ -9437,9 +9466,9 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
                 }
                 save_json_file(PROMO_CARDS_FILE, PROMO_CARDS)
 
-            mk_channel = _build_channel_safe_markup("🛒 اشتري الآن / Buy now", btn_url, promo_id=promo_id, sid=sid)
+            mk_channel = _build_channel_safe_markup("🛒 اشتري الآن / Buy now", btn_url, promo_id=promo_id, sid=sid, icon=group_icon)
             mk_group = InlineKeyboardMarkup(row_width=1)
-            mk_group.add(InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url))
+            mk_group.add(mk_inline_btn("🛒 اشتري الآن / Buy now", animation_id=group_icon, url=btn_url))
             mk = mk_channel if _is_channel_chat(target_ch) else mk_group
             try:
                 if photo_bytes:
@@ -9929,10 +9958,11 @@ def admin_api_custom_emojis():
                 continue
             avail = str(s.get('_availability') or _service_availability(s) or 'available')
             services_out.append({
-                "key": f"srv_{sid}",
+                "key": f"srv_{sid.lower()}",
                 "id": sid,
                 "name": _strip_service_emojis(s.get('name') or s.get('title') or sid),
                 "category": _resolve_service_brand_key(s),
+                "icon_id": _service_icon(sid, service=s) or "",
                 "availability": avail,
             })
     except Exception as _ce_err:
@@ -10232,6 +10262,13 @@ def admin_api_emoji_thumb(file_id):
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     fid = str(file_id or '').strip()
+    if fid.isdigit() and 10 <= len(fid) <= 22:
+        try:
+            sticker = bot.get_custom_emoji_stickers([fid])[0]
+            thumb = getattr(sticker, 'thumbnail', None) or getattr(sticker, 'thumb', None)
+            fid = getattr(thumb, 'file_id', '') or sticker.file_id
+        except Exception:
+            return jsonify(error="emoji_not_found"), 404
     if not re.fullmatch(r'[A-Za-z0-9_-]{12,140}', fid):
         return jsonify({"error": "invalid_file_id"}), 400
     try:
@@ -18260,10 +18297,10 @@ def send_welcome(message):
                 mk = InlineKeyboardMarkup(row_width=1)
                 psid = str(pc.get("sid") or "").strip()
                 if psid:
-                    mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", callback_data=f"srv_{psid}"))
+                    mk.add(mk_inline_btn(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", animation_id=_service_icon(pc.get("sid"), pc.get("service_name")), callback_data=f"srv_{psid}"))
                 else:
-                    mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
-                cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+                    mk.add(mk_inline_btn(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", animation_id=_service_icon(pc.get("sid"), pc.get("service_name")), url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+                cap = _promo_caption(pc)
                 pmode = pc.get("parse_mode") or None
                 pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
                 purl = (pc.get("photo_url") or "").strip()
@@ -18357,10 +18394,10 @@ def handle_verify_required_subscription(call):
             psid = str(pc.get("sid") or "").strip()
             mk = InlineKeyboardMarkup(row_width=1)
             if psid:
-                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", callback_data=f"srv_{psid}"))
+                mk.add(mk_inline_btn(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", animation_id=_service_icon(pc.get("sid"), pc.get("service_name")), callback_data=f"srv_{psid}"))
             else:
-                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
-            cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+                mk.add(mk_inline_btn(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", animation_id=_service_icon(pc.get("sid"), pc.get("service_name")), url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+            cap = _promo_caption(pc)
             pmode = pc.get("parse_mode") or None
             pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
             purl = (pc.get("photo_url") or "").strip()
@@ -24262,9 +24299,7 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     """إنشاء زر الخدمة بألوان متناسقة مع دعم إيموجي مخصص لكل خدمة فردية (srv_<id>) أو لقسمها."""
     s_id = str(service.get('id') or service.get('product_id'))
     s_name = _strip_service_emojis(service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة'))
-    srv_key = f"srv_{s_id}"
-    manual = _resolve_custom_emoji_id(srv_key)
-    animation = manual or _atlas_logo(service) or _service_animation(service, s_name)
+    animation = _service_icon(s_id, s_name, service) or _service_animation(service, s_name)
     eff_brand_key = _resolve_service_brand_key(service, default_fallback=categorize_service(service)[0])
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
@@ -25231,8 +25266,9 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     style_cfg = _get_bot_style_cfg()
     p_btn_st = style_cfg.get("primary_btn")
     s_btn_st = style_cfg.get("secondary_btn")
+    service_icon = _service_icon(service_id, s_name, selected)
     promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", 'buy', style=p_btn_st, callback_data=f"buy_{service_id}"),
+        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", 'buy', animation_id=service_icon, style=p_btn_st, callback_data=f"buy_{service_id}"),
         mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url),
         mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", 'all_services', style=s_btn_st, callback_data="view_services")
     )
@@ -25241,7 +25277,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         try: bot.delete_message(chat_id, delete_msg_id)
         except Exception: pass
 
-    spark_em = tg_emoji('spark', '✨')
+    spark_em = _service_tag(service_icon) or tg_emoji('spark', '✨')
     fire_em = tg_emoji('fire', '🔥')
     if lang == 'en':
         offer_line = f"{fire_em} <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
@@ -26015,8 +26051,9 @@ def _build_shareable_service_payload(service):
     btn_url = f"https://t.me/{bot_uname}?start=srv_{sid}"
     desc = _sanitize_provider_text(re.sub(r'<[^>]+>', '', service.get('description') or service.get('desc') or '').strip())
     import html as _html
+    service_icon = _service_icon(sid, s_name, service)
     cap_lines = [
-        f"✨ <b>{_html.escape(s_name)}</b>",
+        f"{_service_tag(service_icon) or '✨'} <b>{_html.escape(s_name)}</b>",
         "────────────────────────────",
         f"💎 السعر / Price: <b>{p_egp:g} EGP - ${p_usd}</b>",
     ]
@@ -26028,7 +26065,7 @@ def _build_shareable_service_payload(service):
     pub_base = get_public_base_url()
     photo_url = f"{pub_base}/api/poster/{sid}.jpg" if pub_base.startswith("https://") else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg"
     mk = InlineKeyboardMarkup(row_width=1)
-    mk.add(InlineKeyboardButton("🛒 اشتري الآن / Buy now", url=btn_url))
+    mk.add(mk_inline_btn("🛒 اشتري الآن / Buy now", animation_id=service_icon, url=btn_url))
     return sid, s_name, p_egp, photo_url, caption, mk
 
 @bot.inline_handler(func=lambda query: True)
@@ -26044,9 +26081,9 @@ def handle_inline_share_query(inline_query):
             pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
             if pc:
                 mk = InlineKeyboardMarkup(row_width=1)
-                mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+                mk.add(mk_inline_btn(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", animation_id=_service_icon(pc.get("sid"), pc.get("service_name")), url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
                 purl = (pc.get("photo_url") or "").strip()
-                cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+                cap = _promo_caption(pc)
                 pmode = pc.get("parse_mode") or None
                 if purl.startswith("https://"):
                     results.append(_tb_types.InlineQueryResultPhoto(
@@ -26115,8 +26152,8 @@ def handle_group_share_link_or_cmd(message):
         pc = PROMO_CARDS.get(pid) if isinstance(PROMO_CARDS, dict) else None
         if pc:
             mk = InlineKeyboardMarkup(row_width=1)
-            mk.add(InlineKeyboardButton(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
-            cap = (pc.get("caption") or pc.get("service_name") or "عرض خاص")[:1024]
+            mk.add(mk_inline_btn(pc.get("btn_text") or "🛒 اشتري الآن / Buy now", animation_id=_service_icon(pc.get("sid"), pc.get("service_name")), url=pc.get("btn_url") or "https://t.me/TheSmartServices_bot"))
+            cap = _promo_caption(pc)
             pmode = pc.get("parse_mode") or None
             pimg_disk = os.path.join(PROMOS_DIR, f"{pid}.jpg")
             purl = (pc.get("photo_url") or "").strip()
