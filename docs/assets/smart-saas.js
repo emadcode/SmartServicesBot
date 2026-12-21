@@ -61,7 +61,10 @@
     else el.textContent = text;
   }
 
-  async function checkLiveConnections() {
+  let _healthInFlight = false;
+  let _lastHealthAt = 0;
+
+  async function checkLiveConnections(force = false) {
     const livePill = document.getElementById('neonLive');
     const syncPill = document.getElementById('ssSyncStamp');
     const botBadge = document.getElementById('tgBotLiveBadge');
@@ -88,8 +91,12 @@
       return;
     }
 
+    const now = Date.now();
+    if (_healthInFlight || (!force && _lastHealthAt && (now - _lastHealthAt) < 4000)) return;
+    _healthInFlight = true;
     try {
       const r = await window.api('/admin/api/noor-health');
+      _lastHealthAt = Date.now();
       if (r && r.telegram === true) {
         setConnBadge(livePill, 'online', 'متصل (حي)');
         if (syncPill) {
@@ -110,10 +117,13 @@
         if (noraSt) noraSt.textContent = '● غير متصل';
       }
     } catch (_) {
+      _lastHealthAt = Date.now();
       setConnBadge(livePill, 'offline', 'السيرفر غير متصل');
       if (botBadge) { botBadge.className = 'badge badge-danger'; botBadge.textContent = 'تعذر الاتصال'; }
       if (priceBadge) { priceBadge.className = 'badge badge-danger'; priceBadge.textContent = 'تعذر الاتصال بالسيرفر'; }
       if (noraSt) noraSt.textContent = '● تعذر الاتصال';
+    } finally {
+      _healthInFlight = false;
     }
   }
 

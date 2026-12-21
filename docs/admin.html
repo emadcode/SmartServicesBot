@@ -4339,8 +4339,6 @@
             unlockAdminDashboard();
             const _spb = document.getElementById('serverPingBadge');
             if (_spb) { _spb.textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)'; _spb.style.color = '#16c79a'; }
-            const _nlp = document.getElementById('neonLive');
-            if (_nlp) { _nlp.dataset.state = 'online'; const _nsp = _nlp.querySelector('span'); if (_nsp) _nsp.textContent = 'متصل (حي)'; }
             const _ssp = document.getElementById('ssSyncStamp');
             if (_ssp) { _ssp.dataset.state = 'online'; const _stxt = _ssp.querySelector('span'); if (_stxt) _stxt.textContent = 'آخر مزامنة: ' + (serverState.last_sync_at || new Date().toLocaleTimeString('en-GB')); }
             if (typeof window.ssCheckLiveConnections === 'function') window.ssCheckLiveConnections();
@@ -15977,7 +15975,7 @@ function neonRender(state,live){
   const services=new Map();
   orders.forEach(o=>{if(typeof _VX_BAD_ST!=='undefined'&&_VX_BAD_ST.has(String(o.status||'').toLowerCase()))return;const label=String(o.items_summary||'').trim();if(label)services.set(label,(services.get(label)||0)+1);});
   neonBars('neonServices',Array.from(services).sort((a,b)=>b[1]-a[1]));
-  const status=ccEl('neonLive');if(status){status.classList.toggle('off',!live);status.dataset.state=live?'online':'degraded';const sp=status.querySelector('span');if(sp)sp.textContent=live?'متصل مباشرة':'بيانات محفوظة';}
+  const status=ccEl('neonLive');if(status && typeof window.ssCheckLiveConnections !== 'function'){status.classList.toggle('off',!live);status.dataset.state=live?'online':'degraded';const sp=status.querySelector('span');if(sp)sp.textContent=live?'متصل مباشرة':'بيانات محفوظة';}
   if(ccEl('neonDate'))ccEl('neonDate').value=ssV3Range;
   neonCatalogRender(state);
 }
@@ -16173,7 +16171,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=2"></script>
+<script src="./assets/smart-saas.js?v=3"></script>
 </body>
 
 </html>
