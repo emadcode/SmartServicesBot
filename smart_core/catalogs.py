@@ -33,6 +33,10 @@ STICKER_EVENTS = {
 }
 
 BOT_STYLE_PRESETS = {
+    "smart_grid": {"label": "شبكة المتجر • أزرق وزمردي", "primary_btn": "success", "secondary_btn": "primary",
+                   "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "danger",
+                   "nav_btn": "primary", "home_btn": "danger", "menu_columns": 3, "menu_page_size": 21,
+                   "featured_count": 4, "card_layout": "single_photo", "welcome_mode": "html"},
     "telegram_premium": {"label": "✨ تليجرام بريميم الفاخر", "primary_btn": "primary", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "primary", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
     "calm_glass": {"label": "💎 الزجاجي الهادئ (الافتراضي)", "primary_btn": "success", "secondary_btn": None, "avail_btn": "primary", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": None, "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},
     "emerald_pro": {"label": "💚 الأخضر الزمردي (Smart Luxury)", "primary_btn": "success", "secondary_btn": "success", "avail_btn": "success", "footer_btn": "success", "unavail_btn": "danger", "nav_btn": "success", "home_btn": None, "menu_columns": 2, "card_layout": "single_photo", "welcome_mode": "html"},

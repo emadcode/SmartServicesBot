@@ -1265,9 +1265,11 @@ def _get_bot_style_cfg():
     except Exception:
         base["menu_columns"] = 2
     try:
-        base["menu_page_size"] = max(6, min(36, int(PRICE_SETTINGS.get("menu_page_size") or 12)))
+        base["menu_page_size"] = max(6, min(36, int(PRICE_SETTINGS.get("menu_page_size") or base.get("menu_page_size") or 12)))
     except Exception:
         base["menu_page_size"] = 12
+    base["featured_count"] = min(6, max(0, int(PRICE_SETTINGS.get("featured_count", base.get("featured_count", 0)))))
+    base["show_customer_count"] = PRICE_SETTINGS.get("show_customer_count", True) is not False
     base["categories_title_ar"] = str(PRICE_SETTINGS.get("categories_title_ar") or "🛍️ **اختر الخدمة:**")
     base["categories_title_en"] = str(PRICE_SETTINGS.get("categories_title_en") or "🛍️ **Choose a Service Category:**")
     base["footer_order"] = str(PRICE_SETTINGS.get("footer_order") or "refresh_first")
@@ -7068,6 +7070,7 @@ def admin_api_state():
                 "label_en": b.get("label_en") or b["label"],
                 "has_available": b["has_available"],
                 "count": len(b.get("items") or []),
+                "product_ids": [str(it.get("id") or it.get("product_id")) for it in b["items"]],
                 "style": b.get("style") or "none",
                 "custom_style": b.get("custom_style") or "",
                 "order": b.get("order", 999),
@@ -9823,6 +9826,8 @@ def admin_api_bot_style():
             PRICE_SETTINGS['unavail_btn_style'] = preset.get('unavail_btn') or 'none'
             PRICE_SETTINGS['nav_btn_style'] = preset.get('nav_btn') or 'none'
             PRICE_SETTINGS['home_btn_style'] = preset.get('home_btn') or 'none'
+            PRICE_SETTINGS['featured_count'] = preset.get('featured_count', 0)
+            PRICE_SETTINGS['menu_page_size'] = preset.get('menu_page_size', 12)
             if preset.get('menu_columns'):
                 PRICE_SETTINGS['menu_columns'] = int(preset['menu_columns'])
         if 'primary_btn_style' in data:
@@ -9856,6 +9861,10 @@ def admin_api_bot_style():
                 PRICE_SETTINGS['menu_columns'] = max(1, min(3, int(data['menu_columns'])))
             except Exception:
                 pass
+        if isinstance(data.get('show_customer_count'), bool):
+            PRICE_SETTINGS['show_customer_count'] = data['show_customer_count']
+        if isinstance(data.get('featured_count'), int):
+            PRICE_SETTINGS['featured_count'] = max(0, min(6, data['featured_count']))
         if 'menu_page_size' in data:
             try:
                 PRICE_SETTINGS['menu_page_size'] = max(6, min(36, int(data['menu_page_size'])))
@@ -17748,38 +17757,40 @@ def main_menu(user_id, lang='ar'):
     return markup
 
 def welcome_inline_markup(lang='ar', user_id=None):
+    style = _get_bot_style_cfg()
+    main, secondary = style.get('primary_btn'), style.get('secondary_btn')
     support_url = _get_support_url()
     store_open_url = _build_store_web_link(lang=lang, user_id=user_id, path="/")
     mk = InlineKeyboardMarkup()
     web_btn_kw = {"web_app": WebAppInfo(url=store_open_url)} if str(store_open_url).startswith("https://") else {"url": store_open_url}
     if lang == 'en':
-        mk.row(mk_inline_btn("🌐 BUY ON WEBSITE", 'menu_website', style="success", **web_btn_kw))
-        mk.row(mk_inline_btn("🛍️ SHOP", 'menu_services', style="primary", callback_data="view_services"))
+        mk.row(mk_inline_btn("🌐 BUY ON WEBSITE", 'menu_website', style=main, **web_btn_kw))
+        mk.row(mk_inline_btn("🛍️ SHOP", 'menu_services', style=secondary, callback_data="view_services"))
         mk.row(
-            mk_inline_btn("💲 Wallet", 'menu_topup', style="success", callback_data="start_recharge"),
-            mk_inline_btn("🎁 Freebies", 'menu_more', style="success", callback_data="ref_menu"),
-            mk_inline_btn("👤 Profile", 'menu_account', style="primary", callback_data="my_account_cb"),
+            mk_inline_btn("💲 Wallet", 'menu_topup', style=main, callback_data="start_recharge"),
+            mk_inline_btn("🎁 Freebies", 'menu_more', style=main, callback_data="ref_menu"),
+            mk_inline_btn("👤 Profile", 'menu_account', style=secondary, callback_data="my_account_cb"),
         )
         mk.row(
-            mk_inline_btn("💬 Support", 'menu_support', style="primary", url=support_url),
-            mk_inline_btn("🔑 Reseller API", 'menu_guide', style="success", callback_data="reseller_api_docs"),
+            mk_inline_btn("💬 Support", 'menu_support', style=secondary, url=support_url),
+            mk_inline_btn("🔑 Reseller API", 'menu_guide', style=main, callback_data="reseller_api_docs"),
             mk_inline_btn("🧹 Clear Chat", 'menu_clear', style="danger", callback_data="clear_chat_cb"),
         )
-        mk.row(mk_inline_btn("🤝 Become Our Vendor", 'menu_vendor', style="success", callback_data="become_vendor_cb"))
+        mk.row(mk_inline_btn("🤝 Become Our Vendor", 'menu_vendor', style=main, callback_data="become_vendor_cb"))
     else:
-        mk.row(mk_inline_btn("🌐 الشراء من الموقع", 'menu_website', style="success", **web_btn_kw))
-        mk.row(mk_inline_btn("🛍️ المتجر والخدمات", 'menu_services', style="primary", callback_data="view_services"))
+        mk.row(mk_inline_btn("🌐 الشراء من الموقع", 'menu_website', style=main, **web_btn_kw))
+        mk.row(mk_inline_btn("🛍️ المتجر والخدمات", 'menu_services', style=secondary, callback_data="view_services"))
         mk.row(
-            mk_inline_btn("💲 المحفظة", 'menu_topup', style="success", callback_data="start_recharge"),
-            mk_inline_btn("🎁 الهدايا", 'menu_more', style="success", callback_data="ref_menu"),
-            mk_inline_btn("👤 حسابي", 'menu_account', style="primary", callback_data="my_account_cb"),
+            mk_inline_btn("💲 المحفظة", 'menu_topup', style=main, callback_data="start_recharge"),
+            mk_inline_btn("🎁 الهدايا", 'menu_more', style=main, callback_data="ref_menu"),
+            mk_inline_btn("👤 حسابي", 'menu_account', style=secondary, callback_data="my_account_cb"),
         )
         mk.row(
-            mk_inline_btn("💬 الدعم", 'menu_support', style="primary", url=support_url),
-            mk_inline_btn("🔑 API الموزعين", 'menu_guide', style="success", callback_data="reseller_api_docs"),
+            mk_inline_btn("💬 الدعم", 'menu_support', style=secondary, url=support_url),
+            mk_inline_btn("🔑 API الموزعين", 'menu_guide', style=main, callback_data="reseller_api_docs"),
             mk_inline_btn("🧹 مسح المحادثة", 'menu_clear', style="danger", callback_data="clear_chat_cb"),
         )
-        mk.row(mk_inline_btn("🤝 كن موزعاً / شريكاً معنا", 'menu_vendor', style="success", callback_data="become_vendor_cb"))
+        mk.row(mk_inline_btn("🤝 كن موزعاً / شريكاً معنا", 'menu_vendor', style=main, callback_data="become_vendor_cb"))
     return mk
 
 
@@ -17884,6 +17895,41 @@ def _compute_user_total_spent_egp(uid_str):
     return round(tot, 2)
 
 
+def _registered_customers():
+    return sum(1 for uid, user in load_db().items() if str(uid).isdigit() and int(uid) > 0 and isinstance(user, dict))
+
+
+def _store_banner(name, count):
+    """Build a Telegram welcome header using the current store identity."""
+    from PIL import Image, ImageDraw
+    image = Image.new("RGB", (1200, 424), "#061b19")
+    draw = ImageDraw.Draw(image)
+    for x in range(1200):
+        draw.line((x, 0, x, 423), fill=(5, 22 + x // 40, 23 + x // 50))
+    for x in range(450, 1640, 28):
+        draw.line((x, 0, x - 424, 424), fill="#103730")
+    draw.rounded_rectangle((875, 76, 1135, 336), 65, fill="#42e7b4")
+    for cx, cy, r in [(992,212,83),(1071,139,24)]:
+        points=[(cx,cy-r),(cx+r//4,cy-r//4),(cx+r,cy),(cx+r//4,cy+r//4),
+                (cx,cy+r),(cx-r//4,cy+r//4),(cx-r,cy),(cx-r//4,cy-r//4)]
+        draw.polygon(points, fill="#073c32")
+    draw.text((66,52), "DIGITAL STORE", font=_poster_font("semibold",26), fill="#adfce0")
+    title = name if name.isascii() else "Smart Service"
+    font = _poster_font("bold",64)
+    while draw.textlength(title,font=font)>765 and font.size>24:
+        font = _poster_font("bold",font.size-2)
+    draw.text((62,126),title[:40],font=font,fill="#52f0bb")
+    draw.text((68,229),"Subscriptions  /  Digital products",font=_poster_font("medium",30),fill="#ebfff9")
+    if count is not None:
+        draw.text((68,313), f"{count:,} customers",font=_poster_font("semibold",30),fill="#9aeacb")
+    draw.rectangle((0,417,1199,423),fill="#42e7b4")
+    buf = io.BytesIO()
+    image.save(buf, format="JPEG", quality=92)
+    buf.seek(0)
+    buf.name = "welcome.jpg"
+    return buf
+
+
 def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     l = LANGS.get(lang, LANGS['ar'])
     _, user_curr = get_user_lang_curr(chat_id)
@@ -17953,6 +17999,10 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
                 f"</blockquote>\n\n"
                 f"<i>اضغط على أي قيمة لنسخها.</i>"
             )
+    count = _registered_customers() if st_cfg["show_customer_count"] else None
+    if count is not None:
+        label = "Customers" if lang == "en" else "عدد العملاء"
+        caption += f"\n👥 {label}  ·  <b>{count:,}</b>"
     inline_mk = welcome_inline_markup(lang, user_id=chat_id)
     eff_kw = _effect_kwargs_for(chat_id, st_cfg.get("welcome_effect", "celebrate"))
 
@@ -17989,6 +18039,14 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
             return
         except Exception:
             pass
+
+    if st_cfg.get("theme") == "smart_grid":
+        try:
+            bot.send_photo(chat_id, _store_banner(_get_store_name(), count), caption=caption,
+                           reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
+            return
+        except Exception as exc:
+            logger.warning("Welcome header unavailable: %s", type(exc).__name__)
 
     if os.path.exists(WELCOME_BANNER_PATH):
         try:
@@ -24377,7 +24435,7 @@ def _get_brand_list(services, lang='ar', include_hidden=False):
     return out_brands
 
 def show_services_categories(chat_id, message_id=None, page=0):
-    """عرض جميع العلامات التجارية والأقسام بتخطيط عمودين أنيق (6 صفوف × 2 عمود) بدون صفوف منتجات طويلة."""
+    """عرض الأقسام والمنتجات المميزة وفق إعدادات مظهر المتجر."""
     lang, user_curr = get_user_lang_curr(chat_id)
     cfg = _get_bot_style_cfg()
     services = get_available_services(include_unavailable=True)
@@ -24391,8 +24449,8 @@ def show_services_categories(chat_id, message_id=None, page=0):
         return
 
     brands = _get_brand_list(services, lang=lang)
-    cols = 2
-    PAGE_SIZE = max(6, min(24, int(cfg.get("menu_page_size") or 12)))
+    cols = cfg["menu_columns"]
+    PAGE_SIZE = cfg["menu_page_size"]
     total_pages = max(1, (len(brands) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
     page_brands = brands[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
@@ -24401,39 +24459,49 @@ def show_services_categories(chat_id, message_id=None, page=0):
     for i in range(0, len(page_brands), cols):
         row_btns = [
             mk_inline_btn(
-                page_brands[j]['label'],
+                page_brands[j]['label_en'] if cfg['theme']=='smart_grid' and page_brands[j]['key'] in BRAND_LABELS_EN and not cfg['category_overrides'].get(page_brands[j]['key'], {}).get('label_ar') else page_brands[j]['label'],
                 page_brands[j]['key'],
-                style=(page_brands[j]['custom_style'] or 'primary') if page_brands[j]['has_available'] else 'danger',
+                animation_id=_resolve_custom_emoji_id(page_brands[j]['key']) or _service_icon(page_brands[j]['items'][0].get('id'),service=page_brands[j]['items'][0]),
+                style=page_brands[j]['style'],
                 callback_data=f"cat_{page_brands[j]['key']}"
             )
             for j in range(i, min(i + cols, len(page_brands)))
         ]
         markup.row(*row_btns)
 
+    if cfg['featured_count']:
+        sales = _store_sales()
+        items = [item for brand in page_brands for item in brand['items']
+                 if (item.get('_availability') or _service_availability(item)) == 'available']
+        items.sort(key=lambda item: -sales.get(str(item.get('id') or item.get('product_id')), 0))
+        for item in items[:cfg['featured_count']]:
+            sid = str(item.get('id') or item.get('product_id'))
+            name = _strip_service_emojis(item.get('name') or item.get('title') or sid)
+            price = format_price(get_effective_price_for_user(item, user_id=chat_id), user_curr)
+            stock = item.get('stock') if item.get('stock') is not None else item.get('quantity')
+            tail = f" | {price} | 📦 {stock if stock is not None else '∞'}"
+            limit = max(10, 58-len(tail))
+            label = (name if len(name)<=limit else name[:limit-1]+"…") + tail
+            markup.row(mk_inline_btn(label, animation_id=_service_icon(sid,name,item),
+                                     style=cfg['primary_btn'], callback_data=f"srv_{sid}"))
+
     lbls = cfg["labels_en"] if lang == 'en' else cfg["labels_ar"]
     nav_st = cfg.get("nav_btn_style")
-
-    if total_pages > 1:
-        nav = []
-        if page > 0:
-            nav.append(mk_inline_btn(lbls.get("prev", "‹ السابق"), 'prev', style=nav_st, callback_data=f"cat_page_{page - 1}"))
-        if page < total_pages - 1:
-            nav.append(mk_inline_btn(lbls.get("next", "التالي ›"), 'next', style=nav_st, callback_data=f"cat_page_{page + 1}"))
-        if nav:
-            markup.row(*nav)
-
-    footer_st = cfg.get("footer_btn_style", "primary")
-    home_st = cfg.get("home_btn_style") or footer_st
-    # Footer: Search | Refresh products, then Main Menu
+    nav = []
+    if page > 0:
+        nav.append(mk_inline_btn(lbls.get("prev") or "‹", "prev", style=nav_st, callback_data=f"cat_page_{page-1}"))
+    nav.append(mk_inline_btn("Refresh" if lang == "en" else "تحديث", "refresh", style=nav_st, callback_data=f"refresh_cat_{page}"))
+    nav.append(mk_inline_btn(f"{page+1}/{total_pages}", style=None, callback_data="noop"))
+    if page+1 < total_pages:
+        nav.append(mk_inline_btn(lbls.get("next") or "›", "next", style=nav_st, callback_data=f"cat_page_{page+1}"))
+    markup.row(*nav)
     markup.row(
-        mk_inline_btn("🔍 Search" if lang == 'en' else "🔍 بحث عن خدمة", 'search', style=footer_st, callback_data="srv_search"),
-        mk_inline_btn("🔄 Refresh products" if lang == 'en' else "🔄 تحديث المنتجات", 'refresh', style=footer_st, callback_data="refresh_services"),
+        mk_inline_btn("Search" if lang == "en" else "بحث", "search", style=cfg["footer_btn_style"], callback_data="srv_search"),
+        mk_inline_btn("Main menu" if lang == "en" else "الرئيسية", "home", style=cfg["home_btn_style"], callback_data="back_welcome"),
     )
-    markup.row(
-        mk_inline_btn("🏠 Main Menu" if lang == 'en' else "🏠 القائمة الرئيسية", 'home', style=home_st, callback_data="back_welcome"),
-    )
-
-    title_html = "🏷️ <b>Please choose a product category:</b>" if lang == 'en' else "🏷️ <b>يرجى اختيار قسم المنتجات:</b>"
+    title_html = "🛍️ <b>Available products</b>" if lang == 'en' else "🛍️ <b>المنتجات المتاحة</b>"
+    if cfg["show_customer_count"]:
+        title_html += ("  ·  👥 " + f"{_registered_customers():,}" + (" customers" if lang == "en" else " عميل"))
     if message_id:
         try:
             bot.edit_message_text(title_html, chat_id, message_id, reply_markup=markup, parse_mode="HTML")
@@ -24442,14 +24510,15 @@ def show_services_categories(chat_id, message_id=None, page=0):
             pass
     bot.send_message(chat_id, title_html, reply_markup=markup, parse_mode="HTML")
 
-@bot.callback_query_handler(func=lambda call: call.data == 'refresh_services')
+@bot.callback_query_handler(func=lambda call: call.data == 'refresh_services' or call.data.startswith('refresh_cat_'))
 def handle_refresh_services(call):
     lang, _ = get_user_lang_curr(call.message.chat.id)
     try: bot.answer_callback_query(call.id, "🔄 Products refreshed!" if lang == 'en' else "🔄 تم تحديث قائمة المنتجات!", show_alert=False)
     except: pass
     get_available_services(force_refresh=True, include_unavailable=True)
     mid = None if getattr(call.message, 'photo', None) else call.message.message_id
-    show_services_categories(call.message.chat.id, mid, page=0)
+    page = call.data.removeprefix('refresh_cat_')
+    show_services_categories(call.message.chat.id, mid, page=int(page) if page.isdigit() else 0)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cat_page_'))
 def handle_cat_page(call):

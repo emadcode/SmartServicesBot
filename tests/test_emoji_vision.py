@@ -42,6 +42,31 @@ def _make_png_bytes():
 
 
 class EmojiVisionTests(unittest.TestCase):
+    def test_storefront_layout_and_customer_count(self):
+        catalog = [{"id":str(i),"name":f"Product {i}","category":f"Brand {i}","stock":8,"_availability":"available"} for i in range(26)]
+        with patch.dict(bot.PRICE_SETTINGS, {"bot_theme":"smart_grid"}, clear=True), \
+             patch.object(bot, "get_available_services", return_value=catalog), \
+             patch.object(bot, "get_user_lang_curr",return_value=("ar","EGP")), \
+             patch.object(bot, "get_effective_price_for_user",return_value=150), \
+             patch.object(bot, "load_db",return_value={"1":{},"2":{},"-123":{},"metadata":{}}), \
+             patch.object(bot, "_store_sales",return_value={"7":12}), \
+             patch.object(bot.bot,"send_message") as send:
+            bot.show_services_categories(1)
+            self.assertIn("2 عميل",send.call_args.args[1])
+            rows=send.call_args.kwargs["reply_markup"].keyboard
+            self.assertEqual([len(r) for r in rows[:7]],[3]*7)
+            self.assertEqual(rows[7][0].callback_data,"srv_7")
+            self.assertIn("150",rows[7][0].text)
+            self.assertEqual(rows[7][0].style,"success")
+            self.assertEqual(rows[0][0].style,"primary")
+            self.assertEqual(rows[-2][1].text,"1/2")
+            bot.PRICE_SETTINGS.update(menu_columns=1,featured_count=0,show_customer_count=False)
+            bot.show_services_categories(1,page=1)
+            self.assertNotIn("عميل",send.call_args.args[1])
+            self.assertEqual(len(send.call_args.kwargs["reply_markup"].keyboard),7)
+            self.assertEqual(Image.open(bot._store_banner("SMART SERVICE",1078)).size,(1200,424))
+
+
     def test_service_icon_propagation_and_manual_priority(self):
         product = {"id":"AB12", "name":"Canva Pro"}
         direct, brand, atlas = "555555555501", "555555555502", "555555555503"

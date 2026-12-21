@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="./assets/smart-saas.css?v=7">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
+  <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
 </head>
 
 <body data-theme="light" class="theme-light">
@@ -104,6 +105,7 @@
 </details>
 <details class="cc-nav-group"><summary class="cc-nav-label">التشغيل</summary>
 <button type="button" class="cc-nav-item" data-cc-key="tg_bot" onclick="ssV3Navigate(&quot;tg_bot&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-9 20-3-9-8-3zM10 13 22 2"/></svg><span>بوت تيليجرام</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="botlooks" onclick="ssV3Navigate('botlooks')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M12 10v11"/></svg><span>مظهر البوت</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="campaigns" onclick="ssV3Navigate(&quot;campaigns&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>التسويق والحملات</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="automation" onclick="ssV3Navigate(&quot;automation&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>الأتمتة الذكية</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="extapi" onclick="ssV3Navigate(&quot;extapi&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>تكاملات API</span></button>
@@ -822,6 +824,24 @@
     </div>
 
     <!-- Standalone Tab: Telegram Bot Management Hub -->
+    <section id="tab-botlooks" class="section card">
+      <fieldset id="lookControls">
+        <div>
+          <h3>اختار شكل المتجر</h3>
+          <p>اختار تصميم وشوف شكل الأزرار قبل التطبيق. شبكة المتجر بتعرض الأقسام ثم المنتجات الأكثر شراءً.</p>
+          <div id="lookGrid" aria-label="تصميمات البوت"></div>
+          <div class="look-options">
+            <label>عدد الأعمدة<select id="lookCols"><option>1</option><option>2</option><option>3</option></select></label>
+            <label>الأقسام في الصفحة<select id="lookSize"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option><option>32</option><option>33</option><option>34</option><option>35</option><option>36</option></select></label>
+            <label>منتجات مميزة<select id="lookFeatured"><option value="0">بدون</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          </div>
+          <label><input type="checkbox" id="lookCount" checked> إظهار عدد العملاء المسجّلين في الترحيب والمتجر</label>
+          <div class="look-actions"><button type="button" class="ss-btn ss-btn-primary" id="lookSave">تطبيق على البوت</button><button class="ss-btn" type="button" id="lookReset">رجوع للمظهر الحالي</button><button class="ss-btn" type="button" onclick="ssV3Navigate('botstyle')">تخصيص متقدم</button></div>
+          <p id="lookStatus" role="status">بانتظار بيانات البوت</p>
+        </div>
+        <div><label>معاينة تقريبية<select id="lookMode"><option value="shop">قائمة المنتجات</option><option value="welcome">شاشة الترحيب</option></select></label><div id="lookPhone"></div><p>الألوان النهائية وحجم الأزرار حسب تطبيق تيليجرام. البانر المخصص له الأولوية.</p></div>
+      </fieldset>
+    </section>
     <div id="tab-tg_bot" class="section card">
       <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
@@ -2767,7 +2787,7 @@
         <div>
           <label>📐 عدد الأعمدة في قائمة الخدمات</label>
           <select id="bsMenuCols" style="width:100%" onchange="updateBotStylePreview()">
-            <option value="2">عمودان في الصف (2 Columns — مثل الصورة)</option>
+            <option value="2">عمودان في الصف</option>
             <option value="1">عمود واحد كبير (1 Column)</option>
             <option value="3">3 أعمدة مضغوطة (3 Columns)</option>
           </select>
@@ -2775,7 +2795,8 @@
         <div>
           <label>📄 عدد الأقسام بكل صفحة</label>
           <select id="bsPageSize" style="width:100%" onchange="updateBotStylePreview()">
-            <option value="24">24 قسم (الافتراضي)</option>
+            <option value="21">21 قسم</option>
+            <option value="24">24 قسم</option>
             <option value="12">12 قسم</option>
             <option value="18">18 قسم</option>
             <option value="30">30 قسم</option>
@@ -6972,6 +6993,7 @@
     }
 
     function renderBotStyle() {
+      if(document.getElementById('tab-botlooks')?.classList.contains('active'))window.loadBotLooks?.();
       const presets = _getMergedStylePresets();
       const cur = (STATE && STATE.bot_style) || {};
       const activeKey = cur.theme || cur.preset || 'telegram_premium';
@@ -7280,6 +7302,7 @@
         };
       });
       const payload = {
+        featured_count: STATE.bot_style?.featured_count ?? 0,
         bot_theme: document.getElementById('bsPreset')?.value || 'telegram_premium',
         primary_btn_style: document.getElementById('bsPrimaryBtn')?.value || 'none',
         secondary_btn_style: document.getElementById('bsSecondaryBtn')?.value || 'none',
@@ -15478,7 +15501,7 @@ let ssV3Live = false;
 const ssV3Titles = {
   master:'نظرة عامة', orders:'الطلبات', users:'العملاء', prices:'المنتجات والخدمات',
   finance:'المركز المالي', deposits:'طلبات الشحن', payments:'إدارة المدفوعات',
-  website:'إدارة الموقع', tg_bot:'بوت تيليجرام', campaigns:'التسويق والحملات',
+  botlooks:'مظهر البوت', botstyle:'تخصيص البوت', website:'إدارة الموقع', tg_bot:'بوت تيليجرام', campaigns:'التسويق والحملات',
   automation:'الأتمتة الذكية', extapi:'تكاملات API', monitoring:'مراقبة النظام',
   backups:'النسخ الاحتياطي', settings:'الإعدادات', security:'الأمان والصلاحيات',
   notifications:'الإشعارات', tickets:'الدعم', phone_feed:'إشعارات الهاتف',
@@ -16486,6 +16509,7 @@ ssV3Select=function(name){
 </script>
 <!-- cc-offer-script:end -->
 <script src="./assets/smart-saas.js?v=5"></script>
+<script src="./assets/bot-looks.js?v=1"></script>
 </body>
 
 </html>
