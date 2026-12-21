@@ -31,7 +31,7 @@ function studioEmojiMount() {
   legacy.append(studioEl('summary','','أدوات الإيموجي المتقدمة'));
   while(page.firstChild)legacy.append(page.firstChild);
   const studio=studioEl('div');studio.id='ccEmojiStudio';
-  studio.innerHTML='<div class="cc-emoji-intro"><section class="cc-panel cc-emoji-card"><h3>استيراد إيموجي</h3><p>الصق رابط حزمة تيليجرام أو رابط إيموجي مخصص لمعاينته.</p><label class="cc-emoji-field">رابط تيليجرام أو المعرّف<input id="ccEmojiLink" dir="ltr" placeholder="https://t.me/addemoji/PackName"></label><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiImport">معاينة</button><button type="button" class="cc-btn" id="ccEmojiAI" disabled>تحليل وربط تلقائي بالذكاء الاصطناعي</button></div><div id="ccEmojiFeedback" class="cc-emoji-feedback" role="status"></div></section><section class="cc-panel cc-emoji-card"><h3>ربط بخدمة</h3><p>اختر الخدمة والإيموجي ثم احفظ الربط. <small id="ccEmojiSvcCount" style="opacity:.78;"></small></p><label class="cc-emoji-field">بحث في الخدمات والأقسام<input id="ccEmojiServiceSearch" type="search" placeholder="🔎 ابحث باسم أي خدمة أو قسم (متوفر أو غير متوفر)..."></label><label class="cc-emoji-field">الخدمة أو الزر<select id="ccEmojiService"></select></label><label class="cc-emoji-field">معرّف الإيموجي<input id="ccEmojiId" dir="ltr" inputmode="numeric" placeholder="custom_emoji_id"></label><div id="ccEmojiPreview" class="cc-emoji-preview">اختر إيموجي للمعاينة</div><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiSave">حفظ الربط</button><button type="button" class="cc-btn" id="ccEmojiRemove">إزالة الربط</button></div></section></div><section class="cc-panel cc-emoji-card" id="ccBotReplyMenuPanel"><div class="cc-panel-head"><div><h3>⌨️ أزرار القائمة السفلية للبوت (اختر من القائمة...)</h3><p>اضغط على أي زر من الأزرار بالأسفل لاختياره ثم اختر الإيموجي واضغط حفظ الربط.</p></div><button type="button" class="cc-btn" id="ccEmojiPreviewMenuBtn">📲 تحديث القائمة في تيليجرام</button></div><div id="ccEmojiReplyKbd" class="cc-tg-kbd" role="group" aria-label="أزرار القائمة السفلية للبوت"></div><p style="margin:12px 0 4px;">أزرار رسالة الترحيب والإضافية:</p><div id="ccEmojiInlineRow" class="cc-tg-subrow"></div></section><section class="cc-panel cc-emoji-card" id="ccEmojiGalleryPanel" hidden><h3>معرض الحزمة</h3><p>اضغط على الإيموجي لاختياره للخدمة المحددة.</p><div id="ccEmojiGallery" class="cc-emoji-gallery"></div></section><section class="cc-panel cc-emoji-card"><div class="cc-panel-head"><div><h3>الإيموجيات المربوطة</h3><p>اختر خدمة لتعديل إيموجيها.</p></div><button type="button" class="cc-btn" id="ccEmojiReload">تحديث</button></div><div id="ccEmojiMap" class="cc-emoji-map"></div></section>';
+  studio.innerHTML='<div class="cc-emoji-intro"><section class="cc-panel cc-emoji-card"><h3>استيراد إيموجي</h3><p>الصق رابط حزمة تيليجرام أو رابط إيموجي مخصص لمعاينته.</p><label class="cc-emoji-field">رابط تيليجرام أو المعرّف<input id="ccEmojiLink" dir="ltr" placeholder="https://t.me/addemoji/PackName"></label><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiImport">معاينة</button><button type="button" class="cc-btn" id="ccEmojiAI" disabled>تحليل وربط تلقائي بالذكاء الاصطناعي</button></div><div id="ccEmojiFeedback" class="cc-emoji-feedback" role="status"></div></section><section class="cc-panel cc-emoji-card"><h3>ربط بخدمة</h3><p>اختر الخدمة والإيموجي ثم احفظ الربط. <small id="ccEmojiSvcCount" style="opacity:.78;"></small></p><label class="cc-emoji-field">بحث في الخدمات والأقسام<input id="ccEmojiServiceSearch" type="search" placeholder="🔎 ابحث باسم أي خدمة أو قسم (متوفر أو غير متوفر)..."></label><label class="cc-emoji-field">الخدمة أو الزر<select id="ccEmojiService"></select></label><label class="cc-emoji-field">معرّف الإيموجي<input id="ccEmojiId" dir="ltr" inputmode="numeric" placeholder="custom_emoji_id"></label><div id="ccEmojiPreview" class="cc-emoji-preview">اختر إيموجي للمعاينة</div><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiSave">حفظ الربط</button><button type="button" class="cc-btn" id="ccEmojiRemove">إزالة الربط</button></div></section></div><section class="cc-panel cc-emoji-card" id="ccBotReplyMenuPanel"><div class="cc-panel-head"><div><h3>⌨️ أزرار القائمة السفلية للبوت (اختر من القائمة...)</h3><p>تستخدم إيموجيات تيليجرام الرسمية افتراضياً، ويمكنك تعديل أي زر بالضغط عليه ثم حفظ الربط.</p></div><div class="cc-actions"><button type="button" class="cc-btn" id="ccEmojiResetMenuBtn">✨ إرجاع لإيموجي تيليجرام الرسمي</button><button type="button" class="cc-btn" id="ccEmojiPreviewMenuBtn">📲 تحديث القائمة في تيليجرام</button></div></div><div id="ccEmojiReplyKbd" class="cc-tg-kbd" role="group" aria-label="أزرار القائمة السفلية للبوت"></div><p style="margin:12px 0 4px;">أزرار رسالة الترحيب والإضافية:</p><div id="ccEmojiInlineRow" class="cc-tg-subrow"></div></section><section class="cc-panel cc-emoji-card" id="ccEmojiGalleryPanel" hidden><h3>معرض الحزمة</h3><p>اضغط على الإيموجي لاختياره للخدمة المحددة.</p><div id="ccEmojiGallery" class="cc-emoji-gallery"></div></section><section class="cc-panel cc-emoji-card"><div class="cc-panel-head"><div><h3>الإيموجيات المربوطة</h3><p>اختر خدمة لتعديل إيموجيها.</p></div><button type="button" class="cc-btn" id="ccEmojiReload">تحديث</button></div><div id="ccEmojiMap" class="cc-emoji-map"></div></section>';
   page.append(studio,legacy);
   const select=ccEl('ccEmojiService');
   Array.from(ccEl('botEmojiServiceKey')?.options||[]).forEach(o=>select.add(new Option(o.textContent,o.value)));
@@ -40,6 +40,7 @@ function studioEmojiMount() {
   ccEl('ccEmojiSave').addEventListener('click',()=>studioSave(false));
   ccEl('ccEmojiRemove').addEventListener('click',()=>studioSave(true));
   ccEl('ccEmojiReload').addEventListener('click',studioLoad);
+  ccEl('ccEmojiResetMenuBtn')?.addEventListener('click',studioResetMenuEmojis);
   ccEl('ccEmojiPreviewMenuBtn')?.addEventListener('click',studioPreviewReplyMenu);
   select.addEventListener('change',()=>{studioSelectId(studioMappings[select.value]||'');studioSyncMenuPressed();});
   ccEl('ccEmojiId').addEventListener('input',()=>studioSelectId(ccEl('ccEmojiId').value,false));
@@ -67,7 +68,7 @@ function studioRenderBotMenus() {
     const hasCustom=!!studioMappings[item.key];
     const b=studioEl('button','cc-tg-btn'+(item.full?' cc-tg-btn-full':''));
     b.type='button';b.dataset.key=item.key;b.setAttribute('aria-pressed',String(item.key===cur));
-    b.append(studioEl('span','',item.label),studioEl('small','',hasCustom?'مخصص ✓':'افتراضي'));
+    b.append(studioEl('span','',item.label),studioEl('small','',hasCustom?'مخصص ✓':'تيليجرام رسمي'));
     b.addEventListener('click',()=>studioSelectKey(item.key));
     kbd.append(b);
   });
@@ -80,6 +81,21 @@ function studioRenderBotMenus() {
     b.addEventListener('click',()=>studioSelectKey(item.key));
     row.append(b);
   });
+}
+async function studioResetMenuEmojis() {
+  if(!confirm('هل تريد إرجاع جميع أزرار القوائم السفلية والترحيب لإيموجيات تيليجرام الرسمية؟'))return;
+  const btn=ccEl('ccEmojiResetMenuBtn');
+  if(btn)btn.disabled=true;
+  studioFeedback('جاري إرجاع أزرار القوائم لإيموجي تيليجرام الرسمي...');
+  try{
+    const r=await api('/admin/api/custom-emojis/reset-menu',{});
+    if(!r||r.status!=='ok')throw new Error((r&&r.error)||'تعذر الإرجاع');
+    studioMap(r.custom_emojis);
+    const cur=ccEl('ccEmojiService')?.value||'';
+    if(cur&&!studioMappings[cur])studioSelectId('');
+    studioFeedback('تم إرجاع جميع أزرار القوائم لإيموجي تيليجرام الرسمي بنجاح.');
+  }catch(e){studioFeedback('تعذر الإرجاع: '+e.message);}
+  finally{if(btn)btn.disabled=false;}
 }
 async function studioPreviewReplyMenu() {
   const btn=ccEl('ccEmojiPreviewMenuBtn');

@@ -1386,6 +1386,13 @@ import inspect as _inspect
 _INLINE_BTN_PARAMS = _inspect.signature(InlineKeyboardButton.__init__).parameters
 _REPLY_BTN_PARAMS = _inspect.signature(KeyboardButton.__init__).parameters
 
+_UI_MENU_EMOJI_KEYS = frozenset({
+    'menu_website', 'menu_services', 'menu_topup', 'menu_more', 'menu_account',
+    'menu_support', 'menu_guide', 'menu_clear', 'menu_vendor', 'menu_orders',
+    'menu_referrals', 'menu_reseller', 'menu_lang',
+    'prev', 'next', 'back', 'support', 'all_services', 'search', 'refresh', 'home',
+})
+
 def _resolve_custom_emoji_id(brand_key):
     """إرجاع معرّف الإيموجي المتحرك الصالح للمفتاح المطلوب مع تجاهل المعرفات المرفوضة."""
     if not brand_key or not isinstance(CUSTOM_EMOJIS, dict):
@@ -1393,7 +1400,9 @@ def _resolve_custom_emoji_id(brand_key):
     k = str(brand_key).strip().lower()
     if not k:
         return None
-    if k in CUSTOM_EMOJIS:
+    if k in _UI_MENU_EMOJI_KEYS:
+        eid = str(CUSTOM_EMOJIS.get(k) or "").strip()
+    elif k in CUSTOM_EMOJIS:
         eid = str(CUSTOM_EMOJIS.get(k) or "").strip()
     elif k in _UI_CUSTOM_EMOJI_FALLBACKS:
         fb_key = _UI_CUSTOM_EMOJI_FALLBACKS[k]
@@ -1773,56 +1782,13 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
         anim_total = sum(1 for item in stickers if item[1])
         logger.info(f"[CustomEmojiPack] Total unique={len(stickers)} (animated/video={anim_total})")
 
-        # ONLY UI / menu / interactive button keys — brand logos come strictly from _ensure_official_brand_emoji_pack()!
-        emoji_hints = {
-            'menu_website': ('🌐', '🚀', '✨'),
-            'menu_services': ('🛍️', '🔥', '💎', '✨'),
-            'menu_topup': ('💲', '💰', '💳', '⚡'),
-            'menu_more': ('🎁', '🎉', '⭐'),
-            'menu_account': ('👤', '💎', '🪪'),
-            'menu_support': ('💬', '🎧', '❓'),
-            'menu_guide': ('🔑', '⚙️', '📖'),
-            'menu_clear': ('🧹', '🗑️', '❌', '♻️'),
-            'menu_vendor': ('🤝', '💼', '👑', '⭐'),
-            'menu_orders': ('📦', '🧾', '🛍️'),
-            'menu_referrals': ('🎁', '👥', '💎'),
-            'menu_lang': ('🌐', '🗣️'),
-            'prev': ('⬅️', '◀️', '‹'),
-            'next': ('➡️', '▶️', '›'),
-            'back': ('🔙', '↩️', '⬅️'),
-            'support': ('💬', '🎧', '❓'),
-            'all_services': ('🚀', '🛍️', '✨'),
-            'fire': ('🔥', '⚡', '✨'),
-            'spark': ('✨', '🌟', '💎'),
-            'check': ('✅', '✔️', '🟢'),
-            'rocket': ('🚀', '⚡', '✨'),
-            'buy': ('✅', '🛍️', '💳'),
-            'search': ('🔍', '🔎'),
-            'refresh': ('🔄', '♻️'),
-            'home': ('🏠', '🏡'),
-        }
-
-        assigned_ids = set()
-        strict_matched = 0
-        manual_keys = {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
+        # Keep UI / menu buttons on official Telegram standard emojis by default.
+        # Only index pack stickers here; manual menu overrides are set explicitly via Emoji Studio.
         with DB_LOCK:
-            for slot, hints in emoji_hints.items():
-                if slot in manual_keys:
-                    continue
-                matched_id = None
-                for _pi, _an, _p, _i, em, ceid in stickers:
-                    if ceid not in assigned_ids and em and any(h in em for h in hints):
-                        matched_id = ceid
-                        break
-                if matched_id:
-                    assigned_ids.add(matched_id)
-                    CUSTOM_EMOJIS[slot] = matched_id
-                    _INVALID_CUSTOM_EMOJI_IDS.discard(matched_id)
-                    strict_matched += 1
             for _pi, _an, p_nm, idx, _em, ceid in stickers:
                 CUSTOM_EMOJIS[f"pack_{p_nm.lower()}_{idx}"] = ceid
             save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
-        logger.info(f"[CustomEmojiPack] Strictly matched {strict_matched}/{len(emoji_hints)} UI buttons (0 random assignments)")
+        logger.info(f"[CustomEmojiPack] Indexed {len(stickers)} stickers (menu buttons kept on official Telegram emojis)")
         return len(stickers)
     except Exception as exc:
         logger.warning(f"[CustomEmojiPack] Failed to load packs {packs}: {exc}")
@@ -1842,8 +1808,6 @@ _VISION_ALLOWED_KEYS = [
     'microsoft', 'office', 'apple', 'google', 'gmail', 'discord', 'steam', 'playstation',
     'xbox', 'pubg', 'roblox', 'shahid', 'disney', 'osn', 'tiktok', 'instagram', 'facebook',
     'snapchat', 'x', 'github', 'proxy',
-    'menu_website', 'menu_services', 'menu_topup', 'menu_more', 'menu_account',
-    'menu_support', 'menu_guide', 'menu_clear', 'menu_vendor', 'search', 'refresh', 'home', 'back',
 ]
 
 def _get_sticker_thumb_bytes(bot_instance, st):
@@ -1908,8 +1872,8 @@ _EMOJI_VISION_LOCK = threading.Lock()
 def _apply_brand_matches_to_services(matches, eligible_ids=None):
     global _ATLAS_LOGOS
     matches = matches if isinstance(matches, dict) else {}
-    ui_keys = set(_VISION_ALLOWED_KEYS[_VISION_ALLOWED_KEYS.index('menu_website'):])
-    brand_keys = set(_VISION_ALLOWED_KEYS[:_VISION_ALLOWED_KEYS.index('menu_website')])
+    ui_keys = _UI_MENU_EMOJI_KEYS
+    brand_keys = set(_VISION_ALLOWED_KEYS)
     candidate_keys = [k for k in matches.keys() if k not in ui_keys and (k in brand_keys or (2 <= len(str(k)) <= 40))]
     new_logos = {
         k: str(matches[k])
@@ -2228,6 +2192,34 @@ def _validate_custom_emojis_startup(bot_instance):
             if ps and ps not in all_packs:
                 all_packs.append(ps)
     _autoload_premium_emoji_pack(bot_instance, all_packs)
+    # Strip auto-polluted UI/menu keys so menus stay on official Telegram emojis unless explicitly customized manually.
+    try:
+        manual_keys = {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
+        cleaned_menu = 0
+        with DB_LOCK:
+            for mk in list(CUSTOM_EMOJIS.keys()):
+                if str(mk).strip().lower() in _UI_MENU_EMOJI_KEYS and str(mk).strip().lower() not in manual_keys:
+                    CUSTOM_EMOJIS.pop(mk, None)
+                    cleaned_menu += 1
+            if cleaned_menu:
+                save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+        cache_data = load_json_file(_EMOJI_VISION_CACHE_PATH, {})
+        if isinstance(cache_data, dict):
+            cache_changed = False
+            for pk, pmap in list(cache_data.items()):
+                if not isinstance(pmap, dict):
+                    continue
+                for mk in list(pmap.keys()):
+                    if str(mk).strip().lower() in _UI_MENU_EMOJI_KEYS:
+                        pmap.pop(mk, None)
+                        cache_changed = True
+            if cache_changed:
+                save_json_file(_EMOJI_VISION_CACHE_PATH, cache_data)
+        if cleaned_menu:
+            logger.info("[CustomEmojiPack] Cleared %d auto-assigned menu keys back to official Telegram emojis", cleaned_menu)
+            _request_live_bot_data_sync()
+    except Exception as ce:
+        logger.warning("[CustomEmojiPack] menu cleanup err: %s", ce)
     try:
         _ensure_official_brand_emoji_pack(bot_instance, force_recreate=False)
     except Exception as be:
@@ -9372,7 +9364,7 @@ def admin_api_set_service_emoji():
 
 @app.route('/admin/api/custom-emojis/preview-menu', methods=['POST'])
 def admin_api_preview_reply_menu():
-    """إرسال القائمة السفلية المحدّثة مباشرة إلى الأدمن على تيليجرام للمعاينة الفورية."""
+    """إرسال القائمة السفلية وقائمة الترحيب المحدّثتين مباشرة إلى الأدمن على تيليجرام للمعاينة الفورية."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     if not ADMIN_ID or not str(ADMIN_ID).strip().lstrip('-').isdigit():
@@ -9382,14 +9374,43 @@ def admin_api_preview_reply_menu():
     try:
         uid = int(str(ADMIN_ID).strip())
         msg = (
-            "⌨️ Updated bottom reply menu with your latest Emoji Studio settings."
+            "⌨️ Updated menus with your latest Emoji Studio settings."
             if lang == 'en'
-            else "⌨️ تم تحديث القائمة السفلية للبوت حسب إعدادات استوديو الإيموجي."
+            else "⌨️ تم تحديث القوائم السفلية والترحيب حسب إعدادات استوديو الإيموجي."
         )
         bot.send_message(uid, msg, reply_markup=main_menu(uid, lang=lang), parse_mode="HTML")
+        inline_msg = "🏠 Preview: Welcome inline buttons" if lang == 'en' else "🏠 معاينة أزرار رسالة الترحيب:"
+        bot.send_message(uid, inline_msg, reply_markup=welcome_inline_markup(lang=lang, user_id=uid), parse_mode="HTML")
         return jsonify({"status": "ok"})
     except Exception as exc:
         return jsonify({"error": f"تعذر إرسال القائمة إلى تيليجرام: {exc}"}), 400
+
+
+@app.route('/admin/api/custom-emojis/reset-menu', methods=['POST'])
+def admin_api_reset_menu_emojis():
+    """إرجاع جميع أزرار القوائم السفلية والترحيب لإيموجيات تيليجرام الرسمية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    cleared = 0
+    with DB_LOCK:
+        for mk in list(CUSTOM_EMOJIS.keys()):
+            if str(mk).strip().lower() in _UI_MENU_EMOJI_KEYS:
+                CUSTOM_EMOJIS.pop(mk, None)
+                cleared += 1
+        manual_list = [
+            str(x).strip().lower()
+            for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or [])
+            if str(x).strip() and str(x).strip().lower() not in _UI_MENU_EMOJI_KEYS
+        ]
+        PRICE_SETTINGS["manual_custom_emoji_keys"] = manual_list
+        save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+        save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
+    _request_live_bot_data_sync()
+    return jsonify({
+        "status": "ok",
+        "cleared": cleared,
+        "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
+    })
 
 _VISION_MAP_JOB_LOCK = threading.Lock()
 _VISION_MAP_JOB = {
@@ -16962,19 +16983,19 @@ LANGS = {
             "💼 <b>رصيدك الحالي:</b> <code>{bal}</code></blockquote>\n"
             "👇 <b>اختر من القائمة بالأسفل:</b>\n\u200f"
         ),
-        'services': "💎 المنتجات",
-        'referrals': "🔹 الدعوات",
-        'orders': "🧊 طلباتي",
-        'account': "💠 حسابي",
+        'services': "🛍️ المنتجات",
+        'referrals': "🎁 الدعوات",
+        'orders': "📦 طلباتي",
+        'account': "👤 حسابي",
         'reseller_btn': "🌐 واجهة الموزعين API",
         'add_balance': "⚡ شحن الرصيد",
         'admin_panel_btn': "👑 لوحة التحكم",
         'placeholder': "...اختر من القائمة",
         'btn_browse': "💎 تصفّح الخدمات",
         'btn_topup': "⚡ شحن الرصيد",
-        'btn_orders': "🧊 طلباتي",
+        'btn_orders': "📦 طلباتي",
         'btn_support': "💬 الدعم",
-        'btn_support_full': "🎧 الدعم الفني",
+        'btn_support_full': "💬 الدعم الفني",
         'btn_lang': "🌐 English",
         'btn_more': "🔹 المزيد",
         'choose_amount': "💳 **شحن المحفظة والإيداع الفوري**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **اختر مبلغ الشحن المطلوب أو أدخل مبلغاً مخصصاً:**\n*(الحد الأدنى: 5 جنيه • الحد الأقصى: 50,000 جنيه)*",
@@ -16993,19 +17014,19 @@ LANGS = {
             "💼 <b>Your Balance:</b> <code>{bal}</code></blockquote>\n"
             "👇 <b>Start browsing or top up below:</b>"
         ),
-        'services': "💎 Products",
-        'referrals': "🔹 Referrals",
-        'orders': "🧊 My Orders",
-        'account': "💠 My Account",
+        'services': "🛍️ Products",
+        'referrals': "🎁 Referrals",
+        'orders': "📦 My Orders",
+        'account': "👤 My Account",
         'reseller_btn': "🌐 Reseller API",
         'add_balance': "⚡ Top Up",
         'admin_panel_btn': "👑 Admin Panel",
         'placeholder': "Choose from menu...",
         'btn_browse': "💎 Browse Services",
         'btn_topup': "⚡ Top Up Balance",
-        'btn_orders': "🧊 My Orders",
+        'btn_orders': "📦 My Orders",
         'btn_support': "💬 Support",
-        'btn_support_full': "🎧 Support",
+        'btn_support_full': "💬 Support",
         'btn_lang': "🌐 العربية",
         'btn_more': "🔹 More",
         'choose_amount': "💳 **Wallet Top-Up**\n━━━━━━━━━━━━━━━━━━━━━\n⚡ **Select an amount or enter a custom amount:**\n*(Min: 5 EGP • Max: 50,000 EGP)*",
@@ -17033,7 +17054,7 @@ def welcome_inline_markup(lang='ar', user_id=None):
     mk = InlineKeyboardMarkup()
     web_btn_kw = {"web_app": WebAppInfo(url=store_open_url)} if str(store_open_url).startswith("https://") else {"url": store_open_url}
     if lang == 'en':
-        mk.row(mk_inline_btn("BUY ON WEBSITE", 'menu_website', style="success", **web_btn_kw))
+        mk.row(mk_inline_btn("🌐 BUY ON WEBSITE", 'menu_website', style="success", **web_btn_kw))
         mk.row(mk_inline_btn("🛍️ SHOP", 'menu_services', style="primary", callback_data="view_services"))
         mk.row(
             mk_inline_btn("💲 Wallet", 'menu_topup', style="success", callback_data="start_recharge"),

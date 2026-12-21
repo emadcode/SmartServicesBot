@@ -230,7 +230,7 @@ class EmojiVisionTests(unittest.TestCase):
         headers = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
         orig_ps = dict(bot.PRICE_SETTINGS)
         try:
-            with patch.dict(bot.CUSTOM_EMOJIS, {}, clear=True), \
+            with patch.dict(bot.CUSTOM_EMOJIS, {"fire": "588888888888"}, clear=True), \
                  patch.dict(bot.PRICE_SETTINGS, {"manual_custom_emoji_keys": []}, clear=False), \
                  patch.object(bot, "save_json_file", return_value=True), \
                  patch.object(bot, "_request_live_bot_data_sync", return_value=None):
@@ -246,7 +246,17 @@ class EmojiVisionTests(unittest.TestCase):
                     )
                     self.assertEqual(r.status_code, 200)
                     self.assertEqual(bot.CUSTOM_EMOJIS[key], eid)
+                    self.assertEqual(bot._resolve_custom_emoji_id(key), eid)
                     self.assertIn(key, bot.PRICE_SETTINGS["manual_custom_emoji_keys"])
+
+                # Clearing menu_services must return None (NO fallback to 'fire'!)
+                rm_srv = client.post(
+                    "/admin/api/custom-emojis/set-service",
+                    json={"key": "menu_services", "custom_emoji_id": ""},
+                    headers=headers,
+                )
+                self.assertEqual(rm_srv.status_code, 200)
+                self.assertIsNone(bot._resolve_custom_emoji_id("menu_services"))
 
                 # Remove menu_orders manually -> must stay cleared & protected
                 rm = client.post(
@@ -258,7 +268,7 @@ class EmojiVisionTests(unittest.TestCase):
                 self.assertNotIn("menu_orders", bot.CUSTOM_EMOJIS)
                 self.assertIn("menu_orders", bot.PRICE_SETTINGS["manual_custom_emoji_keys"])
 
-                # Simulate startup autoload trying to overwrite those menu slots
+                # Startup autoload must NOT assign pack stickers to ANY menu_* slot
                 fake_stickers = [
                     types.SimpleNamespace(custom_emoji_id="577777777771", emoji="🎁", is_animated=True, is_video=False),
                     types.SimpleNamespace(custom_emoji_id="577777777772", emoji="📦", is_animated=True, is_video=False),
@@ -269,11 +279,53 @@ class EmojiVisionTests(unittest.TestCase):
                 )
                 loaded = bot._autoload_premium_emoji_pack(fake_bot, ["test_pack"])
                 self.assertEqual(loaded, 3)
-                # Manual keys must NOT be overwritten or re-populated
+                # Manual keys preserved
                 self.assertEqual(bot.CUSTOM_EMOJIS["menu_referrals"], "566666666662")
+                self.assertEqual(bot.CUSTOM_EMOJIS["menu_reseller"], "566666666661")
+                # Cleared & untouched menu keys stay official Telegram (no custom emoji id)
                 self.assertNotIn("menu_orders", bot.CUSTOM_EMOJIS)
-                # Non-manual key gets auto-matched
-                self.assertEqual(bot.CUSTOM_EMOJIS["menu_account"], "577777777773")
+                self.assertNotIn("menu_account", bot.CUSTOM_EMOJIS)
+                self.assertIsNone(bot._resolve_custom_emoji_id("menu_account"))
+                self.assertIsNone(bot._resolve_custom_emoji_id("menu_services"))
+        finally:
+            bot.PRICE_SETTINGS.clear()
+            bot.PRICE_SETTINGS.update(orig_ps)
+
+    def test_reset_menu_emojis_endpoint_clears_all_ui_keys_to_official_telegram(self):
+        client = bot.app.test_client()
+        unauth = client.post("/admin/api/custom-emojis/reset-menu", json={})
+        self.assertEqual(unauth.status_code, 403)
+
+        orig_ps = dict(bot.PRICE_SETTINGS)
+        try:
+            seed_emojis = {
+                "menu_services": "511111111111",
+                "menu_website": "511111111112",
+                "menu_account": "511111111113",
+                "menu_reseller": "511111111114",
+                "chatgpt": "522222222221",
+                "srv_101": "522222222222",
+            }
+            with patch.dict(bot.CUSTOM_EMOJIS, seed_emojis, clear=True), \
+                 patch.dict(bot.PRICE_SETTINGS, {"manual_custom_emoji_keys": ["menu_services", "chatgpt"]}, clear=False), \
+                 patch.object(bot, "save_json_file", return_value=True), \
+                 patch.object(bot, "_request_live_bot_data_sync", return_value=None):
+                resp = client.post(
+                    "/admin/api/custom-emojis/reset-menu",
+                    json={},
+                    headers={"X-Admin-Key": bot.ADMIN_WEB_TOKEN},
+                )
+                self.assertEqual(resp.status_code, 200)
+                data = resp.get_json()
+                self.assertEqual(data["status"], "ok")
+                self.assertEqual(data["cleared"], 4)
+                for mk in ("menu_services", "menu_website", "menu_account", "menu_reseller"):
+                    self.assertNotIn(mk, bot.CUSTOM_EMOJIS)
+                    self.assertNotIn(mk, bot.PRICE_SETTINGS["manual_custom_emoji_keys"])
+                # Brand/service mappings preserved
+                self.assertEqual(bot.CUSTOM_EMOJIS["chatgpt"], "522222222221")
+                self.assertEqual(bot.CUSTOM_EMOJIS["srv_101"], "522222222222")
+                self.assertIn("chatgpt", bot.PRICE_SETTINGS["manual_custom_emoji_keys"])
         finally:
             bot.PRICE_SETTINGS.clear()
             bot.PRICE_SETTINGS.update(orig_ps)
@@ -298,9 +350,11 @@ class EmojiVisionTests(unittest.TestCase):
             )
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp.get_json()["status"], "ok")
-            self.assertEqual(len(sent_calls), 1)
+            self.assertEqual(len(sent_calls), 2)
             self.assertEqual(sent_calls[0][0], 1941469722)
+            self.assertEqual(sent_calls[1][0], 1941469722)
             self.assertIsNotNone(sent_calls[0][2])
+            self.assertIsNotNone(sent_calls[1][2])
 
 
 if __name__ == "__main__":
