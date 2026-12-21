@@ -1804,8 +1804,11 @@ def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
 
         assigned_ids = set()
         strict_matched = 0
+        manual_keys = {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
         with DB_LOCK:
             for slot, hints in emoji_hints.items():
+                if slot in manual_keys:
+                    continue
                 matched_id = None
                 for _pi, _an, _p, _i, em, ceid in stickers:
                     if ceid not in assigned_ids and em and any(h in em for h in hints):
@@ -1989,8 +1992,11 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
             if cached_map and not apply:
                 return {"ok": True, "matched": cached_map}
             if cached_map:
+                manual_keys = set() if force else {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
                 with DB_LOCK:
                     for mk, mv in cached_map.items():
+                        if mk in manual_keys:
+                            continue
                         CUSTOM_EMOJIS[mk] = mv
                         _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
                     save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
@@ -2199,8 +2205,11 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
                 cache_data[pname] = matched
                 save_json_file(cache_path, cache_data)
                 return {"ok": True, "matched": matched}
+            manual_keys = set() if force else {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
             with DB_LOCK:
                 for mk, mv in matched.items():
+                    if mk in manual_keys:
+                        continue
                     CUSTOM_EMOJIS[mk] = mv
                     _INVALID_CUSTOM_EMOJI_IDS.discard(mv)
                 save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
@@ -9228,6 +9237,8 @@ def admin_api_custom_emojis():
                 PRICE_SETTINGS['enable_animated_effects'] = bool(data['enable_animated_effects'])
                 save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
             if isinstance(data.get('custom_emojis'), dict):
+                manual_list = [str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()]
+                manual_changed = False
                 for ek, ev in data['custom_emojis'].items():
                     k_clean = str(ek or '').strip().lower()
                     v_clean = str(ev or '').strip()
@@ -9236,8 +9247,17 @@ def admin_api_custom_emojis():
                     if v_clean and v_clean.isdigit():
                         CUSTOM_EMOJIS[k_clean] = v_clean
                         _INVALID_CUSTOM_EMOJI_IDS.discard(v_clean)
+                        if k_clean not in manual_list:
+                            manual_list.append(k_clean)
+                            manual_changed = True
                     elif v_clean == "":
                         CUSTOM_EMOJIS[k_clean] = ""
+                        if k_clean not in manual_list:
+                            manual_list.append(k_clean)
+                            manual_changed = True
+                if manual_changed:
+                    PRICE_SETTINGS["manual_custom_emoji_keys"] = manual_list
+                    save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
                 save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
         _record_audit("Admin", "custom_emojis", str(len(CUSTOM_EMOJIS)), f"effects={PRICE_SETTINGS.get('enable_animated_effects', True)}")
         _request_live_bot_data_sync()
@@ -9335,6 +9355,11 @@ def admin_api_set_service_emoji():
                 return jsonify({"error": "معرّف الإيموجي (custom_emoji_id) يجب أن يكون رقماً صحيحاً"}), 400
             CUSTOM_EMOJIS[key] = ceid
             _INVALID_CUSTOM_EMOJI_IDS.discard(ceid)
+        manual_list = [str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()]
+        if key not in manual_list:
+            manual_list.append(key)
+            PRICE_SETTINGS["manual_custom_emoji_keys"] = manual_list
+            save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
         save_json_file(CUSTOM_EMOJIS_FILE, CUSTOM_EMOJIS)
     _request_live_bot_data_sync()
     return jsonify({
@@ -9343,6 +9368,28 @@ def admin_api_set_service_emoji():
         "custom_emoji_id": ceid,
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
     })
+
+
+@app.route('/admin/api/custom-emojis/preview-menu', methods=['POST'])
+def admin_api_preview_reply_menu():
+    """إرسال القائمة السفلية المحدّثة مباشرة إلى الأدمن على تيليجرام للمعاينة الفورية."""
+    if not _is_admin_web_authorized():
+        return jsonify({"error": "unauthorized"}), 403
+    if not ADMIN_ID or not str(ADMIN_ID).strip().lstrip('-').isdigit():
+        return jsonify({"error": "ADMIN_ID غير مضبوط"}), 400
+    data = request.get_json(silent=True) or {}
+    lang = 'en' if str(data.get('lang') or '').strip().lower() == 'en' else 'ar'
+    try:
+        uid = int(str(ADMIN_ID).strip())
+        msg = (
+            "⌨️ Updated bottom reply menu with your latest Emoji Studio settings."
+            if lang == 'en'
+            else "⌨️ تم تحديث القائمة السفلية للبوت حسب إعدادات استوديو الإيموجي."
+        )
+        bot.send_message(uid, msg, reply_markup=main_menu(uid, lang=lang), parse_mode="HTML")
+        return jsonify({"status": "ok"})
+    except Exception as exc:
+        return jsonify({"error": f"تعذر إرسال القائمة إلى تيليجرام: {exc}"}), 400
 
 _VISION_MAP_JOB_LOCK = threading.Lock()
 _VISION_MAP_JOB = {

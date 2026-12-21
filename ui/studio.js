@@ -8,13 +8,30 @@ function studioEl(tag, cls, text) {
 let studioMappings={},studioSelected='',studioPack='';
 const studioThumbUrls=new Set();
 window.addEventListener('pagehide',()=>{studioThumbUrls.forEach(url=>URL.revokeObjectURL(url));studioThumbUrls.clear();});
+const STUDIO_REPLY_MENU=[
+  {key:'menu_services',label:'🛍️ المنتجات',full:true},
+  {key:'menu_account',label:'👤 حسابي'},
+  {key:'menu_referrals',label:'🎁 الدعوات'},
+  {key:'menu_support',label:'💬 الدعم الفني'},
+  {key:'menu_orders',label:'📦 طلباتي'},
+  {key:'menu_reseller',label:'🌐 واجهة الموزعين API',full:true}
+];
+const STUDIO_INLINE_MENU=[
+  {key:'menu_website',label:'🌐 زر الموقع'},
+  {key:'menu_topup',label:'💲 المحفظة / الشحن'},
+  {key:'menu_more',label:'🎁 الهدايا'},
+  {key:'menu_guide',label:'🔑 API الموزعين (الترحيب)'},
+  {key:'menu_clear',label:'🧹 مسح المحادثة'},
+  {key:'menu_vendor',label:'🤝 كن موزعاً / شريكاً'},
+  {key:'menu_lang',label:'🌐 زر اللغة'}
+];
 function studioEmojiMount() {
   const page=ccEl('tab-bot_emojis');if(!page||ccEl('ccEmojiStudio'))return;
   const legacy=studioEl('details','cc-emoji-legacy');
   legacy.append(studioEl('summary','','أدوات الإيموجي المتقدمة'));
   while(page.firstChild)legacy.append(page.firstChild);
   const studio=studioEl('div');studio.id='ccEmojiStudio';
-  studio.innerHTML='<div class="cc-emoji-intro"><section class="cc-panel cc-emoji-card"><h3>استيراد إيموجي</h3><p>الصق رابط حزمة تيليجرام أو رابط إيموجي مخصص لمعاينته.</p><label class="cc-emoji-field">رابط تيليجرام أو المعرّف<input id="ccEmojiLink" dir="ltr" placeholder="https://t.me/addemoji/PackName"></label><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiImport">معاينة</button><button type="button" class="cc-btn" id="ccEmojiAI" disabled>تحليل وربط تلقائي بالذكاء الاصطناعي</button></div><div id="ccEmojiFeedback" class="cc-emoji-feedback" role="status"></div></section><section class="cc-panel cc-emoji-card"><h3>ربط بخدمة</h3><p>اختر الخدمة والإيموجي ثم احفظ الربط. <small id="ccEmojiSvcCount" style="opacity:.78;"></small></p><label class="cc-emoji-field">بحث في الخدمات والأقسام<input id="ccEmojiServiceSearch" type="search" placeholder="🔎 ابحث باسم أي خدمة أو قسم (متوفر أو غير متوفر)..."></label><label class="cc-emoji-field">الخدمة أو الزر<select id="ccEmojiService"></select></label><label class="cc-emoji-field">معرّف الإيموجي<input id="ccEmojiId" dir="ltr" inputmode="numeric" placeholder="custom_emoji_id"></label><div id="ccEmojiPreview" class="cc-emoji-preview">اختر إيموجي للمعاينة</div><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiSave">حفظ الربط</button><button type="button" class="cc-btn" id="ccEmojiRemove">إزالة الربط</button></div></section></div><section class="cc-panel cc-emoji-card" id="ccEmojiGalleryPanel" hidden><h3>معرض الحزمة</h3><p>اضغط على الإيموجي لاختياره للخدمة المحددة.</p><div id="ccEmojiGallery" class="cc-emoji-gallery"></div></section><section class="cc-panel cc-emoji-card"><div class="cc-panel-head"><div><h3>الإيموجيات المربوطة</h3><p>اختر خدمة لتعديل إيموجيها.</p></div><button type="button" class="cc-btn" id="ccEmojiReload">تحديث</button></div><div id="ccEmojiMap" class="cc-emoji-map"></div></section>';
+  studio.innerHTML='<div class="cc-emoji-intro"><section class="cc-panel cc-emoji-card"><h3>استيراد إيموجي</h3><p>الصق رابط حزمة تيليجرام أو رابط إيموجي مخصص لمعاينته.</p><label class="cc-emoji-field">رابط تيليجرام أو المعرّف<input id="ccEmojiLink" dir="ltr" placeholder="https://t.me/addemoji/PackName"></label><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiImport">معاينة</button><button type="button" class="cc-btn" id="ccEmojiAI" disabled>تحليل وربط تلقائي بالذكاء الاصطناعي</button></div><div id="ccEmojiFeedback" class="cc-emoji-feedback" role="status"></div></section><section class="cc-panel cc-emoji-card"><h3>ربط بخدمة</h3><p>اختر الخدمة والإيموجي ثم احفظ الربط. <small id="ccEmojiSvcCount" style="opacity:.78;"></small></p><label class="cc-emoji-field">بحث في الخدمات والأقسام<input id="ccEmojiServiceSearch" type="search" placeholder="🔎 ابحث باسم أي خدمة أو قسم (متوفر أو غير متوفر)..."></label><label class="cc-emoji-field">الخدمة أو الزر<select id="ccEmojiService"></select></label><label class="cc-emoji-field">معرّف الإيموجي<input id="ccEmojiId" dir="ltr" inputmode="numeric" placeholder="custom_emoji_id"></label><div id="ccEmojiPreview" class="cc-emoji-preview">اختر إيموجي للمعاينة</div><div class="cc-actions"><button type="button" class="cc-btn cc-primary" id="ccEmojiSave">حفظ الربط</button><button type="button" class="cc-btn" id="ccEmojiRemove">إزالة الربط</button></div></section></div><section class="cc-panel cc-emoji-card" id="ccBotReplyMenuPanel"><div class="cc-panel-head"><div><h3>⌨️ أزرار القائمة السفلية للبوت (اختر من القائمة...)</h3><p>اضغط على أي زر من الأزرار بالأسفل لاختياره ثم اختر الإيموجي واضغط حفظ الربط.</p></div><button type="button" class="cc-btn" id="ccEmojiPreviewMenuBtn">📲 تحديث القائمة في تيليجرام</button></div><div id="ccEmojiReplyKbd" class="cc-tg-kbd" role="group" aria-label="أزرار القائمة السفلية للبوت"></div><p style="margin:12px 0 4px;">أزرار رسالة الترحيب والإضافية:</p><div id="ccEmojiInlineRow" class="cc-tg-subrow"></div></section><section class="cc-panel cc-emoji-card" id="ccEmojiGalleryPanel" hidden><h3>معرض الحزمة</h3><p>اضغط على الإيموجي لاختياره للخدمة المحددة.</p><div id="ccEmojiGallery" class="cc-emoji-gallery"></div></section><section class="cc-panel cc-emoji-card"><div class="cc-panel-head"><div><h3>الإيموجيات المربوطة</h3><p>اختر خدمة لتعديل إيموجيها.</p></div><button type="button" class="cc-btn" id="ccEmojiReload">تحديث</button></div><div id="ccEmojiMap" class="cc-emoji-map"></div></section>';
   page.append(studio,legacy);
   const select=ccEl('ccEmojiService');
   Array.from(ccEl('botEmojiServiceKey')?.options||[]).forEach(o=>select.add(new Option(o.textContent,o.value)));
@@ -23,9 +40,57 @@ function studioEmojiMount() {
   ccEl('ccEmojiSave').addEventListener('click',()=>studioSave(false));
   ccEl('ccEmojiRemove').addEventListener('click',()=>studioSave(true));
   ccEl('ccEmojiReload').addEventListener('click',studioLoad);
-  select.addEventListener('change',()=>studioSelectId(studioMappings[select.value]||''));
+  ccEl('ccEmojiPreviewMenuBtn')?.addEventListener('click',studioPreviewReplyMenu);
+  select.addEventListener('change',()=>{studioSelectId(studioMappings[select.value]||'');studioSyncMenuPressed();});
   ccEl('ccEmojiId').addEventListener('input',()=>studioSelectId(ccEl('ccEmojiId').value,false));
   ccEl('ccEmojiServiceSearch')?.addEventListener('input',()=>studioRenderServiceOptions(ccEl('ccEmojiServiceSearch').value));
+  studioRenderBotMenus();
+}
+function studioSyncMenuPressed() {
+  const cur=ccEl('ccEmojiService')?.value||'';
+  document.querySelectorAll('.cc-tg-btn,.cc-tg-subbtn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===cur)));
+}
+function studioSelectKey(key) {
+  const select=ccEl('ccEmojiService');if(!select)return;
+  const srch=ccEl('ccEmojiServiceSearch');if(srch&&srch.value){srch.value='';studioRenderServiceOptions('');}
+  if(!Array.from(select.options).some(o=>o.value===key))select.add(new Option(key,key));
+  select.value=key;
+  studioSelectId(studioMappings[key]||'');
+  studioSyncMenuPressed();
+  ccEl('ccEmojiId')?.focus();
+}
+function studioRenderBotMenus() {
+  const kbd=ccEl('ccEmojiReplyKbd'),row=ccEl('ccEmojiInlineRow');if(!kbd||!row)return;
+  const cur=ccEl('ccEmojiService')?.value||'';
+  kbd.replaceChildren();
+  STUDIO_REPLY_MENU.forEach(item=>{
+    const hasCustom=!!studioMappings[item.key];
+    const b=studioEl('button','cc-tg-btn'+(item.full?' cc-tg-btn-full':''));
+    b.type='button';b.dataset.key=item.key;b.setAttribute('aria-pressed',String(item.key===cur));
+    b.append(studioEl('span','',item.label),studioEl('small','',hasCustom?'مخصص ✓':'افتراضي'));
+    b.addEventListener('click',()=>studioSelectKey(item.key));
+    kbd.append(b);
+  });
+  row.replaceChildren();
+  STUDIO_INLINE_MENU.forEach(item=>{
+    const hasCustom=!!studioMappings[item.key];
+    const b=studioEl('button','cc-tg-subbtn');
+    b.type='button';b.dataset.key=item.key;b.setAttribute('aria-pressed',String(item.key===cur));
+    b.textContent=item.label+(hasCustom?' ✓':'');
+    b.addEventListener('click',()=>studioSelectKey(item.key));
+    row.append(b);
+  });
+}
+async function studioPreviewReplyMenu() {
+  const btn=ccEl('ccEmojiPreviewMenuBtn');
+  if(btn)btn.disabled=true;
+  studioFeedback('جاري إرسال القائمة السفلية المحدّثة إلى حسابك على تيليجرام...');
+  try{
+    const r=await api('/admin/api/custom-emojis/preview-menu',{lang:'ar'});
+    if(!r||r.status!=='ok')throw new Error((r&&r.error)||'تعذر إرسال القائمة');
+    studioFeedback('تم إرسال القائمة السفلية المحدّثة إلى تيليجرام بنجاح.');
+  }catch(e){studioFeedback('تعذر تحديث القائمة في تيليجرام: '+e.message);}
+  finally{if(btn)btn.disabled=false;}
 }
 function studioFeedback(text){const el=ccEl('ccEmojiFeedback');if(el)el.textContent=text;}
 function studioSelectId(id,write=true) {
@@ -39,6 +104,7 @@ function studioSelectId(id,write=true) {
   else if(studioSelected)preview.append(studioEl('span','','✨'));
   preview.append(studioEl('span','',studioSelected?'الإيموجي المحدد · '+studioSelected:'اختر إيموجي للمعاينة'));
   document.querySelectorAll('.cc-emoji-tile').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===studioSelected)));
+  studioSyncMenuPressed();
 }
 let studioCatalog={brands:[],services:[]};
 function studioRenderServiceOptions(query='') {
@@ -66,7 +132,7 @@ function studioRenderServiceOptions(query='') {
     const stLbl=s.availability==='available'?'متوفرة':(s.availability==='out_of_stock'?'نفذت':'غير متوفرة');
     return {value:s.key,text:`${dot} ${s.name} [${stLbl}]${studioMappings[s.key]?' ✓':''}`};
   });
-  const menuKeys=new Set(['menu_website','menu_services','menu_topup','menu_more','menu_account','menu_support','menu_guide','menu_clear','menu_vendor','search','refresh','home','back','prev','next']);
+  const menuKeys=new Set(['menu_website','menu_services','menu_topup','menu_more','menu_account','menu_support','menu_guide','menu_clear','menu_vendor','menu_referrals','menu_orders','menu_reseller','menu_lang','search','refresh','home','back','prev','next']);
   const menuItems=baseOpts.filter(o=>menuKeys.has(o.value)||(!brands.length&&!svcs.length)).filter(o=>!q||o.text.toLowerCase().includes(q)||o.value.toLowerCase().includes(q));
   addGroup('📁 الأقسام والعلامات (الكل — متوفر وغير متوفر)',brandItems);
   addGroup('📦 جميع الخدمات المسحوبة (متوفرة وغير متوفرة)',svcItems);
@@ -80,8 +146,11 @@ function studioMap(map) {
   const select=ccEl('ccEmojiService'),grid=ccEl('ccEmojiMap');if(!select||!grid)return;
   studioRenderServiceOptions(ccEl('ccEmojiServiceSearch')?.value||'');
   const labelByKey={};
+  STUDIO_REPLY_MENU.forEach(m=>labelByKey[m.key]=m.label);
+  STUDIO_INLINE_MENU.forEach(m=>labelByKey[m.key]=m.label);
   (studioCatalog.brands||[]).forEach(b=>labelByKey[b.key]=b.label);
   (studioCatalog.services||[]).forEach(s=>labelByKey[s.key]=s.name);
+  studioRenderBotMenus();
   grid.replaceChildren();
   Object.entries(studioMappings).filter(([k])=>!k.startsWith('pack_')).sort(([a],[b])=>a.localeCompare(b)).forEach(([key,id])=>{
     const button=studioEl('button','cc-map-item');button.type='button';

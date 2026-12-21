@@ -225,6 +225,83 @@ class EmojiVisionTests(unittest.TestCase):
                 bot._VISION_MAP_JOB.clear()
                 bot._VISION_MAP_JOB.update(orig_job)
 
+    def test_manual_menu_emoji_edits_persist_and_protect_from_autoload(self):
+        client = bot.app.test_client()
+        headers = {"X-Admin-Key": bot.ADMIN_WEB_TOKEN}
+        orig_ps = dict(bot.PRICE_SETTINGS)
+        try:
+            with patch.dict(bot.CUSTOM_EMOJIS, {}, clear=True), \
+                 patch.dict(bot.PRICE_SETTINGS, {"manual_custom_emoji_keys": []}, clear=False), \
+                 patch.object(bot, "save_json_file", return_value=True), \
+                 patch.object(bot, "_request_live_bot_data_sync", return_value=None):
+                for key, eid in (
+                    ("menu_reseller", "566666666661"),
+                    ("menu_referrals", "566666666662"),
+                    ("menu_orders", "566666666663"),
+                ):
+                    r = client.post(
+                        "/admin/api/custom-emojis/set-service",
+                        json={"key": key, "custom_emoji_id": eid},
+                        headers=headers,
+                    )
+                    self.assertEqual(r.status_code, 200)
+                    self.assertEqual(bot.CUSTOM_EMOJIS[key], eid)
+                    self.assertIn(key, bot.PRICE_SETTINGS["manual_custom_emoji_keys"])
+
+                # Remove menu_orders manually -> must stay cleared & protected
+                rm = client.post(
+                    "/admin/api/custom-emojis/set-service",
+                    json={"key": "menu_orders", "custom_emoji_id": ""},
+                    headers=headers,
+                )
+                self.assertEqual(rm.status_code, 200)
+                self.assertNotIn("menu_orders", bot.CUSTOM_EMOJIS)
+                self.assertIn("menu_orders", bot.PRICE_SETTINGS["manual_custom_emoji_keys"])
+
+                # Simulate startup autoload trying to overwrite those menu slots
+                fake_stickers = [
+                    types.SimpleNamespace(custom_emoji_id="577777777771", emoji="🎁", is_animated=True, is_video=False),
+                    types.SimpleNamespace(custom_emoji_id="577777777772", emoji="📦", is_animated=True, is_video=False),
+                    types.SimpleNamespace(custom_emoji_id="577777777773", emoji="👤", is_animated=True, is_video=False),
+                ]
+                fake_bot = types.SimpleNamespace(
+                    get_sticker_set=lambda _name: types.SimpleNamespace(title="TestPack", stickers=fake_stickers)
+                )
+                loaded = bot._autoload_premium_emoji_pack(fake_bot, ["test_pack"])
+                self.assertEqual(loaded, 3)
+                # Manual keys must NOT be overwritten or re-populated
+                self.assertEqual(bot.CUSTOM_EMOJIS["menu_referrals"], "566666666662")
+                self.assertNotIn("menu_orders", bot.CUSTOM_EMOJIS)
+                # Non-manual key gets auto-matched
+                self.assertEqual(bot.CUSTOM_EMOJIS["menu_account"], "577777777773")
+        finally:
+            bot.PRICE_SETTINGS.clear()
+            bot.PRICE_SETTINGS.update(orig_ps)
+
+    def test_preview_reply_menu_endpoint_auth_and_send(self):
+        client = bot.app.test_client()
+        unauth = client.post("/admin/api/custom-emojis/preview-menu", json={"lang": "ar"})
+        self.assertEqual(unauth.status_code, 403)
+
+        sent_calls = []
+
+        def fake_send_message(chat_id, text, reply_markup=None, parse_mode=None):
+            sent_calls.append((chat_id, text, reply_markup, parse_mode))
+            return types.SimpleNamespace(message_id=99)
+
+        with patch.object(bot, "ADMIN_ID", "1941469722"), \
+             patch.object(bot.bot, "send_message", side_effect=fake_send_message):
+            resp = client.post(
+                "/admin/api/custom-emojis/preview-menu",
+                json={"lang": "ar"},
+                headers={"X-Admin-Key": bot.ADMIN_WEB_TOKEN},
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.get_json()["status"], "ok")
+            self.assertEqual(len(sent_calls), 1)
+            self.assertEqual(sent_calls[0][0], 1941469722)
+            self.assertIsNotNone(sent_calls[0][2])
+
 
 if __name__ == "__main__":
     unittest.main()
