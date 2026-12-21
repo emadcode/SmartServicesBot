@@ -1,0 +1,526 @@
+/* ============================================================================
+ * SmartService — Single Unified SaaS Controller (smart-saas.js v1)
+ * - Light Mode default + clean Dark Mode toggle (persisted)
+ * - Honest live connection & proxy status monitor (ZERO fake Online/100% states)
+ * - Notification Center popover with live unread count
+ * - Real 27-Governorate Egypt Choropleth Map (confirmed addresses only, zero IP guessing)
+ * - Filterable Live Activity Center + Executive KPIs
+ * - ONE compact floating Nora AI widget (hidden on Auth Gate)
+ * ============================================================================ */
+(() => {
+  const THEME_KEY = 'ss_theme_mode';
+  let mapDataset = null;
+  let lastAnalytics = null;
+  let selectedGovCode = '';
+  let activityFilter = 'all';
+  let lastActivityItems = [];
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+  const fmtNum = (n) => {
+    const v = Number(n);
+    return Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
+  };
+
+  /* ---------------- Theme (Light default + Dark toggle) ---------------- */
+  function applyTheme(mode, persist = true) {
+    const t = mode === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    document.body.setAttribute('data-theme', t);
+    document.body.classList.toggle('theme-light', t === 'light');
+    document.body.classList.toggle('theme-dark', t === 'dark');
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
+    }
+    const btn = document.getElementById('ssThemeToggle');
+    if (btn) btn.setAttribute('aria-pressed', String(t === 'dark'));
+    if (lastAnalytics) renderChoropleth(lastAnalytics);
+  }
+
+  function choroScale() {
+    const cs = getComputedStyle(document.documentElement);
+    return [0, 1, 2, 3, 4].map((i) => cs.getPropertyValue(`--ss-choro-${i}`).trim() || '#eef2f7');
+  }
+
+  function colorForValue(val, maxVal, scale) {
+    if (!val || val <= 0 || maxVal <= 0) return scale[0];
+    const r = val / maxVal;
+    if (r >= 0.75) return scale[4];
+    if (r >= 0.45) return scale[3];
+    if (r >= 0.2) return scale[2];
+    return scale[1];
+  }
+
+  /* ---------------- Honest Connection Indicators ---------------- */
+  function setConnBadge(el, state, text) {
+    if (!el) return;
+    el.dataset.state = state;
+    const sp = el.querySelector('span');
+    if (sp) sp.textContent = text;
+    else el.textContent = text;
+  }
+
+  async function checkLiveConnections() {
+    const livePill = document.getElementById('neonLive');
+    const syncPill = document.getElementById('ssSyncStamp');
+    const botBadge = document.getElementById('tgBotLiveBadge');
+    const priceBadge = document.getElementById('liveSyncPriceBadge');
+
+    if (typeof window.api !== 'function' || !window.API_BASE) {
+      setConnBadge(livePill, 'offline', 'غير متصل');
+      setConnBadge(syncPill, 'offline', 'آخر مزامنة: غير متصل');
+      if (botBadge) { botBadge.className = 'badge badge-muted'; botBadge.textContent = 'غير مفحوص'; }
+      if (priceBadge) { priceBadge.className = 'badge badge-muted'; priceBadge.textContent = 'بانتظار الاتصال'; }
+      return;
+    }
+
+    try {
+      const r = await window.api('/admin/api/noor-health');
+      if (r && r.telegram === true) {
+        setConnBadge(livePill, 'online', 'متصل (حي)');
+        if (botBadge) { botBadge.className = 'badge badge-success'; botBadge.textContent = 'متصل بالبوت'; }
+      } else if (r && r.telegram === false) {
+        setConnBadge(livePill, 'degraded', 'السيرفر متصل · البوت غير متاح');
+        if (botBadge) { botBadge.className = 'badge badge-warn'; botBadge.textContent = 'البوت غير متصل'; }
+      } else {
+        setConnBadge(livePill, 'offline', 'غير متصل');
+        if (botBadge) { botBadge.className = 'badge badge-muted'; botBadge.textContent = 'غير مفحوص'; }
+      }
+    } catch (_) {
+      setConnBadge(livePill, 'offline', 'السيرفر غير متصل');
+      if (botBadge) { botBadge.className = 'badge badge-danger'; botBadge.textContent = 'تعذر الاتصال'; }
+    }
+  }
+
+  /* ---------------- Notification Center ---------------- */
+  function renderNotifications(state) {
+    const badge = document.getElementById('ssNotifBadge');
+    const list = document.getElementById('ssNotifList');
+    if (!badge || !list) return;
+    const items = [];
+    const alerts = Array.isArray(state?.smart_alerts) ? state.smart_alerts : [];
+    for (const a of alerts.slice(0, 8)) {
+      items.push({ title: a.title || a.message || 'تنبيه نظام', nav: a.tab || 'monitoring' });
+    }
+    const st = state?.stats || {};
+    if (Number(st.pending_deposits || 0) > 0) {
+      items.push({ title: `${st.pending_deposits} طلب شحن بانتظار المراجعة`, nav: 'deposits' });
+    }
+    if (Number(st.orders_pending || 0) > 0) {
+      items.push({ title: `${st.orders_pending} طلب قيد التنفيذ أو المراجعة`, nav: 'orders' });
+    }
+    badge.textContent = String(items.length);
+    badge.hidden = items.length === 0;
+    if (!items.length) {
+      list.innerHTML = '<div class="ss-empty-mini">لا توجد تنبيهات نشطة حالياً.</div>';
+      return;
+    }
+    list.innerHTML = items.map((it) =>
+      `<button type="button" class="ss-notif-item" data-nav="${esc(it.nav)}">${esc(it.title)}</button>`
+    ).join('');
+    list.querySelectorAll('[data-nav]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.getElementById('ssNotifPop').hidden = true;
+        if (typeof window.ssV3Navigate === 'function') window.ssV3Navigate(b.dataset.nav);
+      });
+    });
+  }
+
+  /* ---------------- Executive KPIs & Live Activity ---------------- */
+  function updateExecKpis(state) {
+    if (!state) return;
+    const st = state.stats || {};
+    const an = state.geo_analytics || lastAnalytics;
+    const totals = an?.totals || {};
+
+    const aovEl = document.getElementById('ssKpiAov');
+    if (aovEl) aovEl.textContent = st.aov !== undefined && st.aov !== null ? `${fmtNum(st.aov)} EGP` : '—';
+
+    const convEl = document.getElementById('ssKpiConv');
+    const convSub = document.getElementById('ssKpiConvSub');
+    if (convEl) {
+      if (st.conversion_rate !== null && st.conversion_rate !== undefined && Number.isFinite(Number(st.conversion_rate))) {
+        convEl.textContent = `${fmtNum(st.conversion_rate)}%`;
+        if (convSub) convSub.textContent = `من ${fmtNum(st.visits_total || 0)} زيارة مسجّلة`;
+      } else {
+        convEl.textContent = 'غير متاح';
+        if (convSub) convSub.textContent = 'لا توجد بيانات زيارات كافية';
+      }
+    }
+
+    const srcEl = document.getElementById('ssKpiSources');
+    const srcSub = document.getElementById('ssKpiSourcesSub');
+    if (srcEl) {
+      const webO = Number(st.website_orders ?? totals.website_orders ?? 0);
+      const botO = Number(st.bot_orders ?? totals.bot_orders ?? 0);
+      srcEl.textContent = `${fmtNum(webO)} / ${fmtNum(botO)}`;
+      if (srcSub) srcSub.textContent = `موقع: ${webO} • بوت: ${botO}`;
+    }
+
+    const covEl = document.getElementById('ssKpiGovCov');
+    const covSub = document.getElementById('ssKpiGovCovSub');
+    if (covEl) {
+      const loc = Number(totals.located_orders || 0);
+      const tot = Number(totals.orders || 0);
+      covEl.textContent = tot > 0 ? `${Math.round((loc / tot) * 100)}%` : '—';
+      if (covSub) covSub.textContent = tot > 0 ? `${loc} مؤكد • ${Number(totals.unknown_orders || 0)} غير محدد` : 'لا توجد طلبات مسجّلة';
+    }
+
+    const syncPill = document.getElementById('ssSyncStamp');
+    if (syncPill && (state.last_sync_at || st.last_sync_at)) {
+      setConnBadge(syncPill, 'online', `آخر مزامنة: ${state.last_sync_at || st.last_sync_at}`);
+    }
+    const priceBadge = document.getElementById('liveSyncPriceBadge');
+    if (priceBadge && state.last_sync_at) {
+      priceBadge.className = 'badge badge-success';
+      priceBadge.textContent = `متزامن (${state.last_sync_at.slice(11, 16)})`;
+    }
+
+    renderLiveActivity(state.live_activity || []);
+    renderNotifications(state);
+  }
+
+  function classifyActivity(item) {
+    const txt = String(item?.text || item?.message || item?.type || '').toLowerCase();
+    if (/order|طلب|شراء|تسليم/.test(txt)) return 'order';
+    if (/pay|دفع|شحن|رصيد|فودافون|إنستاباي|محفظ|transfer|wallet/.test(txt)) return 'payment';
+    return 'bot';
+  }
+
+  function renderLiveActivity(items) {
+    lastActivityItems = Array.isArray(items) ? items : [];
+    const el = document.getElementById('ssActList');
+    if (!el) return;
+    const filtered = lastActivityItems.filter((it) => activityFilter === 'all' || classifyActivity(it) === activityFilter);
+    if (!filtered.length) {
+      el.innerHTML = '<div class="ss-empty-mini">لا توجد أحداث مباشرة مطابقة حالياً.</div>';
+      return;
+    }
+    el.innerHTML = filtered.slice(0, 18).map((it) => {
+      const msg = typeof it === 'string' ? it : (it.text || it.message || '');
+      const ts = typeof it === 'object' ? (it.time || it.date || '') : '';
+      return `<div class="ss-act-row"><span>${esc(msg)}</span><small class="ss-muted ss-num">${esc(ts)}</small></div>`;
+    }).join('');
+  }
+
+  /* ---------------- 27-Governorate Egypt Choropleth Map ---------------- */
+  async function loadDataset() {
+    if (mapDataset) return mapDataset;
+    try {
+      const res = await fetch('./assets/egypt-governorates.json', { cache: 'force-cache' });
+      if (!res.ok) return null;
+      mapDataset = await res.json();
+      return mapDataset;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function navigateToOrdersForGov(code) {
+    if (typeof window.showTab === 'function') window.showTab('orders');
+    else if (typeof window.ssV3Navigate === 'function') window.ssV3Navigate('orders');
+    setTimeout(() => {
+      const sel = document.getElementById('ordGovFilter');
+      if (sel) {
+        sel.value = code;
+        if (typeof window.renderOrders === 'function') window.renderOrders();
+        sel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 100);
+  }
+
+  function renderDetailPanel(row) {
+    const box = document.getElementById('ssGovDetailPanel');
+    if (!box) return;
+    if (!row) {
+      box.innerHTML = '<div class="ss-empty-mini">اختر محافظة من الخريطة لعرض الإحصائيات التفصيلية. تُحتسب المبيعات فقط من المحافظة المؤكدة داخل الطلب.</div>';
+      return;
+    }
+    const src = row.sources || {};
+    const webC = Number(src.website || 0), botC = Number(src.telegram_bot || 0), apiC = Number(src.reseller_api || 0), manC = Number(src.external_manual || 0);
+    const totalS = Math.max(1, webC + botC + apiC + manC);
+    box.innerHTML =
+      `<div class="ss-gdp-head">
+        <div><h4>${esc(row.ar)}</h4><small>${esc(row.en || '')} • ${fmtNum(row.sales_pct || 0)}% من المبيعات</small></div>
+        <span class="badge badge-blue">${fmtNum(row.orders || 0)} طلب</span>
+      </div>
+      <div class="ss-gdp-grid">
+        <div class="ss-gdp-stat"><small>الإيرادات</small><strong>${fmtNum(row.revenue || 0)} EGP</strong></div>
+        <div class="ss-gdp-stat"><small>متوسط الطلب (AOV)</small><strong>${fmtNum(row.aov || 0)} EGP</strong></div>
+        <div class="ss-gdp-stat"><small>العملاء</small><strong>${fmtNum(row.customers || 0)}</strong></div>
+        <div class="ss-gdp-stat"><small>الحالة</small><strong>${row.completed_orders || 0} مكتمل · ${row.cancelled_orders || 0} ملغي</strong></div>
+      </div>
+      <div class="ss-src-bar">
+        <span class="s-web" style="width:${(webC / totalS) * 100}%"></span>
+        <span class="s-bot" style="width:${(botC / totalS) * 100}%"></span>
+        <span class="s-api" style="width:${(apiC / totalS) * 100}%"></span>
+        <span class="s-man" style="width:${(manC / totalS) * 100}%"></span>
+      </div>
+      <div class="ss-src-legend"><span>موقع: ${webC}</span><span>بوت: ${botC}</span>${apiC ? `<span>موزع: ${apiC}</span>` : ''}</div>
+      <button type="button" class="ss-gdp-cta" id="ssGovViewOrdersBtn">عرض طلبات محافظة ${esc(row.ar)}</button>`;
+    document.getElementById('ssGovViewOrdersBtn')?.addEventListener('click', () => navigateToOrdersForGov(row.code));
+  }
+
+  async function renderChoropleth(analytics) {
+    if (!analytics) return;
+    lastAnalytics = analytics;
+    const host = document.getElementById('ssEgyptSvgHost');
+    const list = document.getElementById('ssGovList');
+    const unkBox = document.getElementById('ssUnknownCard');
+    const tip = document.getElementById('ssGovTip');
+    const swatchEl = document.getElementById('ssChoroSwatches');
+    if (!host || !list) return;
+
+    const scale = choroScale();
+    if (swatchEl) {
+      swatchEl.innerHTML = 'أقل ' + scale.map((c) => `<i style="background:${c}"></i>`).join('') + ' أعلى';
+    }
+
+    const ds = await loadDataset();
+    const govRows = Array.isArray(analytics.governorates) ? analytics.governorates : [];
+    const byCode = new Map(govRows.map((g) => [g.code, g]));
+    const maxVal = Math.max(0, ...govRows.map((g) => Number(g.revenue || 0) || Number(g.orders || 0)));
+
+    const prodSel = document.getElementById('ssMapProductFilter');
+    if (prodSel && Array.isArray(analytics.products)) {
+      const prev = prodSel.value;
+      prodSel.innerHTML = '<option value="">كل المنتجات</option>' +
+        analytics.products.slice(0, 50).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      if (prev && analytics.products.includes(prev)) prodSel.value = prev;
+    }
+
+    if (ds && Array.isArray(ds.governorates)) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', ds.viewBox || '0 0 1000 888');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'خريطة محافظات مصر الـ 27');
+      for (const poly of ds.governorates) {
+        const row = byCode.get(poly.code) || { code: poly.code, ar: poly.ar, en: poly.en, orders: 0, revenue: 0, customers: 0, aov: 0, sales_pct: 0, completed_orders: 0, cancelled_orders: 0, sources: {} };
+        const val = Number(row.revenue || 0) || Number(row.orders || 0);
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', poly.d);
+        path.setAttribute('class', 'ss-gov-poly');
+        path.setAttribute('data-code', poly.code);
+        path.setAttribute('data-active', String(selectedGovCode === poly.code));
+        path.setAttribute('fill', colorForValue(val, maxVal, scale));
+        path.setAttribute('tabindex', '0');
+        path.setAttribute('role', 'button');
+        path.setAttribute('aria-label', `${poly.ar}: ${row.orders || 0} طلب`);
+        path.addEventListener('mouseenter', () => {
+          if (!tip) return;
+          tip.hidden = false;
+          tip.innerHTML = `<strong>${esc(row.ar)} (${esc(row.en || '')})</strong><br>الطلبات: <b>${fmtNum(row.orders || 0)}</b> • الإيراد: <b>${fmtNum(row.revenue || 0)} EGP</b>`;
+        });
+        path.addEventListener('mouseleave', () => { if (tip) tip.hidden = true; });
+        path.addEventListener('click', () => { selectedGovCode = poly.code; renderChoropleth(lastAnalytics); });
+        svg.appendChild(path);
+      }
+      host.replaceChildren(svg);
+    }
+
+    const activeRow = selectedGovCode ? byCode.get(selectedGovCode) : (govRows.find((r) => (r.orders || 0) > 0) || null);
+    renderDetailPanel(activeRow);
+
+    const unk = analytics.unknown || {};
+    if (unkBox) {
+      if ((unk.orders || 0) > 0) {
+        unkBox.hidden = false;
+        unkBox.innerHTML = `<span>غير محدد الموقع: <b>${fmtNum(unk.orders)}</b> طلب · ${fmtNum(unk.revenue || 0)} EGP (${fmtNum(unk.sales_pct || 0)}%)</span><button type="button" id="ssUnkBtn">عرضها</button>`;
+        document.getElementById('ssUnkBtn')?.addEventListener('click', () => navigateToOrdersForGov('__unknown__'));
+      } else {
+        unkBox.hidden = true;
+      }
+    }
+
+    const active = govRows.filter((g) => (g.orders || 0) > 0).slice(0, 12);
+    if (!active.length) {
+      list.innerHTML = '<div class="ss-empty-mini">لا توجد طلبات بمحافظات مؤكدة ضمن الفلتر الحالي.</div>';
+      return;
+    }
+    const maxL = Math.max(1, ...active.map((g) => Number(g.revenue || 0) || Number(g.orders || 0)));
+    list.innerHTML = active.map((g) => {
+      const pct = Math.max(6, Math.round(((Number(g.revenue || 0) || Number(g.orders || 0)) / maxL) * 100));
+      return `<button type="button" class="ss-gov-row" data-code="${esc(g.code)}" aria-pressed="${selectedGovCode === g.code}">
+        <div class="ss-gov-row-top"><b>${esc(g.ar)}</b><span>${fmtNum(g.orders)} طلب</span></div>
+        <div class="ss-gov-meta"><span>${fmtNum(g.revenue || 0)} EGP</span><span>${fmtNum(g.sales_pct || 0)}%</span></div>
+        <div class="ss-gov-bar"><i style="width:${pct}%"></i></div>
+      </button>`;
+    }).join('');
+    list.querySelectorAll('.ss-gov-row').forEach((b) => {
+      b.addEventListener('click', () => { selectedGovCode = b.dataset.code; renderChoropleth(lastAnalytics); });
+    });
+  }
+
+  async function refreshGeo() {
+    if (typeof window.api !== 'function' || !window.API_BASE) return;
+    const p = new URLSearchParams();
+    const preset = document.getElementById('ssMapDatePreset')?.value || 'all';
+    if (preset !== 'all') p.set('date_from', new Date(Date.now() - Number(preset) * 86400000).toISOString().slice(0, 10));
+    const prod = document.getElementById('ssMapProductFilter')?.value || '';
+    const st = document.getElementById('ssMapStatusFilter')?.value || '';
+    const src = document.getElementById('ssMapSourceFilter')?.value || '';
+    if (prod) p.set('product', prod);
+    if (st) p.set('status', st);
+    if (src) p.set('source', src);
+    try {
+      const r = await window.api(`/admin/api/geo${p.toString() ? '?' + p.toString() : ''}`);
+      if (r && r.analytics) renderChoropleth(r.analytics);
+    } catch (_) {}
+  }
+
+  /* ---------------- ONE Compact Floating Nora Widget ---------------- */
+  function setupFloatingNora() {
+    const dlg = document.getElementById('ssNoraDialog');
+    if (!dlg) return;
+    const prof = dlg.querySelector('.ss-nora-profile');
+    if (prof && !prof.querySelector('.ss-nora-hdr-info')) {
+      const info = document.createElement('div');
+      info.className = 'ss-nora-hdr-info';
+      const h2 = prof.querySelector('h2');
+      const st = prof.querySelector('.ss-nora-state');
+      if (h2) info.appendChild(h2);
+      if (st) info.appendChild(st);
+      prof.querySelector('.ss-nora-portrait')?.after(info);
+
+      const talk = prof.querySelector('#ssNoraTalk');
+      if (talk) talk.textContent = 'صوت';
+
+      const minBtn = document.createElement('button');
+      minBtn.type = 'button'; minBtn.className = 'ss-nora-hdr-btn'; minBtn.title = 'تصغير'; minBtn.textContent = '−';
+      minBtn.addEventListener('click', () => dlg.classList.toggle('ss-nora-minimized'));
+
+      const expBtn = document.createElement('button');
+      expBtn.type = 'button'; expBtn.className = 'ss-nora-hdr-btn'; expBtn.title = 'توسيع'; expBtn.textContent = '⤢';
+      expBtn.addEventListener('click', () => { dlg.classList.remove('ss-nora-minimized'); dlg.classList.toggle('ss-nora-expanded'); });
+
+      const clsBtn = document.createElement('button');
+      clsBtn.type = 'button'; clsBtn.className = 'ss-nora-hdr-btn'; clsBtn.title = 'إغلاق'; clsBtn.textContent = '×';
+      clsBtn.addEventListener('click', () => { dlg.classList.remove('ss-nora-minimized'); dlg.open ? dlg.close() : dlg.removeAttribute('open'); });
+      prof.append(minBtn, expBtn, clsBtn);
+
+      const quick = document.createElement('div');
+      quick.className = 'ss-nora-quick';
+      for (const lbl of ['ملخص اليوم', 'الطلبات المعلقة', 'حالة البوت', 'أفضل محافظة']) {
+        const qb = document.createElement('button');
+        qb.type = 'button'; qb.textContent = lbl;
+        qb.addEventListener('click', () => {
+          const inp = dlg.querySelector('input[type="text"], textarea');
+          if (inp) { inp.value = lbl; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); }
+        });
+        quick.appendChild(qb);
+      }
+      prof.after(quick);
+    }
+
+    let fab = document.getElementById('ssNoraFab');
+    if (!fab) {
+      fab = document.createElement('button');
+      fab.type = 'button';
+      fab.id = 'ssNoraFab';
+      fab.setAttribute('aria-label', 'فتح المساعدة نور');
+      fab.innerHTML = '<i></i><span>اسأل نور</span>';
+      fab.addEventListener('click', () => {
+        dlg.classList.remove('ss-nora-minimized');
+        const mount = document.getElementById('ssNoraMount');
+        const drw = document.getElementById('aiAssistantDrawer');
+        if (mount && drw && !mount.contains(drw)) { drw.classList.add('in-nora-dialog'); mount.appendChild(drw); }
+        dlg.open ? dlg.close() : (typeof dlg.show === 'function' ? dlg.show() : dlg.setAttribute('open', ''));
+      });
+      document.body.appendChild(fab);
+    }
+
+    const syncFabVisibility = () => {
+      const gate = document.getElementById('adminAuthGate');
+      const gateOpen = gate && getComputedStyle(gate).display !== 'none';
+      fab.hidden = Boolean(gateOpen);
+      if (gateOpen && dlg.open) dlg.close();
+    };
+    syncFabVisibility();
+    const gateEl = document.getElementById('adminAuthGate');
+    if (gateEl) new MutationObserver(syncFabVisibility).observe(gateEl, { attributes: true, attributeFilter: ['style', 'class'] });
+  }
+
+  /* ---------------- Init ---------------- */
+  function init() {
+    let saved = 'light';
+    try { saved = localStorage.getItem(THEME_KEY) || 'light'; } catch (_) {}
+    applyTheme(saved === 'dark' ? 'dark' : 'light', false);
+
+    document.getElementById('ssThemeToggle')?.addEventListener('click', () => {
+      applyTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark', true);
+    });
+
+    document.getElementById('ssNotifBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('ssNotifPop');
+      if (pop) pop.hidden = !pop.hidden;
+    });
+
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('ssNotifPop');
+      if (pop && !pop.hidden && !e.target.closest('.ss-pop-wrap')) pop.hidden = true;
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('ccSearch')?.focus();
+      }
+      if (e.key === 'Escape') {
+        const pop = document.getElementById('ssNotifPop');
+        if (pop) pop.hidden = true;
+        const dlg = document.getElementById('ssNoraDialog');
+        if (dlg && dlg.open) dlg.close();
+      }
+    });
+
+    document.querySelectorAll('#ssMapFilters select').forEach((s) => s.addEventListener('change', refreshGeo));
+    document.getElementById('ssMapResetBtn')?.addEventListener('click', () => {
+      document.getElementById('ssMapDatePreset').value = 'all';
+      document.getElementById('ssMapProductFilter').value = '';
+      document.getElementById('ssMapStatusFilter').value = '';
+      document.getElementById('ssMapSourceFilter').value = '';
+      selectedGovCode = '';
+      refreshGeo();
+    });
+
+    document.querySelectorAll('#ssActFilters .ss-pill').forEach((b) => {
+      b.addEventListener('click', () => {
+        activityFilter = b.dataset.cat;
+        document.querySelectorAll('#ssActFilters .ss-pill').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        renderLiveActivity(lastActivityItems);
+      });
+    });
+
+    setupFloatingNora();
+    renderChoropleth({ governorates: [], unknown: { orders: 0, revenue: 0, sales_pct: 0 }, totals: { orders: 0 }, products: [] });
+
+    // Wrap ssV3Render so real backend data feeds KPIs, Choropleth, Live Activity & Notifications
+    if (typeof window.ssV3Render === 'function' && !window.ssV3Render._ssHooked) {
+      const orig = window.ssV3Render;
+      const wrapped = function (state, live) {
+        const res = orig.call(this, state, live);
+        updateExecKpis(state);
+        if (state && state.geo_analytics) renderChoropleth(state.geo_analytics);
+        if (live) checkLiveConnections();
+        return res;
+      };
+      wrapped._ssHooked = true;
+      window.ssV3Render = wrapped;
+    }
+
+    // Export clean hooks
+    window.ssApplyTheme = applyTheme;
+    window.ssRenderChoropleth = renderChoropleth;
+    window.ssUpdateExecKpis = updateExecKpis;
+    window.ssRenderNotifications = renderNotifications;
+    window.ssCheckLiveConnections = checkLiveConnections;
+
+    setTimeout(checkLiveConnections, 800);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+})();

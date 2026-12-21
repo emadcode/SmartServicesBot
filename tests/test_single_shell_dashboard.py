@@ -1,0 +1,131 @@
+"""Single-Shell Architecture, Security Hygiene, Light/Dark Theme, and 27-Governorate Audit Tests."""
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ADMIN_HTML = (ROOT / "docs" / "admin.html").read_text(encoding="utf-8")
+INDEX_HTML = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+SAAS_CSS = (ROOT / "docs" / "assets" / "smart-saas.css").read_text(encoding="utf-8")
+SAAS_JS = (ROOT / "docs" / "assets" / "smart-saas.js").read_text(encoding="utf-8")
+SYNC_JS = (ROOT / "docs" / "sync.js").read_text(encoding="utf-8")
+PROXY_JS = (ROOT / "functions" / "[[path]].js").read_text(encoding="utf-8")
+EGYPT_JSON = json.loads((ROOT / "docs" / "assets" / "egypt-governorates.json").read_text(encoding="utf-8"))
+NODE = shutil.which("node")
+
+
+class SingleShellDashboardTests(unittest.TestCase):
+    def test_exactly_one_shell_sidebar_header_overview_and_no_duplicate_ids(self):
+        self.assertEqual(len(re.findall(r'<aside\s+id="ssV3Sidebar"', ADMIN_HTML)), 1)
+        self.assertEqual(len(re.findall(r'<header\s+id="ssV3Top"', ADMIN_HTML)), 1)
+        self.assertEqual(len(re.findall(r'<main\s+id="ssV3Overview"', ADMIN_HTML)), 1)
+        self.assertEqual(len(re.findall(r'<dialog\s+id="ssNoraDialog"', ADMIN_HTML)), 1)
+
+        # Zero duplicate shells or world map
+        for removed in (
+            'id="saasSidebar"',
+            'id="vxTopNav"',
+            'class="topbar"',
+            'id="dashNavGroupBar"',
+            'id="vxOverview"',
+            'id="saasWidgetBoard"',
+            'id="neonWorld"',
+            'id="experienceMapAsset"',
+            'world-map.svg',
+        ):
+            with self.subTest(removed=removed):
+                self.assertNotIn(removed, ADMIN_HTML)
+
+        # Zero duplicate HTML IDs across the entire document
+        ids = re.findall(r'\bid="([^"]+)"', ADMIN_HTML)
+        dups = [k for k, v in Counter(ids).items() if v > 1]
+        self.assertEqual(dups, [], f"Duplicate HTML IDs found: {dups}")
+
+    def test_single_unified_design_system_and_obsolete_files_deleted(self):
+        self.assertIn('./assets/smart-saas.css?v=2', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.js?v=1', ADMIN_HTML)
+        for obsolete in (
+            "v2-tokens.css",
+            "v2-components.css",
+            "desk.css",
+            "desk.js",
+            "v2-voice.js",
+            "classic-pro.css",
+            "classic-pro.js",
+            "cyber-city.css",
+            "cyber-city.js",
+            "cyber-city.svg",
+        ):
+            with self.subTest(obsolete=obsolete):
+                self.assertFalse((ROOT / "docs" / "assets" / obsolete).exists())
+                self.assertNotIn(obsolete, ADMIN_HTML)
+        for style_id in ("vxThemeStyles", "enterpriseSaasTokens", "neonStyles", "ccStyles", "orbitLayout", "studio-ui"):
+            self.assertNotIn(f'id="{style_id}"', ADMIN_HTML)
+
+    def test_light_default_and_dark_mode_toggle_present(self):
+        self.assertIn('<body data-theme="light" class="theme-light">', ADMIN_HTML)
+        self.assertIn('id="ssThemeToggle"', ADMIN_HTML)
+        self.assertIn('[data-theme="light"]', SAAS_CSS)
+        self.assertIn('[data-theme="dark"]', SAAS_CSS)
+        self.assertIn("ss_theme_mode", SAAS_JS)
+
+    def test_no_sensitive_config_or_fake_online_defaults_in_unauth_html(self):
+        for secret_or_fake in (
+            "01028835231",
+            "1941469722",
+            "emadabdelhailm",
+            "متصل سحابياً",
+            "متصل ومزامن",
+            "متصل لحظياً بين الموقع والبوت",
+            "Live Database Connected",
+        ):
+            with self.subTest(item=secret_or_fake):
+                self.assertNotIn(secret_or_fake, ADMIN_HTML)
+        self.assertIsNone(re.search(r'AIzaSy[A-Za-z0-9_-]{10,}', ADMIN_HTML), "Real Gemini API key found!")
+        self.assertIn('data-state="offline"', ADMIN_HTML)
+
+    def test_egypt_27_governorates_and_storefront_governorate_field(self):
+        govs = EGYPT_JSON.get("governorates", [])
+        self.assertEqual(len(govs), 27)
+        self.assertEqual(len({g["code"] for g in govs}), 27)
+        self.assertIn('id="ssEgyptSection"', ADMIN_HTML)
+        self.assertIn('id="ordGovFilter"', ADMIN_HTML)
+        self.assertIn('id="ordSourceFilter"', ADMIN_HTML)
+        self.assertIn('id="checkoutGovernorate"', INDEX_HTML)
+
+    def test_stable_production_proxy_and_strict_admin_cors(self):
+        self.assertIn("PRODUCTION_API_URL", PROXY_JS)
+        self.assertIn("/api/proxy-status", PROXY_JS)
+        self.assertIn("isAllowedAdminOrigin", PROXY_JS)
+        self.assertIn("Vary", PROXY_JS)
+        self.assertIn("https://smartservicesbot.pages.dev", SYNC_JS)
+
+    @unittest.skipUnless(NODE, "Node.js required for JS syntax verification")
+    def test_all_external_and_inline_scripts_parse(self):
+        for p in (
+            ROOT / "docs" / "assets" / "smart-saas.js",
+            ROOT / "docs" / "sync.js",
+        ):
+            res = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, timeout=15)
+            self.assertEqual(res.returncode, 0, f"{p}: {res.stderr}")
+
+        # Verify every inline <script> block in docs/admin.html
+        blocks = re.findall(r'<script(?:\s+id="([^"]*)")?\s*>([\s\S]*?)</script>', ADMIN_HTML)
+        self.assertGreater(len(blocks), 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            for idx, (sid, code) in enumerate(blocks):
+                if not code.strip():
+                    continue
+                fp = Path(tmp) / f"inline_{idx}_{sid or 'main'}.js"
+                fp.write_text(code, encoding="utf-8")
+                res = subprocess.run([NODE, "--check", str(fp)], capture_output=True, text=True, timeout=15)
+                self.assertEqual(res.returncode, 0, f"Inline script {sid or idx} failed: {res.stderr}")
+
+
+if __name__ == "__main__":
+    unittest.main()

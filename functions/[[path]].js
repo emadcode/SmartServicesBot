@@ -10,15 +10,24 @@ const GH_API_CFG = 'https://api.github.com/repos/emadcode/SmartServicesBot/conte
 const JSD_CFG = 'https://cdn.jsdelivr.net/gh/emadcode/SmartServicesBot@bot-data/bot_data/api_config.json';
 
 let _cachedApiUrl = '';
+let _cachedMode = 'disconnected';
 let _cachedAt = 0;
 const CACHE_TTL_MS = 20000;
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token',
-  'Access-Control-Max-Age': '86400',
-};
+const ALLOWED_ADMIN_ORIGINS = new Set([
+  'https://smartservicesbot.pages.dev',
+]);
+
+function isAllowedAdminOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const u = new URL(origin);
+    if (ALLOWED_ADMIN_ORIGINS.has(u.origin.toLowerCase())) return true;
+    return u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  } catch (e) {
+    return false;
+  }
+}
 
 const KNOWN_EXACT_PATHS = new Set([
   '/',
@@ -31,17 +40,31 @@ const KNOWN_EXACT_PATHS = new Set([
   '/products.json',
   '/bs_icon.png',
   '/bot_logo.png',
+  '/brand_logo.svg',
   '/hero_ai.jpg',
   '/banner.jpg',
-  '/brand_logo.svg',
   '/favicon.ico',
 ]);
 
 const KNOWN_PREFIXES = ['/posters/', '/logos/', '/fonts/', '/assets/'];
 
-function withCors(headersIn = {}, extra = {}) {
+function withCors(headersIn = {}, extra = {}, request = null, isAdminRoute = false) {
   const h = new Headers(headersIn);
-  for (const [k, v] of Object.entries(CORS_HEADERS)) h.set(k, v);
+  const reqOrigin = request ? (request.headers.get('Origin') || '') : '';
+  if (isAdminRoute) {
+    if (reqOrigin && isAllowedAdminOrigin(reqOrigin)) {
+      h.set('Access-Control-Allow-Origin', reqOrigin);
+      h.set('Access-Control-Allow-Credentials', 'true');
+    } else if (!reqOrigin) {
+      h.set('Access-Control-Allow-Origin', 'https://smartservicesbot.pages.dev');
+    }
+    h.set('Vary', 'Origin');
+  } else {
+    h.set('Access-Control-Allow-Origin', '*');
+  }
+  h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  h.set('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token');
+  h.set('Access-Control-Max-Age', '86400');
   h.set('Cache-Control', 'no-store');
   for (const [k, v] of Object.entries(extra)) h.set(k, v);
   return h;
@@ -109,12 +132,25 @@ async function probeHealth(origin, timeoutMs = 4000) {
   }
 }
 
-async function resolveBackendOrigin(forceRefresh = false, skipUrl = '') {
+async function resolveBackendOrigin(env, forceRefresh = false, skipUrl = '') {
   const now = Date.now();
   if (!forceRefresh && _cachedApiUrl && _cachedApiUrl !== skipUrl && (now - _cachedAt) < CACHE_TTL_MS) {
     return _cachedApiUrl;
   }
 
+  // 1. Prefer permanent stable origin from Cloudflare Pages environment variable (Named Tunnel / dedicated HTTPS API)
+  const stableOrigin = String((env && env.PRODUCTION_API_URL) || '').trim().replace(/\/+$/, '');
+  if (stableOrigin && stableOrigin.startsWith('https://') && stableOrigin !== skipUrl) {
+    const okStable = await probeHealth(stableOrigin, 4000);
+    if (okStable) {
+      _cachedApiUrl = okStable;
+      _cachedMode = 'stable_origin';
+      _cachedAt = Date.now();
+      return okStable;
+    }
+  }
+
+  // 2. Fallback to dynamic tunnel discovery only when stable origin is unset or unreachable
   const ts = now;
   const entries = [];
   await Promise.all([
@@ -154,13 +190,19 @@ async function resolveBackendOrigin(forceRefresh = false, skipUrl = '') {
     seen.add(u);
     candidates.push(u);
   }
-  if (!candidates.length) return '';
+  if (!candidates.length) {
+    _cachedMode = 'disconnected';
+    return '';
+  }
 
   const checks = await Promise.all(candidates.slice(0, 4).map((c) => probeHealth(c, 3800)));
   const live = checks.find(Boolean) || '';
   if (live) {
     _cachedApiUrl = live;
+    _cachedMode = 'tunnel_fallback';
     _cachedAt = Date.now();
+  } else {
+    _cachedMode = 'disconnected';
   }
   return live;
 }
@@ -206,12 +248,33 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const pathname = url.pathname;
 
+  const isAdminRoute = pathname.startsWith('/admin/api/');
   const isApiRoute =
     pathname === '/health' ||
+    pathname === '/api/proxy-status' ||
     pathname.startsWith('/api/') ||
-    pathname.startsWith('/admin/api/') ||
+    isAdminRoute ||
     pathname.startsWith('/webhook/') ||
     pathname.startsWith('/activate/');
+
+  if (pathname === '/api/proxy-status' && request.method === 'GET') {
+    const started = Date.now();
+    const resolved = await resolveBackendOrigin(env, false);
+    const healthy = Boolean(resolved);
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        healthy,
+        mode: healthy ? _cachedMode : 'disconnected',
+        latency_ms: Date.now() - started,
+        stable_configured: Boolean(env && env.PRODUCTION_API_URL),
+      }),
+      {
+        status: healthy ? 200 : 503,
+        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, {}, request, false),
+      }
+    );
+  }
 
   if (!isApiRoute) {
     const isKnownAsset = KNOWN_EXACT_PATHS.has(pathname) || KNOWN_PREFIXES.some((p) => pathname.startsWith(p));
@@ -238,19 +301,19 @@ export async function onRequest(context) {
   }
 
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: withCors() });
+    return new Response(null, { status: 204, headers: withCors({}, {}, request, isAdminRoute) });
   }
 
   const bodyBuf = (request.method !== 'GET' && request.method !== 'HEAD')
     ? await request.arrayBuffer()
     : null;
 
-  let origin = await resolveBackendOrigin(false);
+  let origin = await resolveBackendOrigin(env, false);
   let resp = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (!origin) {
       if (attempt > 0) await waitMs(1200);
-      origin = await resolveBackendOrigin(true);
+      origin = await resolveBackendOrigin(env, true);
     }
     if (!origin) continue;
     try {
@@ -259,7 +322,7 @@ export async function onRequest(context) {
       if ([502, 521, 530].includes(candidateResp.status) || (candidateResp.status === 503 && !ct.includes('application/json'))) {
         _cachedApiUrl = '';
         await waitMs(1000);
-        origin = await resolveBackendOrigin(true, origin);
+        origin = await resolveBackendOrigin(env, true, origin);
         continue;
       }
       resp = candidateResp;
@@ -267,7 +330,7 @@ export async function onRequest(context) {
     } catch (err) {
       _cachedApiUrl = '';
       await waitMs(1000);
-      origin = await resolveBackendOrigin(true, origin);
+      origin = await resolveBackendOrigin(env, true, origin);
     }
   }
 
@@ -277,7 +340,7 @@ export async function onRequest(context) {
     if (snap && Array.isArray(snap.services)) {
       return new Response(JSON.stringify({ ...snap, fallback_cache: true }), {
         status: 200,
-        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }),
+        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, {}, request, false),
       });
     }
   }
@@ -293,7 +356,7 @@ export async function onRequest(context) {
       }),
       {
         status: 503,
-        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, { 'Retry-After': '5' }),
+        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, { 'Retry-After': '5' }, request, isAdminRoute),
       }
     );
   }
@@ -301,6 +364,6 @@ export async function onRequest(context) {
   return new Response(resp.body, {
     status: resp.status,
     statusText: resp.statusText,
-    headers: withCors(resp.headers),
+    headers: withCors(resp.headers, {}, request, isAdminRoute),
   });
 }

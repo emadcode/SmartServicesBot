@@ -342,7 +342,19 @@
           if (okCur) return okCur;
         }
 
-        // 2. Discover live Bot API endpoints in parallel from all resilient mirrors
+        // 1b. Prefer permanent stable same-origin Cloudflare Pages proxy first (avoids chasing ephemeral trycloudflare URLs)
+        const permProxy = 'https://smartservicesbot.pages.dev';
+        if (force !== 'skip_current' || apiUrl !== permProxy) {
+          const proxyOk = await probeHealth(permProxy, 4500);
+          if (proxyOk) {
+            apiUrl = proxyOk;
+            localStorage.setItem('ss_api_url', apiUrl);
+            this.broadcast('API_URL_CHANGED', { url: apiUrl });
+            return apiUrl;
+          }
+        }
+
+        // 2. Fallback: Discover live Bot API endpoints in parallel from resilient mirrors
         const cfgEntries = [];
         const tsNow = Date.now();
         const fetchWithTimeout = async (u, opts = {}, ms = 4500) => {
@@ -423,18 +435,6 @@
             apiUrl = live;
             localStorage.setItem('ss_api_url', apiUrl);
             if (changed) this.broadcast('API_URL_CHANGED', { url: apiUrl });
-            return apiUrl;
-          }
-        }
-
-        // Permanent Cloudflare Pages Reverse Proxy fallback (always valid, handles rotating tunnels server-side)
-        const permProxy = 'https://smartservicesbot.pages.dev';
-        if (force !== 'skip_current' || apiUrl !== permProxy) {
-          const proxyOk = await probeHealth(permProxy, 5000);
-          if (proxyOk) {
-            apiUrl = proxyOk;
-            localStorage.setItem('ss_api_url', apiUrl);
-            this.broadcast('API_URL_CHANGED', { url: apiUrl });
             return apiUrl;
           }
         }
