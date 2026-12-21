@@ -10,12 +10,12 @@ html body,
 html body.theme-light,
 html body:not(.theme-light) {
   color-scheme: light !important;
-  --cp-canvas: #f8fafc;
+  --cp-canvas: #f7f8fa;
   --cp-surface: #ffffff;
-  --cp-subtle: #f1f5f9;
-  --cp-subtle-2: #e2e8f0;
-  --cp-border: #e2e8f0;
-  --cp-border-strong: #cbd5e1;
+  --cp-subtle: #f3f4f6;
+  --cp-subtle-2: #e5e7eb;
+  --cp-border: #e5e7eb;
+  --cp-border-strong: #d1d5db;
   --cp-ink: #0f172a;
   --cp-ink-2: #334155;
   --cp-muted: #64748b;
@@ -34,9 +34,9 @@ html body:not(.theme-light) {
   --cp-bad-border: #fecdd3;
   --cp-info: #0284c7;
   --cp-info-soft: #f0f9ff;
-  --cp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --cp-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.035);
-  --cp-shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --cp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --cp-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --cp-shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.05);
   --cp-radius: 14px;
   --cp-radius-sm: 10px;
   --cp-font: 'Cairo', 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -62,7 +62,8 @@ html body:not(.theme-light) {
   --neon-ink: var(--cp-ink) !important;
   --neon-muted: var(--cp-muted) !important;
 
-  background: var(--cp-canvas) !important;
+  background: #f7f8fa !important;
+  background-color: #f7f8fa !important;
   background-image: none !important;
   color: var(--cp-ink) !important;
   font-family: var(--cp-font) !important;
@@ -869,8 +870,117 @@ html body #adminWrap.classic-pro #daily h1 {
   background: var(--cp-subtle-2);
 }
 
-/* Ensure legacy world map & duplicate rows stay hidden when Egypt Choropleth is active */
-html body #cpEgyptWrap:not([hidden]) ~ * {
+/* Minimalist Sidebar Section Headers (zero grey boxes) */
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-group {
+  background: transparent !important;
+  border: none !important;
+  margin-top: 8px !important;
+  padding: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-label,
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar details > summary {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  padding: 10px 10px 4px !important;
+  letter-spacing: 0.02em;
+  border-radius: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-label:hover {
+  color: #475569 !important;
+}
+
+/* Force pure light-mode neutral cards — zero legacy green/cyan top borders */
+html body #adminWrap#adminWrap.ss-v3-app :is(.neon-stat, .cc-card, .cc-metric, .ss-module-card, #ccMetrics .neon-stat, #tab-tg_bot .card, .stat-card) {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #e5e7eb !important;
+  border-top: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: var(--cp-shadow) !important;
+  color: var(--cp-ink) !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+html body #adminWrap#adminWrap.ss-v3-app :is(.neon-stat, #ccMetrics .neon-stat, .cp-exec-kpi):hover {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app #ccMetrics .neon-stat::before,
+html body #adminWrap#adminWrap.ss-v3-app #ccMetrics .neon-stat::after,
+html body #adminWrap#adminWrap.ss-v3-app .neon-stat::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Hide legacy hero & command bar inside Overview (replaced by clean Executive Header + Topbar + Floating Nora) */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview > .neon-hero,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview > #deskCmdWrap,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview > #deskCommandBar {
+  display: none !important;
+}
+
+/* Clean 2-column Bento row for Work Queue + Live Activity Center */
+#cpBottomBento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+  align-items: start;
+}
+#cpBottomBento > #workQueue {
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px !important;
+}
+@media (max-width: 1024px) {
+  #cpBottomBento {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Executive Header Quick Actions */
+.cp-daily-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cp-quick-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--cp-border-strong);
+  background: var(--cp-surface);
+  color: var(--cp-ink-2);
+  font-family: var(--cp-font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.cp-quick-btn:hover {
+  background: var(--cp-subtle);
+  color: var(--cp-ink);
+}
+.cp-quick-btn.is-primary {
+  background: var(--cp-accent);
+  border-color: var(--cp-accent);
+  color: #ffffff;
+}
+.cp-quick-btn.is-primary:hover {
+  background: var(--cp-accent-hover);
+}
+
+/* Ensure legacy world map & duplicate desk rows stay hidden when Egypt Choropleth is active */
+html body #cpEgyptWrap:not([hidden]) ~ :is(#neonWorld, .deskLine, #deskEvents, #deskGeoInfo),
+html body #adminWrap.cp-egypt-mode :is(#neonWorld, .deskLine, #deskEvents, #deskGeoInfo) {
   display: none !important;
 }
 
@@ -1369,8 +1479,117 @@ html body #adminWrap .neon-primary-grid {
 
 /* ================= Responsive Breakpoints ================= */
 @media (max-width: 1120px) {
-  /* Ensure legacy world map & duplicate rows stay hidden when Egypt Choropleth is active */
-html body #cpEgyptWrap:not([hidden]) ~ * {
+  /* Minimalist Sidebar Section Headers (zero grey boxes) */
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-group {
+  background: transparent !important;
+  border: none !important;
+  margin-top: 8px !important;
+  padding: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-label,
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar details > summary {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  padding: 10px 10px 4px !important;
+  letter-spacing: 0.02em;
+  border-radius: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app #ssV3Sidebar .cc-nav-label:hover {
+  color: #475569 !important;
+}
+
+/* Force pure light-mode neutral cards — zero legacy green/cyan top borders */
+html body #adminWrap#adminWrap.ss-v3-app :is(.neon-stat, .cc-card, .cc-metric, .ss-module-card, #ccMetrics .neon-stat, #tab-tg_bot .card, .stat-card) {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #e5e7eb !important;
+  border-top: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: var(--cp-shadow) !important;
+  color: var(--cp-ink) !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+html body #adminWrap#adminWrap.ss-v3-app :is(.neon-stat, #ccMetrics .neon-stat, .cp-exec-kpi):hover {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app #ccMetrics .neon-stat::before,
+html body #adminWrap#adminWrap.ss-v3-app #ccMetrics .neon-stat::after,
+html body #adminWrap#adminWrap.ss-v3-app .neon-stat::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Hide legacy hero & command bar inside Overview (replaced by clean Executive Header + Topbar + Floating Nora) */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview > .neon-hero,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview > #deskCmdWrap,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview > #deskCommandBar {
+  display: none !important;
+}
+
+/* Clean 2-column Bento row for Work Queue + Live Activity Center */
+#cpBottomBento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+  align-items: start;
+}
+#cpBottomBento > #workQueue {
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px !important;
+}
+@media (max-width: 1024px) {
+  #cpBottomBento {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Executive Header Quick Actions */
+.cp-daily-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cp-quick-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--cp-border-strong);
+  background: var(--cp-surface);
+  color: var(--cp-ink-2);
+  font-family: var(--cp-font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.cp-quick-btn:hover {
+  background: var(--cp-subtle);
+  color: var(--cp-ink);
+}
+.cp-quick-btn.is-primary {
+  background: var(--cp-accent);
+  border-color: var(--cp-accent);
+  color: #ffffff;
+}
+.cp-quick-btn.is-primary:hover {
+  background: var(--cp-accent-hover);
+}
+
+/* Ensure legacy world map & duplicate desk rows stay hidden when Egypt Choropleth is active */
+html body #cpEgyptWrap:not([hidden]) ~ :is(#neonWorld, .deskLine, #deskEvents, #deskGeoInfo),
+html body #adminWrap.cp-egypt-mode :is(#neonWorld, .deskLine, #deskEvents, #deskGeoInfo) {
   display: none !important;
 }
 

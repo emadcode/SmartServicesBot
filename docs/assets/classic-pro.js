@@ -98,8 +98,26 @@
       pill.className = 'cp-bot-pill';
       pill.dataset.online = 'false';
       pill.innerHTML = '<i></i><span>فحص الاتصال…</span>';
-      meta.prepend(pill, syncEl);
+      const actions = document.createElement('div');
+      actions.className = 'cp-daily-actions';
+      actions.innerHTML =
+        '<button type="button" class="cp-quick-btn" id="cpQuickRefresh">🔄 تحديث حي</button>' +
+        '<button type="button" class="cp-quick-btn" id="cpQuickStore">🌐 المتجر</button>' +
+        '<button type="button" class="cp-quick-btn is-primary" id="cpQuickOrders">📦 الطلبات</button>';
+      meta.prepend(pill, syncEl, actions);
       daily.appendChild(meta);
+      actions.querySelector('#cpQuickRefresh')?.addEventListener('click', () => {
+        if (typeof window.refreshDashboardLive === 'function') window.refreshDashboardLive();
+        refreshBotStatus();
+        refreshEgyptGeo();
+      });
+      actions.querySelector('#cpQuickStore')?.addEventListener('click', () => {
+        if (typeof window.openLiveWebsite === 'function') window.openLiveWebsite();
+        else window.open('./index.html', '_blank', 'noopener');
+      });
+      actions.querySelector('#cpQuickOrders')?.addEventListener('click', () => {
+        navigateToOrdersForGov('');
+      });
     }
 
     let execKpis = document.getElementById('cpExecKpis');
@@ -141,7 +159,16 @@
       });
     }
 
-    const seq = [daily, metrics, execKpis, queue, chart, mapPanel, actCard, hero, cmdWrap].filter(Boolean);
+    let bento = document.getElementById('cpBottomBento');
+    if (!bento) {
+      bento = document.createElement('div');
+      bento.id = 'cpBottomBento';
+    }
+    if (queue && queue.parentElement !== bento) bento.appendChild(queue);
+    if (actCard && actCard.parentElement !== bento) bento.appendChild(actCard);
+
+    if (wrap) wrap.classList.add('cp-egypt-mode');
+    const seq = [daily, metrics, execKpis, chart, mapPanel, bento, hero, cmdWrap].filter(Boolean);
     let anchor = null;
     for (const node of seq) {
       if (!anchor) home.prepend(node);
@@ -270,9 +297,17 @@
           );
           const fBar = document.getElementById('cpMapFilters');
           const egWrap = document.getElementById('cpEgyptWrap');
+          const wrap = document.getElementById('adminWrap');
+          if (wrap) wrap.classList.toggle('cp-egypt-mode', activeMapMode === 'egypt');
           if (fBar) fBar.hidden = activeMapMode !== 'egypt';
           if (egWrap) egWrap.hidden = activeMapMode !== 'egypt';
           world.style.display = activeMapMode === 'world' ? '' : 'none';
+          const panelEl = world.closest('section');
+          if (panelEl) {
+            panelEl.querySelectorAll('.deskLine, #deskEvents, #deskGeoInfo').forEach((el) => {
+              el.style.display = activeMapMode === 'world' ? '' : 'none';
+            });
+          }
         });
       });
       head.appendChild(tabs);
@@ -331,6 +366,12 @@
     egWrap.append(canvas, side);
     world.before(filterBar, egWrap);
     world.style.display = 'none';
+    const panelEl = world.closest('section');
+    if (panelEl) {
+      panelEl.querySelectorAll('.deskLine, #deskEvents, #deskGeoInfo').forEach((el) => {
+        el.style.display = 'none';
+      });
+    }
 
     filterBar.querySelectorAll('select').forEach((sel) => {
       sel.addEventListener('change', () => refreshEgyptGeo());

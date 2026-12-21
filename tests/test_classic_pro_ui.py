@@ -22,14 +22,14 @@ class ClassicProDashboardTests(unittest.TestCase):
         self.assertNotIn("cyber-city.css", ADMIN_HTML)
         self.assertNotIn("cyber-city.js", ADMIN_HTML)
         self.assertIn('<body class="theme-light">', ADMIN_HTML)
-        self.assertIn('./assets/classic-pro.css?v=3', ADMIN_HTML)
-        self.assertIn('./assets/classic-pro.js?v=3', ADMIN_HTML)
+        self.assertIn('./assets/classic-pro.css?v=4', ADMIN_HTML)
+        self.assertIn('./assets/classic-pro.js?v=4', ADMIN_HTML)
         self.assertGreater(
-            ADMIN_HTML.index('./assets/classic-pro.css?v=3'),
+            ADMIN_HTML.index('./assets/classic-pro.css?v=4'),
             ADMIN_HTML.index('./assets/desk.css?v=13'),
         )
         self.assertGreater(
-            ADMIN_HTML.index('./assets/classic-pro.js?v=3'),
+            ADMIN_HTML.index('./assets/classic-pro.js?v=4'),
             ADMIN_HTML.index('./assets/v2-voice.js?v=2'),
         )
 
