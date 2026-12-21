@@ -5240,7 +5240,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
 <!-- cc-layout-styles:end -->
 </head>
 
-<body class="theme-holo_emerald">
+<body class="theme-light">
   <!-- Real Animated Aurora Glass Backdrop (Exact 1.mp4 aesthetic) -->
   <div class="aurora-fixed-bg" aria-hidden="true">
     <span class="ao1"></span>
@@ -7486,6 +7486,44 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
             <option value="processing">processing (قيد التجهيز)</option>
             <option value="pending">pending (معلق)</option>
             <option value="refunded">refunded (مسترد)</option>
+          </select>
+          <select id="ordSourceFilter" onchange="renderOrders()" aria-label="تصفية حسب المصدر">
+            <option value="">كل المصادر</option>
+            <option value="website">🌐 الموقع</option>
+            <option value="bot">🤖 بوت تيليجرام</option>
+            <option value="reseller_api">🤝 موزع API</option>
+            <option value="external_manual">🧾 خارج البوت</option>
+          </select>
+          <select id="ordGovFilter" onchange="renderOrders()" aria-label="تصفية حسب المحافظة">
+            <option value="">كل المحافظات</option>
+            <option value="CAI">القاهرة</option>
+            <option value="GIZ">الجيزة</option>
+            <option value="ALX">الإسكندرية</option>
+            <option value="QAL">القليوبية</option>
+            <option value="SHR">الشرقية</option>
+            <option value="DKH">الدقهلية</option>
+            <option value="BHR">البحيرة</option>
+            <option value="GHR">الغربية</option>
+            <option value="MNF">المنوفية</option>
+            <option value="KFS">كفر الشيخ</option>
+            <option value="DMT">دمياط</option>
+            <option value="PTS">بورسعيد</option>
+            <option value="ISM">الإسماعيلية</option>
+            <option value="SUZ">السويس</option>
+            <option value="FYM">الفيوم</option>
+            <option value="BNS">بني سويف</option>
+            <option value="MNY">المنيا</option>
+            <option value="ASY">أسيوط</option>
+            <option value="SHG">سوهاج</option>
+            <option value="QNA">قنا</option>
+            <option value="LXR">الأقصر</option>
+            <option value="ASW">أسوان</option>
+            <option value="RDS">البحر الأحمر</option>
+            <option value="MTR">مطروح</option>
+            <option value="NSN">شمال سيناء</option>
+            <option value="SSN">جنوب سيناء</option>
+            <option value="NVL">الوادي الجديد</option>
+            <option value="__unknown__">غير محدد</option>
           </select>
           <button class="btn-ok" id="ordRenewalsFilterBtn" onclick="toggleOrdersRenewalFilter()"
             title="عرض الطلبات القريبة من ميعاد التجديد أو المنتهية لإرسال تذكير خاص">🔁 مواعيد التجديد</button>
@@ -11034,6 +11072,8 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
       const renBtn = document.getElementById('ordRenewalsFilterBtn');
       const q = (document.getElementById('ordSearch')?.value || '').trim().toLowerCase();
       const sf = (document.getElementById('ordStatusFilter')?.value || '').toLowerCase();
+      const srcF = (document.getElementById('ordSourceFilter')?.value || '').toLowerCase();
+      const govF = (document.getElementById('ordGovFilter')?.value || '').trim().toUpperCase();
       if (renBtn) renBtn.textContent = `🔁 مواعيد التجديد${dueRenCnt ? ` (${dueRenCnt})` : ''}`;
       const list = allOrd.filter(o => {
         const matchQ = !q || String(o.order_id || '').toLowerCase().includes(q)
@@ -11041,6 +11081,7 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           || String(o.username || '').toLowerCase().includes(q)
           || String(o.items_summary || '').toLowerCase().includes(q)
           || String(o.category || '').toLowerCase().includes(q)
+          || String(o.governorate || '').toLowerCase().includes(q)
           || String(o.notes || '').toLowerCase().includes(q)
           || String(o.delivery_content || '').toLowerCase().includes(q);
         let matchSf = true;
@@ -11050,7 +11091,20 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         else if (sf === 'resellers') matchSf = !!o.is_reseller_order;
         else if (sf === 'external_manual') matchSf = !!(o.is_off_bot || o.source === 'external_manual');
         else if (sf) matchSf = (String(o.status || '').toLowerCase() === sf);
-        return matchQ && matchSf;
+        let matchSrc = true;
+        if (srcF) {
+          const os = String(o.source || '').toLowerCase();
+          if (srcF === 'bot') matchSrc = (os === 'bot' || os === 'telegram_bot');
+          else if (srcF === 'external_manual') matchSrc = !!(o.is_off_bot || os === 'external_manual');
+          else matchSrc = (os === srcF);
+        }
+        let matchGov = true;
+        if (govF) {
+          const gCode = String(o.governorate_code || '').toUpperCase();
+          if (govF === '__UNKNOWN__') matchGov = !gCode;
+          else matchGov = (gCode === govF);
+        }
+        return matchQ && matchSf && matchSrc && matchGov;
       });
       const el = document.getElementById('ordersBody');
       if (!el) return;
@@ -11076,14 +11130,17 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
           ? `<button class="${o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon' ? 'btn-ok' : 'btn-muted'}" style="padding:4px 9px; font-size:11.5px; white-space:nowrap;" onclick="remindOrderCustomerDm('${oidEsc}', this)" title="إرسال رسالة تذكير بالتجديد للعميل على الخاص">🔔 تذكير خاص</button>`
           : `<span class="badge badge-muted" style="font-size:10px;" title="طلب زائر بدون معرف تيليجرام">بدون خاص</span>`;
         const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
-        const srcBadge = isOffBot
-          ? '<span class="badge badge-purple" style="background:rgba(168,85,247,0.18); color:#e9d5ff; border:1px solid rgba(168,85,247,0.35);">🧾 خارج البوت</span>'
-          : (o.source === 'website' ? '🌐 موقع' : '🤖 بوت');
+        const govBadge = o.governorate
+          ? `<div class="cp-ord-gov-tag">📍 ${_escOrdHtml(o.governorate)}</div>`
+          : '';
+        const srcBadge = (isOffBot
+          ? '<span class="badge cp-src-manual">🧾 خارج البوت</span>'
+          : (o.source === 'website' ? '<span class="badge cp-src-web">🌐 موقع</span>' : (o.source === 'reseller_api' ? '<span class="badge cp-src-api">🤝 موزع</span>' : '<span class="badge cp-src-bot">🤖 بوت</span>'))) + govBadge;
         const hasCost = (o.cost !== null && o.cost !== undefined);
         const profVal = hasCost ? Number(o.profit !== null && o.profit !== undefined ? o.profit : (Number(o.total || 0) - Number(o.cost || 0))).toFixed(2) : null;
         const costProfitHtml = hasCost
-          ? `<div style="font-size:11px; color:#fbbf24; margin-top:2px;">💸 تكلفة: ${Number(o.cost).toFixed(2).replace(/\.00$/, '')} EGP</div>
-             <div style="font-size:11px; font-weight:700; color:${Number(profVal) >= 0 ? '#34d399' : '#f87171'};">📈 ربح: ${Number(profVal) >= 0 ? '+' : ''}${Number(profVal).toFixed(2).replace(/\.00$/, '')} EGP</div>`
+          ? `<div class="cp-ord-cost">💸 تكلفة: ${Number(o.cost).toFixed(2).replace(/\.00$/, '')} EGP</div>
+             <div class="cp-ord-profit ${Number(profVal) >= 0 ? 'is-pos' : 'is-neg'}">📈 ربح: ${Number(profVal) >= 0 ? '+' : ''}${Number(profVal).toFixed(2).replace(/\.00$/, '')} EGP</div>`
           : '';
         const offBotBtns = isOffBot
           ? `<button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="editManualOrder('${oidEsc}')" title="تعديل العملية">✏️</button>
@@ -11093,11 +11150,11 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
     <tr>
       <td><code>${oidEsc}</code></td>
       <td>${srcBadge}</td>
-      <td><code>${_escOrdHtml(o.user_id)}</code>${o.username && o.username !== o.user_id ? `<div style="font-size:11px; color:#38bdf8;">@${_escOrdHtml(o.username)}</div>` : ''}${o.sender_phone ? `<div style="font-size:10.5px; color:var(--muted);">📱 ${_escOrdHtml(o.sender_phone)}</div>` : ''}</td>
+      <td><code>${_escOrdHtml(o.user_id)}</code>${o.username && o.username !== o.user_id ? `<div class="cp-ord-user">@${_escOrdHtml(o.username)}</div>` : ''}${o.sender_phone ? `<div class="cp-ord-phone">📱 ${_escOrdHtml(o.sender_phone)}</div>` : ''}</td>
       <td>
         <b>${_escOrdHtml(o.items_summary)}</b>${o.service_id && o.service_id !== 'offbot' && o.service_id !== 'manual' ? ` <span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}${o.category ? ` <span class="badge badge-blue" style="font-size:10px;">${_escOrdHtml(o.category)}</span>` : ''}
-        ${delivPreview ? `<div style="font-size:11.5px; color:#22d3ee; margin-top:3px; direction:ltr; text-align:right;">📦 ${delivPreview}</div>` : ''}
-        ${notesStr ? `<div style="font-size:11px; color:#fbbf24; margin-top:2px;">📝 ${_escOrdHtml(notesStr.slice(0, 95))}${notesStr.length > 95 ? '...' : ''}</div>` : ''}
+        ${delivPreview ? `<div class="cp-ord-deliv">📦 ${delivPreview}</div>` : ''}
+        ${notesStr ? `<div class="cp-ord-note">📝 ${_escOrdHtml(notesStr.slice(0, 95))}${notesStr.length > 95 ? '...' : ''}</div>` : ''}
       </td>
       <td><b>${o.total} EGP</b>${costProfitHtml}</td>
       <td><span class="badge badge-blue">${_escOrdHtml(o.status)}</span></td>
@@ -11165,26 +11222,27 @@ body.theme-light #adminWrap :focus-visible {outline:2px solid #5134b3!important;
         const hasCost = (o.cost !== null && o.cost !== undefined);
         const profNum = hasCost ? +(Number(o.profit !== null && o.profit !== undefined ? o.profit : (Number(o.total || 0) - Number(o.cost || 0)))).toFixed(2) : null;
         body.innerHTML = `
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#101925; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px;">
-        <div><span style="color:var(--muted);">المصدر:</span> <b>${isOffBot ? '🧾 خارج البوت' : (o.source === 'website' ? '🌐 الموقع' : '🤖 البوت')}</b></div>
-        <div><span style="color:var(--muted);">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username && o.username !== o.user_id ? `<b style="color:#38bdf8;">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
-        <div><span style="color:var(--muted);">سعر البيع:</span> <b style="color:#10b981;">${o.total} EGP</b></div>
-        <div><span style="color:var(--muted);">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(o.status)}</span></div>
-        ${hasCost ? `<div><span style="color:var(--muted);">💸 التكلفة:</span> <b style="color:#fbbf24;">${o.cost} EGP</b>${Number(o.extra_fees || 0) > 0 ? ` <span style="font-size:11px; color:var(--muted);">(${o.base_cost ?? 0} + ${o.extra_fees} مصاريف)</span>` : ''}</div><div><span style="color:var(--muted);">📈 صافي الربح:</span> <b style="color:${profNum >= 0 ? '#34d399' : '#f87171'};">${profNum >= 0 ? '+' : ''}${profNum} EGP</b></div>` : ''}
-        ${o.supplier_name ? `<div><span style="color:var(--muted);">🏪 المورد / المصدر:</span> <b>${_escOrdHtml(o.supplier_name)}</b></div>` : ''}
-        ${o.warranty ? `<div><span style="color:var(--muted);">🛡️ الضمان:</span> <b style="color:#fbbf24;">${_escOrdHtml(o.warranty)}</b></div>` : ''}
-        ${o.category ? `<div><span style="color:var(--muted);">📁 القسم:</span> <span class="badge badge-blue">${_escOrdHtml(o.category)}</span></div>` : ''}
-        ${o.quantity && Number(o.quantity) > 1 ? `<div><span style="color:var(--muted);">🔢 الكمية:</span> <b>${o.quantity}</b></div>` : ''}
-        <div><span style="color:var(--muted);">🛒 تاريخ الشراء:</span> <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
-        <div><span style="color:var(--muted);">🔁 ميعاد التجديد:</span> <b style="color:#38bdf8;">${_escOrdHtml(o.renewal_at || '—')}</b> ${o.days_left !== null && o.days_left !== undefined ? `<span class="badge ${o.days_left < 0 ? 'badge-danger' : (o.days_left <= 5 ? 'badge-warn' : 'badge-success')}">(${o.days_left < 0 ? 'منتهي منذ ' + Math.abs(o.days_left) : 'باقي ' + o.days_left} يوم)</span>` : ''}</div>
-        <div style="grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <span><span style="color:var(--muted);">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id && o.service_id !== 'offbot' ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</span>
+      <div class="cp-order-detail-grid">
+        <div><span class="cp-od-lbl">المصدر:</span> <b>${isOffBot ? '🧾 خارج البوت' : (o.source === 'website' ? '🌐 الموقع' : (o.source === 'reseller_api' ? '🤝 موزع API' : '🤖 البوت'))}</b></div>
+        <div><span class="cp-od-lbl">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username && o.username !== o.user_id ? `<b class="cp-od-accent">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
+        <div><span class="cp-od-lbl">سعر البيع:</span> <b class="cp-od-success">${o.total} EGP</b></div>
+        <div><span class="cp-od-lbl">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(o.status)}</span></div>
+        <div><span class="cp-od-lbl">المحافظة:</span> <b>${o.governorate ? '📍 ' + _escOrdHtml(o.governorate) : 'غير محدد'}</b></div>
+        <div><span class="cp-od-lbl">تاريخ الشراء:</span> <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
+        ${hasCost ? `<div><span class="cp-od-lbl">التكلفة:</span> <b class="cp-od-warn">${o.cost} EGP</b>${Number(o.extra_fees || 0) > 0 ? ` <span class="cp-od-muted">(${o.base_cost ?? 0} + ${o.extra_fees} مصاريف)</span>` : ''}</div><div><span class="cp-od-lbl">صافي الربح:</span> <b class="${profNum >= 0 ? 'cp-od-success' : 'cp-od-danger'}">${profNum >= 0 ? '+' : ''}${profNum} EGP</b></div>` : ''}
+        ${o.supplier_name ? `<div><span class="cp-od-lbl">المورد / المصدر:</span> <b>${_escOrdHtml(o.supplier_name)}</b></div>` : ''}
+        ${o.warranty ? `<div><span class="cp-od-lbl">الضمان:</span> <b class="cp-od-warn">${_escOrdHtml(o.warranty)}</b></div>` : ''}
+        ${o.category ? `<div><span class="cp-od-lbl">القسم:</span> <span class="badge badge-blue">${_escOrdHtml(o.category)}</span></div>` : ''}
+        ${o.quantity && Number(o.quantity) > 1 ? `<div><span class="cp-od-lbl">الكمية:</span> <b>${o.quantity}</b></div>` : ''}
+        <div><span class="cp-od-lbl">ميعاد التجديد:</span> <b class="cp-od-accent">${_escOrdHtml(o.renewal_at || '—')}</b> ${o.days_left !== null && o.days_left !== undefined ? `<span class="badge ${o.days_left < 0 ? 'badge-danger' : (o.days_left <= 5 ? 'badge-warn' : 'badge-success')}">(${o.days_left < 0 ? 'منتهي منذ ' + Math.abs(o.days_left) : 'باقي ' + o.days_left} يوم)</span>` : ''}</div>
+        <div class="cp-od-full" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span><span class="cp-od-lbl">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id && o.service_id !== 'offbot' ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</span>
           ${(o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username)) ? `<button class="btn-ok" style="padding:5px 11px; font-size:12px;" onclick="remindOrderCustomerDm('${oidEsc}', this)">🔔 تذكير بالتجديد على الخاص</button>` : ''}
         </div>
-        ${o.payment_method ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">طريقة الدفع:</span> <b>${_escOrdHtml(o.payment_method)}</b></div>` : ''}
-        ${o.sender_phone ? `<div style="grid-column:1/-1;"><span style="color:var(--muted);">📱 الرقم / التواصل:</span> <code style="color:#38bdf8;">${_escOrdHtml(o.sender_phone)}</code> ${o.transferred_amount ? `• المبلغ: <b style="color:#10b981;">${o.transferred_amount} EGP</b>` : ''}</div>` : ''}
-        ${(o.notes || o.customer_input) ? `<div style="grid-column:1/-1; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.25); padding:8px 10px; border-radius:8px;"><span style="color:#fbbf24; font-weight:700;">📝 التفاصيل والملاحظات:</span><div style="white-space:pre-line; margin-top:4px; color:#f8fafc;">${_escOrdHtml(o.notes || o.customer_input)}</div></div>` : ''}
-        ${o.delivery_content ? `<div style="grid-column:1/-1; background:#080d16; padding:10px; border-radius:8px; border:1px solid var(--border);"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span style="color:#22d3ee;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
+        ${o.payment_method ? `<div class="cp-od-full"><span class="cp-od-lbl">طريقة الدفع:</span> <b>${_escOrdHtml(o.payment_method)}</b></div>` : ''}
+        ${o.sender_phone ? `<div class="cp-od-full"><span class="cp-od-lbl">الرقم / التواصل:</span> <code class="cp-od-accent">${_escOrdHtml(o.sender_phone)}</code> ${o.transferred_amount ? `• المبلغ: <b class="cp-od-success">${o.transferred_amount} EGP</b>` : ''}</div>` : ''}
+        ${(o.notes || o.customer_input) ? `<div class="cp-od-full cp-od-note-box"><b>📝 التفاصيل والملاحظات:</b><div style="white-space:pre-line; margin-top:4px;">${_escOrdHtml(o.notes || o.customer_input)}</div></div>` : ''}
+        ${o.delivery_content ? `<div class="cp-od-full cp-od-deliv-box"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span class="cp-od-accent" style="font-weight:700;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
       </div>
     `;
       }
@@ -22587,8 +22645,8 @@ id('vRec').onclick=async()=>{
 <link rel="stylesheet" href="./assets/desk.css?v=13">
 <script src="./assets/desk.js?v=13"></script>
 <script src="./assets/v2-voice.js?v=2"></script>
-<link rel="stylesheet" href="./assets/classic-pro.css?v=2">
-<script src="./assets/classic-pro.js?v=2"></script>
+<link rel="stylesheet" href="./assets/classic-pro.css?v=3">
+<script src="./assets/classic-pro.js?v=3"></script>
 </body>
 
 </html>

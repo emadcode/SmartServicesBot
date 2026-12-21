@@ -1477,6 +1477,36 @@ try {
       <div id="payOptVodafone" class="pay-opt" onclick="selectPayMethod('vodafone')" data-i18n-ar="فودافون كاش" data-i18n-en="Vodafone Cash">فودافون كاش</div>
       <div id="payOptInstapay" class="pay-opt" onclick="selectPayMethod('instapay')" data-i18n-ar="إنستاباي" data-i18n-en="InstaPay">إنستاباي</div>
     </div>
+    <select id="checkoutGovernorate" class="search-input" style="width:100%; margin-bottom:10px;" aria-label="المحافظة">
+      <option value="">📍 المحافظة (اختياري — للتوصيل والتحليلات)</option>
+      <option value="CAI">القاهرة — Cairo</option>
+      <option value="GIZ">الجيزة — Giza</option>
+      <option value="ALX">الإسكندرية — Alexandria</option>
+      <option value="QAL">القليوبية — Qalyubia</option>
+      <option value="SHR">الشرقية — Sharqia</option>
+      <option value="DKH">الدقهلية — Dakahlia</option>
+      <option value="BHR">البحيرة — Beheira</option>
+      <option value="GHR">الغربية — Gharbia</option>
+      <option value="MNF">المنوفية — Monufia</option>
+      <option value="KFS">كفر الشيخ — Kafr El Sheikh</option>
+      <option value="DMT">دمياط — Damietta</option>
+      <option value="PTS">بورسعيد — Port Said</option>
+      <option value="ISM">الإسماعيلية — Ismailia</option>
+      <option value="SUZ">السويس — Suez</option>
+      <option value="FYM">الفيوم — Faiyum</option>
+      <option value="BNS">بني سويف — Beni Suef</option>
+      <option value="MNY">المنيا — Minya</option>
+      <option value="ASY">أسيوط — Asyut</option>
+      <option value="SHG">سوهاج — Sohag</option>
+      <option value="QNA">قنا — Qena</option>
+      <option value="LXR">الأقصر — Luxor</option>
+      <option value="ASW">أسوان — Aswan</option>
+      <option value="RDS">البحر الأحمر — Red Sea</option>
+      <option value="MTR">مطروح — Matrouh</option>
+      <option value="NSN">شمال سيناء — North Sinai</option>
+      <option value="SSN">جنوب سيناء — South Sinai</option>
+      <option value="NVL">الوادي الجديد — New Valley</option>
+    </select>
     <div id="methodPaymobForm">
       <div id="checkoutPaymobAuthNotice" style="margin-bottom:10px;"></div>
       <div id="paymobIframeBox" style="display:none; margin-bottom:10px; border:1px solid var(--border); border-radius:12px; overflow:hidden; background:#fff;"></div>
@@ -2166,6 +2196,7 @@ async function submitCheckoutOrder() {
       sender_phone: cContact,
       transferred_amount: tAmt > 0 ? tAmt : undefined,
       notes: (document.getElementById('checkoutTxNotes').value || '').trim(),
+      governorate: (document.getElementById('checkoutGovernorate')?.value || '').trim(),
       coupon_code: APPLIED_COUPON ? APPLIED_COUPON.code : '',
       use_loyalty_points: !!(document.getElementById('useLoyaltyChk')?.checked)
     };

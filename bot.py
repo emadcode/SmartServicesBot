@@ -4815,44 +4815,72 @@ def _get_user_last_geo(uid):
     return None
 
 
-def _collect_completed_geo_orders():
+def _collect_all_geo_orders():
+    """Collect deduplicated orders across WEB_ORDERS and USER_ORDERS using confirmed governorates only."""
     out = []
+    seen = set()
     try:
         with DB_LOCK:
-            w_items = list((WEB_ORDERS or {}).values()) if isinstance(WEB_ORDERS, dict) else []
+            w_items = list((WEB_ORDERS or {}).items()) if isinstance(WEB_ORDERS, dict) else []
             u_items = [(uid, list(ol)) for uid, ol in (USER_ORDERS or {}).items() if isinstance(ol, list)] if isinstance(USER_ORDERS, dict) else []
-        for o in w_items:
-            if not isinstance(o, dict) or str(o.get('status') or '').lower() not in ('completed', 'delivered', 'paid'):
+        for oid_k, o in w_items:
+            if not isinstance(o, dict):
                 continue
+            oid = str(o.get('order_id') or oid_k or '').strip()
+            if oid and oid in seen:
+                continue
+            if oid:
+                seen.add(oid)
+            cgov = store_geo.resolve_confirmed_governorate(o)
+            w_is_offbot = bool(o.get('is_off_bot') or str(o.get('order_source') or '').strip() == 'external_manual' or oid.startswith(('MAN-', 'EXT-')))
+            w_src = str(o.get('order_source') or o.get('source') or ('external_manual' if w_is_offbot else 'website'))
             out.append({
+                'order_id': oid,
+                'user_id': str(o.get('telegram_id') or o.get('customer_contact') or ''),
                 'geo': o.get('geo') or {},
+                'governorate': cgov['ar'] if cgov else '',
+                'governorate_code': cgov['code'] if cgov else '',
                 'date': str(o.get('date') or '')[:19],
                 'total': o.get('total_amount') if o.get('total_amount') is not None else o.get('total', 0),
                 'items_summary': str(o.get('items_summary') or o.get('service_name') or '')[:80],
-                'source': str(o.get('source') or 'website'),
-                'order_id': str(o.get('order_id') or ''),
+                'status': str(o.get('status') or 'pending'),
+                'source': w_src,
             })
         for uid, ol in u_items:
-            for o in ol:
-                if not isinstance(o, dict) or str(o.get('status') or '').lower() not in ('completed', 'delivered', 'paid'):
+            for idx_u, o in enumerate(ol):
+                if not isinstance(o, dict):
                     continue
-                g = o.get('geo') or {}
-                if not g and uid:
-                    ug = _get_user_last_geo(uid)
-                    if ug:
-                        g = ug
+                oid = str(o.get('order_id') or o.get('api_order_id') or f'uord_{uid}_{idx_u}').strip()
+                if oid and oid in seen:
+                    continue
+                if oid:
+                    seen.add(oid)
+                cgov = store_geo.resolve_confirmed_governorate(o)
+                raw_src = str(o.get('source') or '').strip()
+                ord_src = 'reseller_api' if (raw_src == 'reseller_api' or oid.startswith('rsl-')) else 'telegram_bot'
                 out.append({
-                    'geo': g,
+                    'order_id': oid,
+                    'user_id': str(uid or ''),
+                    'geo': o.get('geo') or {},
+                    'governorate': cgov['ar'] if cgov else '',
+                    'governorate_code': cgov['code'] if cgov else '',
                     'date': str(o.get('date') or '')[:19],
                     'total': o.get('price') if o.get('price') is not None else o.get('total', 0),
                     'items_summary': str(o.get('service_name') or o.get('items_summary') or '')[:80],
-                    'source': str(o.get('source') or 'telegram_bot'),
-                    'order_id': str(o.get('order_id') or ''),
+                    'status': str(o.get('status') or 'processing'),
+                    'source': ord_src,
                 })
     except Exception:
         pass
     out.sort(key=lambda x: str(x.get('date') or ''), reverse=True)
     return out
+
+
+def _collect_completed_geo_orders():
+    return [
+        o for o in _collect_all_geo_orders()
+        if str(o.get('status') or '').lower() in ('completed', 'delivered', 'paid')
+    ]
 
 
 @app.route('/api/public/geo-visit', methods=['POST'])
@@ -4889,22 +4917,37 @@ def dashboard_geo():
     if not _is_admin_web_authorized():
         return jsonify(error='unauthorized'), 403
     base = store_geo.summary(DATA_DIR)
-    completed_orders = _collect_completed_geo_orders()
+    all_geo_orders = _collect_all_geo_orders()
+    analytics = store_geo.governorate_analytics(
+        all_geo_orders,
+        date_from=request.args.get('date_from'),
+        date_to=request.args.get('date_to'),
+        product=request.args.get('product'),
+        status=request.args.get('status'),
+        source=request.args.get('source'),
+    )
+    completed_orders = [
+        o for o in all_geo_orders
+        if str(o.get('status') or '').lower() in ('completed', 'delivered', 'paid')
+    ]
     orders_geo = []
     for o in completed_orders[:250]:
-        gov = store_geo.resolve_governorate(o.get('geo'))
+        gov = store_geo.resolve_confirmed_governorate(o)
         orders_geo.append({
             'order_id': o.get('order_id', ''),
             'date': o.get('date', ''),
             'service': o.get('items_summary', ''),
             'amount': o.get('total', 0),
             'source': o.get('source', 'website'),
-            'geo': o.get('geo') or {},
+            'status': o.get('status', 'completed'),
             'governorate': gov['ar'] if gov else '',
             'governorate_code': gov['code'] if gov else '',
         })
-    base['governorates'] = store_geo.governorates_summary(completed_orders, base.get('visits'))
+    base['analytics'] = analytics
+    base['governorates'] = analytics['governorates']
+    base['unknown'] = analytics['unknown']
     base['orders_geo'] = orders_geo
+    base['last_sync_at'] = _format_egypt_time(time.time())[:19]
     return jsonify(base), 200, {'Cache-Control':'no-store'}
 
 
@@ -5493,6 +5536,10 @@ def public_checkout_api():
     customer_name = (data.get('customer_name') or '').strip()[:120]
     customer_contact = (data.get('customer_contact') or '').strip()[:120]
     notes = (data.get('notes') or '').strip()[:600]
+    raw_governorate = str(data.get('governorate') or data.get('shipping_governorate') or '').strip()[:80]
+    confirmed_gov = store_geo.resolve_confirmed_governorate(raw_governorate)
+    confirmed_gov_ar = confirmed_gov['ar'] if confirmed_gov else ''
+    confirmed_gov_code = confirmed_gov['code'] if confirmed_gov else ''
     use_loyalty = bool(data.get('use_loyalty_points', False))
 
     # حساب الخصم المعتمد (كوبون + خصم الباقة التلقائي + نقاط الولاء على السيرفر)
@@ -5547,6 +5594,8 @@ def public_checkout_api():
             _save_user_last_geo(telegram_id, order_geo)
         order_record = {
             "geo": order_geo,
+            "governorate": confirmed_gov_ar,
+            "governorate_code": confirmed_gov_code,
             "order_id": order_id,
             "telegram_id": telegram_id,
             "customer_name": customer_name or telegram_id or "عميل المتجر",
@@ -5625,6 +5674,8 @@ def public_checkout_api():
                 _save_user_last_geo(telegram_id, wlt_geo)
             _PENDING_WEB_WALLET_CONFIRMS[order_id] = {
                 "geo": wlt_geo,
+                "governorate": confirmed_gov_ar,
+                "governorate_code": confirmed_gov_code,
                 "order_id": order_id,
                 "telegram_id": telegram_id,
                 "customer_name": customer_name or user.get('username') or telegram_id,
@@ -5694,6 +5745,8 @@ def public_checkout_api():
             _save_user_last_geo(telegram_id, tr_geo)
         order_record = {
             "geo": tr_geo,
+            "governorate": confirmed_gov_ar,
+            "governorate_code": confirmed_gov_code,
             "order_id": order_id,
             "telegram_id": telegram_id or sender_phone or "Guest",
             "customer_name": customer_name or "عميل المتجر",
@@ -6378,6 +6431,7 @@ def admin_api_state():
             w_has_cost = ("cost_amount" in wo) and (wo.get("cost_amount") is not None)
             w_cost = float(wo.get("cost_amount") or 0.0) if w_has_cost else None
             w_profit = round(w_tot - float(w_cost or 0.0), 2) if w_has_cost else None
+            w_gov_obj = store_geo.resolve_confirmed_governorate(wo)
             all_orders.append({
                 "order_id": str(oid_w),
                 "api_order_id": str(wo.get("api_order_id") or oid_w),
@@ -6394,6 +6448,8 @@ def admin_api_state():
                 "extra_fees": wo.get("extra_fees"),
                 "items_summary": w_summary,
                 "geo": wo.get("geo") or {},
+                "governorate": w_gov_obj["ar"] if w_gov_obj else "",
+                "governorate_code": w_gov_obj["code"] if w_gov_obj else "",
                 "total": w_tot,
                 "cost": w_cost,
                 "cost_amount": w_cost,
@@ -6451,6 +6507,7 @@ def admin_api_state():
                     )
                     ord_src = "reseller_api" if (raw_src == "reseller_api" or str(oid_u).startswith("rsl-")) else "bot"
                     rsl_disc = float(uo.get("reseller_discount") or (RESELLERS.get(str(u_k), {}) if isinstance(RESELLERS, dict) else {}).get("discount_percent") or 0.0)
+                    u_gov_obj = store_geo.resolve_confirmed_governorate(uo)
                     all_orders.append({
                         "order_id": oid_u,
                         "api_order_id": str(uo.get("api_order_id") or oid_u),
@@ -6461,6 +6518,8 @@ def admin_api_state():
                         "username": str(uo.get("username") or u_uname),
                         "service_id": u_sid,
                         "items_summary": u_summary,
+                        "governorate": u_gov_obj["ar"] if u_gov_obj else "",
+                        "governorate_code": u_gov_obj["code"] if u_gov_obj else "",
                         "total": float(uo.get("price") or 0.0),
                         "payment_method": uo.get("payment_method") or "wallet",
                         "status": str(uo.get("status") or ("completed" if d_str else "processing")),
@@ -6646,20 +6705,20 @@ def admin_api_state():
         "orders": all_orders[:2000],
         "geo_purchases": [
             {
-                "geo": o.get("geo") or {},
+                "order_id": o.get("order_id"),
                 "date": o.get("date"),
                 "service": o.get("items_summary"),
                 "amount": o.get("total"),
                 "source": o.get("source") or "website",
-                "governorate": (store_geo.resolve_governorate(o.get("geo")) or {}).get("ar", ""),
-                "governorate_code": (store_geo.resolve_governorate(o.get("geo")) or {}).get("code", ""),
+                "status": o.get("status") or "completed",
+                "governorate": o.get("governorate") or "",
+                "governorate_code": o.get("governorate_code") or "",
             }
             for o in all_orders if o.get("status") == "completed"
         ],
-        "geo_governorates": store_geo.governorates_summary(
-            [o for o in all_orders if o.get("status") == "completed"],
-            store_geo.summary(DATA_DIR).get("visits"),
-        ),
+        "geo_analytics": store_geo.governorate_analytics(all_orders),
+        "geo_governorates": store_geo.governorate_analytics(all_orders)["governorates"],
+        "last_sync_at": _format_egypt_time(time.time())[:19],
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
@@ -6844,6 +6903,13 @@ def admin_api_state():
             "revenue_total": rev_total,
             "revenue_today": rev_today,
             "revenue_month": rev_month,
+            "aov": (round(rev_total / max(1, sum(1 for o in all_orders if o.get("status") not in ("failed", "cancelled", "refunded"))), 2) if sum(1 for o in all_orders if o.get("status") not in ("failed", "cancelled", "refunded")) > 0 else 0.0),
+            "orders_cancelled": ord_refunded,
+            "website_orders": sum(1 for o in all_orders if o.get("source") == "website"),
+            "bot_orders": sum(1 for o in all_orders if o.get("source") == "bot"),
+            "reseller_orders": sum(1 for o in all_orders if o.get("source") == "reseller_api"),
+            "conversion_rate": (round((len(all_orders) / float(_v_sum["total"])) * 100.0, 2) if float(_v_sum.get("total") or 0) > 0 else None),
+            "last_sync_at": _format_egypt_time(time.time())[:19],
             "pending_deposits": len(pending_deps),
             "unclaimed_count": len(unclaimed_out),
             "phone_notifications_count": len(phone_feed),
@@ -25643,12 +25709,16 @@ def handle_web_wallet_confirm(call):
             "price": final_amount,
             "balance_after": remaining_bal,
             "payment_method": "wallet",
+            "governorate": rec.get("governorate") or "",
+            "governorate_code": rec.get("governorate_code") or "",
             "date": _format_egypt_time(time.time())[:19],
             "status": "processing"
         })
         _save_user_orders()
         save_web_order(order_id, {
             "geo": rec.get("geo") or {},
+            "governorate": rec.get("governorate") or "",
+            "governorate_code": rec.get("governorate_code") or "",
             "order_id": order_id,
             "telegram_id": tg_id,
             "customer_name": rec.get("customer_name") or tg_id,
