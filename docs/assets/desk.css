@@ -724,6 +724,7 @@ html body.theme-light #adminWrap.ss-v3-app .section td :is(span, b) {
   html body #adminWrap.ss-v3-app #neonLive i {
     animation: none !important;
   }
+}
 /* Compact graphite workspace inspired by the supplied reference. */
 html body:not(.theme-light) #adminWrap.ss-v3-app{--bg:#090a0d;--surface:#17171a;--raised:#27272b;--soft:#202c40;--signal:#aecaff;--ink:#fafafa;--quiet:#c0c1c9;--line:#414249;--rule:#ffffff12}
 @media(min-width:1121px){
