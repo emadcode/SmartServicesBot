@@ -18,7 +18,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=2">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=3">
 </head>
 
 <body data-theme="light" class="theme-light">
@@ -3980,6 +3980,8 @@
       API_BASE = '';
       try { localStorage.removeItem('ss_api_url'); } catch (e) {}
     }
+    window.API_BASE = API_BASE;
+    window.getAdminApiBase = () => API_BASE;
     try {
       if (qs.has('key') || qs.has('token')) {
         qs.delete('key');
@@ -4114,6 +4116,7 @@
         url = !url.includes('.') ? `https://${url}.onrender.com` : `https://${url}`;
       }
       API_BASE = url;
+      window.API_BASE = API_BASE;
       ADMIN_KEY = document.getElementById('apiKeyInput').value.trim();
       localStorage.setItem('ss_api_url', API_BASE);
       localStorage.setItem('ss_admin_key', ADMIN_KEY);
@@ -4129,7 +4132,7 @@
     async function api(path, body = null, _retried = false) {
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         const discovered = await SmartSync.autoDiscoverApi(true);
-        if (discovered) API_BASE = discovered;
+        if (discovered) { API_BASE = discovered; window.API_BASE = API_BASE; }
       }
       if (!API_BASE) throw new Error('لم يتم الاتصال بسيرفر البوت بعد');
       const url = API_BASE + path;
@@ -4159,6 +4162,7 @@
           const isLive = fresh && (fresh !== API_BASE || await fetch(fresh + '/health', { cache: 'no-store' }).then(x => x.ok).catch(() => false));
           if (isLive) {
             API_BASE = fresh;
+            window.API_BASE = API_BASE;
             localStorage.setItem('ss_api_url', API_BASE);
             return await api(path, body, true);
           }
@@ -4176,6 +4180,7 @@
           const fresh = await SmartSync.autoDiscoverApi('skip_current');
           if (fresh && fresh !== API_BASE) {
             API_BASE = fresh;
+            window.API_BASE = API_BASE;
             localStorage.setItem('ss_api_url', API_BASE);
             return await api(path, body, true);
           }
@@ -4259,6 +4264,7 @@
       const apiInp = (document.getElementById('gateApiInput')?.value || '').trim().replace(/\/+$/, '');
       if (apiInp) {
         API_BASE = apiInp.startsWith('http') ? apiInp : ('https://' + apiInp);
+        window.API_BASE = API_BASE;
         localStorage.setItem('ss_api_url', API_BASE);
         if (window.SmartSync) SmartSync.setApiUrl(API_BASE);
       }
@@ -4324,14 +4330,20 @@
           try {
             const serverState = await api('/admin/api/state' + (refresh ? '?refresh=1' : ''));
             STATE = serverState;
+            window.STATE = STATE;
             serverLoaded = true;
             _HAS_LIVE_STATE = true;
             _LIVE_SERVER_OK = true;
             sessionStorage.setItem('ss_admin_verified', '1');
             localStorage.setItem('ss_admin_key', ADMIN_KEY);
             unlockAdminDashboard();
-            document.getElementById('serverPingBadge').textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)';
-            document.getElementById('serverPingBadge').style.color = '#16c79a';
+            const _spb = document.getElementById('serverPingBadge');
+            if (_spb) { _spb.textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)'; _spb.style.color = '#16c79a'; }
+            const _nlp = document.getElementById('neonLive');
+            if (_nlp) { _nlp.dataset.state = 'online'; const _nsp = _nlp.querySelector('span'); if (_nsp) _nsp.textContent = 'متصل (حي)'; }
+            const _ssp = document.getElementById('ssSyncStamp');
+            if (_ssp) { _ssp.dataset.state = 'online'; const _stxt = _ssp.querySelector('span'); if (_stxt) _stxt.textContent = 'آخر مزامنة: ' + (serverState.last_sync_at || new Date().toLocaleTimeString('en-GB')); }
+            if (typeof window.ssCheckLiveConnections === 'function') window.ssCheckLiveConnections();
             const stSet = (STATE && STATE.settings) || {};
             if (!_UI_THEME_SYNCED_FROM_SERVER) {
               _UI_THEME_SYNCED_FROM_SERVER = true;
@@ -4434,15 +4446,17 @@
               const fxEl = document.getElementById('stUsdEgp');
               if (fxEl) fxEl.textContent = Number(fallbackRaw.usd_egp).toFixed(2) + ' EGP';
             }
-            document.getElementById('stServicesCount').textContent = STATE.services.length;
-            document.getElementById('serverPingBadge').textContent = '🟡 وضع النسخة الاحتياطي — جاري إعادة الاتصال التلقائي بالسيرفر الحي...';
-            document.getElementById('serverPingBadge').style.color = '#f59e0b';
+            const _scEl = document.getElementById('stServicesCount');
+            if (_scEl) _scEl.textContent = STATE.services.length;
+            const _spbFb = document.getElementById('serverPingBadge');
+            if (_spbFb) { _spbFb.textContent = '🟡 وضع النسخة الاحتياطي — جاري إعادة الاتصال التلقائي بالسيرفر الحي...'; _spbFb.style.color = '#f59e0b'; }
             // Customer DB, orders, and sensitive settings are stored in the Private Vault and served only via authenticated /admin/api/state
           } catch (err) {
             console.error('Failed to load fallback catalog', err);
           }
         } else {
-          document.getElementById('stServicesCount').textContent = (STATE.services || []).length;
+          const _scEl2 = document.getElementById('stServicesCount');
+          if (_scEl2) _scEl2.textContent = (STATE.services || []).length;
         }
 
         // 3. Render all UI sections safely so a single widget error never blocks KPIs, settings, or sync
@@ -8825,8 +8839,10 @@
         try {
           const res = await api('/admin/api/service-price', { service_id: id, price: pVal });
           if (item && res && res.selling_price > 0) item.selling_price = res.selling_price;
+          window._SS_PRICE_VER = Date.now();
           toast((res && res.message) || '✅ تم تحديث السعر وتوحيده بين الموقع والبوت!');
           await loadState(true, true);
+          if (typeof neonCatalogRender === 'function') neonCatalogRender(STATE);
           return;
         } catch (e) {
           console.warn('Backend server offline, saved locally.', e);
@@ -8857,8 +8873,10 @@
         try {
           const res = await api('/admin/api/service-price', { service_id: id, price: null });
           if (item && res && res.selling_price > 0) item.selling_price = res.selling_price;
+          window._SS_PRICE_VER = Date.now();
           toast((res && res.message) || '🔄 تم استعادة السعر التلقائي في الموقع والبوت');
           await loadState(true, true);
+          if (typeof neonCatalogRender === 'function') neonCatalogRender(STATE);
           return;
         } catch (e) { }
       }
@@ -8886,9 +8904,11 @@
           apply_to_custom_api: true,
           reset_all: !!resetAll
         });
+        window._SS_PRICE_VER = Date.now();
         if (window.SmartSync) SmartSync.broadcast('PRICES_UPDATED', { bulk: true, profit_percent, category });
         toast((res && res.message) || '✅ تم تحديث الأسعار في الموقع والبوت!');
         await loadState(true, true);
+        if (typeof neonCatalogRender === 'function') neonCatalogRender(STATE);
       } catch (e) {
         toast('❌ تعذر تطبيق التسعير: ' + ((e && e.message) || e), true);
       } finally {
@@ -10734,7 +10754,7 @@
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
           const discovered = await SmartSync.autoDiscoverApi();
-          if (discovered) API_BASE = discovered;
+          if (discovered) { API_BASE = discovered; window.API_BASE = API_BASE; }
         } catch (e) { }
       }
       const base = API_BASE;
@@ -12158,7 +12178,7 @@
                 <h2 style="margin:0;">🎨 استوديو التحكم الكامل في الموقع والمظهر</h2>
                 <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted);">غيّر ستايل الموقع، شكل الخدمات، طريقة العرض، الأقسام، الصور، الأسعار والعروض من مكان واحد</p>
               </div>
-              <button class="btn-danger" onclick="document.getElementById('dashStudioModal').style.display='none'">✖ إغلاق</button>
+              <button class="btn-danger" onclick="const m=document.getElementById('dashStudioModal');if(m)m.style.display='none'">✖ إغلاق</button>
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:14px;">
               <button type="button" class="btn-primary" onclick="_studioJumpToTab('services')" style="padding:7px 12px; font-size:12px;">🖼️ صور وأشكال الخدمات والـ AI</button>
@@ -13354,6 +13374,7 @@
     function _applyDiscoveredApiUrl(nextUrl) {
       if (!nextUrl || nextUrl === API_BASE) return;
       API_BASE = nextUrl;
+      window.API_BASE = API_BASE;
       localStorage.setItem('ss_api_url', API_BASE);
       const dw = document.getElementById('directWebhookUrl');
       if (dw && STATE && STATE.settings && STATE.settings.webhook_secret) {
@@ -13373,6 +13394,7 @@
         const b = document.getElementById('serverPingBadge');
         if (p.online && SmartSync.getApiUrl()) {
           API_BASE = SmartSync.getApiUrl();
+          window.API_BASE = API_BASE;
           localStorage.setItem('ss_api_url', API_BASE);
           if (ADMIN_KEY && !_LIVE_SERVER_OK) loadState(false, true);
         }
@@ -15969,7 +15991,24 @@ function neonCatalogRender(state){
   grid.replaceChildren();
   services.filter(s=>(!q||String(s.name||'').toLowerCase().includes(q))&&(!category||s.category===category)).forEach(s=>{
     const card=document.createElement('article');card.className='neon-panel neon-product';
-    const icon=document.createElement('span');icon.className='neon-product-image';icon.textContent=String(s.name||'S').slice(0,1).toUpperCase();
+    const priceVal=Number(s.selling_price??s.price_egp??0);
+    const posterWrap=document.createElement('div');posterWrap.className='neon-product-thumb-wrap';
+    const fallbackLetter=document.createElement('span');fallbackLetter.className='neon-product-image';fallbackLetter.textContent=String(s.name||'S').slice(0,1).toUpperCase();
+    const apiOrigin=(typeof window.getAdminApiBase==='function'?window.getAdminApiBase():'')||window.API_BASE||'';
+    const rawId=encodeURIComponent(String(s.id||''));
+    if(rawId){
+      const img=document.createElement('img');img.className='neon-product-thumb';img.loading='lazy';img.alt=String(s.name||'خدمة');
+      const livePoster=apiOrigin?`${apiOrigin}/api/poster/${rawId}.jpg?p=${encodeURIComponent(priceVal)}&v=${encodeURIComponent(window._SS_PRICE_VER||'')}`:`./posters/${rawId}.jpg?p=${encodeURIComponent(priceVal)}`;
+      img.src=livePoster;
+      img.onerror=function(){
+        if(!this.dataset.fb && apiOrigin){this.dataset.fb='1';this.src=`./posters/${rawId}.jpg?p=${encodeURIComponent(priceVal)}`;}
+        else{this.style.display='none';fallbackLetter.style.display='inline-flex';}
+      };
+      fallbackLetter.style.display='none';
+      posterWrap.append(img,fallbackLetter);
+    }else{
+      posterWrap.append(fallbackLetter);
+    }
     const title=document.createElement('h3');title.textContent=s.name||'خدمة';
     const sub=document.createElement('p');sub.textContent=s.category||'خدمات';
     const price=document.createElement('b');price.textContent=neonNumber(s.price_egp??s.selling_price)+' EGP';
@@ -15978,7 +16017,7 @@ function neonCatalogRender(state){
     edit.addEventListener('click',()=>{const legacy=ccEl('neonCatalogLegacy');if(legacy)legacy.open=true;if(custom&&typeof editCustomService==='function'){editCustomService(custom);ccEl('csName')?.scrollIntoView({behavior:'smooth',block:'center'});}else legacy?.scrollIntoView({behavior:'smooth',block:'start'});});
     const meta=document.createElement('div');meta.className='neon-product-meta';
     const availability=document.createElement('span');availability.textContent=s.is_active===false||s.is_out_of_stock?'غير متاحة':'متاحة';meta.append(price,availability);
-    card.append(icon,title,sub,meta,edit);grid.append(card);
+    card.append(posterWrap,title,sub,meta,edit);grid.append(card);
   });
   if(!grid.children.length)grid.textContent='لا توجد خدمات مطابقة.';
 }
@@ -16134,7 +16173,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=1"></script>
+<script src="./assets/smart-saas.js?v=2"></script>
 </body>
 
 </html>

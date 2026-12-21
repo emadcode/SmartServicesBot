@@ -66,12 +66,25 @@
     const syncPill = document.getElementById('ssSyncStamp');
     const botBadge = document.getElementById('tgBotLiveBadge');
     const priceBadge = document.getElementById('liveSyncPriceBadge');
+    const noraSt = document.getElementById('aiDrwStatus');
 
-    if (typeof window.api !== 'function' || !window.API_BASE) {
+    const gate = document.getElementById('adminAuthGate');
+    const gateOpen = gate && getComputedStyle(gate).display !== 'none';
+    if (gateOpen) {
       setConnBadge(livePill, 'offline', 'غير متصل');
       setConnBadge(syncPill, 'offline', 'آخر مزامنة: غير متصل');
       if (botBadge) { botBadge.className = 'badge badge-muted'; botBadge.textContent = 'غير مفحوص'; }
       if (priceBadge) { priceBadge.className = 'badge badge-muted'; priceBadge.textContent = 'بانتظار الاتصال'; }
+      if (noraSt) noraSt.textContent = '● حالة الاتصال: غير مفحوص';
+      return;
+    }
+
+    if (typeof window.api !== 'function') {
+      setConnBadge(livePill, 'offline', 'غير متصل');
+      setConnBadge(syncPill, 'offline', 'آخر مزامنة: غير متصل');
+      if (botBadge) { botBadge.className = 'badge badge-muted'; botBadge.textContent = 'غير مفحوص'; }
+      if (priceBadge) { priceBadge.className = 'badge badge-muted'; priceBadge.textContent = 'بانتظار الاتصال'; }
+      if (noraSt) noraSt.textContent = '● غير متصل';
       return;
     }
 
@@ -79,17 +92,28 @@
       const r = await window.api('/admin/api/noor-health');
       if (r && r.telegram === true) {
         setConnBadge(livePill, 'online', 'متصل (حي)');
+        if (syncPill) {
+          const stTxt = (window.STATE && window.STATE.last_sync_at) || '';
+          setConnBadge(syncPill, 'online', stTxt ? `آخر مزامنة: ${stTxt}` : 'آخر مزامنة: متصل (حي)');
+        }
         if (botBadge) { botBadge.className = 'badge badge-success'; botBadge.textContent = 'متصل بالبوت'; }
+        if (priceBadge) { priceBadge.className = 'badge badge-success'; priceBadge.textContent = 'متزامن مع البوت والموقع'; }
+        if (noraSt) noraSt.textContent = '● متصل بالسيرفر';
       } else if (r && r.telegram === false) {
         setConnBadge(livePill, 'degraded', 'السيرفر متصل · البوت غير متاح');
         if (botBadge) { botBadge.className = 'badge badge-warn'; botBadge.textContent = 'البوت غير متصل'; }
+        if (priceBadge) { priceBadge.className = 'badge badge-warn'; priceBadge.textContent = 'السيرفر متصل · البوت غير متاح'; }
+        if (noraSt) noraSt.textContent = '● السيرفر متصل · البوت غير متاح';
       } else {
         setConnBadge(livePill, 'offline', 'غير متصل');
         if (botBadge) { botBadge.className = 'badge badge-muted'; botBadge.textContent = 'غير مفحوص'; }
+        if (noraSt) noraSt.textContent = '● غير متصل';
       }
     } catch (_) {
       setConnBadge(livePill, 'offline', 'السيرفر غير متصل');
       if (botBadge) { botBadge.className = 'badge badge-danger'; botBadge.textContent = 'تعذر الاتصال'; }
+      if (priceBadge) { priceBadge.className = 'badge badge-danger'; priceBadge.textContent = 'تعذر الاتصال بالسيرفر'; }
+      if (noraSt) noraSt.textContent = '● تعذر الاتصال';
     }
   }
 
@@ -434,8 +458,12 @@
     const syncFabVisibility = () => {
       const gate = document.getElementById('adminAuthGate');
       const gateOpen = gate && getComputedStyle(gate).display !== 'none';
+      const wasHidden = fab.hidden;
       fab.hidden = Boolean(gateOpen);
       if (gateOpen && dlg.open) dlg.close();
+      if (!gateOpen && wasHidden) {
+        setTimeout(checkLiveConnections, 250);
+      }
     };
     syncFabVisibility();
     const gateEl = document.getElementById('adminAuthGate');

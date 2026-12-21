@@ -47,8 +47,8 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertEqual(dups, [], f"Duplicate HTML IDs found: {dups}")
 
     def test_single_unified_design_system_and_obsolete_files_deleted(self):
-        self.assertIn('./assets/smart-saas.css?v=2', ADMIN_HTML)
-        self.assertIn('./assets/smart-saas.js?v=1', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.css?v=3', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.js?v=2', ADMIN_HTML)
         for obsolete in (
             "v2-tokens.css",
             "v2-components.css",
@@ -88,6 +88,15 @@ class SingleShellDashboardTests(unittest.TestCase):
                 self.assertNotIn(secret_or_fake, ADMIN_HTML)
         self.assertIsNone(re.search(r'AIzaSy[A-Za-z0-9_-]{10,}', ADMIN_HTML), "Real Gemini API key found!")
         self.assertIn('data-state="offline"', ADMIN_HTML)
+
+    def test_no_unguarded_missing_get_element_by_id_calls(self):
+        existing = set(re.findall(r'\bid="([^"]+)"', ADMIN_HTML))
+        bad = []
+        for m in re.finditer(r"document\.getElementById\(\s*['\"]([A-Za-z0-9_\-]+)['\"]\s*\)\.", ADMIN_HTML):
+            eid = m.group(1)
+            if eid not in existing:
+                bad.append((ADMIN_HTML.count("\n", 0, m.start()) + 1, eid))
+        self.assertEqual(bad, [], f"Unguarded missing getElementById calls: {bad}")
 
     def test_egypt_27_governorates_and_storefront_governorate_field(self):
         govs = EGYPT_JSON.get("governorates", [])

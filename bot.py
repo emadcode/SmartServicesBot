@@ -4081,8 +4081,230 @@ def _sanitize_provider_text(text):
     out = re.sub(r'\n{3,}', '\n\n', out)
     return out.strip()
 
-_POSTER_DESIGN_VERSION = "v3_ai_hybrid"
+_POSTER_DESIGN_VERSION = "v4_live_price"
 _POSTER_AI_META_FILE = os.path.join(POSTERS_DIR, "ai_posters_meta.json")
+_POSTER_PRICES_FILE = os.path.join(POSTERS_DIR, ".poster_prices.json")
+_TG_HEALTH_CACHE = {"ok": False, "ts": 0.0}
+
+
+def _load_poster_prices_map():
+    try:
+        d = load_json_file(_POSTER_PRICES_FILE, {})
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_poster_prices_map(data):
+    try:
+        os.makedirs(POSTERS_DIR, exist_ok=True)
+        save_json_file(_POSTER_PRICES_FILE, data if isinstance(data, dict) else {})
+    except Exception:
+        pass
+
+
+def _poster_base_path(sid):
+    return os.path.join(POSTERS_DIR, f"{sid}.base.jpg")
+
+
+def _fmt_poster_num(val):
+    v = round(float(val or 0.0), 2)
+    if abs(v - int(v)) < 0.005:
+        return f"{int(round(v)):,}"
+    return f"{v:,.2f}"
+
+
+def _resolve_service_poster_prices(service, price_override=None, old_price_override=None):
+    svc = service if isinstance(service, dict) else {}
+    sid = str(svc.get('id') or svc.get('product_id') or '').strip()
+    price_egp = 0.0
+    if price_override is not None:
+        try:
+            pv = float(price_override)
+            if pv > 0:
+                price_egp = round(pv, 2)
+        except Exception:
+            price_egp = 0.0
+    if price_egp <= 0:
+        try:
+            cp = float(calculate_service_price(svc) or 0.0)
+            if cp > 0:
+                price_egp = round(cp, 2)
+        except Exception:
+            pass
+    if price_egp <= 0:
+        for k in ('selling_price', 'price_egp', 'price'):
+            try:
+                v = float(svc.get(k) or 0.0)
+                if v > 0:
+                    price_egp = round(v, 2)
+                    break
+            except Exception:
+                continue
+
+    old_price_egp = 0.0
+    if old_price_override is not None:
+        try:
+            ov_p = float(old_price_override)
+            if ov_p > price_egp > 0:
+                old_price_egp = round(ov_p, 2)
+        except Exception:
+            old_price_egp = 0.0
+    if old_price_egp <= 0 and isinstance(ACTIVE_OFFERS, dict) and sid in ACTIVE_OFFERS:
+        off_entry = ACTIVE_OFFERS.get(sid)
+        if isinstance(off_entry, dict):
+            disc = float(off_entry.get('discount_percent') or 0.0)
+            if 0 < disc < 95 and price_egp > 0:
+                old_price_egp = round(price_egp / (1.0 - disc / 100.0), 2)
+    if old_price_egp <= 0:
+        try:
+            so = float(svc.get('old_price_egp') or 0.0)
+            if so > price_egp > 0:
+                old_price_egp = round(so, 2)
+        except Exception:
+            old_price_egp = 0.0
+
+    is_offer = bool(
+        (isinstance(ACTIVE_OFFERS, dict) and sid in ACTIVE_OFFERS)
+        or svc.get('is_offer')
+        or (old_price_egp > price_egp > 0)
+    )
+    try:
+        rate = float(PRICE_SETTINGS.get('usd_rate') or PRICE_SETTINGS.get('usd_egp') or 50.0)
+    except Exception:
+        rate = 50.0
+    usd_price = round(price_egp / rate, 2) if (rate > 0 and price_egp > 0) else 0.0
+    price_sig = f"{price_egp:.2f}|{old_price_egp:.2f}|{int(is_offer)}"
+    return price_egp, old_price_egp, is_offer, usd_price, price_sig
+
+
+def _draw_price_badge_on_poster(img, price_egp, old_price_egp=0.0, is_offer=False, accent_rgb=(37, 99, 235), usd_price=0.0):
+    """رسم بطاقة السعر الحيّة عالية التباين على بوستر الخدمة (متوافقة مع الخلفيات الفاتحة والداكنة)."""
+    from PIL import Image, ImageDraw
+    if img is None:
+        return img
+    try:
+        p_val = float(price_egp or 0.0)
+    except Exception:
+        return img
+    if p_val <= 0:
+        return img
+
+    base = img.convert("RGBA")
+    W, H = base.size
+    # Coordinates cleanly below duration/warranty pills & above y=558 bottom feature bar on 1200x675 canvas
+    sx, sy = W / 1200.0, H / 675.0
+    x1, y1, x2, y2 = int(48 * sx), int(386 * sy), int(532 * sx), int(538 * sy)
+    rad = max(12, int(20 * sy))
+
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    # Subtle drop shadow
+    od.rounded_rectangle([x1 + 2, y1 + 5, x2 + 2, y2 + 5], radius=rad, fill=(2, 6, 23, 105))
+    # Dark frosted glass card body for guaranteed WCAG contrast on any artwork
+    border_col = (16, 185, 129, 230) if is_offer else (accent_rgb[0], accent_rgb[1], accent_rgb[2], 230)
+    od.rounded_rectangle([x1, y1, x2, y2], radius=rad, fill=(11, 18, 34, 240), outline=border_col, width=max(2, int(3 * sy)))
+    # Top accent pill
+    pct = 0
+    if old_price_egp and float(old_price_egp) > p_val:
+        pct = int(round((1.0 - p_val / float(old_price_egp)) * 100.0))
+    badge_txt = f"SPECIAL OFFER  -{pct}%" if (is_offer and pct >= 3) else ("SPECIAL OFFER" if is_offer else "LIVE PRICE")
+    pill_fill = (16, 185, 129, 255) if is_offer else (accent_rgb[0], accent_rgb[1], accent_rgb[2], 255)
+    f_lbl = _poster_font("bold", max(12, int(15 * sy)))
+    lbl_bb = od.textbbox((0, 0), badge_txt, font=f_lbl)
+    lw = (lbl_bb[2] - lbl_bb[0]) + int(28 * sx)
+    lh = int(28 * sy)
+    px, py = x1 + int(20 * sx), y1 + int(16 * sy)
+    od.rounded_rectangle([px, py, px + lw, py + lh], radius=int(8 * sy), fill=pill_fill)
+    od.text((px + lw // 2, py + lh // 2), badge_txt, fill=(255, 255, 255, 255), font=f_lbl, anchor="mm")
+
+    # Right-top USD hint
+    if usd_price and float(usd_price) > 0:
+        usd_txt = f"~${float(usd_price):.2f} USD"
+        f_usd = _poster_font("semibold", max(11, int(15 * sy)))
+        od.text((x2 - int(20 * sx), py + lh // 2), usd_txt, fill=(148, 163, 184, 255), font=f_usd, anchor="rm")
+
+    # Main large tabular price
+    p_str = _fmt_poster_num(p_val)
+    p_main = f"{p_str} EGP"
+    f_price = _poster_font("bold", max(28, int((58 if len(p_main) <= 9 else 46) * sy)))
+    main_y = y1 + int(94 * sy)
+    od.text((x1 + int(22 * sx), main_y), p_main, fill=(248, 250, 252, 255), font=f_price, anchor="lm")
+
+    # Struck-through old price if discounted
+    if old_price_egp and float(old_price_egp) > p_val:
+        old_txt = f"{_fmt_poster_num(old_price_egp)} EGP"
+        f_old = _poster_font("semibold", max(13, int(20 * sy)))
+        ox = x2 - int(20 * sx)
+        obb = od.textbbox((ox, main_y), old_txt, font=f_old, anchor="rm")
+        od.text((ox, main_y), old_txt, fill=(148, 163, 184, 235), font=f_old, anchor="rm")
+        mid_y = (obb[1] + obb[3]) // 2
+        od.line([(obb[0] - 3, mid_y), (obb[2] + 3, mid_y)], fill=(244, 63, 94, 245), width=max(2, int(3 * sy)))
+
+    return Image.alpha_composite(base, overlay)
+
+
+def _save_poster_base_and_stamped(sid, base_img, service, price_override=None, old_price_override=None):
+    """حفظ الصورة الأساسية النظيفة في {sid}.base.jpg ونسخة مطبوع عليها السعر الحي في {sid}.jpg."""
+    from PIL import Image, ImageOps
+    p_val, old_val, is_off, usd_val, price_sig = _resolve_service_poster_prices(service, price_override=price_override, old_price_override=old_price_override)
+    try:
+        _, _, _, _, (c1_hex, _, _), _ = _extract_poster_meta(service or {})
+        c1_rgb = tuple(int(c1_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+    except Exception:
+        c1_rgb = (37, 99, 235)
+    canvas = ImageOps.fit(base_img.convert("RGBA"), (1200, 675), method=Image.Resampling.LANCZOS)
+    os.makedirs(POSTERS_DIR, exist_ok=True)
+    canvas.convert("RGB").save(_poster_base_path(sid), format="JPEG", quality=92)
+    stamped = _draw_price_badge_on_poster(canvas, p_val, old_val, is_off, c1_rgb, usd_val)
+    buf = io.BytesIO()
+    stamped.convert("RGB").save(buf, format="JPEG", quality=92)
+    raw = buf.getvalue()
+    poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    with open(poster_path, "wb") as pf:
+        pf.write(raw)
+    _copy_poster_to_docs(sid, poster_path)
+    pmap = _load_poster_prices_map()
+    pmap[str(sid)] = price_sig
+    _save_poster_prices_map(pmap)
+    _POSTER_MEM_CACHE[f"{sid}::{price_sig}"] = raw
+    return raw
+
+
+def _invalidate_and_refresh_posters(service_ids=None):
+    """تحديث فوري لبوسترات الخدمات عند تغيير أي سعر أو عرض أو هامش ربح."""
+    sids = [str(x).strip() for x in (service_ids or []) if str(x).strip()] if service_ids is not None else None
+    pmap = _load_poster_prices_map()
+    if sids is None:
+        _POSTER_MEM_CACHE.clear()
+        pmap.clear()
+    else:
+        for sid in sids:
+            for mk in list(_POSTER_MEM_CACHE.keys()):
+                if mk == sid or mk.startswith(f"{sid}::"):
+                    _POSTER_MEM_CACHE.pop(mk, None)
+            pmap.pop(sid, None)
+    _save_poster_prices_map(pmap)
+
+    def _run_refresh(target_ids):
+        try:
+            svcs = get_available_services(force_refresh=False, include_unavailable=True) or []
+            for s in svcs:
+                if not isinstance(s, dict):
+                    continue
+                sid = str(s.get("id") or s.get("product_id") or "").strip()
+                if not sid:
+                    continue
+                if target_ids is not None and sid not in target_ids:
+                    continue
+                ensure_service_poster(s, force=True, use_ai=False)
+        except Exception as _re_err:
+            logger.warning("Poster refresh failed: %s", _re_err)
+
+    if sids is not None and 0 < len(sids) <= 3:
+        _run_refresh(set(sids))
+    else:
+        threading.Thread(target=_run_refresh, args=(set(sids) if sids else None,), daemon=True).start()
 _POSTER_BULK_JOB = {
     "running": False,
     "done": 0,
@@ -4278,25 +4500,45 @@ def _copy_poster_to_docs(sid, src_path):
 
 
 def ensure_service_poster(service, force=False, use_ai=True, custom_prompt="", refresh_seed=False):
-    """إنشاء/تحديث بوستر الخدمة وحفظه محلياً داخل مجلد البيانات الدائم ليُنشر مع bot-data. يرجع True عند إنشاء/تحديث الملف."""
+    """إنشاء/تحديث بوستر الخدمة مع السعر الحي وحفظه محلياً ليُنشر مع bot-data. يرجع True عند إنشاء/تحديث الملف."""
     sid = str(service.get('id') or service.get('product_id') or '').strip()
     if not sid:
         return False
     path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
+    base_path = _poster_base_path(sid)
     ov_entry = SERVICE_OVERRIDES.get(sid) if isinstance(SERVICE_OVERRIDES, dict) else None
-    if os.path.exists(path) and (not force or (isinstance(ov_entry, dict) and ov_entry.get("custom_poster") and not refresh_seed)):
+    is_custom_p = bool(isinstance(ov_entry, dict) and ov_entry.get("custom_poster"))
+    _, _, _, _, price_sig = _resolve_service_poster_prices(service)
+    pmap = _load_poster_prices_map()
+    price_fresh = (pmap.get(sid) == price_sig)
+
+    if os.path.exists(path) and price_fresh and (not force or (is_custom_p and not refresh_seed and not custom_prompt)):
         _copy_poster_to_docs(sid, path)
         return False
-    if force:
-        _POSTER_MEM_CACHE.pop(sid, None)
+
+    # Preserve existing custom poster once as clean base before stamping live price
+    if is_custom_p and os.path.exists(path) and not os.path.exists(base_path) and not refresh_seed and not custom_prompt:
+        try:
+            import shutil as _sh_b
+            _sh_b.copy2(path, base_path)
+        except Exception:
+            pass
+
+    if force or not price_fresh:
+        for mk in list(_POSTER_MEM_CACHE.keys()):
+            if mk == sid or mk.startswith(f"{sid}::"):
+                _POSTER_MEM_CACHE.pop(mk, None)
     try:
-        buf = generate_service_poster_bytes(service, use_ai=use_ai, custom_prompt=custom_prompt, refresh_seed=refresh_seed)
+        effective_ai = bool(use_ai and (refresh_seed or custom_prompt or not os.path.exists(base_path)))
+        buf = generate_service_poster_bytes(service, use_ai=effective_ai, custom_prompt=custom_prompt, refresh_seed=refresh_seed)
         if not buf:
             return False
         raw = buf.getvalue() if hasattr(buf, "getvalue") else buf
         os.makedirs(POSTERS_DIR, exist_ok=True)
         with open(path, "wb") as pf:
             pf.write(raw)
+        pmap[sid] = price_sig
+        _save_poster_prices_map(pmap)
         _copy_poster_to_docs(sid, path)
         return True
     except Exception as e:
@@ -4304,15 +4546,23 @@ def ensure_service_poster(service, force=False, use_ai=True, custom_prompt="", r
         return False
 
 
-def _poster_public_url(sid):
-    """رابط البوستر العام مع كاسر كاش تلقائي عند تحديث الصورة بالـ AI: من bot-data على GitHub Actions أو ./posters/ محلياً."""
+def _poster_public_url(sid, price_egp=None):
+    """رابط البوستر العام مع كاسر كاش تلقائي عند تحديث الصورة أو السعر."""
     local_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
-    v_q = ""
+    parts = []
+    if price_egp is not None:
+        try:
+            pv = float(price_egp)
+            if pv > 0:
+                parts.append(f"p={_fmt_poster_num(pv).replace(',', '')}")
+        except Exception:
+            pass
     if os.path.exists(local_path):
         try:
-            v_q = f"?v={int(os.path.getmtime(local_path))}"
+            parts.append(f"v={int(os.path.getmtime(local_path))}")
         except Exception:
-            v_q = ""
+            pass
+    v_q = ("?" + "&".join(parts)) if parts else ""
     if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" and os.path.exists(local_path):
         return f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/{sid}.jpg{v_q}"
     return f"./posters/{sid}.jpg{v_q}"
@@ -4371,11 +4621,26 @@ def sync_service_posters(force_refresh=True, force_all=False, use_ai=True, progr
 def serve_service_poster(sid):
     safe_sid = re.sub(r'[^A-Za-z0-9_\-]', '', str(sid))
     path = os.path.join(POSTERS_DIR, f"{safe_sid}.jpg")
+    svc = None
+    try:
+        if isinstance(CUSTOM_SERVICES, dict) and safe_sid in CUSTOM_SERVICES:
+            svc = dict(CUSTOM_SERVICES[safe_sid])
+        if not svc:
+            cached = _SERVICES_CACHE.get("avail") or _SERVICES_CACHE.get("all") or []
+            svc = next((x for x in cached if isinstance(x, dict) and str(x.get('id') or x.get('product_id')) == safe_sid), None)
+        if not svc:
+            svc = next((x for x in (get_available_services(include_unavailable=True) or []) if str(x.get('id') or x.get('product_id')) == safe_sid), None)
+    except Exception:
+        svc = None
+    if svc:
+        ensure_service_poster(svc, use_ai=False)
+    elif not os.path.exists(path):
+        return "not found", 404
     if not os.path.exists(path):
-        svc = next((x for x in (get_available_services(include_unavailable=True) or []) if str(x.get('id') or x.get('product_id')) == safe_sid), None)
-        if not svc or not ensure_service_poster(svc, use_ai=True):
-            return "not found", 404
-    return send_from_directory(POSTERS_DIR, f"{safe_sid}.jpg")
+        return "not found", 404
+    resp = send_from_directory(POSTERS_DIR, f"{safe_sid}.jpg")
+    resp.headers['Cache-Control'] = 'public, max-age=60'
+    return resp
 
 
 @app.route('/admin/api/posters/generate-ai', methods=['POST'])
@@ -4446,6 +4711,7 @@ def admin_api_posters_generate_ai():
         return jsonify({"error": "تعذر توليد الصورة بالذكاء الاصطناعي لهذه الخدمة"}), 500
 
     _SERVICES_CACHE["last_fetched"] = 0.0
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     ts_v = int(time.time())
     meta = _load_poster_ai_meta().get(sid, {})
@@ -4612,9 +4878,14 @@ def _build_public_store_payload():
             short_war = '🛡️ ' + (war_final if len(war_final) <= 18 else 'ضمان رسمي')
 
         poster_disk_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
-        ensure_service_poster(s, use_ai=False)
+        s_priced = dict(s)
+        s_priced["selling_price"] = p_egp
+        s_priced["price_egp"] = p_egp
+        s_priced["old_price_egp"] = int(round(p_egp * 1.35))
+        s_priced["is_offer"] = sid in ACTIVE_OFFERS
+        ensure_service_poster(s_priced, use_ai=False)
         _copy_poster_to_docs(sid, os.path.join(POSTERS_DIR, f"{sid}.jpg"))
-        poster_rel = _poster_public_url(sid) if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
+        poster_rel = _poster_public_url(sid, price_egp=p_egp) if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else f"https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/banner.jpg"
         banner_img = poster_rel if (os.path.exists(os.path.join(POSTERS_DIR, f"{sid}.jpg")) or os.path.exists(poster_disk_path)) else (ref.get('banner_img') or s.get('banner_img') or poster_rel)
         logo_url = ref.get('logo_url') or s.get('logo_url') or get_service_logo_url(f"{sname} {s.get('name_en') or ''} {s.get('category') or ''} {s.get('category_en') or ''}")
         feature_badge = ref.get('feature_badge') or s.get('feature_badge') or short_war
@@ -4904,11 +5175,20 @@ def track_store_visit():
 def noor_health():
     if not _is_admin_web_authorized():
         return jsonify(error='unauthorized'), 403
-    try:
-        telegram = bool(bot.get_me(timeout=4))
-    except Exception:
-        telegram = False
-    fresh = time.time() - float(_NTFY_HEALTH.get('last_poll_ts') or 0) < 180
+    now_ts = time.time()
+    if _TG_HEALTH_CACHE.get('ok') and (now_ts - float(_TG_HEALTH_CACHE.get('ts') or 0.0)) < 25.0:
+        telegram = True
+    else:
+        try:
+            telegram = bool(bot.get_me(timeout=4))
+        except Exception:
+            telegram = False
+        if telegram:
+            _TG_HEALTH_CACHE['ok'] = True
+            _TG_HEALTH_CACHE['ts'] = now_ts
+        else:
+            _TG_HEALTH_CACHE['ok'] = False
+    fresh = now_ts - float(_NTFY_HEALTH.get('last_poll_ts') or 0) < 180
     return jsonify(telegram=telegram, ntfy=bool(_NTFY_HEALTH.get('connected') and fresh)), 200, {'Cache-Control':'no-store'}
 
 
@@ -7131,6 +7411,7 @@ def admin_api_settings():
         save_json_file(STICKERS_FILE, STICKERS)
     if price_changed:
         _SERVICES_CACHE["last_fetched"] = 0.0
+        _invalidate_and_refresh_posters(None)
         try:
             avail_sync = get_available_services(force_refresh=True, include_unavailable=False)
             if avail_sync:
@@ -8261,6 +8542,7 @@ def admin_api_service_price():
     except Exception:
         pass
     _record_audit("Admin", "service_price", sid, str(updated_selling or "auto"))
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     return jsonify({
         "status": "ok",
@@ -8334,6 +8616,7 @@ def admin_api_prices_bulk():
     except Exception:
         pass
     _record_audit("Admin", "prices_bulk", cat_filter or "ALL", f"pct={pct_in}, fix={fix_in}, reset={reset_all}, count={updated_cnt}")
+    _invalidate_and_refresh_posters(None)
     _request_live_bot_data_sync()
     msg = (
         f"↺ تم إلغاء جميع الأسعار المخصصة وإعادة ربط ({updated_cnt}) خدمة بالتسعير التلقائي"
@@ -9075,6 +9358,7 @@ def admin_api_offer():
             _broadcast_offer_personalized(sid, s_name, old_p, new_p, disc_pct)
 
     _record_audit("Admin", "offer_toggle", sid, msg)
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     net_profit = round(new_p - cost_egp, 2) if (new_p > 0 and cost_egp > 0) else 0.0
     net_pct = round((net_profit / cost_egp) * 100.0, 1) if (cost_egp > 0 and new_p > 0) else 0.0
@@ -11379,18 +11663,10 @@ def admin_api_service_override():
             import base64
             from PIL import Image
             raw_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
-            im = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
-            buf = io.BytesIO()
-            im.save(buf, format="JPEG", quality=92)
-            jpeg_bytes = buf.getvalue()
-            os.makedirs(POSTERS_DIR, exist_ok=True)
-            with open(os.path.join(POSTERS_DIR, f"{sid}.jpg"), 'wb') as pf:
-                pf.write(jpeg_bytes)
-            if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
-                docs_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "posters", f"{sid}.jpg")
-                os.makedirs(os.path.dirname(docs_p), exist_ok=True)
-                with open(docs_p, 'wb') as dpf:
-                    dpf.write(jpeg_bytes)
+            im = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
+            ov_svc_preview = dict(data)
+            ov_svc_preview['id'] = sid
+            _save_poster_base_and_stamped(sid, im, ov_svc_preview, price_override=data.get('price_egp'))
             ov['image_url'] = f"/api/poster/{sid}.jpg"
             ov['custom_poster'] = True
         except Exception as img_e:
@@ -11402,13 +11678,10 @@ def admin_api_service_override():
                 from PIL import Image
                 rr = requests.get(img_url_in, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
                 if rr.status_code == 200 and rr.content:
-                    im = Image.open(io.BytesIO(rr.content)).convert("RGB")
-                    buf = io.BytesIO()
-                    im.save(buf, format="JPEG", quality=92)
-                    os.makedirs(POSTERS_DIR, exist_ok=True)
-                    with open(os.path.join(POSTERS_DIR, f"{sid}.jpg"), 'wb') as pf:
-                        pf.write(buf.getvalue())
-                    _copy_poster_to_docs(sid, os.path.join(POSTERS_DIR, f"{sid}.jpg"))
+                    im = Image.open(io.BytesIO(rr.content)).convert("RGBA")
+                    ov_svc_preview = dict(data)
+                    ov_svc_preview['id'] = sid
+                    _save_poster_base_and_stamped(sid, im, ov_svc_preview, price_override=data.get('price_egp'))
                     ov['custom_poster'] = True
             except Exception:
                 ov['custom_poster'] = True
@@ -11441,7 +11714,7 @@ def admin_api_service_override():
             except Exception:
                 pass
 
-    _POSTER_MEM_CACHE.pop(sid, None)
+    _invalidate_and_refresh_posters([sid])
     _SERVICES_CACHE["last_fetched"] = 0.0
     if not ov.get('custom_poster'):
         def _bg_refresh_override_poster():
@@ -11476,7 +11749,7 @@ def admin_api_service_override_reset():
         if isinstance(SERVICE_OVERRIDES, dict):
             SERVICE_OVERRIDES.pop(sid, None)
             save_json_file(SERVICE_OVERRIDES_FILE, SERVICE_OVERRIDES)
-    _POSTER_MEM_CACHE.pop(sid, None)
+    _invalidate_and_refresh_posters([sid])
     _SERVICES_CACHE["last_fetched"] = 0.0
     try:
         all_s = get_available_services(force_refresh=True, include_unavailable=True) or []
@@ -11509,10 +11782,9 @@ def admin_api_custom_service():
             import base64
             b64_part = image_data.split('base64,', 1)[1]
             raw_bytes = base64.b64decode(b64_part)
-            os.makedirs(POSTERS_DIR, exist_ok=True)
-            poster_path = os.path.join(POSTERS_DIR, f"{sid}.jpg")
-            with open(poster_path, 'wb') as pf:
-                pf.write(raw_bytes)
+            from PIL import Image
+            im_c = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
+            _save_poster_base_and_stamped(sid, im_c, {"id": sid, "name": name, "category": str(data.get('category') or 'خدمات رقمية').strip(), "price_egp": price_egp}, price_override=price_egp)
             image_url = f"/api/poster/{sid}.jpg"
         except Exception as img_err:
             logger.warning("Failed saving custom service image %s: %s", sid, img_err)
@@ -11562,6 +11834,7 @@ def admin_api_custom_service():
         CUSTOM_SERVICES[sid] = srv_obj
         save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
     _SERVICES_CACHE["last_fetched"] = 0.0
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     def _after_custom_save_ai():
         try:
@@ -11773,6 +12046,7 @@ def admin_api_custom_service_delete():
         existed = CUSTOM_SERVICES.pop(sid, None) if isinstance(CUSTOM_SERVICES, dict) else None
         save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
     _SERVICES_CACHE["last_fetched"] = 0.0
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     threading.Thread(target=lambda: get_available_services(force_refresh=True), daemon=True).start()
     return jsonify({"status": "ok", "message": "🗑️ تم حذف الخدمة" if existed else "⚠️ الخدمة غير موجودة"})
@@ -12890,6 +13164,7 @@ def admin_api_external_services_delete():
             if removed:
                 save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
     _SERVICES_CACHE["last_fetched"] = 0.0
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     threading.Thread(target=lambda: get_available_services(force_refresh=True, include_unavailable=True), daemon=True).start()
     return jsonify({"status": "ok", "removed": removed, "message": f"🗑️ تم حذف {removed} خدمة بنجاح" if removed else "⚠️ الخدمة غير موجودة"})
@@ -12917,6 +13192,7 @@ def admin_api_external_providers_delete():
                 save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
         save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
     _SERVICES_CACHE["last_fetched"] = 0.0
+    _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
     threading.Thread(target=lambda: get_available_services(force_refresh=True, include_unavailable=True), daemon=True).start()
     return jsonify({
@@ -24390,11 +24666,13 @@ def _build_laptop_mockup(brand_mark, title, dur_pill, war_pill, c1):
     d.rounded_rectangle([235, 326, 325, 335], radius=4, fill=(100, 116, 139, 255))
     return canvas
 
-def generate_service_poster_bytes(service, use_ai=True, custom_prompt="", refresh_seed=False):
-    """إنشاء بوستر دعائي احترافي خاص بكل خدمة (بدمج صورة مولدة بالـ AI مع هوية البوت وتفاصيل الباقة)."""
+def generate_service_poster_bytes(service, use_ai=True, custom_prompt="", refresh_seed=False, price_override=None, old_price_override=None):
+    """إنشاء بوستر دعائي احترافي خاص بكل خدمة يحمل السعر الحي ويتحدث فوراً مع أي تعديل سعر."""
     sid = str(service.get('id') or service.get('product_id') or service.get('name') or 'srv')
-    if sid in _POSTER_MEM_CACHE and not custom_prompt and not refresh_seed:
-        return io.BytesIO(_POSTER_MEM_CACHE[sid])
+    p_val, old_val, is_off, usd_val, price_sig = _resolve_service_poster_prices(service, price_override=price_override, old_price_override=old_price_override)
+    cache_key = f"{sid}::{price_sig}"
+    if cache_key in _POSTER_MEM_CACHE and not custom_prompt and not refresh_seed:
+        return io.BytesIO(_POSTER_MEM_CACHE[cache_key])
 
     try:
         from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -24403,6 +24681,20 @@ def generate_service_poster_bytes(service, use_ai=True, custom_prompt="", refres
         title, dur_pill, war_pill, _, (c1_hex, c2_hex, logo_key), feats = _extract_poster_meta(service)
         c1 = tuple(int(c1_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
         c2 = tuple(int(c2_hex.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
+
+        # Fast path: reuse clean un-stamped base artwork (AI or custom upload) and stamp live price only
+        base_path = _poster_base_path(sid)
+        if not custom_prompt and not refresh_seed and os.path.exists(base_path):
+            try:
+                base_im = ImageOps.fit(Image.open(base_path).convert("RGBA"), (W, H), method=Image.Resampling.LANCZOS)
+                stamped = _draw_price_badge_on_poster(base_im, p_val, old_val, is_off, c1, usd_val)
+                buf = io.BytesIO()
+                stamped.convert("RGB").save(buf, format="JPEG", quality=92)
+                raw_bytes = buf.getvalue()
+                _POSTER_MEM_CACHE[cache_key] = raw_bytes
+                return io.BytesIO(raw_bytes)
+            except Exception:
+                pass
 
         ai_bg, ai_engine, ai_prompt_used = (None, None, "")
         if use_ai:
@@ -24642,10 +24934,17 @@ def generate_service_poster_bytes(service, use_ai=True, custom_prompt="", refres
                 draw.polygon([(cx, cy-10), (cx+9, cy-6), (cx+8, cy+4), (cx, cy+11), (cx-8, cy+4), (cx-9, cy-6)], fill=(255, 255, 255))
             draw.text((cx + 30, cy), feat, fill=(241, 245, 249), font=f_feat, anchor="lm")
 
+        if ai_bg is not None:
+            try:
+                os.makedirs(POSTERS_DIR, exist_ok=True)
+                img.convert("RGB").save(_poster_base_path(sid), format="JPEG", quality=92)
+            except Exception:
+                pass
+        img = _draw_price_badge_on_poster(img, p_val, old_val, is_off, c1, usd_val)
         buf = io.BytesIO()
         img.convert("RGB").save(buf, format="JPEG", quality=92)
         raw_bytes = buf.getvalue()
-        _POSTER_MEM_CACHE[sid] = raw_bytes
+        _POSTER_MEM_CACHE[cache_key] = raw_bytes
         return io.BytesIO(raw_bytes)
     except Exception as e:
         logger.warning("Poster generation error: %s", e)
@@ -24785,7 +25084,21 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     ov_entry = SERVICE_OVERRIDES.get(str(service_id)) if isinstance(SERVICE_OVERRIDES, dict) else None
     has_custom_poster = bool(isinstance(ov_entry, dict) and ov_entry.get('custom_poster'))
     custom_poster_path = os.path.join(POSTERS_DIR, f"{service_id}.jpg")
-    if (selected.get('is_custom') or has_custom_poster) and os.path.exists(custom_poster_path):
+    # Always send live price-bearing poster (re-stamping {sid}.base.jpg if custom/AI art exists)
+    poster_buf = generate_service_poster_bytes(
+        selected,
+        use_ai=False,
+        price_override=s_price,
+        old_price_override=(retail_p if retail_p > s_price else 0),
+    )
+    if poster_buf:
+        try:
+            bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
+            sent_ok = True
+        except Exception as e:
+            logger.warning("Failed sending generated live-price poster: %s", e)
+
+    if not sent_ok and (selected.get('is_custom') or has_custom_poster) and os.path.exists(custom_poster_path):
         try:
             with open(custom_poster_path, 'rb') as pf:
                 bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
@@ -24799,15 +25112,6 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
             sent_ok = True
         except Exception:
             pass
-
-    if not sent_ok:
-        poster_buf = generate_service_poster_bytes(selected)
-        if poster_buf:
-            try:
-                bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
-                sent_ok = True
-            except Exception as e:
-                logger.warning("Failed sending generated poster: %s", e)
 
     if not sent_ok:
         logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)

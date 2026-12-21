@@ -2908,7 +2908,10 @@ function renderServices() {
     const pct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const wished = WISHLIST.includes(String(s.id));
-    const banner = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
+    const bannerFallback = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
+    const _liveOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
+    const _priceQs = `p=${encodeURIComponent(pEgp)}${pct > 4 ? `&o=${encodeURIComponent(oEgp)}` : ''}`;
+    const banner = _liveOrigin ? `${_liveOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_priceQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_priceQs}`;
     const cardDemo = (s.video_show_card !== false) ? getServiceVideoDemo(s) : null;
     const isCmp = COMPARE_IDS.includes(String(s.id));
     const revTxt = Number(s.reviews_count || 0) > 0 ? `<span style="font-size:11px; color:#fbbf24; font-weight:700;">★ ${Number(s.rating_avg || 0).toFixed(1)} (${Number(s.reviews_count)})</span>` : '';
@@ -2925,7 +2928,7 @@ function renderServices() {
     return `
       <div class="p-card ${cardStateCls}" onclick="openSrvModal('${escapeAttr(s.id)}')">
         <div class="p-media">
-          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedApi && typeof API_BASE!=='undefined' && API_BASE){this.dataset.triedApi='1';this.src=API_BASE+'/api/poster/${escapeAttr(s.id)}.jpg';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
+          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src='${escapeAttr(bannerFallback)}';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist('${escapeAttr(s.id)}', event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
           <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
@@ -3594,7 +3597,12 @@ function openSrvModal(id, updateHash = true) {
   const isCdkOrNoWar = /cdk|بدون ضمان|لا يوجد ضمان|activation only/i.test((s.name || '') + ' ' + (s.description || '') + ' ' + (s.warranty || ''));
   const warrantyPolicy = s.warranty_policy || (isCdkOrNoWar ? (en ? 'One-time activation warranty only.' : 'ضمان تفعيل لمرة واحدة فقط — لا يوجد ضمان بعد التفعيل الناجح.') : (s.warranty || (en ? 'Verified warranty per product description.' : 'حسب شروط الباقة الموضحة في الوصف.')));
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? (en ? 'Non-refundable once digital key is redeemed.' : 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح.') : (en ? 'Automatic wallet refund if order cannot be fulfilled.' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم.'));
-  const mainImg = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
+  const mainFallback = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
+  const _mP = Number(s.price_egp || 0);
+  const _mO = Number(s.old_price_egp || Math.round(_mP * 1.3));
+  const _mOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
+  const _mQs = `p=${encodeURIComponent(_mP)}${_mO > _mP ? `&o=${encodeURIComponent(_mO)}` : ''}`;
+  const mainImg = _mOrigin ? `${_mOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}`;
   const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const devices = getSupportedDevices(s);
@@ -3622,7 +3630,7 @@ function openSrvModal(id, updateHash = true) {
         <div class="pdp-panel">
           <div id="srvMediaStage" class="media-stage">
             <span class="media-badge">${en ? 'Product Preview' : 'معاينة المنتج'}</span>
-            <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onclick="openImgLightbox(this.src)" onerror="this.src='/hero_ai.jpg'" alt="${escapeAttr(s.image_alt || s.name)}">
+            <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onclick="openImgLightbox(this.src)" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src='${escapeAttr(mainFallback)}';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}">
           </div>
           <div class="media-switch-bar">
             <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage('${escapeAttr(mainImg)}', '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
