@@ -1239,6 +1239,7 @@ def _get_bot_style_cfg():
     preset_key = str(PRICE_SETTINGS.get("bot_theme") or "csx_store_pro")
     base = dict(BOT_STYLE_PRESETS.get(preset_key, BOT_STYLE_PRESETS.get("csx_store_pro", BOT_STYLE_PRESETS["telegram_premium"])))
     base["theme"] = preset_key
+    base["welcome_banner_url"] = STICKERS.get("welcome_banner_url", "")
     if "primary_btn_style" in PRICE_SETTINGS:
         v = PRICE_SETTINGS["primary_btn_style"]
         base["primary_btn"] = None if v in (None, "", "none") else v
@@ -9798,13 +9799,17 @@ def admin_api_group_report():
     force = request.args.get('refresh') == '1'
     return jsonify({"status": "ok", "group_report": _get_live_group_report(force_refresh=force)})
 
-@app.route('/admin/api/bot-style', methods=['POST'])
+@app.route('/admin/api/bot-style', methods=['GET', 'POST'])
 def admin_api_bot_style():
     """تحديث استايل وألوان وشكل عرض الخدمات في البوت فوراً من الداشبورد دون المساس بأرصدة العملاء."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     with DB_LOCK:
+        if request.method == 'GET':
+            return jsonify(status='ok', bot_style=_get_bot_style_cfg()), 200, {'Cache-Control': 'no-store'}
+        if 'bot_theme' in data and data['bot_theme'] not in BOT_STYLE_PRESETS:
+            return jsonify(error='Unknown bot theme'), 400
         if data.get('design_pack') in BOT_DESIGN_PACKS:
             dp = BOT_DESIGN_PACKS[data['design_pack']]
             data.setdefault('bot_theme', dp['bot_theme'])
@@ -17681,6 +17686,8 @@ def get_service_icon(name):
 # 5. قاموس واجهة البوت وتنسيقات العرض الفاخرة
 # ==========================================
 WELCOME_BANNER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'welcome_banner.jpg')
+START_PHOTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'assets', 'smartservice-start.png')
+START_PHOTO_URL = 'https://smartservicesbot.pages.dev/assets/smartservice-start.png'
 
 LANGS = {
     'ar': {
@@ -18016,6 +18023,16 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         except Exception:
             pass
 
+    custom_banner_url = STICKERS.get('welcome_banner_url') or ''
+    use_original = custom_banner_url.partition('?')[0] == START_PHOTO_URL
+    if use_original or not (custom_banner_url or STICKERS.get('welcome_banner_id') or os.path.exists(CUSTOM_WELCOME_BANNER_PATH)):
+        try:
+            with open(START_PHOTO, 'rb') as photo:
+                bot.send_photo(chat_id, photo, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
+            return
+        except Exception as exc:
+            logger.warning("Start photo unavailable: %s", type(exc).__name__)
+
     if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
         try:
             with open(CUSTOM_WELCOME_BANNER_PATH, 'rb') as photo_f:
@@ -18024,7 +18041,6 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         except Exception:
             pass
 
-    custom_banner_url = STICKERS.get('welcome_banner_url')
     if custom_banner_url:
         try:
             bot.send_photo(chat_id, custom_banner_url, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)

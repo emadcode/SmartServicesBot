@@ -828,7 +828,7 @@
       <fieldset id="lookControls">
         <div>
           <h3>اختار شكل المتجر</h3>
-          <p>اختار تصميم وشوف شكل الأزرار قبل التطبيق. شبكة المتجر بتعرض الأقسام ثم المنتجات الأكثر شراءً.</p>
+          <p>اضغط على التصميم لتطبيقه فورًا. بعد تعديل الخيارات اضغط «تطبيق على البوت».</p>
           <div id="lookGrid" aria-label="تصميمات البوت"></div>
           <div class="look-options">
             <label>عدد الأعمدة<select id="lookCols"><option>1</option><option>2</option><option>3</option></select></label>
@@ -2701,7 +2701,7 @@
       <div class="grid" style="margin-bottom:14px;">
         <div>
           <label>🎭 الاستايل الجاهز (Preset)</label>
-          <select id="bsPreset" style="width:100%" onchange="onBotStylePresetChange()"></select>
+          <select id="bsPreset" style="width:100%" onchange="selectBotStylePreset(this.value)"></select>
         </div>
         <div>
           <label>🖼️ إطار رسالة الترحيب والكروت (Message Frame)</label>
@@ -6875,7 +6875,7 @@
     function _getMergedStylePresets() {
       const srv = (STATE && STATE.bot_style_presets) || {};
       const out = {};
-      const keys = Array.from(new Set([...Object.keys(BOT_STYLE_CATALOG), ...Object.keys(srv)]));
+      const keys = Object.keys(srv).length ? Object.keys(srv) : Object.keys(BOT_STYLE_CATALOG);
       keys.forEach(k => {
         const base = BOT_STYLE_CATALOG[k] || { label: k, primary_btn: 'primary', secondary_btn: '', card_layout: 'single_photo' };
         const sv = srv[k];
@@ -7099,11 +7099,7 @@
       if (sel) sel.value = key;
       onBotStylePresetChange();
       _renderPresetCards(key);
-      const presets = _getMergedStylePresets();
-      const lbl = (presets[key] && presets[key].label) || key;
-      const curLbl = document.getElementById('bsCurrentLabel');
-      if (curLbl) curLbl.textContent = `معاينة: ${lbl} (اضغط 💾 حفظ لتطبيقه على البوت)`;
-      toast(`🎨 تمت معاينة "${lbl}" — اضغط 💾 حفظ للتطبيق على البوت`);
+      window.applyBotLook(key);
     }
 
     function updateBotStylePreview() {
@@ -16509,7 +16505,7 @@ ssV3Select=function(name){
 </script>
 <!-- cc-offer-script:end -->
 <script src="./assets/smart-saas.js?v=5"></script>
-<script src="./assets/bot-looks.js?v=1"></script>
+<script src="./assets/bot-looks.js?v=3"></script>
 </body>
 
 </html>

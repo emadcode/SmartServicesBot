@@ -70,28 +70,41 @@
       const swatch=make('span',null,'look-swatch');
       for(const color of [p.primary_btn,p.secondary_btn,p.avail_btn,p.home_btn])swatch.append(make('i',null,tone(color)));
       card.append(swatch,make('strong',p.label||key),make('small',(p.menu_columns||2)+' أعمدة'+(key===liveStyle.theme?'  •  المطبّق':'')));
-      card.onclick=()=>choose(key);grid.append(card);
+      card.onclick=()=>window.applyBotLook(key);grid.append(card);
     });
     choose(liveStyle.theme in presets?liveStyle.theme:Object.keys(presets)[0],true);
   }
   $('lookMode').onchange=renderPreview;
   for(const id of ['lookCols','lookSize','lookFeatured','lookCount'])$(id).onchange=()=>{dirty=true;$('lookStatus').textContent='تغييرات غير محفوظة';renderPreview();};
   $('lookReset').onclick=()=>{dirty=false;loadLooks();};
-  $('lookSave').onclick=async()=>{
+  window.applyBotLook=key=>{
+    if(pending)return;
+    if(!presets[key])loadLooks();
+    if(!presets[key])return;
+    choose(key);
+    return $('lookSave').onclick(true);
+  };
+  $('lookSave').onclick=async(resetPreset)=>{
     if(!presets[chosen]||pending||!dirty)return;
     pending=true;
     const panel=$('lookControls');panel.disabled=true;
     $('lookStatus').textContent='جاري التطبيق…';
     try {
       const data={bot_theme:chosen,menu_columns:+$('lookCols').value,menu_page_size:+$('lookSize').value,featured_count:+$('lookFeatured').value,show_customer_count:$('lookCount').checked};
-      if(chosen===liveStyle.theme)delete data.bot_theme;
+      if(resetPreset!==true && chosen===liveStyle.theme)delete data.bot_theme;
       const result=await api('/admin/api/bot-style',data);
       if(result.status!=='ok'||!result.bot_style)throw new Error();
-      STATE.bot_style=result.bot_style;
+      const saved=(await api('/admin/api/bot-style?verify='+Date.now())).bot_style;
+      if(saved?.theme!==chosen||['menu_columns','menu_page_size','featured_count','show_customer_count'].some(k=>saved[k]!==data[k]))throw new Error();
+      STATE.bot_style=saved;
       dirty=false;pending=false;loadLooks();
       $('lookStatus').textContent='تم التطبيق. افتح البوت من جديد أو اضغط تحديث المنتجات.';
+      if(typeof toast==='function')toast('تم تطبيق '+presets[chosen].label+' · افتح /start لعرضه');
       if(typeof renderBotStyle==='function')renderBotStyle();
-    } catch { $('lookStatus').textContent='تعذر تطبيق المظهر. راجع اتصال البوت وحاول مرة أخرى.'; }
+    } catch {
+      if(typeof toast==='function')toast('تعذر تأكيد حفظ المظهر. أعد المحاولة',true);
+      $('lookStatus').textContent='تعذر تأكيد حفظ المظهر. أعد المحاولة.';
+    }
     finally { pending=false;panel.disabled=false; }
   };
   const select=window.ssV3Select;

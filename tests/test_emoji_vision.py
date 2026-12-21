@@ -42,6 +42,18 @@ def _make_png_bytes():
 
 
 class EmojiVisionTests(unittest.TestCase):
+    def test_start_uploads_original_png(self):
+        import hashlib
+        sent = []
+        def capture(chat_id, photo, **kwargs):
+            sent.append(hashlib.sha256(photo.read()).hexdigest())
+        with patch.dict(bot.STICKERS, {}, clear=True), patch.object(bot.bot, "send_photo", side_effect=capture), patch.dict(bot.PRICE_SETTINGS, {"bot_theme":"smart_grid"}):
+            bot.send_welcome_card(1, 0)
+            bot.STICKERS["welcome_banner_url"] = bot.START_PHOTO_URL + "?v=dfc1089b"
+            with patch.object(bot, "CUSTOM_WELCOME_BANNER_PATH", bot.WELCOME_BANNER_PATH):
+                bot.send_welcome_card(1, 0)
+        self.assertEqual(sent, ["68e5b369123452881935c8c14af91f9d1fc5ba9826bf01214dbc13c63e2c9a02"] * 2)
+
     def test_storefront_layout_and_customer_count(self):
         catalog = [{"id":str(i),"name":f"Product {i}","category":f"Brand {i}","stock":8,"_availability":"available"} for i in range(26)]
         with patch.dict(bot.PRICE_SETTINGS, {"bot_theme":"smart_grid"}, clear=True), \
