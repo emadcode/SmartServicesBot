@@ -42,6 +42,18 @@ def _make_png_bytes():
 
 
 class EmojiVisionTests(unittest.TestCase):
+    def test_start_upload_survives_restart_and_reset(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(bot, "WELCOME_UPLOAD_FILE", os.path.join(folder, "upload.json")), patch.object(bot, "CUSTOM_WELCOME_BANNER_PATH", os.path.join(folder, "banner.jpg")):
+            raw = _make_png_bytes()
+            bot._store_welcome_upload(raw)
+            os.remove(bot.CUSTOM_WELCOME_BANNER_PATH)
+            bot._restore_welcome_upload()
+            with open(bot.CUSTOM_WELCOME_BANNER_PATH, "rb") as photo:
+                self.assertEqual(photo.read(), raw)
+            bot._store_welcome_upload(None)
+            bot._restore_welcome_upload()
+            self.assertFalse(os.path.isfile(bot.CUSTOM_WELCOME_BANNER_PATH))
+
     def test_start_uploads_original_png(self):
         import hashlib
         sent = []

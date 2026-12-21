@@ -7,6 +7,50 @@
     return el;
   };
   let chosen = '', liveStyle = {}, presets = {}, dirty = false, pending = false;
+  const original='./assets/smartservice-start.png';
+  let upload='', photoBusy=false, photoKey=null;
+  function currentPhoto(){
+    if(photoBusy||upload)return;
+    const settings=STATE.settings||{};
+    const key=settings.has_custom_banner?'uploaded':settings.welcome_banner_url||original;
+    if(photoKey===key)return;
+    photoKey=key;
+    $('startPreview').src=key==='uploaded'?window.API_BASE+'/api/public/asset/welcome_banner?t='+Date.now():key;
+  }
+  $('startUpload').onchange=async()=>{
+    const file=$('startUpload').files[0];
+    upload=''; $('startSave').disabled=true;photoKey=null;currentPhoto();
+    if(!file)return;
+    if(!['image/png','image/jpeg'].includes(file.type)||file.size>6*1024*1024){
+      $('startStatus').textContent='اختار PNG أو JPG بحجم لا يتجاوز 6 ميجابايت.';return;
+    }
+    const reader=new FileReader();
+    reader.onload=()=>{
+      if($('startUpload').files[0]!==file)return;
+      upload=reader.result;$('startPreview').src=upload;$('startSave').disabled=false;
+      $('startStatus').textContent='معاينة فقط. اضغط حفظ الصورة للتطبيق.';
+    };
+    reader.readAsDataURL(file);
+  };
+  async function savePhoto(reset){
+    if(photoBusy||(!reset&&!upload))return;
+    photoBusy=true;$('startPhotoControls').disabled=true;
+    $('startStatus').textContent='جارٍ حفظ الصورة…';
+    try{
+      const payload=reset?{clear_welcome_banner:true}:{welcome_banner_data:upload};
+      const result=await api('/admin/api/bot-branding',{...payload,apply_telegram:false});
+      if(result.status!=='ok'||result.warnings?.length)throw new Error(result.warnings?.join(' '));
+      STATE.settings={...STATE.settings,has_custom_banner:!reset,welcome_banner_url:''};
+      if(STATE.bot_style)STATE.bot_style.welcome_banner_url='';
+      if($('bsBannerUrl'))$('bsBannerUrl').value='';
+      $('startPreview').src=reset?original:upload;
+      photoKey=reset?original:'uploaded';upload='';$('startUpload').value='';$('startSave').disabled=true;
+      $('startStatus').textContent='تم الحفظ. أرسل /start لعرض الصورة في رسالة جديدة.';
+    }catch(e){$('startStatus').textContent='تعذر حفظ الصورة. '+(e.message||'حاول مرة أخرى.');}
+    finally{photoBusy=false;$('startPhotoControls').disabled=false;}
+  }
+  $('startSave').onclick=()=>savePhoto(false);
+  $('startOriginal').onclick=()=>savePhoto(true);
   const colors = ['primary','success','danger'];
   function tone(value) { return colors.includes(value) ? value : 'plain'; }
   function renderPreview() {
@@ -16,7 +60,13 @@
     phone.replaceChildren();
     const count = STATE?.stats?.users_count;
     const banner = make('div',null,'look-banner');
-    banner.append(make('small','DIGITAL STORE'), make('strong',liveStyle.store_name || 'SMART SERVICE'));
+    if($('lookMode').value==='welcome'){
+      const img=$('startPreview').cloneNode(false);
+      img.removeAttribute('id');
+      img.style.width='100%';
+      banner.append(img);
+      banner.style.background='transparent';
+    }else banner.append(make('small','DIGITAL STORE'), make('strong',liveStyle.store_name || 'SMART SERVICE'));
     if ($('lookCount').checked) banner.append(make('span','عدد العملاء  ·  '+(count == null ? '—' : Number(count).toLocaleString('en-US'))));
     phone.append(banner);
     function row(items, color) {
@@ -61,6 +111,7 @@
     renderPreview();
   }
   function loadLooks() {
+    if(STATE)currentPhoto();
     if(dirty||pending||!STATE?.bot_style_presets)return;
     presets=STATE.bot_style_presets;
     liveStyle=STATE.bot_style||{};
@@ -75,6 +126,7 @@
     choose(liveStyle.theme in presets?liveStyle.theme:Object.keys(presets)[0],true);
   }
   $('lookMode').onchange=renderPreview;
+  $('startPreview').onload=()=>{if($('lookMode').value==='welcome')renderPreview();};
   for(const id of ['lookCols','lookSize','lookFeatured','lookCount'])$(id).onchange=()=>{dirty=true;$('lookStatus').textContent='تغييرات غير محفوظة';renderPreview();};
   $('lookReset').onclick=()=>{dirty=false;loadLooks();};
   window.applyBotLook=key=>{

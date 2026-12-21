@@ -426,6 +426,32 @@ SUBSCRIPTIONS_STATE_FILE = os.path.join(DATA_DIR, 'subscriptions_state.json')
 RECEIPT_TRAINING_FILE = os.path.join(DATA_DIR, 'receipt_training.json')
 GROWTH_STATE_FILE = os.path.join(DATA_DIR, 'growth_state.json')
 CUSTOM_WELCOME_BANNER_PATH = os.path.join(DATA_DIR, 'welcome_banner_custom.jpg')
+WELCOME_UPLOAD_FILE = os.path.join(DATA_DIR, 'welcome_upload.json')
+
+def _store_welcome_upload(image):
+    import base64
+    if image:
+        with open(CUSTOM_WELCOME_BANNER_PATH + '.tmp', 'wb') as stream:
+            stream.write(image)
+        os.replace(CUSTOM_WELCOME_BANNER_PATH + '.tmp', CUSTOM_WELCOME_BANNER_PATH)
+    elif os.path.isfile(CUSTOM_WELCOME_BANNER_PATH):
+        os.remove(CUSTOM_WELCOME_BANNER_PATH)
+    # The private backup and restore jobs persist JSON files only.
+    save_json_file(WELCOME_UPLOAD_FILE, {'image': base64.b64encode(image).decode('ascii') if image else ''})
+
+def _restore_welcome_upload():
+    import base64
+    if not os.path.isfile(CUSTOM_WELCOME_BANNER_PATH) and os.path.isfile(WELCOME_UPLOAD_FILE):
+        encoded = load_json_file(WELCOME_UPLOAD_FILE, {}).get('image')
+        if encoded:
+            try:
+                with open(CUSTOM_WELCOME_BANNER_PATH, 'wb') as stream:
+                    stream.write(base64.b64decode(encoded, validate=True))
+            except (ValueError, OSError):
+                if os.path.isfile(CUSTOM_WELCOME_BANNER_PATH):
+                    os.remove(CUSTOM_WELCOME_BANNER_PATH)
+
+_restore_welcome_upload()
 CUSTOM_BOT_LOGO_PATH = os.path.join(DATA_DIR, 'bot_logo_custom.png')
 _ACTIVE_VISITORS = {}
 _ACTIVE_WEB_VISITORS = {}
@@ -3609,8 +3635,8 @@ def serve_public_branding_asset(kind):
     if kind == 'welcome_banner':
         if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
             return send_from_directory(os.path.dirname(CUSTOM_WELCOME_BANNER_PATH), os.path.basename(CUSTOM_WELCOME_BANNER_PATH))
-        if os.path.exists(WELCOME_BANNER_PATH):
-            return send_from_directory(os.path.dirname(WELCOME_BANNER_PATH), os.path.basename(WELCOME_BANNER_PATH))
+        if os.path.exists(START_PHOTO):
+            return send_from_directory(os.path.dirname(START_PHOTO), os.path.basename(START_PHOTO))
         return send_from_directory(os.path.join(base_dir, 'docs'), 'hero_ai.jpg')
     if kind == 'bot_logo':
         if os.path.exists(CUSTOM_BOT_LOGO_PATH):
@@ -10531,13 +10557,9 @@ def admin_api_delete_old_brand_photos():
             save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
 
         if data.get('delete_welcome_banner'):
+            _store_welcome_upload(None)
             STICKERS.pop('welcome_banner_url', None)
             STICKERS.pop('welcome_banner_id', None)
-            if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
-                try:
-                    os.remove(CUSTOM_WELCOME_BANNER_PATH)
-                except Exception as e:
-                    warnings.append(f"حذف ملف بانر الترحيب: {e}")
             save_json_file(STICKERS_FILE, STICKERS)
             removed.append("تم حذف بانر الترحيب المخصص القديم واستعادة الافتراضي")
 
@@ -11552,18 +11574,15 @@ def admin_api_bot_branding():
             PRICE_SETTINGS['orders_log_group'] = str(data.get('orders_log_group') or '').strip()
 
         if data.get('clear_welcome_banner'):
+            _store_welcome_upload(None)
             STICKERS.pop('welcome_banner_url', None)
             STICKERS.pop('welcome_banner_id', None)
-            if os.path.exists(CUSTOM_WELCOME_BANNER_PATH):
-                try: os.remove(CUSTOM_WELCOME_BANNER_PATH)
-                except Exception: pass
             save_json_file(STICKERS_FILE, STICKERS)
             tg_results.append("تمت استعادة بانر الترحيب الافتراضي")
         elif data.get('welcome_banner_data'):
             img_b, err_b = _decode_branding_image_bytes(data.get('welcome_banner_data'))
             if img_b:
-                with open(CUSTOM_WELCOME_BANNER_PATH, 'wb') as f:
-                    f.write(img_b)
+                _store_welcome_upload(img_b)
                 STICKERS.pop('welcome_banner_url', None)
                 STICKERS.pop('welcome_banner_id', None)
                 save_json_file(STICKERS_FILE, STICKERS)
@@ -11602,8 +11621,7 @@ def admin_api_bot_branding():
                 PRICE_SETTINGS['bot_logo_url'] = unified_logo_url
                 tg_results.append("تم تحديث شعار الموقع ولوحة التحكم فوراً")
                 if data.get('update_welcome_banner'):
-                    with open(CUSTOM_WELCOME_BANNER_PATH, 'wb') as fb:
-                        fb.write(jpg_b)
+                    _store_welcome_upload(jpg_b)
                     STICKERS.pop('welcome_banner_url', None)
                     STICKERS.pop('welcome_banner_id', None)
                     save_json_file(STICKERS_FILE, STICKERS)

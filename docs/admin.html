@@ -825,6 +825,19 @@
 
     <!-- Standalone Tab: Telegram Bot Management Hub -->
     <section id="tab-botlooks" class="section card">
+      <fieldset id="startPhotoControls" style="border:1px solid var(--border);border-radius:16px;padding:16px;margin:0 0 18px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;min-width:0">
+        <img id="startPreview" src="./assets/smartservice-start.png" alt="صورة بداية البوت" style="width:min(100%,270px);max-height:210px;object-fit:contain;border-radius:12px">
+        <div style="flex:1;min-width:min(100%,245px)">
+          <h3>صورة البداية · /start</h3>
+          <p>اختار صورة PNG أو JPG حتى 6 ميجابايت. التغيير يخص رسالة الترحيب فقط.</p>
+          <input type="file" id="startUpload" accept="image/png,image/jpeg" aria-label="اختيار صورة البداية" style="max-width:100%">
+          <div class="look-actions" style="margin-top:12px">
+            <button type="button" class="ss-btn ss-btn-primary" id="startSave" disabled>حفظ الصورة</button>
+            <button type="button" class="ss-btn" id="startOriginal">استعادة الصورة الأصلية</button>
+          </div>
+          <p id="startStatus" role="status"></p>
+        </div>
+      </fieldset>
       <fieldset id="lookControls">
         <div>
           <h3>اختار شكل المتجر</h3>
@@ -16505,7 +16518,7 @@ ssV3Select=function(name){
 </script>
 <!-- cc-offer-script:end -->
 <script src="./assets/smart-saas.js?v=5"></script>
-<script src="./assets/bot-looks.js?v=3"></script>
+<script src="./assets/bot-looks.js?v=4"></script>
 </body>
 
 </html>
