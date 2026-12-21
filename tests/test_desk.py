@@ -53,3 +53,33 @@ class DeskTests(unittest.TestCase):
         self.assertIn("'listen':['groq','whisper-1','deepgram','gemini','local-whisper']", noor_src)
         self.assertIn("return text or '[silence]'", local_src)
         self.assertIn("!ct.includes('application/json')", proxy_src)
+
+    def test_egypt_governorate_resolution_and_summary(self):
+        self.assertEqual(geo.resolve_governorate({'country': 'EG', 'city': 'Nasr City'})['code'], 'CAI')
+        self.assertEqual(geo.resolve_governorate({'country': 'EG', 'city': '6th of October'})['code'], 'GIZ')
+        self.assertEqual(geo.resolve_governorate({'country': 'EG', 'city': 'المنصورة'})['code'], 'DKH')
+        self.assertEqual(geo.resolve_governorate({'country': 'EG', 'lat': 31.2, 'lng': 29.9})['code'], 'ALX')
+        self.assertIsNone(geo.resolve_governorate({'country': 'US', 'city': 'New York', 'lat': 40.7, 'lng': -74.0}))
+
+        orders = [
+            {'geo': {'country': 'EG', 'city': 'Cairo'}, 'total': 400, 'date': '2026-12-21 10:00:00', 'items_summary': 'ChatGPT Plus', 'source': 'website'},
+            {'geo': {'country': 'EG', 'city': 'Nasr City'}, 'total': 250, 'date': '2026-12-21 11:00:00', 'items_summary': 'Canva Pro', 'source': 'telegram_bot'},
+            {'geo': {'country': 'EG', 'city': 'Alexandria'}, 'total': 300, 'date': '2026-12-21 09:00:00', 'items_summary': 'Claude API', 'source': 'website'},
+            {'geo': {'country': 'US', 'city': 'Miami'}, 'total': 999, 'date': '2026-12-21 08:00:00', 'items_summary': 'Other'},
+        ]
+        visits = [
+            {'country': 'EG', 'city': 'Cairo', 'ts': 1700000000},
+            {'country': 'EG', 'city': 'Alexandria', 'ts': 1700000001},
+            {'country': 'EG', 'city': 'Tanta', 'ts': 1700000002},
+        ]
+        summary = geo.governorates_summary(orders, visits)
+        self.assertEqual(len(summary), 3)
+        self.assertEqual(summary[0]['code'], 'CAI')
+        self.assertEqual(summary[0]['orders'], 2)
+        self.assertEqual(summary[0]['revenue'], 650.0)
+        self.assertEqual(summary[0]['visits'], 1)
+        self.assertEqual(summary[0]['sources'], {'website': 1, 'telegram_bot': 1})
+        self.assertEqual(summary[1]['code'], 'ALX')
+        self.assertEqual(summary[2]['code'], 'GHR')
+        self.assertEqual(summary[2]['orders'], 0)
+        self.assertEqual(summary[2]['visits'], 1)

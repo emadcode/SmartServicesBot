@@ -16,16 +16,26 @@ class ClassicProDashboardTests(unittest.TestCase):
     def test_cyber_city_removed_and_classic_pro_linked_last(self):
         self.assertNotIn("cyber-city.css", ADMIN_HTML)
         self.assertNotIn("cyber-city.js", ADMIN_HTML)
-        self.assertIn('./assets/classic-pro.css?v=1', ADMIN_HTML)
-        self.assertIn('./assets/classic-pro.js?v=1', ADMIN_HTML)
+        self.assertIn('./assets/classic-pro.css?v=2', ADMIN_HTML)
+        self.assertIn('./assets/classic-pro.js?v=2', ADMIN_HTML)
         self.assertGreater(
-            ADMIN_HTML.index('./assets/classic-pro.css?v=1'),
+            ADMIN_HTML.index('./assets/classic-pro.css?v=2'),
             ADMIN_HTML.index('./assets/desk.css?v=13'),
         )
         self.assertGreater(
-            ADMIN_HTML.index('./assets/classic-pro.js?v=1'),
+            ADMIN_HTML.index('./assets/classic-pro.js?v=2'),
             ADMIN_HTML.index('./assets/v2-voice.js?v=2'),
         )
+
+    def test_compact_floating_nora_and_egypt_map_present(self):
+        self.assertIn("width: min(410px", CLASSIC_CSS)
+        self.assertIn("cp-nora-expanded", CLASSIC_CSS)
+        self.assertIn("#cpNoraFab", CLASSIC_CSS)
+        self.assertIn("cpNoraFab", CLASSIC_JS)
+        self.assertIn("cpEgyptMap", CLASSIC_JS)
+        self.assertIn("cpGovList", CLASSIC_JS)
+        self.assertIn("EGYPT_GOVS", CLASSIC_JS)
+        self.assertIn("/admin/api/noor-health", CLASSIC_JS)
 
     def test_brand_logo_svg_and_favicon_wired(self):
         self.assertIn("<svg", LOGO_SVG)

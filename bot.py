@@ -4784,13 +4784,89 @@ def admin_api_site_pages():
 from smart_core import geo as store_geo, noor as noor_router
 
 
+def _save_user_last_geo(uid, geo_obj):
+    u_k = str(uid or '').strip()
+    if not u_k.isdigit() or not isinstance(geo_obj, dict):
+        return
+    if not geo_obj.get('country') and geo_obj.get('lat') is None:
+        return
+    try:
+        with DB_LOCK:
+            db = load_db()
+            if u_k in db and isinstance(db[u_k], dict):
+                db[u_k]['last_geo'] = dict(geo_obj)
+                save_db(db)
+    except Exception:
+        pass
+
+
+def _get_user_last_geo(uid):
+    u_k = str(uid or '').strip()
+    if not u_k.isdigit():
+        return None
+    try:
+        with DB_LOCK:
+            db = load_db()
+            rec = db.get(u_k)
+            if isinstance(rec, dict) and isinstance(rec.get('last_geo'), dict):
+                return dict(rec['last_geo'])
+    except Exception:
+        pass
+    return None
+
+
+def _collect_completed_geo_orders():
+    out = []
+    try:
+        with DB_LOCK:
+            w_items = list((WEB_ORDERS or {}).values()) if isinstance(WEB_ORDERS, dict) else []
+            u_items = [(uid, list(ol)) for uid, ol in (USER_ORDERS or {}).items() if isinstance(ol, list)] if isinstance(USER_ORDERS, dict) else []
+        for o in w_items:
+            if not isinstance(o, dict) or str(o.get('status') or '').lower() not in ('completed', 'delivered', 'paid'):
+                continue
+            out.append({
+                'geo': o.get('geo') or {},
+                'date': str(o.get('date') or '')[:19],
+                'total': o.get('total_amount') if o.get('total_amount') is not None else o.get('total', 0),
+                'items_summary': str(o.get('items_summary') or o.get('service_name') or '')[:80],
+                'source': str(o.get('source') or 'website'),
+                'order_id': str(o.get('order_id') or ''),
+            })
+        for uid, ol in u_items:
+            for o in ol:
+                if not isinstance(o, dict) or str(o.get('status') or '').lower() not in ('completed', 'delivered', 'paid'):
+                    continue
+                g = o.get('geo') or {}
+                if not g and uid:
+                    ug = _get_user_last_geo(uid)
+                    if ug:
+                        g = ug
+                out.append({
+                    'geo': g,
+                    'date': str(o.get('date') or '')[:19],
+                    'total': o.get('price') if o.get('price') is not None else o.get('total', 0),
+                    'items_summary': str(o.get('service_name') or o.get('items_summary') or '')[:80],
+                    'source': str(o.get('source') or 'telegram_bot'),
+                    'order_id': str(o.get('order_id') or ''),
+                })
+    except Exception:
+        pass
+    out.sort(key=lambda x: str(x.get('date') or ''), reverse=True)
+    return out
+
+
 @app.route('/api/public/geo-visit', methods=['POST'])
 def track_store_visit():
     if not _check_public_rate_limit("pub_visit", _get_client_ip(), max_hits=60):
         return jsonify(error="rate_limit"), 429
     try:
         token = store_geo.visit(DATA_DIR, request.headers)
-        return jsonify(visit=token, located="lat" in store_geo.capture(request.headers))
+        geo_cap = store_geo.capture(request.headers)
+        body = request.get_json(silent=True) or {}
+        tg_uid = str(body.get('telegram_id') or request.args.get('telegram_id') or '').strip()
+        if tg_uid.isdigit() and (geo_cap.get('lat') is not None or geo_cap.get('country')):
+            _save_user_last_geo(tg_uid, geo_cap)
+        return jsonify(visit=token, located="lat" in geo_cap)
     except Exception:
         logger.warning("Visit telemetry unavailable")
         return jsonify(visit=None), 503
@@ -4812,7 +4888,24 @@ def noor_health():
 def dashboard_geo():
     if not _is_admin_web_authorized():
         return jsonify(error='unauthorized'), 403
-    return jsonify(store_geo.summary(DATA_DIR)), 200, {'Cache-Control':'no-store'}
+    base = store_geo.summary(DATA_DIR)
+    completed_orders = _collect_completed_geo_orders()
+    orders_geo = []
+    for o in completed_orders[:250]:
+        gov = store_geo.resolve_governorate(o.get('geo'))
+        orders_geo.append({
+            'order_id': o.get('order_id', ''),
+            'date': o.get('date', ''),
+            'service': o.get('items_summary', ''),
+            'amount': o.get('total', 0),
+            'source': o.get('source', 'website'),
+            'geo': o.get('geo') or {},
+            'governorate': gov['ar'] if gov else '',
+            'governorate_code': gov['code'] if gov else '',
+        })
+    base['governorates'] = store_geo.governorates_summary(completed_orders, base.get('visits'))
+    base['orders_geo'] = orders_geo
+    return jsonify(base), 200, {'Cache-Control':'no-store'}
 
 
 @app.route('/admin/api/ai-assistant/credentials', methods=['POST'])
@@ -5449,8 +5542,11 @@ def public_checkout_api():
         if amount_cents <= 0:
             return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
 
+        order_geo = store_geo.checkout(request.headers, data.get("visit_ref"))
+        if telegram_id and str(telegram_id).isdigit():
+            _save_user_last_geo(telegram_id, order_geo)
         order_record = {
-            "geo": store_geo.checkout(request.headers, data.get("visit_ref")),
+            "geo": order_geo,
             "order_id": order_id,
             "telegram_id": telegram_id,
             "customer_name": customer_name or telegram_id or "عميل المتجر",
@@ -5524,8 +5620,11 @@ def public_checkout_api():
             now_c = time.time()
             for old_oid in [k for k, v in _PENDING_WEB_WALLET_CONFIRMS.items() if now_c - float(v.get('created_at', 0)) > 900]:
                 _PENDING_WEB_WALLET_CONFIRMS.pop(old_oid, None)
+            wlt_geo = store_geo.checkout(request.headers, data.get("visit_ref"))
+            if telegram_id and str(telegram_id).isdigit():
+                _save_user_last_geo(telegram_id, wlt_geo)
             _PENDING_WEB_WALLET_CONFIRMS[order_id] = {
-                "geo": store_geo.checkout(request.headers, data.get("visit_ref")),
+                "geo": wlt_geo,
                 "order_id": order_id,
                 "telegram_id": telegram_id,
                 "customer_name": customer_name or user.get('username') or telegram_id,
@@ -5590,8 +5689,11 @@ def public_checkout_api():
         except Exception:
             matched_sms_id, matched_sms_un = None, None
 
+        tr_geo = store_geo.checkout(request.headers, data.get("visit_ref"))
+        if telegram_id and str(telegram_id).isdigit():
+            _save_user_last_geo(telegram_id, tr_geo)
         order_record = {
-            "geo": store_geo.checkout(request.headers, data.get("visit_ref")),
+            "geo": tr_geo,
             "order_id": order_id,
             "telegram_id": telegram_id or sender_phone or "Guest",
             "customer_name": customer_name or "عميل المتجر",
@@ -6542,9 +6644,22 @@ def admin_api_state():
         "live_activity": _LIVE_ACTIVITY[:30],
         "users": users_out,
         "orders": all_orders[:2000],
-        "geo_purchases": [{"geo":o.get("geo") or {}, "date":o.get("date"),
-                           "service":o.get("items_summary"),"amount":o.get("total")}
-                          for o in all_orders if o.get("status")=="completed"],
+        "geo_purchases": [
+            {
+                "geo": o.get("geo") or {},
+                "date": o.get("date"),
+                "service": o.get("items_summary"),
+                "amount": o.get("total"),
+                "source": o.get("source") or "website",
+                "governorate": (store_geo.resolve_governorate(o.get("geo")) or {}).get("ar", ""),
+                "governorate_code": (store_geo.resolve_governorate(o.get("geo")) or {}).get("code", ""),
+            }
+            for o in all_orders if o.get("status") == "completed"
+        ],
+        "geo_governorates": store_geo.governorates_summary(
+            [o for o in all_orders if o.get("status") == "completed"],
+            store_geo.summary(DATA_DIR).get("visits"),
+        ),
         "coupons": coupons_list,
         "tickets": tickets_list[:80],
         "audit_logs": audit_list,
@@ -24920,8 +25035,12 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "link": activation_link,
                 "delivery": custom_deliv or None,
                 "status": ext_status or ("completed" if custom_deliv else "processing"),
-                "date": _format_egypt_time(time.time())[:16]
+                "date": _format_egypt_time(time.time())[:16],
+                "source": "telegram_bot",
             }
+            _bot_last_geo = _get_user_last_geo(user_id)
+            if _bot_last_geo:
+                order_item["geo"] = _bot_last_geo
             with DB_LOCK:
                 uid_str = str(user_id)
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
@@ -25062,8 +25181,12 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "link": activation_link,
                 "delivery": delivery,
                 "status": order_status or 'completed',
-                "date": _format_egypt_time(time.time())[:16]
+                "date": _format_egypt_time(time.time())[:16],
+                "source": "telegram_bot",
             }
+            _bot_last_geo = _get_user_last_geo(user_id)
+            if _bot_last_geo:
+                order_item["geo"] = _bot_last_geo
             with DB_LOCK:
                 uid_str = str(user_id)
                 if uid_str not in USER_ORDERS: USER_ORDERS[uid_str] = []
