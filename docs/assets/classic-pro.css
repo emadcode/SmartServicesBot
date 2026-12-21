@@ -1,0 +1,1112 @@
+/* ==========================================================================
+   SmartService Admin Dashboard — Classic Executive SaaS Theme (classic-pro.css)
+   Inspired by modern 2026 Linear / Stripe / Vercel executive dashboards:
+   calm chrome, tabular numerals, independent dark/light elevation, zero neon noise.
+   ========================================================================== */
+
+:root {
+  --cp-font: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  --cp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Dark Mode Tokens (Midnight Executive Slate) ---------- */
+html body:not(.theme-light),
+html body:not(.theme-light) #adminWrap#adminWrap.ss-v3-app.classic-pro {
+  color-scheme: dark;
+  --cp-bg: #070B14;
+  --cp-rail: #0B1120;
+  --cp-topbar: rgba(11, 17, 32, 0.88);
+  --cp-surface: #0F172A;
+  --cp-surface-2: #162033;
+  --cp-surface-3: #1E293B;
+  --cp-border: rgba(148, 163, 184, 0.14);
+  --cp-border-mid: rgba(148, 163, 184, 0.24);
+  --cp-ink: #F8FAFC;
+  --cp-muted: #94A3B8;
+  --cp-dim: #64748B;
+  --cp-accent: #3B82F6;
+  --cp-accent-2: #06B6D4;
+  --cp-accent-soft: rgba(59, 130, 246, 0.15);
+  --cp-accent-ring: rgba(59, 130, 246, 0.34);
+  --cp-ok: #10B981;
+  --cp-ok-bg: rgba(16, 185, 129, 0.14);
+  --cp-ok-border: rgba(16, 185, 129, 0.32);
+  --cp-warn: #F59E0B;
+  --cp-warn-bg: rgba(245, 158, 11, 0.14);
+  --cp-warn-border: rgba(245, 158, 11, 0.32);
+  --cp-danger: #EF4444;
+  --cp-danger-bg: rgba(239, 68, 68, 0.14);
+  --cp-danger-border: rgba(239, 68, 68, 0.32);
+  --cp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.42);
+  --cp-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
+
+  --bg: var(--cp-bg);
+  --surface: var(--cp-surface);
+  --raised: var(--cp-surface-2);
+  --rule: var(--cp-border);
+  --line: var(--cp-border-mid);
+  --ink: var(--cp-ink);
+  --quiet: var(--cp-muted);
+  --signal: var(--cp-accent);
+  --accent: var(--cp-accent);
+  --soft: var(--cp-accent-soft);
+  --st-bg: var(--cp-bg);
+  --st-panel: var(--cp-surface);
+  --st-text: var(--cp-ink);
+  --st-line: var(--cp-border);
+  --st-accent: var(--cp-accent);
+  --st-dim: var(--cp-muted);
+  --st-tint: var(--cp-accent-soft);
+  --pane: var(--cp-surface);
+  --cc-bg: var(--cp-bg);
+  --cc-panel: var(--cp-surface);
+  --cc-line: var(--cp-border);
+  --cc-muted: var(--cp-muted);
+  --cc-text: var(--cp-ink);
+  --muted: var(--cp-muted);
+  --text: var(--cp-ink);
+  --card: var(--cp-surface);
+}
+
+/* ---------- Light Mode Tokens (Crisp Studio Daylight) ---------- */
+html body.theme-light,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro {
+  color-scheme: light;
+  --cp-bg: #F3F6FA;
+  --cp-rail: #FFFFFF;
+  --cp-topbar: rgba(255, 255, 255, 0.94);
+  --cp-surface: #FFFFFF;
+  --cp-surface-2: #F8FAFC;
+  --cp-surface-3: #EEF2F7;
+  --cp-border: #E2E8F0;
+  --cp-border-mid: #CBD5E1;
+  --cp-ink: #0F172A;
+  --cp-muted: #475569;
+  --cp-dim: #64748B;
+  --cp-accent: #2563EB;
+  --cp-accent-2: #0284C7;
+  --cp-accent-soft: #EFF6FF;
+  --cp-accent-ring: rgba(37, 99, 235, 0.25);
+  --cp-ok: #047857;
+  --cp-ok-bg: #ECFDF5;
+  --cp-ok-border: #A7F3D0;
+  --cp-warn: #B45309;
+  --cp-warn-bg: #FFFBEB;
+  --cp-warn-border: #FDE68A;
+  --cp-danger: #B91C1C;
+  --cp-danger-bg: #FEF2F2;
+  --cp-danger-border: #FECACA;
+  --cp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --cp-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+
+  --bg: var(--cp-bg);
+  --surface: var(--cp-surface);
+  --raised: var(--cp-surface-2);
+  --rule: var(--cp-border);
+  --line: var(--cp-border-mid);
+  --ink: var(--cp-ink);
+  --quiet: var(--cp-muted);
+  --signal: var(--cp-accent);
+  --accent: var(--cp-accent);
+  --soft: var(--cp-accent-soft);
+  --st-bg: var(--cp-bg);
+  --st-panel: var(--cp-surface);
+  --st-text: var(--cp-ink);
+  --st-line: var(--cp-border);
+  --st-accent: var(--cp-accent);
+  --st-dim: var(--cp-muted);
+  --st-tint: var(--cp-accent-soft);
+  --pane: var(--cp-surface);
+  --cc-bg: var(--cp-bg);
+  --cc-panel: var(--cp-surface);
+  --cc-line: var(--cp-border);
+  --cc-muted: var(--cp-muted);
+  --cc-text: var(--cp-ink);
+  --muted: var(--cp-muted);
+  --text: var(--cp-ink);
+  --card: var(--cp-surface);
+}
+
+/* ---------- Root Shell & Overflow Hygiene ---------- */
+html body,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro {
+  background: var(--cp-bg) !important;
+  color: var(--cp-ink) !important;
+  font-family: var(--cp-font) !important;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(
+  #daily, #ccMetrics, #workQueue, .neon-stat-value, #deskMoney, td, th, .cc-num
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Classic Executive Sidebar ---------- */
+@media (min-width: 1121px) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro {
+    direction: rtl !important;
+    display: grid !important;
+    grid-template-columns: 248px minmax(0, 1fr) !important;
+    min-height: 100dvh;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed {
+    grid-template-columns: 74px minmax(0, 1fr) !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro > #ssV3Sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    right: 0 !important;
+    left: auto !important;
+    width: auto !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 16px 12px !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    border-left: 1px solid var(--cp-border) !important;
+    background: var(--cp-rail) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro > .saas-main {
+    min-width: 0 !important;
+    padding: 0 clamp(16px, 2.4vw, 36px) 36px !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar {
+  background: var(--cp-rail) !important;
+  background-image: none !important;
+  color: var(--cp-ink) !important;
+  border-color: var(--cp-border) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 4px 6px 16px !important;
+  margin-bottom: 10px !important;
+  border-bottom: 1px solid var(--cp-border) !important;
+  background: none !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-mark {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-mark svg,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-mark img {
+  width: 36px !important;
+  height: 36px !important;
+  display: block !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .neon-brand-name {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .neon-brand-name strong {
+  display: block;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: var(--cp-ink) !important;
+  letter-spacing: -0.01em !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .neon-brand-name small {
+  display: block;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  color: var(--cp-muted) !important;
+  letter-spacing: 0.02em !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar #neonCollapse {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 7px !important;
+  background: var(--cp-surface-2) !important;
+  border: 1px solid var(--cp-border) !important;
+  color: var(--cp-muted) !important;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0 !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-group {
+  margin-bottom: 10px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-label {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--cp-dim) !important;
+  background: transparent !important;
+  padding: 8px 10px 4px !important;
+  letter-spacing: 0.02em !important;
+  cursor: pointer;
+  list-style: none;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-item {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 9px 11px !important;
+  margin: 2px 0 !important;
+  border-radius: 9px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--cp-muted) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-align: right !important;
+  box-shadow: none !important;
+  position: relative !important;
+  white-space: nowrap !important;
+  transition: background 0.15s var(--cp-ease), color 0.15s var(--cp-ease) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro:not(.neon-collapsed) #ssV3Sidebar .cc-nav-item span {
+  display: inline !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  font-size: 13px !important;
+  color: inherit !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-item svg {
+  width: 17px !important;
+  height: 17px !important;
+  flex: 0 0 17px !important;
+  color: currentColor !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-item:hover {
+  background: var(--cp-surface-2) !important;
+  color: var(--cp-ink) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-item[aria-current="page"] {
+  background: var(--cp-accent-soft) !important;
+  color: var(--cp-accent) !important;
+  font-weight: 600 !important;
+  border-color: var(--cp-accent-ring) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  right: -1px;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+  background: var(--cp-accent);
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-side-foot {
+  margin-top: auto !important;
+  padding: 12px 6px 2px !important;
+  border-top: 1px solid var(--cp-border) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-side-foot .cc-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 9px !important;
+  background: linear-gradient(135deg, #2563EB, #06B6D4) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 34px !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-side-foot strong {
+  display: block;
+  font-size: 12.5px !important;
+  color: var(--cp-ink) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Sidebar .cc-side-foot small {
+  display: block;
+  font-size: 11px !important;
+  color: var(--cp-muted) !important;
+}
+
+/* Collapsed sidebar desktop state */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed #ssV3Sidebar .neon-brand-name,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed #ssV3Sidebar .cc-nav-label,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed #ssV3Sidebar .cc-nav-item span,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed #ssV3Sidebar .cc-side-foot > div {
+  display: none !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed #ssV3Sidebar .cc-brand {
+  flex-direction: column !important;
+  padding-inline: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro.neon-collapsed #ssV3Sidebar .cc-nav-item {
+  justify-content: center !important;
+  padding: 10px 0 !important;
+}
+
+/* ---------- Sticky Topbar ---------- */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  min-height: 62px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  background: var(--cp-topbar) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--cp-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 8px 12px !important;
+  margin: 0 0 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top > * {
+  min-width: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .cc-search {
+  flex: 1 1 140px !important;
+  min-width: 0 !important;
+  max-width: 280px !important;
+  background: var(--cp-surface-2) !important;
+  color: var(--cp-ink) !important;
+  border-color: var(--cp-border-mid) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .cc-search input {
+  background: transparent !important;
+  color: var(--cp-ink) !important;
+  border: 0 !important;
+  min-width: 0 !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .cc-crumb,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .cc-crumb * {
+  color: var(--cp-muted) !important;
+  background: transparent !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: auto !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--cp-border-mid) !important;
+  background: var(--cp-surface) !important;
+  color: var(--cp-ink) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle::before,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle::after,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle::before,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle::after {
+  content: none !important;
+  display: none !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle:hover {
+  border-color: var(--cp-accent) !important;
+  color: var(--cp-accent) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .neon-profile,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .neon-profile > summary {
+  list-style: none !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .neon-profile .cc-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, #2563EB, #06B6D4) !important;
+  color: #FFFFFF !important;
+  border: 0 !important;
+  font-weight: 700 !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+/* ---------- Classic Overview Sections ---------- */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #daily {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin: 4px 0 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #daily h1 {
+  font-size: clamp(22px, 2.3vw, 29px) !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+  color: var(--cp-ink) !important;
+  -webkit-text-fill-color: var(--cp-ink) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #daily small {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
+  color: var(--cp-accent) !important;
+  background: transparent !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #daily time {
+  font-size: 13px !important;
+  color: var(--cp-muted) !important;
+}
+
+/* Panels & Cards */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(
+  .neon-panel, .neon-stat, .cc-panel, .ss-module-card, .orbit-sheet, .cc-pop, .cc-emoji-card, .offer-block
+) {
+  background: var(--cp-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--cp-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--cp-shadow-sm) !important;
+  color: var(--cp-ink) !important;
+}
+
+/* 4-up KPI Strip */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat {
+  padding: 18px !important;
+  min-height: 120px !important;
+  border-top: 3px solid var(--cp-accent) !important;
+  transition: transform 0.16s var(--cp-ease), border-color 0.16s var(--cp-ease), box-shadow 0.16s var(--cp-ease) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat:nth-child(2) {
+  border-top-color: #06B6D4 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat:nth-child(3) {
+  border-top-color: #10B981 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat:nth-child(4) {
+  border-top-color: #F59E0B !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--cp-shadow-md) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat-top {
+  color: var(--cp-muted) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat-value {
+  color: var(--cp-ink) !important;
+  font-size: clamp(22px, 2vw, 28px) !important;
+  font-weight: 700 !important;
+  margin: 10px 0 6px !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat-icon {
+  background: var(--cp-accent-soft) !important;
+  color: var(--cp-accent) !important;
+  border-radius: 9px !important;
+}
+
+/* Actionable Work Queue */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+  margin: 0 !important;
+  padding: 6px 0 !important;
+  background: var(--cp-surface) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--cp-shadow-sm) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue button {
+  background: transparent !important;
+  border: 0 !important;
+  border-left: 1px solid var(--cp-border) !important;
+  border-radius: 0 !important;
+  padding: 12px 18px !important;
+  color: var(--cp-ink) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  text-align: right !important;
+  cursor: pointer;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue button:last-child {
+  border-left: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue button:hover {
+  background: var(--cp-surface-2) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue b {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  color: var(--cp-ink) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue span {
+  font-size: 13px !important;
+  color: var(--cp-muted) !important;
+}
+
+/* Charts Primary Grid */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-primary-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr) !important;
+  gap: 16px !important;
+  margin: 0 !important;
+  direction: rtl !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-panel {
+  padding: 20px !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-panel-head h2 {
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  color: var(--cp-ink) !important;
+  margin: 0 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-panel-head p {
+  font-size: 12.5px !important;
+  color: var(--cp-muted) !important;
+  margin: 4px 0 0 !important;
+}
+
+/* Classic Voice & Executive Summary Card (.neon-hero) */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero {
+  position: relative !important;
+  isolation: isolate !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 18px !important;
+  min-height: 158px !important;
+  padding: 22px 24px !important;
+  margin: 0 !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--cp-border-mid) !important;
+  background: linear-gradient(125deg, var(--cp-surface) 0%, var(--cp-surface-2) 100%) !important;
+  box-shadow: var(--cp-shadow-sm) !important;
+  overflow: hidden !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero > div:first-child {
+  display: block !important;
+  max-width: min(56%, 560px) !important;
+  text-align: right !important;
+  z-index: 2;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero #deskMoney b {
+  font-size: clamp(26px, 3vw, 38px) !important;
+  font-weight: 700 !important;
+  color: var(--cp-ink) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero .cc-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: min(320px, 100%) !important;
+  max-width: 100% !important;
+  z-index: 2;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #deskArt {
+  position: absolute !important;
+  inset: 6px auto 6px 14px !important;
+  width: 160px !important;
+  height: auto !important;
+  opacity: 0.22 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+/* Command Bar */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #deskCommandBar {
+  margin: 0 !important;
+  background: var(--cp-surface) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+}
+
+/* ---------- Buttons, Forms & Inputs (Consistent Dark & Light) ---------- */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(input, select, textarea) {
+  background: var(--cp-surface-2) !important;
+  color: var(--cp-ink) !important;
+  border: 1px solid var(--cp-border-mid) !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(input, textarea)::placeholder {
+  color: var(--cp-dim) !important;
+  opacity: 1 !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro select option,
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro select optgroup {
+  background: var(--cp-surface) !important;
+  color: var(--cp-ink) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.cc-btn, button[data-cc-period]) {
+  background: var(--cp-surface-2) !important;
+  color: var(--cp-ink) !important;
+  border: 1px solid var(--cp-border-mid) !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.cc-btn, button[data-cc-period]):hover {
+  border-color: var(--cp-accent) !important;
+  color: var(--cp-accent) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.cc-primary, .btn-primary, #neonWake, #stOpen) {
+  background: linear-gradient(135deg, #2563EB, #0284C7) !important;
+  color: #FFFFFF !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.25) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.btn-ok, .btn-success) {
+  background: var(--cp-ok) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.btn-danger, .btn-del) {
+  background: var(--cp-danger-bg) !important;
+  color: var(--cp-danger) !important;
+  border: 1px solid var(--cp-danger-border) !important;
+}
+
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro :is(button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--cp-accent) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px var(--cp-accent-ring) !important;
+}
+
+/* ---------- Tables & Sub-Pages (Prevent Vertical Wrapping) ---------- */
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro .saas-main > .section:not(#tab-master) {
+  background: var(--cp-surface) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-radius: 16px !important;
+  padding: 20px !important;
+  box-shadow: var(--cp-shadow-sm) !important;
+  overflow-x: auto !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro table {
+  border-collapse: collapse !important;
+  width: 100%;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro table thead th {
+  background: var(--cp-surface-2) !important;
+  color: var(--cp-muted) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  border-bottom: 1px solid var(--cp-border-mid) !important;
+  padding: 11px 12px !important;
+  white-space: nowrap !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro table tbody td {
+  color: var(--cp-ink) !important;
+  border-bottom: 1px solid var(--cp-border) !important;
+  padding: 11px 12px !important;
+  background: transparent !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro table tbody tr:hover {
+  background: var(--cp-surface-2) !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #tab-users table {
+  min-width: 1060px !important;
+}
+html body #adminWrap#adminWrap.ss-v3-app.classic-pro #tab-users :is(td:first-child, .badge, button) {
+  white-space: nowrap !important;
+}
+
+/* ---------- Light Mode Deep Contrast Fixes (Override desk.css gray clobbering) ---------- */
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro :is(
+  .section, .cc-pop, #ssV3Sidebar, #ssV3Top, #stBox, .orbit-sheet
+) :is(td span, td b, th span, .cc-nav-label, .neon-legend span, .neon-status-legend span) {
+  background: transparent !important;
+  color: inherit !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-stat-icon {
+  background: var(--cp-accent-soft) !important;
+  color: var(--cp-accent) !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.badge, [class*="-badge"]) {
+  background: var(--cp-surface-3) !important;
+  color: var(--cp-ink) !important;
+  border: 1px solid var(--cp-border-mid) !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro :is(input, select, textarea) {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro :is(.cc-nav-item, .cc-nav-item span) {
+  color: #334155 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-nav-item[aria-current="page"],
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-nav-item[aria-current="page"] span {
+  color: #1D4ED8 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro svg text {
+  fill: #334155 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro #ccChart svg path[stroke]:not([stroke-dasharray]) {
+  stroke: #2563EB !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro #ccChart svg path[stroke]:not([stroke-dasharray]):last-of-type {
+  stroke: #0284C7 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro #deskAtlas {
+  background: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro #deskAtlas .land path {
+  fill: #CBD5E1 !important;
+  stroke: #FFFFFF !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-tile,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-map-item {
+  background: #F8FAFC !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-card h3,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-card p,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-feedback,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-field {
+  color: #334155 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-card h3 {
+  color: #0F172A !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-emoji-legacy {
+  background: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+}
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-panel-head h2,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro .cc-page-head h2,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro h1,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro h2,
+html body.theme-light #adminWrap#adminWrap.ss-v3-app.classic-pro h3 {
+  color: #0F172A !important;
+}
+
+/* ---------- Auth Gate (Dark & Light Executive Polish) ---------- */
+html body #adminAuthGate {
+  background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.16), transparent 46%),
+              radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.12), transparent 46%),
+              #070B14 !important;
+}
+html body #adminAuthGate .vx-auth-card {
+  background: #0F172A !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52) !important;
+}
+html body #adminAuthGate .vx-auth-logo-wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.25) !important;
+  border-radius: 22px !important;
+  overflow: hidden !important;
+}
+html body #adminAuthGate .vx-auth-logo-wrap img {
+  width: 78px !important;
+  height: 78px !important;
+  object-fit: contain !important;
+}
+html body #adminAuthGate .cp-auth-theme-btn {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 20;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cp-border-mid);
+  background: var(--cp-surface);
+  color: var(--cp-ink);
+  font: 600 12.5px/1.2 var(--cp-font);
+  cursor: pointer;
+  box-shadow: var(--cp-shadow-sm);
+}
+html body.theme-light #adminAuthGate .cp-auth-theme-btn {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+}
+html body.theme-light #adminAuthGate {
+  background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.10), transparent 46%),
+              radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.08), transparent 46%),
+              #F3F6FA !important;
+  color: #0F172A !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-grid {
+  opacity: 0.35 !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-orb {
+  opacity: 0.2 !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-card {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.10) !important;
+  color: #0F172A !important;
+}
+html body.theme-light #adminAuthGate :is(.vx-auth-title, .vx-auth-label) {
+  color: #0F172A !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-desc {
+  color: #475569 !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-brand {
+  color: #2563EB !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-badge,
+html body.theme-light #adminAuthGate .vx-auth-pills span {
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  border-color: #BFDBFE !important;
+}
+html body.theme-light #adminAuthGate .vx-auth-field input {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+
+/* ---------- Nora Dialog Light Mode ---------- */
+html body.theme-light #ssNoraDialog {
+  --ws-accent: #2563EB;
+  --ws-line: #CBD5E1;
+  --ws-panel: #FFFFFF;
+  --ws-raised: #F1F5F9;
+  --ws-text: #0F172A;
+  --ws-muted: #475569;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+}
+html body.theme-light #ssNoraDialog .ss-nora-profile {
+  background: linear-gradient(180deg, #EFF6FF 0%, #FFFFFF 100%) !important;
+}
+
+/* ---------- Responsive Breakpoints ---------- */
+@media (max-width: 1320px) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .cc-search kbd {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro {
+    display: block !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow-x: clip !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro > .saas-main {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 12px 28px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro > #ssV3Sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    left: auto !important;
+    bottom: 0 !important;
+    width: min(270px, 84vw) !important;
+    max-height: 100dvh !important;
+    transform: translateX(108%) !important;
+    transition: transform 0.2s var(--cp-ease) !important;
+    z-index: 101 !important;
+    border-radius: 0 !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro.cc-menu-open > #ssV3Sidebar {
+    transform: translateX(0) !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top .cc-mobile-only {
+    display: inline-flex !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-primary-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle {
+    display: inline-flex !important;
+  }
+}
+
+@media (max-width: 820px) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top :is(.cc-crumb, #neonLive, #neonDate, .cc-search) {
+    display: none !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 18px !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero > div:first-child {
+    max-width: 100% !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview .neon-hero .cc-actions {
+    width: 100% !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #deskArt {
+    display: none !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue button {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    padding: 10px 12px !important;
+    gap: 4px !important;
+  }
+}
+
+@media (max-width: 680px) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ccMetrics .neon-stat {
+    padding: 12px !important;
+    min-height: 100px !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top {
+    padding: 8px 4px !important;
+    gap: 6px !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top :is(select, #ccPeriod, .cc-live-pill) {
+    display: none !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Top #neonThemeToggle {
+    display: inline-flex !important;
+    padding: 0 9px !important;
+    min-width: 36px !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #ssV3Overview #daily h1 {
+    font-size: 19px !important;
+    line-height: 1.35 !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro .neon-panel-head {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue button {
+    border-left: 0 !important;
+    border-bottom: 1px solid var(--cp-border) !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro #workQueue button:last-child {
+    border-bottom: 0 !important;
+  }
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro .saas-main > .section:not(#tab-master) {
+    padding: 14px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro *,
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro *::before,
+  html body #adminWrap#adminWrap.ss-v3-app.classic-pro *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
