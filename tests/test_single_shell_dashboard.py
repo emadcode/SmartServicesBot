@@ -199,10 +199,14 @@ class SingleShellDashboardTests(unittest.TestCase):
         for hdr in ('Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy'):
             self.assertIn(hdr, PROXY_JS)
 
-        # Zero target="_blank" without rel="noopener" across admin.html & index.html
+        # Zero target="_blank" without rel="noopener" across admin.html & index.html (supports multi-line tags)
         for name, src in (('admin.html', ADMIN_HTML), ('index.html', INDEX_HTML)):
-            bad = [ln.strip()[:120] for ln in src.splitlines()
-                   if 'target="_blank"' in ln and 'noopener' not in ln]
+            bad = [
+                " ".join(m.group(0).split())[:120]
+                for m in re.finditer(r'<a\b[^>]*>', src, re.I)
+                if re.search(r'\btarget\s*=\s*["\']_blank["\']', m.group(0), re.I)
+                and 'noopener' not in m.group(0).lower()
+            ]
             self.assertEqual(bad, [], f"{name} has target=_blank missing rel=noopener: {bad}")
 
         # Bot uses x-goog-api-key header (not URL query key) and rate-limits public cart/visit

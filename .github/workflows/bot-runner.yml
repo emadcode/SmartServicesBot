@@ -90,6 +90,7 @@ jobs:
           DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          SMART_CASH_GATEWAY_API_KEY: ${{ secrets.SMART_CASH_GATEWAY_API_KEY }}
           CUSTOM_AI_API_KEY: ${{ secrets.CUSTOM_AI_API_KEY }}
           CUSTOM_AI_BASE_URL: ${{ secrets.CUSTOM_AI_BASE_URL }}
           CUSTOM_AI_MODEL: ${{ secrets.CUSTOM_AI_MODEL }}
