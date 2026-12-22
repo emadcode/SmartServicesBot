@@ -5165,7 +5165,7 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
-from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router
+from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay
 
 
 def _save_user_last_geo(uid, geo_obj):
@@ -5646,6 +5646,20 @@ def public_paymob_webhook():
         if fields["amount_cents"] < expected_cents:
             return jsonify({"ok": False, "error": "amount_mismatch"}), 400
         record_webhook_tx(PAYMOB_ORDERS_DB, tx_id, order_id, "paid", fields["amount_cents"])
+        try:
+            smart_real_pay.record_authoritative_credit(
+                DATA_DIR,
+                dedup_key=f"paymob_tx_{tx_id}",
+                provider_ref_key=f"paymob_ord_{order_id}_{tx_id}",
+                source="paymob_hmac_webhook",
+                user_id=str(raw_order.get("user_id") or raw_order.get("telegram_id") or "web_guest"),
+                order_id=str(order_id),
+                amount_egp=round(float(fields["amount_cents"]) / 100.0, 2),
+                currency="EGP",
+                details={"paymob_order_id": fields.get("paymob_order_id")},
+            )
+        except Exception:
+            pass
         raw_order["status"] = "paid"
         raw_order["paymob_tx_id"] = tx_id
         raw_order["paid_at"] = _format_egypt_time(time.time())[:19]
@@ -11634,6 +11648,110 @@ def admin_api_cash_gateway_test_recharge():
         return jsonify({"ok": False, "error": f"فشل اختبار الشحن: {type(exc).__name__}"}), 502
 
 
+def _build_real_payment_rails_and_blockers():
+    """حالة حقيقية وصادقة لمسارات التحقق المالي والعوائق الفعلية أمام الشحن الحقيقي التلقائي."""
+    av_cfg = _get_avenor_cfg()
+    av_api_ready = bool(av_cfg.get("key_id") and av_cfg.get("secret"))
+    av_wh_ready = bool(av_cfg.get("webhook_secret"))
+    pm_cfg = {}
+    try:
+        pm_cfg = get_paymob_config() if callable(globals().get("get_paymob_config")) else {}
+    except Exception:
+        pm_cfg = {}
+    pm_ready = bool((os.environ.get("PAYMOB_API_KEY") or pm_cfg.get("api_key")) and (os.environ.get("PAYMOB_HMAC_SECRET") or pm_cfg.get("hmac_secret")))
+    gw_pub = smart_cash_gw.get_public_config(DATA_DIR)
+    poll_ts = float(_NTFY_HEALTH.get("last_poll_ts") or 0)
+    ntfy_fresh = bool(poll_ts > 0 and (time.time() - poll_ts) < 180)
+    ntfy_ok = bool(_NTFY_HEALTH.get("connected") and ntfy_fresh)
+    stable_url = bool(_get_permanent_api_base_url())
+
+    blockers = []
+    if not av_api_ready:
+        blockers.append("مفاتيح AvenorPay API (AVENOR_KEY_ID / AVENOR_SECRET) غير مضبوطة في أسرار السيرفر.")
+    if not av_wh_ready:
+        blockers.append("مفتاح توقيع AvenorPay Webhook (AVENOR_WEBHOOK_SECRET) غير مضبوط.")
+    if not pm_ready:
+        blockers.append("مفاتيح Paymob (PAYMOB_API_KEY / PAYMOB_HMAC_SECRET) غير مضبوطة.")
+    if not stable_url:
+        blockers.append("لا يوجد رابط API ثابت (يُستخدم نفق Cloudflare مؤقت حالياً — قد يفوّت Webhooks عند إعادة التشغيل).")
+    if not gw_pub.get("has_api_key"):
+        blockers.append("مفتاح SMART_CASH_GATEWAY_API_KEY غير مضبوط لجلب التحويلات المرصودة من الموبايل.")
+    if not ntfy_ok:
+        blockers.append("نظام ntfy غير متصل حالياً أو لم يُحدَّث خلال آخر 3 دقائق.")
+    blockers.append("قاعدة أمان دائمة: رسائل SMS وإشعارات الموبايل في SmartCashGateway دليل مطابقة فقط ولا تضيف رصيداً حقيقياً تلقائياً.")
+
+    rails = {
+        "avenorpay": {
+            "api_configured": av_api_ready,
+            "webhook_secret_configured": av_wh_ready,
+            "authoritative": True,
+            "status": "ready" if (av_api_ready and av_wh_ready) else ("partial" if av_api_ready else "missing_keys"),
+        },
+        "paymob": {
+            "configured": pm_ready,
+            "authoritative": True,
+            "status": "ready" if pm_ready else "missing_keys",
+        },
+        "smart_cash_gateway": {
+            "configured": bool(gw_pub.get("has_api_key")),
+            "base_url": gw_pub.get("base_url", ""),
+            "mode": "sandbox",
+            "authoritative": False,
+            "status": "evidence_only" if gw_pub.get("has_api_key") else "missing_keys",
+        },
+        "ntfy": {
+            "connected": ntfy_ok,
+            "last_poll_str": str(_NTFY_HEALTH.get("last_poll_str") or ""),
+            "last_error": str(_NTFY_HEALTH.get("last_error") or ""),
+            "authoritative": False,
+            "status": "online_evidence_only" if ntfy_ok else "offline",
+        },
+        "stable_webhook_url": stable_url,
+    }
+    return rails, blockers
+
+
+@app.route('/admin/api/real-payments/overview', methods=['GET'])
+def admin_api_real_payments_overview():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    sync_flag = str(request.args.get("sync") or "").strip().lower() in ("1", "true", "yes")
+    try:
+        lim = int(request.args.get("limit") or 80)
+    except (TypeError, ValueError):
+        lim = 80
+    rails, blockers = _build_real_payment_rails_and_blockers()
+    with DB_LOCK:
+        pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    return jsonify(smart_real_pay.get_real_transfers_dashboard(
+        DATA_DIR,
+        pending_snap,
+        sync=sync_flag,
+        rails_status=rails,
+        blockers=blockers,
+        limit=lim,
+    ))
+
+
+@app.route('/admin/api/real-payments/reconcile', methods=['POST'])
+def admin_api_real_payments_reconcile():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    av_res = _reconcile_pending_avenor_invoices()
+    with DB_LOCK:
+        pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    obs_res = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, pending_snap, sync_remote=True, min_interval_sec=0.0)
+    rails, blockers = _build_real_payment_rails_and_blockers()
+    return jsonify({
+        "ok": True,
+        "avenor": av_res,
+        "observed": obs_res,
+        "rails_status": rails,
+        "blockers": blockers,
+        "message": "✅ تمت المزامنة والمطابقة الآمنة (بدون إضافة أي رصيد من SMS أو إشعار وحده).",
+    })
+
+
 @app.route('/admin/api/cash-gateway/ledger', methods=['GET'])
 def admin_api_cash_gateway_ledger():
     if not _is_admin_web_authorized():
@@ -15771,9 +15889,9 @@ def _avenor_call(method, path, payload=None, idempotency_key=None, signed=True):
     return requests.request(method.upper(), AVENOR_API_BASE + path, data=body, headers=headers, timeout=20)
 
 def verify_avenor_webhook(raw_body, headers, secret):
-    """التحقق من توقيع Webhook القادم من AvenorPay (V2 بالوقت + V1 احتياطي)."""
+    """التحقق الصارم (Fail-Closed) من توقيع Webhook القادم من AvenorPay (V2 بالوقت + V1 احتياطي)."""
     if not secret:
-        return True
+        return False
     norm_h = {str(k).lower(): str(v).strip() for k, v in dict(headers).items()}
     ts = norm_h.get("x-avenor-timestamp", "")
     sig_v2 = norm_h.get("x-avenor-signature-v2", "")
@@ -15843,8 +15961,24 @@ def check_avenor_invoice_status(order_id):
     except Exception as e:
         return None, str(e)
 
-def _credit_avenor_order(order_id, inv_id="", event_id="", paid_amt=None):
-    """اعتماد وشحن فاتورة AvenorPay مرة واحدة فقط بدون أي تكرار وبالمبلغ المدفوع فعلياً."""
+def _credit_avenor_order(order_id, inv_id="", event_id="", paid_amt=None,
+                         currency="EGP", verification_source="avenorpay_verified_api"):
+    """اعتماد وشحن فاتورة AvenorPay مرة واحدة فقط بعد التحقق المالي الموثوق (Fail-Closed)."""
+    src = str(verification_source or "").strip().lower()
+    if src not in ("avenorpay_verified_api", "avenorpay_signed_webhook_verified"):
+        return False, "unverified_source", 0.0, None
+    curr_u = str(currency or "EGP").strip().upper()
+    if curr_u != "EGP":
+        try:
+            notify_admin(
+                f"⚠️ **مشكلة تحقق AvenorPay (عملة غير مطابقة)**\n"
+                f"🧾 الطلب: `{safe_md(order_id)}`\n"
+                f"💱 العملة الواردة: `{safe_md(curr_u)}` (المتوقع `EGP`)"
+            )
+        except Exception:
+            pass
+        return False, "currency_mismatch", 0.0, None
+
     dedup_key = f"avenor_{event_id or inv_id or order_id}"
     with _CLAIM_LOCK:
         with DB_LOCK:
@@ -15854,22 +15988,56 @@ def _credit_avenor_order(order_id, inv_id="", event_id="", paid_amt=None):
             if not req:
                 parts = str(order_id).split("-")
                 target_uid = parts[1] if len(parts) >= 2 and parts[1].isdigit() else None
-                amt_egp = 0.0
+                expected_egp = 0.0
             else:
                 if req.get("status") in ("approved", "completed_ai"):
                     return False, "already_processed", 0.0, req.get("user_id")
                 target_uid = str(req.get("user_id"))
-                amt_egp = round(float(req.get("amount_egp") or req.get("amount") or 0), 2)
-            if paid_amt is not None:
+                expected_egp = round(float(req.get("amount_egp") or req.get("amount") or 0), 2)
+
+            amt_egp = expected_egp
+            if paid_amt is not None and str(paid_amt).strip() != "":
                 try:
                     p_val = round(float(paid_amt), 2)
-                    if p_val > 0 and (amt_egp <= 0 or p_val < amt_egp):
-                        amt_egp = p_val
                 except Exception:
-                    pass
+                    return False, "invalid_paid_amount", 0.0, target_uid
+                if p_val <= 0:
+                    return False, "invalid_paid_amount", 0.0, target_uid
+                # منع الشحن الجزئي تلقائياً عند نقص المبلغ المدفوع عن المطلوب
+                if expected_egp > 0 and p_val + 0.01 < expected_egp:
+                    if order_id in PENDING_PAYMENTS:
+                        PENDING_PAYMENTS[order_id]["status"] = "review_required"
+                        PENDING_PAYMENTS[order_id]["error_reason"] = f"underpaid:{p_val}_lt_{expected_egp}"
+                        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+                    try:
+                        notify_admin(
+                            f"⚠️ **تنبيه AvenorPay — مبلغ مدفوع أقل من المطلوب**\n"
+                            f"👤 العميل: `{target_uid}` | 🧾 `{safe_md(order_id)}`\n"
+                            f"💰 المدفوع: `{p_val:.2f} EGP` | المطلوب: `{expected_egp:.2f} EGP`\n"
+                            f"🔒 لم يُضف رصيد تلقائياً — يحتاج مراجعة."
+                        )
+                    except Exception:
+                        pass
+                    return False, "underpaid_mismatch", 0.0, target_uid
+                amt_egp = p_val
 
             if not target_uid or amt_egp <= 0:
                 return False, "unmatched", 0.0, target_uid
+
+            # حجز ذري مستقل في SQLite قبل زيادة الرصيد الحقيقي (طبقة ثانية لمنع التكرار)
+            auth_res = smart_real_pay.record_authoritative_credit(
+                DATA_DIR,
+                dedup_key=dedup_key,
+                provider_ref_key=f"avenor_ord_{order_id}",
+                source=src,
+                user_id=target_uid,
+                order_id=str(order_id),
+                amount_egp=amt_egp,
+                currency="EGP",
+                details={"invoice_id": inv_id, "event_id": event_id},
+            )
+            if not auth_res.get("credited"):
+                return False, "already_processed" if auth_res.get("duplicate_blocked") else auth_res.get("reason", "blocked"), 0.0, target_uid
 
             PROCESSED_TX[dedup_key] = {"uid": target_uid, "amount": amt_egp, "ref": order_id, "source": "AvenorPay", "time": time.time()}
             PROCESSED_TX[f"avenor_ord_{order_id}"] = PROCESSED_TX[dedup_key]
@@ -15879,6 +16047,7 @@ def _credit_avenor_order(order_id, inv_id="", event_id="", paid_amt=None):
                 PENDING_PAYMENTS[order_id]["amount"] = amt_egp
                 PENDING_PAYMENTS[order_id]["amount_egp"] = amt_egp
                 PENDING_PAYMENTS[order_id]["ref"] = inv_id or order_id
+                PENDING_PAYMENTS[order_id]["verification_source"] = src
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             update_balance(target_uid, amt_egp)
             transactions = load_json_file(TRANSACTIONS_FILE, [])
@@ -15890,14 +16059,85 @@ def _credit_avenor_order(order_id, inv_id="", event_id="", paid_amt=None):
                 "method": "AvenorPay",
                 "tx_id": order_id,
                 "date": _format_egypt_time(),
-                "status": "completed"
+                "status": "completed",
+                "verification_source": src,
             })
             save_json_file(TRANSACTIONS_FILE, transactions)
     return True, "credited", amt_egp, target_uid
 
+
+def _notify_avenor_customer_success(target_uid, amt_egp, order_id):
+    """إشعار العميل تلقائياً بنجاح الشحن المعتمد (بدون إزعاج الأدمن عند النجاح الروتيني)."""
+    if not target_uid:
+        return
+    try:
+        u_info = get_user(target_uid)
+        u_lg = get_user_lang_curr(target_uid)[0]
+        bot.send_message(
+            int(target_uid),
+            _format_user_deposit_msg(amt_egp, u_info.get('balance', 0), lang=u_lg, method="AvenorPay (Verified)"),
+            parse_mode="Markdown"
+        )
+    except Exception:
+        pass
+
+
+def _reconcile_pending_avenor_invoices():
+    """استعلام تلقائي مباشر عن فواتير AvenorPay المعلقة حتى بدون Webhook ثابت."""
+    cfg = _get_avenor_cfg()
+    if not (cfg.get("key_id") and cfg.get("secret")):
+        return {"ok": False, "skipped": "avenor_keys_missing", "checked": 0, "credited": 0}
+    with DB_LOCK:
+        pending_avn = [
+            rid for rid, req in PENDING_PAYMENTS.items()
+            if str(rid).startswith("AVN-") and isinstance(req, dict) and str(req.get("status") or "") == "pending"
+        ]
+    checked = 0
+    credited_cnt = 0
+    errors = 0
+    for oid in pending_avn[:15]:
+        checked += 1
+        inv, err = check_avenor_invoice_status(oid)
+        if err or not inv:
+            errors += 1
+            continue
+        inv_status = str(inv.get("status") or "").lower()
+        if inv_status == "paid":
+            paid_raw = inv.get("paid_amount_egp") or inv.get("amount_paid") or inv.get("amount_egp") or inv.get("amount")
+            curr_val = str(inv.get("currency") or "EGP").upper()
+            ok, _, amt_egp, target_uid = _credit_avenor_order(
+                oid,
+                inv_id=str(inv.get("id") or ""),
+                paid_amt=paid_raw,
+                currency=curr_val,
+                verification_source="avenorpay_verified_api",
+            )
+            if ok and target_uid:
+                credited_cnt += 1
+                _notify_avenor_customer_success(target_uid, amt_egp, oid)
+        elif inv_status in ("expired", "failed", "cancelled"):
+            with DB_LOCK:
+                if oid in PENDING_PAYMENTS and PENDING_PAYMENTS[oid].get("status") == "pending":
+                    PENDING_PAYMENTS[oid]["status"] = "failed"
+                    PENDING_PAYMENTS[oid]["error_reason"] = f"avenor_{inv_status}"
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    return {"ok": True, "checked": checked, "credited": credited_cnt, "errors": errors}
+
+
+def _start_avenor_reconcile_loop():
+    def _loop():
+        while True:
+            time.sleep(25)
+            try:
+                _reconcile_pending_avenor_invoices()
+            except Exception as exc:
+                logger.warning(f"[AvenorReconcile] Error: {type(exc).__name__}")
+    threading.Thread(target=_loop, daemon=True).start()
+
+
 @app.route('/api/v1/webhook/avenor', methods=['POST'])
 def avenor_webhook():
-    """استقبال إشعارات الدفع المشفّرة من AvenorPay (payment.paid / payment.failed / expired / cancelled)."""
+    """استقبال إشعارات الدفع الموقّعة من AvenorPay مع تحقق مزدوج عبر API المصدر قبل الشحن."""
     cfg = _get_avenor_cfg()
     raw_body = request.get_data() or b""
     if not cfg["webhook_secret"] or not verify_avenor_webhook(raw_body, request.headers, cfg["webhook_secret"]):
@@ -15916,24 +16156,42 @@ def avenor_webhook():
     inv_id = str(data.get("invoice_id") or data.get("id") or "")
 
     if ev_type == "payment.paid" and order_id:
-        paid_raw = data.get("paid_amount_egp") or data.get("amount_paid") or data.get("amount_egp")
-        credited, st, amt_egp, target_uid = _credit_avenor_order(order_id, inv_id=inv_id, event_id=ev_id, paid_amt=paid_raw)
-        if credited and target_uid:
-            u_info = get_user(target_uid)
+        # تحقق مزدوج إلزامي من مصدر الحقيقة على سيرفر AvenorPay قبل إضافة الرصيد الحقيقي
+        auth_inv, auth_err = check_avenor_invoice_status(order_id)
+        if auth_err or not isinstance(auth_inv, dict):
             try:
-                bot.send_message(
-                    int(target_uid),
-                    _format_user_deposit_msg(amt_egp, u_info.get('balance', 0)),
-                    parse_mode="Markdown"
+                notify_admin(
+                    f"⚠️ **تعذر التحقق المزدوج من Webhook AvenorPay**\n"
+                    f"🧾 الطلب: `{safe_md(order_id)}`\n"
+                    f"❌ السبب: `{safe_md(auth_err or 'no_response')}`"
                 )
-                if str(target_uid) != str(ADMIN_ID):
-                    bot.send_message(
-                        int(ADMIN_ID),
-                        f"🟣 **شحن مؤكد من AvenorPay (`payment.paid`):**\n👤 `{target_uid}` | 💰 **{amt_egp} EGP** | 🧾 `{order_id}`",
-                        parse_mode="Markdown"
-                    )
-            except Exception: pass
-        return jsonify({"status": st, "paid": True, "order_id": order_id}), 200
+            except Exception:
+                pass
+            return jsonify({"status": "verification_unavailable", "order_id": order_id}), 503
+        if str(auth_inv.get("status") or "").lower() != "paid":
+            try:
+                notify_admin(
+                    f"⚠️ **رفض Webhook AvenorPay — الفاتورة غير مدفوعة على السيرفر**\n"
+                    f"🧾 الطلب: `{safe_md(order_id)}`\n"
+                    f"📌 الحالة الفعلية: `{safe_md(auth_inv.get('status') or 'unknown')}`"
+                )
+            except Exception:
+                pass
+            return jsonify({"status": "not_paid_authoritative", "order_id": order_id}), 409
+
+        paid_raw = auth_inv.get("paid_amount_egp") or auth_inv.get("amount_paid") or auth_inv.get("amount_egp") or data.get("paid_amount_egp") or data.get("amount_paid")
+        curr_val = str(auth_inv.get("currency") or data.get("currency") or "EGP").upper()
+        credited, st, amt_egp, target_uid = _credit_avenor_order(
+            order_id,
+            inv_id=str(auth_inv.get("id") or inv_id),
+            event_id=ev_id,
+            paid_amt=paid_raw,
+            currency=curr_val,
+            verification_source="avenorpay_signed_webhook_verified",
+        )
+        if credited and target_uid:
+            _notify_avenor_customer_success(target_uid, amt_egp, order_id)
+        return jsonify({"status": st, "paid": bool(credited or st == "already_processed"), "order_id": order_id}), (200 if credited or st == "already_processed" else 409)
 
     if ev_type in ("payment.failed", "payment.expired", "payment.cancelled") and order_id:
         with DB_LOCK:
@@ -21497,6 +21755,18 @@ def receive_payment_proof(message):
                 else:
                     adm_mk_auto.add(InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{r_id}"))
                 adm_mk_auto.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{r_id}"))
+                gw_hint_txt = ""
+                try:
+                    obs_hint = smart_real_pay.get_observed_match_hint(DATA_DIR, sender=u_phone, ref=u_phone, amount_egp=amt)
+                    if obs_hint:
+                        match_lbl = "مطابق" if obs_hint.get("amount_matches") else "⚠️ مختلف"
+                        gw_hint_txt = (
+                            f"\n📡 **دليل مرصود في SmartCashGateway ({obs_hint['source']} — غير موثّق مالياً):**\n"
+                            f"`{safe_md(obs_hint['provider'])}/{safe_md(obs_hint['account'])}` · "
+                            f"`{obs_hint['amount_egp']} EGP` ({match_lbl}) · المرجع: `{safe_md(obs_hint['ref'])}`"
+                        )
+                except Exception:
+                    gw_hint_txt = ""
                 notify_admin(
                     f"💳 **طلب شحن بانتظار المراجعة**\n"
                     f"━━━━━━━━━━━━━━━━━━━━\n"
@@ -21504,7 +21774,7 @@ def receive_payment_proof(message):
                     f"📱 الرقم / المرسل: `{safe_md(u_phone)}`\n"
                     f"💰 المبلغ المطلوب: **{_fmt_num(amt) if amt > 0 else 'لم يُحدد'} EGP**\n"
                     f"🏦 الطريقة: {safe_md(_m_lbl)}\n"
-                    f"🧾 رقم الطلب: `{r_id}`",
+                    f"🧾 رقم الطلب: `{r_id}`{gw_hint_txt}",
                     reply_markup=adm_mk_auto, parse_mode="Markdown"
                 )
             except Exception:
@@ -28661,6 +28931,7 @@ def start_polling_once():
     threading.Thread(target=_sync_atlas_services, args=(bot,), daemon=True).start()
     threading.Thread(target=_setup_bot_menu_button, daemon=True).start()
     _start_ntfy_payment_listener()
+    _start_avenor_reconcile_loop()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()
     threading.Thread(target=_poster_sync_loop, daemon=True).start()
