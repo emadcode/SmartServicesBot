@@ -110,3 +110,7 @@ assert.match(voices.noraEngineLabel('en-US-JennyNeural'),/Jenny/);
   assert(fields.profileClear.hidden);
   console.log('PASS: voice selection, cleanup, photo validation, crop, persistence and removal');
 })().catch(e=>{console.error(e);process.exitCode=1});
+assert(!voices.noraMatch('OpenAI_Coral','ar-EG-SalmaNeural'));
+assert(!voices.noraMatch('Kore','ar-EG-SalmaNeural'));
+assert(voices.noraMatch('Salma','ar-EG-SalmaNeural'));
+assert(voices.noraMatch('OpenAI_Coral','gpt-4o-mini-tts'));

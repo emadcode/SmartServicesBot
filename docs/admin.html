@@ -13801,8 +13801,11 @@
         <option value="Kore">Kore · Gemini</option>
         <option value="browser">صوت الجهاز</option>
       </select>
+      <select id="noraLocal" aria-label="أصوات المتصفح" style="display:none"></select>
       <button id="noraPreview" type="button">جرّب الصوت</button>
-      <small id="noraEngine" role="status">سلمى للمصري وJenny للإنجليزي حسب لغة الرد</small>
+      <small id="noraEngine" role="status">اختار الصوت واضغط للتجربة</small>
+      <button type="button" id="noraCheck" class="cc-btn">فحص أصوات السيرفر</button>
+      <small id="noraReport" role="status" style="flex-basis:100%;font-size:12px"></small>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Nour' or 'هاي نور' (does NOT trigger phone Google Assistant)"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Nour</label>
@@ -14456,9 +14459,52 @@
         'gpt-4o-mini-tts':'Coral · OpenAI',Aoede:'Aoede · Gemini',Kore:'Kore · Gemini',
         Leda:'Leda · Gemini'})[engine] || (engine.startsWith('eleven') ? 'ElevenLabs' : 'صوت السيرفر');
     }
+    function noraMatch(voice, engine) {
+      return ({Salma:'ar-EG-SalmaNeural',Jenny:'en-US-JennyNeural',
+        OpenAI_Coral:'gpt-4o-mini-tts'})[voice] === engine || voice === engine;
+    }
+    function noraDeviceOptions() {
+      const select = document.getElementById('noraLocal');
+      const enabled = document.getElementById('aiGoogleVoice').value === 'browser';
+      select.style.display = enabled ? '' : 'none';
+      if (!enabled || !window.speechSynthesis) return;
+      const lang = document.getElementById('aiVoiceLang').value;
+      const options = speechSynthesis.getVoices().filter(v=>/^(ar|en)/i.test(v.lang) &&
+        (lang === 'auto' || v.lang.toLowerCase().startsWith(lang)));
+      select.replaceChildren(new Option('اختيار تلقائي حسب اللغة',''));
+      for (const v of options) select.add(new Option(v.name+(v.localService?' · محلي':' · عبر الإنترنت'),v.voiceURI));
+      select.value = localStorage.getItem('ss_nora_device_'+lang) || '';
+      if (select.selectedIndex < 0) select.selectedIndex=0;
+    }
+    function noraDeviceVoice(ar) {
+      const uri = document.getElementById('noraLocal').value;
+      return speechSynthesis.getVoices().find(v=>v.voiceURI===uri && v.lang.toLowerCase().startsWith(ar?'ar':'en'))
+        || _getConsistentFallbackVoice(ar);
+    }
     function noraNote(label) {
       document.getElementById('noraEngine').textContent = label;
     }
+    document.getElementById('noraLocal').onchange = event => {
+      _aiStopAllAudio();
+      localStorage.setItem('ss_nora_device_'+document.getElementById('aiVoiceLang').value,event.target.value);
+      noraNote('جرّب الصوت الجديد');
+    };
+    window.speechSynthesis?.addEventListener?.('voiceschanged',noraDeviceOptions);
+    noraDeviceOptions();
+    document.getElementById('noraCheck').onclick = async event => {
+      const report = document.getElementById('noraReport');
+      const check = event.currentTarget;
+      check.disabled = true;
+      report.textContent = 'براجع الإعدادات…';
+      try {
+        const res = await api('/admin/api/ai-assistant/providers');
+        if (!res?.choices?.speech || !res.available) throw Error();
+        const voices = res.choices.speech.filter(m=>res.available[m]).map(noraEngineLabel);
+        const policy = res.prefs?.speech==='auto' ? 'تلقائي' : noraEngineLabel(res.prefs?.speech || '');
+        report.textContent = 'اختيار السيرفر: '+policy+' · المجهز للتجربة: '+([...new Set(voices)].join('، ')||'لا يوجد');
+      } catch { report.textContent='تعذر قراءة إعدادات الأصوات من السيرفر'; }
+      finally { check.disabled=false; }
+    };
     for (const [id,key] of [['aiGoogleVoice','ss_ai_gvoice'],['aiVoiceLang','ss_ai_lang'],
                             ['aiVoiceSpeed','ss_nora_rate'],['aiVoiceVol','ss_nora_volume']]) {
       const field = document.getElementById(id);
@@ -14466,6 +14512,7 @@
       field.onchange = () => {
         _aiStopAllAudio();
         localStorage.setItem(key,field.value);
+        noraDeviceOptions();
         noraNote('اضغط «جرّب الصوت» لسماع اختيارك');
       };
     }
@@ -14556,6 +14603,16 @@
             if (mySeq !== _AI_SPEAK_SEQ) return;
             if (res && res.ok && res.audio_url) {
               const _eng = String(res.engine || '');
+              if (!noraMatch(gVoice,_eng)) {
+                _AI_SPEAKING = false;
+                _setNourVisualState('idle');
+                const reason='الصوت المختار مش متاح. السيرفر رجّع '+noraEngineLabel(_eng)+'، فوقفنا التشغيل.';
+                noraNote(reason);
+                if (stAudio) stAudio.textContent = reason;
+                toast(reason,true);
+                if (onEnd) onEnd();
+                return;
+              }
               window._AI_LAST_ENGINE_LABEL = noraEngineLabel(_eng);
               noraNote(window._AI_LAST_ENGINE_LABEL);
               if (_AI_TTS_CACHE.size > 30) _AI_TTS_CACHE.clear();
@@ -14599,11 +14656,18 @@
         u.lang = isAr ? 'ar-EG' : 'en-US';
         u.rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
         u.pitch = 1;
-        const v = _getConsistentFallbackVoice(isAr);
+        const v = noraDeviceVoice(isAr);
+        if (!v) {
+          noraNote('مفيش صوت للغة دي في المتصفح. جرّب لغة تانية.');
+          _AI_SPEAKING=false;
+          _setNourVisualState('idle');
+          if (onEnd) onEnd();
+          return;
+        }
         if (v) { u.voice = v; noraNote('صوت الجهاز · ' + v.name); }
         u.volume = Number(document.getElementById('aiVoiceVol').value);
-        u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
-        u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { window.deskAudioError?.(); _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
+        u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { noraNote('اكتمل التشغيل · ' + v.name); _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
+        u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { noraNote('تعذر تشغيل الصوت ده على الجهاز'); window.deskAudioError?.(); _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
         _setNourVisualState('speaking');
         window.speechSynthesis.speak(u);
       } catch (e) {
