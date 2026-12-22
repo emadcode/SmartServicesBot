@@ -3,6 +3,17 @@
 
 <head>
   <meta charset="UTF-8">
+  <script>
+    // Restore the local dashboard choice before stylesheets paint the first frame.
+    function dashboardPreference() {
+      try {
+        const mode = localStorage.getItem('ss_theme_mode');
+        if (mode === 'dark' || mode === 'light') return mode;
+      } catch (_) {}
+      return null;
+    }
+    document.documentElement.dataset.theme = dashboardPreference() || 'light';
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
@@ -18,13 +29,17 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=8">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=9">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
 </head>
 
-<body data-theme="light" class="theme-light">
+<body>
+  <script>
+    document.body.dataset.theme = document.documentElement.dataset.theme;
+    document.body.classList.add('theme-' + document.body.dataset.theme);
+  </script>
   <!-- Real Animated Aurora Glass Backdrop (Exact 1.mp4 aesthetic) -->
   <div class="aurora-fixed-bg" aria-hidden="true">
     <span class="ao1"></span>
@@ -137,6 +152,10 @@
       <div id="ssNotifList" class="ss-notif-list"><div class="ss-empty-mini">لا توجد تنبيهات نشطة حالياً.</div></div>
     </div>
   </div>
+  <button type="button" id="ssThemeToggle" class="ss-icon-btn" title="التبديل بين الوضع النهاري والليلي" aria-label="الوضع الليلي" aria-pressed="false">
+    <svg aria-hidden="true" class="ss-ic ss-ic-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    <svg aria-hidden="true" class="ss-ic ss-ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 4.93-1.41 1.41m11.32-11.32-1.41 1.41"/></svg>
+  </button>
   <div class="ss-pop-wrap">
     <button type="button" class="cc-btn ss-quick-trigger" onclick="ssV3Pop('ccQuick')" aria-expanded="false">
       <svg class="ss-ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>إجراء سريع</span>
@@ -4364,7 +4383,9 @@
             const stSet = (STATE && STATE.settings) || {};
             if (!_UI_THEME_SYNCED_FROM_SERVER) {
               _UI_THEME_SYNCED_FROM_SERVER = true;
-              if (stSet.dash_theme) applyAdminTheme(stSet.dash_theme, false);
+              if (!dashboardPreference() && ['dark','light'].includes(stSet.dash_theme)) {
+                applyAdminTheme(stSet.dash_theme, false);
+              }
               if (stSet.dash_shape) applyAdminUiShape(stSet.dash_shape, false);
             }
             if (stSet.ntfy_topic && document.getElementById('autoHookUrl')) {
@@ -12116,22 +12137,20 @@
     function vxOpenDesignStudio() { /* removed: primary design only */ }
     function vxCloseDesignStudio() { /* removed: primary design only */ }
 
-    function applyAdminTheme(id, persistToServer = true) {
-      const target = (id === 'light') ? 'light' : 'holo_emerald';
-      Array.from(document.body.classList).forEach(cls => {
-        if (cls.startsWith('theme-') || cls.startsWith('vx-shape-') || cls.startsWith('vx-pat-')) {
-          document.body.classList.remove(cls);
-        }
-      });
-      document.body.classList.add('theme-' + target);
-      localStorage.setItem('ss_theme', target);
-      document.querySelectorAll('.vx-mode button').forEach(b => {
-        const isL = b.textContent.includes('Light');
-        b.classList.toggle('on', target === 'light' ? isL : !isL);
-      });
-      _syncDashStudioActive();
-      if (persistToServer && API_BASE && ADMIN_KEY && _LIVE_SERVER_OK) {
-        api('/admin/api/site-appearance', { dash_theme: target }).catch(() => { });
+    function applyAdminTheme(id, remember = true) {
+      const dark = id === 'dark' || id === 'holo_emerald';
+      const mode = dark ? 'dark' : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.body.dataset.theme = mode;
+      document.body.classList.toggle('theme-dark', dark);
+      document.body.classList.toggle('theme-light', !dark);
+      const toggle = document.getElementById('ssThemeToggle');
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', String(dark));
+        toggle.title = dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي';
+      }
+      if (remember) {
+        try { localStorage.setItem('ss_theme_mode', mode); } catch (_) {}
       }
     }
 
@@ -12152,7 +12171,7 @@
     }
 
     function _syncDashStudioActive() {
-      const curT = localStorage.getItem('ss_theme') || 'holo_emerald';
+      const curT = document.body.dataset.theme;
       const curS = localStorage.getItem('ss_ui_shape') || 'bento_3d';
       document.querySelectorAll('[data-studio-theme]').forEach(el => {
         el.classList.toggle('active', el.getAttribute('data-studio-theme') === curT);
@@ -12338,13 +12357,11 @@
     }
 
     if (localStorage.getItem('ss_vx_primary_only_v1') !== '1') {
-      const cur = localStorage.getItem('ss_theme');
-      localStorage.setItem('ss_theme', cur === 'light' ? 'light' : 'holo_emerald');
       localStorage.removeItem('ss_vx_shape');
       localStorage.removeItem('ss_vx_pat');
       localStorage.setItem('ss_vx_primary_only_v1', '1');
     }
-    applyAdminTheme(localStorage.getItem('ss_theme') || 'holo_emerald', false);
+    applyAdminTheme(document.documentElement.dataset.theme, false);
     applyAdminUiShape(localStorage.getItem('ss_ui_shape') || 'sidebar_pro', false);
     if (localStorage.getItem('ss_sidebar_collapsed') === '1') {
       document.body.classList.add('saas-sidebar-collapsed');
@@ -14579,7 +14596,7 @@
           loadState(true);
           toast('🔄 Nour refreshed live data');
         } else if (a.type === 'theme' && typeof applyAdminTheme === 'function') {
-          applyAdminTheme(a.value === 'light' ? 'light' : 'holo_emerald');
+          applyAdminTheme(a.value);
         } else if (a.type === 'open_site') {
           if (typeof openLiveWebsite === 'function') openLiveWebsite();
           else window.open('https://smartservicesbot.pages.dev', '_blank');
@@ -14646,7 +14663,7 @@
         return true;
       }
       if (['وضع ليلي', 'الوضع الليلي', 'dark mode'].some(k => m.includes(k)) && typeof applyAdminTheme === 'function') {
-        applyAdminTheme('holo_emerald'); return true;
+        applyAdminTheme('dark'); return true;
       }
       if (['وضع نهاري', 'الوضع النهاري', 'light mode'].some(k => m.includes(k)) && typeof applyAdminTheme === 'function') {
         applyAdminTheme('light'); return true;
@@ -16045,7 +16062,7 @@ studioInit();
 <!-- cc-neon-script:start -->
 <script id="neonScript">
 /* Neon workspace visualizations. All figures are derived from the loaded store. */
-const neonColors=['#1554aa','#08766c','#ac5918','#476e85','#906933','#556779'];
+const neonColors=['var(--ss-accent)','var(--ss-series-orders)','var(--ss-series-pending)','var(--ss-series-alt)','var(--ss-series-gold)','var(--ss-muted)'];
 function neonNumber(v){return v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});}
 function neonBuckets(orders,days){
   const count=days===7?7:days===30?10:12, now=new Date();
@@ -16083,12 +16100,12 @@ function neonChart(bins){
   const grid=Array.from({length:5},(_,i)=>{
     const yy=y(maxR*i/4,maxR);
     const label=Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(maxR*i/4);
-    return '<path d="M'+l+' '+yy+' H'+(w-r)+'" stroke="#d6dfeb" stroke-dasharray="3 5"/><text x="'+(l-7)+'" y="'+(yy+4)+'" text-anchor="end" fill="#475c74" font-size="10">'+label+'</text><text x="'+(w-r+6)+'" y="'+(yy+4)+'" fill="#08766c" font-size="10">'+(maxO*i/4)+'</text>';
+    return '<path d="M'+l+' '+yy+' H'+(w-r)+'" stroke="var(--ss-border)" stroke-dasharray="3 5"/><text x="'+(l-7)+'" y="'+(yy+4)+'" text-anchor="end" fill="var(--ss-muted)" font-size="10">'+label+'</text><text x="'+(w-r+6)+'" y="'+(yy+4)+'" fill="var(--ss-series-orders)" font-size="10">'+(maxO*i/4)+'</text>';
   }).join('');
-  const labels=bins.map((v,i)=>i%2&&bins.length>7&&i!==bins.length-1?'':'<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle" fill="#475c74" font-size="10">'+new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(v.date)+'</text>').join('');
+  const labels=bins.map((v,i)=>i%2&&bins.length>7&&i!==bins.length-1?'':'<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle" fill="var(--ss-muted)" font-size="10">'+new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(v.date)+'</text>').join('');
   const area=neonSmooth(rev)+' L'+x(bins.length-1)+' '+(h-b)+' L'+l+' '+(h-b)+' Z';
-  el.innerHTML='<svg direction="ltr" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="الإيرادات والطلبات خلال الفترة">'+grid+'<path d="'+area+'" fill="#1554aa" fill-opacity=".06"/><path d="'+neonSmooth(rev)+'" fill="none" stroke="#1554aa" stroke-width="3"/><path d="'+neonSmooth(ord)+'" fill="none" stroke="#08766c" stroke-width="2.5" stroke-dasharray="6 4"/>'+labels+
-    bins.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+rev[i][1]+'" r="3" fill="#1554aa"/><rect tabindex="0" data-bin="'+i+'" x="'+Math.max(l,x(i)-(w-l-r)/Math.max(1,bins.length-1)/2)+'" y="'+t+'" width="'+((w-l-r)/Math.max(1,bins.length-1)/2*(i===0||i===bins.length-1?1:2))+'" height="'+(h-t-b)+'" fill="transparent"><title>'+neonNumber(v.revenue)+' EGP / '+v.orders+' طلب</title></rect>').join('')+'</svg><div class="neon-chart-tooltip" hidden></div>';
+  el.innerHTML='<svg direction="ltr" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="الإيرادات والطلبات خلال الفترة">'+grid+'<path d="'+area+'" fill="var(--ss-accent)" fill-opacity=".06"/><path d="'+neonSmooth(rev)+'" fill="none" stroke="var(--ss-accent)" stroke-width="3"/><path d="'+neonSmooth(ord)+'" fill="none" stroke="var(--ss-series-orders)" stroke-width="2.5" stroke-dasharray="6 4"/>'+labels+
+    bins.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+rev[i][1]+'" r="3" fill="var(--ss-accent)"/><rect tabindex="0" data-bin="'+i+'" x="'+Math.max(l,x(i)-(w-l-r)/Math.max(1,bins.length-1)/2)+'" y="'+t+'" width="'+((w-l-r)/Math.max(1,bins.length-1)/2*(i===0||i===bins.length-1?1:2))+'" height="'+(h-t-b)+'" fill="transparent"><title>'+neonNumber(v.revenue)+' EGP / '+v.orders+' طلب</title></rect>').join('')+'</svg><div class="neon-chart-tooltip" hidden></div>';
   const tip=el.querySelector('.neon-chart-tooltip');
   el.querySelectorAll('[data-bin]').forEach(rect=>{
     const show=()=>{const v=bins[Number(rect.dataset.bin)];tip.textContent=neonNumber(v.revenue)+' EGP / '+v.orders+' طلب';tip.hidden=false;tip.style.left=Math.min(72,Math.max(0,Number(rect.dataset.bin)*78/Math.max(1,bins.length-1)))+'%';tip.style.top='4px';};
@@ -16097,13 +16114,13 @@ function neonChart(bins){
   });
 }
 function neonDistribution(orders){
-  const colors=['#08766c','#1554aa','#ac5918','#657391'];
+  const colors=['var(--ss-series-orders)','var(--ss-accent)','var(--ss-series-pending)','var(--ss-muted)'];
   const groups=[['مكتمل',0],['قيد التنفيذ',0],['معلق',0],['أخرى',0]];
   orders.forEach(o=>{const s=String(o.status||'').toLowerCase();groups[s==='completed'?0:s==='processing'?1:s==='pending'?2:3][1]++;});
   const total=orders.length;let position=0;
   const stops=groups.map((g,i)=>{const start=position;position+=total?g[1]/total*100:0;return colors[i]+' '+start+'% '+position+'%';});
   const donut=ccEl('neonOrderDonut'),legend=ccEl('neonOrderLegend');
-  if(donut){donut.style.background=total?'conic-gradient('+stops.join(',')+')':'#dee7ed';donut.innerHTML='<div><b>'+neonNumber(total)+'</b><small>طلب</small></div>';}
+  if(donut){donut.style.background=total?'conic-gradient('+stops.join(',')+')':'var(--ss-subtle-2)';donut.innerHTML='<div><b>'+neonNumber(total)+'</b><small>طلب</small></div>';}
   if(legend){legend.replaceChildren();groups.forEach(([label,n],i)=>{const row=document.createElement('div');const name=document.createElement('span'),dot=document.createElement('i'),val=document.createElement('b');dot.style.background=colors[i];name.append(dot,document.createTextNode(label));val.textContent=neonNumber(n);row.append(name,val);legend.append(row);});}
 }
 function neonBars(id,entries){
@@ -16170,7 +16187,7 @@ function neonRender(state,live){
   }
   neonChart(bins);neonDistribution(orders);neonWorld(users);neonPopularRender(state);
   const growth=ccEl('neonGrowth'),cg=Array.isArray(state.analytics?.customer_growth)?state.analytics.customer_growth.slice(-10):[];
-  if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'#08766c'):'لا توجد بيانات نمو متاحة';}
+  if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'var(--ss-series-orders)'):'لا توجد بيانات نمو متاحة';}
   const pm=state.vx_metrics?.payment_methods||{};
   neonBars('neonPayments',Object.entries(pm).map(([k,v])=>[k,Number(v.total)||0]).sort((a,b)=>b[1]-a[1]));
   const services=new Map();
@@ -16438,7 +16455,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=6"></script>
+<script src="./assets/smart-saas.js?v=7"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 </body>
 

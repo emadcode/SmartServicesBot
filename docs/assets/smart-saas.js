@@ -1,6 +1,6 @@
 /* ============================================================================
  * SmartService — Single Unified SaaS Controller (smart-saas.js v1)
- * - Daylight workspace
+ * - Dashboard theme controls
  * - Honest live connection & proxy status monitor (ZERO fake Online/100% states)
  * - Notification Center popover with live unread count
  * - Real 27-Governorate Egypt Choropleth Map (confirmed addresses only, zero IP guessing)
@@ -23,16 +23,13 @@
     return Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
   };
 
-  function applyTheme() {
-    document.documentElement.dataset.theme = 'light';
-    document.body.dataset.theme = 'light';
-    document.body.classList.remove('theme-dark');
-    document.body.classList.add('theme-light');
+  function applyTheme(mode, remember = true) {
+    window.applyAdminTheme(mode, remember);
   }
 
   function choroScale() {
-    const cs = getComputedStyle(document.documentElement);
-    return [0, 1, 2, 3, 4].map((i) => cs.getPropertyValue(`--ss-choro-${i}`).trim() || '#eef2f7');
+    // SVG and legend follow theme changes without refetching data or losing focus.
+    return [0, 1, 2, 3, 4].map(i => `var(--ss-choro-${i})`);
   }
 
   function colorForValue(val, maxVal, scale) {
@@ -533,7 +530,10 @@
 
   /* ---------------- Init ---------------- */
   function init() {
-    applyTheme();
+    applyTheme(document.documentElement.dataset.theme, false);
+    document.getElementById('ssThemeToggle')?.addEventListener('click', () => {
+      applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
 
     document.getElementById('ssNotifBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
