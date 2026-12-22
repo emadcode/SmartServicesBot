@@ -11315,6 +11315,7 @@ def admin_api_ai_chat():
     data = request.get_json(silent=True) or {}
     user_msg = str(data.get('message') or '').strip()[:1000]
     lang = str(data.get('lang') or 'auto').strip().lower()
+    voice_mode = bool(data.get('voice_mode'))
     current_tab = str(data.get('current_tab') or '').strip()[:48]
     raw_hist = data.get('history') if isinstance(data.get('history'), list) else []
     if not user_msg:
@@ -11365,7 +11366,8 @@ def admin_api_ai_chat():
             f"ARABIC_SLANG_MEANINGS: {colloquial_ctx}\n"
             f"SAVED_MEMORIES:\n{mem_block}\n"
             f"Preferred language: { {'ar': 'Reply in conversational Cairo Egyptian Arabic.', 'en': 'Reply in conversational English.'}.get(lang, 'Match the user language.')}\n"
-            f"LIVE_DATABASE_SNAPSHOT: {json.dumps(dict((k,v) for k,v in snap.items() if isinstance(v,(int,float))), ensure_ascii=False)}"
+            + ("\nVOICE_MODE_ACTIVE: Reply in 1-2 short, natural Cairo Egyptian sentences (max ~35 words), ready to speak aloud immediately without markdown tables or long lists.\n" if voice_mode else "")
+            + f"LIVE_DATABASE_SNAPSHOT: {json.dumps(dict((k,v) for k,v in snap.items() if isinstance(v,(int,float))), ensure_ascii=False)}"
         )
         conv_lines = []
         for h in effective_hist[-10:]:
@@ -11459,6 +11461,7 @@ def admin_api_ai_tts():
     text = str(data.get('text') or '').strip()[:700]
     voice_name = str(data.get('voice') or 'auto').strip()
     emotion = str(data.get('emotion') or 'idle').strip().lower()
+    fast = bool(data.get('fast'))
     allowed_voices = (
         'auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts',
         'Salma', 'Zariyah', 'Fatima', 'Ava', 'Jenny',
@@ -11519,7 +11522,7 @@ def admin_api_ai_tts():
         'Salma': 'ar-EG-SalmaNeural',
         'Jenny': 'en-US-JennyNeural',
     }.get(voice_name, voice_name)
-    audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred,emotion=emotion)
+    audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred,emotion=emotion,fast=fast)
     if not audio:
         return jsonify(ok=False,error='خدمات الصوت مش متاحة. راجع إعدادات نور.'),424
     diag_fn = getattr(noor_router, 'diagnose_speech', None)

@@ -135,7 +135,7 @@ def listen(model, token, timeout, raw, mime):
     return resp.json()['text'].strip()
 
 
-def speech(model, token, timeout, text, emotion='idle'):
+def speech(model, token, timeout, text, emotion='idle', fast=False):
     arabic = bool(re.search('[ء-ي]', text))
     tone = {
         'happy': 'Sound warm, upbeat, and lightly smiling.',
@@ -156,11 +156,23 @@ def speech(model, token, timeout, text, emotion='idle'):
         vid = os.getenv('ELEVENLABS_VOICE_ID') or 'EXAVITQu4vr4xnSDxMaL'
         if not re.fullmatch('[a-zA-Z0-9_-]+', vid):
             return None
-        return post('https://api.elevenlabs.io/v1/text-to-speech/'+vid, token, timeout,
-                    headers={'xi-api-key': token},
-                    json=dict(text=text, model_id=model,
-                              voice_settings=dict(stability=0.42, similarity_boost=0.78,
-                                                  style=0.35, use_speaker_boost=True))).content
+        el_model = 'eleven_flash_v2_5' if (fast and model == 'eleven_multilingual_v2') else model
+        qs = '?optimize_streaming_latency=3&output_format=mp3_22050_32' if fast else '?optimize_streaming_latency=2&output_format=mp3_44100_64'
+        el_payload = dict(
+            text=text,
+            model_id=el_model,
+            voice_settings=dict(stability=0.42, similarity_boost=0.78,
+                                style=0.35, use_speaker_boost=True)
+        )
+        try:
+            return post('https://api.elevenlabs.io/v1/text-to-speech/' + vid + qs, token, timeout,
+                        headers={'xi-api-key': token}, json=el_payload).content
+        except Exception as exc:
+            if el_model == 'eleven_flash_v2_5' and getattr(exc, 'status_code', None) in (400, 404):
+                retry_payload = dict(el_payload, model_id='eleven_multilingual_v2')
+                return post('https://api.elevenlabs.io/v1/text-to-speech/' + vid + qs, token, timeout,
+                            headers={'xi-api-key': token}, json=retry_payload).content
+            raise
     if model.startswith('gpt'):
         return post('https://api.openai.com/v1/audio/speech',token,timeout,
                     json=dict(model=model,voice='coral',input=text,
@@ -230,14 +242,16 @@ def diagnose_speech(folder, settings, preferred, actual_engine):
     return (reason or 'provider'), prov
 
 
-def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
+def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=False):
     settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
     defaults = {'brain':['gemini-3.5-flash-lite','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']}
+    if kind == 'speech' and fast:
+        defaults['speech'][0] = 'eleven_flash_v2_5'
     if kind == 'speech' and args and not re.search('[ء-ي]', args[0]):
-        defaults['speech'] = ['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','en-US-JennyNeural']
+        defaults['speech'][3] = 'en-US-JennyNeural'
     explicit = preferred if (preferred and preferred != 'auto' and preferred in CHOICES[kind]) else None
     if kind == 'brain' and model == 'gemini-2.5-flash':
         model = 'gemini-3.5-flash-lite'
@@ -259,7 +273,7 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
                 return None,None
             try:
                 fn = {'brain':brain,'listen':listen,'speech':speech}[kind]
-                call_kwargs = {'emotion': emotion} if kind == 'speech' else {}
+                call_kwargs = {'emotion': emotion, 'fast': fast} if kind == 'speech' else {}
                 value = fn(option, key(provider,settings), min(per_cap, left), *args, **call_kwargs)
                 if kind=='speech' and (not value or len(value)<128):
                     raise ValueError('empty audio')

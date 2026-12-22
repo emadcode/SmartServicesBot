@@ -504,6 +504,27 @@
       prof.after(quick);
     }
 
+    let wakeBtn = document.getElementById('ssNoraWakeBtn');
+    if (!wakeBtn) {
+      wakeBtn = document.createElement('button');
+      wakeBtn.type = 'button';
+      wakeBtn.id = 'ssNoraWakeBtn';
+      wakeBtn.dataset.state = 'off';
+      wakeBtn.setAttribute('aria-pressed', 'false');
+      wakeBtn.setAttribute('aria-label', 'تفعيل يا نور بالصوت بدون فتح الشات');
+      wakeBtn.title = 'تفعيل «يا نور» بالصوت بدون فتح الشات';
+      wakeBtn.innerHTML = '<svg class="ss-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-14 0m7 7v2m-4 0h8"/></svg><span>يا نور</span>';
+      wakeBtn.addEventListener('click', () => {
+        if (wakeBtn.dataset.state === 'speaking' && typeof window._aiStopAllAudio === 'function') {
+          window._aiStopAllAudio();
+          wakeBtn.dataset.state = 'listening';
+          return;
+        }
+        window.toggleGogoWakeWord?.();
+      });
+      document.getElementById('ssThemeToggle').before(wakeBtn);
+    }
+
     let fab = document.getElementById('ssNoraFab');
     if (!fab) {
       fab = document.createElement('button');
@@ -526,6 +547,7 @@
       const gateOpen = gate && getComputedStyle(gate).display !== 'none';
       const wasHidden = fab.hidden;
       fab.hidden = Boolean(gateOpen);
+      wakeBtn.hidden = Boolean(gateOpen);
       if (gateOpen && dlg.open) dlg.close();
       if (!gateOpen && wasHidden) {
         setTimeout(checkLiveConnections, 250);

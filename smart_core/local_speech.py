@@ -1,5 +1,6 @@
 """CPU transcription for short admin commands. Audio remains in memory."""
 import io
+import os
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 
@@ -12,7 +13,8 @@ def warmup():
     global _model
     if _model is None:
         from faster_whisper import WhisperModel
-        _model = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
+        _model = WhisperModel('small', device='cpu', compute_type='int8',
+                              cpu_threads=max(2, min(4, os.cpu_count() or 2)))
     return _model
 
 
@@ -24,8 +26,8 @@ def _decode(raw):
     if len(samples) > 16000 * 32:
         return ''
     segments, _ = warmup().transcribe(
-        samples, language='ar', beam_size=2, condition_on_previous_text=False,
-        max_new_tokens=96, hotwords='نور طلبات مدفوعات إيموجي إعدادات',
+        samples, language='ar', beam_size=1, vad_filter=True, condition_on_previous_text=False,
+        max_new_tokens=80, hotwords='يا نور نورا طلبات مدفوعات شحن عملاء خدمات أرباح بوت موقع إيموجي إعدادات',
     )
     text = ' '.join(s.text.strip() for s in segments if s.no_speech_prob < 0.65).strip()
     return text or '[silence]'

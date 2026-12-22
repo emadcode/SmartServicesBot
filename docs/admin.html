@@ -29,7 +29,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=12">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=13">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
@@ -14663,6 +14663,7 @@
             _setNourVisualState('idle');
             if (stAudio) stAudio.textContent = document.getElementById('neonLive')?.dataset.state === 'online' ? '● متصل بالسيرفر' : '● غير متصل';
             if (onEnd) onEnd();
+            else if (typeof _resumeWakeAfterSpeech === 'function') _resumeWakeAfterSpeech();
           };
           gAudio.onerror = (errEv) => {
             if(mySeq===_AI_SPEAK_SEQ)window.deskAudioError?.();
@@ -14671,6 +14672,7 @@
             _setNourVisualState('idle');
             if (stAudio) stAudio.textContent = '⚠️ Audio decode error';
             if (onEnd) onEnd();
+            else if (typeof _resumeWakeAfterSpeech === 'function') _resumeWakeAfterSpeech();
           };
           _setNourVisualState('speaking');
           if (stAudio) stAudio.textContent = '🔊 ' + (window._AI_LAST_ENGINE_LABEL || 'Playing voice...');
@@ -14794,6 +14796,7 @@
         _AI_SPEAKING = false;
         _setNourVisualState('idle');
         if (onEnd) onEnd();
+        else if (typeof _resumeWakeAfterSpeech === 'function') _resumeWakeAfterSpeech();
         return;
       }
       noraNote('صوت الجهاز');
@@ -14997,15 +15000,26 @@
     }
 
     let _AI_CHAT_HISTORY = [];
-    async function sendAiChatMessage(fromVoice = false) {
+    async function sendAiChatMessage(fromVoice = false, opts = {}) {
       const ssVoiceEpoch = typeof ssNoraVoiceEpoch === 'number' ? ssNoraVoiceEpoch : 0;
+      const silentDrawer = Boolean(opts && opts.silentDrawer);
+      const voiceFast = Boolean((opts && opts.voiceFast) || fromVoice);
+      const hasOverride = opts && opts.textOverride != null;
       const inp = document.getElementById('aiChatInput');
-      const txt = String(inp ? inp.value : '').trim();
+      const txt = String(hasOverride ? opts.textOverride : (inp ? inp.value : '')).trim();
       if (!txt) return;
-      inp.value = '';
-      inp.style.height = '';
+      if (!hasOverride && inp) {
+        inp.value = '';
+        inp.style.height = '';
+      }
       _aiStopAllAudio();
       _appendAiMsg(txt, 'me');
+      const _finishSilentVoice = () => {
+        if (silentDrawer) {
+          if (typeof _armNoraFollowupWindow === 'function') _armNoraFollowupWindow(18000);
+          if (typeof _resumeWakeAfterSpeech === 'function') _resumeWakeAfterSpeech();
+        }
+      };
       if (/^(نشاط البوت|كام واحد فاتح البوت|عدد النشطين)[؟?]?$/.test(txt)) {
         let answer;
         try {
@@ -15014,21 +15028,30 @@
           answer = 'عدد الأشخاص اللي تفاعلوا مع البوت في آخر ٥ دقايق هو **' + result.active + '**. كل شخص بيتحسب مرة واحدة.';
         } catch { answer = 'تعذر جلب نشاط البوت دلوقتي. جرّب تاني بعد شوية.'; }
         _appendAiMsg(answer, 'bot');
-        if (fromVoice && ssVoiceEpoch === ssNoraVoiceEpoch) aiSpeakText(answer, true, null, true);
+        if (fromVoice && ssVoiceEpoch === ssNoraVoiceEpoch) {
+          window._AI_TTS_FAST_ONCE = voiceFast;
+          if (silentDrawer && typeof _syncGogoWakeUi === 'function') _syncGogoWakeUi('speaking');
+          aiSpeakText(answer, true, _finishSilentVoice, true);
+        } else _finishSilentVoice();
         return;
       }
-      if (window.deskCommand?.(txt,fromVoice))return;
+      if (window.deskCommand?.(txt,fromVoice)) { _finishSilentVoice(); return; }
       // Neon local command response
       if (!window.deskCommand && _tryRunInstantCommand(txt)) {
         const ack = 'تم تنفيذ طلبك في اللوحة.';
         _appendAiMsg(ack, 'bot');
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
-        if (fromVoice || loop) aiSpeakText(ack, true, () => {
-          if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open'))
-            setTimeout(() => {
-              if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
-            }, 250);
-        }, true);
+        if (fromVoice || loop) {
+          window._AI_TTS_FAST_ONCE = voiceFast;
+          if (silentDrawer && typeof _syncGogoWakeUi === 'function') _syncGogoWakeUi('speaking');
+          aiSpeakText(ack, true, () => {
+            if (silentDrawer) { _finishSilentVoice(); return; }
+            if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open'))
+              setTimeout(() => {
+                if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
+              }, 250);
+          }, true);
+        } else _finishSilentVoice();
         return;
       }
       _AI_CHAT_HISTORY.push({ role: 'user', text: txt });
@@ -15036,6 +15059,7 @@
       const lang = document.getElementById('aiVoiceLang')?.value || 'auto';
       const stEl = document.getElementById('aiDrwStatus');
       if (stEl) stEl.textContent = '● Thinking...';
+      if (silentDrawer && typeof _syncGogoWakeUi === 'function') _syncGogoWakeUi('thinking');
       // Show animated typing dots bubble while Gemini thinks
       const msgBox = document.getElementById('aiDrwMsgs');
       const typEl = document.createElement('div');
@@ -15044,7 +15068,13 @@
       if (msgBox) { msgBox.appendChild(typEl); msgBox.scrollTop = msgBox.scrollHeight; }
       try {
         _setNourVisualState('thinking');
-        const res = await api('/admin/api/ai-assistant/chat', { message: txt, lang, current_tab: _getCurrentDashboardTab(), history: _AI_CHAT_HISTORY.slice(0, -1) });
+        const res = await api('/admin/api/ai-assistant/chat', {
+          message: txt,
+          lang,
+          voice_mode: voiceFast,
+          current_tab: _getCurrentDashboardTab(),
+          history: _AI_CHAT_HISTORY.slice(0, -1)
+        });
         if (typEl.parentNode) typEl.remove();
         const reply = (res && res.reply) || 'Could not reach the assistant right now.';
         _NOOR_LAST_REPLY = reply;
@@ -15064,27 +15094,33 @@
           notice.textContent = res?.gemini_error ? 'الرد من بيانات اللوحة. ' + res.gemini_error.replace('، الرد من بيانات اللوحة.', '.') : '';
         }
         if (res && Array.isArray(res.actions) && res.actions.length) {
-          if(!fromVoice && ssVoiceEpoch===ssNoraVoiceEpoch)_executeAiActions(res.actions.filter(a=>['refresh','scroll','theme','diagnose','open_tab'].includes(a.type)));
+          if (ssVoiceEpoch === ssNoraVoiceEpoch) {
+            _executeAiActions(res.actions.filter(a => ['refresh', 'scroll', 'theme', 'diagnose', 'open_tab'].includes(a.type)));
+          }
         }
         // Only speak aloud when Emad explicitly asks (اتكلم / اشرح / speak / explain) OR clicks Speak!
         const wantsVoice = /(?:اتكلم|إتكلم|تكلم|اشرح|قولي|قول|بصوت|اقر[أا]|speak|talk|explain|read aloud)/i.test(txt);
         const loop = !!document.getElementById('aiContVoiceChk')?.checked;
         if (typeof ssNoraVoiceEpoch === 'number' && ssVoiceEpoch !== ssNoraVoiceEpoch) return;
         if (fromVoice || wantsVoice || loop) {
+          window._AI_TTS_FAST_ONCE = voiceFast;
+          if (silentDrawer && typeof _syncGogoWakeUi === 'function') _syncGogoWakeUi('speaking');
           aiSpeakText(reply, true, () => {
+            if (silentDrawer) { _finishSilentVoice(); return; }
             if (loop && document.getElementById('aiAssistantDrawer')?.classList.contains('open')) {
               setTimeout(() => {
               if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
             }, 250);
             }
           }, true);
-        }
+        } else _finishSilentVoice();
       } catch (e) {
         if (typEl.parentNode) typEl.remove();
         _setNourVisualState('error');if(fromVoice)toast('تعذر الرد. راجع الاتصال وحاول تاني.',true);
         if (stEl) stEl.textContent = '● Reconnecting...';
         _appendAiMsg('تعذر استلام الرد. راجع الاتصال وحاول تاني.', 'bot');
-        if (inp && !inp.value) inp.value = txt;
+        if (!hasOverride && inp && !inp.value) inp.value = txt;
+        _finishSilentVoice();
       }
     }
 
@@ -15109,8 +15145,8 @@
           if (ssNoraRms(samples) > 0.022) {
             started++;
             lastVoice = performance.now();
-          } else if (started >= 3 && performance.now()-lastVoice > 1250) stop();
-        }, 80);
+          } else if (started >= 2 && performance.now()-lastVoice > 650) stop();
+        }, 50);
       } catch { /* Manual stop and the recording limit remain available. */ }
     }
     function resetNoraVoice() {
@@ -15140,7 +15176,9 @@
         stream = await navigator.mediaDevices.getUserMedia({ audio: {echoCancellation:true,noiseSuppression:true} });
         if (epoch !== ssNoraVoiceEpoch) { stream.getTracks().forEach(t=>t.stop()); return; }
         const chunks = [];
-        const rec = new MediaRecorder(stream);
+        let rec;
+        try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 24000 }); }
+        catch (_mrErr) { rec = new MediaRecorder(stream); }
         _AI_MEDIA_REC = rec;
         rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
         rec.onstart = () => {
@@ -15323,21 +15361,214 @@
       }
     }
 
-    // ============ Hands-Free Wake-Word Listener: "Hey Gogo" / "هاي جوجو" ============
+    // ============ Hands-Free Wake-Word Listener: "يا نور" / "Hey Nour" (No Chat Drawer) ============
     let _GOGO_WAKE_ON = false;
     let _GOGO_WAKE_RECOG = null;
     let _GOGO_AWAITING_CMD = false;
+    let _GOGO_FOLLOWUP_TIMER = null;
+    let _GOGO_SR_ERRORS = 0;
+    const _NORA_WAKE_ACK = 'أيوه، سامعاك. قولّي عايز إيه؟';
     const _GOGO_WAKE_RE = /(?:hey\s+nour|hi\s+nour|hello\s+nour|hey\s+nora|hi\s+nora|hey\s+noor|hi\s+noor|\bnour\b|\bnoor\b|\bnora\b|\bnor\b|hey\s+smart|هاي\s*نور[اهة]?|هااي\s*نور[اهة]?|هاى\s*نور[اهة]?|يا\s*نور[اهة]?|يانور[اهة]?|النور|نوره|نورا|\bنور\b|اهلا\s*نور[اهة]?|أهلا\s*نور[اهة]?|الو\s*نور[اهة]?|هالو\s*نور[اهة]?|الو|ألو|هالو|هاي|يا\s*سمارت|هاي\s*سمارت|hey\s+gogo|hi\s+gogo|هاي\s*جوجو|هااي\s*جوجو|يا\s*جوجو|ياجوجو|جوجو|انتي\s*فين|إنتي\s*فين|فينك|سامعاني|سمعاني|اسمعي|بقولك|بصي|قولي)/i;
+    const _NORA_WAKE_RE = /(?:يا\s*نور(?:ا|ة|ه)?|يانور(?:ا|ة|ه)?|هاي\s*نور(?:ا|ة|ه)?|أهلا\s*نور(?:ا|ة|ه)?|اهلا\s*نور(?:ا|ة|ه)?|الو\s*نور(?:ا|ة|ه)?|أنتي\s*فين\s*يا\s*نور(?:ا|ة|ه)?|انتي\s*فين\s*يا\s*نور(?:ا|ة|ه)?|hey\s+n(?:ou|oo|o)r(?:a)?|hi\s+n(?:ou|oo|o)r(?:a)?)/i;
 
-    function _syncGogoWakeUi() {
+    function _syncGogoWakeUi(stateOverride) {
       const hBtn = document.getElementById('gogoWakeHeroBtn');
       const chk = document.getElementById('aiWakeGogoChk');
+      const topBtn = document.getElementById('ssNoraWakeBtn');
+      const st = stateOverride || (!_GOGO_WAKE_ON ? 'off' : (_AI_SPEAKING ? 'speaking' : (_GOGO_AWAITING_CMD ? 'awaiting' : 'listening')));
       if (chk) chk.checked = _GOGO_WAKE_ON;
       if (hBtn) {
-        hBtn.textContent = _GOGO_WAKE_ON ? '🎙️ Hey Nour: ON' : '🎙️ Hey Nour: OFF';
+        hBtn.textContent = _GOGO_WAKE_ON ? (st === 'awaiting' ? '🎙️ قولّي…' : '🎙️ Hey Nour: ON') : '🎙️ Hey Nour: OFF';
         hBtn.style.background = _GOGO_WAKE_ON ? 'rgba(16,185,129,0.22)' : 'rgba(34,211,238,0.12)';
         hBtn.style.borderColor = _GOGO_WAKE_ON ? 'rgba(52,211,153,0.55)' : 'rgba(34,211,238,0.34)';
         hBtn.style.color = _GOGO_WAKE_ON ? '#34D399' : '#67E8F9';
+      }
+      if (topBtn) {
+        const labels = { off: 'يا نور', listening: 'بتسمعك', awaiting: 'قولّي…', thinking: 'بتفكر…', speaking: 'بتتكلم' };
+        topBtn.dataset.state = st;
+        topBtn.setAttribute('aria-pressed', String(_GOGO_WAKE_ON));
+        const sp = topBtn.querySelector('span');
+        if (sp) sp.textContent = labels[st] || 'يا نور';
+      }
+    }
+
+    function _armNoraFollowupWindow(ms = 18000) {
+      if (_GOGO_FOLLOWUP_TIMER) clearTimeout(_GOGO_FOLLOWUP_TIMER);
+      _GOGO_AWAITING_CMD = true;
+      _syncGogoWakeUi('awaiting');
+      _GOGO_FOLLOWUP_TIMER = setTimeout(() => {
+        _GOGO_FOLLOWUP_TIMER = null;
+        _GOGO_AWAITING_CMD = false;
+        _syncGogoWakeUi();
+      }, ms);
+    }
+
+    function _resumeWakeAfterSpeech() {
+      if (!_GOGO_WAKE_ON) { _syncGogoWakeUi('off'); return; }
+      _syncGogoWakeUi();
+      if (!_GOGO_WAKE_RECOG && !_VAD_CTX) {
+        setTimeout(() => {
+          if (_GOGO_WAKE_ON && !_AI_SPEAKING && !_AI_LISTENING && !_GOGO_WAKE_RECOG && !_VAD_CTX) {
+            _startGogoWakeLoop();
+          }
+        }, 160);
+      }
+    }
+
+    function handleNoraHandsFreeSpeech(spoken) {
+      const text = String(spoken || '').trim();
+      if (!text) return false;
+      const wakeRe = /(?:يا\s*نور(?:ا|ة|ه)?|يانور(?:ا|ة|ه)?|هاي\s*نور(?:ا|ة|ه)?|أهلا\s*نور(?:ا|ة|ه)?|اهلا\s*نور(?:ا|ة|ه)?|الو\s*نور(?:ا|ة|ه)?|أنتي\s*فين\s*يا\s*نور(?:ا|ة|ه)?|انتي\s*فين\s*يا\s*نور(?:ا|ة|ه)?|hey\s+n(?:ou|oo|o)r(?:a)?|hi\s+n(?:ou|oo|o)r(?:a)?)/i;
+      const hasWake = wakeRe.test(text);
+      if (!hasWake && !_GOGO_AWAITING_CMD) return false;
+      if (/(?:افتح\s*الشات|افتحي\s*الشات|open\s+chat)/i.test(text)) {
+        if (_GOGO_FOLLOWUP_TIMER) { clearTimeout(_GOGO_FOLLOWUP_TIMER); _GOGO_FOLLOWUP_TIMER = null; }
+        _GOGO_AWAITING_CMD = false;
+        toggleAiAssistantDrawer(true);
+        return true;
+      }
+      if (_GOGO_AWAITING_CMD && !hasWake && /^(?:شكراً|شكرا|كفاية|خلاص|اقفلي|اسكتي|stop|thanks|thank you)[\s.!؟?]*$/i.test(text)) {
+        if (_GOGO_FOLLOWUP_TIMER) { clearTimeout(_GOGO_FOLLOWUP_TIMER); _GOGO_FOLLOWUP_TIMER = null; }
+        _GOGO_AWAITING_CMD = false;
+        const bye = 'تحت أمرك.';
+        _appendAiMsg(bye, 'bot');
+        window._AI_TTS_FAST_ONCE = true;
+        _syncGogoWakeUi('speaking');
+        aiSpeakText(bye, true, () => { _resumeWakeAfterSpeech(); }, true);
+        return true;
+      }
+      let cmd = hasWake
+        ? text.replace(new RegExp(wakeRe.source, 'gi'), ' ')
+        : text;
+      cmd = cmd
+        .replace(/^\s*(?:[،,.!؟?:;\-]+\s*)*/g, '')
+        .replace(/^(?:ممكن|لو\s*سمحتي?|من\s*فضلك|قوليلي|قولي|بقولك|ردي\s*عليا|سامعاني|سمعاني)\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .replace(/[،,.!؟?:;\-]+$/g, '')
+        .trim();
+      if (cmd.length >= 2) {
+        if (_GOGO_FOLLOWUP_TIMER) { clearTimeout(_GOGO_FOLLOWUP_TIMER); _GOGO_FOLLOWUP_TIMER = null; }
+        _GOGO_AWAITING_CMD = false;
+        _syncGogoWakeUi('thinking');
+        sendAiChatMessage(true, { silentDrawer: true, voiceFast: true, textOverride: cmd });
+        return true;
+      }
+      const ack = 'أيوه، سامعاك. قولّي عايز إيه؟';
+      _appendAiMsg(ack, 'bot');
+      window._AI_TTS_FAST_ONCE = true;
+      _syncGogoWakeUi('speaking');
+      aiSpeakText(ack, true, () => {
+        _armNoraFollowupWindow(18000);
+        _resumeWakeAfterSpeech();
+      }, true);
+      return true;
+    }
+
+    function _prewarmNoraWakeAck() {
+      if (typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY || typeof API_BASE === 'undefined' || !API_BASE) return;
+      const selVal = document.getElementById('aiGoogleVoice')?.value || 'auto';
+      if (selVal === 'browser') return;
+      const clean = noraClean(_NORA_WAKE_ACK);
+      const gVoice = noraVoiceFor(selVal, clean);
+      const emo = window._NOOR_LAST_EMOTION || 'idle';
+      const cacheKey = `${gVoice}|${emo}|${clean.slice(0, 650)}`;
+      if (_AI_TTS_CACHE.has(cacheKey)) return;
+      fetch((API_BASE || '') + '/admin/api/ai-assistant/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY || '' },
+        body: JSON.stringify({ text: clean, voice: gVoice, emotion: emo, fast: true })
+      }).then(r => r.json()).then(res => {
+        if (res && res.ok && res.audio_url && noraMatch(gVoice, String(res.engine || ''))) {
+          _AI_TTS_CACHE.set(cacheKey, { url: res.audio_url, label: noraEngineLabel(String(res.engine || '')) });
+        }
+      }).catch(() => {});
+    }
+
+    function _startFastSpeechWakeLoop() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR || !_GOGO_WAKE_ON) return false;
+      try { if (_GOGO_WAKE_RECOG) { _GOGO_WAKE_RECOG.onend = null; _GOGO_WAKE_RECOG.abort(); _GOGO_WAKE_RECOG = null; } } catch (e) {}
+      try {
+        const r = new SR();
+        _GOGO_WAKE_RECOG = r;
+        const lang = document.getElementById('aiVoiceLang')?.value || 'auto';
+        r.lang = lang === 'en' ? 'en-US' : 'ar-EG';
+        r.continuous = true;
+        r.interimResults = true;
+        r.maxAlternatives = 1;
+        let interimTimer = null;
+        let lastInterim = '';
+        const clearInterim = () => { if (interimTimer) { clearTimeout(interimTimer); interimTimer = null; } };
+        const dispatch = (txt) => {
+          clearInterim();
+          lastInterim = '';
+          const cleaned = String(txt || '').trim();
+          if (!cleaned || !_GOGO_WAKE_ON || _AI_SPEAKING || _AI_LISTENING) return;
+          if (_NORA_WAKE_RE.test(cleaned) || _GOGO_AWAITING_CMD) {
+            try { r.onend = null; r.abort(); } catch (e) {}
+            _GOGO_WAKE_RECOG = null;
+            const handled = handleNoraHandsFreeSpeech(cleaned);
+            if (!handled && _GOGO_WAKE_ON && !_AI_SPEAKING && !_AI_LISTENING) {
+              setTimeout(_startGogoWakeLoop, 150);
+            }
+          }
+        };
+        r.onstart = () => {
+          _GOGO_SR_ERRORS = 0;
+          _syncGogoWakeUi();
+        };
+        r.onresult = (ev) => {
+          let finalTxt = '', interimTxt = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const tr = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalTxt += tr + ' ';
+            else interimTxt += tr;
+          }
+          if (finalTxt.trim()) {
+            dispatch(finalTxt);
+            return;
+          }
+          const it = interimTxt.trim();
+          if (it && (_NORA_WAKE_RE.test(it) || _GOGO_AWAITING_CMD)) {
+            lastInterim = it;
+            clearInterim();
+            interimTimer = setTimeout(() => {
+              if (lastInterim) dispatch(lastInterim);
+            }, 550);
+          }
+        };
+        r.onerror = (ev) => {
+          clearInterim();
+          if (ev.error === 'no-speech') return;
+          if (ev.error === 'not-allowed') {
+            _GOGO_WAKE_ON = false;
+            _syncGogoWakeUi('off');
+            toast('⚠️ اسمح بصلاحية الميكروفون من أيقونة القفل لتفعيل النداء الصوتي', true);
+            return;
+          }
+          _GOGO_SR_ERRORS++;
+          if (ev.error === 'network' || ev.error === 'service-not-allowed' || _GOGO_SR_ERRORS >= 3) {
+            try { r.onend = null; r.abort(); } catch (e) {}
+            _GOGO_WAKE_RECOG = null;
+            _startVadWakeLoop();
+          }
+        };
+        r.onend = () => {
+          clearInterim();
+          if (_GOGO_WAKE_RECOG === r) _GOGO_WAKE_RECOG = null;
+          if (_GOGO_WAKE_ON && !_AI_SPEAKING && !_AI_LISTENING && !_VAD_CTX) {
+            setTimeout(() => {
+              if (_GOGO_WAKE_ON && !_AI_SPEAKING && !_AI_LISTENING && !_GOGO_WAKE_RECOG && !_VAD_CTX) {
+                _startFastSpeechWakeLoop();
+              }
+            }, 150);
+          }
+        };
+        r.start();
+        return true;
+      } catch (e) {
+        _GOGO_WAKE_RECOG = null;
+        return false;
       }
     }
 
@@ -15459,7 +15690,7 @@
                 chunks = [];
                 try {
                   let rec;
-                  try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 }); }
+                  try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 24000 }); }
                   catch (_optsErr) { rec = new MediaRecorder(stream); }
                   _VAD_REC = rec;
                   rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
@@ -15468,7 +15699,7 @@
                     const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
                     if (!_GOGO_WAKE_ON||ctx!==_VAD_CTX)return;
                     window.deskVoiceState?.('idle');
-                    if (dur < 280 || blob.size < 320) return;
+                    if (dur < 240 || blob.size < 300) return;
                     lastClipSentAt = Date.now();
                     _VAD_BUSY = true;
                     if (hBtn) hBtn.textContent = '⏳ Processing...';
@@ -15488,7 +15719,7 @@
                         return;
                       }
                       const spoken = String(js.text || '').trim();
-                      if (spoken && /(?:يا\s*نور(?:ا|ة|ه)?|hey\s+n(?:ou|oo|o)r(?:a)?)/i.test(spoken)) { toggleAiAssistantDrawer(true); const ack = 'أيوه، سامعاك. قول لي عايز إيه؟'; _appendAiMsg(ack, 'bot'); aiSpeakText(ack, false, null, true); }
+                      if (spoken) handleNoraHandsFreeSpeech(spoken);
                     } catch (e) {
                       toast('⚠️ خطأ إرسال الصوت للسيرفر: ' + e.message, true);
                     }
@@ -15501,7 +15732,7 @@
               }
             } else {
               loudFrames = Math.max(0, loudFrames - 1);
-              if (speaking && now - lastLoud > 480) {
+              if (speaking && now - lastLoud > 420) {
                 finishClip();
               }
             }
@@ -15518,26 +15749,40 @@
     }
 
     function _startGogoWakeLoop() {
-      if(_GOGO_WAKE_ON&&!_VAD_CTX)_startVadWakeLoop();
+      if (!_GOGO_WAKE_ON) return;
+      if (_GOGO_WAKE_RECOG || _VAD_CTX) return;
+      const isBrave = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!isBrave && SR && _GOGO_SR_ERRORS < 3) {
+        if (_startFastSpeechWakeLoop()) return;
+      }
+      _startVadWakeLoop();
     }
 
     async function toggleGogoWakeWord(forceState) {
       const wantOn = typeof forceState === 'boolean' ? forceState : !_GOGO_WAKE_ON;
       if (wantOn) {
         if (!navigator.mediaDevices || !window.MediaRecorder) return toast('التسجيل غير متاح في المتصفح',true);
-        if(!confirm('تفعيل يا نور؟ طول ما الوضع شغّال، مقاطع الكلام بتتبعت لخدمة التفريغ حتى قبل التعرّف على النداء، وهتسمع ردود بصوت مولّد. تقدر توقفه في أي وقت.'))return;
-        // Unlock both HTMLAudioElement and AudioContext inside this click gesture so Nour ALWAYS speaks when called!
+        const isBrave = !!(navigator.brave && typeof navigator.brave.isBrave === 'function');
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const msg = (!isBrave && SR)
+          ? 'تفعيل «يا نور» السريع بدون فتح الشات؟ تقدر تناديها وتتكلم معاها وترد عليك بالصوت مباشرة.'
+          : 'تفعيل يا نور؟ طول ما الوضع شغّال، مقاطع الكلام بتتبعت لخدمة التفريغ حتى قبل التعرّف على النداء، وهتسمع ردود بصوت مولّد. تقدر توقفه في أي وقت.';
+        if (!confirm(msg)) return;
         try { if (typeof _unlockAiAudioOnce === 'function') _unlockAiAudioOnce(); } catch (e) {}
         const okMic = await _ensureMicPermission();
         if (!okMic) { _GOGO_WAKE_ON = false; _syncGogoWakeUi(); return; }
       }
       _GOGO_WAKE_ON = wantOn;
+      _GOGO_SR_ERRORS = 0;
+      if (_GOGO_FOLLOWUP_TIMER) { clearTimeout(_GOGO_FOLLOWUP_TIMER); _GOGO_FOLLOWUP_TIMER = null; }
       if(!wantOn){ssNoraVoiceEpoch++;_aiStopAllAudio()}
       if(typeof experienceWakeSync==='function')experienceWakeSync();
       localStorage.setItem('ss_gogo_wake', _GOGO_WAKE_ON ? '1' : '0');
       _syncGogoWakeUi();
       if (_GOGO_WAKE_ON) {
-        toast('🎙️ تم تفعيل «هاي نور» — قول: هاي نور أو Hey Nour (مش هيصحّي جوجل الهاتف!)');
+        _prewarmNoraWakeAck();
+        toast('🎙️ تم تفعيل «يا نور» — قول: «يا نور» أو اسألها مباشرة بدون فتح الشات ⚡');
         _startGogoWakeLoop();
       } else {
         _GOGO_AWAITING_CMD = false;
@@ -16838,7 +17083,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=8"></script>
+<script src="./assets/smart-saas.js?v=9"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 </body>
 

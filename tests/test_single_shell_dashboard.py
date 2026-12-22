@@ -55,8 +55,8 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertEqual(dups, [], f"Duplicate HTML IDs found: {dups}")
 
     def test_single_unified_design_system_and_obsolete_files_deleted(self):
-        self.assertIn('./assets/smart-saas.css?v=12', ADMIN_HTML)
-        self.assertIn('./assets/smart-saas.js?v=8', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.css?v=13', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.js?v=9', ADMIN_HTML)
         for obsolete in (
             "v2-tokens.css",
             "v2-components.css",
@@ -125,11 +125,17 @@ class SingleShellDashboardTests(unittest.TestCase):
         noor_src = (ROOT / "smart_core" / "noor.py").read_text(encoding="utf-8")
         self.assertIn("'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']", noor_src)
         self.assertIn("voice_settings=dict(stability=0.42", noor_src)
-        self.assertIn("def speech(model, token, timeout, text, emotion='idle'):", noor_src)
+        self.assertIn("def speech(model, token, timeout, text, emotion='idle', fast=False):", noor_src)
         bot_src = (ROOT / "bot.py").read_text(encoding="utf-8")
         self.assertIn("'auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts'", bot_src)
+        self.assertIn("voice_mode", bot_src)
         self.assertIn('option value="auto"', ADMIN_HTML)
         self.assertIn('option value="eleven_multilingual_v2"', ADMIN_HTML)
+        self.assertIn("handleNoraHandsFreeSpeech", ADMIN_HTML)
+        self.assertIn("ssNoraWakeBtn", SAAS_JS)
+        local_src = (ROOT / "smart_core" / "local_speech.py").read_text(encoding="utf-8")
+        self.assertIn("beam_size=1", local_src)
+        self.assertIn("vad_filter=True", local_src)
         for token in ('id="noraElevenKey"', 'id="noraOpenaiKey"', 'id="noraFallbackActions"', 'saveNoraVoiceKeys', 'openNoraKeySettings'):
             with self.subTest(token=token):
                 self.assertIn(token, ADMIN_HTML)
@@ -165,6 +171,23 @@ class SingleShellDashboardTests(unittest.TestCase):
                 self.assertTrue(wav.startswith(b'RIFF'))
                 self.assertEqual([c.args[0] for c in mocked_google.call_args_list],
                                  ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts'])
+
+            # ElevenLabs fast mode uses eleven_flash_v2_5 + low-latency mp3_22050_32 and retries multilingual on 404
+            fake_resp = type('R', (), {'content': b'ID3' + b'x' * 200})()
+            with patch.object(noor, 'post', side_effect=[err_404, fake_resp]) as mocked_post:
+                mp3 = noor.speech('eleven_multilingual_v2', 'el-key', 10, 'أهلاً', fast=True)
+                self.assertTrue(mp3.startswith(b'ID3'))
+                first_url, first_json = mocked_post.call_args_list[0].args[0], mocked_post.call_args_list[0].kwargs['json']
+                self.assertIn('optimize_streaming_latency=3&output_format=mp3_22050_32', first_url)
+                self.assertEqual(first_json['model_id'], 'eleven_flash_v2_5')
+                self.assertEqual(mocked_post.call_args_list[1].kwargs['json']['model_id'], 'eleven_multilingual_v2')
+
+            # route(..., fast=True) tries eleven_flash_v2_5 first when no explicit preference is set
+            noor.preferences(folder, {'speech': 'auto'})
+            with patch.object(noor, 'speech', return_value=b'ID3' + b'x' * 200) as mocked_speech:
+                audio, engine = noor.route('speech', folder, {'elevenlabs_api_key': 'el-key'}, 'أهلاً', fast=True)
+                self.assertEqual(engine, 'eleven_flash_v2_5')
+                self.assertTrue(mocked_speech.call_args.kwargs['fast'])
 
     def test_stable_production_proxy_and_strict_admin_cors(self):
         self.assertIn("PRODUCTION_API_URL", PROXY_JS)
