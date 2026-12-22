@@ -664,7 +664,7 @@
           </div>
           <div>
             <label for="cgDefaultAccount">معرّف المحفظة المستلمة (Account Alias)</label>
-            <input id="cgDefaultAccount" type="text" dir="ltr" placeholder="vc_main" style="width:100%;">
+            <input id="cgDefaultAccount" type="text" dir="ltr" placeholder="wallet1" style="width:100%;">
           </div>
           <div style="display:flex; align-items:flex-end; padding-bottom:6px;">
             <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px;">
@@ -673,11 +673,15 @@
           </div>
         </div>
 
-        <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
           <button type="button" class="btn-ok" onclick="saveCashGatewayConfig()">💾 حفظ إعدادات Gateway</button>
           <button type="button" class="btn-primary" onclick="testCashGatewayConnection()">🔌 اختبار الاتصال</button>
           <button type="button" class="btn-muted" onclick="runCashGatewayTestRecharge()">🧪 اختبار الشحن التجريبي</button>
-          <button type="button" class="btn-muted" onclick="loadCashGatewayLedger()">🔄 تحديث السجل</button>
+          <button type="button" class="btn-muted" onclick="loadCashGatewayLedger(true)">🔄 تحديث ومزامنة الآن</button>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; color:var(--ss-ink);">
+            <input id="cgLiveToggle" type="checkbox" checked> تحديث لحظي (كل 4 ثوانٍ)
+          </label>
+          <span id="cgLiveSyncStatus" style="font-size:11.5px; color:var(--ss-muted);">متابعة لحظية: جاهز</span>
         </div>
         <div id="cgActionStatus" role="status" style="display:none; padding:10px 12px; border-radius:10px; font-size:12.5px; margin-bottom:12px; background:var(--ss-subtle); border:1px solid var(--ss-border); color:var(--ss-ink);"></div>
 
@@ -704,7 +708,7 @@
                 <option value="binance">binance</option>
               </select>
             </div>
-            <div><label for="cgOrdAccount">المحفظة المستلمة</label><input id="cgOrdAccount" type="text" dir="ltr" value="vc_main" style="width:100%;"></div>
+            <div><label for="cgOrdAccount">المحفظة المستلمة</label><input id="cgOrdAccount" type="text" dir="ltr" value="wallet1" style="width:100%;"></div>
             <div><label for="cgOrdSender">رقم/معرّف المحوّل</label><input id="cgOrdSender" type="text" dir="ltr" placeholder="01012345678" style="width:100%;"></div>
             <div><label for="cgOrdRef">الرقم المرجعي (5+ أحرف)</label><input id="cgOrdRef" type="text" dir="ltr" placeholder="REF_123456" style="width:100%;"></div>
             <div><label for="cgOrdAmount">المبلغ (EGP)</label><input id="cgOrdAmount" type="number" step="0.01" min="0.01" value="50" style="width:100%;"></div>
@@ -11038,10 +11042,10 @@
         if (!c) return;
         const u = document.getElementById('cgBaseUrl'); if (u) u.value = c.base_url || '';
         const p = document.getElementById('cgDefaultProvider'); if (p) p.value = c.default_provider || 'vodafone';
-        const a = document.getElementById('cgDefaultAccount'); if (a) a.value = c.default_account || 'vc_main';
+        const a = document.getElementById('cgDefaultAccount'); if (a) a.value = c.default_account || 'wallet1';
         const e = document.getElementById('cgEnabled'); if (e) e.checked = Boolean(c.enabled);
         const op = document.getElementById('cgOrdProvider'); if (op && !op.dataset.edited) op.value = c.default_provider || 'vodafone';
-        const oa = document.getElementById('cgOrdAccount'); if (oa && !oa.dataset.edited) oa.value = c.default_account || 'vc_main';
+        const oa = document.getElementById('cgOrdAccount'); if (oa && !oa.dataset.edited) oa.value = c.default_account || 'wallet1';
         const ks = document.getElementById('cgKeyStatus');
         if (ks) {
           ks.textContent = c.has_api_key
@@ -11056,7 +11060,7 @@
       const payload = {
         base_url: document.getElementById('cgBaseUrl')?.value.trim() || '',
         default_provider: document.getElementById('cgDefaultProvider')?.value || 'vodafone',
-        default_account: document.getElementById('cgDefaultAccount')?.value.trim() || 'vc_main',
+        default_account: document.getElementById('cgDefaultAccount')?.value.trim() || 'wallet1',
         enabled: Boolean(document.getElementById('cgEnabled')?.checked)
       };
       const kInp = document.getElementById('cgApiKey');
@@ -11089,7 +11093,7 @@
       const payload = {
         customer: document.getElementById('cgOrdCustomer')?.value.trim() || 'sandbox_demo_user',
         provider: document.getElementById('cgOrdProvider')?.value || 'vodafone',
-        account: document.getElementById('cgOrdAccount')?.value.trim() || 'vc_main',
+        account: document.getElementById('cgOrdAccount')?.value.trim() || 'wallet1',
         sender: document.getElementById('cgOrdSender')?.value.trim() || '',
         ref: document.getElementById('cgOrdRef')?.value.trim() || '',
         amount_egp: document.getElementById('cgOrdAmount')?.value || ''
@@ -11136,15 +11140,23 @@
         cgShowStatus('❌ ' + (err.message || err), true);
       }
     }
-    async function loadCashGatewayLedger() {
-      if (typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY) return;
+    let _cgLedgerBusy = false;
+    let _cgLiveTimer = null;
+    async function loadCashGatewayLedger(syncRemote = false) {
+      if (typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY || _cgLedgerBusy) return;
+      _cgLedgerBusy = true;
+      const syncEl = document.getElementById('cgLiveSyncStatus');
       try {
-        const res = await api('/admin/api/cash-gateway/ledger?limit=80', null, 'GET');
+        const res = await api(`/admin/api/cash-gateway/ledger?limit=80${syncRemote ? '&sync=1' : ''}`, null, 'GET');
         if (!res?.ok) return;
         const dt = document.getElementById('cgDemoTotal'); if (dt) dt.textContent = `${res.demo_total_egp ?? 0} EGP`;
         const oc = document.getElementById('cgOrdersCount'); if (oc) oc.textContent = String((res.orders || []).length);
         const rc = document.getElementById('cgRejectedCount');
         if (rc) rc.textContent = String(((res.counts || {}).rejected || 0) + ((res.counts || {}).review_required || 0));
+        if (syncEl) {
+          const pend = (res.counts || {}).pending || 0;
+          syncEl.textContent = `🟢 آخر مزامنة: ${new Date().toLocaleTimeString('ar-EG')} · قيد الانتظار: ${pend}`;
+        }
 
         const tb = document.getElementById('cgOrdersTbody');
         if (tb) {
@@ -11184,8 +11196,48 @@
             `).join('');
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        if (syncEl) syncEl.textContent = '⚠️ تعذر التحديث اللحظي مؤقتاً';
+      } finally {
+        _cgLedgerBusy = false;
+      }
     }
+    function stopCashGatewayLiveSync() {
+      if (_cgLiveTimer) { clearInterval(_cgLiveTimer); _cgLiveTimer = null; }
+    }
+    function startCashGatewayLiveSync() {
+      stopCashGatewayLiveSync();
+      const tab = document.getElementById('tab-deposits');
+      const syncEl = document.getElementById('cgLiveSyncStatus');
+      const tog = document.getElementById('cgLiveToggle');
+      if (tog && !tog.dataset.cgBound) {
+        tog.dataset.cgBound = '1';
+        tog.addEventListener('change', () => {
+          if (tog.checked) startCashGatewayLiveSync();
+          else { stopCashGatewayLiveSync(); if (syncEl) syncEl.textContent = 'متابعة لحظية: متوقفة يدوياً'; }
+        });
+      }
+      if (!tab || (tog && !tog.checked)) return;
+      _cgLiveTimer = setInterval(() => {
+        const curTab = document.getElementById('tab-deposits');
+        const curTog = document.getElementById('cgLiveToggle');
+        if (!curTab || (!curTab.classList.contains('active') && curTab.offsetParent === null)) {
+          stopCashGatewayLiveSync();
+          return;
+        }
+        if (document.visibilityState !== 'visible' || (curTog && !curTog.checked)) return;
+        loadCashGatewayLedger(true);
+      }, 4000);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        const tab = document.getElementById('tab-deposits');
+        if (tab && (tab.classList.contains('active') || tab.offsetParent !== null)) {
+          loadCashGatewayLedger(true);
+          startCashGatewayLiveSync();
+        }
+      }
+    });
 
     async function testPaymentWebhook() {
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
@@ -17375,7 +17427,8 @@ function offerMount() {
 const offerPreviousSelect=ssV3Select;
 ssV3Select=function(name){
   if(name==='broadcast'){offerMount();studioLoad();}
-  if(name==='deposits'){if(typeof loadCashGatewayConfig==='function')loadCashGatewayConfig();if(typeof loadCashGatewayLedger==='function')loadCashGatewayLedger();}
+  if(name==='deposits'){if(typeof loadCashGatewayConfig==='function')loadCashGatewayConfig();if(typeof loadCashGatewayLedger==='function')loadCashGatewayLedger(true);if(typeof startCashGatewayLiveSync==='function')startCashGatewayLiveSync();}
+  else if(typeof stopCashGatewayLiveSync==='function'){stopCashGatewayLiveSync();}
   const active=[...document.querySelectorAll('#ssV3Sidebar [data-cc-key]')].find(b=>b.dataset.ccKey===name);
   if(active&&!document.getElementById('adminWrap')?.classList.contains('neon-collapsed')){const group=active.closest('details');if(group)group.open=true;}
   return offerPreviousSelect(name);

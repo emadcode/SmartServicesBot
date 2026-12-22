@@ -174,6 +174,229 @@ class CashGatewayTests(unittest.TestCase):
         self.assertFalse(blocked["credited"])
         self.assertFalse(blocked["real_credit"])
 
+    def test_customer_demo_balance_and_sync_pending_orders_throttle(self):
+        gw.save_api_key(self.dir, self.key)
+        oid = "66666666-6666-4666-8666-666666666666"
+        ev_id = "77777777-7777-4777-8777-777777777777"
+        remote_pending = {
+            "id": oid,
+            "external_id": "ord_sync_1",
+            "customer": "tg_999",
+            "provider": "vodafone",
+            "account": "wallet1",
+            "sender": "01012345678",
+            "ref": "SYNCREF1",
+            "amount": 500,
+            "status": "pending",
+        }
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, remote_pending)):
+            gw.create_order(
+                self.dir,
+                external_id="ord_sync_1",
+                customer="tg_999",
+                provider="vodafone",
+                account="wallet1",
+                sender="01012345678",
+                ref="SYNCREF1",
+                amount_egp=5,
+            )
+        self.assertEqual(gw.get_customer_demo_balance(self.dir, "tg_999")["balance_egp"], 0.0)
+        self.assertEqual(gw.get_order(self.dir, external_id="ord_sync_1")["status"], "pending")
+
+        gw._LAST_SYNC_TS = 0.0
+        remote_credited = dict(remote_pending, status="demo_credited", event_id=ev_id)
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, remote_credited)):
+            s1 = gw.sync_pending_orders(self.dir, max_orders=5, min_interval_sec=3.0)
+            s2 = gw.sync_pending_orders(self.dir, max_orders=5, min_interval_sec=3.0)
+        self.assertTrue(s1["ok"])
+        self.assertEqual(s1["synced"], 1)
+        self.assertEqual(s1["updated"], [{"external_id": "ord_sync_1", "status": "demo_credited"}])
+        self.assertEqual(s2["skipped"], "throttled")
+        self.assertEqual(gw.get_customer_demo_balance(self.dir, "tg_999")["balance_egp"], 5.0)
+        self.assertFalse(gw.get_customer_demo_balance(self.dir, "tg_999")["real_credit"])
+
+    def test_telegram_sandbox_flow_isolated_from_legacy_payments(self):
+        import types
+        import importlib.util
+        from pathlib import Path
+
+        bot_path = Path(__file__).resolve().parents[1] / "bot.py"
+        bot_src = bot_path.read_text(encoding="utf-8")
+        # Extract Telegram sandbox section + menu markup without booting polling/Flask
+        self.assertIn('callback_data="recharge_gate_sandbox"', bot_src)
+        self.assertIn('def _handle_sandbox_sender_input(', bot_src)
+        self.assertIn('def _start_sandbox_order_watcher(', bot_src)
+        self.assertIn('def handle_sandbox_poll_cb(', bot_src)
+        self.assertIn('def handle_sandbox_stop_cb(', bot_src)
+        self.assertIn('sync=sync_flag', bot_src)
+
+        # Load isolated helpers from bot.py source by executing only the sandbox block
+        start_marker = "# ==================== Telegram SmartCashGateway (Isolated Sandbox) ===================="
+        end_marker = "@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance'"
+        block = bot_src[bot_src.index(start_marker):bot_src.index(end_marker)]
+
+        sent_msgs = []
+        edited_msgs = []
+        answered_cbs = []
+        admin_alerts = []
+        pending_payments = {}
+        users_db = {"555123": {"balance": 0.0}}
+
+        class FakeMsgObj:
+            def __init__(self, mid, chat_id, text=""):
+                self.message_id = mid
+                self.chat = types.SimpleNamespace(id=chat_id)
+                self.text = text
+
+        class FakeBot:
+            def message_handler(self, **_kw):
+                return lambda fn: fn
+
+            def callback_query_handler(self, **_kw):
+                return lambda fn: fn
+
+            def send_message(self, chat_id, text, reply_markup=None, parse_mode=None):
+                mid = 100 + len(sent_msgs)
+                sent_msgs.append({"chat_id": chat_id, "message_id": mid, "text": text, "reply_markup": reply_markup})
+                return FakeMsgObj(mid, chat_id, text)
+
+            def edit_message_text(self, text, chat_id, message_id, reply_markup=None, parse_mode=None):
+                edited_msgs.append({"chat_id": chat_id, "message_id": message_id, "text": text, "reply_markup": reply_markup})
+
+            def answer_callback_query(self, cid, text="", show_alert=False):
+                answered_cbs.append({"cid": cid, "text": text, "show_alert": show_alert})
+
+            def clear_step_handler_by_chat_id(self, _cid):
+                pass
+
+        import logging, re, threading, time, uuid
+        from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+        ns = {
+            "bot": FakeBot(),
+            "smart_cash_gw": gw,
+            "DATA_DIR": self.dir,
+            "threading": threading,
+            "time": time,
+            "uuid": uuid,
+            "re": re,
+            "logger": logging.getLogger("test_sb"),
+            "InlineKeyboardMarkup": InlineKeyboardMarkup,
+            "InlineKeyboardButton": InlineKeyboardButton,
+            "ARABIC_DIGITS_TRANS": str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"),
+            "_route_if_menu_or_command": lambda _m: False,
+            "_set_next_step_only": lambda *_a, **_kw: None,
+            "main_menu": lambda _uid: None,
+            "parse_amount": lambda t: float(t),
+            "notify_admin": lambda *a, **kw: admin_alerts.append((a, kw)),
+            "PENDING_PAYMENTS": pending_payments,
+            "USERS_DB": users_db,
+        }
+        exec(block, ns)
+
+        gw.save_api_key(self.dir, self.key)
+        gw.save_config(self.dir, {"enabled": True, "default_provider": "vodafone", "default_account": "wallet1"})
+
+        uid = 555123
+        ns["_SANDBOX_PAY_SESSIONS"][uid] = {"amount": 5.0, "provider": "vodafone", "account": "wallet1"}
+        created_payloads = []
+
+        def fake_http(method, url, headers=None, json_body=None, timeout=12.0):
+            if method == "POST" and url.endswith("/v1/orders"):
+                created_payloads.append(json_body)
+                return FakeResp(200, {
+                    "id": "88888888-8888-4888-8888-888888888888",
+                    "external_id": json_body["external_id"],
+                    "customer": json_body["customer"],
+                    "provider": json_body["provider"],
+                    "account": json_body["account"],
+                    "sender": json_body["sender"],
+                    "ref": json_body["ref"],
+                    "amount": json_body["amount"],
+                    "status": "pending",
+                })
+            return FakeResp(404, {"error": "not_found"})
+
+        with patch.object(gw, "_http_call", side_effect=fake_http):
+            res = ns["_handle_sandbox_sender_input"](FakeMsgObj(1, uid, "01012345678"), start_watcher=False)
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["status"], "pending")
+        self.assertEqual(len(created_payloads), 1)
+        p0 = created_payloads[0]
+        self.assertEqual(p0["provider"], "vodafone")
+        self.assertEqual(p0["account"], "wallet1")
+        self.assertEqual(p0["amount"], 500)
+        self.assertEqual(p0["sender"], "01012345678")
+        # Legacy system completely untouched
+        self.assertEqual(pending_payments, {})
+        self.assertEqual(admin_alerts, [])
+        self.assertEqual(users_db["555123"]["balance"], 0.0)
+        ext_id = p0["external_id"]
+
+        # Watcher polls pending -> demo_credited
+        credited_remote = {
+            "id": "88888888-8888-4888-8888-888888888888",
+            "external_id": ext_id,
+            "customer": f"tg_{uid}",
+            "provider": "vodafone",
+            "account": "wallet1",
+            "sender": "01012345678",
+            "ref": p0["ref"],
+            "amount": 500,
+            "status": "demo_credited",
+            "event_id": "99999999-9999-4999-8999-999999999999",
+        }
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, credited_remote)):
+            th = ns["_start_sandbox_order_watcher"](uid, sent_msgs[0]["message_id"], ext_id, poll_intervals=(0.01,))
+            th.join(timeout=3)
+        self.assertTrue(any("✅" in m["text"] and "5.00 EGP" in m["text"] for m in edited_msgs))
+        self.assertEqual(users_db["555123"]["balance"], 0.0)
+
+        # Manual re-poll blocks duplicate credit
+        call_obj = types.SimpleNamespace(id="cb1", data=f"cg_sb_poll_{ext_id}", message=FakeMsgObj(sent_msgs[0]["message_id"], uid))
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, credited_remote)):
+            ns["handle_sandbox_poll_cb"](call_obj)
+        self.assertEqual(gw.get_customer_demo_balance(self.dir, f"tg_{uid}")["balance_egp"], 5.0)
+        self.assertTrue(any("مكرر" in c["text"] for c in answered_cbs))
+
+        # SMS review_required order never credits
+        ns["_SANDBOX_PAY_SESSIONS"][uid] = {"amount": 5.0, "provider": "vodafone", "account": "wallet1"}
+        sms_oid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        with patch.object(gw, "_http_call", side_effect=lambda m, u, **_kw: FakeResp(200, {
+            "id": sms_oid, "external_id": _kw["json_body"]["external_id"], "customer": f"tg_{uid}",
+            "provider": "vodafone", "account": "wallet1", "sender": "01011112222",
+            "ref": _kw["json_body"]["ref"], "amount": 500, "status": "pending",
+        })):
+            sms_res = ns["_handle_sandbox_sender_input"](FakeMsgObj(2, uid, "01011112222 SMSREF55"), start_watcher=False)
+        sms_ext = sms_res["order"]["external_id"]
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, {
+            "id": sms_oid, "external_id": sms_ext, "customer": f"tg_{uid}",
+            "provider": "vodafone", "account": "wallet1", "sender": "01011112222",
+            "ref": "SMSREF55", "amount": 500, "status": "review_required",
+            "event_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        })):
+            th2 = ns["_start_sandbox_order_watcher"](uid, sent_msgs[-1]["message_id"], sms_ext, poll_intervals=(0.01,))
+            th2.join(timeout=3)
+        self.assertTrue(any("review_required" in m["text"] or "SMS" in m["text"] for m in edited_msgs[-1:]))
+        self.assertEqual(gw.get_customer_demo_balance(self.dir, f"tg_{uid}")["balance_egp"], 5.0)
+        self.assertEqual(users_db["555123"]["balance"], 0.0)
+
+        # Timeout & Error states in watcher
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, {
+            "id": sms_oid, "external_id": sms_ext, "customer": f"tg_{uid}",
+            "provider": "vodafone", "account": "wallet1", "sender": "01011112222",
+            "ref": "SMSREF55", "amount": 500, "status": "pending",
+        })):
+            th3 = ns["_start_sandbox_order_watcher"](uid, sent_msgs[-1]["message_id"], sms_ext, poll_intervals=(0.01,))
+            th3.join(timeout=3)
+        self.assertIn("⌛", edited_msgs[-1]["text"])
+
+        with patch.object(gw, "_http_call", side_effect=RuntimeError("network_down")):
+            th4 = ns["_start_sandbox_order_watcher"](uid, sent_msgs[-1]["message_id"], sms_ext, poll_intervals=(0.01, 0.01, 0.01))
+            th4.join(timeout=3)
+        self.assertIn("تعذر متابعة الطلب", edited_msgs[-1]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

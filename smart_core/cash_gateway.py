@@ -43,6 +43,7 @@ UNVERIFIED_REAL_SOURCES = frozenset({"sms", "notification", "ocr", "screenshot",
 MATCH_FIELDS = ("provider", "account", "ref", "sender", "amount")
 
 _LOCK = RLock()
+_LAST_SYNC_TS = 0.0
 _SESSION = requests.Session()
 _ADAPTER = HTTPAdapter(pool_connections=6, pool_maxsize=6)
 _SESSION.mount("https://", _ADAPTER)
@@ -56,9 +57,9 @@ def _now_ts() -> int:
 def _default_config() -> dict:
     return {
         "base_url": DEFAULT_BASE_URL,
-        "enabled": False,
+        "enabled": True,
         "default_provider": "vodafone",
-        "default_account": "vc_main",
+        "default_account": "wallet1",
         "mode": "sandbox",
         "allow_real_credit": False,
     }
@@ -785,7 +786,86 @@ def run_synthetic_test_recharge(data_dir, *, customer: str = "sandbox_demo_user"
     return polled
 
 
-def get_ledger(data_dir, limit: int = 100) -> dict:
+def get_customer_demo_balance(data_dir, customer_id: str) -> dict:
+    cust = str(customer_id or "").strip()
+    if not cust:
+        return {"customer_id": "", "balance_piastres": 0, "balance_egp": 0.0, "real_credit": False}
+    with _LOCK:
+        conn = _connect(data_dir)
+        try:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM gw_demo_credits WHERE customer_id=?",
+                (cust,),
+            ).fetchone()
+            total_p = int(row["s"] or 0) if row else 0
+        finally:
+            conn.close()
+    return {
+        "customer_id": cust,
+        "balance_piastres": total_p,
+        "balance_egp": piastres_to_egp(total_p),
+        "real_credit": False,
+    }
+
+
+def get_order(data_dir, *, external_id: str | None = None, gateway_order_id: str | None = None) -> dict | None:
+    with _LOCK:
+        conn = _connect(data_dir)
+        try:
+            if external_id:
+                row = conn.execute("SELECT * FROM gw_orders WHERE external_id=?", (str(external_id).strip(),)).fetchone()
+            elif gateway_order_id:
+                row = conn.execute("SELECT * FROM gw_orders WHERE gateway_order_id=?", (str(gateway_order_id).strip(),)).fetchone()
+            else:
+                row = None
+        finally:
+            conn.close()
+    return _row_to_public(row)
+
+
+def sync_pending_orders(data_dir, *, max_orders: int = 5, min_interval_sec: float = 3.0,
+                        allow_local: bool = False) -> dict:
+    """Rate-limited background/dashboard sync for recent pending Sandbox orders."""
+    global _LAST_SYNC_TS
+    if not get_api_key(data_dir):
+        return {"ok": False, "synced": 0, "skipped": "no_api_key", "updated": []}
+    now_mono = time.monotonic()
+    with _LOCK:
+        if (now_mono - _LAST_SYNC_TS) < float(min_interval_sec):
+            return {"ok": True, "synced": 0, "skipped": "throttled", "updated": []}
+        _LAST_SYNC_TS = now_mono
+        cutoff = _now_ts() - 7200
+        lim = max(1, min(20, int(max_orders or 5)))
+        conn = _connect(data_dir)
+        try:
+            rows = conn.execute(
+                "SELECT external_id, status FROM gw_orders WHERE status='pending' AND created_at>=? ORDER BY updated_at ASC LIMIT ?",
+                (cutoff, lim),
+            ).fetchall()
+        finally:
+            conn.close()
+    updated = []
+    synced = 0
+    for r in rows:
+        ext_id = str(r["external_id"])
+        try:
+            res = poll_order(data_dir, external_id=ext_id, allow_local=allow_local)
+            synced += 1
+            new_st = str(res.get("status") or "pending")
+            if new_st != "pending":
+                updated.append({"external_id": ext_id, "status": new_st})
+        except Exception:
+            continue
+    return {"ok": True, "synced": synced, "skipped": "", "updated": updated}
+
+
+def get_ledger(data_dir, limit: int = 100, *, sync: bool = False, allow_local: bool = False) -> dict:
+    sync_info = None
+    if sync:
+        try:
+            sync_info = sync_pending_orders(data_dir, max_orders=5, allow_local=allow_local)
+        except Exception as exc:
+            sync_info = {"ok": False, "synced": 0, "error": type(exc).__name__}
     lim = max(1, min(300, int(limit or 100)))
     with _LOCK:
         conn = _connect(data_dir)
@@ -810,6 +890,8 @@ def get_ledger(data_dir, limit: int = 100) -> dict:
         "ok": True,
         "mode": "sandbox",
         "allow_real_credit": False,
+        "synced_at": _now_ts(),
+        "sync_info": sync_info,
         "demo_total_piastres": total_demo_p,
         "demo_total_egp": piastres_to_egp(total_demo_p),
         "demo_balances": demo_balances,

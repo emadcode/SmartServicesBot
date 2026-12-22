@@ -11639,7 +11639,8 @@ def admin_api_cash_gateway_ledger():
         lim = int(request.args.get("limit") or 100)
     except (TypeError, ValueError):
         lim = 100
-    return jsonify(smart_cash_gw.get_ledger(DATA_DIR, limit=lim))
+    sync_flag = str(request.args.get("sync") or "").strip().lower() in ("1", "true", "yes")
+    return jsonify(smart_cash_gw.get_ledger(DATA_DIR, limit=lim, sync=sync_flag))
 
 
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
@@ -19122,6 +19123,7 @@ def get_recharge_gateway_markup(lang='ar'):
         markup.add(
             InlineKeyboardButton("🇪🇬 Vodafone Cash / InstaPay (Auto EGP)", callback_data="recharge_gate_egp"),
             InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
+            InlineKeyboardButton("🧪 Test Top-Up (SmartCashGateway Sandbox)", callback_data="recharge_gate_sandbox"),
             InlineKeyboardButton("🏠 Home", callback_data="back_welcome")
         )
     else:
@@ -19130,6 +19132,7 @@ def get_recharge_gateway_markup(lang='ar'):
         markup.add(
             InlineKeyboardButton("🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي EGP)", callback_data="recharge_gate_egp"),
             InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
+            InlineKeyboardButton("🧪 شحن تجريبي (SmartCashGateway Sandbox)", callback_data="recharge_gate_sandbox"),
             InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
         )
     return markup
@@ -19236,6 +19239,7 @@ def handle_recharge_gate_egp(call):
             InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
             InlineKeyboardButton("👑 500 EGP", callback_data="recharge_amt_500"),
             InlineKeyboardButton("✏️ Custom Amount", callback_data="recharge_custom"),
+            InlineKeyboardButton("🧪 Sandbox Test Top-Up (Demo Only)", callback_data="recharge_gate_sandbox"),
             InlineKeyboardButton("🔙 Back", callback_data="start_recharge")
         )
         text = "🇪🇬 **Select or type the top-up amount in EGP (e.g. `10`):**"
@@ -19248,6 +19252,7 @@ def handle_recharge_gate_egp(call):
             InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
             InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
             InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
+            InlineKeyboardButton("🧪 شحن تجريبي Sandbox (بدون رصيد حقيقي)", callback_data="recharge_gate_sandbox"),
             InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
         )
         text = "🇪🇬 **اختر المبلغ أو اكتبه الآن بالأرقام (مثال: `10`):**"
@@ -19256,6 +19261,513 @@ def handle_recharge_gate_egp(call):
     except Exception:
         bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
     _set_next_step_only(call.message.chat.id, process_custom_amount)
+
+
+# ==================== Telegram SmartCashGateway (Isolated Sandbox) ====================
+_SANDBOX_PAY_SESSIONS = {}
+_SANDBOX_WATCHERS = {}
+_SANDBOX_INFLIGHT_USERS = set()
+_SANDBOX_LOCK = threading.RLock()
+_SANDBOX_ALLOWED_PROVIDERS = ("vodafone", "instapay", "orange", "etisalat", "we")
+
+
+def _sandbox_esc(val):
+    import html as _sb_html
+    return _sb_html.escape(str(val or ""), quote=True)
+
+
+def _sandbox_edit_or_send(user_id, message_id, text, reply_markup=None):
+    if message_id:
+        try:
+            bot.edit_message_text(
+                text,
+                chat_id=user_id,
+                message_id=message_id,
+                reply_markup=reply_markup,
+                parse_mode="HTML",
+            )
+            return message_id
+        except Exception as exc:
+            if "message is not modified" in str(exc).lower():
+                return message_id
+    sent = bot.send_message(user_id, text, reply_markup=reply_markup, parse_mode="HTML")
+    return getattr(sent, "message_id", message_id)
+
+
+def _stop_sandbox_watcher(external_id):
+    ext = str(external_id or "").strip()
+    if not ext:
+        return
+    with _SANDBOX_LOCK:
+        info = _SANDBOX_WATCHERS.pop(ext, None)
+    if info and info.get("stop"):
+        info["stop"].set()
+
+
+def _format_sandbox_order_message(order, *, status_res=None, demo_bal_egp=0.0,
+                                  state_note="", timed_out=False, stopped=False,
+                                  err_text="", watcher_active=False):
+    ord_d = order or {}
+    sr = status_res or {}
+    ext_id = str(ord_d.get("external_id") or "")
+    gw_id = str(ord_d.get("gateway_order_id") or ord_d.get("id") or "")
+    prov = str(ord_d.get("provider") or "vodafone")
+    acc = str(ord_d.get("account") or "wallet1")
+    snd = str(ord_d.get("sender") or "")
+    ref = str(ord_d.get("ref") or "")
+    amt_p = int(ord_d.get("amount_piastres") or ord_d.get("amount") or 0)
+    amt_egp = ord_d.get("amount_egp")
+    if amt_egp is None:
+        amt_egp = round(amt_p / 100.0, 2)
+    status = str(sr.get("status") or ord_d.get("status") or "pending").strip().lower()
+    reason = str(sr.get("rejection_reason") or ord_d.get("rejection_reason") or "").strip()
+    ev_id = str(ord_d.get("gateway_event_id") or sr.get("event_id") or "").strip()
+    dup_blocked = bool(sr.get("duplicate_blocked"))
+
+    lines = [
+        "🧪 <b>شحن تجريبي معزول — SmartCashGateway Sandbox</b>",
+        "🔒 <i>الرصيد الحقيقي محمي (0 EGP حقيقي — لا يمس محفظتك الفعلية)</i>",
+        "━━━━━━━━━━━━━━━━━━━━",
+        f"🧾 <b>Gateway Order ID:</b> <code>{_sandbox_esc(gw_id or '—')}</code>",
+        f"🏷️ <b>External ID:</b> <code>{_sandbox_esc(ext_id or '—')}</code>",
+        f"🏦 <b>Provider:</b> <code>{_sandbox_esc(prov)}</code>",
+        f"👛 <b>Account:</b> <code>{_sandbox_esc(acc)}</code>",
+        f"📱 <b>Sender:</b> <code>{_sandbox_esc(snd)}</code>",
+        f"🔑 <b>Ref:</b> <code>{_sandbox_esc(ref)}</code>",
+        f"💵 <b>Amount:</b> <code>{float(amt_egp):.2f} EGP</code> (<code>{amt_p}</code> قرش)",
+        "━━━━━━━━━━━━━━━━━━━━",
+    ]
+
+    if err_text:
+        lines.append(f"⚠️ <b>تعذر متابعة الطلب حالياً:</b>\n{_sandbox_esc(err_text)}")
+    elif status == "demo_credited":
+        if dup_blocked:
+            lines.append("🛡️ <b>تم منع تكرار الشحن</b> — هذه المعاملة مسجّلة ومضافة للرصيد التجريبي مسبقاً.")
+        else:
+            lines.append("✅ <b>نجح اختبار الشحن التجريبي!</b> تمت المطابقة وإضافة الرصيد التجريبي المنفصل فقط.")
+        if ev_id:
+            lines.append(f"🆔 <b>Event ID:</b> <code>{_sandbox_esc(ev_id)}</code>")
+        lines.append(f"💼 <b>رصيدك التجريبي (Sandbox):</b> <code>{float(demo_bal_egp):.2f} EGP</code>")
+        lines.append("🔒 <i>الرصيد الحقيقي لم يتغير.</i>")
+    elif status == "review_required":
+        lines.append("⚠️ <b>تم استلام إشعار SMS/تطبيق — الطلب قيد المراجعة فقط.</b>\nممنوع إضافة رصيد حقيقي أو تجريبي اعتماداً على SMS وحده.")
+    elif status == "rejected":
+        lines.append(f"❌ <b>تم رفض المطابقة:</b>\n{_sandbox_esc(reason or 'mismatch')}")
+    elif status == "expired":
+        lines.append("⌛ <b>انتهت صلاحية طلب الشحن التجريبي في Gateway.</b>")
+    elif timed_out:
+        lines.append("⌛ <b>انتهت مهلة المتابعة التلقائية</b> والطلب لا يزال قيد الانتظار.\nيمكنك إرسال المعاملة من التطبيق ثم الضغط على «🔄 تحديث الحالة الآن».")
+    elif stopped:
+        lines.append("⏹️ <b>تم إيقاف المتابعة التلقائية للطلب.</b>\nيمكنك الضغط على «🔄 تحديث الحالة الآن» في أي وقت.")
+    else:
+        lines.append("⏳ <b>جاري متابعة المعاملة تلقائياً من SmartCashGateway...</b>\nأرسل المعاملة الاصطناعية (Demo) من تطبيق الموبايل بنفس البيانات أعلاه.")
+
+    if state_note:
+        lines.append(f"<i>{_sandbox_esc(state_note)}</i>")
+
+    mk = InlineKeyboardMarkup(row_width=1)
+    if status in ("demo_credited", "rejected", "expired") and not err_text:
+        mk.add(
+            InlineKeyboardButton("🧪 طلب تجريبي جديد", callback_data="recharge_gate_sandbox"),
+            InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome"),
+        )
+    else:
+        if ext_id:
+            mk.add(InlineKeyboardButton("🔄 تحديث الحالة الآن", callback_data=f"cg_sb_poll_{ext_id}"))
+            if watcher_active and not timed_out and not stopped and not err_text:
+                mk.add(InlineKeyboardButton("✖️ إيقاف المتابعة", callback_data=f"cg_sb_stop_{ext_id}"))
+        mk.add(InlineKeyboardButton("🧪 طلب تجريبي جديد", callback_data="recharge_gate_sandbox"))
+    return "\n".join(lines), mk
+
+
+def _start_sandbox_order_watcher(user_id, message_id, external_id, *,
+                                 poll_intervals=(3,) * 20 + (5,) * 24, allow_local=False):
+    ext = str(external_id or "").strip()
+    if not ext:
+        return None
+    _stop_sandbox_watcher(ext)
+    stop_ev = threading.Event()
+    with _SANDBOX_LOCK:
+        _SANDBOX_WATCHERS[ext] = {"stop": stop_ev, "user_id": int(user_id), "message_id": int(message_id or 0)}
+
+    def _watch():
+        err_streak = 0
+        try:
+            for wait_s in poll_intervals:
+                if stop_ev.wait(wait_s):
+                    return
+                try:
+                    res = smart_cash_gw.poll_order(DATA_DIR, external_id=ext, allow_local=allow_local)
+                    err_streak = 0
+                except Exception as exc:
+                    err_streak += 1
+                    logger.warning(f"[SandboxWatcher] {ext} poll error ({err_streak}/3): {type(exc).__name__}")
+                    if err_streak >= 3:
+                        cur_ord = smart_cash_gw.get_order(DATA_DIR, external_id=ext) or {"external_id": ext}
+                        txt, mk = _format_sandbox_order_message(
+                            cur_ord,
+                            err_text=f"تعذر الاتصال بـ Gateway ({type(exc).__name__}). اضغط تحديث الحالة للمحاولة مجدداً.",
+                            watcher_active=False,
+                        )
+                        _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
+                        return
+                    continue
+
+                st = str(res.get("status") or "pending").strip().lower()
+                if st in ("demo_credited", "review_required", "rejected", "expired"):
+                    cur_ord = res.get("order") or smart_cash_gw.get_order(DATA_DIR, external_id=ext) or {"external_id": ext}
+                    demo_bal = smart_cash_gw.get_customer_demo_balance(DATA_DIR, f"tg_{user_id}").get("balance_egp", 0.0)
+                    txt, mk = _format_sandbox_order_message(
+                        cur_ord,
+                        status_res=res,
+                        demo_bal_egp=demo_bal,
+                        watcher_active=False,
+                    )
+                    _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
+                    return
+
+            cur_ord = smart_cash_gw.get_order(DATA_DIR, external_id=ext) or {"external_id": ext}
+            demo_bal = smart_cash_gw.get_customer_demo_balance(DATA_DIR, f"tg_{user_id}").get("balance_egp", 0.0)
+            txt, mk = _format_sandbox_order_message(
+                cur_ord,
+                demo_bal_egp=demo_bal,
+                timed_out=True,
+                watcher_active=False,
+            )
+            _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
+        finally:
+            with _SANDBOX_LOCK:
+                cur_w = _SANDBOX_WATCHERS.get(ext)
+                if cur_w and cur_w.get("stop") is stop_ev:
+                    _SANDBOX_WATCHERS.pop(ext, None)
+
+    th = threading.Thread(target=_watch, name=f"cg-watch-{ext[:16]}", daemon=True)
+    th.start()
+    return th
+
+
+def _show_sandbox_recharge_menu(user_id, message_id=None):
+    pub = smart_cash_gw.get_public_config(DATA_DIR)
+    if not pub.get("has_api_key") or not pub.get("enabled"):
+        reason = "مفتاح السيرفر GATEWAY_API_KEY غير مضبوط بعد." if not pub.get("has_api_key") else "ربط SmartCashGateway متوقف من لوحة الإدارة."
+        txt = (
+            "🧪 <b>الشحن التجريبي (SmartCashGateway Sandbox) غير جاهز حالياً</b>\n\n"
+            f"ℹ️ {_sandbox_esc(reason)}\n"
+            "🔒 يمكنك المتابعة باستخدام طرق الدفع الحقيقية المعتادة من القائمة."
+        )
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge"))
+        _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
+        return
+
+    with _SANDBOX_LOCK:
+        sess = dict(_SANDBOX_PAY_SESSIONS.get(int(user_id)) or {})
+        prov = str(sess.get("provider") or pub.get("default_provider") or "vodafone").strip().lower()
+        if prov not in _SANDBOX_ALLOWED_PROVIDERS:
+            prov = "vodafone"
+        acc = str(pub.get("default_account") or "wallet1").strip()
+        sess["provider"] = prov
+        sess["account"] = acc
+        _SANDBOX_PAY_SESSIONS[int(user_id)] = sess
+
+    demo_bal = smart_cash_gw.get_customer_demo_balance(DATA_DIR, f"tg_{user_id}").get("balance_egp", 0.0)
+    txt = (
+        "🧪 <b>شحن تجريبي — SmartCashGateway Sandbox</b>\n"
+        "🔒 <i>معزول تماماً — لا يضيف أي رصيد حقيقي ولا يرسل موافقة يدوية للأدمن.</i>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"🏦 <b>المزوّد:</b> <code>{_sandbox_esc(prov)}</code>\n"
+        f"👛 <b>المحفظة (Account):</b> <code>{_sandbox_esc(acc)}</code>\n"
+        f"💼 <b>رصيدك التجريبي الحالي:</b> <code>{float(demo_bal):.2f} EGP</code>\n\n"
+        "اختر مبلغ الاختبار:"
+    )
+    mk = InlineKeyboardMarkup(row_width=3)
+    mk.add(
+        InlineKeyboardButton("⚡ 5 جنيه", callback_data="cg_sb_amt_5"),
+        InlineKeyboardButton("⚡ 10 جنيه", callback_data="cg_sb_amt_10"),
+        InlineKeyboardButton("⚡ 25 جنيه", callback_data="cg_sb_amt_25"),
+    )
+    mk.add(
+        InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="cg_sb_custom"),
+        InlineKeyboardButton("⚙️ تغيير المزوّد", callback_data="cg_sb_prov_menu"),
+    )
+    mk.add(InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge"))
+    _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
+
+
+@bot.message_handler(commands=['sandbox_recharge'])
+def cmd_sandbox_recharge(message):
+    _show_sandbox_recharge_menu(message.chat.id)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_sandbox')
+def handle_recharge_gate_sandbox(call):
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    try: bot.clear_step_handler_by_chat_id(call.message.chat.id)
+    except Exception: pass
+    _show_sandbox_recharge_menu(call.message.chat.id, message_id=call.message.message_id)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == 'cg_sb_prov_menu')
+def handle_sandbox_provider_menu(call):
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    mk = InlineKeyboardMarkup(row_width=2)
+    mk.add(
+        InlineKeyboardButton("vodafone", callback_data="cg_sb_prov_vodafone"),
+        InlineKeyboardButton("instapay", callback_data="cg_sb_prov_instapay"),
+        InlineKeyboardButton("orange", callback_data="cg_sb_prov_orange"),
+        InlineKeyboardButton("etisalat", callback_data="cg_sb_prov_etisalat"),
+        InlineKeyboardButton("we", callback_data="cg_sb_prov_we"),
+    )
+    mk.add(InlineKeyboardButton("🔙 رجوع", callback_data="recharge_gate_sandbox"))
+    _sandbox_edit_or_send(
+        call.message.chat.id,
+        call.message.message_id,
+        "⚙️ <b>اختر المزوّد لطلب الشحن التجريبي (Sandbox):</b>",
+        reply_markup=mk,
+    )
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_prov_'))
+def handle_sandbox_provider_select(call):
+    prov = call.data[len('cg_sb_prov_'):].strip().lower()
+    if prov not in _SANDBOX_ALLOWED_PROVIDERS:
+        try: bot.answer_callback_query(call.id, "مزود غير مدعوم.", show_alert=True)
+        except Exception: pass
+        return
+    try: bot.answer_callback_query(call.id, f"تم اختيار {prov}")
+    except Exception: pass
+    user_id = int(call.message.chat.id)
+    with _SANDBOX_LOCK:
+        sess = dict(_SANDBOX_PAY_SESSIONS.get(user_id) or {})
+        sess["provider"] = prov
+        _SANDBOX_PAY_SESSIONS[user_id] = sess
+    _show_sandbox_recharge_menu(user_id, message_id=call.message.message_id)
+
+
+def _prompt_sandbox_sender(user_id, amount_egp, message_id=None):
+    pub = smart_cash_gw.get_public_config(DATA_DIR)
+    with _SANDBOX_LOCK:
+        sess = dict(_SANDBOX_PAY_SESSIONS.get(int(user_id)) or {})
+        prov = str(sess.get("provider") or pub.get("default_provider") or "vodafone")
+        acc = str(sess.get("account") or pub.get("default_account") or "wallet1")
+        sess.update({"amount": float(amount_egp), "provider": prov, "account": acc})
+        _SANDBOX_PAY_SESSIONS[int(user_id)] = sess
+    txt = (
+        "🧪 <b>إدخال بيانات الشحن التجريبي (Sandbox)</b>\n"
+        f"💵 <b>المبلغ:</b> <code>{float(amount_egp):.2f} EGP</code> · "
+        f"🏦 <code>{_sandbox_esc(prov)}</code> · 👛 <code>{_sandbox_esc(acc)}</code>\n\n"
+        "✍️ أرسل <b>رقم/معرّف المحوّل (Sender)</b> الآن:\n"
+        "مثال: <code>01012345678</code>\n"
+        "أو مع مرجع مخصص: <code>01012345678 MOBTEST5001</code>\n\n"
+        "<i>أرسل «إلغاء» للخروج.</i>"
+    )
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
+    _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
+    _set_next_step_only(user_id, _handle_sandbox_sender_input)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_amt_') or call.data == 'cg_sb_custom')
+def handle_sandbox_amount_cb(call):
+    try: bot.answer_callback_query(call.id)
+    except Exception: pass
+    user_id = int(call.message.chat.id)
+    if call.data == 'cg_sb_custom':
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
+        _sandbox_edit_or_send(
+            user_id,
+            call.message.message_id,
+            "✏️ <b>أدخل مبلغ الاختبار بالجنيه (بين 0.01 و 50000):</b>\nمثال: <code>5</code> أو <code>12.5</code>",
+            reply_markup=mk,
+        )
+        _set_next_step_only(user_id, _handle_sandbox_custom_amount)
+        return
+    try:
+        amt = float(call.data[len('cg_sb_amt_'):])
+    except ValueError:
+        return
+    _prompt_sandbox_sender(user_id, amt, message_id=call.message.message_id)
+
+
+def _handle_sandbox_custom_amount(message):
+    user_id = int(message.chat.id)
+    if _route_if_menu_or_command(message):
+        return
+    txt = (message.text or "").strip()
+    if txt in ("❌ إلغاء", "إلغاء", "/cancel", "✖️ إلغاء"):
+        with _SANDBOX_LOCK:
+            _SANDBOX_PAY_SESSIONS.pop(user_id, None)
+        bot.clear_step_handler_by_chat_id(user_id)
+        bot.send_message(user_id, "❌ تم إلغاء الشحن التجريبي.", reply_markup=main_menu(user_id))
+        return
+    try:
+        amt = parse_amount(txt)
+        if not amt or amt < 0.01 or amt > 50000:
+            raise ValueError("out_of_range")
+    except Exception:
+        bot.send_message(user_id, "⚠️ أدخل مبلغاً صحيحاً بين 0.01 و 50000 (مثال: `5`).", parse_mode="Markdown")
+        _set_next_step_only(user_id, _handle_sandbox_custom_amount)
+        return
+    _prompt_sandbox_sender(user_id, float(amt))
+
+
+def _handle_sandbox_sender_input(message, *, allow_local=False, start_watcher=True):
+    user_id = int(message.chat.id)
+    if _route_if_menu_or_command(message):
+        return
+    raw_txt = (message.text or "").strip()
+    if raw_txt in ("❌ إلغاء", "إلغاء", "/cancel", "✖️ إلغاء"):
+        with _SANDBOX_LOCK:
+            _SANDBOX_PAY_SESSIONS.pop(user_id, None)
+        bot.clear_step_handler_by_chat_id(user_id)
+        bot.send_message(user_id, "❌ تم إلغاء الشحن التجريبي.", reply_markup=main_menu(user_id))
+        return
+
+    parts = raw_txt.translate(ARABIC_DIGITS_TRANS).split()
+    if not parts:
+        bot.send_message(user_id, "⚠️ أدخل رقم/معرّف المحوّل (مثال: `01012345678`).", parse_mode="Markdown")
+        _set_next_step_only(user_id, _handle_sandbox_sender_input)
+        return
+
+    sender = parts[0].strip()
+    if re.fullmatch(r"[\d\-+]+", sender):
+        sender = sender.replace("-", "")
+    ref = parts[1].strip() if len(parts) >= 2 else f"SB{uuid.uuid4().hex[:8].upper()}"
+
+    if not smart_cash_gw.SENDER_RE.match(sender):
+        bot.send_message(user_id, "⚠️ رقم/معرّف المحوّل غير صالح (3 إلى 80 حرف/رقم). مثال: `01012345678`", parse_mode="Markdown")
+        _set_next_step_only(user_id, _handle_sandbox_sender_input)
+        return
+    if not smart_cash_gw.REF_RE.match(ref):
+        bot.send_message(user_id, "⚠️ الرقم المرجعي غير صالح (5 إلى 80 حرف/رقم/`_`/`-`).", parse_mode="Markdown")
+        _set_next_step_only(user_id, _handle_sandbox_sender_input)
+        return
+
+    with _SANDBOX_LOCK:
+        if user_id in _SANDBOX_INFLIGHT_USERS:
+            return
+        _SANDBOX_INFLIGHT_USERS.add(user_id)
+        sess = dict(_SANDBOX_PAY_SESSIONS.get(user_id) or {})
+
+    try:
+        try:
+            bot.clear_step_handler_by_chat_id(user_id)
+        except Exception:
+            pass
+        pub = smart_cash_gw.get_public_config(DATA_DIR)
+        amount = float(sess.get("amount") or 5.0)
+        provider = str(sess.get("provider") or pub.get("default_provider") or "vodafone").strip().lower()
+        account = str(sess.get("account") or pub.get("default_account") or "wallet1").strip()
+        ext_id = f"tg_{user_id}_{int(time.time())}_{uuid.uuid4().hex[:4]}"
+
+        res = smart_cash_gw.create_order(
+            DATA_DIR,
+            external_id=ext_id,
+            customer=f"tg_{user_id}",
+            provider=provider,
+            account=account,
+            sender=sender,
+            ref=ref,
+            amount_egp=amount,
+            allow_local=allow_local,
+        )
+        if not res.get("ok"):
+            reason = str(res.get("rejection_reason") or res.get("error") or "تعذر إنشاء الطلب في Gateway.")
+            mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🧪 إعادة المحاولة", callback_data="recharge_gate_sandbox"))
+            bot.send_message(
+                user_id,
+                f"❌ <b>تعذر إنشاء طلب الشحن التجريبي:</b>\n{_sandbox_esc(reason)}\n\n"
+                "🔒 <i>لم يتم تسجيل أي طلب دفع حقيقي ولم يُرسل تنبيه للأدمن.</i>",
+                reply_markup=mk,
+                parse_mode="HTML",
+            )
+            return res
+
+        ord_obj = res.get("order") or smart_cash_gw.get_order(DATA_DIR, external_id=ext_id) or {}
+        demo_bal = smart_cash_gw.get_customer_demo_balance(DATA_DIR, f"tg_{user_id}").get("balance_egp", 0.0)
+        st = str(res.get("status") or ord_obj.get("status") or "pending").strip().lower()
+        should_watch = bool(start_watcher and st == "pending")
+        msg_txt, msg_mk = _format_sandbox_order_message(
+            ord_obj,
+            status_res=res,
+            demo_bal_egp=demo_bal,
+            watcher_active=should_watch,
+        )
+        sent = bot.send_message(user_id, msg_txt, reply_markup=msg_mk, parse_mode="HTML")
+        sent_mid = getattr(sent, "message_id", None)
+        if should_watch and sent_mid:
+            _start_sandbox_order_watcher(user_id, sent_mid, ext_id, allow_local=allow_local)
+        return res
+    except Exception as exc:
+        mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🧪 إعادة المحاولة", callback_data="recharge_gate_sandbox"))
+        bot.send_message(
+            user_id,
+            f"❌ <b>خطأ أثناء الاتصال بـ SmartCashGateway:</b>\n<code>{_sandbox_esc(exc)}</code>\n\n"
+            "🔒 <i>لم يتم المساس بنظام الدفع الحقيقي.</i>",
+            reply_markup=mk,
+            parse_mode="HTML",
+        )
+        return {"ok": False, "error": str(exc)}
+    finally:
+        with _SANDBOX_LOCK:
+            _SANDBOX_INFLIGHT_USERS.discard(user_id)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_poll_'))
+def handle_sandbox_poll_cb(call):
+    ext_id = call.data[len('cg_sb_poll_'):].strip()
+    user_id = int(call.message.chat.id)
+    ord_obj = smart_cash_gw.get_order(DATA_DIR, external_id=ext_id)
+    if not ord_obj or str(ord_obj.get("customer_id") or "") != f"tg_{user_id}":
+        try: bot.answer_callback_query(call.id, "⚠️ هذا الطلب غير موجود أو لا يخص حسابك.", show_alert=True)
+        except Exception: pass
+        return
+    try:
+        res = smart_cash_gw.poll_order(DATA_DIR, external_id=ext_id)
+    except Exception as exc:
+        try: bot.answer_callback_query(call.id, f"⚠️ خطأ اتصال: {type(exc).__name__}", show_alert=True)
+        except Exception: pass
+        return
+    st = str(res.get("status") or "pending").strip().lower()
+    with _SANDBOX_LOCK:
+        active = ext_id in _SANDBOX_WATCHERS
+    if st in ("demo_credited", "review_required", "rejected", "expired"):
+        _stop_sandbox_watcher(ext_id)
+        active = False
+    demo_bal = smart_cash_gw.get_customer_demo_balance(DATA_DIR, f"tg_{user_id}").get("balance_egp", 0.0)
+    txt, mk = _format_sandbox_order_message(
+        res.get("order") or ord_obj,
+        status_res=res,
+        demo_bal_egp=demo_bal,
+        watcher_active=active,
+    )
+    _sandbox_edit_or_send(user_id, call.message.message_id, txt, reply_markup=mk)
+    toast_map = {
+        "pending": "⏳ ما زال قيد الانتظار.",
+        "demo_credited": "🛡️ مكرر — تم منع التكرار." if res.get("duplicate_blocked") else "✅ تم الشحن التجريبي بنجاح!",
+        "review_required": "⚠️ إشعار SMS للمراجعة فقط.",
+        "rejected": "❌ تم رفض المطابقة.",
+        "expired": "⌛ انتهت صلاحية الطلب.",
+    }
+    try: bot.answer_callback_query(call.id, toast_map.get(st, st))
+    except Exception: pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_stop_'))
+def handle_sandbox_stop_cb(call):
+    ext_id = call.data[len('cg_sb_stop_'):].strip()
+    user_id = int(call.message.chat.id)
+    ord_obj = smart_cash_gw.get_order(DATA_DIR, external_id=ext_id)
+    if not ord_obj or str(ord_obj.get("customer_id") or "") != f"tg_{user_id}":
+        try: bot.answer_callback_query(call.id, "⚠️ هذا الطلب غير موجود أو لا يخص حسابك.", show_alert=True)
+        except Exception: pass
+        return
+    _stop_sandbox_watcher(ext_id)
+    demo_bal = smart_cash_gw.get_customer_demo_balance(DATA_DIR, f"tg_{user_id}").get("balance_egp", 0.0)
+    txt, mk = _format_sandbox_order_message(ord_obj, demo_bal_egp=demo_bal, stopped=True, watcher_active=False)
+    _sandbox_edit_or_send(user_id, call.message.message_id, txt, reply_markup=mk)
+    try: bot.answer_callback_query(call.id, "⏹️ تم إيقاف المتابعة التلقائية.")
+    except Exception: pass
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance' or call.data.startswith('recharge_usd_binance_') or call.data == 'recharge_custom_binance')
 def handle_binance_disabled(call):
@@ -22055,6 +22567,8 @@ def cancel_recharge(call):
     bot.clear_step_handler_by_chat_id(user_id)
     _expire_user_pending_payments(user_id, reason="cancelled")
     _del_pay_sess(user_id)
+    with _SANDBOX_LOCK:
+        _SANDBOX_PAY_SESSIONS.pop(int(user_id), None)
     try: bot.answer_callback_query(call.id, "❌ تم الإلغاء.")
     except: pass
     try: bot.delete_message(user_id, call.message.message_id)
