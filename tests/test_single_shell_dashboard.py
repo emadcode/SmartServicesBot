@@ -222,6 +222,16 @@ class SingleShellDashboardTests(unittest.TestCase):
             self.assertEqual(noor._WORKING_GEMINI_BRAIN, 'gemini-2.5-flash')
         noor._WORKING_GEMINI_BRAIN = None
 
+        # Nora brain fails over from Timeout on gemini-2.5-flash to gemini-2.0-flash and caches it
+        import requests as _req
+        noor._WORKING_GEMINI_BRAIN = None
+        with patch.object(noor, 'google', side_effect=[_req.Timeout('slow'), [{'text': 'جاهزة'}]]) as mg:
+            out = noor.brain('gemini-2.5-flash', 'test-key', 20, 'hi')
+            self.assertEqual(out, 'جاهزة')
+            self.assertEqual([c.args[0] for c in mg.call_args_list], ['gemini-2.5-flash', 'gemini-2.0-flash'])
+            self.assertEqual(noor._WORKING_GEMINI_BRAIN, 'gemini-2.0-flash')
+        noor._WORKING_GEMINI_BRAIN = None
+
         # Groq falls back from empty/None content on openai/gpt-oss-20b to llama-3.3-70b-versatile
         r_empty = type('R', (), {'json': lambda s: {'choices': [{'message': {'content': None}}]}})()
         r_ok = type('R', (), {'json': lambda s: {'choices': [{'message': {'content': 'تمام'}}]}})()

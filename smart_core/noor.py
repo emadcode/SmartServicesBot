@@ -12,6 +12,13 @@ from threading import RLock
 from urllib.parse import urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
+
+_ORIG_REQUESTS_POST = requests.post
+_HTTP_SESSION = requests.Session()
+_HTTP_ADAPTER = HTTPAdapter(pool_connections=10, pool_maxsize=10)
+_HTTP_SESSION.mount('https://', _HTTP_ADAPTER)
+_HTTP_SESSION.mount('http://', _HTTP_ADAPTER)
 
 CHOICES = {
     'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
@@ -69,8 +76,10 @@ def preferences(folder, updates=None):
 
 
 def post(url, token, timeout, headers=None, **kwargs):
-    response = requests.post(url, headers=headers or {'Authorization': 'Bearer ' + token},
-                             allow_redirects=False, timeout=(3, timeout), **kwargs)
+    conn_t = min(6, max(2, timeout))
+    poster = _HTTP_SESSION.post if requests.post is _ORIG_REQUESTS_POST else requests.post
+    response = poster(url, headers=headers or {'Authorization': 'Bearer ' + token},
+                      allow_redirects=False, timeout=(conn_t, timeout), **kwargs)
     if response.status_code != 200:
         error = ValueError('provider failed')
         error.status_code = response.status_code
@@ -104,22 +113,30 @@ def brain(model, token, timeout, prompt, max_tokens=640):
         for gm in raw_order:
             if gm not in candidates:
                 candidates.append(gm)
+        deadline = time.monotonic() + max(2.0, float(timeout))
         last_exc = None
-        for gm in candidates:
+        for idx, gm in enumerate(candidates):
+            rem = deadline - time.monotonic()
+            if rem < 1.0:
+                break
+            slice_t = min(9.0, rem) if idx < len(candidates) - 1 else rem
             try:
                 cfg = dict(maxOutputTokens=max_tokens)
                 if '2.5-flash' in gm:
                     cfg['thinkingConfig'] = {'thinkingBudget': 0}
-                parts = google(gm, token, [{'text': prompt}], timeout, **cfg)
+                parts = google(gm, token, [{'text': prompt}], slice_t, **cfg)
                 txt = ''.join(p.get('text', '') for p in parts if isinstance(p, dict) and not p.get('thought')).strip()
                 if txt:
                     with LOCK:
                         _WORKING_GEMINI_BRAIN = gm
                     return txt
                 raise ValueError('empty response')
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                last_exc = exc
+                continue
             except Exception as exc:
                 last_exc = exc
-                if getattr(exc, 'status_code', None) == 404:
+                if getattr(exc, 'status_code', None) in (404, 503):
                     continue
                 raise
         raise last_exc
@@ -319,7 +336,7 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=Fa
     if kind == 'speech' and args and not re.search('[ء-ي]', args[0]):
         defaults['speech'][3] = 'en-US-JennyNeural'
     explicit = preferred if (preferred and preferred != 'auto' and preferred in CHOICES[kind]) else None
-    end = time.monotonic()+(22 if kind=='speech' else 17)
+    end = time.monotonic() + (22 if kind == 'speech' else (24 if kind == 'brain' else 17))
     candidates = ([explicit] if explicit else []) + [model] + defaults[kind]
     tried=set()
     for option in candidates:
@@ -331,7 +348,7 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=Fa
         tried.add(provider)
         reason = 'empty'
         per_cap = (14 if (kind=='speech' and provider in ('GEMINI','ELEVENLABS','OPENAI'))
-                   else (11 if kind=='brain' else (13 if provider=='LOCAL' else 7)))
+                   else (20 if kind=='brain' else (13 if provider=='LOCAL' else 7)))
         for attempt in range(2):
             left=end-time.monotonic()
             if left<1:
