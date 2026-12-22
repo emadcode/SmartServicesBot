@@ -55,7 +55,7 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertEqual(dups, [], f"Duplicate HTML IDs found: {dups}")
 
     def test_single_unified_design_system_and_obsolete_files_deleted(self):
-        self.assertIn('./assets/smart-saas.css?v=13', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.css?v=14', ADMIN_HTML)
         self.assertIn('./assets/smart-saas.js?v=9', ADMIN_HTML)
         for obsolete in (
             "v2-tokens.css",
@@ -188,6 +188,46 @@ class SingleShellDashboardTests(unittest.TestCase):
                 audio, engine = noor.route('speech', folder, {'elevenlabs_api_key': 'el-key'}, 'أهلاً', fast=True)
                 self.assertEqual(engine, 'eleven_flash_v2_5')
                 self.assertTrue(mocked_speech.call_args.kwargs['fast'])
+
+    def test_security_headers_noopener_and_ai_brain_fallback(self):
+        import os
+        import tempfile
+        from unittest.mock import patch
+        from smart_core import noor
+
+        # Proxy security headers for both admin & storefront
+        for hdr in ('Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy'):
+            self.assertIn(hdr, PROXY_JS)
+
+        # Zero target="_blank" without rel="noopener" across admin.html & index.html
+        for name, src in (('admin.html', ADMIN_HTML), ('index.html', INDEX_HTML)):
+            bad = [ln.strip()[:120] for ln in src.splitlines()
+                   if 'target="_blank"' in ln and 'noopener' not in ln]
+            self.assertEqual(bad, [], f"{name} has target=_blank missing rel=noopener: {bad}")
+
+        # Bot uses x-goog-api-key header (not URL query key) and rate-limits public cart/visit
+        bot_src = (ROOT / "bot.py").read_text(encoding="utf-8")
+        self.assertIn('headers={"x-goog-api-key": new_key}', bot_src)
+        self.assertIn('_check_public_rate_limit("pub_abandoned_cart"', bot_src)
+        self.assertIn('_check_public_rate_limit("pub_visit"', bot_src)
+
+        # Nora brain cascades from 404 to gemini-2.5-flash & caches working model
+        noor._WORKING_GEMINI_BRAIN = None
+        err_404 = ValueError('not found')
+        err_404.status_code = 404
+        with patch.object(noor, 'google', side_effect=[err_404, [{'text': 'أهلاً يا عماد'}]]) as mg:
+            out = noor.brain('gemini-3.5-flash-lite', 'test-key', 10, 'hi')
+            self.assertEqual(out, 'أهلاً يا عماد')
+            self.assertEqual(mg.call_args_list[1].args[0], 'gemini-2.5-flash')
+            self.assertEqual(noor._WORKING_GEMINI_BRAIN, 'gemini-2.5-flash')
+        noor._WORKING_GEMINI_BRAIN = None
+
+        # Groq falls back from empty/None content on openai/gpt-oss-20b to llama-3.3-70b-versatile
+        r_empty = type('R', (), {'json': lambda s: {'choices': [{'message': {'content': None}}]}})()
+        r_ok = type('R', (), {'json': lambda s: {'choices': [{'message': {'content': 'تمام'}}]}})()
+        with patch.object(noor, 'post', side_effect=[r_empty, r_ok]) as mp:
+            self.assertEqual(noor.brain('groq', 'gsk_test', 10, 'hi'), 'تمام')
+            self.assertEqual(mp.call_args_list[1].kwargs['json']['model'], 'llama-3.3-70b-versatile')
 
     def test_stable_production_proxy_and_strict_admin_cors(self):
         self.assertIn("PRODUCTION_API_URL", PROXY_JS)

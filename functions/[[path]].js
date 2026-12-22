@@ -48,6 +48,25 @@ const KNOWN_EXACT_PATHS = new Set([
 
 const KNOWN_PREFIXES = ['/posters/', '/logos/', '/fonts/', '/assets/'];
 
+function withSecurityHeaders(headersIn, isAdminPage = false) {
+  const h = new Headers(headersIn);
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (isAdminPage) {
+    h.set('X-Robots-Tag', 'noindex, nofollow');
+    h.set('X-Frame-Options', 'DENY');
+    h.set('Permissions-Policy', 'geolocation=(), microphone=(self), camera=()');
+    h.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+    h.set('Cache-Control', 'no-store');
+  } else {
+    h.set('X-Frame-Options', 'SAMEORIGIN');
+    h.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    h.set('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+  }
+  return h;
+}
+
 function withCors(headersIn = {}, extra = {}, request = null, isAdminRoute = false) {
   const h = new Headers(headersIn);
   const reqOrigin = request ? (request.headers.get('Origin') || '') : '';
@@ -65,6 +84,8 @@ function withCors(headersIn = {}, extra = {}, request = null, isAdminRoute = fal
   h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   h.set('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token');
   h.set('Access-Control-Max-Age', '86400');
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   h.set('Cache-Control', 'no-store');
   for (const [k, v] of Object.entries(extra)) h.set(k, v);
   return h;
@@ -286,15 +307,17 @@ export async function onRequest(context) {
     }
     const assetResp = await env.ASSETS.fetch(request);
     if (pathname === '/admin' || pathname === '/admin.html') {
-      const h = new Headers(assetResp.headers);
-      h.set('X-Robots-Tag', 'noindex, nofollow');
-      h.set('X-Frame-Options', 'DENY');
-      h.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
-      h.set('Cache-Control', 'no-store');
       return new Response(assetResp.body, {
         status: assetResp.status,
         statusText: assetResp.statusText,
-        headers: h,
+        headers: withSecurityHeaders(assetResp.headers, true),
+      });
+    }
+    if (pathname === '/' || pathname === '/index.html') {
+      return new Response(assetResp.body, {
+        status: assetResp.status,
+        statusText: assetResp.statusText,
+        headers: withSecurityHeaders(assetResp.headers, false),
       });
     }
     return assetResp;

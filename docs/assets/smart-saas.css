@@ -305,7 +305,7 @@ svg.ss-ic {
 .vx-auth-card p, .vx-auth-desc {
   margin: 0;
   font-size: 13px;
-  color: var(--ss-muted);
+  color: var(--ss-ink-2);
   line-height: 1.65;
 }
 .vx-auth-form {
@@ -393,14 +393,15 @@ svg.ss-ic {
   font-weight: 600;
   text-align: right;
 }
+#adminAuthGate .vx-auth-submit,
 .vx-auth-submit {
   width: 100%;
   height: 44px;
   margin-top: 4px;
   border-radius: 12px;
   border: none;
-  background: var(--ss-accent);
-  color: var(--ss-on-fill);
+  background: #2563eb;
+  color: #ffffff;
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
@@ -1631,7 +1632,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 #ssNoraDialog:not([data-menu=voice]) .ai-voice-bar,
 #ssNoraDialog:not([data-menu=options]) .ai-drw-head,
 #ssNoraDialog .ai-drw-head button:is([onclick^="ssToggleNoraFullscreen"],[onclick^="toggleAiAssistantDrawer"]){display:none!important}
-#ssNoraDialog .ss-nora-quick,#ssNoraPrompts{display:flex;flex:none;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:thin;background:var(--ss-surface)}
+#ssNoraDialog .ss-nora-quick,#ssNoraPrompts{display:flex;flex:none;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:none;background:var(--ss-surface)}
+#ssNoraDialog .ss-nora-quick::-webkit-scrollbar,#ssNoraPrompts::-webkit-scrollbar{display:none}
+#ssNoraDialog :is(#aiApiConfigPanel,#aiMemoryPanel) input{background:var(--ss-surface);color:var(--ss-ink);border:1px solid var(--ss-border-strong)}
 #ssNoraDialog .ss-nora-quick button,#ssNoraPrompts button{font-weight:600;line-height:1.6;font-family:inherit;font-size:12px;padding:6px 10px;border-radius:10px;white-space:nowrap;cursor:pointer;background:var(--ss-subtle);border:1px solid var(--ss-border);color:var(--ss-ink-2)}
 #ssNoraDialog .ss-nora-quick button:is(:hover,[aria-expanded=true]),#ssNoraDialog .ss-nora-quick button:first-child,#ssNoraPrompts button:hover{background:var(--ss-accent-soft);color:var(--ss-accent);border-color:var(--ss-accent-border)}
 #ssNoraDialog .nora-tools-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px}

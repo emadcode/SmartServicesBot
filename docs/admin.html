@@ -29,7 +29,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=13">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=14">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
@@ -644,7 +644,7 @@
         <div style="margin-top:10px; font-size:12.5px; color:var(--muted); line-height:1.7;">
           <b style="color:#7dd3fc;">💡 كيفية التفعيل المجاني في دقيقة واحدة:</b><br>
           1. احصل على مفتاح Gemini API مجاناً تماماً وبدون فيزا من <a href="https://aistudio.google.com/app/apikey"
-            target="_blank" style="color:#38bdf8; font-weight:700; text-decoration:underline;">Google AI Studio</a>.<br>
+            target="_blank" rel="noopener noreferrer" style="color:#38bdf8; font-weight:700; text-decoration:underline;">Google AI Studio</a>.<br>
           2. ضعه في تبويب <b>⚙️ الإعدادات</b> بالأسفل، أو أرسل للبوت في تيليجرام الأمر:
           <code>/set_gemini &lt;المفتاح&gt;</code>.<br>
           3. بمجرد تفعيله، يعمل مع إشعارات NotifyHook وصور الإيصالات آلياً على مدار 24 ساعة!
@@ -812,7 +812,7 @@
           <label style="color:#38bdf8; font-weight:800;">🤖 مفتاح الذكاء الاصطناعي لتحليل جميع الرسائل وإيصالات الدفع
             آلياً 100% (Gemini API Key - مجاني تماماً)</label>
           <p style="margin:2px 0 8px; font-size:12px; color:var(--muted);">احصل عليه مجاناً بدون أي بطاقة بنكية من <a
-              href="https://aistudio.google.com/app/apikey" target="_blank"
+              href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
               style="color:#22d3ee; text-decoration:underline; font-weight:700;">Google AI Studio</a> لشحن رصيد العملاء
             تلقائياً بالذكاء الاصطناعي.</p>
           <input id="geminiKey" type="text" placeholder="AIzaSy..."
@@ -13739,8 +13739,8 @@
         <button type="button" class="ai-ico-btn" style="width:30px; height:30px; font-size:12px;" onclick="toggleAiAssistantDrawer(false)" title="Close">✕</button>
       </div>
     </div>
-    <div id="aiApiConfigPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.82); border-bottom:1px solid rgba(167,139,250,0.22); font-size:11.5px;">
-      <div id="aiApiCfgStatus" style="margin-bottom:6px; color:#cbd5e1;">⏳ Checking Gemini API status...</div>
+    <div id="aiApiConfigPanel" style="display:none; padding:10px 14px; background:var(--ss-subtle); border-bottom:1px solid var(--ss-border); color:var(--ss-ink); font-size:11.5px;">
+      <div id="aiApiCfgStatus" style="margin-bottom:6px; color:var(--ss-ink-2);">⏳ Checking Gemini API status...</div>
       <div style="display:flex; gap:6px;">
         <input id="aiGeminiKeyInput" type="password" dir="ltr" placeholder="AIzaSy... (Google AI Studio key)" style="flex:1; min-width:0; height:34px; padding:0 9px; border-radius:9px; font-size:11.5px;">
         <button type="button" class="btn-ok" onclick="saveAiGeminiKeyLive()" style="padding:0 12px; height:34px; border-radius:9px; font-size:11.5px; white-space:nowrap;">💾 Save &amp; Test</button>
@@ -13778,16 +13778,16 @@
       <button type="button" onclick="runNoraTool('get_pending_recharge_requests')">📥 Top-ups</button>
       <button type="button" onclick="runNoraTool('get_backup_status')">🛡️ Backups</button>
     </div>
-    <div id="aiMemoryPanel" style="display:none; padding:10px 14px; background:rgba(7,8,18,0.88); border-bottom:1px solid rgba(56,189,248,0.22); font-size:11.5px; max-height:190px; overflow-y:auto;">
+    <div id="aiMemoryPanel" style="display:none; padding:10px 14px; background:var(--ss-subtle); border-bottom:1px solid var(--ss-border); color:var(--ss-ink); font-size:11.5px; max-height:190px; overflow-y:auto;">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-        <strong style="color:#67E8F9;">🧠 ذاكرة نور الدائمة</strong>
-        <button type="button" onclick="clearNoorServerHistory()" style="background:rgba(244,63,94,0.16); border:1px solid rgba(244,63,94,0.35); color:#fda4af; border-radius:7px; padding:2px 7px; font-size:10.5px; cursor:pointer;">مسح سجل المحادثة</button>
+        <strong style="color:var(--ss-accent);">🧠 ذاكرة نور الدائمة</strong>
+        <button type="button" onclick="clearNoorServerHistory()" style="background:var(--ss-bad-soft); border:1px solid var(--ss-bad-border); color:var(--ss-bad); border-radius:7px; padding:2px 7px; font-size:10.5px; cursor:pointer;">مسح سجل المحادثة</button>
       </div>
       <div style="display:flex; gap:5px; margin-bottom:7px;">
         <input id="aiNewMemInput" type="text" placeholder="أضف معلومة أو تفضيل تحفظه نور..." style="flex:1; min-width:0; height:30px; padding:0 8px; border-radius:8px; font-size:11px;">
         <button type="button" class="btn-ok" onclick="addNoorMemoryFromUi()" style="height:30px; padding:0 10px; border-radius:8px; font-size:11px;">حفظ</button>
       </div>
-      <div id="aiMemoryList" style="display:flex; flex-direction:column; gap:5px; color:#cbd5e1;">⏳ جاري التحميل...</div>
+      <div id="aiMemoryList" style="display:flex; flex-direction:column; gap:5px; color:var(--ss-ink-2);">⏳ جاري التحميل...</div>
     </div>
     <div id="noraProviderNotice" role="status" hidden style="padding:8px 12px;font-size:13px;color:var(--ss-ink);background:var(--ss-warn-soft)"></div>
     <div class="ai-drw-msgs" id="aiDrwMsgs" role="log" aria-label="رسائل نورا" aria-live="polite"></div>

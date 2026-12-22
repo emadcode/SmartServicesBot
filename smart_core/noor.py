@@ -23,6 +23,7 @@ CHOICES = {
 LOCK = RLock()
 STATUS = {}
 LAST_ERRORS = {}
+_WORKING_GEMINI_BRAIN = None
 
 
 def vendor(model):
@@ -81,23 +82,57 @@ def google(model, token, parts, timeout, **config):
     payload = dict(contents=[dict(parts=parts)], generationConfig=config)
     result = post('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
                   token, timeout, headers={'x-goog-api-key': token}, json=payload).json()
-    return result['candidates'][0]['content']['parts']
+    cands = result.get('candidates') if isinstance(result, dict) else None
+    if not isinstance(cands, list) or not cands:
+        raise ValueError('empty candidates')
+    content = (cands[0] or {}).get('content') if isinstance(cands[0], dict) else None
+    out_parts = content.get('parts') if isinstance(content, dict) else None
+    if not isinstance(out_parts, list) or not out_parts:
+        raise ValueError('empty parts')
+    return out_parts
 
 
-def brain(model, token, timeout, prompt):
+def brain(model, token, timeout, prompt, max_tokens=640):
+    global _WORKING_GEMINI_BRAIN
     if model.startswith('gemini'):
-        parts = google(model, token, [{'text': prompt}], timeout, maxOutputTokens=1200,
-                       **({'thinkingConfig': {'thinkingBudget': 0}} if model == 'gemini-2.5-flash' else {}))
-        return ''.join(p.get('text', '') for p in parts if not p.get('thought')).strip()
+        raw_order = []
+        if _WORKING_GEMINI_BRAIN and model in ('gemini-2.5-flash', 'gemini-3.5-flash-lite'):
+            raw_order.append(_WORKING_GEMINI_BRAIN)
+        raw_order.append(model)
+        raw_order.extend(('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'))
+        candidates = []
+        for gm in raw_order:
+            if gm not in candidates:
+                candidates.append(gm)
+        last_exc = None
+        for gm in candidates:
+            try:
+                cfg = dict(maxOutputTokens=max_tokens)
+                if '2.5-flash' in gm:
+                    cfg['thinkingConfig'] = {'thinkingBudget': 0}
+                parts = google(gm, token, [{'text': prompt}], timeout, **cfg)
+                txt = ''.join(p.get('text', '') for p in parts if isinstance(p, dict) and not p.get('thought')).strip()
+                if txt:
+                    with LOCK:
+                        _WORKING_GEMINI_BRAIN = gm
+                    return txt
+                raise ValueError('empty response')
+            except Exception as exc:
+                last_exc = exc
+                if getattr(exc, 'status_code', None) == 404:
+                    continue
+                raise
+        raise last_exc
     messages = [{'role': 'user', 'content': prompt}]
     if model.startswith('claude'):
         resp = post('https://api.anthropic.com/v1/messages', token, timeout,
                     headers={'x-api-key': token, 'anthropic-version': '2023-06-01'},
-                    json=dict(model=model, messages=messages, max_tokens=640))
-        return resp.json()['content'][0]['text'].strip()
+                    json=dict(model=model, messages=messages, max_tokens=max_tokens))
+        blocks = resp.json().get('content') or [{}]
+        return ((blocks[0] or {}).get('text') or '').strip()
     url = 'https://api.openai.com/v1'
     if model == 'groq':
-        url, model = 'https://api.groq.com/openai/v1', 'openai/gpt-oss-20b'
+        url = 'https://api.groq.com/openai/v1'
         # Keep saved memories and previous conversations out of this opt-in provider.
         prefix, _, tail = prompt.partition('SAVED_MEMORIES:')
         if _:
@@ -106,12 +141,32 @@ def brain(model, token, timeout, prompt):
             prompt = prefix + '\n' + (snapshot[0] if snapshot else '') + '\n' + question
         prompt = re.sub(r'[\w.+-]+@[\w.-]+|(?<!\w)\+?\d{7,}|(?:gsk_|AIza|sk-)[\w-]+', '[خاص]', prompt)
         messages = [{'role':'user','content':prompt}]
+        last_exc = None
+        for gm in ('openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'):
+            try:
+                resp = post(url + '/chat/completions', token, timeout,
+                            json=dict(model=gm, messages=messages, max_tokens=max_tokens))
+                choices = resp.json().get('choices') or [{}]
+                content = ((choices[0] or {}).get('message') or {}).get('content') or ''
+                if content.strip():
+                    return content.strip()
+                last_exc = ValueError('empty groq content')
+                continue
+            except Exception as exc:
+                last_exc = exc
+                if getattr(exc, 'status_code', None) in (400, 404):
+                    continue
+                raise
+        if last_exc is not None:
+            raise last_exc
+        return ''
     elif model == 'openrouter':
         url, model = 'https://openrouter.ai/api/v1', os.getenv('OPENROUTER_MODEL') or 'openai/gpt-4o-mini'
     elif model == 'custom':
         url, model = os.environ['CUSTOM_AI_BASE_URL'].rstrip('/'), os.environ['CUSTOM_AI_MODEL']
-    resp = post(url + '/chat/completions', token, timeout, json=dict(model=model, messages=messages, max_tokens=640))
-    return resp.json()['choices'][0]['message']['content'].strip()
+    resp = post(url + '/chat/completions', token, timeout, json=dict(model=model, messages=messages, max_tokens=max_tokens))
+    choices = resp.json().get('choices') or [{}]
+    return (((choices[0] or {}).get('message') or {}).get('content') or '').strip()
 
 
 def listen(model, token, timeout, raw, mime):
@@ -119,11 +174,20 @@ def listen(model, token, timeout, raw, mime):
         from .local_speech import transcribe
         return transcribe(raw,timeout)
     if model == 'gemini':
-        parts = google('gemini-3.5-flash-lite', token, [
-            {'text': 'Transcribe speech verbatim, preserving Egyptian Arabic or English. No reply. For silence output [silence].'},
-            {'inline_data': {'mime_type': mime, 'data': base64.b64encode(raw).decode()}}
-        ], timeout, temperature=0)
-        return parts[0]['text'].strip()
+        last_exc = None
+        for gm in ('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'):
+            try:
+                parts = google(gm, token, [
+                    {'text': 'Transcribe speech verbatim, preserving Egyptian Arabic or English. No reply. For silence output [silence].'},
+                    {'inline_data': {'mime_type': mime, 'data': base64.b64encode(raw).decode()}}
+                ], timeout, temperature=0)
+                return ((parts[0] or {}).get('text') or '').strip()
+            except Exception as exc:
+                last_exc = exc
+                if getattr(exc, 'status_code', None) == 404:
+                    continue
+                raise
+        raise last_exc
     if model == 'deepgram':
         resp = post('https://api.deepgram.com/v1/listen?model=nova-3&language=ar', token, timeout,
                     headers={'Authorization': 'Token '+token, 'Content-Type': mime}, data=raw)
@@ -215,6 +279,7 @@ def speech(model, token, timeout, text, emotion='idle', fast=False):
 
 
 def credentials(folder, updates=None):
+    global _WORKING_GEMINI_BRAIN
     path = Path(folder)/'noor_credentials.json'
     with LOCK:
         data = json.loads(path.read_text()) if path.exists() else {}
@@ -227,6 +292,7 @@ def credentials(folder, updates=None):
             tmp.write_text(json.dumps(data))
             tmp.chmod(0o600)
             tmp.replace(path)
+            _WORKING_GEMINI_BRAIN = None
         return data
 
 
@@ -242,10 +308,10 @@ def diagnose_speech(folder, settings, preferred, actual_engine):
     return (reason or 'provider'), prov
 
 
-def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=False):
+def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=False, max_tokens=None):
     settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
-    defaults = {'brain':['gemini-3.5-flash-lite','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
+    defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']}
     if kind == 'speech' and fast:
@@ -253,8 +319,6 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=Fa
     if kind == 'speech' and args and not re.search('[ء-ي]', args[0]):
         defaults['speech'][3] = 'en-US-JennyNeural'
     explicit = preferred if (preferred and preferred != 'auto' and preferred in CHOICES[kind]) else None
-    if kind == 'brain' and model == 'gemini-2.5-flash':
-        model = 'gemini-3.5-flash-lite'
     end = time.monotonic()+(22 if kind=='speech' else 17)
     candidates = ([explicit] if explicit else []) + [model] + defaults[kind]
     tried=set()
@@ -266,14 +330,15 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=Fa
             continue
         tried.add(provider)
         reason = 'empty'
-        per_cap = 14 if (kind=='speech' and provider in ('GEMINI','ELEVENLABS','OPENAI')) else (13 if provider=='LOCAL' else 7)
+        per_cap = (14 if (kind=='speech' and provider in ('GEMINI','ELEVENLABS','OPENAI'))
+                   else (11 if kind=='brain' else (13 if provider=='LOCAL' else 7)))
         for attempt in range(2):
             left=end-time.monotonic()
             if left<1:
                 return None,None
             try:
                 fn = {'brain':brain,'listen':listen,'speech':speech}[kind]
-                call_kwargs = {'emotion': emotion, 'fast': fast} if kind == 'speech' else {}
+                call_kwargs = {'emotion': emotion, 'fast': fast} if kind == 'speech' else ({'max_tokens': max_tokens} if (kind == 'brain' and max_tokens is not None) else {})
                 value = fn(option, key(provider,settings), min(per_cap, left), *args, **call_kwargs)
                 if kind=='speech' and (not value or len(value)<128):
                     raise ValueError('empty audio')

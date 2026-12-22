@@ -3861,7 +3861,7 @@ def _get_ar_desc_cache():
     return _AR_DESC_CACHE
 
 
-_GEMINI_TEXT_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite")
+_GEMINI_TEXT_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-3.5-flash-lite")
 _GEMINI_IMAGE_MODELS = ("gemini-2.5-flash-image", "gemini-3.1-flash-lite-image", "gemini-3.1-flash-image")
 _GEMINI_IMG_QUOTA_COOLDOWN_UNTIL = 0.0
 
@@ -6402,6 +6402,8 @@ def public_submit_review():
 def public_abandoned_cart_save():
     if request.method == 'OPTIONS':
         return ('', 204)
+    if not _check_public_rate_limit("pub_abandoned_cart", _get_client_ip(), max_hits=20, window_sec=60):
+        return jsonify({"ok": False, "error": "rate_limited"}), 429
     data = request.get_json(silent=True) or {}
     tg_id = str(data.get("telegram_id") or "").strip()[:32]
     contact = str(data.get("customer_contact") or "").strip()[:64]
@@ -6415,7 +6417,20 @@ def public_abandoned_cart_save():
                 ABANDONED_CARTS.pop(key, None)
                 save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
         return jsonify({"ok": True, "cleared": True})
-    subtotal = round(sum(float(i.get("price_egp") or i.get("price") or 0) * int(i.get("qty") or i.get("quantity") or 1) for i in items if isinstance(i, dict)), 2)
+    safe_items = []
+    for i in items[:15]:
+        if not isinstance(i, dict):
+            continue
+        try:
+            q = max(1, min(50, int(i.get("qty") or i.get("quantity") or 1)))
+        except (TypeError, ValueError):
+            q = 1
+        try:
+            pr = max(0.0, float(i.get("price_egp") or i.get("price") or 0))
+        except (TypeError, ValueError):
+            pr = 0.0
+        safe_items.append({"id": str(i.get("id") or "")[:48], "name": str(i.get("name") or "خدمة")[:80], "qty": q, "price": pr})
+    subtotal = round(sum(i["price"] * i["qty"] for i in safe_items), 2)
     with DB_LOCK:
         prev = ABANDONED_CARTS.get(key) if isinstance(ABANDONED_CARTS.get(key), dict) else {}
         ABANDONED_CARTS[key] = {
@@ -6423,12 +6438,16 @@ def public_abandoned_cart_save():
             "telegram_id": tg_id,
             "customer_contact": contact,
             "customer_name": str(data.get("customer_name") or "").strip()[:60],
-            "items": [{"id": str(i.get("id") or ""), "name": str(i.get("name") or "خدمة")[:80], "qty": int(i.get("qty") or i.get("quantity") or 1), "price": float(i.get("price_egp") or i.get("price") or 0)} for i in items[:15] if isinstance(i, dict)],
+            "items": safe_items,
             "subtotal": subtotal,
             "updated_at": _format_egypt_time(time.time())[:16],
             "ts": time.time(),
             "reminded_at": prev.get("reminded_at") or "",
         }
+        if len(ABANDONED_CARTS) > 500:
+            oldest = sorted(ABANDONED_CARTS.items(), key=lambda kv: float((kv[1] or {}).get("ts") or 0))[:-500]
+            for ok_k, _ in oldest:
+                ABANDONED_CARTS.pop(ok_k, None)
         save_json_file(ABANDONED_CARTS_FILE, ABANDONED_CARTS)
     return jsonify({"ok": True, "cart_key": key})
 
@@ -9795,6 +9814,8 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
 @app.route('/api/public/visit', methods=['GET', 'POST'])
 def public_record_visit():
     """تسجيل زيارة للموقع وتحديث عداد المتصلين الآن (لايف)."""
+    if not _check_public_rate_limit("pub_visit", _get_client_ip(), max_hits=60, window_sec=60):
+        return jsonify({"ok": False, "error": "rate_limited"}), 429
     data = request.get_json(silent=True) or {}
     vid = str(data.get('vid') or request.args.get('vid') or request.remote_addr or 'anon').strip()[:64]
     is_ping = bool(data.get('ping') or request.args.get('ping'))
@@ -11100,12 +11121,13 @@ def admin_api_ai_config():
     if request.method == 'GET':
         env_k = (os.environ.get("GEMINI_API_KEY") or "").strip()
         cfg_k = (PRICE_SETTINGS.get("gemini_api_key") or "").strip()
-        active_k = env_k or cfg_k
-        masked = (active_k[:6] + "..." + active_k[-4:]) if len(active_k) > 12 else ("***" if active_k else "")
+        cred_k = (noor_router.credentials(DATA_DIR).get("gemini_api_key") or "").strip()
+        active_k = env_k or cfg_k or cred_k
+        src = "env" if env_k else ("dashboard" if cfg_k else ("credentials" if cred_k else "none"))
         return jsonify({
             "ok": True,
             "has_key": bool(active_k),
-            "source": "env" if env_k else ("dashboard" if cfg_k else "none"),
+            "source": src,
             "masked_key": "••••" if active_k else "",
             "models": ["gemini-2.5-flash", "gemini-2.0-flash"],
         })
@@ -11121,7 +11143,8 @@ def admin_api_ai_config():
     test_model = ""
     test_err = ""
     try:
-        lm = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={new_key}", timeout=12)
+        lm = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
+                          headers={"x-goog-api-key": new_key}, timeout=12)
         if lm.ok:
             names = [
                 str(m.get("name") or "").replace("models/", "")
@@ -11149,6 +11172,7 @@ def admin_api_ai_config():
         PRICE_SETTINGS["gemini_api_key"] = new_key
         PRICE_SETTINGS["gemini_model"] = test_model
         save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
+    noor_router._WORKING_GEMINI_BRAIN = None
     _request_live_bot_data_sync()
     _record_audit("Admin", "gemini_key_updated", "ai_assistant", f"Verified with {test_model}")
     return jsonify({"ok": True, "model": test_model, "message": f"✅ تم ربط وحفظ مفتاح Gemini API بنجاح ({test_model})!"})
@@ -11329,7 +11353,8 @@ def admin_api_ai_chat():
     saved_mems = mem_data.get("memories") or []
     mem_block = "\n".join(f"- [{m.get('category','note')}] {m.get('text','')}" for m in saved_mems[-20:]) or "No saved memories yet."
     # Use persistent history if frontend history is empty (continuity across reloads)
-    effective_hist = (mem_data.get('messages') or raw_hist)[-10:]
+    hist_cap = 4 if voice_mode else 10
+    effective_hist = (mem_data.get('messages') or raw_hist)[-hist_cap:]
     _append_noor_turn("user", user_msg)
     gemini_key = (os.environ.get("GEMINI_API_KEY") or PRICE_SETTINGS.get("gemini_api_key") or "").strip()
     if any(noor_router.available(noor_router.vendor(m), dict(PRICE_SETTINGS, **noor_router.credentials(DATA_DIR))) for m in noor_router.CHOICES["brain"][1:]):
@@ -11379,7 +11404,7 @@ def admin_api_ai_chat():
                 conv_lines.append(f"{who}: {r_txt}")
         hist_block = ("\n\nRECENT_CONVERSATION:\n" + "\n".join(conv_lines)) if conv_lines else ""
         full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNora:"
-        raw_txt, engine = noor_router.route('brain', DATA_DIR, PRICE_SETTINGS, full_prompt)
+        raw_txt, engine = noor_router.route('brain', DATA_DIR, PRICE_SETTINGS, full_prompt, max_tokens=240 if voice_mode else 640)
         if raw_txt:
             allowed = {'open_tab','refresh','theme','scroll','open_site','diagnose'}
             actions = [{"type":m[1],"value":(m[2] or "").strip()}
@@ -11391,8 +11416,10 @@ def admin_api_ai_chat():
                 return jsonify(ok=True, reply=clean_txt, actions=actions, source=engine,
                                emotion=_detect_noor_emotion(clean_txt), memories_count=len(saved_mems))
         with noor_router.LOCK:
-            failure = noor_router.STATUS.get('brain', {}).get('reason')
-        last_g_err = {
+            br_st = dict(noor_router.STATUS.get('brain') or {})
+            failure = br_st.get('reason')
+            fail_model = str(br_st.get('model') or '')
+        err_base = {
             'auth': 'المزوّد رفض المفتاح أو صلاحياته. راجع إعدادات الاتصال.',
             'quota': 'وصلت لحد استخدام المزوّد. جرّب لاحقًا أو اختر مزوّدًا آخر.',
             'network': 'الاتصال بمزوّد المحادثة اتأخر أو انقطع.',
@@ -11400,6 +11427,7 @@ def admin_api_ai_chat():
             'model': 'نموذج المحادثة غير متاح لهذا الحساب.',
             'empty': 'المزوّد رجّع ردًا فارغًا.',
         }.get(failure, 'تعذر الحصول على رد من مزوّد المحادثة.')
+        last_g_err = f"{err_base} ({fail_model})" if fail_model else err_base
     else:
         last_g_err = 'لم يتم ضبط مفتاح للمحادثة. افتح المزيد ثم إعدادات الاتصال.'
     # Local fallback also supports instant tab control by Egyptian Arabic / English commands

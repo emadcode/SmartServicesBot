@@ -1164,7 +1164,7 @@ try {
       <button class="btn btn-ghost" id="siteLangBtn" onclick="toggleSiteLang()" aria-label="تبديل اللغة">EN</button>
       <button class="btn btn-cart" onclick="openCartDrawer()" aria-label="سلة المشتريات"><i data-lucide="shopping-bag" class="ico"></i> <span class="cart-count" id="cartCountBadge">0</span></button>
       <button class="btn btn-ghost mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav(true)" aria-label="القائمة"><i data-lucide="menu" class="ico"></i></button>
-      <a class="btn" id="mainBotLink" href="https://t.me/TheSmartServices_bot" target="_blank"><i data-lucide="send" class="ico ico-sm"></i> <span data-i18n-ar="بوت تيليجرام" data-i18n-en="Telegram Bot">بوت تيليجرام</span></a>
+      <a class="btn" id="mainBotLink" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> <span data-i18n-ar="بوت تيليجرام" data-i18n-en="Telegram Bot">بوت تيليجرام</span></a>
     </div>
   </div>
 </header>
@@ -1182,7 +1182,7 @@ try {
     <button onclick="toggleMobileNav(false); openTrackModal();"><i data-lucide="package-search" class="ico"></i> <span data-i18n-ar="تتبع طلب" data-i18n-en="Track Order">تتبع طلب</span></button>
     <button onclick="toggleMobileNav(false); openWalletModal();"><i data-lucide="wallet" class="ico"></i> <span data-i18n-ar="حسابي والمحفظة" data-i18n-en="Account &amp; Wallet">حسابي والمحفظة</span></button>
     <button onclick="toggleMobileNav(false); openTicketModal();"><i data-lucide="headphones" class="ico"></i> <span data-i18n-ar="الدعم الفني" data-i18n-en="Support">الدعم الفني</span></button>
-    <a href="https://t.me/TheSmartServices_bot" target="_blank"><i data-lucide="send" class="ico"></i> <span data-i18n-ar="فتح بوت تيليجرام" data-i18n-en="Open Telegram Bot">فتح بوت تيليجرام</span></a>
+    <a href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico"></i> <span data-i18n-ar="فتح بوت تيليجرام" data-i18n-en="Open Telegram Bot">فتح بوت تيليجرام</span></a>
   </div>
 </div>
 
@@ -1200,7 +1200,7 @@ try {
           <div class="hero-ctas">
             <button class="btn" onclick="scrollToCatalog()"><i data-lucide="compass" class="ico ico-sm"></i> <span data-i18n-ar="استكشف الخدمات" data-i18n-en="Explore Services">استكشف الخدمات</span></button>
             <button class="btn btn-ghost" onclick="document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'})"><i data-lucide="layers" class="ico ico-sm"></i> <span data-i18n-ar="تصفح الفئات" data-i18n-en="Browse Categories">تصفح الفئات</span></button>
-            <a class="btn btn-ghost" href="https://t.me/TheSmartServices_bot" target="_blank"><i data-lucide="send" class="ico ico-sm"></i> <span data-i18n-ar="فتح بوت تيليجرام" data-i18n-en="Open Telegram Bot">فتح بوت تيليجرام</span></a>
+            <a class="btn btn-ghost" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> <span data-i18n-ar="فتح بوت تيليجرام" data-i18n-en="Open Telegram Bot">فتح بوت تيليجرام</span></a>
           </div>
         </div>
         <div class="hero-stats">
@@ -1428,7 +1428,7 @@ try {
   <button type="button" onclick="scrollToCatalog()"><i data-lucide="shopping-bag" class="ico"></i><span data-i18n-ar="الخدمات" data-i18n-en="Products">الخدمات</span></button>
   <button type="button" onclick="openCartDrawer()"><i data-lucide="shopping-cart" class="ico"></i><span data-i18n-ar="السلة" data-i18n-en="Cart">السلة</span></button>
   <button type="button" onclick="openWalletModal()"><i data-lucide="wallet" class="ico"></i><span data-i18n-ar="محفظتي" data-i18n-en="Wallet">محفظتي</span></button>
-  <a href="https://t.me/TheSmartServices_bot" target="_blank"><i data-lucide="send" class="ico"></i><span data-i18n-ar="البوت" data-i18n-en="Bot">البوت</span></a>
+  <a href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico"></i><span data-i18n-ar="البوت" data-i18n-en="Bot">البوت</span></a>
 </nav>
 
 <!-- Slide-Over Cart Drawer -->
@@ -2349,8 +2349,8 @@ async function checkModalWallet() {
     }
     if (!data.found) {
       resEl.innerHTML = en
-        ? `⚠️ Account not found. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">Open Bot</a>`
-        : `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" style="color:var(--accent-2);">افتح البوت</a>`;
+        ? `⚠️ Account not found. <a href="${rechargeUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);">Open Bot</a>`
+        : `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);">افتح البوت</a>`;
       if (ordEl) ordEl.innerHTML = en ? 'No orders found for this account.' : 'لا توجد طلبات مسجلة لهذا الحساب.';
       if (subsEl) subsEl.innerHTML = en ? 'No active subscriptions.' : 'لا توجد اشتراكات نشطة.';
       return;
@@ -2369,7 +2369,7 @@ async function checkModalWallet() {
           <input readonly value="${escapeAttr(refLink)}" class="search-input" style="font-size:11px; direction:ltr; padding:6px 8px;">
           <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:11px;" onclick="navigator.clipboard?.writeText('${escapeAttr(refLink)}'); showToast('${en ? 'Referral link copied!' : 'تم نسخ رابط الإحالة!'}', '🎁')">${en ? '📋 Copy' : '📋 نسخ'}</button>
         </div>
-        <a class="btn" style="width:100%;" href="${rechargeUrl}" target="_blank">${en ? '💳 Top Up via Bot' : '💳 شحن الرصيد عبر البوت'}</a>
+        <a class="btn" style="width:100%;" href="${rechargeUrl}" target="_blank" rel="noopener noreferrer">${en ? '💳 Top Up via Bot' : '💳 شحن الرصيد عبر البوت'}</a>
       </div>
       ${txHtml}
     `;
@@ -2972,12 +2972,18 @@ function renderServices() {
 function renderNews() {
   const grid = document.getElementById('newsGrid');
   if (!grid) return;
-  grid.innerHTML = (STORE.news || DEFAULT_NEWS).map(n => `
-    <a class="news-item" href="${n.url}" target="_blank">
-      <img class="news-thumb" src="${n.image}" onerror="this.style.display='none'" alt="">
-      <div class="news-info"><h4>${n.title}</h4><span class="news-src">🔗 ${_tFrag(n.source || 'أخبار التقنية')}</span></div>
+  grid.innerHTML = (STORE.news || DEFAULT_NEWS).map(n => {
+    const rawUrl = String(n.url || '');
+    const safeUrl = /^(https?:\/\/|\/)/i.test(rawUrl) ? escapeAttr(rawUrl) : '#';
+    const rawImg = String(n.image || '');
+    const safeImg = /^(https?:\/\/|\/|\.)/i.test(rawImg) ? escapeAttr(rawImg) : '';
+    return `
+    <a class="news-item" href="${safeUrl}" target="_blank" rel="noopener noreferrer">
+      <img class="news-thumb" src="${safeImg}" onerror="this.style.display='none'" alt="">
+      <div class="news-info"><h4>${escapeHtml(n.title || '')}</h4><span class="news-src">🔗 ${_tFrag(n.source || 'أخبار التقنية')}</span></div>
     </a>
-  `).join('');
+  `;
+  }).join('');
 }
 
 const OFFICIAL_DEMO_VIDEOS = [
@@ -3713,7 +3719,7 @@ function openSrvModal(id, updateHash = true) {
           <div style="display:flex; flex-direction:column; gap:8px;">
             <button type="button" class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); closeProductDetailPage(); openCheckoutModal();">⚡ ${en ? 'Buy Now (Fast Checkout)' : 'شراء فوري (إتمام الطلب الآن)'}</button>
             <button type="button" class="btn btn-ghost" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); openCartDrawer();">🛒 ${en ? 'Add to Shopping Cart' : 'أضف إلى السلة'}</button>
-            <a class="btn btn-ghost" href="${buyUrl}" target="_blank"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
+            <a class="btn btn-ghost" href="${buyUrl}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
           </div>
           <div class="pay-pills-row" style="margin-top:12px;">
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Vodafone Cash' : 'فودافون كاش'}</span>
