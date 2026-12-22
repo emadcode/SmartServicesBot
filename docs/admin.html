@@ -29,7 +29,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=11">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=12">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
@@ -360,6 +360,8 @@
             <div id="neonOrderDonut" class="neon-donut"><div><b>—</b><small>طلب</small></div></div>
             <div id="neonOrderLegend" class="neon-status-legend"></div>
           </section>
+        </div>
+
         <details class="performance"><summary>تفاصيل الأداء ومصادر الشراء</summary>
         <section id="ssExecKpis" class="ss-kpi-grid" aria-label="مؤشرات الأداء التنفيذية">
           <article class="ss-kpi-card"><span class="ss-kpi-lbl">متوسط قيمة الطلب</span><strong class="ss-kpi-val" id="ssKpiAov">—</strong><small>من الطلبات الفعالة</small></article>
@@ -13795,10 +13797,15 @@
         <option value="auto">تلقائي</option>
       </select>
       <select id="aiGoogleVoice" aria-label="صوت نورا">
-        <option value="Salma">سلمى / Jenny</option>
-        <option value="OpenAI_Coral">Coral · OpenAI</option>
-        <option value="Aoede">Aoede · Gemini</option>
-        <option value="Kore">Kore · Gemini</option>
+        <option value="auto">أفضل صوت بشري تلقائي (AI)</option>
+        <option value="eleven_multilingual_v2">ElevenLabs · بشري فائق</option>
+        <option value="OpenAI_Coral">Coral · OpenAI بشري</option>
+        <option value="Aoede">Aoede · Gemini بشري دافئ</option>
+        <option value="Kore">Kore · Gemini بشري واضح</option>
+        <option value="Leda">Leda · Gemini بشري هادئ</option>
+        <option value="Zephyr">Zephyr · Gemini بشري حيوي</option>
+        <option value="Salma">Salma · مجاني (مصري)</option>
+        <option value="Jenny">Jenny · مجاني (EN)</option>
         <option value="browser">صوت الجهاز</option>
       </select>
       <select id="noraLocal" aria-label="أصوات المتصفح" style="display:none"></select>
@@ -13828,14 +13835,16 @@
     function _syncAiVoicePrefs() {
       const lSel = document.getElementById('aiVoiceLang');
       if (lSel) lSel.value = localStorage.getItem('ss_ai_lang') || 'auto';
-      if (!localStorage.getItem('ss_ai_voice_v2')) {
-        localStorage.setItem('ss_ai_gvoice', 'Salma');
+      if (!localStorage.getItem('ss_ai_voice_v3')) {
+        const curV = localStorage.getItem('ss_ai_gvoice');
+        if (!curV || curV === 'Salma') localStorage.setItem('ss_ai_gvoice', 'auto');
+        localStorage.setItem('ss_ai_voice_v3', '1');
         localStorage.setItem('ss_ai_voice_v2', '1');
       }
       const gSel = document.getElementById('aiGoogleVoice');
       if (gSel) {
-        gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Salma';
-        if (!gSel.value) gSel.value = 'Salma';
+        gSel.value = localStorage.getItem('ss_ai_gvoice') || 'auto';
+        if (!gSel.value) gSel.value = 'auto';
       }
       const ag = document.getElementById('aiAutoGreetChk');
       if (ag) ag.checked = localStorage.getItem('ss_ai_autogreet') !== '0';
@@ -14456,10 +14465,15 @@
     }
     function noraEngineLabel(engine) {
       return ({'ar-EG-SalmaNeural':'سلمى · مصري','en-US-JennyNeural':'Jenny · English',
-        'gpt-4o-mini-tts':'Coral · OpenAI',Aoede:'Aoede · Gemini',Kore:'Kore · Gemini',
-        Leda:'Leda · Gemini'})[engine] || (engine.startsWith('eleven') ? 'ElevenLabs' : 'صوت السيرفر');
+        'gpt-4o-mini-tts':'Coral · OpenAI بشري',Aoede:'Aoede · Gemini بشري',Kore:'Kore · Gemini بشري',
+        Leda:'Leda · Gemini بشري',Zephyr:'Zephyr · Gemini بشري',
+        'eleven_multilingual_v2':'ElevenLabs · بشري فائق','eleven_flash_v2_5':'ElevenLabs · سريع'})[engine]
+        || (String(engine || '').startsWith('eleven') ? 'ElevenLabs' : 'صوت السيرفر');
     }
     function noraMatch(voice, engine) {
+      if (voice === 'auto') return Boolean(engine);
+      if (voice === 'eleven_multilingual_v2' || voice === 'eleven_flash_v2_5')
+        return engine === voice || String(engine || '').startsWith('eleven');
       return ({Salma:'ar-EG-SalmaNeural',Jenny:'en-US-JennyNeural',
         OpenAI_Coral:'gpt-4o-mini-tts'})[voice] === engine || voice === engine;
     }
@@ -14544,9 +14558,10 @@
         document.body.appendChild(gAudio);
       }
       if (document.getElementById('aiGoogleVoice')?.value !== 'browser' && typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
-        const gVoice = noraVoiceFor(document.getElementById('aiGoogleVoice')?.value || 'Salma', clean);
+        const gVoice = noraVoiceFor(document.getElementById('aiGoogleVoice')?.value || 'auto', clean);
         noraNote('بحضّر الصوت…');
-        const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
+        const _curEmo = window._NOOR_LAST_EMOTION || 'idle';
+        const cacheKey = `${gVoice}|${_curEmo}|${clean.slice(0, 650)}`;
         const playUrl = async (url) => {
           if (typeof _getAiAudioCtx==='function') {
             const ctx=_getAiAudioCtx();

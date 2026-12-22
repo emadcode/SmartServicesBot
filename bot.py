@@ -11457,10 +11457,15 @@ def admin_api_ai_tts():
     import wave
     data = request.get_json(silent=True) or {}
     text = str(data.get('text') or '').strip()[:700]
-    voice_name = str(data.get('voice') or 'Salma').strip()
+    voice_name = str(data.get('voice') or 'auto').strip()
     emotion = str(data.get('emotion') or 'idle').strip().lower()
-    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Jenny', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'OpenAI_Coral'):
-        voice_name = 'Salma'
+    allowed_voices = (
+        'auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts',
+        'Salma', 'Zariyah', 'Fatima', 'Ava', 'Jenny',
+        'Aoede', 'Kore', 'Leda', 'Zephyr', 'OpenAI_Coral',
+    )
+    if voice_name not in allowed_voices:
+        voice_name = 'auto'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
     is_ar = any('\u0600' <= ch <= '\u06FF' for ch in text)
@@ -11476,6 +11481,8 @@ def admin_api_ai_tts():
             en_to_ar = [
                 (r'\bSmartServicesBot\b', 'سمارت سيرفيس'),
                 (r'\bSmartServices\b', 'سمارت سيرفيس'),
+                (r'ج\.م', ' جنيه '),
+                (r'%', ' في المية '),
                 (r'\bEGP\b', 'جنيه'),
                 (r'\bUSD\b', 'دولار'),
                 (r'\bAPI\b', 'إيه بي آي'),
@@ -11506,9 +11513,13 @@ def admin_api_ai_tts():
 
     spoken_text = _egyptianize_for_speech(text)
 
-    preferred = {'OpenAI_Coral': 'gpt-4o-mini-tts', 'Salma': 'ar-EG-SalmaNeural',
-                 'Jenny': 'en-US-JennyNeural'}.get(voice_name, voice_name)
-    audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred)
+    preferred = {
+        'auto': None,
+        'OpenAI_Coral': 'gpt-4o-mini-tts',
+        'Salma': 'ar-EG-SalmaNeural',
+        'Jenny': 'en-US-JennyNeural',
+    }.get(voice_name, voice_name)
+    audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred,emotion=emotion)
     if not audio:
         return jsonify(ok=False,error='خدمات الصوت مش متاحة. راجع إعدادات نور.'),424
     mime='wav' if audio.startswith(b'RIFF') else 'mpeg'

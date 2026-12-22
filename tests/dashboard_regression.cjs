@@ -94,7 +94,7 @@ assert.match(voices.noraEngineLabel('en-US-JennyNeural'),/Jenny/);
         toDataURL:()=> 'data:image/png;base64,TEST'})},
     Image:class {},createImageBitmap:async()=>({width:200,height:100,close(){}})
   };
-  const init=()=>vm.runInNewContext(part('<script id="profilePhotoScript">','</script>').split('>\n').slice(1).join('>\n'),profile);
+  const init=()=>vm.runInNewContext(part('<script id="profilePhotoScript">','</script>').replace(/^[\s\S]*?>\r?\n/,''),profile);
   init();
   fields.profileFile.files=[{type:'image/svg+xml',size:2}];
   await fields.profileFile.onchange();

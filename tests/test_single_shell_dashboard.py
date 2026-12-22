@@ -41,14 +41,22 @@ class SingleShellDashboardTests(unittest.TestCase):
             with self.subTest(removed=removed):
                 self.assertNotIn(removed, ADMIN_HTML)
 
+        # Balanced <div> / </div> inside #ssV3Overview (prevents trapping map/cards in sales-trends grid)
+        m = re.search(r'<main\s+id="ssV3Overview"[^>]*>([\s\S]*?)</main>', ADMIN_HTML)
+        self.assertIsNotNone(m)
+        ov_html = m.group(1)
+        opens = len(re.findall(r'<div\b[^>]*>', ov_html))
+        closes = len(re.findall(r'</div>', ov_html))
+        self.assertEqual(opens, closes, f"Unbalanced divs in #ssV3Overview: opens={opens}, closes={closes}")
+
         # Zero duplicate HTML IDs across the entire document
         ids = re.findall(r'\bid="([^"]+)"', ADMIN_HTML)
         dups = [k for k, v in Counter(ids).items() if v > 1]
         self.assertEqual(dups, [], f"Duplicate HTML IDs found: {dups}")
 
     def test_single_unified_design_system_and_obsolete_files_deleted(self):
-        self.assertIn('./assets/smart-saas.css?v=7', ADMIN_HTML)
-        self.assertIn('./assets/smart-saas.js?v=5', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.css?v=12', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.js?v=8', ADMIN_HTML)
         for obsolete in (
             "v2-tokens.css",
             "v2-components.css",
@@ -68,11 +76,11 @@ class SingleShellDashboardTests(unittest.TestCase):
             self.assertNotIn(f'id="{style_id}"', ADMIN_HTML)
 
     def test_light_default_and_dark_mode_toggle_present(self):
-        self.assertIn('<body data-theme="light" class="theme-light">', ADMIN_HTML)
+        self.assertIn("document.documentElement.dataset.theme = dashboardPreference() || 'light';", ADMIN_HTML)
         self.assertIn('id="ssThemeToggle"', ADMIN_HTML)
         self.assertIn('[data-theme="light"]', SAAS_CSS)
         self.assertIn('[data-theme="dark"]', SAAS_CSS)
-        self.assertIn("ss_theme_mode", SAAS_JS)
+        self.assertIn("ss_theme_mode", ADMIN_HTML)
 
     def test_no_sensitive_config_or_fake_online_defaults_in_unauth_html(self):
         for secret_or_fake in (
@@ -106,6 +114,16 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertIn('id="ordGovFilter"', ADMIN_HTML)
         self.assertIn('id="ordSourceFilter"', ADMIN_HTML)
         self.assertIn('id="checkoutGovernorate"', INDEX_HTML)
+
+    def test_nora_human_ai_voice_priority_and_acceptance(self):
+        noor_src = (ROOT / "smart_core" / "noor.py").read_text(encoding="utf-8")
+        self.assertIn("'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']", noor_src)
+        self.assertIn("voice_settings=dict(stability=0.42", noor_src)
+        self.assertIn("def speech(model, token, timeout, text, emotion='idle'):", noor_src)
+        bot_src = (ROOT / "bot.py").read_text(encoding="utf-8")
+        self.assertIn("'auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts'", bot_src)
+        self.assertIn('option value="auto"', ADMIN_HTML)
+        self.assertIn('option value="eleven_multilingual_v2"', ADMIN_HTML)
 
     def test_stable_production_proxy_and_strict_admin_cors(self):
         self.assertIn("PRODUCTION_API_URL", PROXY_JS)

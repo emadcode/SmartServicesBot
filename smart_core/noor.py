@@ -16,8 +16,8 @@ import requests
 CHOICES = {
     'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
-    'speech': ['auto', 'ar-EG-SalmaNeural', 'en-US-JennyNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
-               'gpt-4o-mini-tts', 'Aoede', 'Kore', 'Leda'],
+    'speech': ['auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts',
+               'Aoede', 'Kore', 'Leda', 'Zephyr', 'ar-EG-SalmaNeural', 'en-US-JennyNeural'],
     'listen': ['auto', 'gemini', 'whisper-1', 'groq', 'deepgram', 'local-whisper']
 }
 LOCK = RLock()
@@ -134,16 +134,21 @@ def listen(model, token, timeout, raw, mime):
     return resp.json()['text'].strip()
 
 
-def speech(model, token, timeout, text):
+def speech(model, token, timeout, text, emotion='idle'):
     arabic = bool(re.search('[ء-ي]', text))
-    style = ('Use everyday Cairo Egyptian Arabic.' if arabic else 'Use conversational American English.')
-    style += (' Speak like a colleague chatting one-on-one, warm and relaxed. '
-              'Pause briefly between ideas, vary the emphasis gently, and read figures clearly. '
-              'Keep all words and numbers exactly as given. Do not add a greeting.')
+    tone = {
+        'happy': 'Sound warm, upbeat, and lightly smiling.',
+        'concerned': 'Sound calm, reassuring, empathetic, and steady.',
+    }.get(str(emotion or 'idle').lower(), 'Sound warm, relaxed, and genuinely conversational.')
+    style = ('Use natural everyday Cairo Egyptian Arabic (عامية مصرية لطيفة وبشرية).' if arabic
+             else 'Use warm conversational American English.')
+    style += (f' {tone} Speak like a smart female teammate chatting one-on-one, not a newsreader or robot. '
+              'Use gentle natural pauses, smooth phrasing, subtle intonation shifts, and clear numbers. '
+              'Read the transcript exactly as written without adding a greeting or extra words.')
     if model in ('ar-EG-SalmaNeural', 'en-US-JennyNeural'):
         import edge_tts
         async def synth():
-            comm = edge_tts.Communicate(text, model, rate='+0%')
+            comm = edge_tts.Communicate(text, model, rate='+2%', pitch='+1Hz')
             return b''.join([m['data'] async for m in comm.stream() if m['type']=='audio'])
         return asyncio.run(asyncio.wait_for(synth(), timeout))
     if model.startswith('eleven'):
@@ -151,7 +156,10 @@ def speech(model, token, timeout, text):
         if not re.fullmatch('[a-zA-Z0-9_-]+', vid):
             return None
         return post('https://api.elevenlabs.io/v1/text-to-speech/'+vid, token, timeout,
-                    headers={'xi-api-key': token}, json=dict(text=text, model_id=model)).content
+                    headers={'xi-api-key': token},
+                    json=dict(text=text, model_id=model,
+                              voice_settings=dict(stability=0.42, similarity_boost=0.78,
+                                                  style=0.35, use_speaker_boost=True))).content
     if model.startswith('gpt'):
         return post('https://api.openai.com/v1/audio/speech',token,timeout,
                     json=dict(model=model,voice='coral',input=text,
@@ -183,19 +191,19 @@ def credentials(folder, updates=None):
         return data
 
 
-def route(kind, folder, settings, *args, preferred=None):
+def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
     settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
     defaults = {'brain':['gemini-3.5-flash-lite','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
-                'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','ar-EG-SalmaNeural','Aoede']}
+                'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']}
     if kind == 'speech' and args and not re.search('[ء-ي]', args[0]):
-        defaults['speech'][2] = 'en-US-JennyNeural'
-    if model=='auto' and preferred in CHOICES[kind]:
+        defaults['speech'] = ['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','en-US-JennyNeural']
+    if model=='auto' and preferred and preferred != 'auto' and preferred in CHOICES[kind]:
         model=preferred
     if kind == 'brain' and model == 'gemini-2.5-flash':
         model = 'gemini-3.5-flash-lite'
-    end = time.monotonic()+17
+    end = time.monotonic()+(22 if kind=='speech' else 17)
     candidates = [model]+defaults[kind]
     tried=set()
     for option in candidates:
@@ -206,13 +214,15 @@ def route(kind, folder, settings, *args, preferred=None):
             continue
         tried.add(provider)
         reason = 'empty'
+        per_cap = 14 if (kind=='speech' and provider in ('GEMINI','ELEVENLABS','OPENAI')) else (13 if provider=='LOCAL' else 7)
         for attempt in range(2):
             left=end-time.monotonic()
             if left<1:
                 return None,None
             try:
-                value={'brain':brain,'listen':listen,'speech':speech}[kind](
-                    option,key(provider,settings),min(13 if provider=="LOCAL" else 7,left),*args)
+                fn = {'brain':brain,'listen':listen,'speech':speech}[kind]
+                call_kwargs = {'emotion': emotion} if kind == 'speech' else {}
+                value = fn(option, key(provider,settings), min(per_cap, left), *args, **call_kwargs)
                 if kind=='speech' and (not value or len(value)<128):
                     raise ValueError('empty audio')
                 if not value:
