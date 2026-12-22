@@ -280,5 +280,11 @@
         "engine": "gemini_directed+pollinations_ai",
         "prompt": "A luxury 3D commercial digital product poster backdrop for a VPN, featuring vibrant cyan and emerald lighting, glassmorphism elements, deep shadows, and rich dark negative space on the left. Strictly no text., no text, no words, no watermark",
         "updated_at": 1797797591
+    },
+    "128": {
+        "ai_generated": true,
+        "engine": "gemini_directed+pollinations_ai",
+        "prompt": "Luxury dark 3D digital product poster backdrop, vibrant glowing cyan and purple neon lighting, layered translucent glassmorphism shapes, deep depth of field, ample dark negative space on the left, strictly no text, letters, or watermarks., no text, no words, n",
+        "updated_at": 1797898328
     }
 }
