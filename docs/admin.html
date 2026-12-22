@@ -105,6 +105,7 @@
 <button type="button" class="cc-nav-item" data-cc-key="finance" onclick="ssV3Navigate(&quot;finance&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8V5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h15v-5M20 8H5a2 2 0 0 1 0-4M20 11h-5a2 2 0 0 0 0 5h5z"/></svg><span>المركز المالي</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="deposits" onclick="ssV3Navigate(&quot;deposits&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l2 11v5H2v-5zM2 15h6l2 3h4l2-3h6"/></svg><span>طلبات الشحن</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="payments" onclick="ssV3Navigate(&quot;payments&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span>إدارة المدفوعات</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="real_transfers" onclick="ssV3Navigate(&quot;real_transfers&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>التحويلات الحقيقية</span></button>
 </details>
 <details class="cc-nav-group"><summary class="cc-nav-label">التشغيل</summary>
 <button type="button" class="cc-nav-item" data-cc-key="tg_bot" onclick="ssV3Navigate(&quot;tg_bot&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-9 20-3-9-8-3zM10 13 22 2"/></svg><span>بوت تيليجرام</span></button>
@@ -791,6 +792,89 @@
     </div>
 
     <!-- Tab 4: Settings & Payment Gateways -->
+    <!-- Real Transfers & Authoritative Payment Verification Section (Phase 2) -->
+    <div id="tab-real_transfers" class="section card">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;">💳 التحويلات الحقيقية والتحقق المالي المعتمد</h2>
+          <p style="margin:4px 0 0; color:var(--ss-muted); font-size:13px; line-height:1.6;">
+            يعرض هذا القسم التحويلات الحقيقية المرصودة (<code>SMS</code> / <code>إشعارات الموبايل</code> فقط — بدون أي معاملات <code>demo</code> تجريبية) ومطابقتها بطلبات العملاء، بالإضافة إلى الاعتمادات المالية الموثّقة فقط.
+          </p>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn-primary" onclick="reconcileRealPaymentsNow()">🔄 مزامنة وفحص الآن</button>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; color:var(--ss-ink);">
+            <input id="rpLiveToggle" type="checkbox" checked> تحديث لحظي (كل 5 ثوانٍ)
+          </label>
+          <span id="rpLiveStatus" style="font-size:11.5px; color:var(--ss-muted);">متابعة لحظية: جاهز</span>
+        </div>
+      </div>
+
+      <div style="background:rgba(245,158,11,0.10); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink); line-height:1.65;">
+        <b>🛡️ قاعدة أمان إلزامية:</b> رسائل <code>SMS</code> وإشعارات الهاتف المرصودة عبر <code>SmartCashGateway</code> أو <code>ntfy</code> تُستخدم كـ <b>دليل مطابقة فقط</b> ولا تضيف أي رصيد حقيقي تلقائياً. الإضافة التلقائية تتم فقط بعد تحقق مالي موثّق من مصدر معتمد (<b>AvenorPay</b> أو <b>Paymob</b>) مع منع التكرار.
+      </div>
+
+      <div class="ss-kpi-grid" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px;">
+        <article class="ss-kpi-card"><span class="ss-kpi-lbl">AvenorPay (مصدر معتمد)</span><strong class="ss-kpi-val" id="rpRailAvenor">—</strong><small id="rpRailAvenorSub">فحص الحالة…</small></article>
+        <article class="ss-kpi-card"><span class="ss-kpi-lbl">Paymob (مصدر معتمد)</span><strong class="ss-kpi-val" id="rpRailPaymob">—</strong><small>HMAC Webhook</small></article>
+        <article class="ss-kpi-card"><span class="ss-kpi-lbl">SmartCashGateway</span><strong class="ss-kpi-val" id="rpRailGw">—</strong><small>أدلة SMS/إشعارات فقط</small></article>
+        <article class="ss-kpi-card"><span class="ss-kpi-lbl">ntfy Listener</span><strong class="ss-kpi-val" id="rpRailNtfy">—</strong><small id="rpRailNtfySub">مراقبة الإشعارات</small></article>
+        <article class="ss-kpi-card"><span class="ss-kpi-lbl">شحن موثّق معتمد</span><strong class="ss-kpi-val" id="rpVerifiedTotal">0 EGP</strong><small id="rpVerifiedCount">0 عملية</small></article>
+      </div>
+
+      <div id="rpBlockersBox" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
+        <strong>🚧 العوائق الحالية أمام الشحن الحقيقي التلقائي:</strong>
+        <ul id="rpBlockersList" style="margin:6px 0 0; padding-right:18px; line-height:1.7; color:var(--ss-muted);"><li>اضغط «مزامنة وفحص الآن» لعرض الحالة الفعلية.</li></ul>
+      </div>
+
+      <h3 style="margin:0 0 8px; font-size:14.5px; color:var(--ss-ink);">📡 التحويلات الحقيقية المرصودة (SMS / إشعارات — معزولة عن Demo)</h3>
+      <div class="table-wrap" style="margin-bottom:16px;">
+        <table>
+          <thead>
+            <tr>
+              <th>المرجع / الجهاز</th>
+              <th>المزوّد / المحفظة</th>
+              <th>المحوّل</th>
+              <th>المبلغ</th>
+              <th>المصدر</th>
+              <th>الطلب المرتبط</th>
+              <th>الحالة والملاحظة</th>
+            </tr>
+          </thead>
+          <tbody id="rpObservedTbody"><tr><td colspan="7" style="text-align:center; color:var(--ss-muted);">لا توجد تحويلات مرصودة محمّلة بعد.</td></tr></tbody>
+        </table>
+      </div>
+
+      <h3 style="margin:0 0 8px; font-size:14.5px; color:var(--ss-ink);">✅ الاعتمادات المالية الموثّقة (AvenorPay / Paymob)</h3>
+      <div class="table-wrap" style="margin-bottom:16px;">
+        <table>
+          <thead>
+            <tr>
+              <th>الوقت</th>
+              <th>الطلب</th>
+              <th>العميل</th>
+              <th>المبلغ</th>
+              <th>المصدر المعتمد</th>
+              <th>الحالة</th>
+            </tr>
+          </thead>
+          <tbody id="rpCreditsTbody"><tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد اعتمادات موثّقة مسجلة بعد.</td></tr></tbody>
+        </table>
+      </div>
+
+      <details style="background:var(--ss-bg); border:1px solid var(--ss-border); border-radius:10px; padding:10px 12px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px; color:var(--ss-ink);">🧾 سجل تدقيق التحقق المالي الحقيقي (Real Audit Log)</summary>
+        <div class="table-wrap" style="margin-top:10px;">
+          <table>
+            <thead>
+              <tr><th>الوقت</th><th>الإجراء</th><th>المرجع</th><th>المصدر</th><th>المبلغ</th><th>التفاصيل</th></tr>
+            </thead>
+            <tbody id="rpAuditTbody"><tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد سجلات بعد.</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+
     <!-- Dedicated Admin-Only Payment Gateway Test Section (Isolated Sandbox) -->
     <div id="tab-gateway_test" class="section card">
       <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
@@ -11233,6 +11317,134 @@
         _cgLedgerBusy = false;
       }
     }
+    let _rpBusy = false;
+    let _rpLiveTimer = null;
+    function rpEsc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function rpStatusBadge(st) {
+      const m = {
+        observed_unverified: '⚠️ دليل مرصود (غير موثّق مالياً)',
+        mismatch: '❌ عدم تطابق مبلغ',
+        verified_credited: '✅ موثّق ومشحون',
+        review_required: '⚠️ يحتاج مراجعة',
+        duplicate_blocked: '🛡️ منع تكرار',
+        blocked: '🚫 مرفوض أمنياً'
+      };
+      return m[st] || rpEsc(st || '—');
+    }
+    async function loadRealPaymentsOverview(syncRemote = false) {
+      if (typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY || _rpBusy) return;
+      _rpBusy = true;
+      const stEl = document.getElementById('rpLiveStatus');
+      try {
+        const res = await api(`/admin/api/real-payments/overview?limit=80${syncRemote ? '&sync=1' : ''}`, null, 'GET');
+        if (!res?.ok) return;
+        const r = res.rails_status || {};
+        const av = r.avenorpay || {};
+        const pm = r.paymob || {};
+        const gw = r.smart_cash_gateway || {};
+        const nt = r.ntfy || {};
+        const setEl = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+        setEl('rpRailAvenor', av.status === 'ready' ? '🟢 جاهز' : (av.status === 'partial' ? '🟡 ناقص Webhook' : '🔴 ناقص مفاتيح'));
+        setEl('rpRailAvenorSub', av.api_configured ? (av.webhook_secret_configured ? 'API + Webhook مفعّلين' : 'استعلام API فقط') : 'AVENOR_KEY_ID / SECRET');
+        setEl('rpRailPaymob', pm.status === 'ready' ? '🟢 جاهز' : '🔴 ناقص مفاتيح');
+        setEl('rpRailGw', gw.configured ? '🟡 دليل فقط' : '🔴 ناقص مفتاح');
+        setEl('rpRailNtfy', nt.connected ? '🟢 متصل الآن' : '🔴 غير متصل');
+        setEl('rpRailNtfySub', nt.last_poll_str || nt.last_error || 'لم يتصل بعد');
+        const sm = res.summary || {};
+        setEl('rpVerifiedTotal', `${sm.verified_total_egp ?? 0} EGP`);
+        setEl('rpVerifiedCount', `${sm.verified_credits_count ?? 0} عملية موثّقة`);
+        if (stEl) stEl.textContent = `🟢 آخر تحديث: ${new Date().toLocaleTimeString('ar-EG')} · مرصود: ${sm.observed_count ?? 0}`;
+
+        const bl = document.getElementById('rpBlockersList');
+        if (bl) {
+          const arr = Array.isArray(res.blockers) ? res.blockers : [];
+          bl.innerHTML = arr.length ? arr.map(x => `<li>${rpEsc(x)}</li>`).join('') : '<li>لا توجد عوائق نشطة.</li>';
+        }
+        const ot = document.getElementById('rpObservedTbody');
+        if (ot) {
+          const rows = res.observed_transfers || [];
+          ot.innerHTML = rows.length ? rows.map(o => `
+            <tr>
+              <td dir="ltr" style="font-size:11.5px;"><code>${rpEsc(o.ref)}</code><br><small style="color:var(--ss-muted);">${rpEsc(o.device)}</small></td>
+              <td>${rpEsc(o.provider)}<br><small style="color:var(--ss-muted);">${rpEsc(o.account)}</small></td>
+              <td dir="ltr" style="font-size:12px;">${rpEsc(o.sender)}</td>
+              <td><b>${rpEsc(o.amount_egp)} EGP</b></td>
+              <td><code>${rpEsc(o.source)}</code></td>
+              <td style="font-size:11.5px;">${rpEsc(o.matched_req_id || '—')}</td>
+              <td style="font-size:12px;">${rpStatusBadge(o.recon_status)}<br><small style="color:var(--ss-muted);">${rpEsc(o.note || '')}</small></td>
+            </tr>
+          `).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--ss-muted);">لا توجد تحويلات SMS/إشعارات مرصودة حالياً.</td></tr>';
+        }
+        const ct = document.getElementById('rpCreditsTbody');
+        if (ct) {
+          const crows = res.verified_credits || [];
+          ct.innerHTML = crows.length ? crows.map(c => `
+            <tr>
+              <td style="font-size:11px; white-space:nowrap;">${new Date((c.created_at || 0) * 1000).toLocaleString('ar-EG')}</td>
+              <td><code>${rpEsc(c.order_id)}</code></td>
+              <td>${rpEsc(c.user_id)}</td>
+              <td><b>${rpEsc(c.amount_egp)} EGP</b></td>
+              <td><code>${rpEsc(c.source)}</code></td>
+              <td>${rpStatusBadge('verified_credited')}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد اعتمادات مالية موثّقة بعد.</td></tr>';
+        }
+        const at = document.getElementById('rpAuditTbody');
+        if (at) {
+          const arows = res.audit_log || [];
+          at.innerHTML = arows.length ? arows.slice(0, 50).map(a => `
+            <tr>
+              <td style="font-size:11px; white-space:nowrap;">${new Date((a.ts || 0) * 1000).toLocaleString('ar-EG')}</td>
+              <td><code>${rpEsc(a.action)}</code></td>
+              <td style="font-size:11.5px;">${rpEsc(a.ref_id || '—')}</td>
+              <td><code>${rpEsc(a.source || '—')}</code></td>
+              <td>${a.amount_egp ? rpEsc(a.amount_egp) + ' EGP' : '—'}</td>
+              <td style="font-size:11.5px; color:var(--ss-muted);">${rpEsc(a.detail || '—')}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد سجلات بعد.</td></tr>';
+        }
+      } catch (_) {
+        if (stEl) stEl.textContent = '⚠️ تعذر تحديث التحويلات الحقيقية مؤقتاً';
+      } finally {
+        _rpBusy = false;
+      }
+    }
+    async function reconcileRealPaymentsNow() {
+      const stEl = document.getElementById('rpLiveStatus');
+      if (stEl) stEl.textContent = '⏳ جاري المزامنة والمطابقة…';
+      try {
+        const res = await api('/admin/api/real-payments/reconcile', {});
+        toast(res?.message || '✅ تمت المزامنة الآمنة.');
+        await loadRealPaymentsOverview(false);
+      } catch (e) {
+        toast('❌ تعذرت المزامنة: ' + (e.message || e), true);
+      }
+    }
+    function stopRealPaymentsLiveSync() {
+      if (_rpLiveTimer) { clearInterval(_rpLiveTimer); _rpLiveTimer = null; }
+    }
+    function startRealPaymentsLiveSync() {
+      stopRealPaymentsLiveSync();
+      const tog = document.getElementById('rpLiveToggle');
+      const stEl = document.getElementById('rpLiveStatus');
+      if (tog && !tog.dataset.rpBound) {
+        tog.dataset.rpBound = '1';
+        tog.addEventListener('change', () => {
+          if (tog.checked) startRealPaymentsLiveSync();
+          else { stopRealPaymentsLiveSync(); if (stEl) stEl.textContent = 'متابعة لحظية: متوقفة يدوياً'; }
+        });
+      }
+      if (tog && !tog.checked) return;
+      _rpLiveTimer = setInterval(() => {
+        const t = document.getElementById('tab-real_transfers');
+        const tg = document.getElementById('rpLiveToggle');
+        if (!t || (!t.classList.contains('active') && t.offsetParent === null)) { stopRealPaymentsLiveSync(); return; }
+        if (document.visibilityState !== 'visible' || (tg && !tg.checked)) return;
+        loadRealPaymentsOverview(true);
+      }, 5000);
+    }
     function stopCashGatewayLiveSync() {
       if (_cgLiveTimer) { clearInterval(_cgLiveTimer); _cgLiveTimer = null; }
     }
@@ -15334,6 +15546,7 @@
         ['users', ['افتح العملاء', 'افتح المستخدمين', 'العملاء', 'المستخدمين', 'open users', 'open customers']],
         ['deposits', ['افتح المدفوعات', 'افتح الشحن', 'طلبات الشحن', 'المدفوعات', 'open payments', 'open deposits']],
         ['gateway_test', ['اختبار البوابة', 'بوابة الدفع', 'ساندبوكس', 'open gateway test', 'open sandbox']],
+        ['real_transfers', ['التحويلات الحقيقية', 'تحويلات حقيقية', 'التحقق المعتمد', 'open real transfers']],
         ['prices', ['افتح الخدمات', 'افتح الاسعار', 'افتح الأسعار', 'الخدمات', 'open services', 'open prices']],
         ['add_service', ['اضافه خدمه', 'إضافة خدمة', 'افتح المنتجات', 'add service']],
         ['tg_bot', ['افتح البوت', 'بوت تيليجرام', 'غير اللوجو', 'تغيير اللوجو', 'open bot', 'open telegram']],
@@ -16472,7 +16685,7 @@ let ssV3Data = null;
 let ssV3Live = false;
 const ssV3Titles = {
   master:'نظرة عامة', orders:'الطلبات', users:'العملاء', prices:'المنتجات والخدمات',
-  finance:'المركز المالي', deposits:'طلبات الشحن', payments:'إدارة المدفوعات', gateway_test:'اختبار بوابة الدفع (Sandbox)',
+  finance:'المركز المالي', deposits:'طلبات الشحن', payments:'إدارة المدفوعات', real_transfers:'التحويلات الحقيقية والتحقق المعتمد', gateway_test:'اختبار بوابة الدفع (Sandbox)',
   botlooks:'مظهر البوت', botstyle:'تخصيص البوت', website:'إدارة الموقع', tg_bot:'بوت تيليجرام', campaigns:'التسويق والحملات',
   automation:'الأتمتة الذكية', extapi:'تكاملات API', monitoring:'مراقبة النظام',
   backups:'النسخ الاحتياطي', settings:'الإعدادات', security:'الأمان والصلاحيات',
@@ -17460,6 +17673,8 @@ const offerPreviousSelect=ssV3Select;
 ssV3Select=function(name){
   if(name==='broadcast'){offerMount();studioLoad();}
   if(name==='gateway_test'){if(typeof loadCashGatewayConfig==='function')loadCashGatewayConfig();if(typeof loadCashGatewayLedger==='function')loadCashGatewayLedger(true);if(typeof startCashGatewayLiveSync==='function')startCashGatewayLiveSync();}
+  if(name==='real_transfers'){if(typeof loadRealPaymentsOverview==='function')loadRealPaymentsOverview(true);if(typeof startRealPaymentsLiveSync==='function')startRealPaymentsLiveSync();}
+  else if(typeof stopRealPaymentsLiveSync==='function'){stopRealPaymentsLiveSync();}
   else if(typeof stopCashGatewayLiveSync==='function'){stopCashGatewayLiveSync();}
   const active=[...document.querySelectorAll('#ssV3Sidebar [data-cc-key]')].find(b=>b.dataset.ccKey===name);
   if(active&&!document.getElementById('adminWrap')?.classList.contains('neon-collapsed')){const group=active.closest('details');if(group)group.open=true;}
