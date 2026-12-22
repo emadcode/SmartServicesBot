@@ -75,3 +75,38 @@ assert.equal(nodes.neonCatalogGrid.children.length,1);
 assert.equal(ctx.colorForValue(0,0,ctx.choroScale()),'var(--ss-choro-0)');
 assert.equal(ctx.colorForValue(8,8,ctx.choroScale()),'var(--ss-choro-4)');
 console.log('PASS: scripts, counters, status chart, order filters, date ranges, catalogue pagination, map scale');
+
+// Voice selection and profile-photo persistence without microphone or network.
+const voices={};
+vm.runInNewContext(part('function noraClean','function noraNote'),voices);
+assert.equal(voices.noraVoiceFor('Salma','صباح الخير'),'Salma');
+assert.equal(voices.noraVoiceFor('Salma','Good morning'),'Jenny');
+assert.equal(voices.noraVoiceFor('Aoede','تمام'),'Aoede');
+assert.equal(voices.noraClean('**طلبات**\n8 EGP https://test.invalid'),'طلبات. 8 EGP');
+assert.match(voices.noraEngineLabel('en-US-JennyNeural'),/Jenny/);
+(async()=>{
+  const fields={}, storage=new Map(), slots=[{},{}];
+  slots.forEach(slot=>slot.replaceChildren=img=>slot.photo=img.src);
+  const profile={
+    localStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
+    document:{getElementById:id=>fields[id]??={},querySelectorAll:()=>slots,
+      createElement:()=>({getContext:()=>({drawImage:(_,x,y,w,h)=>assert.deepEqual([x,y,w,h],[50,0,100,100])}),
+        toDataURL:()=> 'data:image/png;base64,TEST'})},
+    Image:class {},createImageBitmap:async()=>({width:200,height:100,close(){}})
+  };
+  const init=()=>vm.runInNewContext(part('<script id="profilePhotoScript">','</script>').split('>\n').slice(1).join('>\n'),profile);
+  init();
+  fields.profileFile.files=[{type:'image/svg+xml',size:2}];
+  await fields.profileFile.onchange();
+  assert.equal(storage.size,0);
+  fields.profileFile.files=[{type:'image/jpeg',size:500}];
+  await fields.profileFile.onchange();
+  assert.equal(storage.size,1);
+  slots[0].photo=null;
+  init();
+  assert(slots.every(s=>s.photo==='data:image/png;base64,TEST'));
+  fields.profileClear.onclick();
+  assert.equal(storage.size,0);
+  assert(fields.profileClear.hidden);
+  console.log('PASS: voice selection, cleanup, photo validation, crop, persistence and removal');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -11364,7 +11364,7 @@ def admin_api_ai_chat():
             f"CURRENT_DASHBOARD_TAB: {current_tab or 'unknown'}\n"
             f"ARABIC_SLANG_MEANINGS: {colloquial_ctx}\n"
             f"SAVED_MEMORIES:\n{mem_block}\n"
-            f"Preferred language: {lang}\n"
+            f"Preferred language: { {'ar': 'Reply in conversational Cairo Egyptian Arabic.', 'en': 'Reply in conversational English.'}.get(lang, 'Match the user language.')}\n"
             f"LIVE_DATABASE_SNAPSHOT: {json.dumps(dict((k,v) for k,v in snap.items() if isinstance(v,(int,float))), ensure_ascii=False)}"
         )
         conv_lines = []
@@ -11459,7 +11459,7 @@ def admin_api_ai_tts():
     text = str(data.get('text') or '').strip()[:700]
     voice_name = str(data.get('voice') or 'Salma').strip()
     emotion = str(data.get('emotion') or 'idle').strip().lower()
-    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'OpenAI_Coral'):
+    if voice_name not in ('Salma', 'Zariyah', 'Fatima', 'Ava', 'Jenny', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'OpenAI_Coral'):
         voice_name = 'Salma'
     if not text:
         return jsonify({"ok": False, "error": "empty_text"}), 400
@@ -11477,7 +11477,7 @@ def admin_api_ai_tts():
                 (r'\bSmartServicesBot\b', 'سمارت سيرفيس'),
                 (r'\bSmartServices\b', 'سمارت سيرفيس'),
                 (r'\bEGP\b', 'جنيه'),
-                (r'\bUSDT?\b', 'دولار'),
+                (r'\bUSD\b', 'دولار'),
                 (r'\bAPI\b', 'إيه بي آي'),
                 (r'\bntfy\b', 'تطبيق الإشعارات'),
                 (r'\bVIP\b', 'في آي بي'),
@@ -11500,13 +11500,14 @@ def admin_api_ai_tts():
                 ('دعني', 'خليني'),
             ]
             for msa, egy in msa_to_egy:
-                out = out.replace(msa, egy)
+                out = re.sub(r'(?<!\w)' + re.escape(msa) + r'(?!\w)', egy, out)
         out = re.sub(r'\s+', ' ', out).strip(' ،.')
         return out or raw_t
 
     spoken_text = _egyptianize_for_speech(text)
 
-    preferred = {'OpenAI_Coral':'gpt-4o-mini-tts'}.get(voice_name,voice_name)
+    preferred = {'OpenAI_Coral': 'gpt-4o-mini-tts', 'Salma': 'ar-EG-SalmaNeural',
+                 'Jenny': 'en-US-JennyNeural'}.get(voice_name, voice_name)
     audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred)
     if not audio:
         return jsonify(ok=False,error='خدمات الصوت مش متاحة. راجع إعدادات نور.'),424

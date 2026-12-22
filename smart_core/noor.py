@@ -16,7 +16,7 @@ import requests
 CHOICES = {
     'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
-    'speech': ['auto', 'ar-EG-SalmaNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
+    'speech': ['auto', 'ar-EG-SalmaNeural', 'en-US-JennyNeural', 'eleven_multilingual_v2', 'eleven_flash_v2_5',
                'gpt-4o-mini-tts', 'Aoede', 'Kore', 'Leda'],
     'listen': ['auto', 'gemini', 'whisper-1', 'groq', 'deepgram', 'local-whisper']
 }
@@ -30,7 +30,7 @@ def vendor(model):
         if model.startswith(prefix):
             return name
     return {'local-whisper':'LOCAL', 'custom': 'CUSTOM_AI', 'openrouter': 'OPENROUTER', 'groq': 'GROQ',
-            'deepgram': 'DEEPGRAM', 'ar-EG-SalmaNeural': 'EDGE'}.get(model, 'GEMINI')
+            'deepgram': 'DEEPGRAM', 'ar-EG-SalmaNeural': 'EDGE', 'en-US-JennyNeural': 'EDGE'}.get(model, 'GEMINI')
 
 
 def key(name, settings):
@@ -135,10 +135,15 @@ def listen(model, token, timeout, raw, mime):
 
 
 def speech(model, token, timeout, text):
-    if model == 'ar-EG-SalmaNeural':
+    arabic = bool(re.search('[ء-ي]', text))
+    style = ('Use everyday Cairo Egyptian Arabic.' if arabic else 'Use conversational American English.')
+    style += (' Speak like a colleague chatting one-on-one, warm and relaxed. '
+              'Pause briefly between ideas, vary the emphasis gently, and read figures clearly. '
+              'Keep all words and numbers exactly as given. Do not add a greeting.')
+    if model in ('ar-EG-SalmaNeural', 'en-US-JennyNeural'):
         import edge_tts
         async def synth():
-            comm = edge_tts.Communicate(text, model, rate='+3%')
+            comm = edge_tts.Communicate(text, model, rate='+0%')
             return b''.join([m['data'] async for m in comm.stream() if m['type']=='audio'])
         return asyncio.run(asyncio.wait_for(synth(), timeout))
     if model.startswith('eleven'):
@@ -150,9 +155,9 @@ def speech(model, token, timeout, text):
     if model.startswith('gpt'):
         return post('https://api.openai.com/v1/audio/speech',token,timeout,
                     json=dict(model=model,voice='coral',input=text,
-                              instructions='Speak warmly in conversational Cairene Egyptian Arabic.')).content
+                              instructions=style)).content
     parts = google('gemini-2.5-flash-preview-tts',token,
-                   [{'text':'Read this in a warm natural Cairo accent: '+text}],timeout,
+                   [{'text':style+'\nRead aloud only the following transcript:\n'+text}],timeout,
                    responseModalities=['AUDIO'],speechConfig={'voiceConfig':{'prebuiltVoiceConfig':{'voiceName':model}}})
     pcm = base64.b64decode(parts[0]['inlineData']['data'])
     out = io.BytesIO()
@@ -184,6 +189,8 @@ def route(kind, folder, settings, *args, preferred=None):
     defaults = {'brain':['gemini-3.5-flash-lite','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','ar-EG-SalmaNeural','Aoede']}
+    if kind == 'speech' and args and not re.search('[ء-ي]', args[0]):
+        defaults['speech'][2] = 'en-US-JennyNeural'
     if model=='auto' and preferred in CHOICES[kind]:
         model=preferred
     if kind == 'brain' and model == 'gemini-2.5-flash':

@@ -29,7 +29,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=10">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=11">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
@@ -170,12 +170,71 @@
   <details class="neon-profile">
     <summary aria-label="حساب الإدارة"><span class="cc-avatar">S</span></summary>
     <div class="cc-pop">
+      <input hidden type="file" id="profileFile" accept="image/png,image/jpeg,image/webp">
+      <button type="button" id="profileChoose">تغيير الصورة الشخصية</button>
+      <button type="button" id="profileClear" hidden>إزالة الصورة</button>
+      <small id="profileHint" role="status">الصورة محفوظة على المتصفح ده بس</small>
       <button type="button" onclick="ssV3Navigate('settings');this.closest('details').open=false">الإعدادات</button>
       <button type="button" onclick="ssV3Navigate('security');this.closest('details').open=false">الأمان والصلاحيات</button>
       <button type="button" onclick="if(typeof logoutAdmin==='function')logoutAdmin()">قفل اللوحة</button>
     </div>
   </details>
 </header>
+<script id="profilePhotoScript">
+(() => {
+  const key = 'ss_dashboard_photo_v1';
+  const input = document.getElementById('profileFile');
+  const choose = document.getElementById('profileChoose');
+  const clear = document.getElementById('profileClear');
+  const hint = document.getElementById('profileHint');
+  function show(data) {
+    const valid = data?.startsWith('data:image/png;base64,');
+    for (const avatar of document.querySelectorAll('.neon-profile .cc-avatar, .cc-side-foot .cc-avatar')) {
+      avatar.textContent = 'S';
+      if (valid) {
+        const img = new Image();
+        img.alt = '';
+        img.src = data;
+        avatar.replaceChildren(img);
+      }
+    }
+    clear.hidden = !valid;
+  }
+  try { show(localStorage.getItem(key)); } catch {}
+  choose.onclick = () => input.click();
+  clear.onclick = () => {
+    try {
+      localStorage.removeItem(key);
+      show(null);
+      hint.textContent = 'تمت إزالة الصورة';
+    } catch { hint.textContent = 'تعذر مسح الصورة من المتصفح'; }
+  };
+  input.onchange = async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5242880) {
+      hint.textContent = 'اختار JPG أو PNG أو WebP لحد ٥ ميجا';
+      return;
+    }
+    choose.disabled = clear.disabled = true;
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 192;
+      const {width, height} = bitmap;
+      const size = Math.min(width, height);
+      canvas.getContext('2d').drawImage(bitmap, (width-size)/2, (height-size)/2, size, size, 0, 0, 192, 192);
+      const url = canvas.toDataURL('image/png');
+      localStorage.setItem(key, url);
+      show(url);
+      hint.textContent = 'اتحفظت على المتصفح ده بس';
+    } catch { hint.textContent = 'تعذر حفظ الصورة. جرّب صورة أصغر وصالحة'; }
+    finally { bitmap?.close(); choose.disabled = clear.disabled = false; }
+  };
+})();
+</script>
 <!-- ss-single-header:end -->
     <!-- Provider Low-Balance Urgent Alert Banner -->
     <div id="providerAlertBanner"
@@ -13730,25 +13789,25 @@
       <button type="button" onclick="sendAiQuick('تقرير أداء اليوم وأقترح أحسّن إيه؟')">📊 تقرير وتحسين</button>
     </div>
     <div class="ai-voice-bar">
-      <select id="aiVoiceLang" onchange="localStorage.setItem('ss_ai_lang', this.value)" style="padding:3px 6px; border-radius:8px; font-size:11px;">
-        <option value="en">EN Voice</option>
-        <option value="ar">مصري (AR)</option>
-        <option value="auto">Auto</option>
+      <select id="aiVoiceLang" aria-label="لغة المحادثة">
+        <option value="ar">مصري</option>
+        <option value="en">English</option>
+        <option value="auto">تلقائي</option>
       </select>
-      <select id="aiGoogleVoice" onchange="localStorage.setItem('ss_ai_gvoice', this.value)" style="padding:3px 6px; border-radius:8px; font-size:11px;" title="Natural Neural Female Voice">
-        <option value="Salma">Salma (مصري طبيعي)</option>
+      <select id="aiGoogleVoice" aria-label="صوت نورا">
+        <option value="Salma">سلمى / Jenny</option>
+        <option value="OpenAI_Coral">Coral · OpenAI</option>
+        <option value="Aoede">Aoede · Gemini</option>
+        <option value="Kore">Kore · Gemini</option>
         <option value="browser">صوت الجهاز</option>
-        <option value="Zariyah">Zariyah (عربي ناعم)</option>
-        <option value="Fatima">Fatima (خليجي طبيعي)</option>
-        <option value="Aoede">Aoede (Google Gemini)</option>
-        <option value="Kore">Kore (Google Gemini)</option>
-        <option value="OpenAI_Coral">Coral (OpenAI HD)</option>
       </select>
+      <button id="noraPreview" type="button">جرّب الصوت</button>
+      <small id="noraEngine" role="status">سلمى للمصري وJenny للإنجليزي حسب لغة الرد</small>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiContVoiceChk"> Voice Loop</label>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Say 'Hey Nour' or 'هاي نور' (does NOT trigger phone Google Assistant)"><input type="checkbox" id="aiWakeGogoChk" onchange="toggleGogoWakeWord(this.checked)"> Hey Nour</label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">Speed <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="0.95" style="width:46px;"></label>
-      <label style="display:inline-flex; align-items:center; gap:4px;">Vol <input type="range" id="aiVoiceVol" min="0.1" max="1" step="0.05" value="1" style="width:46px;"></label>
+      <label style="display:inline-flex; align-items:center; gap:4px;">السرعة <input type="range" id="aiVoiceSpeed" min="0.75" max="1.35" step="0.05" value="1" style="width:64px;"></label>
+      <label style="display:inline-flex; align-items:center; gap:4px;">الصوت <input type="range" id="aiVoiceVol" min="0.1" max="1" step="0.05" value="1" style="width:46px;"></label>
     </div>
     <div class="ai-drw-foot">
       <button type="button" id="aiMicBtn" class="ai-ico-btn" onclick="toggleAiMicInput()" title="Talk with microphone (Speech-to-Text)">🎙️</button>
@@ -13771,7 +13830,10 @@
         localStorage.setItem('ss_ai_voice_v2', '1');
       }
       const gSel = document.getElementById('aiGoogleVoice');
-      if (gSel) gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Salma';
+      if (gSel) {
+        gSel.value = localStorage.getItem('ss_ai_gvoice') || 'Salma';
+        if (!gSel.value) gSel.value = 'Salma';
+      }
       const ag = document.getElementById('aiAutoGreetChk');
       if (ag) ag.checked = localStorage.getItem('ss_ai_autogreet') !== '0';
       const mb = document.getElementById('aiMuteBtn');
@@ -14021,7 +14083,7 @@
     }
     function repeatLastNoorReply() {
       if (!_NOOR_LAST_REPLY) return toast('مفيش رد سابق أعيده دلوقتي', true);
-      aiSpeakText(_NOOR_LAST_REPLY, true);
+      aiSpeakText(_NOOR_LAST_REPLY, true, null, true);
     }
     function _getCurrentDashboardTab() {
       const active = document.querySelector('.saas-main .section.active');
@@ -14381,11 +14443,42 @@
       try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     }
 
+    function noraClean(text) {
+      return String(text || '').replace(/\x60{3}[\s\S]*?\x60{3}/g,' ')
+        .replace(/https?:\/\/\S+/g,' ').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#|]/gu,' ')
+        .replace(/([^.!?؟،\s])[ \t]*\n+/g,'$1. ').replace(/\s+/g,' ').trim();
+    }
+    function noraVoiceFor(choice, text) {
+      return choice === 'Salma' && !/[ء-ي]/.test(text) && /[a-z]/i.test(text) ? 'Jenny' : choice;
+    }
+    function noraEngineLabel(engine) {
+      return ({'ar-EG-SalmaNeural':'سلمى · مصري','en-US-JennyNeural':'Jenny · English',
+        'gpt-4o-mini-tts':'Coral · OpenAI',Aoede:'Aoede · Gemini',Kore:'Kore · Gemini',
+        Leda:'Leda · Gemini'})[engine] || (engine.startsWith('eleven') ? 'ElevenLabs' : 'صوت السيرفر');
+    }
+    function noraNote(label) {
+      document.getElementById('noraEngine').textContent = label;
+    }
+    for (const [id,key] of [['aiGoogleVoice','ss_ai_gvoice'],['aiVoiceLang','ss_ai_lang'],
+                            ['aiVoiceSpeed','ss_nora_rate'],['aiVoiceVol','ss_nora_volume']]) {
+      const field = document.getElementById(id);
+      if (field.type === 'range' && localStorage.getItem(key)) field.value = localStorage.getItem(key);
+      field.onchange = () => {
+        _aiStopAllAudio();
+        localStorage.setItem(key,field.value);
+        noraNote('اضغط «جرّب الصوت» لسماع اختيارك');
+      };
+    }
+    document.getElementById('noraPreview').onclick = () => {
+      const english = document.getElementById('aiVoiceLang').value === 'en';
+      aiSpeakText(english ? "Hey, I'm Nora. Want to take a quick look at today's orders together?"
+        : 'إزيّك؟ أنا نورا. تحب نراجع طلبات النهارده سوا؟', true, null, true);
+    };
     const _AI_TTS_CACHE = new Map();
     async function aiSpeakText(text, force = false, onEnd = null, voiceRequest = false) {
       if (!voiceRequest && !document.getElementById('vSynth')?.checked && !window.deskTest && !(typeof _GOGO_WAKE_ON !== 'undefined' && _GOGO_WAKE_ON)) {if (onEnd) setTimeout(onEnd,250); return;}
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
-      const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF•*`#]/gu, ' ').replace(/\s+/g, ' ').trim();
+      const clean = noraClean(text);
       if (!clean) { if (onEnd) onEnd(); return; }
       // Strict single-voice lock: always cancel any previous speech/audio and tag this request with seq
       _aiStopAllAudio();
@@ -14404,18 +14497,19 @@
         document.body.appendChild(gAudio);
       }
       if (document.getElementById('aiGoogleVoice')?.value !== 'browser' && typeof ADMIN_KEY !== 'undefined' && ADMIN_KEY && typeof API_BASE !== 'undefined' && API_BASE) {
-        const gVoice = document.getElementById('aiGoogleVoice')?.value || localStorage.getItem('ss_ai_gvoice') || 'Salma';
-        localStorage.setItem('ss_ai_gvoice', gVoice);
+        const gVoice = noraVoiceFor(document.getElementById('aiGoogleVoice')?.value || 'Salma', clean);
+        noraNote('بحضّر الصوت…');
         const cacheKey = `${gVoice}|${clean.slice(0, 650)}`;
         const playUrl = async (url) => {
           if (typeof _getAiAudioCtx==='function') {
             const ctx=_getAiAudioCtx();
-            if(ctx?.state==='running'){
+            if(ctx?.state==='running' && Number(document.getElementById('aiVoiceSpeed').value) === 1){
               try {await _playDataUrlViaWebAudio(url,parseFloat(document.getElementById('aiVoiceSpeed')?.value)||1,mySeq,onEnd,stAudio);return}
               catch {if(mySeq!==_AI_SPEAK_SEQ)return}
             }
           }
           gAudio.src = url;
+          gAudio.preservesPitch = true;
           gAudio.muted = false;
           gAudio.volume = Math.max(0.05, Math.min(1, parseFloat(document.getElementById('aiVoiceVol')?.value || '1') || 1));
           gAudio.playbackRate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
@@ -14441,7 +14535,9 @@
         };
         window.deskVoiceState?.('thinking');
         if (_AI_TTS_CACHE.has(cacheKey)) {
-          const cachedUrl = _AI_TTS_CACHE.get(cacheKey);
+          const {url:cachedUrl, label} = _AI_TTS_CACHE.get(cacheKey);
+          window._AI_LAST_ENGINE_LABEL = label;
+          noraNote(label);
           try { await playUrl(cachedUrl); return; } catch (pe) {
             try {
               const rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
@@ -14460,9 +14556,10 @@
             if (mySeq !== _AI_SPEAK_SEQ) return;
             if (res && res.ok && res.audio_url) {
               const _eng = String(res.engine || '');
-              window._AI_LAST_ENGINE_LABEL = _eng.includes('SalmaNeural') ? 'Salma (مصري طبيعي)' : (_eng.includes('edge_neural') ? 'Neural Voice' : (_eng.includes('gemini') ? 'Gemini Voice' : 'Fallback MP3'));
+              window._AI_LAST_ENGINE_LABEL = noraEngineLabel(_eng);
+              noraNote(window._AI_LAST_ENGINE_LABEL);
               if (_AI_TTS_CACHE.size > 30) _AI_TTS_CACHE.clear();
-              _AI_TTS_CACHE.set(cacheKey, res.audio_url);
+              _AI_TTS_CACHE.set(cacheKey, {url:res.audio_url,label:window._AI_LAST_ENGINE_LABEL});
               try {
                 await playUrl(res.audio_url);
                 return;
@@ -14484,12 +14581,17 @@
             lastTtsErr = e.message || 'tts_network_err';
           }
         }
-        if (lastTtsErr && force) {
-          toast('⚠️ الصوت: ' + lastTtsErr, true);
-        }
+
       }
       if (mySeq !== _AI_SPEAK_SEQ) return;
-      // 2) Consistent locked fallback female voice (never switches mid-chat!)
+      if (document.getElementById('aiGoogleVoice')?.value !== 'browser') {
+        noraNote('الصوت الطبيعي مش متاح حاليًا. جرّب صوت تاني أو اختار صوت الجهاز.');
+        _AI_SPEAKING = false;
+        _setNourVisualState('idle');
+        if (onEnd) onEnd();
+        return;
+      }
+      noraNote('صوت الجهاز');
       if (!('speechSynthesis' in window)) { window.deskAudioError?.(); _AI_SPEAKING = false; if (onEnd) onEnd(); return; }
       const isAr = /[\u0600-\u06FF]/.test(clean);
       try {
@@ -14498,7 +14600,8 @@
         u.rate = parseFloat(document.getElementById('aiVoiceSpeed')?.value || '1') || 1;
         u.pitch = 1;
         const v = _getConsistentFallbackVoice(isAr);
-        if (v) u.voice = v;
+        if (v) { u.voice = v; noraNote('صوت الجهاز · ' + v.name); }
+        u.volume = Number(document.getElementById('aiVoiceVol').value);
         u.onend = () => { if (mySeq === _AI_SPEAK_SEQ) { _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
         u.onerror = () => { if (mySeq === _AI_SPEAK_SEQ) { window.deskAudioError?.(); _AI_SPEAKING = false; _setNourVisualState('idle'); if (onEnd) onEnd(); } };
         _setNourVisualState('speaking');
@@ -14699,7 +14802,7 @@
           answer = 'عدد الأشخاص اللي تفاعلوا مع البوت في آخر ٥ دقايق هو **' + result.active + '**. كل شخص بيتحسب مرة واحدة.';
         } catch { answer = 'تعذر جلب نشاط البوت دلوقتي. جرّب تاني بعد شوية.'; }
         _appendAiMsg(answer, 'bot');
-        if (fromVoice && ssVoiceEpoch === ssNoraVoiceEpoch) aiSpeakText(answer, true);
+        if (fromVoice && ssVoiceEpoch === ssNoraVoiceEpoch) aiSpeakText(answer, true, null, true);
         return;
       }
       if (window.deskCommand?.(txt,fromVoice))return;
@@ -14713,7 +14816,7 @@
             setTimeout(() => {
               if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
             }, 250);
-        });
+        }, true);
         return;
       }
       _AI_CHAT_HISTORY.push({ role: 'user', text: txt });
@@ -14762,7 +14865,7 @@
               if (ssVoiceEpoch === ssNoraVoiceEpoch && document.getElementById('aiContVoiceChk')?.checked) toggleAiMicInput(true);
             }, 250);
             }
-          }, fromVoice);
+          }, true);
         }
       } catch (e) {
         if (typEl.parentNode) typEl.remove();

@@ -62,3 +62,19 @@ class DashboardTests(unittest.TestCase):
         data=geo.governorate_analytics([order,dict(order),{'order_id':'old','total':5}])
         self.assertEqual(data['totals']['located_orders'],1)
         self.assertEqual(data['unknown']['orders'],1)
+
+    def test_voice_routing(self):
+        import re
+        tree = ast.parse(Path('bot.py').read_text(encoding='utf8'))
+        tree.body = [f for f in tree.body if isinstance(f,ast.FunctionDef) and f.name=='admin_api_ai_tts']
+        tree.body[0].decorator_list=[]
+        route = Mock(return_value=(b'RIFFtest','demo'))
+        request=Mock()
+        ns=dict(request=request,noor_router=Obj(route=route),DATA_DIR='',PRICE_SETTINGS={},
+                re=re,_is_admin_web_authorized=lambda:True,jsonify=lambda **kw:kw)
+        exec(compile(tree,'bot.py','exec'),ns)
+        for choice,model in [('Salma','ar-EG-SalmaNeural'),('Jenny','en-US-JennyNeural'),('OpenAI_Coral','gpt-4o-mini-tts')]:
+            request.get_json.return_value={'text':'التكييف الآن 50 EGP','voice':choice}
+            self.assertTrue(ns['admin_api_ai_tts']()['ok'])
+            self.assertEqual(route.call_args.kwargs['preferred'],model)
+            self.assertEqual(route.call_args.args[-1],'التكييف دلوقتي 50 جنيه')
