@@ -131,7 +131,7 @@
       items.push({ title: `${st.pending_deposits} طلب شحن بانتظار المراجعة`, nav: 'deposits' });
     }
     if (Number(st.orders_pending || 0) > 0) {
-      items.push({ title: `${st.orders_pending} طلب قيد التنفيذ أو المراجعة`, nav: 'orders' });
+      items.push({ title: `${st.orders_pending} طلب مفتوح`, nav: 'orders' });
     }
     badge.textContent = String(items.length);
     badge.hidden = items.length === 0;
@@ -241,16 +241,7 @@
   }
 
   function navigateToOrdersForGov(code) {
-    if (typeof window.showTab === 'function') window.showTab('orders');
-    else if (typeof window.ssV3Navigate === 'function') window.ssV3Navigate('orders');
-    setTimeout(() => {
-      const sel = document.getElementById('ordGovFilter');
-      if (sel) {
-        sel.value = code;
-        if (typeof window.renderOrders === 'function') window.renderOrders();
-        sel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 100);
+    window.showOrderSubset('',code);
   }
 
   function renderDetailPanel(row) {
@@ -281,7 +272,7 @@
         <span class="s-man" style="width:${(manC / totalS) * 100}%"></span>
       </div>
       <div class="ss-src-legend"><span>موقع: ${webC}</span><span>بوت: ${botC}</span>${apiC ? `<span>موزع: ${apiC}</span>` : ''}</div>
-      <button type="button" class="ss-gdp-cta" id="ssGovViewOrdersBtn">عرض طلبات محافظة ${esc(row.ar)}</button>`;
+      <button type="button" class="ss-gdp-cta" id="ssGovViewOrdersBtn">كل طلبات محافظة ${esc(row.ar)}</button>`;
     document.getElementById('ssGovViewOrdersBtn')?.addEventListener('click', () => navigateToOrdersForGov(row.code));
   }
 
@@ -301,9 +292,11 @@
     }
 
     const ds = await loadDataset();
+    if (analytics !== lastAnalytics) return;
+    if (!ds) host.textContent = 'تعذّر تحميل حدود المحافظات. استخدم القائمة لاختيار محافظة.';
     const govRows = Array.isArray(analytics.governorates) ? analytics.governorates : [];
     const byCode = new Map(govRows.map((g) => [g.code, g]));
-    const maxVal = Math.max(0, ...govRows.map((g) => Number(g.revenue || 0) || Number(g.orders || 0)));
+    const maxVal = Math.max(0, ...govRows.map((g) => Number(g.orders || 0)));
 
     const prodSel = document.getElementById('ssMapProductFilter');
     if (prodSel && Array.isArray(analytics.products)) {
@@ -321,7 +314,7 @@
       svg.setAttribute('aria-label', 'خريطة محافظات مصر الـ 27');
       for (const poly of ds.governorates) {
         const row = byCode.get(poly.code) || { code: poly.code, ar: poly.ar, en: poly.en, orders: 0, revenue: 0, customers: 0, aov: 0, sales_pct: 0, completed_orders: 0, cancelled_orders: 0, sources: {} };
-        const val = Number(row.revenue || 0) || Number(row.orders || 0);
+        const val = Number(row.orders || 0);
         const path = document.createElementNS(ns, 'path');
         path.setAttribute('d', poly.d);
         path.setAttribute('class', 'ss-gov-poly');
@@ -358,21 +351,21 @@
     if (unkBox) {
       if ((unk.orders || 0) > 0) {
         unkBox.hidden = false;
-        unkBox.innerHTML = `<span>غير محدد الموقع: <b>${fmtNum(unk.orders)}</b> طلب · ${fmtNum(unk.revenue || 0)} EGP (${fmtNum(unk.sales_pct || 0)}%)</span><button type="button" id="ssUnkBtn">عرضها</button>`;
+        unkBox.innerHTML = `<span>غير محدد الموقع: <b>${fmtNum(unk.orders)}</b> طلب · ${fmtNum(unk.revenue || 0)} EGP (${fmtNum(unk.sales_pct || 0)}%)</span><button type="button" id="ssUnkBtn">كل الطلبات غير المحددة</button>`;
         document.getElementById('ssUnkBtn')?.addEventListener('click', () => navigateToOrdersForGov('__unknown__'));
       } else {
         unkBox.hidden = true;
       }
     }
 
-    const active = govRows.filter((g) => (g.orders || 0) > 0).slice(0, 12);
+    const active = govRows.filter(g => g.orders > 0).sort((a,b)=>b.orders-a.orders);
     if (!active.length) {
       list.innerHTML = '<div class="ss-empty-mini">لا توجد طلبات بمحافظات مؤكدة ضمن الفلتر الحالي.</div>';
       return;
     }
-    const maxL = Math.max(1, ...active.map((g) => Number(g.revenue || 0) || Number(g.orders || 0)));
+    const maxL = Math.max(1, ...active.map((g) => Number(g.orders || 0)));
     list.innerHTML = active.map((g) => {
-      const pct = Math.max(6, Math.round(((Number(g.revenue || 0) || Number(g.orders || 0)) / maxL) * 100));
+      const pct = Math.max(6, Math.round(((Number(g.orders || 0)) / maxL) * 100));
       return `<button type="button" class="ss-gov-row" data-code="${esc(g.code)}" aria-pressed="${selectedGovCode === g.code}">
         <div class="ss-gov-row-top"><b>${esc(g.ar)}</b><span>${fmtNum(g.orders)} طلب</span></div>
         <div class="ss-gov-meta"><span>${fmtNum(g.revenue || 0)} EGP</span><span>${fmtNum(g.sales_pct || 0)}%</span></div>
@@ -384,11 +377,18 @@
     });
   }
 
+  let requestId = 0;
+  function hasGeoFilters() {
+    return [...document.querySelectorAll('#ssMapFilters select')].some(s => s.value && s.value !== 'all');
+  }
   async function refreshGeo() {
-    if (typeof window.api !== 'function' || !window.API_BASE) return;
+    const current = ++requestId;
+    const feedback = document.getElementById('geoFeedback');
+    feedback.hidden = false;
+    feedback.textContent = 'جارٍ تحديث الخريطة…';
     const p = new URLSearchParams();
     const preset = document.getElementById('ssMapDatePreset')?.value || 'all';
-    if (preset !== 'all') p.set('date_from', new Date(Date.now() - Number(preset) * 86400000).toISOString().slice(0, 10));
+    if (preset !== 'all') p.set('date_from', new Date(Date.now() - (Number(preset)-1) * 86400000).toISOString().slice(0, 10));
     const prod = document.getElementById('ssMapProductFilter')?.value || '';
     const st = document.getElementById('ssMapStatusFilter')?.value || '';
     const src = document.getElementById('ssMapSourceFilter')?.value || '';
@@ -397,8 +397,13 @@
     if (src) p.set('source', src);
     try {
       const r = await window.api(`/admin/api/geo${p.toString() ? '?' + p.toString() : ''}`);
-      if (r && r.analytics) renderChoropleth(r.analytics);
-    } catch (_) {}
+      if (current !== requestId) return;
+      if (!r?.analytics) throw new Error('Missing governorate analytics');
+      await renderChoropleth(r.analytics);
+      if (current === requestId) feedback.hidden = true;
+    } catch (_) {
+      if (current === requestId) feedback.textContent = 'تعذّر تحديث الخريطة. البيانات المعروضة تخص آخر تحميل ناجح. حاول إعادة الضبط.';
+    }
   }
 
   /* ---------------- ONE Compact Floating Nora Widget ---------------- */
@@ -505,12 +510,15 @@
       fab.type = 'button';
       fab.id = 'ssNoraFab';
       fab.setAttribute('aria-label', 'فتح المساعدة نورا');
-      fab.innerHTML = '<i></i><span>اسأل نورا</span>';
+      fab.title = 'اسأل نورا';
+      fab.setAttribute('aria-controls', 'ssNoraDialog');
+      fab.setAttribute('aria-haspopup', 'dialog');
+      fab.innerHTML = '<svg class="ss-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg><span>نورا</span>';
       fab.addEventListener('click', () => {
         dlg.classList.remove('ss-nora-minimized');
         window.toggleAiAssistantDrawer(!dlg.open);
       });
-      document.body.appendChild(fab);
+      document.getElementById('ssThemeToggle').before(fab);
     }
 
     const syncFabVisibility = () => {
@@ -617,7 +625,7 @@
         const res = orig.call(this, state, live);
         updateExecKpis(state);
         showPresence(live ? state?.stats?.bot_visits_online : null, 'آخر مزامنة');
-        if (state && state.geo_analytics) renderChoropleth(state.geo_analytics);
+        if (state?.geo_analytics && !hasGeoFilters()) renderChoropleth(state.geo_analytics);
         if (live) checkLiveConnections();
         return res;
       };

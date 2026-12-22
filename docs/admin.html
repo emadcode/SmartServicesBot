@@ -29,7 +29,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=9">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=10">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
@@ -157,7 +157,7 @@
     <svg aria-hidden="true" class="ss-ic ss-ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 4.93-1.41 1.41m11.32-11.32-1.41 1.41"/></svg>
   </button>
   <div class="ss-pop-wrap">
-    <button type="button" class="cc-btn ss-quick-trigger" onclick="ssV3Pop('ccQuick')" aria-expanded="false">
+    <button type="button" class="cc-btn ss-quick-trigger" aria-label="إجراء سريع" onclick="ssV3Pop('ccQuick')" aria-expanded="false">
       <svg class="ss-ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>إجراء سريع</span>
     </button>
     <div id="ccQuick" class="cc-pop" hidden>
@@ -220,7 +220,7 @@
 <article class="ss-module-card"><h3>مساعدة نور</h3><p>اسأل نور عن بيانات المتجر المتاحة.</p><button type="button" onclick="ssNavigate(&#x27;nora&#x27;)">فتح نور</button></article>
 </div></section>
 <section id="tab-notifications" class="section card ss-workspace-page" dir="rtl"><header class="ss-module-heading"><div class="ss-page-kicker">مساحة العمل</div><h2>الإشعارات</h2><p>بنود المتابعة المتاحة من بيانات اللوحة الحالية.</p></header><div class="ss-module-grid">
-<article class="ss-module-card"><h3>الطلبات</h3><p>راجع الطلبات قيد التنفيذ.</p><button type="button" onclick="ssNavigate(&#x27;orders&#x27;)">عرض الطلبات</button></article>
+<article class="ss-module-card"><h3>الطلبات</h3><p>راجع الطلبات مفتوحة.</p><button type="button" onclick="ssNavigate(&#x27;orders&#x27;)">عرض الطلبات</button></article>
 <article class="ss-module-card"><h3>الشحن</h3><p>راجع طلبات الشحن المعلقة.</p><button type="button" onclick="ssNavigate(&#x27;deposits&#x27;)">عرض الشحن</button></article>
 <article class="ss-module-card"><h3>الدعم</h3><p>راجع تذاكر الدعم المفتوحة.</p><button type="button" onclick="ssNavigate(&#x27;tickets&#x27;)">عرض التذاكر</button></article>
 </div></section>
@@ -327,8 +327,8 @@
               <select id="ssMapProductFilter" aria-label="تصفية بالمنتج"><option value="">كل المنتجات</option></select>
               <select id="ssMapStatusFilter" aria-label="تصفية بالحالة">
                 <option value="">كل الحالات</option>
-                <option value="completed">مكتملة فقط</option>
-                <option value="pending">قيد التنفيذ / معلقة</option>
+                <option value="awaiting_payment">بانتظار الدفع</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتملة ومدفوعة</option>
+                <option value="pending">طلبات مفتوحة</option>
                 <option value="cancelled">ملغاة / مستردة</option>
               </select>
               <select id="ssMapSourceFilter" aria-label="تصفية بالمصدر">
@@ -340,12 +340,13 @@
               <button type="button" class="ss-btn" id="ssMapResetBtn">إعادة ضبط</button>
             </div>
           </div>
+          <p id="geoFeedback" role="status" hidden></p>
           <div class="ss-egypt-grid">
             <div class="ss-egypt-canvas" id="ssEgyptMap">
               <div id="ssGovTip" class="ss-gov-tip" hidden></div>
               <div id="ssEgyptSvgHost" class="ss-egypt-svg-host"></div>
               <div class="ss-choro-legend">
-                <span>كثافة المبيعات المؤكدة (بدون تخمين IP)</span>
+                <span>عدد الطلبات حسب المحافظة</span>
                 <span class="ss-swatches" id="ssChoroSwatches"></span>
               </div>
             </div>
@@ -372,7 +373,7 @@
           <section class="ss-panel">
             <div class="ss-panel-head">
               <div><h2>آخر الطلبات</h2></div>
-              <button type="button" class="ss-btn" onclick="ssV3Navigate('orders')">كل الطلبات</button>
+              <button type="button" class="ss-btn" onclick="showOrderSubset()">كل الطلبات</button>
             </div>
             <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div>
           </section>
@@ -1483,10 +1484,10 @@
             <option value="due_renewals">🔔 مواعيد التجديد القريبة والمنتهية</option>
             <option value="expiring_soon">🟠 قريب التجديد (≤5 أيام)</option>
             <option value="expired">🔴 منتهي ويحتاج تجديد</option>
-            <option value="completed">completed (مكتمل)</option>
-            <option value="processing">processing (قيد التجهيز)</option>
-            <option value="pending">pending (معلق)</option>
-            <option value="refunded">refunded (مسترد)</option>
+            <option value="completed">مكتمل</option>
+            <option value="processing">قيد التنفيذ</option>
+            <option value="pending">معلّق</option>
+            <option value="refunded">مسترد</option>
           </select>
           <select id="ordSourceFilter" onchange="renderOrders()" aria-label="تصفية حسب المصدر">
             <option value="">كل المصادر</option>
@@ -5106,7 +5107,7 @@
         else if (sf === 'expired') matchSf = (o.renewal_status === 'expired');
         else if (sf === 'resellers') matchSf = !!o.is_reseller_order;
         else if (sf === 'external_manual') matchSf = !!(o.is_off_bot || o.source === 'external_manual');
-        else if (sf) matchSf = (String(o.status || '').toLowerCase() === sf);
+        else if (sf) matchSf = (orderKey(o.status) === sf);
         let matchSrc = true;
         if (srcF) {
           const os = String(o.source || '').toLowerCase();
@@ -5173,7 +5174,7 @@
         ${notesStr ? `<div class="cp-ord-note">📝 ${_escOrdHtml(notesStr.slice(0, 95))}${notesStr.length > 95 ? '...' : ''}</div>` : ''}
       </td>
       <td><b>${o.total} EGP</b>${costProfitHtml}</td>
-      <td><span class="badge badge-blue">${_escOrdHtml(o.status)}</span></td>
+      <td><span class="badge badge-blue">${_escOrdHtml(orderLabel(o.status))}</span></td>
       <td>${renHtml}</td>
       <td>
         <div class="row" style="gap:5px; flex-wrap:wrap;">
@@ -5242,7 +5243,7 @@
         <div><span class="cp-od-lbl">المصدر:</span> <b>${isOffBot ? '🧾 خارج البوت' : (o.source === 'website' ? '🌐 الموقع' : (o.source === 'reseller_api' ? '🤝 موزع API' : '🤖 البوت'))}</b></div>
         <div><span class="cp-od-lbl">العميل:</span> <code>${_escOrdHtml(o.user_id || '—')}</code> ${o.username && o.username !== o.user_id ? `<b class="cp-od-accent">(@${_escOrdHtml(o.username)})</b>` : ''}</div>
         <div><span class="cp-od-lbl">سعر البيع:</span> <b class="cp-od-success">${o.total} EGP</b></div>
-        <div><span class="cp-od-lbl">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(o.status)}</span></div>
+        <div><span class="cp-od-lbl">الحالة:</span> <span class="badge badge-blue">${_escOrdHtml(orderLabel(o.status))}</span></div>
         <div><span class="cp-od-lbl">المحافظة:</span> <b>${o.governorate ? '📍 ' + _escOrdHtml(o.governorate) : 'غير محدد'}</b></div>
         <div><span class="cp-od-lbl">تاريخ الشراء:</span> <b>${_escOrdHtml(o.started_at || o.date || '—')}</b></div>
         ${hasCost ? `<div><span class="cp-od-lbl">التكلفة:</span> <b class="cp-od-warn">${o.cost} EGP</b>${Number(o.extra_fees || 0) > 0 ? ` <span class="cp-od-muted">(${o.base_cost ?? 0} + ${o.extra_fees} مصاريف)</span>` : ''}</div><div><span class="cp-od-lbl">صافي الربح:</span> <b class="${profNum >= 0 ? 'cp-od-success' : 'cp-od-danger'}">${profNum >= 0 ? '+' : ''}${profNum} EGP</b></div>` : ''}
@@ -5762,7 +5763,7 @@
           <div style="font-size:11.5px; font-weight:800; color:${profN >= 0 ? '#c084fc' : '#f87171'}; margin-top:2px;">📈 صافي: ${profN >= 0 ? '+' : ''}${profN} EGP</div>
         </td>
         <td>
-          <span class="badge badge-blue">${_escOrdHtml(o.status || 'completed')}</span>
+          <span class="badge badge-blue">${_escOrdHtml(orderLabel(o.status || 'completed'))}</span>
           ${o.warranty ? `<div style="font-size:11px; color:#fbbf24; margin-top:3px;">🛡️ ${_escOrdHtml(o.warranty)}</div>` : ''}
           ${o.renewal_at ? `<div style="font-size:11px; color:#38bdf8; margin-top:3px;">🔁 تجديد: ${_escOrdHtml(o.renewal_at)} ${renPill}</div>` : ''}
         </td>
@@ -8251,7 +8252,7 @@
               <b>🛍️ ${_escCatHtml(o.service_name || 'خدمة')}</b>
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <span class="badge ${stCls}">${_escCatHtml(o.status || 'completed')}</span>
+              <span class="badge ${stCls}">${_escCatHtml(orderLabel(o.status || 'completed'))}</span>
               <span class="badge badge-success">${Number(o.price || 0).toFixed(2)} EGP</span>
             </div>
           </div>
@@ -9484,7 +9485,7 @@
                     <td><span class="badge badge-warn">${o.reseller_discount ?? 0}%</span></td>
                     <td>${o.source === 'reseller_api' ? '🔌 API' : '🤖 بوت'}</td>
                     <td style="white-space:nowrap; color:#a5b4fc; font-family:monospace;">${_escOrdHtml(o.date || '—')}</td>
-                    <td><span class="badge badge-blue">${_escOrdHtml(o.status || 'completed')}</span></td>
+                    <td><span class="badge badge-blue">${_escOrdHtml(orderLabel(o.status || 'completed'))}</span></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -9922,7 +9923,7 @@
             </td>
             <td><b>${o.total ?? 0} EGP</b></td>
             <td><span class="badge badge-warn">${o.reseller_discount ?? 0}%</span></td>
-            <td><span class="badge badge-blue">${_escOrdHtml(o.status || 'completed')}</span></td>
+            <td><span class="badge badge-blue">${_escOrdHtml(orderLabel(o.status || 'completed'))}</span></td>
             <td>${_escOrdHtml(o.date || '—')}</td>
           </tr>
         `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد طلبات موزعين مطابقة حالياً.</td></tr>';
@@ -11828,7 +11829,7 @@
         { lbl: 'إجمالي العملاء', ar: 'إجمالي العملاء', val: _vxFmt(st.users_count || users.length), delta: _vxDeltaHtml(Number(st.new_users_today || 0), 1), cmp: `جدد اليوم: ${st.new_users_today || 0}`, sp: usrSeries },
         { lbl: 'العملاء النشطون', ar: 'العملاء النشطون (30d)', val: _vxFmt(actCust), delta: `<span class="vx-delta">${users.length ? Math.round((actCust / users.length) * 100) : 0}%</span>`, cmp: `أونلاين الآن: ${st.visits_online || 0}`, sp: usrSeries },
         { lbl: 'إجمالي الطلبات', ar: 'إجمالي الطلبات', val: _vxFmt(st.orders_total_count || orders.length), delta: _vxDeltaHtml(curOrd.length, prevOrd.length), cmp: `الفترة: ${curOrd.length} طلب`, sp: ordSeries },
-        { lbl: 'طلبات قيد التنفيذ', ar: 'طلبات قيد التنفيذ', val: _vxFmt(st.orders_pending || 0), delta: `<span class="vx-delta flat">${orders.length ? Math.round(((st.orders_pending || 0) / orders.length) * 100) : 0}%</span>`, cmp: `مرتجع/فشل: ${st.orders_refunded || 0}`, sp: ordSeries },
+        { lbl: 'طلبات مفتوحة', ar: 'طلبات مفتوحة', val: _vxFmt(st.orders_pending || 0), delta: `<span class="vx-delta flat">${orders.length ? Math.round(((st.orders_pending || 0) / orders.length) * 100) : 0}%</span>`, cmp: `مرتجع/فشل: ${st.orders_refunded || 0}`, sp: ordSeries },
         { lbl: 'الطلبات المكتملة', ar: 'الطلبات المكتملة', val: _vxFmt(st.orders_completed || 0), delta: `<span class="vx-delta">${orders.length ? Math.round(((st.orders_completed || 0) / orders.length) * 100) : 0}%</span>`, cmp: `معدل الإنجاز الفعلي`, sp: buckets.map(b => b.completed) },
         { lbl: 'إجمالي المعاملات', ar: 'إجمالي المعاملات', val: _vxFmt(totTx), delta: `<span class="vx-delta">${_vxFmt(st.total_user_balance || 0)} EGP</span>`, cmp: `حركات المحفظة: ${vm.wallet_ledger_total || 0}`, sp: ordSeries }
       ];
@@ -11961,7 +11962,7 @@
       const recs = [];
       if (pendDepC > 0) recs.push({ txt: `📥 يوجد ${pendDepC} طلب شحن بانتظار المراجعة — اضغط للفتح`, tab: 'deposits' });
       if (unclaimedC > 0) recs.push({ txt: `📱 ${unclaimedC} تحويل SMS غير مربوط بعميل بعد`, tab: 'phone_feed' });
-      if ((st.orders_pending || 0) > 0) recs.push({ txt: `📦 ${st.orders_pending} طلب قيد التنفيذ يحتاج متابعة`, tab: 'orders' });
+      if ((st.orders_pending || 0) > 0) recs.push({ txt: `📦 ${st.orders_pending} طلب مفتوح يحتاج متابعة`, tab: 'orders' });
       if (!recs.length) recs.push({ txt: '✅ جميع المدفوعات والطلبات مستقرة ولا توجد تنبيهات مشبوهة', tab: 'receipt_ai' });
       const aiRecs = document.getElementById('vxAiRecs');
       if (aiRecs) aiRecs.innerHTML = recs.slice(0, 2).map(r => `<div class="vx-ai-rec" onclick="showTabById('${r.tab}')">${r.txt}</div>`).join('');
@@ -12090,7 +12091,7 @@
     function exportOrdersExcel() {
       const list = (STATE && STATE.orders) || [];
       if (!list.length) return toast('⚠️ لا توجد طلبات لتصديرها', true);
-      const rows = list.map(o => `<tr><td>${_escOrdHtml(o.order_id)}</td><td>${_escOrdHtml(o.source)}</td><td>${_escOrdHtml(o.user_id)}</td><td>${_escOrdHtml(o.username)}</td><td>${_escOrdHtml(o.items_summary)}</td><td>${o.total || 0}</td><td>${_escOrdHtml(o.status)}</td><td>${_escOrdHtml(o.date)}</td></tr>`).join('');
+      const rows = list.map(o => `<tr><td>${_escOrdHtml(o.order_id)}</td><td>${_escOrdHtml(o.source)}</td><td>${_escOrdHtml(o.user_id)}</td><td>${_escOrdHtml(o.username)}</td><td>${_escOrdHtml(o.items_summary)}</td><td>${o.total || 0}</td><td>${_escOrdHtml(orderLabel(o.status))}</td><td>${_escOrdHtml(o.date)}</td></tr>`).join('');
       const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table border="1"><tr><th>OrderID</th><th>Source</th><th>UserID</th><th>Username</th><th>Service</th><th>TotalEGP</th><th>Status</th><th>Date</th></tr>${rows}</table></body></html>`;
       const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const a = document.createElement('a');
@@ -15501,6 +15502,28 @@ else ssInitWorkspace();
 <!-- cc-script:start -->
 <script id="ccScript">
 /* Command center navigation, data visualization and page headings. */
+const orderLabels = Object.freeze({
+  completed:'مكتمل', delivered:'تم التسليم', processing:'قيد التنفيذ',
+  awaiting_payment:'بانتظار الدفع', payment_review:'مراجعة الدفع', paid:'مدفوع',
+  pending:'معلّق', refunded:'مسترد', cancelled:'ملغي', canceled:'ملغي',
+  failed:'فشل', rejected:'مرفوض'
+});
+function orderKey(value) {
+  const key = String(value || '').trim().toLowerCase();
+  return key==='canceled' ? 'cancelled' : key;
+}
+function orderLabel(value) {
+  const key=orderKey(value);
+  return Object.hasOwn(orderLabels,key) ? orderLabels[key] : 'أخرى';
+}
+function showOrderSubset(status='',gov='') {
+  ssV3Navigate('orders');
+  ccEl('ccOrderStatus').value=status;
+  ccEl('ccOrderGov').value=gov;
+  ccEl('ccOrderQuery').value='';
+  ssV3OrderPage=0;
+  ssV3OrderRender();
+}
 let ssV3Range = 'week';
 let ssV3Data = null;
 let ssV3Live = false;
@@ -15511,7 +15534,7 @@ const ssV3Titles = {
   automation:'الأتمتة الذكية', extapi:'تكاملات API', monitoring:'مراقبة النظام',
   backups:'النسخ الاحتياطي', settings:'الإعدادات', security:'الأمان والصلاحيات',
   notifications:'الإشعارات', tickets:'الدعم', phone_feed:'إشعارات الهاتف',
-  receipt_ai:'الإيصالات', growth:'نمو القناة', api_monitor:'متابعة المزودين'
+  broadcast:'نشر العروض', bot_emojis:'استوديو الإيموجي', receipt_ai:'الإيصالات', growth:'نمو القناة', api_monitor:'متابعة المزودين'
 };
 const ccEl = id => document.getElementById(id);
 const ccNumber = n => Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-US',{maximumFractionDigits:2}) : '0';
@@ -15581,6 +15604,20 @@ function ssV3MountPages() {
     const workspace = document.createElement('section'); workspace.id='ccOrderWorkspace'; workspace.className='cc-panel';
     workspace.innerHTML='<div class="cc-panel-head"><div><h3>سجل الطلبات</h3><p>البحث والتصفية وعرض تفاصيل الطلبات</p></div></div><div class="cc-order-filters"><input id="ccOrderQuery" type="search" placeholder="ابحث برقم الطلب أو العميل أو الخدمة" aria-label="البحث في الطلبات"><select id="ccOrderStatus" aria-label="حالة الطلب"><option value="">كل الحالات</option><option value="completed">مكتمل</option><option value="processing">قيد التنفيذ</option><option value="pending">معلق</option><option value="refunded">مرتجع</option><option value="cancelled">ملغي</option><option value="failed">فشل</option></select></div><div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الخدمة</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrderRows"></tbody></table></div><div class="cc-order-pager"><button type="button" class="cc-btn" id="ccOrderPrev">السابق</button><span id="ccOrderCount"></span><button type="button" class="cc-btn" id="ccOrderNext">التالي</button></div>';
     orders.append(workspace,tools);
+    const statusSelect=ccEl('ccOrderStatus');
+    statusSelect.replaceChildren(new Option('كل الحالات',''), new Option('طلبات مفتوحة','open'));
+    for(const [code,label] of Object.entries(orderLabels)){
+      if(code==='canceled')continue;
+      statusSelect.add(new Option(label,code));
+      const advanced=ccEl('ordStatusFilter');
+      if(advanced && !Array.from(advanced.options).some(o=>o.value===code))advanced.add(new Option(label,code));
+    }
+    const govSelect=ccEl('ordGovFilter').cloneNode(true);
+    govSelect.id='ccOrderGov';
+    govSelect.removeAttribute('onchange');
+    govSelect.setAttribute('aria-label','محافظة الطلب');
+    statusSelect.after(govSelect);
+    govSelect.addEventListener('change',()=>{ssV3OrderPage=0;ssV3OrderRender();});
     ccEl('ccOrderQuery').addEventListener('input',()=>{ssV3OrderPage=0;ssV3OrderRender();});
     ccEl('ccOrderStatus').addEventListener('change',()=>{ssV3OrderPage=0;ssV3OrderRender();});
     ccEl('ccOrderPrev').addEventListener('click',()=>{ssV3OrderPage=Math.max(0,ssV3OrderPage-1);ssV3OrderRender();});
@@ -15592,14 +15629,18 @@ function ssV3OrderRender() {
   const body=ccEl('ccOrderRows'); if(!body)return;
   const q=ccEl('ccOrderQuery').value.trim().toLowerCase(), status=ccEl('ccOrderStatus').value;
   const orders=Array.isArray(ssV3Data?.orders)?ssV3Data.orders:[];
-  const filtered=orders.filter(o=>(!status || String(o.status||'').toLowerCase()===status) &&
+  const gov=ccEl('ccOrderGov').value;
+  const openStatuses=new Set(['pending','awaiting_payment','payment_review','processing','paid']);
+  const filtered=orders.filter(o=>
+    (!gov || (String(o.governorate_code||'').trim().toUpperCase()||'__unknown__')===gov) &&
+    (!status || (status==='open' ? openStatuses.has(orderKey(o.status)) : orderKey(o.status)===status)) &&
     (!q || [o.order_id,o.username,o.user_id,o.items_summary].some(v=>String(v??'').toLowerCase().includes(q))));
   const size=12;ssV3OrderPage=Math.min(ssV3OrderPage,Math.max(0,Math.ceil(filtered.length/size)-1));
   body.replaceChildren();
   filtered.slice(ssV3OrderPage*size,(ssV3OrderPage+1)*size).forEach(o=>{
     const tr=document.createElement('tr');
     [o.order_id??'—',o.username||o.user_id||'—',o.items_summary||'—',ccNumber(o.total)+' EGP',
-      ({completed:'مكتمل',processing:'قيد التنفيذ',pending:'معلق',refunded:'مرتجع',cancelled:'ملغي',failed:'فشل'})[String(o.status||'').toLowerCase()]||o.status||'—',String(o.date||'').slice(0,10)].forEach((v,i)=>{
+      orderLabel(o.status),String(o.date||'').slice(0,10)].forEach((v,i)=>{
       const td=document.createElement('td');td.dataset.label=['الطلب','العميل','الخدمة','الإجمالي','الحالة','التاريخ'][i];
       if(i===0 && o.order_id!=null){const b=document.createElement('button');b.type='button';b.className='cc-btn';b.textContent=ccShortOrderId(v);b.title=String(v);b.setAttribute('aria-label','تفاصيل الطلب '+v);b.addEventListener('click',()=>openOrderDetail(o.order_id));td.append(b);}
       else td.textContent=String(v);
@@ -15623,7 +15664,7 @@ function ssV3Render(state, live) {
   ssV3OrderRender();
   const st=state.stats || {}, orders=Array.isArray(state.orders)?state.orders:[];
   const insights=ccEl('ccInsights'); insights.replaceChildren();
-  [['طلبات قيد التنفيذ',st.orders_pending ?? 0],['طلبات شحن معلقة',st.pending_deposits ?? (state.pending_deposits || []).length]].forEach(([label,n])=>{
+  [['طلبات مفتوحة',st.orders_pending ?? 0],['طلبات شحن معلقة',st.pending_deposits ?? (state.pending_deposits || []).length]].forEach(([label,n])=>{
     const row=document.createElement('div');row.className='cc-insight-row';
     const text=document.createElement('span');text.textContent=label;
     const count=document.createElement('b');count.textContent=ccNumber(n);row.append(text,count);insights.append(row);
@@ -15641,7 +15682,7 @@ function ssV3Render(state, live) {
       } else if(i===3){
         const badge=document.createElement('span');const status=String(value).toLowerCase();
         badge.className='cc-status '+(status==='completed'?'done':status==='pending'?'pending':'');
-        badge.textContent=({completed:'مكتمل',pending:'معلق',processing:'قيد التنفيذ',failed:'فشل',refunded:'مرتجع',cancelled:'ملغي'})[status] || String(value);td.append(badge);
+        badge.textContent=orderLabel(value);td.append(badge);
       } else td.textContent=String(value);
       tr.append(td);
     });body.append(tr);
@@ -16114,9 +16155,17 @@ function neonChart(bins){
   });
 }
 function neonDistribution(orders){
-  const colors=['var(--ss-series-orders)','var(--ss-accent)','var(--ss-series-pending)','var(--ss-muted)'];
-  const groups=[['مكتمل',0],['قيد التنفيذ',0],['معلق',0],['أخرى',0]];
-  orders.forEach(o=>{const s=String(o.status||'').toLowerCase();groups[s==='completed'?0:s==='processing'?1:s==='pending'?2:3][1]++;});
+  const tones={completed:'series-orders',processing:'accent',awaiting_payment:'series-pending',
+    payment_review:'series-alt',pending:'series-gold',paid:'ok',cancelled:'bad',failed:'bad',refunded:'info'};
+  const counts=new Map();
+  for(const o of orders){
+    const key=orderKey(o.status);
+    const group=Object.hasOwn(orderLabels,key)?key:'other';
+    counts.set(group,(counts.get(group)||0)+1);
+  }
+  const keys=[...new Set(['completed','processing','awaiting_payment',...counts.keys()])];
+  const groups=keys.map(k=>[orderLabel(k),counts.get(k)||0]);
+  const colors=keys.map(k=>'var(--ss-'+(tones[k]||'muted')+')');
   const total=orders.length;let position=0;
   const stops=groups.map((g,i)=>{const start=position;position+=total?g[1]/total*100:0;return colors[i]+' '+start+'% '+position+'%';});
   const donut=ccEl('neonOrderDonut'),legend=ccEl('neonOrderLegend');
@@ -16151,7 +16200,7 @@ function neonPopularRender(state){
     card.append(rank,name,count,bar);
     card.addEventListener('click',()=>{
       ssV3Navigate('prices');
-      const q=ccEl('neonCatalogQuery');if(q){q.value=r.name;q.dispatchEvent(new Event('input'));}
+      const q=ccEl('neonCatalogQuery');if(q){ccEl('neonCatalogCategory').value='';q.value=r.name;q.dispatchEvent(new Event('input'));}
     });
     el.append(card);
   });
@@ -16162,7 +16211,8 @@ function neonRender(state,live){
   const days=ssV3Range==='week'?7:ssV3Range==='month'?30:365,bins=neonBuckets(orders,days);
   const metrics=ccEl('ccMetrics');if(!metrics)return;
   const defs=[
-    ['طلبات قيد التنفيذ',st.orders_pending,'','orders'],
+    ['بانتظار الدفع',st.orders_awaiting_payment??(Array.isArray(state.orders)?orders.filter(o=>orderKey(o.status)==='awaiting_payment').length:null),'','orders','awaiting_payment'],
+    ['قيد التنفيذ',st.orders_processing??(Array.isArray(state.orders)?orders.filter(o=>orderKey(o.status)==='processing').length:null),'','orders','processing'],
     ['شحن معلّق',st.pending_deposits??state.pending_deposits?.length,'','deposits'],
     ['إيرادات اليوم',st.revenue_today,'EGP','finance'],
     ['إجمالي الإيرادات',st.revenue_total,'EGP','finance'],
@@ -16170,7 +16220,7 @@ function neonRender(state,live){
     ['العملاء',st.users_count??state.users?.length,'','users']
   ];
   metrics.replaceChildren();
-  for(const [title,value,unit,destination] of defs){
+  for(const [title,value,unit,destination,status] of defs){
     const button=document.createElement('button');
     button.type='button';
     const label=document.createElement('span'), amount=document.createElement('bdi');
@@ -16182,7 +16232,7 @@ function neonRender(state,live){
       amount.append(currency);
     }
     button.append(label,amount);
-    button.addEventListener('click',()=>ssV3Navigate(destination));
+    button.addEventListener('click',()=>destination==='orders'?showOrderSubset(status):ssV3Navigate(destination));
     metrics.append(button);
   }
   neonChart(bins);neonDistribution(orders);neonWorld(users);neonPopularRender(state);
@@ -16197,15 +16247,24 @@ function neonRender(state,live){
   if(ccEl('neonDate'))ccEl('neonDate').value=ssV3Range;
   neonCatalogRender(state);
 }
+let catalogPage=0;
 function neonCatalogRender(state){
   const grid=ccEl('neonCatalogGrid');if(!grid||!state)return;
-  const q=ccEl('neonCatalogQuery').value.trim().toLowerCase(),category=ccEl('neonCatalogCategory').value;
+  const q=ccEl('neonCatalogQuery').value.trim().toLowerCase();
   const services=Array.isArray(state.services)?state.services:[];
   const select=ccEl('neonCatalogCategory'),previous=select.value;
   const cats=[...new Set(services.map(s=>String(s.category||'')).filter(Boolean))].sort();
   select.replaceChildren(new Option('كل التصنيفات',''),...cats.map(c=>new Option(c,c)));select.value=cats.includes(previous)?previous:'';
   grid.replaceChildren();
-  services.filter(s=>(!q||String(s.name||'').toLowerCase().includes(q))&&(!category||s.category===category)).forEach(s=>{
+  const matches=services.filter(s=>(!q||String(s.name||'').toLowerCase().includes(q))&&(!select.value||s.category===select.value));
+  const size=12;
+  const pages=Math.max(1,Math.ceil(matches.length/size));
+  catalogPage=Math.max(0,Math.min(catalogPage,pages-1));
+  const offset=catalogPage*size;
+  ccEl('catalogPageInfo').textContent=matches.length ? 'صفحة '+(catalogPage+1)+' من '+pages+'، '+matches.length+' خدمة' : 'لا توجد نتائج';
+  ccEl('catalogPrev').disabled=catalogPage===0;
+  ccEl('catalogNext').disabled=catalogPage+1>=pages;
+  matches.slice(offset,offset+size).forEach(s=>{
     const card=document.createElement('article');card.className='neon-panel neon-product';
     const priceVal=Number(s.selling_price??s.price_egp??0);
     const posterWrap=document.createElement('div');posterWrap.className='neon-product-thumb-wrap';
@@ -16244,9 +16303,18 @@ function neonCatalogMount(){
   while(tab.firstChild)legacy.append(tab.firstChild);
   const section=document.createElement('section');section.id='neonCatalog';
   section.innerHTML='<div class="neon-catalog-tools"><input id="neonCatalogQuery" type="search" placeholder="ابحث عن خدمة" aria-label="البحث عن خدمة"><select id="neonCatalogCategory" aria-label="تصنيف الخدمات"><option value="">كل التصنيفات</option></select></div><div id="neonCatalogGrid" class="neon-catalog-grid"></div>';
+  section.insertAdjacentHTML('beforeend','<div class="cc-order-pager"><button class="cc-btn" type="button" id="catalogPrev">السابق</button><span id="catalogPageInfo" aria-live="polite"></span><button class="cc-btn" type="button" id="catalogNext">التالي</button></div>');
   tab.append(section,legacy);
-  ccEl('neonCatalogQuery').addEventListener('input',()=>neonCatalogRender(ssV3Data));
-  ccEl('neonCatalogCategory').addEventListener('change',()=>neonCatalogRender(ssV3Data));
+  function resetPage(){catalogPage=0;neonCatalogRender(ssV3Data);}
+  ccEl('neonCatalogQuery').addEventListener('input',resetPage);
+  ccEl('neonCatalogCategory').addEventListener('change',resetPage);
+  for(const [id,step] of [['catalogPrev',-1],['catalogNext',1]]){
+    ccEl(id).addEventListener('click',()=>{
+      catalogPage+=step;
+      neonCatalogRender(ssV3Data);
+      section.scrollIntoView({block:'start'});
+    });
+  }
 }
 const neonRenderPrevious=ssV3Render;
 ssV3Render=function(state,live){neonRenderPrevious(state,live);neonRender(state,live);neonFinanceRender(state);};
@@ -16455,7 +16523,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=7"></script>
+<script src="./assets/smart-saas.js?v=8"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 </body>
 

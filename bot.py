@@ -7285,6 +7285,8 @@ def admin_api_state():
             "orders_count": max(orders_cnt, len(all_orders)),
             "orders_total_count": len(all_orders),
             "orders_completed": ord_completed,
+            "orders_awaiting_payment": sum(1 for o in all_orders if o["status"] == "awaiting_payment"),
+            "orders_processing": sum(1 for o in all_orders if o["status"] == "processing"),
             "orders_pending": ord_pending,
             "orders_refunded": ord_refunded,
             "visits_online": _v_sum["online"],
@@ -25563,6 +25565,57 @@ def receive_order_customer_input(message):
         msg_id_to_react=message.message_id
     )
 
+def _gov_token(order_id):
+    # Keep Telegram callback data short even for long service identifiers.
+    return hashlib.sha256(str(order_id).encode()).hexdigest()[:24]
+
+
+def _add_order_location(markup, order_id, lang):
+    label = "Add governorate (optional)" if lang == "en" else "إضافة المحافظة (اختياري)"
+    markup.add(InlineKeyboardButton(label, callback_data="gov:" + _gov_token(order_id) + ":pick"))
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("gov:"))
+def order_location_callback(call):
+    # Scope every action to this customer's private Telegram purchase.
+    msg = call.message
+    uid = str(call.from_user.id)
+    if not msg or msg.chat.type != "private" or str(msg.chat.id) != uid:
+        return bot.answer_callback_query(call.id)
+    parts = call.data.split(":")
+    if len(parts) != 3:
+        return bot.answer_callback_query(call.id)
+    _, token, choice = parts
+    en = get_user_lang_curr(msg.chat.id)[0] == "en"
+    choices = {row[0]: row for row in store_geo.EGYPT_GOVERNORATES}
+    if choice == "skip":
+        bot.answer_callback_query(call.id)
+        return bot.edit_message_reply_markup(msg.chat.id, msg.message_id, reply_markup=None)
+    if choice != "pick" and choice not in choices:
+        return bot.answer_callback_query(call.id)
+    with DB_LOCK:
+        order = next((o for o in reversed(USER_ORDERS.get(uid, []))
+                      if isinstance(o, dict) and o.get("source") == "telegram_bot"
+                      and o.get("order_id") and _gov_token(o["order_id"]) == token), None)
+        if order is not None and choice in choices:
+            order.update(governorate_code=choice, governorate=choices[choice][1])
+            _save_user_orders()
+    if order is None:
+        return bot.answer_callback_query(call.id, "Order unavailable" if en else "الطلب غير متاح")
+    bot.answer_callback_query(call.id)
+    if choice == "pick":
+        keys = InlineKeyboardMarkup(row_width=3)
+        keys.add(*(InlineKeyboardButton(row[2 if en else 1], callback_data=f"gov:{token}:{code}")
+                   for code, row in choices.items()))
+        keys.row(InlineKeyboardButton("Skip" if en else "تخطي", callback_data=f"gov:{token}:skip"))
+        prompt = ("Choose a governorate for this order's sales analytics only (optional)."
+                  if en else "اختيارك اختياري. هنحفظ المحافظة مع الطلب ده لإحصائيات المبيعات فقط.")
+        return bot.send_message(msg.chat.id, prompt, reply_markup=keys, reply_to_message_id=msg.message_id)
+    name = choices[choice][2 if en else 1]
+    text = f"Governorate saved for this order: {name}" if en else f"تم حفظ محافظة {name} لهذا الطلب"
+    return bot.edit_message_text(text, msg.chat.id, msg.message_id)
+
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith('buy_'))
 def process_purchase(call):
     lang, user_curr = get_user_lang_curr(call.message.chat.id)
@@ -25795,6 +25848,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 mk_inline_btn("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", 'support', style="primary", url=support_url),
                 mk_inline_btn("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", 'menu_orders', style=None, callback_data="my_orders_cb")
             )
+            _add_order_location(ok_mk, unique_request_id, lang)
             ord_eff_kw = _effect_kwargs_for(user_id, _get_bot_style_cfg().get("order_effect", "celebrate"))
             try:
                 bot.send_message(user_id, ok_html, reply_markup=ok_mk, parse_mode="HTML", disable_web_page_preview=True, **ord_eff_kw)
@@ -25937,6 +25991,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
             markup = InlineKeyboardMarkup(row_width=1)
             markup.add(mk_inline_btn("💬 Support for this order" if lang == 'en' else "💬 طلب دعم لهذا الطلب", 'support', style="primary", url=support_url))
             markup.add(mk_inline_btn("◀️ My Orders" if lang == 'en' else "◀️ طلباتي", 'menu_orders', style=None, callback_data="my_orders_cb"))
+            _add_order_location(markup, unique_request_id, lang)
             ord_eff_kw = _effect_kwargs_for(user_id, _get_bot_style_cfg().get("order_effect", "celebrate"))
             try:
                 bot.send_message(user_id, success_html, reply_markup=markup, parse_mode="HTML", disable_web_page_preview=True, **ord_eff_kw)

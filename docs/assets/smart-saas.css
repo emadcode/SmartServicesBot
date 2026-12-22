@@ -585,7 +585,8 @@ svg.ss-ic {
 .ss-sep { opacity: 0.5; }
 .cc-search {
   position: relative;
-  flex: 1 1 260px;
+  flex: 1 1 240px;
+  min-width:0;
   max-width: 420px;
   display: flex;
   align-items: center;
@@ -847,26 +848,31 @@ svg.ss-ic {
 .neon-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
 /* Single operations strip. Keep pending work first in RTL and keyboard order. */
 #ccMetrics {
-  grid-template-columns:repeat(6,minmax(0,1fr));
+  grid-template-columns:repeat(12,minmax(0,1fr));
   gap:0;
-  border-block:1px solid var(--ss-border-strong);
+  border-block:1px solid var(--ss-border);
 }
 #ccMetrics > p { grid-column:1/-1 }
 #ccMetrics button {
-  display:grid;
-  align-content:start;
-  text-align:start;
-  padding:14px 10px;
-  gap:5px;
-  background:transparent;
-  border:0;
-  color:var(--ss-ink-2);
-  cursor:pointer;
+  display:flex; flex-direction:column; align-items:flex-start; gap:4px;
+  grid-column:span 3; min-width:0; padding:12px 16px;
+  text-align:start; color:var(--ss-ink-2); background:transparent;
+  border:0; cursor:pointer;
 }
-#ccMetrics button:nth-child(-n+2) { background:var(--ss-accent-soft); color:var(--ss-accent-hover) }
+#ccMetrics button:nth-child(-n+3) {
+  grid-column:span 4; flex-direction:row; flex-wrap:wrap; align-items:center;
+  gap:10px; background:var(--ss-accent-soft); color:var(--ss-accent-hover)
+}
 #ccMetrics button:hover span { text-decoration:underline; text-underline-offset:4px }
-#ccMetrics bdi { direction:ltr; font:700 clamp(17px,1.4vw,23px)/1.4 var(--ss-num); font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+#ccMetrics bdi {
+  direction:ltr; text-align:right; max-width:100%; overflow-wrap:anywhere;
+  font:700 clamp(17px,1.4vw,23px)/1.4 var(--ss-num); font-variant-numeric:tabular-nums
+}
 #ccMetrics small { font-size:11px; color:var(--ss-muted) }
+@media(max-width:640px){
+  #ccMetrics button { grid-column:span 6; padding:10px 6px }
+  #ccMetrics button:nth-child(-n+3) { flex-direction:column; align-items:flex-start; gap:4px }
+}
 .performance { border-block:1px solid var(--ss-border) }
 .performance summary { padding:12px 2px; cursor:pointer; color:var(--ss-accent-hover); font-weight:600 }
 #ssExecKpis { padding-block:6px 16px }
@@ -874,12 +880,6 @@ svg.ss-ic {
 #ssExecKpis strong { font-size:18px; overflow-wrap:anywhere }
 @media (min-width:900px) {
   #ssV3Overview .sales-trends { grid-template-columns:minmax(0,2fr) minmax(245px,1fr) }
-}
-@media (max-width:1230px) {
-  #ccMetrics { grid-template-columns:repeat(3,minmax(0,1fr)) }
-}
-@media (max-width:640px) {
-  #ccMetrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 .ss-kpi-card, .neon-stat {
   background: var(--ss-surface);
@@ -979,7 +979,7 @@ svg.ss-ic {
 .cc-period { display: inline-flex; gap: 3px; padding: 3px; border-radius: 9px; background: var(--ss-subtle); border: 1px solid var(--ss-border); }
 .cc-period button { padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ss-muted); font-weight: 700; font-size: 12px; cursor: pointer; }
 .cc-period button[aria-pressed="true"] { background: var(--ss-surface); color: var(--ss-accent); box-shadow: var(--ss-shadow-sm); }
-.neon-chart { position: relative; min-height: 210px; display: flex; align-items: center; justify-content: center; }
+.neon-chart { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .neon-chart svg { width: 100%; height: auto; max-height: 240px; }
 .neon-chart-tooltip {
   position: absolute;
@@ -1200,29 +1200,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 
 /* ================= ONE Compact Floating Nora AI Widget ================= */
 #ssNoraFab {
-  position: fixed;
-  bottom: 20px;
-  left: 20px;
-  z-index: 1200;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--ss-accent-hover);
-  background: var(--ss-accent);
-  color: var(--ss-on-fill);
-  font-weight: 800;
-  font-size: 13.5px;
-  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.30);
-  cursor: pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  flex:none; height:36px; padding:0 10px; border-radius:8px; cursor:pointer;
+  border:1px solid var(--ss-accent-border); color:var(--ss-accent); background:var(--ss-accent-soft);
+  font-weight:700;
 }
-#ssNoraFab:hover { background: var(--ss-accent-hover); }
-#ssNoraFab i { width: 8px; height: 8px; border-radius: 50%; background: #34d399; display: inline-block; }
+#ssNoraFab:hover { border-color:var(--ss-accent) }
 #ssNoraDialog {
   position: fixed;
-  inset: auto auto 76px 20px;
+  inset: auto auto 16px 16px;
   margin: 0;
   padding: 0;
   width: min(400px, calc(100vw - 24px));
@@ -1409,7 +1395,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 /* Catalog thumbnails with live price badges */
 .neon-catalog-tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .neon-catalog-tools input { flex: 1 1 220px; min-width: 0; }
-.neon-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.neon-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,210px), 1fr)); gap: 12px; }
 .neon-product { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--ss-surface); border: 1px solid var(--ss-border); border-radius: var(--ss-radius); }
 .neon-product-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid var(--ss-border); background: var(--ss-subtle); display: flex; align-items: center; justify-content: center; }
 .neon-product-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1567,11 +1553,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
   #ssV3Top { padding: 8px 8px; gap: 5px; }
   #ssV3Top .neon-live { font-size: 10.5px; padding: 0 8px; height: 28px; }
   #ssV3Top .ss-icon-btn, #ssV3Top .ss-quick-trigger { width: 32px; height: 32px; padding: 0; }
-  .cc-search { max-width: 32px; padding: 0; justify-content: center; flex: 0 0 32px; height: 32px; }
-  .cc-search :is(input, kbd) { display: none; }
+
   #ssV3Top .cc-avatar { width: 30px; height: 30px; font-size: 12px; }
 
-  #ssNoraFab { bottom: 14px; left: 14px; height: 42px; padding: 0 13px; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -1631,7 +1616,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
  #ssNoraDialog #aiChatInput{font-size:16px}
  #ssNoraDialog .ss-nora-hdr-info{padding:0}
  #ssNoraDialog .ss-nora-state{font-size:10px}
- body:has(#ssNoraDialog[open]) #ssNoraFab{display:none}
+
 }
 @media(max-height:480px){#ssNoraPrompts{display:none}#ssNoraDialog .ss-nora-profile{padding-block:5px}}
 
@@ -1664,3 +1649,60 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 @media(prefers-reduced-motion:reduce){
   *, *::before, *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
 }
+
+/* Allow search and filters to shrink even when the selected service has a long name. */
+#ssV3Top { flex-wrap:wrap }
+#ssV3Top .cc-search input { width:100%; min-width:0; padding-inline:0 }
+#ssV3Top .ss-pop-wrap .cc-pop { inset-inline-start:auto; inset-inline-end:0 }
+#ssV3Top .cc-search .cc-pop { min-width:0; width:max(100%,240px) }
+#ssV3Top :is(.ss-icon-btn, .neon-live, .neon-profile, .ss-pop-wrap) { flex-shrink:0 }
+#ssV3Top .ss-quick-trigger { justify-content:center }
+@media(max-width:1370px){
+  #ssV3Top { gap:7px; padding-inline:12px }
+  #ssV3Top .cc-search kbd, #ssV3Top .ss-quick-trigger span { display:none }
+  #ssV3Top .ss-quick-trigger { width:36px; padding:0 }
+}
+@media(max-width:1190px){
+  #ssV3Top .cc-crumb, #ssV3Top #neonDate { display:none }
+}
+@media(max-width:760px){
+  #ssV3Top .cc-search { order:10; flex:1 0 100%; max-width:none; height:36px }
+  #ssV3Top .neon-live { margin-inline-end:auto }
+  #ssV3Top .ss-pop-wrap { position:static }
+  #ssV3Top .ss-pop-wrap .cc-pop { inset-inline:8px; width:auto; max-width:none }
+  #ssV3Top .cc-search .cc-pop { width:100% }
+  #ssV3Top { padding:7px 8px; gap:5px }
+  #ssNoraFab { width:36px; padding:0 }
+  #ssNoraFab span { display:none }
+}
+@media(max-width:380px){ #ssV3Top .neon-live { padding-inline:5px; font-size:10px } }
+#ssEgyptSection, #ssEgyptSection .ss-panel-head > div, .ss-egypt-grid > *, .ss-gdp-grid > * {
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+#ssMapFilters { display:grid; gap:8px; width:100%; grid-template-columns:repeat(4,minmax(0,1fr)) auto }
+#ssMapFilters select { min-width:0; max-width:100%; width:100%; text-overflow:ellipsis }
+#ssEgyptSection .ss-unknown-card, #ssEgyptSection .ss-gdp-head { flex-wrap:wrap }
+#ssEgyptSection .ss-gdp-cta { height:auto; min-height:38px; white-space:normal }
+#ssEgyptSection .ss-gdp-stat strong { overflow-wrap:anywhere }
+#geoFeedback { color:var(--ss-warn); padding:8px }
+@media(max-width:1250px) {
+  #ssMapFilters { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #ssMapResetBtn { justify-self:start }
+  .ss-egypt-grid { grid-template-columns:minmax(0,1fr) }
+  .ss-egypt-canvas { min-height:0 }
+}
+@media(max-width:450px){ #ssMapFilters { grid-template-columns:minmax(0,1fr) } }
+.cc-order-filters, .cc-order-pager { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-block:14px }
+.cc-order-filters > *, .neon-catalog-tools > * { max-width:100%; min-width:0; flex:1 1 145px }
+.cc-order-filters input { flex-grow:2 }
+.cc-order-pager { justify-content:center }
+#neonCatalog { scroll-margin-top:112px }
+.neon-product { min-width:0; overflow-wrap:anywhere }
+.neon-product-meta { margin-top:auto }
+#ssV3Analytics { display:flex; flex-direction:column; justify-content:space-between; min-width:0 }
+#ssV3Overview .neon-legend { flex-wrap:wrap }
+html[data-theme=dark] #ssV3Top .cc-search input { color:var(--ss-ink) }
+html[data-theme=dark] :is(.cc-order-filters,.neon-catalog-tools,.cc-order-pager) :is(input,select,button) {
+  background:var(--ss-subtle); color:var(--ss-ink); border-color:var(--ss-border-strong)
+}
+.cc-order-pager button:disabled { opacity:.55; cursor:default }

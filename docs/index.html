@@ -1477,8 +1477,10 @@ try {
       <div id="payOptVodafone" class="pay-opt" onclick="selectPayMethod('vodafone')" data-i18n-ar="فودافون كاش" data-i18n-en="Vodafone Cash">فودافون كاش</div>
       <div id="payOptInstapay" class="pay-opt" onclick="selectPayMethod('instapay')" data-i18n-ar="إنستاباي" data-i18n-en="InstaPay">إنستاباي</div>
     </div>
-    <select id="checkoutGovernorate" class="search-input" style="width:100%; margin-bottom:10px;" aria-label="المحافظة">
-      <option value="">📍 المحافظة (اختياري — للتوصيل والتحليلات)</option>
+    <label for="checkoutGovernorate" style="display:block;margin-block:10px 4px" data-i18n-ar="المحافظة (اختياري)" data-i18n-en="Governorate (optional)">المحافظة (اختياري)</label>
+    <small id="governorateNote" style="display:block;margin-bottom:6px;color:var(--muted)" data-i18n-ar="لو اخترت محافظتك هنحفظها مع الطلب لإحصائيات المبيعات فقط." data-i18n-en="Your selection is saved with this order for sales analytics only.">لو اخترت محافظتك هنحفظها مع الطلب لإحصائيات المبيعات فقط.</small>
+    <select aria-describedby="governorateNote" id="checkoutGovernorate" class="search-input" style="width:100%; margin-bottom:10px;">
+      <option value="" data-i18n-ar="بدون تحديد" data-i18n-en="Prefer not to say">بدون تحديد</option>
       <option value="CAI">القاهرة — Cairo</option>
       <option value="GIZ">الجيزة — Giza</option>
       <option value="ALX">الإسكندرية — Alexandria</option>
@@ -2118,6 +2120,7 @@ function _syncCheckoutWalletGate() {
 async function openCheckoutModal() {
   if (!CART.length) return showToast(_isEn() ? 'Add a service to the cart first' : 'أضف خدمة إلى السلة أولاً', '⚠️');
   closeCartDrawer();
+  document.getElementById('checkoutGovernorate').value='';
   _stopPaymobPolling();
   const iframeBox = document.getElementById('paymobIframeBox');
   if (iframeBox) { iframeBox.style.display = 'none'; iframeBox.innerHTML = ''; }
