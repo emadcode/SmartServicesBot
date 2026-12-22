@@ -627,6 +627,125 @@
         <button class="btn-ok" onclick="testPaymentWebhook()">⚡ إرسال تجربة فحص للـ Webhook</button>
       </div>
 
+      <!-- SmartCashGateway (Isolated Sandbox) Integration Card -->
+      <section id="cgSandboxCard" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:14px; padding:18px; margin-bottom:18px; color:var(--ss-ink);">
+        <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0 0 4px; color:var(--ss-ink); font-size:16px;">🛡️ بوابة الدفع المعزولة — SmartCashGateway (Sandbox)</h3>
+            <p style="margin:0; font-size:12.5px; color:var(--ss-muted); line-height:1.6;">
+              ربط تجريبي معزول مع Cloudflare Worker وD1 عبر <code>POST /v1/orders</code> و<code>GET /v1/orders/{id}</code>.
+              ممنوع إضافة رصيد حقيقي اعتماداً على SMS أو صور الإيصالات فقط — كل الأرصدة هنا تجريبية منفصلة تماماً.
+            </p>
+          </div>
+          <span class="badge badge-blue" id="cgModeBadge">وضع تجريبي معزول · الرصيد الحقيقي محمي</span>
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:10px; margin-bottom:12px;">
+          <div style="grid-column:1 / -1;">
+            <label for="cgBaseUrl">رابط Cloudflare Worker Gateway (HTTPS فقط)</label>
+            <input id="cgBaseUrl" type="url" dir="ltr" placeholder="https://smart-cash-gateway-sandbox.emadcode.workers.dev" style="width:100%;">
+          </div>
+          <div>
+            <label for="cgApiKey">مفتاح السيرفر GATEWAY_API_KEY (يُحفظ سرياً على السيرفر فقط)</label>
+            <input id="cgApiKey" type="password" dir="ltr" autocomplete="off" placeholder="اتركه فارغاً للإبقاء على المفتاح المحفوظ" style="width:100%;">
+            <small id="cgKeyStatus" style="display:block; margin-top:4px; color:var(--ss-muted); font-size:11.5px;">بانتظار قراءة حالة المفتاح…</small>
+          </div>
+          <div>
+            <label for="cgDefaultProvider">المزوّد الافتراضي</label>
+            <select id="cgDefaultProvider" style="width:100%;">
+              <option value="vodafone">vodafone</option>
+              <option value="orange">orange</option>
+              <option value="etisalat">etisalat</option>
+              <option value="we">we</option>
+              <option value="instapay">instapay</option>
+              <option value="bank">bank</option>
+              <option value="binance">binance</option>
+            </select>
+          </div>
+          <div>
+            <label for="cgDefaultAccount">معرّف المحفظة المستلمة (Account Alias)</label>
+            <input id="cgDefaultAccount" type="text" dir="ltr" placeholder="vc_main" style="width:100%;">
+          </div>
+          <div style="display:flex; align-items:flex-end; padding-bottom:6px;">
+            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px;">
+              <input id="cgEnabled" type="checkbox"> تفعيل الربط في وضع Sandbox فقط
+            </label>
+          </div>
+        </div>
+
+        <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <button type="button" class="btn-ok" onclick="saveCashGatewayConfig()">💾 حفظ إعدادات Gateway</button>
+          <button type="button" class="btn-primary" onclick="testCashGatewayConnection()">🔌 اختبار الاتصال</button>
+          <button type="button" class="btn-muted" onclick="runCashGatewayTestRecharge()">🧪 اختبار الشحن التجريبي</button>
+          <button type="button" class="btn-muted" onclick="loadCashGatewayLedger()">🔄 تحديث السجل</button>
+        </div>
+        <div id="cgActionStatus" role="status" style="display:none; padding:10px 12px; border-radius:10px; font-size:12.5px; margin-bottom:12px; background:var(--ss-subtle); border:1px solid var(--ss-border); color:var(--ss-ink);"></div>
+
+        <div class="ss-kpi-grid" style="grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px;">
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">رصيد تجريبي منفصل</span><strong class="ss-kpi-val" id="cgDemoTotal">0 EGP</strong><small>Demo Ledger فقط</small></article>
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">طلبات Sandbox</span><strong class="ss-kpi-val" id="cgOrdersCount">0</strong><small>مسجلة في SQLite معزول</small></article>
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">مرفوض / يحتاج مراجعة</span><strong class="ss-kpi-val" id="cgRejectedCount">0</strong><small>بدون أي شحن حقيقي</small></article>
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">أجهزة المزامنة</span><strong class="ss-kpi-val" id="cgDeviceStatus">—</strong><small>آخر اتصال موقّع HMAC</small></article>
+        </div>
+
+        <details style="margin-bottom:14px; background:var(--ss-bg); border:1px solid var(--ss-border); border-radius:10px; padding:10px 12px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:13px; color:var(--ss-ink);">➕ إنشاء طلب شحن Sandbox جديد (<code>POST /v1/orders</code>)</summary>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-top:10px;">
+            <div><label for="cgOrdCustomer">معرّف العميل</label><input id="cgOrdCustomer" type="text" dir="ltr" value="sandbox_demo_user" style="width:100%;"></div>
+            <div>
+              <label for="cgOrdProvider">المزوّد</label>
+              <select id="cgOrdProvider" style="width:100%;">
+                <option value="vodafone">vodafone</option>
+                <option value="orange">orange</option>
+                <option value="etisalat">etisalat</option>
+                <option value="we">we</option>
+                <option value="instapay">instapay</option>
+                <option value="bank">bank</option>
+                <option value="binance">binance</option>
+              </select>
+            </div>
+            <div><label for="cgOrdAccount">المحفظة المستلمة</label><input id="cgOrdAccount" type="text" dir="ltr" value="vc_main" style="width:100%;"></div>
+            <div><label for="cgOrdSender">رقم/معرّف المحوّل</label><input id="cgOrdSender" type="text" dir="ltr" placeholder="01012345678" style="width:100%;"></div>
+            <div><label for="cgOrdRef">الرقم المرجعي (5+ أحرف)</label><input id="cgOrdRef" type="text" dir="ltr" placeholder="REF_123456" style="width:100%;"></div>
+            <div><label for="cgOrdAmount">المبلغ (EGP)</label><input id="cgOrdAmount" type="number" step="0.01" min="0.01" value="50" style="width:100%;"></div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button type="button" class="btn-ok" onclick="createCashGatewayOrder()">📤 إرسال الطلب إلى Gateway</button>
+          </div>
+        </details>
+
+        <h4 style="margin:0 0 8px; font-size:14px; color:var(--ss-ink);">📋 سجل معاملات Gateway وحالاتها وأسباب الرفض</h4>
+        <div class="table-wrap" style="margin-bottom:14px;">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم الطلب</th>
+                <th>العميل</th>
+                <th>المزوّد / المحفظة</th>
+                <th>المحوّل / المرجع</th>
+                <th>المبلغ</th>
+                <th>الحالة</th>
+                <th>السبب / الملاحظة</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="cgOrdersTbody"><tr><td colspan="8" style="text-align:center; color:var(--ss-muted);">اضغط «تحديث السجل» لعرض معاملات Sandbox.</td></tr></tbody>
+          </table>
+        </div>
+
+        <details style="background:var(--ss-bg); border:1px solid var(--ss-border); border-radius:10px; padding:10px 12px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:13px; color:var(--ss-ink);">🧾 سجل التدقيق وأسباب الرفض (Audit Log)</summary>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table>
+              <thead>
+                <tr><th>الوقت</th><th>الإجراء</th><th>الطلب</th><th>المبلغ</th><th>الحالة</th><th>السبب</th></tr>
+              </thead>
+              <tbody id="cgAuditTbody"><tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد سجلات بعد.</td></tr></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
       <!-- Gemini AI Vision Card -->
       <div
         style="background:rgba(6, 182, 212, 0.08); border:1px solid rgba(56, 189, 248, 0.28); border-radius:14px; padding:18px; margin-bottom:18px;">
@@ -10888,6 +11007,186 @@
       toast('📥 تم تحميل ملف الأسعار المحدثة بنجاح');
     }
 
+    // ==================== SmartCashGateway (Isolated Sandbox) UI ====================
+    function cgEsc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function cgShowStatus(msg, isErr = false) {
+      const box = document.getElementById('cgActionStatus');
+      if (!box) return;
+      box.style.display = 'block';
+      box.style.borderColor = isErr ? 'var(--ss-bad-border)' : 'var(--ss-ok-border)';
+      box.style.background = isErr ? 'var(--ss-bad-soft)' : 'var(--ss-ok-soft)';
+      box.style.color = isErr ? 'var(--ss-bad)' : 'var(--ss-ok)';
+      box.textContent = msg;
+    }
+    function cgStatusLabel(st) {
+      const m = {
+        pending: '⏳ قيد الانتظار',
+        demo_credited: '✅ رصيد تجريبي (Demo)',
+        review_required: '⚠️ يحتاج مراجعة (SMS)',
+        rejected: '❌ مرفوض',
+        expired: '⌛ منتهي'
+      };
+      return m[st] || cgEsc(st || '—');
+    }
+    async function loadCashGatewayConfig() {
+      if (typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY) return;
+      try {
+        const res = await api('/admin/api/cash-gateway/config', null, 'GET');
+        const c = res?.config;
+        if (!c) return;
+        const u = document.getElementById('cgBaseUrl'); if (u) u.value = c.base_url || '';
+        const p = document.getElementById('cgDefaultProvider'); if (p) p.value = c.default_provider || 'vodafone';
+        const a = document.getElementById('cgDefaultAccount'); if (a) a.value = c.default_account || 'vc_main';
+        const e = document.getElementById('cgEnabled'); if (e) e.checked = Boolean(c.enabled);
+        const op = document.getElementById('cgOrdProvider'); if (op && !op.dataset.edited) op.value = c.default_provider || 'vodafone';
+        const oa = document.getElementById('cgOrdAccount'); if (oa && !oa.dataset.edited) oa.value = c.default_account || 'vc_main';
+        const ks = document.getElementById('cgKeyStatus');
+        if (ks) {
+          ks.textContent = c.has_api_key
+            ? `🔒 مفتاح GATEWAY_API_KEY محفوظ على السيرفر (${c.key_source === 'env' ? 'بيئة السيرفر / GitHub Secret' : 'ملف سري مشفّر 600'})`
+            : '⚠️ لا يوجد مفتاح GATEWAY_API_KEY مضبوط على السيرفر بعد.';
+        }
+      } catch (err) {
+        cgShowStatus('تعذر قراءة إعدادات SmartCashGateway: ' + (err.message || err), true);
+      }
+    }
+    async function saveCashGatewayConfig() {
+      const payload = {
+        base_url: document.getElementById('cgBaseUrl')?.value.trim() || '',
+        default_provider: document.getElementById('cgDefaultProvider')?.value || 'vodafone',
+        default_account: document.getElementById('cgDefaultAccount')?.value.trim() || 'vc_main',
+        enabled: Boolean(document.getElementById('cgEnabled')?.checked)
+      };
+      const kInp = document.getElementById('cgApiKey');
+      if (kInp && kInp.value.trim()) payload.api_key = kInp.value.trim();
+      try {
+        const res = await api('/admin/api/cash-gateway/config', payload);
+        if (!res?.ok) throw new Error(res?.error || 'فشل الحفظ');
+        if (kInp) kInp.value = '';
+        cgShowStatus(res.message || '✅ تم حفظ الإعدادات بنجاح.');
+        await loadCashGatewayConfig();
+      } catch (err) {
+        cgShowStatus('❌ ' + (err.message || err), true);
+      }
+    }
+    async function testCashGatewayConnection() {
+      cgShowStatus('⏳ جاري اختبار الاتصال بـ /health و /v1/overview…');
+      try {
+        const res = await api('/admin/api/cash-gateway/test-connection', {});
+        if (!res?.ok) throw new Error(res?.error || 'فشل الاتصال');
+        const devs = (res.devices || []).map(d => `${d.id}${d.stale ? ' (خامل)' : ' (نشط)'}`).join('، ') || 'لا يوجد';
+        const dEl = document.getElementById('cgDeviceStatus');
+        if (dEl) dEl.textContent = (res.devices || []).length ? `${res.devices.length} جهاز` : '0';
+        cgShowStatus(`✅ متصل (${res.latency_ms}ms) · الوضع: ${res.mode} · production_credit: ${res.production_credit} · الأجهزة: ${devs} · الطلبات: ${res.orders_count} · الرصيد التجريبي في Gateway: ${res.demo_total_egp} EGP`);
+        await loadCashGatewayLedger();
+      } catch (err) {
+        cgShowStatus('❌ ' + (err.message || err), true);
+      }
+    }
+    async function createCashGatewayOrder() {
+      const payload = {
+        customer: document.getElementById('cgOrdCustomer')?.value.trim() || 'sandbox_demo_user',
+        provider: document.getElementById('cgOrdProvider')?.value || 'vodafone',
+        account: document.getElementById('cgOrdAccount')?.value.trim() || 'vc_main',
+        sender: document.getElementById('cgOrdSender')?.value.trim() || '',
+        ref: document.getElementById('cgOrdRef')?.value.trim() || '',
+        amount_egp: document.getElementById('cgOrdAmount')?.value || ''
+      };
+      try {
+        const res = await api('/admin/api/cash-gateway/orders', payload);
+        if (!res?.ok) {
+          cgShowStatus('❌ ' + (res?.rejection_reason || res?.error || 'تم رفض الطلب'), true);
+        } else {
+          cgShowStatus(`✅ تم تسجيل الطلب بنجاح · الحالة: ${res.status} · المعرّف: ${res.order?.gateway_order_id || '—'} · رصيد حقيقي: لا`);
+        }
+        await loadCashGatewayLedger();
+      } catch (err) {
+        cgShowStatus('❌ ' + (err.message || err), true);
+      }
+    }
+    async function pollCashGatewayOrder(orderRef) {
+      if (!orderRef) return;
+      try {
+        const res = await api(`/admin/api/cash-gateway/orders/${encodeURIComponent(orderRef)}/poll`, {});
+        const msg = res.duplicate_blocked
+          ? '🛡️ تم منع تكرار إضافة الرصيد — العملية مُسجّلة مسبقاً.'
+          : (res.demo_credited
+            ? `✅ تم تأكيد المطابقة وإضافة رصيد تجريبي منفصل فقط (بدون رصيد حقيقي).`
+            : (res.rejection_reason || `الحالة الحالية: ${res.status}`));
+        cgShowStatus(msg, !res.ok && res.status !== 'review_required');
+        await loadCashGatewayLedger();
+      } catch (err) {
+        cgShowStatus('❌ ' + (err.message || err), true);
+      }
+    }
+    async function runCashGatewayTestRecharge() {
+      cgShowStatus('⏳ جاري تنفيذ اختبار شحن تجريبي عبر POST /v1/orders ثم GET /v1/orders/{id}…');
+      try {
+        const res = await api('/admin/api/cash-gateway/test-recharge', {
+          customer: 'sandbox_demo_user',
+          amount_egp: 25,
+          sender: '01099998888'
+        });
+        if (!res?.ok) throw new Error(res?.rejection_reason || res?.error || 'فشل اختبار الشحن');
+        cgShowStatus(`✅ نجح اختبار الشحن التجريبي! الطلب: ${res.test_order_id} · المرجع: ${res.test_ref} · الحالة: ${res.status} · الرصيد الحقيقي: لم يُلمس.`);
+        await loadCashGatewayLedger();
+      } catch (err) {
+        cgShowStatus('❌ ' + (err.message || err), true);
+      }
+    }
+    async function loadCashGatewayLedger() {
+      if (typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY) return;
+      try {
+        const res = await api('/admin/api/cash-gateway/ledger?limit=80', null, 'GET');
+        if (!res?.ok) return;
+        const dt = document.getElementById('cgDemoTotal'); if (dt) dt.textContent = `${res.demo_total_egp ?? 0} EGP`;
+        const oc = document.getElementById('cgOrdersCount'); if (oc) oc.textContent = String((res.orders || []).length);
+        const rc = document.getElementById('cgRejectedCount');
+        if (rc) rc.textContent = String(((res.counts || {}).rejected || 0) + ((res.counts || {}).review_required || 0));
+
+        const tb = document.getElementById('cgOrdersTbody');
+        if (tb) {
+          const orders = res.orders || [];
+          if (!orders.length) {
+            tb.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--ss-muted);">لا توجد طلبات Sandbox مسجّلة بعد.</td></tr>';
+          } else {
+            tb.innerHTML = orders.map(o => `
+              <tr>
+                <td><code style="font-size:11px;">${cgEsc(o.external_id)}</code><br><small style="color:var(--ss-muted);">${cgEsc((o.gateway_order_id || '').slice(0, 8))}</small></td>
+                <td>${cgEsc(o.customer_id)}</td>
+                <td>${cgEsc(o.provider)}<br><small style="color:var(--ss-muted);">${cgEsc(o.account)}</small></td>
+                <td dir="ltr" style="font-size:11.5px;">${cgEsc(o.sender)}<br><code>${cgEsc(o.ref)}</code></td>
+                <td><b>${cgEsc(o.amount_egp)} EGP</b></td>
+                <td>${cgStatusLabel(o.status)}</td>
+                <td style="font-size:12px; color:var(--ss-muted);">${cgEsc(o.rejection_reason || '—')}</td>
+                <td><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="pollCashGatewayOrder('${cgEsc(o.gateway_order_id || o.external_id)}')">🔍 متابعة</button></td>
+              </tr>
+            `).join('');
+          }
+        }
+        const ab = document.getElementById('cgAuditTbody');
+        if (ab) {
+          const logs = res.audit_log || [];
+          if (!logs.length) {
+            ab.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد سجلات بعد.</td></tr>';
+          } else {
+            ab.innerHTML = logs.slice(0, 40).map(l => `
+              <tr>
+                <td style="font-size:11px; white-space:nowrap;">${new Date((l.ts || 0) * 1000).toLocaleString('ar-EG')}</td>
+                <td><code>${cgEsc(l.action)}</code></td>
+                <td style="font-size:11.5px;">${cgEsc(l.external_id || '—')}</td>
+                <td>${l.amount_egp ? cgEsc(l.amount_egp) + ' EGP' : '—'}</td>
+                <td>${cgStatusLabel(l.status)}</td>
+                <td style="font-size:11.5px; color:var(--ss-muted);">${cgEsc(l.reason || '—')}</td>
+              </tr>
+            `).join('');
+          }
+        }
+      } catch (_) {}
+    }
+
     async function testPaymentWebhook() {
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
@@ -17076,6 +17375,7 @@ function offerMount() {
 const offerPreviousSelect=ssV3Select;
 ssV3Select=function(name){
   if(name==='broadcast'){offerMount();studioLoad();}
+  if(name==='deposits'){if(typeof loadCashGatewayConfig==='function')loadCashGatewayConfig();if(typeof loadCashGatewayLedger==='function')loadCashGatewayLedger();}
   const active=[...document.querySelectorAll('#ssV3Sidebar [data-cc-key]')].find(b=>b.dataset.ccKey===name);
   if(active&&!document.getElementById('adminWrap')?.classList.contains('neon-collapsed')){const group=active.closest('details');if(group)group.open=true;}
   return offerPreviousSelect(name);

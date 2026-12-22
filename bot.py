@@ -5165,7 +5165,7 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
-from smart_core import geo as store_geo, noor as noor_router
+from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router
 
 
 def _save_user_last_geo(uid, geo_obj):
@@ -11541,6 +11541,105 @@ def admin_api_ai_tts():
     return jsonify(ok=True,engine=engine,voice=engine,requested=voice_name,
                    fallback_reason=fallback_reason,missing_provider=missing_provider,
                    audio_url='data:audio/'+mime+';base64,'+base64.b64encode(audio).decode())
+
+
+# ==================== SmartCashGateway (Isolated Sandbox) Admin Endpoints ====================
+@app.route('/admin/api/cash-gateway/config', methods=['GET', 'POST'])
+def admin_api_cash_gateway_config():
+    """عرض أو حفظ إعدادات SmartCashGateway المعزولة (وضع Sandbox فقط، لا يُرجع المفتاح السري)."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'GET':
+        return jsonify({"ok": True, "config": smart_cash_gw.get_public_config(DATA_DIR)})
+    data = request.get_json(silent=True) or {}
+    try:
+        cfg = smart_cash_gw.save_config(DATA_DIR, data)
+        _record_audit("Admin", "cash_gateway_config", cfg.get("base_url", ""), f"enabled={cfg.get('enabled')} key_updated={bool(data.get('api_key'))}")
+        return jsonify({"ok": True, "config": cfg, "message": "✅ تم حفظ إعدادات SmartCashGateway في وضع Sandbox المعزول."})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route('/admin/api/cash-gateway/test-connection', methods=['POST'])
+def admin_api_cash_gateway_test_connection():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    res = smart_cash_gw.test_connection(DATA_DIR)
+    return jsonify(res), (200 if res.get("ok") else 424)
+
+
+@app.route('/admin/api/cash-gateway/orders', methods=['POST'])
+def admin_api_cash_gateway_create_order():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        ext_id = str(data.get("external_id") or f"sb_{int(time.time())}_{uuid.uuid4().hex[:6]}").strip()
+        cfg = smart_cash_gw.get_config(DATA_DIR)
+        res = smart_cash_gw.create_order(
+            DATA_DIR,
+            external_id=ext_id,
+            customer=str(data.get("customer") or "").strip(),
+            provider=str(data.get("provider") or cfg["default_provider"]).strip(),
+            account=str(data.get("account") or cfg["default_account"]).strip(),
+            sender=str(data.get("sender") or "").strip(),
+            ref=str(data.get("ref") or "").strip(),
+            amount_egp=data.get("amount_egp"),
+        )
+        return jsonify(res), (200 if res.get("ok") else 409)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"خطأ اتصال Gateway: {type(exc).__name__}"}), 502
+
+
+@app.route('/admin/api/cash-gateway/orders/<order_ref>/poll', methods=['POST'])
+def admin_api_cash_gateway_poll_order(order_ref):
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    ref_s = str(order_ref or "").strip()
+    try:
+        if smart_cash_gw.UUID_RE.match(ref_s):
+            res = smart_cash_gw.poll_order(DATA_DIR, gateway_order_id=ref_s)
+        else:
+            res = smart_cash_gw.poll_order(DATA_DIR, external_id=ref_s)
+        return jsonify(res), (200 if res.get("ok") else 409)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"خطأ متابعة الطلب: {type(exc).__name__}"}), 502
+
+
+@app.route('/admin/api/cash-gateway/test-recharge', methods=['POST'])
+def admin_api_cash_gateway_test_recharge():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        res = smart_cash_gw.run_synthetic_test_recharge(
+            DATA_DIR,
+            customer=str(data.get("customer") or "sandbox_demo_user").strip(),
+            provider=data.get("provider"),
+            account=data.get("account"),
+            sender=str(data.get("sender") or "01099998888").strip(),
+            amount_egp=data.get("amount_egp") or 25,
+        )
+        return jsonify(res), (200 if res.get("ok") else 424)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"فشل اختبار الشحن: {type(exc).__name__}"}), 502
+
+
+@app.route('/admin/api/cash-gateway/ledger', methods=['GET'])
+def admin_api_cash_gateway_ledger():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    try:
+        lim = int(request.args.get("limit") or 100)
+    except (TypeError, ValueError):
+        lim = 100
+    return jsonify(smart_cash_gw.get_ledger(DATA_DIR, limit=lim))
 
 
 @app.route('/admin/api/bot-branding', methods=['GET', 'POST'])
