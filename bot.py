@@ -7278,6 +7278,9 @@ def admin_api_state():
             "avenor_key_id": _get_avenor_cfg()["key_id"],
             "webhook_secret": WEBHOOK_SECRET,
             "ntfy_topic": NTFY_TOPIC,
+            "ntfy_connected": bool(_NTFY_HEALTH.get("connected") and (time.time() - float(_NTFY_HEALTH.get("last_poll_ts") or 0)) < 180),
+            "ntfy_last_poll_str": str(_NTFY_HEALTH.get("last_poll_str") or ""),
+            "ntfy_last_error": str(_NTFY_HEALTH.get("last_error") or ""),
             "public_api_url": get_public_base_url(),
             "permanent_api_url": _get_permanent_api_base_url(),
             "has_gh_pat": bool(_get_github_sync_token()),
@@ -7644,7 +7647,7 @@ def _run_admin_only_feature_test(send_tg_preview=True, target_chat_id=None):
         f"🔌 **المزود الأساسي:** {'✅ متصل' if prov_ok else '⚠️ غير متصل'} (`{prov_bal} EGP` • `{prov_count}` خدمة • `{ext_prov_cnt}` مصدر خارجي)\n"
         f"🛡️ **فحص الإيصالات الفيك:** {'✅ ناجح (كشف Photoshop/التعديل)' if antifake_ok else '❌ تعطل'} • Gemini AI: {'✅ مفعل' if gemini_ready else '⚪ غير مضبوط'}\n"
         f"💬 **قارئ رسائل الشحن (SMS/إشعارات):** {'✅ ناجح (500 EGP + رفض الصادر)' if sms_reader_ok else '❌ تعطل'}\n"
-        f"🔔 **تزامن تطبيق الإشعارات (`ntfy`):** {'✅ متصل 24/7' if ntfy_ok else '⚠️ غير متاح مؤقتاً'} (`{notif_cnt}` إشعار محفوظ)\n"
+        f"🔔 **تزامن تطبيق الإشعارات (`ntfy`):** {'✅ متصل الآن' if ntfy_ok else '⚠️ غير متاح مؤقتاً'} (`{notif_cnt}` إشعار محفوظ)\n"
         f"☁️ **نسخة بيانات العملاء الكاملة:** ✅ جاهزة (`{users_cnt}` عميل • أرصدة `{total_bal} EGP` • `{orders_cnt}` طلب)\n"
         f"🎨 **الاستايلات واللغات:** ✅ `16` استايل بوت + `8` ثيمات للداش بورد والموقع + دعم `EN/AR`\n"
         f"📣 **جروب العروض:** `{offers_grp}` ({offers_grp_url})\n"
@@ -18572,7 +18575,7 @@ def send_welcome(message):
             if sel:
                 send_service_promo_view(user_id, sel)
         elif len(parts) > 1 and parts[1].lower() in ('recharge', 'deposit', 'topup'):
-            bot.send_message(user_id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
+            bot.send_message(user_id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang, user_id=user_id), parse_mode="Markdown")
         elif len(parts) > 1 and parts[1].lower() == 'admin' and uid_str == str(ADMIN_ID):
             open_admin_panel(user_id)
     except Exception as e:
@@ -19099,42 +19102,147 @@ def handle_referrals_msg(message):
 # ==========================================
 # 6. نظام شحن وإيداع الرصيد
 # ==========================================
+def _get_real_payment_auto_status():
+    """فحص حالة نظام التحقق التلقائي الحقيقي من إشعارات الدفع (بدون ادعاء 24/7 غير مؤكد)."""
+    try:
+        poll_ts = float(_NTFY_HEALTH.get("last_poll_ts") or 0)
+        ntfy_fresh = bool(poll_ts > 0 and (time.time() - poll_ts) < 180)
+        ntfy_online = bool(_NTFY_HEALTH.get("connected") and ntfy_fresh)
+    except Exception:
+        ntfy_online = False
+    try:
+        av = _get_avenor_cfg()
+        avenor_online = bool(av.get("key_id") and av.get("secret"))
+    except Exception:
+        avenor_online = False
+    try:
+        gemini_online = bool(noor_router.key("GEMINI", PRICE_SETTINGS))
+    except Exception:
+        gemini_online = False
+    return {
+        "ntfy_online": ntfy_online,
+        "avenor_online": avenor_online,
+        "gemini_online": gemini_online,
+    }
+
+
+def _is_authorized_tg_admin(user_id=None, chat_id=None):
+    """التحقق الصارم من صلاحية الأدمن على مستوى السيرفر لإظهار أو تنفيذ اختبارات Sandbox."""
+    admin_str = str(ADMIN_ID or "").strip()
+    if not admin_str:
+        return False
+    if user_id is None and chat_id is None:
+        return False
+    if user_id is not None and str(user_id).strip() != admin_str:
+        return False
+    if chat_id is not None and str(chat_id).strip() != admin_str:
+        return False
+    return True
+
+
+def _is_sandbox_admin_actor(obj):
+    """التحقق من المرسِل والدردشة في Message أو CallbackQuery."""
+    if obj is None:
+        return False
+    from_u = getattr(obj, "from_user", None)
+    from_uid = getattr(from_u, "id", None) if from_u is not None else None
+    msg = getattr(obj, "message", None)
+    chat = getattr(msg, "chat", None) if msg is not None else getattr(obj, "chat", None)
+    chat_id = getattr(chat, "id", None) if chat is not None else None
+    if from_uid is None and chat_id is None:
+        return False
+    return _is_authorized_tg_admin(user_id=from_uid, chat_id=chat_id)
+
+
+def _deny_sandbox_access(obj, is_callback=False):
+    """منع العملاء من الوصول إلى وضع الاختبار دون كشف أي بيانات أو إعدادات داخلية."""
+    msg = getattr(obj, "message", None) if is_callback else obj
+    chat = getattr(msg, "chat", None) if msg is not None else None
+    chat_id = getattr(chat, "id", None) if chat is not None else None
+    if chat_id is not None:
+        try:
+            bot.clear_step_handler_by_chat_id(chat_id)
+        except Exception:
+            pass
+        with _SANDBOX_LOCK:
+            _SANDBOX_PAY_SESSIONS.pop(int(chat_id), None)
+    from_u = getattr(obj, "from_user", None)
+    from_uid = getattr(from_u, "id", None) if from_u is not None else None
+    if from_uid is not None:
+        with _SANDBOX_LOCK:
+            _SANDBOX_PAY_SESSIONS.pop(int(from_uid), None)
+    if is_callback:
+        try:
+            bot.answer_callback_query(obj.id, "⛔ هذه الميزة غير متاحة.", show_alert=True)
+        except Exception:
+            pass
+        return
+    if chat_id is not None:
+        try:
+            bot.send_message(chat_id, "⛔ هذا الأمر غير متاح لحسابك.")
+        except Exception:
+            pass
+
+
 RECHARGE_GATEWAY_TEXT = (
-    "⚡ **شحن الرصيد التلقائي (24/7)**\n"
+    "💳 **شحن رصيد المحفظة**\n"
     "────────────────────────────────────\n"
-    "اختر طريقة الدفع أو **اكتب المبلغ الذي شحنته بالأرقام مباشرة (مثال: 10)** أو أرسل **صورة الإيصال 📸**:"
+    "اختر طريقة الدفع أو **اكتب المبلغ الذي حوّلته بالأرقام مباشرة (مثال: 10)** أو أرسل **صورة الإيصال 📸**:"
 )
 
 def get_recharge_gateway_text(lang='ar'):
+    st = _get_real_payment_auto_status()
     if lang == 'en':
+        if st["ntfy_online"]:
+            head = "⚡ **Wallet Top-Up (Auto-Verification Online)**"
+        elif st["avenor_online"]:
+            head = "⚡ **Wallet Top-Up (Instant AvenorPay / Transfer Review)**"
+        else:
+            head = "💳 **Wallet Top-Up (Verification & Manual Review)**"
         return (
-            "⚡ **Automatic Wallet Top-Up (24/7)**\n"
+            f"{head}\n"
             "────────────────────────────────────\n"
             "Choose a payment method, or **send the exact amount you transferred (e.g. 10)** or upload your **receipt screenshot 📸**:"
         )
-    return RECHARGE_GATEWAY_TEXT
+    if st["ntfy_online"]:
+        head = "⚡ **شحن الرصيد (التحقق التلقائي متصل الآن)**"
+    elif st["avenor_online"]:
+        head = "⚡ **شحن الرصيد (دفع فوري AvenorPay / فحص التحويل)**"
+    else:
+        head = "💳 **شحن الرصيد (فحص تلقائي عند وصول الإشعار + مراجعة يدوية)**"
+    return (
+        f"{head}\n"
+        "────────────────────────────────────\n"
+        "اختر طريقة الدفع أو **اكتب المبلغ الذي شحنته بالأرقام مباشرة (مثال: 10)** أو أرسل **صورة الإيصال 📸**:"
+    )
 
-def get_recharge_gateway_markup(lang='ar'):
+def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
     markup = InlineKeyboardMarkup(row_width=1)
     cfg = _get_avenor_cfg()
+    st = _get_real_payment_auto_status()
+    show_sandbox = _is_authorized_tg_admin(user_id=user_id, chat_id=chat_id)
     if lang == 'en':
+        egp_lbl = "🇪🇬 Vodafone Cash / InstaPay (Auto-Verify Online)" if st["ntfy_online"] else "🇪🇬 Vodafone Cash / InstaPay (Verify / Review EGP)"
         if cfg["key_id"] and cfg["secret"]:
             markup.add(InlineKeyboardButton("🟣 Instant Pay AvenorPay (Vodafone Cash / Crypto)", callback_data="recharge_gate_avenor"))
         markup.add(
-            InlineKeyboardButton("🇪🇬 Vodafone Cash / InstaPay (Auto EGP)", callback_data="recharge_gate_egp"),
+            InlineKeyboardButton(egp_lbl, callback_data="recharge_gate_egp"),
             InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
-            InlineKeyboardButton("🧪 Test Top-Up (SmartCashGateway Sandbox)", callback_data="recharge_gate_sandbox"),
-            InlineKeyboardButton("🏠 Home", callback_data="back_welcome")
         )
+        if show_sandbox:
+            markup.add(InlineKeyboardButton("🧪 Test Top-Up (Admin Sandbox)", callback_data="recharge_gate_sandbox"))
+        markup.add(InlineKeyboardButton("🏠 Home", callback_data="back_welcome"))
     else:
+        egp_lbl = "🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي متصل)" if st["ntfy_online"] else "🇪🇬 فودافون كاش / إنستاباي (فحص ومراجعة EGP)"
         if cfg["key_id"] and cfg["secret"]:
             markup.add(InlineKeyboardButton("🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)", callback_data="recharge_gate_avenor"))
         markup.add(
-            InlineKeyboardButton("🇪🇬 فودافون كاش / إنستاباي (تحقق تلقائي EGP)", callback_data="recharge_gate_egp"),
+            InlineKeyboardButton(egp_lbl, callback_data="recharge_gate_egp"),
             InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
-            InlineKeyboardButton("🧪 شحن تجريبي (SmartCashGateway Sandbox)", callback_data="recharge_gate_sandbox"),
-            InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome")
         )
+        if show_sandbox:
+            markup.add(InlineKeyboardButton("🧪 شحن تجريبي (Sandbox — أدمن فقط)", callback_data="recharge_gate_sandbox"))
+        markup.add(InlineKeyboardButton("🏠 الرئيسية", callback_data="back_welcome"))
     return markup
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_avenor')
@@ -19203,7 +19311,8 @@ def start_recharge(message):
     lang, _ = get_user_lang_curr(message.chat.id)
     if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
         return
-    bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
+    from_uid = getattr(getattr(message, 'from_user', None), 'id', None)
+    bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=message.chat.id), parse_mode="Markdown")
     _set_next_step_only(message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'start_recharge')
@@ -19213,8 +19322,9 @@ def start_recharge_callback(call):
         return
     try: bot.answer_callback_query(call.id)
     except: pass
+    from_uid = getattr(getattr(call, 'from_user', None), 'id', None)
     r_txt = get_recharge_gateway_text(lang)
-    r_mk = get_recharge_gateway_markup(lang)
+    r_mk = get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=call.message.chat.id)
     if not getattr(call.message, 'photo', None):
         try:
             bot.edit_message_text(r_txt, call.message.chat.id, call.message.message_id, reply_markup=r_mk, parse_mode="Markdown")
@@ -19230,6 +19340,7 @@ def handle_recharge_gate_egp(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     lang, _ = get_user_lang_curr(call.message.chat.id)
+    is_adm = _is_sandbox_admin_actor(call)
     if lang == 'en':
         markup = InlineKeyboardMarkup(row_width=2).add(
             InlineKeyboardButton("⚡ 5 EGP", callback_data="recharge_amt_5"),
@@ -19239,9 +19350,10 @@ def handle_recharge_gate_egp(call):
             InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
             InlineKeyboardButton("👑 500 EGP", callback_data="recharge_amt_500"),
             InlineKeyboardButton("✏️ Custom Amount", callback_data="recharge_custom"),
-            InlineKeyboardButton("🧪 Sandbox Test Top-Up (Demo Only)", callback_data="recharge_gate_sandbox"),
-            InlineKeyboardButton("🔙 Back", callback_data="start_recharge")
         )
+        if is_adm:
+            markup.add(InlineKeyboardButton("🧪 Sandbox Test Top-Up (Admin Only)", callback_data="recharge_gate_sandbox"))
+        markup.add(InlineKeyboardButton("🔙 Back", callback_data="start_recharge"))
         text = "🇪🇬 **Select or type the top-up amount in EGP (e.g. `10`):**"
     else:
         markup = InlineKeyboardMarkup(row_width=2).add(
@@ -19252,9 +19364,10 @@ def handle_recharge_gate_egp(call):
             InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
             InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
             InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
-            InlineKeyboardButton("🧪 شحن تجريبي Sandbox (بدون رصيد حقيقي)", callback_data="recharge_gate_sandbox"),
-            InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge")
         )
+        if is_adm:
+            markup.add(InlineKeyboardButton("🧪 شحن تجريبي Sandbox (أدمن فقط)", callback_data="recharge_gate_sandbox"))
+        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge"))
         text = "🇪🇬 **اختر المبلغ أو اكتبه الآن بالأرقام (مثال: `10`):**"
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
@@ -19447,6 +19560,8 @@ def _start_sandbox_order_watcher(user_id, message_id, external_id, *,
 
 
 def _show_sandbox_recharge_menu(user_id, message_id=None):
+    if not _is_authorized_tg_admin(user_id=user_id, chat_id=user_id):
+        return
     pub = smart_cash_gw.get_public_config(DATA_DIR)
     if not pub.get("has_api_key") or not pub.get("enabled"):
         reason = "مفتاح السيرفر GATEWAY_API_KEY غير مضبوط بعد." if not pub.get("has_api_key") else "ربط SmartCashGateway متوقف من لوحة الإدارة."
@@ -19495,11 +19610,17 @@ def _show_sandbox_recharge_menu(user_id, message_id=None):
 
 @bot.message_handler(commands=['sandbox_recharge'])
 def cmd_sandbox_recharge(message):
+    if not _is_sandbox_admin_actor(message):
+        _deny_sandbox_access(message, is_callback=False)
+        return
     _show_sandbox_recharge_menu(message.chat.id)
 
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_sandbox')
 def handle_recharge_gate_sandbox(call):
+    if not _is_sandbox_admin_actor(call):
+        _deny_sandbox_access(call, is_callback=True)
+        return
     try: bot.answer_callback_query(call.id)
     except Exception: pass
     try: bot.clear_step_handler_by_chat_id(call.message.chat.id)
@@ -19509,6 +19630,9 @@ def handle_recharge_gate_sandbox(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'cg_sb_prov_menu')
 def handle_sandbox_provider_menu(call):
+    if not _is_sandbox_admin_actor(call):
+        _deny_sandbox_access(call, is_callback=True)
+        return
     try: bot.answer_callback_query(call.id)
     except Exception: pass
     mk = InlineKeyboardMarkup(row_width=2)
@@ -19530,6 +19654,9 @@ def handle_sandbox_provider_menu(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_prov_'))
 def handle_sandbox_provider_select(call):
+    if not _is_sandbox_admin_actor(call):
+        _deny_sandbox_access(call, is_callback=True)
+        return
     prov = call.data[len('cg_sb_prov_'):].strip().lower()
     if prov not in _SANDBOX_ALLOWED_PROVIDERS:
         try: bot.answer_callback_query(call.id, "مزود غير مدعوم.", show_alert=True)
@@ -19569,6 +19696,9 @@ def _prompt_sandbox_sender(user_id, amount_egp, message_id=None):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_amt_') or call.data == 'cg_sb_custom')
 def handle_sandbox_amount_cb(call):
+    if not _is_sandbox_admin_actor(call):
+        _deny_sandbox_access(call, is_callback=True)
+        return
     try: bot.answer_callback_query(call.id)
     except Exception: pass
     user_id = int(call.message.chat.id)
@@ -19590,6 +19720,9 @@ def handle_sandbox_amount_cb(call):
 
 
 def _handle_sandbox_custom_amount(message):
+    if not _is_sandbox_admin_actor(message):
+        _deny_sandbox_access(message, is_callback=False)
+        return
     user_id = int(message.chat.id)
     if _route_if_menu_or_command(message):
         return
@@ -19612,6 +19745,9 @@ def _handle_sandbox_custom_amount(message):
 
 
 def _handle_sandbox_sender_input(message, *, allow_local=False, start_watcher=True):
+    if not _is_sandbox_admin_actor(message):
+        _deny_sandbox_access(message, is_callback=False)
+        return {"ok": False, "error": "unauthorized"}
     user_id = int(message.chat.id)
     if _route_if_menu_or_command(message):
         return
@@ -19715,6 +19851,9 @@ def _handle_sandbox_sender_input(message, *, allow_local=False, start_watcher=Tr
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_poll_'))
 def handle_sandbox_poll_cb(call):
+    if not _is_sandbox_admin_actor(call):
+        _deny_sandbox_access(call, is_callback=True)
+        return
     ext_id = call.data[len('cg_sb_poll_'):].strip()
     user_id = int(call.message.chat.id)
     ord_obj = smart_cash_gw.get_order(DATA_DIR, external_id=ext_id)
@@ -19755,6 +19894,9 @@ def handle_sandbox_poll_cb(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cg_sb_stop_'))
 def handle_sandbox_stop_cb(call):
+    if not _is_sandbox_admin_actor(call):
+        _deny_sandbox_access(call, is_callback=True)
+        return
     ext_id = call.data[len('cg_sb_stop_'):].strip()
     user_id = int(call.message.chat.id)
     ord_obj = smart_cash_gw.get_order(DATA_DIR, external_id=ext_id)
@@ -19775,10 +19917,11 @@ def handle_binance_disabled(call):
     except: pass
     lang, _ = get_user_lang_curr(call.message.chat.id)
     msg_txt = "⚠️ Payment via Binance Pay has been disabled. Please choose another method:" if lang == 'en' else "⚠️ تم إلغاء طريقة الدفع عبر بينانس (Binance Pay). يرجى اختيار وسيلة دفع أخرى:"
+    from_uid = getattr(getattr(call, 'from_user', None), 'id', None)
     try:
-        bot.edit_message_text(msg_txt, call.message.chat.id, call.message.message_id, reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
+        bot.edit_message_text(msg_txt, call.message.chat.id, call.message.message_id, reply_markup=get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=call.message.chat.id), parse_mode="Markdown")
     except Exception:
-        bot.send_message(call.message.chat.id, msg_txt, reply_markup=get_recharge_gateway_markup(lang), parse_mode="Markdown")
+        bot.send_message(call.message.chat.id, msg_txt, reply_markup=get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=call.message.chat.id), parse_mode="Markdown")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_paypal')
 def handle_recharge_gate_paypal(call):
@@ -22287,7 +22430,8 @@ def handle_webhook_info(message):
     ntfy_url = f"https://ntfy.sh/{NTFY_TOPIC}"
     pub_url = get_public_base_url()
     direct_wh = f"{pub_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}" if pub_url else "غير متاح مؤقتاً (استخدم رابط ntfy الثابت)"
-    conn_lbl = "🟢 متصل ويعمل 24/7" if _NTFY_HEALTH.get("connected") else f"🟡 قيد الفحص ({_NTFY_HEALTH.get('last_error') or 'انتظر ثواني'})"
+    ntfy_fresh = bool(float(_NTFY_HEALTH.get("last_poll_ts") or 0) > 0 and (time.time() - float(_NTFY_HEALTH.get("last_poll_ts") or 0)) < 180)
+    conn_lbl = "🟢 متصل ويعمل الآن" if (_NTFY_HEALTH.get("connected") and ntfy_fresh) else f"🟡 غير متصل / قيد الفحص ({_NTFY_HEALTH.get('last_error') or 'بانتظار الاستجابة'})"
     last_msg = _NTFY_HEALTH.get("last_msg_str") or "لا يوجد بعد"
 
     bot.send_message(
@@ -22884,6 +23028,9 @@ def open_admin_panel(chat_id):
     markup.row(
         InlineKeyboardButton(f"{maint_icon} وضع الصيانة", callback_data="adm_maintenance"),
         InlineKeyboardButton("🧪 تيست شامل للأدمن فقط", callback_data="adm_self_test")
+    )
+    markup.row(
+        InlineKeyboardButton("🛡️ اختبار بوابة الدفع (Sandbox)", callback_data="recharge_gate_sandbox")
     )
 
     maint_lbl = "صيانة مفعلة" if PRICE_SETTINGS.get('maintenance') else "يعمل 24/7"
