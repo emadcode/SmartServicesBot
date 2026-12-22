@@ -18,7 +18,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=7">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=8">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
@@ -38,28 +38,16 @@
   </div>
   <!-- Strict Admin Auth Lock Gate -->
   <div id="adminAuthGate">
-    <div class="vx-auth-grid"></div>
-    <div class="vx-auth-orb vx-auth-orb-1"></div>
-    <div class="vx-auth-orb vx-auth-orb-2"></div>
     <div class="vx-auth-stage">
       <div class="vx-auth-card">
-        <div class="vx-auth-badge">
-          <span class="vx-auth-dot"></span>
-          <span>بوابة الأدمن المحمية • SmartServicesBot</span>
-        </div>
         <div class="vx-auth-logo-wrap">
           <img src="./brand_logo.svg" alt="SmartService Admin" onerror="this.onerror=null;this.src='./bot_logo.png'">
         </div>
-        <div class="vx-auth-brand">SMART SERVICE ENTERPRISE</div>
-        <h2 class="vx-auth-title">دخول لوحة تحكم الأدمن</h2>
+        <div class="vx-auth-brand">Smart Service</div>
+        <h2 class="vx-auth-title">الدخول إلى لوحة الإدارة</h2>
         <p id="authGateDesc" class="vx-auth-desc">
           أدخل <b>مفتاح الأدمن السري</b> (المتوفر داخل لوحة البوت على تيليجرام) للتحكم الكامل في البوت والموقع:
         </p>
-        <div class="vx-auth-pills">
-          <span>🔐 اتصال مشفّر</span>
-          <span>⚡ مزامنة فورية</span>
-          <span>🛡️ وصول مصرح</span>
-        </div>
         <div class="vx-auth-form">
           <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
             style="display:none;">
@@ -72,11 +60,11 @@
             <button type="button" class="vx-auth-eye" title="إظهار / إخفاء المفتاح"
               onclick="const inp=document.getElementById('gateKeyInput'); const isPwd=inp.type==='password'; inp.type=isPwd?'text':'password'; this.textContent=isPwd?'🙈':'👁️';">👁️</button>
           </div>
-          <button type="button" class="btn-ok vx-auth-submit" onclick="unlockWithGateKey()">🔓 تحقق ودخول للوحة التحكم</button>
+          <button type="button" class="btn-ok vx-auth-submit" onclick="unlockWithGateKey()">تسجيل الدخول للوحة التحكم</button>
         </div>
         <div id="authGateErr" style="display:none;"></div>
         <div class="vx-auth-foot">
-          <a href="./index.html">← العودة للمتجر</a>
+          <a href="./index.html">العودة للمتجر</a>
           <a href="javascript:void(0)"
             onclick="const el=document.getElementById('gateApiInput'); el.style.display=el.style.display==='none'?'block':'none';">⚙️ تغيير رابط السيرفر</a>
         </div>
@@ -149,10 +137,6 @@
       <div id="ssNotifList" class="ss-notif-list"><div class="ss-empty-mini">لا توجد تنبيهات نشطة حالياً.</div></div>
     </div>
   </div>
-  <button type="button" id="ssThemeToggle" class="ss-icon-btn" title="التبديل بين الوضع النهاري والليلي" aria-label="تبديل المظهر" aria-pressed="false">
-    <svg class="ss-ic ss-ic-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-    <svg class="ss-ic ss-ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 4.93-1.41 1.41m11.32-11.32-1.41 1.41"/></svg>
-  </button>
   <div class="ss-pop-wrap">
     <button type="button" class="cc-btn ss-quick-trigger" onclick="ssV3Pop('ccQuick')" aria-expanded="false">
       <svg class="ss-ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>إجراء سريع</span>
@@ -250,15 +234,13 @@
       <main id="ssV3Overview" dir="rtl" class="ss-overview">
         <header class="ss-exec-head" id="ssOverviewHead">
           <div>
-            <div class="ss-kicker">SmartService • مساحة العمل</div>
-            <h1 id="ssGreeting">مركز العمليات</h1>
-            <p class="ss-muted" id="ssGreetingSub">ملخص الأداء الفعلي للمتجر والبوت — تُعرض القيم فقط عند التحقق من اتصال السيرفر.</p>
+            <h1 id="ssGreeting">متابعة المتجر والبوت</h1>
           </div>
           <div class="ss-exec-actions">
             <span id="ssSyncStamp" class="ss-sync-pill" data-state="offline"><i></i><span>آخر مزامنة: غير متصل</span></span>
             <button type="button" class="ss-btn" onclick="ssV3Refresh()">
               <svg class="ss-ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-              تحديث حي
+              تحديث البيانات
             </button>
             <button type="button" class="ss-btn" onclick="openLiveWebsite()">
               <svg class="ss-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/></svg>
@@ -278,44 +260,42 @@
         </section>
 
         <section id="ccMetrics" class="ss-kpi-grid" aria-label="المؤشرات الرئيسية">
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">إجمالي الإيرادات</span><strong class="ss-kpi-val">—</strong><small>بانتظار الاتصال</small></article>
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">صافي الربح</span><strong class="ss-kpi-val">—</strong><small>بانتظار الاتصال</small></article>
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">أرصدة العملاء</span><strong class="ss-kpi-val">—</strong><small>بانتظار الاتصال</small></article>
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">طلبات شحن معلقة</span><strong class="ss-kpi-val">—</strong><small>بانتظار الاتصال</small></article>
+          <p class="ss-muted" role="status">في انتظار بيانات الطلبات والشحن</p>
         </section>
 
-        <section id="ssExecKpis" class="ss-kpi-grid" aria-label="مؤشرات الأداء التنفيذية">
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">متوسط قيمة الطلب (AOV)</span><strong class="ss-kpi-val" id="ssKpiAov">—</strong><small>من الطلبات الفعالة</small></article>
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">معدل التحويل</span><strong class="ss-kpi-val" id="ssKpiConv">غير متاح</strong><small id="ssKpiConvSub">بانتظار بيانات الزيارات</small></article>
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">مصادر المشتريات</span><strong class="ss-kpi-val" id="ssKpiSources">—</strong><small id="ssKpiSourcesSub">الموقع مقابل البوت</small></article>
-          <article class="ss-kpi-card"><span class="ss-kpi-lbl">تغطية المحافظات</span><strong class="ss-kpi-val" id="ssKpiGovCov">—</strong><small id="ssKpiGovCovSub">مواقع مؤكدة فقط</small></article>
-        </section>
 
-        <div class="ss-grid-2">
+        <div class="ss-grid-2 sales-trends">
           <section class="ss-panel" id="ssV3Analytics">
             <div class="ss-panel-head">
-              <div><span class="ss-overline">الأداء المالي</span><h2>الإيرادات والطلبات</h2></div>
+              <div><h2>الإيرادات والطلبات</h2></div>
               <div class="cc-period" aria-label="الفترة الزمنية">
                 <button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button>
                 <button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button>
                 <button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button>
               </div>
             </div>
-            <div id="ccChart" class="neon-chart"></div>
-            <div class="neon-legend"><span><i class="purple"></i> الإيرادات</span><span><i class="cyan"></i> الطلبات</span></div>
+            <div id="ccChart" class="neon-chart"><p class="ss-muted">يظهر الرسم بعد تحميل بيانات الطلبات.</p></div>
+            <div class="neon-legend"><span><i class="purple"></i> الإيرادات (ج.م، يسار)</span><span><i class="cyan"></i> الطلبات (يمين)</span></div>
           </section>
           <section class="ss-panel">
-            <div class="ss-panel-head"><div><span class="ss-overline">التوزيع</span><h2>حالات الطلبات</h2></div></div>
+            <div class="ss-panel-head"><div><h2>حالات الطلبات</h2></div></div>
             <div id="neonOrderDonut" class="neon-donut"><div><b>—</b><small>طلب</small></div></div>
             <div id="neonOrderLegend" class="neon-status-legend"></div>
           </section>
-        </div>
+        <details class="performance"><summary>تفاصيل الأداء ومصادر الشراء</summary>
+        <section id="ssExecKpis" class="ss-kpi-grid" aria-label="مؤشرات الأداء التنفيذية">
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">متوسط قيمة الطلب</span><strong class="ss-kpi-val" id="ssKpiAov">—</strong><small>من الطلبات الفعالة</small></article>
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">معدل التحويل</span><strong class="ss-kpi-val" id="ssKpiConv">غير متاح</strong><small id="ssKpiConvSub">بانتظار بيانات الزيارات</small></article>
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">مصادر المشتريات</span><strong class="ss-kpi-val" id="ssKpiSources">—</strong><small id="ssKpiSourcesSub">الموقع مقابل البوت</small></article>
+          <article class="ss-kpi-card"><span class="ss-kpi-lbl">تغطية المحافظات</span><strong class="ss-kpi-val" id="ssKpiGovCov">—</strong><small id="ssKpiGovCovSub">مواقع مؤكدة فقط</small></article>
+        </section>
+        </details>
 
         <section class="ss-panel" id="ssEgyptSection" aria-label="خريطة مبيعات محافظات مصر">
           <div class="ss-panel-head ss-wrap">
             <div>
-              <span class="ss-overline">التحليلات الجغرافية</span>
-              <h2>مبيعات محافظات مصر (27 محافظة)</h2>
+              
+              <h2>المبيعات حسب المحافظة</h2>
               <p class="ss-muted">تُحتسب فقط من المحافظة المؤكدة برضا العميل داخل الطلب — بدون أي تخمين من IP، مع فصل الطلبات غير المحددة.</p>
             </div>
             <div class="ss-map-filters" id="ssMapFilters">
@@ -359,27 +339,27 @@
         </section>
 
         <div class="ss-grid-3">
-          <section class="ss-panel"><div class="ss-panel-head"><div><span class="ss-overline">العملاء</span><h2>نمو العملاء</h2></div></div><div id="neonGrowth" class="neon-small-chart"></div></section>
-          <section class="ss-panel"><div class="ss-panel-head"><div><span class="ss-overline">التحصيل</span><h2>طرق الدفع</h2></div></div><div id="neonPayments" class="neon-bars"></div></section>
-          <section class="ss-panel"><div class="ss-panel-head"><div><span class="ss-overline">الكتالوج</span><h2>أفضل الخدمات</h2></div></div><div id="neonServices" class="neon-bars"></div></section>
+          <section class="ss-panel"><div class="ss-panel-head"><div><h2>نمو العملاء</h2></div></div><div id="neonGrowth" class="neon-small-chart"></div></section>
+          <section class="ss-panel"><div class="ss-panel-head"><div><h2>طرق الدفع</h2></div></div><div id="neonPayments" class="neon-bars"></div></section>
+          <section class="ss-panel"><div class="ss-panel-head"><div><h2>أفضل الخدمات</h2></div></div><div id="neonServices" class="neon-bars"></div></section>
         </div>
 
         <section class="ss-panel">
-          <div class="ss-panel-head"><div><span class="ss-overline">أداء المتجر</span><h2>الأكثر شراءً</h2></div></div>
+          <div class="ss-panel-head"><div><h2>الأكثر شراءً</h2></div></div>
           <div id="neonPopular" class="neon-popular-grid"></div>
         </section>
 
         <div class="ss-grid-2">
           <section class="ss-panel">
             <div class="ss-panel-head">
-              <div><span class="ss-overline">النشاط الأخير</span><h2>آخر الطلبات</h2></div>
+              <div><h2>آخر الطلبات</h2></div>
               <button type="button" class="ss-btn" onclick="ssV3Navigate('orders')">كل الطلبات</button>
             </div>
             <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div>
           </section>
           <section class="ss-panel" id="ssLiveActivityCard">
             <div class="ss-panel-head ss-wrap">
-              <div><span class="ss-overline">مباشر</span><h2>النشاط المباشر والمتابعة</h2></div>
+              <div><h2>النشاط المباشر والمتابعة</h2></div>
               <div class="ss-act-filters" id="ssActFilters">
                 <button type="button" class="ss-pill" data-cat="all" aria-pressed="true">الكل</button>
                 <button type="button" class="ss-pill" data-cat="order" aria-pressed="false">طلبات</button>
@@ -15558,10 +15538,8 @@ function ssV3Select(name) {
     if (originalTitle && !originalTitle.closest('.ss-module-card,.cc-order-tools')) originalTitle.classList.add('cc-legacy-title');
     const head = document.createElement('header');
     head.className = 'cc-page-head';
-    const kicker = document.createElement('div'); kicker.className = 'cc-eyebrow';
-    kicker.textContent = 'مساحة العمل';
     const title = document.createElement('h2'); title.textContent = ssV3Titles[name] || name;
-    head.append(kicker,title);
+    head.append(title);
     section.prepend(head);
   }
 }
@@ -15622,69 +15600,11 @@ function ssV3Period(range) {
   document.querySelectorAll('[data-cc-period]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.ccPeriod === range)));
   if (ssV3Data) ssV3Render(ssV3Data,ssV3Live);
 }
-function ssV3Series(orders, days) {
-  const today = new Date();
-  const end = Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate());
-  const count = days === 7 ? 7 : days === 30 ? 10 : 12;
-  const start = end - (days-1)*86400000;
-  const buckets = Array.from({length:count},(_,i) => ({
-    value:0, date:new Date(start + Math.floor(i*days/count)*86400000)
-  }));
-  orders.forEach(o => {
-    const day = Date.parse(String(o.date || '').slice(0,10) + 'T00:00:00Z');
-    const index = Math.floor((day-start)/86400000*count/days);
-    if (index < 0 || index >= count || !Number.isFinite(index)) return;
-    if (typeof _VX_BAD_ST !== 'undefined' && _VX_BAD_ST.has(String(o.status || '').toLowerCase())) return;
-    buckets[index].value += Number(o.total) || 0;
-  });
-  return buckets;
-}
-function ssV3Chart(buckets) {
-  const w=520,h=175,left=45,right=10,top=12,bottom=29;
-  const max=Math.max(1,...buckets.map(b=>b.value));
-  const px=i=>left+i*(w-left-right)/Math.max(1,buckets.length-1);
-  const py=v=>h-bottom-v/max*(h-top-bottom);
-  const points=buckets.map((b,i)=>[px(i),py(b.value)]);
-  const line=points.map(([x,y],i)=>(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(' ');
-  const grid=Array.from({length:4},(_,i)=>{
-    const v=max*i/3,y=py(v);
-    return '<path d="M'+left+' '+y+' H'+(w-right)+'" stroke="#344052" stroke-dasharray="3 4"/><text x="'+(left-6)+'" y="'+(y+4)+'" text-anchor="end" fill="#98a7bd" font-size="10">'+ccNumber(Math.round(v))+'</text>';
-  }).join('');
-  const labels=buckets.map((b,i)=>{
-    if (buckets.length>7 && i%2 && i!==buckets.length-1) return '';
-    const label=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(b.date);
-    return '<text x="'+px(i)+'" y="'+(h-8)+'" text-anchor="middle" fill="#98a7bd" font-size="10">'+label+'</text>';
-  }).join('');
-  const dots=points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#b8aaff"><title>'+ccNumber(buckets[i].value)+' EGP</title></circle>').join('');
-  return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="رسم الإيرادات حسب الفترة"><defs><linearGradient id="ccArea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9a88ff" stop-opacity=".35"/><stop offset="1" stop-color="#9a88ff" stop-opacity=".02"/></linearGradient></defs>'+grid+'<path d="'+line+' L'+px(points.length-1)+' '+(h-bottom)+' L'+left+' '+(h-bottom)+' Z" fill="url(#ccArea)"/><path d="'+line+'" fill="none" stroke="#aa99ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+dots+labels+'</svg>';
-}
 function ssV3Render(state, live) {
   if (!state || !ccEl('ccMetrics')) return;
   ssV3Data=state; ssV3Live=live;
   ssV3OrderRender();
   const st=state.stats || {}, orders=Array.isArray(state.orders)?state.orders:[];
-  const users=Array.isArray(state.users)?state.users:[];
-  const defs=[
-    ['إجمالي الإيرادات',st.revenue_total ?? 0,'EGP','finance','إجمالي المتجر'],
-    ['إجمالي الطلبات',st.orders_total_count ?? orders.length,'','orders','جميع الطلبات'],
-    ['العملاء',st.users_count ?? users.length,'','users','إجمالي العملاء'],
-    ['قيد التنفيذ',st.orders_pending ?? 0,'','monitoring','طلبات تحتاج متابعة']
-  ];
-  const metrics=ccEl('ccMetrics'); metrics.replaceChildren();
-  defs.forEach(([label,value,unit,key,foot])=>{
-    const item=document.createElement('article'); item.className='cc-metric';
-    const top=document.createElement('div'); top.className='cc-metric-top';
-    const name=document.createElement('span'); name.textContent=label;
-    const symbol=document.createElement('span'); symbol.className='cc-icon';
-    symbol.innerHTML=ccEl('ssV3Sidebar')?.querySelector('[data-cc-key="'+key+'"] svg')?.outerHTML || '';
-    top.append(name,symbol);
-    const val=document.createElement('div'); val.className='cc-metric-value'; val.textContent=ccNumber(value)+' ';
-    if(unit){const small=document.createElement('small');small.textContent=unit;val.append(small);}
-    const sub=document.createElement('div');sub.className='cc-metric-foot';sub.textContent=foot;
-    item.append(top,val,sub);metrics.append(item);
-  });
-  const days=ssV3Range==='week'?7:ssV3Range==='month'?30:365;
-  ccEl('ccChart').innerHTML=ssV3Chart(ssV3Series(orders,days));
   const insights=ccEl('ccInsights'); insights.replaceChildren();
   [['طلبات قيد التنفيذ',st.orders_pending ?? 0],['طلبات شحن معلقة',st.pending_deposits ?? (state.pending_deposits || []).length]].forEach(([label,n])=>{
     const row=document.createElement('div');row.className='cc-insight-row';
@@ -16125,7 +16045,7 @@ studioInit();
 <!-- cc-neon-script:start -->
 <script id="neonScript">
 /* Neon workspace visualizations. All figures are derived from the loaded store. */
-const neonColors=['#8057ff','#20d9e8','#e64ba8','#398bff','#f4b760','#8493b5'];
+const neonColors=['#1554aa','#08766c','#ac5918','#476e85','#906933','#556779'];
 function neonNumber(v){return v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});}
 function neonBuckets(orders,days){
   const count=days===7?7:days===30?10:12, now=new Date();
@@ -16156,38 +16076,34 @@ function neonSpark(values,tone){
 }
 function neonChart(bins){
   const el=ccEl('ccChart');if(!el)return;
-  const w=480,h=190,l=40,r=12,t=14,b=28;
-  const maxR=Math.max(1,...bins.map(x=>x.revenue)),maxO=Math.max(1,...bins.map(x=>x.orders));
+  const w=480,h=190,l=40,r=38,t=14,b=28;
+  const maxR=Math.max(1,...bins.map(x=>x.revenue)),maxO=Math.max(4,Math.ceil(Math.max(...bins.map(x=>x.orders))/4)*4);
   const x=i=>l+i*(w-l-r)/Math.max(1,bins.length-1),y=(v,max)=>h-b-v/max*(h-t-b);
   const rev=bins.map((v,i)=>[x(i),y(v.revenue,maxR)]),ord=bins.map((v,i)=>[x(i),y(v.orders,maxO)]);
   const grid=Array.from({length:5},(_,i)=>{
     const yy=y(maxR*i/4,maxR);
     const label=Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(maxR*i/4);
-    return '<path d="M'+l+' '+yy+' H'+(w-r)+'" stroke="#303b57" stroke-dasharray="3 5"/><text x="'+(l-7)+'" y="'+(yy+4)+'" text-anchor="end" fill="#929bb5" font-size="10">'+label+'</text>';
+    return '<path d="M'+l+' '+yy+' H'+(w-r)+'" stroke="#d6dfeb" stroke-dasharray="3 5"/><text x="'+(l-7)+'" y="'+(yy+4)+'" text-anchor="end" fill="#475c74" font-size="10">'+label+'</text><text x="'+(w-r+6)+'" y="'+(yy+4)+'" fill="#08766c" font-size="10">'+(maxO*i/4)+'</text>';
   }).join('');
-  const labels=bins.map((v,i)=>i%2&&bins.length>7&&i!==bins.length-1?'':'<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle" fill="#929bb5" font-size="10">'+new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(v.date)+'</text>').join('');
+  const labels=bins.map((v,i)=>i%2&&bins.length>7&&i!==bins.length-1?'':'<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle" fill="#475c74" font-size="10">'+new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(v.date)+'</text>').join('');
   const area=neonSmooth(rev)+' L'+x(bins.length-1)+' '+(h-b)+' L'+l+' '+(h-b)+' Z';
-  el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="الإيرادات والطلبات خلال الفترة"><defs><linearGradient id="neonArea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8057ff" stop-opacity=".42"/><stop offset="1" stop-color="#8057ff" stop-opacity=".015"/></linearGradient></defs>'+grid+'<path d="'+area+'" fill="url(#neonArea)"/><path d="'+neonSmooth(rev)+'" fill="none" stroke="#a580ff" stroke-width="3"/><path d="'+neonSmooth(ord)+'" fill="none" stroke="#20d9e8" stroke-width="2.5"/>'+labels+
-    bins.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+rev[i][1]+'" r="3" fill="#a580ff"/><rect tabindex="0" data-bin="'+i+'" x="'+Math.max(l,x(i)-(w-l-r)/Math.max(1,bins.length-1)/2)+'" y="'+t+'" width="'+((w-l-r)/Math.max(1,bins.length-1)/2*(i===0||i===bins.length-1?1:2))+'" height="'+(h-t-b)+'" fill="transparent"><title>'+neonNumber(v.revenue)+' EGP · '+v.orders+' طلب</title></rect>').join('')+'</svg><div class="neon-chart-tooltip" hidden></div>';
+  el.innerHTML='<svg direction="ltr" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="الإيرادات والطلبات خلال الفترة">'+grid+'<path d="'+area+'" fill="#1554aa" fill-opacity=".06"/><path d="'+neonSmooth(rev)+'" fill="none" stroke="#1554aa" stroke-width="3"/><path d="'+neonSmooth(ord)+'" fill="none" stroke="#08766c" stroke-width="2.5" stroke-dasharray="6 4"/>'+labels+
+    bins.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+rev[i][1]+'" r="3" fill="#1554aa"/><rect tabindex="0" data-bin="'+i+'" x="'+Math.max(l,x(i)-(w-l-r)/Math.max(1,bins.length-1)/2)+'" y="'+t+'" width="'+((w-l-r)/Math.max(1,bins.length-1)/2*(i===0||i===bins.length-1?1:2))+'" height="'+(h-t-b)+'" fill="transparent"><title>'+neonNumber(v.revenue)+' EGP / '+v.orders+' طلب</title></rect>').join('')+'</svg><div class="neon-chart-tooltip" hidden></div>';
   const tip=el.querySelector('.neon-chart-tooltip');
   el.querySelectorAll('[data-bin]').forEach(rect=>{
-    const show=()=>{const v=bins[Number(rect.dataset.bin)];tip.textContent=neonNumber(v.revenue)+' EGP · '+v.orders+' طلب';tip.hidden=false;tip.style.left=Math.min(72,Math.max(0,Number(rect.dataset.bin)*78/Math.max(1,bins.length-1)))+'%';tip.style.top='4px';};
+    const show=()=>{const v=bins[Number(rect.dataset.bin)];tip.textContent=neonNumber(v.revenue)+' EGP / '+v.orders+' طلب';tip.hidden=false;tip.style.left=Math.min(72,Math.max(0,Number(rect.dataset.bin)*78/Math.max(1,bins.length-1)))+'%';tip.style.top='4px';};
     rect.addEventListener('pointerenter',show);rect.addEventListener('focus',show);
     rect.addEventListener('pointerleave',()=>tip.hidden=true);rect.addEventListener('blur',()=>tip.hidden=true);
   });
 }
 function neonDistribution(orders){
-  const colors=['#20d9e8','#8057ff','#e64ba8','#657391'];
+  const colors=['#08766c','#1554aa','#ac5918','#657391'];
   const groups=[['مكتمل',0],['قيد التنفيذ',0],['معلق',0],['أخرى',0]];
   orders.forEach(o=>{const s=String(o.status||'').toLowerCase();groups[s==='completed'?0:s==='processing'?1:s==='pending'?2:3][1]++;});
   const total=orders.length;let position=0;
   const stops=groups.map((g,i)=>{const start=position;position+=total?g[1]/total*100:0;return colors[i]+' '+start+'% '+position+'%';});
   const donut=ccEl('neonOrderDonut'),legend=ccEl('neonOrderLegend');
-  let dayPosition=0;
-  const dayColors=['#007985','#633ac4','#b52e75','#52637b'];
-  const dayStops=groups.map((g,i)=>{const start=dayPosition;dayPosition+=total?g[1]/total*100:0;return dayColors[i]+' '+start+'% '+dayPosition+'%';});
-  if(donut)donut.style.setProperty('--donut-day',total?'conic-gradient('+dayStops.join(',')+')':'#d5deeb');
-  if(donut){donut.style.background=total?'conic-gradient('+stops.join(',')+')':'#283451';donut.innerHTML='<div><b>'+neonNumber(total)+'</b><small>طلب</small></div>';}
+  if(donut){donut.style.background=total?'conic-gradient('+stops.join(',')+')':'#dee7ed';donut.innerHTML='<div><b>'+neonNumber(total)+'</b><small>طلب</small></div>';}
   if(legend){legend.replaceChildren();groups.forEach(([label,n],i)=>{const row=document.createElement('div');const name=document.createElement('span'),dot=document.createElement('i'),val=document.createElement('b');dot.style.background=colors[i];name.append(dot,document.createTextNode(label));val.textContent=neonNumber(n);row.append(name,val);legend.append(row);});}
 }
 function neonBars(id,entries){
@@ -16229,27 +16145,32 @@ function neonRender(state,live){
   const days=ssV3Range==='week'?7:ssV3Range==='month'?30:365,bins=neonBuckets(orders,days);
   const metrics=ccEl('ccMetrics');if(!metrics)return;
   const defs=[
-    ['إجمالي الإيرادات',st.revenue_total,'EGP','finance',neonColors[0],bins.map(b=>b.revenue)],
-    ['إجمالي الطلبات',st.orders_total_count??orders.length,'','orders',neonColors[1],bins.map(b=>b.orders)],
-    ['العملاء',st.users_count??users.length,'','users',neonColors[2],[]],
-    ['إيرادات اليوم',st.revenue_today,'EGP','finance',neonColors[3],[]],
-    ['قيد التنفيذ',st.orders_pending,'','monitoring',neonColors[4],[]],
-    ['شحن معلق',st.pending_deposits??state.pending_deposits?.length,'','deposits',neonColors[0],[]]
+    ['طلبات قيد التنفيذ',st.orders_pending,'','orders'],
+    ['شحن معلّق',st.pending_deposits??state.pending_deposits?.length,'','deposits'],
+    ['إيرادات اليوم',st.revenue_today,'EGP','finance'],
+    ['إجمالي الإيرادات',st.revenue_total,'EGP','finance'],
+    ['إجمالي الطلبات',st.orders_total_count??state.orders?.length,'','orders'],
+    ['العملاء',st.users_count??state.users?.length,'','users']
   ];
   metrics.replaceChildren();
-  defs.forEach(([label,value,unit,key,tone,series])=>{
-    const card=document.createElement('article');card.className='neon-stat';card.style.setProperty('--tone',tone);
-    const top=document.createElement('div'),name=document.createElement('span'),symbol=document.createElement('span');
-    top.className='neon-stat-top';name.textContent=label;symbol.className='neon-stat-icon';
-    symbol.innerHTML=ccEl('ssV3Sidebar')?.querySelector('[data-cc-key="'+key+'"] svg')?.outerHTML||'✦';top.append(name,symbol);
-    const val=document.createElement('div');val.className='neon-stat-value';val.textContent=neonNumber(value)+' ';
-    if(unit){const small=document.createElement('small');small.textContent=unit;val.append(small);}
-    const foot=document.createElement('div');foot.className='neon-stat-foot';const txt=document.createElement('span');txt.textContent=series.length?'نشاط الفترة':'إجمالي المتجر';foot.append(txt);foot.insertAdjacentHTML('beforeend',neonSpark(series,tone));
-    card.append(top,val,foot);metrics.append(card);
-  });
+  for(const [title,value,unit,destination] of defs){
+    const button=document.createElement('button');
+    button.type='button';
+    const label=document.createElement('span'), amount=document.createElement('bdi');
+    label.textContent=title;
+    amount.textContent=neonNumber(value);
+    if(unit && amount.textContent!=='—'){
+      const currency=document.createElement('small');
+      currency.textContent=' '+unit;
+      amount.append(currency);
+    }
+    button.append(label,amount);
+    button.addEventListener('click',()=>ssV3Navigate(destination));
+    metrics.append(button);
+  }
   neonChart(bins);neonDistribution(orders);neonWorld(users);neonPopularRender(state);
   const growth=ccEl('neonGrowth'),cg=Array.isArray(state.analytics?.customer_growth)?state.analytics.customer_growth.slice(-10):[];
-  if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'#20d9e8'):'لا توجد بيانات نمو متاحة';}
+  if(growth){const vals=cg.map(x=>Number(x.new_users)||0);growth.innerHTML=vals.length?'<div class="neon-growth-number">'+neonNumber(vals.reduce((a,b)=>a+b,0))+' <small>عميل جديد</small></div>'+neonSpark(vals,'#08766c'):'لا توجد بيانات نمو متاحة';}
   const pm=state.vx_metrics?.payment_methods||{};
   neonBars('neonPayments',Object.entries(pm).map(([k,v])=>[k,Number(v.total)||0]).sort((a,b)=>b[1]-a[1]));
   const services=new Map();
@@ -16517,7 +16438,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=5"></script>
+<script src="./assets/smart-saas.js?v=6"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 </body>
 

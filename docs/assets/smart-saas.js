@@ -1,6 +1,6 @@
 /* ============================================================================
  * SmartService — Single Unified SaaS Controller (smart-saas.js v1)
- * - Light Mode default + clean Dark Mode toggle (persisted)
+ * - Daylight workspace
  * - Honest live connection & proxy status monitor (ZERO fake Online/100% states)
  * - Notification Center popover with live unread count
  * - Real 27-Governorate Egypt Choropleth Map (confirmed addresses only, zero IP guessing)
@@ -8,7 +8,7 @@
  * - ONE compact floating Nora AI widget (hidden on Auth Gate)
  * ============================================================================ */
 (() => {
-  const THEME_KEY = 'ss_theme_mode';
+
   let mapDataset = null;
   let lastAnalytics = null;
   let selectedGovCode = '';
@@ -23,19 +23,11 @@
     return Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
   };
 
-  /* ---------------- Theme (Light default + Dark toggle) ---------------- */
-  function applyTheme(mode, persist = true) {
-    const t = mode === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', t);
-    document.body.setAttribute('data-theme', t);
-    document.body.classList.toggle('theme-light', t === 'light');
-    document.body.classList.toggle('theme-dark', t === 'dark');
-    if (persist) {
-      try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
-    }
-    const btn = document.getElementById('ssThemeToggle');
-    if (btn) btn.setAttribute('aria-pressed', String(t === 'dark'));
-    if (lastAnalytics) renderChoropleth(lastAnalytics);
+  function applyTheme() {
+    document.documentElement.dataset.theme = 'light';
+    document.body.dataset.theme = 'light';
+    document.body.classList.remove('theme-dark');
+    document.body.classList.add('theme-light');
   }
 
   function choroScale() {
@@ -328,7 +320,7 @@
       const ns = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(ns, 'svg');
       svg.setAttribute('viewBox', ds.viewBox || '0 0 1000 888');
-      svg.setAttribute('role', 'img');
+      svg.setAttribute('role', 'group');
       svg.setAttribute('aria-label', 'خريطة محافظات مصر الـ 27');
       for (const poly of ds.governorates) {
         const row = byCode.get(poly.code) || { code: poly.code, ar: poly.ar, en: poly.en, orders: 0, revenue: 0, customers: 0, aov: 0, sales_pct: 0, completed_orders: 0, cancelled_orders: 0, sources: {} };
@@ -349,6 +341,14 @@
         });
         path.addEventListener('mouseleave', () => { if (tip) tip.hidden = true; });
         path.addEventListener('click', () => { selectedGovCode = poly.code; renderChoropleth(lastAnalytics); });
+        path.setAttribute('aria-pressed', String(selectedGovCode === poly.code));
+        path.addEventListener('keydown', async event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          selectedGovCode = poly.code;
+          await renderChoropleth(lastAnalytics);
+          host.querySelector('[data-active="true"]')?.focus({preventScroll:true});
+        });
         svg.appendChild(path);
       }
       host.replaceChildren(svg);
@@ -432,12 +432,21 @@
 
       const expBtn = document.createElement('button');
       expBtn.type = 'button'; expBtn.className = 'ss-nora-hdr-btn'; expBtn.title = 'توسيع'; expBtn.textContent = '⤢';
-      expBtn.addEventListener('click', () => { if (dlg.classList.contains('ss-nora-minimized')) minBtn.click(); dlg.classList.toggle('ss-nora-expanded'); });
+      expBtn.addEventListener('click', () => { if (dlg.classList.contains('ss-nora-minimized')) minBtn.click(); expBtn.setAttribute('aria-pressed',String(dlg.classList.toggle('ss-nora-expanded'))); });
 
       const clsBtn = document.createElement('button');
       clsBtn.type = 'button'; clsBtn.className = 'ss-nora-hdr-btn'; clsBtn.title = 'إغلاق'; clsBtn.textContent = '×';
       clsBtn.addEventListener('click', () => { dlg.classList.remove('ss-nora-minimized'); dlg.open ? dlg.close() : dlg.removeAttribute('open'); });
+      for (const control of [minBtn, expBtn, clsBtn]) control.setAttribute('aria-label', control.title);
+      expBtn.setAttribute('aria-pressed', 'false');
       prof.append(minBtn, expBtn, clsBtn);
+      dlg.addEventListener('close', () => {
+        dlg.classList.remove('ss-nora-minimized','ss-nora-expanded');
+        minBtn.textContent = '−';
+        minBtn.title = 'تصغير';
+        minBtn.setAttribute('aria-label', minBtn.title);
+        expBtn.setAttribute('aria-pressed','false');
+      });
 
       const quick = document.createElement('div');
       quick.className = 'ss-nora-quick';
@@ -524,13 +533,7 @@
 
   /* ---------------- Init ---------------- */
   function init() {
-    let saved = 'light';
-    try { saved = localStorage.getItem(THEME_KEY) || 'light'; } catch (_) {}
-    applyTheme(saved === 'dark' ? 'dark' : 'light', false);
-
-    document.getElementById('ssThemeToggle')?.addEventListener('click', () => {
-      applyTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark', true);
-    });
+    applyTheme();
 
     document.getElementById('ssNotifBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
