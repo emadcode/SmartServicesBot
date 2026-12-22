@@ -116,6 +116,12 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertIn('id="checkoutGovernorate"', INDEX_HTML)
 
     def test_nora_human_ai_voice_priority_and_acceptance(self):
+        import base64
+        import os
+        import tempfile
+        from unittest.mock import patch
+        from smart_core import noor
+
         noor_src = (ROOT / "smart_core" / "noor.py").read_text(encoding="utf-8")
         self.assertIn("'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']", noor_src)
         self.assertIn("voice_settings=dict(stability=0.42", noor_src)
@@ -124,6 +130,41 @@ class SingleShellDashboardTests(unittest.TestCase):
         self.assertIn("'auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts'", bot_src)
         self.assertIn('option value="auto"', ADMIN_HTML)
         self.assertIn('option value="eleven_multilingual_v2"', ADMIN_HTML)
+        for token in ('id="noraElevenKey"', 'id="noraOpenaiKey"', 'id="noraFallbackActions"', 'saveNoraVoiceKeys', 'openNoraKeySettings'):
+            with self.subTest(token=token):
+                self.assertIn(token, ADMIN_HTML)
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=True):
+            # Missing key diagnosis
+            self.assertEqual(noor.diagnose_speech(folder, {}, 'eleven_multilingual_v2', 'ar-EG-SalmaNeural'),
+                             ('missing_key', 'ELEVENLABS'))
+            self.assertEqual(noor.diagnose_speech(folder, {}, 'Aoede', 'Aoede'), (None, None))
+            self.assertEqual(noor.diagnose_speech(folder, {}, None, 'ar-EG-SalmaNeural'), (None, None))
+
+            # Explicit preferred overrides saved server preference and records error reason on fallback
+            noor.preferences(folder, {'speech': 'ar-EG-SalmaNeural'})
+            quota_err = ValueError('quota')
+            quota_err.status_code = 429
+            with patch.object(noor, 'speech', side_effect=[quota_err, b'RIFF' + b'x' * 200]) as mocked_speech:
+                audio, engine = noor.route('speech', folder, {'gemini_api_key': 'test-key'}, 'أهلا', preferred='Aoede')
+                self.assertTrue(audio.startswith(b'RIFF'))
+                self.assertEqual(engine, 'ar-EG-SalmaNeural')
+                self.assertEqual(mocked_speech.call_args_list[0].args[0], 'Aoede')
+                self.assertEqual(noor.diagnose_speech(folder, {'gemini_api_key': 'test-key'}, 'Aoede', engine),
+                                 ('quota', 'GEMINI'))
+
+            # Gemini TTS extracts inlineData when parts[0] is text and falls back on 404
+            err_404 = ValueError('not found')
+            err_404.status_code = 404
+            fake_pcm = base64.b64encode(b'\x00\x00' * 120).decode()
+            with patch.object(noor, 'google', side_effect=[
+                err_404,
+                [{'text': 'note'}, {'inlineData': {'data': fake_pcm}}],
+            ]) as mocked_google:
+                wav = noor.speech('Aoede', 'test-key', 10, 'أهلاً يا عماد')
+                self.assertTrue(wav.startswith(b'RIFF'))
+                self.assertEqual([c.args[0] for c in mocked_google.call_args_list],
+                                 ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts'])
 
     def test_stable_production_proxy_and_strict_admin_cors(self):
         self.assertIn("PRODUCTION_API_URL", PROXY_JS)

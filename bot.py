@@ -11522,8 +11522,11 @@ def admin_api_ai_tts():
     audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred,emotion=emotion)
     if not audio:
         return jsonify(ok=False,error='خدمات الصوت مش متاحة. راجع إعدادات نور.'),424
+    diag_fn = getattr(noor_router, 'diagnose_speech', None)
+    fallback_reason, missing_provider = diag_fn(DATA_DIR, PRICE_SETTINGS, preferred, engine) if callable(diag_fn) else (None, None)
     mime='wav' if audio.startswith(b'RIFF') else 'mpeg'
-    return jsonify(ok=True,engine=engine,voice=engine,
+    return jsonify(ok=True,engine=engine,voice=engine,requested=voice_name,
+                   fallback_reason=fallback_reason,missing_provider=missing_provider,
                    audio_url='data:audio/'+mime+';base64,'+base64.b64encode(audio).decode())
 
 

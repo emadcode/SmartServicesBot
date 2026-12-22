@@ -13754,6 +13754,15 @@
         <button type="button" class="ss-btn" onclick="configureNoraGroq(this,true)">اختيار تلقائي</button>
         <div role="status" id="noraGroqStatus"></div>
       </div>
+      <div id="noraVoiceKeys" style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(148,163,184,0.22); display:flex; flex-direction:column; gap:6px;">
+        <b>🎙️ مفاتيح الصوت البشري (ElevenLabs / OpenAI)</b>
+        <input id="noraElevenKey" type="password" autocomplete="off" dir="ltr" aria-label="مفتاح ElevenLabs" placeholder="sk_... (ElevenLabs API Key)" style="height:32px; padding:0 9px; border-radius:8px; font-size:11.5px;">
+        <input id="noraOpenaiKey" type="password" autocomplete="off" dir="ltr" aria-label="مفتاح OpenAI" placeholder="sk-... (OpenAI API Key)" style="height:32px; padding:0 9px; border-radius:8px; font-size:11.5px;">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="ss-btn ss-btn-primary" onclick="saveNoraVoiceKeys(this)">حفظ مفاتيح الصوت</button>
+          <span role="status" id="noraVoiceKeysStatus" style="font-size:11.5px;"></span>
+        </div>
+      </div>
     </div>
     <div class="nora-tools-bar" aria-label="Nora Live Backend Tools">
       <button type="button" onclick="runNoraTool('get_dashboard_statistics')">📊 Stats</button>
@@ -13811,6 +13820,7 @@
       <select id="noraLocal" aria-label="أصوات المتصفح" style="display:none"></select>
       <button id="noraPreview" type="button">جرّب الصوت</button>
       <small id="noraEngine" role="status">اختار الصوت واضغط للتجربة</small>
+      <div id="noraFallbackActions" hidden style="flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
       <button type="button" id="noraCheck" class="cc-btn">فحص أصوات السيرفر</button>
       <small id="noraReport" role="status" style="flex-basis:100%;font-size:12px"></small>
       <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="aiAutoGreetChk" onchange="localStorage.setItem('ss_ai_autogreet', this.checked?'1':'0')"> Auto-greet</label>
@@ -13977,6 +13987,74 @@
         status.textContent = auto ? 'تم اختيار المزوّد تلقائيًا' : 'تم حفظ الاختيار. جرّب إرسال سؤال للتحقق من الخدمة.';
       } catch { status.textContent='تعذر حفظ الإعدادات. راجع اتصال السيرفر.'; }
       finally { button.disabled=false; }
+    }
+
+    async function saveNoraVoiceKeys(btn) {
+      const elInp = document.getElementById('noraElevenKey');
+      const oaInp = document.getElementById('noraOpenaiKey');
+      const st = document.getElementById('noraVoiceKeysStatus');
+      const payload = {};
+      if (elInp?.value.trim()) payload.elevenlabs_api_key = elInp.value.trim();
+      if (oaInp?.value.trim()) payload.openai_api_key = oaInp.value.trim();
+      if (!Object.keys(payload).length) {
+        if (st) st.textContent = 'أدخل مفتاح ElevenLabs أو OpenAI أولاً';
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (st) st.textContent = 'جاري حفظ المفاتيح…';
+      try {
+        const res = await api('/admin/api/ai-assistant/credentials', payload);
+        if (!res?.ok) throw new Error();
+        if (elInp && payload.elevenlabs_api_key) elInp.value = '';
+        if (oaInp && payload.openai_api_key) oaInp.value = '';
+        if (typeof _AI_TTS_CACHE !== 'undefined') _AI_TTS_CACHE.clear();
+        if (st) st.textContent = '✅ تم الحفظ وتحديث حالة الأصوات';
+        await refreshNoraVoiceAvailability();
+      } catch {
+        if (st) st.textContent = 'تعذر حفظ المفاتيح — راجع اتصال السيرفر';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function openNoraKeySettings(provider) {
+      const dlg = document.getElementById('ssNoraDialog');
+      if (dlg && !dlg.open && typeof toggleAiAssistantDrawer === 'function') {
+        toggleAiAssistantDrawer(true);
+      }
+      const p = document.getElementById('aiApiConfigPanel');
+      if (p) p.style.display = 'block';
+      const targetId = provider === 'ELEVENLABS' ? 'noraElevenKey'
+        : provider === 'OPENAI' ? 'noraOpenaiKey'
+        : 'aiGeminiKeyInput';
+      setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus();
+        }
+      }, 60);
+    }
+
+    async function refreshNoraVoiceAvailability() {
+      const sel = document.getElementById('aiGoogleVoice');
+      if (!sel || typeof ADMIN_KEY === 'undefined' || !ADMIN_KEY || typeof API_BASE === 'undefined' || !API_BASE) return null;
+      try {
+        const res = await api('/admin/api/ai-assistant/providers');
+        if (!res?.available) return res;
+        const map = { OpenAI_Coral: 'gpt-4o-mini-tts', Salma: 'ar-EG-SalmaNeural', Jenny: 'en-US-JennyNeural' };
+        for (const opt of sel.options) {
+          if (opt.value === 'auto' || opt.value === 'browser') continue;
+          if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+          const model = map[opt.value] || opt.value;
+          if (Object.prototype.hasOwnProperty.call(res.available, model)) {
+            opt.textContent = opt.dataset.baseLabel + (res.available[model] ? ' · جاهز' : ' · يحتاج مفتاح');
+          }
+        }
+        return res;
+      } catch {
+        return null;
+      }
     }
 
     async function toggleAiApiConfigPanel() {
@@ -14511,7 +14589,7 @@
       check.disabled = true;
       report.textContent = 'براجع الإعدادات…';
       try {
-        const res = await api('/admin/api/ai-assistant/providers');
+        const res = await refreshNoraVoiceAvailability();
         if (!res?.choices?.speech || !res.available) throw Error();
         const voices = res.choices.speech.filter(m=>res.available[m]).map(noraEngineLabel);
         const policy = res.prefs?.speech==='auto' ? 'تلقائي' : noraEngineLabel(res.prefs?.speech || '');
@@ -14519,6 +14597,7 @@
       } catch { report.textContent='تعذر قراءة إعدادات الأصوات من السيرفر'; }
       finally { check.disabled=false; }
     };
+    setTimeout(() => { refreshNoraVoiceAvailability(); }, 1800);
     for (const [id,key] of [['aiGoogleVoice','ss_ai_gvoice'],['aiVoiceLang','ss_ai_lang'],
                             ['aiVoiceSpeed','ss_nora_rate'],['aiVoiceVol','ss_nora_volume']]) {
       const field = document.getElementById(id);
@@ -14541,6 +14620,8 @@
       if (_AI_MUTED && !force) { if (onEnd) onEnd(); return; }
       const clean = noraClean(text);
       if (!clean) { if (onEnd) onEnd(); return; }
+      const _fbBox = document.getElementById('noraFallbackActions');
+      if (_fbBox) { _fbBox.hidden = true; _fbBox.replaceChildren(); }
       // Strict single-voice lock: always cancel any previous speech/audio and tag this request with seq
       _aiStopAllAudio();
       const mySeq = _AI_SPEAK_SEQ;
@@ -14621,10 +14702,62 @@
               if (!noraMatch(gVoice,_eng)) {
                 _AI_SPEAKING = false;
                 _setNourVisualState('idle');
-                const reason='الصوت المختار مش متاح. السيرفر رجّع '+noraEngineLabel(_eng)+'، فوقفنا التشغيل.';
+                const provMap = { ELEVENLABS: 'ElevenLabs', OPENAI: 'OpenAI', GEMINI: 'Gemini' };
+                const provName = provMap[res.missing_provider] || '';
+                const reasonMap = {
+                  missing_key: provName ? `مفتاح ${provName} مش متضاف على السيرفر` : 'مفتاح الصوت مش متضاف على السيرفر',
+                  quota: provName ? `حصة ${provName} خلصت حالياً` : 'حصة مزوّد الصوت خلصت حالياً',
+                  auth: provName ? `مفتاح ${provName} غير صحيح أو مرفوض` : 'مفتاح الصوت غير صحيح أو مرفوض',
+                  model: provName ? `موديل ${provName} غير متاح حالياً` : 'موديل الصوت غير متاح حالياً',
+                  network: provName ? `تعذر الاتصال بـ ${provName}` : 'تعذر الاتصال بمزوّد الصوت'
+                };
+                const engLabel = noraEngineLabel(_eng);
+                const why = reasonMap[res.fallback_reason] || 'الصوت المختار مش متاح حالياً';
+                const reason = `${why}. السيرفر رجّع ${engLabel} — اختار إجراء بالأسفل.`;
                 noraNote(reason);
                 if (stAudio) stAudio.textContent = reason;
-                toast(reason,true);
+                toast(reason, true);
+                if (_fbBox) {
+                  _fbBox.replaceChildren();
+                  if (res.missing_provider) {
+                    const addBtn = document.createElement('button');
+                    addBtn.type = 'button';
+                    addBtn.className = 'ss-btn ss-btn-primary';
+                    addBtn.textContent = `🔑 إضافة مفتاح ${provName || res.missing_provider}`;
+                    addBtn.onclick = () => openNoraKeySettings(res.missing_provider);
+                    _fbBox.appendChild(addBtn);
+                  }
+                  const playBtn = document.createElement('button');
+                  playBtn.type = 'button';
+                  playBtn.className = 'ss-btn';
+                  playBtn.textContent = `🔊 تشغيل بصوت ${engLabel}`;
+                  playBtn.onclick = async () => {
+                    _fbBox.hidden = true;
+                    window._AI_LAST_ENGINE_LABEL = engLabel;
+                    noraNote(engLabel);
+                    _AI_SPEAKING = true;
+                    try { await playUrl(res.audio_url); }
+                    catch { _AI_SPEAKING = false; _setNourVisualState('idle'); }
+                  };
+                  _fbBox.appendChild(playBtn);
+                  const autoBtn = document.createElement('button');
+                  autoBtn.type = 'button';
+                  autoBtn.className = 'ss-btn';
+                  autoBtn.textContent = '✨ التبديل إلى تلقائي';
+                  autoBtn.onclick = async () => {
+                    const sel = document.getElementById('aiGoogleVoice');
+                    if (sel) sel.value = 'auto';
+                    localStorage.setItem('ss_ai_gvoice', 'auto');
+                    _fbBox.hidden = true;
+                    window._AI_LAST_ENGINE_LABEL = engLabel;
+                    noraNote(engLabel);
+                    _AI_SPEAKING = true;
+                    try { await playUrl(res.audio_url); }
+                    catch { _AI_SPEAKING = false; _setNourVisualState('idle'); }
+                  };
+                  _fbBox.appendChild(autoBtn);
+                  _fbBox.hidden = false;
+                }
                 if (onEnd) onEnd();
                 return;
               }

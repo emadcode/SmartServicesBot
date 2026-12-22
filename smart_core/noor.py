@@ -22,6 +22,7 @@ CHOICES = {
 }
 LOCK = RLock()
 STATUS = {}
+LAST_ERRORS = {}
 
 
 def vendor(model):
@@ -164,10 +165,36 @@ def speech(model, token, timeout, text, emotion='idle'):
         return post('https://api.openai.com/v1/audio/speech',token,timeout,
                     json=dict(model=model,voice='coral',input=text,
                               instructions=style)).content
-    parts = google('gemini-2.5-flash-preview-tts',token,
-                   [{'text':style+'\nRead aloud only the following transcript:\n'+text}],timeout,
-                   responseModalities=['AUDIO'],speechConfig={'voiceConfig':{'prebuiltVoiceConfig':{'voiceName':model}}})
-    pcm = base64.b64decode(parts[0]['inlineData']['data'])
+    last_exc = None
+    parts = None
+    for g_model in ('gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts'):
+        try:
+            parts = google(
+                g_model, token,
+                [{'text': style + '\nRead aloud only the following transcript:\n' + text}],
+                timeout,
+                responseModalities=['AUDIO'],
+                speechConfig={'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': model}}}
+            )
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            if getattr(exc, 'status_code', None) == 404:
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+    b64_audio = None
+    for p in (parts or []):
+        if isinstance(p, dict):
+            inline = p.get('inlineData') or p.get('inline_data')
+            if isinstance(inline, dict) and inline.get('data'):
+                b64_audio = inline['data']
+                break
+    if not b64_audio:
+        raise ValueError('empty audio')
+    pcm = base64.b64decode(b64_audio)
     out = io.BytesIO()
     with wave.open(out,'wb') as stream:
         stream.setparams((1,2,24000,0,'NONE','NONE'))
@@ -191,6 +218,18 @@ def credentials(folder, updates=None):
         return data
 
 
+def diagnose_speech(folder, settings, preferred, actual_engine):
+    if not preferred or preferred == 'auto' or preferred == actual_engine:
+        return None, None
+    prov = vendor(preferred)
+    cfg = dict(settings, **credentials(folder))
+    if not available(prov, cfg):
+        return 'missing_key', prov
+    with LOCK:
+        reason = LAST_ERRORS.get(('speech', preferred))
+    return (reason or 'provider'), prov
+
+
 def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
     settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
@@ -199,12 +238,11 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']}
     if kind == 'speech' and args and not re.search('[ء-ي]', args[0]):
         defaults['speech'] = ['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','en-US-JennyNeural']
-    if model=='auto' and preferred and preferred != 'auto' and preferred in CHOICES[kind]:
-        model=preferred
+    explicit = preferred if (preferred and preferred != 'auto' and preferred in CHOICES[kind]) else None
     if kind == 'brain' and model == 'gemini-2.5-flash':
         model = 'gemini-3.5-flash-lite'
     end = time.monotonic()+(22 if kind=='speech' else 17)
-    candidates = [model]+defaults[kind]
+    candidates = ([explicit] if explicit else []) + [model] + defaults[kind]
     tried=set()
     for option in candidates:
         if option=='auto':
@@ -228,6 +266,7 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
                 if not value:
                     break
                 with LOCK:
+                    LAST_ERRORS.pop((kind, option), None)
                     STATUS[kind]={'model':option,'ok':True}
                 return value,option
             except (requests.ConnectionError,requests.Timeout):
@@ -239,5 +278,6 @@ def route(kind, folder, settings, *args, preferred=None, emotion='idle'):
                 reason = {400:'invalid_request',401:'auth',403:'auth',404:'model',429:'quota'}.get(status,'provider')
                 break
         with LOCK:
+            LAST_ERRORS[(kind, option)] = reason
             STATUS[kind]={'model':option,'ok':False,'reason':reason}
     return None,None
