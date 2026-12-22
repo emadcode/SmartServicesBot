@@ -222,31 +222,58 @@ class CashGatewayTests(unittest.TestCase):
 
         bot_path = Path(__file__).resolve().parents[1] / "bot.py"
         bot_src = bot_path.read_text(encoding="utf-8")
-        # Extract Telegram sandbox section + menu markup without booting polling/Flask
+        # Extract Telegram recharge + sandbox section without booting polling/Flask
         self.assertIn('callback_data="recharge_gate_sandbox"', bot_src)
+        self.assertIn('def _is_authorized_tg_admin(', bot_src)
+        self.assertIn('def _is_sandbox_admin_actor(', bot_src)
+        self.assertIn('def _get_real_payment_auto_status(', bot_src)
         self.assertIn('def _handle_sandbox_sender_input(', bot_src)
         self.assertIn('def _start_sandbox_order_watcher(', bot_src)
         self.assertIn('def handle_sandbox_poll_cb(', bot_src)
         self.assertIn('def handle_sandbox_stop_cb(', bot_src)
         self.assertIn('sync=sync_flag', bot_src)
+        # Ensure purchase deduction path never touches sandbox/demo ledger
+        deduct_idx = bot_src.index("def try_deduct(")
+        deduct_block = bot_src[deduct_idx:deduct_idx + 1200]
+        self.assertNotIn("smart_cash_gw", deduct_block)
+        self.assertNotIn("gw_demo", deduct_block)
+        # Ensure dedicated gateway_test tab in admin.html & no hardcoded 24/7 badge
+        admin_html = (Path(__file__).resolve().parents[1] / "docs" / "admin.html").read_text(encoding="utf-8")
+        self.assertIn('id="tab-gateway_test"', admin_html)
+        self.assertIn('data-cc-key="gateway_test"', admin_html)
+        self.assertIn('id="ntfyLiveBadge"', admin_html)
+        self.assertNotIn('نشط 24/7 ⚡', admin_html)
+        gt_idx = admin_html.index('id="tab-gateway_test"')
+        cg_idx = admin_html.index('id="cgSandboxCard"')
+        st_idx = admin_html.index('id="tab-settings"')
+        self.assertTrue(gt_idx < cg_idx < st_idx, "cgSandboxCard must live inside #tab-gateway_test")
 
-        # Load isolated helpers from bot.py source by executing only the sandbox block
-        start_marker = "# ==================== Telegram SmartCashGateway (Isolated Sandbox) ===================="
-        end_marker = "@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance'"
-        block = bot_src[bot_src.index(start_marker):bot_src.index(end_marker)]
+        # Load real recharge + sandbox helpers from bot.py source
+        helper_start = "def _get_real_payment_auto_status():"
+        helper_end = "@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_avenor')"
+        sb_start = "# ==================== Telegram SmartCashGateway (Isolated Sandbox) ===================="
+        sb_end = "@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_binance'"
+        code_helpers = bot_src[bot_src.index(helper_start):bot_src.index(helper_end)]
+        code_egp = bot_src[bot_src.index("@bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_egp')"):bot_src.index(sb_start)]
+        code_sb = bot_src[bot_src.index(sb_start):bot_src.index(sb_end)]
 
         sent_msgs = []
         edited_msgs = []
         answered_cbs = []
         admin_alerts = []
         pending_payments = {}
-        users_db = {"555123": {"balance": 0.0}}
+        admin_uid = 1941469722
+        cust_uid = 555123
+        users_db = {str(admin_uid): {"balance": 0.0}, str(cust_uid): {"balance": 0.0}}
+        ntfy_health = {"connected": False, "last_poll_ts": 0}
+        avenor_cfg = {"key_id": "", "secret": ""}
 
         class FakeMsgObj:
-            def __init__(self, mid, chat_id, text=""):
+            def __init__(self, mid, chat_id, text="", from_uid=None):
                 self.message_id = mid
                 self.chat = types.SimpleNamespace(id=chat_id)
                 self.text = text
+                self.from_user = types.SimpleNamespace(id=chat_id if from_uid is None else from_uid)
 
         class FakeBot:
             def message_handler(self, **_kw):
@@ -274,6 +301,13 @@ class CashGatewayTests(unittest.TestCase):
 
         ns = {
             "bot": FakeBot(),
+            "ADMIN_ID": str(admin_uid),
+            "_NTFY_HEALTH": ntfy_health,
+            "_get_avenor_cfg": lambda: avenor_cfg,
+            "noor_router": types.SimpleNamespace(key=lambda *_a: ""),
+            "PRICE_SETTINGS": {},
+            "get_user_lang_curr": lambda _uid: ("ar", "EGP"),
+            "process_custom_amount": lambda _m: None,
             "smart_cash_gw": gw,
             "DATA_DIR": self.dir,
             "threading": threading,
@@ -292,12 +326,70 @@ class CashGatewayTests(unittest.TestCase):
             "PENDING_PAYMENTS": pending_payments,
             "USERS_DB": users_db,
         }
-        exec(block, ns)
+        exec(code_helpers + "\n" + code_egp + "\n" + code_sb, ns)
+
+        def _cbs(markup):
+            return [b.callback_data for row in markup.keyboard for b in row if getattr(b, "callback_data", None)]
+
+        # 1) Payment status text reflects REAL ntfy state (no fake 24/7 claim)
+        txt_off = ns["get_recharge_gateway_text"]("ar")
+        self.assertNotIn("24/7", txt_off)
+        self.assertNotIn("متصل الآن", txt_off)
+        ntfy_health.update({"connected": True, "last_poll_ts": int(time.time())})
+        txt_on = ns["get_recharge_gateway_text"]("ar")
+        self.assertIn("متصل الآن", txt_on)
+        ntfy_health.update({"connected": False, "last_poll_ts": 0})
+
+        # 2) Visibility: customer NEVER sees sandbox button; admin DOES; real methods preserved
+        for lg in ("ar", "en"):
+            cust_mk = ns["get_recharge_gateway_markup"](lg, user_id=cust_uid, chat_id=cust_uid)
+            adm_mk = ns["get_recharge_gateway_markup"](lg, user_id=admin_uid, chat_id=admin_uid)
+            self.assertNotIn("recharge_gate_sandbox", _cbs(cust_mk))
+            self.assertIn("recharge_gate_egp", _cbs(cust_mk))
+            self.assertIn("recharge_gate_paypal", _cbs(cust_mk))
+            self.assertIn("recharge_gate_sandbox", _cbs(adm_mk))
+
+        # EGP submenu also hides sandbox button from customer & shows it to admin
+        ns["handle_recharge_gate_egp"](types.SimpleNamespace(id="egp_c", message=FakeMsgObj(10, cust_uid), from_user=types.SimpleNamespace(id=cust_uid)))
+        self.assertNotIn("recharge_gate_sandbox", _cbs(edited_msgs[-1]["reply_markup"]))
+        ns["handle_recharge_gate_egp"](types.SimpleNamespace(id="egp_a", message=FakeMsgObj(11, admin_uid), from_user=types.SimpleNamespace(id=admin_uid)))
+        self.assertIn("recharge_gate_sandbox", _cbs(edited_msgs[-1]["reply_markup"]))
 
         gw.save_api_key(self.dir, self.key)
         gw.save_config(self.dir, {"enabled": True, "default_provider": "vodafone", "default_account": "wallet1"})
 
-        uid = 555123
+        # 3) Server-side block: customer cannot run /sandbox_recharge, stale callbacks, or step handlers
+        with patch.object(gw, "_http_call", side_effect=AssertionError("customer must never reach gateway")):
+            ns["cmd_sandbox_recharge"](FakeMsgObj(20, cust_uid, "/sandbox_recharge"))
+            self.assertIn("غير متاح", sent_msgs[-1]["text"])
+            for stale_cb in (
+                "recharge_gate_sandbox",
+                "cg_sb_prov_menu",
+                "cg_sb_prov_vodafone",
+                "cg_sb_amt_5",
+                "cg_sb_custom",
+                "cg_sb_poll_tg_123",
+                "cg_sb_stop_tg_123",
+            ):
+                answered_cbs.clear()
+                ns[
+                    "handle_recharge_gate_sandbox" if stale_cb == "recharge_gate_sandbox" else
+                    "handle_sandbox_provider_menu" if stale_cb == "cg_sb_prov_menu" else
+                    "handle_sandbox_provider_select" if stale_cb.startswith("cg_sb_prov_") else
+                    "handle_sandbox_amount_cb" if stale_cb.startswith("cg_sb_amt_") or stale_cb == "cg_sb_custom" else
+                    "handle_sandbox_poll_cb" if stale_cb.startswith("cg_sb_poll_") else
+                    "handle_sandbox_stop_cb"
+                ](types.SimpleNamespace(id=f"c_{stale_cb}", data=stale_cb, message=FakeMsgObj(21, cust_uid), from_user=types.SimpleNamespace(id=cust_uid)))
+                self.assertTrue(answered_cbs and answered_cbs[-1]["show_alert"], f"Customer was not blocked for {stale_cb}")
+            ns["_handle_sandbox_custom_amount"](FakeMsgObj(22, cust_uid, "5"))
+            blocked_res = ns["_handle_sandbox_sender_input"](FakeMsgObj(23, cust_uid, "01012345678"), start_watcher=False)
+            self.assertEqual(blocked_res, {"ok": False, "error": "unauthorized"})
+            # Admin ID inside a shared group chat is also blocked
+            grp_res = ns["_handle_sandbox_sender_input"](FakeMsgObj(24, -100999888, "01012345678", from_uid=admin_uid), start_watcher=False)
+            self.assertEqual(grp_res, {"ok": False, "error": "unauthorized"})
+
+        # 4) Authorized admin (private chat) executes full sandbox flow without touching real balance
+        uid = admin_uid
         ns["_SANDBOX_PAY_SESSIONS"][uid] = {"amount": 5.0, "provider": "vodafone", "account": "wallet1"}
         created_payloads = []
 
@@ -331,7 +423,7 @@ class CashGatewayTests(unittest.TestCase):
         # Legacy system completely untouched
         self.assertEqual(pending_payments, {})
         self.assertEqual(admin_alerts, [])
-        self.assertEqual(users_db["555123"]["balance"], 0.0)
+        self.assertEqual(users_db[str(uid)]["balance"], 0.0)
         ext_id = p0["external_id"]
 
         # Watcher polls pending -> demo_credited
@@ -348,13 +440,13 @@ class CashGatewayTests(unittest.TestCase):
             "event_id": "99999999-9999-4999-8999-999999999999",
         }
         with patch.object(gw, "_http_call", return_value=FakeResp(200, credited_remote)):
-            th = ns["_start_sandbox_order_watcher"](uid, sent_msgs[0]["message_id"], ext_id, poll_intervals=(0.01,))
+            th = ns["_start_sandbox_order_watcher"](uid, sent_msgs[-1]["message_id"], ext_id, poll_intervals=(0.01,))
             th.join(timeout=3)
         self.assertTrue(any("✅" in m["text"] and "5.00 EGP" in m["text"] for m in edited_msgs))
-        self.assertEqual(users_db["555123"]["balance"], 0.0)
+        self.assertEqual(users_db[str(uid)]["balance"], 0.0)
 
-        # Manual re-poll blocks duplicate credit
-        call_obj = types.SimpleNamespace(id="cb1", data=f"cg_sb_poll_{ext_id}", message=FakeMsgObj(sent_msgs[0]["message_id"], uid))
+        # Manual re-poll blocks duplicate credit (admin)
+        call_obj = types.SimpleNamespace(id="cb1", data=f"cg_sb_poll_{ext_id}", message=FakeMsgObj(sent_msgs[-1]["message_id"], uid), from_user=types.SimpleNamespace(id=uid))
         with patch.object(gw, "_http_call", return_value=FakeResp(200, credited_remote)):
             ns["handle_sandbox_poll_cb"](call_obj)
         self.assertEqual(gw.get_customer_demo_balance(self.dir, f"tg_{uid}")["balance_egp"], 5.0)
@@ -380,7 +472,7 @@ class CashGatewayTests(unittest.TestCase):
             th2.join(timeout=3)
         self.assertTrue(any("review_required" in m["text"] or "SMS" in m["text"] for m in edited_msgs[-1:]))
         self.assertEqual(gw.get_customer_demo_balance(self.dir, f"tg_{uid}")["balance_egp"], 5.0)
-        self.assertEqual(users_db["555123"]["balance"], 0.0)
+        self.assertEqual(users_db[str(uid)]["balance"], 0.0)
 
         # Timeout & Error states in watcher
         with patch.object(gw, "_http_call", return_value=FakeResp(200, {
