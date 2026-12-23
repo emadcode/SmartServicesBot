@@ -154,6 +154,49 @@ class RealPaymentsTests(unittest.TestCase):
         self.assertEqual(by_ref["REAL_MISMATCH_01"]["recon_status"], "mismatch")
         self.assertEqual(dash["summary"]["verified_credits_count"], 0)
 
+    def test_three_distinct_transfers_for_one_request_remain_ambiguous(self):
+        now = int(time.time())
+        rows = [{"id": f"event-{i}", "device": "phone-1",
+                 "provider": "vodafone", "account": "wallet1", "ref": f"ref-{i}",
+                 "sender": "01012345678", "amount": 500, "source": "sms",
+                 "occurred": now, "received": now + i} for i in range(3)]
+        pending = {"pay_1": {"user_id": "123", "phone": "01012345678",
+                   "amount_egp": 5, "status": "pending", "time": now,
+                   "provider": "vodafone", "account": "wallet1"}}
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, {"transfers": rows})):
+            first = rp.reconcile_real_pending_requests(self.dir, pending, sync_remote=True, min_interval_sec=0)
+        second = rp.reconcile_real_pending_requests(self.dir, pending)
+        for result in (first, second):
+            self.assertFalse(result["real_credit_applied"])
+            self.assertEqual(result["linked"], [])
+            self.assertEqual(len(result["mismatches"]), 3)
+        dashboard = rp.get_real_transfers_dashboard(self.dir, pending)
+        self.assertTrue(all(r["matched_req_id"] is None and r["recon_status"] == "mismatch"
+                            for r in dashboard["observed_transfers"]))
+        self.assertEqual(dashboard["summary"]["verified_credits_count"], 0)
+
+    def test_background_sync_runs_without_admin_opening_dashboard(self):
+        source = (Path(__file__).resolve().parents[1] / "bot.py").read_text(encoding="utf-8")
+        start = source.index("def _observed_payment_sync_loop():")
+        end = source.index("def _build_real_payment_rails_and_blockers():", start)
+        calls = []
+        ns = {"DATA_DIR": self.dir, "DB_LOCK": threading.RLock(),
+              "_SHUTTING_DOWN": False, "PENDING_PAYMENTS": {"pending": {"status": "pending"}},
+              "os": types.SimpleNamespace(environ={}),
+              "smart_cash_gw": types.SimpleNamespace(get_api_key=lambda _: "configured",
+                                                       get_config=lambda _: {"enabled": True}),
+              "smart_real_pay": types.SimpleNamespace(reconcile_real_pending_requests=lambda *a, **kw:
+                 calls.append((a, kw)) or {"sync": {"ok": True}, "real_credit_applied": False}),
+              "logger": types.SimpleNamespace(warning=lambda *a: None)}
+        def stop(delay):
+            self.assertEqual(delay, 5)
+            ns["_SHUTTING_DOWN"] = True
+        ns["time"] = types.SimpleNamespace(sleep=stop)
+        exec(source[start:end], ns)
+        ns["_observed_payment_sync_loop"]()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], {"sync_remote": True})
+
     def test_hardened_avenor_webhook_and_credit_from_bot_source(self):
         bot_src = (Path(__file__).resolve().parents[1] / "bot.py").read_text(encoding="utf-8")
         # Confirm dedicated dashboard tab & APIs exist
