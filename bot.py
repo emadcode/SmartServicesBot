@@ -21610,78 +21610,43 @@ def receive_payment_proof(message):
         )
         wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
 
-        # فحص عميق لجميع سجلات ntfy والرسائل الأخيرة (حتى 24 ساعة+) لاستيعاب أي تأخير
-        _reconcile_delayed_payments(pull_since="all", deep_scan=True)
-
-        # فحص صارم: تطابق هوية المحوّل مع المبلغ أو التحقق المباشر من Binance API
-        found_tx_id, found_un = _find_matching_unclaimed_tx(
-            norm_phone, expected_egp,
-            float(amount) if (has_explicit_amount and amount > 0) else 0.0,
-            ref_time=time.time(), expected_currency=curr
-        )
-        found_unclaimed = (found_tx_id, found_un) if found_un else None
-
-        if found_unclaimed:
-            tx_id, un = found_unclaimed
-            claim_amt = float(un.get('amount', expected_egp))
-            req_unclaimed = un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
-            tx_sender_ph = normalize_phone(un.get('phone') or un.get('sender') or '') or norm_phone
-            claimed, credited_amt, _ = _atomic_claim_payment_tx(
-                user_id, tx_id, claim_amt, phone=tx_sender_ph, ref=un.get('ref', ''),
-                tx_date=un.get('date', ''), sms_ts=un.get('sms_ts') or un.get('time'),
-                source=un.get('source', 'InstantClaim'), req_id=req_id, require_unclaimed=req_unclaimed,
-                req_meta={
-                    "user_id": str(user_id), "username": message.from_user.username or "",
-                    "amount": amount, "amount_egp": expected_egp, "currency": curr,
-                    "phone": norm_phone, "user_msg_id": wait_msg.message_id,
-                    "method": method_val, "time": time.time()
-                }
-            )
-            _del_pay_sess(user_id)
-            if claimed:
-                user_info = get_user(user_id)
-                deposit_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone, lang=lang_u, method=method_val)
-                try:
-                    bot.edit_message_text(
-                        chat_id=user_id,
-                        message_id=wait_msg.message_id,
-                        text=deposit_txt,
-                        parse_mode="Markdown"
-                    )
-                except Exception:
-                    try:
-                        bot.send_message(user_id, deposit_txt, parse_mode="Markdown")
-                    except Exception as e:
-                        print(f"Error sending claim message: {e}")
-                return
+        # Persist before any network scan so a delayed or failed provider cannot lose the request.
+        with DB_LOCK:
+            PENDING_PAYMENTS[req_id] = {
+                "user_id": str(user_id),
+                "username": message.from_user.username or "",
+                "amount": amount,
+                "amount_egp": expected_egp,
+                "currency": curr,
+                "phone": norm_phone,
+                "awaiting_proof_match": True,
+                "user_msg_id": wait_msg.message_id,
+                "method": method_val,
+                "status": "pending",
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
     finally:
         with _CLAIM_LOCK:
             _INFLIGHT_PROOF_USERS.discard(str(user_id))
 
-    with DB_LOCK:
-        PENDING_PAYMENTS[req_id] = {
-            "user_id": str(user_id),
-            "username": message.from_user.username or "",
-            "amount": amount,
-            "amount_egp": expected_egp,
-            "currency": curr,
-            "phone": norm_phone,
-            "awaiting_proof_match": True,
-            "user_msg_id": wait_msg.message_id,
-            "method": session.get('method', 'تحويل'),
-            "status": "pending",
-            "time": time.time()
-        }
-        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
     _request_live_bot_data_sync()
 
     logger.info(f"[AutoRecharge] Silent registration: User {user_id} (@{message.from_user.username}), Phone {norm_phone}, Amount {amount}")
 
     def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
+        # Network reconciliation may be slow; never block the customer's status update.
+        def _scan():
+            try:
+                _reconcile_delayed_payments(pull_since="30m")
+                with DB_LOCK:
+                    snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+                smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True)
+            except Exception as exc:
+                logger.warning("[AutoRecharge] reconciliation unavailable: %s", type(exc).__name__)
+        threading.Thread(target=_scan, daemon=True).start()
         for step_idx in range(5):
             time.sleep(3)
-            if step_idx % 2 == 0:
-                _reconcile_delayed_payments(pull_since="30m")
             with DB_LOCK:
                 p_req = PENDING_PAYMENTS.get(r_id, {})
                 st = p_req.get('status')
@@ -21770,11 +21735,17 @@ def receive_payment_proof(message):
                 )
             except Exception:
                 pass
+        with DB_LOCK:
+            if (PENDING_PAYMENTS.get(r_id) or {}).get("status") != "pending":
+                return
         not_found_txt, retry_mk = _build_user_payment_pending_view(r_id, lg=lg, has_photo=has_ph, allow_edit_phone=True)
         try:
             bot.edit_message_text(chat_id=uid, message_id=m_id, text=not_found_txt, reply_markup=retry_mk, parse_mode="Markdown")
         except Exception:
-            pass
+            try:
+                bot.send_message(uid, not_found_txt, reply_markup=retry_mk, parse_mode="Markdown")
+            except Exception as exc:
+                logger.warning("[AutoRecharge] pending status delivery failed: %s", type(exc).__name__)
 
     threading.Thread(target=_auto_wait_and_confirm, args=(user_id, req_id, wait_msg.message_id, amount, norm_phone), daemon=True).start()
 
