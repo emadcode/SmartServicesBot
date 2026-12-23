@@ -99,6 +99,8 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
                     {rid: _make_req(uid, amount, now_ts=self.now)},
                     mode="sandbox",
                     wallet_allowlist=["wallet1"],
+                    max_tx_egp=1000,
+                    max_daily_egp=2000,
                     notify_fn=lambda u, m, meta: sent.append((u, m, meta)),
                     now_ts=self.now + 10,
                 )
@@ -307,6 +309,50 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
             self.assertTrue(r_allowed["credited"])
             self.assertEqual(r_allowed["state"], ar.STATE_CREDITED)
             self.assertEqual(len(called), 1)
+
+    def test_21_configurable_per_tx_and_daily_risk_limits(self):
+        # Default per-tx limit is 200 EGP: 250 EGP must go to REVIEW_REQUIRED
+        rid_big = "pay_big_tx"
+        r_big = ar.evaluate_and_process_candidate(
+            self.data_dir,
+            _make_candidate(event_id="ev_big", ref="BIGTX00001", amount_piastres=25000, occurred=self.now, external_id=rid_big),
+            {rid_big: _make_req("9950", 250, now_ts=self.now)},
+            mode="sandbox",
+            now_ts=self.now + 1,
+        )
+        self.assertFalse(r_big["credited"])
+        self.assertEqual(r_big["state"], ar.STATE_REVIEW_REQUIRED)
+        self.assertEqual(r_big["reason"], "exceeds_per_tx_limit")
+
+        # Customer daily limit: allow 150 + reject next 100 when max_daily_egp=200
+        r_ok = ar.evaluate_and_process_candidate(
+            self.data_dir,
+            _make_candidate(event_id="ev_d1", ref="DAYOK00001", amount_piastres=15000, occurred=self.now),
+            {"pay_d1": _make_req("9951", 150, now_ts=self.now)},
+            mode="sandbox", max_tx_egp=200, max_daily_egp=200, now_ts=self.now + 2,
+        )
+        r_day = ar.evaluate_and_process_candidate(
+            self.data_dir,
+            _make_candidate(event_id="ev_d2", ref="DAYNO00001", amount_piastres=10000, occurred=self.now),
+            {"pay_d2": _make_req("9951", 100, now_ts=self.now)},
+            mode="sandbox", max_tx_egp=200, max_daily_egp=200, now_ts=self.now + 3,
+        )
+        self.assertTrue(r_ok["credited"])
+        self.assertFalse(r_day["credited"])
+        self.assertEqual(r_day["reason"], "exceeds_customer_daily_limit")
+
+        # Global daily limit fuse
+        r_glob = ar.evaluate_and_process_candidate(
+            self.data_dir,
+            _make_candidate(event_id="ev_g1", ref="GLOBNO0001", amount_piastres=10000, occurred=self.now),
+            {"pay_g1": _make_req("9952", 100, now_ts=self.now)},
+            mode="sandbox", max_tx_egp=200, max_daily_egp=500, global_daily_egp=200, now_ts=self.now + 4,
+        )
+        self.assertFalse(r_glob["credited"])
+        self.assertEqual(r_glob["reason"], "exceeds_global_daily_limit")
+        ov = ar.get_status_overview(self.data_dir)
+        self.assertEqual(ov["limits"]["max_tx_egp"], 200.0)
+        self.assertEqual(ov["limits"]["used_last_24h_egp"], 150.0)
 
 
 if __name__ == "__main__":
