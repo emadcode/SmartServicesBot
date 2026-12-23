@@ -91,6 +91,12 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
           SMART_CASH_GATEWAY_API_KEY: ${{ secrets.SMART_CASH_GATEWAY_API_KEY }}
+          # Production mirror: independent Worker/D1, never the sandbox credentials.
+          REAL_PAYMENT_SYNC_ENABLED: ${{ vars.REAL_PAYMENT_SYNC_ENABLED }}
+          REAL_PAYMENT_GATEWAY_URL: ${{ vars.REAL_PAYMENT_GATEWAY_URL }}
+          REAL_PAYMENT_GATEWAY_API_KEY: ${{ secrets.REAL_PAYMENT_GATEWAY_API_KEY }}
+          REAL_PAYMENT_VODAFONE_ACCOUNT: ${{ vars.REAL_PAYMENT_VODAFONE_ACCOUNT }}
+          REAL_PAYMENT_INSTAPAY_ACCOUNT: ${{ vars.REAL_PAYMENT_INSTAPAY_ACCOUNT }}
           CUSTOM_AI_API_KEY: ${{ secrets.CUSTOM_AI_API_KEY }}
           CUSTOM_AI_BASE_URL: ${{ secrets.CUSTOM_AI_BASE_URL }}
           CUSTOM_AI_MODEL: ${{ secrets.CUSTOM_AI_MODEL }}
