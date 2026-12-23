@@ -33,6 +33,12 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 LEDGER_FILENAME = "auto_recharge_ledger.sqlite3"
 AUTO_CREDIT_ENV_FLAG = "AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED"
+MAX_TX_EGP_ENV = "AUTO_CREDIT_MAX_TX_EGP"
+MAX_DAILY_EGP_ENV = "AUTO_CREDIT_MAX_DAILY_EGP"
+GLOBAL_DAILY_EGP_ENV = "AUTO_CREDIT_GLOBAL_DAILY_EGP"
+DEFAULT_MAX_TX_EGP = 200
+DEFAULT_MAX_DAILY_EGP = 1000
+DEFAULT_GLOBAL_DAILY_EGP = 5000
 
 # Exact required 8 states
 STATE_PENDING = "PENDING"
@@ -95,6 +101,20 @@ def _lock_for(db_path: str) -> threading.RLock:
 def is_production_auto_credit_enabled(environ: Optional[Dict[str, str]] = None) -> bool:
     env = os.environ if environ is None else environ
     return str(env.get(AUTO_CREDIT_ENV_FLAG, "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def get_auto_credit_limits(environ: Optional[Dict[str, str]] = None) -> Dict[str, int]:
+    """Return configured per-tx, per-customer 24h, and global 24h limits in piastres."""
+    env = os.environ if environ is None else environ
+    def _parse_piastres(name: str, default_egp: int) -> int:
+        raw = str(env.get(name, default_egp)).strip()
+        p = amount_to_piastres(raw)
+        return p if p > 0 else int(default_egp * 100)
+    return {
+        "max_tx_piastres": _parse_piastres(MAX_TX_EGP_ENV, DEFAULT_MAX_TX_EGP),
+        "max_daily_piastres": _parse_piastres(MAX_DAILY_EGP_ENV, DEFAULT_MAX_DAILY_EGP),
+        "global_daily_piastres": _parse_piastres(GLOBAL_DAILY_EGP_ENV, DEFAULT_GLOBAL_DAILY_EGP),
+    }
 
 
 def _ledger_path(data_dir: str) -> Path:
@@ -615,6 +635,9 @@ def evaluate_and_process_candidate(
     mode: str = "sandbox",
     auto_credit_env_enabled: Optional[bool] = None,
     wallet_allowlist: Optional[Iterable[str]] = None,
+    max_tx_egp: Optional[float] = None,
+    max_daily_egp: Optional[float] = None,
+    global_daily_egp: Optional[float] = None,
     credit_fn: Optional[Callable[[str, float, str, Dict[str, Any]], Dict[str, Any]]] = None,
     notify_fn: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None,
     now_ts: Optional[int] = None,
@@ -802,6 +825,47 @@ def evaluate_and_process_candidate(
                     "ok": False,
                     "state": STATE_REVIEW_REQUIRED,
                     "reason": "awaiting_production_approval",
+                    "credited": False,
+                    "req_id": req_id,
+                    "user_id": user_id,
+                    "amount_egp": amount_egp,
+                    "mode": mode_norm,
+                }
+
+            # Configurable risk limits (per-tx, per-customer 24h, global 24h)
+            limits = get_auto_credit_limits()
+            max_tx_p = amount_to_piastres(max_tx_egp) if max_tx_egp is not None else limits["max_tx_piastres"]
+            max_day_p = amount_to_piastres(max_daily_egp) if max_daily_egp is not None else limits["max_daily_piastres"]
+            global_day_p = amount_to_piastres(global_daily_egp) if global_daily_egp is not None else limits["global_daily_piastres"]
+            cutoff_24h = ts - 86400
+            cust_24h_row = conn.execute(
+                "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM verified_credit_ledger WHERE user_id=? AND mode=? AND created_at>=?",
+                (user_id, mode_norm, cutoff_24h),
+            ).fetchone()
+            glob_24h_row = conn.execute(
+                "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM verified_credit_ledger WHERE mode=? AND created_at>=?",
+                (mode_norm, cutoff_24h),
+            ).fetchone()
+            cust_24h_p = int(cust_24h_row["s"]) if cust_24h_row else 0
+            glob_24h_p = int(glob_24h_row["s"]) if glob_24h_row else 0
+            limit_reason = ""
+            if max_tx_p > 0 and norm["amount_piastres"] > max_tx_p:
+                limit_reason = "exceeds_per_tx_limit"
+            elif max_day_p > 0 and (cust_24h_p + norm["amount_piastres"]) > max_day_p:
+                limit_reason = "exceeds_customer_daily_limit"
+            elif global_day_p > 0 and (glob_24h_p + norm["amount_piastres"]) > global_day_p:
+                limit_reason = "exceeds_global_daily_limit"
+            if limit_reason:
+                _write_transition(
+                    conn, req_id, STATE_REVIEW_REQUIRED,
+                    user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
+                    reason=limit_reason, mode=mode_norm, actor="risk_limit", now_ts=ts,
+                )
+                conn.execute("COMMIT")
+                return {
+                    "ok": False,
+                    "state": STATE_REVIEW_REQUIRED,
+                    "reason": limit_reason,
                     "credited": False,
                     "req_id": req_id,
                     "user_id": user_id,
@@ -1014,6 +1078,11 @@ def get_status_overview(
                 "FROM payment_lifecycle_log ORDER BY id DESC LIMIT ?",
                 (lim,),
             ).fetchall()
+            lim_cfg = get_auto_credit_limits()
+            glob_row = conn.execute(
+                "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM verified_credit_ledger WHERE created_at>=?",
+                (int(time.time()) - 86400,),
+            ).fetchone()
             return {
                 "ok": True,
                 "mode": mode,
@@ -1021,6 +1090,12 @@ def get_status_overview(
                 "auto_credit_enabled": enabled,
                 "gateway_connected": bool(gateway_connected),
                 "bot_connected": bool(bot_connected),
+                "limits": {
+                    "max_tx_egp": round(lim_cfg["max_tx_piastres"] / 100.0, 2),
+                    "max_daily_egp": round(lim_cfg["max_daily_piastres"] / 100.0, 2),
+                    "global_daily_egp": round(lim_cfg["global_daily_piastres"] / 100.0, 2),
+                    "used_last_24h_egp": round((int(glob_row["s"]) if glob_row else 0) / 100.0, 2),
+                },
                 "state_counts": counts,
                 "duplicate_prevented_count": int(dup_row["n"]) if dup_row else 0,
                 "verified_credit_count": len(ledger_rows),
