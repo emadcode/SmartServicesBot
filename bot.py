@@ -5165,7 +5165,7 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
-from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay
+from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay, real_order_sync as smart_real_order_sync
 
 
 def _save_user_last_geo(uid, geo_obj):
@@ -11648,6 +11648,58 @@ def admin_api_cash_gateway_test_recharge():
         return jsonify({"ok": False, "error": f"فشل اختبار الشحن: {type(exc).__name__}"}), 502
 
 
+_REAL_PAYMENT_MIRROR_RESULT = {"ok": False, "enabled": False, "reason": "not_run", "mirrored": 0}
+
+def _sync_production_pending_mirror():
+    """Mirror persisted customer payment requests; NEVER apply wallet credit."""
+    global _REAL_PAYMENT_MIRROR_RESULT
+    if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") != "1":
+        return {"ok": False, "enabled": False, "reason": "disabled", "mirrored": 0}
+    with DB_LOCK:
+        snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    result = smart_real_order_sync.sync_pending_orders(snapshot)
+    _REAL_PAYMENT_MIRROR_RESULT = dict(result)
+    return result
+
+
+def _production_pending_mirror_loop():
+    """Retry indefinitely with bounded backoff; persisted bot requests survive restarts."""
+    errors_in_row = 0
+    while os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
+        try:
+            result = _sync_production_pending_mirror()
+            errors_in_row = 0 if result.get("ok") else min(errors_in_row + 1, 4)
+            if not result.get("ok"):
+                logger.warning("[RealOrderMirror] paused/retrying: %s", result.get("reason") or "sync_errors")
+        except Exception as exc:
+            errors_in_row = min(errors_in_row + 1, 4)
+            logger.warning("[RealOrderMirror] error: %s", type(exc).__name__)
+        time.sleep(min(300, 30 * (2 ** errors_in_row)))
+
+
+def _observed_payment_sync_loop():
+    """Continuously sync signed gateway observations; never credit real balances from SMS."""
+    delay = 5
+    while not _SHUTTING_DOWN and os.environ.get("OBSERVED_PAYMENT_SYNC_ENABLED", "1") == "1":
+        try:
+            if not smart_cash_gw.get_api_key(DATA_DIR) or not smart_cash_gw.get_config(DATA_DIR).get("enabled"):
+                delay = 30
+            else:
+                with DB_LOCK:
+                    snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+                result = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True)
+                remote = result.get("sync")
+                if remote is not None and not remote.get("ok"):
+                    delay = min(60, max(5, delay * 2))
+                    logger.warning("[ObservedPaymentSync] gateway unavailable; retrying")
+                else:
+                    delay = 5
+        except Exception as exc:
+            delay = min(60, max(5, delay * 2))
+            logger.warning("[ObservedPaymentSync] error: %s", type(exc).__name__)
+        time.sleep(delay)
+
+
 def _build_real_payment_rails_and_blockers():
     """حالة حقيقية وصادقة لمسارات التحقق المالي والعوائق الفعلية أمام الشحن الحقيقي التلقائي."""
     av_cfg = _get_avenor_cfg()
@@ -11721,6 +11773,7 @@ def admin_api_real_payments_overview():
     except (TypeError, ValueError):
         lim = 80
     rails, blockers = _build_real_payment_rails_and_blockers()
+    rails["production_mirror"] = dict(_REAL_PAYMENT_MIRROR_RESULT)
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
     return jsonify(smart_real_pay.get_real_transfers_dashboard(
@@ -11741,11 +11794,13 @@ def admin_api_real_payments_reconcile():
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
     obs_res = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, pending_snap, sync_remote=True, min_interval_sec=0.0)
+    mirror_res = _sync_production_pending_mirror()
     rails, blockers = _build_real_payment_rails_and_blockers()
     return jsonify({
         "ok": True,
         "avenor": av_res,
         "observed": obs_res,
+        "production_mirror": mirror_res,
         "rails_status": rails,
         "blockers": blockers,
         "message": "✅ تمت المزامنة والمطابقة الآمنة (بدون إضافة أي رصيد من SMS أو إشعار وحده).",
@@ -15624,93 +15679,42 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                         auto_phone_matched = True
                         break
 
-    # أ) إذا تم العثور على العميل مباشرة -> شحن ذري لمرة واحدة فقط تحت القفل
-    if target_uid:
-        claim_source = f"{app_name} (AutoPhone)" if auto_phone_matched else app_name
-        claimed, credited_amt, matched_msg_id = _atomic_claim_payment_tx(
-            target_uid,
-            tx_id,
-            amount=amount,
-            phone=norm_phone or sender,
-            ref=ref,
-            tx_date=tx_date,
-            sms_ts=tx_ts_val,
-            source=claim_source,
-            req_id=matched_req_id,
-            require_unclaimed=False,
-        )
-        if not claimed:
-            return {"status": "already_processed", "message": "Transaction already credited", "tx_id": tx_id}
+    # SMS/notification/OCR observations are evidence only, even with a tentative user match.
+    # No balance mutation or success notification is permitted from this path.
+    with DB_LOCK:
+        UNCLAIMED_PAYMENTS[tx_id] = {
+            "tx_id": tx_id,
+            "amount": amount,
+            "amount_orig": orig_usd_amount if orig_usd_amount is not None else amount,
+            "currency": orig_currency,
+            "phone": norm_phone,
+            "sender": sender,
+            "ref": ref,
+            "date": tx_date,
+            "sms_ts": tx_ts_val,
+            "source": app_name,
+            "text": raw_text[:300],
+            "raw_text": raw_text[:300],
+            "time": time.time(),
+            "suggested_req_id": str(matched_req_id or ""),
+            "suggested_uid": str(target_uid or ""),
+            "verified_financial_proof": False,
+        }
+        save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
 
-        user_info = get_user(target_uid)
-
-        def _notify_success():
-            u_lg = get_user_lang_curr(target_uid)[0]
-            dep_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone or sender, lang=u_lg, method=app_name)
-            delivered = False
-            if matched_msg_id:
-                try:
-                    bot.edit_message_text(
-                        chat_id=int(target_uid),
-                        message_id=int(matched_msg_id),
-                        text=dep_txt,
-                        parse_mode="Markdown"
-                    )
-                    delivered = True
-                except Exception:
-                    pass
-            if not delivered:
-                try:
-                    bot.send_message(int(target_uid), dep_txt, parse_mode="Markdown")
-                except Exception:
-                    pass
-            if auto_phone_matched:
-                try:
-                    notify_admin(
-                        f"🤖 **تم شحن رصيد تلقائياً من إشعار الهاتف**\n"
-                        f"👤 العميل: `{target_uid}`\n"
-                        f"💰 المبلغ: **{credited_amt:g} EGP**\n"
-                        f"📱 المرسل: `{safe_md(norm_phone or sender)}`\n"
-                        f"🧾 المرجع: `{safe_md(ref or tx_id)}`"
-                    )
-                except Exception:
-                    pass
-
-        record_phone_notification(
-            raw_text, source=app_name, is_incoming=True, status="credited",
-            amount=credited_amt, sender=norm_phone or sender, ref=ref, time_str=tx_date,
-            matched_uid=str(target_uid), tx_id=tx_id,
-            verdict=f"✅ استلام مؤكد {credited_amt} جنيه — تم شحنه تلقائياً للمستخدم {target_uid}"
-        )
-        threading.Thread(target=_notify_success, daemon=True).start()
-        return {"status": "success", "credited_to": target_uid, "amount": credited_amt, "tx_id": tx_id}
-
-    # ب) إذا لم يُسجل العميل رقمه مسبقاً -> حفظ التحويل في جدول UNCLAIMED_PAYMENTS بصمت للداشبورد وللمطابقة الآلية
-    else:
-        with DB_LOCK:
-            UNCLAIMED_PAYMENTS[tx_id] = {
-                "tx_id": tx_id,
-                "amount": amount,
-                "amount_orig": orig_usd_amount if orig_usd_amount is not None else amount,
-                "currency": orig_currency,
-                "phone": norm_phone,
-                "sender": sender,
-                "ref": ref,
-                "date": tx_date,
-                "sms_ts": tx_ts_val,
-                "source": app_name,
-                "text": raw_text[:300],
-                "raw_text": raw_text[:300],
-                "time": time.time()
-            }
-            save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
-
-        record_phone_notification(
-            raw_text, source=app_name, is_incoming=True, status="unclaimed",
-            amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date, tx_id=tx_id,
-            verdict=f"📥 استلام مؤكد {amount} جنيه — بانتظار تأكيد العميل في البوت"
-        )
-        return {"status": "unclaimed", "amount": amount, "tx_id": tx_id}
+    record_phone_notification(
+        raw_text, source=app_name, is_incoming=True, status="unclaimed",
+        amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date, tx_id=tx_id,
+        verdict="📥 تحويل مرصود فقط — بانتظار تحقق مالي معتمد أو موافقة الأدمن"
+    )
+    return {
+        "status": "unclaimed",
+        "amount": amount,
+        "tx_id": tx_id,
+        "suggested_req_id": str(matched_req_id or ""),
+        "verified_financial_proof": False,
+        "real_credit_applied": False,
+    }
 
 @app.route('/admin/api/notify-sync', methods=['GET', 'POST'])
 def admin_api_notify_sync():
@@ -16337,7 +16341,17 @@ def _is_recent_duplicate_tx_locked(phone, amount, ref="", now_t=None):
     return False
 
 def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='', sms_ts=None, source='Claim', req_id=None, require_unclaimed=True, req_meta=None):
-    """تنفيذ شحن معاملة واحدة بشكل ذري بالكامل تحت _CLAIM_LOCK + DB_LOCK لمنع أي شحن مزدوج نهائياً."""
+    """Only an explicitly authenticated manual admin approval may use this legacy credit path.
+
+    Financially verified provider credits use their separately validated paths.
+    Device notifications, OCR and user-supplied receipts remain evidence only.
+    """
+    manual_sources = frozenset({
+        "DashboardApprove", "AdminClaim", "AdminEditApproveReceipt",
+        "AdminApproveReceipt", "TelegramApproved",
+    })
+    if str(source or "") not in manual_sources:
+        return False, 0.0, None
     uid_str = str(user_id)
     tx_key = str(tx_id or '').strip()
     ref_s = str(ref or '').strip()
@@ -20945,7 +20959,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
     if lg == 'en':
         txt = (
-            "⏳ **Your payment is currently under verification.**\n"
+            "🕓 **Payment request registered — awaiting confirmation.**\n"
             "You will be notified automatically once confirmed."
         )
         mk = InlineKeyboardMarkup(row_width=1)
@@ -20957,7 +20971,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
         mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
     else:
         txt = (
-            "⏳ **جاري التحقق ومراجعة عملية الدفع الآن.**\n"
+            "🕓 **تم تسجيل طلب الشحن — بانتظار تأكيد الدفع.**\n"
             "سيتم إشعارك تلقائياً فور تأكيد العملية."
         )
         mk = InlineKeyboardMarkup(row_width=1)
@@ -21619,78 +21633,43 @@ def receive_payment_proof(message):
         )
         wait_msg = bot.send_message(user_id, checking_text, reply_markup=cancel_mk, parse_mode="Markdown")
 
-        # فحص عميق لجميع سجلات ntfy والرسائل الأخيرة (حتى 24 ساعة+) لاستيعاب أي تأخير
-        _reconcile_delayed_payments(pull_since="all", deep_scan=True)
-
-        # فحص صارم: تطابق هوية المحوّل مع المبلغ أو التحقق المباشر من Binance API
-        found_tx_id, found_un = _find_matching_unclaimed_tx(
-            norm_phone, expected_egp,
-            float(amount) if (has_explicit_amount and amount > 0) else 0.0,
-            ref_time=time.time(), expected_currency=curr
-        )
-        found_unclaimed = (found_tx_id, found_un) if found_un else None
-
-        if found_unclaimed:
-            tx_id, un = found_unclaimed
-            claim_amt = float(un.get('amount', expected_egp))
-            req_unclaimed = un.get('source') not in ('BinancePayAPI', 'BinanceDepositAPI')
-            tx_sender_ph = normalize_phone(un.get('phone') or un.get('sender') or '') or norm_phone
-            claimed, credited_amt, _ = _atomic_claim_payment_tx(
-                user_id, tx_id, claim_amt, phone=tx_sender_ph, ref=un.get('ref', ''),
-                tx_date=un.get('date', ''), sms_ts=un.get('sms_ts') or un.get('time'),
-                source=un.get('source', 'InstantClaim'), req_id=req_id, require_unclaimed=req_unclaimed,
-                req_meta={
-                    "user_id": str(user_id), "username": message.from_user.username or "",
-                    "amount": amount, "amount_egp": expected_egp, "currency": curr,
-                    "phone": norm_phone, "user_msg_id": wait_msg.message_id,
-                    "method": method_val, "time": time.time()
-                }
-            )
-            _del_pay_sess(user_id)
-            if claimed:
-                user_info = get_user(user_id)
-                deposit_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone, lang=lang_u, method=method_val)
-                try:
-                    bot.edit_message_text(
-                        chat_id=user_id,
-                        message_id=wait_msg.message_id,
-                        text=deposit_txt,
-                        parse_mode="Markdown"
-                    )
-                except Exception:
-                    try:
-                        bot.send_message(user_id, deposit_txt, parse_mode="Markdown")
-                    except Exception as e:
-                        print(f"Error sending claim message: {e}")
-                return
+        # Persist before any network scan so a delayed or failed provider cannot lose the request.
+        with DB_LOCK:
+            PENDING_PAYMENTS[req_id] = {
+                "user_id": str(user_id),
+                "username": message.from_user.username or "",
+                "amount": amount,
+                "amount_egp": expected_egp,
+                "currency": curr,
+                "phone": norm_phone,
+                "awaiting_proof_match": True,
+                "user_msg_id": wait_msg.message_id,
+                "method": method_val,
+                "status": "pending",
+                "time": time.time()
+            }
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
     finally:
         with _CLAIM_LOCK:
             _INFLIGHT_PROOF_USERS.discard(str(user_id))
 
-    with DB_LOCK:
-        PENDING_PAYMENTS[req_id] = {
-            "user_id": str(user_id),
-            "username": message.from_user.username or "",
-            "amount": amount,
-            "amount_egp": expected_egp,
-            "currency": curr,
-            "phone": norm_phone,
-            "awaiting_proof_match": True,
-            "user_msg_id": wait_msg.message_id,
-            "method": session.get('method', 'تحويل'),
-            "status": "pending",
-            "time": time.time()
-        }
-        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
     _request_live_bot_data_sync()
 
     logger.info(f"[AutoRecharge] Silent registration: User {user_id} (@{message.from_user.username}), Phone {norm_phone}, Amount {amount}")
 
     def _auto_wait_and_confirm(uid, r_id, m_id, amt, u_phone):
+        # Network reconciliation may be slow; never block the customer's status update.
+        def _scan():
+            try:
+                _reconcile_delayed_payments(pull_since="30m")
+                with DB_LOCK:
+                    snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+                smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True)
+            except Exception as exc:
+                logger.warning("[AutoRecharge] reconciliation unavailable: %s", type(exc).__name__)
+        threading.Thread(target=_scan, daemon=True).start()
         for step_idx in range(5):
             time.sleep(3)
-            if step_idx % 2 == 0:
-                _reconcile_delayed_payments(pull_since="30m")
             with DB_LOCK:
                 p_req = PENDING_PAYMENTS.get(r_id, {})
                 st = p_req.get('status')
@@ -21779,11 +21758,17 @@ def receive_payment_proof(message):
                 )
             except Exception:
                 pass
+        with DB_LOCK:
+            if (PENDING_PAYMENTS.get(r_id) or {}).get("status") != "pending":
+                return
         not_found_txt, retry_mk = _build_user_payment_pending_view(r_id, lg=lg, has_photo=has_ph, allow_edit_phone=True)
         try:
             bot.edit_message_text(chat_id=uid, message_id=m_id, text=not_found_txt, reply_markup=retry_mk, parse_mode="Markdown")
         except Exception:
-            pass
+            try:
+                bot.send_message(uid, not_found_txt, reply_markup=retry_mk, parse_mode="Markdown")
+            except Exception as exc:
+                logger.warning("[AutoRecharge] pending status delivery failed: %s", type(exc).__name__)
 
     threading.Thread(target=_auto_wait_and_confirm, args=(user_id, req_id, wait_msg.message_id, amount, norm_phone), daemon=True).start()
 
@@ -28932,6 +28917,9 @@ def start_polling_once():
     threading.Thread(target=_setup_bot_menu_button, daemon=True).start()
     _start_ntfy_payment_listener()
     _start_avenor_reconcile_loop()
+    threading.Thread(target=_observed_payment_sync_loop, daemon=True).start()
+    if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
+        threading.Thread(target=_production_pending_mirror_loop, daemon=True).start()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()
     threading.Thread(target=_poster_sync_loop, daemon=True).start()
