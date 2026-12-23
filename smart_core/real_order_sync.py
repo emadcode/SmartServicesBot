@@ -9,6 +9,9 @@ from __future__ import annotations
 import os
 import re
 import time
+import json
+import tempfile
+from pathlib import Path
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from urllib.parse import urlsplit
 
@@ -130,24 +133,35 @@ def sync_pending_orders(pending_payments: dict, *, environ: dict | None = None,
     except Exception:
         return {"ok": False, "enabled": True, "reason": "health_unreachable", "mirrored": 0}
     current = int(now if now is not None else time.time())
-    def safe_request_time(entry):
+    # Select eligible requests before applying the limit. Persist only a non-financial
+    # cursor and rotate even when an individual order fails, so old orders are retried.
+    cursor_path = env.get("REAL_PAYMENT_SYNC_CURSOR_FILE")
+    if not cursor_path and environ is None:
+        cursor_path = os.path.join((env.get("DATA_DIR") or "").strip() or ("/data" if os.path.isdir("/data") else "."), "real_payment_mirror_cursor.json")
+    cursor = None
+    if cursor_path:
         try:
-            return float(entry[1].get("time") or 0)
-        except (TypeError, ValueError, OverflowError):
-            return 0.0
-
-    sorted_reqs = sorted(
-        ((str(k), v) for k, v in (pending_payments or {}).items() if isinstance(v, dict)),
-        key=safe_request_time,
-        reverse=True,
-    )
-    mirrored, updated, skipped, errors = 0, 0, 0, []
-    headers = gw._auth_headers(key)
-    for req_id, req in sorted_reqs[:max(1, min(int(max_orders), 100))]:
-        converted = build_real_order(req_id, req, env, now=current)
+            raw = json.loads(Path(cursor_path).read_text(encoding="utf-8"))
+            if isinstance(raw, list) and len(raw) == 2 and isinstance(raw[0], int) and isinstance(raw[1], str):
+                cursor = (raw[0], raw[1])
+        except (OSError, ValueError, TypeError):
+            pass
+    eligible, skipped = [], 0
+    for req_id, req in (pending_payments or {}).items():
+        converted = build_real_order(str(req_id), req, env, now=current)
         if converted is None:
             skipped += 1
-            continue
+        else:
+            eligible.append(((converted[0]["created"], str(req_id)), converted))
+    eligible.sort(key=lambda entry: entry[0])
+    if cursor is not None:
+        index = next((i for i, entry in enumerate(eligible) if entry[0] > cursor), 0)
+        eligible = eligible[index:] + eligible[:index]
+    batch = eligible[:max(1, min(int(max_orders), 100))]
+    mirrored, updated, errors = 0, 0, []
+    headers = gw._auth_headers(key)
+    for key_tuple, converted in batch:
+        req_id = key_tuple[1]
         payload, local_status = converted
         try:
             response = transport("POST", url + "/v1/real/orders",
@@ -167,6 +181,27 @@ def sync_pending_orders(pending_payments: dict, *, environ: dict | None = None,
                     errors.append({"req_id": req_id, "stage": "status", "http": result.status_code})
         except Exception as exc:
             errors.append({"req_id": req_id, "stage": "network", "type": type(exc).__name__})
+    cursor_saved = not bool(cursor_path)
+    if cursor_path and batch:
+        temp_path = None
+        try:
+            target = Path(cursor_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False) as temp:
+                temp_path = temp.name
+                json.dump(list(batch[-1][0]), temp)
+                temp.flush()
+                os.fsync(temp.fileno())
+            os.replace(temp_path, target)
+            cursor_saved = True
+        except OSError:
+            errors.append({"stage": "cursor", "type": "write_failed"})
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.unlink(temp_path)
+                except OSError:
+                    pass
     return {
         "ok": not errors,
         "enabled": True,
@@ -174,6 +209,8 @@ def sync_pending_orders(pending_payments: dict, *, environ: dict | None = None,
         "evidence_only": True,
         "mirrored": mirrored,
         "statuses_updated": updated,
+        "cursor_saved": cursor_saved,
+        "eligible": len(eligible),
         "skipped": skipped,
         "errors": errors[:30],
         "real_credit_applied": False,

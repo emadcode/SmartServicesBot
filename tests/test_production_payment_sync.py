@@ -1,6 +1,7 @@
 """Regression checks for production request mirroring and fail-closed notification credit."""
 import ast
 import time
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -118,6 +119,23 @@ class ProductionMirrorTests(unittest.TestCase):
         wrong["method"] = "unrecognized provider"
         self.assertIsNone(real_order_sync.build_real_order("pay_safetest01", wrong,
                                                             self.env, now=self.now))
+
+    def test_persistent_cursor_rotates_old_and_new_eligible_requests(self):
+        pending = {
+            f"pay_{i:04d}": dict(self.pending["pay_safetest01"], time=self.now - 100 + i)
+            for i in range(9)
+        }
+        pending["unrelated"] = {"time": self.now, "method": "not supported"}
+        with tempfile.TemporaryDirectory() as directory:
+            env = dict(self.env, REAL_PAYMENT_SYNC_CURSOR_FILE=str(Path(directory)/"cursor.json"))
+            seen = set()
+            for _ in range(3):
+                gateway = FakeGateway()
+                result = real_order_sync.sync_pending_orders(pending,environ=env,http_call=gateway,max_orders=3,now=self.now)
+                self.assertTrue(result["ok"])
+                self.assertTrue(result["cursor_saved"])
+                seen.update(body["external_id"] for _,url,body in gateway.calls if url.endswith("/v1/real/orders"))
+            self.assertEqual(seen,set(pending)-{"unrelated"})
 
 
 class LegacyCreditGuardTests(unittest.TestCase):
