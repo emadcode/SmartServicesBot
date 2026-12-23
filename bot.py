@@ -11677,6 +11677,171 @@ def _production_pending_mirror_loop():
         time.sleep(min(300, 30 * (2 ** errors_in_row)))
 
 
+def _fetch_verified_production_candidates():
+    """Fetch origin-verified SMS candidates from the isolated production Worker (read-only)."""
+    base_url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    api_key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base_url or not api_key or "sandbox" in base_url.lower():
+        return {"ok": False, "reason": "missing_or_unsafe_prod_gateway", "candidates": []}
+    try:
+        resp = requests.get(
+            f"{base_url}/v1/real/device-candidates",
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            timeout=12,
+        )
+        if resp.status_code != 200:
+            return {"ok": False, "reason": f"http_{resp.status_code}", "candidates": []}
+        data = resp.json() if resp.content else {}
+        if data.get("mode") != "production":
+            return {"ok": False, "reason": "production_mode_not_confirmed", "candidates": []}
+        return {"ok": True, "candidates": list(data.get("candidates") or [])}
+    except Exception as exc:
+        return {"ok": False, "reason": f"fetch_error:{type(exc).__name__}", "candidates": []}
+
+
+def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
+    """Authoritative balance credit callback used ONLY after SmartCashGateway origin + 8-state checks pass."""
+    req_id = str((meta or {}).get("req_id") or "").strip()
+    provider = str((meta or {}).get("provider") or "vodafone").strip()
+    event_id = str((meta or {}).get("event_id") or "").strip()
+    credit_key = str((meta or {}).get("credit_key") or "").strip()
+    ref_clean = str(tx_ref or "").strip()
+    uid_str = str(user_id or "").strip()
+    if not uid_str or not req_id or amount_egp <= 0:
+        return {"ok": False, "error": "invalid_credit_payload"}
+    ref_dedup = f"scg_ref_{provider}_{ref_clean.upper()}"
+    with DB_LOCK:
+        if ref_dedup in PROCESSED_TX or (credit_key and credit_key in PROCESSED_TX):
+            cur_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
+            return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
+        p_req = PENDING_PAYMENTS.get(req_id)
+        if isinstance(p_req, dict) and str(p_req.get("status") or "").lower() in ("approved", "completed", "completed_ai"):
+            return {"ok": False, "error": "request_already_completed"}
+        ok_upd = update_balance(
+            uid_str,
+            float(amount_egp),
+            op_type="auto_recharge_verified",
+            admin_actor="SmartCashGateway",
+            reason=f"Verified SMS {provider} ref={ref_clean} req={req_id}",
+        )
+        if not ok_upd:
+            return {"ok": False, "error": "update_balance_failed"}
+        new_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
+        ts_now = time.time()
+        entry = {
+            "uid": uid_str,
+            "amount": float(amount_egp),
+            "ref": ref_clean,
+            "req_id": req_id,
+            "event_id": event_id,
+            "source": "SmartCashGatewayVerifiedSMS",
+            "time": ts_now,
+        }
+        PROCESSED_TX[ref_dedup] = entry
+        if credit_key:
+            PROCESSED_TX[credit_key] = entry
+        save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+        if req_id in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[req_id], dict):
+            PENDING_PAYMENTS[req_id]["status"] = "completed_ai"
+            PENDING_PAYMENTS[req_id]["amount"] = float(amount_egp)
+            PENDING_PAYMENTS[req_id]["amount_egp"] = float(amount_egp)
+            PENDING_PAYMENTS[req_id]["ref"] = ref_clean
+            PENDING_PAYMENTS[req_id]["tx_id"] = ref_clean
+            PENDING_PAYMENTS[req_id]["notified"] = True
+            PENDING_PAYMENTS[req_id]["verification_source"] = "smart_cash_gateway_sms_origin_verified"
+            PENDING_PAYMENTS[req_id]["credited_at"] = ts_now
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        txs = load_json_file(TRANSACTIONS_FILE, [])
+        if not isinstance(txs, list):
+            txs = []
+        txs.append({
+            "id": ref_clean or req_id,
+            "user_id": uid_str,
+            "type": "deposit",
+            "amount": float(amount_egp),
+            "method": f"{provider.title()} (Verified SMS)",
+            "tx_id": ref_clean,
+            "req_id": req_id,
+            "date": _format_egypt_time(),
+            "status": "completed",
+            "verification_source": "smart_cash_gateway_sms_origin_verified",
+        })
+        save_json_file(TRANSACTIONS_FILE, txs)
+    _request_live_bot_data_sync()
+    return {"ok": True, "balance_after": new_bal, "tx_id": ref_clean}
+
+
+def _notify_verified_auto_recharge(user_id, message_text, meta):
+    """Send exact Arabic success confirmation and sync order status to production Worker."""
+    try:
+        bot.send_message(int(user_id), str(message_text))
+    except Exception as exc:
+        logger.warning("[AutoRecharge] telegram notify skipped: %s", type(exc).__name__)
+    req_id = str((meta or {}).get("req_id") or "").strip()
+    if req_id:
+        try:
+            _sync_production_pending_mirror()
+        except Exception:
+            pass
+
+
+def _run_verified_auto_recharge_cycle():
+    """Poll production origin-verified candidates and execute 8-state engine safely."""
+    res = _fetch_verified_production_candidates()
+    if not res.get("ok"):
+        return {"ok": False, "reason": res.get("reason"), "processed": 0}
+    candidates = res.get("candidates") or []
+    if not candidates:
+        return {"ok": True, "processed": 0, "credited": 0}
+    with DB_LOCK:
+        pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    allowed_wallets = [
+        w.strip() for w in (
+            os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT", ""),
+            os.environ.get("REAL_PAYMENT_INSTAPAY_ACCOUNT", ""),
+            os.environ.get("REAL_PAYMENT_ORANGE_ACCOUNT", ""),
+            os.environ.get("REAL_PAYMENT_ETISALAT_ACCOUNT", ""),
+            os.environ.get("REAL_PAYMENT_WE_ACCOUNT", ""),
+        ) if w and w.strip()
+    ]
+    processed, credited = 0, 0
+    for cand in candidates:
+        if not isinstance(cand, dict):
+            continue
+        # Only process events flagged source=sms with OS-level origin allowed by production Worker
+        enriched = dict(cand)
+        enriched.setdefault("source", "sms")
+        out = smart_auto_recharge.evaluate_and_process_candidate(
+            DATA_DIR,
+            enriched,
+            pending_snap,
+            mode="production",
+            wallet_allowlist=allowed_wallets or None,
+            credit_fn=_atomic_credit_verified_gateway_balance,
+            notify_fn=_notify_verified_auto_recharge,
+        )
+        processed += 1
+        if out.get("credited"):
+            credited += 1
+            logger.info("[AutoRecharge] CREDITED req=%s tx=%s amount=%s", out.get("req_id"), out.get("tx_id"), out.get("amount_egp"))
+        elif out.get("state") == smart_auto_recharge.STATE_REVIEW_REQUIRED:
+            logger.info("[AutoRecharge] REVIEW_REQUIRED req=%s reason=%s", out.get("req_id"), out.get("reason"))
+    return {"ok": True, "processed": processed, "credited": credited}
+
+
+def _verified_auto_recharge_loop():
+    """Background 24/7 loop for origin-verified production recharge (fail-closed by default)."""
+    delay = 8
+    while not _SHUTTING_DOWN and os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
+        try:
+            r = _run_verified_auto_recharge_cycle()
+            delay = 8 if r.get("ok") else min(60, max(8, delay * 2))
+        except Exception as exc:
+            delay = min(60, max(8, delay * 2))
+            logger.warning("[AutoRecharge] loop error: %s", type(exc).__name__)
+        time.sleep(delay)
+
+
 def _observed_payment_sync_loop():
     """Continuously sync signed gateway observations; never credit real balances from SMS."""
     delay = 5
@@ -28962,6 +29127,7 @@ def start_polling_once():
     threading.Thread(target=_observed_payment_sync_loop, daemon=True).start()
     if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
         threading.Thread(target=_production_pending_mirror_loop, daemon=True).start()
+        threading.Thread(target=_verified_auto_recharge_loop, daemon=True).start()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()
     threading.Thread(target=_poster_sync_loop, daemon=True).start()

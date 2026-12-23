@@ -354,6 +354,48 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
         self.assertEqual(ov["limits"]["max_tx_egp"], 200.0)
         self.assertEqual(ov["limits"]["used_last_24h_egp"], 150.0)
 
+    def test_22_controlled_single_tx_allowlist_only_credits_exact_approved_request(self):
+        called = []
+        def prod_credit(uid, amt, tx_ref, meta):
+            called.append((uid, amt, tx_ref))
+            return {"ok": True, "balance_after": amt, "tx_id": tx_ref}
+
+        env_allow = {
+            ar.AUTO_CREDIT_ENV_FLAG: "0",
+            ar.ALLOWLIST_REQ_ENV: "pay_8d13ecda",
+            ar.ALLOWLIST_REF_ENV: "027193425043",
+            ar.ALLOWLIST_UID_ENV: "1941469722",
+        }
+        with patch.dict(os.environ, env_allow, clear=False):
+            # Another customer MUST stay blocked!
+            r_other = ar.evaluate_and_process_candidate(
+                self.data_dir,
+                _make_candidate(event_id="ev_other", ref="OTHERREF01", amount_piastres=500, occurred=self.now, external_id="pay_other"),
+                {"pay_other": _make_req("55555", 5, now_ts=self.now)},
+                mode="production", credit_fn=prod_credit, now_ts=self.now + 1,
+            )
+            self.assertFalse(r_other["credited"])
+            self.assertEqual(r_other["reason"], "awaiting_production_approval")
+            # Wrong ref on same req_id MUST stay blocked!
+            r_badref = ar.evaluate_and_process_candidate(
+                self.data_dir,
+                _make_candidate(event_id="ev_badref", ref="WRONGREF99", amount_piastres=500, occurred=self.now, external_id="pay_8d13ecda"),
+                {"pay_8d13ecda": _make_req("1941469722", 5, now_ts=self.now)},
+                mode="production", credit_fn=prod_credit, now_ts=self.now + 2,
+            )
+            self.assertFalse(r_badref["credited"])
+            self.assertEqual(r_badref["reason"], "awaiting_production_approval")
+            # Exact approved request + ref + user succeeds ONCE!
+            r_exact = ar.evaluate_and_process_candidate(
+                self.data_dir,
+                _make_candidate(event_id="ev_exact", ref="027193425043", amount_piastres=500, occurred=self.now, external_id="pay_8d13ecda"),
+                {"pay_8d13ecda": _make_req("1941469722", 5, now_ts=self.now)},
+                mode="production", credit_fn=prod_credit, now_ts=self.now + 3,
+            )
+            self.assertTrue(r_exact["credited"])
+            self.assertEqual(r_exact["state"], ar.STATE_CREDITED)
+            self.assertEqual(called, [("1941469722", 5.0, "027193425043")])
+
 
 if __name__ == "__main__":
     unittest.main()
