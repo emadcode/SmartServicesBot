@@ -20936,7 +20936,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
     if lg == 'en':
         txt = (
-            "⏳ **Your payment is currently under verification.**\n"
+            "🕓 **Payment request registered — awaiting confirmation.**\n"
             "You will be notified automatically once confirmed."
         )
         mk = InlineKeyboardMarkup(row_width=1)
@@ -20948,7 +20948,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
         mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
     else:
         txt = (
-            "⏳ **جاري التحقق ومراجعة عملية الدفع الآن.**\n"
+            "🕓 **تم تسجيل طلب الشحن — بانتظار تأكيد الدفع.**\n"
             "سيتم إشعارك تلقائياً فور تأكيد العملية."
         )
         mk = InlineKeyboardMarkup(row_width=1)
