@@ -405,6 +405,94 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
             with self.subTest(missing=missing_key):
                 self.assertFalse(ar.is_controlled_test_allowed("pay_8d13ecda", "027193425043", "1941469722", environ=partial))
 
+    def test_23_four_stage_crash_recovery_in_bot_credit_callback(self):
+        """Test real AST-loaded _atomic_credit_verified_gateway_balance at every crash point."""
+        import ast
+        from pathlib import Path
+        bot_src = (Path(__file__).resolve().parents[1] / "bot.py").read_text(encoding="utf-8")
+        tree = ast.parse(bot_src)
+        wanted = {"_has_verified_wallet_ledger_entry", "_ensure_deposit_tx_and_pending_finalized", "_atomic_credit_verified_gateway_balance"}
+        nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+        self.assertEqual(len(nodes), 3)
+
+        def make_env():
+            state = {"bal": 10.0, "txs": [], "saved_proc": 0, "fail_on": ""}
+            ns = {
+                "time": time,
+                "_CLAIM_LOCK": threading.RLock(),
+                "DB_LOCK": threading.RLock(),
+                "PROCESSED_TX": {},
+                "PROCESSED_TX_FILE": "proc.json",
+                "PENDING_PAYMENTS": {"pay_c1": {"status": "pending", "amount_egp": 5}},
+                "PENDING_PAYMENTS_FILE": "pend.json",
+                "TRANSACTIONS_FILE": "txs.json",
+                "WALLET_LEDGER": [],
+                "_format_egypt_time": lambda ts=None: "2026-12-23 14:00",
+                "get_user": lambda u: {"balance": state["bal"]},
+                "load_json_file": lambda p, d=None: list(state["txs"]) if p == "txs.json" else d,
+                "save_json_file": lambda p, data: (
+                    (_ for _ in ()).throw(RuntimeError("crash_save_proc")) if (p == "proc.json" and state["fail_on"] == "save_proc_commit" and any(isinstance(v, dict) and v.get("status") == "committed" for v in data.values()))
+                    else (state.__setitem__("txs", list(data)) if p == "txs.json" else state.__setitem__("saved_proc", state["saved_proc"] + 1))
+                ),
+                "update_balance": lambda u, amt, op_type="", admin_actor="", reason="": (
+                    (_ for _ in ()).throw(RuntimeError("crash_before_balance")) if state["fail_on"] == "before_balance"
+                    else (
+                        state.__setitem__("bal", round(state["bal"] + amt, 2)),
+                        ns["WALLET_LEDGER"].append({"customer_id": str(u), "operation_type": op_type, "reason": reason}),
+                        True,
+                    )[2]
+                ),
+                "_request_live_bot_data_sync": lambda: None,
+            }
+            exec(compile(ast.Module(body=nodes, type_ignores=[]), "bot.py", "exec"), ns)
+            return ns, state
+
+        meta = {"req_id": "pay_c1", "provider": "vodafone", "event_id": "ev_c1", "credit_key": "ck_c1"}
+
+        # Crash B: after Stage 1 (reserved marker saved), BEFORE update_balance runs
+        ns, st = make_env()
+        st["fail_on"] = "before_balance"
+        with self.assertRaises(RuntimeError):
+            ns["_atomic_credit_verified_gateway_balance"]("1001", 5.0, "CRASHREF01", meta)
+        self.assertEqual(ns["PROCESSED_TX"]["CRASHREF01"]["status"], "reserved")
+        self.assertEqual(st["bal"], 10.0)
+        # Retry recovers cleanly and credits EXACTLY ONCE (+5 -> 15.0)
+        st["fail_on"] = ""
+        res = ns["_atomic_credit_verified_gateway_balance"]("1001", 5.0, "CRASHREF01", meta)
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["recovered"])
+        self.assertEqual(st["bal"], 15.0)
+        self.assertEqual(ns["PROCESSED_TX"]["CRASHREF01"]["status"], "committed")
+        self.assertEqual(len(st["txs"]), 1)
+
+        # Crash C: after Stage 2 (update_balance + WALLET_LEDGER landed), BEFORE Stage 3 (committed marker)
+        ns2, st2 = make_env()
+        st2["fail_on"] = "save_proc_commit"
+        with self.assertRaises(RuntimeError):
+            ns2["_atomic_credit_verified_gateway_balance"]("1001", 5.0, "CRASHREF02", meta)
+        self.assertEqual(st2["bal"], 15.0)  # balance ALREADY updated!
+        st2["fail_on"] = ""
+        res2 = ns2["_atomic_credit_verified_gateway_balance"]("1001", 5.0, "CRASHREF02", meta)
+        self.assertTrue(res2["ok"])
+        self.assertTrue(res2["recovered"])
+        self.assertEqual(st2["bal"], 15.0)  # NOT double-credited!
+        self.assertEqual(len(st2["txs"]), 1)
+
+        # Crash D: ambiguous balance change without WALLET_LEDGER entry -> fail safe for manual review!
+        ns3, st3 = make_env()
+        ns3["PROCESSED_TX"]["CRASHREF03"] = {"uid": "1001", "req_id": "pay_c1", "status": "reserved", "balance_before": 10.0}
+        st3["bal"] = 12.0  # unexpected delta without wallet ledger record!
+        res3 = ns3["_atomic_credit_verified_gateway_balance"]("1001", 5.0, "CRASHREF03", meta)
+        self.assertFalse(res3["ok"])
+        self.assertEqual(res3["error"], "ambiguous_crash_state_review_required")
+        self.assertEqual(st3["bal"], 12.0)
+
+        # Replay after committed -> never double-credits!
+        res4 = ns["_atomic_credit_verified_gateway_balance"]("1001", 5.0, "CRASHREF01", meta)
+        self.assertFalse(res4["ok"])
+        self.assertEqual(res4["error"], "already_credited_legacy")
+        self.assertEqual(st["bal"], 15.0)
+
 
 if __name__ == "__main__":
     unittest.main()
