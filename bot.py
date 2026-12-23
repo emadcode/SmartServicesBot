@@ -5165,7 +5165,7 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
-from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay, real_order_sync as smart_real_order_sync
+from smart_core import auto_recharge as smart_auto_recharge, cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay, real_order_sync as smart_real_order_sync
 
 
 def _save_user_last_geo(uid, geo_obj):
@@ -11760,7 +11760,33 @@ def _build_real_payment_rails_and_blockers():
         },
         "stable_webhook_url": stable_url,
     }
+    rails["auto_recharge_engine"] = {
+        "flag": smart_auto_recharge.AUTO_CREDIT_ENV_FLAG,
+        "enabled": smart_auto_recharge.is_production_auto_credit_enabled(),
+        "mode": "production_enabled" if smart_auto_recharge.is_production_auto_credit_enabled() else "gated_awaiting_approval",
+    }
     return rails, blockers
+
+
+@app.route('/admin/api/auto-recharge/status', methods=['GET'])
+def admin_api_auto_recharge_status():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    try:
+        lim = int(request.args.get("limit") or 40)
+    except (TypeError, ValueError):
+        lim = 40
+    gw_pub = smart_cash_gw.get_public_config(DATA_DIR)
+    auto_on = smart_auto_recharge.is_production_auto_credit_enabled()
+    bot_ok = bool(globals().get("BOT_TOKEN") and not globals().get("_SHUTTING_DOWN"))
+    return jsonify(smart_auto_recharge.get_status_overview(
+        DATA_DIR,
+        auto_credit_enabled=auto_on,
+        mode="production_enabled" if auto_on else "sandbox_or_gated",
+        gateway_connected=bool(gw_pub.get("has_api_key") and gw_pub.get("enabled")),
+        bot_connected=bot_ok,
+        limit=lim,
+    ))
 
 
 @app.route('/admin/api/real-payments/overview', methods=['GET'])
@@ -15103,8 +15129,11 @@ def admin_api_deposit():
             pass
     return jsonify(resp_body)
 
-def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar', method=''):
+def _format_user_deposit_msg(amount_val, balance_val, sender=None, lang='ar', method='', tx_id=''):
     """رسالة تأكيد الاستلام للعميل: تعرض المبلغ المستلم وتأكيد التحقق من الاسم/الرقم/العملية ورصيده الحالي في البوت."""
+    tx_clean = str(tx_id or '').strip()
+    if tx_clean:
+        return smart_auto_recharge.format_recharge_success_message(amount_val, balance_val, tx_clean, lang=lang)
     amt_s = _fmt_num(amount_val)
     bal_s = _fmt_num(balance_val)
     sender_clean = str(sender or '').strip()
@@ -21652,6 +21681,19 @@ def receive_payment_proof(message):
     finally:
         with _CLAIM_LOCK:
             _INFLIGHT_PROOF_USERS.discard(str(user_id))
+
+    try:
+        smart_auto_recharge.register_pending_request(
+            DATA_DIR,
+            req_id,
+            str(user_id),
+            method=method_val,
+            sender=norm_phone,
+            amount_egp=expected_egp,
+            mode="production" if smart_auto_recharge.is_production_auto_credit_enabled() else "sandbox",
+        )
+    except Exception as _ar_exc:
+        logger.warning("[AutoRecharge] lifecycle register skipped: %s", type(_ar_exc).__name__)
 
     _request_live_bot_data_sync()
 
