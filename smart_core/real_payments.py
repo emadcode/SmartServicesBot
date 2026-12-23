@@ -395,54 +395,85 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                 new_status = obs_status
                 note = row["note"]
 
-                # Observations are evidence only. Never select an arbitrary candidate.
+                # A name/phone/ref is a hint, never financial proof. Resolve only a
+                # unique, exact-amount candidate from the correct receiving rail.
+                identity_hits = []
                 candidates = []
                 for candidate_id, candidate in active_reqs:
-                    candidate_phone = _norm_phone(candidate.get("phone") or "")
-                    candidate_ref = str(candidate.get("ref") or "").strip().lower()
-                    candidate_amount = _egp_to_piastres(candidate.get("amount_egp") or candidate.get("amount") or 0)
                     candidate_time = float(candidate.get("time") or 0)
-                    if candidate_amount != obs_amt or candidate_time <= 0:
+                    if candidate_time <= 0 or abs(int(row["occurred_at"]) - candidate_time) > 3600:
                         continue
-                    if abs(int(row["occurred_at"]) - candidate_time) > 3600:
+                    requested_provider = str(candidate.get("provider") or candidate.get("payment_provider") or "").strip().lower()
+                    requested_account = str(candidate.get("account") or candidate.get("receiving_account") or "").strip()
+                    if requested_provider and requested_provider != row["provider"]:
                         continue
-                    if (obs_ref and candidate_ref and obs_ref == candidate_ref) or (obs_snd and candidate_phone and obs_snd == candidate_phone):
+                    if requested_account and requested_account != row["account"]:
+                        continue
+                    candidate_phone = _norm_phone(candidate.get("phone") or candidate.get("sender_name") or "")
+                    candidate_ref = str(candidate.get("ref") or "").strip().lower()
+                    identity_ok = bool(
+                        (obs_ref and candidate_ref and obs_ref == candidate_ref)
+                        or (obs_snd and candidate_phone and obs_snd == candidate_phone)
+                    )
+                    if not identity_ok:
+                        continue
+                    identity_hits.append((candidate_id, candidate))
+                    candidate_amount = _egp_to_piastres(candidate.get("amount_egp") or candidate.get("amount") or 0)
+                    if candidate_amount == obs_amt:
                         candidates.append((candidate_id, candidate))
+
                 if len(candidates) != 1:
-                    status = "mismatch" if candidates else "observed_unverified"
-                    reason = "Ambiguous payment candidates; manual reconciliation required." if candidates else "No unique matching payment request."
+                    if len(candidates) > 1:
+                        reason = "Ambiguous exact-amount candidates; manual reconciliation required."
+                        status = "mismatch"
+                    elif identity_hits:
+                        reason = "Identity matched but the requested amount differs; manual reconciliation required."
+                        status = "mismatch"
+                    else:
+                        reason = "No unique matching payment request."
+                        status = "observed_unverified"
                     if row["matched_req_id"] is not None or obs_status != status or row["note"] != reason:
-                        conn.execute("UPDATE real_observed_transfers SET matched_req_id=NULL, recon_status=?, note=?, synced_at=? WHERE event_id=?", (status, reason, now_t, ev_id))
-                    if candidates:
+                        conn.execute(
+                            "UPDATE real_observed_transfers SET matched_req_id=NULL, recon_status=?, note=?, synced_at=? WHERE event_id=?",
+                            (status, reason, now_t, ev_id),
+                        )
+                    if status == "mismatch":
                         mismatches.append({"event_id": ev_id, "reason": reason})
                     continue
-                for rid, req in candidates:
-                    req_ph = _norm_phone(req.get("phone") or "")
-                    req_ref = str(req.get("ref") or "").strip().lower()
-                    req_amt = _egp_to_piastres(req.get("amount_egp") or req.get("amount") or 0)
-                    req_st = str(req.get("status") or "pending")
 
-                    ref_hit = bool(obs_ref and (obs_ref == req_ref or obs_ref == req_ph))
-                    snd_hit = bool(obs_snd and req_ph and obs_snd == req_ph)
-                    if not (ref_hit or snd_hit):
-                        continue
+                rid, req = candidates[0]
+                # A single customer order cannot be silently paired with two different
+                # observed transfers. Mark both observations for manual review.
+                reused = conn.execute(
+                    "SELECT event_id FROM real_observed_transfers WHERE matched_req_id=? AND event_id<>?",
+                    (rid, ev_id),
+                ).fetchall()
+                if reused:
+                    reason = "Multiple observed transfers matched one request; manual review required."
+                    conn.execute(
+                        "UPDATE real_observed_transfers SET matched_req_id=NULL, recon_status='mismatch', note=?, synced_at=? WHERE event_id=?",
+                        (reason, now_t, ev_id),
+                    )
+                    conn.execute(
+                        "UPDATE real_observed_transfers SET matched_req_id=NULL, recon_status='mismatch', note=?, synced_at=? WHERE matched_req_id=?",
+                        (reason, now_t, rid),
+                    )
+                    mismatches.append({"event_id": ev_id, "req_id": rid, "reason": reason})
+                    continue
 
-                    if req_amt > 0 and obs_amt != req_amt:
-                        matched_rid = rid
-                        new_status = "mismatch"
-                        note = f"عدم تطابق مبلغ: المرصود {_piastres_to_egp(obs_amt)} EGP مقابل المطلوب {_piastres_to_egp(req_amt)} EGP"
-                        mismatches.append({"event_id": ev_id, "req_id": rid, "reason": note})
-                        break
-
-                    matched_rid = rid
-                    if req_st in ("completed_ai", "approved"):
-                        new_status = "observed_unverified"
-                        note = "الطلب مشحون مسبقاً؛ الرصد ليس إثباتاً مالياً مستقلاً."
-                    else:
-                        new_status = "observed_unverified"
-                        note = "مطابق لطلب عميل كدليل فقط (SMS/إشعار) — لا يضاف رصيد تلقائياً بدون مصدر مالي معتمد أو موافقة الأدمن."
-                    linked.append({"event_id": ev_id, "req_id": rid, "user_id": str(req.get("user_id") or ""), "status": new_status})
-                    break
+                matched_rid = rid
+                new_status = "observed_unverified"
+                req_st = str(req.get("status") or "pending")
+                note = (
+                    "الطلب شُحن سابقاً؛ رسالة الهاتف ليست تحققاً مالياً مستقلاً."
+                    if req_st in ("completed_ai", "approved")
+                    else "مطابقة دليل مرصود فقط؛ لا تُضاف أموال بدون تحقق مزود معتمد أو مراجعة الأدمن."
+                )
+                linked.append({
+                    "event_id": ev_id, "req_id": rid,
+                    "user_id": str(req.get("user_id") or ""),
+                    "status": new_status,
+                })
 
                 if matched_rid and (matched_rid != row["matched_req_id"] or new_status != obs_status):
                     conn.execute(
