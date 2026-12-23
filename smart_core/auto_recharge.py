@@ -33,6 +33,9 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 LEDGER_FILENAME = "auto_recharge_ledger.sqlite3"
 AUTO_CREDIT_ENV_FLAG = "AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED"
+ALLOWLIST_REQ_ENV = "AUTO_CREDIT_ALLOWLIST_REQ_IDS"
+ALLOWLIST_REF_ENV = "AUTO_CREDIT_ALLOWLIST_REFS"
+ALLOWLIST_UID_ENV = "AUTO_CREDIT_ALLOWLIST_USER_IDS"
 MAX_TX_EGP_ENV = "AUTO_CREDIT_MAX_TX_EGP"
 MAX_DAILY_EGP_ENV = "AUTO_CREDIT_MAX_DAILY_EGP"
 GLOBAL_DAILY_EGP_ENV = "AUTO_CREDIT_GLOBAL_DAILY_EGP"
@@ -101,6 +104,36 @@ def _lock_for(db_path: str) -> threading.RLock:
 def is_production_auto_credit_enabled(environ: Optional[Dict[str, str]] = None) -> bool:
     env = os.environ if environ is None else environ
     return str(env.get(AUTO_CREDIT_ENV_FLAG, "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _csv_env_set(name: str, environ: Optional[Dict[str, str]] = None) -> frozenset:
+    env = os.environ if environ is None else environ
+    raw = str(env.get(name, "") or "").strip()
+    return frozenset(item.strip() for item in raw.split(",") if item.strip())
+
+
+def is_controlled_test_allowed(
+    req_id: str,
+    ref: str,
+    user_id: str,
+    environ: Optional[Dict[str, str]] = None,
+) -> bool:
+    """True when full production auto-credit is ON, OR when this exact request matches
+    an explicit controlled-test allowlist (req_id + optional ref/user_id)."""
+    if is_production_auto_credit_enabled(environ):
+        return True
+    req_allow = _csv_env_set(ALLOWLIST_REQ_ENV, environ)
+    if not req_allow:
+        return False
+    if str(req_id).strip() not in req_allow:
+        return False
+    ref_allow = _csv_env_set(ALLOWLIST_REF_ENV, environ)
+    if ref_allow and str(ref).strip().upper() not in {x.upper() for x in ref_allow}:
+        return False
+    uid_allow = _csv_env_set(ALLOWLIST_UID_ENV, environ)
+    if uid_allow and str(user_id).strip() not in uid_allow:
+        return False
+    return True
 
 
 def get_auto_credit_limits(environ: Optional[Dict[str, str]] = None) -> Dict[str, int]:
@@ -813,8 +846,10 @@ def evaluate_and_process_candidate(
                 reason="all_checks_passed", mode=mode_norm, actor="verifier", now_ts=ts,
             )
 
-            # Production safety gate: fail-closed until explicit user approval enables flag
-            if mode_norm == "production" and not env_enabled:
+            # Production safety gate: fail-closed unless full flag ON OR explicit controlled-test allowlist matches
+            if mode_norm == "production" and not (
+                env_enabled or is_controlled_test_allowed(req_id, norm["ref"], user_id)
+            ):
                 _write_transition(
                     conn, req_id, STATE_REVIEW_REQUIRED,
                     user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
