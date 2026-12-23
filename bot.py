@@ -11699,11 +11699,74 @@ def _fetch_verified_production_candidates():
         return {"ok": False, "reason": f"fetch_error:{type(exc).__name__}", "candidates": []}
 
 
+def _has_verified_wallet_ledger_entry(uid_str, ref_clean, req_id):
+    """True if WALLET_LEDGER already recorded this exact verified auto-recharge."""
+    marker_ref = f"ref={ref_clean}"
+    marker_req = f"req={req_id}"
+    for item in (WALLET_LEDGER if isinstance(WALLET_LEDGER, list) else []):
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("customer_id") or "") != str(uid_str):
+            continue
+        if str(item.get("operation_type") or "") != "auto_recharge_verified":
+            continue
+        reason = str(item.get("reason") or "")
+        if marker_ref in reason and marker_req in reason:
+            return True
+    return False
+
+
+def _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now):
+    """Idempotently finalize PENDING_PAYMENTS and TRANSACTIONS_FILE after balance commit."""
+    if req_id in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[req_id], dict):
+        p_cur = PENDING_PAYMENTS[req_id]
+        if str(p_cur.get("status") or "").lower() != "completed_ai":
+            p_cur["status"] = "completed_ai"
+            p_cur["amount"] = float(amount_egp)
+            p_cur["amount_egp"] = float(amount_egp)
+            p_cur["ref"] = ref_clean
+            p_cur["tx_id"] = ref_clean
+            p_cur["notified"] = True
+            p_cur["verification_source"] = "smart_cash_gateway_sms_origin_verified"
+            p_cur["credited_at"] = ts_now
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    txs = load_json_file(TRANSACTIONS_FILE, [])
+    if not isinstance(txs, list):
+        txs = []
+    already_in_txs = any(
+        isinstance(t, dict)
+        and str(t.get("tx_id") or "") == ref_clean
+        and str(t.get("req_id") or "") == req_id
+        for t in txs
+    )
+    if not already_in_txs:
+        txs.append({
+            "id": ref_clean or req_id,
+            "user_id": uid_str,
+            "type": "deposit",
+            "amount": float(amount_egp),
+            "method": f"{provider.title()} (Verified SMS)",
+            "tx_id": ref_clean,
+            "req_id": req_id,
+            "date": _format_egypt_time(),
+            "status": "completed",
+            "verification_source": "smart_cash_gateway_sms_origin_verified",
+        })
+        save_json_file(TRANSACTIONS_FILE, txs)
+
+
 def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
-    """Authoritative balance credit callback used ONLY after SmartCashGateway origin + 8-state checks pass.
+    """Crash-recoverable 4-stage balance credit callback used ONLY after SmartCashGateway checks pass.
+
+    Stages:
+      1. RESERVE: write PROCESSED_TX marker with status='reserved' and balance_before.
+      2. CREDIT:  call update_balance (updates users_db + WALLET_LEDGER).
+      3. COMMIT:  update PROCESSED_TX marker to status='committed' + balance_after.
+      4. FINALIZE: idempotently update PENDING_PAYMENTS and TRANSACTIONS_FILE.
 
     Shares _CLAIM_LOCK -> DB_LOCK ordering with _atomic_claim_payment_tx so manual approval
-    and automatic credit can never race or double-credit the same transaction.
+    and automatic credit can never race or double-credit, and a crash after Stage 1 is safely
+    recoverable without losing or duplicating the customer's payment.
     """
     req_id = str((meta or {}).get("req_id") or "").strip()
     provider = str((meta or {}).get("provider") or "vodafone").strip()
@@ -11716,32 +11779,61 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
     ref_dedup = f"scg_ref_{provider}_{ref_clean.upper()}"
     with _CLAIM_LOCK:
         with DB_LOCK:
-            if (
-                ref_clean in PROCESSED_TX
-                or ref_dedup in PROCESSED_TX
-                or (credit_key and credit_key in PROCESSED_TX)
-            ):
-                cur_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
-                return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
-            p_req = PENDING_PAYMENTS.get(req_id)
-            if isinstance(p_req, dict) and str(p_req.get("status") or "").lower() in ("approved", "completed", "completed_ai"):
-                return {"ok": False, "error": "request_already_completed"}
+            cur_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
+            existing = PROCESSED_TX.get(ref_clean) or PROCESSED_TX.get(ref_dedup) or (PROCESSED_TX.get(credit_key) if credit_key else None)
             ts_now = time.time()
-            entry = {
-                "uid": uid_str,
-                "amount": float(amount_egp),
-                "ref": ref_clean,
-                "req_id": req_id,
-                "event_id": event_id,
-                "source": "SmartCashGatewayVerifiedSMS",
-                "time": ts_now,
-            }
-            # Persist claim markers BEFORE mutating balance so a crash between writes fails safe (no double credit)
-            PROCESSED_TX[ref_clean] = entry
-            PROCESSED_TX[ref_dedup] = entry
-            if credit_key:
-                PROCESSED_TX[credit_key] = entry
-            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            recovering_reserved = False
+
+            if isinstance(existing, dict):
+                ex_status = str(existing.get("status") or "committed").lower()
+                if ex_status == "reserved" and str(existing.get("req_id") or "") == req_id and str(existing.get("uid") or "") == uid_str:
+                    # Recover from crash between Stage 1 (RESERVE) and Stage 3 (COMMIT)
+                    if _has_verified_wallet_ledger_entry(uid_str, ref_clean, req_id):
+                        # Crash happened after Stage 2 (CREDIT) — finalize WITHOUT crediting again!
+                        committed = dict(existing, status="committed", balance_after=cur_bal, recovered_at=ts_now)
+                        PROCESSED_TX[ref_clean] = committed
+                        PROCESSED_TX[ref_dedup] = committed
+                        if credit_key:
+                            PROCESSED_TX[credit_key] = committed
+                        save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                        _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
+                        _request_live_bot_data_sync()
+                        return {"ok": True, "recovered": True, "balance_after": cur_bal, "tx_id": ref_clean}
+                    bal_before = existing.get("balance_before")
+                    if bal_before is not None and abs(cur_bal - float(bal_before)) < 0.005:
+                        # Crash happened BEFORE update_balance landed — safe to retry Stage 2 ONCE!
+                        recovering_reserved = True
+                    else:
+                        # Ambiguous delta (e.g. crash between save_db and WALLET_LEDGER write): fail safe for review
+                        return {"ok": False, "error": "ambiguous_crash_state_review_required", "balance_after": cur_bal}
+                else:
+                    # Already committed (or legacy entry) — ensure Stage 4 metadata is complete, NEVER double-credit
+                    _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
+                    return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
+            else:
+                p_req = PENDING_PAYMENTS.get(req_id)
+                if isinstance(p_req, dict) and str(p_req.get("status") or "").lower() in ("approved", "completed", "completed_ai"):
+                    return {"ok": False, "error": "request_already_completed", "balance_after": cur_bal}
+                # Stage 1: persist write-ahead reservation marker with balance_before
+                reserve_entry = {
+                    "uid": uid_str,
+                    "amount": float(amount_egp),
+                    "ref": ref_clean,
+                    "req_id": req_id,
+                    "event_id": event_id,
+                    "source": "SmartCashGatewayVerifiedSMS",
+                    "status": "reserved",
+                    "balance_before": round(cur_bal, 2),
+                    "expected_balance_after": round(cur_bal + float(amount_egp), 2),
+                    "time": ts_now,
+                }
+                PROCESSED_TX[ref_clean] = reserve_entry
+                PROCESSED_TX[ref_dedup] = reserve_entry
+                if credit_key:
+                    PROCESSED_TX[credit_key] = reserve_entry
+                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+
+            # Stage 2: authoritative balance mutation + permanent WALLET_LEDGER entry
             ok_upd = update_balance(
                 uid_str,
                 float(amount_egp),
@@ -11756,35 +11848,43 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                     PROCESSED_TX.pop(credit_key, None)
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                 return {"ok": False, "error": "update_balance_failed"}
+
+            # Stage 3: commit marker (restore prior marker in memory if disk write raises)
             new_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
-            if req_id in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[req_id], dict):
-                PENDING_PAYMENTS[req_id]["status"] = "completed_ai"
-                PENDING_PAYMENTS[req_id]["amount"] = float(amount_egp)
-                PENDING_PAYMENTS[req_id]["amount_egp"] = float(amount_egp)
-                PENDING_PAYMENTS[req_id]["ref"] = ref_clean
-                PENDING_PAYMENTS[req_id]["tx_id"] = ref_clean
-                PENDING_PAYMENTS[req_id]["notified"] = True
-                PENDING_PAYMENTS[req_id]["verification_source"] = "smart_cash_gateway_sms_origin_verified"
-                PENDING_PAYMENTS[req_id]["credited_at"] = ts_now
-                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-            txs = load_json_file(TRANSACTIONS_FILE, [])
-            if not isinstance(txs, list):
-                txs = []
-            txs.append({
-                "id": ref_clean or req_id,
-                "user_id": uid_str,
-                "type": "deposit",
+            prev_marker = PROCESSED_TX.get(ref_clean)
+            commit_entry = {
+                "uid": uid_str,
                 "amount": float(amount_egp),
-                "method": f"{provider.title()} (Verified SMS)",
-                "tx_id": ref_clean,
+                "ref": ref_clean,
                 "req_id": req_id,
-                "date": _format_egypt_time(),
-                "status": "completed",
-                "verification_source": "smart_cash_gateway_sms_origin_verified",
-            })
-            save_json_file(TRANSACTIONS_FILE, txs)
+                "event_id": event_id,
+                "source": "SmartCashGatewayVerifiedSMS",
+                "status": "committed",
+                "balance_before": round(cur_bal, 2),
+                "balance_after": round(new_bal, 2),
+                "time": ts_now,
+            }
+            PROCESSED_TX[ref_clean] = commit_entry
+            PROCESSED_TX[ref_dedup] = commit_entry
+            if credit_key:
+                PROCESSED_TX[credit_key] = commit_entry
+            try:
+                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            except Exception:
+                if prev_marker is not None:
+                    PROCESSED_TX[ref_clean] = prev_marker
+                    PROCESSED_TX[ref_dedup] = prev_marker
+                    if credit_key:
+                        PROCESSED_TX[credit_key] = prev_marker
+                raise
+
+            # Stage 4: idempotent PENDING_PAYMENTS + TRANSACTIONS_FILE finalization
+            _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
     _request_live_bot_data_sync()
-    return {"ok": True, "balance_after": new_bal, "tx_id": ref_clean}
+    out = {"ok": True, "balance_after": new_bal, "tx_id": ref_clean}
+    if recovering_reserved:
+        out["recovered"] = True
+    return out
 
 
 def _notify_verified_auto_recharge(user_id, message_text, meta):
