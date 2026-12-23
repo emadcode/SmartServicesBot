@@ -11700,73 +11700,89 @@ def _fetch_verified_production_candidates():
 
 
 def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
-    """Authoritative balance credit callback used ONLY after SmartCashGateway origin + 8-state checks pass."""
+    """Authoritative balance credit callback used ONLY after SmartCashGateway origin + 8-state checks pass.
+
+    Shares _CLAIM_LOCK -> DB_LOCK ordering with _atomic_claim_payment_tx so manual approval
+    and automatic credit can never race or double-credit the same transaction.
+    """
     req_id = str((meta or {}).get("req_id") or "").strip()
     provider = str((meta or {}).get("provider") or "vodafone").strip()
     event_id = str((meta or {}).get("event_id") or "").strip()
     credit_key = str((meta or {}).get("credit_key") or "").strip()
     ref_clean = str(tx_ref or "").strip()
     uid_str = str(user_id or "").strip()
-    if not uid_str or not req_id or amount_egp <= 0:
+    if not uid_str or not req_id or not ref_clean or amount_egp <= 0:
         return {"ok": False, "error": "invalid_credit_payload"}
     ref_dedup = f"scg_ref_{provider}_{ref_clean.upper()}"
-    with DB_LOCK:
-        if ref_dedup in PROCESSED_TX or (credit_key and credit_key in PROCESSED_TX):
-            cur_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
-            return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
-        p_req = PENDING_PAYMENTS.get(req_id)
-        if isinstance(p_req, dict) and str(p_req.get("status") or "").lower() in ("approved", "completed", "completed_ai"):
-            return {"ok": False, "error": "request_already_completed"}
-        ok_upd = update_balance(
-            uid_str,
-            float(amount_egp),
-            op_type="auto_recharge_verified",
-            admin_actor="SmartCashGateway",
-            reason=f"Verified SMS {provider} ref={ref_clean} req={req_id}",
-        )
-        if not ok_upd:
-            return {"ok": False, "error": "update_balance_failed"}
-        new_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
-        ts_now = time.time()
-        entry = {
-            "uid": uid_str,
-            "amount": float(amount_egp),
-            "ref": ref_clean,
-            "req_id": req_id,
-            "event_id": event_id,
-            "source": "SmartCashGatewayVerifiedSMS",
-            "time": ts_now,
-        }
-        PROCESSED_TX[ref_dedup] = entry
-        if credit_key:
-            PROCESSED_TX[credit_key] = entry
-        save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-        if req_id in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[req_id], dict):
-            PENDING_PAYMENTS[req_id]["status"] = "completed_ai"
-            PENDING_PAYMENTS[req_id]["amount"] = float(amount_egp)
-            PENDING_PAYMENTS[req_id]["amount_egp"] = float(amount_egp)
-            PENDING_PAYMENTS[req_id]["ref"] = ref_clean
-            PENDING_PAYMENTS[req_id]["tx_id"] = ref_clean
-            PENDING_PAYMENTS[req_id]["notified"] = True
-            PENDING_PAYMENTS[req_id]["verification_source"] = "smart_cash_gateway_sms_origin_verified"
-            PENDING_PAYMENTS[req_id]["credited_at"] = ts_now
-            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-        txs = load_json_file(TRANSACTIONS_FILE, [])
-        if not isinstance(txs, list):
-            txs = []
-        txs.append({
-            "id": ref_clean or req_id,
-            "user_id": uid_str,
-            "type": "deposit",
-            "amount": float(amount_egp),
-            "method": f"{provider.title()} (Verified SMS)",
-            "tx_id": ref_clean,
-            "req_id": req_id,
-            "date": _format_egypt_time(),
-            "status": "completed",
-            "verification_source": "smart_cash_gateway_sms_origin_verified",
-        })
-        save_json_file(TRANSACTIONS_FILE, txs)
+    with _CLAIM_LOCK:
+        with DB_LOCK:
+            if (
+                ref_clean in PROCESSED_TX
+                or ref_dedup in PROCESSED_TX
+                or (credit_key and credit_key in PROCESSED_TX)
+            ):
+                cur_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
+                return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
+            p_req = PENDING_PAYMENTS.get(req_id)
+            if isinstance(p_req, dict) and str(p_req.get("status") or "").lower() in ("approved", "completed", "completed_ai"):
+                return {"ok": False, "error": "request_already_completed"}
+            ts_now = time.time()
+            entry = {
+                "uid": uid_str,
+                "amount": float(amount_egp),
+                "ref": ref_clean,
+                "req_id": req_id,
+                "event_id": event_id,
+                "source": "SmartCashGatewayVerifiedSMS",
+                "time": ts_now,
+            }
+            # Persist claim markers BEFORE mutating balance so a crash between writes fails safe (no double credit)
+            PROCESSED_TX[ref_clean] = entry
+            PROCESSED_TX[ref_dedup] = entry
+            if credit_key:
+                PROCESSED_TX[credit_key] = entry
+            save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+            ok_upd = update_balance(
+                uid_str,
+                float(amount_egp),
+                op_type="auto_recharge_verified",
+                admin_actor="SmartCashGateway",
+                reason=f"Verified SMS {provider} ref={ref_clean} req={req_id}",
+            )
+            if not ok_upd:
+                PROCESSED_TX.pop(ref_clean, None)
+                PROCESSED_TX.pop(ref_dedup, None)
+                if credit_key:
+                    PROCESSED_TX.pop(credit_key, None)
+                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                return {"ok": False, "error": "update_balance_failed"}
+            new_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
+            if req_id in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[req_id], dict):
+                PENDING_PAYMENTS[req_id]["status"] = "completed_ai"
+                PENDING_PAYMENTS[req_id]["amount"] = float(amount_egp)
+                PENDING_PAYMENTS[req_id]["amount_egp"] = float(amount_egp)
+                PENDING_PAYMENTS[req_id]["ref"] = ref_clean
+                PENDING_PAYMENTS[req_id]["tx_id"] = ref_clean
+                PENDING_PAYMENTS[req_id]["notified"] = True
+                PENDING_PAYMENTS[req_id]["verification_source"] = "smart_cash_gateway_sms_origin_verified"
+                PENDING_PAYMENTS[req_id]["credited_at"] = ts_now
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            txs = load_json_file(TRANSACTIONS_FILE, [])
+            if not isinstance(txs, list):
+                txs = []
+            txs.append({
+                "id": ref_clean or req_id,
+                "user_id": uid_str,
+                "type": "deposit",
+                "amount": float(amount_egp),
+                "method": f"{provider.title()} (Verified SMS)",
+                "tx_id": ref_clean,
+                "req_id": req_id,
+                "date": _format_egypt_time(),
+                "status": "completed",
+                "verification_source": "smart_cash_gateway_sms_origin_verified",
+            })
+            save_json_file(TRANSACTIONS_FILE, txs)
     _request_live_bot_data_sync()
     return {"ok": True, "balance_after": new_bal, "tx_id": ref_clean}
 
@@ -16557,6 +16573,14 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
 
     with _CLAIM_LOCK:
         with DB_LOCK:
+            if ref_s and "smart_auto_recharge" in globals() and "DATA_DIR" in globals():
+                try:
+                    if smart_auto_recharge.has_verified_credit_for_ref(DATA_DIR, ref_s, str(req_id or "")):
+                        return False, 0.0, None
+                except Exception:
+                    pass
+            if req_id and isinstance(PENDING_PAYMENTS.get(req_id), dict) and str(PENDING_PAYMENTS[req_id].get("status") or "").lower() in ("approved", "completed", "completed_ai"):
+                return False, 0.0, None
             if tx_key in PROCESSED_TX or (ref_s and ref_s in PROCESSED_TX):
                 return False, 0.0, None
             if _is_recent_duplicate_tx_locked(norm_p, claim_amt, ref=ref_s):

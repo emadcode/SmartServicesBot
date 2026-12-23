@@ -118,22 +118,43 @@ def is_controlled_test_allowed(
     user_id: str,
     environ: Optional[Dict[str, str]] = None,
 ) -> bool:
-    """True when full production auto-credit is ON, OR when this exact request matches
-    an explicit controlled-test allowlist (req_id + optional ref/user_id)."""
+    """True when full production auto-credit is ON, OR when ALL THREE controlled-test
+    allowlists (req_id, ref, user_id) are configured and match simultaneously."""
     if is_production_auto_credit_enabled(environ):
         return True
     req_allow = _csv_env_set(ALLOWLIST_REQ_ENV, environ)
-    if not req_allow:
-        return False
-    if str(req_id).strip() not in req_allow:
-        return False
-    ref_allow = _csv_env_set(ALLOWLIST_REF_ENV, environ)
-    if ref_allow and str(ref).strip().upper() not in {x.upper() for x in ref_allow}:
-        return False
+    ref_allow = {x.upper() for x in _csv_env_set(ALLOWLIST_REF_ENV, environ)}
     uid_allow = _csv_env_set(ALLOWLIST_UID_ENV, environ)
-    if uid_allow and str(user_id).strip() not in uid_allow:
+    if not (req_allow and ref_allow and uid_allow):
         return False
-    return True
+    return (
+        str(req_id).strip() in req_allow
+        and str(ref).strip().upper() in ref_allow
+        and str(user_id).strip() in uid_allow
+    )
+
+
+def has_verified_credit_for_ref(data_dir: str, ref: str, req_id: str = "") -> bool:
+    """Check durable SQLite ledger so manual approval can never double-credit a verified tx."""
+    ref_clean = str(ref or "").strip().upper()
+    req_clean = str(req_id or "").strip()
+    if not ref_clean and not req_clean:
+        return False
+    db_path = _ledger_path(data_dir)
+    if not db_path.exists():
+        return False
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM verified_credit_ledger WHERE UPPER(tx_id)=? OR (?<>'' AND req_id=?) LIMIT 1",
+                (ref_clean, req_clean, req_clean),
+            ).fetchone()
+            return row is not None
+        except Exception:
+            return False
+        finally:
+            conn.close()
 
 
 def get_auto_credit_limits(environ: Optional[Dict[str, str]] = None) -> Dict[str, int]:
