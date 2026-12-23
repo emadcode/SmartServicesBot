@@ -409,8 +409,12 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                     if (obs_ref and candidate_ref and obs_ref == candidate_ref) or (obs_snd and candidate_phone and obs_snd == candidate_phone):
                         candidates.append((candidate_id, candidate))
                 if len(candidates) != 1:
-                    if len(candidates) > 1:
-                        conn.execute("UPDATE real_observed_transfers SET matched_req_id=NULL, recon_status='mismatch', note=?, synced_at=? WHERE event_id=?", ("Ambiguous payment candidates; manual reconciliation required.", now_t, ev_id))
+                    status = "mismatch" if candidates else "observed_unverified"
+                    reason = "Ambiguous payment candidates; manual reconciliation required." if candidates else "No unique matching payment request."
+                    if row["matched_req_id"] is not None or obs_status != status or row["note"] != reason:
+                        conn.execute("UPDATE real_observed_transfers SET matched_req_id=NULL, recon_status=?, note=?, synced_at=? WHERE event_id=?", (status, reason, now_t, ev_id))
+                    if candidates:
+                        mismatches.append({"event_id": ev_id, "reason": reason})
                     continue
                 for rid, req in candidates:
                     req_ph = _norm_phone(req.get("phone") or "")
