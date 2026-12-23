@@ -130,9 +130,15 @@ def sync_pending_orders(pending_payments: dict, *, environ: dict | None = None,
     except Exception:
         return {"ok": False, "enabled": True, "reason": "health_unreachable", "mirrored": 0}
     current = int(now if now is not None else time.time())
+    def safe_request_time(entry):
+        try:
+            return float(entry[1].get("time") or 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
     sorted_reqs = sorted(
         ((str(k), v) for k, v in (pending_payments or {}).items() if isinstance(v, dict)),
-        key=lambda kv: float(kv[1].get("time") or 0),
+        key=safe_request_time,
         reverse=True,
     )
     mirrored, updated, skipped, errors = 0, 0, 0, []
