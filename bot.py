@@ -11677,6 +11677,29 @@ def _production_pending_mirror_loop():
         time.sleep(min(300, 30 * (2 ** errors_in_row)))
 
 
+def _observed_payment_sync_loop():
+    """Continuously sync signed gateway observations; never credit real balances from SMS."""
+    delay = 5
+    while not _SHUTTING_DOWN and os.environ.get("OBSERVED_PAYMENT_SYNC_ENABLED", "1") == "1":
+        try:
+            if not smart_cash_gw.get_api_key(DATA_DIR) or not smart_cash_gw.get_config(DATA_DIR).get("enabled"):
+                delay = 30
+            else:
+                with DB_LOCK:
+                    snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+                result = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True)
+                remote = result.get("sync")
+                if remote is not None and not remote.get("ok"):
+                    delay = min(60, max(5, delay * 2))
+                    logger.warning("[ObservedPaymentSync] gateway unavailable; retrying")
+                else:
+                    delay = 5
+        except Exception as exc:
+            delay = min(60, max(5, delay * 2))
+            logger.warning("[ObservedPaymentSync] error: %s", type(exc).__name__)
+        time.sleep(delay)
+
+
 def _build_real_payment_rails_and_blockers():
     """حالة حقيقية وصادقة لمسارات التحقق المالي والعوائق الفعلية أمام الشحن الحقيقي التلقائي."""
     av_cfg = _get_avenor_cfg()
@@ -28894,6 +28917,7 @@ def start_polling_once():
     threading.Thread(target=_setup_bot_menu_button, daemon=True).start()
     _start_ntfy_payment_listener()
     _start_avenor_reconcile_loop()
+    threading.Thread(target=_observed_payment_sync_loop, daemon=True).start()
     if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
         threading.Thread(target=_production_pending_mirror_loop, daemon=True).start()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
