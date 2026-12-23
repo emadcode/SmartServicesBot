@@ -5165,7 +5165,7 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
-from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay
+from smart_core import cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay, real_order_sync as smart_real_order_sync
 
 
 def _save_user_last_geo(uid, geo_obj):
@@ -11648,6 +11648,35 @@ def admin_api_cash_gateway_test_recharge():
         return jsonify({"ok": False, "error": f"فشل اختبار الشحن: {type(exc).__name__}"}), 502
 
 
+_REAL_PAYMENT_MIRROR_RESULT = {"ok": False, "enabled": False, "reason": "not_run", "mirrored": 0}
+
+def _sync_production_pending_mirror():
+    """Mirror persisted customer payment requests; NEVER apply wallet credit."""
+    global _REAL_PAYMENT_MIRROR_RESULT
+    if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") != "1":
+        return {"ok": False, "enabled": False, "reason": "disabled", "mirrored": 0}
+    with DB_LOCK:
+        snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    result = smart_real_order_sync.sync_pending_orders(snapshot)
+    _REAL_PAYMENT_MIRROR_RESULT = dict(result)
+    return result
+
+
+def _production_pending_mirror_loop():
+    """Retry indefinitely with bounded backoff; persisted bot requests survive restarts."""
+    errors_in_row = 0
+    while os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
+        try:
+            result = _sync_production_pending_mirror()
+            errors_in_row = 0 if result.get("ok") else min(errors_in_row + 1, 4)
+            if not result.get("ok"):
+                logger.warning("[RealOrderMirror] paused/retrying: %s", result.get("reason") or "sync_errors")
+        except Exception as exc:
+            errors_in_row = min(errors_in_row + 1, 4)
+            logger.warning("[RealOrderMirror] error: %s", type(exc).__name__)
+        time.sleep(min(300, 30 * (2 ** errors_in_row)))
+
+
 def _build_real_payment_rails_and_blockers():
     """حالة حقيقية وصادقة لمسارات التحقق المالي والعوائق الفعلية أمام الشحن الحقيقي التلقائي."""
     av_cfg = _get_avenor_cfg()
@@ -11721,6 +11750,7 @@ def admin_api_real_payments_overview():
     except (TypeError, ValueError):
         lim = 80
     rails, blockers = _build_real_payment_rails_and_blockers()
+    rails["production_mirror"] = dict(_REAL_PAYMENT_MIRROR_RESULT)
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
     return jsonify(smart_real_pay.get_real_transfers_dashboard(
@@ -11741,11 +11771,13 @@ def admin_api_real_payments_reconcile():
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
     obs_res = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, pending_snap, sync_remote=True, min_interval_sec=0.0)
+    mirror_res = _sync_production_pending_mirror()
     rails, blockers = _build_real_payment_rails_and_blockers()
     return jsonify({
         "ok": True,
         "avenor": av_res,
         "observed": obs_res,
+        "production_mirror": mirror_res,
         "rails_status": rails,
         "blockers": blockers,
         "message": "✅ تمت المزامنة والمطابقة الآمنة (بدون إضافة أي رصيد من SMS أو إشعار وحده).",
@@ -28891,6 +28923,8 @@ def start_polling_once():
     threading.Thread(target=_setup_bot_menu_button, daemon=True).start()
     _start_ntfy_payment_listener()
     _start_avenor_reconcile_loop()
+    if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
+        threading.Thread(target=_production_pending_mirror_loop, daemon=True).start()
     threading.Thread(target=_live_bot_data_sync_worker, daemon=True).start()
     threading.Thread(target=_provider_sync_loop, daemon=True).start()
     threading.Thread(target=_poster_sync_loop, daemon=True).start()
