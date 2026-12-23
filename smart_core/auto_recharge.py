@@ -1,0 +1,1032 @@
+# -*- coding: utf-8 -*-
+"""SmartServicesBot — Verified Automatic Balance Recharge & 8-State Lifecycle Engine.
+
+Security & Correctness Guarantees:
+1. Explicit 8-state machine on every recharge request:
+   PENDING -> RECEIVED -> VERIFYING -> VERIFIED -> CREDITING -> CREDITED
+   with deterministic side-exits to REVIEW_REQUIRED or REJECTED.
+2. Production real-balance auto-credit is fail-closed behind the explicit flag
+   ``AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED=1`` (default ``"0"``).
+3. Sandbox testing writes ONLY to isolated ``sandbox_demo_balances`` inside
+   ``auto_recharge_ledger.sqlite3`` and NEVER touches real customer balances.
+4. Atomic SQLite ``BEGIN IMMEDIATE`` transactions + unique constraints on
+   ``credit_key``, ``provider_ref_key``, ``event_id``, and ``req_id`` prevent
+   duplicate balance credits across concurrent threads, retries, duplicate SMS,
+   duplicate webhooks, and bot restarts.
+5. Non-authoritative / unverified evidence (OCR, screenshots, customer claims,
+   demo events, missing OS SMS origin, wrong SIM, mismatched amount/wallet, or
+   ambiguous multi-customer matches) can NEVER auto-credit.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sqlite3
+import threading
+import time
+import unicodedata
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+
+LEDGER_FILENAME = "auto_recharge_ledger.sqlite3"
+AUTO_CREDIT_ENV_FLAG = "AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED"
+
+# Exact required 8 states
+STATE_PENDING = "PENDING"
+STATE_RECEIVED = "RECEIVED"
+STATE_VERIFYING = "VERIFYING"
+STATE_VERIFIED = "VERIFIED"
+STATE_CREDITING = "CREDITING"
+STATE_CREDITED = "CREDITED"
+STATE_REVIEW_REQUIRED = "REVIEW_REQUIRED"
+STATE_REJECTED = "REJECTED"
+
+ALL_STATES = (
+    STATE_PENDING,
+    STATE_RECEIVED,
+    STATE_VERIFYING,
+    STATE_VERIFIED,
+    STATE_CREDITING,
+    STATE_CREDITED,
+    STATE_REVIEW_REQUIRED,
+    STATE_REJECTED,
+)
+
+TERMINAL_STATES = frozenset({STATE_CREDITED, STATE_REJECTED})
+
+ALLOWED_TRANSITIONS: Dict[str, frozenset] = {
+    STATE_PENDING: frozenset({STATE_PENDING, STATE_RECEIVED, STATE_VERIFYING, STATE_REVIEW_REQUIRED, STATE_REJECTED}),
+    STATE_RECEIVED: frozenset({STATE_RECEIVED, STATE_VERIFYING, STATE_REVIEW_REQUIRED, STATE_REJECTED}),
+    STATE_VERIFYING: frozenset({STATE_VERIFYING, STATE_VERIFIED, STATE_REVIEW_REQUIRED, STATE_REJECTED}),
+    STATE_VERIFIED: frozenset({STATE_VERIFIED, STATE_CREDITING, STATE_REVIEW_REQUIRED, STATE_REJECTED}),
+    STATE_CREDITING: frozenset({STATE_CREDITING, STATE_CREDITED, STATE_VERIFIED, STATE_REVIEW_REQUIRED}),
+    STATE_CREDITED: frozenset({STATE_CREDITED}),
+    STATE_REVIEW_REQUIRED: frozenset({STATE_REVIEW_REQUIRED, STATE_VERIFYING, STATE_CREDITED, STATE_REJECTED}),
+    STATE_REJECTED: frozenset({STATE_REJECTED}),
+}
+
+SUPPORTED_PROVIDERS = frozenset({"vodafone", "orange", "etisalat", "we", "instapay", "bank"})
+TRUSTED_EVENT_SOURCES = frozenset({"sms", "notification"})
+BLOCKED_EVIDENCE_SOURCES = frozenset({
+    "ocr", "screenshot", "photo", "image", "demo", "synthetic",
+    "claim", "manual_claim", "customer_claim", "unverified_webhook",
+})
+
+_REF_RE = re.compile(r"^[A-Za-z0-9_-]{5,80}$")
+_EG_PHONE_RE = re.compile(r"(?:\+?20|0020)?0?(1[0125]\d{8})$")
+_MAX_CREDIT_RETRIES = 3
+
+_DB_LOCKS: Dict[str, threading.RLock] = {}
+_DB_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for(db_path: str) -> threading.RLock:
+    with _DB_LOCKS_GUARD:
+        lock = _DB_LOCKS.get(db_path)
+        if lock is None:
+            lock = threading.RLock()
+            _DB_LOCKS[db_path] = lock
+        return lock
+
+
+def is_production_auto_credit_enabled(environ: Optional[Dict[str, str]] = None) -> bool:
+    env = os.environ if environ is None else environ
+    return str(env.get(AUTO_CREDIT_ENV_FLAG, "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _ledger_path(data_dir: str) -> Path:
+    base = Path(data_dir or ".")
+    base.mkdir(parents=True, exist_ok=True)
+    return base / LEDGER_FILENAME
+
+
+def _connect(db_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(db_path), timeout=30.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=15000")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init_db(data_dir: str) -> Path:
+    db_path = _ledger_path(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS payment_lifecycle (
+                    req_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    provider TEXT NOT NULL DEFAULT '',
+                    account TEXT NOT NULL DEFAULT '',
+                    sender TEXT NOT NULL DEFAULT '',
+                    ref TEXT NOT NULL DEFAULT '',
+                    amount_piastres INTEGER NOT NULL DEFAULT 0,
+                    event_id TEXT NOT NULL DEFAULT '',
+                    credit_key TEXT NOT NULL DEFAULT '',
+                    reason TEXT NOT NULL DEFAULT '',
+                    mode TEXT NOT NULL DEFAULT 'sandbox',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    credited_at INTEGER,
+                    notified_at INTEGER
+                );
+                CREATE INDEX IF NOT EXISTS idx_lifecycle_state ON payment_lifecycle(state, updated_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_lifecycle_user ON payment_lifecycle(user_id, created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS payment_lifecycle_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    req_id TEXT NOT NULL,
+                    from_state TEXT NOT NULL,
+                    to_state TEXT NOT NULL,
+                    reason TEXT NOT NULL DEFAULT '',
+                    event_id TEXT NOT NULL DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT 'engine',
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_lifecycle_log_req ON payment_lifecycle_log(req_id, id DESC);
+
+                CREATE TABLE IF NOT EXISTS verified_credit_ledger (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    credit_key TEXT NOT NULL UNIQUE,
+                    provider_ref_key TEXT NOT NULL UNIQUE,
+                    event_id TEXT NOT NULL UNIQUE,
+                    req_id TEXT NOT NULL UNIQUE,
+                    user_id TEXT NOT NULL,
+                    amount_piastres INTEGER NOT NULL,
+                    mode TEXT NOT NULL,
+                    balance_after REAL NOT NULL DEFAULT 0,
+                    tx_id TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS sandbox_demo_balances (
+                    user_id TEXT PRIMARY KEY,
+                    balance_piastres INTEGER NOT NULL DEFAULT 0,
+                    updated_at INTEGER NOT NULL
+                );
+                """
+            )
+        finally:
+            conn.close()
+    return db_path
+
+
+def _fmt_egp(val: Any) -> str:
+    try:
+        dec = Decimal(str(val)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if dec == int(dec):
+            return str(int(dec))
+        return f"{dec:.2f}".rstrip("0").rstrip(".")
+    except (InvalidOperation, ValueError, TypeError):
+        return "0"
+
+
+def format_recharge_success_message(
+    amount_egp: Any,
+    balance_egp: Any,
+    tx_id: Any,
+    lang: str = "ar",
+) -> str:
+    """Exact Arabic confirmation required after successful automatic credit."""
+    amt_s = _fmt_egp(amount_egp)
+    bal_s = _fmt_egp(balance_egp)
+    tid_s = str(tx_id or "").strip() or "N/A"
+    if str(lang).lower() == "en":
+        return (
+            f"✅ Balance recharged successfully\n\n"
+            f"💰 Amount: {amt_s} EGP\n\n"
+            f"💳 Current balance: {bal_s} EGP\n\n"
+            f"🔢 Transaction ID: {tid_s}\n\n"
+            f"Thank you for using our services."
+        )
+    return (
+        f"✅ تم شحن رصيدك بنجاح\n\n"
+        f"💰 المبلغ: {amt_s} جنيه\n\n"
+        f"💳 الرصيد الحالي: {bal_s} جنيه\n\n"
+        f"🔢 رقم العملية: {tid_s}\n\n"
+        f"شكراً لاستخدامك خدماتنا."
+    )
+
+
+def format_lifecycle_status_message(state: str, req_id: str, reason: str = "", lang: str = "ar") -> str:
+    """Customer-friendly non-stuck status message for every lifecycle state."""
+    st = str(state or STATE_PENDING).upper()
+    if str(lang).lower() == "en":
+        mapping_en = {
+            STATE_PENDING: f"⏳ Request `{req_id}` registered — waiting for transfer confirmation.",
+            STATE_RECEIVED: f"📥 Transfer signal received for `{req_id}` — starting verification.",
+            STATE_VERIFYING: f"🔍 Verifying transfer details for `{req_id}`...",
+            STATE_VERIFIED: f"✔️ Transfer verified for `{req_id}` — preparing balance credit.",
+            STATE_CREDITING: f"💳 Crediting your balance for `{req_id}`...",
+            STATE_CREDITED: f"✅ Recharge `{req_id}` completed.",
+            STATE_REVIEW_REQUIRED: f"🛡️ Request `{req_id}` requires quick manual review by support.",
+            STATE_REJECTED: f"❌ Request `{req_id}` was rejected.",
+        }
+        return mapping_en.get(st, mapping_en[STATE_PENDING])
+    mapping_ar = {
+        STATE_PENDING: f"⏳ تم تسجيل طلبك `{req_id}` — في انتظار وصول تأكيد التحويل.",
+        STATE_RECEIVED: f"📥 تم رصد إشعار التحويل لطلب `{req_id}` — جاري بدء التحقق.",
+        STATE_VERIFYING: f"🔍 جاري التحقق من بيانات التحويل لطلب `{req_id}`...",
+        STATE_VERIFIED: f"✔️ تم التحقق من التحويل لطلب `{req_id}` — جاري تجهيز إضافة الرصيد.",
+        STATE_CREDITING: f"💳 جاري إضافة الرصيد لحسابك لطلب `{req_id}`...",
+        STATE_CREDITED: f"✅ تم شحن رصيدك للطلب `{req_id}` بنجاح.",
+        STATE_REVIEW_REQUIRED: f"🛡️ تم استلام طلبك `{req_id}` وتحويله للمراجعة اليدوية السريعة لضمان الأمان.",
+        STATE_REJECTED: f"❌ تم رفض الطلب `{req_id}`.",
+    }
+    return mapping_ar.get(st, mapping_ar[STATE_PENDING])
+
+
+def normalize_provider(raw: Any) -> str:
+    s = str(raw or "").strip().lower()
+    if not s:
+        return ""
+    if any(k in s for k in ("vodafone", "فودافون", "vf")):
+        return "vodafone"
+    if any(k in s for k in ("orange", "أورنج", "اورنج")):
+        return "orange"
+    if any(k in s for k in ("etisalat", "e&", "اتصالات")):
+        return "etisalat"
+    if any(k in s for k in ("we pay", "wepay", "وي باي")) or s == "we":
+        return "we"
+    if any(k in s for k in ("instapay", "إنستاباي", "انستاباي")):
+        return "instapay"
+    if any(k in s for k in ("bank", "بنك", "cib", "nbe", "ahly")):
+        return "bank"
+    return s if s in SUPPORTED_PROVIDERS else ""
+
+
+def normalize_sender(provider: str, raw: Any) -> str:
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    # Convert Arabic-Indic digits to ASCII
+    s = s.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+    if provider == "instapay":
+        return re.sub(r"\s+", " ", unicodedata.normalize("NFC", s)).strip().lower()
+    compact = re.sub(r"[\s\-()]", "", s)
+    m = _EG_PHONE_RE.fullmatch(compact)
+    if m:
+        return "0" + m.group(1)
+    return compact.lower()
+
+
+def amount_to_piastres(value: Any) -> int:
+    try:
+        dec = Decimal(str(value).strip())
+        if not dec.is_finite() or dec <= 0:
+            return 0
+        return int((dec * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError, TypeError):
+        return 0
+
+
+def _sanitize_reason(reason: Any) -> str:
+    s = str(reason or "").strip()
+    # Keep short safe codes only; never leak secrets/tokens
+    if len(s) > 160:
+        s = s[:160]
+    s = re.sub(r"(?i)(bearer\s+\S+|sk_[A-Za-z0-9_-]+|key[=:]\S+)", "[REDACTED]", s)
+    return s
+
+
+def _mask_sender(sender: str) -> str:
+    s = str(sender or "").strip()
+    if not s:
+        return ""
+    if len(s) <= 4:
+        return "***"
+    if s.isdigit() and len(s) >= 10:
+        return s[:3] + "****" + s[-3:]
+    return s[:2] + "***" + s[-2:]
+
+
+def _write_transition(
+    conn: sqlite3.Connection,
+    req_id: str,
+    to_state: str,
+    *,
+    user_id: str = "",
+    provider: str = "",
+    account: str = "",
+    sender: str = "",
+    ref: str = "",
+    amount_piastres: int = 0,
+    event_id: str = "",
+    credit_key: str = "",
+    reason: str = "",
+    mode: str = "sandbox",
+    actor: str = "engine",
+    now_ts: Optional[int] = None,
+) -> Tuple[bool, str]:
+    ts = int(time.time() if now_ts is None else now_ts)
+    if to_state not in ALL_STATES:
+        raise ValueError(f"Invalid lifecycle state: {to_state}")
+    row = conn.execute("SELECT state, attempts FROM payment_lifecycle WHERE req_id=?", (req_id,)).fetchone()
+    if row is None:
+        from_state = STATE_PENDING
+        conn.execute(
+            """INSERT INTO payment_lifecycle(
+                req_id, user_id, state, provider, account, sender, ref,
+                amount_piastres, event_id, credit_key, reason, mode, attempts,
+                created_at, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                req_id, str(user_id), to_state, provider, account, _mask_sender(sender),
+                ref, int(amount_piastres), event_id, credit_key, _sanitize_reason(reason),
+                mode, 0, ts, ts,
+            ),
+        )
+    else:
+        from_state = str(row["state"])
+        if to_state not in ALLOWED_TRANSITIONS.get(from_state, frozenset()):
+            return False, from_state
+        # Prevent rewriting a CREDITED record to anything else
+        if from_state == STATE_CREDITED and to_state != STATE_CREDITED:
+            return False, from_state
+        conn.execute(
+            """UPDATE payment_lifecycle
+               SET state=?, provider=CASE WHEN ?!='' THEN ? ELSE provider END,
+                   account=CASE WHEN ?!='' THEN ? ELSE account END,
+                   sender=CASE WHEN ?!='' THEN ? ELSE sender END,
+                   ref=CASE WHEN ?!='' THEN ? ELSE ref END,
+                   amount_piastres=CASE WHEN ?>0 THEN ? ELSE amount_piastres END,
+                   event_id=CASE WHEN ?!='' THEN ? ELSE event_id END,
+                   credit_key=CASE WHEN ?!='' THEN ? ELSE credit_key END,
+                   reason=?, mode=?, updated_at=?
+               WHERE req_id=?""",
+            (
+                to_state,
+                provider, provider,
+                account, account,
+                _mask_sender(sender), _mask_sender(sender),
+                ref, ref,
+                int(amount_piastres), int(amount_piastres),
+                event_id, event_id,
+                credit_key, credit_key,
+                _sanitize_reason(reason), mode, ts, req_id,
+            ),
+        )
+    if row is None or from_state != to_state or reason:
+        conn.execute(
+            """INSERT INTO payment_lifecycle_log(
+                req_id, from_state, to_state, reason, event_id, actor, created_at
+            ) VALUES (?,?,?,?,?,?,?)""",
+            (req_id, from_state, to_state, _sanitize_reason(reason), event_id, actor, ts),
+        )
+    return True, to_state
+
+
+def register_pending_request(
+    data_dir: str,
+    req_id: str,
+    user_id: str,
+    *,
+    method: str = "",
+    account: str = "",
+    sender: str = "",
+    ref: str = "",
+    amount_egp: Any = 0,
+    mode: str = "sandbox",
+    now_ts: Optional[int] = None,
+) -> Dict[str, Any]:
+    db_path = init_db(data_dir)
+    provider = normalize_provider(method)
+    amt_p = amount_to_piastres(amount_egp)
+    norm_s = normalize_sender(provider, sender)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute("SELECT state FROM payment_lifecycle WHERE req_id=?", (str(req_id),)).fetchone()
+            if existing is None:
+                _write_transition(
+                    conn, str(req_id), STATE_PENDING,
+                    user_id=str(user_id), provider=provider, account=str(account or ""),
+                    sender=norm_s, ref=str(ref or "").strip(), amount_piastres=amt_p,
+                    reason="request_registered", mode=mode, actor="bot", now_ts=now_ts,
+                )
+            conn.execute("COMMIT")
+            return get_request_lifecycle(data_dir, req_id) or {}
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+
+def transition_request_state(
+    data_dir: str,
+    req_id: str,
+    to_state: str,
+    *,
+    reason: str = "",
+    event_id: str = "",
+    actor: str = "engine",
+    now_ts: Optional[int] = None,
+) -> Tuple[bool, str]:
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            ok, st = _write_transition(
+                conn, str(req_id), to_state,
+                event_id=event_id, reason=reason, actor=actor, now_ts=now_ts,
+            )
+            conn.execute("COMMIT")
+            return ok, st
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+
+def get_request_lifecycle(data_dir: str, req_id: str) -> Optional[Dict[str, Any]]:
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            row = conn.execute("SELECT * FROM payment_lifecycle WHERE req_id=?", (str(req_id),)).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+
+def get_sandbox_balance_egp(data_dir: str, user_id: str) -> float:
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            row = conn.execute(
+                "SELECT balance_piastres FROM sandbox_demo_balances WHERE user_id=?",
+                (str(user_id),),
+            ).fetchone()
+            return round((int(row["balance_piastres"]) if row else 0) / 100.0, 2)
+        finally:
+            conn.close()
+
+
+def _provider_ref_key(provider: str, account: str, ref: str) -> str:
+    raw = f"{provider.lower()}|{account.lower()}|{ref.strip().upper()}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:40]
+
+
+def _make_credit_key(mode: str, provider_ref_key: str, req_id: str) -> str:
+    raw = f"{mode}|{provider_ref_key}|{req_id}"
+    return "cr_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def _candidate_amount_piastres(candidate: Dict[str, Any]) -> int:
+    if "amount" in candidate and isinstance(candidate["amount"], int) and not isinstance(candidate["amount"], bool):
+        return candidate["amount"] if candidate["amount"] > 0 else 0
+    if "amount_piastres" in candidate:
+        try:
+            v = int(candidate["amount_piastres"])
+            return v if v > 0 else 0
+        except (TypeError, ValueError):
+            return 0
+    return amount_to_piastres(candidate.get("amount_egp"))
+
+
+def _validate_candidate_evidence(
+    candidate: Dict[str, Any],
+    *,
+    wallet_allowlist: Optional[Iterable[str]] = None,
+    now_ts: int,
+) -> Tuple[bool, str, Dict[str, Any]]:
+    """Validate all non-order security properties of a gateway candidate event."""
+    source = str(candidate.get("source") or "sms").strip().lower()
+    if source in BLOCKED_EVIDENCE_SOURCES or source not in TRUSTED_EVENT_SOURCES:
+        return False, f"untrusted_source:{source or 'empty'}", {}
+
+    event_id = str(candidate.get("event_id") or candidate.get("id") or "").strip()
+    if not event_id:
+        return False, "missing_event_id", {}
+
+    device = str(candidate.get("device") or "").strip()
+    if not device:
+        return False, "unauthenticated_device", {}
+
+    if candidate.get("device_source_allowed") is not True:
+        return False, "untrusted_sms_origin_or_sim", {}
+
+    provider = normalize_provider(candidate.get("provider"))
+    if provider not in SUPPORTED_PROVIDERS:
+        return False, f"unsupported_provider:{candidate.get('provider') or 'empty'}", {}
+
+    account = str(candidate.get("account") or "").strip()
+    if not account:
+        return False, "missing_receiving_wallet", {}
+    if wallet_allowlist is not None:
+        allowed_set = {str(w).strip().lower() for w in wallet_allowlist if str(w).strip()}
+        if allowed_set and account.lower() not in allowed_set:
+            return False, "wrong_receiving_wallet", {}
+
+    ref = str(candidate.get("ref") or "").strip()
+    if not _REF_RE.fullmatch(ref):
+        return False, "invalid_transaction_ref", {}
+
+    sender = normalize_sender(provider, candidate.get("sender"))
+    if not sender:
+        return False, "invalid_sender", {}
+
+    amount_p = _candidate_amount_piastres(candidate)
+    if amount_p <= 0:
+        return False, "invalid_amount", {}
+
+    try:
+        occurred = int(candidate.get("occurred") or 0)
+    except (TypeError, ValueError):
+        occurred = 0
+    if occurred <= 0 or occurred > now_ts + 300 or occurred < now_ts - 86400 * 7:
+        return False, "invalid_timestamp", {}
+
+    return True, "ok", {
+        "event_id": event_id,
+        "device": device,
+        "source": source,
+        "provider": provider,
+        "account": account,
+        "ref": ref,
+        "sender": sender,
+        "amount_piastres": amount_p,
+        "occurred": occurred,
+        "provider_ref_key": _provider_ref_key(provider, account, ref),
+    }
+
+
+def _find_matching_pending_requests(
+    norm: Dict[str, Any],
+    pending_requests: Dict[str, Dict[str, Any]],
+    *,
+    now_ts: int,
+) -> Tuple[List[Tuple[str, Dict[str, Any]]], str]:
+    """Return all active pending requests matching provider + amount + sender (+ ref if provided)."""
+    exact_matches: List[Tuple[str, Dict[str, Any]]] = []
+    any_amount_mismatch = False
+    for rid, req in (pending_requests or {}).items():
+        if not isinstance(req, dict):
+            continue
+        status = str(req.get("status") or "pending").strip().lower()
+        if status not in ("pending", "waiting", "received", "verifying"):
+            continue
+        req_prov = normalize_provider(req.get("method") or req.get("provider") or "")
+        if req_prov and req_prov != norm["provider"]:
+            continue
+        req_created = int(req.get("time") or req.get("created") or 0)
+        req_expires = int(req.get("expires") or (req_created + 3600 if req_created > 0 else now_ts + 3600))
+        if req_expires < now_ts:
+            continue
+        if req_created > 0 and norm["occurred"] < (req_created - 300):
+            continue
+        req_sender = normalize_sender(norm["provider"], req.get("phone") or req.get("sender") or req.get("sender_name") or "")
+        req_ref = str(req.get("ref") or req.get("tx_ref") or "").strip()
+        # Require either matching sender or explicit matching transaction ref
+        sender_ok = bool(req_sender and req_sender == norm["sender"])
+        ref_ok = bool(req_ref and req_ref.upper() == norm["ref"].upper())
+        if not (sender_ok or ref_ok):
+            continue
+        if req_ref and not ref_ok:
+            continue
+        req_amt_p = _candidate_amount_piastres(req)
+        if req_amt_p != norm["amount_piastres"]:
+            any_amount_mismatch = True
+            continue
+        exact_matches.append((str(rid), req))
+    if not exact_matches and any_amount_mismatch:
+        return [], "amount_mismatch"
+    return exact_matches, "ok"
+
+
+def evaluate_and_process_candidate(
+    data_dir: str,
+    candidate: Dict[str, Any],
+    pending_requests: Dict[str, Dict[str, Any]],
+    *,
+    mode: str = "sandbox",
+    auto_credit_env_enabled: Optional[bool] = None,
+    wallet_allowlist: Optional[Iterable[str]] = None,
+    credit_fn: Optional[Callable[[str, float, str, Dict[str, Any]], Dict[str, Any]]] = None,
+    notify_fn: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None,
+    now_ts: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Evaluate a gateway candidate event and drive the full 8-state lifecycle atomically.
+
+    In ``mode='sandbox'``: credits isolated ``sandbox_demo_balances`` only.
+    In ``mode='production'``: requires ``auto_credit_env_enabled=True`` (defaults to
+    reading ``AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED`` env var, which defaults to False).
+    """
+    ts = int(time.time() if now_ts is None else now_ts)
+    mode_norm = str(mode or "sandbox").strip().lower()
+    if mode_norm not in ("sandbox", "production"):
+        return {"ok": False, "state": STATE_REJECTED, "reason": "invalid_mode", "credited": False}
+
+    env_enabled = is_production_auto_credit_enabled() if auto_credit_env_enabled is None else bool(auto_credit_env_enabled)
+    db_path = init_db(data_dir)
+
+    valid, reason, norm = _validate_candidate_evidence(
+        candidate, wallet_allowlist=wallet_allowlist, now_ts=ts
+    )
+    if not valid:
+        # If linked to a specific external_id, mark it REVIEW_REQUIRED / REJECTED safely
+        ext_id = str(candidate.get("external_id") or "").strip()
+        if ext_id and ext_id in (pending_requests or {}):
+            target_state = STATE_REJECTED if reason.startswith("untrusted_source:") else STATE_REVIEW_REQUIRED
+            with _lock_for(str(db_path)):
+                conn = _connect(db_path)
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    _write_transition(
+                        conn, ext_id, target_state,
+                        user_id=str(pending_requests[ext_id].get("user_id") or ""),
+                        event_id=str(candidate.get("event_id") or ""),
+                        reason=reason, mode=mode_norm, actor="verifier", now_ts=ts,
+                    )
+                    conn.execute("COMMIT")
+                finally:
+                    conn.close()
+        return {"ok": False, "state": STATE_REJECTED if reason.startswith("untrusted_source:") else STATE_REVIEW_REQUIRED, "reason": reason, "credited": False}
+
+    matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts)
+    # Also respect explicit external_id pinning if provided and present
+    pinned_ext = str(candidate.get("external_id") or "").strip()
+    if len(matches) == 0:
+        if pinned_ext and pinned_ext in (pending_requests or {}):
+            with _lock_for(str(db_path)):
+                conn = _connect(db_path)
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    _write_transition(
+                        conn, pinned_ext, STATE_REVIEW_REQUIRED,
+                        user_id=str(pending_requests[pinned_ext].get("user_id") or ""),
+                        provider=norm["provider"], account=norm["account"],
+                        sender=norm["sender"], ref=norm["ref"],
+                        amount_piastres=norm["amount_piastres"],
+                        event_id=norm["event_id"],
+                        reason=match_reason if match_reason != "ok" else "no_matching_pending_request",
+                        mode=mode_norm, actor="matcher", now_ts=ts,
+                    )
+                    conn.execute("COMMIT")
+                finally:
+                    conn.close()
+        return {
+            "ok": False,
+            "state": STATE_REVIEW_REQUIRED,
+            "reason": match_reason if match_reason != "ok" else "no_matching_pending_request",
+            "credited": False,
+            "event_id": norm["event_id"],
+        }
+
+    # Uniqueness check: multiple distinct customers (or multiple orders) MUST go to REVIEW_REQUIRED
+    if len(matches) > 1:
+        with _lock_for(str(db_path)):
+            conn = _connect(db_path)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                for m_rid, m_req in matches:
+                    _write_transition(
+                        conn, m_rid, STATE_REVIEW_REQUIRED,
+                        user_id=str(m_req.get("user_id") or ""),
+                        provider=norm["provider"], account=norm["account"],
+                        sender=norm["sender"], ref=norm["ref"],
+                        amount_piastres=norm["amount_piastres"],
+                        event_id=norm["event_id"],
+                        reason="ambiguous_multiple_customers",
+                        mode=mode_norm, actor="matcher", now_ts=ts,
+                    )
+                conn.execute("COMMIT")
+            finally:
+                conn.close()
+        return {
+            "ok": False,
+            "state": STATE_REVIEW_REQUIRED,
+            "reason": "ambiguous_multiple_customers",
+            "credited": False,
+            "event_id": norm["event_id"],
+            "candidate_count": len(matches),
+        }
+
+    req_id, req = matches[0]
+    user_id = str(req.get("user_id") or "").strip()
+    if not user_id:
+        return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "missing_user_id", "credited": False}
+
+    credit_key = _make_credit_key(mode_norm, norm["provider_ref_key"], req_id)
+    amount_egp = round(norm["amount_piastres"] / 100.0, 2)
+
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+
+            # Duplicate check against persistent ledger (event_id, provider_ref_key, credit_key, req_id)
+            dup = conn.execute(
+                """SELECT req_id, user_id, balance_after, tx_id, mode
+                   FROM verified_credit_ledger
+                   WHERE credit_key=? OR provider_ref_key=? OR event_id=? OR req_id=?
+                   LIMIT 1""",
+                (credit_key, norm["provider_ref_key"], norm["event_id"], req_id),
+            ).fetchone()
+            if dup is not None:
+                dup_reason = "duplicate_credit_prevented"
+                conn.execute(
+                    """INSERT INTO payment_lifecycle_log(
+                        req_id, from_state, to_state, reason, event_id, actor, created_at
+                    ) VALUES (?,?,?,?,?,?,?)""",
+                    (req_id, STATE_CREDITED, STATE_CREDITED, dup_reason, norm["event_id"], "dedup", ts),
+                )
+                conn.execute("COMMIT")
+                return {
+                    "ok": True,
+                    "state": STATE_CREDITED,
+                    "duplicate": True,
+                    "credited": False,
+                    "reason": dup_reason,
+                    "req_id": dup["req_id"],
+                    "user_id": dup["user_id"],
+                    "tx_id": dup["tx_id"],
+                    "balance_after": float(dup["balance_after"]),
+                    "amount_egp": amount_egp,
+                    "mode": dup["mode"],
+                }
+
+            # Ensure initial PENDING row exists, then advance RECEIVED -> VERIFYING -> VERIFIED
+            cur = conn.execute("SELECT state, attempts FROM payment_lifecycle WHERE req_id=?", (req_id,)).fetchone()
+            if cur is None:
+                _write_transition(
+                    conn, req_id, STATE_PENDING,
+                    user_id=user_id, provider=norm["provider"], account=norm["account"],
+                    sender=norm["sender"], ref=norm["ref"], amount_piastres=norm["amount_piastres"],
+                    reason="request_registered", mode=mode_norm, actor="engine", now_ts=ts,
+                )
+            _write_transition(
+                conn, req_id, STATE_RECEIVED,
+                user_id=user_id, provider=norm["provider"], account=norm["account"],
+                sender=norm["sender"], ref=norm["ref"], amount_piastres=norm["amount_piastres"],
+                event_id=norm["event_id"], reason="gateway_event_received",
+                mode=mode_norm, actor="gateway", now_ts=ts,
+            )
+            _write_transition(
+                conn, req_id, STATE_VERIFYING,
+                user_id=user_id, provider=norm["provider"], account=norm["account"],
+                sender=norm["sender"], ref=norm["ref"], amount_piastres=norm["amount_piastres"],
+                event_id=norm["event_id"], reason="validating_origin_wallet_amount_uniqueness",
+                mode=mode_norm, actor="verifier", now_ts=ts,
+            )
+            _write_transition(
+                conn, req_id, STATE_VERIFIED,
+                user_id=user_id, provider=norm["provider"], account=norm["account"],
+                sender=norm["sender"], ref=norm["ref"], amount_piastres=norm["amount_piastres"],
+                event_id=norm["event_id"], credit_key=credit_key,
+                reason="all_checks_passed", mode=mode_norm, actor="verifier", now_ts=ts,
+            )
+
+            # Production safety gate: fail-closed until explicit user approval enables flag
+            if mode_norm == "production" and not env_enabled:
+                _write_transition(
+                    conn, req_id, STATE_REVIEW_REQUIRED,
+                    user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
+                    reason="awaiting_production_approval", mode=mode_norm, actor="gate", now_ts=ts,
+                )
+                conn.execute("COMMIT")
+                return {
+                    "ok": False,
+                    "state": STATE_REVIEW_REQUIRED,
+                    "reason": "awaiting_production_approval",
+                    "credited": False,
+                    "req_id": req_id,
+                    "user_id": user_id,
+                    "amount_egp": amount_egp,
+                    "mode": mode_norm,
+                }
+
+            # Move VERIFIED -> CREDITING inside atomic lock
+            cur_attempts = int((conn.execute("SELECT attempts FROM payment_lifecycle WHERE req_id=?", (req_id,)).fetchone() or {"attempts": 0})["attempts"]) + 1
+            conn.execute("UPDATE payment_lifecycle SET attempts=? WHERE req_id=?", (cur_attempts, req_id))
+            _write_transition(
+                conn, req_id, STATE_CREDITING,
+                user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
+                reason=f"credit_attempt_{cur_attempts}", mode=mode_norm, actor="creditor", now_ts=ts,
+            )
+
+            # Commit reservation? Better: execute sandbox credit inside same SQLite tx;
+            # for production external credit_fn, commit CREDITING first so state is durable,
+            # then call credit_fn, then finalize CREDITED or revert to VERIFIED/REVIEW_REQUIRED.
+            if mode_norm == "sandbox" and credit_fn is None:
+                conn.execute(
+                    """INSERT INTO sandbox_demo_balances(user_id, balance_piastres, updated_at)
+                       VALUES (?, ?, ?)
+                       ON CONFLICT(user_id) DO UPDATE SET
+                           balance_piastres = sandbox_demo_balances.balance_piastres + excluded.balance_piastres,
+                           updated_at = excluded.updated_at""",
+                    (user_id, norm["amount_piastres"], ts),
+                )
+                bal_row = conn.execute(
+                    "SELECT balance_piastres FROM sandbox_demo_balances WHERE user_id=?",
+                    (user_id,),
+                ).fetchone()
+                new_balance_egp = round(int(bal_row["balance_piastres"]) / 100.0, 2)
+                tx_id = norm["ref"]
+                conn.execute(
+                    """INSERT INTO verified_credit_ledger(
+                        credit_key, provider_ref_key, event_id, req_id, user_id,
+                        amount_piastres, mode, balance_after, tx_id, created_at
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (credit_key, norm["provider_ref_key"], norm["event_id"], req_id, user_id,
+                     norm["amount_piastres"], mode_norm, new_balance_egp, tx_id, ts),
+                )
+                conn.execute("UPDATE payment_lifecycle SET credited_at=? WHERE req_id=?", (ts, req_id))
+                _write_transition(
+                    conn, req_id, STATE_CREDITED,
+                    user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
+                    reason="sandbox_demo_credited", mode=mode_norm, actor="creditor", now_ts=ts,
+                )
+                conn.execute("COMMIT")
+                credited_now = True
+            else:
+                conn.execute("COMMIT")
+                credited_now = False
+        except sqlite3.IntegrityError:
+            conn.execute("ROLLBACK")
+            return {
+                "ok": True,
+                "state": STATE_CREDITED,
+                "duplicate": True,
+                "credited": False,
+                "reason": "duplicate_credit_prevented",
+                "req_id": req_id,
+                "user_id": user_id,
+            }
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    # External credit callback path (used in production when enabled, or E2E DB-failure tests)
+    if not credited_now:
+        if credit_fn is None:
+            transition_request_state(data_dir, req_id, STATE_REVIEW_REQUIRED, reason="missing_credit_callback", event_id=norm["event_id"])
+            return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "missing_credit_callback", "credited": False, "req_id": req_id}
+        try:
+            cb_res = credit_fn(user_id, amount_egp, norm["ref"], {"req_id": req_id, "event_id": norm["event_id"], "credit_key": credit_key, "mode": mode_norm, "provider": norm["provider"]})
+            if not isinstance(cb_res, dict) or not cb_res.get("ok"):
+                raise RuntimeError(str((cb_res or {}).get("error") or "credit_callback_failed"))
+            new_balance_egp = float(cb_res.get("balance_after", 0.0))
+            tx_id = str(cb_res.get("tx_id") or norm["ref"])
+        except Exception as exc:
+            # Roll back cleanly from CREDITING -> VERIFIED (or REVIEW_REQUIRED after max retries)
+            err_code = f"credit_failed:{type(exc).__name__}"
+            with _lock_for(str(db_path)):
+                conn = _connect(db_path)
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    att_row = conn.execute("SELECT attempts FROM payment_lifecycle WHERE req_id=?", (req_id,)).fetchone()
+                    att_n = int(att_row["attempts"]) if att_row else 1
+                    fallback_st = STATE_REVIEW_REQUIRED if att_n >= _MAX_CREDIT_RETRIES else STATE_VERIFIED
+                    _write_transition(
+                        conn, req_id, fallback_st,
+                        user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
+                        reason=err_code, mode=mode_norm, actor="creditor", now_ts=ts,
+                    )
+                    conn.execute("COMMIT")
+                finally:
+                    conn.close()
+            return {
+                "ok": False,
+                "state": fallback_st,
+                "reason": err_code,
+                "credited": False,
+                "req_id": req_id,
+                "user_id": user_id,
+                "retryable": fallback_st == STATE_VERIFIED,
+            }
+
+        with _lock_for(str(db_path)):
+            conn = _connect(db_path)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute(
+                    """INSERT INTO verified_credit_ledger(
+                        credit_key, provider_ref_key, event_id, req_id, user_id,
+                        amount_piastres, mode, balance_after, tx_id, created_at
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (credit_key, norm["provider_ref_key"], norm["event_id"], req_id, user_id,
+                     norm["amount_piastres"], mode_norm, new_balance_egp, tx_id, ts),
+                )
+                conn.execute("UPDATE payment_lifecycle SET credited_at=? WHERE req_id=?", (ts, req_id))
+                _write_transition(
+                    conn, req_id, STATE_CREDITED,
+                    user_id=user_id, event_id=norm["event_id"], credit_key=credit_key,
+                    reason="verified_auto_credited", mode=mode_norm, actor="creditor", now_ts=ts,
+                )
+                conn.execute("COMMIT")
+            except sqlite3.IntegrityError:
+                conn.execute("ROLLBACK")
+                return {
+                    "ok": True,
+                    "state": STATE_CREDITED,
+                    "duplicate": True,
+                    "credited": False,
+                    "reason": "duplicate_credit_prevented",
+                    "req_id": req_id,
+                }
+            finally:
+                conn.close()
+
+    lang = str(req.get("lang") or "ar").lower()
+    message_text = format_recharge_success_message(amount_egp, new_balance_egp, tx_id, lang=lang)
+    notified = False
+    if callable(notify_fn):
+        try:
+            notify_fn(user_id, message_text, {"req_id": req_id, "tx_id": tx_id, "amount_egp": amount_egp, "balance_after": new_balance_egp, "mode": mode_norm})
+            notified = True
+            with _lock_for(str(db_path)):
+                conn = _connect(db_path)
+                try:
+                    conn.execute("UPDATE payment_lifecycle SET notified_at=? WHERE req_id=?", (ts, req_id))
+                finally:
+                    conn.close()
+        except Exception:
+            notified = False
+
+    return {
+        "ok": True,
+        "state": STATE_CREDITED,
+        "duplicate": False,
+        "credited": True,
+        "req_id": req_id,
+        "user_id": user_id,
+        "tx_id": tx_id,
+        "amount_egp": amount_egp,
+        "balance_after": new_balance_egp,
+        "mode": mode_norm,
+        "message": message_text,
+        "notified": notified,
+    }
+
+
+def get_status_overview(
+    data_dir: str,
+    *,
+    auto_credit_enabled: Optional[bool] = None,
+    mode: str = "sandbox_or_gated",
+    gateway_connected: bool = False,
+    bot_connected: bool = True,
+    limit: int = 40,
+) -> Dict[str, Any]:
+    db_path = init_db(data_dir)
+    enabled = is_production_auto_credit_enabled() if auto_credit_enabled is None else bool(auto_credit_enabled)
+    lim = max(1, min(100, int(limit or 40)))
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            counts = {st: 0 for st in ALL_STATES}
+            for row in conn.execute("SELECT state, COUNT(*) AS n FROM payment_lifecycle GROUP BY state").fetchall():
+                st = str(row["state"])
+                if st in counts:
+                    counts[st] = int(row["n"])
+            dup_row = conn.execute(
+                "SELECT COUNT(*) AS n FROM payment_lifecycle_log WHERE reason='duplicate_credit_prevented'"
+            ).fetchone()
+            ledger_rows = conn.execute(
+                "SELECT req_id, user_id, amount_piastres, mode, balance_after, tx_id, created_at "
+                "FROM verified_credit_ledger ORDER BY id DESC LIMIT ?",
+                (lim,),
+            ).fetchall()
+            recent_items = conn.execute(
+                "SELECT req_id, user_id, state, provider, account, sender, ref, amount_piastres, "
+                "event_id, reason, mode, attempts, updated_at, credited_at "
+                "FROM payment_lifecycle ORDER BY updated_at DESC LIMIT ?",
+                (lim,),
+            ).fetchall()
+            audit_rows = conn.execute(
+                "SELECT req_id, from_state, to_state, reason, event_id, actor, created_at "
+                "FROM payment_lifecycle_log ORDER BY id DESC LIMIT ?",
+                (lim,),
+            ).fetchall()
+            return {
+                "ok": True,
+                "mode": mode,
+                "auto_credit_flag": AUTO_CREDIT_ENV_FLAG,
+                "auto_credit_enabled": enabled,
+                "gateway_connected": bool(gateway_connected),
+                "bot_connected": bool(bot_connected),
+                "state_counts": counts,
+                "duplicate_prevented_count": int(dup_row["n"]) if dup_row else 0,
+                "verified_credit_count": len(ledger_rows),
+                "recent_items": [dict(r) for r in recent_items],
+                "audit_log": [dict(r) for r in audit_rows],
+                "verified_credits": [dict(r) for r in ledger_rows],
+            }
+        finally:
+            conn.close()

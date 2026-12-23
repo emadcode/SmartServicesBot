@@ -822,6 +822,25 @@
         <article class="ss-kpi-card"><span class="ss-kpi-lbl">شحن موثّق معتمد</span><strong class="ss-kpi-val" id="rpVerifiedTotal">0 EGP</strong><small id="rpVerifiedCount">0 عملية</small></article>
       </div>
 
+      <div id="arLifecycleBox" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <strong>⚙️ محرك الشحن التلقائي المعتمد (8 حالات Lifecycle)</strong>
+          <span class="badge" id="arFlagBadge">فحص الحالة…</span>
+        </div>
+        <div id="arStateStrip" style="display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px;">
+          <span class="badge">PENDING: <b id="arCntPENDING">0</b></span>
+          <span class="badge">RECEIVED: <b id="arCntRECEIVED">0</b></span>
+          <span class="badge">VERIFYING: <b id="arCntVERIFYING">0</b></span>
+          <span class="badge">VERIFIED: <b id="arCntVERIFIED">0</b></span>
+          <span class="badge">CREDITING: <b id="arCntCREDITING">0</b></span>
+          <span class="badge" style="border-color:rgba(16,185,129,.45);">CREDITED: <b id="arCntCREDITED">0</b></span>
+          <span class="badge" style="border-color:rgba(245,158,11,.45);">REVIEW: <b id="arCntREVIEW_REQUIRED">0</b></span>
+          <span class="badge" style="border-color:rgba(239,68,68,.45);">REJECTED: <b id="arCntREJECTED">0</b></span>
+          <span class="badge">مكرر محجوب: <b id="arDupCount">0</b></span>
+        </div>
+        <div id="arConnMeta" style="margin-top:6px; font-size:11.5px; color:var(--ss-muted);">البوابة: — · البوت: — · وضع الإنتاج مقفول افتراضياً حتى الموافقة الصريحة.</div>
+      </div>
+
       <div id="rpBlockersBox" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
         <strong>🚧 العوائق الحالية أمام الشحن الحقيقي التلقائي:</strong>
         <ul id="rpBlockersList" style="margin:6px 0 0; padding-right:18px; line-height:1.7; color:var(--ss-muted);"><li>اضغط «مزامنة وفحص الآن» لعرض الحالة الفعلية.</li></ul>
@@ -11405,6 +11424,20 @@
             </tr>
           `).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--ss-muted);">لا توجد سجلات بعد.</td></tr>';
         }
+        try {
+          const ar = await api('/admin/api/auto-recharge/status?limit=30', null, 'GET');
+          if (ar?.ok) {
+            const sc = ar.state_counts || {};
+            ['PENDING','RECEIVED','VERIFYING','VERIFIED','CREDITING','CREDITED','REVIEW_REQUIRED','REJECTED'].forEach(k => {
+              const e = document.getElementById('arCnt' + k); if (e) e.textContent = String(sc[k] ?? 0);
+            });
+            const dup = document.getElementById('arDupCount'); if (dup) dup.textContent = String(ar.duplicate_prevented_count ?? 0);
+            const fb = document.getElementById('arFlagBadge');
+            if (fb) fb.textContent = ar.auto_credit_enabled ? '🟢 الإنتاج مفعّل (معتمد)' : '🔒 الإنتاج مقفول (بانتظار الموافقة)';
+            const cm = document.getElementById('arConnMeta');
+            if (cm) cm.textContent = `البوابة: ${ar.gateway_connected ? '🟢 متصلة' : '⚪ غير متصلة'} · البوت: ${ar.bot_connected ? '🟢 متصل' : '🔴 غير متصل'} · العلم: ${ar.auto_credit_flag || 'AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED'}`;
+          }
+        } catch (_) {}
       } catch (_) {
         if (stEl) stEl.textContent = '⚠️ تعذر تحديث التحويلات الحقيقية مؤقتاً';
       } finally {
