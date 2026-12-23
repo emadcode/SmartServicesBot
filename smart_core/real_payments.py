@@ -432,8 +432,8 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
 
                     matched_rid = rid
                     if req_st in ("completed_ai", "approved"):
-                        new_status = "verified_credited"
-                        note = "الطلب معتمد ومشحون مسبقاً."
+                        new_status = "observed_unverified"
+                        note = "الطلب مشحون مسبقاً؛ الرصد ليس إثباتاً مالياً مستقلاً."
                     else:
                         new_status = "observed_unverified"
                         note = "مطابق لطلب عميل كدليل فقط (SMS/إشعار) — لا يضاف رصيد تلقائياً بدون مصدر مالي معتمد أو موافقة الأدمن."
