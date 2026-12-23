@@ -15624,93 +15624,42 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
                         auto_phone_matched = True
                         break
 
-    # أ) إذا تم العثور على العميل مباشرة -> شحن ذري لمرة واحدة فقط تحت القفل
-    if target_uid:
-        claim_source = f"{app_name} (AutoPhone)" if auto_phone_matched else app_name
-        claimed, credited_amt, matched_msg_id = _atomic_claim_payment_tx(
-            target_uid,
-            tx_id,
-            amount=amount,
-            phone=norm_phone or sender,
-            ref=ref,
-            tx_date=tx_date,
-            sms_ts=tx_ts_val,
-            source=claim_source,
-            req_id=matched_req_id,
-            require_unclaimed=False,
-        )
-        if not claimed:
-            return {"status": "already_processed", "message": "Transaction already credited", "tx_id": tx_id}
+    # SMS/notification/OCR observations are evidence only, even with a tentative user match.
+    # No balance mutation or success notification is permitted from this path.
+    with DB_LOCK:
+        UNCLAIMED_PAYMENTS[tx_id] = {
+            "tx_id": tx_id,
+            "amount": amount,
+            "amount_orig": orig_usd_amount if orig_usd_amount is not None else amount,
+            "currency": orig_currency,
+            "phone": norm_phone,
+            "sender": sender,
+            "ref": ref,
+            "date": tx_date,
+            "sms_ts": tx_ts_val,
+            "source": app_name,
+            "text": raw_text[:300],
+            "raw_text": raw_text[:300],
+            "time": time.time(),
+            "suggested_req_id": str(matched_req_id or ""),
+            "suggested_uid": str(target_uid or ""),
+            "verified_financial_proof": False,
+        }
+        save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
 
-        user_info = get_user(target_uid)
-
-        def _notify_success():
-            u_lg = get_user_lang_curr(target_uid)[0]
-            dep_txt = _format_user_deposit_msg(credited_amt, user_info.get('balance', 0), sender=norm_phone or sender, lang=u_lg, method=app_name)
-            delivered = False
-            if matched_msg_id:
-                try:
-                    bot.edit_message_text(
-                        chat_id=int(target_uid),
-                        message_id=int(matched_msg_id),
-                        text=dep_txt,
-                        parse_mode="Markdown"
-                    )
-                    delivered = True
-                except Exception:
-                    pass
-            if not delivered:
-                try:
-                    bot.send_message(int(target_uid), dep_txt, parse_mode="Markdown")
-                except Exception:
-                    pass
-            if auto_phone_matched:
-                try:
-                    notify_admin(
-                        f"🤖 **تم شحن رصيد تلقائياً من إشعار الهاتف**\n"
-                        f"👤 العميل: `{target_uid}`\n"
-                        f"💰 المبلغ: **{credited_amt:g} EGP**\n"
-                        f"📱 المرسل: `{safe_md(norm_phone or sender)}`\n"
-                        f"🧾 المرجع: `{safe_md(ref or tx_id)}`"
-                    )
-                except Exception:
-                    pass
-
-        record_phone_notification(
-            raw_text, source=app_name, is_incoming=True, status="credited",
-            amount=credited_amt, sender=norm_phone or sender, ref=ref, time_str=tx_date,
-            matched_uid=str(target_uid), tx_id=tx_id,
-            verdict=f"✅ استلام مؤكد {credited_amt} جنيه — تم شحنه تلقائياً للمستخدم {target_uid}"
-        )
-        threading.Thread(target=_notify_success, daemon=True).start()
-        return {"status": "success", "credited_to": target_uid, "amount": credited_amt, "tx_id": tx_id}
-
-    # ب) إذا لم يُسجل العميل رقمه مسبقاً -> حفظ التحويل في جدول UNCLAIMED_PAYMENTS بصمت للداشبورد وللمطابقة الآلية
-    else:
-        with DB_LOCK:
-            UNCLAIMED_PAYMENTS[tx_id] = {
-                "tx_id": tx_id,
-                "amount": amount,
-                "amount_orig": orig_usd_amount if orig_usd_amount is not None else amount,
-                "currency": orig_currency,
-                "phone": norm_phone,
-                "sender": sender,
-                "ref": ref,
-                "date": tx_date,
-                "sms_ts": tx_ts_val,
-                "source": app_name,
-                "text": raw_text[:300],
-                "raw_text": raw_text[:300],
-                "time": time.time()
-            }
-            save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
-
-        record_phone_notification(
-            raw_text, source=app_name, is_incoming=True, status="unclaimed",
-            amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date, tx_id=tx_id,
-            verdict=f"📥 استلام مؤكد {amount} جنيه — بانتظار تأكيد العميل في البوت"
-        )
-        return {"status": "unclaimed", "amount": amount, "tx_id": tx_id}
+    record_phone_notification(
+        raw_text, source=app_name, is_incoming=True, status="unclaimed",
+        amount=amount, sender=norm_phone or sender, ref=ref, time_str=tx_date, tx_id=tx_id,
+        verdict="📥 تحويل مرصود فقط — بانتظار تحقق مالي معتمد أو موافقة الأدمن"
+    )
+    return {
+        "status": "unclaimed",
+        "amount": amount,
+        "tx_id": tx_id,
+        "suggested_req_id": str(matched_req_id or ""),
+        "verified_financial_proof": False,
+        "real_credit_applied": False,
+    }
 
 @app.route('/admin/api/notify-sync', methods=['GET', 'POST'])
 def admin_api_notify_sync():
@@ -16337,7 +16286,17 @@ def _is_recent_duplicate_tx_locked(phone, amount, ref="", now_t=None):
     return False
 
 def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='', sms_ts=None, source='Claim', req_id=None, require_unclaimed=True, req_meta=None):
-    """تنفيذ شحن معاملة واحدة بشكل ذري بالكامل تحت _CLAIM_LOCK + DB_LOCK لمنع أي شحن مزدوج نهائياً."""
+    """Only an explicitly authenticated manual admin approval may use this legacy credit path.
+
+    Financially verified provider credits use their separately validated paths.
+    Device notifications, OCR and user-supplied receipts remain evidence only.
+    """
+    manual_sources = frozenset({
+        "DashboardApprove", "AdminClaim", "AdminEditApproveReceipt",
+        "AdminApproveReceipt", "TelegramApproved",
+    })
+    if str(source or "") not in manual_sources:
+        return False, 0.0, None
     uid_str = str(user_id)
     tx_key = str(tx_id or '').strip()
     ref_s = str(ref or '').strip()
