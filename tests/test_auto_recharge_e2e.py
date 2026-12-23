@@ -395,6 +395,15 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
             self.assertTrue(r_exact["credited"])
             self.assertEqual(r_exact["state"], ar.STATE_CREDITED)
             self.assertEqual(called, [("1941469722", 5.0, "027193425043")])
+            self.assertTrue(ar.has_verified_credit_for_ref(self.data_dir, "027193425043", "pay_8d13ecda"))
+            self.assertFalse(ar.has_verified_credit_for_ref(self.data_dir, "UNSEEN99999", "pay_unseen"))
+
+        # Missing ANY ONE of the 3 allowlists must FAIL CLOSED!
+        for missing_key in (ar.ALLOWLIST_REQ_ENV, ar.ALLOWLIST_REF_ENV, ar.ALLOWLIST_UID_ENV):
+            partial = dict(env_allow)
+            partial[missing_key] = ""
+            with self.subTest(missing=missing_key):
+                self.assertFalse(ar.is_controlled_test_allowed("pay_8d13ecda", "027193425043", "1941469722", environ=partial))
 
 
 if __name__ == "__main__":
