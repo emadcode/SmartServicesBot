@@ -347,7 +347,8 @@ def fetch_observed_transfers(data_dir, *, limit: int = 60, allow_local: bool = F
 
 
 def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_remote: bool = False,
-                                    min_interval_sec: float = 4.0, allow_local: bool = False) -> dict:
+                                    min_interval_sec: float = 4.0, allow_local: bool = False,
+                                    consumed_refs: set | None = None) -> dict:
     """Link active real top-up requests with observed SmartCashGateway SMS/notification evidence.
 
     NEVER credits real balances! Output is purely for evidence & admin review triage.
@@ -394,19 +395,31 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                    ORDER BY received_at DESC""",
                 (now_t - 86400 * 3 - 3600,),
             ).fetchall()
+            consumed_norm = {str(r).strip().lower() for r in (consumed_refs or set()) if str(r).strip()}
             matches = {}
             request_counts = {}
             for row in rows:
                 obs_snd = _norm_phone(row["sender"])
                 obs_ref = str(row["ref"] or "").strip().lower()
                 obs_amt = int(row["amount_piastres"])
+                # Never re-match a reference that was already consumed/credited.
+                if obs_ref and obs_ref in consumed_norm:
+                    matches[row["event_id"]] = ([], [])
+                    continue
                 # A name/phone/ref is a hint, never financial proof. Resolve only a
-                # unique, exact-amount candidate from the correct receiving rail.
+                # unique, exact-amount candidate from the correct receiving rail
+                # strictly within the request's permitted payment window.
                 identity_hits = []
                 candidates = []
                 for candidate_id, candidate in active_reqs:
                     candidate_time = float(candidate.get("time") or 0)
-                    if candidate_time <= 0 or abs(int(row["occurred_at"]) - candidate_time) > 3600:
+                    if candidate_time <= 0:
+                        continue
+                    req_exp = float(candidate.get("expires_at") or candidate.get("expires") or (candidate_time + 3600))
+                    occ_ts = int(row["occurred_at"])
+                    # Allow up to 5 minutes before request creation (user paid before confirming),
+                    # never accept stale historical transfers or events after expiry.
+                    if occ_ts < (candidate_time - 300) or occ_ts > (req_exp + 60):
                         continue
                     requested_provider = str(candidate.get("provider") or candidate.get("payment_provider") or "").strip().lower()
                     requested_account = str(candidate.get("account") or candidate.get("receiving_account") or "").strip()
@@ -416,10 +429,11 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                         continue
                     candidate_phone = _norm_phone(candidate.get("phone") or candidate.get("sender_name") or "")
                     candidate_ref = str(candidate.get("ref") or "").strip().lower()
-                    identity_ok = bool(
-                        (obs_ref and candidate_ref and obs_ref == candidate_ref)
-                        or (obs_snd and candidate_phone and obs_snd == candidate_phone)
-                    )
+                    # If the customer supplied a reference, require EXACT ref match (no fallback to sender-only!).
+                    if candidate_ref:
+                        identity_ok = bool(obs_ref and obs_ref == candidate_ref)
+                    else:
+                        identity_ok = bool(obs_snd and candidate_phone and obs_snd == candidate_phone)
                     if not identity_ok:
                         continue
                     identity_hits.append((candidate_id, candidate))
@@ -481,33 +495,92 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
     }
 
 
-def get_observed_match_hint(data_dir, *, sender: str = "", ref: str = "", amount_egp=0) -> dict | None:
-    """Return read-only SmartCashGateway observed SMS/notification match hint for admin alerts."""
+def get_observed_match_hint(
+    data_dir,
+    *,
+    sender: str = "",
+    ref: str = "",
+    amount_egp=0,
+    req_created_at: float = 0,
+    req_expires_at: float = 0,
+    consumed_refs: set | None = None,
+) -> dict | None:
+    """Return read-only SmartCashGateway observed SMS/notification match hint for admin alerts.
+
+    Strictly rejects consumed references, events outside the request payment window,
+    and ambiguous sender-only collisions so historical transfers never show wrong refs.
+    """
     snd = _norm_phone(sender)
     rf = str(ref or "").strip().lower()
     amt_p = _egp_to_piastres(amount_egp)
+    consumed_norm = {str(x).strip().lower() for x in (consumed_refs or set()) if str(x).strip()}
     if not snd and not rf:
         return None
     with _LOCK:
         conn = _connect(data_dir)
         try:
-            rows = conn.execute("SELECT * FROM real_observed_transfers ORDER BY received_at DESC LIMIT 80").fetchall()
+            rows = conn.execute("SELECT * FROM real_observed_transfers ORDER BY occurred_at DESC, received_at DESC LIMIT 120").fetchall()
         finally:
             conn.close()
+
+    def _in_window(occ_ts: int) -> bool:
+        if req_created_at and req_created_at > 0:
+            exp = float(req_expires_at) if (req_expires_at and req_expires_at > 0) else (float(req_created_at) + 3600)
+            return (float(req_created_at) - 300) <= float(occ_ts) <= (exp + 60)
+        return True
+
+    def _fmt(r):
+        amt_ok = (amt_p <= 0) or (int(r["amount_piastres"]) == amt_p)
+        return {
+            "event_id": r["event_id"],
+            "provider": r["provider"],
+            "account": r["account"],
+            "sender": r["sender"],
+            "ref": r["ref"],
+            "amount_egp": _piastres_to_egp(int(r["amount_piastres"])),
+            "source": r["source"],
+            "occurred_at": int(r["occurred_at"]),
+            "amount_matches": amt_ok,
+            "verified_financial_proof": False,
+        }
+
+    # 1. Exact reference match always wins (if not consumed and within window).
+    if rf:
+        for r in rows:
+            ev_ref = str(r["ref"] or "").strip().lower()
+            if ev_ref == rf and ev_ref not in consumed_norm and _in_window(int(r["occurred_at"])):
+                return _fmt(r)
+        return None
+
+    # 2. Sender-only match must be unconsumed, within window, exact amount (if given), and unambiguous.
+    hits = []
     for r in rows:
-        if (rf and str(r["ref"]).strip().lower() == rf) or (snd and _norm_phone(r["sender"]) == snd):
-            amt_ok = (amt_p <= 0) or (int(r["amount_piastres"]) == amt_p)
-            return {
-                "event_id": r["event_id"],
-                "provider": r["provider"],
-                "account": r["account"],
-                "sender": r["sender"],
-                "ref": r["ref"],
-                "amount_egp": _piastres_to_egp(int(r["amount_piastres"])),
-                "source": r["source"],
-                "amount_matches": amt_ok,
-                "verified_financial_proof": False,
-            }
+        ev_ref = str(r["ref"] or "").strip().lower()
+        if ev_ref and ev_ref in consumed_norm:
+            continue
+        if not _in_window(int(r["occurred_at"])):
+            continue
+        if _norm_phone(r["sender"]) != snd:
+            continue
+        if amt_p > 0 and int(r["amount_piastres"]) != amt_p:
+            continue
+        hits.append(r)
+    if len(hits) == 1:
+        return _fmt(hits[0])
+    if len(hits) > 1:
+        return {
+            "event_id": hits[0]["event_id"],
+            "provider": hits[0]["provider"],
+            "account": hits[0]["account"],
+            "sender": hits[0]["sender"],
+            "ref": "",
+            "amount_egp": _piastres_to_egp(int(hits[0]["amount_piastres"])),
+            "source": hits[0]["source"],
+            "amount_matches": True,
+            "ambiguous": True,
+            "ambiguous_count": len(hits),
+            "verified_financial_proof": False,
+        }
     return None
 
 

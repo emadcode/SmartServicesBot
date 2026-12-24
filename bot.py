@@ -22786,8 +22786,26 @@ def receive_payment_proof(message):
                 adm_mk_auto.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{r_id}"))
                 gw_hint_txt = ""
                 try:
-                    obs_hint = smart_real_pay.get_observed_match_hint(DATA_DIR, sender=u_phone, ref=u_phone, amount_egp=amt)
-                    if obs_hint:
+                    _req_obj = PENDING_PAYMENTS.get(r_id) if isinstance(PENDING_PAYMENTS, dict) else {}
+                    _req_ref = str((_req_obj or {}).get("ref") or "").strip()
+                    _req_ts = float((_req_obj or {}).get("time") or time.time())
+                    _req_exp = float((_req_obj or {}).get("expires_at") or (_req_ts + 3600))
+                    _consumed = {str(k).strip() for k in (PROCESSED_TX or {}).keys() if str(k).strip()} if isinstance(globals().get("PROCESSED_TX"), dict) else set()
+                    obs_hint = smart_real_pay.get_observed_match_hint(
+                        DATA_DIR,
+                        sender=u_phone,
+                        ref=_req_ref,
+                        amount_egp=amt,
+                        req_created_at=_req_ts,
+                        req_expires_at=_req_exp,
+                        consumed_refs=_consumed,
+                    )
+                    if obs_hint and obs_hint.get("ambiguous"):
+                        gw_hint_txt = (
+                            f"\n⚠️ **تنبيه تطابق متعدد ({int(obs_hint.get('ambiguous_count') or 2)} تحويلات لنفس المبلغ والمرسل):** "
+                            f"يُرجى التحقق من رقم العملية الأصلي قبل الموافقة."
+                        )
+                    elif obs_hint:
                         match_lbl = "مطابق" if obs_hint.get("amount_matches") else "⚠️ مختلف"
                         gw_hint_txt = (
                             f"\n📡 **دليل مرصود في SmartCashGateway ({obs_hint['source']} — غير موثّق مالياً):**\n"
