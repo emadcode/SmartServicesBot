@@ -460,6 +460,46 @@ def init_db(data_dir: str) -> Path:
                     created_at INTEGER NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_sec_events_ts ON security_events(created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS receipt_fingerprints (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    req_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL DEFAULT '',
+                    file_unique_id TEXT NOT NULL DEFAULT '',
+                    sha256 TEXT NOT NULL DEFAULT '',
+                    dhash TEXT NOT NULL DEFAULT '',
+                    tx_ref TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_rfp_fuid ON receipt_fingerprints(file_unique_id);
+                CREATE INDEX IF NOT EXISTS idx_rfp_sha ON receipt_fingerprints(sha256);
+                CREATE INDEX IF NOT EXISTS idx_rfp_ref ON receipt_fingerprints(tx_ref);
+
+                CREATE TABLE IF NOT EXISTS notification_outbox (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dedup_key TEXT NOT NULL UNIQUE,
+                    req_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    sent_at INTEGER
+                );
+                CREATE INDEX IF NOT EXISTS idx_outbox_status ON notification_outbox(status, id ASC);
+
+                CREATE TABLE IF NOT EXISTS admin_approval_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    req_id TEXT NOT NULL,
+                    chat_id TEXT NOT NULL,
+                    message_id INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_at INTEGER NOT NULL,
+                    cleaned_at INTEGER,
+                    UNIQUE(req_id, chat_id, message_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_aam_req ON admin_approval_messages(req_id, status);
                 """
             )
         finally:
@@ -477,30 +517,273 @@ def _fmt_egp(val: Any) -> str:
         return "0"
 
 
+def cairo_day_start_ts(now_ts: Optional[int] = None) -> int:
+    """Return UTC epoch timestamp of 00:00:00 Africa/Cairo for the given instant."""
+    from datetime import datetime, timezone
+    ts = int(time.time() if now_ts is None else now_ts)
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Africa/Cairo")
+        dt = datetime.fromtimestamp(ts, tz=tz)
+        midnight = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        return int(midnight.timestamp())
+    except Exception:
+        # Egypt fallback (UTC+2) if tzdata is absent in minimal container
+        utc = datetime.fromtimestamp(ts, tz=timezone.utc)
+        local_day_start = utc.replace(hour=0, minute=0, second=0, microsecond=0)
+        return int(local_day_start.timestamp()) - 7200
+
+
+def compute_image_dhash(image_bytes: bytes) -> str:
+    """Compute 64-bit grayscale difference hash (16 hex chars) for resized/cropped dup detection."""
+    if not image_bytes:
+        return ""
+    try:
+        import io
+        from PIL import Image
+        with Image.open(io.BytesIO(image_bytes)) as im:
+            im = im.convert("L").resize((9, 8))
+            pixels = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
+        bits = 0
+        for row in range(8):
+            off = row * 9
+            for col in range(8):
+                bits = (bits << 1) | (1 if pixels[off + col] > pixels[off + col + 1] else 0)
+        return f"{bits:016x}"
+    except Exception:
+        return ""
+
+
+def hamming_distance_hex(h1: str, h2: str) -> int:
+    if not h1 or not h2 or len(h1) != len(h2):
+        return 999
+    try:
+        return (int(h1, 16) ^ int(h2, 16)).bit_count()
+    except Exception:
+        return 999
+
+
+def register_receipt_fingerprint(
+    data_dir: str,
+    req_id: str,
+    *,
+    user_id: str = "",
+    file_unique_id: str = "",
+    sha256_hex: str = "",
+    dhash_hex: str = "",
+    tx_ref: str = "",
+    status: str = "pending",
+    now_ts: Optional[int] = None,
+) -> None:
+    db_path = init_db(data_dir)
+    ts = int(time.time() if now_ts is None else now_ts)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute(
+                """INSERT INTO receipt_fingerprints(
+                    req_id, user_id, file_unique_id, sha256, dhash, tx_ref, status, created_at
+                ) VALUES (?,?,?,?,?,?,?,?)""",
+                (
+                    str(req_id).strip(),
+                    str(user_id).strip(),
+                    str(file_unique_id).strip(),
+                    str(sha256_hex).strip().lower(),
+                    str(dhash_hex).strip().lower(),
+                    str(tx_ref).strip().lower(),
+                    str(status or "pending").strip(),
+                    ts,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def mark_receipt_fingerprint_status(data_dir: str, req_id: str, status: str) -> None:
+    if not req_id:
+        return
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute(
+                "UPDATE receipt_fingerprints SET status=? WHERE req_id=?",
+                (str(status).strip(), str(req_id).strip()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def find_duplicate_fingerprint(
+    data_dir: str,
+    *,
+    file_unique_id: str = "",
+    sha256_hex: str = "",
+    dhash_hex: str = "",
+    tx_ref: str = "",
+    hamming_threshold: int = 6,
+) -> Optional[Dict[str, Any]]:
+    """Detect repeated, renamed, resized, cropped, or cross-customer duplicate receipts.
+
+    NOTE: Supplementary duplicate-detection signal only — NEVER financial proof.
+    Never exposes another customer's identity in customer-facing replies.
+    """
+    db_path = init_db(data_dir)
+    fuid = str(file_unique_id or "").strip()
+    sha = str(sha256_hex or "").strip().lower()
+    dh = str(dhash_hex or "").strip().lower()
+    ref_l = str(tx_ref or "").strip().lower()
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            if fuid:
+                row = conn.execute(
+                    "SELECT req_id, user_id, status, 'file_unique_id' AS match_kind FROM receipt_fingerprints WHERE file_unique_id=? ORDER BY id DESC LIMIT 1",
+                    (fuid,),
+                ).fetchone()
+                if row:
+                    return dict(row)
+            if sha:
+                row = conn.execute(
+                    "SELECT req_id, user_id, status, 'sha256' AS match_kind FROM receipt_fingerprints WHERE sha256=? ORDER BY id DESC LIMIT 1",
+                    (sha,),
+                ).fetchone()
+                if row:
+                    return dict(row)
+            if ref_l and len(ref_l) >= 5:
+                row = conn.execute(
+                    "SELECT req_id, user_id, status, 'tx_ref' AS match_kind FROM receipt_fingerprints WHERE tx_ref=? ORDER BY id DESC LIMIT 1",
+                    (ref_l,),
+                ).fetchone()
+                if row:
+                    return dict(row)
+            if dh and len(dh) == 16:
+                rows = conn.execute(
+                    "SELECT req_id, user_id, status, dhash FROM receipt_fingerprints WHERE dhash<>'' ORDER BY id DESC LIMIT 500"
+                ).fetchall()
+                for r in rows:
+                    if hamming_distance_hex(dh, str(r["dhash"])) <= hamming_threshold:
+                        return {
+                            "req_id": r["req_id"],
+                            "user_id": r["user_id"],
+                            "status": r["status"],
+                            "match_kind": "perceptual_dhash",
+                        }
+            return None
+        finally:
+            conn.close()
+
+
+def enqueue_notification_once(
+    data_dir: str,
+    dedup_key: str,
+    req_id: str,
+    user_id: str,
+    message: str,
+    now_ts: Optional[int] = None,
+) -> bool:
+    """Insert a customer notification into durable outbox once; returns False if already queued/sent."""
+    db_path = init_db(data_dir)
+    ts = int(time.time() if now_ts is None else now_ts)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            cur = conn.execute(
+                """INSERT OR IGNORE INTO notification_outbox(
+                    dedup_key, req_id, user_id, message, status, attempts, created_at
+                ) VALUES (?,?,?,?, 'pending', 0, ?)""",
+                (str(dedup_key), str(req_id), str(user_id), str(message), ts),
+            )
+            conn.commit()
+            return bool(cur.rowcount)
+        finally:
+            conn.close()
+
+
+def mark_notification_sent(data_dir: str, dedup_key: str, ok: bool, now_ts: Optional[int] = None) -> None:
+    db_path = init_db(data_dir)
+    ts = int(time.time() if now_ts is None else now_ts)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            if ok:
+                conn.execute(
+                    "UPDATE notification_outbox SET status='sent', attempts=attempts+1, sent_at=? WHERE dedup_key=?",
+                    (ts, str(dedup_key)),
+                )
+            else:
+                conn.execute(
+                    "UPDATE notification_outbox SET attempts=attempts+1 WHERE dedup_key=?",
+                    (str(dedup_key),),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def record_admin_approval_message(data_dir: str, req_id: str, chat_id: Any, message_id: int, now_ts: Optional[int] = None) -> None:
+    if not req_id or not message_id:
+        return
+    db_path = init_db(data_dir)
+    ts = int(time.time() if now_ts is None else now_ts)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute(
+                """INSERT OR IGNORE INTO admin_approval_messages(
+                    req_id, chat_id, message_id, status, created_at
+                ) VALUES (?,?,?, 'active', ?)""",
+                (str(req_id), str(chat_id), int(message_id), ts),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def pop_active_admin_approval_messages(data_dir: str, req_id: str, now_ts: Optional[int] = None) -> list:
+    if not req_id:
+        return []
+    db_path = init_db(data_dir)
+    ts = int(time.time() if now_ts is None else now_ts)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            rows = conn.execute(
+                "SELECT chat_id, message_id FROM admin_approval_messages WHERE req_id=? AND status='active'",
+                (str(req_id),),
+            ).fetchall()
+            if rows:
+                conn.execute(
+                    "UPDATE admin_approval_messages SET status='cleaned', cleaned_at=? WHERE req_id=? AND status='active'",
+                    (ts, str(req_id)),
+                )
+                conn.commit()
+            return [(r["chat_id"], int(r["message_id"])) for r in rows]
+        finally:
+            conn.close()
+
+
 def format_recharge_success_message(
     amount_egp: Any,
     balance_egp: Any,
-    tx_id: Any,
+    tx_id: Any = "",
     lang: str = "ar",
 ) -> str:
-    """Exact Arabic confirmation required after successful automatic credit."""
+    """Clean customer confirmation — intentionally omits internal refs & gateway diagnostics."""
     amt_s = _fmt_egp(amount_egp)
     bal_s = _fmt_egp(balance_egp)
-    tid_s = str(tx_id or "").strip() or "N/A"
     if str(lang).lower() == "en":
         return (
             f"✅ Balance recharged successfully\n\n"
             f"💰 Amount: {amt_s} EGP\n\n"
-            f"💳 Current balance: {bal_s} EGP\n\n"
-            f"🔢 Transaction ID: {tid_s}\n\n"
-            f"Thank you for using our services."
+            f"💳 Current balance: {bal_s} EGP"
         )
     return (
         f"✅ تم شحن رصيدك بنجاح\n\n"
         f"💰 المبلغ: {amt_s} جنيه\n\n"
-        f"💳 رصيدك الحالي: {bal_s} جنيه\n\n"
-        f"🔢 رقم العملية: {tid_s}\n\n"
-        f"شكراً لاستخدامك خدماتنا ❤️"
+        f"💳 رصيدك الحالي: {bal_s} جنيه"
     )
 
 
@@ -1232,15 +1515,16 @@ def evaluate_and_process_candidate(
                     "mode": mode_norm,
                 }
 
-            # Configurable internal risk limits (default 500 EGP/tx, 1000/day, 5000 global/day)
+            # Configurable internal risk limits (default 5-500 EGP/tx, 1000/day, 5000 global/day in Africa/Cairo)
             limits = get_auto_credit_limits(data_dir=data_dir)
+            min_tx_p = 500  # 5.00 EGP internal minimum
             max_tx_p = amount_to_piastres(max_tx_egp) if max_tx_egp is not None else limits["max_tx_piastres"]
             max_day_p = amount_to_piastres(max_daily_egp) if max_daily_egp is not None else limits["max_daily_piastres"]
             global_day_p = amount_to_piastres(global_daily_egp) if global_daily_egp is not None else limits["global_daily_piastres"]
-            cutoff_24h = ts - 86400
+            cutoff_cairo_day = cairo_day_start_ts(ts)
             cust_24h_row = conn.execute(
                 "SELECT COALESCE(SUM(amount_piastres), 0) AS s, COUNT(*) AS c FROM verified_credit_ledger WHERE user_id=? AND mode=? AND created_at>=?",
-                (user_id, mode_norm, cutoff_24h),
+                (user_id, mode_norm, cutoff_cairo_day),
             ).fetchone()
             cust_15m_row = conn.execute(
                 "SELECT COALESCE(SUM(amount_piastres), 0) AS s, COUNT(*) AS c FROM verified_credit_ledger WHERE user_id=? AND mode=? AND created_at>=?",
@@ -1248,14 +1532,16 @@ def evaluate_and_process_candidate(
             ).fetchone()
             glob_24h_row = conn.execute(
                 "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM verified_credit_ledger WHERE mode=? AND created_at>=?",
-                (mode_norm, cutoff_24h),
+                (mode_norm, cutoff_cairo_day),
             ).fetchone()
             cust_24h_p = int(cust_24h_row["s"]) if cust_24h_row else 0
             cust_15m_p = int(cust_15m_row["s"]) if cust_15m_row else 0
             cust_15m_c = int(cust_15m_row["c"]) if cust_15m_row else 0
             glob_24h_p = int(glob_24h_row["s"]) if glob_24h_row else 0
             limit_reason = ""
-            if max_tx_p > 0 and norm["amount_piastres"] > max_tx_p:
+            if norm["amount_piastres"] < min_tx_p:
+                limit_reason = "below_min_auto_limit"
+            elif max_tx_p > 0 and norm["amount_piastres"] > max_tx_p:
                 limit_reason = "exceeds_per_tx_limit"
             elif max_tx_p > 0 and cust_15m_c >= 1 and (cust_15m_p + norm["amount_piastres"]) > max_tx_p:
                 # Rapid transaction-splitting guard (multiple rapid transfers exceeding single-tx limit)
@@ -1418,19 +1704,25 @@ def evaluate_and_process_candidate(
 
     lang = str(req.get("lang") or "ar").lower()
     message_text = format_recharge_success_message(amount_egp, new_balance_egp, tx_id, lang=lang)
+    outbox_key = f"credit_ok:{credit_key}"
+    should_notify = enqueue_notification_once(data_dir, outbox_key, req_id, user_id, message_text, now_ts=ts)
     notified = False
-    if callable(notify_fn):
+    if should_notify and callable(notify_fn):
         try:
             notify_fn(user_id, message_text, {"req_id": req_id, "tx_id": tx_id, "amount_egp": amount_egp, "balance_after": new_balance_egp, "mode": mode_norm})
             notified = True
+            mark_notification_sent(data_dir, outbox_key, True, now_ts=ts)
             with _lock_for(str(db_path)):
                 conn = _connect(db_path)
                 try:
                     conn.execute("UPDATE payment_lifecycle SET notified_at=? WHERE req_id=?", (ts, req_id))
+                    conn.commit()
                 finally:
                     conn.close()
         except Exception:
+            mark_notification_sent(data_dir, outbox_key, False, now_ts=ts)
             notified = False
+    mark_receipt_fingerprint_status(data_dir, req_id, "credited")
 
     return {
         "ok": True,
