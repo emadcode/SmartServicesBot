@@ -1,0 +1,544 @@
+# -*- coding: utf-8 -*-
+"""SmartServicesBot — Live Bot Studio & Unified Telegram Payment Template Engine.
+
+Features:
+- 12 distinct, Telegram-supported payment design presets covering all 12 stages.
+- Shared rendering engine used by both the dashboard live simulator and real bot.
+- Strict template variable validation, HTML escaping of dynamic user input, and
+  Telegram 4096-character limit enforcement.
+- Persistent SQLite store (WAL + BEGIN IMMEDIATE) with drafts, atomic publishing,
+  version history, rollback, restore default, payment account metadata, and audit log.
+- Zero secrets stored or exposed. Visual publishing NEVER weakens financial verification.
+"""
+
+from __future__ import annotations
+
+import copy
+import html
+import json
+import re
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+DB_FILENAME = "bot_studio.sqlite3"
+TELEGRAM_MAX_LEN = 4096
+
+ALL_STAGES = (
+    "main_menu",
+    "recharge_menu",
+    "amount_selection",
+    "method_selection",
+    "payment_instructions",
+    "sender_info",
+    "receipt_submission",
+    "payment_verification",
+    "success",
+    "failed",
+    "manual_review",
+    "cancelled",
+)
+
+ALLOWED_VARS = (
+    "amount",
+    "currency",
+    "wallet_number",
+    "receiver_name",
+    "sender_name",
+    "sender_phone",
+    "transaction_id",
+    "customer_name",
+    "customer_balance",
+    "bot_username",
+    "support_username",
+)
+
+_VAR_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
+
+DEFAULT_PAYMENT_ACCOUNTS = [
+    {"id": "vodafone", "name_ar": "فودافون كاش", "name_en": "Vodafone Cash", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "wallet1", "instructions_ar": "حوّل المبلغ بالضبط ثم أرسل رقم المحوّل.", "min_egp": 5, "max_egp": 50000, "presets": [10, 50, 100, 200, 500, 1000], "enabled": True, "order": 1, "verified_auto": True},
+    {"id": "instapay", "name_ar": "إنستاباي", "name_en": "InstaPay", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "ip_main", "instructions_ar": "حوّل عبر إنستاباي ثم اكتب اسمك بالكامل كما يظهر بالتطبيق.", "min_egp": 5, "max_egp": 50000, "presets": [10, 50, 100, 200, 500, 1000], "enabled": True, "order": 2, "verified_auto": False},
+    {"id": "orange", "name_ar": "أورنج كاش", "name_en": "Orange Cash", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "", "instructions_ar": "حوّل المبلغ ثم أرسل رقم المحوّل.", "min_egp": 5, "max_egp": 50000, "presets": [10, 50, 100, 200, 500, 1000], "enabled": False, "order": 3, "verified_auto": False},
+    {"id": "etisalat", "name_ar": "إي آند كاش", "name_en": "e& Cash", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "", "instructions_ar": "حوّل المبلغ ثم أرسل رقم المحوّل.", "min_egp": 5, "max_egp": 50000, "presets": [10, 50, 100, 200, 500, 1000], "enabled": False, "order": 4, "verified_auto": False},
+    {"id": "we", "name_ar": "وي باي", "name_en": "WE Pay", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "", "instructions_ar": "حوّل المبلغ ثم أرسل رقم المحوّل.", "min_egp": 5, "max_egp": 50000, "presets": [10, 50, 100, 200, 500, 1000], "enabled": False, "order": 5, "verified_auto": False},
+    {"id": "bank", "name_ar": "تحويل بنكي", "name_en": "Bank Transfer", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "", "instructions_ar": "أرسل تفاصيل التحويل للمراجعة.", "min_egp": 100, "max_egp": 50000, "presets": [100, 200, 500, 1000], "enabled": False, "order": 6, "verified_auto": False},
+    {"id": "binance", "name_ar": "Binance Pay", "name_en": "Binance Pay", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "", "instructions_ar": "أرسل معرف العملية بعد الدفع.", "min_egp": 50, "max_egp": 50000, "presets": [50, 100, 200, 500, 1000], "enabled": False, "order": 7, "verified_auto": False},
+    {"id": "usdt_bep20", "name_ar": "USDT BEP20", "name_en": "USDT BEP20", "receiver_number": "", "receiver_name": "", "address": "", "wallet_id": "", "instructions_ar": "تحويل على شبكة BEP20 فقط.", "min_egp": 50, "max_egp": 50000, "presets": [50, 100, 200, 500, 1000], "enabled": False, "order": 8, "verified_auto": False},
+]
+
+
+def _make_stages(
+    *,
+    sep: str,
+    prefix: str,
+    ok: str,
+    money: str,
+    card: str,
+    pin: str,
+    warn: str,
+    err: str,
+    cancel: str,
+    bold: bool = True,
+    btn_style: str = "emoji",
+) -> Dict[str, Dict[str, Any]]:
+    def b(text: str) -> str:
+        return f"<b>{text}</b>" if bold else text
+
+    def btn(icon: str, label: str) -> str:
+        if btn_style == "none":
+            return label
+        return f"{icon} {label}".strip()
+
+    s = f"\n{sep}\n" if sep else "\n"
+    return {
+        "main_menu": {
+            "text": f"{prefix}{b('أهلاً بك يا {{customer_name}}')}{s}رصيدك الحالي: {b('{{customer_balance}} {{currency}}')}\nاختر من القائمة بالأسفل:",
+            "buttons": [[btn("🛒", "المتجر والخدمات")], [btn(money, "شحن الرصيد"), btn("👤", "حسابي")], [btn("💬", "الدعم")]],
+        },
+        "recharge_menu": {
+            "text": f"{prefix}{b('شحن الرصيد')}{s}اختر طريقة الدفع المناسبة لك:",
+            "buttons": [[btn("🇪🇬", "دفع مصري")], [btn("🟡", "USDT BEP20"), btn("🔶", "Binance Pay")], [btn(cancel, "إلغاء")]],
+        },
+        "amount_selection": {
+            "text": f"{prefix}{b('اختيار المبلغ')}{s}اختر مبلغ الشحن أو اكتب المبلغ بالأرقام:",
+            "buttons": [
+                [btn("⚡", "10 {{currency}}"), btn("⚡", "50 {{currency}}")],
+                [btn("🔥", "100 {{currency}}"), btn("💎", "200 {{currency}}")],
+                [btn("👑", "500 {{currency}}"), btn("🚀", "1000 {{currency}}")],
+                [btn("✏️", "مبلغ مخصص")],
+                [btn(cancel, "إلغاء")],
+            ],
+        },
+        "method_selection": {
+            "text": f"{prefix}{b('طريقة الدفع — {{amount}} {{currency}}')}{s}اختر قناة التحويل:",
+            "buttons": [[btn("💛", "InstaPay"), btn("📱", "محفظة إلكترونية")], [btn(cancel, "إلغاء")]],
+        },
+        "payment_instructions": {
+            "text": f"{prefix}{b('تفاصيل التحويل')}{s}{money} المبلغ المطلوب: {b('{{amount}} {{currency}}')}\n{pin} حساب الاستلام: <code>{{wallet_number}}</code>\nالاسم: {{receiver_name}}",
+            "buttons": [[btn("📤", "أرسلت التحويل")], [btn(cancel, "إلغاء")]],
+        },
+        "sender_info": {
+            "text": f"{prefix}{b('بيانات المحوّل')}{s}اكتب رقم الهاتف المحوّل منه (أو اسمك بالكامل في إنستاباي):",
+            "buttons": [[btn(cancel, "إلغاء")]],
+        },
+        "receipt_submission": {
+            "text": f"{prefix}{b('إرفاق الإيصال (اختياري)')}{s}يمكنك إرسال صورة الإيصال كدليل مساعد لتسريع المطابقة.",
+            "buttons": [[btn("⏭", "تخطي ومتابعة")], [btn(cancel, "إلغاء")]],
+        },
+        "payment_verification": {
+            "text": f"{prefix}{b('جاري التحقق')}{s}طلبك قيد الفحص الآن — المبلغ: {b('{{amount}} {{currency}}')}\nالمرسل: {{sender_phone}}",
+            "buttons": [[btn(cancel, "إلغاء")]],
+        },
+        "success": {
+            "text": f"{ok} {b('تم شحن رصيدك بنجاح')}\n\n{money} المبلغ: {{{{amount}}}} جنيه\n\n{card} رصيدك الحالي: {{{{customer_balance}}}} جنيه\n\n{pin} رقم العملية: {{{{transaction_id}}}}\n\nشكراً لاستخدامك خدماتنا",
+            "buttons": [[btn("🛒", "العودة للمتجر")], [btn(money, "شحن مرة أخرى")]],
+        },
+        "failed": {
+            "text": f"{err} {b('تعذر تأكيد الدفع')}{s}لم يتم العثور على تحويل مطابق لبياناتك.\nتواصل مع الدعم: {{{{support_username}}}}",
+            "buttons": [[btn("🔁", "إعادة المحاولة")], [btn("💬", "الدعم")]],
+        },
+        "manual_review": {
+            "text": f"{warn} {b('قيد المراجعة السريعة')}{s}تم استلام طلبك بمبلغ {{{{amount}}}} {{{{currency}}}} وتحويله للمراجعة لضمان الأمان.",
+            "buttons": [[btn("💬", "الدعم")]],
+        },
+        "cancelled": {
+            "text": f"{cancel} {b('تم إلغاء عملية الشحن')}{s}يمكنك البدء من جديد في أي وقت.",
+            "buttons": [[btn("🏠", "القائمة الرئيسية")]],
+        },
+    }
+
+
+PRESET_DEFINITIONS: List[Dict[str, Any]] = [
+    {"id": "classic_telegram", "name_ar": "تيليجرام الكلاسيكي", "name_en": "Classic Telegram", "sep": "━━━━━━━━━━━━", "prefix": "🔹 ", "ok": "✅", "money": "💰", "card": "💳", "pin": "🔢", "warn": "🛡️", "err": "❌", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+    {"id": "minimal", "name_ar": "بسيط Minimal", "name_en": "Minimal", "sep": "──────────", "prefix": "", "ok": "✓", "money": "", "card": "", "pin": "#", "warn": "!", "err": "×", "cancel": "×", "bold": False, "btn_style": "none"},
+    {"id": "professional", "name_ar": "احترافي Professional", "name_en": "Professional", "sep": "────────────────", "prefix": "▪ ", "ok": "✅", "money": "💵", "card": "💼", "pin": "🔖", "warn": "⚠️", "err": "⛔", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+    {"id": "modern_fintech", "name_ar": "فينتك عصري Fintech", "name_en": "Modern Fintech", "sep": "┄┄┄┄┄┄┄┄┄┄┄┄", "prefix": "◈ ", "ok": "✅", "money": "💰", "card": "💳", "pin": "🧾", "warn": "🛡️", "err": "⚠️", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+    {"id": "compact", "name_ar": "مختصر Compact", "name_en": "Compact", "sep": "", "prefix": "", "ok": "✅", "money": "💰", "card": "💳", "pin": "#", "warn": "⏳", "err": "❌", "cancel": "✖", "bold": True, "btn_style": "emoji"},
+    {"id": "premium", "name_ar": "بريميوم Premium", "name_en": "Premium", "sep": "✦ ─────────── ✦", "prefix": "✨ ", "ok": "✅", "money": "💎", "card": "👑", "pin": "🔐", "warn": "🛡️", "err": "❌", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+    {"id": "clean_arabic", "name_ar": "عربي نظيف Clean Arabic", "name_en": "Clean Arabic", "sep": "────────────", "prefix": "• ", "ok": "✅", "money": "💰", "card": "💳", "pin": "🔢", "warn": "🛡", "err": "✖", "cancel": "رجوع", "bold": True, "btn_style": "emoji"},
+    {"id": "no_emoji", "name_ar": "بدون إيموجي No Emoji", "name_en": "No Emoji", "sep": "----------", "prefix": "", "ok": "[تم]", "money": "-", "card": "-", "pin": "#", "warn": "[مراجعة]", "err": "[خطأ]", "cancel": "إلغاء", "bold": True, "btn_style": "none"},
+    {"id": "icon_based", "name_ar": "أيقونات فقط Icon Based", "name_en": "Icon Based", "sep": "▫️▫️▫️▫️▫️", "prefix": "🔹 ", "ok": "🟢", "money": "💸", "card": "🏦", "pin": "🆔", "warn": "🟡", "err": "🔴", "cancel": "⚫", "bold": True, "btn_style": "emoji"},
+    {"id": "modern_cards", "name_ar": "بطاقات Modern Cards", "name_en": "Modern Cards", "sep": "════════════════", "prefix": "▣ ", "ok": "☑️", "money": "💰", "card": "💳", "pin": "📌", "warn": "🛡️", "err": "❗", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+    {"id": "express_payment", "name_ar": "دفع سريع Express", "name_en": "Express Payment", "sep": "⚡────────⚡", "prefix": "⚡ ", "ok": "✅", "money": "💰", "card": "💳", "pin": "⚡", "warn": "⏳", "err": "❌", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+    {"id": "custom_style", "name_ar": "تصميم مخصص Custom", "name_en": "Custom Style", "sep": "━━━━━━━━━━━━", "prefix": "", "ok": "✅", "money": "💰", "card": "💳", "pin": "🔢", "warn": "🛡️", "err": "❌", "cancel": "✖️", "bold": True, "btn_style": "emoji"},
+]
+
+PRESETS: Dict[str, Dict[str, Any]] = {}
+for _p in PRESET_DEFINITIONS:
+    PRESETS[_p["id"]] = {
+        "id": _p["id"],
+        "name_ar": _p["name_ar"],
+        "name_en": _p["name_en"],
+        "separator": _p["sep"],
+        "bold": _p["bold"],
+        "stages": _make_stages(
+            sep=_p["sep"], prefix=_p["prefix"], ok=_p["ok"], money=_p["money"],
+            card=_p["card"], pin=_p["pin"], warn=_p["warn"], err=_p["err"],
+            cancel=_p["cancel"], bold=_p["bold"], btn_style=_p["btn_style"],
+        ),
+    }
+
+DEFAULT_PRESET_ID = "modern_fintech"
+
+_LOCKS: Dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for(db_path: str) -> threading.RLock:
+    with _LOCKS_GUARD:
+        lk = _LOCKS.get(db_path)
+        if lk is None:
+            lk = threading.RLock()
+            _LOCKS[db_path] = lk
+        return lk
+
+
+def _db_path(data_dir: str) -> Path:
+    base = Path(data_dir or ".")
+    base.mkdir(parents=True, exist_ok=True)
+    return base / DB_FILENAME
+
+
+def _connect(path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(path), timeout=20.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=10000")
+    return conn
+
+
+def init_db(data_dir: str) -> Path:
+    path = _db_path(data_dir)
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS bot_studio_versions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind TEXT NOT NULL, -- 'draft' | 'published' | 'archive'
+                    preset_id TEXT NOT NULL,
+                    template_json TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT 'admin',
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_bs_kind ON bot_studio_versions(kind, id DESC);
+
+                CREATE TABLE IF NOT EXISTS bot_studio_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_by TEXT NOT NULL DEFAULT 'admin',
+                    updated_at INTEGER NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS bot_studio_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    action TEXT NOT NULL,
+                    actor TEXT NOT NULL DEFAULT 'admin',
+                    detail TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL
+                );
+                """
+            )
+            # Ensure default published template exists
+            has_pub = conn.execute("SELECT 1 FROM bot_studio_versions WHERE kind='published' LIMIT 1").fetchone()
+            if has_pub is None:
+                ts = int(time.time())
+                tpl = json.dumps(PRESETS[DEFAULT_PRESET_ID], ensure_ascii=False)
+                conn.execute(
+                    "INSERT INTO bot_studio_versions(kind, preset_id, template_json, note, actor, created_at) VALUES (?,?,?,?,?,?)",
+                    ("published", DEFAULT_PRESET_ID, tpl, "Default Modern Fintech preset", "system", ts),
+                )
+            has_acc = conn.execute("SELECT 1 FROM bot_studio_meta WHERE key='payment_accounts'").fetchone()
+            if has_acc is None:
+                conn.execute(
+                    "INSERT INTO bot_studio_meta(key, value, updated_by, updated_at) VALUES (?,?,?,?)",
+                    ("payment_accounts", json.dumps(DEFAULT_PAYMENT_ACCOUNTS, ensure_ascii=False), "system", int(time.time())),
+                )
+        finally:
+            conn.close()
+    return path
+
+
+def list_presets() -> List[Dict[str, Any]]:
+    return [copy.deepcopy(PRESETS[p["id"]]) for p in PRESET_DEFINITIONS]
+
+
+def validate_template(template: Dict[str, Any]) -> Tuple[bool, str]:
+    if not isinstance(template, dict):
+        return False, "invalid_template_object"
+    stages = template.get("stages")
+    if not isinstance(stages, dict) or not stages:
+        return False, "missing_stages"
+    for stage_key in ALL_STAGES:
+        st = stages.get(stage_key)
+        if not isinstance(st, dict):
+            return False, f"missing_stage:{stage_key}"
+        txt = str(st.get("text") or "")
+        if len(txt) > TELEGRAM_MAX_LEN:
+            return False, f"text_too_long:{stage_key}"
+        # Validate placeholder names (disallow unknown injection tokens)
+        for m in _VAR_RE.finditer(txt):
+            if m.group(1) not in ALLOWED_VARS:
+                return False, f"invalid_variable:{m.group(1)}"
+        btns = st.get("buttons")
+        if btns is not None:
+            if not isinstance(btns, list) or len(btns) > 12:
+                return False, f"invalid_buttons:{stage_key}"
+            for row in btns:
+                if not isinstance(row, list) or len(row) > 4:
+                    return False, f"invalid_button_row:{stage_key}"
+    return True, "ok"
+
+
+def render_stage(
+    template: Dict[str, Any],
+    stage: str,
+    variables: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Shared safe rendering engine for BOTH live dashboard preview and real Telegram bot."""
+    if stage not in ALL_STAGES:
+        stage = "recharge_menu"
+    st = ((template or {}).get("stages") or {}).get(stage) or PRESETS[DEFAULT_PRESET_ID]["stages"][stage]
+    raw_text = str(st.get("text") or "")
+    raw_vars = variables or {}
+
+    def _replace(match: re.Match) -> str:
+        key = match.group(1)
+        if key not in ALLOWED_VARS:
+            return ""
+        val = str(raw_vars.get(key, "") or "")
+        # Escape dynamic user input so HTML injection can never occur in Telegram parse_mode='HTML'
+        return html.escape(val, quote=False)
+
+    rendered_text = _VAR_RE.sub(_replace, raw_text)[:TELEGRAM_MAX_LEN]
+    rendered_buttons: List[List[str]] = []
+    for row in (st.get("buttons") or []):
+        rendered_row = []
+        for b in row:
+            rendered_row.append(_VAR_RE.sub(_replace, str(b or ""))[:64])
+        if rendered_row:
+            rendered_buttons.append(rendered_row)
+    return {
+        "stage": stage,
+        "text": rendered_text,
+        "buttons": rendered_buttons,
+        "parse_mode": "HTML",
+    }
+
+
+def get_active_template(data_dir: str, *, kind: str = "published") -> Dict[str, Any]:
+    """Fetch latest published (or draft) template with safe default fallback."""
+    try:
+        path = init_db(data_dir)
+        with _lock_for(str(path)):
+            conn = _connect(path)
+            try:
+                row = conn.execute(
+                    "SELECT id, preset_id, template_json, note, actor, created_at "
+                    "FROM bot_studio_versions WHERE kind=? ORDER BY id DESC LIMIT 1",
+                    (kind,),
+                ).fetchone()
+                if row is None and kind == "draft":
+                    row = conn.execute(
+                        "SELECT id, preset_id, template_json, note, actor, created_at "
+                        "FROM bot_studio_versions WHERE kind='published' ORDER BY id DESC LIMIT 1"
+                    ).fetchone()
+                if row is not None:
+                    tpl = json.loads(row["template_json"])
+                    ok, _ = validate_template(tpl)
+                    if ok:
+                        return {
+                            "version_id": int(row["id"]),
+                            "kind": kind,
+                            "preset_id": str(row["preset_id"]),
+                            "note": str(row["note"]),
+                            "actor": str(row["actor"]),
+                            "created_at": int(row["created_at"]),
+                            "template": tpl,
+                        }
+            finally:
+                conn.close()
+    except Exception:
+        pass
+    return {
+        "version_id": 0,
+        "kind": "fallback",
+        "preset_id": DEFAULT_PRESET_ID,
+        "note": "Safe fallback preset",
+        "actor": "system",
+        "created_at": int(time.time()),
+        "template": copy.deepcopy(PRESETS[DEFAULT_PRESET_ID]),
+    }
+
+
+def save_draft(data_dir: str, template: Dict[str, Any], *, note: str = "", actor: str = "admin") -> Dict[str, Any]:
+    ok, reason = validate_template(template)
+    if not ok:
+        return {"ok": False, "error": reason}
+    path = init_db(data_dir)
+    ts = int(time.time())
+    preset_id = str(template.get("id") or "custom_style")
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO bot_studio_versions(kind, preset_id, template_json, note, actor, created_at) VALUES (?,?,?,?,?,?)",
+                ("draft", preset_id, json.dumps(template, ensure_ascii=False), str(note or "")[:200], str(actor or "admin")[:64], ts),
+            )
+            conn.execute(
+                "INSERT INTO bot_studio_audit(action, actor, detail, created_at) VALUES (?,?,?,?)",
+                ("save_draft", str(actor or "admin")[:64], f"preset={preset_id}", ts),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+    return {"ok": True, "preset_id": preset_id, "saved_at": ts}
+
+
+def publish_template(data_dir: str, template: Dict[str, Any], *, note: str = "", actor: str = "admin") -> Dict[str, Any]:
+    """Atomically publish template (live instantly — no bot restart required)."""
+    ok, reason = validate_template(template)
+    if not ok:
+        return {"ok": False, "error": reason}
+    path = init_db(data_dir)
+    ts = int(time.time())
+    preset_id = str(template.get("id") or "custom_style")
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            cur = conn.execute("SELECT id FROM bot_studio_versions WHERE kind='published' ORDER BY id DESC LIMIT 1").fetchone()
+            if cur is not None:
+                conn.execute("UPDATE bot_studio_versions SET kind='archive' WHERE id=?", (int(cur["id"]),))
+            new_cur = conn.execute(
+                "INSERT INTO bot_studio_versions(kind, preset_id, template_json, note, actor, created_at) VALUES (?,?,?,?,?,?)",
+                ("published", preset_id, json.dumps(template, ensure_ascii=False), str(note or "")[:200], str(actor or "admin")[:64], ts),
+            )
+            conn.execute(
+                "INSERT INTO bot_studio_audit(action, actor, detail, created_at) VALUES (?,?,?,?)",
+                ("publish_template", str(actor or "admin")[:64], f"version={new_cur.lastrowid} preset={preset_id}", ts),
+            )
+            conn.execute("COMMIT")
+            return {"ok": True, "version_id": int(new_cur.lastrowid), "preset_id": preset_id, "published_at": ts}
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+
+def rollback_to_version(data_dir: str, version_id: int, *, actor: str = "admin") -> Dict[str, Any]:
+    path = init_db(data_dir)
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            row = conn.execute("SELECT preset_id, template_json FROM bot_studio_versions WHERE id=?", (int(version_id),)).fetchone()
+            if row is None:
+                return {"ok": False, "error": "version_not_found"}
+            tpl = json.loads(row["template_json"])
+        finally:
+            conn.close()
+    return publish_template(data_dir, tpl, note=f"Rollback to v{version_id}", actor=actor)
+
+
+def list_history(data_dir: str, limit: int = 20) -> List[Dict[str, Any]]:
+    path = init_db(data_dir)
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            rows = conn.execute(
+                "SELECT id, kind, preset_id, note, actor, created_at FROM bot_studio_versions "
+                "WHERE kind IN ('published','archive') ORDER BY id DESC LIMIT ?",
+                (max(1, min(50, int(limit or 20))),),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+
+def get_payment_accounts(data_dir: str) -> List[Dict[str, Any]]:
+    path = init_db(data_dir)
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            row = conn.execute("SELECT value FROM bot_studio_meta WHERE key='payment_accounts'").fetchone()
+            if row:
+                data = json.loads(row["value"])
+                if isinstance(data, list):
+                    return data
+        finally:
+            conn.close()
+    return copy.deepcopy(DEFAULT_PAYMENT_ACCOUNTS)
+
+
+def save_payment_accounts(data_dir: str, accounts: List[Dict[str, Any]], *, actor: str = "admin", confirmed: bool = False) -> Dict[str, Any]:
+    """Protected payment account metadata update (requires explicit admin confirmation)."""
+    if not confirmed:
+        return {"ok": False, "error": "confirmation_required"}
+    if not isinstance(accounts, list) or not accounts:
+        return {"ok": False, "error": "invalid_accounts"}
+    allowed_ids = {a["id"] for a in DEFAULT_PAYMENT_ACCOUNTS}
+    cleaned = []
+    for item in accounts:
+        if not isinstance(item, dict) or str(item.get("id") or "") not in allowed_ids:
+            continue
+        cleaned.append({
+            "id": str(item["id"]),
+            "name_ar": str(item.get("name_ar") or "")[:40],
+            "name_en": str(item.get("name_en") or "")[:40],
+            "receiver_number": str(item.get("receiver_number") or "")[:40],
+            "receiver_name": str(item.get("receiver_name") or "")[:80],
+            "address": str(item.get("address") or "")[:120],
+            "wallet_id": str(item.get("wallet_id") or "")[:40],
+            "instructions_ar": str(item.get("instructions_ar") or "")[:240],
+            "min_egp": max(1, float(item.get("min_egp") or 5)),
+            "max_egp": max(5, float(item.get("max_egp") or 50000)),
+            "presets": [int(x) for x in (item.get("presets") or [10, 50, 100, 200, 500, 1000])][:8],
+            "enabled": bool(item.get("enabled", False)),
+            "order": int(item.get("order") or 99),
+            "verified_auto": False,  # Visual settings can NEVER unlock financial verification!
+        })
+    path = init_db(data_dir)
+    ts = int(time.time())
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO bot_studio_meta(key, value, updated_by, updated_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+                ("payment_accounts", json.dumps(cleaned, ensure_ascii=False), str(actor or "admin")[:64], ts),
+            )
+            conn.execute(
+                "INSERT INTO bot_studio_audit(action, actor, detail, created_at) VALUES (?,?,?,?)",
+                ("update_payment_accounts", str(actor or "admin")[:64], f"count={len(cleaned)}", ts),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+    return {"ok": True, "count": len(cleaned), "updated_at": ts}
+
+
+def get_audit_log(data_dir: str, limit: int = 30) -> List[Dict[str, Any]]:
+    path = init_db(data_dir)
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            rows = conn.execute(
+                "SELECT action, actor, detail, created_at FROM bot_studio_audit ORDER BY id DESC LIMIT ?",
+                (max(1, min(100, int(limit or 30))),),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
