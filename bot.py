@@ -11890,6 +11890,19 @@ def _sync_production_pending_mirror():
     if os.environ.get("REAL_PAYMENT_SYNC_ENABLED") != "1":
         return {"ok": False, "enabled": False, "reason": "disabled", "mirrored": 0}
     with DB_LOCK:
+        # The primary owner has requested name/receipt-only for their own transfers.
+        # Do not fabricate a receiving reference or credit here.
+        owner = str(globals().get("ADMIN_ID") or "")
+        account = str(os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT") or "")
+        if owner and account:
+            owner_pending = [(k,v) for k,v in PENDING_PAYMENTS.items()
+                             if isinstance(v,dict) and str(v.get("user_id") or "") == owner and v.get("status") == "pending"]
+            if len(owner_pending) == 1:
+                rid, req = owner_pending[0]
+                prepared = smart_auto_recharge.prepare_owner_self_name_claim(req, owner, PAYMENT_NUMBER, account, int(time.time()))
+                if prepared is not None:
+                    PENDING_PAYMENTS[rid] = prepared
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
         snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
     result = smart_real_order_sync.sync_pending_orders(snapshot)
     _REAL_PAYMENT_MIRROR_RESULT = dict(result)
@@ -22485,6 +22498,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     "method": method_label, "receiving_provider": receiving_provider,
                     "phone": str(session.get("phone") or ""), "sender_phone_claim": str(session.get("phone") or ""),
                     "user_msg_id": wait_msg.message_id, "receipt_processing": True,
+                    "owner_self_checkout_at": session.get("owner_self_checkout_at") or 0,
                     "status": "pending", "time": time.time()
                 }
             else:
@@ -22544,6 +22558,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             _record_audit("ReceiptReview", "flagged_for_admin_review", str(user_id), suspicion_note[:180])
 
         # 2. فحص النتيجة بدقة ومنع التكرار أو الإيصالات المزيفة/القديمة/الموجهة لحساب آخر
+        owner_self_photo_fields_ok = False
         if ai_result and isinstance(ai_result, dict):
             ai_source = str(ai_result.get("ai_source") or "gemini").lower()
             is_valid = bool(ai_result.get("is_valid_receipt", False))
@@ -22588,6 +22603,17 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             except Exception:
                 amt_val = 0.0
 
+            owner_self_photo_fields_ok = bool(
+                cross_channel and str(user_id) == str(ADMIN_ID)
+                and str(getattr(message.from_user,"id","")) == str(ADMIN_ID)
+                and getattr(message.chat,"type","") == "private"
+                and is_valid and is_success_status and is_date_ok and ai_curr == "EGP"
+                and norm_recip and norm_recip == admin_wallet and not is_masked_wallet
+                and ai_source != "ocr_fallback" and not is_suspicious_receipt
+                and smart_auto_recharge.amount_to_piastres(amt_val) > 0
+                and smart_auto_recharge.amount_to_piastres(amt_val) == smart_auto_recharge.amount_to_piastres(expected_amount)
+                and smart_auto_recharge.supplementary_name_match(sender,sender)
+            )
             if not cross_channel and is_valid and is_success_status and is_matching_wallet and is_date_ok and amt_val > 0 and ai_source != "ocr_fallback":
                 if ai_curr in ('USD', 'USDT', 'USDC', 'BUSD'):
                     final_amt = round(amt_val * get_usd_egp_rate(), 2)
@@ -22860,6 +22886,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         "ref": "" if cross_channel else ai_tx_id,
                         "sending_reference": ai_tx_id if cross_channel else "",
                         "receipt_processing": False,
+                        "owner_self_photo_fields_ok": owner_self_photo_fields_ok,
                         "receipt_review_required": bool(cur.get("receipt_review_required") or receipt_amount_conflict or is_suspicious_receipt),
                         "awaiting_proof_match": bool(phone_claim if cross_channel else proof_ident),
                         "user_msg_id": wait_msg.message_id,
@@ -23227,6 +23254,7 @@ def choose_payment_gateway(call):
         'amount_explicit': amount_explicit,
         'method': method_name,
         'receiving_provider': 'vodafone' if target_account == PAYMENT_NUMBER and method_name != "PayPal (بايبال)" else '',
+        'owner_self_checkout_at': int(time.time()) if str(user_id) == str(ADMIN_ID) and call.data == 'pay_instapay' else 0,
         'awaiting_proof': True
     })
     rate = get_usd_egp_rate()
@@ -23460,6 +23488,7 @@ def receive_payment_proof(message):
                 "currency": curr,
                 "phone": norm_phone,
                 "sender_phone_claim": norm_phone,
+                "owner_self_checkout_at": session.get("owner_self_checkout_at") or 0,
                 "receiving_provider": smart_auto_recharge.receiving_provider_for_request({"method": method_val, "receiving_provider": session.get("receiving_provider") or ""}),
                 "awaiting_proof_match": True,
                 "user_msg_id": wait_msg.message_id,
