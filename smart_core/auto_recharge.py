@@ -243,6 +243,53 @@ def update_auto_credit_limits(
     }
 
 
+def is_runtime_kill_switch_paused(data_dir: str) -> bool:
+    """Instant runtime emergency stop persisted in SQLite (no bot restart required)."""
+    if not data_dir:
+        return False
+    db_path = _ledger_path(data_dir)
+    if not db_path.exists():
+        return False
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            row = conn.execute(
+                "SELECT value FROM auto_recharge_settings WHERE key='auto_credit_runtime_paused'"
+            ).fetchone()
+            return bool(row and str(row["value"]).strip() in ("1", "true", "yes"))
+        except Exception:
+            return False
+        finally:
+            conn.close()
+
+
+def set_runtime_kill_switch(data_dir: str, paused: bool, *, admin_actor: str = "admin") -> Dict[str, Any]:
+    ts = int(time.time())
+    db_path = init_db(data_dir)
+    val = "1" if paused else "0"
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO auto_recharge_settings(key, value, updated_by, updated_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+                ("auto_credit_runtime_paused", val, str(admin_actor or "admin")[:64], ts),
+            )
+            conn.execute(
+                "INSERT INTO security_events(event_type, severity, actor, detail, created_at) VALUES (?,?,?,?,?)",
+                ("runtime_kill_switch_paused" if paused else "runtime_kill_switch_resumed", "high",
+                 str(admin_actor or "admin")[:64], f"paused={val}", ts),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+    return {"ok": True, "runtime_paused": bool(paused), "updated_at": ts}
+
+
 def record_security_event(data_dir: str, event_type: str, *, severity: str = "medium", actor: str = "", detail: str = "") -> None:
     try:
         db_path = init_db(data_dir)
@@ -274,6 +321,7 @@ def get_security_overview(data_dir: str, *, gateway_connected: bool = False, fai
                 "ok": True,
                 "gateway_connected": bool(gateway_connected),
                 "auto_credit_enabled": is_production_auto_credit_enabled(),
+                "runtime_paused": is_runtime_kill_switch_paused(data_dir),
                 "internal_max_tx_egp": round(lim["max_tx_piastres"] / 100.0, 2),
                 "internal_max_daily_egp": round(lim["max_daily_piastres"] / 100.0, 2),
                 "internal_global_daily_egp": round(lim["global_daily_piastres"] / 100.0, 2),
@@ -993,6 +1041,15 @@ def evaluate_and_process_candidate(
     mode_norm = str(mode or "sandbox").strip().lower()
     if mode_norm not in ("sandbox", "production"):
         return {"ok": False, "state": STATE_REJECTED, "reason": "invalid_mode", "credited": False}
+
+    if mode_norm == "production" and is_runtime_kill_switch_paused(data_dir):
+        return {
+            "ok": False,
+            "state": STATE_REVIEW_REQUIRED,
+            "reason": "runtime_kill_switch_paused",
+            "credited": False,
+            "req_id": str(candidate.get("external_id") or ""),
+        }
 
     env_enabled = is_production_auto_credit_enabled() if auto_credit_env_enabled is None else bool(auto_credit_env_enabled)
     db_path = init_db(data_dir)

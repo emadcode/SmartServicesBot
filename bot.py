@@ -11917,6 +11917,8 @@ def _notify_verified_auto_recharge(user_id, message_text, meta):
 
 def _run_verified_auto_recharge_cycle():
     """Poll production origin-verified candidates and execute 8-state engine safely."""
+    if smart_auto_recharge.is_runtime_kill_switch_paused(DATA_DIR):
+        return {"ok": True, "paused": True, "reason": "runtime_kill_switch_paused", "processed": 0, "credited": 0}
     res = _fetch_verified_production_candidates()
     if not res.get("ok"):
         return {"ok": False, "reason": res.get("reason"), "processed": 0}
@@ -12130,6 +12132,50 @@ def admin_api_auto_recharge_limits():
         admin_actor="admin_dashboard",
     )
     return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/auto-recharge/kill-switch', methods=['POST'])
+def admin_api_auto_recharge_kill_switch():
+    if not _is_admin_web_authorized():
+        smart_auto_recharge.record_security_event(DATA_DIR, "unauthorized_kill_switch", severity="high", actor="unauth", detail="blocked 403")
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    paused = bool(data.get("paused", True))
+    res = smart_auto_recharge.set_runtime_kill_switch(DATA_DIR, paused, admin_actor="admin_dashboard")
+    return jsonify(res)
+
+
+@app.route('/admin/api/pairing/create', methods=['POST'])
+def admin_api_pairing_create():
+    """Generate a short-lived, single-use pairing code from the production Worker (no permanent keys in browser/QR)."""
+    if not _is_admin_web_authorized():
+        smart_auto_recharge.record_security_event(DATA_DIR, "unauthorized_pairing_create", severity="high", actor="unauth", detail="blocked 403")
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    dev = str(data.get("device") or "phone-1").strip()
+    try:
+        ttl = int(data.get("ttl_sec") or 600)
+    except (TypeError, ValueError):
+        ttl = 600
+    ttl = max(60, min(900, ttl))
+    base_url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    api_key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base_url or not api_key or "sandbox" in base_url.lower():
+        return jsonify({"ok": False, "error": "production_gateway_not_configured"}), 503
+    try:
+        r = requests.post(
+            f"{base_url}/v1/admin/pairing/create",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"device": dev, "ttl_sec": ttl},
+            timeout=15,
+        )
+        body = r.json() if r.content else {}
+        if r.status_code != 200 or not body.get("ok"):
+            return jsonify({"ok": False, "error": str(body.get("detail") or f"http_{r.status_code}")}), r.status_code if r.status_code in (400, 401, 404, 422) else 502
+        smart_auto_recharge.record_security_event(DATA_DIR, "pairing_code_created", severity="medium", actor="admin_dashboard", detail=f"device={dev} ttl={ttl}s")
+        return jsonify(body)
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"pairing_unavailable:{type(exc).__name__}"}), 502
 
 
 @app.route('/admin/api/security/overview', methods=['GET'])
