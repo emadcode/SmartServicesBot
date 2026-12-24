@@ -182,5 +182,117 @@ class CrossChannelTests(unittest.TestCase):
         self.assertIn(("🔄 إعادة التحقق من الرقم", f"recheck_pay_{id_}"), phone_keyboard.buttons)
         self.assertTrue(any(callback.startswith("edit_pay_phone_") for label, callback in phone_keyboard.buttons))
 
+class SandboxWalletIntentTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data_dir = self.tmp.name
+        self.ts = int(time.time())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def issue(self, uid="fixture-user", name="Sample Alpha Beta", amount=10):
+        res = ar.issue_sandbox_wallet_intent(self.data_dir, uid, name, amount,
+                                            "vodafone", "fixture-wallet", now_ts=self.ts)
+        self.assertTrue(res["ok"], res)
+        return res
+
+    def event(self, intent, **updates):
+        return {
+            "external_id": intent["req_id"], "event_id": "fixture-event-" + intent["req_id"],
+            "device": "fictional-phone", "provider": "vodafone", "account": "fixture-wallet",
+            "sender": "01012345678", "sender_name": "SAMPLE ALPHA BETA",
+            "ref": "FIXTURE-INCOMING-" + intent["req_id"], "amount": intent["amount_piastres"],
+            "source": "sms", "device_source_allowed": True, "occurred": self.ts + 60,
+            **updates,
+        }
+
+    def evaluate(self, intent, candidate=None, receipt=None, **kwargs):
+        return ar.evaluate_and_process_candidate(
+            self.data_dir, candidate if candidate is not None else self.event(intent),
+            {intent["req_id"]: intent["pending"]}, mode="sandbox",
+            sandbox_wallet_intent=True, supplemental_receipt=receipt,
+            wallet_allowlist=["fixture-wallet"], now_ts=self.ts + 70, **kwargs)
+
+    def test_actual_incoming_evidence_requires_reserved_amount_and_official_name(self):
+        intent = self.issue()
+        self.assertTrue(1001 <= intent["amount_piastres"] <= 1099)
+        receipt = {"amount_egp": intent["payable_egp"], "sender_name": "Sample Alpha",
+                   "receiving_account": "fixture-wallet", "transaction_ref": "FICTIONAL-SENDING-REF"}
+        res = self.evaluate(intent, receipt=receipt)
+        self.assertTrue(res["credited"], res)
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "fixture-user"), intent["payable_egp"])
+        duplicate = self.evaluate(intent, receipt=receipt)
+        self.assertTrue(duplicate.get("duplicate"), duplicate)
+        self.assertFalse(duplicate.get("credited"))
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "fixture-user"), intent["payable_egp"])
+        # An altered receipt or new incoming reference cannot credit a consumed intent again.
+        again = self.evaluate(intent, self.event(intent, ref="FICTIONAL-OTHER-REF", event_id="other-event"))
+        self.assertFalse(again.get("credited"))
+
+    def test_concurrent_reservations_exclusive_and_concurrent_retry_only_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            reservations = list(pool.map(lambda n: self.issue(uid=f"fixture-user-{n}"), range(8)))
+        self.assertEqual(len(set(x["amount_piastres"] for x in reservations)), 8)
+        first = reservations[0]
+        second = reservations[1]
+        other = self.evaluate(first, self.event(first, external_id=second["req_id"]))
+        self.assertFalse(other.get("credited"), other)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: self.evaluate(first), range(16)))
+        self.assertEqual(sum(bool(x.get("credited")) for x in results), 1)
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, first["pending"]["user_id"]), first["payable_egp"])
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, second["pending"]["user_id"]), 0)
+
+    def test_review_if_no_real_incoming_proof_or_mismatch(self):
+        intent = self.issue()
+        cases = [
+            {"source": "screenshot"},
+            {"source": "notification"},
+            {"device_source_allowed": False},
+            {"sender_name": "Sample Alpha"},  # partial alone never authorizes
+            {"sender_name": "Different Person"},
+            {"sender_name": ""},
+            {"amount": 1000},  # nominal amount instead of the assigned challenge
+            {"account": "another-wallet"},
+            {"occurred": self.ts - 1},
+            {"external_id": "wrong-request"},
+        ]
+        for change in cases:
+            with self.subTest(change=change):
+                result = self.evaluate(intent, self.event(intent, **change))
+                self.assertFalse(result.get("credited"), result)
+        wrong_receipt = {"amount_egp": intent["payable_egp"], "sender_name": "Different Person"}
+        self.assertFalse(self.evaluate(intent, receipt=wrong_receipt).get("credited"))
+        tampered = {**intent, "pending": {**intent["pending"], "user_id": "another-customer"}}
+        self.assertFalse(self.evaluate(tampered).get("credited"))
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "fixture-user"), 0)
+        self.assertTrue(self.evaluate(intent).get("credited"))  # screenshot is not required once binding is safe
+
+    def test_cancellation_holds_amount_and_production_gate_is_closed(self):
+        from unittest.mock import Mock
+        intent = self.issue()
+        self.assertTrue(ar.cancel_sandbox_wallet_intent(self.data_dir, intent["req_id"], "fixture-user"))
+        self.assertFalse(self.evaluate(intent).get("credited"))
+        new_intent = self.issue()
+        self.assertNotEqual(new_intent["amount_piastres"], intent["amount_piastres"])
+        callback = Mock(side_effect=AssertionError("Real credit must never run"))
+        result = ar.evaluate_and_process_candidate(
+            self.data_dir, self.event(new_intent), {new_intent["req_id"]: new_intent["pending"]},
+            mode="production", auto_credit_env_enabled=True, sandbox_wallet_intent=True,
+            credit_fn=callback, now_ts=self.ts + 70)
+        self.assertEqual(result.get("reason"), "sandbox_intent_only")
+        callback.assert_not_called()
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "fixture-user"), 0)
+
+    def test_range_edges_and_no_double_active_order(self):
+        for amount in (5, 500):
+            intent = self.issue(uid=f"fixture-edge-{amount}", amount=amount)
+            self.assertTrue(500 <= intent["amount_piastres"] <= 50000)
+            dup = ar.issue_sandbox_wallet_intent(self.data_dir, f"fixture-edge-{amount}", "Sample Alpha Beta", amount,
+                                                  "vodafone", "fixture-wallet", now_ts=self.ts)
+            self.assertEqual(dup["reason"], "existing_active_intent")
+
 if __name__=="__main__":
     unittest.main()
