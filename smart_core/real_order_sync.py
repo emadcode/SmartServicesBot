@@ -16,6 +16,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from urllib.parse import urlsplit
 
 from smart_core import cash_gateway as gw
+from smart_core import auto_recharge as ar
 
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 _ACCOUNT = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
@@ -32,13 +33,7 @@ _TERMINAL = {
 
 
 def _provider(req: dict) -> str:
-    raw = str(req.get("provider") or req.get("method") or "").lower()
-    if "instapay" in raw or "انستاباي" in raw or "إنستاباي" in raw or "انستا" in raw:
-        return "instapay"
-    if "vodafone" in raw or "vf-cash" in raw or "فودافون" in raw:
-        return "vodafone"
-    return ""
-
+    return ar.receiving_provider_for_request(req)
 
 def _money(value) -> int:
     try:
@@ -60,6 +55,8 @@ def build_real_order(req_id: str, req: dict, config: dict, *, now: int | None = 
     status = str(req.get("status") or "pending").strip().lower()
     if status != "pending" and status not in _TERMINAL:
         return None
+    if status == "pending" and req.get("receipt_review_required"):
+        return None
     if str(req.get("currency") or "EGP").upper() != "EGP":
         return None
     provider = _provider(req)
@@ -67,6 +64,8 @@ def build_real_order(req_id: str, req: dict, config: dict, *, now: int | None = 
         return None
     account = str(config.get("REAL_PAYMENT_" + provider.upper() + "_ACCOUNT") or "").strip()
     if not _ACCOUNT.fullmatch(account):
+        return None
+    if req.get("receiving_account") and str(req.get("receiving_account")).strip() != account:
         return None
     customer = str(req.get("user_id") or "").strip()
     if not _ID.fullmatch(customer):
@@ -82,12 +81,17 @@ def build_real_order(req_id: str, req: dict, config: dict, *, now: int | None = 
     if created <= 0 or created < current - 86400 * 3 or created > current + 300:
         return None
     expires = created + 3600
-    sender = str(req.get("sender_name") or req.get("phone") or "").strip()
+    cross = ar.is_cross_channel_request(req, provider)
+    sender = (ar.cross_channel_sender_phone(req, provider) if cross else
+        str(req.get("sender_name") or req.get("phone") or "").strip())
+    if cross and not sender:
+        return None
     if sender in ("إيصال سكرين شوت 📸", "إيصال مصوّر 📸"):
         sender = ""
     if len(sender) > 120 or any(ord(c) < 32 or ord(c) == 127 for c in sender):
         sender = ""
-    reference = str(req.get("provider_ref") or req.get("external_reference") or "").strip()
+    reference = (ar.receiving_reference_for_request(req, provider) if cross else
+        str(req.get("receiving_ref") or req.get("provider_ref") or req.get("external_reference") or "").strip())
     if reference and not _REF.fullmatch(reference):
         reference = ""
     return {
