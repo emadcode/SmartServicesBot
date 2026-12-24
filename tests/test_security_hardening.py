@@ -108,6 +108,20 @@ class SecurityHardening500EgpTests(unittest.TestCase):
         self.assertNotIn("أقصى مبلغ للشحن التلقائي 500", src)
         self.assertNotIn("maximum auto-approval 500", src.lower())
 
+    def test_runtime_kill_switch_stops_production_auto_credit_immediately(self):
+        self.assertFalse(ar.is_runtime_kill_switch_paused(self.data_dir))
+        ar.set_runtime_kill_switch(self.data_dir, True, admin_actor="emad")
+        self.assertTrue(ar.is_runtime_kill_switch_paused(self.data_dir))
+        res = ar.evaluate_and_process_candidate(
+            self.data_dir, _cand("ev_ks", "KSREF00001", 500, now=self.now),
+            {"pay_ks": _req("9009", 5, now=self.now)},
+            mode="production", auto_credit_env_enabled=True, now_ts=self.now + 1,
+        )
+        self.assertFalse(res["credited"])
+        self.assertEqual(res["reason"], "runtime_kill_switch_paused")
+        ar.set_runtime_kill_switch(self.data_dir, False, admin_actor="emad")
+        self.assertFalse(ar.is_runtime_kill_switch_paused(self.data_dir))
+
 
 if __name__ == "__main__":
     unittest.main()
