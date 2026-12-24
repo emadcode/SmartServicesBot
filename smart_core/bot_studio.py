@@ -870,6 +870,164 @@ def render_profile_card(
     return result[:TELEGRAM_MAX_LEN]
 
 
+RECHARGE_DESIGNS: List[Dict[str, Any]] = [
+    {"id": "fintech_clean", "name_ar": "فينتك نظيف", "title_ar": "💳 شحن المحفظة", "subtitle_ar": "اختر طريقة الدفع أو اكتب المبلغ مباشرة بالأرقام (مثال: 50):", "sep": "┄┄┄┄┄┄┄┄┄┄┄┄", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "🇪🇬 فودافون كاش / إنستاباي", "paypal_label": "🅿️ PayPal ($)", "home_label": "🏠 الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "classic_telegram", "name_ar": "كلاسيكي تيليجرام", "title_ar": "⚡ شحن الرصيد", "subtitle_ar": "اختر قناة الدفع المناسبة لك أو أرسل المبلغ بالأرقام:", "sep": "━━━━━━━━━━━━", "quote": False, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "🇪🇬 فودافون كاش / إنستاباي", "paypal_label": "🅿️ PayPal ($)", "home_label": "🏠 القائمة الرئيسية", "egp_style": "primary", "paypal_style": "default", "home_style": "default", "show_paypal": True},
+    {"id": "minimal_modern", "name_ar": "بسيط وحديث", "title_ar": "شحن الرصيد", "subtitle_ar": "اختر وسيلة الدفع أو اكتب المبلغ.", "sep": "──────────", "quote": False, "show_status": True, "show_receipt_hint": False, "btn_layout": "pair", "egp_label": "دفع مصري (ج.م)", "paypal_label": "PayPal ($)", "home_label": "رجوع", "egp_style": "default", "paypal_style": "default", "home_style": "default", "show_paypal": True},
+    {"id": "compact_arabic", "name_ar": "عربي مختصر", "title_ar": "💰 شحن سريع", "subtitle_ar": "اختر الطريقة أو اكتب المبلغ:", "sep": "", "quote": False, "show_status": True, "show_receipt_hint": False, "btn_layout": "pair", "egp_label": "🇪🇬 ج.م (كاش/إنستا)", "paypal_label": "🅿️ PayPal", "home_label": "🔙 الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "premium_gold", "name_ar": "ذهبي فاخر VIP", "title_ar": "👑 بوابة شحن الرصيد", "subtitle_ar": "شحن آمن وموثّق — اختر طريقتك المفضلة أو اكتب المبلغ:", "sep": "✦ ───────── ✦", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "💎 فودافون كاش / إنستاباي", "paypal_label": "🅿️ PayPal ($)", "home_label": "🏠 الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "emerald_card", "name_ar": "بطاقة خضراء عصرية", "title_ar": "🟢 إضافة رصيد للمحفظة", "subtitle_ar": "تحويل سهل وسريع من داخل مصر أو عبر PayPal:", "sep": "────────────", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "🇪🇬 دفع مصري (EGP)", "paypal_label": "🌐 PayPal (USD)", "home_label": "↩️ عودة", "egp_style": "success", "paypal_style": "default", "home_style": "default", "show_paypal": True},
+    {"id": "royal_blue", "name_ar": "أزرق احترافي", "title_ar": "🔵 مركز المدفوعات", "subtitle_ar": "يرجى اختيار وسيلة الدفع أو كتابة قيمة الإيداع بالأرقام:", "sep": "────────────────", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "pair", "egp_label": "📱 محافظ / إنستاباي", "paypal_label": "🅿️ PayPal ($)", "home_label": "🏠 الرئيسية", "egp_style": "primary", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "cyber_dark", "name_ar": "سايبر داكن تقني", "title_ar": "◈ Smart Pay Gateway", "subtitle_ar": "اختر قناة الشحن أو أدخل المبلغ مباشرة:", "sep": "▓▓▓▓▓▓▓▓▓▓", "quote": True, "show_status": True, "show_receipt_hint": False, "btn_layout": "stack", "egp_label": "⚡ EGP | Vodafone / InstaPay", "paypal_label": "◈ USD | PayPal", "home_label": "✖ إغلاق", "egp_style": "primary", "paypal_style": "default", "home_style": "danger", "show_paypal": True},
+    {"id": "business_corp", "name_ar": "رسمي ومؤسسي", "title_ar": "▪ إيداع رصيد في الحساب", "subtitle_ar": "اختر وسيلة التحويل المعتمدة أو أدخل المبلغ المطلوب إيداعه:", "sep": "━━━━━━━━━━━━━━━━", "quote": False, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "تحويل محلي — فودافون كاش / إنستاباي", "paypal_label": "تحويل دولي — PayPal ($)", "home_label": "العودة للقائمة الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "steps_guide", "name_ar": "خطوات مرقّمة واضحة", "title_ar": "🧾 خطوات شحن الرصيد", "subtitle_ar": "1️⃣ اختر طريقة الدفع بالأسفل\n2️⃣ حوّل المبلغ المطلوب\n3️⃣ أدخل رقم المحوّل (أو أرفق الإيصال)", "sep": "────────────", "quote": True, "show_status": True, "show_receipt_hint": False, "btn_layout": "stack", "egp_label": "🇪🇬 ابدأ الشحن (جنيه مصري)", "paypal_label": "🅿️ الشحن عبر PayPal ($)", "home_label": "🏠 الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "cards_grid", "name_ar": "أزرار مزدوجة منظمة", "title_ar": "💼 محفظتك — شحن فوري", "subtitle_ar": "اختر طريقة الدفع المناسبة لك أو اكتب المبلغ بالأرقام (مثال: 100):", "sep": "════════════", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "pair", "egp_label": "🇪🇬 مصري (EGP)", "paypal_label": "🅿️ PayPal ($)", "home_label": "🏠 القائمة الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "instant_express", "name_ar": "دفع سريع Express", "title_ar": "⚡ شحن فوري للمحفظة", "subtitle_ar": "اكتب المبلغ مباشرة (مثال: 50) أو اختر القناة:", "sep": "⚡────────⚡", "quote": False, "show_status": True, "show_receipt_hint": True, "btn_layout": "pair", "egp_label": "⚡ كاش / إنستاباي", "paypal_label": "🅿️ PayPal", "home_label": "🔙 رجوع", "egp_style": "success", "paypal_style": "default", "home_style": "default", "show_paypal": True},
+    {"id": "clean_quote", "name_ar": "إطار اقتباس أنيق", "title_ar": "✨ شحن رصيد حسابك", "subtitle_ar": "جميع طلبات الشحن محمية وتُراجع بدقة.\nاختر وسيلة الدفع بالأسفل للبدء:", "sep": "", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "🇪🇬 فودافون كاش / إنستاباي", "paypal_label": "🅿️ PayPal ($)", "home_label": "🏠 الرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+    {"id": "no_emoji_pro", "name_ar": "رسمي بدون إيموجي", "title_ar": "شحن الرصيد", "subtitle_ar": "اختر طريقة الدفع أو اكتب المبلغ بالأرقام مباشرة (مثال: 10):", "sep": "----------", "quote": False, "show_status": True, "show_receipt_hint": False, "btn_layout": "stack", "egp_label": "فودافون كاش / إنستاباي (EGP)", "paypal_label": "PayPal (USD)", "home_label": "الرئيسية", "egp_style": "primary", "paypal_style": "default", "home_style": "default", "show_paypal": True},
+    {"id": "friendly_warm", "name_ar": "ودّي وسهل للمبتدئين", "title_ar": "أهلاً! عايز تشحن رصيدك؟ 💳", "subtitle_ar": "ولا يهمك، اختار الطريقة اللي تريحك بالأسفل أو اكتب المبلغ بالأرقام وهنساعدك خطوة بخطوة:", "sep": "─────────────", "quote": True, "show_status": True, "show_receipt_hint": True, "btn_layout": "stack", "egp_label": "🇪🇬 فودافون كاش أو إنستاباي", "paypal_label": "🅿️ الدفع عبر PayPal ($)", "home_label": "🏠 رجوع للرئيسية", "egp_style": "success", "paypal_style": "primary", "home_style": "default", "show_paypal": True},
+]
+RECHARGE_DESIGNS_BY_ID: Dict[str, Dict[str, Any]] = {d["id"]: d for d in RECHARGE_DESIGNS}
+DEFAULT_RECHARGE_DESIGN_ID = "fintech_clean"
+
+
+def list_recharge_designs() -> List[Dict[str, Any]]:
+    return [copy.deepcopy(d) for d in RECHARGE_DESIGNS]
+
+
+def get_recharge_design(data_dir: str) -> Dict[str, Any]:
+    path = init_db(data_dir)
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            row = conn.execute("SELECT value FROM bot_studio_meta WHERE key='recharge_design'").fetchone()
+            if row:
+                data = json.loads(row["value"])
+                if isinstance(data, dict) and data.get("id"):
+                    return data
+        finally:
+            conn.close()
+    return copy.deepcopy(RECHARGE_DESIGNS_BY_ID[DEFAULT_RECHARGE_DESIGN_ID])
+
+
+def save_recharge_design(data_dir: str, config: Dict[str, Any], *, actor: str = "admin") -> Dict[str, Any]:
+    if not isinstance(config, dict):
+        return {"ok": False, "error": "invalid_recharge_design"}
+    did = str(config.get("id") or DEFAULT_RECHARGE_DESIGN_ID)
+    if did not in RECHARGE_DESIGNS_BY_ID and did != "custom":
+        return {"ok": False, "error": "invalid_recharge_design_id"}
+    base = copy.deepcopy(RECHARGE_DESIGNS_BY_ID.get(did) or RECHARGE_DESIGNS_BY_ID[DEFAULT_RECHARGE_DESIGN_ID])
+    btn_layout = str(config.get("btn_layout") or base["btn_layout"])
+    if btn_layout not in ("stack", "pair"):
+        btn_layout = "stack"
+
+    def _clean_style(val: Any, fallback: str) -> str:
+        s = str(val or fallback)
+        return s if s in ALLOWED_BUTTON_STYLES else fallback
+
+    cleaned = {
+        "id": did,
+        "name_ar": str(config.get("name_ar") or base.get("name_ar") or "تصميم مخصص")[:60],
+        "title_ar": str(config.get("title_ar") if config.get("title_ar") is not None else base["title_ar"])[:120],
+        "subtitle_ar": str(config.get("subtitle_ar") if config.get("subtitle_ar") is not None else base["subtitle_ar"])[:400],
+        "sep": str(config.get("sep") if config.get("sep") is not None else base["sep"])[:40],
+        "quote": bool(config.get("quote", base["quote"])),
+        "show_status": bool(config.get("show_status", True)),
+        "show_receipt_hint": bool(config.get("show_receipt_hint", True)),
+        "btn_layout": btn_layout,
+        "egp_label": str(config.get("egp_label") or base["egp_label"])[:64],
+        "paypal_label": str(config.get("paypal_label") or base["paypal_label"])[:64],
+        "home_label": str(config.get("home_label") or base["home_label"])[:64],
+        "egp_style": _clean_style(config.get("egp_style"), base["egp_style"]),
+        "paypal_style": _clean_style(config.get("paypal_style"), base["paypal_style"]),
+        "home_style": _clean_style(config.get("home_style"), base["home_style"]),
+        "show_paypal": bool(config.get("show_paypal", True)),
+    }
+    path = init_db(data_dir)
+    ts = int(time.time())
+    with _lock_for(str(path)):
+        conn = _connect(path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO bot_studio_meta(key, value, updated_by, updated_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+                ("recharge_design", json.dumps(cleaned, ensure_ascii=False), str(actor)[:64], ts),
+            )
+            conn.execute(
+                "INSERT INTO bot_studio_audit(action, actor, detail, created_at) VALUES (?,?,?,?)",
+                ("update_recharge_design", str(actor)[:64], f"design={did} layout={btn_layout}", ts),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+    return {"ok": True, "recharge_design": cleaned}
+
+
+def render_recharge_menu(
+    design_cfg: Optional[Dict[str, Any]],
+    *,
+    lang: str = "ar",
+    ntfy_online: bool = False,
+    avenor_online: bool = False,
+) -> Dict[str, Any]:
+    """Render Telegram HTML-safe recharge menu strictly preserving honest live status."""
+    cfg = design_cfg if isinstance(design_cfg, dict) and design_cfg.get("id") else RECHARGE_DESIGNS_BY_ID[DEFAULT_RECHARGE_DESIGN_ID]
+    if lang == "en":
+        if ntfy_online:
+            status_txt = "🟢 Auto-verification is online"
+        elif avenor_online:
+            status_txt = "🟣 Instant AvenorPay / Transfer Review"
+        else:
+            status_txt = "⏳ Auto-check on notice + Manual review"
+        title_html = "💳 <b>Wallet Top-Up</b>"
+        body_html = "Choose a payment method or send the exact amount you transferred (e.g. 50)."
+        receipt_line = "\n<i>You can also upload a receipt screenshot.</i>" if cfg.get("show_receipt_hint", True) else ""
+    else:
+        if ntfy_online:
+            status_txt = "🟢 التحقق التلقائي متصل الآن"
+        elif avenor_online:
+            status_txt = "🟣 دفع فوري AvenorPay / فحص التحويل"
+        else:
+            status_txt = "⏳ فحص تلقائي عند وصول الإشعار + مراجعة يدوية"
+        title_html = f"<b>{html.escape(str(cfg.get('title_ar') or 'شحن الرصيد'), quote=False)}</b>"
+        body_html = html.escape(str(cfg.get("subtitle_ar") or ""), quote=False)
+        receipt_line = "\n<i>يمكنك أيضاً إرسال صورة الإيصال لتسريع المطابقة.</i>" if cfg.get("show_receipt_hint", True) else ""
+
+    sep = str(cfg.get("sep") or "").strip()
+    sep_line = f"{html.escape(sep, quote=False)}\n" if sep else ""
+    status_line = f"{status_txt}\n" if cfg.get("show_status", True) else ""
+    inner = f"{status_line}{body_html}{receipt_line}"
+    if cfg.get("quote", False):
+        text = f"{title_html}\n{sep_line}<blockquote>{inner}</blockquote>"
+    else:
+        text = f"{title_html}\n{sep_line}{inner}"
+
+    egp_lbl = str(cfg.get("egp_label") or "🇪🇬 فودافون كاش / إنستاباي")
+    if lang == "en":
+        egp_lbl = "🇪🇬 Vodafone Cash / InstaPay (Auto)" if ntfy_online else "🇪🇬 Vodafone Cash / InstaPay"
+    elif ntfy_online and "تلقائي" not in egp_lbl:
+        egp_lbl = f"{egp_lbl}"
+    paypal_lbl = str(cfg.get("paypal_label") or "🅿️ PayPal ($)")
+    home_lbl = "🏠 Home" if lang == "en" else str(cfg.get("home_label") or "🏠 الرئيسية")
+
+    return {
+        "text": text[:TELEGRAM_MAX_LEN],
+        "parse_mode": "HTML",
+        "btn_layout": "pair" if cfg.get("btn_layout") == "pair" else "stack",
+        "egp_label": egp_lbl[:64],
+        "paypal_label": paypal_lbl[:64],
+        "home_label": home_lbl[:64],
+        "egp_style": str(cfg.get("egp_style") or "success"),
+        "paypal_style": str(cfg.get("paypal_style") or "primary"),
+        "home_style": str(cfg.get("home_style") or "default"),
+        "show_paypal": bool(cfg.get("show_paypal", True)),
+    }
+
+
 def get_audit_log(data_dir: str, limit: int = 30) -> List[Dict[str, Any]]:
     path = init_db(data_dir)
     with _lock_for(str(path)):

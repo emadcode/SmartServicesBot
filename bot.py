@@ -12194,6 +12194,8 @@ def admin_api_bot_studio_overview():
         "profile_layout_labels_ar": dict(getattr(smart_bot_studio, "PROFILE_LAYOUT_LABELS_AR", {})),
         "stage_labels_ar": dict(getattr(smart_bot_studio, "STAGE_LABELS_AR", {})),
         "profile_config": smart_bot_studio.get_profile_config(DATA_DIR),
+        "recharge_designs": smart_bot_studio.list_recharge_designs(),
+        "recharge_design": smart_bot_studio.get_recharge_design(DATA_DIR),
         "media": smart_bot_studio.get_media_library(DATA_DIR),
         "published": smart_bot_studio.get_active_template(DATA_DIR, kind="published"),
         "draft": smart_bot_studio.get_active_template(DATA_DIR, kind="draft"),
@@ -12297,6 +12299,22 @@ def admin_api_bot_studio_profile_config():
     data = request.get_json(silent=True) or {}
     cfg = data.get("profile_config") if isinstance(data.get("profile_config"), dict) else data
     res = smart_bot_studio.save_profile_config(DATA_DIR, cfg, actor="admin_dashboard")
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/recharge-design', methods=['GET', 'POST'])
+def admin_api_bot_studio_recharge_design():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'GET':
+        return jsonify({
+            "ok": True,
+            "recharge_designs": smart_bot_studio.list_recharge_designs(),
+            "recharge_design": smart_bot_studio.get_recharge_design(DATA_DIR),
+        })
+    data = request.get_json(silent=True) or {}
+    cfg = data.get("recharge_design") if isinstance(data.get("recharge_design"), dict) else data
+    res = smart_bot_studio.save_recharge_design(DATA_DIR, cfg, actor="admin_dashboard")
     return jsonify(res), (200 if res.get("ok") else 400)
 
 
@@ -20180,28 +20198,40 @@ RECHARGE_GATEWAY_TEXT = (
 
 def get_recharge_gateway_text(lang='ar'):
     st = _get_real_payment_auto_status()
+    if "smart_bot_studio" in globals():
+        try:
+            rd = smart_bot_studio.get_recharge_design(DATA_DIR)
+            rendered = smart_bot_studio.render_recharge_menu(
+                rd,
+                lang=lang,
+                ntfy_online=bool(st.get("ntfy_online")),
+                avenor_online=bool(st.get("avenor_online")),
+            )
+            return rendered["text"]
+        except Exception:
+            pass
     if lang == 'en':
         if st["ntfy_online"]:
-            head = "⚡ **Wallet Top-Up (Auto-Verification Online)**"
+            head = "⚡ <b>Wallet Top-Up (Auto-Verification Online)</b>"
         elif st["avenor_online"]:
-            head = "⚡ **Wallet Top-Up (Instant AvenorPay / Transfer Review)**"
+            head = "⚡ <b>Wallet Top-Up (Instant AvenorPay / Transfer Review)</b>"
         else:
-            head = "💳 **Wallet Top-Up (Verification & Manual Review)**"
+            head = "💳 <b>Wallet Top-Up (Verification &amp; Manual Review)</b>"
         return (
             f"{head}\n"
             "────────────────────────────────────\n"
-            "Choose a payment method, or **send the exact amount you transferred (e.g. 10)** or upload your **receipt screenshot 📸**:"
+            "Choose a payment method, or <b>send the exact amount you transferred (e.g. 10)</b> or upload your <b>receipt screenshot 📸</b>:"
         )
     if st["ntfy_online"]:
-        head = "⚡ **شحن الرصيد (التحقق التلقائي متصل الآن)**"
+        head = "⚡ <b>شحن الرصيد (التحقق التلقائي متصل الآن)</b>"
     elif st["avenor_online"]:
-        head = "⚡ **شحن الرصيد (دفع فوري AvenorPay / فحص التحويل)**"
+        head = "⚡ <b>شحن الرصيد (دفع فوري AvenorPay / فحص التحويل)</b>"
     else:
-        head = "💳 **شحن الرصيد (فحص تلقائي عند وصول الإشعار + مراجعة يدوية)**"
+        head = "💳 <b>شحن الرصيد (فحص تلقائي عند وصول الإشعار + مراجعة يدوية)</b>"
     return (
         f"{head}\n"
         "────────────────────────────────────\n"
-        "اختر طريقة الدفع أو **اكتب المبلغ الذي شحنته بالأرقام مباشرة (مثال: 10)** أو أرسل **صورة الإيصال 📸**:"
+        "اختر طريقة الدفع أو <b>اكتب المبلغ الذي شحنته بالأرقام مباشرة (مثال: 10)</b> أو أرسل <b>صورة الإيصال 📸</b>:"
     )
 
 def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
@@ -20209,6 +20239,36 @@ def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
     cfg = _get_avenor_cfg()
     st = _get_real_payment_auto_status()
     show_sandbox = _is_authorized_tg_admin(user_id=user_id, chat_id=chat_id)
+    if "smart_bot_studio" in globals():
+        try:
+            rd = smart_bot_studio.get_recharge_design(DATA_DIR)
+            rr = smart_bot_studio.render_recharge_menu(
+                rd,
+                lang=lang,
+                ntfy_online=bool(st.get("ntfy_online")),
+                avenor_online=bool(st.get("avenor_online")),
+            )
+            if cfg["key_id"] and cfg["secret"]:
+                lbl_av = "🟣 Instant Pay AvenorPay" if lang == 'en' else "🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)"
+                markup.add(mk_inline_btn(lbl_av, style="primary", callback_data="recharge_gate_avenor"))
+            egp_st = rr["egp_style"] if rr["egp_style"] != "default" else None
+            pp_st = rr["paypal_style"] if rr["paypal_style"] != "default" else None
+            hm_st = rr["home_style"] if rr["home_style"] != "default" else None
+            b_egp = mk_inline_btn(rr["egp_label"], style=egp_st, callback_data="recharge_gate_egp")
+            b_pp = mk_inline_btn(rr["paypal_label"], style=pp_st, callback_data="recharge_gate_paypal") if rr["show_paypal"] else None
+            if rr["btn_layout"] == "pair" and b_pp is not None:
+                markup.row(b_egp, b_pp)
+            else:
+                markup.add(b_egp)
+                if b_pp is not None:
+                    markup.add(b_pp)
+            if show_sandbox:
+                sb_lbl = "🧪 Test Top-Up (Admin Sandbox)" if lang == 'en' else "🧪 شحن تجريبي (Sandbox — أدمن فقط)"
+                markup.add(mk_inline_btn(sb_lbl, style=None, callback_data="recharge_gate_sandbox"))
+            markup.add(mk_inline_btn(rr["home_label"], style=hm_st, callback_data="back_welcome"))
+            return markup
+        except Exception:
+            pass
     if lang == 'en':
         egp_lbl = "🇪🇬 Vodafone Cash / InstaPay (Auto-Verify Online)" if st["ntfy_online"] else "🇪🇬 Vodafone Cash / InstaPay (Verify / Review EGP)"
         if cfg["key_id"] and cfg["secret"]:
@@ -20300,7 +20360,7 @@ def start_recharge(message):
     if not _ensure_required_group_membership(message.chat.id, lang=lang, next_action='home'):
         return
     from_uid = getattr(getattr(message, 'from_user', None), 'id', None)
-    bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=message.chat.id), parse_mode="Markdown")
+    bot.send_message(message.chat.id, get_recharge_gateway_text(lang), reply_markup=get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=message.chat.id), parse_mode="HTML")
     _set_next_step_only(message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'start_recharge')
@@ -20315,12 +20375,12 @@ def start_recharge_callback(call):
     r_mk = get_recharge_gateway_markup(lang, user_id=from_uid, chat_id=call.message.chat.id)
     if not getattr(call.message, 'photo', None):
         try:
-            bot.edit_message_text(r_txt, call.message.chat.id, call.message.message_id, reply_markup=r_mk, parse_mode="Markdown")
+            bot.edit_message_text(r_txt, call.message.chat.id, call.message.message_id, reply_markup=r_mk, parse_mode="HTML")
             _set_next_step_only(call.message.chat.id, process_custom_amount)
             return
         except Exception:
             pass
-    bot.send_message(call.message.chat.id, r_txt, reply_markup=r_mk, parse_mode="Markdown")
+    bot.send_message(call.message.chat.id, r_txt, reply_markup=r_mk, parse_mode="HTML")
     _set_next_step_only(call.message.chat.id, process_custom_amount)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_egp')
