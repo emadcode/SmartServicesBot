@@ -21659,7 +21659,7 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
     markup.row(
-        mk_inline_btn("💛 InstaPay إلى محفظة", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
         mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
     markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
@@ -22939,21 +22939,28 @@ def _show_wallet_intent_checkout(user_id, req_id, req, message_id, *, reuse=Fals
         text = ("⏳ طلبك محفوظ، جاري التحقق من التحويل الوارد. لا تحوّل مرة أخرى."
                 if lg != "en" else "⏳ Your request is saved. Checking the incoming transfer. Do not pay again.")
     elif lg == "en":
-        text = (f"🧡 <b>InstaPay to Wallet Request Ready</b>\n"
-                f"<blockquote>💵 <b>Exact amount to pay and credit:</b> <code>{amount:.2f} EGP</code>\n"
-                f"📲 <b>Electronic wallet:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-                "Select Electronic Wallet in InstaPay. Pay the displayed amount exactly within 15 minutes. "
-                "After payment send your registered name or receipt. Do not pay twice.")
+        minutes = max(1, (time_left + 59) // 60)
+        text = (f"✅ <b>InstaPay request ready</b>\n"
+                f"━━━━━━━━━━━━━━━━━━\n"
+                f"💵 Amount: <code>{amount:.2f} EGP</code>\n"
+                f"📲 Send to: <code>{PAYMENT_NUMBER}</code>\n\n"
+                f"Choose Electronic Wallet in InstaPay. Transfer the exact amount within {minutes} min, "
+                "then send your registered name or receipt.")
     else:
-        text = (f"🧡 <b>طلب InstaPay إلى محفظة جاهز</b>\n"
-                f"<blockquote>💵 <b>المبلغ المحدد للتحويل والشحن:</b> <code>{amount:.2f} EGP</code>\n"
-                f"📲 <b>المحفظة الإلكترونية:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-                "اختار «محفظة إلكترونية» في InstaPay وحوّل المبلغ المكتوب بالضبط خلال 15 دقيقة. "
-                "بعد التحويل اكتب اسمك كما يظهر في InstaPay أو أرسل الإيصال. لا تحوّل مرة أخرى.")
-    markup = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("🔄 Retry" if lg == "en" else "🔄 إعادة المحاولة", callback_data=f"recheck_pay_{req_id}"),
-        InlineKeyboardButton("📸 Send Receipt" if lg == "en" else "📸 إرسال الإيصال", callback_data=f"send_pay_receipt_{req_id}"),
-        InlineKeyboardButton("✖️ Cancel" if lg == "en" else "✖️ إلغاء", callback_data="recharge_cancel"))
+        minutes = max(1, (time_left + 59) // 60)
+        text = (f"✅ <b>طلب InstaPay جاهز</b>\n"
+                f"━━━━━━━━━━━━━━━━━━\n"
+                f"💵 المبلغ: <code>{amount:.2f} EGP</code>\n"
+                f"📲 حوّل إلى: <code>{PAYMENT_NUMBER}</code>\n\n"
+                f"اختر محفظة إلكترونية في InstaPay وحوّل المبلغ بالضبط خلال {minutes} دقيقة.\n"
+                "بعد التحويل، أرسل اسمك المسجل أو صورة الإيصال.")
+    markup = InlineKeyboardMarkup(row_width=1)
+    # Before payment a single cancel button is sufficient; proof is accepted directly.
+    # Once the request is waiting for proof/review, retain recovery actions.
+    if req.get("intent_claim_name") or time_left <= 0:
+        markup.add(InlineKeyboardButton("🔄 Retry" if lg == "en" else "🔄 إعادة المحاولة", callback_data=f"recheck_pay_{req_id}"))
+        markup.add(InlineKeyboardButton("📸 Send Receipt" if lg == "en" else "📸 إرسال الإيصال", callback_data=f"send_pay_receipt_{req_id}"))
+    markup.add(InlineKeyboardButton("✖️ Cancel" if lg == "en" else "✖️ إلغاء", callback_data="recharge_cancel"))
     try:
         bot.edit_message_text(text, chat_id=user_id, message_id=message_id, reply_markup=markup, parse_mode="HTML")
     except Exception:
