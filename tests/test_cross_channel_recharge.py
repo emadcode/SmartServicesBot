@@ -182,5 +182,36 @@ class CrossChannelTests(unittest.TestCase):
         self.assertIn(("🔄 إعادة التحقق من الرقم", f"recheck_pay_{id_}"), phone_keyboard.buttons)
         self.assertTrue(any(callback.startswith("edit_pay_phone_") for label, callback in phone_keyboard.buttons))
 
+    def test_receiver_public_phone_is_not_payer_and_other_candidate_is_processed(self):
+        import re
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src = Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        names = {"_payment_phone_equals_receiving_wallet", "_run_verified_auto_recharge_cycle"}
+        functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        matcher = Mock(return_value={"credited": False, "state": "fixture-review"})
+        ar_stub = SimpleNamespace(normalize_provider=ar.normalize_provider, normalize_sender=ar.normalize_sender,
+                                  is_runtime_kill_switch_paused=lambda _: False,
+                                  evaluate_and_process_candidate=matcher, STATE_REVIEW_REQUIRED=ar.STATE_REVIEW_REQUIRED)
+        receiving_phone = "01012345678"
+        bad = {"provider": "vodafone", "account": "fixture-wallet", "sender": "+201012345678", "ref": "fixture-own-number"}
+        good = {"provider": "vodafone", "account": "fixture-wallet", "sender": "01109876543", "ref": "fixture-other-customer"}
+        ns = {"re": re, "smart_auto_recharge": ar_stub, "PAYMENT_NUMBER": receiving_phone,
+              "DATA_DIR": "fixture", "DB_LOCK": threading.RLock(), "PENDING_PAYMENTS": {},
+              "os": SimpleNamespace(environ={"REAL_PAYMENT_VODAFONE_ACCOUNT": "fixture-wallet"}),
+              "_fetch_verified_production_candidates": lambda: {"ok": True, "candidates": [bad, good]},
+              "_atomic_credit_verified_gateway_balance": Mock(), "_notify_verified_auto_recharge": Mock()}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), "bot.py", "exec"), ns)
+        same = ns["_payment_phone_equals_receiving_wallet"]
+        self.assertTrue(same("٠١٠١٢٣٤٥٦٧٨", receiving_phone))
+        self.assertFalse(same("Sample Alpha", receiving_phone))
+        self.assertFalse(same("01109876543", receiving_phone))
+        result = ns["_run_verified_auto_recharge_cycle"]()
+        self.assertEqual(result["processed"], 1)
+        matcher.assert_called_once()
+        self.assertEqual(matcher.call_args.args[1]["ref"], good["ref"])
+
 if __name__=="__main__":
     unittest.main()
