@@ -23,6 +23,7 @@ from pathlib import Path
 from threading import RLock
 
 from smart_core import cash_gateway as gw
+from smart_core import auto_recharge as ar
 
 DB_FILE = "real_payments_recon.sqlite3"
 AUTHORITATIVE_SOURCES = frozenset({
@@ -421,19 +422,24 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                     # never accept stale historical transfers or events after expiry.
                     if occ_ts < (candidate_time - 300) or occ_ts > (req_exp + 60):
                         continue
-                    requested_provider = str(candidate.get("provider") or candidate.get("payment_provider") or "").strip().lower()
+                    requested_provider = (ar.receiving_provider_for_request(candidate) or
+                        str(candidate.get("provider") or candidate.get("payment_provider") or "").strip().lower())
                     requested_account = str(candidate.get("account") or candidate.get("receiving_account") or "").strip()
                     if requested_provider and requested_provider != row["provider"]:
                         continue
                     if requested_account and requested_account != row["account"]:
                         continue
-                    candidate_phone = _norm_phone(candidate.get("phone") or candidate.get("sender_name") or "")
-                    candidate_ref = str(candidate.get("ref") or "").strip().lower()
+                    cross = ar.is_cross_channel_request(candidate, requested_provider)
+                    candidate_phone = (ar.cross_channel_sender_phone(candidate, requested_provider) if cross else
+                                       _norm_phone(candidate.get("phone") or candidate.get("sender_name") or ""))
+                    candidate_ref = ar.receiving_reference_for_request(candidate, requested_provider).lower()
                     # If the customer supplied a reference, require EXACT ref match (no fallback to sender-only!).
                     if candidate_ref:
                         identity_ok = bool(obs_ref and obs_ref == candidate_ref)
                     else:
                         identity_ok = bool(obs_snd and candidate_phone and obs_snd == candidate_phone)
+                    if cross and (not candidate_phone or candidate_phone != obs_snd):
+                        continue
                     if not identity_ok:
                         continue
                     identity_hits.append((candidate_id, candidate))
@@ -567,6 +573,18 @@ def get_observed_match_hint(
         hits.append(r)
     if len(hits) == 1:
         return _fmt(hits[0])
+    if not hits and amt_p > 0:
+        # This can help human review when two authenticated/display names are
+        # available; it explicitly never supplies a financial match.
+        names = [r for r in rows if _in_window(int(r["occurred_at"]))
+                 and str(r["ref"] or "").strip().lower() not in consumed_norm
+                 and int(r["amount_piastres"]) == amt_p
+                 and ar.supplementary_name_match(sender, r["sender"])]
+        if len(names) == 1:
+            hint = _fmt(names[0])
+            hint["name_hint_only"] = True
+            hint["ref"] = ""
+            return hint
     if len(hits) > 1:
         return {
             "event_id": hits[0]["event_id"],
