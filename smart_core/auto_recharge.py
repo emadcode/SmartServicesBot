@@ -21,6 +21,8 @@ Security & Correctness Guarantees:
 from __future__ import annotations
 
 import hashlib
+import hmac
+import secrets
 import os
 import re
 import sqlite3
@@ -419,6 +421,24 @@ def init_db(data_dir: str) -> Path:
                     tx_id TEXT NOT NULL DEFAULT '',
                     created_at INTEGER NOT NULL
                 );
+
+                -- Isolated, opt-in sandbox experiment; never used by production auto-credit.
+                CREATE TABLE IF NOT EXISTS sandbox_wallet_payment_intents (
+                    req_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    account TEXT NOT NULL,
+                    amount_piastres INTEGER NOT NULL,
+                    name_salt TEXT NOT NULL,
+                    name_digest TEXT NOT NULL,
+                    issued_at INTEGER NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    hold_until INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'issued',
+                    receiving_ref TEXT NOT NULL DEFAULT ''
+                );
+                CREATE INDEX IF NOT EXISTS idx_sandbox_intent_amount
+                    ON sandbox_wallet_payment_intents(provider, account, amount_piastres, hold_until);
 
                 CREATE TABLE IF NOT EXISTS sandbox_demo_balances (
                     user_id TEXT PRIMARY KEY,
@@ -1379,6 +1399,157 @@ def _find_matching_pending_requests(
     return exact_matches, "ok"
 
 
+def _canonical_intent_name(raw: Any) -> str:
+    name = normalize_arabic_name(raw)
+    if not (3 <= len(name) <= 120) or not re.fullmatch(r"[^\W\d_]+(?:[ '\-]+[^\W\d_]+){1,9}", name):
+        return ""
+    return name
+
+
+def issue_sandbox_wallet_intent(
+    data_dir: str, user_id: str, registered_name: str, requested_egp: Any,
+    receiving_provider: str, receiving_account: str, *, now_ts: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create one immutable sandbox-only payment challenge *before* the simulated payment.
+
+    The user must see and accept the exact payable amount before paying. This prototype
+    never issues a production order or touches real balances. Amounts are held for seven
+    days beyond expiration to prevent delayed events being reassigned to another request.
+    """
+    ts = int(time.time() if now_ts is None else now_ts)
+    name = _canonical_intent_name(registered_name)
+    provider = normalize_provider(receiving_provider)
+    account = str(receiving_account or "").strip()
+    uid = str(user_id or "").strip()
+    requested = amount_to_piastres(requested_egp)
+    if not uid or not name or provider not in {"vodafone", "orange", "etisalat", "we"} or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", account):
+        return {"ok": False, "reason": "invalid_intent_fields"}
+    if not 500 <= requested <= 50000:
+        return {"ok": False, "reason": "outside_auto_recharge_range"}
+    # A displayed exact challenge amount stays within the 5–500 EGP policy.
+    # For the upper edge, offer a lower amount within the same one-pound band.
+    start = min(requested, 49901)
+    end = min(start + 99, 50000)
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            previous = conn.execute(
+                "SELECT req_id FROM sandbox_wallet_payment_intents WHERE user_id=? AND provider=? AND account=? AND status='issued' AND expires_at>=?",
+                (uid, provider, account, ts),
+            ).fetchone()
+            if previous:
+                conn.execute("ROLLBACK")
+                return {"ok": False, "reason": "existing_active_intent", "req_id": previous["req_id"]}
+            held = {int(r[0]) for r in conn.execute(
+                "SELECT amount_piastres FROM sandbox_wallet_payment_intents WHERE provider=? AND account=? AND hold_until>=?",
+                (provider, account, ts),
+            )}
+            available = [p for p in range(start, end + 1) if p not in held and p % 100 != 0]
+            if not available:
+                conn.execute("ROLLBACK")
+                return {"ok": False, "reason": "no_unambiguous_amount_available"}
+            amount = secrets.choice(available)
+            req_id = "sb_intent_" + secrets.token_hex(16)
+            salt = secrets.token_hex(16)
+            digest = hashlib.sha256((salt + ":" + name).encode("utf-8")).hexdigest()
+            expires = ts + 900
+            conn.execute(
+                """INSERT INTO sandbox_wallet_payment_intents(req_id,user_id,provider,account,amount_piastres,
+                   name_salt,name_digest,issued_at,expires_at,hold_until)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (req_id, uid, provider, account, amount, salt, digest, ts, expires, expires + 7 * 86400),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+    return {
+        "ok": True, "mode": "sandbox", "req_id": req_id,
+        "requested_egp": requested / 100.0, "payable_egp": amount / 100.0,
+        "amount_piastres": amount, "expires_at": expires,
+        "pending": {"user_id": uid, "status": "pending", "method": "InstaPay (إنستاباي)",
+                    "receiving_provider": provider, "receiving_account": account,
+                    "amount_egp": amount / 100.0, "time": ts, "expires": expires,
+                    "sandbox_wallet_intent_id": req_id},
+    }
+
+
+def cancel_sandbox_wallet_intent(data_dir: str, req_id: str, user_id: str) -> bool:
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            result = conn.execute(
+                "UPDATE sandbox_wallet_payment_intents SET status='cancelled' WHERE req_id=? AND user_id=? AND status='issued'",
+                (str(req_id), str(user_id)),
+            )
+            conn.execute("COMMIT")
+            return result.rowcount == 1
+        finally:
+            conn.close()
+
+
+def _match_sandbox_wallet_intent(conn, norm, candidate, pending_requests, now_ts, receipt=None):
+    """Pure matcher against the immutable reservation. Caller also rechecks in its write transaction."""
+    if norm["source"] != "sms" or candidate.get("device_source_allowed") is not True:
+        return [], "intent_requires_authorized_incoming_sms"
+    rows = conn.execute(
+        """SELECT * FROM sandbox_wallet_payment_intents WHERE provider=? AND account=?
+           AND amount_piastres=? AND hold_until>=?""",
+        (norm["provider"], norm["account"], norm["amount_piastres"], now_ts),
+    ).fetchall()
+    if len(rows) != 1:
+        return [], "intent_missing_or_ambiguous"
+    row = rows[0]
+    rid = str(row["req_id"])
+    if row["status"] not in ("issued", "consumed"):
+        return [], "intent_cancelled"
+    if row["status"] == "consumed" and str(row["receiving_ref"]).upper() != norm["ref"].upper():
+        return [], "intent_already_consumed"
+    if not row["issued_at"] <= norm["occurred"] <= row["expires_at"]:
+        return [], "transfer_not_in_reserved_window"
+    pinned = str(candidate.get("external_id") or "")
+    if pinned and pinned != rid:
+        return [], "intent_request_mismatch"
+    req = (pending_requests or {}).get(rid)
+    if not isinstance(req, dict) or req.get("sandbox_wallet_intent_id") != rid:
+        return [], "intent_pending_request_missing"
+    if str(req.get("user_id") or "") != row["user_id"] or req.get("receipt_review_required"):
+        return [], "intent_request_mismatch"
+    if req.get("status") != "pending" and not (row["status"] == "consumed" and req.get("status") in ("completed", "completed_ai", "approved")):
+        return [], "intent_request_not_pending"
+    if receiving_provider_for_request(req) != norm["provider"] or str(req.get("receiving_account") or "") != norm["account"]:
+        return [], "intent_receiving_wallet_mismatch"
+    if amount_to_piastres(req.get("amount_egp")) != norm["amount_piastres"]:
+        return [], "intent_amount_mismatch"
+    # Full official name must match reservation exactly after normalization.
+    # Partial and transliteration-only similarities are review hints, never eligibility.
+    official_name = _canonical_intent_name(candidate.get("sender_name"))
+    if not official_name:
+        return [], "intent_official_sender_name_missing"
+    digest = hashlib.sha256((row["name_salt"] + ":" + official_name).encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(digest, row["name_digest"]):
+        return [], "intent_name_mismatch_review"
+    if receipt is not None:
+        # Receipt/OCR is optional corroboration, cannot replace the authenticated SMS or intent.
+        # Sending-side reference may legitimately differ; it is never used as ledger identity.
+        if not isinstance(receipt, dict):
+            return [], "intent_receipt_invalid"
+        if amount_to_piastres(receipt.get("amount_egp")) != norm["amount_piastres"]:
+            return [], "intent_receipt_amount_mismatch"
+        receipt_name = _canonical_intent_name(receipt.get("sender_name"))
+        if not receipt_name or not (receipt_name == official_name or supplementary_name_match(receipt_name, official_name)):
+            return [], "intent_receipt_name_mismatch"
+        if receipt.get("receiving_account") and str(receipt["receiving_account"]) != norm["account"]:
+            return [], "intent_receipt_wallet_mismatch"
+    return [(rid, req)], "ok"
+
+
 def evaluate_and_process_candidate(
     data_dir: str,
     candidate: Dict[str, Any],
@@ -1393,6 +1564,8 @@ def evaluate_and_process_candidate(
     credit_fn: Optional[Callable[[str, float, str, Dict[str, Any]], Dict[str, Any]]] = None,
     notify_fn: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None,
     now_ts: Optional[int] = None,
+    sandbox_wallet_intent: bool = False,
+    supplemental_receipt: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Evaluate a gateway candidate event and drive the full 8-state lifecycle atomically.
 
@@ -1404,6 +1577,8 @@ def evaluate_and_process_candidate(
     mode_norm = str(mode or "sandbox").strip().lower()
     if mode_norm not in ("sandbox", "production"):
         return {"ok": False, "state": STATE_REJECTED, "reason": "invalid_mode", "credited": False}
+    if sandbox_wallet_intent and (mode_norm != "sandbox" or credit_fn is not None or notify_fn is not None):
+        return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "sandbox_intent_only", "credited": False}
 
     if mode_norm == "production" and is_runtime_kill_switch_paused(data_dir):
         return {
@@ -1440,7 +1615,15 @@ def evaluate_and_process_candidate(
                     conn.close()
         return {"ok": False, "state": STATE_REJECTED if reason.startswith("untrusted_source:") else STATE_REVIEW_REQUIRED, "reason": reason, "credited": False}
 
-    matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts)
+    if sandbox_wallet_intent:
+        with _lock_for(str(db_path)):
+            conn = _connect(db_path)
+            try:
+                matches, match_reason = _match_sandbox_wallet_intent(conn, norm, candidate, pending_requests, ts, supplemental_receipt)
+            finally:
+                conn.close()
+    else:
+        matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts)
     # Also respect explicit external_id pinning if provided and present
     pinned_ext = str(candidate.get("external_id") or "").strip()
     if len(matches) == 0:
@@ -1511,6 +1694,13 @@ def evaluate_and_process_candidate(
         conn = _connect(db_path)
         try:
             conn.execute("BEGIN IMMEDIATE")
+
+            # Revalidate the binding under the same BEGIN IMMEDIATE lock as the ledger.
+            if sandbox_wallet_intent:
+                check, reason = _match_sandbox_wallet_intent(conn, norm, candidate, pending_requests, ts, supplemental_receipt)
+                if len(check) != 1 or check[0][0] != req_id:
+                    conn.execute("ROLLBACK")
+                    return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": reason, "credited": False}
 
             # Duplicate check against persistent ledger (event_id, provider_ref_key, credit_key, req_id)
             dup = conn.execute(
@@ -1683,6 +1873,9 @@ def evaluate_and_process_candidate(
                     (credit_key, norm["provider_ref_key"], norm["event_id"], req_id, user_id,
                      norm["amount_piastres"], mode_norm, new_balance_egp, tx_id, ts),
                 )
+                if sandbox_wallet_intent:
+                    conn.execute("UPDATE sandbox_wallet_payment_intents SET status='consumed', receiving_ref=? WHERE req_id=?",
+                                 (norm["ref"], req_id))
                 conn.execute("UPDATE payment_lifecycle SET credited_at=? WHERE req_id=?", (ts, req_id))
                 _write_transition(
                     conn, req_id, STATE_CREDITED,
