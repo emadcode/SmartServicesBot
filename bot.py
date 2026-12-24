@@ -12265,10 +12265,10 @@ def _run_verified_auto_recharge_cycle():
     if smart_auto_recharge.is_runtime_kill_switch_paused(DATA_DIR):
         return {"ok": True, "paused": True, "reason": "runtime_kill_switch_paused", "processed": 0, "credited": 0}
     res = _fetch_verified_production_candidates()
-    if not res.get("ok"):
-        return {"ok": False, "reason": res.get("reason"), "processed": 0}
-    candidates = list(res.get("candidates") or [])
-    intent_res = _fetch_wallet_intent_candidates() if smart_auto_recharge.wallet_intent_credit_enabled() else {"ok": True, "candidates": []}
+    intent_res = _fetch_wallet_intent_candidates() if smart_auto_recharge.wallet_intent_credit_enabled() else {"ok": False, "candidates": []}
+    if not res.get("ok") and not intent_res.get("ok"):
+        return {"ok": False, "reason": res.get("reason") or intent_res.get("reason"), "processed": 0}
+    candidates = list(res.get("candidates") or []) if res.get("ok") else []
     if intent_res.get("ok"):
         candidates.extend(intent_res.get("candidates") or [])
     if not candidates:
@@ -12298,7 +12298,15 @@ def _run_verified_auto_recharge_cycle():
         configured_account = str(os.environ.get("REAL_PAYMENT_" + provider.upper() + "_ACCOUNT", "") or "").strip()
         if not configured_account or configured_account != str(enriched.get("account") or ""):
             continue
-        enriched.setdefault("source", "sms")
+        if enriched.get("wallet_intent_id"):
+            # Genuine incoming reservation candidates require explicit SMS source.
+            if enriched.get("source") != "sms":
+                continue
+            local_intent = pending_snap.get(str(enriched.get("external_id") or ""), {})
+            if not local_intent.get("intent_claim_name") or local_intent.get("status") != "pending":
+                continue
+        else:
+            enriched.setdefault("source", "sms")
         out = smart_auto_recharge.evaluate_and_process_candidate(
             DATA_DIR,
             enriched,
@@ -17503,7 +17511,7 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
 
 def _is_active_proof_pending_req(req, now_t=None):
     """التحقق أن الطلب نشط وينتظر الدفع فقط بعد إدخال العميل رقم/إثبات التحويل لهذا الطلب (حتى 6 ساعات)."""
-    if not isinstance(req, dict) or req.get('status') != 'pending':
+    if not isinstance(req, dict) or req.get('status') != 'pending' or req.get("wallet_intent_id"):
         return False
     now_val = float(now_t if now_t is not None else time.time())
     req_time = float(req.get('time', 0) or 0)
@@ -23101,7 +23109,9 @@ def receive_wallet_intent_proof(message, req_id=None):
                 return
             current["intent_claim_name"] = claim
             current["sender_name"] = claim
-            current["phone"] = claim  # display/review only; never a sender phone claim
+            # Do not populate the legacy payer-phone field; this request is eligible only via its intent.
+            current.pop("phone", None)
+            current.pop("sender_phone_claim", None)
             current["intent_claim_attempts"] = attempts + (1 if previous != claim else 0)
             if receipt_photo_id:
                 current["photo_id"] = receipt_photo_id
