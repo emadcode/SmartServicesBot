@@ -12427,6 +12427,116 @@ def admin_api_pairing_ota_health():
     return jsonify(out)
 
 
+def _gateway_studio_target(env_name: str):
+    """Resolve admin-only gateway URL & Bearer key from server env without exposing secrets."""
+    env_clean = str(env_name or "production").strip().lower()
+    if env_clean == "sandbox":
+        url = str(os.environ.get("SANDBOX_PAYMENT_GATEWAY_URL") or "https://smart-cash-gateway-sandbox.emadcode.workers.dev").strip().rstrip("/")
+        key = str(os.environ.get("SANDBOX_PAYMENT_GATEWAY_API_KEY") or os.environ.get("CASH_GATEWAY_API_KEY") or "").strip()
+        return "sandbox", url, key
+    url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "https://smart-cash-gateway-production.emadcode.workers.dev").strip().rstrip("/")
+    key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    return "production", url, key
+
+
+def _gateway_studio_request(env_name: str, method: str, path: str, payload=None):
+    target_env, url, key = _gateway_studio_target(env_name)
+    if not key:
+        return {"ok": False, "error": f"{target_env}_api_key_not_configured"}, 503
+    try:
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        if method == "GET":
+            r = requests.get(f"{url}{path}", headers=headers, timeout=10)
+        else:
+            r = requests.post(f"{url}{path}", headers=headers, json=(payload or {}), timeout=10)
+        try:
+            data = r.json()
+        except Exception:
+            data = {"ok": False, "error": f"http_{r.status_code}"}
+        return data, r.status_code
+    except Exception as exc:
+        return {"ok": False, "error": f"gateway_unreachable:{type(exc).__name__}"}, 502
+
+
+@app.route('/admin/api/gateway-studio', methods=['GET'])
+def admin_api_gateway_studio():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    env_name = request.args.get("env", "production")
+    data, code = _gateway_studio_request(env_name, "GET", "/v1/admin/gateway-studio")
+    return jsonify(data), code
+
+
+@app.route('/admin/api/gateway-studio/sources', methods=['POST'])
+def admin_api_gateway_studio_save_source():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    body = request.get_json(silent=True) or {}
+    env_name = body.pop("env", "production")
+    data, code = _gateway_studio_request(env_name, "POST", "/v1/admin/sources", body)
+    return jsonify(data), code
+
+
+@app.route('/admin/api/gateway-studio/sources/delete', methods=['POST'])
+def admin_api_gateway_studio_delete_source():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    body = request.get_json(silent=True) or {}
+    env_name = body.pop("env", "production")
+    data, code = _gateway_studio_request(env_name, "POST", "/v1/admin/sources/delete", {"id": body.get("id", "")})
+    return jsonify(data), code
+
+
+@app.route('/admin/api/gateway-studio/sources/history', methods=['GET'])
+def admin_api_gateway_studio_source_history():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    env_name = request.args.get("env", "production")
+    sid = str(request.args.get("source_id") or "").strip()
+    path = f"/v1/admin/sources/history?source_id={requests.utils.quote(sid)}" if sid else "/v1/admin/sources/history"
+    data, code = _gateway_studio_request(env_name, "GET", path)
+    return jsonify(data), code
+
+
+@app.route('/admin/api/gateway-studio/sources/rollback', methods=['POST'])
+def admin_api_gateway_studio_rollback_source():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    body = request.get_json(silent=True) or {}
+    env_name = body.pop("env", "production")
+    data, code = _gateway_studio_request(env_name, "POST", "/v1/admin/sources/rollback", {
+        "source_id": body.get("source_id", ""),
+        "revision": body.get("revision", 0),
+    })
+    return jsonify(data), code
+
+
+@app.route('/admin/api/gateway-studio/parser-test', methods=['POST'])
+def admin_api_gateway_studio_parser_test():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    body = request.get_json(silent=True) or {}
+    env_name = body.pop("env", "production")
+    data, code = _gateway_studio_request(env_name, "POST", "/v1/admin/sources/parser-test", {
+        "sample": body.get("sample", ""),
+        "parser": body.get("parser") or {},
+    })
+    return jsonify(data), code
+
+
+@app.route('/admin/api/gateway-studio/kill-switch', methods=['POST'])
+def admin_api_gateway_studio_kill_switch():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    body = request.get_json(silent=True) or {}
+    env_name = body.pop("env", "production")
+    data, code = _gateway_studio_request(env_name, "POST", "/v1/admin/kill-switch", {
+        "paused": bool(body.get("paused")),
+        "reason": str(body.get("reason") or "")[:120],
+    })
+    return jsonify(data), code
+
+
 @app.route('/admin/api/bot-studio/overview', methods=['GET'])
 def admin_api_bot_studio_overview():
     if not _is_admin_web_authorized():

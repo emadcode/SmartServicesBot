@@ -1164,6 +1164,75 @@
         </div>
       </div>
 
+      <div id="pgStudioBox" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:12px; padding:14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong>🎛️ استوديو بوابة التحصيل الديناميكية (Payment Gateway Studio)</strong>
+          <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">
+            <select id="pgStudioEnvSel" style="font-size:12px; padding:4px 8px;" onchange="loadGatewayStudio()">
+              <option value="production">Production (إنتاج)</option>
+              <option value="sandbox">Sandbox (تجريبي)</option>
+            </select>
+            <button type="button" class="btn-primary" style="font-size:12px; padding:5px 10px;" onclick="loadGatewayStudio()">🔄 تحديث الاستوديو</button>
+            <button type="button" class="btn-muted" id="pgStudioKillBtn" style="font-size:12px; padding:5px 10px;" onclick="pgStudioToggleKill()">🛑 إيقاف طارئ</button>
+          </div>
+        </div>
+        <div id="pgStudioSummary" style="display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px; margin-bottom:10px; color:var(--ss-muted);">اضغط «تحديث الاستوديو» لعرض المصادر والأجهزة وسجل الأمان الحي.</div>
+        <div id="pgStudioSourcesList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:8px; margin-bottom:12px;"></div>
+        <details id="pgStudioEditorDetails" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:10px; padding:10px; margin-bottom:10px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:12.5px;">➕ إضافة / تعديل مصدر تحصيل وقواعد التحليل الآمن (ReDoS-Safe)</summary>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-top:10px; font-size:12px;">
+            <label>قالب جاهز:<select id="pgTplSel" onchange="pgApplyTemplate()" style="width:100%; margin-top:2px;"><option value="">— اختر قالباً —</option></select></label>
+            <label>معرّف المصدر (ID):<input id="pgSrcId" type="text" placeholder="qnb_ipn_main" style="width:100%; margin-top:2px;"></label>
+            <label>المزوّد:<select id="pgSrcProvider" style="width:100%; margin-top:2px;">
+              <option value="vodafone">vodafone</option><option value="instapay">instapay</option><option value="bank">bank</option>
+              <option value="orange">orange</option><option value="etisalat">etisalat</option><option value="we">we</option>
+              <option value="binance">binance</option><option value="custom">custom</option>
+            </select></label>
+            <label>النوع:<select id="pgSrcType" style="width:100%; margin-top:2px;"><option value="notification">notification (تطبيق)</option><option value="sms">sms</option></select></label>
+            <label>الاسم بالعربية:<input id="pgSrcLabelAr" type="text" placeholder="مثال: إنستاباي QNB" style="width:100%; margin-top:2px;"></label>
+            <label>الاسم بالإنجليزية:<input id="pgSrcLabelEn" type="text" placeholder="QNB InstaPay" style="width:100%; margin-top:2px;"></label>
+            <label>حساب الاستقبال:<input id="pgSrcAcct" type="text" placeholder="ip_main" style="width:100%; margin-top:2px;"></label>
+            <label>مرسل SMS (إن كان SMS):<input id="pgSrcSms" type="text" placeholder="QNB" style="width:100%; margin-top:2px;"></label>
+            <label>SIM Slot (اختياري):<input id="pgSrcSim" type="number" min="0" placeholder="0" style="width:100%; margin-top:2px;"></label>
+            <label>Package Name:<input id="pgSrcPkg" type="text" placeholder="com.egyptianbanks.instapay" style="width:100%; margin-top:2px;"></label>
+            <label>Signer SHA-256:<input id="pgSrcSigner" type="text" placeholder="64 hex chars (optional)" style="width:100%; margin-top:2px;"></label>
+            <label>العملة:<input id="pgRuleCurr" type="text" value="EGP" style="width:100%; margin-top:2px;"></label>
+            <label>اسم البنك/العلامة:<input id="pgRuleBank" type="text" placeholder="QNB EGYPT" style="width:100%; margin-top:2px;"></label>
+            <label>كلمات الوارد (فاصلة):<input id="pgRuleIn" type="text" placeholder="received, استلام" style="width:100%; margin-top:2px;"></label>
+            <label>كلمات الحظر (فاصلة):<input id="pgRuleEx" type="text" placeholder="sent, otp, pin" style="width:100%; margin-top:2px;"></label>
+            <label>Regex المبلغ:<input id="pgRuleAmt" type="text" placeholder="EGP\\s+([0-9,]+(?:\\.\\d{1,2})?)" style="width:100%; margin-top:2px;"></label>
+            <label>Regex المرجع:<input id="pgRuleRef" type="text" placeholder="Ref#\\s*([A-Za-z0-9_-]{5,80})" style="width:100%; margin-top:2px;"></label>
+            <label>Regex هاتف المرسل:<input id="pgRulePhone" type="text" placeholder="" style="width:100%; margin-top:2px;"></label>
+            <label>Regex اسم المرسل:<input id="pgRuleName" type="text" placeholder="" style="width:100%; margin-top:2px;"></label>
+            <label>Regex لاحقة الحساب:<input id="pgRuleAcct" type="text" placeholder="" style="width:100%; margin-top:2px;"></label>
+            <label>Regex التاريخ/الوقت:<input id="pgRuleDate" type="text" placeholder="" style="width:100%; margin-top:2px;"></label>
+            <label style="display:flex; align-items:center; gap:6px; padding-top:18px;"><input id="pgSrcEnabled" type="checkbox" checked> مفعّل (monitoring_only)</label>
+          </div>
+          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn-primary" onclick="pgStudioSaveSource()">💾 حفظ المصدر (يبدأ monitoring_only)</button>
+            <span id="pgStudioMsg" style="font-size:11.5px; color:var(--ss-muted);"></span>
+          </div>
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--ss-border);">
+            <strong style="font-size:12px;">🧪 اختبار إشعار أو رسالة SMS على القاعدة الحالية</strong>
+            <div class="row" style="gap:8px; margin-top:6px; flex-wrap:wrap; align-items:flex-start;">
+              <textarea id="pgTestSample" rows="2" placeholder="الصق نص الإشعار التجريبي هنا..." style="flex:1; min-width:220px; font-size:12px;"></textarea>
+              <button type="button" class="btn-muted" onclick="pgStudioTestParser()">🔍 اختبار الاستخراج</button>
+            </div>
+            <div id="pgTestResult" style="margin-top:6px; font-size:11.5px; color:var(--ss-muted);"></div>
+          </div>
+        </details>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; font-size:11.5px;">
+          <div style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:10px; padding:8px;">
+            <strong>🛡️ آخر الأحداث الأمنية</strong>
+            <div id="pgStudioSecEvents" style="margin-top:4px; color:var(--ss-muted);">—</div>
+          </div>
+          <div style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:10px; padding:8px;">
+            <strong>📜 سجل إصدارات المصادر (Rollback)</strong>
+            <div id="pgStudioHistory" style="margin-top:4px; color:var(--ss-muted);">اختر «سجل» بجانب أي مصدر لعرض إصداراته واسترجاع نسخة سابقة.</div>
+          </div>
+        </div>
+      </div>
+
       <div id="secMonitorBox" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
         <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
           <strong>🔐 مراقبة الأمان وسقف الموافقة التلقائية الداخلي (للأدمن فقط)</strong>
@@ -18821,6 +18890,142 @@ async function checkGatewayOtaHealth(){
   }catch(e){if(el)el.textContent='خطأ اتصال: '+e.message;}
 }
 window.checkGatewayOtaHealth=checkGatewayOtaHealth;
+let _pgTemplates=[], _pgKillState=false;
+const _pgEsc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function _pgEnv(){return document.getElementById('pgStudioEnvSel')?.value||'production';}
+function _pgCollectParser(){
+  const csv=id=>(document.getElementById(id)?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
+  return {
+    incoming_keywords:csv('pgRuleIn'), exclude_keywords:csv('pgRuleEx'),
+    amount_pattern:(document.getElementById('pgRuleAmt')?.value||'').trim(),
+    currency:(document.getElementById('pgRuleCurr')?.value||'EGP').trim().toUpperCase(),
+    sender_name_pattern:(document.getElementById('pgRuleName')?.value||'').trim(),
+    sender_phone_pattern:(document.getElementById('pgRulePhone')?.value||'').trim(),
+    ref_pattern:(document.getElementById('pgRuleRef')?.value||'').trim(),
+    account_pattern:(document.getElementById('pgRuleAcct')?.value||'').trim(),
+    date_pattern:(document.getElementById('pgRuleDate')?.value||'').trim(),
+    bank_name:(document.getElementById('pgRuleBank')?.value||'').trim(),
+    direction:'incoming'
+  };
+}
+function pgApplyTemplate(){
+  const tid=document.getElementById('pgTplSel')?.value;
+  const t=_pgTemplates.find(x=>x.id===tid);
+  if(!t)return;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v??'';};
+  set('pgSrcId',t.id+'_'+Math.floor(100+Math.random()*899));
+  set('pgSrcProvider',t.provider);set('pgSrcType',t.source_type);
+  set('pgSrcLabelAr',t.label_ar);set('pgSrcLabelEn',t.label_en);
+  set('pgSrcSms',t.sms_origin||'');set('pgSrcPkg',t.package_name||'');
+  const p=t.parser||{};
+  set('pgRuleCurr',p.currency||'EGP');set('pgRuleBank',p.bank_name||'');
+  set('pgRuleIn',(p.incoming_keywords||[]).join(', '));set('pgRuleEx',(p.exclude_keywords||[]).join(', '));
+  set('pgRuleAmt',p.amount_pattern||'');set('pgRuleRef',p.ref_pattern||'');
+  set('pgRulePhone',p.sender_phone_pattern||'');set('pgRuleName',p.sender_name_pattern||'');
+  set('pgRuleAcct',p.account_pattern||'');set('pgRuleDate',p.date_pattern||'');
+}
+function pgEditSource(s){
+  const det=document.getElementById('pgStudioEditorDetails');if(det)det.open=true;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v??'';};
+  set('pgSrcId',s.id);set('pgSrcProvider',s.provider);set('pgSrcType',s.source_type);
+  set('pgSrcLabelAr',s.label_ar);set('pgSrcLabelEn',s.label_en);set('pgSrcAcct',s.receiving_account);
+  set('pgSrcSms',s.sms_origin||'');set('pgSrcSim',s.sim_slot??'');
+  set('pgSrcPkg',s.package_name||'');set('pgSrcSigner',s.signer_sha256||'');
+  const en=document.getElementById('pgSrcEnabled');if(en)en.checked=Boolean(s.enabled);
+  const p=s.parser||{};
+  set('pgRuleCurr',p.currency||'EGP');set('pgRuleBank',p.bank_name||'');
+  set('pgRuleIn',(p.incoming_keywords||[]).join(', '));set('pgRuleEx',(p.exclude_keywords||[]).join(', '));
+  set('pgRuleAmt',p.amount_pattern||'');set('pgRuleRef',p.ref_pattern||'');
+  set('pgRulePhone',p.sender_phone_pattern||'');set('pgRuleName',p.sender_name_pattern||'');
+  set('pgRuleAcct',p.account_pattern||'');set('pgRuleDate',p.date_pattern||'');
+}
+async function loadGatewayStudio(){
+  const sum=document.getElementById('pgStudioSummary');
+  const list=document.getElementById('pgStudioSourcesList');
+  if(sum)sum.textContent='جاري تحميل حالة بوابة التحصيل...';
+  try{
+    const r=await api('/admin/api/gateway-studio?env='+encodeURIComponent(_pgEnv()),null,'GET');
+    if(!r?.ok){if(sum)sum.textContent='تعذر التحميل: '+(r?.detail||r?.error||'error');return;}
+    _pgTemplates=r.templates||[];_pgKillState=Boolean(r.kill_switch);
+    const tplSel=document.getElementById('pgTplSel');
+    if(tplSel&&tplSel.options.length<=1){
+      _pgTemplates.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=`${t.label_ar} (${t.tested_fixture?'مختبَر':'يحتاج اختبار'})`;tplSel.appendChild(o);});
+    }
+    const kb=document.getElementById('pgStudioKillBtn');
+    if(kb)kb.textContent=_pgKillState?'▶️ استئناف الرفع (موقوف الآن)':'🛑 إيقاف طارئ فوري';
+    const devs=(r.devices||[]).map(d=>`${_pgEsc(d.id)}: ${d.stale?'متوقف':'متصل ✅'}`).join(' · ')||'لا يوجد';
+    const lim=r.policy_limits||{min_auto_egp:5,max_auto_egp:500,customer_daily_egp:1000,global_daily_egp:5000};
+    if(sum)sum.innerHTML=`<span class="badge">الإصدار: v${_pgEsc(r.version)}</span><span class="badge">الأجهزة: ${devs}</span><span class="badge">مراجعات معلّقة: ${Number(r.pending_reviews||0)}</span><span class="badge">OTA: ${r.ota?.configured?'جاهز ✅':'غير مهيّأ'}</span><span class="badge">الحدود الداخلية: ${lim.min_auto_egp}–${lim.max_auto_egp} / ${lim.customer_daily_egp} / ${lim.global_daily_egp} EGP</span><span class="badge">${_pgKillState?'الرفع موقوف طارئاً 🛑':'الرفع يعمل ✅'}</span>`;
+    const sources=r.sources||[];
+    window._pgSourcesCache=sources;
+    if(list)list.innerHTML=sources.length?sources.map((s,i)=>`<div style="background:var(--ss-subtle);border:1px solid var(--ss-border);border-radius:10px;padding:10px;">
+      <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;"><strong>${_pgEsc(s.label_ar)}</strong><span class="badge">${s.verification_mode==='verified_auto'?'موثّق':'monitoring_only'}</span></div>
+      <div style="font-size:11px;color:var(--ss-muted);margin:4px 0;">${_pgEsc(s.provider)} · ${_pgEsc(s.source_type)} · <code>${_pgEsc(s.receiving_account)}</code> · rev ${Number(s.revision||1)} · ${s.enabled?'مفعّل':'معطّل'}</div>
+      <div style="font-size:11px;color:var(--ss-muted);">${s.source_type==='sms'?('SMS: '+_pgEsc(s.sms_origin)):('PKG: '+_pgEsc(s.package_name))}</div>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-muted" style="font-size:11px;padding:3px 8px;" onclick="pgEditSource(window._pgSourcesCache[${i}])">✏️ تعديل</button>
+        <button type="button" class="btn-muted" style="font-size:11px;padding:3px 8px;" onclick="pgStudioHistory('${_pgEsc(s.id)}')">📜 سجل</button>
+        <button type="button" class="btn-muted" style="font-size:11px;padding:3px 8px;" onclick="pgStudioDelete('${_pgEsc(s.id)}')">🗑️ حذف</button>
+      </div></div>`).join(''):'<div style="color:var(--ss-muted);font-size:12px;">لا توجد مصادر ديناميكية مضافة بعد على هذه البيئة (مصادر فودافون كاش الحالية تعمل دون تأثر).</div>';
+    const sec=document.getElementById('pgStudioSecEvents');
+    if(sec)sec.innerHTML=(r.security_events||[]).slice(0,6).map(e=>`<div>[${_pgEsc(e.severity)}] <b>${_pgEsc(e.kind)}</b>: ${_pgEsc(e.detail)}</div>`).join('')||'لا توجد أحداث أمنية حديثة.';
+  }catch(e){if(sum)sum.textContent='خطأ اتصال: '+e.message;}
+}
+async function pgStudioSaveSource(){
+  const msg=document.getElementById('pgStudioMsg');
+  const simRaw=(document.getElementById('pgSrcSim')?.value||'').trim();
+  const payload={
+    env:_pgEnv(),
+    id:(document.getElementById('pgSrcId')?.value||'').trim(),
+    provider:document.getElementById('pgSrcProvider')?.value||'custom',
+    source_type:document.getElementById('pgSrcType')?.value||'notification',
+    label_ar:(document.getElementById('pgSrcLabelAr')?.value||'').trim(),
+    label_en:(document.getElementById('pgSrcLabelEn')?.value||'').trim(),
+    receiving_account:(document.getElementById('pgSrcAcct')?.value||'').trim(),
+    sms_origin:(document.getElementById('pgSrcSms')?.value||'').trim(),
+    sim_slot:simRaw===''?null:Number(simRaw),
+    package_name:(document.getElementById('pgSrcPkg')?.value||'').trim(),
+    signer_sha256:(document.getElementById('pgSrcSigner')?.value||'').trim().toLowerCase(),
+    enabled:Boolean(document.getElementById('pgSrcEnabled')?.checked),
+    parser:_pgCollectParser()
+  };
+  try{
+    const r=await api('/admin/api/gateway-studio/sources',payload,'POST');
+    if(r?.ok){if(msg)msg.textContent='تم الحفظ بنجاح (rev '+r.source.revision+' · monitoring_only)';loadGatewayStudio();}
+    else if(msg)msg.textContent='فشل الحفظ: '+(r?.detail||r?.error||'invalid');
+  }catch(e){if(msg)msg.textContent='خطأ: '+e.message;}
+}
+async function pgStudioDelete(id){
+  if(!confirm('حذف المصدر '+id+'؟ سيتم حفظ نسخة في السجل.'))return;
+  const r=await api('/admin/api/gateway-studio/sources/delete',{env:_pgEnv(),id},'POST');
+  if(r?.ok)loadGatewayStudio();
+}
+async function pgStudioHistory(sid){
+  const box=document.getElementById('pgStudioHistory');
+  const r=await api('/admin/api/gateway-studio/sources/history?env='+encodeURIComponent(_pgEnv())+'&source_id='+encodeURIComponent(sid),null,'GET');
+  if(!r?.ok){if(box)box.textContent='تعذر جلب السجل';return;}
+  if(box)box.innerHTML=(r.history||[]).slice(0,8).map(h=>`<div style="margin-bottom:4px;">rev ${Number(h.revision)} (${_pgEsc(h.action)}) ${['create','update','rollback'].includes(h.action)?`<button type="button" class="btn-muted" style="font-size:10px;padding:1px 6px;" onclick="pgStudioRollback('${_pgEsc(h.source_id)}',${Number(h.revision)})">استرجاع</button>`:''}</div>`).join('')||'لا يوجد سجل';
+}
+async function pgStudioRollback(sid,rev){
+  const r=await api('/admin/api/gateway-studio/sources/rollback',{env:_pgEnv(),source_id:sid,revision:rev},'POST');
+  if(r?.ok)loadGatewayStudio();
+}
+async function pgStudioTestParser(){
+  const out=document.getElementById('pgTestResult');
+  const sample=(document.getElementById('pgTestSample')?.value||'').trim();
+  if(!sample){if(out)out.textContent='أدخل نص إشعار تجريبي أولاً.';return;}
+  const r=await api('/admin/api/gateway-studio/parser-test',{env:_pgEnv(),sample,parser:_pgCollectParser()},'POST');
+  if(!r?.ok){if(out)out.textContent='مرفوض: '+(r?.detail||r?.error||'invalid');return;}
+  if(out)out.innerHTML=r.matched?`✅ <b>مطابق (دليل غير موثّق مالياً):</b> المبلغ=<code>${_pgEsc((r.extracted?.amount_piastres||0)/100)} ${_pgEsc(r.extracted?.currency)}</code> · المرجع=<code>${_pgEsc(r.extracted?.ref||'—')}</code> · الهاتف=<code>${_pgEsc(r.extracted?.sender_phone||'—')}</code> · الاسم=<code>${_pgEsc(r.extracted?.sender_name||'—')}</code>`:`⛔ <b>مرفوض:</b> ${_pgEsc(r.reason)}`;
+}
+async function pgStudioToggleKill(){
+  const next=!_pgKillState;
+  const r=await api('/admin/api/gateway-studio/kill-switch',{env:_pgEnv(),paused:next,reason:'admin_studio_toggle'},'POST');
+  if(r?.ok)loadGatewayStudio();
+}
+window.loadGatewayStudio=loadGatewayStudio;window.pgApplyTemplate=pgApplyTemplate;window.pgEditSource=pgEditSource;
+window.pgStudioSaveSource=pgStudioSaveSource;window.pgStudioDelete=pgStudioDelete;window.pgStudioHistory=pgStudioHistory;
+window.pgStudioRollback=pgStudioRollback;window.pgStudioTestParser=pgStudioTestParser;window.pgStudioToggleKill=pgStudioToggleKill;
 </script>
 </body>
 
