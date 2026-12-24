@@ -12186,7 +12186,13 @@ def admin_api_bot_studio_overview():
         "ok": True,
         "presets": smart_bot_studio.list_presets(),
         "stages": list(smart_bot_studio.ALL_STAGES),
+        "stage_groups": {k: list(v) for k, v in smart_bot_studio.STAGE_GROUPS.items()},
         "allowed_vars": list(smart_bot_studio.ALLOWED_VARS),
+        "allowed_button_styles": sorted(smart_bot_studio.ALLOWED_BUTTON_STYLES),
+        "allowed_button_actions": sorted(smart_bot_studio.ALLOWED_BUTTON_ACTIONS),
+        "profile_layouts": list(smart_bot_studio.PROFILE_LAYOUTS),
+        "profile_config": smart_bot_studio.get_profile_config(DATA_DIR),
+        "media": smart_bot_studio.get_media_library(DATA_DIR),
         "published": smart_bot_studio.get_active_template(DATA_DIR, kind="published"),
         "draft": smart_bot_studio.get_active_template(DATA_DIR, kind="draft"),
         "history": smart_bot_studio.list_history(DATA_DIR, limit=25),
@@ -12274,6 +12280,143 @@ def admin_api_bot_studio_preview():
     sample_vars = data.get("variables") if isinstance(data.get("variables"), dict) else {}
     rendered = smart_bot_studio.render_stage(tpl, stage, sample_vars)
     return jsonify({"ok": True, "rendered": rendered, "simulated": True})
+
+
+@app.route('/admin/api/bot-studio/profile-config', methods=['GET', 'POST'])
+def admin_api_bot_studio_profile_config():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'GET':
+        return jsonify({
+            "ok": True,
+            "profile_layouts": list(smart_bot_studio.PROFILE_LAYOUTS),
+            "profile_config": smart_bot_studio.get_profile_config(DATA_DIR),
+        })
+    data = request.get_json(silent=True) or {}
+    cfg = data.get("profile_config") if isinstance(data.get("profile_config"), dict) else data
+    res = smart_bot_studio.save_profile_config(DATA_DIR, cfg, actor="admin_dashboard")
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/media', methods=['GET', 'POST'])
+def admin_api_bot_studio_media():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    if request.method == 'GET':
+        return jsonify({
+            "ok": True,
+            "media": smart_bot_studio.get_media_library(DATA_DIR),
+            "allowed_kinds": sorted(smart_bot_studio._ALLOWED_MEDIA_TYPES),
+        })
+    data = request.get_json(silent=True) or {}
+    asset = data.get("asset") if isinstance(data.get("asset"), dict) else data
+    res = smart_bot_studio.add_media_asset(DATA_DIR, asset, actor="admin_dashboard")
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/diff', methods=['POST'])
+def admin_api_bot_studio_diff():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        v1 = int(data.get("v1") or 0)
+        v2 = int(data.get("v2") or 0)
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_version_ids"}), 400
+    if v1 <= 0 or v2 <= 0:
+        return jsonify({"ok": False, "error": "invalid_version_ids"}), 400
+    res = smart_bot_studio.diff_versions(DATA_DIR, v1, v2)
+    return jsonify(res), (200 if res.get("ok") else 404)
+
+
+@app.route('/admin/api/bot-studio/export', methods=['POST'])
+def admin_api_bot_studio_export():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    kind = "draft" if str(data.get("kind") or "published") == "draft" else "published"
+    active = smart_bot_studio.get_active_template(DATA_DIR, kind=kind)
+    return jsonify({
+        "ok": True,
+        "format": "smartservices-bot-studio-v2",
+        "exported_at": int(time.time()),
+        "kind": kind,
+        "version_id": active.get("version_id", 0),
+        "template": active.get("template"),
+        "profile_config": smart_bot_studio.get_profile_config(DATA_DIR),
+    })
+
+
+@app.route('/admin/api/bot-studio/import', methods=['POST'])
+def admin_api_bot_studio_import():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    payload = data.get("payload") if isinstance(data.get("payload"), dict) else data
+    tpl = payload.get("template") if isinstance(payload.get("template"), dict) else None
+    if not tpl:
+        return jsonify({"ok": False, "error": "missing_template"}), 400
+    ok, reason = smart_bot_studio.validate_template(tpl)
+    if not ok:
+        return jsonify({"ok": False, "error": reason}), 400
+    saved = smart_bot_studio.save_draft(DATA_DIR, tpl, note="Imported JSON (draft only)", actor="admin_dashboard")
+    if not saved.get("ok"):
+        return jsonify(saved), 400
+    prof_saved = None
+    if isinstance(payload.get("profile_config"), dict):
+        pr = smart_bot_studio.save_profile_config(DATA_DIR, payload["profile_config"], actor="admin_dashboard")
+        prof_saved = bool(pr.get("ok"))
+    return jsonify({"ok": True, "draft": saved, "profile_imported": prof_saved})
+
+
+@app.route('/admin/api/bot-studio/test-send', methods=['POST'])
+def admin_api_bot_studio_test_send():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    try:
+        admin_chat_id = int(globals().get("ADMIN_ID") or 0)
+    except (TypeError, ValueError):
+        admin_chat_id = 0
+    if admin_chat_id <= 0:
+        return jsonify({"ok": False, "error": "admin_chat_unconfigured"}), 400
+    data = request.get_json(silent=True) or {}
+    tpl = data.get("template") or smart_bot_studio.get_active_template(DATA_DIR, kind="draft")["template"]
+    ok, reason = smart_bot_studio.validate_template(tpl)
+    if not ok:
+        return jsonify({"ok": False, "error": reason}), 400
+    stage = str(data.get("stage") or "recharge_menu")
+    if stage not in smart_bot_studio.ALL_STAGES:
+        stage = "recharge_menu"
+    sample_vars = data.get("variables") if isinstance(data.get("variables"), dict) else {}
+    rendered = smart_bot_studio.render_stage(tpl, stage, sample_vars)
+    st_raw = ((tpl.get("stages") or {}).get(stage) or {})
+    raw_btns = st_raw.get("buttons") or []
+    mk = InlineKeyboardMarkup()
+    for r_idx, row in enumerate(rendered.get("buttons") or []):
+        meta_row = raw_btns[r_idx] if r_idx < len(raw_btns) and isinstance(raw_btns[r_idx], list) else []
+        tg_row = []
+        for c_idx, lbl in enumerate(row):
+            meta = meta_row[c_idx] if c_idx < len(meta_row) and isinstance(meta_row[c_idx], dict) else {}
+            style = str(meta.get("style") or "default")
+            if style not in smart_bot_studio.ALLOWED_BUTTON_STYLES or style == "default":
+                style = None
+            url = str(meta.get("url") or "").strip() if meta.get("action") == "open_url" else ""
+            if url and url.lower().startswith("https://"):
+                tg_row.append(mk_inline_btn(lbl, style=style, url=url))
+            else:
+                tg_row.append(mk_inline_btn(lbl, style=style, callback_data=f"bs_prev:{stage}:{r_idx}:{c_idx}"))
+        if tg_row:
+            mk.row(*tg_row)
+    preview_text = (f"<b>🧪 معاينة تجريبية للأدمن فقط ({_html.escape(stage)})</b>\n"
+                    f"<i>لا تنشئ طلباً ولا تغيّر أي رصيد.</i>\n\n"
+                    f"{rendered['text']}")[:smart_bot_studio.TELEGRAM_MAX_LEN]
+    try:
+        bot.send_message(admin_chat_id, preview_text, parse_mode="HTML", reply_markup=mk, disable_web_page_preview=True)
+        smart_auto_recharge.record_security_event(DATA_DIR, "bot_studio_test_send", severity="low", actor="admin_dashboard", detail=f"stage={stage}")
+        return jsonify({"ok": True, "stage": stage, "sent_to": "admin_only", "simulated": True})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"telegram_send_failed:{type(exc).__name__}"}), 502
 
 
 @app.route('/admin/api/security/overview', methods=['GET'])
@@ -18760,6 +18903,14 @@ def welcome_inline_markup(lang='ar', user_id=None):
         )
         mk.row(mk_inline_btn("🤝 كن موزعاً / شريكاً معنا", 'menu_vendor', style=main, callback_data="become_vendor_cb"))
     return mk
+
+
+@bot.callback_query_handler(func=lambda call: str(getattr(call, 'data', '') or '').startswith('bs_prev:'))
+def handle_bot_studio_preview_cb(call):
+    try:
+        bot.answer_callback_query(call.id, "🧪 معاينة تجريبية فقط — لا تنشئ طلباً ولا تغيّر الرصيد.", show_alert=False)
+    except Exception:
+        pass
 
 
 @bot.callback_query_handler(func=lambda call: call.data == 'clear_chat_cb')
