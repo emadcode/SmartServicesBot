@@ -793,29 +793,25 @@
     </div>
 
     <!-- Tab 4: Settings & Payment Gateways -->
-    <!-- Bot Studio V2 (Complete Visual Bot Customization System) -->
+    <!-- Bot Studio V2 (Clean, Organized Visual Bot Designer) -->
     <div id="tab-bot_studio" class="section card">
-      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <h2 style="margin:0;">استوديو تصميم البوت (Bot Studio V2)</h2>
-            <span class="badge">30 قالب · 18 مرحلة · 10 ملفات عميل</span>
+            <span class="badge">30 قالب · 18 مرحلة · 10 تصاميم لحسابي</span>
             <span id="bsDirtyBadge" class="badge" style="display:none; background:rgba(245,158,11,.18); color:#f59e0b;">تعديلات غير محفوظة</span>
           </div>
-          <p style="margin:4px 0 0; color:var(--ss-muted); font-size:13px;">محرر بصري متكامل مع معاينة تيليجرام تفاعلية حية — النشر فوري بدون إعادة تشغيل البوت ولا يغيّر أي قاعدة تحقق مالي أو رصيد.</p>
+          <p style="margin:4px 0 0; color:var(--ss-muted); font-size:13px;">عدّل شكل «حسابي» ورسائل البوت وشاهد النتيجة فوراً — بعد الحفظ/النشر يتغيّر البوت الحقيقي مباشرة بدون إعادة تشغيل.</p>
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-muted" onclick="bsLoadAll()">تحديث</button>
-          <button type="button" class="btn-muted" onclick="bsSaveDraft()">حفظ مسودة</button>
-          <button type="button" class="btn-muted" onclick="bsTestSendAdmin()">إرسال معاينة للأدمن</button>
-          <button type="button" class="btn-muted" onclick="bsExportJson()">تصدير JSON</button>
-          <button type="button" class="btn-muted" onclick="document.getElementById('bsImportFile')?.click()">استيراد JSON</button>
-          <input id="bsImportFile" type="file" accept="application/json,.json" style="display:none;" onchange="bsImportJsonFile(this)">
-          <button type="button" class="btn-primary" onclick="bsPublish()">نشر للبوت</button>
+          <button type="button" class="btn-muted" onclick="bsTestSendAdmin()">تجربة في شات الأدمن</button>
+          <button type="button" class="btn-primary" onclick="bsPublish()">نشر على البوت الآن</button>
         </div>
       </div>
 
-      <div id="bsIdentityCard" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+      <div id="bsIdentityCard" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px; margin-bottom:12px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
         <span><b>البوت:</b> <span id="bsBotName">—</span> (<code id="bsBotUser">@—</code>)</span>
         <span><b>معرّف البوت:</b> <code id="bsBotId">—</code></span>
         <span><b>المالك (محجوب):</b> <code id="bsOwnerMask">—</code></span>
@@ -823,159 +819,185 @@
         <span class="badge" id="bsTokenSafeBadge">التوكن محمي بالسيرفر</span>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px; align-items:start;">
-        <!-- Editor Column -->
-        <div style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:14px;">
-          <div style="margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-              <strong style="font-size:13px;">1) مكتبة القوالب (30 تصميماً)</strong>
-              <select id="bsApplyScope" style="font-size:11.5px; padding:3px 6px;" title="نطاق تطبيق القالب">
-                <option value="whole">تطبيق على البوت بالكامل</option>
-                <option value="section">تطبيق على القسم الحالي</option>
-                <option value="stage">تطبيق على المرحلة الحالية</option>
+      <!-- Simple 3-Tab Mode Switcher -->
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--ss-border);">
+        <button type="button" id="bsModeBtnProfile" class="btn-primary" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('profile')">1) تصميم «حسابي» وملف العميل</button>
+        <button type="button" id="bsModeBtnTemplates" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('templates')">2) القوالب والرسائل (30 × 18)</button>
+        <button type="button" id="bsModeBtnAdvanced" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('advanced')">3) الوسائط، الحسابات، وسجل الإصدارات</button>
+      </div>
+
+      <style>@media(max-width:960px){#bsMainGrid{grid-template-columns:1fr!important;}#bsStickyPrev{position:static!important;}}</style>
+      <!-- Split Workspace: Left Controls + Right STICKY Live Telegram Phone Preview -->
+      <div id="bsMainGrid" style="display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(300px, 380px); gap:18px; align-items:start;">
+        <!-- Left Column -->
+        <div style="min-width:0;">
+
+          <!-- MODE 1: Profile & Membership Designer (Clean, Spacious, Instant Live Preview) -->
+          <div id="bsPaneProfile" style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0; font-size:15px;">تصميم بطاقة «حسابي» في البوت</h3>
+                <small style="color:var(--ss-muted);">أي تعديل هنا يظهر فوراً في المعاينة على اليسار، وبعد الضغط على «حفظ وتطبيق» يظهر لكل عميل في البوت.</small>
+              </div>
+              <button type="button" class="btn-primary" style="font-size:12.5px; padding:8px 16px;" onclick="bsSaveProfileConfig()">حفظ وتطبيق على «حسابي»</button>
+            </div>
+
+            <div style="margin-bottom:14px;">
+              <label for="bsProfileLayoutSel" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">اختر شكل البطاقة (10 تصاميم):</label>
+              <select id="bsProfileLayoutSel" style="width:100%; max-width:360px; font-size:13px; padding:8px 10px; border-radius:8px;" onchange="bsOnProfileDraftChange()"></select>
+            </div>
+
+            <div style="margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:12.5px;">البيانات الظاهرة للعميل (فعّل / أعد التسمية / رتّب بالسهمين):</strong>
+              <span class="badge" id="bsProfileEnabledCount">0 مفعّل</span>
+            </div>
+            <div id="bsProfileFieldsList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px;"></div>
+            <div style="margin-top:12px; font-size:12px; color:var(--ss-muted);" id="bsProfileStatusMsg">تلميح: البيانات الحقيقية لكل عميل تُسحب تلقائياً من قاعدة البيانات.</div>
+          </div>
+
+          <!-- MODE 2: Templates, Messages & Buttons (30 x 18) -->
+          <div id="bsPaneTemplates" style="display:none; background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <strong style="font-size:14px;">مكتبة القوالب والرسائل (30 تصميماً جاهزاً)</strong>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-muted" style="font-size:11.5px; padding:5px 10px;" onclick="bsSaveDraft()">حفظ كمسودة</button>
+                <button type="button" class="btn-muted" style="font-size:11.5px; padding:5px 10px;" onclick="bsExportJson()">تصدير JSON</button>
+                <button type="button" class="btn-muted" style="font-size:11.5px; padding:5px 10px;" onclick="document.getElementById('bsImportFile')?.click()">استيراد JSON</button>
+                <input id="bsImportFile" type="file" accept="application/json,.json" style="display:none;" onchange="bsImportJsonFile(this)">
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:8px;">
+              <input id="bsPresetSearch" type="search" placeholder="ابحث باسم القالب (مثل: فينتك، ذهبي، بسيط...)" style="font-size:12.5px; padding:7px 10px;" oninput="bsRenderPresets()">
+              <select id="bsApplyScope" style="font-size:12px; padding:6px 8px;" title="نطاق تطبيق القالب">
+                <option value="whole">على البوت بالكامل</option>
+                <option value="section">على القسم الحالي فقط</option>
+                <option value="stage">على المرحلة الحالية فقط</option>
               </select>
             </div>
-            <input id="bsPresetSearch" type="search" placeholder="ابحث في الـ 30 قالباً..." style="width:100%; font-size:12px; padding:6px 10px; margin-bottom:6px;" oninput="bsRenderPresets()">
-            <div id="bsPresetsWrap" style="display:flex; flex-wrap:wrap; gap:5px; max-height:140px; overflow-y:auto; padding:2px 0;"></div>
-          </div>
+            <div id="bsPresetsWrap" style="display:flex; flex-wrap:wrap; gap:6px; max-height:130px; overflow-y:auto; padding:6px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:10px; margin-bottom:14px;"></div>
 
-          <div style="margin-bottom:12px;">
-            <strong style="font-size:13px; display:block; margin-bottom:6px;">2) المراحل (18 مرحلة منظّمة)</strong>
-            <div id="bsStageGroupsWrap" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;"></div>
-            <div id="bsStagesWrap" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
-          </div>
-
-          <div style="margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <label for="bsTextInput" style="font-size:12.5px; font-weight:700;">نص الرسالة (Telegram HTML آمن)</label>
-              <small id="bsCharCount" style="color:var(--ss-muted); font-size:11px;">0 / 4096</small>
+            <div style="margin-bottom:12px;">
+              <strong style="font-size:12.5px; display:block; margin-bottom:6px;">اختر القسم ثم الرسالة (18 مرحلة):</strong>
+              <div id="bsStageGroupsWrap" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+              <div id="bsStagesWrap" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsWrapTag('b')"><b>B</b></button>
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsWrapTag('i')"><i>I</i></button>
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsWrapTag('code')">&lt;code&gt;</button>
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsWrapTag('blockquote')">اقتباس</button>
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsInsertSnippet('&lt;blockquote expandable&gt;تفاصيل قابلة للطي&lt;/blockquote&gt;')">قابل للطي</button>
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsInsertSnippet('\n────────────\n')">فاصل</button>
-              <button type="button" class="btn-muted" style="font-size:11px;padding:3px 7px;" onclick="bsInsertSnippet('&lt;a href=&quot;https://smartservicesbot.pages.dev&quot;&gt;رابط&lt;/a&gt;')">رابط</button>
-            </div>
-            <textarea id="bsTextInput" rows="6" style="width:100%; margin-top:6px; font-family:inherit; direction:rtl;" oninput="bsUpdateCurrentStage()"></textarea>
-            <div id="bsVarsWrap" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
-          </div>
 
-          <div style="margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <label for="bsBtnsInput" style="font-size:12.5px; font-weight:700;">الأزرار (كل سطر صف، افصل بـ <code>|</code>)</label>
-              <span style="display:inline-flex; gap:4px; align-items:center; font-size:11px;">
-                نمط:
-                <select id="bsBtnStyleSelect" style="font-size:11px;padding:2px 5px;" onchange="bsAppendStyledBtnTag()">
-                  <option value="default">افتراضي</option>
-                  <option value="primary">primary (أزرق)</option>
-                  <option value="success">success (أخضر)</option>
-                  <option value="danger">danger (أحمر)</option>
+            <div style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <label for="bsTextInput" style="font-size:12.5px; font-weight:700;">نص الرسالة</label>
+                <small id="bsCharCount" style="color:var(--ss-muted); font-size:11px;">0 / 4096</small>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">
+                <button type="button" class="btn-muted" style="font-size:11.5px;padding:3px 9px;" onclick="bsWrapTag('b')"><b>عريض B</b></button>
+                <button type="button" class="btn-muted" style="font-size:11.5px;padding:3px 9px;" onclick="bsWrapTag('i')"><i>مائل I</i></button>
+                <button type="button" class="btn-muted" style="font-size:11.5px;padding:3px 9px;" onclick="bsWrapTag('code')">قابل للنسخ</button>
+                <button type="button" class="btn-muted" style="font-size:11.5px;padding:3px 9px;" onclick="bsWrapTag('blockquote')">اقتباس</button>
+                <button type="button" class="btn-muted" style="font-size:11.5px;padding:3px 9px;" onclick="bsInsertSnippet('\n────────────\n')">خط فاصل</button>
+                <button type="button" class="btn-muted" style="font-size:11.5px;padding:3px 9px;" onclick="bsInsertSnippet('&lt;a href=&quot;https://smartservicesbot.pages.dev&quot;&gt;رابط&lt;/a&gt;')">رابط</button>
+              </div>
+              <textarea id="bsTextInput" rows="6" style="width:100%; margin-top:6px; font-family:inherit; direction:rtl; line-height:1.6;" oninput="bsUpdateCurrentStage()"></textarea>
+              <div id="bsVarsWrap" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <label for="bsBtnsInput" style="font-size:12.5px; font-weight:700;">الأزرار أسفل الرسالة (كل سطر صف، افصل بين الزرين بعلامة <code>|</code>)</label>
+                <select id="bsBtnStyleSelect" style="font-size:11.5px;padding:3px 6px;" onchange="bsAppendStyledBtnTag()">
+                  <option value="default">تلوين أول زر...</option>
+                  <option value="primary">أزرق (primary)</option>
+                  <option value="success">أخضر (success)</option>
+                  <option value="danger">أحمر (danger)</option>
                 </select>
-              </span>
+              </div>
+              <textarea id="bsBtnsInput" rows="4" style="width:100%; margin-top:6px; font-family:inherit; direction:rtl; text-align:right; line-height:1.7;" placeholder="شحن الرصيد [success] | حسابي [primary]" oninput="bsUpdateCurrentStage()"></textarea>
             </div>
-            <textarea id="bsBtnsInput" rows="4" style="width:100%; margin-top:6px; font-family:monospace; direction:rtl;" placeholder="شحن الرصيد [success] | حسابي [primary]" oninput="bsUpdateCurrentStage()"></textarea>
-            <small style="color:var(--ss-muted); font-size:11px;">يمكنك تحديد لون الزر الرسمي بإضافة <code>[primary]</code> أو <code>[success]</code> أو <code>[danger]</code> في نهاية النص.</small>
+
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-muted" onclick="bsDuplicatePreset()">نسخ كتصميم مخصص</button>
+              <button type="button" class="btn-muted" onclick="bsResetStage()">إعادة تعيين المرحلة</button>
+              <button type="button" class="btn-muted" onclick="bsRestoreDefault()">استعادة الافتراضي</button>
+            </div>
+            <div style="margin-top:10px; font-size:12px; color:var(--ss-muted);" id="bsStatusMsg">جاهز للتعديل — اضغط «نشر على البوت الآن» لتطبيق التعديلات فوراً.</div>
           </div>
 
-          <div class="row" style="gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn-muted" onclick="bsDuplicatePreset()">نسخ كتصميم مخصص</button>
-            <button type="button" class="btn-muted" onclick="bsResetStage()">إعادة تعيين المرحلة</button>
-            <button type="button" class="btn-muted" onclick="bsRestoreDefault()">استعادة الافتراضي</button>
+          <!-- MODE 3: Advanced (Media, Payment Accounts, History/Diff, Audit) -->
+          <div id="bsPaneAdvanced" style="display:none; flex-direction:column; gap:12px;">
+            <details open style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px;">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">مكتبة الوسائط والهوية البصرية (HTTPS فقط)</summary>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px;">
+                <select id="bsMediaKindSel" style="font-size:12px; padding:6px 8px;">
+                  <option value="logo">شعار البوت (Logo)</option>
+                  <option value="welcome_banner">بانر الترحيب</option>
+                  <option value="profile_banner">بانر الملف الشخصي</option>
+                  <option value="payment_banner">بانر الشحن</option>
+                  <option value="service_image">صورة خدمة</option>
+                  <option value="membership_badge">شارة عضوية</option>
+                  <option value="promo_image">صورة عرض</option>
+                  <option value="custom_emoji">إيموجي مخصص</option>
+                </select>
+                <input id="bsMediaTitleInput" type="text" placeholder="عنوان الصورة" style="font-size:12px; padding:6px 8px; width:150px;">
+                <input id="bsMediaUrlInput" type="url" placeholder="https://..." style="font-size:12px; padding:6px 8px; flex:1; min-width:190px;">
+                <button type="button" class="btn-primary" style="font-size:12px; padding:6px 12px;" onclick="bsAddMediaAsset()">إضافة</button>
+              </div>
+              <div id="bsMediaList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-top:10px; font-size:12px;"></div>
+            </details>
+
+            <details style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px;">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">إدارة حسابات الاستلام المعروضة (محمية بتأكيد)</summary>
+              <div id="bsAccountsList" style="margin-top:10px; display:grid; gap:8px;"></div>
+              <label style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; font-size:12px;">
+                <input id="bsAccConfirmChk" type="checkbox"> أؤكد أنني أراجع حسابات الاستلام وأن التعديل البصري لا يفعّل التحقق المالي تلقائياً.
+              </label>
+              <div style="margin-top:8px;"><button type="button" class="btn-primary" onclick="bsSaveAccounts()">حفظ بيانات الحسابات</button></div>
+            </details>
+
+            <details style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px;">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">سجل الإصدارات والمقارنة والرجوع</summary>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; margin-bottom:8px; font-size:12px;">
+                <span>مقارنة:</span>
+                <select id="bsDiffV1" style="font-size:11.5px; padding:3px 6px;"></select>
+                <span>مع</span>
+                <select id="bsDiffV2" style="font-size:11.5px; padding:3px 6px;"></select>
+                <button type="button" class="btn-muted" style="font-size:11.5px; padding:4px 10px;" onclick="bsCompareVersions()">عرض الفروقات</button>
+                <span id="bsDiffResult" style="color:var(--ss-muted);"></span>
+              </div>
+              <div id="bsHistoryWrap" style="margin-top:6px; display:grid; gap:6px; font-size:12px;"></div>
+            </details>
+
+            <details style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px;">
+              <summary style="cursor:pointer; font-weight:700; font-size:13px;">سجل التدقيق (Audit Log)</summary>
+              <div id="bsAuditWrap" style="margin-top:8px; display:grid; gap:4px; font-size:11.5px;"></div>
+            </details>
           </div>
-          <div style="margin-top:10px; font-size:12px; color:var(--ss-muted);" id="bsStatusMsg">جاهز للتعديل.</div>
         </div>
 
-        <!-- Live Interactive Telegram Preview Column -->
-        <div style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:14px;">
+        <!-- Right Column: STICKY Live Interactive Telegram Phone Preview -->
+        <div id="bsStickyPrev" style="position:sticky; top:16px; background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:14px; padding:14px;">
           <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
-            <strong style="font-size:13px;">معاينة تيليجرام الحية (تفاعلية وآمنة)</strong>
+            <strong style="font-size:13px;">معاينة البوت الحية</strong>
             <div class="row" style="gap:4px; flex-wrap:wrap;">
               <select id="bsPrevTierSel" style="font-size:11px;padding:3px 6px;" onchange="bsChangeSampleTier()">
-                <option value="Starter">Starter (0 ج)</option>
-                <option value="VIP">VIP (1,250 ج)</option>
-                <option value="Reseller">موزع معتمد (3,800 ج)</option>
+                <option value="Starter">عميل جديد</option>
+                <option value="VIP">VIP</option>
+                <option value="Reseller">موزع معتمد</option>
               </select>
               <button type="button" class="btn-muted" id="bsPrevLangBtn" style="font-size:11px;padding:4px 7px;" onclick="bsTogglePrevLang()">AR</button>
               <button type="button" class="btn-muted" id="bsPrevThemeBtn" style="font-size:11px;padding:4px 7px;" onclick="bsTogglePrevTheme()">داكن</button>
               <button type="button" class="btn-muted" id="bsPrevSizeBtn" style="font-size:11px;padding:4px 7px;" onclick="bsTogglePrevSize()">موبايل</button>
             </div>
           </div>
-          <div id="bsTgFrame" style="margin:0 auto; max-width:360px; border-radius:16px; border:1px solid var(--ss-border-strong); padding:14px; background:#0e1621; color:#eef2f7; transition:all .2s;">
+          <div id="bsTgFrame" style="margin:0 auto; max-width:350px; border-radius:16px; border:1px solid var(--ss-border-strong); padding:14px; background:#0e1621; color:#eef2f7; transition:all .2s;">
             <div style="display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:12px;">
               <div style="width:32px; height:32px; border-radius:50%; background:#3b82f6; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700;">S</div>
-              <div style="line-height:1.25;"><div id="bsPrevBotTitle" style="font-weight:700; font-size:13.5px;">SmartService Bot</div><small style="opacity:.65; font-size:11px;">bot · معاينة تجريبية</small></div>
+              <div style="line-height:1.25;"><div id="bsPrevBotTitle" style="font-weight:700; font-size:13.5px;">SmartService Bot</div><small style="opacity:.65; font-size:11px;" id="bsPrevModeSub">معاينة «حسابي» المباشرة</small></div>
             </div>
             <div id="bsTgBubble" style="background:#182533; border-radius:12px; padding:12px; font-size:13px; line-height:1.65; white-space:pre-wrap; direction:rtl; text-align:right;"></div>
             <div id="bsTgKeyboard" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
           </div>
-          <small style="display:block; margin-top:8px; text-align:center; color:var(--ss-muted);">الضغط على الأزرار داخل المعاينة ينقلك بين الـ 18 مرحلة بدون أي معاملات حقيقية.</small>
+          <small style="display:block; margin-top:8px; text-align:center; color:var(--ss-muted);">معاينة آمنة — لا تنشئ أي طلب ولا تعدّل أرصدة حقيقية.</small>
         </div>
       </div>
-
-      <!-- Profile & Membership Designer -->
-      <details style="margin-top:14px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
-        <summary style="cursor:pointer; font-weight:700; font-size:13px;">مصمم ملف العميل والعضوية (10 تخطيطات · 17 حقلاً)</summary>
-        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; margin-bottom:10px;">
-          <label for="bsProfileLayoutSel" style="font-size:12px; font-weight:700;">التخطيط:</label>
-          <select id="bsProfileLayoutSel" style="font-size:12px; padding:5px 8px;"></select>
-          <button type="button" class="btn-primary" style="font-size:12px; padding:5px 12px;" onclick="bsSaveProfileConfig()">حفظ تصميم الملف</button>
-        </div>
-        <div id="bsProfileFieldsList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:6px;"></div>
-      </details>
-
-      <!-- Media & Brand Library -->
-      <details style="margin-top:10px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
-        <summary style="cursor:pointer; font-weight:700; font-size:13px;">مكتبة الوسائط والهوية البصرية (HTTPS فقط)</summary>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px;">
-          <select id="bsMediaKindSel" style="font-size:12px; padding:5px 8px;">
-            <option value="logo">Logo</option>
-            <option value="welcome_banner">Welcome Banner</option>
-            <option value="profile_banner">Profile Banner</option>
-            <option value="payment_banner">Payment Banner</option>
-            <option value="service_image">Service Image</option>
-            <option value="membership_badge">Membership Badge</option>
-            <option value="promo_image">Promo Image</option>
-            <option value="custom_emoji">Custom Emoji</option>
-          </select>
-          <input id="bsMediaTitleInput" type="text" placeholder="عنوان الأصل" style="font-size:12px; padding:5px 8px; width:150px;">
-          <input id="bsMediaUrlInput" type="url" placeholder="https://..." style="font-size:12px; padding:5px 8px; flex:1; min-width:200px;">
-          <button type="button" class="btn-primary" style="font-size:12px; padding:5px 12px;" onclick="bsAddMediaAsset()">إضافة</button>
-        </div>
-        <div id="bsMediaList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-top:10px; font-size:12px;"></div>
-      </details>
-
-      <!-- Protected Payment Accounts -->
-      <details style="margin-top:10px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
-        <summary style="cursor:pointer; font-weight:700; font-size:13px;">إدارة حسابات الاستلام المعروضة (محمية بتأكيد)</summary>
-        <div id="bsAccountsList" style="margin-top:10px; display:grid; gap:8px;"></div>
-        <label style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; font-size:12px;">
-          <input id="bsAccConfirmChk" type="checkbox"> أؤكد أنني أراجع حسابات الاستلام وأن التعديل البصري لا يفعّل التحقق المالي تلقائياً.
-        </label>
-        <div style="margin-top:8px;"><button type="button" class="btn-primary" onclick="bsSaveAccounts()">حفظ بيانات الحسابات</button></div>
-      </details>
-
-      <!-- Version History, Diff & Rollback -->
-      <details style="margin-top:10px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
-        <summary style="cursor:pointer; font-weight:700; font-size:13px;">سجل الإصدارات والمقارنة والرجوع (Version History & Diff)</summary>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; margin-bottom:8px; font-size:12px;">
-          <span>مقارنة:</span>
-          <select id="bsDiffV1" style="font-size:11.5px; padding:3px 6px;"></select>
-          <span>مع</span>
-          <select id="bsDiffV2" style="font-size:11.5px; padding:3px 6px;"></select>
-          <button type="button" class="btn-muted" style="font-size:11.5px; padding:4px 10px;" onclick="bsCompareVersions()">عرض الفروقات</button>
-          <span id="bsDiffResult" style="color:var(--ss-muted);"></span>
-        </div>
-        <div id="bsHistoryWrap" style="margin-top:6px; display:grid; gap:6px; font-size:12px;"></div>
-      </details>
-
-      <!-- Audit Log -->
-      <details style="margin-top:10px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
-        <summary style="cursor:pointer; font-weight:700; font-size:13px;">سجل التدقيق (Bot Studio Audit Log)</summary>
-        <div id="bsAuditWrap" style="margin-top:8px; display:grid; gap:4px; font-size:11.5px;"></div>
-      </details>
     </div>
 
     <!-- Real Transfers & Authoritative Payment Verification Section (Phase 2) -->
@@ -18017,13 +18039,16 @@ ssV3Select=function(name){
 <script src="./assets/smart-saas.js?v=9"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 <script>
-let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileCfg={layout:'professional_table',fields:[]}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false;
-const _bsSample={amount:'50',currency:'EGP',wallet_number:'01000000000',receiver_name:'SmartService',sender_name:'أحمد علي',sender_phone:'01000000001',transaction_id:'000123456789',customer_name:'عميل تجريبي',customer_balance:'0',bot_username:'@SmartServicesBot',support_username:'@Support',user_id:'100000001',username:'@sample_user',membership_level:'Starter',total_spent:'0',total_orders:'0',referral_link:'https://t.me/SmartServicesBot?start=ref_demo'};
+let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileLayoutLabels={}, _bsStageLabels={}, _bsProfileCfg={layout:'professional_table',fields:[]}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false, _bsMode='profile';
+const _bsDefaultLayoutLabels={membership_wallet:'بطاقة العضوية والمحفظة',professional_table:'جدول احترافي مرتب',branded_banner:'بانر بهوية المتجر',minimal_profile:'بسيط وهادئ',premium_membership:'عضوية فاخرة VIP',compact_arabic:'عربي مختصر',classic_profile:'كلاسيكي تيليجرام',fintech_wallet:'محفظة فينتك حديثة',detailed_summary:'ملخص حساب مفصّل',custom_profile:'تخصيص حر'};
+const _bsDefaultStageLabels={main_menu:'القائمة الرئيسية',profile:'حسابي (الملف)',membership_wallet:'بطاقة المحفظة',recharge_menu:'قائمة الشحن',amount_selection:'اختيار المبلغ',method_selection:'طريقة الدفع',payment_instructions:'تفاصيل التحويل',sender_info:'بيانات المحوّل',receipt_submission:'إرفاق الإيصال',payment_verification:'جاري التحقق',success:'نجاح الشحن',failed:'فشل التحقق',manual_review:'مراجعة يدوية',cancelled:'إلغاء العملية',services:'المتجر والخدمات',orders:'طلباتي',referrals:'الإحالات',settings:'الإعدادات'};
+const _bsSample={amount:'50',currency:'EGP',wallet_number:'01000000000',receiver_name:'SmartService',sender_name:'أحمد علي',sender_phone:'01000000001',transaction_id:'000123456789',customer_name:'عميل تجريبي',customer_balance:'341',bot_username:'@SmartServicesBot',support_username:'@Support',user_id:'100000001',username:'@sample_user',membership_level:'🌱 Starter',total_spent:'120',total_orders:'1',referral_link:'https://t.me/SmartServicesBot?start=ref_demo',balance_usd:'$6.04 USD',total_deposits:'341 EGP',active_subscriptions:'2',accepted_referrals:'0',referral_earnings:'0 EGP',registered_at:'2026-12-01',last_activity:'2026-12-24',last_deposit:'50 EGP (مكتمل ✅)',deposit_status:'مكتمل ✅'};
 const _bsTierSamples={
-  Starter:{membership_level:'Starter',customer_balance:'0',total_spent:'0',total_orders:'0'},
-  VIP:{membership_level:'VIP',customer_balance:'1250',total_spent:'4800',total_orders:'24'},
-  Reseller:{membership_level:'Reseller',customer_balance:'3800',total_spent:'19500',total_orders:'112'}
+  Starter:{membership_level:'🌱 Starter',customer_balance:'341',balance_usd:'$6.04 USD',total_spent:'120',total_orders:'1'},
+  VIP:{membership_level:'👑 VIP',customer_balance:'1250',balance_usd:'$22.12 USD',total_spent:'4800',total_orders:'24'},
+  Reseller:{membership_level:'🤝 موزع معتمد',customer_balance:'3800',balance_usd:'$67.25 USD',total_spent:'19500',total_orders:'112'}
 };
+const _bsProfileIcons={username:'👤',user_id:'🆔',display_name:'📝',membership_level:'🏅',balance:'💰',balance_usd:'💵',total_deposits:'📥',total_spent:'🛒',total_orders:'📦',active_subscriptions:'🔁',accepted_referrals:'👥',referral_earnings:'🎁',registered_at:'📅',last_activity:'🕒',last_deposit:'💳',deposit_status:'📊',referral_link:'🔗'};
 const _bsGroupLabels={main:'الرئيسية',profile:'الملف والعضوية',payment:'الشحن والدفع',commerce:'المتجر والطلبات'};
 const _bsStageNav={'دفع مصري':'amount_selection','USDT BEP20':'payment_instructions','Binance Pay':'payment_instructions','مبلغ مخصص':'method_selection','InstaPay':'payment_instructions','محفظة إلكترونية':'payment_instructions','أرسلت التحويل':'sender_info','تخطي ومتابعة':'payment_verification','إلغاء':'cancelled','العودة للمتجر':'main_menu','شحن الرصيد':'recharge_menu','شحن مرة أخرى':'recharge_menu','المحفظة':'membership_wallet','حسابي':'profile','المتجر والخدمات':'services','طلباتي':'orders','الإحالات':'referrals','إعادة المحاولة':'amount_selection','القائمة الرئيسية':'main_menu','رجوع':'main_menu','طلب جديد':'services'};
 const _bsEsc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -18112,10 +18137,94 @@ function bsAppendStyledBtnTag(){
     }
   }
 }
+function bsSwitchMode(mode){
+  _bsMode=mode||'profile';
+  const pp=document.getElementById('bsPaneProfile'), pt=document.getElementById('bsPaneTemplates'), pa=document.getElementById('bsPaneAdvanced');
+  const bp=document.getElementById('bsModeBtnProfile'), bt=document.getElementById('bsModeBtnTemplates'), ba=document.getElementById('bsModeBtnAdvanced');
+  if(pp)pp.style.display=_bsMode==='profile'?'block':'none';
+  if(pt)pt.style.display=_bsMode==='templates'?'block':'none';
+  if(pa)pa.style.display=_bsMode==='advanced'?'flex':'none';
+  if(bp)bp.className=_bsMode==='profile'?'btn-primary':'btn-muted';
+  if(bt)bt.className=_bsMode==='templates'?'btn-primary':'btn-muted';
+  if(ba)ba.className=_bsMode==='advanced'?'btn-primary':'btn-muted';
+  const sub=document.getElementById('bsPrevModeSub');
+  if(sub)sub.textContent=_bsMode==='profile'?'معاينة «حسابي» المباشرة':'معاينة المرحلة: '+(_bsStageLabels[_bsStage]||_bsDefaultStageLabels[_bsStage]||_bsStage);
+  bsRenderPreview();
+}
+function _bsRenderProfilePreviewHtml(){
+  const layout=document.getElementById('bsProfileLayoutSel')?.value||_bsProfileCfg.layout||'professional_table';
+  const fields=[...(_bsProfileCfg.fields||[])].filter(f=>f.enabled).sort((a,b)=>(a.order||99)-(b.order||99));
+  const titlesAr={membership_wallet:'👤 <b>بطاقة العضوية والمحفظة</b>',professional_table:'📋 <b>بيانات حسابك</b>',branded_banner:'✨ <b>ملف العميل</b>',minimal_profile:'<b>حسابي</b>',premium_membership:'👑 <b>بطاقة العضوية المميزة</b>',compact_arabic:'👤 <b>ملفي</b>',classic_profile:'👤 <b>معلومات الحساب</b>',fintech_wallet:'◈ <b>المحفظة الرقمية</b>',detailed_summary:'📊 <b>الملخص الكامل للحساب</b>',custom_profile:'👤 <b>حسابي</b>'};
+  const titlesEn={membership_wallet:'👤 <b>Membership &amp; Wallet</b>',professional_table:'📋 <b>Account Summary</b>',branded_banner:'✨ <b>Customer Profile</b>',minimal_profile:'<b>Profile</b>',premium_membership:'👑 <b>VIP Membership Card</b>',compact_arabic:'👤 <b>My Account</b>',classic_profile:'👤 <b>Account Info</b>',fintech_wallet:'◈ <b>Digital Wallet</b>',detailed_summary:'📊 <b>Detailed Account Summary</b>',custom_profile:'👤 <b>Account</b>'};
+  const vals={username:_bsSample.username,user_id:_bsSample.user_id,display_name:_bsSample.customer_name,membership_level:_bsSample.membership_level,balance:_bsSample.customer_balance+' EGP',balance_usd:_bsSample.balance_usd,total_deposits:_bsSample.total_deposits,total_spent:_bsSample.total_spent+' EGP',total_orders:_bsPrevLang==='en'?_bsSample.total_orders:_bsSample.total_orders+' طلب',active_subscriptions:_bsSample.active_subscriptions,accepted_referrals:_bsSample.accepted_referrals,referral_earnings:_bsSample.referral_earnings,registered_at:_bsSample.registered_at,last_activity:_bsSample.last_activity,last_deposit:_bsSample.last_deposit,deposit_status:_bsSample.deposit_status,referral_link:_bsSample.referral_link};
+  const useIcons=layout!=='minimal_profile'&&layout!=='classic_profile';
+  const lines=fields.map(f=>{
+    const lbl=_bsEsc(_bsPrevLang==='en'?(f.label_en||f.key):(f.label_ar||f.key));
+    const v=_bsEsc(vals[f.key]??'—');
+    const vf=f.copyable?`<code style="color:#60a5fa;">${v}</code>`:`<b>${v}</b>`;
+    const ic=useIcons?((_bsProfileIcons[f.key]||'•')+' '):'';
+    if(layout==='professional_table')return `${ic}<b>${lbl}</b>   ${vf}`;
+    if(layout==='minimal_profile')return `${lbl} — ${vf}`;
+    if(layout==='fintech_wallet')return `• ${ic}${lbl}: ${vf}`;
+    return `${ic}<b>${lbl}:</b> ${vf}`;
+  });
+  const seps={premium_membership:'✦ ───────── ✦\n',classic_profile:'━━━━━━━━━━━━\n',fintech_wallet:'┄┄┄┄┄┄┄┄┄┄┄┄\n',branded_banner:'────────────\n',detailed_summary:'────────────────\n'};
+  const hdr=(_bsPrevLang==='en'?titlesEn[layout]:titlesAr[layout])||'<b>حسابي</b>';
+  const quote=['membership_wallet','professional_table','premium_membership','fintech_wallet','detailed_summary','branded_banner','custom_profile'].includes(layout);
+  const body=lines.join('\n')||(_bsPrevLang==='en'?'No fields enabled':'لا توجد حقول مفعّلة');
+  const hint=_bsPrevLang==='en'?'<i>Tap any value to copy it.</i>':'<i>اضغط على أي قيمة لنسخها.</i>';
+  const cta=_bsPrevLang==='en'?'👇 <b>Select an action:</b>':'👇 <b>اختر العملية المطلوبة:</b>';
+  return quote?`${hdr}\n${seps[layout]||''}<blockquote style="margin:6px 0;padding:8px 10px;border-right:3px solid #22c55e;background:rgba(34,197,94,.08);border-radius:6px;">${body}</blockquote>\n${hint}\n${cta}`:`${hdr}\n${seps[layout]||''}${body}\n\n${cta}`;
+}
+function bsOnProfileDraftChange(){
+  const layout=document.getElementById('bsProfileLayoutSel')?.value;
+  if(layout)_bsProfileCfg.layout=layout;
+  document.querySelectorAll('[data-bs-pf]').forEach(el=>{
+    const i=Number(el.dataset.bsPf), f=el.dataset.f;
+    if(_bsProfileCfg.fields?.[i]){
+      if(el.type==='checkbox')_bsProfileCfg.fields[i][f]=el.checked;
+      else _bsProfileCfg.fields[i][f]=el.value;
+    }
+  });
+  const cnt=document.getElementById('bsProfileEnabledCount');
+  if(cnt)cnt.textContent=`${(_bsProfileCfg.fields||[]).filter(x=>x.enabled).length} مفعّل`;
+  _bsSetDirty(true);
+  bsRenderPreview();
+}
+function bsMoveProfileField(i, dir){
+  const arr=_bsProfileCfg.fields||[];
+  const j=i+dir;
+  if(j<0||j>=arr.length)return;
+  const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;
+  arr.forEach((x,idx)=>{x.order=idx+1;});
+  _bsSetDirty(true);
+  bsRenderProfileDesigner();
+  bsRenderPreview();
+}
 function bsRenderPreview(){
-  const st=_bsTpl?.stages?.[_bsStage];
   const bub=document.getElementById('bsTgBubble'), kb=document.getElementById('bsTgKeyboard'), cc=document.getElementById('bsCharCount');
-  if(!st||!bub||!kb)return;
+  if(!bub||!kb)return;
+  if(_bsMode==='profile'){
+    bub.innerHTML=_bsRenderProfilePreviewHtml();
+    kb.innerHTML='';
+    const btns=[
+      [{text:_bsPrevLang==='en'?'💳 Top Up Wallet':'💳 شحن المحفظة / إيداع',style:'success'},{text:_bsPrevLang==='en'?'🎁 Invite (+5 EGP)':'🎁 دعوة صديق (+5 EGP)',style:'default'}],
+      [{text:_bsPrevLang==='en'?'📦 My Orders':'📦 طلباتي واشتراكاتي',style:'default'},{text:_bsPrevLang==='en'?'🌐 العربية':'🌐 English',style:'default'}],
+      [{text:_bsPrevLang==='en'?'💬 Support':'💬 الدعم الفني',style:'primary'}]
+    ];
+    btns.forEach(row=>{
+      const rDiv=document.createElement('div');rDiv.style.cssText='display:flex;gap:6px;';
+      row.forEach(it=>{
+        const b=document.createElement('button');b.type='button';b.textContent=it.text;
+        b.style.cssText='flex:1;padding:7px 8px;border:none;border-radius:8px;font-size:11.5px;font-weight:600;background:'+_bsBtnBg(it.style)+';color:#fff;';
+        rDiv.appendChild(b);
+      });
+      kb.appendChild(rDiv);
+    });
+    return;
+  }
+  const st=_bsTpl?.stages?.[_bsStage];
+  if(!st)return;
   const txt=String(st.text||'');
   if(cc){cc.textContent=`${txt.length} / 4096`;cc.style.color=txt.length>4096?'#ef4444':'var(--ss-muted)';}
   bub.innerHTML=_bsSafeHtml(_bsApplyVars(txt));
@@ -18170,6 +18279,8 @@ function bsSelectStage(key){
   const ti=document.getElementById('bsTextInput'), bi=document.getElementById('bsBtnsInput');
   if(ti&&st)ti.value=st.text||'';
   if(bi&&st)bi.value=(st.buttons||[]).map(r=>r.map(_bsSerializeBtn).join(' | ')).join('\n');
+  const sub=document.getElementById('bsPrevModeSub');
+  if(sub&&_bsMode!=='profile')sub.textContent='معاينة المرحلة: '+(_bsStageLabels[_bsStage]||_bsDefaultStageLabels[_bsStage]||_bsStage);
   bsRenderStageGroups();bsRenderStages();bsRenderPreview();
 }
 function bsUpdateCurrentStage(){
@@ -18201,25 +18312,29 @@ function bsRenderStageGroups(){
 function bsRenderStages(){
   const w=document.getElementById('bsStagesWrap');if(!w)return;
   const list=_bsStageGroups[_bsActiveGroup]||_bsStages;
-  w.innerHTML=list.map(s=>`<button type="button" class="${_bsStage===s?'btn-primary':'btn-muted'}" style="font-size:11px;padding:3px 7px;" onclick="bsSelectStage('${_bsEsc(s)}')">${_bsEsc(s)}</button>`).join('');
+  w.innerHTML=list.map(s=>`<button type="button" class="${_bsStage===s?'btn-primary':'btn-muted'}" style="font-size:11.5px;padding:4px 9px;" onclick="bsSelectStage('${_bsEsc(s)}')">${_bsEsc(_bsStageLabels[s]||_bsDefaultStageLabels[s]||s)}</button>`).join('');
 }
 function bsRenderVars(){
   const w=document.getElementById('bsVarsWrap');if(!w)return;
   w.innerHTML=_bsVars.map(v=>`<button type="button" class="badge" style="cursor:pointer;" onclick="bsInsertVar('${_bsEsc(v)}')">{{${_bsEsc(v)}}}</button>`).join('');
 }
 function bsRenderProfileDesigner(){
-  const sel=document.getElementById('bsProfileLayoutSel'), w=document.getElementById('bsProfileFieldsList');
+  const sel=document.getElementById('bsProfileLayoutSel'), w=document.getElementById('bsProfileFieldsList'), cnt=document.getElementById('bsProfileEnabledCount');
   if(sel){
-    sel.innerHTML=_bsProfileLayouts.map(l=>`<option value="${_bsEsc(l)}" ${_bsProfileCfg.layout===l?'selected':''}>${_bsEsc(l)}</option>`).join('');
+    sel.innerHTML=_bsProfileLayouts.map(l=>`<option value="${_bsEsc(l)}" ${_bsProfileCfg.layout===l?'selected':''}>${_bsEsc(_bsProfileLayoutLabels[l]||_bsDefaultLayoutLabels[l]||l)}</option>`).join('');
   }
+  const fields=[...(_bsProfileCfg.fields||[])].sort((a,b)=>(a.order||99)-(b.order||99));
+  _bsProfileCfg.fields=fields;
+  if(cnt)cnt.textContent=`${fields.filter(x=>x.enabled).length} مفعّل`;
   if(w){
-    const fields=_bsProfileCfg.fields||[];
-    w.innerHTML=fields.map((f,i)=>`<div style="display:flex;gap:5px;align-items:center;background:var(--ss-surface);padding:6px 8px;border-radius:8px;border:1px solid var(--ss-border);font-size:11.5px;">
-      <input type="checkbox" data-bs-pf="${i}" data-f="enabled" ${f.enabled?'checked':''} title="إظهار">
-      <input type="number" data-bs-pf="${i}" data-f="order" value="${Number(f.order||i+1)}" min="1" max="99" style="width:44px;padding:2px 4px;font-size:11px;">
-      <input type="text" data-bs-pf="${i}" data-f="label_ar" value="${_bsEsc(f.label_ar)}" style="flex:1;min-width:90px;padding:2px 5px;font-size:11px;">
-      <label style="white-space:nowrap;font-size:10.5px;"><input type="checkbox" data-bs-pf="${i}" data-f="copyable" ${f.copyable?'checked':''}> نسخ</label>
-      <code style="font-size:10px;opacity:.7;">${_bsEsc(f.key)}</code>
+    w.innerHTML=fields.map((f,i)=>`<div style="display:flex;gap:6px;align-items:center;background:var(--ss-subtle);padding:8px 10px;border-radius:10px;border:1px solid ${f.enabled?'var(--ss-primary,#3b82f6)':'var(--ss-border)'};font-size:12px;">
+      <input type="checkbox" data-bs-pf="${i}" data-f="enabled" ${f.enabled?'checked':''} onchange="bsOnProfileDraftChange()" title="إظهار أو إخفاء">
+      <input type="text" data-bs-pf="${i}" data-f="label_ar" value="${_bsEsc(f.label_ar)}" oninput="bsOnProfileDraftChange()" style="flex:1;min-width:90px;padding:4px 7px;font-size:12px;border-radius:6px;">
+      <label style="white-space:nowrap;font-size:11px;display:inline-flex;align-items:center;gap:3px;cursor:pointer;" title="يسمح للعميل بنسخ القيمة بضغطة"><input type="checkbox" data-bs-pf="${i}" data-f="copyable" ${f.copyable?'checked':''} onchange="bsOnProfileDraftChange()"> نسخ</label>
+      <div style="display:flex;flex-direction:column;gap:2px;">
+        <button type="button" class="btn-muted" style="font-size:9px;padding:1px 5px;line-height:1;" onclick="bsMoveProfileField(${i},-1)" title="أعلى">▲</button>
+        <button type="button" class="btn-muted" style="font-size:9px;padding:1px 5px;line-height:1;" onclick="bsMoveProfileField(${i},1)" title="أسفل">▼</button>
+      </div>
     </div>`).join('');
   }
 }
@@ -18266,10 +18381,10 @@ async function bsLoadAll(){
     const ov=await api('/admin/api/bot-studio/overview',null,'GET');
     if(ov?.ok){
       _bsPresets=ov.presets||[];_bsStages=ov.stages||[];_bsStageGroups=ov.stage_groups||{};_bsVars=ov.allowed_vars||[];_bsAccounts=ov.accounts||[];
-      _bsProfileLayouts=ov.profile_layouts||[];_bsProfileCfg=ov.profile_config||{layout:'professional_table',fields:[]};_bsMedia=ov.media||[];
+      _bsProfileLayouts=ov.profile_layouts||[];_bsProfileLayoutLabels=ov.profile_layout_labels_ar||{};_bsStageLabels=ov.stage_labels_ar||{};_bsProfileCfg=ov.profile_config||{layout:'professional_table',fields:[]};_bsMedia=ov.media||[];
       _bsTpl=JSON.parse(JSON.stringify((ov.draft?.template)||(ov.published?.template)||_bsPresets[0]));
       _bsSetDirty(false);
-      bsRenderPresets();bsRenderVars();bsRenderProfileDesigner();bsRenderMedia();bsRenderAccounts();bsRenderHistory(ov.history||[]);bsRenderAudit(ov.audit||[]);bsSelectStage(_bsStage);
+      bsRenderPresets();bsRenderVars();bsRenderProfileDesigner();bsRenderMedia();bsRenderAccounts();bsRenderHistory(ov.history||[]);bsRenderAudit(ov.audit||[]);bsSelectStage(_bsStage);bsSwitchMode(_bsMode||'profile');
     }
     const idn=await api('/admin/api/bot-studio/identity',null,'GET');
     if(idn?.ok){
@@ -18311,17 +18426,18 @@ async function bsImportJsonFile(input){
   }catch(e){toast(e.message,true);}finally{input.value='';}
 }
 async function bsSaveProfileConfig(){
-  const layout=document.getElementById('bsProfileLayoutSel')?.value||'professional_table';
-  document.querySelectorAll('[data-bs-pf]').forEach(el=>{
-    const i=Number(el.dataset.bsPf), f=el.dataset.f;
-    if(_bsProfileCfg.fields?.[i]){
-      if(el.type==='checkbox')_bsProfileCfg.fields[i][f]=el.checked;
-      else if(el.type==='number')_bsProfileCfg.fields[i][f]=Number(el.value||1);
-      else _bsProfileCfg.fields[i][f]=el.value;
-    }
-  });
-  _bsProfileCfg.layout=layout;
-  try{const r=await api('/admin/api/bot-studio/profile-config',{profile_config:_bsProfileCfg});if(r?.ok){toast('تم حفظ تصميم ملف العميل');bsLoadAll();}else toast(r?.error||'error',true);}catch(e){toast(e.message,true);}
+  bsOnProfileDraftChange();
+  (_bsProfileCfg.fields||[]).forEach((x,idx)=>{x.order=idx+1;});
+  try{
+    const r=await api('/admin/api/bot-studio/profile-config',{profile_config:_bsProfileCfg});
+    const msg=document.getElementById('bsProfileStatusMsg');
+    if(r?.ok){
+      _bsSetDirty(false);
+      if(msg)msg.textContent='✅ تم الحفظ والتطبيق فوراً — اضغط «حسابي» في تيليجرام الآن لترى التصميم الجديد!';
+      toast('تم حفظ وتطبيق تصميم «حسابي» على البوت فوراً');
+      bsLoadAll();
+    }else toast(r?.error||'error',true);
+  }catch(e){toast(e.message,true);}
 }
 async function bsAddMediaAsset(){
   const kind=document.getElementById('bsMediaKindSel')?.value||'promo_image';
