@@ -330,15 +330,36 @@ def log_order_to_archive_group(user_id, username, service_name, price_egp, order
         print(f"Orders archive group log error: {e}")
 
 def notify_admin(text, parse_mode="Markdown", reply_markup=None):
-    """إرسال جميع تنبيهات ورسائل النظام إلى حساب الأدمن الشخصي فقط (ADMIN_ID) دون أي جروبات أو عملاء."""
+    """إرسال جميع تنبيهات ورسائل النظام إلى حساب الأدمن الشخصي فقط (ADMIN_ID) وإرجاع كائن الرسالة للتتبع والتنظيف."""
     try:
-        bot.send_message(int(ADMIN_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
+        return bot.send_message(int(ADMIN_ID), text, parse_mode=parse_mode, reply_markup=reply_markup)
     except Exception:
         try:
             clean_txt = str(text or "").replace("**", "").replace("`", "")
-            bot.send_message(int(ADMIN_ID), clean_txt, reply_markup=reply_markup)
+            return bot.send_message(int(ADMIN_ID), clean_txt, reply_markup=reply_markup)
         except Exception:
-            pass
+            return None
+
+
+def _should_send_admin_approval_for_amount(amount_egp, *, is_verified=False):
+    """Centralized mandatory admin approval policy:
+    - Payments <= 500 EGP (or unknown/unverified amounts): NEVER send Telegram approval requests.
+    - Verified payments > 500 EGP: allowed to send exactly ONE Telegram approval request.
+    """
+    if not is_verified:
+        return False
+    try:
+        amt = float(amount_egp or 0.0)
+    except Exception:
+        return False
+    if amt <= 0:
+        return False
+    try:
+        limits = smart_auto_recharge.get_auto_credit_limits(data_dir=DATA_DIR)
+        max_tx_egp = float(limits.get("max_tx_piastres", 50000)) / 100.0
+    except Exception:
+        max_tx_egp = 500.0
+    return amt > max_tx_egp
 _ENV_ADMIN_TOKEN = (os.environ.get("ADMIN_WEB_TOKEN") or "").strip()
 ADMIN_WEB_TOKEN = _ENV_ADMIN_TOKEN or hmac.new(f"{BOT_TOKEN}:{WEBHOOK_SECRET}:{ADMIN_ID}".encode('utf-8'), b"smartservices_admin_v2", 'sha256').hexdigest()[:28]
 _RAW_ADMIN_PIN = (os.environ.get("ADMIN_ACCESS_PIN") or "").strip()
@@ -12197,31 +12218,44 @@ def _run_verified_auto_recharge_cycle():
                 try:
                     req_id_r = str(out.get("req_id") or "")
                     uid_r = str(out.get("user_id") or "")
-                    amt_r = out.get("amount_egp") or (enriched.get("amount", 0) / 100.0)
+                    amt_r = float(out.get("amount_egp") or (enriched.get("amount", 0) / 100.0))
                     prov_r = str(enriched.get("provider") or "vodafone")
                     ref_r = str(enriched.get("ref") or "")
-                    mk_rev = InlineKeyboardMarkup(row_width=2)
+                    already_sent_adm = False
                     if req_id_r:
-                        mk_rev.add(
-                            InlineKeyboardButton(f"✅ موافقة ({amt_r} EGP)", callback_data=f"admin_approve_{req_id_r}"),
-                            InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id_r}"),
+                        with DB_LOCK:
+                            ro = PENDING_PAYMENTS.get(req_id_r)
+                            if isinstance(ro, dict):
+                                already_sent_adm = bool(ro.get("admin_over_limit_sent"))
+                    if _should_send_admin_approval_for_amount(amt_r, is_verified=True) and not already_sent_adm:
+                        mk_rev = InlineKeyboardMarkup(row_width=2)
+                        if req_id_r:
+                            mk_rev.add(
+                                InlineKeyboardButton(f"✅ موافقة ({amt_r:g} EGP)", callback_data=f"admin_approve_{req_id_r}"),
+                                InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id_r}"),
+                            )
+                        sent_adm = notify_admin(
+                            f"🛡️ **دفعة موثّقة فوق السقف الداخلي — بانتظار موافقتك**\n"
+                            f"👤 العميل: `{uid_r}`\n"
+                            f"🧾 رقم الطلب: `{req_id_r}`\n"
+                            f"🏦 المزوّد: `{prov_r}`\n"
+                            f"💰 المبلغ: **{amt_r:g} جنيه**\n"
+                            f"🔢 المرجع الموثّق: `{ref_r}`\n"
+                            f"📌 الحالة: `{reason_val}`",
+                            reply_markup=mk_rev if req_id_r else None,
                         )
-                    sent_adm = notify_admin(
-                        f"🛡️ **دفعة موثّقة فوق السقف الداخلي — بانتظار موافقتك**\n"
-                        f"👤 العميل: `{uid_r}`\n"
-                        f"🧾 رقم الطلب: `{req_id_r}`\n"
-                        f"🏦 المزوّد: `{prov_r}`\n"
-                        f"💰 المبلغ: **{amt_r} جنيه**\n"
-                        f"🔢 المرجع الموثّق: `{ref_r}`\n"
-                        f"📌 الحالة: `{reason_val}`",
-                        reply_markup=mk_rev if req_id_r else None,
-                    )
-                    if sent_adm is not None and req_id_r:
-                        msg_obj = sent_adm[0] if isinstance(sent_adm, (list, tuple)) and sent_adm else sent_adm
-                        cid_a = getattr(getattr(msg_obj, "chat", None), "id", None)
-                        mid_a = getattr(msg_obj, "message_id", None)
-                        if cid_a and mid_a:
-                            smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id_r, cid_a, mid_a)
+                        if req_id_r:
+                            with DB_LOCK:
+                                ro = PENDING_PAYMENTS.get(req_id_r)
+                                if isinstance(ro, dict):
+                                    ro["admin_over_limit_sent"] = True
+                                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+                        if sent_adm is not None and req_id_r:
+                            msg_obj = sent_adm[0] if isinstance(sent_adm, (list, tuple)) and sent_adm else sent_adm
+                            cid_a = getattr(getattr(msg_obj, "chat", None), "id", None)
+                            mid_a = getattr(msg_obj, "message_id", None)
+                            if cid_a and mid_a:
+                                smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id_r, cid_a, mid_a)
                 except Exception:
                     pass
     return {"ok": True, "processed": processed, "credited": credited}
@@ -22132,10 +22166,7 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
 def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edit_phone=True):
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
     if lg == 'en':
-        txt = (
-            "🕓 **Payment request registered — awaiting confirmation.**\n"
-            "You will be notified automatically once confirmed."
-        )
+        txt = "⏳ Checking transfer..."
         mk = InlineKeyboardMarkup(row_width=1)
         mk.add(InlineKeyboardButton("🔄 Re-verify Number", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
@@ -22144,10 +22175,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
             mk.add(InlineKeyboardButton("✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"))
         mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
     else:
-        txt = (
-            "🕓 **تم تسجيل طلب الشحن — بانتظار تأكيد الدفع.**\n"
-            "سيتم إشعارك تلقائياً فور تأكيد العملية."
-        )
+        txt = "⏳ جاري التحقق من التحويل..."
         mk = InlineKeyboardMarkup(row_width=1)
         mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
@@ -22607,7 +22635,10 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
                 )
             admin_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
-            bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+            if _should_send_admin_approval_for_amount(default_amt or req_expected_amt, is_verified=False):
+                sent_ph = bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+                if sent_ph is not None and getattr(sent_ph, "message_id", None):
+                    smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id, int(ADMIN_ALERT_CHAT_ID), sent_ph.message_id)
         except Exception:
             with DB_LOCK:
                 if req_id in PENDING_PAYMENTS:
@@ -22937,6 +22968,8 @@ def receive_payment_proof(message):
                 else:
                     adm_mk_auto.add(InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{r_id}"))
                 adm_mk_auto.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{r_id}"))
+                if not _should_send_admin_approval_for_amount(amt, is_verified=False):
+                    raise RuntimeError("silent_policy_skip")
                 gw_hint_txt = ""
                 try:
                     _req_obj = PENDING_PAYMENTS.get(r_id) if isinstance(PENDING_PAYMENTS, dict) else {}
@@ -23244,7 +23277,8 @@ def handle_notify_pay_admin_cb(call):
             InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
         )
     adm_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
-    adm_txt = (
+    if _should_send_admin_approval_for_amount(amt_val, is_verified=False):
+        adm_txt = (
         f"💳 **طلب مراجعة شحن رصيد (لم يصل إشعار آلي بعد)**\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"👤 العميل: @{safe_md(u_name)} (`{user_id}`)\n"
@@ -23254,8 +23288,10 @@ def handle_notify_pay_admin_cb(call):
         f"🧾 رقم الطلب: `{req_id}`{dup_warn}\n\n"
         f"اضغط **تعديل المبلغ** إذا وصل مبلغ أقل/أكثر، أو **موافقة** بعد التأكد:"
     )
-    notify_admin(adm_txt, reply_markup=adm_mk, parse_mode="Markdown")
-    try: bot.answer_callback_query(call.id, "⏳ جاري مراجعة الدفع...", show_alert=False)
+        sent_rc = notify_admin(adm_txt, reply_markup=adm_mk, parse_mode="Markdown")
+        if sent_rc is not None and getattr(sent_rc, "message_id", None):
+            smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id, getattr(getattr(sent_rc, "chat", None), "id", ADMIN_ID), sent_rc.message_id)
+    try: bot.answer_callback_query(call.id, "⏳ جاري التحقق من التحويل...", show_alert=False)
     except Exception: pass
     sent_txt, wait_mk = _build_user_payment_pending_view(req_id, lg=lg, has_photo=bool(req.get('photo_id')), allow_edit_phone=True)
     try:
