@@ -1,0 +1,28 @@
+name: Payment cross-channel regression tests
+on:
+  pull_request:
+    paths:
+      - 'bot.py'
+      - 'smart_core/**'
+      - 'tests/test_*'
+      - '.github/workflows/payment-cross-channel-tests.yml'
+permissions:
+  contents: read
+jobs:
+  payment-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow requests
+      - name: Check syntax and test isolated fictional payments
+        run: |
+          python -m py_compile bot.py smart_core/auto_recharge.py smart_core/real_order_sync.py smart_core/real_payments.py
+          python -m unittest discover -s tests -p 'test_cross_channel_recharge.py' -v
+          python -m unittest discover -s tests -p 'test_auto_recharge_e2e.py' -v
+          python -m unittest discover -s tests -p 'test_complete_payment_upgrade.py' -v
+          python -m unittest discover -s tests -p 'test_no_admin_approval_under_500.py' -v
+          python -m unittest discover -s tests -p 'test_real_payments.py' -v
