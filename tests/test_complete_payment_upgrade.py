@@ -204,6 +204,38 @@ class CompletePaymentUpgradeTest(unittest.TestCase):
         self.assertEqual(hit["match_kind"], "perceptual_dhash")
         self.assertEqual(hit["status"], "credited")
 
+        # Edited / slightly cropped copy from another customer without ref -> still flagged
+        orig_im = Image.open(io.BytesIO(orig))
+        cropped_im = orig_im.crop((6, 6, orig_im.width - 6, orig_im.height - 6)).resize((240, 360))
+        cbuf = io.BytesIO()
+        cropped_im.save(cbuf, format="PNG")
+        dh_cropped = ar.compute_image_dhash(cbuf.getvalue())
+        hit_crop = ar.find_duplicate_fingerprint(
+            self.data_dir, file_unique_id="fuid_crop", sha256_hex="c" * 64, dhash_hex=dh_cropped,
+        )
+        self.assertIsNotNone(hit_crop)
+
+        # CRITICAL: Same app UI template (similar dHash) BUT genuinely DIFFERENT tx_ref -> MUST NOT be blocked!
+        non_hit = ar.find_duplicate_fingerprint(
+            self.data_dir,
+            file_unique_id="fuid_legit_2",
+            sha256_hex="d" * 64,
+            dhash_hex=dh_resized,
+            tx_ref="legit_new_ref_999",
+        )
+        self.assertIsNone(non_hit)
+
+        # Exact same tx_ref with completely different image -> MUST STILL be blocked!
+        ref_hit = ar.find_duplicate_fingerprint(
+            self.data_dir,
+            file_unique_id="fuid_edit_img",
+            sha256_hex="e" * 64,
+            dhash_hex="ffffffffffffffff",
+            tx_ref="txdup123",
+        )
+        self.assertIsNotNone(ref_hit)
+        self.assertEqual(ref_hit["match_kind"], "tx_ref")
+
     def test_admin_approval_message_tracking_and_cleanup(self):
         ar.record_admin_approval_message(self.data_dir, "pay_501", 999001, 42)
         first = ar.pop_active_admin_approval_messages(self.data_dir, "pay_501")

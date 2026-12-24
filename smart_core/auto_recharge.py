@@ -661,10 +661,15 @@ def find_duplicate_fingerprint(
                     return dict(row)
             if dh and len(dh) == 16:
                 rows = conn.execute(
-                    "SELECT req_id, user_id, status, dhash FROM receipt_fingerprints WHERE dhash<>'' ORDER BY id DESC LIMIT 500"
+                    "SELECT req_id, user_id, status, dhash, tx_ref FROM receipt_fingerprints WHERE dhash<>'' ORDER BY id DESC LIMIT 500"
                 ).fetchall()
                 for r in rows:
                     if hamming_distance_hex(dh, str(r["dhash"])) <= hamming_threshold:
+                        stored_ref = str(r["tx_ref"] or "").strip().lower()
+                        # dHash is strictly supplementary: NEVER reject a legitimate independent
+                        # transfer that carries a genuinely different transaction reference!
+                        if ref_l and len(ref_l) >= 5 and stored_ref and len(stored_ref) >= 5 and ref_l != stored_ref:
+                            continue
                         return {
                             "req_id": r["req_id"],
                             "user_id": r["user_id"],
