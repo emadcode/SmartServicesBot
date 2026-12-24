@@ -624,6 +624,7 @@ def find_duplicate_fingerprint(
     dhash_hex: str = "",
     tx_ref: str = "",
     hamming_threshold: int = 6,
+    exclude_req_id: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Detect repeated, renamed, resized, cropped, or cross-customer duplicate receipts.
 
@@ -635,33 +636,35 @@ def find_duplicate_fingerprint(
     sha = str(sha256_hex or "").strip().lower()
     dh = str(dhash_hex or "").strip().lower()
     ref_l = str(tx_ref or "").strip().lower()
+    exclude = str(exclude_req_id or "").strip()
     with _lock_for(str(db_path)):
         conn = _connect(db_path)
         try:
             if fuid:
                 row = conn.execute(
-                    "SELECT req_id, user_id, status, 'file_unique_id' AS match_kind FROM receipt_fingerprints WHERE file_unique_id=? ORDER BY id DESC LIMIT 1",
-                    (fuid,),
+                    "SELECT req_id, user_id, status, 'file_unique_id' AS match_kind FROM receipt_fingerprints WHERE file_unique_id=? AND (?='' OR req_id<>?) ORDER BY id DESC LIMIT 1",
+                    (fuid, exclude, exclude),
                 ).fetchone()
                 if row:
                     return dict(row)
             if sha:
                 row = conn.execute(
-                    "SELECT req_id, user_id, status, 'sha256' AS match_kind FROM receipt_fingerprints WHERE sha256=? ORDER BY id DESC LIMIT 1",
-                    (sha,),
+                    "SELECT req_id, user_id, status, 'sha256' AS match_kind FROM receipt_fingerprints WHERE sha256=? AND (?='' OR req_id<>?) ORDER BY id DESC LIMIT 1",
+                    (sha, exclude, exclude),
                 ).fetchone()
                 if row:
                     return dict(row)
             if ref_l and len(ref_l) >= 5:
                 row = conn.execute(
-                    "SELECT req_id, user_id, status, 'tx_ref' AS match_kind FROM receipt_fingerprints WHERE tx_ref=? ORDER BY id DESC LIMIT 1",
-                    (ref_l,),
+                    "SELECT req_id, user_id, status, 'tx_ref' AS match_kind FROM receipt_fingerprints WHERE tx_ref=? AND (?='' OR req_id<>?) ORDER BY id DESC LIMIT 1",
+                    (ref_l, exclude, exclude),
                 ).fetchone()
                 if row:
                     return dict(row)
             if dh and len(dh) == 16:
                 rows = conn.execute(
-                    "SELECT req_id, user_id, status, dhash, tx_ref FROM receipt_fingerprints WHERE dhash<>'' ORDER BY id DESC LIMIT 500"
+                    "SELECT req_id, user_id, status, dhash, tx_ref FROM receipt_fingerprints WHERE dhash<>'' AND (?='' OR req_id<>?) ORDER BY id DESC LIMIT 500",
+                    (exclude, exclude),
                 ).fetchall()
                 for r in rows:
                     if hamming_distance_hex(dh, str(r["dhash"])) <= hamming_threshold:
@@ -839,6 +842,47 @@ def normalize_provider(raw: Any) -> str:
     return s if s in SUPPORTED_PROVIDERS else ""
 
 
+# These exact labels are used by the shared PAYMENT_NUMBER wallet checkout.
+# Free-form InstaPay labels and explicit direct routes are NOT remapped.
+_WALLET_CHECKOUT_LABELS = frozenset({
+    "instapay (إنستاباي)", "فودافون كاش / إنستاباي", "فودافون كاش ومحافظ إلكترونية",
+})
+
+def safe_timestamp(value: Any) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+
+def receiving_provider_for_request(req: Dict[str, Any]) -> str:
+    explicit = str(req.get("receiving_provider") or "").strip().lower()
+    if explicit:
+        return explicit if explicit in SUPPORTED_PROVIDERS else ""
+    method = str(req.get("method") or "").strip().lower()
+    if method in _WALLET_CHECKOUT_LABELS and not req.get("gateway"):
+        return "vodafone"
+    return normalize_provider(req.get("provider") or method)
+
+def is_cross_channel_request(req: Dict[str, Any], receiving: str = "") -> bool:
+    dest = receiving or receiving_provider_for_request(req)
+    method = str(req.get("method") or "").strip().lower()
+    sending = normalize_provider(req.get("sending_provider") or method)
+    return bool(dest and ((sending and sending != dest) or
+        (dest == "vodafone" and method == "فودافون كاش / إنستاباي")))
+
+def cross_channel_sender_phone(req: Dict[str, Any], receiving: str) -> str:
+    # Receipt OCR/name/ref fields are never promoted into a verified phone claim.
+    raw = req.get("sender_phone_claim")
+    if not raw and not (req.get("photo_id") or req.get("file_unique_id") or req.get("img_hash") or req.get("receipt_processing")):
+        raw = req.get("phone")
+    phone = normalize_sender(receiving, raw)
+    return phone if re.fullmatch(r"01[0125]\d{8}", phone or "") else ""
+
+def receiving_reference_for_request(req: Dict[str, Any], receiving: str) -> str:
+    if is_cross_channel_request(req, receiving):
+        return str(req.get("receiving_ref") or "").strip()
+    return str(req.get("receiving_ref") or req.get("ref") or req.get("tx_ref") or "").strip()
+
 def normalize_arabic_name(raw: Any) -> str:
     """Normalize Arabic and English names for InstaPay matching (never sole proof)."""
     s = unicodedata.normalize("NFC", str(raw or "")).strip()
@@ -853,6 +897,29 @@ def normalize_arabic_name(raw: Any) -> str:
     )
     return re.sub(r"\s+", " ", s).strip().lower()
 
+
+def supplementary_name_match(left: Any, right: Any) -> bool:
+    """Review hint only: normalized/partial names, never financial authorization."""
+    translit = dict(zip("ابتثجحخدذرزسشصضطظعغفقكلمنهوي", (
+        "a","b","t","th","g","h","kh","d","z","r","z","s","sh","s","d","t","z",
+        "a","gh","f","k","k","l","m","n","h","w","y")))
+    def tokens(value):
+        normalized = normalize_arabic_name(value)
+        if not normalized or any(ch.isdigit() for ch in normalized) or "@" in normalized:
+            return set()
+        words = re.findall(r"[^\W\d_]+", normalized, flags=re.UNICODE)
+        result = set()
+        for word in words:
+            latin = "".join(translit.get(ch, ch) for ch in word)
+            latin = re.sub(r"^(?:el|al)(?=.{3,})", "", latin)
+            consonants = re.sub(r"[aeiouy]", "", latin)
+            consonants = re.sub(r"(.)\1+", r"\1", consonants)
+            if len(consonants) >= 2:
+                result.add(consonants)
+        return result
+    a, b = tokens(left), tokens(right)
+    # At least two distinct matching tokens, and one name is a subset of the other.
+    return len(a & b) >= 2 and (a <= b or b <= a)
 
 def normalize_sender(provider: str, raw: Any) -> str:
     s = str(raw or "").strip()
@@ -1274,10 +1341,13 @@ def _find_matching_pending_requests(
         if not isinstance(req, dict):
             continue
         status = str(req.get("status") or "pending").strip().lower()
-        if status not in ("pending", "waiting", "received", "verifying"):
+        if status not in ("pending", "waiting", "received", "verifying") or req.get("receipt_review_required"):
             continue
-        req_prov = normalize_provider(req.get("method") or req.get("provider") or "")
+        req_prov = receiving_provider_for_request(req)
         if req_prov and req_prov != norm["provider"]:
+            continue
+        expected_account = str(req.get("receiving_account") or "").strip()
+        if expected_account and expected_account != norm["account"]:
             continue
         req_created = int(req.get("time") or req.get("created") or 0)
         req_expires = int(req.get("expires") or (req_created + 3600 if req_created > 0 else now_ts + 3600))
@@ -1285,16 +1355,21 @@ def _find_matching_pending_requests(
             continue
         if req_created > 0 and norm["occurred"] < (req_created - 300):
             continue
-        req_sender = normalize_sender(norm["provider"], req.get("phone") or req.get("sender") or req.get("sender_name") or "")
-        req_ref = str(req.get("ref") or req.get("tx_ref") or "").strip()
-        # Require either matching sender or explicit matching transaction ref
+        cross_channel = is_cross_channel_request(req, req_prov)
+        req_sender = (cross_channel_sender_phone(req, norm["provider"]) if cross_channel else
+            normalize_sender(norm["provider"], req.get("phone") or req.get("sender") or req.get("sender_name") or ""))
+        req_ref = receiving_reference_for_request(req, norm["provider"])
         sender_ok = bool(req_sender and req_sender == norm["sender"])
         ref_ok = bool(req_ref and req_ref.upper() == norm["ref"].upper())
+        # Cross-channel routing NEVER grants eligibility from payer name,
+        # screenshot, payer reference, amount or timestamp by itself.
+        if cross_channel and not sender_ok:
+            continue
         if not (sender_ok or ref_ok):
             continue
         if req_ref and not ref_ok:
             continue
-        req_amt_p = _candidate_amount_piastres(req)
+        req_amt_p = amount_to_piastres(req.get("amount_egp")) if req.get("amount_egp") is not None else _candidate_amount_piastres(req)
         if req_amt_p != norm["amount_piastres"]:
             any_amount_mismatch = True
             continue
