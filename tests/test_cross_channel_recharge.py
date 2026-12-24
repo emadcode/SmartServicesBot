@@ -139,7 +139,7 @@ class CrossChannelTests(unittest.TestCase):
         from unittest.mock import Mock
         src = Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
-        names = {"_is_wallet_phone_payment", "_payment_retry_uses_number", "_build_user_payment_pending_view", "handle_recheck_payment"}
+        names = {"_is_wallet_phone_payment", "_payment_retry_uses_number", "_cross_channel_sender_details_needed", "_build_user_payment_pending_view", "handle_recheck_payment"}
         functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         for f in functions:
             f.decorator_list = []
@@ -148,6 +148,7 @@ class CrossChannelTests(unittest.TestCase):
             def add(self, *buttons): self.buttons.extend(buttons); return self
         id_ = "fixture-request"
         insta = {**self.req, "user_id": "101", "phone": "Sample Full Name", "sender_phone_claim": "Sample Full Name"}
+        insta.pop("photo_id", None)
         pending = {id_: insta}
         bot = Mock()
         th = Mock()
@@ -162,7 +163,18 @@ class CrossChannelTests(unittest.TestCase):
         view = ns["_build_user_payment_pending_view"]
         txt, keyboard = view(id_, lg="ar", has_photo=False)
         self.assertIn(("🔄 إعادة المحاولة", f"recheck_pay_{id_}"), keyboard.buttons)
-        self.assertFalse(any("رقم" in label or callback.startswith("edit_pay_phone_") for label, callback in keyboard.buttons))
+        self.assertFalse(any("رقم" in label for label, callback in keyboard.buttons))
+        self.assertIn(("✏️ استكمال بيانات المرسل", f"edit_pay_phone_{id_}"), keyboard.buttons)
+        details_needed = ns["_cross_channel_sender_details_needed"]
+        self.assertTrue(details_needed(insta))
+        self.assertFalse(details_needed({**insta, "photo_id": "fictional"}))
+        self.assertFalse(details_needed({**insta, "receipt_review_required": True}))
+        self.assertFalse(details_needed({**insta, "wallet_intent_expires": self.now + 60}))
+        self.assertFalse(details_needed({**insta, "status": "cancelled"}))
+        self.assertFalse(details_needed({**insta, "sender_phone_claim": "01109876543"}))
+        corrected = {**insta, "sender_phone_claim": "01109876543", "phone": "01109876543"}
+        self.assertIsNone(mirror.build_real_order(id_, insta, {"REAL_PAYMENT_VODAFONE_ACCOUNT":"wallet1"}, now=self.now))
+        self.assertEqual(mirror.build_real_order(id_, corrected, {"REAL_PAYMENT_VODAFONE_ACCOUNT":"wallet1"}, now=self.now)[0]["sender"], "01109876543")
         self.assertNotIn("تم استلام الإيصال", txt)
         self.assertIn(("🔄 Retry", f"recheck_pay_{id_}"), view(id_, lg="en", has_photo=True)[1].buttons)
         original = insta.copy()
@@ -221,6 +233,7 @@ class CrossChannelTests(unittest.TestCase):
         self.assertIn("Electronic Wallet", segment)
         self.assertIn("محفظة إلكترونية", segment)
         self.assertIn("Direct InstaPay account transfers require separate bank verification", segment)
+        self.assertIn("registered phone number, name, or receipt", segment)
         self.assertIn("التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا", segment)
         self.assertIn("'receiving_provider': 'vodafone'", segment)
 
