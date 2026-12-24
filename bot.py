@@ -23254,7 +23254,7 @@ def choose_payment_gateway(call):
         'amount_explicit': amount_explicit,
         'method': method_name,
         'receiving_provider': 'vodafone' if target_account == PAYMENT_NUMBER and method_name != "PayPal (بايبال)" else '',
-        'owner_self_checkout_at': int(time.time()) if str(user_id) == str(ADMIN_ID) and call.data == 'pay_instapay' else 0,
+        'owner_self_checkout_at': int(time.time()) if str(user_id) == str(globals().get('ADMIN_ID') or '') and call.data == 'pay_instapay' else 0,
         'awaiting_proof': True
     })
     rate = get_usd_egp_rate()
