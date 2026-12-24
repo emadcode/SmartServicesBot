@@ -21659,7 +21659,7 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
     markup.row(
-        mk_inline_btn("💛 InstaPay إلى محفظة", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
         mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
     markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
@@ -22939,21 +22939,28 @@ def _show_wallet_intent_checkout(user_id, req_id, req, message_id, *, reuse=Fals
         text = ("⏳ طلبك محفوظ، جاري التحقق من التحويل الوارد. لا تحوّل مرة أخرى."
                 if lg != "en" else "⏳ Your request is saved. Checking the incoming transfer. Do not pay again.")
     elif lg == "en":
-        text = (f"🧡 <b>InstaPay to Wallet Request Ready</b>\n"
-                f"<blockquote>💵 <b>Exact amount to pay and credit:</b> <code>{amount:.2f} EGP</code>\n"
-                f"📲 <b>Electronic wallet:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-                "Select Electronic Wallet in InstaPay. Pay the displayed amount exactly within 15 minutes. "
-                "After payment send your registered name or receipt. Do not pay twice.")
+        minutes = max(1, (time_left + 59) // 60)
+        text = (f"✅ <b>InstaPay request ready</b>\n"
+                f"━━━━━━━━━━━━━━━━━━\n"
+                f"💵 Amount: <code>{amount:.2f} EGP</code>\n"
+                f"📲 Send to: <code>{PAYMENT_NUMBER}</code>\n\n"
+                f"Choose Electronic Wallet in InstaPay. Transfer the exact amount within {minutes} min, "
+                "then send your registered name or receipt.")
     else:
-        text = (f"🧡 <b>طلب InstaPay إلى محفظة جاهز</b>\n"
-                f"<blockquote>💵 <b>المبلغ المحدد للتحويل والشحن:</b> <code>{amount:.2f} EGP</code>\n"
-                f"📲 <b>المحفظة الإلكترونية:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-                "اختار «محفظة إلكترونية» في InstaPay وحوّل المبلغ المكتوب بالضبط خلال 15 دقيقة. "
-                "بعد التحويل اكتب اسمك كما يظهر في InstaPay أو أرسل الإيصال. لا تحوّل مرة أخرى.")
-    markup = InlineKeyboardMarkup(row_width=1).add(
-        InlineKeyboardButton("🔄 Retry" if lg == "en" else "🔄 إعادة المحاولة", callback_data=f"recheck_pay_{req_id}"),
-        InlineKeyboardButton("📸 Send Receipt" if lg == "en" else "📸 إرسال الإيصال", callback_data=f"send_pay_receipt_{req_id}"),
-        InlineKeyboardButton("✖️ Cancel" if lg == "en" else "✖️ إلغاء", callback_data="recharge_cancel"))
+        minutes = max(1, (time_left + 59) // 60)
+        text = (f"✅ <b>طلب InstaPay جاهز</b>\n"
+                f"━━━━━━━━━━━━━━━━━━\n"
+                f"💵 المبلغ: <code>{amount:.2f} EGP</code>\n"
+                f"📲 حوّل إلى: <code>{PAYMENT_NUMBER}</code>\n\n"
+                f"اختر محفظة إلكترونية في InstaPay وحوّل المبلغ بالضبط خلال {minutes} دقيقة.\n"
+                "بعد التحويل، أرسل اسمك المسجل أو صورة الإيصال.")
+    markup = InlineKeyboardMarkup(row_width=1)
+    # Before payment a single cancel button is sufficient; proof is accepted directly.
+    # Once the request is waiting for proof/review, retain recovery actions.
+    if req.get("intent_claim_name") or time_left <= 0:
+        markup.add(InlineKeyboardButton("🔄 Retry" if lg == "en" else "🔄 إعادة المحاولة", callback_data=f"recheck_pay_{req_id}"))
+        markup.add(InlineKeyboardButton("📸 Send Receipt" if lg == "en" else "📸 إرسال الإيصال", callback_data=f"send_pay_receipt_{req_id}"))
+    markup.add(InlineKeyboardButton("✖️ Cancel" if lg == "en" else "✖️ إلغاء", callback_data="recharge_cancel"))
     try:
         bot.edit_message_text(text, chat_id=user_id, message_id=message_id, reply_markup=markup, parse_mode="HTML")
     except Exception:
@@ -23137,7 +23144,15 @@ def choose_payment_gateway(call):
     try: bot.answer_callback_query(call.id)
     except: pass
     if call.data == "pay_instapay" and smart_auto_recharge.wallet_intent_credit_enabled():
-        return _begin_wallet_intent_checkout(call)
+        existing_id, existing_req = _find_active_wallet_intent(user_id)
+        if existing_id:
+            # Preserve an already-issued amount; it may have been paid. Never change it.
+            _show_wallet_intent_checkout(user_id, existing_id, existing_req, call.message.message_id, reuse=True)
+            return
+        # The owner explicitly requires payments to retain their chosen amount exactly.
+        # Separate issuance from verification so existing paid reserved intents still reconcile.
+        if str(os.environ.get("AUTO_CREDIT_WALLET_INTENT_ISSUE_DISTINCT_AMOUNTS", "0")) == "1":
+            return _begin_wallet_intent_checkout(call)
     # إلغاء أي طلبات معلقة سابقة فور فتح طلب دفع جديد حتى لا يتم شحن الرصيد قبل إرسال الرقم الجديد
     _expire_user_pending_payments(user_id, reason="superseded_new_gateway", keep_admin_photo_pending=True)
     prev_sess = _get_pay_sess(user_id)
@@ -23181,19 +23196,21 @@ def choose_payment_gateway(call):
     if call.data == 'pay_instapay':
         if lg == 'en':
             text = (
-                f"🧡 <b>InstaPay to Wallet Request Ready</b>\n"
-                f"<blockquote>💵 <b>Amount:</b> <code>{amt_disp_en}</code>\n"
-                f"📲 <b>Mobile Wallet:</b> <code>{target_account}</code></blockquote>\n"
-                f"Select <b>Electronic Wallet</b> in InstaPay. Direct InstaPay account transfers require separate bank verification.\n"
-                f"Send your <b>registered sender name</b> or <b>receipt screenshot 📸</b>:"
+                f"✅ <b>InstaPay request ready</b>\n"
+                f"━━━━━━━━━━━━━━━━━━\n"
+                f"💵 Amount: <code>{amt_disp_en}</code>\n"
+                f"📲 Send to: <code>{target_account}</code>\n\n"
+                f"Choose Electronic Wallet in InstaPay. Direct InstaPay account transfers require separate bank verification.\n"
+                f"After payment, send your registered name or receipt."
             )
         else:
             text = (
-                f"🧡 <b>طلب InstaPay إلى محفظة جاهز</b>\n"
-                f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_disp_ar}</code>\n"
-                f"📲 <b>المحفظة الإلكترونية:</b> <code>{target_account}</code></blockquote>\n"
-                f"في تطبيق InstaPay اختر <b>محفظة إلكترونية</b>. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا.\n"
-                f"أرسل <b>الاسم المسجل للمرسل</b> أو <b>صورة الإيصال 📸</b>"
+                f"✅ <b>طلب InstaPay جاهز</b>\n"
+                f"━━━━━━━━━━━━━━━━━━\n"
+                f"💵 المبلغ: <code>{amt_disp_ar}</code>\n"
+                f"📲 حوّل إلى: <code>{target_account}</code>\n\n"
+                f"اختر محفظة إلكترونية في InstaPay. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا.\n"
+                f"بعد التحويل، أرسل اسمك المسجل أو صورة الإيصال."
             )
     elif call.data == 'pay_paypal':
         pp_amt_str = f"{usd_amt} USD ({amount:g} EGP)" if amount > 0 else amt_disp_ar
