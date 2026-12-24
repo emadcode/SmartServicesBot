@@ -267,11 +267,10 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
         expected = (
             "✅ تم شحن رصيدك بنجاح\n\n"
             "💰 المبلغ: 5 جنيه\n\n"
-            "💳 رصيدك الحالي: 105 جنيه\n\n"
-            "🔢 رقم العملية: 027170259724\n\n"
-            "شكراً لاستخدامك خدماتنا ❤️"
+            "💳 رصيدك الحالي: 105 جنيه"
         )
         self.assertEqual(msg, expected)
+        self.assertNotIn("027170259724", msg)
 
     def test_18_19_website_balance_sync_and_admin_dashboard_audit(self):
         rid = "pay_sync_dash"

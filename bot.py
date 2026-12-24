@@ -12100,17 +12100,33 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
     return out
 
 
+def _cleanup_stale_admin_approval_messages(req_id):
+    """Remove obsolete inline approval buttons/messages after automatic or manual completion."""
+    for chat_id, msg_id in smart_auto_recharge.pop_active_admin_approval_messages(DATA_DIR, str(req_id or "")):
+        try:
+            bot.edit_message_reply_markup(chat_id=chat_id, message_id=int(msg_id), reply_markup=None)
+        except Exception:
+            pass
+        try:
+            bot.delete_message(chat_id=chat_id, message_id=int(msg_id))
+        except Exception:
+            pass
+
+
 def _notify_verified_auto_recharge(user_id, message_text, meta):
-    """Send exact Arabic success confirmation and optional admin alert, then sync order mirror."""
+    """Send clean customer confirmation only; routine 5-500 EGP auto-credits stay silent to admin."""
     try:
         bot.send_message(int(user_id), str(message_text))
     except Exception as exc:
         logger.warning("[AutoRecharge] telegram notify skipped: %s", type(exc).__name__)
-    if str(os.environ.get("AUTO_CREDIT_NOTIFY_ADMIN_SUCCESS", "1")).strip().lower() in ("1", "true", "yes"):
+    req_id = str((meta or {}).get("req_id") or "").strip()
+    if req_id:
+        _cleanup_stale_admin_approval_messages(req_id)
+    # Silent admin policy: disabled by default for eligible 5-500 EGP auto-credits.
+    if str(os.environ.get("AUTO_CREDIT_NOTIFY_ADMIN_SUCCESS", "0")).strip().lower() in ("1", "true", "yes"):
         try:
             amt = (meta or {}).get("amount_egp")
             tx_id = (meta or {}).get("tx_id") or ""
-            req_id = (meta or {}).get("req_id") or ""
             notify_admin(
                 f"✅ شحن تلقائي موثّق\n"
                 f"👤 العميل: `{user_id}`\n"
@@ -12120,7 +12136,6 @@ def _notify_verified_auto_recharge(user_id, message_text, meta):
             )
         except Exception:
             pass
-    req_id = str((meta or {}).get("req_id") or "").strip()
     if req_id:
         try:
             _sync_production_pending_mirror()
@@ -12178,7 +12193,7 @@ def _run_verified_auto_recharge_cycle():
                 actor="auto_recharge",
                 detail=f"req={out.get('req_id')} amt={out.get('amount_egp')}",
             )
-            if reason_val in ("exceeds_per_tx_limit", "split_limit_detected", "exceeds_customer_daily_limit", "exceeds_global_daily_limit"):
+            if reason_val == "exceeds_per_tx_limit":
                 try:
                     req_id_r = str(out.get("req_id") or "")
                     uid_r = str(out.get("user_id") or "")
@@ -12191,7 +12206,7 @@ def _run_verified_auto_recharge_cycle():
                             InlineKeyboardButton(f"✅ موافقة ({amt_r} EGP)", callback_data=f"admin_approve_{req_id_r}"),
                             InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id_r}"),
                         )
-                    notify_admin(
+                    sent_adm = notify_admin(
                         f"🛡️ **دفعة موثّقة فوق السقف الداخلي — بانتظار موافقتك**\n"
                         f"👤 العميل: `{uid_r}`\n"
                         f"🧾 رقم الطلب: `{req_id_r}`\n"
@@ -12201,6 +12216,12 @@ def _run_verified_auto_recharge_cycle():
                         f"📌 الحالة: `{reason_val}`",
                         reply_markup=mk_rev if req_id_r else None,
                     )
+                    if sent_adm is not None and req_id_r:
+                        msg_obj = sent_adm[0] if isinstance(sent_adm, (list, tuple)) and sent_adm else sent_adm
+                        cid_a = getattr(getattr(msg_obj, "chat", None), "id", None)
+                        mid_a = getattr(msg_obj, "message_id", None)
+                        if cid_a and mid_a:
+                            smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id_r, cid_a, mid_a)
                 except Exception:
                     pass
     return {"ok": True, "processed": processed, "credited": credited}
@@ -16126,6 +16147,8 @@ def admin_api_deposit():
                 if r_img_hash or r_fuid:
                     save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            smart_auto_recharge.mark_receipt_fingerprint_status(DATA_DIR, req_id, "approved")
+            _cleanup_stale_admin_approval_messages(req_id)
             new_bal = get_user(target_uid).get('balance', 0.0)
             transactions = load_json_file(TRANSACTIONS_FILE, [])
             transactions.append({
@@ -22019,8 +22042,18 @@ def _claim_photo_event_once(user_id, message):
     return True
 
 
-def _find_duplicate_receipt_record(file_unique_id="", img_hash=""):
-    """البحث عن تطابق بصمة الصورة (file_unique_id أو sha256) في السجلات المؤكدة أو المعلقة."""
+def _find_duplicate_receipt_record(file_unique_id="", img_hash="", sha256_hex="", dhash_hex="", tx_ref=""):
+    """البحث عن تطابق بصمة الصورة (file_unique_id / sha256 / perceptual dhash / tx_ref) بشكل دائم."""
+    fp_hit = smart_auto_recharge.find_duplicate_fingerprint(
+        DATA_DIR,
+        file_unique_id=file_unique_id,
+        sha256_hex=sha256_hex,
+        dhash_hex=dhash_hex,
+        tx_ref=tx_ref,
+    )
+    if fp_hit:
+        st = str(fp_hit.get("status") or "pending")
+        return ("processed" if st in ("credited", "approved", "completed", "completed_ai") else st, fp_hit.get("req_id"), {})
     fuid_key = f"fuid_{file_unique_id}" if file_unique_id else ""
     with DB_LOCK:
         if (img_hash and img_hash in PROCESSED_TX) or (fuid_key and fuid_key in PROCESSED_TX) or (file_unique_id and file_unique_id in PROCESSED_TX):
@@ -22071,33 +22104,27 @@ def _should_send_dup_reply(user_id, window=5.0):
 
 
 def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
-    """إبلاغ العميل بعدم حاجة إعادة إرسال السكرين شوت مع إبقاء التفاصيل للأدمن فقط."""
-    if dup_kind in ("processed", "approved", "completed", "completed_ai"):
+    """رد موحد وآمن للعميل دون كشف أي بيانات داخلية أو هوية عميل آخر."""
+    if dup_kind in ("processed", "approved", "completed", "completed_ai", "credited"):
         txt = (
-            "⚠️ **This payment receipt has already been processed.**"
+            "✅ This transfer has already been credited."
             if lg == 'en'
-            else "⚠️ **تم تأكيد وشحن هذا الإيصال مسبقاً.**\nلا يمكن استخدام نفس الصورة مرة أخرى."
-        )
-    elif dup_kind == "rejected":
-        txt = (
-            "⚠️ **This payment screenshot was already submitted before.**\nYou can send your sender phone number to verify automatically."
-            if lg == 'en'
-            else "⚠️ **تم إرسال هذه الصورة مسبقاً بالفعل.**\nيمكنك إرسال رقم الهاتف المحوّل منه للتحقق التلقائي."
+            else "✅ تم شحن هذا التحويل بالفعل."
         )
     else:
         txt = (
-            "⏳ **Your payment receipt is already under review.**\nNo need to resend it — you will be notified as soon as verification completes."
+            "⏳ Checking transfer..."
             if lg == 'en'
-            else "⏳ **تم استلام الإيصال بالفعل وهو قيد المراجعة حالياً.**\nلا حاجة لإعادة الإرسال، سيصلك إشعار فور التأكيد."
+            else "⏳ جاري التحقق من التحويل..."
         )
     if wait_msg is not None:
         try:
-            bot.edit_message_text(txt, chat_id=user_id, message_id=wait_msg.message_id, parse_mode="Markdown")
+            bot.edit_message_text(txt, chat_id=user_id, message_id=wait_msg.message_id)
             return
         except Exception:
             pass
     try:
-        bot.send_message(user_id, txt, parse_mode="Markdown")
+        bot.send_message(user_id, txt)
     except Exception:
         pass
 
@@ -22172,24 +22199,42 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             pass
         _expire_user_pending_payments(user_id, reason="superseded_by_receipt_photo", keep_admin_photo_pending=True)
         wait_txt = (
-            "⏳ **Analyzing payment screenshot & verifying transfer via AI...**"
+            "⏳ Checking transfer..."
             if lg == 'en'
-            else "⏳ **جاري فحص صورة الإيصال والتحقق من التحويل بالذكاء الاصطناعي...**"
+            else "⏳ جاري التحقق من التحويل..."
         )
-        wait_msg = bot.send_message(user_id, wait_txt, parse_mode="Markdown")
+        wait_msg = bot.send_message(user_id, wait_txt)
 
-        # 1. تنزيل الصورة وفحص بصمتها + فحص تزوير/فوتوشوب قبل وبعد التحليل لمنع التكرار والصور الفيك
+        # 1. تنزيل الصورة وفحص بصمتها (SHA-256 + perceptual dHash) + فحص التلاعب قبل التحليل
         ai_result = None
         forensic_res = {"is_suspicious": False, "software_detected": "", "reasons": []}
         img_hash = ""
+        img_sha256 = ""
+        img_dhash = ""
         try:
             file_info = bot.get_file(photo_id)
             downloaded_bytes = bot.download_file(file_info.file_path)
-            img_hash = "img_" + hashlib.sha256(downloaded_bytes).hexdigest()[:18]
-            dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id, img_hash=img_hash)
-            if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
+            img_sha256 = hashlib.sha256(downloaded_bytes).hexdigest()
+            img_hash = "img_" + img_sha256[:18]
+            img_dhash = smart_auto_recharge.compute_image_dhash(downloaded_bytes)
+            dup_kind, dup_rid, _ = _find_duplicate_receipt_record(
+                file_unique_id=file_unique_id,
+                img_hash=img_hash,
+                sha256_hex=img_sha256,
+                dhash_hex=img_dhash,
+            )
+            if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "credited", "rejected"):
                 _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "", wait_msg=wait_msg)
                 return False
+            smart_auto_recharge.register_receipt_fingerprint(
+                DATA_DIR,
+                req_id,
+                user_id=str(user_id),
+                file_unique_id=file_unique_id,
+                sha256_hex=img_sha256,
+                dhash_hex=img_dhash,
+                status="pending",
+            )
             forensic_res = _inspect_receipt_image_forensics(downloaded_bytes)
             ai_result = verify_receipt_with_ai(downloaded_bytes)
         except Exception as e:
@@ -22365,18 +22410,16 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         except Exception:
                             pass
 
-                    try:
-                        notify_admin(
-                            f"🤖 **[شحن آلي 100% بالذكاء الاصطناعي — إيصال مصوّر]**\n"
-                            f"━━━━━━━━━━━━━━━━━━━━━\n"
-                            f"👤 العميل: @{safe_md((message.from_user.username if message.from_user else '') or 'بدون')} (`{user_id}`)\n"
-                            f"💰 المبلغ: **{credited_amt} جنيه**\n"
-                            f"🧾 رقم العملية/المرجع: `{tx_id or 'بدون مرجع'}`\n"
-                            f"📱 المرسل/الحساب: `{safe_md(sender or 'غير محدد')}`\n"
-                            f"⚡ تم التحقق من الصورة بالذكاء الاصطناعي دون الحاجة لتواجد الهاتف!"
-                        )
-                    except Exception:
-                        pass
+                    if str(os.environ.get("AUTO_CREDIT_NOTIFY_ADMIN_SUCCESS", "0")).strip().lower() in ("1", "true", "yes"):
+                        try:
+                            notify_admin(
+                                f"🤖 **[شحن آلي موثّق — إيصال + إشعار]**\n"
+                                f"👤 العميل: `{user_id}`\n"
+                                f"💰 المبلغ: **{credited_amt} جنيه**\n"
+                                f"🧾 رقم العملية/المرجع: `{tx_id or 'بدون مرجع'}`"
+                            )
+                        except Exception:
+                            pass
                     return True
 
         # جميع الصور التي لم تُطابَق تلقائياً عبر إشعار الموبايل تُمرَّر مرة واحدة لمراجعة الأدمن (قبول أو رفض) بدون رسائل رفض تلقائية للعميل
@@ -23539,6 +23582,8 @@ def handle_admin_receipt_decision(call):
                     "status": "completed"
                 })
                 save_json_file(TRANSACTIONS_FILE, transactions)
+            smart_auto_recharge.mark_receipt_fingerprint_status(DATA_DIR, req_id, "approved")
+            _cleanup_stale_admin_approval_messages(req_id)
             _del_pay_sess(int(target_uid))
             _request_live_bot_data_sync()
 
@@ -24015,6 +24060,8 @@ def handle_payment_approval_rejection(call):
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             _del_pay_sess(int(target_uid))
             did_reject = True
+            smart_auto_recharge.mark_receipt_fingerprint_status(DATA_DIR, req_id, "rejected")
+            _cleanup_stale_admin_approval_messages(req_id)
 
     if action == 'aprv':
         claimed, credited_amt, _ = _atomic_claim_payment_tx(
@@ -24046,6 +24093,8 @@ def handle_payment_approval_rejection(call):
                 if r_img_hash or r_fuid:
                     save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            smart_auto_recharge.mark_receipt_fingerprint_status(DATA_DIR, req_id, "approved")
+            _cleanup_stale_admin_approval_messages(req_id)
             new_bal = get_user(target_uid).get('balance', 0.0)
             transactions = load_json_file(TRANSACTIONS_FILE, [])
             transactions.append({
