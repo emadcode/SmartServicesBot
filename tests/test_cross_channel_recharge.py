@@ -323,5 +323,44 @@ class WalletIntentRechargeTests(unittest.TestCase):
         request.assert_called_once()
         self.assertEqual(len(pending),1)
 
+    def test_name_and_receipt_stay_on_same_request_without_legacy_phone_claim(self):
+        import re
+        import hashlib
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src=Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        names={"receive_wallet_intent_proof","_wallet_intent_claim_ok","_payment_phone_equals_receiving_wallet"}
+        functions=[n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name in names]
+        pending={self.rid:{**self.req,"intent_claim_name":"","intent_claim_attempts":0,"user_msg_id":55}}
+        bot=Mock()
+        bot.get_file.return_value=SimpleNamespace(file_path="fixture")
+        bot.download_file.return_value=b"fictional OCR input, not a real payment"
+        ns={"smart_auto_recharge":ar,"re":re,"hashlib":hashlib,"DATA_DIR":self.data_dir,"PAYMENT_NUMBER":"01012345678",
+            "DB_LOCK":threading.RLock(),"_CLAIM_LOCK":threading.RLock(),"_INFLIGHT_PROOF_USERS":set(),
+            "PENDING_PAYMENTS":pending,"PENDING_PAYMENTS_FILE":"fixture","bot":bot,
+            "_route_if_menu_or_command":lambda _:False,"_get_pay_sess":lambda _:{"wallet_intent_req_id":self.rid},
+            "_set_pay_sess":Mock(),"_set_next_step_only":Mock(),"_request_live_bot_data_sync":Mock(),
+            "save_json_file":Mock(),"get_user_lang_curr":lambda _:("ar","EGP"),
+            "_build_user_payment_pending_view":lambda *a,**k:("checking","buttons"),
+            "_extract_photo_unique_id":lambda _:"fictional-photo-fingerprint",
+            "verify_receipt_with_ai":lambda raw:{"is_valid_receipt":True,"currency":"EGP","amount":10.37,
+                "recipient":"01012345678","sender":"Sample Alpha Beta","transaction_id":"DIFFERENT-SENDER-REF"}}
+        exec(compile(ast.Module(body=functions,type_ignores=[]),"bot.py","exec"),ns)
+        typed=SimpleNamespace(chat=SimpleNamespace(id=101),text="Sample Alpha",photo=[])
+        ns["receive_wallet_intent_proof"](typed,self.rid)
+        self.assertEqual(pending[self.rid]["intent_claim_name"],"sample alpha")
+        self.assertNotIn("sender_phone_claim",pending[self.rid])
+        self.assertNotIn("phone",pending[self.rid])
+        receipt=SimpleNamespace(chat=SimpleNamespace(id=101),text=None,photo=[SimpleNamespace(file_id="fixture-image")])
+        ns["receive_wallet_intent_proof"](receipt,self.rid)
+        self.assertEqual(len(pending),1)
+        self.assertEqual(pending[self.rid]["photo_id"],"fixture-image")
+        self.assertEqual(pending[self.rid]["intent_claim_name"],"sample alpha beta")
+        self.assertEqual(pending[self.rid]["amount_egp"],10.37)
+        self.assertEqual(pending[self.rid]["status"],"pending")
+        bot.send_message.assert_not_called()
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir,"101"),0)
+
 if __name__=="__main__":
     unittest.main()
