@@ -362,5 +362,63 @@ class WalletIntentRechargeTests(unittest.TestCase):
         bot.send_message.assert_not_called()
         self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir,"101"),0)
 
+class ExactWalletCheckoutPresentationTests(unittest.TestCase):
+    def test_selected_amount_is_unchanged_and_no_distinct_reservation_by_default(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src=Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        fn=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=="choose_payment_gateway")
+        fn.decorator_list=[]
+        class Markup:
+            def __init__(self,**kwargs): self.buttons=[]
+            def add(self,*buttons): self.buttons.extend(buttons);return self
+        bot=Mock();begin=Mock();show=Mock();sess=Mock()
+        ns={"smart_auto_recharge":SimpleNamespace(wallet_intent_credit_enabled=lambda:True),"os":SimpleNamespace(environ={}),
+            "bot":bot,"get_user_lang_curr":lambda _:("ar","EGP"),"_get_pay_sess":lambda _:{"amount":10.25,"amount_explicit":True,"currency":"EGP"},
+            "_begin_wallet_intent_checkout":begin,"_show_wallet_intent_checkout":show,"_find_active_wallet_intent":lambda _:("",{}),
+            "_expire_user_pending_payments":Mock(),"_set_pay_sess":sess,"PAYMENT_NUMBER":"01012345678","PAYPAL_ACCOUNT":"fixture",
+            "get_usd_egp_rate":lambda:50,"InlineKeyboardMarkup":Markup,"InlineKeyboardButton":lambda label,callback_data:(label,callback_data),
+            "_set_next_step_only":Mock(),"receive_payment_proof":Mock()}
+        exec(compile(ast.Module(body=[fn],type_ignores=[]),"bot.py","exec"),ns)
+        call=SimpleNamespace(data="pay_instapay",id="click",message=SimpleNamespace(chat=SimpleNamespace(id=101),message_id=5))
+        ns["choose_payment_gateway"](call)
+        begin.assert_not_called()
+        text=bot.edit_message_text.call_args.args[0]
+        self.assertIn("10.25 EGP",text)
+        self.assertIn("طلب InstaPay جاهز",text)
+        self.assertIn("━━━━━━━━",text)
+        self.assertNotIn("<blockquote>",text)
+        self.assertEqual(sess.call_args.args[1]["amount"],10.25)
+        self.assertEqual(bot.edit_message_text.call_args.kwargs["reply_markup"].buttons,[("✖️ إلغاء","recharge_cancel")])
+        # Existing issued reservation must not be silently changed or cancelled.
+        ns["_find_active_wallet_intent"]=lambda _:("wi-existing",{"amount_egp":10.31})
+        ns["choose_payment_gateway"](call)
+        show.assert_called_once_with(101,"wi-existing",{"amount_egp":10.31},5,reuse=True)
+        begin.assert_not_called()
+
+    def test_existing_reservation_uses_clean_checkout_with_only_cancel_before_payment(self):
+        import threading
+        from unittest.mock import Mock
+        src=Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        fn=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=="_show_wallet_intent_checkout")
+        class Markup:
+            def __init__(self,**kwargs): self.buttons=[]
+            def add(self,*buttons): self.buttons.extend(buttons);return self
+        req={"amount_egp":10.31,"wallet_intent_expires":int(time.time())+899,"status":"pending"}
+        bot=Mock()
+        ns={"get_user_lang_curr":lambda _:("ar","EGP"),"time":time,"PAYMENT_NUMBER":"01012345678",
+            "InlineKeyboardMarkup":Markup,"InlineKeyboardButton":lambda label,callback_data:(label,callback_data),
+            "bot":bot,"DB_LOCK":threading.RLock(),"PENDING_PAYMENTS":{"wi":req},"PENDING_PAYMENTS_FILE":"fixture",
+            "save_json_file":Mock(),"_set_pay_sess":Mock(),"_set_next_step_only":Mock(),"receive_wallet_intent_proof":Mock()}
+        exec(compile(ast.Module(body=[fn],type_ignores=[]),"bot.py","exec"),ns)
+        ns["_show_wallet_intent_checkout"](101,"wi",req,99)
+        text=bot.edit_message_text.call_args.args[0]
+        self.assertIn("10.31 EGP",text)
+        self.assertNotIn("<blockquote>",text)
+        self.assertEqual(bot.edit_message_text.call_args.kwargs["reply_markup"].buttons,[("✖️ إلغاء","recharge_cancel")])
+        req["intent_claim_name"]="Sample User"
+        ns["_show_wallet_intent_checkout"](101,"wi",req,99)
+        self.assertTrue(any(v=="recheck_pay_wi" for _,v in bot.edit_message_text.call_args.kwargs["reply_markup"].buttons))
+
 if __name__=="__main__":
     unittest.main()
