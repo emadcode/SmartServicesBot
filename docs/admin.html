@@ -109,6 +109,7 @@
 </details>
 <details class="cc-nav-group"><summary class="cc-nav-label">التشغيل</summary>
 <button type="button" class="cc-nav-item" data-cc-key="tg_bot" onclick="ssV3Navigate(&quot;tg_bot&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-9 20-3-9-8-3zM10 13 22 2"/></svg><span>بوت تيليجرام</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="bot_studio" onclick="ssV3Navigate(&quot;bot_studio&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg><span>استوديو تصميم البوت</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="botlooks" onclick="ssV3Navigate('botlooks')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M12 10v11"/></svg><span>مظهر البوت</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="campaigns" onclick="ssV3Navigate(&quot;campaigns&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>التسويق والحملات</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="automation" onclick="ssV3Navigate(&quot;automation&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>الأتمتة الذكية</span></button>
@@ -792,6 +793,92 @@
     </div>
 
     <!-- Tab 4: Settings & Payment Gateways -->
+    <!-- Bot Studio (Live Visual Payment UI Designer) -->
+    <div id="tab-bot_studio" class="section card">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;">🎨 استوديو تصميم البوت (Bot Studio)</h2>
+          <p style="margin:4px 0 0; color:var(--ss-muted); font-size:13px;">محرر بصري تفاعلي مع معاينة تيليجرام حية لـ 12 قالب تصميم و12 مرحلة دفع — النشر فوري بدون إعادة تشغيل البوت ولا يغيّر قواعد التحقق المالي.</p>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-muted" onclick="bsLoadAll()">🔄 تحديث</button>
+          <button type="button" class="btn-muted" onclick="bsSaveDraft()">💾 حفظ مسودة</button>
+          <button type="button" class="btn-primary" onclick="bsPublish()">🚀 نشر للبوت</button>
+        </div>
+      </div>
+
+      <div id="bsIdentityCard" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+        <span><b>البوت:</b> <span id="bsBotName">—</span> (<code id="bsBotUser">@—</code>)</span>
+        <span><b>معرّف البوت:</b> <code id="bsBotId">—</code></span>
+        <span><b>المالك (محجوب):</b> <code id="bsOwnerMask">—</code></span>
+        <span><b>الدعم:</b> <code id="bsSupportUser">—</code></span>
+        <span class="badge" id="bsTokenSafeBadge">🔒 التوكن محمي بالسيرفر</span>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; align-items:start;">
+        <!-- Editor Column -->
+        <div style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:14px;">
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:13px;">1) اختر قالباً (12 تصميماً جاهزاً)</strong>
+            <div id="bsPresetsWrap" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:13px;">2) المرحلة (12 مرحلة كاملة)</strong>
+            <div id="bsStagesWrap" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;"></div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="bsTextInput" style="font-size:12.5px; font-weight:700;">نص الرسالة (يدعم تنسيق Telegram HTML)</label>
+            <textarea id="bsTextInput" rows="6" style="width:100%; margin-top:6px; font-family:inherit; direction:rtl;" oninput="bsUpdateCurrentStage()"></textarea>
+            <div id="bsVarsWrap" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="bsBtnsInput" style="font-size:12.5px; font-weight:700;">الأزرار (كل سطر صف، افصل بـ <code>|</code>)</label>
+            <textarea id="bsBtnsInput" rows="4" style="width:100%; margin-top:6px; font-family:monospace; direction:rtl;" oninput="bsUpdateCurrentStage()"></textarea>
+          </div>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-muted" onclick="bsDuplicatePreset()">📑 نسخ كتصميم مخصص</button>
+            <button type="button" class="btn-muted" onclick="bsResetStage()">↺ إعادة تعيين المرحلة</button>
+            <button type="button" class="btn-muted" onclick="bsRestoreDefault()">♻️ استعادة الافتراضي</button>
+          </div>
+          <div style="margin-top:12px; font-size:12px; color:var(--ss-muted);" id="bsStatusMsg">جاهز للتعديل.</div>
+        </div>
+
+        <!-- Live Interactive Telegram Preview Column -->
+        <div style="background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:14px;">
+          <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:13px;">📱 معاينة تيليجرام الحية (تفاعلية وآمنة)</strong>
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn-muted" id="bsPrevThemeBtn" onclick="bsTogglePrevTheme()">🌙 داكن</button>
+              <button type="button" class="btn-muted" id="bsPrevSizeBtn" onclick="bsTogglePrevSize()">📱 موبايل</button>
+            </div>
+          </div>
+          <div id="bsTgFrame" style="margin:0 auto; max-width:360px; border-radius:16px; border:1px solid var(--ss-border-strong); padding:14px; background:#0e1621; color:#eef2f7; transition:all .2s;">
+            <div style="display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:12px;">
+              <div style="width:32px; height:32px; border-radius:50%; background:#3b82f6; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700;">S</div>
+              <div style="line-height:1.25;"><div id="bsPrevBotTitle" style="font-weight:700; font-size:13.5px;">SmartService Bot</div><small style="opacity:.65; font-size:11px;">bot · معاينة تجريبية</small></div>
+            </div>
+            <div id="bsTgBubble" style="background:#182533; border-radius:12px; padding:12px; font-size:13px; line-height:1.65; white-space:pre-wrap; direction:rtl; text-align:right;"></div>
+            <div id="bsTgKeyboard" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
+          </div>
+          <small style="display:block; margin-top:8px; text-align:center; color:var(--ss-muted);">الضغط على الأزرار داخل المعاينة ينقلك بين المراحل بدون أي معاملات حقيقية.</small>
+        </div>
+      </div>
+
+      <details style="margin-top:14px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px;">💳 إدارة حسابات الاستلام المعروضة (محمية بتأكيد)</summary>
+        <div id="bsAccountsList" style="margin-top:10px; display:grid; gap:8px;"></div>
+        <label style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; font-size:12px;">
+          <input id="bsAccConfirmChk" type="checkbox"> أؤكد أنني أراجع حسابات الاستلام وأن التعديل البصري لا يفعّل التحقق المالي تلقائياً.
+        </label>
+        <div style="margin-top:8px;"><button type="button" class="btn-primary" onclick="bsSaveAccounts()">حفظ بيانات الحسابات</button></div>
+      </details>
+
+      <details style="margin-top:10px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:10px 14px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px;">🕘 سجل الإصدارات والرجوع (Version History & Rollback)</summary>
+        <div id="bsHistoryWrap" style="margin-top:10px; display:grid; gap:6px; font-size:12px;"></div>
+      </details>
+    </div>
+
     <!-- Real Transfers & Authoritative Payment Verification Section (Phase 2) -->
     <div id="tab-real_transfers" class="section card">
       <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
@@ -16830,7 +16917,7 @@ let ssV3Live = false;
 const ssV3Titles = {
   master:'نظرة عامة', orders:'الطلبات', users:'العملاء', prices:'المنتجات والخدمات',
   finance:'المركز المالي', deposits:'طلبات الشحن', payments:'إدارة المدفوعات', real_transfers:'التحويلات الحقيقية والتحقق المعتمد', gateway_test:'اختبار بوابة الدفع (Sandbox)',
-  botlooks:'مظهر البوت', botstyle:'تخصيص البوت', website:'إدارة الموقع', tg_bot:'بوت تيليجرام', campaigns:'التسويق والحملات',
+  botlooks:'مظهر البوت', bot_studio:'استوديو تصميم البوت (Bot Studio)', botstyle:'تخصيص البوت', website:'إدارة الموقع', tg_bot:'بوت تيليجرام', campaigns:'التسويق والحملات',
   automation:'الأتمتة الذكية', extapi:'تكاملات API', monitoring:'مراقبة النظام',
   backups:'النسخ الاحتياطي', settings:'الإعدادات', security:'الأمان والصلاحيات',
   notifications:'الإشعارات', tickets:'الدعم', phone_feed:'إشعارات الهاتف',
@@ -17816,6 +17903,7 @@ function offerMount() {
 const offerPreviousSelect=ssV3Select;
 ssV3Select=function(name){
   if(name==='broadcast'){offerMount();studioLoad();}
+  if(name==='bot_studio'){if(typeof bsLoadAll==='function')bsLoadAll();}
   if(name==='gateway_test'){if(typeof loadCashGatewayConfig==='function')loadCashGatewayConfig();if(typeof loadCashGatewayLedger==='function')loadCashGatewayLedger(true);if(typeof startCashGatewayLiveSync==='function')startCashGatewayLiveSync();}
   if(name==='real_transfers'){if(typeof loadRealPaymentsOverview==='function')loadRealPaymentsOverview(true);if(typeof startRealPaymentsLiveSync==='function')startRealPaymentsLiveSync();}
   else if(typeof stopRealPaymentsLiveSync==='function'){stopRealPaymentsLiveSync();}
@@ -17829,6 +17917,150 @@ ssV3Select=function(name){
 <!-- cc-offer-script:end -->
 <script src="./assets/smart-saas.js?v=9"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
+<script>
+let _bsPresets=[], _bsStages=[], _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsPrevDark=true, _bsPrevMobile=true;
+const _bsSample={amount:'50',currency:'EGP',wallet_number:'01000000000',receiver_name:'SmartService',sender_name:'أحمد علي',sender_phone:'01012345678',transaction_id:'027193425043',customer_name:'عماد',customer_balance:'150',bot_username:'@SmartServicesBot',support_username:'@Support'};
+const _bsStageNav={'دفع مصري':'amount_selection','USDT BEP20':'payment_instructions','Binance Pay':'payment_instructions','مبلغ مخصص':'method_selection','InstaPay':'payment_instructions','محفظة إلكترونية':'payment_instructions','أرسلت التحويل':'sender_info','تخطي ومتابعة':'payment_verification','إلغاء':'cancelled','العودة للمتجر':'main_menu','شحن الرصيد':'recharge_menu','شحن مرة أخرى':'recharge_menu','المتجر والخدمات':'main_menu','إعادة المحاولة':'amount_selection','القائمة الرئيسية':'main_menu'};
+const _bsEsc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function _bsSafeHtml(raw){return _bsEsc(raw).replace(/&lt;(\/?(?:b|code|i))&gt;/g,'<$1>');}
+function _bsApplyVars(txt){return String(txt||'').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,(_,k)=>_bsSample[k]??'');}
+function bsTogglePrevTheme(){
+  _bsPrevDark=!_bsPrevDark;
+  const f=document.getElementById('bsTgFrame'), b=document.getElementById('bsTgBubble'), btn=document.getElementById('bsPrevThemeBtn');
+  if(f){f.style.background=_bsPrevDark?'#0e1621':'#e8eef5';f.style.color=_bsPrevDark?'#eef2f7':'#17212b';}
+  if(b){b.style.background=_bsPrevDark?'#182533':'#ffffff';}
+  if(btn)btn.textContent=_bsPrevDark?'🌙 داكن':'☀️ فاتح';
+}
+function bsTogglePrevSize(){
+  _bsPrevMobile=!_bsPrevMobile;
+  const f=document.getElementById('bsTgFrame'), btn=document.getElementById('bsPrevSizeBtn');
+  if(f)f.style.maxWidth=_bsPrevMobile?'360px':'100%';
+  if(btn)btn.textContent=_bsPrevMobile?'📱 موبايل':'💻 ديسكتوب';
+}
+function bsRenderPreview(){
+  const st=_bsTpl?.stages?.[_bsStage];
+  const bub=document.getElementById('bsTgBubble'), kb=document.getElementById('bsTgKeyboard');
+  if(!st||!bub||!kb)return;
+  bub.innerHTML=_bsSafeHtml(_bsApplyVars(st.text));
+  kb.innerHTML='';
+  (st.buttons||[]).forEach(row=>{
+    const rDiv=document.createElement('div');
+    rDiv.style.cssText='display:flex;gap:6px;';
+    row.forEach(lbl=>{
+      const clean=_bsApplyVars(lbl);
+      const b=document.createElement('button');
+      b.type='button';
+      b.textContent=clean;
+      b.style.cssText='flex:1;padding:7px 8px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;background:'+(_bsPrevDark?'#2b5278':'#3390ec')+';color:#fff;';
+      b.onclick=()=>{
+        const match=Object.keys(_bsStageNav).find(k=>clean.includes(k));
+        if(match){bsSelectStage(_bsStageNav[match]);}
+        else if(/\d+\s*EGP/i.test(clean)){_bsSample.amount=(clean.match(/\d+/)||['50'])[0];bsSelectStage('method_selection');}
+        else if(_bsStage==='payment_verification'){bsSelectStage('success');}
+      };
+      rDiv.appendChild(b);
+    });
+    kb.appendChild(rDiv);
+  });
+}
+function bsSelectPreset(pid){
+  const p=_bsPresets.find(x=>x.id===pid);if(!p)return;
+  _bsTpl=JSON.parse(JSON.stringify(p));
+  bsRenderPresets();bsSelectStage(_bsStage);
+  const st=document.getElementById('bsStatusMsg');if(st)st.textContent='تم تحميل قالب: '+p.name_ar;
+}
+function bsSelectStage(key){
+  _bsStage=key;
+  const st=_bsTpl?.stages?.[key];
+  const ti=document.getElementById('bsTextInput'), bi=document.getElementById('bsBtnsInput');
+  if(ti&&st)ti.value=st.text||'';
+  if(bi&&st)bi.value=(st.buttons||[]).map(r=>r.join(' | ')).join('\n');
+  bsRenderStages();bsRenderPreview();
+}
+function bsUpdateCurrentStage(){
+  if(!_bsTpl?.stages?.[_bsStage])return;
+  const ti=document.getElementById('bsTextInput'), bi=document.getElementById('bsBtnsInput');
+  _bsTpl.stages[_bsStage].text=ti?ti.value:'';
+  _bsTpl.stages[_bsStage].buttons=(bi?bi.value:'').split('\n').map(l=>l.split('|').map(x=>x.trim()).filter(Boolean)).filter(r=>r.length);
+  bsRenderPreview();
+}
+function bsInsertVar(v){
+  const ti=document.getElementById('bsTextInput');if(!ti)return;
+  ti.value+=` {{${v}}}`;bsUpdateCurrentStage();
+}
+function bsDuplicatePreset(){if(!_bsTpl)return;_bsTpl.id='custom_style';_bsTpl.name_ar='تصميم مخصص Custom';bsUpdateCurrentStage();const st=document.getElementById('bsStatusMsg');if(st)st.textContent='📑 تم النسخ إلى قالب مخصص.';}
+function bsResetStage(){const p=_bsPresets.find(x=>x.id===_bsTpl?.id)||_bsPresets[0];if(p?.stages?.[_bsStage]){_bsTpl.stages[_bsStage]=JSON.parse(JSON.stringify(p.stages[_bsStage]));bsSelectStage(_bsStage);}}
+function bsRestoreDefault(){bsSelectPreset('modern_fintech');}
+function bsRenderPresets(){
+  const w=document.getElementById('bsPresetsWrap');if(!w)return;
+  w.innerHTML=_bsPresets.map(p=>`<button type="button" class="${_bsTpl?.id===p.id?'btn-primary':'btn-muted'}" style="font-size:11.5px;padding:5px 9px;" onclick="bsSelectPreset('${_bsEsc(p.id)}')">${_bsEsc(p.name_ar)}</button>`).join('');
+}
+function bsRenderStages(){
+  const w=document.getElementById('bsStagesWrap');if(!w)return;
+  w.innerHTML=_bsStages.map(s=>`<button type="button" class="${_bsStage===s?'btn-primary':'btn-muted'}" style="font-size:11px;padding:4px 8px;" onclick="bsSelectStage('${_bsEsc(s)}')">${_bsEsc(s)}</button>`).join('');
+}
+function bsRenderVars(){
+  const w=document.getElementById('bsVarsWrap');if(!w)return;
+  w.innerHTML=_bsVars.map(v=>`<button type="button" class="badge" style="cursor:pointer;" onclick="bsInsertVar('${_bsEsc(v)}')">{{${_bsEsc(v)}}}</button>`).join('');
+}
+function bsRenderAccounts(){
+  const w=document.getElementById('bsAccountsList');if(!w)return;
+  w.innerHTML=_bsAccounts.map((a,i)=>`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--ss-surface);padding:8px;border-radius:8px;border:1px solid var(--ss-border);">
+    <strong style="min-width:110px;">${_bsEsc(a.name_ar)}</strong>
+    <input data-bs-acc="${i}" data-f="receiver_number" value="${_bsEsc(a.receiver_number)}" placeholder="رقم/معرف الاستلام" style="width:140px;">
+    <input data-bs-acc="${i}" data-f="receiver_name" value="${_bsEsc(a.receiver_name)}" placeholder="اسم الحساب" style="width:130px;">
+    <input data-bs-acc="${i}" data-f="address" value="${_bsEsc(a.address)}" placeholder="عنوان إنستاباي/الشبكة" style="width:150px;">
+    <label style="font-size:11.5px;"><input type="checkbox" data-bs-acc="${i}" data-f="enabled" ${a.enabled?'checked':''}> مفعّل للعرض</label>
+    <span class="badge">${a.verified_auto?'✅ تلقائي موثّق':'⏳ مراجعة/غير مفعّل تلقائياً'}</span>
+  </div>`).join('');
+}
+function bsRenderHistory(rows){
+  const w=document.getElementById('bsHistoryWrap');if(!w)return;
+  w.innerHTML=(rows||[]).map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--ss-surface);padding:6px 10px;border-radius:8px;">
+    <span><b>v${_bsEsc(r.id)}</b> · <code>${_bsEsc(r.preset_id)}</code> · ${_bsEsc(r.kind)} — ${_bsEsc(r.note||'')}</span>
+    <button type="button" class="btn-muted" style="font-size:11px;padding:3px 8px;" onclick="bsRollback(${Number(r.id)})">↺ استرجاع</button>
+  </div>`).join('')||'لا توجد إصدارات سابقة بعد.';
+}
+async function bsLoadAll(){
+  if(typeof ADMIN_KEY==='undefined'||!ADMIN_KEY)return;
+  try{
+    const ov=await api('/admin/api/bot-studio/overview',null,'GET');
+    if(ov?.ok){
+      _bsPresets=ov.presets||[];_bsStages=ov.stages||[];_bsVars=ov.allowed_vars||[];_bsAccounts=ov.accounts||[];
+      _bsTpl=JSON.parse(JSON.stringify((ov.draft?.template)||(ov.published?.template)||_bsPresets[0]));
+      bsRenderPresets();bsRenderVars();bsRenderAccounts();bsRenderHistory(ov.history||[]);bsSelectStage(_bsStage);
+    }
+    const idn=await api('/admin/api/bot-studio/identity',null,'GET');
+    if(idn?.ok){
+      const bn=document.getElementById('bsBotName'),bu=document.getElementById('bsBotUser'),bi=document.getElementById('bsBotId'),om=document.getElementById('bsOwnerMask'),su=document.getElementById('bsSupportUser'),pt=document.getElementById('bsPrevBotTitle');
+      if(bn)bn.textContent=idn.bot?.first_name||'—';
+      if(bu)bu.textContent='@'+(idn.bot?.username||'—');
+      if(bi)bi.textContent=idn.bot?.id??'—';
+      if(om)om.textContent=idn.owner_id_masked||'***';
+      if(su)su.textContent=idn.support_username||'—';
+      if(pt&&idn.bot?.first_name)pt.textContent=idn.bot.first_name;
+    }
+  }catch(_){}
+}
+async function bsSaveDraft(){
+  try{const r=await api('/admin/api/bot-studio/draft',{template:_bsTpl,note:'Dashboard draft'});if(r?.ok)toast('💾 تم حفظ المسودة');else toast('❌ '+(r?.error||'error'),true);}catch(e){toast('❌ '+e.message,true);}
+}
+async function bsPublish(){
+  try{const r=await api('/admin/api/bot-studio/publish',{template:_bsTpl,note:'Published from Bot Studio'});if(r?.ok){toast('🚀 تم نشر التصميم للبوت فوراً (v'+r.version_id+')');bsLoadAll();}else toast('❌ '+(r?.error||'error'),true);}catch(e){toast('❌ '+e.message,true);}
+}
+async function bsRollback(vid){
+  try{const r=await api('/admin/api/bot-studio/rollback',{version_id:vid});if(r?.ok){toast('↺ تم الرجوع للإصدار v'+vid);bsLoadAll();}else toast('❌ '+(r?.error||'error'),true);}catch(e){toast('❌ '+e.message,true);}
+}
+async function bsSaveAccounts(){
+  const chk=document.getElementById('bsAccConfirmChk');
+  if(!chk?.checked){toast('⚠️ فعّل مربع التأكيد أولاً',true);return;}
+  document.querySelectorAll('[data-bs-acc]').forEach(el=>{
+    const i=Number(el.dataset.bsAcc), f=el.dataset.f;
+    if(_bsAccounts[i])_bsAccounts[i][f]=el.type==='checkbox'?el.checked:el.value;
+  });
+  try{const r=await api('/admin/api/bot-studio/accounts',{accounts:_bsAccounts,confirmed:true});if(r?.ok){toast('✅ تم حفظ الحسابات وتوثيق التعديل');chk.checked=false;bsLoadAll();}else toast('❌ '+(r?.error||'error'),true);}catch(e){toast('❌ '+e.message,true);}
+}
+</script>
 </body>
 
 </html>

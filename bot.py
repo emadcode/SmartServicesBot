@@ -5165,7 +5165,7 @@ def admin_api_site_pages():
     return jsonify({"ok": True, "seller_profile": new_sp, "site_pages": new_pg, "message": "✅ تم حفظ بيانات البائع وصفحات السياسات وربطها بالموقع فوراً!"})
 
 
-from smart_core import auto_recharge as smart_auto_recharge, cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay, real_order_sync as smart_real_order_sync
+from smart_core import auto_recharge as smart_auto_recharge, bot_studio as smart_bot_studio, cash_gateway as smart_cash_gw, geo as store_geo, noor as noor_router, real_payments as smart_real_pay, real_order_sync as smart_real_order_sync
 
 
 def _save_user_last_geo(uid, geo_obj):
@@ -12176,6 +12176,104 @@ def admin_api_pairing_create():
         return jsonify(body)
     except Exception as exc:
         return jsonify({"ok": False, "error": f"pairing_unavailable:{type(exc).__name__}"}), 502
+
+
+@app.route('/admin/api/bot-studio/overview', methods=['GET'])
+def admin_api_bot_studio_overview():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    return jsonify({
+        "ok": True,
+        "presets": smart_bot_studio.list_presets(),
+        "stages": list(smart_bot_studio.ALL_STAGES),
+        "allowed_vars": list(smart_bot_studio.ALLOWED_VARS),
+        "published": smart_bot_studio.get_active_template(DATA_DIR, kind="published"),
+        "draft": smart_bot_studio.get_active_template(DATA_DIR, kind="draft"),
+        "history": smart_bot_studio.list_history(DATA_DIR, limit=25),
+        "accounts": smart_bot_studio.get_payment_accounts(DATA_DIR),
+        "audit": smart_bot_studio.get_audit_log(DATA_DIR, limit=30),
+    })
+
+
+@app.route('/admin/api/bot-studio/identity', methods=['GET'])
+def admin_api_bot_studio_identity():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    info = {"id": None, "first_name": "", "username": "", "token_exposed": False}
+    try:
+        me = bot.get_me()
+        info["id"] = getattr(me, "id", None)
+        info["first_name"] = str(getattr(me, "first_name", "") or "")
+        info["username"] = str(getattr(me, "username", "") or "")
+    except Exception:
+        info["error"] = "telegram_getme_unavailable"
+    adm_ids = sorted(str(x) for x in (globals().get("ADMIN_IDS") or set()) if str(x))
+    masked_admins = [a[:3] + "****" + a[-2:] if len(a) > 6 else "***" for a in adm_ids]
+    owner_raw = str(globals().get("ADMIN_ID") or "")
+    owner_masked = owner_raw[:3] + "****" + owner_raw[-2:] if len(owner_raw) > 6 else "***"
+    return jsonify({
+        "ok": True,
+        "bot": info,
+        "owner_id_masked": owner_masked,
+        "authorized_admins_count": len(adm_ids),
+        "authorized_admins_masked": masked_admins,
+        "support_username": str(globals().get("ADMIN_USERNAME") or ""),
+        "token_exposed": False,
+    })
+
+
+@app.route('/admin/api/bot-studio/draft', methods=['POST'])
+def admin_api_bot_studio_draft():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    res = smart_bot_studio.save_draft(DATA_DIR, data.get("template") or {}, note=str(data.get("note") or ""), actor="admin_dashboard")
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/publish', methods=['POST'])
+def admin_api_bot_studio_publish():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    res = smart_bot_studio.publish_template(DATA_DIR, data.get("template") or {}, note=str(data.get("note") or ""), actor="admin_dashboard")
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/rollback', methods=['POST'])
+def admin_api_bot_studio_rollback():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        vid = int(data.get("version_id") or 0)
+    except (TypeError, ValueError):
+        vid = 0
+    res = smart_bot_studio.rollback_to_version(DATA_DIR, vid, actor="admin_dashboard")
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/accounts', methods=['POST'])
+def admin_api_bot_studio_accounts():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    res = smart_bot_studio.save_payment_accounts(
+        DATA_DIR, data.get("accounts") or [], actor="admin_dashboard", confirmed=bool(data.get("confirmed"))
+    )
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/bot-studio/preview', methods=['POST'])
+def admin_api_bot_studio_preview():
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    tpl = data.get("template") or smart_bot_studio.get_active_template(DATA_DIR, kind="published")["template"]
+    stage = str(data.get("stage") or "recharge_menu")
+    sample_vars = data.get("variables") if isinstance(data.get("variables"), dict) else {}
+    rendered = smart_bot_studio.render_stage(tpl, stage, sample_vars)
+    return jsonify({"ok": True, "rendered": rendered, "simulated": True})
 
 
 @app.route('/admin/api/security/overview', methods=['GET'])
