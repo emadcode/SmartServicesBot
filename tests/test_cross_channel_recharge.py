@@ -109,6 +109,7 @@ class CrossChannelTests(unittest.TestCase):
         fn.decorator_list = []
         for withdrawal_sessions in ({}, {101: {"amount": 125.0}}):
             with self.subTest(withdrawal_sessions=withdrawal_sessions):
+                expected_withdrawal_sessions = {k: v.copy() for k, v in withdrawal_sessions.items()}
                 bot = Mock()
                 expire = Mock()
                 del_session = Mock()
@@ -129,7 +130,7 @@ class CrossChannelTests(unittest.TestCase):
                 deduct.assert_not_called()
                 self.assertEqual(withdrawals, {})
                 self.assertEqual(sandbox_sessions, {})
-                self.assertEqual(withdrawal_sessions, {} if not withdrawal_sessions else {101: {"amount": 125.0}})
+                self.assertEqual(withdrawal_sessions, expected_withdrawal_sessions)
 
 if __name__=="__main__":
     unittest.main()
