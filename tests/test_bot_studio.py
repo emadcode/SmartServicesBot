@@ -111,6 +111,31 @@ class BotStudioV2Tests(unittest.TestCase):
         self.assertEqual(len(loaded["fields"]), 17)
         self.assertEqual(loaded["fields"][0]["label_ar"], "اليوزر")
 
+    def test_render_profile_card_all_10_layouts_html_safe_no_markdown_leak(self):
+        vals = {
+            "username": "@sample_user",
+            "user_id": "100000001",
+            "membership_level": "VIP",
+            "balance": "341.0 EGP",
+            "total_spent": "120.0 EGP",
+            "total_orders": "1 طلب",
+            "last_deposit": "5.0 EGP (مرفوض ❌)",
+            "display_name": "<script>x</script>",
+        }
+        fields = [dict(f) for f in bs.DEFAULT_PROFILE_FIELDS]
+        for f in fields:
+            if f["key"] in ("last_deposit", "display_name"):
+                f["enabled"] = True
+        for layout in bs.PROFILE_LAYOUTS:
+            out_ar = bs.render_profile_card({"layout": layout, "fields": fields}, vals, lang="ar")
+            out_en = bs.render_profile_card({"layout": layout, "fields": fields}, vals, lang="en")
+            for out in (out_ar, out_en):
+                self.assertNotIn("<script>", out)
+                self.assertNotIn("**", out)
+                self.assertNotIn("`", out)
+                self.assertIn("341.0 EGP", out)
+                self.assertLessEqual(len(out), bs.TELEGRAM_MAX_LEN)
+
     def test_media_library_requires_https(self):
         bad = bs.add_media_asset(self.data_dir, {"kind": "logo", "title": "Logo", "url": "http://insecure.example/a.png"})
         self.assertFalse(bad["ok"])

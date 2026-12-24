@@ -99,6 +99,40 @@ PROFILE_LAYOUTS = (
     "custom_profile",
 )
 
+PROFILE_LAYOUT_LABELS_AR = {
+    "membership_wallet": "بطاقة العضوية والمحفظة",
+    "professional_table": "جدول احترافي مرتب",
+    "branded_banner": "بانر بهوية المتجر",
+    "minimal_profile": "بسيط وهادئ",
+    "premium_membership": "عضوية فاخرة VIP",
+    "compact_arabic": "عربي مختصر",
+    "classic_profile": "كلاسيكي تيليجرام",
+    "fintech_wallet": "محفظة فينتك حديثة",
+    "detailed_summary": "ملخص حساب مفصّل",
+    "custom_profile": "تخصيص حر",
+}
+
+STAGE_LABELS_AR = {
+    "main_menu": "القائمة الرئيسية",
+    "profile": "حسابي (الملف)",
+    "membership_wallet": "بطاقة المحفظة",
+    "recharge_menu": "قائمة الشحن",
+    "amount_selection": "اختيار المبلغ",
+    "method_selection": "طريقة الدفع",
+    "payment_instructions": "تفاصيل التحويل",
+    "sender_info": "بيانات المحوّل",
+    "receipt_submission": "إرفاق الإيصال",
+    "payment_verification": "جاري التحقق",
+    "success": "نجاح الشحن",
+    "failed": "فشل التحقق",
+    "manual_review": "مراجعة يدوية",
+    "cancelled": "إلغاء العملية",
+    "services": "المتجر والخدمات",
+    "orders": "طلباتي",
+    "referrals": "الإحالات",
+    "settings": "الإعدادات",
+}
+
 DEFAULT_PROFILE_FIELDS = [
     {"key": "username", "label_ar": "اسم المستخدم", "label_en": "Username", "enabled": True, "copyable": True, "order": 1},
     {"key": "user_id", "label_ar": "رقم المعرّف", "label_en": "User ID", "enabled": True, "copyable": True, "order": 2},
@@ -718,6 +752,122 @@ def add_media_asset(data_dir: str, asset: Dict[str, Any], *, actor: str = "admin
         finally:
             conn.close()
     return {"ok": True, "asset": entry}
+
+
+def render_profile_card(
+    profile_config: Optional[Dict[str, Any]],
+    values: Dict[str, Any],
+    *,
+    lang: str = "ar",
+    title: Optional[str] = None,
+) -> str:
+    """Render a Telegram-safe HTML profile card strictly from authoritative values.
+
+    Never emits raw Markdown (`**` or backticks) and escapes all dynamic values.
+    """
+    cfg = profile_config if isinstance(profile_config, dict) else {}
+    layout = str(cfg.get("layout") or "professional_table")
+    if layout not in PROFILE_LAYOUTS:
+        layout = "professional_table"
+    raw_fields = cfg.get("fields") if isinstance(cfg.get("fields"), list) else DEFAULT_PROFILE_FIELDS
+    allowed_keys = {f["key"] for f in DEFAULT_PROFILE_FIELDS}
+    fields = [
+        f for f in raw_fields
+        if isinstance(f, dict) and str(f.get("key") or "") in allowed_keys and bool(f.get("enabled", False))
+    ]
+    fields.sort(key=lambda x: int(x.get("order") or 99))
+    if not fields:
+        fields = [f for f in DEFAULT_PROFILE_FIELDS if f["enabled"]]
+
+    icon_map = {
+        "username": "👤",
+        "user_id": "🆔",
+        "display_name": "📝",
+        "membership_level": "🏅",
+        "balance": "💰",
+        "balance_usd": "💵",
+        "total_deposits": "📥",
+        "total_spent": "🛒",
+        "total_orders": "📦",
+        "active_subscriptions": "🔁",
+        "accepted_referrals": "👥",
+        "referral_earnings": "🎁",
+        "registered_at": "📅",
+        "last_activity": "🕒",
+        "last_deposit": "💳",
+        "deposit_status": "📊",
+        "referral_link": "🔗",
+    }
+
+    default_titles_ar = {
+        "membership_wallet": "👤 <b>بطاقة العضوية والمحفظة</b>",
+        "professional_table": "📋 <b>بيانات حسابك</b>",
+        "branded_banner": "✨ <b>ملف العميل</b>",
+        "minimal_profile": "<b>حسابي</b>",
+        "premium_membership": "👑 <b>بطاقة العضوية المميزة</b>",
+        "compact_arabic": "👤 <b>ملفي</b>",
+        "classic_profile": "👤 <b>معلومات الحساب</b>",
+        "fintech_wallet": "◈ <b>المحفظة الرقمية</b>",
+        "detailed_summary": "📊 <b>الملخص الكامل للحساب</b>",
+        "custom_profile": "👤 <b>حسابي</b>",
+    }
+    default_titles_en = {
+        "membership_wallet": "👤 <b>Membership &amp; Wallet</b>",
+        "professional_table": "📋 <b>Account Summary</b>",
+        "branded_banner": "✨ <b>Customer Profile</b>",
+        "minimal_profile": "<b>Profile</b>",
+        "premium_membership": "👑 <b>VIP Membership Card</b>",
+        "compact_arabic": "👤 <b>My Account</b>",
+        "classic_profile": "👤 <b>Account Info</b>",
+        "fintech_wallet": "◈ <b>Digital Wallet</b>",
+        "detailed_summary": "📊 <b>Detailed Account Summary</b>",
+        "custom_profile": "👤 <b>Account</b>",
+    }
+    hdr = title or (default_titles_en.get(layout) if lang == "en" else default_titles_ar.get(layout)) or "<b>حسابي</b>"
+
+    lines: List[str] = []
+    use_icons = layout not in ("minimal_profile", "classic_profile")
+    for f in fields:
+        key = str(f["key"])
+        val_raw = values.get(key, "")
+        if val_raw is None or str(val_raw).strip() == "":
+            continue
+        lbl = str(f.get("label_en") if lang == "en" else f.get("label_ar") or key)
+        lbl_safe = html.escape(lbl, quote=False)
+        val_safe = html.escape(str(val_raw), quote=False)
+        is_copy = bool(f.get("copyable", False))
+        val_fmt = f"<code>\u200E{val_safe}\u200E</code>" if is_copy else f"<b>{val_safe}</b>"
+        ic = f"{icon_map.get(key, '•')} " if use_icons else ""
+        if layout == "professional_table":
+            lines.append(f"{ic}<b>{lbl_safe}</b>   {val_fmt}")
+        elif layout == "compact_arabic":
+            lines.append(f"{ic}{lbl_safe}: {val_fmt}")
+        elif layout == "minimal_profile":
+            lines.append(f"{lbl_safe} — {val_fmt}")
+        elif layout == "fintech_wallet":
+            lines.append(f"• {ic}{lbl_safe}: {val_fmt}")
+        else:
+            lines.append(f"{ic}<b>{lbl_safe}:</b> {val_fmt}")
+
+    body = "\n".join(lines)
+    sep_map = {
+        "premium_membership": "✦ ───────── ✦\n",
+        "classic_profile": "━━━━━━━━━━━━\n",
+        "fintech_wallet": "┄┄┄┄┄┄┄┄┄┄┄┄\n",
+        "branded_banner": "────────────\n",
+        "detailed_summary": "────────────────\n",
+    }
+    use_quote = layout in ("membership_wallet", "professional_table", "premium_membership", "fintech_wallet", "detailed_summary", "branded_banner", "custom_profile")
+    hint = "<i>Tap any value to copy it.</i>" if lang == "en" else "<i>اضغط على أي قيمة لنسخها.</i>"
+    cta = "👇 <b>Select an action:</b>" if lang == "en" else "👇 <b>اختر العملية المطلوبة:</b>"
+
+    if use_quote:
+        result = f"{hdr}\n{sep_map.get(layout, '')}<blockquote>{body}</blockquote>\n{hint}\n{cta}"
+    elif layout == "compact_arabic":
+        result = f"{hdr}\n{body}\n{cta}"
+    else:
+        result = f"{hdr}\n{sep_map.get(layout, '')}{body}\n\n{hint}\n{cta}"
+    return result[:TELEGRAM_MAX_LEN]
 
 
 def get_audit_log(data_dir: str, limit: int = 30) -> List[Dict[str, Any]]:

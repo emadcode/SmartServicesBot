@@ -12191,6 +12191,8 @@ def admin_api_bot_studio_overview():
         "allowed_button_styles": sorted(smart_bot_studio.ALLOWED_BUTTON_STYLES),
         "allowed_button_actions": sorted(smart_bot_studio.ALLOWED_BUTTON_ACTIONS),
         "profile_layouts": list(smart_bot_studio.PROFILE_LAYOUTS),
+        "profile_layout_labels_ar": dict(getattr(smart_bot_studio, "PROFILE_LAYOUT_LABELS_AR", {})),
+        "stage_labels_ar": dict(getattr(smart_bot_studio, "STAGE_LABELS_AR", {})),
         "profile_config": smart_bot_studio.get_profile_config(DATA_DIR),
         "media": smart_bot_studio.get_media_library(DATA_DIR),
         "published": smart_bot_studio.get_active_template(DATA_DIR, kind="published"),
@@ -19118,6 +19120,31 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
                 f"</blockquote>\n\n"
                 f"<i>اضغط على أي قيمة لنسخها.</i>"
             )
+        # Apply live Bot Studio published main_menu template immediately if customized by admin
+        if lang != 'en' and "smart_bot_studio" in globals():
+            try:
+                _bs_active = smart_bot_studio.get_active_template(DATA_DIR, kind="published")
+                if _bs_active.get("version_id", 0) > 0 and _bs_active.get("actor") != "system":
+                    _bs_orders_cnt = len(USER_ORDERS.get(uid_str, [])) if isinstance(USER_ORDERS, dict) else 0
+                    _bs_rendered = smart_bot_studio.render_stage(
+                        _bs_active["template"],
+                        "main_menu",
+                        {
+                            "customer_name": raw_first or raw_uname or "صديقنا",
+                            "username": uname_disp,
+                            "user_id": uid_str,
+                            "membership_level": tier_lbl,
+                            "customer_balance": round(float(bal or 0.0), 2),
+                            "currency": disp_curr,
+                            "total_spent": round(float(total_spent_egp or 0.0), 2),
+                            "total_orders": _bs_orders_cnt,
+                            "support_username": str(globals().get("ADMIN_USERNAME") or ""),
+                        },
+                    )
+                    if str(_bs_rendered.get("text") or "").strip():
+                        caption = _bs_rendered["text"][:1000]
+            except Exception:
+                pass
     count = _registered_customers() if st_cfg["show_customer_count"] else None
     if count is not None:
         label = "Customers" if lang == "en" else "عدد العملاء"
@@ -20331,11 +20358,20 @@ def handle_recharge_gate_egp(call):
             markup.add(InlineKeyboardButton("🧪 شحن تجريبي Sandbox (أدمن فقط)", callback_data="recharge_gate_sandbox"))
         markup.add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
         _min_e, _max_e = smart_auto_recharge.get_request_amount_limits() if "smart_auto_recharge" in globals() else (5, 50000)
-        text = f"🇪🇬 **اختر مبلغ الشحن أو اكتبه بالأرقام ({int(_min_e):,}–{int(_max_e):,} جنيه):**"
+        text = f"🇪🇬 <b>اختر مبلغ الشحن أو اكتبه بالأرقام ({int(_min_e):,}–{int(_max_e):,} جنيه):</b>"
+        if "smart_bot_studio" in globals():
+            try:
+                _bs_amt = smart_bot_studio.get_active_template(DATA_DIR, kind="published")
+                if _bs_amt.get("version_id", 0) > 0 and _bs_amt.get("actor") != "system":
+                    _bs_ar = smart_bot_studio.render_stage(_bs_amt["template"], "amount_selection", {"currency": "جنيه"})
+                    if str(_bs_ar.get("text") or "").strip():
+                        text = f"{_bs_ar['text']}\n<i>({int(_min_e):,}–{int(_max_e):,} جنيه)</i>"
+            except Exception:
+                pass
     try:
-        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
+        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="HTML")
     except Exception:
-        bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
+        bot.send_message(call.message.chat.id, text, reply_markup=markup, parse_mode="HTML")
     _set_next_step_only(call.message.chat.id, process_custom_amount)
 
 
@@ -25807,46 +25843,98 @@ def basic_buttons(message):
             user_withdraws = [req for req in USER_WITHDRAWALS.values() if req.get('user_id') == uid_str]
             user_orders_list = USER_ORDERS.get(uid_str, [])
         
+        last_deposit_disp = ""
+        last_deposit_status = ""
+        total_deposits_egp = 0.0
+        for _dep in user_deposits:
+            _dst = str(_dep.get('status') or '')
+            _damt = float(_dep.get('amount_egp') or _dep.get('amount') or 0)
+            if _dst in ('approved', 'completed_ai', 'auto_credited'):
+                total_deposits_egp += _damt
         if user_deposits:
             last_dep = user_deposits[-1]
-            st = last_dep.get('status')
-            amt = float(last_dep.get('amount_egp') or last_dep.get('amount') or 0)
-            dep_lbl = "Last Top-Up:" if lang == 'en' else "آخر إيداع:"
-            if st in ['approved', 'completed_ai']:
-                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (✅)"
+            st = str(last_dep.get('status') or '')
+            amt = round(float(last_dep.get('amount_egp') or last_dep.get('amount') or 0), 2)
+            if st in ('approved', 'completed_ai', 'auto_credited'):
+                last_deposit_status = "مكتمل ✅" if lang != 'en' else "Completed ✅"
             elif st == 'pending':
-                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (⏳)"
+                last_deposit_status = "قيد الانتظار ⏳" if lang != 'en' else "Pending ⏳"
             elif st == 'rejected':
-                last_deposit_text += f"\n💳 **{dep_lbl}** `{round(amt, 2)} EGP` (❌)"
+                last_deposit_status = "مرفوض ❌" if lang != 'en' else "Rejected ❌"
+            else:
+                last_deposit_status = st or "—"
+            last_deposit_disp = f"{amt} EGP ({last_deposit_status})"
 
         bal = round(float(user.get('balance', 0.0)), 2)
         bal_usd = format_price(bal, 'USD')
         refs_cnt = int(user.get('referrals_count', 0))
-        u_name = f"@{safe_html(user.get('username'))}" if user.get('username') else ("VIP Customer" if lang == 'en' else "عميل مميز")
-        if lang == 'en':
-            history_section = f"\n📊 <b>Recent Activity:</b>{safe_html(last_deposit_text)}" if last_deposit_text else ""
-            text = (
-                f"{tg_emoji('menu_account', '👤')} <b>Account &amp; Wallet</b>\n"
-                f"<blockquote>🆔 <b>Account ID:</b> <code>{message.chat.id}</code>\n"
-                f"👤 <b>User:</b> {u_name}\n"
-                f"💰 <b>Balance:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
-                f"👥 <b>Referrals:</b> <code>{refs_cnt}</code>\n"
-                f"📦 <b>Orders:</b> <code>{len(user_orders_list)}</code>"
-                f"{history_section}</blockquote>\n"
-                f"👇 <b>Select an action:</b>"
-            )
+        raw_uname_val = str(user.get('username') or '').lstrip('@').strip()
+        uname_val = f"@{raw_uname_val}" if raw_uname_val else ("VIP Customer" if lang == 'en' else "عميل مميز")
+        disp_name_val = str(user.get('first_name') or getattr(message.from_user, 'first_name', '') or '').strip()
+        total_spent_val = round(float(_compute_user_total_spent_egp(uid_str)), 2)
+        is_reseller_acc = isinstance(RESELLERS, dict) and uid_str in RESELLERS
+        if is_reseller_acc:
+            tier_val = "🤝 Reseller" if lang == 'en' else "🤝 موزع معتمد"
+        elif total_spent_val >= 1000:
+            tier_val = "👑 VIP"
+        elif total_spent_val >= 200:
+            tier_val = "⭐ Pro"
         else:
-            history_section = f"\n📊 <b>النشاط الأخير:</b>{safe_html(last_deposit_text)}" if last_deposit_text else ""
-            text = (
-                f"{tg_emoji('menu_account', '👤')} <b>بطاقة العضوية والمحفظة</b>\n"
-                f"<blockquote>🆔 <b>معرف الحساب:</b> <code>{message.chat.id}</code>\n"
-                f"👤 <b>المستخدم:</b> {u_name}\n"
-                f"💰 <b>رصيد المحفظة:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
-                f"👥 <b>الدعوات المقبولة:</b> <code>{refs_cnt}</code>\n"
-                f"📦 <b>إجمالي الطلبات:</b> <code>{len(user_orders_list)} طلب</code>"
-                f"{history_section}</blockquote>\n"
-                f"👇 <b>اختر العملية المطلوبة:</b>"
-            )
+            tier_val = "🌱 Starter"
+        bot_uname_clean = str(globals().get('BOT_USERNAME') or '').lstrip('@').strip()
+        ref_link_val = f"https://t.me/{bot_uname_clean}?start=ref_{uid_str}" if bot_uname_clean else ""
+        ref_earn_val = f"{round(refs_cnt * 5.0, 2)} EGP"
+        reg_at_val = str(user.get('created_at') or user.get('joined_at') or '')[:10]
+        last_act_val = str(user.get('last_seen') or '')[:16]
+
+        profile_values = {
+            "username": uname_val,
+            "user_id": str(message.chat.id),
+            "display_name": disp_name_val,
+            "membership_level": tier_val,
+            "balance": f"{bal} EGP",
+            "balance_usd": str(bal_usd),
+            "total_deposits": f"{round(total_deposits_egp, 2)} EGP",
+            "total_spent": f"{total_spent_val} EGP",
+            "total_orders": f"{len(user_orders_list)}" if lang == 'en' else f"{len(user_orders_list)} طلب",
+            "active_subscriptions": "",
+            "accepted_referrals": str(refs_cnt),
+            "referral_earnings": ref_earn_val,
+            "registered_at": reg_at_val,
+            "last_activity": last_act_val,
+            "last_deposit": last_deposit_disp,
+            "deposit_status": last_deposit_status,
+            "referral_link": ref_link_val,
+        }
+
+        if "smart_bot_studio" in globals():
+            _prof_cfg = smart_bot_studio.get_profile_config(DATA_DIR)
+            text = smart_bot_studio.render_profile_card(_prof_cfg, profile_values, lang=lang)
+        else:
+            u_name = safe_html(uname_val)
+            dep_html = f"\n💳 <b>{'Last Top-Up:' if lang == 'en' else 'آخر إيداع:'}</b> <code>{safe_html(last_deposit_disp)}</code>" if last_deposit_disp else ""
+            if lang == 'en':
+                text = (
+                    f"{tg_emoji('menu_account', '👤')} <b>Account &amp; Wallet</b>\n"
+                    f"<blockquote>🆔 <b>Account ID:</b> <code>{message.chat.id}</code>\n"
+                    f"👤 <b>User:</b> {u_name}\n"
+                    f"💰 <b>Balance:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
+                    f"👥 <b>Referrals:</b> <code>{refs_cnt}</code>\n"
+                    f"📦 <b>Orders:</b> <code>{len(user_orders_list)}</code>"
+                    f"{dep_html}</blockquote>\n"
+                    f"👇 <b>Select an action:</b>"
+                )
+            else:
+                text = (
+                    f"{tg_emoji('menu_account', '👤')} <b>بطاقة العضوية والمحفظة</b>\n"
+                    f"<blockquote>🆔 <b>معرف الحساب:</b> <code>{message.chat.id}</code>\n"
+                    f"👤 <b>المستخدم:</b> {u_name}\n"
+                    f"💰 <b>رصيد المحفظة:</b> <b><code>{bal} EGP</code></b> (<code>{safe_html(bal_usd)}</code>) 🟢\n"
+                    f"👥 <b>الدعوات المقبولة:</b> <code>{refs_cnt}</code>\n"
+                    f"📦 <b>إجمالي الطلبات:</b> <code>{len(user_orders_list)} طلب</code>"
+                    f"{dep_html}</blockquote>\n"
+                    f"👇 <b>اختر العملية المطلوبة:</b>"
+                )
         support_user = ADMIN_USERNAME.strip().lstrip('@')
         support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
         lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
