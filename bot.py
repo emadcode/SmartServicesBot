@@ -11917,6 +11917,8 @@ def _recover_orphaned_cross_channel_receipts():
                 other_id != rid and isinstance(other, dict) and str(other.get("user_id") or "") == uid
                 and (other.get("status") == "pending" or
                      (other.get("status") in ("completed_ai", "approved", "completed")
+                      and smart_auto_recharge.amount_to_piastres(other.get("amount_egp") or other.get("amount")) ==
+                          smart_auto_recharge.amount_to_piastres(req.get("amount_egp") or req.get("amount"))
                       and smart_auto_recharge.safe_timestamp(other.get("time")) >= created - 300))
                 for other_id, other in PENDING_PAYMENTS.items()
             )
