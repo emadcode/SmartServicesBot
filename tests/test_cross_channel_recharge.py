@@ -41,6 +41,34 @@ class CrossChannelTests(unittest.TestCase):
             result=ar.evaluate_and_process_candidate(d,self.event,{"fixture_req":self.req},**kwargs)
             self.assertFalse(result.get("credited"),result)
             self.assertEqual(ar.get_sandbox_balance_egp(d,"fixture_user"),100.0)
+    def test_owner_name_automatically_uses_authenticated_payer_and_receiving_ref(self):
+        owner="1234567"
+        req={**self.req,"user_id":owner,"phone":"Sample Alpha","sender_phone_claim":"Sample Alpha",
+             "owner_self_checkout_at":self.now-20}
+        req.pop("photo_id",None)
+        args=(owner,"01012345678","wallet1",self.now)
+        prepared=ar.prepare_owner_self_name_claim(req,*args)
+        self.assertTrue(prepared["owner_self_auto_name"])
+        self.assertEqual(prepared["sender_phone_claim"],"01012345678")
+        self.assertFalse(prepared.get("receiving_ref"))
+        self.assertIsNone(ar.prepare_owner_self_name_claim({**req,"user_id":"other"},*args))
+        self.assertIsNone(ar.prepare_owner_self_name_claim({**req,"receipt_review_required":True},*args))
+        self.assertIsNone(ar.prepare_owner_self_name_claim({**req,"status":"cancelled"},*args))
+        self.assertIsNone(ar.prepare_owner_self_name_claim({**req,"photo_id":"fake"},*args))
+        photo={**req,"phone":"","sender_phone_claim":"","photo_id":"checked","sender_name":"Sample Alpha",
+               "owner_self_photo_fields_ok":True}
+        self.assertIsNotNone(ar.prepare_owner_self_name_claim(photo,*args))
+        event={**self.event,"customer":owner,"ref":"000000000123","sender_name":"SAMPLE ALPHA BETA"}
+        self.assertTrue(ar.owner_self_recharge_allowed(prepared,event,*args[:3]))
+        for bad in ({"occurred":self.now-21},{"sender_name":"Other User"},{"amount":9900},
+                    {"device_source_allowed":False},{"customer":"other"},{"source":"notification"}):
+            self.assertFalse(ar.owner_self_recharge_allowed(prepared,{**event,**bad},*args[:3]))
+        with tempfile.TemporaryDirectory() as d:
+            kwargs={"mode":"sandbox","now_ts":self.now,"wallet_allowlist":["wallet1"]}
+            self.assertTrue(ar.evaluate_and_process_candidate(d,event,{"fixture_req":prepared},**kwargs)["credited"])
+            self.assertFalse(ar.evaluate_and_process_candidate(d,event,{"fixture_req":prepared},**kwargs)["credited"])
+            self.assertEqual(ar.get_sandbox_balance_egp(d,owner),100.0)
+
     def test_owner_self_exact_reference_is_not_a_public_phone_bypass(self):
         owner="1234567"
         req={**self.req,"user_id":owner,"receiving_ref":"000000000123",

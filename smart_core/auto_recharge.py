@@ -878,6 +878,48 @@ def cross_channel_sender_phone(req: Dict[str, Any], receiving: str) -> str:
     phone = normalize_sender(receiving, raw)
     return phone if re.fullmatch(r"01[0125]\d{8}", phone or "") else ""
 
+def prepare_owner_self_name_claim(req, owner_id, receiving_phone, receiving_account, now_ts):
+    """Only the primary authenticated Telegram owner may use their own registered payer number."""
+    owner = str(owner_id or "").strip()
+    account = str(receiving_account or "").strip()
+    phone = normalize_sender("vodafone", receiving_phone)
+    if (not isinstance(req, dict) or not owner.isdigit() or not account
+            or not re.fullmatch(r"01[0125][0-9]{8}", phone or "")
+            or str(req.get("user_id") or "") != owner or req.get("status") != "pending"
+            or req.get("receipt_review_required") or req.get("receipt_processing")
+            or req.get("wallet_intent_id") or req.get("wallet_intent_expires")
+            or req.get("owner_self_authorized_by") or req.get("receiving_ref")
+            or receiving_provider_for_request(req) != "vodafone" or not is_cross_channel_request(req, "vodafone")
+            or cross_channel_sender_phone(req, "vodafone")
+            or str(req.get("currency") or "EGP").upper() != "EGP"
+            or amount_to_piastres(req.get("amount_egp")) < 500):
+        return None
+    try:
+        proof_at = int(float(req.get("time") or 0))
+        checkout_at = int(float(req.get("owner_self_checkout_at") or 0))
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if not 0 <= now_ts - proof_at <= 900:
+        return None
+    if checkout_at and not (checkout_at <= proof_at <= checkout_at + 900):
+        return None
+    if req.get("photo_id") or req.get("img_hash") or req.get("file_unique_id"):
+        if req.get("owner_self_photo_fields_ok") is not True:
+            return None
+        name = str(req.get("sender_name") or "").strip()
+    else:
+        name = str(req.get("sender_phone_claim") or req.get("phone") or "").strip()
+    if len(name) > 120 or not supplementary_name_match(name, name):
+        return None
+    # A unique signed Worker event still has to match the independently known
+    # payer phone, name, amount, canonical reference and bounded time window.
+    return {**req,"phone":phone,"sender_phone_claim":phone,"sender_name_claim":name,
+            "receiving_account":account,"owner_self_authorized_by":owner,
+            "owner_self_auto_name":True,"owner_self_proof_at":proof_at,
+            "owner_self_window_start":checkout_at or max(0,proof_at-120),
+            "owner_self_window_end":checkout_at+900 if checkout_at else proof_at+120}
+
+
 def owner_self_recharge_allowed(req, candidate, owner_id, receiving_phone, receiving_account):
     """Primary-owner exact receiving-reference claim; never a general self-phone bypass."""
     owner = str(owner_id or "").strip()
@@ -890,11 +932,26 @@ def owner_self_recharge_allowed(req, candidate, owner_id, receiving_phone, recei
             or receiving_provider_for_request(req) != "vodafone" or not is_cross_channel_request(req, "vodafone")
             or str(req.get("receiving_account") or "") != dest):
         return False
-    ref = str(req.get("receiving_ref") or "")
+    ref = str(candidate.get("ref") or "")
+    pinned_ref = str(req.get("receiving_ref") or req.get("owner_self_matched_ref") or "")
     phone = normalize_sender("vodafone", receiving_phone)
     if not re.fullmatch(r"[0-9]{12}", ref) or not re.fullmatch(r"01[0125][0-9]{8}", phone or ""):
         return False
-    if (str(candidate.get("ref") or "") != ref or candidate.get("source") != "sms"
+    if pinned_ref:
+        if pinned_ref != ref:
+            return False
+    elif req.get("owner_self_auto_name") is True:
+        try:
+            lo=int(req.get("owner_self_window_start") or 0)
+            hi=int(req.get("owner_self_window_end") or 0)
+            occurred=int(candidate.get("occurred") or 0)
+        except (ValueError,TypeError,OverflowError):
+            return False
+        if not (0 < lo <= occurred <= hi and 0 <= hi-lo <= 900):
+            return False
+    else:
+        return False
+    if (candidate.get("source") != "sms"
             or candidate.get("device_source_allowed") is not True
             or normalize_provider(candidate.get("provider")) != "vodafone"
             or str(candidate.get("account") or "") != dest or not candidate.get("event_id")
