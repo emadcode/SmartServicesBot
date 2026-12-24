@@ -12246,6 +12246,10 @@ def _run_verified_auto_recharge_cycle():
         # Only process events flagged source=sms with OS-level origin allowed by production Worker
         enriched = dict(cand)
         provider = smart_auto_recharge.normalize_provider(enriched.get("provider"))
+        # Some cross-channel SMS receipts report our own receiving wallet in the sender field.
+        # Keep that authentic observation for review, not as a payer-phone financial match.
+        if provider == "vodafone" and _payment_phone_equals_receiving_wallet(enriched.get("sender"), PAYMENT_NUMBER):
+            continue
         configured_account = str(os.environ.get("REAL_PAYMENT_" + provider.upper() + "_ACCOUNT", "") or "").strip()
         if not configured_account or configured_account != str(enriched.get("account") or ""):
             continue
@@ -22234,6 +22238,13 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
         pass
 
 
+def _payment_phone_equals_receiving_wallet(sender, receiving_number):
+    """A receiver's public wallet number can never identify a customer as payer."""
+    sender_norm = smart_auto_recharge.normalize_sender("vodafone", sender)
+    receiver_norm = smart_auto_recharge.normalize_sender("vodafone", receiving_number)
+    return bool(re.fullmatch(r"01[0125]\d{8}", receiver_norm or "") and sender_norm == receiver_norm)
+
+
 def _is_wallet_phone_payment(req):
     """UI routing only: distinguish the sender's chosen rail from the receiving wallet."""
     method = str((req or {}).get("method") or "").lower()
@@ -22967,6 +22978,10 @@ def receive_payment_proof(message):
             return
     elif 'InstaPay' in method_str and 'فودافون' not in method_str:
         norm_phone = phone_raw
+        if _payment_phone_equals_receiving_wallet(norm_phone, PAYMENT_NUMBER):
+            bot.send_message(user_id, "⚠️ اكتب اسمك المسجل في إنستاباي أو أرسل الإيصال، وليس رقم محفظة الاستلام.")
+            _set_next_step_only(user_id, receive_payment_proof)
+            return
         if len(norm_phone) < 3:
             bot.send_message(user_id, "⚠️ يرجى إرسال صورة الإيصال 📸 أو كتابة الاسم المحوّل منه في إنستاباي (3 أحرف على الأقل):")
             _set_next_step_only(user_id, receive_payment_proof)
