@@ -311,12 +311,12 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
             self.assertEqual(len(called), 1)
 
     def test_21_configurable_per_tx_and_daily_risk_limits(self):
-        # Default per-tx limit is 200 EGP: 250 EGP must go to REVIEW_REQUIRED
+        # Default internal per-tx limit is now 500 EGP: 500.01 EGP must go to REVIEW_REQUIRED
         rid_big = "pay_big_tx"
         r_big = ar.evaluate_and_process_candidate(
             self.data_dir,
-            _make_candidate(event_id="ev_big", ref="BIGTX00001", amount_piastres=25000, occurred=self.now, external_id=rid_big),
-            {rid_big: _make_req("9950", 250, now_ts=self.now)},
+            _make_candidate(event_id="ev_big", ref="BIGTX00001", amount_piastres=50001, occurred=self.now, external_id=rid_big),
+            {rid_big: _make_req("9950", 500.01, now_ts=self.now)},
             mode="sandbox",
             now_ts=self.now + 1,
         )
@@ -324,20 +324,30 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
         self.assertEqual(r_big["state"], ar.STATE_REVIEW_REQUIRED)
         self.assertEqual(r_big["reason"], "exceeds_per_tx_limit")
 
-        # Customer daily limit: allow 150 + reject next 100 when max_daily_egp=200
+        # Rapid transaction splitting guard (150 + 100 within 15m exceeds max_tx=200)
         r_ok = ar.evaluate_and_process_candidate(
             self.data_dir,
             _make_candidate(event_id="ev_d1", ref="DAYOK00001", amount_piastres=15000, occurred=self.now),
             {"pay_d1": _make_req("9951", 150, now_ts=self.now)},
             mode="sandbox", max_tx_egp=200, max_daily_egp=200, now_ts=self.now + 2,
         )
-        r_day = ar.evaluate_and_process_candidate(
+        r_split = ar.evaluate_and_process_candidate(
             self.data_dir,
             _make_candidate(event_id="ev_d2", ref="DAYNO00001", amount_piastres=10000, occurred=self.now),
             {"pay_d2": _make_req("9951", 100, now_ts=self.now)},
             mode="sandbox", max_tx_egp=200, max_daily_egp=200, now_ts=self.now + 3,
         )
         self.assertTrue(r_ok["credited"])
+        self.assertFalse(r_split["credited"])
+        self.assertEqual(r_split["reason"], "split_limit_detected")
+
+        # Customer daily limit (>15m later so not split)
+        r_day = ar.evaluate_and_process_candidate(
+            self.data_dir,
+            _make_candidate(event_id="ev_d3", ref="DAYNO00002", amount_piastres=10000, occurred=self.now + 1200),
+            {"pay_d3": _make_req("9951", 100, now_ts=self.now + 1200)},
+            mode="sandbox", max_tx_egp=200, max_daily_egp=200, now_ts=self.now + 1205,
+        )
         self.assertFalse(r_day["credited"])
         self.assertEqual(r_day["reason"], "exceeds_customer_daily_limit")
 
@@ -351,7 +361,7 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
         self.assertFalse(r_glob["credited"])
         self.assertEqual(r_glob["reason"], "exceeds_global_daily_limit")
         ov = ar.get_status_overview(self.data_dir)
-        self.assertEqual(ov["limits"]["max_tx_egp"], 200.0)
+        self.assertEqual(ov["limits"]["max_tx_egp"], 500.0)
         self.assertEqual(ov["limits"]["used_last_24h_egp"], 150.0)
 
     def test_22_controlled_single_tx_allowlist_only_credits_exact_approved_request(self):

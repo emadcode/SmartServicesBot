@@ -11955,7 +11955,39 @@ def _run_verified_auto_recharge_cycle():
             credited += 1
             logger.info("[AutoRecharge] CREDITED req=%s tx=%s amount=%s", out.get("req_id"), out.get("tx_id"), out.get("amount_egp"))
         elif out.get("state") == smart_auto_recharge.STATE_REVIEW_REQUIRED:
-            logger.info("[AutoRecharge] REVIEW_REQUIRED req=%s reason=%s", out.get("req_id"), out.get("reason"))
+            reason_val = str(out.get("reason") or "")
+            logger.info("[AutoRecharge] REVIEW_REQUIRED req=%s reason=%s", out.get("req_id"), reason_val)
+            smart_auto_recharge.record_security_event(
+                DATA_DIR, f"review_{reason_val or 'required'}",
+                severity="high" if reason_val in ("exceeds_per_tx_limit", "split_limit_detected", "untrusted_sms_origin_or_sim") else "medium",
+                actor="auto_recharge",
+                detail=f"req={out.get('req_id')} amt={out.get('amount_egp')}",
+            )
+            if reason_val in ("exceeds_per_tx_limit", "split_limit_detected", "exceeds_customer_daily_limit", "exceeds_global_daily_limit"):
+                try:
+                    req_id_r = str(out.get("req_id") or "")
+                    uid_r = str(out.get("user_id") or "")
+                    amt_r = out.get("amount_egp") or (enriched.get("amount", 0) / 100.0)
+                    prov_r = str(enriched.get("provider") or "vodafone")
+                    ref_r = str(enriched.get("ref") or "")
+                    mk_rev = InlineKeyboardMarkup(row_width=2)
+                    if req_id_r:
+                        mk_rev.add(
+                            InlineKeyboardButton(f"✅ موافقة ({amt_r} EGP)", callback_data=f"admin_approve_{req_id_r}"),
+                            InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id_r}"),
+                        )
+                    notify_admin(
+                        f"🛡️ **دفعة موثّقة فوق السقف الداخلي — بانتظار موافقتك**\n"
+                        f"👤 العميل: `{uid_r}`\n"
+                        f"🧾 رقم الطلب: `{req_id_r}`\n"
+                        f"🏦 المزوّد: `{prov_r}`\n"
+                        f"💰 المبلغ: **{amt_r} جنيه**\n"
+                        f"🔢 المرجع الموثّق: `{ref_r}`\n"
+                        f"📌 الحالة: `{reason_val}`",
+                        reply_markup=mk_rev if req_id_r else None,
+                    )
+                except Exception:
+                    pass
     return {"ok": True, "processed": processed, "credited": credited}
 
 
@@ -12081,6 +12113,36 @@ def admin_api_auto_recharge_status():
         gateway_connected=bool(gw_pub.get("has_api_key") and gw_pub.get("enabled")),
         bot_connected=bot_ok,
         limit=lim,
+    ))
+
+
+@app.route('/admin/api/auto-recharge/limits', methods=['POST'])
+def admin_api_auto_recharge_limits():
+    if not _is_admin_web_authorized():
+        smart_auto_recharge.record_security_event(DATA_DIR, "unauthorized_limits_update", severity="high", actor="unauth", detail="blocked 403")
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    data = request.get_json(silent=True) or {}
+    res = smart_auto_recharge.update_auto_credit_limits(
+        DATA_DIR,
+        max_tx_egp=data.get("max_tx_egp"),
+        max_daily_egp=data.get("max_daily_egp"),
+        global_daily_egp=data.get("global_daily_egp"),
+        admin_actor="admin_dashboard",
+    )
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route('/admin/api/security/overview', methods=['GET'])
+def admin_api_security_overview():
+    if not _is_admin_web_authorized():
+        smart_auto_recharge.record_security_event(DATA_DIR, "unauthorized_security_overview", severity="high", actor="unauth", detail="blocked 403")
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    gw_pub = smart_cash_gw.get_public_config(DATA_DIR)
+    failed_logins = int(len(globals().get("_ADMIN_LOGIN_ATTEMPTS") or {}))
+    return jsonify(smart_auto_recharge.get_security_overview(
+        DATA_DIR,
+        gateway_connected=bool(gw_pub.get("has_api_key") and gw_pub.get("enabled")),
+        failed_logins=failed_logins,
     ))
 
 
