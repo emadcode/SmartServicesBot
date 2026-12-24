@@ -89,6 +89,7 @@ def _connect(data_dir) -> sqlite3.Connection:
             account TEXT NOT NULL,
             ref TEXT NOT NULL,
             sender TEXT NOT NULL,
+            sender_name TEXT NOT NULL DEFAULT '',
             amount_piastres INTEGER NOT NULL CHECK(amount_piastres > 0),
             source TEXT NOT NULL CHECK(source IN ('sms', 'notification')),
             sim INTEGER,
@@ -130,6 +131,14 @@ def _connect(data_dir) -> sqlite3.Connection:
         CREATE INDEX IF NOT EXISTS idx_real_audit_ts ON real_audit_log(ts DESC);
         """
     )
+    # Additive migration for existing production databases; identity hints are
+    # stored separately from the canonical sender/ref and never authorize credit.
+    if "sender_name" not in {row["name"] for row in conn.execute("PRAGMA table_info(real_observed_transfers)")}:
+        try:
+            conn.execute("ALTER TABLE real_observed_transfers ADD COLUMN sender_name TEXT NOT NULL DEFAULT ''")
+        except sqlite3.OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
     return conn
 
 
@@ -305,15 +314,18 @@ def fetch_observed_transfers(data_dir, *, limit: int = 60, allow_local: bool = F
                 acc = str(tr.get("account") or "").strip()
                 ref = str(tr.get("ref") or "").strip()
                 snd = str(tr.get("sender") or "").strip()
+                snd_name = str(tr.get("sender_name") or "").strip()[:120]
+                if any(ord(ch) < 32 or ord(ch) == 127 for ch in snd_name):
+                    snd_name = ""
                 amt = int(tr.get("amount") or 0)
                 if not ev_id or not prov or not acc or not ref or amt <= 0:
                     continue
                 cur = conn.execute(
                     """
                     INSERT OR IGNORE INTO real_observed_transfers(
-                        event_id, device, provider, account, ref, sender, amount_piastres,
+                        event_id, device, provider, account, ref, sender, sender_name, amount_piastres,
                         source, sim, occurred_at, received_at, recon_status, note, synced_at
-                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,'observed_unverified','دليل مرصود فقط — بانتظار مصدر مالي معتمد أو مراجعة الأدمن.',?)
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'observed_unverified','دليل مرصود فقط — بانتظار مصدر مالي معتمد أو مراجعة الأدمن.',?)
                     """,
                     (
                         ev_id,
@@ -322,6 +334,7 @@ def fetch_observed_transfers(data_dir, *, limit: int = 60, allow_local: bool = F
                         acc,
                         ref,
                         snd,
+                        snd_name,
                         amt,
                         src,
                         tr.get("sim"),
@@ -330,6 +343,15 @@ def fetch_observed_transfers(data_dir, *, limit: int = 60, allow_local: bool = F
                         now_t,
                     ),
                 )
+                if snd_name:
+                    # A later corroborating notification may provide a name.
+                    # Never overwrite a different existing name or immutable evidence.
+                    conn.execute(
+                        """UPDATE real_observed_transfers SET sender_name=?
+                           WHERE event_id=? AND provider=? AND account=? AND ref=?
+                           AND sender_name=''""",
+                        (snd_name, ev_id, prov, acc, ref),
+                    )
                 if cur.rowcount == 1:
                     saved += 1
                     _audit(
@@ -367,6 +389,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
 
     linked = []
     mismatches = []
+    name_review_count = 0
     now_t = _now_ts()
 
     active_reqs = []
@@ -405,13 +428,14 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                 obs_amt = int(row["amount_piastres"])
                 # Never re-match a reference that was already consumed/credited.
                 if obs_ref and obs_ref in consumed_norm:
-                    matches[row["event_id"]] = ([], [])
+                    matches[row["event_id"]] = ([], [], [])
                     continue
                 # A name/phone/ref is a hint, never financial proof. Resolve only a
                 # unique, exact-amount candidate from the correct receiving rail
                 # strictly within the request's permitted payment window.
                 identity_hits = []
                 candidates = []
+                name_hints = []
                 for candidate_id, candidate in active_reqs:
                     candidate_time = float(candidate.get("time") or 0)
                     if candidate_time <= 0:
@@ -439,15 +463,20 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                     else:
                         identity_ok = bool(obs_snd and candidate_phone and obs_snd == candidate_phone)
                     if cross and (not candidate_phone or candidate_phone != obs_snd):
-                        continue
+                        identity_ok = False
+                    candidate_amount = _egp_to_piastres(candidate.get("amount_egp") or candidate.get("amount") or 0)
+                    if candidate_amount == obs_amt and (not candidate_ref or candidate_ref == obs_ref):
+                        observed_name = row["sender_name"] or row["sender"]
+                        submitted_name = candidate.get("sender_name") or candidate.get("phone") or ""
+                        if ar.supplementary_name_match(submitted_name, observed_name):
+                            name_hints.append(candidate_id)
                     if not identity_ok:
                         continue
                     identity_hits.append((candidate_id, candidate))
-                    candidate_amount = _egp_to_piastres(candidate.get("amount_egp") or candidate.get("amount") or 0)
                     if candidate_amount == obs_amt:
                         candidates.append((candidate_id, candidate))
 
-                matches[row["event_id"]] = (identity_hits, candidates)
+                matches[row["event_id"]] = (identity_hits, candidates, name_hints)
                 for rid, _ in candidates:
                     request_counts[rid] = request_counts.get(rid, 0) + 1
 
@@ -455,7 +484,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                 ev_id = row["event_id"]
                 obs_amt = int(row["amount_piastres"])
                 obs_status = row["recon_status"]
-                identity_hits, candidates = matches[ev_id]
+                identity_hits, candidates, name_hints = matches[ev_id]
                 matched_rid = None
                 if len(candidates) > 1:
                     new_status = "mismatch"
@@ -471,11 +500,19 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                         if str(req.get("status") or "") in ("completed_ai", "approved")
                         else "مطابقة دليل مرصود فقط؛ لا تُضاف أموال بدون تحقق مزود معتمد أو مراجعة الأدمن."
                     )
+                    if matched_rid in name_hints:
+                        note += " — الاسم متوافق كدليل مساعد."
                     linked.append({"event_id": ev_id, "req_id": matched_rid,
                                    "user_id": str(req.get("user_id") or ""), "status": new_status})
                 elif identity_hits:
                     new_status = "mismatch"
                     note = "Identity matched but the requested amount differs; manual reconciliation required."
+                elif name_hints:
+                    new_status = "observed_unverified"
+                    note = ("اسم المُرسل متوافق كدليل مساعد فقط — يلزم ربط مستقل بالطلب؛ لا يُشحن تلقائياً."
+                            if len(name_hints) == 1 else
+                            "عدة أسماء متشابهة — دليل غير حاسم؛ يلزم ربط مستقل بالطلب.")
+                    name_review_count += 1
                 else:
                     new_status = "observed_unverified"
                     note = "No unique matching payment request."
@@ -497,6 +534,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
         "sync": sync_res,
         "linked": linked,
         "mismatches": mismatches,
+        "supplementary_name_review_count": name_review_count,
         "real_credit_applied": False,
     }
 
@@ -579,7 +617,7 @@ def get_observed_match_hint(
         names = [r for r in rows if _in_window(int(r["occurred_at"]))
                  and str(r["ref"] or "").strip().lower() not in consumed_norm
                  and int(r["amount_piastres"]) == amt_p
-                 and ar.supplementary_name_match(sender, r["sender"])]
+                 and ar.supplementary_name_match(sender, r["sender_name"] or r["sender"])]
         if len(names) == 1:
             hint = _fmt(names[0])
             hint["name_hint_only"] = True

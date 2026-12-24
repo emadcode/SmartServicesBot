@@ -79,7 +79,7 @@ class CrossChannelTests(unittest.TestCase):
         orphan={**self.req,"status":"superseded_by_receipt_photo","user_msg_id":55}
         other={**self.req,"user_id":"other","status":"superseded_by_receipt_photo","user_msg_id":56}
         newer={**self.req,"user_id":"other","status":"pending"}
-        pending={"original":orphan,"other":other,"newer":newer}
+        pending={"original":orphan,"other":other,"newer":newer, "unrelated_completed":{**self.req,"user_id":"1001","status":"completed_ai","amount_egp":5.0,"time":self.now-60}}
         edits=[]
         class Markup:
             def add(self,*args): return self

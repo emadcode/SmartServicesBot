@@ -290,5 +290,29 @@ class RealPaymentsTests(unittest.TestCase):
         self.assertEqual(len(admin_alerts), alerts_before)
 
 
+    def test_cross_channel_name_evidence_is_review_only_even_when_late(self):
+        now = int(time.time())
+        observed = {"id": "fixture-name-event", "device": "fixture-phone",
+                    "provider": "vodafone", "account": "wallet1", "ref": "RECV_FIXTURE",
+                    "sender": "01012345678", "amount": 10000, "source": "sms",
+                    "occurred": now, "received": now}
+        pending = {"fixture_order": {"user_id": "fixture", "method": "InstaPay (إنستاباي)",
+                    "receiving_provider":"vodafone", "receiving_account":"wallet1",
+                    "sender_name": "محمد أحمد علي", "phone":"محمد أحمد علي",
+                    "sending_reference":"SEND_FIXTURE", "amount_egp":100, "status":"pending", "time":now}}
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, {"transfers":[observed]})):
+            before = rp.reconcile_real_pending_requests(self.dir, pending, sync_remote=True, min_interval_sec=0)
+        self.assertEqual(before["supplementary_name_review_count"], 0)
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, {"transfers":[{**observed,"sender_name":"MOHAMMAD AHMED"}]})):
+            after = rp.reconcile_real_pending_requests(self.dir, pending, sync_remote=True, min_interval_sec=0)
+        self.assertEqual(after["supplementary_name_review_count"],1)
+        self.assertEqual(after["linked"],[])
+        self.assertFalse(after["real_credit_applied"])
+        view=rp.get_real_transfers_dashboard(self.dir,pending)
+        self.assertEqual(len(view["observed_transfers"]),1)
+        self.assertIsNone(view["observed_transfers"][0]["matched_req_id"])
+        self.assertIn("دليل مساعد",view["observed_transfers"][0]["note"])
+        self.assertEqual(view["summary"]["verified_credits_count"],0)
+
 if __name__ == "__main__":
     unittest.main()
