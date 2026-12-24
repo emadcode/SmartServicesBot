@@ -1328,6 +1328,51 @@ def _validate_candidate_evidence(
     }
 
 
+def wallet_intent_credit_enabled(environ: Optional[Dict[str, str]] = None) -> bool:
+    env = os.environ if environ is None else environ
+    return str(env.get("AUTO_CREDIT_WALLET_INTENT_ENABLED") or "").strip() == "1"
+
+
+def _match_wallet_intent_candidate(norm, candidate, pending_requests, now_ts):
+    """Match a Worker-issued exclusive prepayment amount, never a name-only claim.
+
+    All fields are from the trusted receiving event and immutable server-issued
+    reservation, cross-checked against the customer-owned pending request. Names
+    (including normalized partial/transliterated matches) are supplemental only.
+    """
+    rid = str(candidate.get("external_id") or "").strip()
+    intent_id = str(candidate.get("wallet_intent_id") or "").strip()
+    req = (pending_requests or {}).get(rid)
+    if not isinstance(req, dict) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", intent_id):
+        return [], "missing_wallet_intent"
+    if req.get("wallet_intent_id") != intent_id or str(candidate.get("customer") or "") != str(req.get("user_id") or ""):
+        return [], "wallet_intent_identity_mismatch"
+    if req.get("status") != "pending" or req.get("receipt_review_required"):
+        return [], "wallet_intent_not_pending"
+    if norm["source"] != "sms" or candidate.get("device_source_allowed") is not True or norm["provider"] not in {"vodafone", "orange", "etisalat", "we"}:
+        return [], "wallet_intent_untrusted_source"
+    if receiving_provider_for_request(req) != norm["provider"] or str(req.get("receiving_account") or "") != norm["account"]:
+        return [], "wallet_intent_receiving_mismatch"
+    if not is_cross_channel_request(req, norm["provider"]):
+        return [], "wallet_intent_wrong_method"
+    try:
+        issued = int(candidate["intent_created"])
+        expires = int(candidate["intent_expires"])
+        if issued != int(req.get("wallet_intent_created") or 0) or expires != int(req.get("wallet_intent_expires") or 0):
+            return [], "wallet_intent_window_mismatch"
+        if not issued <= int(norm["occurred"]) <= expires or now_ts > expires + 604800:
+            return [], "wallet_intent_outside_window"
+        if int(req.get("wallet_intent_amount_piastres") or 0) != norm["amount_piastres"] or amount_to_piastres(req.get("amount_egp")) != norm["amount_piastres"]:
+            return [], "wallet_intent_amount_mismatch"
+    except (ValueError, TypeError, KeyError):
+        return [], "invalid_wallet_intent"
+    claimed = normalize_arabic_name(req.get("intent_claim_name"))
+    official = normalize_arabic_name(candidate.get("sender_name"))
+    if not claimed or not official or not supplementary_name_match(claimed, official):
+        return [], "wallet_intent_name_review"
+    return [(rid, req)], "ok"
+
+
 def _find_matching_pending_requests(
     norm: Dict[str, Any],
     pending_requests: Dict[str, Dict[str, Any]],
@@ -1338,7 +1383,7 @@ def _find_matching_pending_requests(
     exact_matches: List[Tuple[str, Dict[str, Any]]] = []
     any_amount_mismatch = False
     for rid, req in (pending_requests or {}).items():
-        if not isinstance(req, dict):
+        if not isinstance(req, dict) or req.get("wallet_intent_id"):
             continue
         status = str(req.get("status") or "pending").strip().lower()
         if status not in ("pending", "waiting", "received", "verifying") or req.get("receipt_review_required"):
@@ -1393,6 +1438,7 @@ def evaluate_and_process_candidate(
     credit_fn: Optional[Callable[[str, float, str, Dict[str, Any]], Dict[str, Any]]] = None,
     notify_fn: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None,
     now_ts: Optional[int] = None,
+    wallet_intent_enabled: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Evaluate a gateway candidate event and drive the full 8-state lifecycle atomically.
 
@@ -1440,7 +1486,14 @@ def evaluate_and_process_candidate(
                     conn.close()
         return {"ok": False, "state": STATE_REJECTED if reason.startswith("untrusted_source:") else STATE_REVIEW_REQUIRED, "reason": reason, "credited": False}
 
-    matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts)
+    is_wallet_intent = bool(candidate.get("wallet_intent_id"))
+    allow_intent = wallet_intent_credit_enabled() if wallet_intent_enabled is None else bool(wallet_intent_enabled)
+    if is_wallet_intent:
+        if not allow_intent:
+            return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "wallet_intent_credit_disabled", "credited": False}
+        matches, match_reason = _match_wallet_intent_candidate(norm, candidate, pending_requests, ts)
+    else:
+        matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts)
     # Also respect explicit external_id pinning if provided and present
     pinned_ext = str(candidate.get("external_id") or "").strip()
     if len(matches) == 0:
@@ -1717,7 +1770,10 @@ def evaluate_and_process_candidate(
             transition_request_state(data_dir, req_id, STATE_REVIEW_REQUIRED, reason="missing_credit_callback", event_id=norm["event_id"])
             return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "missing_credit_callback", "credited": False, "req_id": req_id}
         try:
-            cb_res = credit_fn(user_id, amount_egp, norm["ref"], {"req_id": req_id, "event_id": norm["event_id"], "credit_key": credit_key, "mode": mode_norm, "provider": norm["provider"]})
+            credit_meta = {"req_id": req_id, "event_id": norm["event_id"], "credit_key": credit_key, "mode": mode_norm, "provider": norm["provider"]}
+            if is_wallet_intent:
+                credit_meta["wallet_intent_id"] = candidate["wallet_intent_id"]
+            cb_res = credit_fn(user_id, amount_egp, norm["ref"], credit_meta)
             if not isinstance(cb_res, dict) or not cb_res.get("ok"):
                 raise RuntimeError(str((cb_res or {}).get("error") or "credit_callback_failed"))
             new_balance_egp = float(cb_res.get("balance_after", 0.0))
