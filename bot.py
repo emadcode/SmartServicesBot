@@ -24444,59 +24444,6 @@ def cancel_recharge(call):
     except: pass
     bot.send_message(user_id, "❌ تم إلغاء عملية الشحن.", reply_markup=main_menu(user_id))
 
-# ==========================================
-# 6.2 نظام سحب الرصيد (Withdrawal)
-# ==========================================
-    session = user_withdraw_data.get(user_id, {})
-    amt = float(session.get('amount', 0.0))
-
-    # خصم الرصيد مؤقتاً أثناء مراجعة السحب لمنع استخدامه المزدوج
-    if not try_deduct(user_id, amt):
-        bot.send_message(user_id, "⚠️ رصيدك غير كافٍ لتنفيذ هذا السحب.", reply_markup=main_menu(user_id))
-        return
-
-    w_id = f"wth_{uuid.uuid4().hex[:8]}"
-    with DB_LOCK:
-        USER_WITHDRAWALS[w_id] = {
-            "user_id": str(user_id),
-            "username": message.from_user.username or "",
-            "amount": amt,
-            "account": norm_acc,
-            "status": "pending",
-            "time": time.time()
-        }
-        save_json_file(WITHDRAWALS_FILE, USER_WITHDRAWALS)
-
-    if user_id in user_withdraw_data:
-        del user_withdraw_data[user_id]
-
-    user_info = get_user(user_id)
-    bot.send_message(
-        user_id,
-        f"✅ **تم تسجيل طلب السحب بنجاح!**\n\n"
-        f"💰 المبلغ: **{amt} EGP**\n"
-        f"📱 الحساب المستلم: `{norm_acc}`\n"
-        f"💼 رصيدك المتبقي: `{user_info.get('balance', 0.0)} EGP`\n\n"
-        f"⏳ جاري التحويل والمراجعة من قبل الإدارة.",
-        parse_mode="Markdown",
-        reply_markup=main_menu(user_id)
-    )
-
-    admin_mk = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton(f"✅ تم التحويل للمستخدم ({int(amt)} EGP)", callback_data=f"wth_aprv_{w_id}"),
-        InlineKeyboardButton("❌ رفض وإرجاع الرصيد", callback_data=f"wth_rej_{w_id}")
-    )
-    admin_txt = (
-        f"💸 **طلب سحب رصيد جديد!**\n\n"
-        f"👤 المستخدم: @{message.from_user.username or 'بدون يوزر'} (`{user_id}`)\n"
-        f"💰 المبلغ المطلوب: **{amt} EGP**\n"
-        f"📱 حساب الاستلام: `{norm_acc}`"
-    )
-    try:
-        bot.send_message(int(ADMIN_ALERT_CHAT_ID), admin_txt, reply_markup=admin_mk, parse_mode="Markdown")
-    except Exception as e:
-        print(f"Error alerting admin for withdraw: {e}")
-
 @bot.callback_query_handler(func=lambda call: call.data == 'withdraw_cancel')
 def cancel_withdraw_cb(call):
     user_id = call.message.chat.id
