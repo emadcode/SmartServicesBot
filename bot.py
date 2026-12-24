@@ -11896,11 +11896,53 @@ def _sync_production_pending_mirror():
     return result
 
 
+def _recover_orphaned_cross_channel_receipts():
+    """Recover only the legacy orphaned request as review, never as a credit."""
+    notices = []
+    now_ts = time.time()
+    with DB_LOCK:
+        for rid, req in PENDING_PAYMENTS.items():
+            if not isinstance(req, dict) or req.get("status") != "superseded_by_receipt_photo":
+                continue
+            if not smart_auto_recharge.is_cross_channel_request(req):
+                continue
+            try:
+                created = float(req.get("time") or 0)
+            except (TypeError, ValueError):
+                continue
+            uid = str(req.get("user_id") or "")
+            if not uid or not req.get("user_msg_id") or not (0 <= now_ts - created <= 3600):
+                continue
+            related = any(
+                other_id != rid and isinstance(other, dict) and str(other.get("user_id") or "") == uid
+                and (other.get("status") == "pending" or
+                     (other.get("status") in ("completed_ai", "approved", "completed")
+                      and smart_auto_recharge.safe_timestamp(other.get("time")) >= created - 300))
+                for other_id, other in PENDING_PAYMENTS.items()
+            )
+            if related:
+                continue
+            req["status"] = "pending"
+            req["receipt_review_required"] = True
+            req["recovery_reason"] = "orphaned_receipt_photo"
+            req["receiving_provider"] = smart_auto_recharge.receiving_provider_for_request(req)
+            notices.append((str(rid), uid, req["user_msg_id"]))
+        if notices:
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    for rid, uid, mid in notices:
+        try:
+            mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✏️ تأكيد رقم الهاتف المحوّل منه", callback_data=f"edit_pay_phone_{rid}"))
+            bot.edit_message_text("📥 طلبك محفوظ. يرجى تأكيد بيانات المرسل لمطابقة التحويل الوارد. لا تحوّل مرة أخرى.", chat_id=int(uid), message_id=int(mid), reply_markup=mk)
+        except Exception as exc:
+            logger.warning("[AutoRecharge] orphaned receipt status edit skipped: %s", type(exc).__name__)
+
+
 def _production_pending_mirror_loop():
     """Retry indefinitely with bounded backoff; persisted bot requests survive restarts."""
     errors_in_row = 0
     while os.environ.get("REAL_PAYMENT_SYNC_ENABLED") == "1":
         try:
+            _recover_orphaned_cross_channel_receipts()
             result = _sync_production_pending_mirror()
             errors_in_row = 0 if result.get("ok") else min(errors_in_row + 1, 4)
             if not result.get("ok"):
@@ -12136,11 +12178,21 @@ def _cleanup_stale_admin_approval_messages(req_id):
 
 def _notify_verified_auto_recharge(user_id, message_text, meta):
     """Send clean customer confirmation only; routine 5-500 EGP auto-credits stay silent to admin."""
-    try:
-        bot.send_message(int(user_id), str(message_text))
-    except Exception as exc:
-        logger.warning("[AutoRecharge] telegram notify skipped: %s", type(exc).__name__)
     req_id = str((meta or {}).get("req_id") or "").strip()
+    with DB_LOCK:
+        req = dict(PENDING_PAYMENTS.get(req_id) or {})
+    delivered = False
+    if str(req.get("user_id") or "") == str(user_id) and req.get("user_msg_id"):
+        try:
+            bot.edit_message_text(str(message_text), chat_id=int(user_id), message_id=int(req["user_msg_id"]), reply_markup=None)
+            delivered = True
+        except Exception as exc:
+            delivered = "message is not modified" in str(exc).lower()
+    if not delivered:
+        try:
+            bot.send_message(int(user_id), str(message_text))
+        except Exception as exc:
+            logger.warning("[AutoRecharge] telegram notify skipped: %s", type(exc).__name__)
     if req_id:
         _cleanup_stale_admin_approval_messages(req_id)
     # Silent admin policy: disabled by default for eligible 5-500 EGP auto-credits.
@@ -12191,6 +12243,10 @@ def _run_verified_auto_recharge_cycle():
             continue
         # Only process events flagged source=sms with OS-level origin allowed by production Worker
         enriched = dict(cand)
+        provider = smart_auto_recharge.normalize_provider(enriched.get("provider"))
+        configured_account = str(os.environ.get("REAL_PAYMENT_" + provider.upper() + "_ACCOUNT", "") or "").strip()
+        if not configured_account or configured_account != str(enriched.get("account") or ""):
+            continue
         enriched.setdefault("source", "sms")
         out = smart_auto_recharge.evaluate_and_process_candidate(
             DATA_DIR,
@@ -21549,6 +21605,7 @@ def show_payment_methods(user_id, message_id, amount):
         'currency': 'EGP',
         'amount_explicit': True,
         'method': 'فودافون كاش / إنستاباي',
+        'receiving_provider': 'vodafone',
         'awaiting_proof': True,
     })
     if lg == 'en':
@@ -21578,6 +21635,7 @@ def show_payment_methods_msg(user_id, amount):
         'currency': 'EGP',
         'amount_explicit': True,
         'method': 'فودافون كاش / إنستاباي',
+        'receiving_provider': 'vodafone',
         'awaiting_proof': True,
     })
     if lg == 'en':
@@ -22076,7 +22134,7 @@ def _claim_photo_event_once(user_id, message):
     return True
 
 
-def _find_duplicate_receipt_record(file_unique_id="", img_hash="", sha256_hex="", dhash_hex="", tx_ref=""):
+def _find_duplicate_receipt_record(file_unique_id="", img_hash="", sha256_hex="", dhash_hex="", tx_ref="", exclude_req_id=""):
     """البحث عن تطابق بصمة الصورة (file_unique_id / sha256 / perceptual dhash / tx_ref) بشكل دائم."""
     fp_hit = smart_auto_recharge.find_duplicate_fingerprint(
         DATA_DIR,
@@ -22084,6 +22142,7 @@ def _find_duplicate_receipt_record(file_unique_id="", img_hash="", sha256_hex=""
         sha256_hex=sha256_hex,
         dhash_hex=dhash_hex,
         tx_ref=tx_ref,
+        exclude_req_id=exclude_req_id,
     )
     if fp_hit:
         st = str(fp_hit.get("status") or "pending")
@@ -22093,7 +22152,7 @@ def _find_duplicate_receipt_record(file_unique_id="", img_hash="", sha256_hex=""
         if (img_hash and img_hash in PROCESSED_TX) or (fuid_key and fuid_key in PROCESSED_TX) or (file_unique_id and file_unique_id in PROCESSED_TX):
             return ("processed", None, {})
         for rid, req in PENDING_PAYMENTS.items():
-            if not isinstance(req, dict):
+            if not isinstance(req, dict) or (exclude_req_id and str(rid) == str(exclude_req_id)):
                 continue
             r_fuid = str(req.get('file_unique_id') or '').strip()
             r_hash = str(req.get('img_hash') or '').strip()
@@ -22155,8 +22214,18 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
         try:
             bot.edit_message_text(txt, chat_id=user_id, message_id=wait_msg.message_id)
             return
-        except Exception:
-            pass
+        except Exception as exc:
+            if "message is not modified" in str(exc).lower():
+                return
+    if dup_rid:
+        with DB_LOCK:
+            req = dict(PENDING_PAYMENTS.get(str(dup_rid)) or {})
+        if str(req.get("user_id") or "") == str(user_id) and req.get("user_msg_id"):
+            try:
+                bot.edit_message_text(txt, chat_id=user_id, message_id=req["user_msg_id"])
+            except Exception:
+                pass
+            return
     try:
         bot.send_message(user_id, txt)
     except Exception:
@@ -22166,7 +22235,7 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
 def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edit_phone=True):
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
     if lg == 'en':
-        txt = "⏳ Checking transfer..."
+        txt = "📥 Receipt received. Waiting for confirmed incoming payment. Do not pay again." if has_photo else "⏳ Checking transfer..."
         mk = InlineKeyboardMarkup(row_width=1)
         mk.add(InlineKeyboardButton("🔄 Re-verify Number", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
@@ -22175,7 +22244,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
             mk.add(InlineKeyboardButton("✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"))
         mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
     else:
-        txt = "⏳ جاري التحقق من التحويل..."
+        txt = "📥 تم استلام الإيصال، بانتظار مطابقة التحويل الوارد. لا تحوّل مرة أخرى." if has_photo else "⏳ جاري التحقق من التحويل..."
         mk = InlineKeyboardMarkup(row_width=1)
         mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
@@ -22193,6 +22262,9 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
     req_id = f"pay_{uuid.uuid4().hex[:8]}"
     lg, _ = get_user_lang_curr(user_id)
     method_label = session.get('method') or 'إيصال مصوّر (AI Vision)'
+    route_req = {"method": method_label, "receiving_provider": session.get("receiving_provider") or ""}
+    receiving_provider = smart_auto_recharge.receiving_provider_for_request(route_req)
+    cross_channel = smart_auto_recharge.is_cross_channel_request(route_req, receiving_provider)
     file_unique_id = _extract_photo_unique_id(message)
 
     if not _claim_photo_event_once(user_id, message):
@@ -22225,13 +22297,53 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             bot.clear_step_handler_by_chat_id(user_id)
         except Exception:
             pass
-        _expire_user_pending_payments(user_id, reason="superseded_by_receipt_photo", keep_admin_photo_pending=True)
+        # Reuse one existing text-proof request and its status message. Do not
+        # expire a request before the replacement receipt is durably recorded.
+        prior = {}
+        with DB_LOCK:
+            candidates = [(str(rid), dict(v)) for rid, v in PENDING_PAYMENTS.items()
+                          if isinstance(v, dict) and str(v.get("user_id") or "") == str(user_id)
+                          and v.get("status") == "pending" and not v.get("photo_id")
+                          and str(v.get("method") or "") == method_label
+                          and smart_auto_recharge.amount_to_piastres(v.get("amount_egp")) > 0
+                          and smart_auto_recharge.amount_to_piastres(v.get("amount_egp")) == smart_auto_recharge.amount_to_piastres(expected_amount)
+                          and smart_auto_recharge.safe_timestamp(v.get("time")) >= time.time() - 3600]
+            session_rid = str(session.get("req_id") or "")
+            selected = [p for p in candidates if p[0] == session_rid] if session_rid else candidates
+            if len(selected) == 1:
+                req_id, prior = selected[0]
         wait_txt = (
             "⏳ Checking transfer..."
             if lg == 'en'
             else "⏳ جاري التحقق من التحويل..."
         )
-        wait_msg = bot.send_message(user_id, wait_txt)
+        if prior.get("user_msg_id"):
+            from types import SimpleNamespace
+            wait_msg = SimpleNamespace(message_id=prior["user_msg_id"])
+            try:
+                bot.edit_message_text(wait_txt, chat_id=user_id, message_id=wait_msg.message_id)
+            except Exception:
+                pass
+        else:
+            wait_msg = bot.send_message(user_id, wait_txt)
+        # Persist the original request before downloading/OCR; the screenshot is
+        # supplementary and must never cause the old request to disappear on crash.
+        with DB_LOCK:
+            current_req = PENDING_PAYMENTS.get(req_id)
+            if current_req and current_req.get("status") != "pending":
+                return False
+            if not current_req:
+                PENDING_PAYMENTS[req_id] = {
+                    "user_id": str(user_id), "amount": smart_auto_recharge.amount_to_piastres(expected_amount) / 100.0,
+                    "amount_egp": smart_auto_recharge.amount_to_piastres(expected_amount) / 100.0, "currency": session.get("currency") or "EGP",
+                    "method": method_label, "receiving_provider": receiving_provider,
+                    "phone": str(session.get("phone") or ""), "sender_phone_claim": str(session.get("phone") or ""),
+                    "user_msg_id": wait_msg.message_id, "receipt_processing": True,
+                    "status": "pending", "time": time.time()
+                }
+            else:
+                current_req["receipt_processing"] = True
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
 
         # 1. تنزيل الصورة وفحص بصمتها (SHA-256 + perceptual dHash) + فحص التلاعب قبل التحليل
         ai_result = None
@@ -22252,6 +22364,12 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 dhash_hex=img_dhash,
             )
             if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "credited", "rejected"):
+                with DB_LOCK:
+                    cur = PENDING_PAYMENTS.get(req_id)
+                    if cur and cur.get("status") == "pending":
+                        cur["receipt_processing"] = False
+                        cur["receipt_review_required"] = True
+                        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
                 _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid=dup_rid or "", wait_msg=wait_msg)
                 return False
             smart_auto_recharge.register_receipt_fingerprint(
@@ -22324,7 +22442,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
             except Exception:
                 amt_val = 0.0
 
-            if is_valid and is_success_status and is_matching_wallet and is_date_ok and amt_val > 0 and ai_source != "ocr_fallback":
+            if not cross_channel and is_valid and is_success_status and is_matching_wallet and is_date_ok and amt_val > 0 and ai_source != "ocr_fallback":
                 if ai_curr in ('USD', 'USDT', 'USDC', 'BUSD'):
                     final_amt = round(amt_val * get_usd_egp_rate(), 2)
                 else:
@@ -22500,7 +22618,13 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                 _ident_cands.append(_rc)
 
         proof_ident = _ident_cands[0] if _ident_cands else ""
-        if _ident_cands:
+        # The payer-side receipt reference is not the receiving wallet reference.
+        if cross_channel and req_expected_amt > 0:
+            receipt_amount_conflict = bool(default_amt > 0 and abs(default_amt - req_expected_amt) >= 0.01)
+            default_amt = req_expected_amt
+        else:
+            receipt_amount_conflict = False
+        if _ident_cands and not cross_channel:
             try:
                 _reconcile_delayed_payments(pull_since="60m")
                 m_tx_id, m_un = None, None
@@ -22559,25 +22683,39 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
 
         dup_hit = None
         with DB_LOCK:
-            dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id, img_hash=img_hash)
-            if dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
+            # The fingerprint registered above belongs to this same in-flight
+            # request, not a replay. All OTHER requests remain in duplicate checks.
+            cur = PENDING_PAYMENTS.get(req_id) or {}
+            dup_kind, dup_rid, _ = _find_duplicate_receipt_record(file_unique_id=file_unique_id, img_hash=img_hash, exclude_req_id=req_id)
+            if cur.get("status") != "pending":
+                dup_hit = ("processed" if cur.get("status") in ("completed_ai", "approved", "completed") else "pending", req_id)
+            elif dup_kind in ("processed", "pending", "approved", "completed", "completed_ai", "rejected"):
                 dup_hit = (dup_kind, dup_rid or "")
             else:
                 active_rid, _ = _find_active_admin_pending_receipt(user_id, max_age=1800)
                 if active_rid:
                     dup_hit = ("pending", active_rid)
                 else:
+                    # Keep the same request identity/time; don't let an OCR
+                    # callback replace an already credited request.
+                    phone_claim = str(cur.get("sender_phone_claim") or prior.get("phone") or session.get("phone") or "")
                     PENDING_PAYMENTS[req_id] = {
+                        **cur,
                         "user_id": str(user_id),
                         "username": (message.from_user.username if message.from_user else "") or "",
                         "amount": default_amt,
                         "amount_egp": default_amt,
                         "requested_amount": req_expected_amt if req_expected_amt > 0 else 0.0,
                         "currency": "EGP",
-                        "phone": proof_ident or "إيصال سكرين شوت 📸",
+                        "phone": (phone_claim if cross_channel else proof_ident) or "إيصال سكرين شوت 📸",
+                        "sender_phone_claim": phone_claim,
                         "sender_name": ai_sender,
-                        "ref": ai_tx_id,
-                        "awaiting_proof_match": bool(proof_ident),
+                        "receiving_provider": receiving_provider,
+                        "ref": "" if cross_channel else ai_tx_id,
+                        "sending_reference": ai_tx_id if cross_channel else "",
+                        "receipt_processing": False,
+                        "receipt_review_required": bool(cur.get("receipt_review_required") or receipt_amount_conflict or is_suspicious_receipt),
+                        "awaiting_proof_match": bool(phone_claim if cross_channel else proof_ident),
                         "user_msg_id": wait_msg.message_id,
                         "photo_id": photo_id,
                         "file_unique_id": file_unique_id,
@@ -22585,10 +22723,16 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                         "admin_photo_sent": True,
                         "method": method_label,
                         "status": "pending",
-                        "time": time.time()
+                        "time": cur.get("time") or time.time()
                     }
                     save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
         if dup_hit:
+            with DB_LOCK:
+                cur = PENDING_PAYMENTS.get(req_id)
+                if cur and cur.get("status") == "pending":
+                    cur["receipt_processing"] = False
+                    cur["receipt_review_required"] = True
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             _del_pay_sess(user_id)
             try:
                 bot.clear_step_handler_by_chat_id(user_id)
@@ -22690,7 +22834,7 @@ def choose_payment_gateway(call):
         method_name = "InstaPay (إنستاباي)"
         target_account = PAYMENT_NUMBER
         target_label = "📱 **حوّل إلى الرقم التالي (اضغط للنسخ):**"
-        proof_hint = "✏️ أدخل **الاسم المحوّل منه** أو أرسل **صورة الإيصال 📸** للتحقق الآلي:"
+        proof_hint = "✏️ أدخل **رقم الهاتف المحوّل منه** أو أرسل صورة الإيصال 📸. الاسم والمرجع المرسل أدلة مساعدة، وهنطابق التحويل الوارد للمحفظة."
     else:
         method_name = "فودافون كاش ومحافظ إلكترونية"
         target_account = PAYMENT_NUMBER
@@ -22702,6 +22846,7 @@ def choose_payment_gateway(call):
         'currency': prev_sess.get('currency', 'EGP'),
         'amount_explicit': amount_explicit,
         'method': method_name,
+        'receiving_provider': 'vodafone' if target_account == PAYMENT_NUMBER and method_name != "PayPal (بايبال)" else '',
         'awaiting_proof': True
     })
     rate = get_usd_egp_rate()
@@ -22835,7 +22980,39 @@ def receive_payment_proof(message):
             bot.clear_step_handler_by_chat_id(user_id)
         except Exception:
             pass
+        resume_id = str(session.get("resume_req_id") or "")
+        if resume_id:
+            # Only the same authenticated Telegram customer can repair this
+            # orphaned request, and only with a strong sender phone claim.
+            with DB_LOCK:
+                old = PENDING_PAYMENTS.get(resume_id)
+                eligible = (isinstance(old, dict) and str(old.get("user_id") or "") == str(user_id)
+                            and old.get("status") == "pending" and old.get("recovery_reason") == "orphaned_receipt_photo"
+                            and 0 <= time.time() - smart_auto_recharge.safe_timestamp(old.get("time")) <= 3600)
+                candidate = {**old, "sender_phone_claim": norm_phone} if eligible else {}
+                dest = smart_auto_recharge.receiving_provider_for_request(candidate)
+                phone_claim = smart_auto_recharge.cross_channel_sender_phone(candidate, dest) if eligible else ""
+                if phone_claim:
+                    old["phone"] = phone_claim
+                    old["sender_phone_claim"] = phone_claim
+                    old["receipt_review_required"] = False
+                    old["recovery_reason"] = "sender_phone_confirmed"
+                    old["awaiting_proof_match"] = True
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            if not phone_claim:
+                bot.send_message(user_id, "⚠️ أدخل رقم الهاتف المحوّل منه للطلب الأصلي. لو انتهت مدته تواصل مع الدعم ولا تحوّل تاني.")
+                _set_next_step_only(user_id, receive_payment_proof)
+                return
+            _del_pay_sess(user_id)
+            _request_live_bot_data_sync()
+            try:
+                bot.edit_message_text("⏳ طلبك محفوظ، جاري مطابقة التحويل الوارد. لا تحوّل مرة أخرى.", chat_id=user_id, message_id=old["user_msg_id"])
+            except Exception:
+                pass
+            threading.Thread(target=_sync_production_pending_mirror, daemon=True).start()
+            return
         session['phone'] = norm_phone
+        session['req_id'] = req_id
         session['awaiting_proof'] = False
         _set_pay_sess(user_id, session)
 
@@ -22869,6 +23046,8 @@ def receive_payment_proof(message):
                 "amount_egp": expected_egp,
                 "currency": curr,
                 "phone": norm_phone,
+                "sender_phone_claim": norm_phone,
+                "receiving_provider": smart_auto_recharge.receiving_provider_for_request({"method": method_val, "receiving_provider": session.get("receiving_provider") or ""}),
                 "awaiting_proof_match": True,
                 "user_msg_id": wait_msg.message_id,
                 "method": method_val,
@@ -22927,7 +23106,7 @@ def receive_payment_proof(message):
                     bot.edit_message_text(
                         chat_id=uid,
                         message_id=m_id,
-                        text=_format_user_deposit_msg(credited_egp, u_bal, sender=u_phone, lang=u_lg, method=p_req.get('method', '')),
+                        text=smart_auto_recharge.format_recharge_success_message(credited_egp, u_bal, lang=u_lg),
                         parse_mode="Markdown"
                     )
                 except Exception: pass
@@ -22996,7 +23175,7 @@ def receive_payment_proof(message):
                             f"يُرجى التحقق من رقم العملية الأصلي قبل الموافقة."
                         )
                     elif obs_hint:
-                        match_lbl = "مطابق" if obs_hint.get("amount_matches") else "⚠️ مختلف"
+                        match_lbl = "اسم مشابه — دليل مساعد فقط" if obs_hint.get("name_hint_only") else ("مطابق" if obs_hint.get("amount_matches") else "⚠️ مختلف")
                         gw_hint_txt = (
                             f"\n📡 **دليل مرصود في SmartCashGateway ({obs_hint['source']} — غير موثّق مالياً):**\n"
                             f"`{safe_md(obs_hint['provider'])}/{safe_md(obs_hint['account'])}` · "
@@ -23072,6 +23251,16 @@ def handle_recheck_payment(call):
     elif req_status in ('rejected', 'failed'):
         try: bot.answer_callback_query(call.id, "❌ تم رفض أو إلغاء هذا الطلب. تواصل مع الدعم أو أعد الطلب.", show_alert=True)
         except Exception: pass
+        return
+
+    if smart_auto_recharge.is_cross_channel_request(req_obj):
+        try:
+            bot.answer_callback_query(call.id, "⏳ التحقق من التحويل الوارد، لا تحوّل مرة أخرى.")
+            txt, mk = _build_user_payment_pending_view(payload, lg=get_user_lang_curr(user_id)[0], has_photo=bool(req_obj.get("photo_id")), allow_edit_phone=True)
+            bot.edit_message_text(txt, chat_id=user_id, message_id=user_msg_id, reply_markup=mk)
+        except Exception:
+            pass
+        threading.Thread(target=_sync_production_pending_mirror, daemon=True).start()
         return
 
     # استعلام مباشر من مصدر الحقيقة على سيرفر AvenorPay لفواتير AVN-*
@@ -23186,7 +23375,8 @@ def handle_send_pay_receipt_cb(call):
         "amount": float(req.get('amount') or req.get('amount_egp') or 0),
         "currency": req.get('currency') or 'EGP',
         "method": req.get('method') or 'فودافون كاش',
-        "phone": req.get('phone') or '',
+        "phone": req.get('sender_phone_claim') or req.get('phone') or '',
+        "receiving_provider": req.get('receiving_provider') or '',
         "req_id": req_id,
     })
     try: bot.answer_callback_query(call.id, "📸 أرسل صورة الإيصال الآن")
@@ -23312,14 +23502,19 @@ def handle_edit_pay_phone(call):
     req_id = call.data[len('edit_pay_phone_'):]
     lg, _ = get_user_lang_curr(user_id)
     with DB_LOCK:
-        req_obj = PENDING_PAYMENTS.get(req_id, {})
-        amt = float(req_obj.get('amount') or 0.0)
-        curr = req_obj.get('currency') or 'EGP'
-        method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
-    _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': bool(amt > 0), 'method': method, 'awaiting_proof': True})
+        req_obj = dict(PENDING_PAYMENTS.get(req_id) or {})
+    if str(req_obj.get("user_id") or "") != str(user_id) or req_obj.get("status") != "pending":
+        try: bot.answer_callback_query(call.id, "⚠️ الطلب غير متاح.", show_alert=True)
+        except Exception: pass
+        return
+    amt = float(req_obj.get('amount') or 0.0)
+    curr = req_obj.get('currency') or 'EGP'
+    method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
+    resume_req = req_id if req_obj.get("recovery_reason") == "orphaned_receipt_photo" else ""
+    _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': bool(amt > 0), 'method': method, 'receiving_provider': req_obj.get("receiving_provider") or "", 'req_id': req_id, 'resume_req_id': resume_req, 'awaiting_proof': True})
     is_insta_m = ('instapay' in str(method).lower() or 'إنستاباي' in str(method).lower() or 'انستاباي' in str(method).lower())
     if is_insta_m:
-        prompt_txt = "✏️ Send the **InstaPay Sender Name** or **Receipt Screenshot 📸**:" if lg == 'en' else "✏️ **أرسل الآن الاسم المحوّل منه في إنستاباي أو صورة إيصال التحويل 📸:**"
+        prompt_txt = "✏️ Send the sender phone number for matching." if lg == 'en' else "✏️ أرسل رقم الهاتف المحوّل منه لمطابقة الطلب بالتحويل الوارد. لا تحوّل مرة أخرى."
     else:
         prompt_txt = "✏️ Send the transfer phone/name or receipt screenshot 📸:" if lg == 'en' else "✏️ **أرسل الآن رقم الهاتف / الاسم المحوّل منه أو صورة إيصال التحويل 📸:**"
     mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel"))
