@@ -81,8 +81,9 @@ class NoAdminApprovalUnder500Test(unittest.TestCase):
         self.assertIn("AUTO_CREDIT_NOTIFY_ADMIN_SUCCESS\", \"0\"", self.bot_src)
 
     def test_clean_waiting_message_text(self):
-        idx = self.bot_src.find("def _build_user_payment_pending_view(")
-        snippet = self.bot_src[idx: idx + 1100]
+        tree = ast.parse(self.bot_src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_build_user_payment_pending_view")
+        snippet = ast.get_source_segment(self.bot_src, fn)
         self.assertIn('txt = "⏳ جاري التحقق من التحويل..."', snippet)
         self.assertIn('txt = "⏳ Checking transfer..."', snippet)
 
