@@ -22235,7 +22235,9 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
 def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edit_phone=True):
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
     if lg == 'en':
-        txt = "📥 Receipt received. Waiting for confirmed incoming payment. Do not pay again." if has_photo else "⏳ Checking transfer..."
+        txt = "⏳ Checking transfer..."
+        if has_photo:
+            txt = "📥 Receipt received. Waiting for confirmed incoming payment. Do not pay again."
         mk = InlineKeyboardMarkup(row_width=1)
         mk.add(InlineKeyboardButton("🔄 Re-verify Number", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
@@ -22244,7 +22246,9 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
             mk.add(InlineKeyboardButton("✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"))
         mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
     else:
-        txt = "📥 تم استلام الإيصال، بانتظار مطابقة التحويل الوارد. لا تحوّل مرة أخرى." if has_photo else "⏳ جاري التحقق من التحويل..."
+        txt = "⏳ جاري التحقق من التحويل..."
+        if has_photo:
+            txt = "📥 تم استلام الإيصال، بانتظار مطابقة التحويل الوارد. لا تحوّل مرة أخرى."
         mk = InlineKeyboardMarkup(row_width=1)
         mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
@@ -23257,6 +23261,8 @@ def handle_recheck_payment(call):
         try:
             bot.answer_callback_query(call.id, "⏳ التحقق من التحويل الوارد، لا تحوّل مرة أخرى.")
             txt, mk = _build_user_payment_pending_view(payload, lg=get_user_lang_curr(user_id)[0], has_photo=bool(req_obj.get("photo_id")), allow_edit_phone=True)
+            if req_obj.get("receipt_review_required"):
+                txt = "📥 الطلب محفوظ، بانتظار التحقق من بيانات المرسل. لا تحوّل مرة أخرى."
             bot.edit_message_text(txt, chat_id=user_id, message_id=user_msg_id, reply_markup=mk)
         except Exception:
             pass
