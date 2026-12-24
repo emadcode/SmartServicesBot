@@ -22234,14 +22234,33 @@ def _reply_duplicate_receipt(user_id, lg, dup_kind, dup_rid="", wait_msg=None):
         pass
 
 
+def _is_wallet_phone_payment(req):
+    """UI routing only: distinguish the sender's chosen rail from the receiving wallet."""
+    method = str((req or {}).get("method") or "").lower()
+    if any(token in method for token in ("instapay", "إنستاباي", "انستاباي", "انستا باي", "bank", "بنكي", "paypal", "binance", "avenor")):
+        return False
+    return any(token in method for token in ("محفظ", "wallet", "فودافون", "vodafone", "orange", "اورنج", "أورنج", "etisalat", "اتصالات", "we pay", "e& cash"))
+
+
+def _payment_retry_uses_number(req):
+    if not _is_wallet_phone_payment(req):
+        return False
+    sender = str((req or {}).get("sender_phone_claim") or (req or {}).get("phone") or "").translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")).strip()
+    return bool(re.fullmatch(r"(?:(?:\+20|0020|20|0)?1[0125]\d{8})", sender))
+
+
 def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edit_phone=True):
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
+    req = PENDING_PAYMENTS.get(req_id) or {}
+    phone_route = _is_wallet_phone_payment(req)
+    number_retry = _payment_retry_uses_number(req)
+    allow_edit_phone = allow_edit_phone and phone_route
     if lg == 'en':
         txt = "⏳ Checking transfer..."
         if has_photo:
             txt = "📥 Receipt received. Waiting for confirmed incoming payment. Do not pay again."
         mk = InlineKeyboardMarkup(row_width=1)
-        mk.add(InlineKeyboardButton("🔄 Re-verify Number", callback_data=f"recheck_pay_{req_id}"))
+        mk.add(InlineKeyboardButton("🔄 Re-verify Number" if number_retry else "🔄 Retry", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
             mk.add(InlineKeyboardButton("📸 Send Receipt Screenshot", callback_data=f"send_pay_receipt_{req_id}"))
         if allow_edit_phone:
@@ -22252,7 +22271,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
         if has_photo:
             txt = "📥 تم استلام الإيصال، بانتظار مطابقة التحويل الوارد. لا تحوّل مرة أخرى."
         mk = InlineKeyboardMarkup(row_width=1)
-        mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم", callback_data=f"recheck_pay_{req_id}"))
+        mk.add(InlineKeyboardButton("🔄 إعادة التحقق من الرقم" if number_retry else "🔄 إعادة المحاولة", callback_data=f"recheck_pay_{req_id}"))
         if not has_photo:
             mk.add(InlineKeyboardButton("📸 إرسال الإيصال للمراجعة", callback_data=f"send_pay_receipt_{req_id}"))
         if allow_edit_phone:
@@ -23260,6 +23279,10 @@ def handle_recheck_payment(call):
         return
 
     if smart_auto_recharge.is_cross_channel_request(req_obj):
+        if req_status != "pending":
+            try: bot.answer_callback_query(call.id, "⚠️ الطلب غير متاح.", show_alert=True)
+            except Exception: pass
+            return
         try:
             bot.answer_callback_query(call.id, "⏳ التحقق من التحويل الوارد، لا تحوّل مرة أخرى.")
             txt, mk = _build_user_payment_pending_view(payload, lg=get_user_lang_curr(user_id)[0], has_photo=bool(req_obj.get("photo_id")), allow_edit_phone=True)
@@ -23390,9 +23413,9 @@ def handle_send_pay_receipt_cb(call):
     try: bot.answer_callback_query(call.id, "📸 أرسل صورة الإيصال الآن")
     except Exception: pass
     prompt_txt = (
-        f"📸 **Send your transfer screenshot now** for `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)} EGP`.\nIt will be verified and credited immediately."
+        f"📸 **Send your transfer screenshot now** for `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)} EGP`.\nIt will be checked against confirmed incoming payment. Do not pay again."
         if lg == 'en'
-        else f"📸 **أرسل صورة إيصال التحويل (سكرين شوت) الآن** لمبلغ `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)}` جنيه.\nسيتم فحصها وإضافة الرصيد لحسابك فوراً."
+        else f"📸 **أرسل صورة إيصال التحويل (سكرين شوت) الآن** لمبلغ `{_fmt_num(req.get('amount_egp') or req.get('amount') or 0)}` جنيه.\nسيتم مطابقتها مع التحويل الوارد المؤكد. لا تحوّل مرة أخرى."
     )
     bot.send_message(user_id, prompt_txt, parse_mode="Markdown")
     _set_next_step_only(user_id, receive_payment_proof)
@@ -24443,59 +24466,6 @@ def cancel_recharge(call):
     try: bot.delete_message(user_id, call.message.message_id)
     except: pass
     bot.send_message(user_id, "❌ تم إلغاء عملية الشحن.", reply_markup=main_menu(user_id))
-
-# ==========================================
-# 6.2 نظام سحب الرصيد (Withdrawal)
-# ==========================================
-    session = user_withdraw_data.get(user_id, {})
-    amt = float(session.get('amount', 0.0))
-
-    # خصم الرصيد مؤقتاً أثناء مراجعة السحب لمنع استخدامه المزدوج
-    if not try_deduct(user_id, amt):
-        bot.send_message(user_id, "⚠️ رصيدك غير كافٍ لتنفيذ هذا السحب.", reply_markup=main_menu(user_id))
-        return
-
-    w_id = f"wth_{uuid.uuid4().hex[:8]}"
-    with DB_LOCK:
-        USER_WITHDRAWALS[w_id] = {
-            "user_id": str(user_id),
-            "username": message.from_user.username or "",
-            "amount": amt,
-            "account": norm_acc,
-            "status": "pending",
-            "time": time.time()
-        }
-        save_json_file(WITHDRAWALS_FILE, USER_WITHDRAWALS)
-
-    if user_id in user_withdraw_data:
-        del user_withdraw_data[user_id]
-
-    user_info = get_user(user_id)
-    bot.send_message(
-        user_id,
-        f"✅ **تم تسجيل طلب السحب بنجاح!**\n\n"
-        f"💰 المبلغ: **{amt} EGP**\n"
-        f"📱 الحساب المستلم: `{norm_acc}`\n"
-        f"💼 رصيدك المتبقي: `{user_info.get('balance', 0.0)} EGP`\n\n"
-        f"⏳ جاري التحويل والمراجعة من قبل الإدارة.",
-        parse_mode="Markdown",
-        reply_markup=main_menu(user_id)
-    )
-
-    admin_mk = InlineKeyboardMarkup(row_width=2).add(
-        InlineKeyboardButton(f"✅ تم التحويل للمستخدم ({int(amt)} EGP)", callback_data=f"wth_aprv_{w_id}"),
-        InlineKeyboardButton("❌ رفض وإرجاع الرصيد", callback_data=f"wth_rej_{w_id}")
-    )
-    admin_txt = (
-        f"💸 **طلب سحب رصيد جديد!**\n\n"
-        f"👤 المستخدم: @{message.from_user.username or 'بدون يوزر'} (`{user_id}`)\n"
-        f"💰 المبلغ المطلوب: **{amt} EGP**\n"
-        f"📱 حساب الاستلام: `{norm_acc}`"
-    )
-    try:
-        bot.send_message(int(ADMIN_ALERT_CHAT_ID), admin_txt, reply_markup=admin_mk, parse_mode="Markdown")
-    except Exception as e:
-        print(f"Error alerting admin for withdraw: {e}")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'withdraw_cancel')
 def cancel_withdraw_cb(call):

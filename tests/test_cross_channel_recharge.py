@@ -99,5 +99,88 @@ class CrossChannelTests(unittest.TestCase):
         self.assertEqual(edits[0]["message_id"],55)
         self.assertIsNone(mirror.build_real_order("original",orphan,{"REAL_PAYMENT_VODAFONE_ACCOUNT":"wallet1"},now=self.now))
 
+    def test_cancel_recharge_never_enters_withdrawal_or_deducts_balance(self):
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src = Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "cancel_recharge")
+        fn.decorator_list = []
+        for withdrawal_sessions in ({}, {101: {"amount": 125.0}}):
+            with self.subTest(withdrawal_sessions=withdrawal_sessions):
+                expected_withdrawal_sessions = {k: v.copy() for k, v in withdrawal_sessions.items()}
+                bot = Mock()
+                expire = Mock()
+                del_session = Mock()
+                deduct = Mock(side_effect=AssertionError("Recharge cancellation attempted a debit"))
+                withdrawals = {}
+                sandbox_sessions = {101: {"amount": 100}}
+                ns = {"bot": bot, "_expire_user_pending_payments": expire, "_del_pay_sess": del_session,
+                      "_SANDBOX_LOCK": threading.RLock(), "_SANDBOX_PAY_SESSIONS": sandbox_sessions,
+                      "main_menu": lambda _uid: "fixture-menu", "try_deduct": deduct,
+                      "USER_WITHDRAWALS": withdrawals, "user_withdraw_data": withdrawal_sessions}
+                exec(compile(ast.Module(body=[fn], type_ignores=[]), "bot.py", "exec"), ns)
+                call = SimpleNamespace(id="fixture-callback", message=SimpleNamespace(chat=SimpleNamespace(id=101), message_id=7))
+                ns["cancel_recharge"](call)
+                bot.clear_step_handler_by_chat_id.assert_called_once_with(101)
+                expire.assert_called_once_with(101, reason="cancelled")
+                del_session.assert_called_once_with(101)
+                bot.send_message.assert_called_once_with(101, "❌ تم إلغاء عملية الشحن.", reply_markup="fixture-menu")
+                deduct.assert_not_called()
+                self.assertEqual(withdrawals, {})
+                self.assertEqual(sandbox_sessions, {})
+                self.assertEqual(withdrawal_sessions, expected_withdrawal_sessions)
+
+    def test_retry_label_follows_sending_method_and_preserves_request(self):
+        import re
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src = Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        names = {"_is_wallet_phone_payment", "_payment_retry_uses_number", "_build_user_payment_pending_view", "handle_recheck_payment"}
+        functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        for f in functions:
+            f.decorator_list = []
+        class Markup:
+            def __init__(self, **kwargs): self.buttons = []
+            def add(self, *buttons): self.buttons.extend(buttons); return self
+        id_ = "fixture-request"
+        insta = {**self.req, "user_id": "101", "phone": "Sample Full Name", "sender_phone_claim": "Sample Full Name"}
+        pending = {id_: insta}
+        bot = Mock()
+        th = Mock()
+        mirror_sync = Mock()
+        ns = {"re": re, "PENDING_PAYMENTS": pending, "DB_LOCK": threading.RLock(), "bot": bot,
+              "threading": SimpleNamespace(Thread=th), "smart_auto_recharge": ar,
+              "InlineKeyboardMarkup": Markup,
+              "InlineKeyboardButton": lambda label, callback_data: (label, callback_data),
+              "get_user_lang_curr": lambda _uid: ("ar", "EGP"),
+              "_sync_production_pending_mirror": mirror_sync}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), "bot.py", "exec"), ns)
+        view = ns["_build_user_payment_pending_view"]
+        txt, keyboard = view(id_, lg="ar", has_photo=False)
+        self.assertIn(("🔄 إعادة المحاولة", f"recheck_pay_{id_}"), keyboard.buttons)
+        self.assertFalse(any("رقم" in label or callback.startswith("edit_pay_phone_") for label, callback in keyboard.buttons))
+        self.assertNotIn("تم استلام الإيصال", txt)
+        self.assertIn(("🔄 Retry", f"recheck_pay_{id_}"), view(id_, lg="en", has_photo=True)[1].buttons)
+        original = insta.copy()
+        call = SimpleNamespace(id="fixture", data=f"recheck_pay_{id_}", message=SimpleNamespace(chat=SimpleNamespace(id=101), message_id=88))
+        ns["handle_recheck_payment"](call)
+        self.assertEqual(pending[id_], original)
+        bot.edit_message_text.assert_called_once()
+        bot.send_message.assert_not_called()
+        th.assert_called_once_with(target=mirror_sync, daemon=True)
+        # Cancelled requests cannot be rechecked or re-created with a stale button.
+        th.reset_mock()
+        pending[id_]["status"] = "cancelled"
+        ns["handle_recheck_payment"](call)
+        th.assert_not_called()
+        pending[id_] = {**self.req, "method": "فودافون كاش ومحافظ إلكترونية", "phone": "01012345678", "sender_phone_claim": "01012345678"}
+        _, phone_keyboard = view(id_, lg="ar", has_photo=False)
+        self.assertIn(("🔄 إعادة التحقق من الرقم", f"recheck_pay_{id_}"), phone_keyboard.buttons)
+        self.assertTrue(any(callback.startswith("edit_pay_phone_") for label, callback in phone_keyboard.buttons))
+
 if __name__=="__main__":
     unittest.main()
