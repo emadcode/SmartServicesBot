@@ -11419,9 +11419,10 @@ def admin_api_ai_chat():
                 conv_lines.append(f"{who}: {r_txt}")
         hist_block = ("\n\nRECENT_CONVERSATION:\n" + "\n".join(conv_lines)) if conv_lines else ""
         full_prompt = f"{sys_prompt}{hist_block}\n\nEmad: {user_msg}\nNora:"
-        _t_brain0 = time.monotonic()
+        import time as _time
+        _t_brain0 = _time.monotonic()
         raw_txt, engine = noor_router.route('brain', DATA_DIR, PRICE_SETTINGS, full_prompt, max_tokens=200 if voice_mode else 640)
-        _brain_ms = round((time.monotonic() - _t_brain0) * 1000.0, 1)
+        _brain_ms = round((_time.monotonic() - _t_brain0) * 1000.0, 1)
         if hasattr(noor_router, 'record_latency'):
             noor_router.record_latency('brain_ms', _brain_ms)
         if raw_txt:
@@ -11496,9 +11497,10 @@ def admin_api_ai_transcribe():
     raw=f.read(6291457)
     if not raw or len(raw)>6291456:
         return jsonify(ok=False,error='invalid_size'),413
-    _t_stt0 = time.monotonic()
+    import time as _time
+    _t_stt0 = _time.monotonic()
     text,engine=noor_router.route('listen',DATA_DIR,PRICE_SETTINGS,raw,f.mimetype)
-    _stt_ms = round((time.monotonic() - _t_stt0) * 1000.0, 1)
+    _stt_ms = round((_time.monotonic() - _t_stt0) * 1000.0, 1)
     if hasattr(noor_router, 'record_latency'):
         noor_router.record_latency('stt_ms', _stt_ms)
     if not text:
@@ -11581,9 +11583,10 @@ def admin_api_ai_tts():
         'Jenny': 'en-US-JennyNeural',
         'Guy': 'en-US-GuyNeural',
     }.get(voice_name, voice_name)
-    _t_tts0 = time.monotonic()
+    import time as _time
+    _t_tts0 = _time.monotonic()
     audio,engine=noor_router.route('speech',DATA_DIR,PRICE_SETTINGS,spoken_text,preferred=preferred,emotion=emotion,fast=fast)
-    _tts_ms = round((time.monotonic() - _t_tts0) * 1000.0, 1)
+    _tts_ms = round((_time.monotonic() - _t_tts0) * 1000.0, 1)
     if hasattr(noor_router, 'record_latency'):
         noor_router.record_latency('tts_ms', _tts_ms)
     if not audio:
