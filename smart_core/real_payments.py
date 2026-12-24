@@ -390,6 +390,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
     linked = []
     mismatches = []
     name_review_count = 0
+    name_reviews = []
     now_t = _now_ts()
 
     active_reqs = []
@@ -422,6 +423,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
             consumed_norm = {str(r).strip().lower() for r in (consumed_refs or set()) if str(r).strip()}
             matches = {}
             request_counts = {}
+            name_request_counts = {}
             for row in rows:
                 obs_snd = _norm_phone(row["sender"])
                 obs_ref = str(row["ref"] or "").strip().lower()
@@ -467,7 +469,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                     candidate_amount = _egp_to_piastres(candidate.get("amount_egp") or candidate.get("amount") or 0)
                     if candidate_amount == obs_amt and (not candidate_ref or candidate_ref == obs_ref):
                         observed_name = row["sender_name"] or row["sender"]
-                        submitted_name = candidate.get("sender_name") or candidate.get("phone") or ""
+                        submitted_name = candidate.get("sender_name") or candidate.get("sender_name_claim") or candidate.get("phone") or ""
                         if ar.supplementary_name_match(submitted_name, observed_name):
                             name_hints.append(candidate_id)
                     if not identity_ok:
@@ -479,6 +481,8 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                 matches[row["event_id"]] = (identity_hits, candidates, name_hints)
                 for rid, _ in candidates:
                     request_counts[rid] = request_counts.get(rid, 0) + 1
+                for rid in name_hints:
+                    name_request_counts[rid] = name_request_counts.get(rid, 0) + 1
 
             for row in rows:
                 ev_id = row["event_id"]
@@ -509,9 +513,14 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
                     note = "Identity matched but the requested amount differs; manual reconciliation required."
                 elif name_hints:
                     new_status = "observed_unverified"
-                    note = ("اسم المُرسل متوافق كدليل مساعد فقط — يلزم ربط مستقل بالطلب؛ لا يُشحن تلقائياً."
-                            if len(name_hints) == 1 else
-                            "عدة أسماء متشابهة — دليل غير حاسم؛ يلزم ربط مستقل بالطلب.")
+                    ambiguous_name = len(name_hints) != 1 or any(name_request_counts.get(rid,0) != 1 for rid in name_hints)
+                    note = ("الاسم متوافق كدليل مساعد فقط — يلزم ربط مستقل بالطلب؛ لا يُشحن تلقائياً."
+                            if not ambiguous_name else
+                            "عدة طلبات أو تحويلات باسم متشابه — دليل مساعد غير حاسم؛ يلزم ربط مستقل بالطلب.")
+                    # Review IDs only, NEVER set matched_req_id or authorize credit from a name.
+                    note += " | طلبات محتملة: " + ", ".join(name_hints[:10])
+                    name_reviews.append({"event_id":ev_id,"request_ids":name_hints,"ambiguous":ambiguous_name,
+                                         "requires_review":True,"verified_financial_proof":False})
                     name_review_count += 1
                 else:
                     new_status = "observed_unverified"
@@ -535,6 +544,7 @@ def reconcile_real_pending_requests(data_dir, pending_payments: dict, *, sync_re
         "linked": linked,
         "mismatches": mismatches,
         "supplementary_name_review_count": name_review_count,
+        "name_review_candidates": name_reviews,
         "real_credit_applied": False,
     }
 
@@ -649,8 +659,9 @@ def get_real_transfers_dashboard(
     blockers: list[str] | None = None,
     limit: int = 80,
     allow_local: bool = False,
+    consumed_refs: set | None = None,
 ) -> dict:
-    recon = reconcile_real_pending_requests(data_dir, pending_payments, sync_remote=sync, allow_local=allow_local) if sync else None
+    recon = reconcile_real_pending_requests(data_dir, pending_payments, sync_remote=sync, allow_local=allow_local, consumed_refs=consumed_refs) if sync else None
     lim = max(1, min(200, int(limit or 80)))
     with _LOCK:
         conn = _connect(data_dir)
