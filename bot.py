@@ -12092,6 +12092,15 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
     with _CLAIM_LOCK:
         with DB_LOCK:
             cur_bal = float((get_user(uid_str) or {}).get("balance", 0.0) or 0.0)
+            self_evidence = (meta or {}).get("owner_self_evidence")
+            if self_evidence is not None:
+                if (str(self_evidence.get("external_id") or "") != req_id
+                        or str(self_evidence.get("ref") or "") != ref_clean
+                        or smart_auto_recharge.amount_to_piastres(amount_egp) != self_evidence.get("amount")
+                        or not smart_auto_recharge.owner_self_recharge_allowed(
+                            PENDING_PAYMENTS.get(req_id, {}), self_evidence, ADMIN_ID,
+                            PAYMENT_NUMBER, os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT"))):
+                    return {"ok": False, "error": "owner_self_claim_no_longer_authorized", "balance_after": cur_bal}
             existing = PROCESSED_TX.get(ref_clean) or PROCESSED_TX.get(ref_dedup) or (PROCESSED_TX.get(credit_key) if credit_key else None)
             ts_now = time.time()
             recovering_reserved = False
@@ -12120,7 +12129,10 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                         return {"ok": False, "error": "ambiguous_crash_state_review_required", "balance_after": cur_bal}
                 else:
                     # Already committed (or legacy entry) — ensure Stage 4 metadata is complete, NEVER double-credit
-                    _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
+                    # A different claimant must not receive a synthetic completed transaction.
+                    if (str(existing.get("req_id") or "") == req_id and str(existing.get("uid") or "") == uid_str
+                            and _has_verified_wallet_ledger_entry(uid_str, ref_clean, req_id)):
+                        _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
                     return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
             else:
                 p_req = PENDING_PAYMENTS.get(req_id)
@@ -12293,8 +12305,14 @@ def _run_verified_auto_recharge_cycle():
         provider = smart_auto_recharge.normalize_provider(enriched.get("provider"))
         # Some cross-channel SMS receipts report our own receiving wallet in the sender field.
         # Keep that authentic observation for review, not as a payer-phone financial match.
-        if provider == "vodafone" and not enriched.get("wallet_intent_id") and _payment_phone_equals_receiving_wallet(enriched.get("sender"), PAYMENT_NUMBER):
-            continue
+        owner_self = provider == "vodafone" and not enriched.get("wallet_intent_id") and _payment_phone_equals_receiving_wallet(enriched.get("sender"), PAYMENT_NUMBER)
+        if owner_self:
+            owner = str(globals().get("ADMIN_ID") or "")
+            self_req = pending_snap.get(str(enriched.get("external_id") or ""), {})
+            if not owner or not smart_auto_recharge.owner_self_recharge_allowed(
+                self_req, enriched, owner, PAYMENT_NUMBER, os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT")
+            ):
+                continue
         configured_account = str(os.environ.get("REAL_PAYMENT_" + provider.upper() + "_ACCOUNT", "") or "").strip()
         if not configured_account or configured_account != str(enriched.get("account") or ""):
             continue
@@ -12307,13 +12325,20 @@ def _run_verified_auto_recharge_cycle():
                 continue
         else:
             enriched.setdefault("source", "sms")
+        def guarded_credit(uid, amount, ref, meta, evidence=enriched):
+            # The pinned owner request, not an alternate match, must reach the atomic ledger.
+            if (str(uid) != str(ADMIN_ID) or str(meta.get("req_id") or "") != str(evidence.get("external_id") or "")
+                    or str(ref) != str(evidence.get("ref") or "")):
+                return {"ok": False, "error": "owner_self_claim_mismatch"}
+            return _atomic_credit_verified_gateway_balance(uid, amount, ref, {**meta, "owner_self_evidence": evidence})
+
         out = smart_auto_recharge.evaluate_and_process_candidate(
             DATA_DIR,
             enriched,
             pending_snap,
             mode="production",
             wallet_allowlist=allowed_wallets or None,
-            credit_fn=_atomic_credit_verified_gateway_balance,
+            credit_fn=guarded_credit if owner_self else _atomic_credit_verified_gateway_balance,
             notify_fn=_notify_verified_auto_recharge,
         )
         processed += 1
@@ -23359,15 +23384,32 @@ def receive_payment_proof(message):
                 candidate = {**old, "sender_phone_claim": norm_phone} if eligible else {}
                 dest = smart_auto_recharge.receiving_provider_for_request(candidate)
                 phone_claim = smart_auto_recharge.cross_channel_sender_phone(candidate, dest) if eligible else ""
-                if phone_claim and _payment_phone_equals_receiving_wallet(phone_claim, PAYMENT_NUMBER):
+                owner_self_claim = False
+                own_ref = norm_phone.translate(ARABIC_DIGITS_TRANS).strip()
+                if (eligible and dest == "vodafone" and _cross_channel_sender_details_needed(old)
+                        and str(user_id) == str(ADMIN_ID) and str(message.from_user.id) == str(ADMIN_ID)
+                        and getattr(message.chat, "type", "") == "private"
+                        and re.fullmatch(r"[0-9]{12}", own_ref)
+                        and os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT")
+                        and not PROCESSED_TX.get(own_ref)
+                        and not PROCESSED_TX.get(f"scg_ref_vodafone_{own_ref}")):
+                    own_phone = smart_auto_recharge.normalize_sender("vodafone", PAYMENT_NUMBER)
+                    if re.fullmatch(r"01[0125][0-9]{8}", own_phone or ""):
+                        owner_self_claim = True
+                        phone_claim = own_phone
+                if phone_claim and _payment_phone_equals_receiving_wallet(phone_claim, PAYMENT_NUMBER) and not owner_self_claim:
                     phone_claim = ""
                 if phone_claim:
                     if _cross_channel_sender_details_needed(old):
                         old["sender_name_claim"] = str(old.get("phone") or "")[:120]
                     old["phone"] = phone_claim
                     old["sender_phone_claim"] = phone_claim
+                    if owner_self_claim:
+                        old["receiving_ref"] = own_ref
+                        old["receiving_account"] = os.environ["REAL_PAYMENT_VODAFONE_ACCOUNT"]
+                        old["owner_self_authorized_by"] = str(ADMIN_ID)
                     old["receipt_review_required"] = False
-                    old["recovery_reason"] = "sender_phone_confirmed"
+                    old["recovery_reason"] = "owner_self_reference_claim" if owner_self_claim else "sender_phone_confirmed"
                     old["awaiting_proof_match"] = True
                     save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
             if not phone_claim:
@@ -23903,6 +23945,9 @@ def handle_edit_pay_phone(call):
     is_insta_m = ('instapay' in str(method).lower() or 'إنستاباي' in str(method).lower() or 'انستاباي' in str(method).lower())
     if is_insta_m:
         prompt_txt = "✏️ Send the sender phone number for matching." if lg == 'en' else "✏️ أرسل رقم الهاتف المحوّل منه لمطابقة الطلب بالتحويل الوارد. لا تحوّل مرة أخرى."
+        if str(user_id) == str(ADMIN_ID) and str(call.from_user.id) == str(ADMIN_ID) and _cross_channel_sender_details_needed(req_obj):
+            prompt_txt = ("✏️ Send the sender phone number, or for your own transfer enter the exact Vodafone Cash incoming transaction reference. Do not pay again."
+                          if lg == 'en' else "✏️ أرسل رقم المرسل، أو لو التحويل من حسابك لنفسك اكتب رقم العملية من رسالة استلام فودافون كاش. لا تحوّل مرة أخرى.")
     else:
         prompt_txt = "✏️ Send the transfer phone/name or receipt screenshot 📸:" if lg == 'en' else "✏️ **أرسل الآن رقم الهاتف / الاسم المحوّل منه أو صورة إيصال التحويل 📸:**"
     mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✖️ Cancel" if lg == 'en' else "✖️ إلغاء", callback_data="recharge_cancel"))

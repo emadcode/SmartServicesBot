@@ -41,6 +41,27 @@ class CrossChannelTests(unittest.TestCase):
             result=ar.evaluate_and_process_candidate(d,self.event,{"fixture_req":self.req},**kwargs)
             self.assertFalse(result.get("credited"),result)
             self.assertEqual(ar.get_sandbox_balance_egp(d,"fixture_user"),100.0)
+    def test_owner_self_exact_reference_is_not_a_public_phone_bypass(self):
+        owner="1234567"
+        req={**self.req,"user_id":owner,"receiving_ref":"000000000123",
+             "owner_self_authorized_by":owner,"sender_name_claim":"Sample Alpha"}
+        event={**self.event,"customer":owner,"ref":"000000000123","sender_name":"SAMPLE ALPHA BETA"}
+        args=(owner,"01012345678","wallet1")
+        self.assertTrue(ar.owner_self_recharge_allowed(req,event,*args))
+        for bad in ({"user_id":"other"},{"owner_self_authorized_by":"other"},{"receiving_ref":""},
+                    {"receipt_review_required":True},{"status":"cancelled"},{"amount_egp":99.0}):
+            self.assertFalse(ar.owner_self_recharge_allowed({**req,**bad},event,*args))
+        for bad in ({"customer":"other"},{"ref":"000000000124"},{"source":"notification"},
+                    {"device_source_allowed":False},{"sender_name":"Different User"},{"sender_name":""},
+                    {"account":"other"},{"amount":2000}):
+            self.assertFalse(ar.owner_self_recharge_allowed(req,{**event,**bad},*args))
+        self.assertFalse(ar.owner_self_recharge_allowed(req,event,"other",args[1],args[2]))
+        with tempfile.TemporaryDirectory() as d:
+            kwargs={"mode":"sandbox","now_ts":self.now,"wallet_allowlist":["wallet1"]}
+            self.assertTrue(ar.evaluate_and_process_candidate(d,event,{"fixture_req":req},**kwargs)["credited"])
+            self.assertFalse(ar.evaluate_and_process_candidate(d,event,{"fixture_req":req},**kwargs)["credited"])
+            self.assertEqual(ar.get_sandbox_balance_egp(d,owner),100.0)
+
     def test_names_and_receipts_not_financial_binding(self):
         self.assertTrue(ar.supplementary_name_match("محمد أحمد علي","MOHAMMAD AHMED"))
         self.assertFalse(ar.supplementary_name_match("محمد أحمد","Different Person"))

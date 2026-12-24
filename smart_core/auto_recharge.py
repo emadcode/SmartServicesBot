@@ -878,6 +878,34 @@ def cross_channel_sender_phone(req: Dict[str, Any], receiving: str) -> str:
     phone = normalize_sender(receiving, raw)
     return phone if re.fullmatch(r"01[0125]\d{8}", phone or "") else ""
 
+def owner_self_recharge_allowed(req, candidate, owner_id, receiving_phone, receiving_account):
+    """Primary-owner exact receiving-reference claim; never a general self-phone bypass."""
+    owner = str(owner_id or "").strip()
+    dest = str(receiving_account or "").strip()
+    if not isinstance(req, dict) or not isinstance(candidate, dict) or not owner.isdigit() or not dest:
+        return False
+    if (str(req.get("user_id") or "") != owner or str(req.get("owner_self_authorized_by") or "") != owner
+            or str(candidate.get("customer") or "") != owner or req.get("status") != "pending"
+            or req.get("receipt_review_required") or req.get("wallet_intent_id")
+            or receiving_provider_for_request(req) != "vodafone" or not is_cross_channel_request(req, "vodafone")
+            or str(req.get("receiving_account") or "") != dest):
+        return False
+    ref = str(req.get("receiving_ref") or "")
+    phone = normalize_sender("vodafone", receiving_phone)
+    if not re.fullmatch(r"[0-9]{12}", ref) or not re.fullmatch(r"01[0125][0-9]{8}", phone or ""):
+        return False
+    if (str(candidate.get("ref") or "") != ref or candidate.get("source") != "sms"
+            or candidate.get("device_source_allowed") is not True
+            or normalize_provider(candidate.get("provider")) != "vodafone"
+            or str(candidate.get("account") or "") != dest or not candidate.get("event_id")
+            or not candidate.get("device") or cross_channel_sender_phone(req, "vodafone") != phone
+            or normalize_sender("vodafone", candidate.get("sender")) != phone
+            or amount_to_piastres(req.get("amount_egp")) != _candidate_amount_piastres(candidate)):
+        return False
+    # A registered name is supplementary to the exact receiving reference and authenticated owner.
+    return supplementary_name_match(req.get("sender_name_claim"), candidate.get("sender_name"))
+
+
 def receiving_reference_for_request(req: Dict[str, Any], receiving: str) -> str:
     if is_cross_channel_request(req, receiving):
         return str(req.get("receiving_ref") or "").strip()
