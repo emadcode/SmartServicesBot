@@ -213,5 +213,16 @@ class CrossChannelTests(unittest.TestCase):
         matcher.assert_called_once()
         self.assertEqual(matcher.call_args.args[1]["ref"], good["ref"])
 
+    def test_instapay_wallet_checkout_explains_direct_account_difference(self):
+        src = Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "choose_payment_gateway")
+        segment = ast.get_source_segment(src, fn)
+        self.assertIn("Electronic Wallet", segment)
+        self.assertIn("محفظة إلكترونية", segment)
+        self.assertIn("Direct InstaPay account transfers require separate bank verification", segment)
+        self.assertIn("التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا", segment)
+        self.assertIn("'receiving_provider': 'vodafone'", segment)
+
 if __name__=="__main__":
     unittest.main()
