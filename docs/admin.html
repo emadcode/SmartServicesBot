@@ -1231,6 +1231,10 @@
             <div id="pgStudioHistory" style="margin-top:4px; color:var(--ss-muted);">اختر «سجل» بجانب أي مصدر لعرض إصداراته واسترجاع نسخة سابقة.</div>
           </div>
         </div>
+        <div style="margin-top:10px; background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:10px; padding:10px; font-size:11.5px;">
+          <strong>📡 آخر التحويلات المرصودة وتفاصيل المرسل (مدمجة بدون تكرار)</strong>
+          <div id="pgStudioTransfers" style="margin-top:6px; overflow-x:auto; color:var(--ss-muted);">اضغط «تحديث الاستوديو» لعرض التفاصيل.</div>
+        </div>
       </div>
 
       <div id="secMonitorBox" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
@@ -18969,6 +18973,12 @@ async function loadGatewayStudio(){
       </div></div>`).join(''):'<div style="color:var(--ss-muted);font-size:12px;">لا توجد مصادر ديناميكية مضافة بعد على هذه البيئة (مصادر فودافون كاش الحالية تعمل دون تأثر).</div>';
     const sec=document.getElementById('pgStudioSecEvents');
     if(sec)sec.innerHTML=(r.security_events||[]).slice(0,6).map(e=>`<div>[${_pgEsc(e.severity)}] <b>${_pgEsc(e.kind)}</b>: ${_pgEsc(e.detail)}</div>`).join('')||'لا توجد أحداث أمنية حديثة.';
+    const trBox=document.getElementById('pgStudioTransfers');
+    if(trBox){
+      const fmt=ts=>{if(!ts)return '—';try{return new Date(Number(ts)*1000).toLocaleString('en-GB',{timeZone:'Africa/Cairo'});}catch{return String(ts);}};
+      const tlist=r.transfers||[];
+      trBox.innerHTML=tlist.length?`<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="text-align:right;border-bottom:1px solid var(--ss-border);"><th>المزوّد/المصدر</th><th>المرسل (اسم/رقم)</th><th>المبلغ</th><th>المرجع</th><th>الاستلام (القاهرة)</th></tr></thead><tbody>${tlist.slice(0,15).map(t=>`<tr style="border-bottom:1px solid var(--ss-border);"><td>${_pgEsc(t.provider)} · ${_pgEsc(t.source)}${t.corroborated_source?(' + '+_pgEsc(t.corroborated_source)):''}</td><td>${_pgEsc(t.sender_name||'—')} / ${_pgEsc(t.sender_phone||t.sender||'—')}</td><td>${_pgEsc((Number(t.amount||0)/100).toFixed(2))} EGP</td><td><code>${_pgEsc(t.ref)}</code></td><td>${_pgEsc(fmt(t.received||t.occurred))}</td></tr>`).join('')}</tbody></table>`:'لا توجد تحويلات مرصودة على هذه البيئة بعد.';
+    }
   }catch(e){if(sum)sum.textContent='خطأ اتصال: '+e.message;}
 }
 async function pgStudioSaveSource(){
