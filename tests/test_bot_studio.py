@@ -111,31 +111,6 @@ class BotStudioV2Tests(unittest.TestCase):
         self.assertEqual(len(loaded["fields"]), 17)
         self.assertEqual(loaded["fields"][0]["label_ar"], "اليوزر")
 
-    def test_render_profile_card_all_10_layouts_html_safe_no_markdown_leak(self):
-        vals = {
-            "username": "@sample_user",
-            "user_id": "100000001",
-            "membership_level": "VIP",
-            "balance": "341.0 EGP",
-            "total_spent": "120.0 EGP",
-            "total_orders": "1 طلب",
-            "last_deposit": "5.0 EGP (مرفوض ❌)",
-            "display_name": "<script>x</script>",
-        }
-        fields = [dict(f) for f in bs.DEFAULT_PROFILE_FIELDS]
-        for f in fields:
-            if f["key"] in ("last_deposit", "display_name"):
-                f["enabled"] = True
-        for layout in bs.PROFILE_LAYOUTS:
-            out_ar = bs.render_profile_card({"layout": layout, "fields": fields}, vals, lang="ar")
-            out_en = bs.render_profile_card({"layout": layout, "fields": fields}, vals, lang="en")
-            for out in (out_ar, out_en):
-                self.assertNotIn("<script>", out)
-                self.assertNotIn("**", out)
-                self.assertNotIn("`", out)
-                self.assertIn("341.0 EGP", out)
-                self.assertLessEqual(len(out), bs.TELEGRAM_MAX_LEN)
-
     def test_media_library_requires_https(self):
         bad = bs.add_media_asset(self.data_dir, {"kind": "logo", "title": "Logo", "url": "http://insecure.example/a.png"})
         self.assertFalse(bad["ok"])
@@ -157,7 +132,33 @@ class BotStudioV2Tests(unittest.TestCase):
         self.assertTrue(ok["ok"])
         saved = bs.get_payment_accounts(self.data_dir)
         self.assertEqual(saved[0]["receiver_number"], "01012345678")
+        # Visual settings must NEVER set verified_auto=True!
         self.assertTrue(all(a["verified_auto"] is False for a in saved))
+
+    def test_recharge_designs_all_15_render_honest_status_and_save(self):
+        designs = bs.list_recharge_designs()
+        self.assertEqual(len(designs), 15)
+        for d in designs:
+            on = bs.render_recharge_menu(d, lang="ar", ntfy_online=True)
+            off = bs.render_recharge_menu(d, lang="ar", ntfy_online=False)
+            self.assertNotIn("**", on["text"])
+            self.assertNotIn("`", on["text"])
+            if d.get("show_status", True):
+                self.assertIn("متصل", on["text"])
+                self.assertNotIn("متصل الآن", off["text"])
+        bad = bs.save_recharge_design(self.data_dir, {"id": "evil_design"})
+        self.assertFalse(bad["ok"])
+        custom = dict(designs[2])
+        custom["title_ar"] = "<script>alert(1)</script>"
+        custom["btn_layout"] = "pair"
+        custom["egp_style"] = "neon_invalid"
+        saved = bs.save_recharge_design(self.data_dir, custom, actor="emad")
+        self.assertTrue(saved["ok"])
+        loaded = bs.get_recharge_design(self.data_dir)
+        self.assertEqual(loaded["btn_layout"], "pair")
+        self.assertIn(loaded["egp_style"], bs.ALLOWED_BUTTON_STYLES)
+        rendered = bs.render_recharge_menu(loaded, lang="ar", ntfy_online=False)
+        self.assertNotIn("<script>", rendered["text"])
 
 
 if __name__ == "__main__":

@@ -819,11 +819,12 @@
         <span class="badge" id="bsTokenSafeBadge">التوكن محمي بالسيرفر</span>
       </div>
 
-      <!-- Simple 3-Tab Mode Switcher -->
+      <!-- Simple 4-Tab Mode Switcher -->
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--ss-border);">
         <button type="button" id="bsModeBtnProfile" class="btn-primary" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('profile')">1) تصميم «حسابي» وملف العميل</button>
-        <button type="button" id="bsModeBtnTemplates" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('templates')">2) القوالب والرسائل (30 × 18)</button>
-        <button type="button" id="bsModeBtnAdvanced" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('advanced')">3) الوسائط، الحسابات، وسجل الإصدارات</button>
+        <button type="button" id="bsModeBtnRecharge" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('recharge')">2) تصميم «شحن الرصيد» (15 شكلاً)</button>
+        <button type="button" id="bsModeBtnTemplates" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('templates')">3) القوالب والرسائل (30 × 18)</button>
+        <button type="button" id="bsModeBtnAdvanced" class="btn-muted" style="font-size:13px; padding:7px 14px;" onclick="bsSwitchMode('advanced')">4) الوسائط، الحسابات، وسجل الإصدارات</button>
       </div>
 
       <style>@media(max-width:960px){#bsMainGrid{grid-template-columns:1fr!important;}#bsStickyPrev{position:static!important;}}</style>
@@ -855,7 +856,87 @@
             <div style="margin-top:12px; font-size:12px; color:var(--ss-muted);" id="bsProfileStatusMsg">تلميح: البيانات الحقيقية لكل عميل تُسحب تلقائياً من قاعدة البيانات.</div>
           </div>
 
-          <!-- MODE 2: Templates, Messages & Buttons (30 x 18) -->
+          <!-- MODE 2: Recharge Menu Designer (15 Distinct Designs + Live Preview) -->
+          <div id="bsPaneRecharge" style="display:none; background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0; font-size:15px;">تصميم شاشة «شحن الرصيد» في البوت</h3>
+                <small style="color:var(--ss-muted);">اختار أي شكل من الـ 15 تصميماً — يظهر فوراً في المعاينة، وبعد الحفظ يتغير في البوت الحقيقي مباشرة بدون إعادة تشغيل.</small>
+              </div>
+              <button type="button" class="btn-primary" style="font-size:12.5px; padding:8px 16px;" onclick="bsSaveRechargeDesign()">حفظ وتطبيق على «شحن الرصيد»</button>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <strong style="display:block; font-size:12.5px; margin-bottom:6px;">اختر شكلاً جاهزاً (15 تصميماً مختلفاً):</strong>
+              <div id="bsRechargePresetsWrap" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:6px;"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:12px;">
+              <div>
+                <label for="bsRcTitleInput" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">عنوان الرسالة</label>
+                <input id="bsRcTitleInput" type="text" style="width:100%; font-size:12.5px; padding:6px 8px;" oninput="bsOnRechargeDraftChange()">
+              </div>
+              <div>
+                <label for="bsRcSepInput" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">الخط الفاصل</label>
+                <input id="bsRcSepInput" type="text" style="width:100%; font-size:12.5px; padding:6px 8px;" oninput="bsOnRechargeDraftChange()">
+              </div>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <label for="bsRcSubInput" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">نص التوجيه</label>
+              <textarea id="bsRcSubInput" rows="3" style="width:100%; font-size:12.5px; padding:6px 8px; direction:rtl; font-family:inherit;" oninput="bsOnRechargeDraftChange()"></textarea>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:12px; font-size:12px; background:var(--ss-subtle); padding:8px 10px; border-radius:8px; border:1px solid var(--ss-border);">
+              <label style="display:inline-flex; gap:5px; align-items:center; cursor:pointer;"><input id="bsRcQuoteChk" type="checkbox" onchange="bsOnRechargeDraftChange()"> داخل إطار اقتباس</label>
+              <label style="display:inline-flex; gap:5px; align-items:center; cursor:pointer;"><input id="bsRcStatusChk" type="checkbox" onchange="bsOnRechargeDraftChange()"> إظهار حالة التحقق الحقيقية</label>
+              <label style="display:inline-flex; gap:5px; align-items:center; cursor:pointer;"><input id="bsRcHintChk" type="checkbox" onchange="bsOnRechargeDraftChange()"> سطر صورة الإيصال</label>
+              <label style="display:inline-flex; gap:5px; align-items:center; cursor:pointer;"><input id="bsRcShowPpChk" type="checkbox" onchange="bsOnRechargeDraftChange()"> إظهار زر PayPal</label>
+              <label style="display:inline-flex; gap:5px; align-items:center;">ترتيب الأزرار:
+                <select id="bsRcBtnLayoutSel" style="font-size:11.5px; padding:3px 6px;" onchange="bsOnRechargeDraftChange()">
+                  <option value="stack">تحت بعض (عمودي)</option>
+                  <option value="pair">جنباً إلى جنب (صف واحد)</option>
+                </select>
+              </label>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-bottom:10px;">
+              <div style="background:var(--ss-subtle); padding:8px; border-radius:8px; border:1px solid var(--ss-border);">
+                <label for="bsRcEgpLabel" style="font-size:11.5px; font-weight:700;">زر الدفع المصري</label>
+                <div style="display:flex; gap:6px; margin-top:4px;">
+                  <input id="bsRcEgpLabel" type="text" style="flex:1; font-size:12px; padding:5px 7px;" oninput="bsOnRechargeDraftChange()">
+                  <select id="bsRcEgpStyle" style="font-size:11px; padding:4px;" onchange="bsOnRechargeDraftChange()">
+                    <option value="success">أخضر</option><option value="primary">أزرق</option><option value="default">افتراضي</option><option value="danger">أحمر</option>
+                  </select>
+                </div>
+              </div>
+              <div style="background:var(--ss-subtle); padding:8px; border-radius:8px; border:1px solid var(--ss-border);">
+                <label for="bsRcPpLabel" style="font-size:11.5px; font-weight:700;">زر PayPal</label>
+                <div style="display:flex; gap:6px; margin-top:4px;">
+                  <input id="bsRcPpLabel" type="text" style="flex:1; font-size:12px; padding:5px 7px;" oninput="bsOnRechargeDraftChange()">
+                  <select id="bsRcPpStyle" style="font-size:11px; padding:4px;" onchange="bsOnRechargeDraftChange()">
+                    <option value="primary">أزرق</option><option value="success">أخضر</option><option value="default">افتراضي</option><option value="danger">أحمر</option>
+                  </select>
+                </div>
+              </div>
+              <div style="background:var(--ss-subtle); padding:8px; border-radius:8px; border:1px solid var(--ss-border);">
+                <label for="bsRcHomeLabel" style="font-size:11.5px; font-weight:700;">زر الرئيسية</label>
+                <div style="display:flex; gap:6px; margin-top:4px;">
+                  <input id="bsRcHomeLabel" type="text" style="flex:1; font-size:12px; padding:5px 7px;" oninput="bsOnRechargeDraftChange()">
+                  <select id="bsRcHomeStyle" style="font-size:11px; padding:4px;" onchange="bsOnRechargeDraftChange()">
+                    <option value="default">افتراضي</option><option value="primary">أزرق</option><option value="success">أخضر</option><option value="danger">أحمر</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; font-size:12px; color:var(--ss-muted);">
+              <label style="display:inline-flex; gap:5px; align-items:center; cursor:pointer;"><input id="bsRcPrevOnlineChk" type="checkbox" checked onchange="bsRenderPreview()"> معاينة الحالة: متصل تلقائياً (أو غير متصل)</label>
+              <span id="bsRechargeStatusMsg">ملاحظة: زر «شحن تجريبي Sandbox» يبقى للأدمن فقط ولا يظهر للعملاء أبداً.</span>
+            </div>
+          </div>
+
+          <!-- MODE 3: Templates, Messages & Buttons (30 x 18) -->
           <div id="bsPaneTemplates" style="display:none; background:var(--ss-surface); border:1px solid var(--ss-border); border-radius:12px; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
               <strong style="font-size:14px;">مكتبة القوالب والرسائل (30 تصميماً جاهزاً)</strong>
@@ -18039,7 +18120,7 @@ ssV3Select=function(name){
 <script src="./assets/smart-saas.js?v=9"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 <script>
-let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileLayoutLabels={}, _bsStageLabels={}, _bsProfileCfg={layout:'professional_table',fields:[]}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false, _bsMode='profile';
+let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileLayoutLabels={}, _bsStageLabels={}, _bsProfileCfg={layout:'professional_table',fields:[]}, _bsRcDesigns=[], _bsRcCfg={id:'fintech_clean'}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false, _bsMode='profile';
 const _bsDefaultLayoutLabels={membership_wallet:'بطاقة العضوية والمحفظة',professional_table:'جدول احترافي مرتب',branded_banner:'بانر بهوية المتجر',minimal_profile:'بسيط وهادئ',premium_membership:'عضوية فاخرة VIP',compact_arabic:'عربي مختصر',classic_profile:'كلاسيكي تيليجرام',fintech_wallet:'محفظة فينتك حديثة',detailed_summary:'ملخص حساب مفصّل',custom_profile:'تخصيص حر'};
 const _bsDefaultStageLabels={main_menu:'القائمة الرئيسية',profile:'حسابي (الملف)',membership_wallet:'بطاقة المحفظة',recharge_menu:'قائمة الشحن',amount_selection:'اختيار المبلغ',method_selection:'طريقة الدفع',payment_instructions:'تفاصيل التحويل',sender_info:'بيانات المحوّل',receipt_submission:'إرفاق الإيصال',payment_verification:'جاري التحقق',success:'نجاح الشحن',failed:'فشل التحقق',manual_review:'مراجعة يدوية',cancelled:'إلغاء العملية',services:'المتجر والخدمات',orders:'طلباتي',referrals:'الإحالات',settings:'الإعدادات'};
 const _bsSample={amount:'50',currency:'EGP',wallet_number:'01000000000',receiver_name:'SmartService',sender_name:'أحمد علي',sender_phone:'01000000001',transaction_id:'000123456789',customer_name:'عميل تجريبي',customer_balance:'341',bot_username:'@SmartServicesBot',support_username:'@Support',user_id:'100000001',username:'@sample_user',membership_level:'🌱 Starter',total_spent:'120',total_orders:'1',referral_link:'https://t.me/SmartServicesBot?start=ref_demo',balance_usd:'$6.04 USD',total_deposits:'341 EGP',active_subscriptions:'2',accepted_referrals:'0',referral_earnings:'0 EGP',registered_at:'2026-12-01',last_activity:'2026-12-24',last_deposit:'50 EGP (مكتمل ✅)',deposit_status:'مكتمل ✅'};
@@ -18139,17 +18220,107 @@ function bsAppendStyledBtnTag(){
 }
 function bsSwitchMode(mode){
   _bsMode=mode||'profile';
-  const pp=document.getElementById('bsPaneProfile'), pt=document.getElementById('bsPaneTemplates'), pa=document.getElementById('bsPaneAdvanced');
-  const bp=document.getElementById('bsModeBtnProfile'), bt=document.getElementById('bsModeBtnTemplates'), ba=document.getElementById('bsModeBtnAdvanced');
+  const pp=document.getElementById('bsPaneProfile'), pr=document.getElementById('bsPaneRecharge'), pt=document.getElementById('bsPaneTemplates'), pa=document.getElementById('bsPaneAdvanced');
+  const bp=document.getElementById('bsModeBtnProfile'), br=document.getElementById('bsModeBtnRecharge'), bt=document.getElementById('bsModeBtnTemplates'), ba=document.getElementById('bsModeBtnAdvanced');
   if(pp)pp.style.display=_bsMode==='profile'?'block':'none';
+  if(pr)pr.style.display=_bsMode==='recharge'?'block':'none';
   if(pt)pt.style.display=_bsMode==='templates'?'block':'none';
   if(pa)pa.style.display=_bsMode==='advanced'?'flex':'none';
   if(bp)bp.className=_bsMode==='profile'?'btn-primary':'btn-muted';
+  if(br)br.className=_bsMode==='recharge'?'btn-primary':'btn-muted';
   if(bt)bt.className=_bsMode==='templates'?'btn-primary':'btn-muted';
   if(ba)ba.className=_bsMode==='advanced'?'btn-primary':'btn-muted';
   const sub=document.getElementById('bsPrevModeSub');
-  if(sub)sub.textContent=_bsMode==='profile'?'معاينة «حسابي» المباشرة':'معاينة المرحلة: '+(_bsStageLabels[_bsStage]||_bsDefaultStageLabels[_bsStage]||_bsStage);
+  if(sub)sub.textContent=_bsMode==='profile'?'معاينة «حسابي» المباشرة':(_bsMode==='recharge'?'معاينة «شحن الرصيد» المباشرة':'معاينة المرحلة: '+(_bsStageLabels[_bsStage]||_bsDefaultStageLabels[_bsStage]||_bsStage));
   bsRenderPreview();
+}
+function bsRenderRechargeDesigner(){
+  const wrap=document.getElementById('bsRechargePresetsWrap');
+  if(wrap){
+    wrap.innerHTML=(_bsRcDesigns||[]).map(d=>`<button type="button" class="${_bsRcCfg?.id===d.id?'btn-primary':'btn-muted'}" style="font-size:11.5px;padding:7px 9px;text-align:center;" onclick="bsSelectRechargeDesign('${_bsEsc(d.id)}')">${_bsEsc(d.name_ar)}</button>`).join('');
+  }
+  const setVal=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v??'';};
+  const setChk=(id,v)=>{const el=document.getElementById(id);if(el)el.checked=!!v;};
+  setVal('bsRcTitleInput',_bsRcCfg.title_ar);
+  setVal('bsRcSepInput',_bsRcCfg.sep);
+  setVal('bsRcSubInput',_bsRcCfg.subtitle_ar);
+  setChk('bsRcQuoteChk',_bsRcCfg.quote);
+  setChk('bsRcStatusChk',_bsRcCfg.show_status!==false);
+  setChk('bsRcHintChk',_bsRcCfg.show_receipt_hint!==false);
+  setChk('bsRcShowPpChk',_bsRcCfg.show_paypal!==false);
+  setVal('bsRcBtnLayoutSel',_bsRcCfg.btn_layout||'stack');
+  setVal('bsRcEgpLabel',_bsRcCfg.egp_label);
+  setVal('bsRcEgpStyle',_bsRcCfg.egp_style||'success');
+  setVal('bsRcPpLabel',_bsRcCfg.paypal_label);
+  setVal('bsRcPpStyle',_bsRcCfg.paypal_style||'primary');
+  setVal('bsRcHomeLabel',_bsRcCfg.home_label);
+  setVal('bsRcHomeStyle',_bsRcCfg.home_style||'default');
+}
+function bsSelectRechargeDesign(did){
+  const found=(_bsRcDesigns||[]).find(d=>d.id===did);if(!found)return;
+  _bsRcCfg=JSON.parse(JSON.stringify(found));
+  _bsSetDirty(true);
+  bsRenderRechargeDesigner();
+  bsRenderPreview();
+}
+function bsOnRechargeDraftChange(){
+  const getVal=(id,fb)=>{const el=document.getElementById(id);return el?el.value:fb;};
+  const getChk=(id,fb)=>{const el=document.getElementById(id);return el?el.checked:fb;};
+  _bsRcCfg.title_ar=getVal('bsRcTitleInput',_bsRcCfg.title_ar);
+  _bsRcCfg.sep=getVal('bsRcSepInput',_bsRcCfg.sep);
+  _bsRcCfg.subtitle_ar=getVal('bsRcSubInput',_bsRcCfg.subtitle_ar);
+  _bsRcCfg.quote=getChk('bsRcQuoteChk',_bsRcCfg.quote);
+  _bsRcCfg.show_status=getChk('bsRcStatusChk',true);
+  _bsRcCfg.show_receipt_hint=getChk('bsRcHintChk',true);
+  _bsRcCfg.show_paypal=getChk('bsRcShowPpChk',true);
+  _bsRcCfg.btn_layout=getVal('bsRcBtnLayoutSel','stack');
+  _bsRcCfg.egp_label=getVal('bsRcEgpLabel',_bsRcCfg.egp_label);
+  _bsRcCfg.egp_style=getVal('bsRcEgpStyle','success');
+  _bsRcCfg.paypal_label=getVal('bsRcPpLabel',_bsRcCfg.paypal_label);
+  _bsRcCfg.paypal_style=getVal('bsRcPpStyle','primary');
+  _bsRcCfg.home_label=getVal('bsRcHomeLabel',_bsRcCfg.home_label);
+  _bsRcCfg.home_style=getVal('bsRcHomeStyle','default');
+  _bsSetDirty(true);
+  bsRenderPreview();
+}
+function _bsRenderRechargePreview(bub, kb){
+  const online=!!document.getElementById('bsRcPrevOnlineChk')?.checked;
+  const stLine=_bsPrevLang==='en'?(online?'🟢 Auto-verification is online':'⏳ Auto-check on notice + Manual review'):(online?'🟢 التحقق التلقائي متصل الآن':'⏳ فحص تلقائي عند وصول الإشعار + مراجعة يدوية');
+  const titleHtml=_bsPrevLang==='en'?'💳 <b>Wallet Top-Up</b>':`<b>${_bsEsc(_bsRcCfg.title_ar||'شحن الرصيد')}</b>`;
+  const subHtml=_bsPrevLang==='en'?'Choose a payment method or send the exact amount you transferred (e.g. 50).':_bsEsc(_bsRcCfg.subtitle_ar||'');
+  const hint=_bsRcCfg.show_receipt_hint!==false?(_bsPrevLang==='en'?'\n<i>You can also upload a receipt screenshot.</i>':'\n<i>يمكنك أيضاً إرسال صورة الإيصال لتسريع المطابقة.</i>'):'';
+  const sep=String(_bsRcCfg.sep||'').trim();
+  const sepLine=sep?`${_bsEsc(sep)}\n`:'';
+  const inner=(_bsRcCfg.show_status!==false?`${stLine}\n`:'')+subHtml+hint;
+  bub.innerHTML=_bsRcCfg.quote?`${titleHtml}\n${sepLine}<blockquote style="margin:6px 0;padding:8px 10px;border-right:3px solid #22c55e;background:rgba(34,197,94,.08);border-radius:6px;">${inner}</blockquote>`:`${titleHtml}\n${sepLine}${inner}`;
+  kb.innerHTML='';
+  const mkBtn=(txt,style)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText='flex:1;padding:7px 8px;border:none;border-radius:8px;font-size:12px;font-weight:600;background:'+_bsBtnBg(style)+';color:#fff;';return b;};
+  const egpT=_bsPrevLang==='en'?(online?'🇪🇬 Vodafone Cash / InstaPay (Auto)':'🇪🇬 Vodafone Cash / InstaPay'):(_bsRcCfg.egp_label||'🇪🇬 فودافون كاش / إنستاباي');
+  const ppT=_bsRcCfg.paypal_label||'🅿️ PayPal ($)';
+  const hmT=_bsPrevLang==='en'?'🏠 Home':(_bsRcCfg.home_label||'🏠 الرئيسية');
+  if(_bsRcCfg.btn_layout==='pair'&&_bsRcCfg.show_paypal!==false){
+    const r1=document.createElement('div');r1.style.cssText='display:flex;gap:6px;';
+    r1.appendChild(mkBtn(egpT,_bsRcCfg.egp_style||'success'));
+    r1.appendChild(mkBtn(ppT,_bsRcCfg.paypal_style||'primary'));
+    kb.appendChild(r1);
+  }else{
+    const r1=document.createElement('div');r1.style.cssText='display:flex;';r1.appendChild(mkBtn(egpT,_bsRcCfg.egp_style||'success'));kb.appendChild(r1);
+    if(_bsRcCfg.show_paypal!==false){const r2=document.createElement('div');r2.style.cssText='display:flex;';r2.appendChild(mkBtn(ppT,_bsRcCfg.paypal_style||'primary'));kb.appendChild(r2);}
+  }
+  const rH=document.createElement('div');rH.style.cssText='display:flex;';rH.appendChild(mkBtn(hmT,_bsRcCfg.home_style||'default'));kb.appendChild(rH);
+}
+async function bsSaveRechargeDesign(){
+  bsOnRechargeDraftChange();
+  try{
+    const r=await api('/admin/api/bot-studio/recharge-design',{recharge_design:_bsRcCfg});
+    const msg=document.getElementById('bsRechargeStatusMsg');
+    if(r?.ok){
+      _bsSetDirty(false);
+      if(msg)msg.textContent='✅ تم الحفظ والتطبيق فوراً — اضغط «شحن الرصيد» في تيليجرام الآن لترى التصميم الجديد!';
+      toast('تم حفظ وتطبيق تصميم «شحن الرصيد» على البوت فوراً');
+      bsLoadAll();
+    }else toast(r?.error||'error',true);
+  }catch(e){toast(e.message,true);}
 }
 function _bsRenderProfilePreviewHtml(){
   const layout=document.getElementById('bsProfileLayoutSel')?.value||_bsProfileCfg.layout||'professional_table';
@@ -18223,6 +18394,7 @@ function bsRenderPreview(){
     });
     return;
   }
+  if(_bsMode==='recharge'){_bsRenderRechargePreview(bub,kb);return;}
   const st=_bsTpl?.stages?.[_bsStage];
   if(!st)return;
   const txt=String(st.text||'');
@@ -18381,10 +18553,10 @@ async function bsLoadAll(){
     const ov=await api('/admin/api/bot-studio/overview',null,'GET');
     if(ov?.ok){
       _bsPresets=ov.presets||[];_bsStages=ov.stages||[];_bsStageGroups=ov.stage_groups||{};_bsVars=ov.allowed_vars||[];_bsAccounts=ov.accounts||[];
-      _bsProfileLayouts=ov.profile_layouts||[];_bsProfileLayoutLabels=ov.profile_layout_labels_ar||{};_bsStageLabels=ov.stage_labels_ar||{};_bsProfileCfg=ov.profile_config||{layout:'professional_table',fields:[]};_bsMedia=ov.media||[];
+      _bsProfileLayouts=ov.profile_layouts||[];_bsProfileLayoutLabels=ov.profile_layout_labels_ar||{};_bsStageLabels=ov.stage_labels_ar||{};_bsProfileCfg=ov.profile_config||{layout:'professional_table',fields:[]};_bsRcDesigns=ov.recharge_designs||[];_bsRcCfg=ov.recharge_design||{id:'fintech_clean'};_bsMedia=ov.media||[];
       _bsTpl=JSON.parse(JSON.stringify((ov.draft?.template)||(ov.published?.template)||_bsPresets[0]));
       _bsSetDirty(false);
-      bsRenderPresets();bsRenderVars();bsRenderProfileDesigner();bsRenderMedia();bsRenderAccounts();bsRenderHistory(ov.history||[]);bsRenderAudit(ov.audit||[]);bsSelectStage(_bsStage);bsSwitchMode(_bsMode||'profile');
+      bsRenderPresets();bsRenderVars();bsRenderProfileDesigner();bsRenderRechargeDesigner();bsRenderMedia();bsRenderAccounts();bsRenderHistory(ov.history||[]);bsRenderAudit(ov.audit||[]);bsSelectStage(_bsStage);bsSwitchMode(_bsMode||'profile');
     }
     const idn=await api('/admin/api/bot-studio/identity',null,'GET');
     if(idn?.ok){
