@@ -23,14 +23,205 @@ _HTTP_SESSION.mount('http://', _HTTP_ADAPTER)
 CHOICES = {
     'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
-    'speech': ['auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts',
-               'Aoede', 'Kore', 'Leda', 'Zephyr', 'ar-EG-SalmaNeural', 'en-US-JennyNeural'],
+    'speech': ['auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts', 'openai-onyx',
+               'Aoede', 'Kore', 'Leda', 'Zephyr', 'Puck',
+               'ar-EG-SalmaNeural', 'ar-EG-ShakirNeural', 'en-US-JennyNeural', 'en-US-GuyNeural'],
     'listen': ['auto', 'gemini', 'whisper-1', 'groq', 'deepgram', 'local-whisper']
 }
 LOCK = RLock()
 STATUS = {}
 LAST_ERRORS = {}
 _WORKING_GEMINI_BRAIN = None
+_LATENCY_SAMPLES = {'stt_ms': [], 'brain_ms': [], 'tts_ms': [], 'total_ms': [], 'ttfa_ms': []}
+_LATENCY_MAX = 120
+
+SUPPORTED_LANGUAGES = [
+    {'code': 'ar-EG', 'name_ar': 'العربية المصرية', 'name_en': 'Egyptian Arabic', 'priority': 1, 'status': 'configured'},
+    {'code': 'ar', 'name_ar': 'العربية الفصحى', 'name_en': 'Modern Standard Arabic', 'priority': 2, 'status': 'configured'},
+    {'code': 'en', 'name_ar': 'الإنجليزية', 'name_en': 'English', 'priority': 3, 'status': 'configured'},
+    {'code': 'fr', 'name_ar': 'الفرنسية', 'name_en': 'French', 'priority': 4, 'status': 'configured'},
+    {'code': 'de', 'name_ar': 'الألمانية', 'name_en': 'German', 'priority': 5, 'status': 'configured'},
+    {'code': 'es', 'name_ar': 'الإسبانية', 'name_en': 'Spanish', 'priority': 6, 'status': 'configured'},
+    {'code': 'it', 'name_ar': 'الإيطالية', 'name_en': 'Italian', 'priority': 7, 'status': 'configured'},
+    {'code': 'tr', 'name_ar': 'التركية', 'name_en': 'Turkish', 'priority': 8, 'status': 'configured'},
+    {'code': 'ru', 'name_ar': 'الروسية', 'name_en': 'Russian', 'priority': 9, 'status': 'configured'},
+    {'code': 'zh', 'name_ar': 'الصينية', 'name_en': 'Chinese', 'priority': 10, 'status': 'configured'},
+    {'code': 'ja', 'name_ar': 'اليابانية', 'name_en': 'Japanese', 'priority': 11, 'status': 'configured'},
+    {'code': 'hi', 'name_ar': 'الهندية', 'name_en': 'Hindi', 'priority': 12, 'status': 'configured'},
+]
+
+VOICE_CATALOG = [
+    {'id': 'auto', 'label_ar': 'تلقائي (الأفضل المتاح)', 'gender': 'female', 'provider': 'AUTO', 'mode': 'hybrid'},
+    {'id': 'eleven_flash_v2_5', 'label_ar': 'ElevenLabs Flash (أسرع بشري)', 'gender': 'female', 'provider': 'ELEVENLABS', 'mode': 'realtime'},
+    {'id': 'eleven_multilingual_v2', 'label_ar': 'ElevenLabs Multilingual (الأكثر طبيعية)', 'gender': 'female', 'provider': 'ELEVENLABS', 'mode': 'high_quality'},
+    {'id': 'gpt-4o-mini-tts', 'label_ar': 'OpenAI Coral (أنثوي طبيعي)', 'gender': 'female', 'provider': 'OPENAI', 'mode': 'high_quality'},
+    {'id': 'openai-onyx', 'label_ar': 'OpenAI Onyx (رجالي)', 'gender': 'male', 'provider': 'OPENAI', 'mode': 'high_quality'},
+    {'id': 'Aoede', 'label_ar': 'Gemini Aoede (أنثوي دافئ)', 'gender': 'female', 'provider': 'GEMINI', 'mode': 'high_quality'},
+    {'id': 'Kore', 'label_ar': 'Gemini Kore (أنثوي هادئ)', 'gender': 'female', 'provider': 'GEMINI', 'mode': 'high_quality'},
+    {'id': 'Puck', 'label_ar': 'Gemini Puck (رجالي)', 'gender': 'male', 'provider': 'GEMINI', 'mode': 'high_quality'},
+    {'id': 'ar-EG-SalmaNeural', 'label_ar': 'سلمى — مصري مجاني (Edge)', 'gender': 'female', 'provider': 'EDGE', 'mode': 'low_cost'},
+    {'id': 'ar-EG-ShakirNeural', 'label_ar': 'شاكر — مصري رجالي مجاني (Edge)', 'gender': 'male', 'provider': 'EDGE', 'mode': 'low_cost'},
+    {'id': 'en-US-JennyNeural', 'label_ar': 'Jenny — English Female (Edge)', 'gender': 'female', 'provider': 'EDGE', 'mode': 'low_cost'},
+    {'id': 'en-US-GuyNeural', 'label_ar': 'Guy — English Male (Edge)', 'gender': 'male', 'provider': 'EDGE', 'mode': 'low_cost'},
+]
+
+COST_ESTIMATES_USD = {
+    'edge_tts': {'per_min_approx': 0.0, 'note': 'مجاني (Microsoft Edge Neural)'},
+    'local_whisper': {'per_min_approx': 0.0, 'note': 'مجاني (تشغيل محلي على CPU)'},
+    'groq_whisper': {'per_min_approx': 0.0007, 'note': '~$0.04/ساعة (سريع جداً)'},
+    'deepgram_nova3': {'per_min_approx': 0.0043, 'note': '~$0.0043/دقيقة (بث سريع)'},
+    'eleven_flash_v2_5': {'per_1k_chars_approx': 0.15, 'note': '~$0.15 لكل 1000 حرف (منخفض التأخير)'},
+    'eleven_multilingual_v2': {'per_1k_chars_approx': 0.30, 'note': '~$0.30 لكل 1000 حرف (أعلى جودة)'},
+    'openai_realtime': {'per_min_approx': 0.12, 'note': 'تقريباً $0.06–$0.30/دقيقة حسب نوع الصوت (مطلوب موافقة صريحة ومفتاح)'},
+    'gemini_live': {'per_min_approx': 0.02, 'note': 'تسعير Gemini Live WebSocket حسب الاستخدام (مطلوب مفتاح)'},
+}
+
+DEFAULT_VOICE_PROFILE = {
+    'voice': 'auto',
+    'speed': 1.0,
+    'dialect': 'egyptian',
+    'response_length': 'short',
+    'default_language': 'auto',
+    'personality': 'warm_partner',
+    'mode': 'low_cost',
+    'store_raw_audio': False,
+    'retention_hours': 24,
+}
+
+
+def record_latency(stage, ms):
+    if stage not in _LATENCY_SAMPLES:
+        return
+    try:
+        val = max(0.0, float(ms))
+    except (TypeError, ValueError):
+        return
+    with LOCK:
+        buf = _LATENCY_SAMPLES[stage]
+        buf.append(round(val, 1))
+        if len(buf) > _LATENCY_MAX:
+            del buf[:-_LATENCY_MAX]
+
+
+def get_latency_stats():
+    out = {}
+    with LOCK:
+        for stage, buf in _LATENCY_SAMPLES.items():
+            if not buf:
+                out[stage] = {'count': 0, 'p50_ms': None, 'p95_ms': None, 'avg_ms': None}
+                continue
+            s = sorted(buf)
+            n = len(s)
+            p50 = s[min(n - 1, int(0.50 * (n - 1)))]
+            p95 = s[min(n - 1, int(0.95 * (n - 1)))]
+            avg = round(sum(s) / n, 1)
+            out[stage] = {'count': n, 'p50_ms': p50, 'p95_ms': p95, 'avg_ms': avg}
+    return out
+
+
+def voice_profile(folder, updates=None):
+    path = Path(folder) / 'noor_voice_profile.json'
+    allowed_voices = {v['id'] for v in VOICE_CATALOG}
+    allowed_dialects = {'egyptian', 'msa', 'english', 'auto'}
+    allowed_lengths = {'short', 'medium', 'detailed'}
+    allowed_personalities = {'warm_partner', 'executive', 'technical', 'concise'}
+    allowed_modes = {'low_cost', 'realtime'}
+    allowed_langs = {'auto'} | {l['code'] for l in SUPPORTED_LANGUAGES}
+    with LOCK:
+        data = json.loads(path.read_text(encoding='utf8')) if path.exists() else {}
+        res = dict(DEFAULT_VOICE_PROFILE)
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if k in res:
+                    res[k] = v
+        if updates is not None:
+            if not isinstance(updates, dict):
+                raise ValueError('invalid_profile')
+            if 'voice' in updates:
+                if updates['voice'] not in allowed_voices:
+                    raise ValueError('invalid_voice')
+                res['voice'] = updates['voice']
+            if 'speed' in updates:
+                sp = float(updates['speed'])
+                if not (0.75 <= sp <= 1.35):
+                    raise ValueError('invalid_speed')
+                res['speed'] = round(sp, 2)
+            if 'dialect' in updates:
+                if updates['dialect'] not in allowed_dialects:
+                    raise ValueError('invalid_dialect')
+                res['dialect'] = updates['dialect']
+            if 'response_length' in updates:
+                if updates['response_length'] not in allowed_lengths:
+                    raise ValueError('invalid_response_length')
+                res['response_length'] = updates['response_length']
+            if 'default_language' in updates:
+                if updates['default_language'] not in allowed_langs:
+                    raise ValueError('invalid_language')
+                res['default_language'] = updates['default_language']
+            if 'personality' in updates:
+                if updates['personality'] not in allowed_personalities:
+                    raise ValueError('invalid_personality')
+                res['personality'] = updates['personality']
+            if 'mode' in updates:
+                if updates['mode'] not in allowed_modes:
+                    raise ValueError('invalid_mode')
+                res['mode'] = updates['mode']
+            if 'retention_hours' in updates:
+                rh = int(updates['retention_hours'])
+                res['retention_hours'] = max(0, min(720, rh))
+            # Privacy default: NEVER store raw audio silently.
+            res['store_raw_audio'] = False
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(res, ensure_ascii=False), encoding='utf8')
+            tmp.replace(path)
+        return res
+
+
+def create_realtime_session_info(folder, settings, provider='openai_realtime', voice='coral'):
+    """Mint a short-lived ephemeral session credential server-side. Never returns permanent keys."""
+    cfg = dict(settings, **credentials(folder))
+    if provider == 'openai_realtime':
+        tok = key('OPENAI', cfg)
+        if not tok:
+            return {'ok': False, 'error': 'missing_key', 'provider': 'OPENAI', 'cost_estimate': COST_ESTIMATES_USD['openai_realtime']}
+        safe_voice = voice if voice in ('alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse') else 'coral'
+        try:
+            resp = post(
+                'https://api.openai.com/v1/realtime/sessions',
+                tok,
+                10,
+                json={'model': 'gpt-4o-realtime-preview', 'voice': safe_voice, 'modalities': ['audio', 'text']},
+            ).json()
+            cs = (resp.get('client_secret') or {}).get('value')
+            if not cs:
+                return {'ok': False, 'error': 'no_ephemeral_secret', 'provider': 'OPENAI'}
+            return {
+                'ok': True,
+                'provider': 'openai_realtime',
+                'transport': 'webrtc',
+                'model': resp.get('model') or 'gpt-4o-realtime-preview',
+                'client_secret': cs,
+                'expires_at': (resp.get('client_secret') or {}).get('expires_at'),
+                'cost_estimate': COST_ESTIMATES_USD['openai_realtime'],
+                'permanent_key_exposed': False,
+            }
+        except Exception as exc:
+            status = getattr(exc, 'status_code', None)
+            return {'ok': False, 'error': f'realtime_unavailable:{status or type(exc).__name__}', 'provider': 'OPENAI'}
+    if provider == 'gemini_live':
+        tok = key('GEMINI', cfg)
+        if not tok:
+            return {'ok': False, 'error': 'missing_key', 'provider': 'GEMINI', 'cost_estimate': COST_ESTIMATES_USD['gemini_live']}
+        return {
+            'ok': False,
+            'error': 'gemini_live_requires_backend_ws_relay',
+            'provider': 'GEMINI',
+            'note': 'Gemini Live API key must stay strictly server-side behind a WebSocket relay.',
+            'cost_estimate': COST_ESTIMATES_USD['gemini_live'],
+            'permanent_key_exposed': False,
+        }
+    return {'ok': False, 'error': 'unsupported_realtime_provider'}
 
 
 def vendor(model):
@@ -39,7 +230,10 @@ def vendor(model):
         if model.startswith(prefix):
             return name
     return {'local-whisper':'LOCAL', 'custom': 'CUSTOM_AI', 'openrouter': 'OPENROUTER', 'groq': 'GROQ',
-            'deepgram': 'DEEPGRAM', 'ar-EG-SalmaNeural': 'EDGE', 'en-US-JennyNeural': 'EDGE'}.get(model, 'GEMINI')
+            'deepgram': 'DEEPGRAM', 'openai-onyx': 'OPENAI',
+            'ar-EG-SalmaNeural': 'EDGE', 'ar-EG-ShakirNeural': 'EDGE',
+            'en-US-JennyNeural': 'EDGE', 'en-US-GuyNeural': 'EDGE',
+            'Puck': 'GEMINI'}.get(model, 'GEMINI')
 
 
 def key(name, settings):
@@ -206,7 +400,7 @@ def listen(model, token, timeout, raw, mime):
                 raise
         raise last_exc
     if model == 'deepgram':
-        resp = post('https://api.deepgram.com/v1/listen?model=nova-3&language=ar', token, timeout,
+        resp = post('https://api.deepgram.com/v1/listen?model=nova-3&detect_language=true&smart_format=true', token, timeout,
                     headers={'Authorization': 'Token '+token, 'Content-Type': mime}, data=raw)
         return resp.json()['results']['channels'][0]['alternatives'][0]['transcript'].strip()
     base = 'https://api.openai.com/v1' if model != 'groq' else 'https://api.groq.com/openai/v1'
@@ -227,7 +421,7 @@ def speech(model, token, timeout, text, emotion='idle', fast=False):
     style += (f' {tone} Speak like a smart female teammate chatting one-on-one, not a newsreader or robot. '
               'Use gentle natural pauses, smooth phrasing, subtle intonation shifts, and clear numbers. '
               'Read the transcript exactly as written without adding a greeting or extra words.')
-    if model in ('ar-EG-SalmaNeural', 'en-US-JennyNeural'):
+    if model in ('ar-EG-SalmaNeural', 'ar-EG-ShakirNeural', 'en-US-JennyNeural', 'en-US-GuyNeural'):
         import edge_tts
         async def synth():
             comm = edge_tts.Communicate(text, model, rate='+2%', pitch='+1Hz')
@@ -254,9 +448,11 @@ def speech(model, token, timeout, text, emotion='idle', fast=False):
                 return post('https://api.elevenlabs.io/v1/text-to-speech/' + vid + qs, token, timeout,
                             headers={'xi-api-key': token}, json=retry_payload).content
             raise
-    if model.startswith('gpt'):
+    if model.startswith('gpt') or model == 'openai-onyx':
+        oa_voice = 'onyx' if model == 'openai-onyx' else 'coral'
+        oa_model = 'gpt-4o-mini-tts' if model == 'openai-onyx' else model
         return post('https://api.openai.com/v1/audio/speech',token,timeout,
-                    json=dict(model=model,voice='coral',input=text,
+                    json=dict(model=oa_model,voice=oa_voice,input=text,
                               instructions=style)).content
     last_exc = None
     parts = None
@@ -323,6 +519,50 @@ def diagnose_speech(folder, settings, preferred, actual_engine):
     with LOCK:
         reason = LAST_ERRORS.get(('speech', preferred))
     return (reason or 'provider'), prov
+
+
+def stream_speech(folder, settings, text, preferred=None, emotion='idle', fast=True, speed=1.0):
+    """Stream raw binary audio chunks without waiting for full synthesis or base64 JSON bloat."""
+    cfg = dict(settings, **credentials(folder))
+    pref = preferred if (preferred and preferred != 'auto') else preferences(folder)['speech']
+    if pref == 'auto':
+        for opt in (('eleven_flash_v2_5' if fast else 'eleven_multilingual_v2'), 'gpt-4o-mini-tts', 'Aoede', 'ar-EG-SalmaNeural'):
+            if available(vendor(opt), cfg):
+                pref = opt
+                break
+    prov = vendor(pref)
+    if prov == 'ELEVENLABS' and available('ELEVENLABS', cfg):
+        tok = key('ELEVENLABS', cfg)
+        vid = os.getenv('ELEVENLABS_VOICE_ID') or 'EXAVITQu4vr4xnSDxMaL'
+        if re.fullmatch('[a-zA-Z0-9_-]+', vid):
+            el_model = 'eleven_flash_v2_5' if fast else pref
+            url = f'https://api.elevenlabs.io/v1/text-to-speech/{vid}/stream?optimize_streaming_latency=4&output_format=mp3_22050_32'
+            payload = {
+                'text': text,
+                'model_id': el_model,
+                'voice_settings': {'stability': 0.42, 'similarity_boost': 0.78, 'style': 0.35, 'use_speaker_boost': True, 'speed': max(0.75, min(1.2, float(speed or 1.0)))},
+            }
+            try:
+                resp = _HTTP_SESSION.post(url, headers={'xi-api-key': tok}, json=payload, stream=True, timeout=(5, 20), allow_redirects=False)
+                if resp.status_code == 200:
+                    def _gen():
+                        try:
+                            for chunk in resp.iter_content(chunk_size=4096):
+                                if chunk:
+                                    yield chunk
+                        finally:
+                            resp.close()
+                    return _gen(), 'audio/mpeg', el_model
+                resp.close()
+            except Exception:
+                pass
+    audio, engine = route('speech', folder, settings, text, preferred=preferred, emotion=emotion, fast=fast)
+    if not audio:
+        return None, None, None
+    mime = 'audio/wav' if audio.startswith(b'RIFF') else 'audio/mpeg'
+    def _mem():
+        yield audio
+    return _mem(), mime, engine
 
 
 def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=False, max_tokens=None):
