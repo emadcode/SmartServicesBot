@@ -21597,7 +21597,7 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
     markup.row(
-        mk_inline_btn("💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("💛 InstaPay إلى محفظة", 'pay_instapay', style=None, callback_data="pay_instapay"),
         mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
     markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
@@ -22895,17 +22895,19 @@ def choose_payment_gateway(call):
     if call.data == 'pay_instapay':
         if lg == 'en':
             text = (
-                f"🧡 <b>InstaPay Request Ready</b>\n"
+                f"🧡 <b>InstaPay to Wallet Request Ready</b>\n"
                 f"<blockquote>💵 <b>Amount:</b> <code>{amt_disp_en}</code>\n"
-                f"📲 <b>Send to:</b> <code>{target_account}</code></blockquote>\n"
-                f"Send your <b>Sender Name</b> or <b>Receipt Screenshot 📸</b>:"
+                f"📲 <b>Mobile Wallet:</b> <code>{target_account}</code></blockquote>\n"
+                f"Select <b>Electronic Wallet</b> in InstaPay. Direct InstaPay account transfers require separate bank verification.\n"
+                f"Send your <b>registered sender name</b> or <b>receipt screenshot 📸</b>:"
             )
         else:
             text = (
-                f"🧡 <b>طلب InstaPay جاهز</b>\n"
+                f"🧡 <b>طلب InstaPay إلى محفظة جاهز</b>\n"
                 f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_disp_ar}</code>\n"
-                f"📲 <b>حوّل إلى:</b> <code>{target_account}</code></blockquote>\n"
-                f"أرسل <b>الاسم المحوّل منه</b> أو <b>صورة الإيصال 📸</b>"
+                f"📲 <b>المحفظة الإلكترونية:</b> <code>{target_account}</code></blockquote>\n"
+                f"في تطبيق InstaPay اختر <b>محفظة إلكترونية</b>. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا.\n"
+                f"أرسل <b>الاسم المسجل للمرسل</b> أو <b>صورة الإيصال 📸</b>"
             )
     elif call.data == 'pay_paypal':
         pp_amt_str = f"{usd_amt} USD ({amount:g} EGP)" if amount > 0 else amt_disp_ar
