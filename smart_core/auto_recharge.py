@@ -41,7 +41,7 @@ MAX_DAILY_EGP_ENV = "AUTO_CREDIT_MAX_DAILY_EGP"
 GLOBAL_DAILY_EGP_ENV = "AUTO_CREDIT_GLOBAL_DAILY_EGP"
 REQ_MIN_EGP_ENV = "RECHARGE_MIN_EGP"
 REQ_MAX_EGP_ENV = "RECHARGE_MAX_EGP"
-DEFAULT_MAX_TX_EGP = 200
+DEFAULT_MAX_TX_EGP = 500
 DEFAULT_MAX_DAILY_EGP = 1000
 DEFAULT_GLOBAL_DAILY_EGP = 5000
 DEFAULT_REQ_MIN_EGP = 5
@@ -161,18 +161,131 @@ def has_verified_credit_for_ref(data_dir: str, ref: str, req_id: str = "") -> bo
             conn.close()
 
 
-def get_auto_credit_limits(environ: Optional[Dict[str, str]] = None) -> Dict[str, int]:
-    """Return configured per-tx, per-customer 24h, and global 24h limits in piastres."""
+def get_auto_credit_limits(environ: Optional[Dict[str, str]] = None, data_dir: str = "") -> Dict[str, int]:
+    """Return configured per-tx (default 500 EGP internal), per-customer 24h, and global 24h limits in piastres."""
     env = os.environ if environ is None else environ
     def _parse_piastres(name: str, default_egp: int) -> int:
         raw = str(env.get(name, default_egp)).strip()
         p = amount_to_piastres(raw)
         return p if p > 0 else int(default_egp * 100)
-    return {
+    res = {
         "max_tx_piastres": _parse_piastres(MAX_TX_EGP_ENV, DEFAULT_MAX_TX_EGP),
         "max_daily_piastres": _parse_piastres(MAX_DAILY_EGP_ENV, DEFAULT_MAX_DAILY_EGP),
         "global_daily_piastres": _parse_piastres(GLOBAL_DAILY_EGP_ENV, DEFAULT_GLOBAL_DAILY_EGP),
     }
+    if data_dir:
+        try:
+            db_path = _ledger_path(data_dir)
+            if db_path.exists():
+                conn = _connect(db_path)
+                try:
+                    for row in conn.execute("SELECT key, value FROM auto_recharge_settings").fetchall():
+                        k, v = str(row["key"]), str(row["value"])
+                        p = amount_to_piastres(v)
+                        if p > 0 and k in res:
+                            res[k] = p
+                finally:
+                    conn.close()
+        except Exception:
+            pass
+    return res
+
+
+def update_auto_credit_limits(
+    data_dir: str,
+    *,
+    max_tx_egp: Any,
+    max_daily_egp: Optional[Any] = None,
+    global_daily_egp: Optional[Any] = None,
+    admin_actor: str = "admin",
+) -> Dict[str, Any]:
+    """Admin-only validated update for internal auto-approval threshold with full audit log."""
+    cur = get_auto_credit_limits(data_dir=data_dir)
+    tx_p = amount_to_piastres(max_tx_egp)
+    day_p = amount_to_piastres(max_daily_egp) if max_daily_egp is not None else cur["max_daily_piastres"]
+    glob_p = amount_to_piastres(global_daily_egp) if global_daily_egp is not None else cur["global_daily_piastres"]
+    if tx_p < 500 or tx_p > 10000000:
+        return {"ok": False, "error": "max_tx_out_of_range"}
+    if day_p < tx_p or glob_p < day_p:
+        return {"ok": False, "error": "limits_order_invalid"}
+    ts = int(time.time())
+    db_path = init_db(data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            for k, p_val in (
+                ("max_tx_piastres", tx_p),
+                ("max_daily_piastres", day_p),
+                ("global_daily_piastres", glob_p),
+            ):
+                conn.execute(
+                    "INSERT INTO auto_recharge_settings(key, value, updated_by, updated_at) VALUES (?,?,?,?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+                    (k, f"{p_val / 100.0:.2f}", str(admin_actor or "admin")[:64], ts),
+                )
+            conn.execute(
+                "INSERT INTO security_events(event_type, severity, actor, detail, created_at) VALUES (?,?,?,?,?)",
+                ("auto_credit_limits_updated", "high", str(admin_actor or "admin")[:64],
+                 f"max_tx={tx_p/100:.2f} max_daily={day_p/100:.2f} global_daily={glob_p/100:.2f}", ts),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+    return {
+        "ok": True,
+        "max_tx_egp": round(tx_p / 100.0, 2),
+        "max_daily_egp": round(day_p / 100.0, 2),
+        "global_daily_egp": round(glob_p / 100.0, 2),
+    }
+
+
+def record_security_event(data_dir: str, event_type: str, *, severity: str = "medium", actor: str = "", detail: str = "") -> None:
+    try:
+        db_path = init_db(data_dir)
+        with _lock_for(str(db_path)):
+            conn = _connect(db_path)
+            try:
+                conn.execute(
+                    "INSERT INTO security_events(event_type, severity, actor, detail, created_at) VALUES (?,?,?,?,?)",
+                    (_sanitize_reason(event_type)[:64], str(severity or "medium")[:16], _sanitize_reason(actor)[:64], _sanitize_reason(detail), int(time.time())),
+                )
+            finally:
+                conn.close()
+    except Exception:
+        pass
+
+
+def get_security_overview(data_dir: str, *, gateway_connected: bool = False, failed_logins: int = 0) -> Dict[str, Any]:
+    db_path = init_db(data_dir)
+    lim = get_auto_credit_limits(data_dir=data_dir)
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            dup_cnt = int((conn.execute("SELECT COUNT(*) AS n FROM payment_lifecycle_log WHERE reason='duplicate_credit_prevented'").fetchone() or {"n": 0})["n"])
+            susp_cnt = int((conn.execute("SELECT COUNT(*) AS n FROM payment_lifecycle WHERE state='REVIEW_REQUIRED' AND reason IN ('untrusted_sms_origin_or_sim','wrong_receiving_wallet','amount_mismatch','ambiguous_multiple_customers','exceeds_per_tx_limit','exceeds_customer_daily_limit','exceeds_global_daily_limit','split_limit_detected')").fetchone() or {"n": 0})["n"])
+            rej_cnt = int((conn.execute("SELECT COUNT(*) AS n FROM payment_lifecycle WHERE state='REJECTED'").fetchone() or {"n": 0})["n"])
+            pend_adm = int((conn.execute("SELECT COUNT(*) AS n FROM payment_lifecycle WHERE state='REVIEW_REQUIRED'").fetchone() or {"n": 0})["n"])
+            sec_rows = [dict(r) for r in conn.execute("SELECT event_type, severity, actor, detail, created_at FROM security_events ORDER BY id DESC LIMIT 30").fetchall()]
+            return {
+                "ok": True,
+                "gateway_connected": bool(gateway_connected),
+                "auto_credit_enabled": is_production_auto_credit_enabled(),
+                "internal_max_tx_egp": round(lim["max_tx_piastres"] / 100.0, 2),
+                "internal_max_daily_egp": round(lim["max_daily_piastres"] / 100.0, 2),
+                "internal_global_daily_egp": round(lim["global_daily_piastres"] / 100.0, 2),
+                "suspicious_count": susp_cnt,
+                "duplicate_count": dup_cnt,
+                "rejected_count": rej_cnt,
+                "pending_manual_approvals": pend_adm,
+                "failed_admin_logins": int(failed_logins or 0),
+                "security_events": sec_rows,
+            }
+        finally:
+            conn.close()
 
 
 def get_request_amount_limits(environ: Optional[Dict[str, str]] = None) -> Tuple[float, float]:
@@ -282,6 +395,23 @@ def init_db(data_dir: str) -> Path:
                 );
                 CREATE INDEX IF NOT EXISTS idx_receipt_req ON receipt_evidence(req_id, id DESC);
                 CREATE INDEX IF NOT EXISTS idx_receipt_ref ON receipt_evidence(tx_ref);
+
+                CREATE TABLE IF NOT EXISTS auto_recharge_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_by TEXT NOT NULL DEFAULT 'system',
+                    updated_at INTEGER NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS security_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    severity TEXT NOT NULL DEFAULT 'medium',
+                    actor TEXT NOT NULL DEFAULT '',
+                    detail TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_sec_events_ts ON security_events(created_at DESC);
                 """
             )
         finally:
@@ -1045,25 +1175,34 @@ def evaluate_and_process_candidate(
                     "mode": mode_norm,
                 }
 
-            # Configurable risk limits (per-tx, per-customer 24h, global 24h)
-            limits = get_auto_credit_limits()
+            # Configurable internal risk limits (default 500 EGP/tx, 1000/day, 5000 global/day)
+            limits = get_auto_credit_limits(data_dir=data_dir)
             max_tx_p = amount_to_piastres(max_tx_egp) if max_tx_egp is not None else limits["max_tx_piastres"]
             max_day_p = amount_to_piastres(max_daily_egp) if max_daily_egp is not None else limits["max_daily_piastres"]
             global_day_p = amount_to_piastres(global_daily_egp) if global_daily_egp is not None else limits["global_daily_piastres"]
             cutoff_24h = ts - 86400
             cust_24h_row = conn.execute(
-                "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM verified_credit_ledger WHERE user_id=? AND mode=? AND created_at>=?",
+                "SELECT COALESCE(SUM(amount_piastres), 0) AS s, COUNT(*) AS c FROM verified_credit_ledger WHERE user_id=? AND mode=? AND created_at>=?",
                 (user_id, mode_norm, cutoff_24h),
+            ).fetchone()
+            cust_15m_row = conn.execute(
+                "SELECT COALESCE(SUM(amount_piastres), 0) AS s, COUNT(*) AS c FROM verified_credit_ledger WHERE user_id=? AND mode=? AND created_at>=?",
+                (user_id, mode_norm, ts - 900),
             ).fetchone()
             glob_24h_row = conn.execute(
                 "SELECT COALESCE(SUM(amount_piastres), 0) AS s FROM verified_credit_ledger WHERE mode=? AND created_at>=?",
                 (mode_norm, cutoff_24h),
             ).fetchone()
             cust_24h_p = int(cust_24h_row["s"]) if cust_24h_row else 0
+            cust_15m_p = int(cust_15m_row["s"]) if cust_15m_row else 0
+            cust_15m_c = int(cust_15m_row["c"]) if cust_15m_row else 0
             glob_24h_p = int(glob_24h_row["s"]) if glob_24h_row else 0
             limit_reason = ""
             if max_tx_p > 0 and norm["amount_piastres"] > max_tx_p:
                 limit_reason = "exceeds_per_tx_limit"
+            elif max_tx_p > 0 and cust_15m_c >= 1 and (cust_15m_p + norm["amount_piastres"]) > max_tx_p:
+                # Rapid transaction-splitting guard (multiple rapid transfers exceeding single-tx limit)
+                limit_reason = "split_limit_detected"
             elif max_day_p > 0 and (cust_24h_p + norm["amount_piastres"]) > max_day_p:
                 limit_reason = "exceeds_customer_daily_limit"
             elif global_day_p > 0 and (glob_24h_p + norm["amount_piastres"]) > global_day_p:

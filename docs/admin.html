@@ -841,6 +841,28 @@
         <div id="arConnMeta" style="margin-top:6px; font-size:11.5px; color:var(--ss-muted);">البوابة: — · البوت: — · وضع الإنتاج مقفول افتراضياً حتى الموافقة الصريحة.</div>
       </div>
 
+      <div id="secMonitorBox" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
+        <div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <strong>🔐 مراقبة الأمان وسقف الموافقة التلقائية الداخلي (للأدمن فقط)</strong>
+          <span class="badge" id="secThreshBadge">سقف داخلي: 500 EGP</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px; margin-bottom:10px;">
+          <span class="badge" style="border-color:rgba(245,158,11,.45);">مشبوهة: <b id="secSuspCnt">0</b></span>
+          <span class="badge">مكررة: <b id="secDupCnt">0</b></span>
+          <span class="badge" style="border-color:rgba(239,68,68,.45);">مرفوضة: <b id="secRejCnt">0</b></span>
+          <span class="badge">بانتظار موافقة أدمن: <b id="secPendAdmCnt">0</b></span>
+          <span class="badge">محاولات دخول فاشلة: <b id="secFailLoginCnt">0</b></span>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+          <label style="font-size:12px;">حد العملية (EGP): <input id="secMaxTxInput" type="number" min="5" max="100000" value="500" style="width:90px;"></label>
+          <label style="font-size:12px;">حد العميل/يوم: <input id="secMaxDayInput" type="number" min="5" max="500000" value="1000" style="width:95px;"></label>
+          <label style="font-size:12px;">السقف العام/يوم: <input id="secGlobDayInput" type="number" min="5" max="1000000" value="5000" style="width:105px;"></label>
+          <button type="button" class="btn-primary" onclick="saveAutoCreditLimitsAdmin()">حفظ الحدود الداخلية</button>
+        </div>
+        <small style="display:block; margin-top:6px; color:var(--ss-muted);">الحد الداخلي لا يظهر للعملاء إطلاقاً؛ أي دفعة موثّقة أعلى منه تُحوَّل لموافقتك الخاصة في تليجرام.</small>
+        <div id="secEventsBox" style="margin-top:8px; font-size:11.5px; color:var(--ss-muted);"></div>
+      </div>
+
       <div id="rpBlockersBox" style="background:var(--ss-subtle); border:1px solid var(--ss-border); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
         <strong>🚧 العوائق الحالية أمام الشحن الحقيقي التلقائي:</strong>
         <ul id="rpBlockersList" style="margin:6px 0 0; padding-right:18px; line-height:1.7; color:var(--ss-muted);"><li>اضغط «مزامنة وفحص الآن» لعرض الحالة الفعلية.</li></ul>
@@ -11438,10 +11460,47 @@
             if (cm) cm.textContent = `البوابة: ${ar.gateway_connected ? '🟢 متصلة' : '⚪ غير متصلة'} · البوت: ${ar.bot_connected ? '🟢 متصل' : '🔴 غير متصل'} · العلم: ${ar.auto_credit_flag || 'AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED'}`;
           }
         } catch (_) {}
+        try {
+          const sec = await api('/admin/api/security/overview', null, 'GET');
+          if (sec?.ok) {
+            const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = String(v); };
+            setTxt('secSuspCnt', sec.suspicious_count ?? 0);
+            setTxt('secDupCnt', sec.duplicate_count ?? 0);
+            setTxt('secRejCnt', sec.rejected_count ?? 0);
+            setTxt('secPendAdmCnt', sec.pending_manual_approvals ?? 0);
+            setTxt('secFailLoginCnt', sec.failed_admin_logins ?? 0);
+            setTxt('secThreshBadge', `سقف داخلي: ${sec.internal_max_tx_egp ?? 500} EGP`);
+            const txI = document.getElementById('secMaxTxInput'); if (txI && document.activeElement !== txI) txI.value = sec.internal_max_tx_egp ?? 500;
+            const dyI = document.getElementById('secMaxDayInput'); if (dyI && document.activeElement !== dyI) dyI.value = sec.internal_max_daily_egp ?? 1000;
+            const glI = document.getElementById('secGlobDayInput'); if (glI && document.activeElement !== glI) glI.value = sec.internal_global_daily_egp ?? 5000;
+            const eb = document.getElementById('secEventsBox');
+            if (eb) {
+              const evs = (sec.security_events || []).slice(0, 6);
+              eb.innerHTML = evs.length ? evs.map(ev => `<div>• <code>${rpEsc(ev.event_type)}</code> (${rpEsc(ev.severity)}) — ${rpEsc(ev.detail)}</div>`).join('') : 'لا توجد تنبيهات أمنية مسجلة بعد.';
+            }
+          }
+        } catch (_) {}
       } catch (_) {
         if (stEl) stEl.textContent = '⚠️ تعذر تحديث التحويلات الحقيقية مؤقتاً';
       } finally {
         _rpBusy = false;
+      }
+    }
+    async function saveAutoCreditLimitsAdmin() {
+      try {
+        const res = await api('/admin/api/auto-recharge/limits', {
+          max_tx_egp: Number(document.getElementById('secMaxTxInput')?.value || 500),
+          max_daily_egp: Number(document.getElementById('secMaxDayInput')?.value || 1000),
+          global_daily_egp: Number(document.getElementById('secGlobDayInput')?.value || 5000),
+        });
+        if (res?.ok) {
+          toast(`✅ تم تحديث الحدود الداخلية: ${res.max_tx_egp} / ${res.max_daily_egp} / ${res.global_daily_egp} EGP`);
+          await loadRealPaymentsOverview(false);
+        } else {
+          toast('❌ قيم الحدود غير صالحة: ' + (res?.error || ''), true);
+        }
+      } catch (e) {
+        toast('❌ تعذر تحديث الحدود: ' + (e.message || e), true);
       }
     }
     async function reconcileRealPaymentsNow() {
