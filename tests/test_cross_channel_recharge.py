@@ -213,7 +213,7 @@ class CrossChannelTests(unittest.TestCase):
         txt, keyboard = view(id_, lg="ar", has_photo=False)
         self.assertIn(("🔄 إعادة المحاولة", f"recheck_pay_{id_}"), keyboard.buttons)
         self.assertFalse(any("رقم" in label for label, callback in keyboard.buttons))
-        self.assertIn(("✏️ استكمال بيانات المرسل", f"edit_pay_phone_{id_}"), keyboard.buttons)
+        self.assertFalse(any(cb.startswith("edit_pay_phone_") for _, cb in keyboard.buttons))
         details_needed = ns["_cross_channel_sender_details_needed"]
         self.assertTrue(details_needed(insta))
         self.assertFalse(details_needed({**insta, "photo_id": "fictional"}))
@@ -282,7 +282,7 @@ class CrossChannelTests(unittest.TestCase):
         self.assertIn("Electronic Wallet", segment)
         self.assertIn("محفظة إلكترونية", segment)
         self.assertIn("Direct InstaPay account transfers require separate bank verification", segment)
-        self.assertIn("registered phone number, name, or receipt", segment)
+        self.assertIn("registered name or receipt", segment)
         self.assertIn("التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا", segment)
         self.assertIn("'receiving_provider': 'vodafone'", segment)
 

@@ -11946,8 +11946,8 @@ def _recover_orphaned_cross_channel_receipts():
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
     for rid, uid, mid in notices:
         try:
-            mk = InlineKeyboardMarkup().add(InlineKeyboardButton("✏️ تأكيد رقم الهاتف المحوّل منه", callback_data=f"edit_pay_phone_{rid}"))
-            bot.edit_message_text("📥 طلبك محفوظ. يرجى تأكيد بيانات المرسل لمطابقة التحويل الوارد. لا تحوّل مرة أخرى.", chat_id=int(uid), message_id=int(mid), reply_markup=mk)
+            mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔄 إعادة المحاولة", callback_data=f"recheck_pay_{rid}"))
+            bot.edit_message_text("📥 طلبك محفوظ، بانتظار مطابقة بيانات التحويل الوارد. لا تحوّل مرة أخرى.", chat_id=int(uid), message_id=mid, reply_markup=mk)
         except Exception as exc:
             logger.warning("[AutoRecharge] orphaned receipt status edit skipped: %s", type(exc).__name__)
 
@@ -12439,7 +12439,8 @@ def _observed_payment_sync_loop():
             else:
                 with DB_LOCK:
                     snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
-                result = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True)
+                    done_refs = set((globals().get("PROCESSED_TX") or {}).keys())
+                result = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True, consumed_refs=done_refs)
                 remote = result.get("sync")
                 if remote is not None and not remote.get("ok"):
                     delay = min(60, max(5, delay * 2))
@@ -13035,6 +13036,7 @@ def admin_api_real_payments_overview():
     rails["production_mirror"] = dict(_REAL_PAYMENT_MIRROR_RESULT)
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+        done_refs = set((globals().get("PROCESSED_TX") or {}).keys())
     return jsonify(smart_real_pay.get_real_transfers_dashboard(
         DATA_DIR,
         pending_snap,
@@ -13042,6 +13044,7 @@ def admin_api_real_payments_overview():
         rails_status=rails,
         blockers=blockers,
         limit=lim,
+        consumed_refs=done_refs,
     ))
 
 
@@ -13052,7 +13055,8 @@ def admin_api_real_payments_reconcile():
     av_res = _reconcile_pending_avenor_invoices()
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
-    obs_res = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, pending_snap, sync_remote=True, min_interval_sec=0.0)
+        done_refs = set((globals().get("PROCESSED_TX") or {}).keys())
+    obs_res = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, pending_snap, sync_remote=True, min_interval_sec=0.0, consumed_refs=done_refs)
     mirror_res = _sync_production_pending_mirror()
     rails, blockers = _build_real_payment_rails_and_blockers()
     return jsonify({
@@ -22379,11 +22383,11 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
     phone_route = _is_wallet_phone_payment(req)
     number_retry = _payment_retry_uses_number(req)
     details_needed = not has_photo and _cross_channel_sender_details_needed(req)
-    allow_edit_phone = allow_edit_phone and (phone_route or details_needed)
+    allow_edit_phone = allow_edit_phone and phone_route
     if lg == 'en':
         txt = "⏳ Checking transfer..."
         if details_needed:
-            txt = "📥 Request saved. Complete sender details to match the incoming transfer. Do not pay again."
+            txt = "📥 Request saved. Matching the incoming transfer; unresolved cases are reviewed. Do not pay again."
         if has_photo:
             txt = "📥 Receipt received. Waiting for confirmed incoming payment. Do not pay again."
         mk = InlineKeyboardMarkup(row_width=1)
@@ -22396,7 +22400,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
     else:
         txt = "⏳ جاري التحقق من التحويل..."
         if details_needed:
-            txt = "📥 طلبك محفوظ. استكمل بيانات المرسل لمطابقة التحويل الوارد. لا تحوّل مرة أخرى."
+            txt = "📥 طلبك محفوظ، جاري مطابقة التحويل الوارد. الحالات غير المحسومة للمراجعة. لا تحوّل مرة أخرى."
         if has_photo:
             txt = "📥 تم استلام الإيصال، بانتظار مطابقة التحويل الوارد. لا تحوّل مرة أخرى."
         mk = InlineKeyboardMarkup(row_width=1)
@@ -23241,7 +23245,7 @@ def choose_payment_gateway(call):
         method_name = "InstaPay (إنستاباي)"
         target_account = PAYMENT_NUMBER
         target_label = "📱 **حوّل إلى الرقم التالي (اضغط للنسخ):**"
-        proof_hint = "✏️ أدخل **رقم الهاتف المحوّل منه** أو أرسل صورة الإيصال 📸. الاسم والمرجع المرسل أدلة مساعدة، وهنطابق التحويل الوارد للمحفظة."
+        proof_hint = "✏️ أرسل الاسم المسجل في InstaPay أو صورة الإيصال 📸."
     else:
         method_name = "فودافون كاش ومحافظ إلكترونية"
         target_account = PAYMENT_NUMBER
@@ -23272,7 +23276,7 @@ def choose_payment_gateway(call):
                 f"💵 Amount: <code>{amt_disp_en}</code>\n"
                 f"📲 Send to: <code>{target_account}</code>\n\n"
                 f"Choose Electronic Wallet in InstaPay. Direct InstaPay account transfers require separate bank verification.\n"
-                f"After payment, send your registered phone number, name, or receipt."
+                f"After payment, send your registered name or receipt."
             )
         else:
             text = (
@@ -23281,7 +23285,7 @@ def choose_payment_gateway(call):
                 f"💵 المبلغ: <code>{amt_disp_ar}</code>\n"
                 f"📲 حوّل إلى: <code>{target_account}</code>\n\n"
                 f"اختر محفظة إلكترونية في InstaPay. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا.\n"
-                f"بعد التحويل، أرسل رقم هاتفك المسجل في InstaPay أو اسمك أو صورة الإيصال."
+                f"بعد التحويل، أرسل اسمك المسجل في InstaPay أو صورة الإيصال."
             )
     elif call.data == 'pay_paypal':
         pp_amt_str = f"{usd_amt} USD ({amount:g} EGP)" if amount > 0 else amt_disp_ar
@@ -23344,7 +23348,8 @@ def receive_payment_proof(message):
 
     # ب) إذا أرسل المستخدم نصاً (رقم الهاتف أو المعرف المحول منه)
     if not message.text:
-        bot.send_message(user_id, "⚠️ يرجى إرسال صورة إيصال التحويل 📸 أو كتابة رقم هاتفك:")
+        cross_insta = "instapay" in str(session.get("method") or "").lower()
+        bot.send_message(user_id, "⚠️ أرسل الاسم المسجل في InstaPay أو صورة الإيصال." if cross_insta else "⚠️ يرجى إرسال صورة إيصال التحويل 📸 أو كتابة رقم هاتفك:")
         _set_next_step_only(user_id, receive_payment_proof)
         return
 
@@ -23359,7 +23364,7 @@ def receive_payment_proof(message):
     elif 'InstaPay' in method_str and 'فودافون' not in method_str:
         norm_phone = phone_raw
         if _payment_phone_equals_receiving_wallet(norm_phone, PAYMENT_NUMBER):
-            bot.send_message(user_id, "⚠️ أدخل رقم هاتف المرسل المسجل في InstaPay، وليس رقم محفظة الاستلام. لو الرقم واحد، تواصل مع الدعم ولا تحوّل مرة أخرى.")
+            bot.send_message(user_id, "⚠️ أرسل الاسم المسجل في InstaPay أو صورة الإيصال. لا تحوّل مرة أخرى.")
             _set_next_step_only(user_id, receive_payment_proof)
             return
         if len(norm_phone) < 3:
@@ -23960,6 +23965,12 @@ def handle_edit_pay_phone(call):
     if str(req_obj.get("user_id") or "") != str(user_id) or req_obj.get("status") != "pending":
         try: bot.answer_callback_query(call.id, "⚠️ الطلب غير متاح.", show_alert=True)
         except Exception: pass
+        return
+    if smart_auto_recharge.is_cross_channel_request(req_obj):
+        text, markup = _build_user_payment_pending_view(req_id, lg=lg, has_photo=bool(req_obj.get("photo_id")), allow_edit_phone=False)
+        try: bot.edit_message_text(text, user_id, call.message.message_id, reply_markup=markup)
+        except Exception: pass
+        threading.Thread(target=_sync_production_pending_mirror, daemon=True).start()
         return
     amt = float(req_obj.get('amount') or 0.0)
     curr = req_obj.get('currency') or 'EGP'

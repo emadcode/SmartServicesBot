@@ -308,11 +308,21 @@ class RealPaymentsTests(unittest.TestCase):
         self.assertEqual(after["supplementary_name_review_count"],1)
         self.assertEqual(after["linked"],[])
         self.assertFalse(after["real_credit_applied"])
+        self.assertEqual(after["name_review_candidates"][0]["request_ids"],["fixture_order"])
+        self.assertFalse(after["name_review_candidates"][0]["ambiguous"])
+        self.assertFalse(after["name_review_candidates"][0]["verified_financial_proof"])
         view=rp.get_real_transfers_dashboard(self.dir,pending)
         self.assertEqual(len(view["observed_transfers"]),1)
         self.assertIsNone(view["observed_transfers"][0]["matched_req_id"])
         self.assertIn("دليل مساعد",view["observed_transfers"][0]["note"])
         self.assertEqual(view["summary"]["verified_credits_count"],0)
+        with patch.object(gw, "_http_call", return_value=FakeResp(200, {"transfers":[{**observed,"sender_name":"MOHAMMAD AHMED"},{**observed,"id":"fixture-second-name","ref":"OTHER_FIXTURE","sender_name":"MOHAMMAD AHMED"}]})):
+            two=rp.reconcile_real_pending_requests(self.dir,pending,sync_remote=True,min_interval_sec=0)
+        self.assertEqual(len(two["name_review_candidates"]),2)
+        self.assertTrue(all(x["ambiguous"] and not x["verified_financial_proof"] for x in two["name_review_candidates"]))
+        self.assertFalse(two["real_credit_applied"])
+        consumed=rp.reconcile_real_pending_requests(self.dir,pending,consumed_refs={"RECV_FIXTURE","OTHER_FIXTURE"})
+        self.assertEqual(consumed["name_review_candidates"],[])
 
 if __name__ == "__main__":
     unittest.main()
