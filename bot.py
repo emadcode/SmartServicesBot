@@ -12391,6 +12391,42 @@ def admin_api_pairing_create():
         return jsonify({"ok": False, "error": f"pairing_unavailable:{type(exc).__name__}"}), 502
 
 
+@app.route('/admin/api/pairing/ota-health', methods=['GET'])
+def admin_api_pairing_ota_health():
+    """Admin-only live OTA & device heartbeat health check for Production and Sandbox Workers."""
+    if not _is_admin_web_authorized():
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    prod_url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "https://smart-cash-gateway-production.emadcode.workers.dev").strip().rstrip("/")
+    prod_key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    sb_url = "https://smart-cash-gateway-sandbox.emadcode.workers.dev"
+    out = {"ok": True, "production": {"url": prod_url, "reachable": False}, "sandbox": {"url": sb_url, "reachable": False}}
+    for label, url in (("production", prod_url), ("sandbox", sb_url)):
+        try:
+            r = requests.get(f"{url}/health", timeout=8)
+            if r.status_code == 200:
+                j = r.json() if r.content else {}
+                out[label].update({
+                    "reachable": True,
+                    "version": j.get("version"),
+                    "mode": j.get("mode"),
+                    "ota_configured": bool(j.get("ota_configured")),
+                    "production_credit": bool(j.get("production_credit")),
+                })
+        except Exception as exc:
+            out[label]["error"] = type(exc).__name__
+    if prod_key and "sandbox" not in prod_url.lower():
+        try:
+            ov = requests.get(f"{prod_url}/v1/overview", headers={"Authorization": f"Bearer {prod_key}"}, timeout=8)
+            if ov.status_code == 200:
+                oj = ov.json() if ov.content else {}
+                out["production"]["ota"] = oj.get("ota") or {}
+                out["production"]["devices"] = oj.get("devices") or []
+                out["production"]["observed_events_count"] = len(oj.get("events") or [])
+        except Exception as exc:
+            out["production"]["overview_error"] = type(exc).__name__
+    return jsonify(out)
+
+
 @app.route('/admin/api/bot-studio/overview', methods=['GET'])
 def admin_api_bot_studio_overview():
     if not _is_admin_web_authorized():
