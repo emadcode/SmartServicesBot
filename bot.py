@@ -22322,14 +22322,30 @@ def _payment_retry_uses_number(req):
     return bool(re.fullmatch(r"(?:(?:\+20|0020|20|0)?1[0125]\d{8})", sender))
 
 
+def _cross_channel_sender_details_needed(req):
+    """Permit a same-request proof upgrade only for an unmirrored name-only wallet claim."""
+    if not isinstance(req, dict) or req.get("status") != "pending":
+        return False
+    if any(req.get(k) for k in ("wallet_intent_id", "wallet_intent_expires", "photo_id",
+                               "file_unique_id", "img_hash", "receipt_processing", "receipt_review_required")):
+        return False
+    dest = smart_auto_recharge.receiving_provider_for_request(req)
+    return (dest in ("vodafone", "orange", "etisalat", "we")
+            and smart_auto_recharge.is_cross_channel_request(req, dest)
+            and not smart_auto_recharge.cross_channel_sender_phone(req, dest))
+
+
 def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edit_phone=True):
     """رسالة موحدة ومختصرة جداً للعميل أثناء مراجعة الدفع بدون كشف أي تفاصيل داخلية أو قراءات OCR."""
     req = PENDING_PAYMENTS.get(req_id) or {}
     phone_route = _is_wallet_phone_payment(req)
     number_retry = _payment_retry_uses_number(req)
-    allow_edit_phone = allow_edit_phone and phone_route
+    details_needed = not has_photo and _cross_channel_sender_details_needed(req)
+    allow_edit_phone = allow_edit_phone and (phone_route or details_needed)
     if lg == 'en':
         txt = "⏳ Checking transfer..."
+        if details_needed:
+            txt = "📥 Request saved. Complete sender details to match the incoming transfer. Do not pay again."
         if has_photo:
             txt = "📥 Receipt received. Waiting for confirmed incoming payment. Do not pay again."
         mk = InlineKeyboardMarkup(row_width=1)
@@ -22337,10 +22353,12 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
         if not has_photo:
             mk.add(InlineKeyboardButton("📸 Send Receipt Screenshot", callback_data=f"send_pay_receipt_{req_id}"))
         if allow_edit_phone:
-            mk.add(InlineKeyboardButton("✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"))
+            mk.add(InlineKeyboardButton("✏️ Complete Sender Details" if details_needed else "✏️ Enter Sender Number", callback_data=f"edit_pay_phone_{req_id}"))
         mk.add(InlineKeyboardButton("✖️ Cancel", callback_data="recharge_cancel"))
     else:
         txt = "⏳ جاري التحقق من التحويل..."
+        if details_needed:
+            txt = "📥 طلبك محفوظ. استكمل بيانات المرسل لمطابقة التحويل الوارد. لا تحوّل مرة أخرى."
         if has_photo:
             txt = "📥 تم استلام الإيصال، بانتظار مطابقة التحويل الوارد. لا تحوّل مرة أخرى."
         mk = InlineKeyboardMarkup(row_width=1)
@@ -22348,7 +22366,7 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
         if not has_photo:
             mk.add(InlineKeyboardButton("📸 إرسال الإيصال للمراجعة", callback_data=f"send_pay_receipt_{req_id}"))
         if allow_edit_phone:
-            mk.add(InlineKeyboardButton("✏️ إدخال الرقم المحوّل منه", callback_data=f"edit_pay_phone_{req_id}"))
+            mk.add(InlineKeyboardButton("✏️ استكمال بيانات المرسل" if details_needed else "✏️ إدخال الرقم المحوّل منه", callback_data=f"edit_pay_phone_{req_id}"))
         mk.add(InlineKeyboardButton("✖️ إلغاء", callback_data="recharge_cancel"))
     return txt, mk
 
@@ -23201,7 +23219,7 @@ def choose_payment_gateway(call):
                 f"💵 Amount: <code>{amt_disp_en}</code>\n"
                 f"📲 Send to: <code>{target_account}</code>\n\n"
                 f"Choose Electronic Wallet in InstaPay. Direct InstaPay account transfers require separate bank verification.\n"
-                f"After payment, send your registered name or receipt."
+                f"After payment, send your registered phone number, name, or receipt."
             )
         else:
             text = (
@@ -23210,7 +23228,7 @@ def choose_payment_gateway(call):
                 f"💵 المبلغ: <code>{amt_disp_ar}</code>\n"
                 f"📲 حوّل إلى: <code>{target_account}</code>\n\n"
                 f"اختر محفظة إلكترونية في InstaPay. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا.\n"
-                f"بعد التحويل، أرسل اسمك المسجل أو صورة الإيصال."
+                f"بعد التحويل، أرسل رقم هاتفك المسجل في InstaPay أو اسمك أو صورة الإيصال."
             )
     elif call.data == 'pay_paypal':
         pp_amt_str = f"{usd_amt} USD ({amount:g} EGP)" if amount > 0 else amt_disp_ar
@@ -23264,6 +23282,10 @@ def receive_payment_proof(message):
 
     # أ) إذا أرسل المستخدم صورة إيصال: فحص آلي 100% بالذكاء الاصطناعي مع خطة بديلة فورية
     if photo_id:
+        if session.get("resume_req_id"):
+            bot.send_message(user_id, "⚠️ استكمل رقم الهاتف المسجل للمرسل في الطلب الأصلي. لا تحوّل مرة أخرى.")
+            _set_next_step_only(user_id, receive_payment_proof)
+            return
         process_receipt_image(user_id, photo_id, caption_txt, message, session)
         return
 
@@ -23284,7 +23306,7 @@ def receive_payment_proof(message):
     elif 'InstaPay' in method_str and 'فودافون' not in method_str:
         norm_phone = phone_raw
         if _payment_phone_equals_receiving_wallet(norm_phone, PAYMENT_NUMBER):
-            bot.send_message(user_id, "⚠️ اكتب اسمك المسجل في إنستاباي أو أرسل الإيصال، وليس رقم محفظة الاستلام.")
+            bot.send_message(user_id, "⚠️ أدخل رقم هاتف المرسل المسجل في InstaPay، وليس رقم محفظة الاستلام. لو الرقم واحد، تواصل مع الدعم ولا تحوّل مرة أخرى.")
             _set_next_step_only(user_id, receive_payment_proof)
             return
         if len(norm_phone) < 3:
@@ -23332,12 +23354,16 @@ def receive_payment_proof(message):
             with DB_LOCK:
                 old = PENDING_PAYMENTS.get(resume_id)
                 eligible = (isinstance(old, dict) and str(old.get("user_id") or "") == str(user_id)
-                            and old.get("status") == "pending" and old.get("recovery_reason") == "orphaned_receipt_photo"
+                            and old.get("status") == "pending" and (old.get("recovery_reason") == "orphaned_receipt_photo" or _cross_channel_sender_details_needed(old))
                             and 0 <= time.time() - smart_auto_recharge.safe_timestamp(old.get("time")) <= 3600)
                 candidate = {**old, "sender_phone_claim": norm_phone} if eligible else {}
                 dest = smart_auto_recharge.receiving_provider_for_request(candidate)
                 phone_claim = smart_auto_recharge.cross_channel_sender_phone(candidate, dest) if eligible else ""
+                if phone_claim and _payment_phone_equals_receiving_wallet(phone_claim, PAYMENT_NUMBER):
+                    phone_claim = ""
                 if phone_claim:
+                    if _cross_channel_sender_details_needed(old):
+                        old["sender_name_claim"] = str(old.get("phone") or "")[:120]
                     old["phone"] = phone_claim
                     old["sender_phone_claim"] = phone_claim
                     old["receipt_review_required"] = False
@@ -23867,7 +23893,12 @@ def handle_edit_pay_phone(call):
     amt = float(req_obj.get('amount') or 0.0)
     curr = req_obj.get('currency') or 'EGP'
     method = req_obj.get('method') or 'فودافون كاش ومحافظ إلكترونية'
-    resume_req = req_id if req_obj.get("recovery_reason") == "orphaned_receipt_photo" else ""
+    can_resume = req_obj.get("recovery_reason") == "orphaned_receipt_photo" or _cross_channel_sender_details_needed(req_obj)
+    if smart_auto_recharge.is_cross_channel_request(req_obj) and not can_resume:
+        try: bot.answer_callback_query(call.id, "⚠️ الطلب غير متاح للتعديل.", show_alert=True)
+        except Exception: pass
+        return
+    resume_req = req_id if can_resume else ""
     _set_pay_sess(user_id, {'amount': amt, 'currency': curr, 'amount_explicit': bool(amt > 0), 'method': method, 'receiving_provider': req_obj.get("receiving_provider") or "", 'req_id': req_id, 'resume_req_id': resume_req, 'awaiting_proof': True})
     is_insta_m = ('instapay' in str(method).lower() or 'إنستاباي' in str(method).lower() or 'انستاباي' in str(method).lower())
     if is_insta_m:
