@@ -44,22 +44,34 @@ class NoAdminApprovalUnder500Test(unittest.TestCase):
             self.assertTrue(self.policy_fn(amt, is_verified=True), f"verified {amt} must request approval")
 
     def test_every_admin_approval_button_builder_in_bot_py_is_gated(self):
-        lines = self.bot_src.splitlines()
-        hits = [
-            i for i, line in enumerate(lines)
-            if 'callback_data=f"admin_approve_' in line
-            or 'callback_data=f"admin_edit_dep_' in line
-            or 'callback_data=f"admin_reject_' in line
-        ]
-        self.assertGreaterEqual(len(hits), 4, "Expected at least 4 approval button builder locations")
-        for idx in hits:
-            # Verify centralized gate appears in the enclosing guard within 25 lines above
-            window = "\n".join(lines[max(0, idx - 25): idx + 1])
-            self.assertIn(
-                "_should_send_admin_approval_for_amount(",
-                window,
-                f"Unguarded admin approval button at bot.py:{idx + 1}: {lines[idx].strip()}",
-            )
+        tree = ast.parse(self.bot_src)
+        parents = {}
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                parents[child] = parent
+
+        def is_gated(node):
+            cur = node
+            while cur in parents:
+                par = parents[cur]
+                if isinstance(par, ast.If):
+                    test_src = ast.unparse(par.test)
+                    if "_should_send_admin_approval_for_amount(" in test_src:
+                        return True
+                cur = par
+            return False
+
+        hits = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                for kw in node.keywords:
+                    if kw.arg == "callback_data":
+                        val = ast.unparse(kw.value)
+                        if any(tok in val for tok in ("admin_approve_", "admin_edit_dep_", "admin_reject_")):
+                            hits.append((node.lineno, val, is_gated(node)))
+        self.assertGreaterEqual(len(hits), 10, f"Expected all approval button nodes, got {len(hits)}")
+        ungated = [h for h in hits if not h[2]]
+        self.assertEqual(ungated, [], f"Found unguarded admin approval buttons in bot.py: {ungated}")
 
     def test_notify_admin_returns_message_and_dedups_over_limit(self):
         idx = self.bot_src.find("def notify_admin(")

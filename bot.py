@@ -22599,7 +22599,14 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         _request_live_bot_data_sync()
 
         recent_prev = _find_recent_user_processed_tx(user_id, max_age=900)
-        try:
+        if not _should_send_admin_approval_for_amount(default_amt or req_expected_amt, is_verified=False):
+            with DB_LOCK:
+                if req_id in PENDING_PAYMENTS:
+                    PENDING_PAYMENTS[req_id]["admin_photo_sent"] = False
+                    PENDING_PAYMENTS[req_id]["silent_dashboard_review"] = True
+                    save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        else:
+          try:
             amt_disp_adm = f"{default_amt:g} جنيه (مقروء من الصورة)" if default_amt > 0 else "غير محدد (راجع الصورة وأدخل المبلغ الفعلي)"
             warn_lines = []
             if req_expected_amt > 0 and default_amt > 0 and abs(req_expected_amt - default_amt) >= 0.01:
@@ -22635,11 +22642,10 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
                 )
             admin_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
-            if _should_send_admin_approval_for_amount(default_amt or req_expected_amt, is_verified=False):
-                sent_ph = bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
-                if sent_ph is not None and getattr(sent_ph, "message_id", None):
-                    smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id, int(ADMIN_ALERT_CHAT_ID), sent_ph.message_id)
-        except Exception:
+            sent_ph = bot.send_photo(int(ADMIN_ALERT_CHAT_ID), photo_id, caption=admin_cap, reply_markup=admin_mk, parse_mode="Markdown")
+            if sent_ph is not None and getattr(sent_ph, "message_id", None):
+                smart_auto_recharge.record_admin_approval_message(DATA_DIR, req_id, int(ADMIN_ALERT_CHAT_ID), sent_ph.message_id)
+          except Exception:
             with DB_LOCK:
                 if req_id in PENDING_PAYMENTS:
                     PENDING_PAYMENTS[req_id]["admin_photo_sent"] = False
@@ -22951,11 +22957,11 @@ def receive_payment_proof(message):
                 already_adm = True
                 req_cur['admin_notified'] = True
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-            elif req_cur and not already_adm:
+            elif req_cur and not already_adm and _should_send_admin_approval_for_amount(amt, is_verified=False):
                 req_cur['admin_notified'] = True
                 req_cur['admin_notified_at'] = time.time()
                 save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
-        if not already_adm:
+        if not already_adm and _should_send_admin_approval_for_amount(amt, is_verified=False):
             try:
                 _u_un = str((PENDING_PAYMENTS.get(r_id) or {}).get('username') or 'بدون')
                 _m_lbl = str((PENDING_PAYMENTS.get(r_id) or {}).get('method') or 'تحويل محفظة')
@@ -22968,8 +22974,6 @@ def receive_payment_proof(message):
                 else:
                     adm_mk_auto.add(InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{r_id}"))
                 adm_mk_auto.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{r_id}"))
-                if not _should_send_admin_approval_for_amount(amt, is_verified=False):
-                    raise RuntimeError("silent_policy_skip")
                 gw_hint_txt = ""
                 try:
                     _req_obj = PENDING_PAYMENTS.get(r_id) if isinstance(PENDING_PAYMENTS, dict) else {}
@@ -23266,18 +23270,18 @@ def handle_notify_pay_admin_cb(call):
             f"`{recent_prev.get('age_sec', 0)}` ثانية (`{safe_md(str(recent_prev.get('source') or ''))}`) — تأكد أنه تحويل جديد!"
         )
 
-    adm_mk = InlineKeyboardMarkup(row_width=2)
-    if amt_val > 0 and not recent_prev:
-        adm_mk.add(
-            InlineKeyboardButton(f"✅ موافقة ({_fmt_num(amt_val)} EGP)", callback_data=f"admin_approve_{req_id}"),
-            InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
-        )
-    else:
-        adm_mk.add(
-            InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
-        )
-    adm_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
     if _should_send_admin_approval_for_amount(amt_val, is_verified=False):
+        adm_mk = InlineKeyboardMarkup(row_width=2)
+        if amt_val > 0 and not recent_prev:
+            adm_mk.add(
+                InlineKeyboardButton(f"✅ موافقة ({_fmt_num(amt_val)} EGP)", callback_data=f"admin_approve_{req_id}"),
+                InlineKeyboardButton("✏️ تعديل المبلغ والشحن", callback_data=f"admin_edit_dep_{req_id}")
+            )
+        else:
+            adm_mk.add(
+                InlineKeyboardButton("✏️ تحديد المبلغ الفعلي والشحن", callback_data=f"admin_edit_dep_{req_id}")
+            )
+        adm_mk.add(InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_{req_id}"))
         adm_txt = (
         f"💳 **طلب مراجعة شحن رصيد (لم يصل إشعار آلي بعد)**\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
