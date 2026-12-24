@@ -11955,6 +11955,40 @@ def _production_pending_mirror_loop():
         time.sleep(min(300, 30 * (2 ** errors_in_row)))
 
 
+
+def _wallet_intent_gateway_request(path, payload=None):
+    """Private server-to-server reservation/evidence API; never accepts unverified provider data."""
+    base_url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    api_key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base_url.startswith("https://") or "sandbox" in base_url.lower() or not api_key:
+        return {"ok": False, "reason": "gateway_not_configured"}
+    if path not in ("/v1/real/wallet-intents", "/v1/real/wallet-intents/status", "/v1/real/wallet-intent-candidates"):
+        return {"ok": False, "reason": "invalid_intent_route"}
+    try:
+        headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+        resp = requests.get(base_url + path, headers=headers, timeout=12) if payload is None else requests.post(base_url + path, headers=headers, json=payload, timeout=12)
+        if resp.status_code != 200:
+            return {"ok": False, "reason": f"http_{resp.status_code}"}
+        data = resp.json()
+        if not isinstance(data, dict) or data.get("mode") != "production" or data.get("production_credit") is not False or data.get("ok") is not True:
+            return {"ok": False, "reason": "gateway_response_invalid"}
+        return data
+    except Exception as exc:
+        return {"ok": False, "reason": "gateway_unavailable:" + type(exc).__name__}
+
+
+def _wallet_intent_remote_status(req_id, user_id, state):
+    return _wallet_intent_gateway_request("/v1/real/wallet-intents/status", {
+        "external_id": str(req_id), "customer": str(user_id), "status": state,
+    })
+
+
+def _fetch_wallet_intent_candidates():
+    if not smart_auto_recharge.wallet_intent_credit_enabled():
+        return {"ok": True, "candidates": []}
+    return _wallet_intent_gateway_request("/v1/real/wallet-intent-candidates")
+
+
 def _fetch_verified_production_candidates():
     """Fetch origin-verified SMS candidates from the isolated production Worker (read-only)."""
     base_url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
@@ -12090,6 +12124,14 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                     return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
             else:
                 p_req = PENDING_PAYMENTS.get(req_id)
+                if (meta or {}).get("wallet_intent_id") and (
+                    not isinstance(p_req, dict) or p_req.get("status") != "pending"
+                    or str(p_req.get("wallet_intent_id") or "") != str(meta["wallet_intent_id"])
+                    or str(p_req.get("user_id") or "") != uid_str
+                    or smart_auto_recharge.amount_to_piastres(p_req.get("amount_egp")) != smart_auto_recharge.amount_to_piastres(amount_egp)
+                    or p_req.get("receipt_review_required")
+                ):
+                    return {"ok": False, "error": "wallet_intent_no_longer_authorized", "balance_after": cur_bal}
                 if isinstance(p_req, dict) and str(p_req.get("status") or "").lower() in ("approved", "completed", "completed_ai"):
                     return {"ok": False, "error": "request_already_completed", "balance_after": cur_bal}
                 # Stage 1: persist write-ahead reservation marker with balance_before
@@ -12223,9 +12265,12 @@ def _run_verified_auto_recharge_cycle():
     if smart_auto_recharge.is_runtime_kill_switch_paused(DATA_DIR):
         return {"ok": True, "paused": True, "reason": "runtime_kill_switch_paused", "processed": 0, "credited": 0}
     res = _fetch_verified_production_candidates()
-    if not res.get("ok"):
-        return {"ok": False, "reason": res.get("reason"), "processed": 0}
-    candidates = res.get("candidates") or []
+    intent_res = _fetch_wallet_intent_candidates() if smart_auto_recharge.wallet_intent_credit_enabled() else {"ok": False, "candidates": []}
+    if not res.get("ok") and not intent_res.get("ok"):
+        return {"ok": False, "reason": res.get("reason") or intent_res.get("reason"), "processed": 0}
+    candidates = list(res.get("candidates") or []) if res.get("ok") else []
+    if intent_res.get("ok"):
+        candidates.extend(intent_res.get("candidates") or [])
     if not candidates:
         return {"ok": True, "processed": 0, "credited": 0}
     with DB_LOCK:
@@ -12248,12 +12293,20 @@ def _run_verified_auto_recharge_cycle():
         provider = smart_auto_recharge.normalize_provider(enriched.get("provider"))
         # Some cross-channel SMS receipts report our own receiving wallet in the sender field.
         # Keep that authentic observation for review, not as a payer-phone financial match.
-        if provider == "vodafone" and _payment_phone_equals_receiving_wallet(enriched.get("sender"), PAYMENT_NUMBER):
+        if provider == "vodafone" and not enriched.get("wallet_intent_id") and _payment_phone_equals_receiving_wallet(enriched.get("sender"), PAYMENT_NUMBER):
             continue
         configured_account = str(os.environ.get("REAL_PAYMENT_" + provider.upper() + "_ACCOUNT", "") or "").strip()
         if not configured_account or configured_account != str(enriched.get("account") or ""):
             continue
-        enriched.setdefault("source", "sms")
+        if enriched.get("wallet_intent_id"):
+            # Genuine incoming reservation candidates require explicit SMS source.
+            if enriched.get("source") != "sms":
+                continue
+            local_intent = pending_snap.get(str(enriched.get("external_id") or ""), {})
+            if not local_intent.get("intent_claim_name") or local_intent.get("status") != "pending":
+                continue
+        else:
+            enriched.setdefault("source", "sms")
         out = smart_auto_recharge.evaluate_and_process_candidate(
             DATA_DIR,
             enriched,
@@ -12266,6 +12319,8 @@ def _run_verified_auto_recharge_cycle():
         processed += 1
         if out.get("credited"):
             credited += 1
+            if enriched.get("wallet_intent_id"):
+                _wallet_intent_remote_status(out.get("req_id"), out.get("user_id"), "completed")
             logger.info("[AutoRecharge] CREDITED req=%s tx=%s amount=%s", out.get("req_id"), out.get("tx_id"), out.get("amount_egp"))
         elif out.get("state") == smart_auto_recharge.STATE_REVIEW_REQUIRED:
             reason_val = str(out.get("reason") or "")
@@ -17434,6 +17489,7 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
     """إنهاء أي طلبات شحن معلّقة سابقة لنفس المستخدم قبل بدء طلب أو انتظار جديد."""
     uid_str = str(user_id)
     changed = False
+    intent_cancellations = []
     with DB_LOCK:
         for rid, req in list(PENDING_PAYMENTS.items()):
             if exclude_req_id and rid == exclude_req_id:
@@ -17441,15 +17497,21 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
             if str(req.get('user_id', '')) == uid_str and req.get('status') == 'pending':
                 if keep_admin_photo_pending and req.get('admin_photo_sent'):
                     continue
+                if req.get("wallet_intent_id") and reason != "cancelled":
+                    continue
                 req['status'] = reason
+                if req.get("wallet_intent_id") and reason == "cancelled":
+                    intent_cancellations.append(rid)
                 changed = True
         if changed:
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    for rid in intent_cancellations:
+        threading.Thread(target=_wallet_intent_remote_status, args=(rid, uid_str, "cancelled"), daemon=True).start()
     return changed
 
 def _is_active_proof_pending_req(req, now_t=None):
     """التحقق أن الطلب نشط وينتظر الدفع فقط بعد إدخال العميل رقم/إثبات التحويل لهذا الطلب (حتى 6 ساعات)."""
-    if not isinstance(req, dict) or req.get('status') != 'pending':
+    if not isinstance(req, dict) or req.get('status') != 'pending' or req.get("wallet_intent_id"):
         return False
     now_val = float(now_t if now_t is not None else time.time())
     req_time = float(req.get('time', 0) or 0)
@@ -22294,6 +22356,11 @@ def _build_user_payment_pending_view(req_id, lg='ar', has_photo=False, allow_edi
 def process_receipt_image(user_id, photo_id, caption_txt, message, session=None):
     """تحليل صورة الإيصال بالذكاء الاصطناعي وشحن الرصيد آلياً 100% ومنع وصول السكرين شوت للأدمن أكثر من مرة."""
     session = session or _get_pay_sess(user_id)
+    intent_req = str(session.get("wallet_intent_req_id") or "")
+    if not intent_req:
+        intent_req, _ = _find_active_wallet_intent(user_id)
+    if intent_req:
+        return receive_wallet_intent_proof(message, intent_req)
     expected_amount = session.get('amount')
     req_id = f"pay_{uuid.uuid4().hex[:8]}"
     lg, _ = get_user_lang_curr(user_id)
@@ -22846,12 +22913,231 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
         with _CLAIM_LOCK:
             _INFLIGHT_PROOF_USERS.discard(str(user_id))
 
+
+def _find_active_wallet_intent(user_id):
+    with DB_LOCK:
+        hits = [(str(rid), dict(req)) for rid, req in PENDING_PAYMENTS.items()
+                if isinstance(req, dict) and req.get("wallet_intent_id") and req.get("status") == "pending"
+                and str(req.get("user_id") or "") == str(user_id)]
+    return hits[0] if len(hits) == 1 else ("", {})
+
+
+def _wallet_intent_claim_ok(value):
+    name = smart_auto_recharge.normalize_arabic_name(value)
+    return bool(name and len(name) <= 120 and smart_auto_recharge.supplementary_name_match(name, name)
+                and re.fullmatch(r"[^\W\d_]+(?:[ '\-]+[^\W\d_]+){1,9}", name, re.UNICODE))
+
+
+def _show_wallet_intent_checkout(user_id, req_id, req, message_id, *, reuse=False):
+    lg, _ = get_user_lang_curr(user_id)
+    amount = float(req["amount_egp"])
+    time_left = int(req.get("wallet_intent_expires") or 0) - int(time.time())
+    if time_left <= 0:
+        text = ("انتهت مدة التحويل. إذا كنت حولت خلالها، أرسل اسمك المسجل أو الإيصال هنا. لا تحوّل مرة أخرى."
+                if lg != "en" else "The payment window expired. If you already paid within it, send your registered name or receipt here. Do not pay again.")
+    elif req.get("intent_claim_name"):
+        text = ("⏳ طلبك محفوظ، جاري التحقق من التحويل الوارد. لا تحوّل مرة أخرى."
+                if lg != "en" else "⏳ Your request is saved. Checking the incoming transfer. Do not pay again.")
+    elif lg == "en":
+        text = (f"🧡 <b>InstaPay to Wallet Request Ready</b>\n"
+                f"<blockquote>💵 <b>Exact amount to pay and credit:</b> <code>{amount:.2f} EGP</code>\n"
+                f"📲 <b>Electronic wallet:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
+                "Select Electronic Wallet in InstaPay. Pay the displayed amount exactly within 15 minutes. "
+                "After payment send your registered name or receipt. Do not pay twice.")
+    else:
+        text = (f"🧡 <b>طلب InstaPay إلى محفظة جاهز</b>\n"
+                f"<blockquote>💵 <b>المبلغ المحدد للتحويل والشحن:</b> <code>{amount:.2f} EGP</code>\n"
+                f"📲 <b>المحفظة الإلكترونية:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
+                "اختار «محفظة إلكترونية» في InstaPay وحوّل المبلغ المكتوب بالضبط خلال 15 دقيقة. "
+                "بعد التحويل اكتب اسمك كما يظهر في InstaPay أو أرسل الإيصال. لا تحوّل مرة أخرى.")
+    markup = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("🔄 Retry" if lg == "en" else "🔄 إعادة المحاولة", callback_data=f"recheck_pay_{req_id}"),
+        InlineKeyboardButton("📸 Send Receipt" if lg == "en" else "📸 إرسال الإيصال", callback_data=f"send_pay_receipt_{req_id}"),
+        InlineKeyboardButton("✖️ Cancel" if lg == "en" else "✖️ إلغاء", callback_data="recharge_cancel"))
+    try:
+        bot.edit_message_text(text, chat_id=user_id, message_id=message_id, reply_markup=markup, parse_mode="HTML")
+    except Exception:
+        sent = bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
+        message_id = getattr(sent, "message_id", message_id)
+    with DB_LOCK:
+        current = PENDING_PAYMENTS.get(req_id)
+        if isinstance(current, dict) and current.get("status") == "pending":
+            current["user_msg_id"] = message_id
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    _set_pay_sess(user_id, {"wallet_intent_req_id": req_id, "req_id": req_id, "method": "InstaPay (إنستاباي)",
+                            "amount": amount, "currency": "EGP", "awaiting_proof": True})
+    _set_next_step_only(user_id, receive_wallet_intent_proof)
+
+
+def _begin_wallet_intent_checkout(call):
+    uid = call.message.chat.id
+    with _CLAIM_LOCK:
+        if str(uid) in _INFLIGHT_PROOF_USERS:
+            return
+        _INFLIGHT_PROOF_USERS.add(str(uid))
+    try:
+        existing, old = _find_active_wallet_intent(uid)
+        if existing:
+            _show_wallet_intent_checkout(uid, existing, old, call.message.message_id, reuse=True)
+            return
+        sess = _get_pay_sess(uid)
+        amount = smart_auto_recharge.amount_to_piastres(sess.get("amount"))
+        account = str(os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT") or "").strip()
+        if not account or str(sess.get("currency") or "EGP").upper() != "EGP" or not 500 <= amount <= 5000000:
+            bot.send_message(uid, "⚠️ اختر مبلغ شحن بالجنيه أولاً (5 جنيه فأكثر). لم يتم إصدار طلب دفع.")
+            return
+        rid = str(sess.get("wallet_intent_issue_id") or "") or "wi_" + uuid.uuid4().hex[:24]
+        _set_pay_sess(uid, {**sess, "wallet_intent_issue_id": rid})
+        response = _wallet_intent_gateway_request("/v1/real/wallet-intents", {
+            "external_id": rid, "customer": str(uid), "provider": "vodafone", "account": account, "requested_amount": amount,
+        })
+        if not response.get("ok"):
+            bot.send_message(uid, "⚠️ تعذر حجز مبلغ آمن للطلب الآن. لا تحوّل قبل ظهور طلب دفع جديد.")
+            return
+        try:
+            payable = int(response["amount"])
+            issued = int(response["created"])
+            expires = int(response["expires"])
+            intent_id = str(response["intent_id"])
+            valid = (response["external_id"] == rid and response["customer"] == str(uid)
+                     and response["provider"] == "vodafone" and response["account"] == account
+                     and int(response["requested_amount"]) == amount and response["status"] == "issued"
+                     and re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", intent_id)
+                     and 500 <= payable <= 5000000 and abs(payable - amount) <= 99
+                     and (payable <= 50000) == (amount <= 50000) and expires > int(time.time()))
+        except (KeyError, ValueError, TypeError):
+            valid = False
+        if not valid:
+            bot.send_message(uid, "⚠️ تعذر التحقق من بيانات الطلب. لا تحوّل الآن.")
+            return
+        # No destination or amount is displayed until the exact reservation is persisted locally.
+        current_sess = _get_pay_sess(uid)
+        if current_sess.get("wallet_intent_issue_id") != rid:
+            _wallet_intent_remote_status(rid, uid, "cancelled")
+            return
+        req = {"user_id": str(uid), "username": getattr(call.from_user, "username", "") or "",
+               "amount": payable / 100.0, "amount_egp": payable / 100.0, "currency": "EGP",
+               "method": "InstaPay (إنستاباي)", "receiving_provider": "vodafone", "receiving_account": account,
+               "status": "pending", "awaiting_proof_match": True, "time": issued, "expires": expires,
+               "wallet_intent_id": intent_id, "wallet_intent_created": issued, "wallet_intent_expires": expires,
+               "wallet_intent_amount_piastres": payable, "intent_claim_name": "", "intent_claim_attempts": 0,
+               "user_msg_id": call.message.message_id}
+        with DB_LOCK:
+            PENDING_PAYMENTS[rid] = req
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        _request_live_bot_data_sync()
+        _show_wallet_intent_checkout(uid, rid, req, call.message.message_id)
+    finally:
+        with _CLAIM_LOCK:
+            _INFLIGHT_PROOF_USERS.discard(str(uid))
+
+
+def receive_wallet_intent_proof(message, req_id=None):
+    uid = message.chat.id
+    if _route_if_menu_or_command(message):
+        return
+    if message.text and message.text.strip() in ("إلغاء", "❌ إلغاء", "/cancel"):
+        _expire_user_pending_payments(uid, reason="cancelled")
+        _del_pay_sess(uid)
+        bot.clear_step_handler_by_chat_id(uid)
+        bot.send_message(uid, "❌ تم إلغاء عملية الشحن.", reply_markup=main_menu(uid))
+        return
+    rid = str(req_id or _get_pay_sess(uid).get("wallet_intent_req_id") or "")
+    if not rid:
+        rid, _ = _find_active_wallet_intent(uid)
+    with DB_LOCK:
+        req = dict(PENDING_PAYMENTS.get(rid) or {})
+    if not req.get("wallet_intent_id") or req.get("status") != "pending" or str(req.get("user_id") or "") != str(uid):
+        return
+    with _CLAIM_LOCK:
+        if str(uid) in _INFLIGHT_PROOF_USERS:
+            return
+        _INFLIGHT_PROOF_USERS.add(str(uid))
+    try:
+        name = str(message.text or "").strip()
+        receipt_photo_id = None
+        if message.photo:
+            photo_id = message.photo[-1].file_id
+            fuid = _extract_photo_unique_id(message)
+            try:
+                if req.get("photo_id") == photo_id and req.get("intent_claim_name"):
+                    return
+                info = bot.get_file(photo_id)
+                raw = bot.download_file(info.file_path)
+                if len(raw) > 10 * 1024 * 1024:
+                    raise ValueError("oversized receipt")
+                digest = hashlib.sha256(raw).hexdigest()
+                dhash = smart_auto_recharge.compute_image_dhash(raw)
+                dup = smart_auto_recharge.find_duplicate_fingerprint(DATA_DIR, file_unique_id=fuid, sha256_hex=digest, dhash_hex=dhash, exclude_req_id=rid)
+                if dup:
+                    bot.send_message(uid, "⚠️ هذا الإيصال سبق استخدامه. اكتب اسم المرسل المسجل للطلب الحالي، ولا تحوّل مرة أخرى.")
+                    _set_next_step_only(uid, receive_wallet_intent_proof, rid)
+                    return
+                ai = verify_receipt_with_ai(raw)
+                if not isinstance(ai, dict) or not ai.get("is_valid_receipt") or ai.get("is_fake_or_edited") or float(ai.get("fraud_confidence") or 0) >= 65:
+                    raise ValueError("receipt not corroborated")
+                if smart_auto_recharge.amount_to_piastres(ai.get("amount")) != int(req.get("wallet_intent_amount_piastres") or 0):
+                    raise ValueError("receipt amount mismatch")
+                if str(ai.get("currency") or "EGP").upper() != "EGP":
+                    raise ValueError("receipt currency mismatch")
+                # Check the actual intended receiving number; OCR is never sufficient credit evidence.
+                if not _payment_phone_equals_receiving_wallet(str(ai.get("recipient") or ""), PAYMENT_NUMBER):
+                    raise ValueError("receipt destination mismatch")
+                name = str(ai.get("sender") or "").strip()
+                if not _wallet_intent_claim_ok(name):
+                    raise ValueError("receipt name not readable")
+                receipt_photo_id = photo_id
+                smart_auto_recharge.register_receipt_fingerprint(DATA_DIR, rid, user_id=str(uid), file_unique_id=fuid,
+                    sha256_hex=digest, dhash_hex=dhash, tx_ref=str(ai.get("transaction_id") or ""))
+            except Exception:
+                bot.send_message(uid, "⚠️ تعذر مطابقة بيانات الصورة بدقة. اكتب الاسم المسجل للمرسل هنا. لا تدفع مرة أخرى.")
+                _set_next_step_only(uid, receive_wallet_intent_proof, rid)
+                return
+        if not _wallet_intent_claim_ok(name):
+            bot.send_message(uid, "✏️ اكتب اسم المرسل كما يظهر في InstaPay (كلمتان على الأقل)، أو أرسل الإيصال. لا تحوّل مرة أخرى.")
+            _set_next_step_only(uid, receive_wallet_intent_proof, rid)
+            return
+        claim = smart_auto_recharge.normalize_arabic_name(name)
+        with DB_LOCK:
+            current = PENDING_PAYMENTS.get(rid)
+            if not isinstance(current, dict) or current.get("status") != "pending" or current.get("wallet_intent_id") != req.get("wallet_intent_id"):
+                return
+            previous = current.get("intent_claim_name") or ""
+            attempts = int(current.get("intent_claim_attempts") or 0)
+            if previous != claim and attempts >= 3:
+                bot.send_message(uid, "⚠️ الطلب يحتاج مراجعة بيانات المرسل. لا تحوّل مرة أخرى.")
+                return
+            current["intent_claim_name"] = claim
+            current["sender_name"] = claim
+            # Do not populate the legacy payer-phone field; this request is eligible only via its intent.
+            current.pop("phone", None)
+            current.pop("sender_phone_claim", None)
+            current["intent_claim_attempts"] = attempts + (1 if previous != claim else 0)
+            if receipt_photo_id:
+                current["photo_id"] = receipt_photo_id
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+            saved = dict(current)
+        _request_live_bot_data_sync()
+        lg, _ = get_user_lang_curr(uid)
+        txt, mk = _build_user_payment_pending_view(rid, lg=lg, has_photo=bool(saved.get("photo_id")), allow_edit_phone=False)
+        try: bot.edit_message_text(txt, chat_id=uid, message_id=saved.get("user_msg_id"), reply_markup=mk)
+        except Exception: pass
+        _set_pay_sess(uid, {"wallet_intent_req_id": rid, "req_id": rid, "method": "InstaPay (إنستاباي)", "amount": saved["amount_egp"], "currency": "EGP"})
+        # The existing verified loop polls independently of phone UI or retry buttons.
+        _set_next_step_only(uid, receive_wallet_intent_proof, rid)
+    finally:
+        with _CLAIM_LOCK:
+            _INFLIGHT_PROOF_USERS.discard(str(uid))
+
+
 @bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_paypal'])
 def choose_payment_gateway(call):
     user_id = call.message.chat.id
     lg, _ = get_user_lang_curr(user_id)
     try: bot.answer_callback_query(call.id)
     except: pass
+    if call.data == "pay_instapay" and smart_auto_recharge.wallet_intent_credit_enabled():
+        return _begin_wallet_intent_checkout(call)
     # إلغاء أي طلبات معلقة سابقة فور فتح طلب دفع جديد حتى لا يتم شحن الرصيد قبل إرسال الرقم الجديد
     _expire_user_pending_payments(user_id, reason="superseded_new_gateway", keep_admin_photo_pending=True)
     prev_sess = _get_pay_sess(user_id)
@@ -23418,6 +23704,12 @@ def handle_send_pay_receipt_cb(call):
     if not req or str(req.get('user_id', '')) != str(user_id):
         try: bot.answer_callback_query(call.id, "⚠️ الطلب غير موجود أو منتهي الصلاحية.", show_alert=True)
         except Exception: pass
+        return
+    if req.get("wallet_intent_id") and req.get("status") == "pending":
+        _set_pay_sess(user_id, {"wallet_intent_req_id": req_id, "req_id": req_id, "method": "InstaPay (إنستاباي)", "amount": req["amount_egp"], "currency": "EGP"})
+        try: bot.answer_callback_query(call.id, "📸 أرسل الإيصال لنفس الطلب")
+        except Exception: pass
+        _set_next_step_only(user_id, receive_wallet_intent_proof, req_id)
         return
     _set_pay_sess(user_id, {
         "amount": float(req.get('amount') or req.get('amount_egp') or 0),
