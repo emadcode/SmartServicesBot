@@ -70,5 +70,34 @@ class CrossChannelTests(unittest.TestCase):
         process=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="process_receipt_image")
         self.assertTrue(any(isinstance(n,ast.Call) and any(k.arg=="exclude_req_id" for k in n.keywords) for n in ast.walk(process)))
 
+    def test_orphaned_receipt_recovery_only_reopens_for_review(self):
+        import threading
+        from types import SimpleNamespace
+        src=Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree=ast.parse(src)
+        fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_recover_orphaned_cross_channel_receipts")
+        orphan={**self.req,"status":"superseded_by_receipt_photo","user_msg_id":55}
+        other={**self.req,"user_id":"other","status":"superseded_by_receipt_photo","user_msg_id":56}
+        newer={**self.req,"user_id":"other","status":"pending"}
+        pending={"original":orphan,"other":other,"newer":newer}
+        edits=[]
+        class Markup:
+            def add(self,*args): return self
+        ns={"time":time,"DB_LOCK":threading.RLock(),"PENDING_PAYMENTS":pending,
+            "smart_auto_recharge":ar,"save_json_file":lambda *args:None,"PENDING_PAYMENTS_FILE":"unused",
+            "bot":SimpleNamespace(edit_message_text=lambda *args,**kwargs:edits.append(kwargs)),
+            "InlineKeyboardMarkup":Markup,"InlineKeyboardButton":lambda *args,**kwargs:None,
+            "logger":SimpleNamespace(warning=lambda *args:None)}
+        exec(compile(ast.Module(body=[fn],type_ignores=[]),"bot.py","exec"),ns)
+        # use numeric fixture id as Telegram chat id
+        orphan["user_id"]="1001"
+        ns["_recover_orphaned_cross_channel_receipts"]()
+        self.assertEqual(orphan["status"],"pending")
+        self.assertTrue(orphan["receipt_review_required"])
+        self.assertEqual(other["status"],"superseded_by_receipt_photo")
+        self.assertEqual(len(edits),1)
+        self.assertEqual(edits[0]["message_id"],55)
+        self.assertIsNone(mirror.build_real_order("original",orphan,{"REAL_PAYMENT_VODAFONE_ACCOUNT":"wallet1"},now=self.now))
+
 if __name__=="__main__":
     unittest.main()
