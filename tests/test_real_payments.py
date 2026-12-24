@@ -181,7 +181,7 @@ class RealPaymentsTests(unittest.TestCase):
         end = source.index("def _build_real_payment_rails_and_blockers():", start)
         calls = []
         ns = {"DATA_DIR": self.dir, "DB_LOCK": threading.RLock(),
-              "_SHUTTING_DOWN": False, "PENDING_PAYMENTS": {"pending": {"status": "pending"}},
+              "_SHUTTING_DOWN": False, "PENDING_PAYMENTS": {"pending": {"status": "pending"}}, "PROCESSED_TX": {"fixture-consumed-ref": {"status": "committed"}},
               "os": types.SimpleNamespace(environ={}),
               "smart_cash_gw": types.SimpleNamespace(get_api_key=lambda _: "configured",
                                                        get_config=lambda _: {"enabled": True}),
@@ -195,7 +195,7 @@ class RealPaymentsTests(unittest.TestCase):
         exec(source[start:end], ns)
         ns["_observed_payment_sync_loop"]()
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][1], {"sync_remote": True})
+        self.assertEqual(calls[0][1], {"sync_remote": True, "consumed_refs": {"fixture-consumed-ref"}})
 
     def test_hardened_avenor_webhook_and_credit_from_bot_source(self):
         bot_src = (Path(__file__).resolve().parents[1] / "bot.py").read_text(encoding="utf-8")
