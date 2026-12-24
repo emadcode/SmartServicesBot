@@ -39,9 +39,13 @@ ALLOWLIST_UID_ENV = "AUTO_CREDIT_ALLOWLIST_USER_IDS"
 MAX_TX_EGP_ENV = "AUTO_CREDIT_MAX_TX_EGP"
 MAX_DAILY_EGP_ENV = "AUTO_CREDIT_MAX_DAILY_EGP"
 GLOBAL_DAILY_EGP_ENV = "AUTO_CREDIT_GLOBAL_DAILY_EGP"
+REQ_MIN_EGP_ENV = "RECHARGE_MIN_EGP"
+REQ_MAX_EGP_ENV = "RECHARGE_MAX_EGP"
 DEFAULT_MAX_TX_EGP = 200
 DEFAULT_MAX_DAILY_EGP = 1000
 DEFAULT_GLOBAL_DAILY_EGP = 5000
+DEFAULT_REQ_MIN_EGP = 5
+DEFAULT_REQ_MAX_EGP = 50000
 
 # Exact required 8 states
 STATE_PENDING = "PENDING"
@@ -171,6 +175,20 @@ def get_auto_credit_limits(environ: Optional[Dict[str, str]] = None) -> Dict[str
     }
 
 
+def get_request_amount_limits(environ: Optional[Dict[str, str]] = None) -> Tuple[float, float]:
+    """Configurable min/max customer recharge REQUEST amounts, independent of auto-credit risk caps."""
+    env = os.environ if environ is None else environ
+    def _parse_egp(name: str, default_val: float) -> float:
+        try:
+            v = float(str(env.get(name, default_val)).strip())
+            return v if v > 0 else float(default_val)
+        except (TypeError, ValueError):
+            return float(default_val)
+    lo = _parse_egp(REQ_MIN_EGP_ENV, DEFAULT_REQ_MIN_EGP)
+    hi = _parse_egp(REQ_MAX_EGP_ENV, DEFAULT_REQ_MAX_EGP)
+    return (lo, max(lo, hi))
+
+
 def _ledger_path(data_dir: str) -> Path:
     base = Path(data_dir or ".")
     base.mkdir(parents=True, exist_ok=True)
@@ -246,6 +264,24 @@ def init_db(data_dir: str) -> Path:
                     balance_piastres INTEGER NOT NULL DEFAULT 0,
                     updated_at INTEGER NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS receipt_evidence (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    req_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL DEFAULT '',
+                    provider TEXT NOT NULL DEFAULT '',
+                    amount_piastres INTEGER NOT NULL DEFAULT 0,
+                    sender_name TEXT NOT NULL DEFAULT '',
+                    sender_phone TEXT NOT NULL DEFAULT '',
+                    receiving_account TEXT NOT NULL DEFAULT '',
+                    tx_ref TEXT NOT NULL DEFAULT '',
+                    receipt_hash TEXT NOT NULL DEFAULT '',
+                    datetime_str TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'supplementary_only',
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_receipt_req ON receipt_evidence(req_id, id DESC);
+                CREATE INDEX IF NOT EXISTS idx_receipt_ref ON receipt_evidence(tx_ref);
                 """
             )
         finally:
@@ -284,9 +320,9 @@ def format_recharge_success_message(
     return (
         f"✅ تم شحن رصيدك بنجاح\n\n"
         f"💰 المبلغ: {amt_s} جنيه\n\n"
-        f"💳 الرصيد الحالي: {bal_s} جنيه\n\n"
+        f"💳 رصيدك الحالي: {bal_s} جنيه\n\n"
         f"🔢 رقم العملية: {tid_s}\n\n"
-        f"شكراً لاستخدامك خدماتنا."
+        f"شكراً لاستخدامك خدماتنا ❤️"
     )
 
 
@@ -337,6 +373,21 @@ def normalize_provider(raw: Any) -> str:
     return s if s in SUPPORTED_PROVIDERS else ""
 
 
+def normalize_arabic_name(raw: Any) -> str:
+    """Normalize Arabic and English names for InstaPay matching (never sole proof)."""
+    s = unicodedata.normalize("NFC", str(raw or "")).strip()
+    if not s:
+        return ""
+    # Remove Arabic diacritics (tashkeel) and tatweel
+    s = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", s)
+    # Unify Arabic letter variants
+    s = (
+        s.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+         .replace("ة", "ه").replace("ى", "ي").replace("ؤ", "و").replace("ئ", "ي")
+    )
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
 def normalize_sender(provider: str, raw: Any) -> str:
     s = str(raw or "").strip()
     if not s:
@@ -344,12 +395,118 @@ def normalize_sender(provider: str, raw: Any) -> str:
     # Convert Arabic-Indic digits to ASCII
     s = s.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
     if provider == "instapay":
-        return re.sub(r"\s+", " ", unicodedata.normalize("NFC", s)).strip().lower()
+        return normalize_arabic_name(s)
     compact = re.sub(r"[\s\-()]", "", s)
     m = _EG_PHONE_RE.fullmatch(compact)
     if m:
         return "0" + m.group(1)
     return compact.lower()
+
+
+def extract_receipt_fields(raw_text: Any) -> Dict[str, Any]:
+    """Parse Arabic/English payment receipt OCR text into structured supplementary fields.
+
+    SECURITY: Extracted receipt fields are SUPPLEMENTARY EVIDENCE ONLY and must
+    NEVER trigger a financial credit on their own.
+    """
+    raw = str(raw_text or "").strip()
+    if not raw:
+        return {"valid": False, "provider": "", "amount_egp": 0.0, "amount_piastres": 0, "sender_name": "", "sender_phone": "", "receiving_account": "", "transaction_ref": "", "datetime_str": "", "status": "empty"}
+    text = raw.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789.,"))
+    low = text.lower()
+    provider = normalize_provider(text)
+    if not provider:
+        if any(k in low for k in ("instapay", "ipn", "إنستاباي", "انستاباي")):
+            provider = "instapay"
+        elif any(k in low for k in ("vodafone", "vf-cash", "فودافون")):
+            provider = "vodafone"
+        elif any(k in low for k in ("orange", "أورنج", "اورنج")):
+            provider = "orange"
+        elif any(k in low for k in ("etisalat", "e&", "اتصالات")):
+            provider = "etisalat"
+        elif any(k in low for k in ("we pay", "wepay", "وي باي")):
+            provider = "we"
+        elif any(k in low for k in ("bank", "بنك", "cib", "nbe", "banque")):
+            provider = "bank"
+
+    amt_m = re.search(r"(?:amount|المبلغ|مبلغ|قيمة)?\s*[:#]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:egp|le|l\.e\.?|جنيه|ج\.م|جم)", text, re.I)
+    amt_str = amt_m.group(1).replace(",", "") if amt_m else ""
+    amt_p = amount_to_piastres(amt_str) if amt_str else 0
+
+    ref_m = re.search(r"(?:رقم\s*العملية|الرقم\s*المرجعي|رقم\s*المرجع|transaction\s*(?:id|ref(?:erence)?)|reference\s*(?:id|no|number)?|ref\s*(?:id|no)?)\s*[:#]?\s*([A-Za-z0-9_-]{5,80})", text, re.I)
+    tx_ref = ref_m.group(1).strip() if ref_m else ""
+
+    phone_m = re.search(r"(?:\+?20|0020)?(01[0125]\d{8})", re.sub(r"[\s\-]", "", text))
+    sender_phone = phone_m.group(1) if phone_m else ""
+
+    name_m = re.search(r"(?:from|sender|المرسل|اسم\s*المرسل|من)\s*[:：]?\s*([\u0600-\u06FFA-Za-z]+(?:[ '\-][\u0600-\u06FFA-Za-z]+){1,5})", text, re.I)
+    sender_name = normalize_arabic_name(name_m.group(1)) if name_m else ""
+
+    recv_m = re.search(r"(?:to|recipient|account|إلى|الى|المستلم|حساب\s*الاستلام)\s*[:：]?\s*([A-Za-z0-9_@.\-+]{3,80})", text, re.I)
+    receiving_account = recv_m.group(1).strip() if recv_m else ""
+
+    dt_m = re.search(r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}(?:\s+\d{1,2}:\d{2})?)", text)
+    dt_str = dt_m.group(1).strip() if dt_m else ""
+
+    status = "unknown"
+    if any(k in low for k in ("success", "successful", "completed", "ناجحة", "بنجاح", "تم بنجاح", "مكتملة", "تمت العملية", "تم استلام")):
+        status = "successful"
+    elif any(k in low for k in ("failed", "declined", "rejected", "فشل", "فشلت", "مرفوضة")):
+        status = "failed"
+    elif any(k in low for k in ("pending", "processing", "قيد التنفيذ", "معلقة")):
+        status = "pending"
+
+    return {
+        "valid": bool(amt_p > 0 or tx_ref),
+        "provider": provider,
+        "amount_egp": round(amt_p / 100.0, 2),
+        "amount_piastres": amt_p,
+        "sender_name": sender_name,
+        "sender_phone": sender_phone,
+        "receiving_account": receiving_account,
+        "transaction_ref": tx_ref,
+        "datetime_str": dt_str,
+        "status": status,
+        "evidence_only": True,
+    }
+
+
+def attach_receipt_evidence(
+    data_dir: str,
+    req_id: str,
+    receipt_fields: Dict[str, Any],
+    *,
+    user_id: str = "",
+    raw_bytes: bytes = b"",
+    now_ts: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Store supplementary OCR receipt evidence (NEVER triggers credit on its own)."""
+    ts = int(time.time() if now_ts is None else now_ts)
+    db_path = init_db(data_dir)
+    rf = dict(receipt_fields or {})
+    r_hash = hashlib.sha256(raw_bytes or f"{rf.get('provider')}|{rf.get('transaction_ref')}|{rf.get('amount_piastres')}".encode("utf-8")).hexdigest()[:32]
+    with _lock_for(str(db_path)):
+        conn = _connect(db_path)
+        try:
+            dup = conn.execute("SELECT id, req_id FROM receipt_evidence WHERE receipt_hash=? OR (?<>'' AND UPPER(tx_ref)=UPPER(?)) LIMIT 1", (r_hash, str(rf.get("transaction_ref") or ""), str(rf.get("transaction_ref") or ""))).fetchone()
+            if dup is not None:
+                return {"ok": False, "duplicate": True, "existing_req_id": str(dup["req_id"]), "credited": False}
+            conn.execute(
+                """INSERT INTO receipt_evidence(
+                    req_id, user_id, provider, amount_piastres, sender_name, sender_phone,
+                    receiving_account, tx_ref, receipt_hash, datetime_str, status, created_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    str(req_id), str(user_id), str(rf.get("provider") or ""),
+                    int(rf.get("amount_piastres") or 0), _mask_sender(str(rf.get("sender_name") or "")),
+                    _mask_sender(str(rf.get("sender_phone") or "")), str(rf.get("receiving_account") or ""),
+                    str(rf.get("transaction_ref") or ""), r_hash, str(rf.get("datetime_str") or ""),
+                    "supplementary_only", ts,
+                ),
+            )
+            return {"ok": True, "duplicate": False, "credited": False, "evidence_only": True, "receipt_hash": r_hash}
+        finally:
+            conn.close()
 
 
 def amount_to_piastres(value: Any) -> int:

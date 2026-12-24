@@ -267,9 +267,9 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
         expected = (
             "✅ تم شحن رصيدك بنجاح\n\n"
             "💰 المبلغ: 5 جنيه\n\n"
-            "💳 الرصيد الحالي: 105 جنيه\n\n"
+            "💳 رصيدك الحالي: 105 جنيه\n\n"
             "🔢 رقم العملية: 027170259724\n\n"
-            "شكراً لاستخدامك خدماتنا."
+            "شكراً لاستخدامك خدماتنا ❤️"
         )
         self.assertEqual(msg, expected)
 

@@ -11888,11 +11888,25 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
 
 
 def _notify_verified_auto_recharge(user_id, message_text, meta):
-    """Send exact Arabic success confirmation and sync order status to production Worker."""
+    """Send exact Arabic success confirmation and optional admin alert, then sync order mirror."""
     try:
         bot.send_message(int(user_id), str(message_text))
     except Exception as exc:
         logger.warning("[AutoRecharge] telegram notify skipped: %s", type(exc).__name__)
+    if str(os.environ.get("AUTO_CREDIT_NOTIFY_ADMIN_SUCCESS", "1")).strip().lower() in ("1", "true", "yes"):
+        try:
+            amt = (meta or {}).get("amount_egp")
+            tx_id = (meta or {}).get("tx_id") or ""
+            req_id = (meta or {}).get("req_id") or ""
+            notify_admin(
+                f"✅ شحن تلقائي موثّق\n"
+                f"👤 العميل: `{user_id}`\n"
+                f"💰 المبلغ: {amt} جنيه\n"
+                f"🔢 المرجع: `{tx_id}`\n"
+                f"🧾 الطلب: `{req_id}`"
+            )
+        except Exception:
+            pass
     req_id = str((meta or {}).get("req_id") or "").strip()
     if req_id:
         try:
@@ -19933,32 +19947,34 @@ def handle_recharge_gate_egp(call):
     is_adm = _is_sandbox_admin_actor(call)
     if lang == 'en':
         markup = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton("⚡ 5 EGP", callback_data="recharge_amt_5"),
             InlineKeyboardButton("⚡ 10 EGP", callback_data="recharge_amt_10"),
             InlineKeyboardButton("⚡ 50 EGP", callback_data="recharge_amt_50"),
             InlineKeyboardButton("🔥 100 EGP", callback_data="recharge_amt_100"),
-            InlineKeyboardButton("💎 250 EGP", callback_data="recharge_amt_250"),
+            InlineKeyboardButton("💎 200 EGP", callback_data="recharge_amt_200"),
             InlineKeyboardButton("👑 500 EGP", callback_data="recharge_amt_500"),
+            InlineKeyboardButton("🚀 1000 EGP", callback_data="recharge_amt_1000"),
             InlineKeyboardButton("✏️ Custom Amount", callback_data="recharge_custom"),
         )
         if is_adm:
             markup.add(InlineKeyboardButton("🧪 Sandbox Test Top-Up (Admin Only)", callback_data="recharge_gate_sandbox"))
-        markup.add(InlineKeyboardButton("🔙 Back", callback_data="start_recharge"))
-        text = "🇪🇬 **Select or type the top-up amount in EGP (e.g. `10`):**"
+        markup.add(InlineKeyboardButton("❌ Cancel", callback_data="recharge_cancel"))
+        _min_e, _max_e = smart_auto_recharge.get_request_amount_limits() if "smart_auto_recharge" in globals() else (5, 50000)
+        text = f"🇪🇬 **Select or type your top-up amount ({int(_min_e):,}–{int(_max_e):,} EGP):**"
     else:
         markup = InlineKeyboardMarkup(row_width=2).add(
-            InlineKeyboardButton("⚡ 5 جنيه", callback_data="recharge_amt_5"),
             InlineKeyboardButton("⚡ 10 جنيه", callback_data="recharge_amt_10"),
             InlineKeyboardButton("⚡ 50 جنيه", callback_data="recharge_amt_50"),
             InlineKeyboardButton("🔥 100 جنيه", callback_data="recharge_amt_100"),
-            InlineKeyboardButton("💎 250 جنيه", callback_data="recharge_amt_250"),
+            InlineKeyboardButton("💎 200 جنيه", callback_data="recharge_amt_200"),
             InlineKeyboardButton("👑 500 جنيه", callback_data="recharge_amt_500"),
+            InlineKeyboardButton("🚀 1000 جنيه", callback_data="recharge_amt_1000"),
             InlineKeyboardButton("✏️ مبلغ مخصص", callback_data="recharge_custom"),
         )
         if is_adm:
             markup.add(InlineKeyboardButton("🧪 شحن تجريبي Sandbox (أدمن فقط)", callback_data="recharge_gate_sandbox"))
-        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data="start_recharge"))
-        text = "🇪🇬 **اختر المبلغ أو اكتبه الآن بالأرقام (مثال: `10`):**"
+        markup.add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel"))
+        _min_e, _max_e = smart_auto_recharge.get_request_amount_limits() if "smart_auto_recharge" in globals() else (5, 50000)
+        text = f"🇪🇬 **اختر مبلغ الشحن أو اكتبه بالأرقام ({int(_min_e):,}–{int(_max_e):,} جنيه):**"
     try:
         bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="Markdown")
     except Exception:
@@ -20629,9 +20645,10 @@ def process_custom_amount(message):
         bot.send_message(user_id, "❌ تم إلغاء الشحن.", reply_markup=main_menu(user_id))
         return
     try:
+        min_req, max_req = smart_auto_recharge.get_request_amount_limits()
         amt = parse_amount((message.text or "").strip())
-        if not amt or amt < 5 or amt > 50000:
-            bot.send_message(user_id, "⚠️ المبلغ يجب أن يكون بين 5 و 50,000 جنيه. اكتب الرقم فقط (مثال: `10`) أو أرسل صورة الإيصال 📸:", parse_mode="Markdown")
+        if not amt or amt < min_req or amt > max_req:
+            bot.send_message(user_id, f"⚠️ المبلغ يجب أن يكون بين {int(min_req):,} و {int(max_req):,} جنيه. اكتب الرقم فقط (مثال: `50`) أو أرسل صورة الإيصال 📸:", parse_mode="Markdown")
             _set_next_step_only(user_id, process_custom_amount)
             return
         _set_pay_sess(user_id, {
@@ -20649,10 +20666,10 @@ def process_custom_amount(message):
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
     markup.row(
-        mk_inline_btn("🧡 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
         mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
-    markup.row(mk_inline_btn("✖️ إلغاء", style=None, callback_data="recharge_cancel"))
+    markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
     return markup
 
 def show_payment_methods(user_id, message_id, amount):
