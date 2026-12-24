@@ -1142,6 +1142,10 @@
           <button type="button" class="btn-muted" id="scgPairUriBtn" style="display:none;" onclick="copyGatewayPairingUri()">🔗 نسخ رابط scg-pair</button>
         </div>
         <div id="scgPairResult" style="margin-top:8px; font-size:12px; color:var(--ss-muted);">الكود لا يحتوي على أي مفتاح دائم، ينتهي خلال 10 دقائق، ويُستهلك فور أول استخدام على التطبيق.</div>
+        <div id="scgOtaHealthBox" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--ss-border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:12px;">
+          <div id="scgOtaHealthText" style="color:var(--ss-muted);">صحة التحديث السحابي (OTA) والاتصال: اضغط «فحص OTA» للتحديث الحي.</div>
+          <button type="button" class="btn-muted" style="font-size:11.5px; padding:4px 10px;" onclick="checkGatewayOtaHealth()">🔄 فحص OTA والهاتف</button>
+        </div>
       </div>
 
       <div id="secMonitorBox" style="background:var(--ss-surface); border:1px solid var(--ss-border-strong); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; color:var(--ss-ink);">
@@ -18786,6 +18790,21 @@ async function noraV2PlaySample(){
 window.noraV2LoadTelemetry=noraV2LoadTelemetry;
 window.noraV2PlayStream=noraV2PlayStream;
 window.noraV2StopStream=noraV2StopStream;
+async function checkGatewayOtaHealth(){
+  const el=document.getElementById('scgOtaHealthText');
+  if(el)el.textContent='جاري فحص Production و Sandbox و phone-1...';
+  try{
+    const r=await api('/admin/api/pairing/ota-health',null,'GET');
+    if(!r?.ok){if(el)el.textContent='تعذر الفحص: '+(r?.error||'error');return;}
+    const p=r.production||{}, s=r.sandbox||{};
+    const devs=(p.devices||[]).map(d=>`${d.id}: ${d.stale?'متوقف/قديم':'متصل ✅'}`).join(' · ')||'لا يوجد جهاز متصل بعد';
+    const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if(el){
+      el.innerHTML=`<b>Production:</b> ${p.reachable?('v'+esc(p.version)+' · OTA '+(p.ota_configured?'جاهز ✅':'غير مهيّأ ⚠️')):'غير متصل ❌'} | <b>Sandbox:</b> ${s.reachable?('v'+esc(s.version)+' · OTA '+(s.ota_configured?'جاهز ✅':'غير مهيّأ ⚠️')):'غير متصل ❌'} | <b>الأجهزة:</b> ${esc(devs)} | <b>أحداث SMS مرصودة:</b> ${Number(p.observed_events_count||0)}`;
+    }
+  }catch(e){if(el)el.textContent='خطأ اتصال: '+e.message;}
+}
+window.checkGatewayOtaHealth=checkGatewayOtaHealth;
 </script>
 </body>
 
