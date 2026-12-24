@@ -193,7 +193,7 @@ class CrossChannelTests(unittest.TestCase):
         functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         matcher = Mock(return_value={"credited": False, "state": "fixture-review"})
         ar_stub = SimpleNamespace(normalize_provider=ar.normalize_provider, normalize_sender=ar.normalize_sender,
-                                  is_runtime_kill_switch_paused=lambda _: False,
+                                  is_runtime_kill_switch_paused=lambda _: False, wallet_intent_credit_enabled=lambda: False,
                                   evaluate_and_process_candidate=matcher, STATE_REVIEW_REQUIRED=ar.STATE_REVIEW_REQUIRED)
         receiving_phone = "01012345678"
         bad = {"provider": "vodafone", "account": "fixture-wallet", "sender": "+201012345678", "ref": "fixture-own-number"}
@@ -223,6 +223,105 @@ class CrossChannelTests(unittest.TestCase):
         self.assertIn("Direct InstaPay account transfers require separate bank verification", segment)
         self.assertIn("التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا", segment)
         self.assertIn("'receiving_provider': 'vodafone'", segment)
+
+class WalletIntentRechargeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data_dir = self.tmp.name
+        self.ts = int(time.time())
+        self.rid = "wi_fixture"
+        self.intent_id = "12345678-1234-1234-1234-123456789abc"
+        self.req = {"user_id": "101", "wallet_intent_id": self.intent_id, "wallet_intent_created": self.ts,
+                    "wallet_intent_expires": self.ts+900, "wallet_intent_amount_piastres": 1037,
+                    "amount_egp": 10.37, "method": "InstaPay (إنستاباي)", "receiving_provider": "vodafone",
+                    "receiving_account": "wallet1", "status": "pending", "intent_claim_name": "Sample Alpha"}
+        self.event = {"wallet_intent_id": self.intent_id, "external_id": self.rid, "customer": "101",
+                      "intent_created": self.ts, "intent_expires": self.ts+900, "provider": "vodafone",
+                      "account": "wallet1", "source": "sms", "device": "fixture-phone",
+                      "device_source_allowed": True, "event_id": "fixture-wallet-event", "ref": "FIXTURE-VF-REF",
+                      "sender": "01012345678", "sender_name": "SAMPLE ALPHA BETA", "amount": 1037,
+                      "occurred": self.ts+30}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def evaluate(self, candidate=None, req=None, **kwargs):
+        return ar.evaluate_and_process_candidate(self.data_dir, candidate or self.event,
+            {self.rid: req or self.req}, mode="sandbox", wallet_intent_enabled=True,
+            wallet_allowlist=["wallet1"], now_ts=self.ts+45, **kwargs)
+
+    def test_reserved_amount_and_authentic_name_credit_once(self):
+        res = self.evaluate()
+        self.assertTrue(res["credited"], res)
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "101"), 10.37)
+        res2 = self.evaluate()
+        self.assertTrue(res2.get("duplicate"), res2)
+        self.assertFalse(res2.get("credited"))
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "101"), 10.37)
+
+    def test_name_only_wrong_intent_and_old_events_cannot_credit(self):
+        for changes in ({"wallet_intent_id": ""}, {"wallet_intent_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"},
+                        {"customer": "other"}, {"amount": 1000}, {"occurred": self.ts-1}, {"sender_name": "Other Person"},
+                        {"device_source_allowed": False}, {"source": "notification"}, {"source": "screenshot"}):
+            with self.subTest(changes=changes):
+                self.assertFalse(self.evaluate({**self.event, **changes}).get("credited"))
+        self.assertFalse(self.evaluate(req={**self.req, "intent_claim_name": ""}).get("credited"))
+        self.assertFalse(self.evaluate(req={**self.req, "status": "cancelled"}).get("credited"))
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir, "101"), 0)
+
+    def test_production_requires_independent_feature_gate(self):
+        from unittest.mock import Mock
+        credit = Mock(side_effect=AssertionError("No production credit in test"))
+        r = ar.evaluate_and_process_candidate(self.data_dir,self.event,{self.rid:self.req},
+            mode="production",auto_credit_env_enabled=True,wallet_intent_enabled=False,credit_fn=credit,now_ts=self.ts+45)
+        self.assertEqual(r.get("reason"),"wallet_intent_credit_disabled")
+        credit.assert_not_called()
+
+    def test_over_limit_intent_remains_verified_review_not_credit(self):
+        req={**self.req,"amount_egp":501.37,"wallet_intent_amount_piastres":50137}
+        e={**self.event,"amount":50137}
+        r=self.evaluate(e,req)
+        self.assertFalse(r.get("credited"),r)
+        self.assertEqual(r.get("reason"),"exceeds_per_tx_limit")
+        self.assertEqual(ar.get_sandbox_balance_egp(self.data_dir,"101"),0)
+
+    def test_bot_persists_unique_amount_before_showing_customer_and_reuses_request(self):
+        import re
+        import threading
+        import uuid
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src=Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree=ast.parse(src)
+        names={"_begin_wallet_intent_checkout","_find_active_wallet_intent"}
+        functions=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in names]
+        pending={}
+        session={"amount":10,"currency":"EGP"}
+        saved=[]
+        def set_session(uid, data):
+            session.clear();session.update(data)
+        def fetch(path, data):
+            self.assertEqual(data["requested_amount"],1000)
+            return {"ok":True,"external_id":data["external_id"],"customer":"101","provider":"vodafone",
+                    "account":"wallet1","requested_amount":1000,"amount":1037,"created":self.ts,"expires":self.ts+900,
+                    "status":"issued","intent_id":self.intent_id}
+        request=Mock(side_effect=fetch)
+        def show(uid,rid,req,mid,**kwargs):
+            self.assertIn(rid,pending);self.assertTrue(saved);self.assertEqual(req["amount_egp"],10.37)
+            self.assertEqual(req["wallet_intent_id"],self.intent_id)
+        ns={"smart_auto_recharge":ar,"_CLAIM_LOCK":threading.RLock(),"_INFLIGHT_PROOF_USERS":set(),
+            "DB_LOCK":threading.RLock(),"PENDING_PAYMENTS":pending,"PENDING_PAYMENTS_FILE":"fixture",
+            "_get_pay_sess":lambda _:dict(session),"_set_pay_sess":set_session,"_wallet_intent_gateway_request":request,
+            "_show_wallet_intent_checkout":Mock(side_effect=show),"_request_live_bot_data_sync":Mock(),
+            "save_json_file":lambda *args:saved.append(True),"bot":Mock(),
+            "os":SimpleNamespace(environ={"REAL_PAYMENT_VODAFONE_ACCOUNT":"wallet1"}),"re":re,"uuid":uuid,"time":time}
+        exec(compile(ast.Module(body=functions,type_ignores=[]),"bot.py","exec"),ns)
+        call=SimpleNamespace(message=SimpleNamespace(chat=SimpleNamespace(id=101),message_id=20),from_user=SimpleNamespace(username="fixture"))
+        ns["_begin_wallet_intent_checkout"](call)
+        self.assertEqual(len(pending),1)
+        ns["_begin_wallet_intent_checkout"](call)
+        request.assert_called_once()
+        self.assertEqual(len(pending),1)
 
 if __name__=="__main__":
     unittest.main()
