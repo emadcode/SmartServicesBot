@@ -99,5 +99,37 @@ class CrossChannelTests(unittest.TestCase):
         self.assertEqual(edits[0]["message_id"],55)
         self.assertIsNone(mirror.build_real_order("original",orphan,{"REAL_PAYMENT_VODAFONE_ACCOUNT":"wallet1"},now=self.now))
 
+    def test_cancel_recharge_never_enters_withdrawal_or_deducts_balance(self):
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        src = Path(__file__).resolve().parents[1].joinpath("bot.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "cancel_recharge")
+        fn.decorator_list = []
+        for withdrawal_sessions in ({}, {101: {"amount": 125.0}}):
+            with self.subTest(withdrawal_sessions=withdrawal_sessions):
+                bot = Mock()
+                expire = Mock()
+                del_session = Mock()
+                deduct = Mock(side_effect=AssertionError("Recharge cancellation attempted a debit"))
+                withdrawals = {}
+                sandbox_sessions = {101: {"amount": 100}}
+                ns = {"bot": bot, "_expire_user_pending_payments": expire, "_del_pay_sess": del_session,
+                      "_SANDBOX_LOCK": threading.RLock(), "_SANDBOX_PAY_SESSIONS": sandbox_sessions,
+                      "main_menu": lambda _uid: "fixture-menu", "try_deduct": deduct,
+                      "USER_WITHDRAWALS": withdrawals, "user_withdraw_data": withdrawal_sessions}
+                exec(compile(ast.Module(body=[fn], type_ignores=[]), "bot.py", "exec"), ns)
+                call = SimpleNamespace(id="fixture-callback", message=SimpleNamespace(chat=SimpleNamespace(id=101), message_id=7))
+                ns["cancel_recharge"](call)
+                bot.clear_step_handler_by_chat_id.assert_called_once_with(101)
+                expire.assert_called_once_with(101, reason="cancelled")
+                del_session.assert_called_once_with(101)
+                bot.send_message.assert_called_once_with(101, "❌ تم إلغاء عملية الشحن.", reply_markup="fixture-menu")
+                deduct.assert_not_called()
+                self.assertEqual(withdrawals, {})
+                self.assertEqual(sandbox_sessions, {})
+                self.assertEqual(withdrawal_sessions, {} if not withdrawal_sessions else {101: {"amount": 125.0}})
+
 if __name__=="__main__":
     unittest.main()
