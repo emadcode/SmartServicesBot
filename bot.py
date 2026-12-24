@@ -12432,7 +12432,7 @@ def _gateway_studio_target(env_name: str):
     env_clean = str(env_name or "production").strip().lower()
     if env_clean == "sandbox":
         url = str(os.environ.get("SANDBOX_PAYMENT_GATEWAY_URL") or "https://smart-cash-gateway-sandbox.emadcode.workers.dev").strip().rstrip("/")
-        key = str(os.environ.get("SANDBOX_PAYMENT_GATEWAY_API_KEY") or os.environ.get("CASH_GATEWAY_API_KEY") or "").strip()
+        key = str(os.environ.get("SANDBOX_PAYMENT_GATEWAY_API_KEY") or os.environ.get("SMART_CASH_GATEWAY_API_KEY") or os.environ.get("CASH_GATEWAY_API_KEY") or "").strip()
         return "sandbox", url, key
     url = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "https://smart-cash-gateway-production.emadcode.workers.dev").strip().rstrip("/")
     key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
