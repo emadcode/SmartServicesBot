@@ -310,6 +310,8 @@ class AutoRechargeAllScenariosTests(unittest.TestCase):
             self.assertEqual(len(called), 1)
 
     def test_21_configurable_per_tx_and_daily_risk_limits(self):
+        # Keep synthetic transfers on the same Cairo calendar day, even just before midnight.
+        self.now = ar.cairo_day_start_ts(self.now) + 3600
         # Default internal per-tx limit is now 500 EGP: 500.01 EGP must go to REVIEW_REQUIRED
         rid_big = "pay_big_tx"
         r_big = ar.evaluate_and_process_candidate(
