@@ -12123,7 +12123,14 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                             PENDING_PAYMENTS.get(req_id, {}), self_evidence, ADMIN_ID,
                             PAYMENT_NUMBER, os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT"))):
                     return {"ok": False, "error": "owner_self_claim_no_longer_authorized", "balance_after": cur_bal}
-            existing = PROCESSED_TX.get(ref_clean) or PROCESSED_TX.get(ref_dedup) or (PROCESSED_TX.get(credit_key) if credit_key else None)
+            direct_evidence=(meta or {}).get("direct_instapay_evidence")
+            observation_key=""
+            if provider=="instapay":
+                from smart_core import direct_instapay
+                if not isinstance(direct_evidence,dict) or str(direct_evidence.get("external_id"))!=req_id or str(direct_evidence.get("ref"))!=ref_clean or smart_auto_recharge.amount_to_piastres(amount_egp)!=direct_evidence.get("amount") or not direct_instapay.still_authorized(direct_evidence,PENDING_PAYMENTS,PROCESSED_TX,int(time.time()),_direct_instapay_policy()):
+                    return {"ok":False,"error":"direct_identity_or_evidence_not_verified","balance_after":cur_bal}
+                observation_key="scg_ipobs_"+str(direct_evidence["observation_id"])
+            existing = PROCESSED_TX.get(ref_clean) or PROCESSED_TX.get(ref_dedup) or (PROCESSED_TX.get(credit_key) if credit_key else None) or (PROCESSED_TX.get(observation_key) if observation_key else None)
             ts_now = time.time()
             recovering_reserved = False
 
@@ -12136,8 +12143,8 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                         committed = dict(existing, status="committed", balance_after=cur_bal, recovered_at=ts_now)
                         PROCESSED_TX[ref_clean] = committed
                         PROCESSED_TX[ref_dedup] = committed
-                        if credit_key:
-                            PROCESSED_TX[credit_key] = committed
+                        if credit_key: PROCESSED_TX[credit_key] = committed
+                        if observation_key: PROCESSED_TX[observation_key] = committed
                         save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                         _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
                         _request_live_bot_data_sync()
@@ -12183,8 +12190,10 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 }
                 PROCESSED_TX[ref_clean] = reserve_entry
                 PROCESSED_TX[ref_dedup] = reserve_entry
-                if credit_key:
-                    PROCESSED_TX[credit_key] = reserve_entry
+                if credit_key: PROCESSED_TX[credit_key] = reserve_entry
+                if observation_key:
+                    reserve_entry["direct_observation_id"]=direct_evidence["observation_id"]
+                    PROCESSED_TX[observation_key]=reserve_entry
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
 
             # Stage 2: authoritative balance mutation + permanent WALLET_LEDGER entry
@@ -12198,8 +12207,8 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
             if not ok_upd:
                 PROCESSED_TX.pop(ref_clean, None)
                 PROCESSED_TX.pop(ref_dedup, None)
-                if credit_key:
-                    PROCESSED_TX.pop(credit_key, None)
+                if credit_key: PROCESSED_TX.pop(credit_key, None)
+                if observation_key: PROCESSED_TX.pop(observation_key,None)
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                 return {"ok": False, "error": "update_balance_failed"}
 
@@ -12220,16 +12229,18 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
             }
             PROCESSED_TX[ref_clean] = commit_entry
             PROCESSED_TX[ref_dedup] = commit_entry
-            if credit_key:
-                PROCESSED_TX[credit_key] = commit_entry
+            if credit_key: PROCESSED_TX[credit_key] = commit_entry
+            if observation_key:
+                commit_entry["direct_observation_id"]=direct_evidence["observation_id"]
+                PROCESSED_TX[observation_key]=commit_entry
             try:
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             except Exception:
                 if prev_marker is not None:
                     PROCESSED_TX[ref_clean] = prev_marker
                     PROCESSED_TX[ref_dedup] = prev_marker
-                    if credit_key:
-                        PROCESSED_TX[credit_key] = prev_marker
+                    if credit_key: PROCESSED_TX[credit_key] = prev_marker
+                    if observation_key: PROCESSED_TX[observation_key]=prev_marker
                 raise
 
             # Stage 4: idempotent PENDING_PAYMENTS + TRANSACTIONS_FILE finalization
@@ -12294,21 +12305,51 @@ def _notify_verified_auto_recharge(user_id, message_text, meta):
             pass
 
 
+def _direct_instapay_policy():
+    if str(os.environ.get("DIRECT_INSTAPAY_VERIFIED_ENABLED","0"))!="1":return {"enabled":False}
+    try:
+        p={"enabled":True,"account":str(os.environ["REAL_PAYMENT_INSTAPAY_ACCOUNT"]).strip(),"device":str(os.environ["DIRECT_INSTAPAY_DEVICE"]).strip(),
+           "sim":int(os.environ["DIRECT_INSTAPAY_SIM"]),"suffix":str(os.environ["DIRECT_INSTAPAY_RECEIVER_SUFFIX"]).strip(),"cutover":int(os.environ["DIRECT_INSTAPAY_CUTOVER"])}
+        if not p["account"] or not p["device"] or not re.fullmatch(r"[0-9]{4}",p["suffix"]) or p["cutover"]<=0:return {"enabled":False}
+        return p
+    except (KeyError,TypeError,ValueError):return {"enabled":False}
+
+
+def _fetch_direct_instapay_candidates(pending_snap):
+    from smart_core import direct_instapay
+    p=_direct_instapay_policy()
+    if not p.get("enabled"):return []
+    base=str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    key=str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base.startswith("https://") or "sandbox" in base.lower() or not key:return []
+    try:
+        h={"Authorization":f"Bearer {key}","Accept":"application/json"}
+        t=requests.get(base+"/v1/transfers",params={"provider":"instapay","source":"sms","account":p["account"],"limit":100},headers=h,timeout=12,allow_redirects=False)
+        o=requests.get(base+"/v1/admin/notification-observations",headers=h,timeout=12,allow_redirects=False)
+        t.raise_for_status();o.raise_for_status();t=t.json();o=o.json()
+        if t.get("mode")!="production" or o.get("mode")!="production" or not t.get("ok") or not o.get("ok"):return []
+        with DB_LOCK:processed=dict(PROCESSED_TX)
+        return direct_instapay.candidates(t.get("transfers") or [],o.get("notification_observations") or [],pending_snap,processed,int(time.time()),p)
+    except Exception as exc:
+        logger.warning("[DirectInstaPay] evidence fetch skipped: %s",type(exc).__name__)
+        return []
+
+
 def _run_verified_auto_recharge_cycle():
     """Poll production origin-verified candidates and execute 8-state engine safely."""
     if smart_auto_recharge.is_runtime_kill_switch_paused(DATA_DIR):
         return {"ok": True, "paused": True, "reason": "runtime_kill_switch_paused", "processed": 0, "credited": 0}
     res = _fetch_verified_production_candidates()
     intent_res = _fetch_wallet_intent_candidates() if smart_auto_recharge.wallet_intent_credit_enabled() else {"ok": False, "candidates": []}
-    if not res.get("ok") and not intent_res.get("ok"):
-        return {"ok": False, "reason": res.get("reason") or intent_res.get("reason"), "processed": 0}
     candidates = list(res.get("candidates") or []) if res.get("ok") else []
     if intent_res.get("ok"):
         candidates.extend(intent_res.get("candidates") or [])
-    if not candidates:
-        return {"ok": True, "processed": 0, "credited": 0}
+    # Legacy direct candidates never authorize financial credit.
+    candidates = [c for c in candidates if isinstance(c,dict) and smart_auto_recharge.normalize_provider(c.get("provider"))!="instapay"]
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    candidates.extend(_fetch_direct_instapay_candidates(pending_snap))
+    if not candidates:return {"ok": True, "processed": 0, "credited": 0}
     allowed_wallets = [
         w.strip() for w in (
             os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT", ""),
@@ -12354,13 +12395,20 @@ def _run_verified_auto_recharge_cycle():
                 return {"ok": False, "error": "owner_self_claim_mismatch"}
             return _atomic_credit_verified_gateway_balance(uid, amount, ref, {**meta, "owner_self_evidence": evidence})
 
+        from smart_core import direct_instapay
+        direct=provider=="instapay" and enriched.get("direct_instapay_verified_pair") is True
+        if provider=="instapay" and not direct:continue
+        def direct_guarded_credit(uid, amount, ref, meta, evidence=enriched):
+            if str(uid)!=str(pending_snap.get(str(evidence.get("external_id")),{}).get("user_id")) or str(meta.get("req_id"))!=str(evidence.get("external_id")) or str(ref)!=str(evidence.get("ref")):
+                return {"ok":False,"error":"direct_claim_mismatch"}
+            return _atomic_credit_verified_gateway_balance(uid,amount,ref,{**meta,"direct_instapay_evidence":evidence})
         out = smart_auto_recharge.evaluate_and_process_candidate(
             DATA_DIR,
             enriched,
-            pending_snap,
+            direct_instapay.routed_snapshot(enriched,pending_snap) if direct else pending_snap,
             mode="production",
             wallet_allowlist=allowed_wallets or None,
-            credit_fn=guarded_credit if owner_self else _atomic_credit_verified_gateway_balance,
+            credit_fn=direct_guarded_credit if direct else (guarded_credit if owner_self else _atomic_credit_verified_gateway_balance),
             notify_fn=_notify_verified_auto_recharge,
         )
         processed += 1
@@ -12391,6 +12439,10 @@ def _run_verified_auto_recharge_cycle():
                             ro = PENDING_PAYMENTS.get(req_id_r)
                             if isinstance(ro, dict):
                                 already_sent_adm = bool(ro.get("admin_over_limit_sent"))
+                                if direct:
+                                    ro["ref"]=str(enriched.get("ref"))
+                                    ro["direct_review_observation_id"]=str(enriched.get("observation_id"))
+                                    save_json_file(PENDING_PAYMENTS_FILE,PENDING_PAYMENTS)
                     if _should_send_admin_approval_for_amount(amt_r, is_verified=True) and not already_sent_adm:
                         mk_rev = InlineKeyboardMarkup(row_width=2)
                         if req_id_r:
@@ -17655,7 +17707,9 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                     pass
             if req_id and isinstance(PENDING_PAYMENTS.get(req_id), dict) and str(PENDING_PAYMENTS[req_id].get("status") or "").lower() in ("approved", "completed", "completed_ai"):
                 return False, 0.0, None
-            if tx_key in PROCESSED_TX or (ref_s and ref_s in PROCESSED_TX):
+            direct_manual_obs=str((PENDING_PAYMENTS.get(req_id) or {}).get("direct_review_observation_id") or "")
+            direct_manual_key="scg_ipobs_"+direct_manual_obs if direct_manual_obs else ""
+            if tx_key in PROCESSED_TX or (ref_s and ref_s in PROCESSED_TX) or (direct_manual_key and direct_manual_key in PROCESSED_TX):
                 return False, 0.0, None
             if _is_recent_duplicate_tx_locked(norm_p, claim_amt, ref=ref_s):
                 return False, 0.0, None
@@ -17688,8 +17742,8 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                 "source": source,
                 "time": time.time(),
             }
-            if ref_s:
-                PROCESSED_TX[ref_s] = PROCESSED_TX[tx_key]
+            if ref_s: PROCESSED_TX[ref_s] = PROCESSED_TX[tx_key]
+            if direct_manual_key: PROCESSED_TX[direct_manual_key]=PROCESSED_TX[tx_key]
             save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             UNCLAIMED_PAYMENTS.pop(tx_key, None)
             save_json_file(UNCLAIMED_PAYMENTS_FILE, UNCLAIMED_PAYMENTS)
@@ -21258,6 +21312,75 @@ def _show_sandbox_recharge_menu(user_id, message_id=None):
     _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
 
 
+@bot.message_handler(commands=['reconcilepaid','verifyipa'])
+def admin_reconcile_already_paid(message):
+    """Link one existing admin credit to its request and refs. Never adds balance."""
+    if (str(getattr(message.chat, "id", "")) != str(ADMIN_ID)
+            or str(getattr(getattr(message, "from_user", None), "id", "")) != str(ADMIN_ID)
+            or getattr(message.chat, "type", "") != "private"):
+        return
+    args = str(message.text or "").split()
+    if len(args) != 4:
+        bot.send_message(ADMIN_ID, "الاستخدام: /reconcilepaid مرجع_البنك مرجع_الإرسال معرف_الشحن_اليدوي")
+        return
+    bank_ref, sending_ref, manual_id = args[1:]
+    enroll = args[0].split("@",1)[0].lower()=="/verifyipa"
+    from smart_core.manual_reconcile import plan_reconciliation
+    base = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    token = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base or not token or not base.startswith("https://") or "sandbox" in base.lower():
+        bot.send_message(ADMIN_ID, "تعذر التحقق من بوابة الإنتاج.")
+        return
+    try:
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        transfers = requests.get(base+"/v1/transfers?provider=instapay&source=sms&limit=100", headers=headers, timeout=12, allow_redirects=False)
+        observations = requests.get(base+"/v1/admin/notification-observations", headers=headers, timeout=12, allow_redirects=False)
+        transfers.raise_for_status(); observations.raise_for_status()
+        t=transfers.json(); o=observations.json()
+        if t.get("mode")!="production" or o.get("mode")!="production" or not t.get("ok") or not o.get("ok"):
+            raise ValueError("invalid_production_evidence")
+        with _CLAIM_LOCK:
+            with DB_LOCK:
+                txs=load_json_file(TRANSACTIONS_FILE, [])
+                result=plan_reconciliation(PENDING_PAYMENTS, txs, WALLET_LEDGER, PROCESSED_TX, t.get("transfers") or [], o.get("notification_observations") or [], bank_ref, sending_ref, manual_id)
+                if not result.get("ok"):
+                    bot.send_message(ADMIN_ID, "لم تتم التسوية: "+str(result.get("reason") or "review_required"))
+                    return
+                if result.get("already_reconciled"):
+                    bot.send_message(ADMIN_ID, "الطلب تمت تسويته مسبقاً. لم يُضف أي رصيد.")
+                    return
+                rid=result["req_id"]
+                from smart_core.direct_instapay import ipa_key
+                ipa=str(PENDING_PAYMENTS[rid].get("sender_name") or "").strip().lower()
+                binding=ipa_key(ipa) if enroll else ""
+                if enroll and (not binding or (binding in PROCESSED_TX and str(PROCESSED_TX[binding].get("uid"))!=str(result["uid"]))):
+                    bot.send_message(ADMIN_ID, "عنوان InstaPay مرتبط بعميل آخر؛ يلزم مراجعة.")
+                    return
+                marker={"uid":result["uid"],"req_id":rid,"amount":result["amount"],"ref":result["bank_ref"],
+                        "sending_reference":result["sending_ref"],"manual_credit_tx_id":result["manual_id"],
+                        "event_id":result["event_id"],"source":"AdminManualReconciled","status":"committed","time":time.time()}
+                # Write dedup markers before status, so interruption fails closed.
+                for key in result["aliases"]: PROCESSED_TX[key]=dict(marker)
+                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                for tx in txs:
+                    if tx.get("id")==result["manual_id"]:
+                        tx.update({"reconciled_request_id":rid,"receiving_ref":result["bank_ref"],"sending_reference":result["sending_ref"],"manual_reconciled":True})
+                save_json_file(TRANSACTIONS_FILE, txs)
+                PENDING_PAYMENTS[rid].update({"status":"approved","credited_amount":result["amount"],"ref":result["bank_ref"],
+                    "manual_credit_tx_id":result["manual_id"],"manual_reconciled":True,"verification_source":"admin_confirmed_manual_reconciliation","approved_at":time.time(),"awaiting_proof_match":False})
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+                if enroll:
+                    PROCESSED_TX[binding]={"source":"AdminVerifiedInstaPayPayer","ipa":ipa,"uid":result["uid"],"req_id":rid,"ref":result["bank_ref"],"sending_reference":result["sending_ref"],"verified_at":int(time.time())}
+                    save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+        smart_auto_recharge.mark_receipt_fingerprint_status(DATA_DIR, rid, "approved")
+        _cleanup_stale_admin_approval_messages(rid)
+        _request_live_bot_data_sync()
+        bot.send_message(ADMIN_ID, "✅ تم ربط الطلب بالشحن اليدوي والمرجعين. لم يتم إضافة أو خصم أي رصيد." + (" تم توثيق عنوان المرسل للدفعات الجديدة." if enroll else ""))
+    except Exception as exc:
+        logger.warning("[ManualReconcile] failed: %s",type(exc).__name__)
+        bot.send_message(ADMIN_ID, "تعذرت التسوية الآمنة؛ لم يتم تنفيذ شحن جديد.")
+
+
 @bot.message_handler(commands=['sandbox_recharge'])
 def cmd_sandbox_recharge(message):
     if not _is_sandbox_admin_actor(message):
@@ -22512,6 +22635,7 @@ def process_receipt_image(user_id, photo_id, caption_txt, message, session=None)
                     "phone": str(session.get("phone") or ""), "sender_phone_claim": str(session.get("phone") or ""),
                     "user_msg_id": wait_msg.message_id, "receipt_processing": True,
                     "owner_self_checkout_at": session.get("owner_self_checkout_at") or 0,
+                    "direct_checkout_at": session.get("direct_checkout_at") or 0,
                     "status": "pending", "time": time.time()
                 }
             else:
@@ -23268,6 +23392,7 @@ def choose_payment_gateway(call):
         'method': method_name,
         'receiving_provider': 'vodafone' if target_account == PAYMENT_NUMBER and method_name != "PayPal (بايبال)" else '',
         'owner_self_checkout_at': int(time.time()) if str(user_id) == str(globals().get('ADMIN_ID') or '') and call.data == 'pay_instapay' else 0,
+        'direct_checkout_at': int(time.time()) if call.data == 'pay_instapay' else 0,
         'awaiting_proof': True
     })
     rate = get_usd_egp_rate()
@@ -23503,6 +23628,7 @@ def receive_payment_proof(message):
                 "phone": norm_phone,
                 "sender_phone_claim": norm_phone,
                 "owner_self_checkout_at": session.get("owner_self_checkout_at") or 0,
+                    "direct_checkout_at": session.get("direct_checkout_at") or 0,
                 "receiving_provider": smart_auto_recharge.receiving_provider_for_request({"method": method_val, "receiving_provider": session.get("receiving_provider") or ""}),
                 "awaiting_proof_match": True,
                 "user_msg_id": wait_msg.message_id,
