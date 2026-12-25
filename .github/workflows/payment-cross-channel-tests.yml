@@ -26,3 +26,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_complete_payment_upgrade.py' -v
           python -m unittest discover -s tests -p 'test_no_admin_approval_under_500.py' -v
           python -m unittest discover -s tests -p 'test_real_payments.py' -v
+          python -m unittest discover -s tests -p 'test_verified_wallet_payer.py' -v

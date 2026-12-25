@@ -12128,6 +12128,17 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                             PENDING_PAYMENTS.get(req_id, {}), self_evidence, ADMIN_ID,
                             PAYMENT_NUMBER, os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT"))):
                     return {"ok": False, "error": "owner_self_claim_no_longer_authorized", "balance_after": cur_bal}
+            wallet_aliases = set()
+            wallet_evidence = (meta or {}).get("verified_wallet_payer_evidence")
+            if wallet_evidence is not None:
+                from smart_core import verified_wallet_payer
+                if (str(wallet_evidence.get("external_id")) != req_id or str(wallet_evidence.get("ref")) != ref_clean
+                        or smart_auto_recharge.amount_to_piastres(amount_egp) != wallet_evidence.get("amount")
+                        or str(PENDING_PAYMENTS.get(req_id, {}).get("user_id")) != uid_str
+                        or not verified_wallet_payer.still_authorized(wallet_evidence, PENDING_PAYMENTS, PROCESSED_TX, int(time.time()), _verified_wallet_payer_policy())
+                        or verified_wallet_payer.has_unlinked_credit(WALLET_LEDGER, uid_str, wallet_evidence["amount"], wallet_evidence["occurred"], ref_clean, req_id)):
+                    return {"ok":False,"error":"wallet_payer_binding_or_ledger_conflict","balance_after":cur_bal}
+                wallet_aliases = verified_wallet_payer.aliases(PENDING_PAYMENTS[req_id], req_id, ref_clean)
             direct_evidence=(meta or {}).get("direct_instapay_evidence")
             observation_key=""
             if provider=="instapay":
@@ -12150,6 +12161,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                         PROCESSED_TX[ref_dedup] = committed
                         if credit_key: PROCESSED_TX[credit_key] = committed
                         if observation_key: PROCESSED_TX[observation_key] = committed
+                        for alias in wallet_aliases: PROCESSED_TX[alias] = committed
                         save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                         _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
                         _request_live_bot_data_sync()
@@ -12199,6 +12211,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 if observation_key:
                     reserve_entry["direct_observation_id"]=direct_evidence["observation_id"]
                     PROCESSED_TX[observation_key]=reserve_entry
+                for alias in wallet_aliases: PROCESSED_TX[alias] = reserve_entry
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
 
             # Stage 2: authoritative balance mutation + permanent WALLET_LEDGER entry
@@ -12214,6 +12227,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 PROCESSED_TX.pop(ref_dedup, None)
                 if credit_key: PROCESSED_TX.pop(credit_key, None)
                 if observation_key: PROCESSED_TX.pop(observation_key,None)
+                for alias in wallet_aliases: PROCESSED_TX.pop(alias,None)
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
                 return {"ok": False, "error": "update_balance_failed"}
 
@@ -12238,6 +12252,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
             if observation_key:
                 commit_entry["direct_observation_id"]=direct_evidence["observation_id"]
                 PROCESSED_TX[observation_key]=commit_entry
+            for alias in wallet_aliases: PROCESSED_TX[alias] = commit_entry
             try:
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
             except Exception:
@@ -12246,6 +12261,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                     PROCESSED_TX[ref_dedup] = prev_marker
                     if credit_key: PROCESSED_TX[credit_key] = prev_marker
                     if observation_key: PROCESSED_TX[observation_key]=prev_marker
+                    for alias in wallet_aliases: PROCESSED_TX[alias] = prev_marker
                 raise
 
             # Stage 4: idempotent PENDING_PAYMENTS + TRANSACTIONS_FILE finalization
@@ -12340,6 +12356,33 @@ def _fetch_direct_instapay_candidates(pending_snap):
         return []
 
 
+def _verified_wallet_payer_policy():
+    from smart_core import verified_wallet_payer
+    return verified_wallet_payer.policy(os.environ.get("VERIFIED_WALLET_PAYER_BINDINGS"), os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT"), PAYMENT_NUMBER)
+
+
+def _fetch_verified_wallet_payer_candidates(pending_snap):
+    from smart_core import verified_wallet_payer
+    bindings = _verified_wallet_payer_policy()
+    if not bindings:
+        return []
+    base = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base.startswith("https://") or "sandbox" in base.lower() or not key:
+        return []
+    try:
+        t = requests.get(base+"/v1/transfers", params={"provider":"vodafone", "account":bindings[0]["account"], "limit":100}, headers={"Authorization":f"Bearer {key}", "Accept":"application/json"}, timeout=12, allow_redirects=False)
+        t.raise_for_status(); t=t.json()
+        if t.get("mode") != "production" or not t.get("ok"):
+            return []
+        with DB_LOCK:
+            processed = dict(PROCESSED_TX)
+        return verified_wallet_payer.candidates(t.get("transfers") or [], pending_snap, processed, int(time.time()), bindings)
+    except Exception as exc:
+        logger.warning("[VerifiedWalletPayer] evidence fetch skipped: %s", type(exc).__name__)
+        return []
+
+
 def _run_verified_auto_recharge_cycle():
     """Poll production origin-verified candidates and execute 8-state engine safely."""
     if smart_auto_recharge.is_runtime_kill_switch_paused(DATA_DIR):
@@ -12354,6 +12397,7 @@ def _run_verified_auto_recharge_cycle():
     with DB_LOCK:
         pending_snap = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
     candidates.extend(_fetch_direct_instapay_candidates(pending_snap))
+    candidates.extend(_fetch_verified_wallet_payer_candidates(pending_snap))
     if not candidates:return {"ok": True, "processed": 0, "credited": 0}
     allowed_wallets = [
         w.strip() for w in (
@@ -12407,13 +12451,19 @@ def _run_verified_auto_recharge_cycle():
             if str(uid)!=str(pending_snap.get(str(evidence.get("external_id")),{}).get("user_id")) or str(meta.get("req_id"))!=str(evidence.get("external_id")) or str(ref)!=str(evidence.get("ref")):
                 return {"ok":False,"error":"direct_claim_mismatch"}
             return _atomic_credit_verified_gateway_balance(uid,amount,ref,{**meta,"direct_instapay_evidence":evidence})
+        from smart_core import verified_wallet_payer
+        wallet_payer = provider == "vodafone" and enriched.get("verified_wallet_payer") is True
+        def wallet_payer_credit(uid, amount, ref, meta, evidence=enriched):
+            if str(uid)!=str(pending_snap.get(str(evidence.get("external_id")),{}).get("user_id")) or str(meta.get("req_id"))!=str(evidence.get("external_id")) or str(ref)!=str(evidence.get("ref")):
+                return {"ok":False,"error":"verified_wallet_claim_mismatch"}
+            return _atomic_credit_verified_gateway_balance(uid, amount, ref, {**meta, "verified_wallet_payer_evidence":evidence})
         out = smart_auto_recharge.evaluate_and_process_candidate(
             DATA_DIR,
             enriched,
-            direct_instapay.routed_snapshot(enriched,pending_snap) if direct else pending_snap,
+            direct_instapay.routed_snapshot(enriched,pending_snap) if direct else (verified_wallet_payer.routed_snapshot(enriched,pending_snap) if wallet_payer else pending_snap),
             mode="production",
             wallet_allowlist=allowed_wallets or None,
-            credit_fn=direct_guarded_credit if direct else (guarded_credit if owner_self else _atomic_credit_verified_gateway_balance),
+            credit_fn=direct_guarded_credit if direct else (wallet_payer_credit if wallet_payer else (guarded_credit if owner_self else _atomic_credit_verified_gateway_balance)),
             notify_fn=_notify_verified_auto_recharge,
         )
         processed += 1
@@ -12444,6 +12494,12 @@ def _run_verified_auto_recharge_cycle():
                             ro = PENDING_PAYMENTS.get(req_id_r)
                             if isinstance(ro, dict):
                                 already_sent_adm = bool(ro.get("admin_over_limit_sent"))
+                                if wallet_payer:
+                                    if not verified_wallet_payer.still_authorized(enriched,PENDING_PAYMENTS,PROCESSED_TX,int(time.time()),_verified_wallet_payer_policy()):
+                                        continue
+                                    ro["ref"]=str(enriched.get("ref"))
+                                    ro["receiving_ref"]=str(enriched.get("ref"))
+                                    save_json_file(PENDING_PAYMENTS_FILE,PENDING_PAYMENTS)
                                 if direct:
                                     if not direct_instapay.still_authorized(enriched,PENDING_PAYMENTS,PROCESSED_TX,int(time.time()),_direct_instapay_policy()):
                                         continue
