@@ -57,6 +57,19 @@ class NoraVoiceV2Tests(unittest.TestCase):
         self.assertIsNone(noor.quick_social_reply("ازيك افتحي الطلبات"))
         self.assertIn("عماد", noor.quick_social_reply("ازيك؟"))
 
+    def test_gemini_auto_uses_verified_lite_model(self):
+        with patch.object(noor, 'credentials', return_value={}), patch.object(noor, 'available', side_effect=lambda name, cfg: name == 'GEMINI'), patch.object(noor, 'brain', return_value='OK') as brain:
+            answer, engine = noor.route('brain', self.dir, {}, 'test', max_tokens=200)
+            self.assertEqual((answer, engine), ('OK', 'gemini-3.5-flash-lite'))
+            self.assertEqual(brain.call_args.args[0], 'gemini-3.5-flash-lite')
+
+    def test_gemini_retired_model_falls_back_to_lite(self):
+        err = ValueError('provider failed')
+        err.status_code = 404
+        with patch.object(noor, '_WORKING_GEMINI_BRAIN', None), patch.object(noor, 'google', side_effect=[err, [{'text':'OK'}]]) as google:
+            self.assertEqual(noor.brain('gemini-2.5-flash', 'fake', 20, 'test'), 'OK')
+            self.assertEqual([c.args[0] for c in google.call_args_list], ['gemini-2.5-flash','gemini-3.5-flash-lite'])
+
     def test_deepgram_uses_multilingual_auto_detect(self):
         fake_resp = type("R", (), {"json": lambda self: {"results": {"channels": [{"alternatives": [{"transcript": "hello world"}]}]}}})()
         with patch.object(noor, "post", return_value=fake_resp) as m:

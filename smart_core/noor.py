@@ -21,7 +21,7 @@ _HTTP_SESSION.mount('https://', _HTTP_ADAPTER)
 _HTTP_SESSION.mount('http://', _HTTP_ADAPTER)
 
 CHOICES = {
-    'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
+    'brain': ['auto', 'groq', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gpt-4o-mini', 'gpt-4o',
               'claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'openrouter', 'custom'],
     'speech': ['auto', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'gpt-4o-mini-tts', 'openai-onyx',
                'Aoede', 'Kore', 'Leda', 'Zephyr', 'Puck',
@@ -339,7 +339,7 @@ def brain(model, token, timeout, prompt, max_tokens=640):
         if _WORKING_GEMINI_BRAIN and model in ('gemini-2.5-flash', 'gemini-3.5-flash-lite'):
             raw_order.append(_WORKING_GEMINI_BRAIN)
         raw_order.append(model)
-        raw_order.extend(('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'))
+        raw_order.extend(('gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'))
         candidates = []
         for gm in raw_order:
             if gm not in candidates:
@@ -350,7 +350,7 @@ def brain(model, token, timeout, prompt, max_tokens=640):
             rem = deadline - time.monotonic()
             if rem < 1.0:
                 break
-            slice_t = min(9.0, rem) if idx < len(candidates) - 1 else rem
+            slice_t = min(5.0, rem) if idx < len(candidates) - 1 else rem
             try:
                 cfg = dict(maxOutputTokens=max_tokens)
                 if '2.5-flash' in gm:
@@ -367,10 +367,10 @@ def brain(model, token, timeout, prompt, max_tokens=640):
                 continue
             except Exception as exc:
                 last_exc = exc
-                if getattr(exc, 'status_code', None) in (404, 503):
+                if getattr(exc, 'status_code', None) in (404, 503) or str(exc) in ('empty candidates','empty parts','empty response'):
                     continue
                 raise
-        raise last_exc
+        raise last_exc or ValueError('gemini reply unavailable')
     messages = [{'role': 'user', 'content': prompt}]
     if model.startswith('claude'):
         resp = post('https://api.anthropic.com/v1/messages', token, timeout,
@@ -605,7 +605,7 @@ def stream_speech(folder, settings, text, preferred=None, emotion='idle', fast=T
 def route(kind, folder, settings, *args, preferred=None, emotion='idle', fast=False, max_tokens=None):
     settings = dict(settings, **credentials(folder))
     model = preferences(folder)[kind]
-    defaults = {'brain':['gemini-2.5-flash','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
+    defaults = {'brain':['gemini-3.5-flash-lite','gpt-4o-mini','claude-sonnet-4-20250514','openrouter','custom'],
                 'listen':['groq','whisper-1','deepgram','gemini','local-whisper'],
                 'speech':['eleven_multilingual_v2','gpt-4o-mini-tts','Aoede','ar-EG-SalmaNeural']}
     if kind == 'speech' and fast:
