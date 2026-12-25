@@ -12440,6 +12440,8 @@ def _run_verified_auto_recharge_cycle():
                             if isinstance(ro, dict):
                                 already_sent_adm = bool(ro.get("admin_over_limit_sent"))
                                 if direct:
+                                    if not direct_instapay.still_authorized(enriched,PENDING_PAYMENTS,PROCESSED_TX,int(time.time()),_direct_instapay_policy()):
+                                        continue
                                     ro["ref"]=str(enriched.get("ref"))
                                     ro["direct_review_observation_id"]=str(enriched.get("observation_id"))
                                     save_json_file(PENDING_PAYMENTS_FILE,PENDING_PAYMENTS)
@@ -23409,7 +23411,7 @@ def choose_payment_gateway(call):
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"💵 Amount: <code>{amt_disp_en}</code>\n"
                 f"📲 Send to: <code>{target_account}</code>\n\n"
-                f"InstaPay to an electronic wallet is automatically checked. A direct bank transfer is eligible only with a verified payer address; first-time or ambiguous transfers stay in review.\n"
+                f"Choose Electronic Wallet in InstaPay. Direct InstaPay account transfers require separate bank verification; only a verified payer address is eligible for automatic credit. First-time or ambiguous payments stay in review.\n"
                 f"After payment, send your registered name or receipt."
             )
         else:
@@ -23418,7 +23420,7 @@ def choose_payment_gateway(call):
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"💵 المبلغ: <code>{amt_disp_ar}</code>\n"
                 f"📲 حوّل إلى: <code>{target_account}</code>\n\n"
-                f"التحويل لمحفظة إلكترونية يتم التحقق منه تلقائيًا. التحويل البنكي المباشر مؤهل تلقائيًا للمرسل الموثق فقط؛ أول تحويل أو حالة ملتبسة للمراجعة.\n"
+                f"اختر محفظة إلكترونية في InstaPay. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا؛ الشحن التلقائي للمرسل الموثق فقط وأول تحويل أو حالة ملتبسة للمراجعة.\n"
                 f"بعد التحويل، أرسل اسمك المسجل في InstaPay أو صورة الإيصال."
             )
     elif call.data == 'pay_paypal':

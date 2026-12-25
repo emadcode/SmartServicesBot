@@ -40,3 +40,9 @@ class DirectPairTest(unittest.TestCase):
             missing=dict(c,direct_instapay_verified_pair=False)
             rejected=engine.evaluate_and_process_candidate(td,missing,snap,**kw)
             self.assertFalse(rejected.get("credited"))
+
+    def test_two_complete_pairs_for_same_request_review(self):
+        x=self.setup_case()
+        x[0].append(dict(x[0][0],id="second",ref="cccc3333",occurred=1999650,received=1999652))
+        x[1].append(dict(x[1][0],id="second_app",possible_receiving_ref="cccc3333",occurred=1999660,received=1999662))
+        self.assertEqual(ip.candidates(*x),[])

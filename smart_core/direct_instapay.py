@@ -70,7 +70,8 @@ def candidates(transfers,observations,pending,processed,now,policy):
                "direct_instapay_verified_pair":True,"observation_id":str(o.get("id") or ""),"observation_occurred":o.get("occurred"),
                "observation_received":o.get("received"),"external_id":rid,"device_source_allowed":True}
             if still_authorized(c,pending,processed,now,policy):out.append(c)
-    return out
+    # Reject competing complete pairs for one checkout, bank ref or app observation.
+    return [c for c in out if all(sum(o[k]==c[k] for o in out)==1 for k in ("external_id","ref","observation_id"))]
 
 def routed_snapshot(c,pending):
     rid=c["external_id"];req=dict(pending[rid])
