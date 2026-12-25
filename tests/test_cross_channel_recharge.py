@@ -263,6 +263,7 @@ class CrossChannelTests(unittest.TestCase):
               "DATA_DIR": "fixture", "DB_LOCK": threading.RLock(), "PENDING_PAYMENTS": {},
               "os": SimpleNamespace(environ={"REAL_PAYMENT_VODAFONE_ACCOUNT": "fixture-wallet"}),
               "_fetch_verified_production_candidates": lambda: {"ok": True, "candidates": [bad, good]},
+              "_fetch_direct_instapay_candidates": lambda _: [],
               "_atomic_credit_verified_gateway_balance": Mock(), "_notify_verified_auto_recharge": Mock()}
         exec(compile(ast.Module(body=functions, type_ignores=[]), "bot.py", "exec"), ns)
         same = ns["_payment_phone_equals_receiving_wallet"]
@@ -435,7 +436,7 @@ class ExactWalletCheckoutPresentationTests(unittest.TestCase):
             def __init__(self,**kwargs): self.buttons=[]
             def add(self,*buttons): self.buttons.extend(buttons);return self
         bot=Mock();begin=Mock();show=Mock();sess=Mock()
-        ns={"smart_auto_recharge":SimpleNamespace(wallet_intent_credit_enabled=lambda:True),"os":SimpleNamespace(environ={}),
+        ns={"smart_auto_recharge":SimpleNamespace(wallet_intent_credit_enabled=lambda:True),"time":time,"os":SimpleNamespace(environ={}),
             "bot":bot,"get_user_lang_curr":lambda _:("ar","EGP"),"_get_pay_sess":lambda _:{"amount":10.25,"amount_explicit":True,"currency":"EGP"},
             "_begin_wallet_intent_checkout":begin,"_show_wallet_intent_checkout":show,"_find_active_wallet_intent":lambda _:("",{}),
             "_expire_user_pending_payments":Mock(),"_set_pay_sess":sess,"PAYMENT_NUMBER":"01012345678","PAYPAL_ACCOUNT":"fixture",

@@ -1571,6 +1571,9 @@ def evaluate_and_process_candidate(
                     conn.close()
         return {"ok": False, "state": STATE_REJECTED if reason.startswith("untrusted_source:") else STATE_REVIEW_REQUIRED, "reason": reason, "credited": False}
 
+    if mode_norm=="production" and norm["provider"]=="instapay" and not (candidate.get("direct_instapay_verified_pair") is True and candidate.get("observation_id") and candidate.get("direct_ipa")):
+        return {"ok":False,"state":STATE_REVIEW_REQUIRED,"reason":"direct_instapay_verified_pair_required","credited":False}
+
     is_wallet_intent = bool(candidate.get("wallet_intent_id"))
     allow_intent = wallet_intent_credit_enabled() if wallet_intent_enabled is None else bool(wallet_intent_enabled)
     if is_wallet_intent:
