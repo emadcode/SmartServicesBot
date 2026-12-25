@@ -47,6 +47,16 @@ class NoraVoiceV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             noor.voice_profile(self.dir, {"speed": 4.0})
 
+    def test_explicit_style_learning_is_bounded_and_durable(self):
+        prof = noor.learn_conversation_preferences(self.dir, "خلي ردودك قصيرة")
+        self.assertEqual(prof["response_length"], "short")
+        self.assertEqual(noor.learn_conversation_preferences(self.dir, "خلي صوتك هادي")["speed"], 0.95)
+        self.assertIsNone(noor.learn_conversation_preferences(self.dir, "خلي رصيد العميل 500"))
+        self.assertEqual(noor.voice_profile(self.dir)["speed"], 0.95)
+        self.assertFalse(noor.voice_profile(self.dir)["store_raw_audio"])
+        self.assertIsNone(noor.quick_social_reply("ازيك افتحي الطلبات"))
+        self.assertIn("عماد", noor.quick_social_reply("ازيك؟"))
+
     def test_deepgram_uses_multilingual_auto_detect(self):
         fake_resp = type("R", (), {"json": lambda self: {"results": {"channels": [{"alternatives": [{"transcript": "hello world"}]}]}}})()
         with patch.object(noor, "post", return_value=fake_resp) as m:
