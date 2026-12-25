@@ -6586,6 +6586,33 @@ def _is_admin_web_authorized(required_roles=None):
     return ok
 
 
+@app.route('/admin/api/project-reference', methods=['GET'])
+def admin_api_project_reference():
+    """Owner credentials only; staff roles including staff super_admin must not read this."""
+    def result(payload, status=200):
+        response = jsonify(payload)
+        response.status_code = status
+        response.headers["Cache-Control"] = "private, no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return response
+    if not _is_admin_web_authorized(required_roles=('super_admin',)):
+        return result({"ok": False, "error": "owner_only"}, 403)
+    auth = (request.headers.get('Authorization') or '').strip()
+    presented = str(request.headers.get('X-Admin-Key') or (
+        auth[7:].strip() if auth.lower().startswith('bearer ') else '')).strip()
+    if not presented or not any(secret and hmac.compare_digest(presented.encode('utf-8'), secret.encode('utf-8'))
+                                for secret in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN)):
+        return result({"ok": False, "error": "owner_only"}, 403)
+    try:
+        from smart_core.private_reference import load_owner_reference
+        reference = load_owner_reference((os.environ.get("PRIVATE_DATA_PAT") or "").strip())
+    except Exception:
+        # Never log or expose private provider responses, reference text, or credentials.
+        return result({"ok": False, "error": "private_reference_unavailable"}, 503)
+    return result({"ok": True, "reference": reference})
+
+
 @app.route('/admin/api/staff-roles', methods=['GET', 'POST', 'DELETE'])
 def admin_api_staff_roles():
     if not _is_admin_web_authorized(required_roles=('super_admin',)):

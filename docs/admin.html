@@ -1476,6 +1476,13 @@
 
     <div id="tab-settings" class="section card">
       <h2>⚙️ إعدادات المتجر والدفع والقناة</h2>
+      <details id="ownerProjectReference" class="card" style="margin:16px 0;padding:18px" ontoggle="if(!this.open) clearPrivateProjectReference()">
+        <summary style="cursor:pointer;font-size:1.05rem;font-weight:700">المرجع الهندسي الخاص</summary>
+        <p style="margin:12px 0;opacity:.8">وثائق المشروع وخطة الصيانة. متاحة بمفتاح المالك فقط ولا تُحفظ في المتصفح.</p>
+        <button type="button" id="ownerProjectReferenceLoad" onclick="loadPrivateProjectReference()">عرض المرجع الخاص</button>
+        <p id="ownerProjectReferenceStatus" role="status" aria-live="polite"></p>
+        <div id="ownerProjectReferenceContent" dir="rtl"></div>
+      </details>
       <div class="grid">
         <div><label>📈 نسبة الربح الافتراضية (%)</label><input id="profitPct" type="number" step="0.1" value="20"
             style="width:100%"></div>
@@ -4848,6 +4855,7 @@
     }
 
     function showTab(name, btn) {
+      if (name !== "settings") clearPrivateProjectReference();
       if (typeof ssV3Select === 'function') ssV3Select(name);
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
@@ -4990,7 +4998,62 @@
       return data || {};
     }
 
+    let _privateProjectReferenceEpoch = 0;
+    function clearPrivateProjectReference() {
+      _privateProjectReferenceEpoch++;
+      const content = document.getElementById('ownerProjectReferenceContent');
+      const status = document.getElementById('ownerProjectReferenceStatus');
+      const button = document.getElementById('ownerProjectReferenceLoad');
+      if (content) content.replaceChildren();
+      if (status) status.textContent = '';
+      if (button) button.disabled = false;
+    }
+    async function loadPrivateProjectReference() {
+      clearPrivateProjectReference();
+      const epoch = _privateProjectReferenceEpoch;
+      const content = document.getElementById('ownerProjectReferenceContent');
+      const status = document.getElementById('ownerProjectReferenceStatus');
+      const button = document.getElementById('ownerProjectReferenceLoad');
+      const details = document.getElementById('ownerProjectReference');
+      if (!ADMIN_KEY || !details?.open || !content || !status || !button) return;
+      const currentKey = ADMIN_KEY;
+      button.disabled = true;
+      status.textContent = 'يتم جلب المرجع الخاص…';
+      const el = (tag, text) => {
+        const node = document.createElement(tag);
+        node.textContent = String(text || '');
+        return node;
+      };
+      try {
+        const r = await api('/admin/api/project-reference');
+        if (epoch !== _privateProjectReferenceEpoch || currentKey !== ADMIN_KEY || !details.open) return;
+        const doc = r?.reference;
+        if (!r?.ok || !Array.isArray(doc?.sections)) throw new Error('unavailable');
+        const fragment = document.createDocumentFragment();
+        fragment.append(el('h3', doc.title), el('p', 'آخر مراجعة: ' + doc.updated_at), el('p', doc.source_note));
+        for (const part of doc.sections) {
+          const section = document.createElement('div');
+          section.style.cssText = 'padding:14px 0;border-top:1px solid var(--border, #8885)';
+          section.append(el('h4', part.title));
+          const list = document.createElement('ul');
+          list.style.cssText = 'padding-inline-start:1.25rem;line-height:1.8;overflow-wrap:anywhere';
+          for (const item of part.items) list.append(el('li', item));
+          section.append(list);
+          fragment.append(section);
+        }
+        content.replaceChildren(fragment);
+        status.textContent = 'تم فتح المرجع للمالك. يُزال عند قفل اللوحة أو إغلاق القسم.';
+      } catch (_) {
+        if (epoch !== _privateProjectReferenceEpoch) return;
+        content.replaceChildren();
+        status.textContent = 'المرجع غير متاح الآن أو تحتاج مفتاح المالك.';
+      } finally {
+        if (epoch === _privateProjectReferenceEpoch) button.disabled = false;
+      }
+    }
+
     function lockAdminDashboard(msg = '') {
+      clearPrivateProjectReference();
       if (msg) sessionStorage.removeItem('ss_admin_verified');
       const gate = document.getElementById('adminAuthGate');
       const wrap = document.getElementById('adminWrap');
