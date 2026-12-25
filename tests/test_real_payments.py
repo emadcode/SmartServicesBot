@@ -189,7 +189,7 @@ class RealPaymentsTests(unittest.TestCase):
                  calls.append((a, kw)) or {"sync": {"ok": True}, "real_credit_applied": False}),
               "logger": types.SimpleNamespace(warning=lambda *a: None)}
         def stop(delay):
-            self.assertEqual(delay, 5)
+            self.assertEqual(delay, 30)  # observation-only mirror; financial poll remains at 8s
             ns["_SHUTTING_DOWN"] = True
         ns["time"] = types.SimpleNamespace(sleep=stop)
         exec(source[start:end], ns)
