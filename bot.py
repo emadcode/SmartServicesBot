@@ -21258,6 +21258,65 @@ def _show_sandbox_recharge_menu(user_id, message_id=None):
     _sandbox_edit_or_send(user_id, message_id, txt, reply_markup=mk)
 
 
+@bot.message_handler(commands=['reconcilepaid'])
+def admin_reconcile_already_paid(message):
+    """Link one existing admin credit to its request and refs. Never adds balance."""
+    if (str(getattr(message.chat, "id", "")) != str(ADMIN_ID)
+            or str(getattr(getattr(message, "from_user", None), "id", "")) != str(ADMIN_ID)
+            or getattr(message.chat, "type", "") != "private"):
+        return
+    args = str(message.text or "").split()
+    if len(args) != 4:
+        bot.send_message(ADMIN_ID, "الاستخدام: /reconcilepaid مرجع_البنك مرجع_الإرسال معرف_الشحن_اليدوي")
+        return
+    bank_ref, sending_ref, manual_id = args[1:]
+    from smart_core.manual_reconcile import plan_reconciliation
+    base = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
+    token = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
+    if not base or not token or not base.startswith("https://") or "sandbox" in base.lower():
+        bot.send_message(ADMIN_ID, "تعذر التحقق من بوابة الإنتاج.")
+        return
+    try:
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        transfers = requests.get(base+"/v1/transfers?provider=instapay&source=sms&limit=100", headers=headers, timeout=12, allow_redirects=False)
+        observations = requests.get(base+"/v1/admin/notification-observations", headers=headers, timeout=12, allow_redirects=False)
+        transfers.raise_for_status(); observations.raise_for_status()
+        t=transfers.json(); o=observations.json()
+        if t.get("mode")!="production" or o.get("mode")!="production" or not t.get("ok") or not o.get("ok"):
+            raise ValueError("invalid_production_evidence")
+        with _CLAIM_LOCK:
+            with DB_LOCK:
+                txs=load_json_file(TRANSACTIONS_FILE, [])
+                result=plan_reconciliation(PENDING_PAYMENTS, txs, WALLET_LEDGER, PROCESSED_TX, t.get("transfers") or [], o.get("notification_observations") or [], bank_ref, sending_ref, manual_id)
+                if not result.get("ok"):
+                    bot.send_message(ADMIN_ID, "لم تتم التسوية: "+str(result.get("reason") or "review_required"))
+                    return
+                if result.get("already_reconciled"):
+                    bot.send_message(ADMIN_ID, "الطلب تمت تسويته مسبقاً. لم يُضف أي رصيد.")
+                    return
+                rid=result["req_id"]
+                marker={"uid":result["uid"],"req_id":rid,"amount":result["amount"],"ref":result["bank_ref"],
+                        "sending_reference":result["sending_ref"],"manual_credit_tx_id":result["manual_id"],
+                        "event_id":result["event_id"],"source":"AdminManualReconciled","status":"committed","time":time.time()}
+                # Write dedup markers before status, so interruption fails closed.
+                for key in result["aliases"]: PROCESSED_TX[key]=dict(marker)
+                save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
+                for tx in txs:
+                    if tx.get("id")==result["manual_id"]:
+                        tx.update({"reconciled_request_id":rid,"receiving_ref":result["bank_ref"],"sending_reference":result["sending_ref"],"manual_reconciled":True})
+                save_json_file(TRANSACTIONS_FILE, txs)
+                PENDING_PAYMENTS[rid].update({"status":"approved","credited_amount":result["amount"],"ref":result["bank_ref"],
+                    "manual_credit_tx_id":result["manual_id"],"manual_reconciled":True,"verification_source":"admin_confirmed_manual_reconciliation","approved_at":time.time(),"awaiting_proof_match":False})
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        smart_auto_recharge.mark_receipt_fingerprint_status(DATA_DIR, rid, "approved")
+        _cleanup_stale_admin_approval_messages(rid)
+        _request_live_bot_data_sync()
+        bot.send_message(ADMIN_ID, "✅ تم ربط الطلب بالشحن اليدوي والمرجعين. لم يتم إضافة أو خصم أي رصيد.")
+    except Exception as exc:
+        logger.warning("[ManualReconcile] failed: %s",type(exc).__name__)
+        bot.send_message(ADMIN_ID, "تعذرت التسوية الآمنة؛ لم يتم تنفيذ شحن جديد.")
+
+
 @bot.message_handler(commands=['sandbox_recharge'])
 def cmd_sandbox_recharge(message):
     if not _is_sandbox_admin_actor(message):
