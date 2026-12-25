@@ -12362,6 +12362,16 @@ def _fetch_direct_instapay_candidates(pending_snap):
     from smart_core import direct_instapay
     p=_direct_instapay_policy()
     if not p.get("enabled"):return []
+    # No direct credit can qualify without a registered payer with a pending request.
+    # This is a read-only prefilter; the complete evidence and atomic guards still run.
+    pending_uids = {str(req.get("user_id") or "") for req in pending_snap.values()
+                    if isinstance(req, dict) and req.get("status") == "pending"}
+    with DB_LOCK:
+        registered = any(str(k).startswith("verified_ip_payer_")
+                         and isinstance(v, dict) and str(v.get("uid") or "") in pending_uids
+                         for k, v in PROCESSED_TX.items())
+    if not registered:
+        return []
     base=str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
     key=str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
     if not base.startswith("https://") or "sandbox" in base.lower() or not key:return []
@@ -12387,6 +12397,12 @@ def _fetch_verified_wallet_payer_candidates(pending_snap):
     from smart_core import verified_wallet_payer
     bindings = _verified_wallet_payer_policy()
     if not bindings:
+        return []
+    # No configured payer has an outstanding request: keep the ordinary verified
+    # device/intent routes active, but do not fetch redundant historical transfers.
+    pending_uids = {str(req.get("user_id") or "") for req in pending_snap.values()
+                    if isinstance(req, dict) and req.get("status") == "pending"}
+    if not any(str(binding.get("uid") or "") in pending_uids for binding in bindings):
         return []
     base = str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
     key = str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
@@ -12577,7 +12593,7 @@ def _verified_auto_recharge_loop():
 
 def _observed_payment_sync_loop():
     """Continuously sync signed gateway observations; never credit real balances from SMS."""
-    delay = 5
+    delay = 30
     while not _SHUTTING_DOWN and os.environ.get("OBSERVED_PAYMENT_SYNC_ENABLED", "1") == "1":
         try:
             if not smart_cash_gw.get_api_key(DATA_DIR) or not smart_cash_gw.get_config(DATA_DIR).get("enabled"):
@@ -12589,12 +12605,12 @@ def _observed_payment_sync_loop():
                 result = smart_real_pay.reconcile_real_pending_requests(DATA_DIR, snapshot, sync_remote=True, consumed_refs=done_refs)
                 remote = result.get("sync")
                 if remote is not None and not remote.get("ok"):
-                    delay = min(60, max(5, delay * 2))
+                    delay = min(60, max(30, delay * 2))
                     logger.warning("[ObservedPaymentSync] gateway unavailable; retrying")
                 else:
-                    delay = 5
+                    delay = 30
         except Exception as exc:
-            delay = min(60, max(5, delay * 2))
+            delay = min(60, max(30, delay * 2))
             logger.warning("[ObservedPaymentSync] error: %s", type(exc).__name__)
         time.sleep(delay)
 
