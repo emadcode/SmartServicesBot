@@ -264,6 +264,7 @@ class CrossChannelTests(unittest.TestCase):
               "os": SimpleNamespace(environ={"REAL_PAYMENT_VODAFONE_ACCOUNT": "fixture-wallet"}),
               "_fetch_verified_production_candidates": lambda: {"ok": True, "candidates": [bad, good]},
               "_fetch_direct_instapay_candidates": lambda _: [],
+              "_fetch_verified_wallet_payer_candidates": lambda _: [],
               "_atomic_credit_verified_gateway_balance": Mock(), "_notify_verified_auto_recharge": Mock()}
         exec(compile(ast.Module(body=functions, type_ignores=[]), "bot.py", "exec"), ns)
         same = ns["_payment_phone_equals_receiving_wallet"]
