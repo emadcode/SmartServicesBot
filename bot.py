@@ -7484,7 +7484,12 @@ def admin_api_customer_note():
 def admin_api_payments_ledger():
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
-    return jsonify(_get_payments_ledger_summary())
+    view = str(request.args.get("view") or "").strip().lower()
+    if view not in ("", "archive", "history"):
+        return jsonify({"ok": False, "error": "invalid_view"}), 400
+    response = jsonify(_get_payments_ledger_summary(view=view, page=request.args.get("page", 1)))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 @app.route('/admin/api/verify-sms', methods=['POST'])
 def admin_api_verify_sms():
@@ -17099,39 +17104,26 @@ def ai_payment_webhook():
         print(f"Error in ai_payment_webhook: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
 
-def _get_payments_ledger_summary():
-    """سجل من دفع ومن لم يدفع (Paid / Pending-Unpaid / Failed) موحد للبوت ولوحة الأدمن."""
-    paid, unpaid, failed = [], [], []
+def _get_payments_ledger_summary(view="", page=1):
+    """Read-only request grouping. Pending/historical requests are not proof of nonpayment."""
+    from smart_core.payment_archive import payment_summary, safe_number
     with DB_LOCK:
-        items = sorted(PENDING_PAYMENTS.items(), key=lambda kv: float(kv[1].get('time', 0)), reverse=True)
-        for rid, req in items[:60]:
-            st = str(req.get('status') or 'pending')
-            entry = {
-                "req_id": rid,
-                "user_id": str(req.get('user_id') or ''),
-                "username": req.get('username') or 'بدون',
-                "amount": round(float(req.get('amount_egp') or req.get('amount') or 0), 2),
-                "phone": str(req.get('phone') or '—'),
-                "gateway": req.get('gateway') or 'manual_or_ai',
-                "tx_id": str(req.get('ref') or ''),
-                "status": st,
-                "time_str": _format_egypt_time(req.get('time')) if req.get('time') else '',
-                "error": req.get('error_reason') or ''
-            }
-            if st in ('approved', 'completed_ai'):
-                paid.append(entry)
-            elif st in ('failed', 'rejected'):
-                failed.append(entry)
-            else:
-                unpaid.append(entry)
-    return {
-        "paid_count": len(paid),
-        "unpaid_count": len(unpaid),
-        "failed_count": len(failed),
-        "paid": paid[:25],
-        "unpaid": unpaid[:25],
-        "failed": failed[:25]
-    }
+        snapshot = {k: dict(v) for k, v in PENDING_PAYMENTS.items() if isinstance(v, dict)}
+    def entry(rid, req):
+        ts = safe_number(req.get("time"))
+        return {
+            "req_id": rid, "user_id": str(req.get("user_id") or ""),
+            "username": req.get("username") or "بدون",
+            "amount": round(safe_number(req.get("amount_egp") or req.get("amount")), 2),
+            "phone": str(req.get("phone") or "—"),
+            "gateway": req.get("gateway") or "manual_or_ai",
+            "tx_id": str(req.get("ref") or ""),
+            "status": str(req.get("status") or "unknown"),
+            "time_str": _format_egypt_time(ts) if ts > 0 else "",
+            "error": req.get("error_reason") or "",
+        }
+    return payment_summary(snapshot, entry, view=view, page=page)
+
 
 # ==========================================
 # 3.ب تكامل AvenorPay الرسمي (EGP فودافون كاش / InstaPay / Crypto + Webhooks)
@@ -25713,7 +25705,7 @@ def admin_callbacks(call):
             f"📊 <b>سجل الشحن والمدفوعات</b>\n"
             f"────────────────────\n"
             f"✅ <b>مدفوع بنجاح</b> (<code>{ledger['paid_count']}</code>)\n"
-            + ("\n".join(paid_lines) if paid_lines else "   لا توجد مدفوعات مؤكدة بعد.") + "\n"
+            + ("\n".join(paid_lines) if paid_lines else "   لا توجد مدفوعات حديثة خارج الأرشيف.") + "\n"
             f"────────────────────\n"
             f"⏳ <b>معلق بانتظار المطابقة</b> (<code>{ledger['unpaid_count']}</code>)\n"
             + ("\n".join(unpaid_lines) if unpaid_lines else "   لا توجد طلبات معلقة.") + "\n"

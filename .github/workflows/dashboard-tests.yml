@@ -6,6 +6,8 @@ on:
     paths:
       - docs/admin.html
       - tests/test_dashboard_ui.py
+      - tests/test_payment_archive.py
+      - smart_core/payment_archive.py
       - tests/test_workspace_ui.py
       - tests/test_command_center_ui.py
       - tests/test_studio_ui.py
@@ -17,6 +19,8 @@ on:
     paths:
       - docs/admin.html
       - tests/test_dashboard_ui.py
+      - tests/test_payment_archive.py
+      - smart_core/payment_archive.py
       - tests/test_workspace_ui.py
       - tests/test_command_center_ui.py
       - tests/test_studio_ui.py
@@ -37,6 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - run: python -B -m unittest discover -s tests -p test_payment_archive.py -v
       - run: python -B -m unittest discover -s tests -p test_dashboard_ui.py -v
       - run: python -B -m unittest discover -s tests -p test_workspace_ui.py -v
       - run: python -B -m unittest discover -s tests -p test_command_center_ui.py -v
