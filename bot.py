@@ -23409,7 +23409,7 @@ def choose_payment_gateway(call):
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"💵 Amount: <code>{amt_disp_en}</code>\n"
                 f"📲 Send to: <code>{target_account}</code>\n\n"
-                f"Choose Electronic Wallet in InstaPay. Direct InstaPay account transfers require separate bank verification.\n"
+                f"InstaPay to an electronic wallet is automatically checked. A direct bank transfer is eligible only with a verified payer address; first-time or ambiguous transfers stay in review.\n"
                 f"After payment, send your registered name or receipt."
             )
         else:
@@ -23418,7 +23418,7 @@ def choose_payment_gateway(call):
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"💵 المبلغ: <code>{amt_disp_ar}</code>\n"
                 f"📲 حوّل إلى: <code>{target_account}</code>\n\n"
-                f"اختر محفظة إلكترونية في InstaPay. التحويل المباشر لحساب InstaPay يحتاج تحققًا بنكيًا منفصلًا.\n"
+                f"التحويل لمحفظة إلكترونية يتم التحقق منه تلقائيًا. التحويل البنكي المباشر مؤهل تلقائيًا للمرسل الموثق فقط؛ أول تحويل أو حالة ملتبسة للمراجعة.\n"
                 f"بعد التحويل، أرسل اسمك المسجل في InstaPay أو صورة الإيصال."
             )
     elif call.data == 'pay_paypal':

@@ -74,5 +74,5 @@ def candidates(transfers,observations,pending,processed,now,policy):
 
 def routed_snapshot(c,pending):
     rid=c["external_id"];req=dict(pending[rid])
-    req.update({"receiving_provider":"instapay","receiving_account":c["account"],"phone":c["direct_ipa"],"sender":c["direct_ipa"],"sender_name":c["direct_ipa"],"ref":c["ref"]})
+    req.update({"receiving_provider":"instapay","receiving_account":c["account"],"phone":c["direct_ipa"],"sender":c["direct_ipa"],"sender_name":c["direct_ipa"],"ref":c["ref"],"time":req["direct_checkout_at"]})
     return {rid:req}

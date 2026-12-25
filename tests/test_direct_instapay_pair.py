@@ -21,3 +21,22 @@ class DirectPairTest(unittest.TestCase):
         x=self.setup_case();x[1][0]["possible_receiving_ref"]=None;self.assertEqual(ip.candidates(*x),[])
     def test_wait_for_pair_window(self):
         x=list(self.setup_case());x[4]=1999850;self.assertEqual(ip.candidates(*x),[])
+
+    def test_full_production_engine_with_fake_credit_and_duplicate(self):
+        import os,tempfile
+        from unittest.mock import patch
+        from smart_core import auto_recharge as engine
+        x=self.setup_case(); c=ip.candidates(*x)[0]; snap=ip.routed_snapshot(c,x[2]); calls=[]
+        def fake_credit(uid,amount,ref,meta):
+            calls.append((uid,amount,ref))
+            return {"ok":True,"balance_after":100,"tx_id":ref}
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, {"AUTO_CREDIT_VERIFIED_GATEWAY_ENABLED":"1"}):
+            kw=dict(mode="production",auto_credit_env_enabled=True,wallet_allowlist=["bank"],credit_fn=fake_credit,now_ts=x[4])
+            first=engine.evaluate_and_process_candidate(td,c,snap,**kw)
+            again=engine.evaluate_and_process_candidate(td,c,snap,**kw)
+            self.assertTrue(first.get("credited"),first)
+            self.assertFalse(again.get("credited"),again)
+            self.assertEqual(len(calls),1)
+            missing=dict(c,direct_instapay_verified_pair=False)
+            rejected=engine.evaluate_and_process_candidate(td,missing,snap,**kw)
+            self.assertFalse(rejected.get("credited"))
