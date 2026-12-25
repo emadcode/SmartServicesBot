@@ -178,6 +178,43 @@ def voice_profile(folder, updates=None):
         return res
 
 
+def learn_conversation_preferences(folder, message):
+    """Learn only explicit allowlisted style preferences; never persist raw audio or private inferred facts."""
+    t = re.sub(r'[\u064b-\u065f\u0640]', '', str(message or '')).strip().lower()
+    t = re.sub(r'[.!؟?،]+$', '', t).strip()
+    rules = (
+        (r'(?:كلمني|كلميني|ردي عليا|رد عليا|اتكلمي) (?:بالمصري|بالعامية المصرية|مصري)', {'dialect':'egyptian','default_language':'ar-EG'}),
+        (r'(?:كلمني|كلميني|ردي عليا|رد عليا) (?:بالانجليزي|بالإنجليزي|بالإنجليزية|بالانجليزية)', {'dialect':'english','default_language':'en'}),
+        (r'(?:خلي |خلّي )?(?:ردودك|كلامك) (?:قصيرة|مختصرة|قصير|مختصر)', {'response_length':'short'}),
+        (r'(?:خلي |خلّي )?(?:ردودك|كلامك) (?:مفصلة|بالتفصيل|مفصل)', {'response_length':'detailed'}),
+        (r'(?:خلي |خلّي )?(?:صوتك|كلامك) (?:هادي|هادئ|أهدى|اهدى|ناعم)', {'personality':'warm_partner','speed':0.95}),
+        (r'(?:اتكلمي|كلميني) (?:براحة|بهدوء|أبطأ|ابطأ)', {'speed':0.9}),
+        (r'(?:اتكلمي|كلميني) (?:أسرع|اسرع|بسرعة)', {'speed':1.05}),
+        (r'(?:اتكلمي|كلميني) (?:بنفس لغتي|باللغة اللي بكلمك بيها|بأي لغة)', {'default_language':'auto','dialect':'auto'}),
+    )
+    for pattern, updates in rules:
+        if re.fullmatch(pattern,t):
+            return voice_profile(folder,updates)
+    return None
+
+
+def quick_social_reply(message):
+    """Fast local social responses, never payment or dashboard commands."""
+    t=re.sub(r'[\u064b-\u065f\u0640]', '', str(message or '')).strip().lower()
+    t=re.sub(r'[.!؟?،]+$', '', t).strip()
+    if re.fullmatch(r'(?:ازيك|إزيك|ازيكي|إزيكي|عاملة ايه|عاملة إيه|اخبارك ايه|أخبارك إيه)',t):
+        return 'أهلاً يا عماد، أنا معاك. عامل إيه؟'
+    if re.fullmatch(r'(?:سامعاني|سمعاني|انتي معايا|إنتي معايا)',t):
+        return 'أيوه يا عماد، سامعاك. قولّي.'
+    if re.fullmatch(r'(?:شكرا|تسلمي|ميرسي|شكرا يا نور)',t):
+        return 'العفو يا عماد، تحت أمرك.'
+    if re.fullmatch(r'(?:صباح الخير|صباح النور)',t):
+        return 'صباح الفل يا عماد! عامل إيه النهارده؟'
+    if re.fullmatch(r'(?:مساء الخير|مساء النور)',t):
+        return 'مساء الفل يا عماد! أخبارك إيه؟'
+    return None
+
+
 def create_realtime_session_info(folder, settings, provider='openai_realtime', voice='coral'):
     """Mint a short-lived ephemeral session credential server-side. Never returns permanent keys."""
     cfg = dict(settings, **credentials(folder))
@@ -415,23 +452,23 @@ def speech(model, token, timeout, text, emotion='idle', fast=False):
     tone = {
         'happy': 'Sound warm, upbeat, and lightly smiling.',
         'concerned': 'Sound calm, reassuring, empathetic, and steady.',
-    }.get(str(emotion or 'idle').lower(), 'Sound warm, relaxed, and genuinely conversational.')
+    }.get(str(emotion or 'idle').lower(), 'Sound soft, warm, relaxed, gently smiling and genuinely conversational.')
     style = ('Use natural everyday Cairo Egyptian Arabic (عامية مصرية لطيفة وبشرية).' if arabic
              else 'Use warm conversational American English.')
-    style += (f' {tone} Speak like a smart female teammate chatting one-on-one, not a newsreader or robot. '
+    style += (f' {tone} Speak like a friendly adult Egyptian woman chatting one-on-one, with calm, sweet natural delivery, not a newsreader or robot. '
               'Use gentle natural pauses, smooth phrasing, subtle intonation shifts, and clear numbers. '
               'Read the transcript exactly as written without adding a greeting or extra words.')
     if model in ('ar-EG-SalmaNeural', 'ar-EG-ShakirNeural', 'en-US-JennyNeural', 'en-US-GuyNeural'):
         import edge_tts
         async def synth():
-            comm = edge_tts.Communicate(text, model, rate='+2%', pitch='+1Hz')
+            comm = edge_tts.Communicate(text, model, rate='-4%', pitch='+2Hz')
             return b''.join([m['data'] async for m in comm.stream() if m['type']=='audio'])
         return asyncio.run(asyncio.wait_for(synth(), timeout))
     if model.startswith('eleven'):
         vid = os.getenv('ELEVENLABS_VOICE_ID') or 'EXAVITQu4vr4xnSDxMaL'
         if not re.fullmatch('[a-zA-Z0-9_-]+', vid):
             return None
-        el_model = 'eleven_flash_v2_5' if (fast and model == 'eleven_multilingual_v2') else model
+        el_model = model
         qs = '?optimize_streaming_latency=3&output_format=mp3_22050_32' if fast else '?optimize_streaming_latency=2&output_format=mp3_44100_64'
         el_payload = dict(
             text=text,
@@ -535,7 +572,7 @@ def stream_speech(folder, settings, text, preferred=None, emotion='idle', fast=T
         tok = key('ELEVENLABS', cfg)
         vid = os.getenv('ELEVENLABS_VOICE_ID') or 'EXAVITQu4vr4xnSDxMaL'
         if re.fullmatch('[a-zA-Z0-9_-]+', vid):
-            el_model = 'eleven_flash_v2_5' if fast else pref
+            el_model = pref
             url = f'https://api.elevenlabs.io/v1/text-to-speech/{vid}/stream?optimize_streaming_latency=4&output_format=mp3_22050_32'
             payload = {
                 'text': text,

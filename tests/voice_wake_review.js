@@ -11,6 +11,7 @@ function makeHarness() {
   const calls = [];
   const ctx = vm.createContext({
     _GOGO_AWAITING_CMD: false,
+    _NORA_WAKE_ACK: 'أيوه يا عماد، سامعاك.',
     _GOGO_FOLLOWUP_TIMER: null,
     window: {},
     clearTimeout: () => {},
@@ -60,4 +61,13 @@ for (const phrase of ['يا نورا', 'يا نور', 'Hey Nour']) {
 }
 
 assert(html.includes('btn.onclick = () => aiSpeakText(text, true, null, true);'));
+{
+  const { ctx, calls } = makeHarness();
+  ctx.window._NORA_HANDSFREE_BUSY = true;
+  assert.strictEqual(ctx.handleNoraHandsFreeSpeech('يا نور افتحي الطلبات'), false);
+  assert.strictEqual(calls.length, 0);
+}
+assert(html.includes('noor-character-svg'));
+assert(html.includes('prefers-reduced-motion:reduce'));
+assert(html.includes('Never execute an incomplete interim command'));
 console.log('Hands-free Ya Nour wake checks passed');
