@@ -7404,6 +7404,28 @@ def admin_api_state():
         ],
     })
 
+@app.route('/admin/api/mobile-center', methods=['GET'])
+def admin_api_mobile_center():
+    """Owner-only, paginated projection; the gateway device key grants no access."""
+    from smart_core.mobile_admin import project
+    if not _is_admin_web_authorized(required_roles=('super_admin',)):
+        response = jsonify({"ok": False, "error": "unauthorized"})
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response, 403
+    try:
+        with DB_LOCK:
+            data = project(load_db(), PENDING_PAYMENTS, load_json_file(TRANSACTIONS_FILE, []), PROCESSED_TX,
+                           WALLET_LEDGER, view=str(request.args.get('view') or 'deposits'), query=request.args.get('q') or '',
+                           page=request.args.get('page') or 1, limit=request.args.get('limit') or 25, now=time.time())
+        response = jsonify(data)
+    except (ValueError, TypeError, OverflowError):
+        response = jsonify({"ok": False, "error": "invalid_or_unavailable_view"})
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response, 400
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @app.route('/admin/api/customer/lookup', methods=['GET'])
 def admin_api_customer_lookup():
     if not _is_admin_web_authorized():
