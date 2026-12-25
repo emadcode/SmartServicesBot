@@ -5320,9 +5320,35 @@
             console.error('[AdminUI]', taskName, uiErr);
           }
         }
+        if (serverLoaded) applyMobileAdminRoute();
       } finally {
         document.body.classList.remove('saas-loading');
         _IS_LOAD_IN_FLIGHT = false;
+      }
+    }
+
+    // Mobile app entry points are navigation only. No credentials or actions in the URL.
+    let _mobileEntryApplied = false;
+    let _mobileReviewedRequest = '';
+    function applyMobileAdminRoute() {
+      if (_mobileEntryApplied || !_LIVE_SERVER_OK || !ADMIN_KEY) return;
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const tab = fragment.get('mobile') || '';
+      const allowed = new Set(['users','deposits','payments','real_transfers','prices','botstyle','bot_studio','tg_bot','settings','broadcast','security','website','finance']);
+      if (!allowed.has(tab)) return;
+      _mobileEntryApplied = true;
+      showTab(tab);
+      const requested = fragment.get('request') || '';
+      if (tab === 'deposits' && /^[a-zA-Z0-9_-]{1,100}$/.test(requested)) {
+        const exact = (STATE.pending_deposits || []).find(d => String(d.id) === requested);
+        if (exact) {
+          _mobileReviewedRequest = requested;
+          const input = document.getElementById('depAmt_' + requested);
+          if (input) {
+            const card = input.closest('.card');
+            if (card) { card.style.outline = '2px solid var(--primary, #22d3ee)'; card.scrollIntoView({block:'center'}); }
+          }
+        } else { toast('الطلب المحدد ليس معلقًا حاليًا. راجع السجل للتأكد، ولا تضف الرصيد مرة أخرى.', true); }
       }
     }
 
@@ -10792,6 +10818,7 @@
         if (action === 'approve' && (!amount || amount <= 0)) {
           return toast('⚠️ أدخل مبلغاً صحيحاً أكبر من 0', true);
         }
+        if (_mobileReviewedRequest === String(id) && !confirm(action === 'approve' ? 'هل تحققت من وصول المبلغ الحقيقي وملكية هذا العميل للتحويل؟ لن يُعتمد الإيصال أو الإشعار وحده.' : 'رفض طلب الإيداع؟ سيبقى موجودًا في السجل ولن يتم خصم الرصيد.')) return;
         const res = await api('/admin/api/deposit', { req_id: id, action, amount });
         toast(action === 'approve' ? (res.message || '✅ تم تأكيد الشحن وإضافة الرصيد') : '❌ تم رفض الطلب');
         loadState();
