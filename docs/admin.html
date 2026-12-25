@@ -12085,8 +12085,8 @@
         const tg = document.getElementById('rpLiveToggle');
         if (!t || (!t.classList.contains('active') && t.offsetParent === null)) { stopRealPaymentsLiveSync(); return; }
         if (document.visibilityState !== 'visible' || (tg && !tg.checked)) return;
-        loadRealPaymentsOverview(true);
-      }, 5000);
+        loadRealPaymentsOverview(false);
+      }, 15000);
     }
     function stopCashGatewayLiveSync() {
       if (_cgLiveTimer) { clearInterval(_cgLiveTimer); _cgLiveTimer = null; }
@@ -12113,7 +12113,7 @@
         }
         if (document.visibilityState !== 'visible' || (curTog && !curTog.checked)) return;
         loadCashGatewayLedger(true);
-      }, 4000);
+      }, 15000);
     }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
@@ -12504,7 +12504,7 @@
 
     // Auto-refresh live separated visits every 25s
     setInterval(async () => {
-      if (!API_BASE || !ADMIN_KEY) return;
+      if (document.hidden || !API_BASE || !ADMIN_KEY) return;
       try {
         const r = await fetch(API_BASE + '/api/public/visit?ping=1&vid=admin_dash', { cache: 'no-store' });
         if (r.ok) {
@@ -13688,7 +13688,7 @@
           await loadState(false, true);
         }
       } catch (e) { }
-    }, 5000);
+    }, 15000);
 
     // Auto-sync external API providers every 60 seconds while dashboard is active (backend also syncs 24/7 every 60s)
     setInterval(async () => {

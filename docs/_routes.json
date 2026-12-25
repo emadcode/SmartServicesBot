@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "include": [
+    "/api/*",
+    "/admin/api/*",
+    "/webhook/*",
+    "/health",
+    "/activate/*",
+    "/p/*",
+    "/about",
+    "/about/",
+    "/terms",
+    "/terms/",
+    "/privacy",
+    "/privacy/",
+    "/refund",
+    "/refund/",
+    "/warranty",
+    "/warranty/"
+  ],
+  "exclude": []
+}
