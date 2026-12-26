@@ -12210,6 +12210,16 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                     return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
             else:
                 p_req = PENDING_PAYMENTS.get(req_id)
+                if isinstance(p_req, dict) and p_req.get("manual_wallet_checkout"):
+                    from smart_core import verified_wallet_payer
+                    evidence = (meta or {}).get("manual_wallet_evidence")
+                    if (not isinstance(evidence, dict) or str(p_req.get("user_id")) != uid_str
+                            or str(evidence.get("ref")) != ref_clean
+                            or smart_auto_recharge.amount_to_piastres(amount_egp) != evidence.get("amount_piastres")
+                            or not smart_auto_recharge.manual_wallet_candidate_matches(p_req, evidence, int(ts_now))
+                            or smart_auto_recharge.manual_wallet_conflict(PENDING_PAYMENTS, evidence["sender"], evidence["amount_piastres"], int(ts_now), exclude=req_id)
+                            or verified_wallet_payer.has_unlinked_credit(WALLET_LEDGER, uid_str, evidence["amount_piastres"], int(p_req["time"]), ref_clean, req_id)):
+                        return {"ok": False, "error": "manual_wallet_no_longer_authorized", "balance_after": cur_bal}
                 if (meta or {}).get("wallet_intent_id") and (
                     not isinstance(p_req, dict) or p_req.get("status") != "pending"
                     or str(p_req.get("wallet_intent_id") or "") != str(meta["wallet_intent_id"])
@@ -12243,6 +12253,18 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 for alias in wallet_aliases: PROCESSED_TX[alias] = reserve_entry
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
 
+            # A reserved marker must not resurrect a cancelled/expired manual wallet order.
+            if recovering_reserved and isinstance(PENDING_PAYMENTS.get(req_id), dict) and PENDING_PAYMENTS[req_id].get("manual_wallet_checkout"):
+                from smart_core import verified_wallet_payer
+                current = PENDING_PAYMENTS[req_id]
+                evidence = (meta or {}).get("manual_wallet_evidence")
+                if (not isinstance(evidence, dict) or str(current.get("user_id")) != uid_str
+                        or str(evidence.get("ref")) != ref_clean
+                        or smart_auto_recharge.amount_to_piastres(amount_egp) != evidence.get("amount_piastres")
+                        or not smart_auto_recharge.manual_wallet_candidate_matches(current, evidence, int(ts_now))
+                        or smart_auto_recharge.manual_wallet_conflict(PENDING_PAYMENTS, evidence["sender"], evidence["amount_piastres"], int(ts_now), exclude=req_id)
+                        or verified_wallet_payer.has_unlinked_credit(WALLET_LEDGER, uid_str, evidence["amount_piastres"], int(current["time"]), ref_clean, req_id)):
+                    return {"ok": False, "error": "manual_wallet_recovery_requires_review", "balance_after": cur_bal}
             # Stage 2: authoritative balance mutation + permanent WALLET_LEDGER entry
             ok_upd = update_balance(
                 uid_str,
@@ -21955,6 +21977,160 @@ def _payment_methods_markup():
     markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
     return markup
 
+def _manual_wallet_active_request(user_id):
+    now = int(time.time())
+    with DB_LOCK:
+        for rid, req in PENDING_PAYMENTS.items():
+            if (isinstance(req, dict) and req.get("manual_wallet_checkout") is True
+                    and str(req.get("user_id")) == str(user_id) and req.get("status") == "pending"
+                    and smart_auto_recharge.safe_timestamp(req.get("expires")) >= now):
+                return rid, dict(req)
+    return "", {}
+
+def _show_manual_wallet_checkout(user_id, rid, req, message_id=None):
+    lg, _ = get_user_lang_curr(user_id)
+    amount = float(req["amount_egp"])
+    masked = "******" + str(req["sender_phone_claim"])[-5:]
+    text = (f"✅ <b>Wallet payment ready</b>\n━━━━━━━━━━━━━━━━━━\n💵 Amount: <code>{amount:g} EGP</code>\n📲 Send to: <code>{PAYMENT_NUMBER}</code>\n"
+            f"Sender: <code>{masked}</code>\nTransfer the exact amount from this number. No receipt is required when the incoming SMS matches. Do not pay twice."
+            if lg == "en" else
+            f"✅ <b>طلب محفظة إلكترونية جاهز</b>\n━━━━━━━━━━━━━━━━━━\n💵 المبلغ: <code>{amount:g} EGP</code>\n📲 حوّل إلى: <code>{PAYMENT_NUMBER}</code>\n"
+            f"رقم المرسل: <code>{masked}</code>\nحوّل المبلغ بالضبط من الرقم اللي سجلته. هنطابق رسالة الاستلام تلقائيًا؛ لو حصل تأخير متحوّلش مرة تانية. تقدر تبعت صورة الإيصال للمراجعة.")
+    mk = InlineKeyboardMarkup(row_width=1).add(
+        InlineKeyboardButton("🔄 حالة الشحن" if lg != "en" else "🔄 Payment status", callback_data=f"manual_wallet_status_{rid}"),
+        InlineKeyboardButton("❌ إلغاء" if lg != "en" else "❌ Cancel", callback_data="recharge_cancel"))
+    with DB_LOCK:
+        if PENDING_PAYMENTS.get(rid, {}).get("status") != "pending":
+            return
+    mid = message_id or req.get("user_msg_id")
+    try:
+        if not mid:
+            raise ValueError("no existing message")
+        bot.edit_message_text(text, user_id, mid, reply_markup=mk, parse_mode="HTML")
+    except Exception:
+        mid = bot.send_message(user_id, text, reply_markup=mk, parse_mode="HTML").message_id
+    with DB_LOCK:
+        if PENDING_PAYMENTS.get(rid, {}).get("status") == "pending":
+            PENDING_PAYMENTS[rid]["user_msg_id"] = mid
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    _set_pay_sess(user_id, {"manual_wallet_req_id": rid, "req_id": rid, "method": req["method"], "amount": amount, "currency": "EGP"})
+    try: bot.clear_step_handler_by_chat_id(user_id)
+    except Exception: pass
+
+def _start_manual_wallet_checkout(call):
+    uid = call.message.chat.id
+    lg, _ = get_user_lang_curr(uid)
+    if getattr(call.message.chat, "type", "") != "private" or str(call.from_user.id) != str(uid):
+        return
+    rid, req = _manual_wallet_active_request(uid)
+    if rid:
+        return _show_manual_wallet_checkout(uid, rid, req, call.message.message_id)
+    sess = _get_pay_sess(uid)
+    amount = smart_auto_recharge.amount_to_piastres(sess.get("amount"))
+    lo, hi = smart_auto_recharge.get_request_amount_limits()
+    if sess.get("currency") != "EGP" or not (smart_auto_recharge.amount_to_piastres(lo) <= amount <= smart_auto_recharge.amount_to_piastres(hi)):
+        bot.send_message(uid, "⚠️ اختر مبلغ الشحن أولاً." if lg != "en" else "⚠️ Choose a recharge amount first.")
+        return
+    _set_pay_sess(uid, {"amount": amount / 100, "amount_explicit": True, "currency": "EGP",
+                        "method": "فودافون كاش ومحافظ إلكترونية", "receiving_provider": "vodafone",
+                        "manual_wallet_number_required": True, "awaiting_proof": True})
+    msg = ("✏️ اكتب رقم المحفظة اللي هتحوّل منها بالكامل (010xxxxxxxx). بعد تسجيل الرقم هيظهر لك رقم الاستلام."
+           if lg != "en" else "✏️ Enter the complete wallet sender phone number (010xxxxxxxx) before payment.")
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء" if lg != "en" else "❌ Cancel", callback_data="recharge_cancel"))
+    try: bot.edit_message_text(msg, uid, call.message.message_id, reply_markup=mk)
+    except Exception: bot.send_message(uid, msg, reply_markup=mk)
+    _set_next_step_only(uid, receive_payment_proof)
+
+def _receive_manual_wallet_number(message):
+    uid = message.chat.id
+    lg, _ = get_user_lang_curr(uid)
+    if getattr(message.chat, "type", "") != "private" or str(message.from_user.id) != str(uid):
+        return
+    if _route_if_menu_or_command(message):
+        return
+    if str(message.text or "").strip() in ("إلغاء", "❌ إلغاء", "/cancel"):
+        _del_pay_sess(uid)
+        bot.clear_step_handler_by_chat_id(uid)
+        bot.send_message(uid, "❌ تم إلغاء الشحن.", reply_markup=main_menu(uid))
+        return
+    sess = _get_pay_sess(uid)
+    if not sess.get("manual_wallet_number_required"):
+        return
+    phone = smart_auto_recharge.manual_wallet_phone(message.text, PAYMENT_NUMBER)
+    if not phone:
+        bot.send_message(uid, "⚠️ اكتب رقم المحفظة المحوّل منها كاملًا. لو حولت بالفعل تواصل مع الدعم ولا تحول تاني." if lg != "en" else "⚠️ Enter the complete sender wallet number. If already paid, contact support; do not pay again.")
+        _set_next_step_only(uid, receive_payment_proof)
+        return
+    now = int(time.time())
+    account = str(os.environ.get("REAL_PAYMENT_VODAFONE_ACCOUNT") or "").strip()
+    amount = smart_auto_recharge.amount_to_piastres(sess.get("amount"))
+    lo, hi = smart_auto_recharge.get_request_amount_limits()
+    if not account or not (smart_auto_recharge.amount_to_piastres(lo) <= amount <= smart_auto_recharge.amount_to_piastres(hi)):
+        bot.send_message(uid, "⚠️ تعذر تجهيز الطلب. لا تحوّل الآن.")
+        return
+    with _CLAIM_LOCK:
+        rid, req = _manual_wallet_active_request(uid)
+        if not rid:
+            with DB_LOCK:
+                if not _get_pay_sess(uid).get("manual_wallet_number_required"):
+                    return
+                if smart_auto_recharge.manual_wallet_conflict(PENDING_PAYMENTS, phone, amount, now):
+                    bot.send_message(uid, "⚠️ يوجد طلب آخر بنفس بيانات التحويل. تواصل مع الدعم ولا تحوّل الآن.")
+                    return
+                if any(isinstance(v, dict) and str(v.get("user_id")) == str(uid) and v.get("status") == "pending"
+                       and (v.get("photo_id") or v.get("receipt_review_required") or v.get("wallet_intent_id")
+                            or now - smart_auto_recharge.safe_timestamp(v.get("time")) < 3600)
+                       for v in PENDING_PAYMENTS.values()):
+                    bot.send_message(uid, "⚠️ عندك طلب دفع قيد المراجعة. تابع الطلب السابق قبل أي تحويل جديد.")
+                    return
+                rid = f"pay_{uuid.uuid4().hex[:8]}"
+                # Store the exact sender, account, amount and checkout timestamp before showing the destination.
+                req = {"user_id": str(uid), "username": message.from_user.username or "",
+                       "amount": amount / 100, "amount_egp": amount / 100, "currency": "EGP",
+                       "method": "فودافون كاش ومحافظ إلكترونية", "receiving_provider": "vodafone",
+                       "receiving_account": account, "phone": phone, "sender_phone_claim": phone,
+                       "manual_wallet_checkout": True, "status": "pending", "time": now,
+                       "expires": now + 3600, "awaiting_proof_match": True}
+                PENDING_PAYMENTS[rid] = req
+                save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+                _set_pay_sess(uid, {"manual_wallet_req_id": rid, "req_id": rid, "method": req["method"], "amount": amount / 100, "currency": "EGP"})
+    _show_manual_wallet_checkout(uid, rid, req)
+    _request_live_bot_data_sync()
+    threading.Thread(target=_sync_production_pending_mirror, daemon=True).start()
+
+def _receive_manual_wallet_followup(message, rid):
+    uid = message.chat.id
+    if _route_if_menu_or_command(message):
+        return
+    if not getattr(message, "photo", None):
+        return
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(rid)
+        if not req or req.get("status") != "pending" or str(req.get("user_id")) != str(uid) or not req.get("manual_wallet_checkout"):
+            return
+        # Supplementary receipt only. Never replace the registered sender, amount or request.
+        req["photo_id"] = message.photo[-1].file_id
+        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    _request_live_bot_data_sync()
+    bot.send_message(uid, "📥 تم حفظ الصورة مع نفس الطلب. جاري انتظار التحويل المطابق، لا تحوّل مرة أخرى.")
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("manual_wallet_status_"))
+def _manual_wallet_status(call):
+    rid = call.data[len("manual_wallet_status_"):]
+    uid = call.message.chat.id
+    with DB_LOCK:
+        req = dict(PENDING_PAYMENTS.get(rid) or {})
+    if not req.get("manual_wallet_checkout") or str(req.get("user_id")) != str(uid):
+        return
+    state = req.get("status")
+    if state in ("approved", "completed_ai", "completed"):
+        bot.answer_callback_query(call.id, "✅ تم شحن الرصيد بالفعل.", show_alert=True)
+    elif state == "pending":
+        bot.answer_callback_query(call.id, "⏳ جاري مطابقة التحويل. لا تحوّل مرة أخرى.", show_alert=True)
+        threading.Thread(target=_sync_production_pending_mirror, daemon=True).start()
+    else:
+        bot.answer_callback_query(call.id, "الطلب غير نشط. لو دفعت بالفعل تواصل مع الدعم.", show_alert=True)
+
 def show_payment_methods(user_id, message_id, amount):
     lg, _ = get_user_lang_curr(user_id)
     amt_str = f"{float(amount):g} EGP"
@@ -21964,21 +22140,20 @@ def show_payment_methods(user_id, message_id, amount):
         'amount_explicit': True,
         'method': 'فودافون كاش / إنستاباي',
         'receiving_provider': 'vodafone',
+        'choose_wallet_method': True,
         'awaiting_proof': True,
     })
     if lg == 'en':
         text = (
-            f"🇪🇬 <b>Transfer Details</b>\n"
-            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code>\n"
-            f"📲 <b>Send to:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>Send the sender phone number or transfer ref ID</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
+            f"🇪🇬 <b>Choose payment method</b>\n━━━━━━━━━━━━━━━━━━\n"
+            f"💵 Amount: <code>{amt_str}</code>\n"
+            f"Choose a payment method below."
         )
     else:
         text = (
-            f"🇪🇬 <b>تفاصيل التحويل للمحفظة / إنستاباي</b>\n"
-            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code>\n"
-            f"📲 <b>حوّل إلى:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> (أو <b>رقم العملية/المرجع</b>) أو أرسل <b>صورة الإيصال 📸</b> مباشرة:"
+            f"🇪🇬 <b>اختار طريقة الدفع</b>\n━━━━━━━━━━━━━━━━━━\n"
+            f"💵 المبلغ: <code>{amt_str}</code>\n"
+            f"كيف تريد الدفع؟"
         )
     markup = _payment_methods_markup()
     try: bot.edit_message_text(text, user_id, message_id, reply_markup=markup, parse_mode="HTML")
@@ -21994,21 +22169,20 @@ def show_payment_methods_msg(user_id, amount):
         'amount_explicit': True,
         'method': 'فودافون كاش / إنستاباي',
         'receiving_provider': 'vodafone',
+        'choose_wallet_method': True,
         'awaiting_proof': True,
     })
     if lg == 'en':
         text = (
-            f"🇪🇬 <b>Transfer Details</b>\n"
-            f"<blockquote>💵 <b>Amount:</b> <code>{amt_str}</code>\n"
-            f"📲 <b>Send to:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>Send the sender phone number or transfer ref ID</b> or upload your <b>receipt screenshot 📸</b> now (or choose a method below):"
+            f"🇪🇬 <b>Choose payment method</b>\n━━━━━━━━━━━━━━━━━━\n"
+            f"💵 Amount: <code>{amt_str}</code>\n"
+            f"Choose a payment method below."
         )
     else:
         text = (
-            f"🇪🇬 <b>تفاصيل التحويل للمحفظة / إنستاباي</b>\n"
-            f"<blockquote>💵 <b>المبلغ:</b> <code>{amt_str}</code>\n"
-            f"📲 <b>حوّل إلى:</b> <code>{PAYMENT_NUMBER}</code></blockquote>\n"
-            f"✍️ <b>اكتب الآن رقم الهاتف الذي حوّلت منه</b> (أو <b>رقم العملية/المرجع</b>) أو أرسل <b>صورة الإيصال 📸</b> مباشرة:"
+            f"🇪🇬 <b>اختار طريقة الدفع</b>\n━━━━━━━━━━━━━━━━━━\n"
+            f"💵 المبلغ: <code>{amt_str}</code>\n"
+            f"كيف تريد الدفع؟"
         )
     markup = _payment_methods_markup()
     bot.send_message(user_id, text, reply_markup=markup, parse_mode="HTML")
@@ -23466,6 +23640,8 @@ def choose_payment_gateway(call):
     lg, _ = get_user_lang_curr(user_id)
     try: bot.answer_callback_query(call.id)
     except: pass
+    if call.data == "pay_egypt":
+        return _start_manual_wallet_checkout(call)
     if call.data == "pay_instapay" and smart_auto_recharge.wallet_intent_credit_enabled():
         existing_id, existing_req = _find_active_wallet_intent(user_id)
         if existing_id:
@@ -23570,6 +23746,17 @@ def choose_payment_gateway(call):
 def receive_payment_proof(message):
     """استلام صورة إيصال التحويل أو رقم الهاتف المحول منه وتأكيد الشحن فوراً."""
     user_id = message.chat.id
+    manual_session = _get_pay_sess(user_id)
+    if manual_session.get("choose_wallet_method"):
+        if _route_if_menu_or_command(message):
+            return
+        bot.send_message(user_id, "اختار طريقة الدفع من الأزرار الأول. لو دفعت بالفعل متحوّلش مرة تانية وتواصل مع الدعم.", reply_markup=_payment_methods_markup())
+        _set_next_step_only(user_id, receive_payment_proof)
+        return
+    if manual_session.get("manual_wallet_number_required"):
+        return _receive_manual_wallet_number(message)
+    if manual_session.get("manual_wallet_req_id"):
+        return _receive_manual_wallet_followup(message, manual_session["manual_wallet_req_id"])
     if _route_if_menu_or_command(message):
         return
     if message.text and message.text.strip() in ["❌ إلغاء", "إلغاء", "/cancel"]:

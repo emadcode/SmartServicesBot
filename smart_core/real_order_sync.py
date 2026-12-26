@@ -81,9 +81,18 @@ def build_real_order(req_id: str, req: dict, config: dict, *, now: int | None = 
     if created <= 0 or created < current - 86400 * 3 or created > current + 300:
         return None
     expires = created + 3600
+    if req.get("manual_wallet_checkout"):
+        try:
+            expires = int(req.get("expires") or 0)
+        except (TypeError, ValueError):
+            return None
+        if expires != created + 3600 or not ar.manual_wallet_phone(req.get("sender_phone_claim")) or provider != "vodafone":
+            return None
     cross = ar.is_cross_channel_request(req, provider)
     sender = (ar.cross_channel_sender_phone(req, provider) if cross else
         str(req.get("sender_name") or req.get("phone") or "").strip())
+    if req.get("manual_wallet_checkout"):
+        sender = ar.manual_wallet_phone(req.get("sender_phone_claim"))
     if cross and not sender:
         return None
     if sender in ("إيصال سكرين شوت 📸", "إيصال مصوّر 📸"):

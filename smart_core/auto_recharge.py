@@ -1458,6 +1458,44 @@ def _match_wallet_intent_candidate(norm, candidate, pending_requests, now_ts):
     return [(rid, req)], "ok"
 
 
+def manual_wallet_phone(value, receiving_phone=""):
+    """A typed number is a claim, never independent proof of ownership or payment."""
+    raw = str(value or "").translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")).strip()
+    if not re.fullmatch(r"(?:(?:\+20|0020|20|0)?1[0125][0-9]{8})", raw):
+        return ""
+    phone = normalize_sender("vodafone", raw)
+    return phone if re.fullmatch(r"01[0125][0-9]{8}", phone or "") and phone != normalize_sender("vodafone", receiving_phone) else ""
+
+
+def manual_wallet_conflict(pending, phone, amount_piastres, now_ts, exclude=""):
+    """Never reserve the same sender/amount against overlapping customer requests."""
+    for rid, req in (pending or {}).items():
+        if str(rid) == str(exclude) or not isinstance(req, dict) or req.get("status") not in ("pending", "waiting", "received", "verifying"):
+            continue
+        if receiving_provider_for_request(req) != "vodafone":
+            continue
+        if safe_timestamp(req.get("expires") or (safe_timestamp(req.get("time")) + 3600)) < now_ts:
+            continue
+        other = normalize_sender("vodafone", req.get("sender_phone_claim") or req.get("phone"))
+        if amount_to_piastres(req.get("amount_egp") or req.get("amount")) != amount_piastres:
+            continue
+        if other == phone or (not manual_wallet_phone(other) and (req.get("photo_id") or req.get("receipt_review_required"))):
+            return True
+    return False
+
+
+def manual_wallet_candidate_matches(req, norm, now_ts):
+    """Strict prepayment time and exact amount/phone/account for newly created wallet orders."""
+    if req.get("status") != "pending" or req.get("receipt_review_required"):
+        return False
+    return bool(norm.get("provider") == "vodafone" and norm.get("source") == "sms"
+                and req.get("receiving_account") == norm.get("account")
+                and manual_wallet_phone(req.get("sender_phone_claim")) == norm.get("sender")
+                and amount_to_piastres(req.get("amount_egp")) == norm.get("amount_piastres")
+                and 0 < safe_timestamp(req.get("time")) <= norm.get("occurred", 0) <= safe_timestamp(req.get("expires"))
+                and now_ts <= safe_timestamp(req.get("expires")))
+
+
 def _find_matching_pending_requests(
     norm: Dict[str, Any],
     pending_requests: Dict[str, Dict[str, Any]],
@@ -1472,6 +1510,8 @@ def _find_matching_pending_requests(
             continue
         status = str(req.get("status") or "pending").strip().lower()
         if status not in ("pending", "waiting", "received", "verifying") or req.get("receipt_review_required"):
+            continue
+        if req.get("manual_wallet_checkout") and not manual_wallet_candidate_matches(req, norm, now_ts):
             continue
         req_prov = receiving_provider_for_request(req)
         if req_prov and req_prov != norm["provider"]:
@@ -1647,6 +1687,8 @@ def evaluate_and_process_candidate(
         }
 
     req_id, req = matches[0]
+    if req.get("manual_wallet_checkout") and (pinned_ext != req_id or str(candidate.get("customer") or "") != str(req.get("user_id") or "")):
+        return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "manual_wallet_candidate_binding_mismatch", "credited": False}
     user_id = str(req.get("user_id") or "").strip()
     if not user_id:
         return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "missing_user_id", "credited": False}
@@ -1867,6 +1909,8 @@ def evaluate_and_process_candidate(
             credit_meta = {"req_id": req_id, "event_id": norm["event_id"], "credit_key": credit_key, "mode": mode_norm, "provider": norm["provider"]}
             if is_wallet_intent:
                 credit_meta["wallet_intent_id"] = candidate["wallet_intent_id"]
+            if req.get("manual_wallet_checkout"):
+                credit_meta["manual_wallet_evidence"] = dict(norm)
             cb_res = credit_fn(user_id, amount_egp, norm["ref"], credit_meta)
             if not isinstance(cb_res, dict) or not cb_res.get("ok"):
                 raise RuntimeError(str((cb_res or {}).get("error") or "credit_callback_failed"))
