@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import re
 import subprocess
+import sys
 import threading
 from types import SimpleNamespace as Obj
 import unittest
@@ -13,6 +14,9 @@ from smart_core import geo
 
 
 class DashboardTests(unittest.TestCase):
+    def test_human_design(self):
+        subprocess.run([sys.executable, "tests/test_dashboard_human_design.py"], check=True)
+
     def test_browser_logic(self):
         subprocess.run(['node','tests/dashboard_regression.cjs'],check=True)
 
