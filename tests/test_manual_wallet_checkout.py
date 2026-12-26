@@ -106,5 +106,7 @@ class ManualWalletCheckoutTests(unittest.TestCase):
         guard=ast.unparse(fn("_atomic_credit_verified_gateway_balance"))
         self.assertIn("manual_wallet_candidate_matches",guard)
         self.assertIn("has_unlinked_credit",guard)
+        expiry=ast.unparse(fn("_expire_user_pending_payments"))
+        self.assertIn("manual_wallet_checkout",expiry)
 
 if __name__=="__main__":unittest.main()

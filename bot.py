@@ -17738,7 +17738,7 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
             if str(req.get('user_id', '')) == uid_str and req.get('status') == 'pending':
                 if keep_admin_photo_pending and req.get('admin_photo_sent'):
                     continue
-                if req.get("wallet_intent_id") and reason != "cancelled":
+                if (req.get("wallet_intent_id") or req.get("manual_wallet_checkout")) and reason != "cancelled":
                     continue
                 req['status'] = reason
                 if req.get("wallet_intent_id") and reason == "cancelled":
