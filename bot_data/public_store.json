@@ -102,9 +102,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 484.99,
-            "discount_amount": 48.5,
-            "bundle_price": 436.49,
+            "original_total": 464.27,
+            "discount_amount": 46.43,
+            "bundle_price": 417.84,
             "items": [
                 {
                     "id": "111",
@@ -115,7 +115,7 @@
                 {
                     "id": "97",
                     "name": "Claude 100$ Api 30Day (FW)",
-                    "price_egp": 200.72,
+                    "price_egp": 180.0,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
                 }
             ]
@@ -628,7 +628,7 @@
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
             "is_offer": false,
             "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/muse.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/59.jpg?p=29&v=1798301342",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/59.jpg?p=29&v=1798318269",
             "video_url": "https://www.youtube.com/watch?v=coB_BFig6uM",
             "video_provider": "youtube",
             "video_thumbnail": "https://i.ytimg.com/vi/coB_BFig6uM/hqdefault.jpg",
@@ -834,17 +834,17 @@
             "name": "Claude 100$ Api 30Day (FW)",
             "category": "Claude API",
             "cat_label": "💻 البرمجة وأدوات المطورين",
-            "price_egp": 200.72,
-            "price_usd": 3.55,
-            "old_price_egp": 271,
+            "price_egp": 180.0,
+            "price_usd": 3.19,
+            "old_price_egp": 243,
             "stock": 10,
             "sold_count": 5,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
+            "is_offer": true,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/97.jpg?p=200.72&v=1798301342",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/97.jpg?p=180&v=1798318268",
             "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
             "video_provider": "youtube",
             "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
