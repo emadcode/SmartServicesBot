@@ -50,6 +50,7 @@
 @keyframes noor-nod{50%{transform:rotate(5deg) translateY(2px)}}
 @media(prefers-reduced-motion:reduce){.noor-character-svg *{animation:none!important;transition:none!important}}
 </style>
+  <link rel="stylesheet" href="./assets/live-view.css?v=1">
 </head>
 
 <body>
@@ -106,46 +107,8 @@
 
   <div class="saas-sidebar-backdrop" id="saasSidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
   <div class="wrap saas-shell ss-v3-app" id="adminWrap" style="display:none;">
-<!-- cc-sidebar:start -->
-<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><img src="./brand_logo.svg" alt="SmartService" width="36" height="36"></span><div class="neon-brand-name"><strong>SmartService</strong><small>لوحة إدارة المتجر</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>
-<details class="cc-nav-group" open><summary class="cc-nav-label">مساحة العمل</summary>
-<button type="button" class="cc-nav-item" data-cc-key="master" aria-current="page" onclick="ssV3Navigate(&quot;master&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>نظرة عامة</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="nora" onclick="ssV3Navigate(&quot;nora&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>مساعدة نورا</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="reports" onclick="ssV3Navigate(&quot;reports&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 4 3 5-8"/></svg><span>التحليلات والتقارير</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="notifications" onclick="ssV3Navigate(&quot;notifications&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 9H3c0-1 3-2 3-9M10 21h4"/></svg><span>الإشعارات</span></button>
-</details>
-<details class="cc-nav-group" open><summary class="cc-nav-label">التجارة</summary>
-<button type="button" class="cc-nav-item" data-cc-key="website" onclick="ssV3Navigate(&quot;website&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z"/></svg><span>إدارة الموقع</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="orders" onclick="ssV3Navigate(&quot;orders&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/></svg><span>الطلبات</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="users" onclick="ssV3Navigate(&quot;users&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 5"/></svg><span>العملاء</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="prices" onclick="ssV3Navigate(&quot;prices&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>المنتجات والخدمات</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="finance" onclick="ssV3Navigate(&quot;finance&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8V5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h15v-5M20 8H5a2 2 0 0 1 0-4M20 11h-5a2 2 0 0 0 0 5h5z"/></svg><span>المركز المالي</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="deposits" onclick="ssV3Navigate(&quot;deposits&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l2 11v5H2v-5zM2 15h6l2 3h4l2-3h6"/></svg><span>طلبات الشحن</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="payments" onclick="ssV3Navigate(&quot;payments&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span>إدارة المدفوعات</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="real_transfers" onclick="ssV3Navigate(&quot;real_transfers&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>التحويلات الحقيقية</span></button>
-</details>
-<details class="cc-nav-group"><summary class="cc-nav-label">التشغيل</summary>
-<button type="button" class="cc-nav-item" data-cc-key="tg_bot" onclick="ssV3Navigate(&quot;tg_bot&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-9 20-3-9-8-3zM10 13 22 2"/></svg><span>بوت تيليجرام</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="bot_studio" onclick="ssV3Navigate(&quot;bot_studio&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg><span>استوديو تصميم البوت</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="botlooks" onclick="ssV3Navigate('botlooks')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M12 10v11"/></svg><span>مظهر البوت</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="campaigns" onclick="ssV3Navigate(&quot;campaigns&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>التسويق والحملات</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="automation" onclick="ssV3Navigate(&quot;automation&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>الأتمتة</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="extapi" onclick="ssV3Navigate(&quot;extapi&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>تكاملات API</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="monitoring" onclick="ssV3Navigate(&quot;monitoring&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>مراقبة النظام</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="backups" onclick="ssV3Navigate(&quot;backups&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>النسخ الاحتياطي</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="broadcast" onclick="ssV3Navigate(&quot;broadcast&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>نشر العروض</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="bot_emojis" onclick="ssV3Navigate(&quot;bot_emojis&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>استوديو الإيموجي</span></button>
-</details>
-<details class="cc-nav-group"><summary class="cc-nav-label">الإدارة</summary>
-<button type="button" class="cc-nav-item" data-cc-key="settings" onclick="ssV3Navigate(&quot;settings&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>الإعدادات</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="gateway_test" onclick="ssV3Navigate(&quot;gateway_test&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>اختبار بوابة الدفع</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="security" onclick="ssV3Navigate(&quot;security&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>الأمان والصلاحيات</span></button>
-</details>
-</nav><div class="cc-side-foot"><span class="cc-avatar">S</span><div><strong>مساحة الإدارة</strong><small id="ccRole">لوحة المتجر</small></div></div></aside><div id="ccBackdrop" onclick="ssV3Menu(false)"></div>
-<!-- cc-sidebar:end -->
-    <div class="saas-main">
 <!-- ss-single-header:start -->
-<header id="ssV3Top" aria-label="الشريط العلوي">
+<header id="ssV3Top" aria-label="الشريط العلوي"><div class="lv-brand"><img src="./brand_logo.svg" alt="" width="30" height="30"><b>SmartService</b></div>
   <button type="button" class="ss-icon-btn ss-mobile-only" aria-label="فتح القائمة" onclick="ssV3Menu(true)">
     <svg class="ss-ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
@@ -200,6 +163,45 @@
     </div>
   </details>
 </header>
+<!-- cc-sidebar:start -->
+<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><img src="./brand_logo.svg" alt="SmartService" width="36" height="36"></span><div class="neon-brand-name"><strong>SmartService</strong><small>لوحة إدارة المتجر</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>
+<details class="cc-nav-group" open><summary class="cc-nav-label">مساحة العمل</summary>
+<button type="button" class="cc-nav-item" data-cc-key="master" aria-current="page" onclick="ssV3Navigate(&quot;master&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>نظرة عامة</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="nora" onclick="ssV3Navigate(&quot;nora&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>مساعدة نورا</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="reports" onclick="ssV3Navigate(&quot;reports&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 4 3 5-8"/></svg><span>التحليلات والتقارير</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="notifications" onclick="ssV3Navigate(&quot;notifications&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 9H3c0-1 3-2 3-9M10 21h4"/></svg><span>الإشعارات</span></button>
+</details>
+<details class="cc-nav-group" open><summary class="cc-nav-label">التجارة</summary>
+<button type="button" class="cc-nav-item" data-cc-key="website" onclick="ssV3Navigate(&quot;website&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z"/></svg><span>إدارة الموقع</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="orders" onclick="ssV3Navigate(&quot;orders&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/></svg><span>الطلبات</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="users" onclick="ssV3Navigate(&quot;users&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 5"/></svg><span>العملاء</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="prices" onclick="ssV3Navigate(&quot;prices&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>المنتجات والخدمات</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="finance" onclick="ssV3Navigate(&quot;finance&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8V5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h15v-5M20 8H5a2 2 0 0 1 0-4M20 11h-5a2 2 0 0 0 0 5h5z"/></svg><span>المركز المالي</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="deposits" onclick="ssV3Navigate(&quot;deposits&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l2 11v5H2v-5zM2 15h6l2 3h4l2-3h6"/></svg><span>طلبات الشحن</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="payments" onclick="ssV3Navigate(&quot;payments&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span>إدارة المدفوعات</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="real_transfers" onclick="ssV3Navigate(&quot;real_transfers&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>التحويلات الحقيقية</span></button>
+</details>
+<details class="cc-nav-group"><summary class="cc-nav-label">التشغيل</summary>
+<button type="button" class="cc-nav-item" data-cc-key="tg_bot" onclick="ssV3Navigate(&quot;tg_bot&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-9 20-3-9-8-3zM10 13 22 2"/></svg><span>بوت تيليجرام</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="bot_studio" onclick="ssV3Navigate(&quot;bot_studio&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg><span>استوديو تصميم البوت</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="botlooks" onclick="ssV3Navigate('botlooks')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M12 10v11"/></svg><span>مظهر البوت</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="campaigns" onclick="ssV3Navigate(&quot;campaigns&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>التسويق والحملات</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="automation" onclick="ssV3Navigate(&quot;automation&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>الأتمتة</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="extapi" onclick="ssV3Navigate(&quot;extapi&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>تكاملات API</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="monitoring" onclick="ssV3Navigate(&quot;monitoring&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>مراقبة النظام</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="backups" onclick="ssV3Navigate(&quot;backups&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>النسخ الاحتياطي</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="broadcast" onclick="ssV3Navigate(&quot;broadcast&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>نشر العروض</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="bot_emojis" onclick="ssV3Navigate(&quot;bot_emojis&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>استوديو الإيموجي</span></button>
+</details>
+<details class="cc-nav-group"><summary class="cc-nav-label">الإدارة</summary>
+<button type="button" class="cc-nav-item" data-cc-key="settings" onclick="ssV3Navigate(&quot;settings&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>الإعدادات</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="gateway_test" onclick="ssV3Navigate(&quot;gateway_test&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>اختبار بوابة الدفع</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="security" onclick="ssV3Navigate(&quot;security&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>الأمان والصلاحيات</span></button>
+</details>
+</nav><div class="cc-side-foot"><span class="cc-avatar">S</span><div><strong>مساحة الإدارة</strong><small id="ccRole">لوحة المتجر</small></div></div></aside><div id="ccBackdrop" onclick="ssV3Menu(false)"></div>
+<!-- cc-sidebar:end -->
+    <div class="saas-main">
+
 <script id="profilePhotoScript">
 (() => {
   const key = 'ss_dashboard_photo_v1';
@@ -367,6 +369,28 @@
           <small id="ssActiveTime">بانتظار الاتصال</small>
         </section>
 
+<section id="ssLiveView" aria-labelledby="lvTitle">
+  <div class="lv-head"><div><h2 id="lvTitle">العرض المباشر</h2><p id="lvConnection" role="status">بانتظار المزامنة</p></div><button type="button" class="lv-link" onclick="ssV3Navigate('reports')">التقارير التفصيلية</button></div>
+  <div class="lv-layout">
+    <aside class="lv-summary" aria-label="مؤشرات المتجر">
+      <div class="lv-pair"><button type="button" class="lv-card" onclick="showOrderSubset()"><span>إجمالي الطلبات</span><bdi id="lvOrders">—</bdi></button><button type="button" class="lv-card" onclick="ssV3Navigate('finance')"><span>إيرادات اليوم</span><bdi id="lvToday">—</bdi></button></div>
+      <section class="lv-card"><h3>المحافظات الأكثر نشاطًا</h3><div id="lvRegions"><p>بانتظار بيانات المحافظات</p></div><p id="lvUnknown">—</p></section>
+      <section class="lv-card"><h3>العملاء والإيرادات</h3><button type="button" class="lv-row" onclick="ssV3Navigate('users')"><span>إجمالي العملاء</span><bdi id="lvCustomers">—</bdi></button><button type="button" class="lv-row" onclick="ssV3Navigate('finance')"><span>إجمالي الإيرادات</span><bdi id="lvRevenue">—</bdi></button></section>
+      <section class="lv-card"><h3>الأكثر شراءً في السجل المعروض</h3><div id="lvProducts"></div></section>
+      <section class="lv-card"><h3>حالة الطلبات والتحويلات</h3><div class="lv-flow"><button type="button" onclick="showOrderSubset('awaiting_payment')"><i class="lv-pending">○</i><span>انتظار الدفع</span><bdi id="lvAwaiting">—</bdi></button><button type="button" onclick="showOrderSubset('processing')"><i class="lv-processing">◷</i><span>قيد التنفيذ</span><bdi id="lvProcessing">—</bdi></button><button type="button" onclick="ssV3Navigate('deposits')"><i class="lv-review">!</i><span>شحن معلّق</span><bdi id="lvReview">—</bdi></button></div></section>
+      <section class="lv-card"><h3>نشاط العمليات</h3><p id="lvNewEvent" aria-live="polite">يعرض أحدث الطلبات المكتملة وسجل الشحن</p><label>عرض <select id="lvEventFilter" aria-label="تصفية العمليات"><option value="all">الكل</option><option value="purchase">شراء</option><option value="deposit">شحن</option></select></label><div id="lvEventList"></div></section>
+    </aside>
+    <section class="lv-map" aria-label="الخريطة التفاعلية">
+      <div class="lv-controls"><form id="lvGeoSearch"><input id="lvQuery" type="search" aria-label="ابحث عن محافظة" placeholder="ابحث عن محافظة"><button type="submit" aria-label="بحث">⌕</button></form><div class="lv-switch"><button type="button" id="lvGlobeMode" aria-pressed="true">العالم</button><button type="button" id="lvEgyptMode" aria-pressed="false">المحافظات</button></div></div>
+      <div class="lv-stage" id="lvStage">
+        <div class="lv-globe" id="lvGlobe"><canvas id="lvEarthCanvas" tabindex="0" aria-label="كرة أرضية بصور أقمار صناعية؛ اسحب للتدوير أو استخدم الأسهم، Home لإعادة الاتجاه"></canvas><svg class="lv-overlay" viewBox="0 0 840 840" aria-hidden="true"><g id="lvSignal" hidden><circle r="19" class="lv-pulse-ring"/><circle r="7" class="lv-pulse-core"/><text id="lvSignalLabel" x="26" y="-15">شراء جديد</text></g></svg><p id="lvLoading">جارٍ تجهيز الخريطة</p></div>
+        <svg id="lvEgypt" class="lv-egypt" role="group" aria-label="محافظات مصر" hidden></svg>
+      </div>
+      <div class="lv-map-bottom"><div class="lv-tooltip" id="lvDetail" aria-live="polite"><h3>التوزيع الجغرافي</h3><p>تظهر فقط المحافظات المسجلة بالطلب. لا توجد مواقع شخصية.</p></div><div class="lv-zoom"><button type="button" id="lvZoomIn" aria-label="تكبير">+</button><button type="button" id="lvZoomOut" aria-label="تصغير">−</button><button type="button" id="lvReset" aria-label="إعادة ضبط">⌂</button><small>NASA Blue Marble NG · Simplemaps</small></div></div>
+    </section>
+  </div>
+</section>
+<details class="lv-advanced" open><summary>التحليلات والإدارة التفصيلية</summary>
         <section class="operations-desk" aria-labelledby="operationsTitle">
           <header class="operations-heading">
             <div><h2 id="operationsTitle">متابعة العمل</h2><p>ابدأ بالطلبات والشحن الذي يحتاج إلى متابعة، ثم راجع إجمالي النشاط.</p></div>
@@ -489,6 +513,7 @@
           <div id="neonPopular" class="neon-popular-grid"></div>
         </section>
 
+        </details>
       </main>
     </div>
 
@@ -5014,6 +5039,7 @@
     }
 
     function lockAdminDashboard(msg = '') {
+      window.ssLiveViewOffline?.(true);
       clearPaymentRequestHistory();
       if (msg) sessionStorage.removeItem('ss_admin_verified');
       const gate = document.getElementById('adminAuthGate');
@@ -5184,6 +5210,7 @@
             }
           } catch (e) {
             _LIVE_SERVER_OK = false;
+            window.ssLiveViewOffline?.(false);
             if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
               if (_HAS_LIVE_STATE) toast('طلبات كثيرة، انتظر دقيقة قبل التحديث.', true);
               else lockAdminDashboard('طلبات كثيرة، انتظر دقيقة ثم حاول الدخول مرة أخرى.');
@@ -17111,6 +17138,7 @@ function ssNavigate(key) {
   }
   if (key === 'reports') {
     showTab('master');
+    document.querySelector('.lv-advanced')?.setAttribute('open','');
     setTimeout(() => document.getElementById('ssV3Analytics')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     return;
   }
@@ -18398,6 +18426,8 @@ ssV3Select=function(name){
 </script>
 <!-- cc-offer-script:end -->
 <script src="./assets/smart-saas.js?v=9"></script>
+<script src="./assets/live-view-data.js?v=1"></script>
+<script src="./assets/live-view.js?v=1"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 <script>
 let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileLayoutLabels={}, _bsStageLabels={}, _bsProfileCfg={layout:'professional_table',fields:[]}, _bsRcDesigns=[], _bsRcCfg={id:'fintech_clean'}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false, _bsMode='profile';

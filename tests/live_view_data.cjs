@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),D=require('../docs/assets/live-view-data.js');
+const old={order_id:'old',status:'completed',date:'2026-12-27 02:39:00',amount:80,source:'website',service:'Sample',governorate_code:'ALX'};
+const b={last_sync_at:'2026-12-27 02:40:00',geo_purchases:[old],wallet_transactions:[]},t=D.createTracker();
+assert.equal(t.update(b,true).fresh.length,0);
+const d={id:'tx',type:'deposit',status:'completed',amount:25,date:'2026-12-27 02:40:05',method:'Vodafone Cash',user_id:'fixture',ip:'not-used',governorate_code:'CAI'};
+const p={order_id:'new',status:'completed',date:'2026-12-27 02:40:06',amount:150,source:'telegram_bot',governorate_code:'CAI',service:'Sample'};
+const u={order_id:'no-region',status:'completed',date:'2026-12-27 02:40:06',amount:15,source:'website',geo:{city:'Cairo',ip:'not-used'}};
+const s={last_sync_at:'2026-12-27 02:40:08',geo_purchases:[old,p,u,{...p,order_id:'backfill',date:'2026-12-26 01:00:00'},p],wallet_transactions:[d,{...d,id:'pending',status:'pending'},d]};
+const r=t.update(s,true);assert.equal(r.fresh.length,3);assert.equal(r.events.length,5);
+assert.equal(r.fresh.find(e=>e.key==='deposit:tx').code,'');assert.equal(r.fresh.find(e=>e.key==='purchase:no-region').code,'');assert.equal(r.fresh.find(e=>e.key==='purchase:new').code,'CAI');assert(!JSON.stringify(r.events).includes('not-used'));assert.equal(t.update(s,true).fresh.length,0);t.update(s,false);assert.equal(t.update({...s,last_sync_at:'2026-12-27 02:42:00'},true).fresh.length,0);assert.equal(D.metrics({}).orders,null);
+console.log('PASS: actual source shape, baseline, dedup, pending excluded, unknown region, backfill, reconnect, metrics');
