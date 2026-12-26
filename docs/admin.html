@@ -29,8 +29,8 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.1"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=15">
-  <link rel="stylesheet" href="./assets/customer-workspace.css?v=2">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=16">
+  <link rel="stylesheet" href="./assets/customer-workspace.css?v=3">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
 <style id="noor-character-style">
@@ -107,7 +107,12 @@
   <div class="saas-sidebar-backdrop" id="saasSidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
   <div class="wrap saas-shell ss-v3-app" id="adminWrap" style="display:none;">
 <!-- cc-sidebar:start -->
-<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><img src="./brand_logo.svg" alt="SmartService" width="36" height="36"></span><div class="neon-brand-name"><strong>SmartService</strong><small>لوحة إدارة المتجر</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>
+<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><img src="./brand_logo.svg" alt="SmartService" width="36" height="36"></span><div class="neon-brand-name"><strong>SmartService</strong><small>لوحة إدارة المتجر</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><div id="ssWorkspaceRail" class="ss-workspace-rail" role="group" aria-label="مساحات الإدارة">
+<button type="button" data-workspace="0" title="مساحة العمل" aria-label="مساحة العمل" aria-pressed="true"><svg aria-hidden="true" class="ss-ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>الرئيسية</span></button>
+<button type="button" data-workspace="1" title="التجارة" aria-label="التجارة" aria-pressed="false"><svg aria-hidden="true" class="ss-ic" viewBox="0 0 24 24"><path d="M3 9h18l-2 12H5L3 9zM8 10V7a4 4 0 0 1 8 0v3"/></svg><span>التجارة</span></button>
+<button type="button" data-workspace="2" title="التشغيل" aria-label="التشغيل" aria-pressed="false"><svg aria-hidden="true" class="ss-ic" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><span>التشغيل</span></button>
+<button type="button" data-workspace="3" title="الإدارة" aria-label="الإدارة" aria-pressed="false"><svg aria-hidden="true" class="ss-ic" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="15" cy="17" r="3" fill="currentColor"/></svg><span>الإدارة</span></button>
+</div><nav>
 <details class="cc-nav-group" open><summary class="cc-nav-label">مساحة العمل</summary>
 <button type="button" class="cc-nav-item" data-cc-key="master" aria-current="page" onclick="ssV3Navigate(&quot;master&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>نظرة عامة</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="nora" onclick="ssV3Navigate(&quot;nora&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>مساعدة نورا</span></button>
@@ -361,23 +366,34 @@
           </div>
         </header>
 
-        <section id="ssPresence" aria-label="نشاط بوت تيليجرام">
+        <section class="ss-summary" aria-labelledby="operationsTitle">
+          <header class="ss-summary-head"><h2 id="operationsTitle">ملخص المبيعات</h2><span>الإيرادات والطلبات والعملاء</span></header>
+          <div id="ccMetrics" class="ss-kpi-grid" aria-label="المؤشرات الرئيسية"><p class="ss-muted" role="status">في انتظار بيانات الطلبات</p></div>
+        </section>
+        <div class="ss-finance-grid">
+          <section class="ss-panel" id="ssV3Analytics">
+            <div class="ss-panel-head">
+              <div><h2>الإيرادات والطلبات</h2></div>
+              <div class="cc-period" aria-label="الفترة الزمنية">
+                <button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button>
+                <button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button>
+                <button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button>
+              </div>
+            </div>
+            <div id="ccChart" class="neon-chart"><p class="ss-muted">يظهر الرسم بعد تحميل بيانات الطلبات.</p></div>
+            <div class="neon-legend"><span><i class="purple"></i> الإيرادات (ج.م، يسار)</span><span><i class="cyan"></i> الطلبات (يمين)</span></div>
+          </section>
+          <section class="ss-panel ss-review-queue" aria-labelledby="ssReviewTitle">
+            <header class="ss-panel-head"><div><h2 id="ssReviewTitle">يحتاج إلى متابعة</h2><p>راجع الطلبات والإيداعات المعلقة</p></div></header>
+            <div id="ssPendingQueue" aria-label="طلبات تحتاج إلى متابعة"><p class="ss-muted" role="status">في انتظار بيانات الشحن</p></div>
+            <button type="button" class="ss-btn ss-transfer-link" onclick="ssV3Navigate('real_transfers')">التحويلات الواردة <span aria-hidden="true">←</span></button>
+            <section id="ssPresence" aria-label="نشاط بوت تيليجرام">
           <strong id="ssActiveCount" aria-live="polite">—</strong>
           <div><b>نشطون على البوت</b><small>أشخاص تفاعلوا برسالة أو زر خلال آخر ٥ دقائق</small></div>
           <small id="ssActiveTime">بانتظار الاتصال</small>
         </section>
-
-        <section class="operations-desk" aria-labelledby="operationsTitle">
-          <header class="operations-heading">
-            <div><h2 id="operationsTitle">متابعة العمل</h2><p>ابدأ بالطلبات والشحن الذي يحتاج إلى متابعة، ثم راجع إجمالي النشاط.</p></div>
-            <button type="button" class="ss-btn" onclick="ssV3Navigate('real_transfers')">التحويلات الواردة</button>
-          </header>
-          <div id="ccMetrics" class="ss-kpi-grid" aria-label="المؤشرات الرئيسية">
-            <p class="ss-muted" role="status">في انتظار بيانات الطلبات والشحن</p>
-          </div>
-        </section>
-
-
+          </section>
+        </div>
         <div class="ss-grid-2 operational-feed">
           <section class="ss-panel">
             <div class="ss-panel-head">
@@ -400,20 +416,7 @@
             <div id="ccInsights" class="neon-status-legend" style="margin-top:10px;"></div>
           </section>
         </div>
-
-        <div class="ss-grid-2 sales-trends">
-          <section class="ss-panel" id="ssV3Analytics">
-            <div class="ss-panel-head">
-              <div><h2>الإيرادات والطلبات</h2></div>
-              <div class="cc-period" aria-label="الفترة الزمنية">
-                <button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button>
-                <button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button>
-                <button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button>
-              </div>
-            </div>
-            <div id="ccChart" class="neon-chart"><p class="ss-muted">يظهر الرسم بعد تحميل بيانات الطلبات.</p></div>
-            <div class="neon-legend"><span><i class="purple"></i> الإيرادات (ج.م، يسار)</span><span><i class="cyan"></i> الطلبات (يمين)</span></div>
-          </section>
+        <div class="ss-status-row">
           <section class="ss-panel">
             <div class="ss-panel-head"><div><h2>حالات الطلبات</h2></div></div>
             <div id="neonOrderDonut" class="neon-donut"><div><b>—</b><small>طلب</small></div></div>
@@ -17432,6 +17435,23 @@ function ssV3Refresh() {
   if (ccEl('ccQuick')) ccEl('ccQuick').hidden = true;
   if (typeof loadState === 'function') loadState(true);
 }
+function ssWorkspaceSelect(index) {
+  const sidebar=ccEl('ssV3Sidebar'), rail=ccEl('ssWorkspaceRail');
+  if(!sidebar||!rail)return;
+  const groups=Array.from(sidebar.querySelectorAll('.cc-nav-group'));
+  if(!groups[index])return;
+  groups.forEach((group,i)=>{group.toggleAttribute('open',i===index); group.classList.toggle('ss-current-group',i===index);});
+  rail.querySelectorAll('[data-workspace]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.workspace)===index)));
+  sidebar.dataset.workspaceReady='true';
+}
+document.getElementById('ssWorkspaceRail')?.addEventListener('click',event=>{
+  const button=event.target.closest('[data-workspace]');
+  if(button){
+    if(ccEl('adminWrap')?.classList.contains('neon-collapsed'))ccEl('neonCollapse')?.click();
+    ssWorkspaceSelect(Number(button.dataset.workspace));
+  }
+});
+ssWorkspaceSelect(0);
 function ssV3Select(name) {
   const nav = ccEl('ssV3Sidebar');
   if (!nav) return;
@@ -17439,6 +17459,8 @@ function ssV3Select(name) {
     if (b.dataset.ccKey === name) b.setAttribute('aria-current','page');
     else b.removeAttribute('aria-current');
   });
+  const current=nav.querySelector('[aria-current="page"]');
+  if(current)ssWorkspaceSelect(Array.from(nav.querySelectorAll('.cc-nav-group')).indexOf(current.closest('.cc-nav-group')));
   if (ccEl('ccCrumb')) ccEl('ccCrumb').textContent = ssV3Titles[name] || name;
   document.querySelectorAll('.cc-page-head').forEach(h => h.remove());
   const section = ccEl('tab-' + name);
@@ -18078,7 +18100,7 @@ function neonRender(state,live){
   if(!state)return;
   const st=state.stats||{},orders=Array.isArray(state.orders)?state.orders:[],users=Array.isArray(state.users)?state.users:[];
   const days=ssV3Range==='week'?7:ssV3Range==='month'?30:365,bins=neonBuckets(orders,days);
-  const metrics=ccEl('ccMetrics');if(!metrics)return;
+  const metrics=ccEl('ccMetrics'), queue=ccEl('ssPendingQueue');if(!metrics||!queue)return;
   const defs=[
     ['بانتظار الدفع',st.orders_awaiting_payment??(Array.isArray(state.orders)?orders.filter(o=>orderKey(o.status)==='awaiting_payment').length:null),'','orders','awaiting_payment'],
     ['قيد التنفيذ',st.orders_processing??(Array.isArray(state.orders)?orders.filter(o=>orderKey(o.status)==='processing').length:null),'','orders','processing'],
@@ -18088,8 +18110,8 @@ function neonRender(state,live){
     ['إجمالي الطلبات',st.orders_total_count??state.orders?.length,'','orders'],
     ['العملاء',st.users_count??state.users?.length,'','users']
   ];
-  metrics.replaceChildren();
-  for(const [title,value,unit,destination,status] of defs){
+  metrics.replaceChildren(); queue.replaceChildren();
+  for(const [index,[title,value,unit,destination,status]] of defs.entries()){
     const button=document.createElement('button');
     button.type='button';
     const label=document.createElement('span'), amount=document.createElement('bdi');
@@ -18102,7 +18124,11 @@ function neonRender(state,live){
     }
     button.append(label,amount);
     button.addEventListener('click',()=>destination==='orders'?showOrderSubset(status):ssV3Navigate(destination));
-    metrics.append(button);
+    button.className=index<3?'ss-review-item':'ss-summary-item';
+    if(index<3) {
+      const arrow=document.createElement('span'); arrow.textContent='←'; arrow.setAttribute('aria-hidden','true'); arrow.className='ss-review-arrow'; button.append(arrow);
+    }
+    (index<3?queue:metrics).append(button);
   }
   neonChart(bins);neonDistribution(orders);neonWorld(users);neonPopularRender(state);
   const growth=ccEl('neonGrowth'),cg=Array.isArray(state.analytics?.customer_growth)?state.analytics.customer_growth.slice(-10):[];
