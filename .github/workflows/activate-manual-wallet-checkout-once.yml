@@ -1,0 +1,49 @@
+name: Activate manual wallet checkout release (one time)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/activate-manual-wallet-checkout-once.yml']
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: activate-manual-wallet-checkout-once
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: ${{ github.event.before == '54f90947c87299f6cfa36e5ba0ef783bb31651b2' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify fresh private backup and dispatch tested main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
+        run: |
+          python - <<'PY'
+          import os, json, datetime, urllib.request
+          def request(path, token, data=None):
+              req = urllib.request.Request("https://api.github.com/"+path, data=None if data is None else json.dumps(data).encode(),
+                    headers={"Authorization":"Bearer "+token, "Accept":"application/vnd.github+json","User-Agent":"SmartServices-manual-wallet-release","Content-Type":"application/json"})
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  payload=res.read()
+                  return json.loads(payload) if payload else None
+          repo=os.environ["GITHUB_REPOSITORY"]
+          assert repo=="emadcode/SmartServicesBot"
+          gh=os.environ["GH_TOKEN"]; vault=os.environ.get("PRIVATE_DATA_PAT")
+          assert vault, "Private backup credential unavailable"
+          head=request(f"repos/{repo}/branches/main",gh)["commit"]["sha"]
+          assert head==os.environ["GITHUB_SHA"], "Main moved: no deployment"
+          commit=request(f"repos/{repo}/commits/{head}",gh)
+          assert [p["sha"] for p in commit["parents"]]==["54f90947c87299f6cfa36e5ba0ef783bb31651b2"], "Unexpected parent"
+          allowed={".github/workflows/activate-manual-wallet-checkout-once.yml",".github/workflows/payment-cross-channel-tests.yml","bot.py","smart_core/auto_recharge.py","smart_core/real_order_sync.py","tests/test_manual_wallet_checkout.py"}
+          assert {f["filename"] for f in commit["files"]}==allowed, "Unexpected changes"
+          latest=request("repos/emadcode/SmartServicesBot-Data/commits?per_page=1",vault)[0]
+          backup=datetime.datetime.fromisoformat(latest["commit"]["committer"]["date"].replace("Z","+00:00"))
+          assert 0 <= (datetime.datetime.now(datetime.timezone.utc)-backup).total_seconds() <= 600, "Private backup not fresh; no restart"
+          runs=request(f"repos/{repo}/actions/workflows/bot-runner.yml/runs?per_page=5",gh)["workflow_runs"]
+          if any(r["head_sha"]==head and r["status"] in ("queued","in_progress","waiting","requested","pending") for r in runs):
+              print("Tested release already starting; no duplicate dispatch")
+          else:
+              request(f"repos/{repo}/actions/workflows/bot-runner.yml/dispatches",gh,{"ref":"main"})
+              print("Fresh private backup verified; tested release dispatched using existing runner")
+          PY
