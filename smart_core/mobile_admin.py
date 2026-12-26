@@ -107,7 +107,7 @@ def project(users, pending, transactions, processed, ledger, *, view='deposits',
                 credits=[l for l in ledger_by_uid[uid] if l.get('operation_type')=='auto_recharge_verified' and money(l.get('amount'))==amount and re.search(r'(?<!\S)ref='+re.escape(actual_ref)+r'(?!\S)',str(l.get('reason') or '')) and re.search(r'(?<!\S)req='+re.escape(rid)+r'(?!\S)',str(l.get('reason') or ''))] if actual_ref else []
                 if len(txs)>1 or len(credits)>1:
                     financial='conflict_review'
-                elif mark_ok and mark.get('source')=='SmartCashGatewayVerifiedSMS' and mark.get('status')=='committed' and len(txs)==len(credits)==1:
+                elif mark_ok and mark.get('source') in ('SmartCashGatewayVerifiedSMS','SmartCashGatewayVerifiedNotification') and mark.get('status')=='committed' and len(txs)==len(credits)==1:
                     financial='credited_auto'
                 elif len(txs)==1 and mark_ok and mark.get('source') in ('DashboardApprove','AdminClaim','AdminEditApproveReceipt','AdminApproveReceipt','TelegramApproved','AdminManualReconciled'):
                     financial='recorded_manual'
@@ -118,7 +118,7 @@ def project(users, pending, transactions, processed, ledger, *, view='deposits',
                 elif status=='pending':financial='pending'
                 elif status in ('rejected','cancelled','expired') or status.startswith('superseded'):financial='closed_unconfirmed'
                 else:financial='review'
-                c.update(req_id=rid,amount_egp=amount,request_status=status,financial_status=financial,receiving_reference=actual_ref if financial=='credited_auto' else text(r.get('receiving_ref') or ref,100),
+                c.update(req_id=rid,amount_egp=amount,request_status=status,financial_status=financial,receiving_reference='' if mark.get('source')=='SmartCashGatewayVerifiedNotification' else (actual_ref if financial=='credited_auto' else text(r.get('receiving_ref') or ref,100)),
                          sender_name=text(r.get('sender_name') or r.get('sender_name_claim')),sender_phone=text(r.get('sender_phone_claim') or r.get('phone'),100),method=text(r.get('method'),80),date_cairo=date(r.get('time')),created=ts(r.get('time')),
                          review_available=status=='pending' and financial=='pending')
                 out.append(c)

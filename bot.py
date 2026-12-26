@@ -12077,7 +12077,7 @@ def _has_verified_wallet_ledger_entry(uid_str, ref_clean, req_id):
     return False
 
 
-def _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now):
+def _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now, notification_only=False):
     """Idempotently finalize PENDING_PAYMENTS and TRANSACTIONS_FILE after balance commit."""
     if req_id in PENDING_PAYMENTS and isinstance(PENDING_PAYMENTS[req_id], dict):
         p_cur = PENDING_PAYMENTS[req_id]
@@ -12088,7 +12088,7 @@ def _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clea
             p_cur["ref"] = ref_clean
             p_cur["tx_id"] = ref_clean
             p_cur["notified"] = True
-            p_cur["verification_source"] = "smart_cash_gateway_sms_origin_verified"
+            p_cur["verification_source"] = ("smart_cash_gateway_notification_verified_payer" if notification_only else "smart_cash_gateway_sms_origin_verified")
             p_cur["credited_at"] = ts_now
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
     txs = load_json_file(TRANSACTIONS_FILE, [])
@@ -12106,12 +12106,12 @@ def _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clea
             "user_id": uid_str,
             "type": "deposit",
             "amount": float(amount_egp),
-            "method": f"{provider.title()} (Verified SMS)",
+            "method": f"{provider.title()} (Verified app notification)" if notification_only else f"{provider.title()} (Verified SMS)",
             "tx_id": ref_clean,
             "req_id": req_id,
             "date": _format_egypt_time(),
             "status": "completed",
-            "verification_source": "smart_cash_gateway_sms_origin_verified",
+            "verification_source": ("smart_cash_gateway_notification_verified_payer" if notification_only else "smart_cash_gateway_sms_origin_verified"),
         })
         save_json_file(TRANSACTIONS_FILE, txs)
 
@@ -12163,11 +12163,17 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 wallet_aliases = verified_wallet_payer.aliases(PENDING_PAYMENTS[req_id], req_id, ref_clean)
             direct_evidence=(meta or {}).get("direct_instapay_evidence")
             observation_key=""
+            notification_only=False
             if provider=="instapay":
-                from smart_core import direct_instapay
-                if not isinstance(direct_evidence,dict) or str(direct_evidence.get("external_id"))!=req_id or str(direct_evidence.get("ref"))!=ref_clean or smart_auto_recharge.amount_to_piastres(amount_egp)!=direct_evidence.get("amount") or not direct_instapay.still_authorized(direct_evidence,PENDING_PAYMENTS,PROCESSED_TX,int(time.time()),_direct_instapay_policy()):
+                from smart_core import direct_instapay, verified_wallet_payer
+                notification_only=isinstance(direct_evidence,dict) and direct_evidence.get("direct_instapay_notification_only") is True
+                authorized=direct_instapay.notification_authorized if notification_only else direct_instapay.still_authorized
+                if not isinstance(direct_evidence,dict) or str(direct_evidence.get("external_id"))!=req_id or str(direct_evidence.get("ref"))!=ref_clean or smart_auto_recharge.amount_to_piastres(amount_egp)!=direct_evidence.get("amount") or not authorized(direct_evidence,PENDING_PAYMENTS,PROCESSED_TX,int(time.time()),_direct_instapay_policy()):
                     return {"ok":False,"error":"direct_identity_or_evidence_not_verified","balance_after":cur_bal}
+                if str(PENDING_PAYMENTS.get(req_id,{}).get("user_id"))!=uid_str or verified_wallet_payer.has_unlinked_credit(WALLET_LEDGER,uid_str,direct_evidence["amount"],min(int(PENDING_PAYMENTS.get(req_id,{}).get("direct_checkout_at") or direct_evidence["occurred"]),int(direct_evidence["occurred"])),ref_clean,req_id):
+                    return {"ok":False,"error":"direct_payer_or_ledger_conflict","balance_after":cur_bal}
                 observation_key="scg_ipobs_"+str(direct_evidence["observation_id"])
+                if notification_only:wallet_aliases.update(direct_instapay.notification_aliases(direct_evidence))
             existing = PROCESSED_TX.get(ref_clean) or PROCESSED_TX.get(ref_dedup) or (PROCESSED_TX.get(credit_key) if credit_key else None) or (PROCESSED_TX.get(observation_key) if observation_key else None)
             ts_now = time.time()
             recovering_reserved = False
@@ -12185,7 +12191,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                         if observation_key: PROCESSED_TX[observation_key] = committed
                         for alias in wallet_aliases: PROCESSED_TX[alias] = committed
                         save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
-                        _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
+                        _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now, notification_only)
                         _request_live_bot_data_sync()
                         return {"ok": True, "recovered": True, "balance_after": cur_bal, "tx_id": ref_clean}
                     bal_before = existing.get("balance_before")
@@ -12200,7 +12206,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                     # A different claimant must not receive a synthetic completed transaction.
                     if (str(existing.get("req_id") or "") == req_id and str(existing.get("uid") or "") == uid_str
                             and _has_verified_wallet_ledger_entry(uid_str, ref_clean, req_id)):
-                        _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
+                        _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now, notification_only)
                     return {"ok": False, "error": "already_credited_legacy", "balance_after": cur_bal}
             else:
                 p_req = PENDING_PAYMENTS.get(req_id)
@@ -12221,7 +12227,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                     "ref": ref_clean,
                     "req_id": req_id,
                     "event_id": event_id,
-                    "source": "SmartCashGatewayVerifiedSMS",
+                    "source": "SmartCashGatewayVerifiedNotification" if notification_only else "SmartCashGatewayVerifiedSMS",
                     "status": "reserved",
                     "balance_before": round(cur_bal, 2),
                     "expected_balance_after": round(cur_bal + float(amount_egp), 2),
@@ -12232,6 +12238,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 if credit_key: PROCESSED_TX[credit_key] = reserve_entry
                 if observation_key:
                     reserve_entry["direct_observation_id"]=direct_evidence["observation_id"]
+                    if notification_only:reserve_entry["notification_occurred"]=direct_evidence["occurred"]
                     PROCESSED_TX[observation_key]=reserve_entry
                 for alias in wallet_aliases: PROCESSED_TX[alias] = reserve_entry
                 save_json_file(PROCESSED_TX_FILE, PROCESSED_TX)
@@ -12242,7 +12249,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 float(amount_egp),
                 op_type="auto_recharge_verified",
                 admin_actor="SmartCashGateway",
-                reason=f"Verified SMS {provider} ref={ref_clean} req={req_id}",
+                reason=f"Verified app notification {provider} ref={ref_clean} req={req_id}" if notification_only else f"Verified SMS {provider} ref={ref_clean} req={req_id}",
             )
             if not ok_upd:
                 PROCESSED_TX.pop(ref_clean, None)
@@ -12262,7 +12269,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 "ref": ref_clean,
                 "req_id": req_id,
                 "event_id": event_id,
-                "source": "SmartCashGatewayVerifiedSMS",
+                "source": "SmartCashGatewayVerifiedNotification" if notification_only else "SmartCashGatewayVerifiedSMS",
                 "status": "committed",
                 "balance_before": round(cur_bal, 2),
                 "balance_after": round(new_bal, 2),
@@ -12273,6 +12280,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
             if credit_key: PROCESSED_TX[credit_key] = commit_entry
             if observation_key:
                 commit_entry["direct_observation_id"]=direct_evidence["observation_id"]
+                if notification_only:commit_entry["notification_occurred"]=direct_evidence["occurred"]
                 PROCESSED_TX[observation_key]=commit_entry
             for alias in wallet_aliases: PROCESSED_TX[alias] = commit_entry
             try:
@@ -12287,7 +12295,7 @@ def _atomic_credit_verified_gateway_balance(user_id, amount_egp, tx_ref, meta):
                 raise
 
             # Stage 4: idempotent PENDING_PAYMENTS + TRANSACTIONS_FILE finalization
-            _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now)
+            _ensure_deposit_tx_and_pending_finalized(uid_str, req_id, provider, ref_clean, amount_egp, ts_now, notification_only)
     _request_live_bot_data_sync()
     out = {"ok": True, "balance_after": new_bal, "tx_id": ref_clean}
     if recovering_reserved:
@@ -12354,6 +12362,14 @@ def _direct_instapay_policy():
         p={"enabled":True,"account":str(os.environ["REAL_PAYMENT_INSTAPAY_ACCOUNT"]).strip(),"device":str(os.environ["DIRECT_INSTAPAY_DEVICE"]).strip(),
            "sim":int(os.environ["DIRECT_INSTAPAY_SIM"]),"suffix":str(os.environ["DIRECT_INSTAPAY_RECEIVER_SUFFIX"]).strip(),"cutover":int(os.environ["DIRECT_INSTAPAY_CUTOVER"])}
         if not p["account"] or not p["device"] or not re.fullmatch(r"[0-9]{4}",p["suffix"]) or p["cutover"]<=0:return {"enabled":False}
+        p["notification_enabled"]=False
+        if os.environ.get("DIRECT_INSTAPAY_NOTIFY_ONLY_ENABLED")=="1":
+            try:
+                nc=int(os.environ.get("DIRECT_INSTAPAY_NOTIFY_CUTOVER") or 0)
+                ns=str(os.environ.get("DIRECT_INSTAPAY_NOTIFY_SOURCE") or "").strip()
+                if nc>=p["cutover"] and ns:
+                    p.update(notification_enabled=True,notification_cutover=nc,notification_source=ns)
+            except (TypeError,ValueError):pass
         return p
     except (KeyError,TypeError,ValueError):return {"enabled":False}
 
@@ -12378,11 +12394,23 @@ def _fetch_direct_instapay_candidates(pending_snap):
     try:
         h={"Authorization":f"Bearer {key}","Accept":"application/json"}
         t=requests.get(base+"/v1/transfers",params={"provider":"instapay","source":"sms","account":p["account"],"limit":100},headers=h,timeout=12,allow_redirects=False)
-        o=requests.get(base+"/v1/admin/notification-observations",headers=h,timeout=12,allow_redirects=False)
+        o=requests.get(base+"/v1/admin/notification-observations",params={"limit":100},headers=h,timeout=12,allow_redirects=False)
         t.raise_for_status();o.raise_for_status();t=t.json();o=o.json()
         if t.get("mode")!="production" or o.get("mode")!="production" or not t.get("ok") or not o.get("ok"):return []
         with DB_LOCK:processed=dict(PROCESSED_TX)
-        return direct_instapay.candidates(t.get("transfers") or [],o.get("notification_observations") or [],pending_snap,processed,int(time.time()),p)
+        transfers=t.get("transfers") or []; observations=o.get("notification_observations") or []
+        now=int(time.time())
+        found=direct_instapay.candidates(transfers,observations,pending_snap,processed,now,p)
+        if p.get("notification_enabled") and any(x.get("matching_status")=="unlinked_or_ambiguous_review" and x.get("source_id")==p.get("notification_source") and isinstance(x.get("occurred"),int) and now-300<=x["occurred"]<=now and direct_instapay.registered_payer(x.get("sender"),pending_snap,processed) for x in observations if isinstance(x,dict)):
+            # Do not fail the established bank-pair path if source verification is unavailable.
+            try:
+                sr=requests.get(base+"/v1/admin/sources",headers=h,timeout=12,allow_redirects=False)
+                sr.raise_for_status(); source_data=sr.json()
+                if source_data.get("ok") and source_data.get("mode")=="production":
+                    found.extend(direct_instapay.notification_candidates(transfers,observations,pending_snap,processed,now,p,source_data.get("sources") or []))
+            except Exception as exc:logger.warning("[DirectInstaPay] notification-only source check skipped: %s",type(exc).__name__)
+        # Never allow competing pairs or notifications to claim a single request.
+        return [x for x in found if sum(v.get("external_id")==x.get("external_id") for v in found)==1]
     except Exception as exc:
         logger.warning("[DirectInstaPay] evidence fetch skipped: %s",type(exc).__name__)
         return []
@@ -12483,7 +12511,7 @@ def _run_verified_auto_recharge_cycle():
             return _atomic_credit_verified_gateway_balance(uid, amount, ref, {**meta, "owner_self_evidence": evidence})
 
         from smart_core import direct_instapay
-        direct=provider=="instapay" and enriched.get("direct_instapay_verified_pair") is True
+        direct=provider=="instapay" and (enriched.get("direct_instapay_verified_pair") is True or enriched.get("direct_instapay_notification_only") is True)
         if provider=="instapay" and not direct:continue
         def direct_guarded_credit(uid, amount, ref, meta, evidence=enriched):
             if str(uid)!=str(pending_snap.get(str(evidence.get("external_id")),{}).get("user_id")) or str(meta.get("req_id"))!=str(evidence.get("external_id")) or str(ref)!=str(evidence.get("ref")):

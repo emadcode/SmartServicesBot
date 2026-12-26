@@ -1571,7 +1571,13 @@ def evaluate_and_process_candidate(
                     conn.close()
         return {"ok": False, "state": STATE_REJECTED if reason.startswith("untrusted_source:") else STATE_REVIEW_REQUIRED, "reason": reason, "credited": False}
 
-    if mode_norm=="production" and norm["provider"]=="instapay" and not (candidate.get("direct_instapay_verified_pair") is True and candidate.get("observation_id") and candidate.get("direct_ipa")):
+    # Ref-less app observations are allowed only through an explicitly enabled,
+    # dedicated callback that rechecks authorization under the authoritative ledger lock.
+    notification_path = (candidate.get("direct_instapay_notification_only") is True and norm["source"]=="notification"
+                         and os.environ.get("DIRECT_INSTAPAY_NOTIFY_ONLY_ENABLED")=="1"
+                         and candidate.get("notification_source_active") is True)
+    paired_path = candidate.get("direct_instapay_verified_pair") is True and norm["source"]=="sms"
+    if mode_norm=="production" and norm["provider"]=="instapay" and not ((paired_path or notification_path) and candidate.get("observation_id") and candidate.get("direct_ipa")):
         return {"ok":False,"state":STATE_REVIEW_REQUIRED,"reason":"direct_instapay_verified_pair_required","credited":False}
 
     is_wallet_intent = bool(candidate.get("wallet_intent_id"))
