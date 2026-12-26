@@ -20,6 +20,9 @@ class DashboardTests(unittest.TestCase):
     def test_browser_logic(self):
         subprocess.run(['node','tests/dashboard_regression.cjs'],check=True)
 
+    def test_live_view_projection(self):
+        subprocess.run(['node','tests/live_view_data.cjs'],check=True)
+
     def test_governorate_lists(self):
         expected = {row[0] for row in geo.EGYPT_GOVERNORATES}
         self.assertEqual(len(expected), 27)

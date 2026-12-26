@@ -10,6 +10,7 @@
 (() => {
 
   let mapDataset = null;
+  let mapDatasetPromise = null;
   let lastAnalytics = null;
   let selectedGovCode = '';
   let activityFilter = 'all';
@@ -230,14 +231,14 @@
   /* ---------------- 27-Governorate Egypt Choropleth Map ---------------- */
   async function loadDataset() {
     if (mapDataset) return mapDataset;
-    try {
-      const res = await fetch('./assets/egypt-governorates.json', { cache: 'force-cache' });
-      if (!res.ok) return null;
-      mapDataset = await res.json();
-      return mapDataset;
-    } catch (_) {
-      return null;
+    if (!mapDatasetPromise) {
+      mapDatasetPromise = fetch('./assets/egypt-governorates.json', { cache: 'force-cache' })
+        .then(res => res.ok ? res.json() : null)
+        .then(data => (mapDataset = data))
+        .catch(() => null)
+        .finally(() => { mapDatasetPromise = null; });
     }
+    return mapDatasetPromise;
   }
 
   function navigateToOrdersForGov(code) {
@@ -645,6 +646,7 @@
       const orig = window.ssV3Render;
       const wrapped = function (state, live) {
         const res = orig.call(this, state, live);
+        if (typeof window.ssLiveViewUpdate === "function") window.ssLiveViewUpdate(state, live);
         updateExecKpis(state);
         showPresence(live ? state?.stats?.bot_visits_online : null, 'آخر مزامنة');
         if (state?.geo_analytics && !hasGeoFilters()) renderChoropleth(state.geo_analytics);
@@ -656,6 +658,7 @@
     }
 
     // Export clean hooks
+    window.ssLoadMapDataset = loadDataset;
     window.ssApplyTheme = applyTheme;
     window.ssRenderChoropleth = renderChoropleth;
     window.ssUpdateExecKpis = updateExecKpis;
