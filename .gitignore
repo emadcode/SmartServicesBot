@@ -54,3 +54,14 @@ promo_cards.json
 Thumbs.db
 
 .wrangler/
+
+# Credentials and local secret-bearing files
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+noor_credentials.json
+secrets/
+credentials/

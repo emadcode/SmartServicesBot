@@ -90,8 +90,9 @@
     }
   };
   let adminToken = _isAdminContext()
-    ? (sessionStorage.getItem('ss_admin_key') || localStorage.getItem('ss_admin_key') || '').trim()
+    ? (sessionStorage.getItem('ss_admin_key') || '').trim()
     : '';
+  if (_isAdminContext()) localStorage.removeItem('ss_admin_key');
   let _discoverPromise = null;
 
   // BroadcastChannel for instant cross-tab & cross-page synchronization
@@ -197,7 +198,7 @@
       adminToken = (token || '').trim();
       if (_isAdminContext()) {
         if (adminToken) {
-          localStorage.setItem('ss_admin_key', adminToken);
+          localStorage.removeItem('ss_admin_key');
           sessionStorage.setItem('ss_admin_key', adminToken);
         } else {
           localStorage.removeItem('ss_admin_key');

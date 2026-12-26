@@ -28,7 +28,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <script src="./sync.js?v=3.1.0"></script>
+  <script src="./sync.js?v=3.1.1"></script>
   <link rel="stylesheet" href="./assets/smart-saas.css?v=15">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=2">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
@@ -727,9 +727,9 @@
         </div>
         <div style="margin-top:12px; font-size:12.5px; color:var(--muted); line-height:1.7;">
           <b style="color:#6ee7b7;">💡 خطوات الربط السريع في NotifyHook:</b><br>
-          1. ضع الرابط أعلاه في تطبيق <b>NotifyHook</b> على الهاتف.<br>
+          1. ضع رابط Webhook في التطبيق. أدخل مفتاح الاستلام من إعدادات السيرفر الخاصة في Header باسم <code>X-Webhook-Secret</code>، وليس في الرابط.<br>
           2. اختر Method: <code>POST</code> وأرسل متغير نص الإشعار من التطبيق مباشرة (نص أو JSON).<br>
-          3. البوت يلتقط الإشعار وتاريخ استلامه ويحلله بالذكاء الاصطناعي ويشحن العميل فوراً.
+          3. الإشعار دليل استلام فقط؛ يضاف الرصيد بعد المطابقة المالية الموثقة.
         </div>
       </div>
 
@@ -4801,7 +4801,8 @@
         if (history && history.replaceState) history.replaceState(null, '', cleanUrl);
       }
     } catch (e) {}
-    let ADMIN_KEY = (sessionStorage.getItem('ss_admin_key') || localStorage.getItem('ss_admin_key') || '').trim();
+    let ADMIN_KEY = (sessionStorage.getItem('ss_admin_key') || '').trim();
+    localStorage.removeItem('ss_admin_key');
     let STATE = { services: [], users: [], pending_deposits: [], settings: {}, stats: {} };
 
     function setElText(id, text) {
@@ -4930,7 +4931,7 @@
       window.API_BASE = API_BASE;
       ADMIN_KEY = document.getElementById('apiKeyInput').value.trim();
       localStorage.setItem('ss_api_url', API_BASE);
-      localStorage.setItem('ss_admin_key', ADMIN_KEY);
+      sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
       if (window.SmartSync) {
         SmartSync.setApiUrl(API_BASE);
         SmartSync.setAdminToken(ADMIN_KEY);
@@ -5147,7 +5148,7 @@
             _HAS_LIVE_STATE = true;
             _LIVE_SERVER_OK = true;
             sessionStorage.setItem('ss_admin_verified', '1');
-            localStorage.setItem('ss_admin_key', ADMIN_KEY);
+            sessionStorage.setItem('ss_admin_key', ADMIN_KEY);
             unlockAdminDashboard();
             const _spb = document.getElementById('serverPingBadge');
             if (_spb) { _spb.textContent = '🟢 متصل بسيرفر البوت السحابي (Live Sync)'; _spb.style.color = '#16c79a'; }
@@ -5178,13 +5179,14 @@
                 _nb.textContent = '⚪ بانتظار فحص الاتصال';
               }
             }
-            if (stSet.webhook_secret && document.getElementById('directWebhookUrl') && API_BASE) {
-              document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSet.webhook_secret);
+            if (stSet.webhook_configured && document.getElementById('directWebhookUrl') && API_BASE) {
+              document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook';
             }
           } catch (e) {
             _LIVE_SERVER_OK = false;
             if (e.status === 429 || String(e.message || '').includes('rate_limited')) {
-              lockAdminDashboard('🚫 تم حظر هذا العنوان مؤقتاً (5 دقائق) بسبب محاولات متكررة بمفتاح قديم. أرسل /unblock للبوت أو افتح الرابط الجديد من /admin داخل تيليجرام.');
+              if (_HAS_LIVE_STATE) toast('طلبات كثيرة، انتظر دقيقة قبل التحديث.', true);
+              else lockAdminDashboard('طلبات كثيرة، انتظر دقيقة ثم حاول الدخول مرة أخرى.');
               return;
             }
             if (e.status === 401 || e.isBackendAuth) {
@@ -5213,7 +5215,7 @@
               if (b) { b.textContent = '🟡 انقطاع عابر — يتم الاحتفاظ بالبيانات وإعادة الاتصال تلقائياً...'; b.style.color = '#f59e0b'; }
               return;
             }
-            if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
+            if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (sessionStorage.getItem('ss_admin_key') || '')) {
               unlockAdminDashboard();
             } else {
               const apiBox = document.getElementById('gateApiInput');
@@ -5229,7 +5231,7 @@
             if (b) { b.textContent = '🟡 جاري إعادة اكتشاف رابط السيرفر الحي...'; b.style.color = '#f59e0b'; }
             return;
           }
-          if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (localStorage.getItem('ss_admin_key') || '')) {
+          if (sessionStorage.getItem('ss_admin_verified') === '1' && ADMIN_KEY === (sessionStorage.getItem('ss_admin_key') || '')) {
             unlockAdminDashboard();
           } else {
             const apiBox = document.getElementById('gateApiInput');
@@ -10364,7 +10366,7 @@
               </div>
               <div class="row" style="gap:6px; flex-wrap:wrap;">
                 <span style="font-size:12px; color:#34d399; font-weight:700;">📦 ${m.orders_count ?? 0} طلب • إجمالي: ${m.total_spent_egp ?? 0} EGP</span>
-                ${m.api_key ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="navigator.clipboard?.writeText('${_escOrdHtml(m.api_key)}'); toast('✅ تم نسخ API Key التاجر');">🔑 API Key</button>` : ''}
+                ${m.has_api_key ? `<span class="badge badge-success">API Key مضبوط</span>` : ''}
                 <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="openMerchantPriceListFor('${uid}')">💲 قائمة الأسعار والأرباح</button>
                 <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uid}')">🏷️ خصم</button>
                 <button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="showTabById('users'); document.getElementById('quickBalTarget').value='${uid}'; document.getElementById('quickBalAmt').focus();">💰 رصيد</button>
@@ -12148,24 +12150,16 @@
         toast('ℹ️ السيرفر السحابي غير متصل حالياً — تم تشغيل الفحص المحلي، ويمكنك استخدام ntfy.sh 24/7');
         return;
       }
-      const sec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
-      if (!sec) return toast('⚠️ قم بتسجيل الدخول أولاً لجلب مفتاح الـ Webhook السري.', true);
-      const hookUrl = `${base}/api/v1/webhook/vodafone-cash?secret=${encodeURIComponent(sec)}`;
       try {
-        toast('⏳ جاري إرسال فحص تجريبي للـ Webhook...');
-        const res = await fetch(hookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: testSms, app: 'AdminTest' })
-        });
-        const data = await res.json();
-        if (res.ok) {
-          toast(`✅ نجح الفحص! استخرج البوت المبلغ: ${data.amount} EGP وحالة التحويل: ${data.status}`);
+        toast('⏳ جاري فحص المحلل على السيرفر (تجريبي فقط)...');
+        const data = await api('/admin/api/notify-parser-test', {});
+        if (data.status === 'test_ok') {
+          toast(`✅ المحلل استخرج ${data.amount} EGP في الاختبار دون إضافة أي رصيد.`);
         } else {
-          toast(`⚠️ استجابة الخادم: ${data.message || res.statusText}`, true);
+          toast('⚠️ تعذر تحليل النص التجريبي.', true);
         }
       } catch (e) {
-        toast('⚠️ تعذر الاتصال المباشر بالـ Webhook، تأكد من رابط السيرفر أو استخدم قناة ntfy.sh', true);
+        toast('⚠️ تعذر فحص المحلل على السيرفر.', true);
       }
     }
 
@@ -12667,9 +12661,9 @@
           if (lg === 'ar' && cur === en) { node.nodeValue = node.nodeValue.replace(cur, ar); break; }
         }
       }
-      const stSec = (STATE && STATE.settings && STATE.settings.webhook_secret) || '';
+      const stSec = !!(STATE && STATE.settings && STATE.settings.webhook_configured);
       if (document.getElementById('directWebhookUrl') && API_BASE && stSec && !document.getElementById('directWebhookUrl').value) {
-        document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(stSec);
+        document.getElementById('directWebhookUrl').value = API_BASE + '/api/v1/webhook/notifyhook';
       }
     }
     function applyAdminLang(lg) {
@@ -14756,8 +14750,8 @@
       window.API_BASE = API_BASE;
       localStorage.setItem('ss_api_url', API_BASE);
       const dw = document.getElementById('directWebhookUrl');
-      if (dw && STATE && STATE.settings && STATE.settings.webhook_secret) {
-        dw.value = API_BASE + '/api/v1/webhook/notifyhook?secret=' + encodeURIComponent(STATE.settings.webhook_secret);
+      if (dw && STATE && STATE.settings && STATE.settings.webhook_configured) {
+        dw.value = API_BASE + '/api/v1/webhook/notifyhook';
       }
       if (ADMIN_KEY) loadState(false, true);
     }

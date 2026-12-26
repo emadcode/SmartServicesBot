@@ -20,7 +20,8 @@ import html as _html
 import shutil
 import logging
 
-from smart_core.storage import DB_LOCK, load_json_file, save_json_file
+from smart_core.storage import DB_LOCK, load_json_file, save_json_file, protect_data_directory
+from smart_core.access_security import SlidingRateLimit, client_ip, staff_route_allowed, staff_state
 from smart_core.text_utils import (
     ARABIC_DIGITS_TRANS,
     BLOCKED_WALLET_HINTS,
@@ -128,7 +129,7 @@ import time
 from datetime import datetime
 import hmac
 import random
-from flask import Flask, render_template_string, request, jsonify, send_from_directory, make_response, Response
+from flask import Flask, render_template_string, request, jsonify, send_from_directory, make_response, Response, abort
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 # ==========================================
@@ -414,6 +415,7 @@ PAYPAL_ACCOUNT = (os.environ.get("PAYPAL_ACCOUNT") or "").strip() or "ea798794@g
 # مجلد الحفظ. على Render اربطه بـ Persistent Disk (مثلاً /data) وإلا الملفات تضيع مع كل نشر
 DATA_DIR = (os.environ.get("DATA_DIR") or "").strip() or ("/data" if os.path.isdir("/data") else ".")
 os.makedirs(DATA_DIR, exist_ok=True)
+protect_data_directory(DATA_DIR)
 DB_FILE = os.path.join(DATA_DIR, 'users_db.json')
 PRICES_FILE = os.path.join(DATA_DIR, 'custom_prices.json')
 PRICE_SETTINGS_FILE = os.path.join(DATA_DIR, 'price_settings.json')
@@ -3678,19 +3680,15 @@ _SEC_FAIL_COUNTS = {}
 _SEC_BLOCKED_IPS = {}
 _SEC_ALERT_LAST = {}
 _SEC_PUB_HITS = {}
+_PUBLIC_RATE = SlidingRateLimit()
+_ADMIN_RATE = SlidingRateLimit(capacity=2048)
+_ADMIN_PEER_RATE = SlidingRateLimit(capacity=2048)
+_TRUSTED_PROXY_CIDRS = os.environ.get("TRUSTED_PROXY_CIDRS", "127.0.0.1/32,::1/128")
 _PENDING_WEB_WALLET_CONFIRMS = {}
 
 def _get_client_ip():
-    try:
-        cf_ip = (request.headers.get('CF-Connecting-IP') or '').strip()
-        if cf_ip:
-            return cf_ip[:64]
-        xff = (request.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
-        if xff:
-            return xff[:64]
-        return str(request.remote_addr or 'unknown')[:64]
-    except Exception:
-        return 'unknown'
+    return client_ip(request.remote_addr, request.headers.get('CF-Connecting-IP'), _TRUSTED_PROXY_CIDRS)
+
 
 def _is_sec_ip_blocked(ip):
     now = time.time()
@@ -3751,18 +3749,8 @@ def _record_sec_auth_failure(scope, ip, max_fails=5, window_sec=300, block_sec=9
             pass
 
 def _check_public_rate_limit(bucket, ip, max_hits=45, window_sec=60):
-    now = time.time()
-    with _SEC_RATE_LOCK:
-        key = (str(bucket), str(ip))
-        hits = [t for t in _SEC_PUB_HITS.get(key, []) if now - t <= window_sec]
-        if len(hits) >= max_hits:
-            _SEC_PUB_HITS[key] = hits
-            return False
-        hits.append(now)
-        _SEC_PUB_HITS[key] = hits
-        if len(_SEC_PUB_HITS) > 2000:
-            _SEC_PUB_HITS.clear()
-        return True
+    return _PUBLIC_RATE.allow((str(bucket), str(ip)), max_hits, window_sec)
+
 
 _ALLOWED_ADMIN_ORIGINS_DEFAULT = {
     "https://smartservicesbot.pages.dev",
@@ -3801,6 +3789,8 @@ def _apply_cors_and_security_headers(response):
     response.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=(self), camera=()')
     if p.startswith('/admin') or p.startswith('/api/'):
         response.headers.setdefault('X-Frame-Options', 'DENY')
+        if p.startswith('/admin'):
+            response.headers['Cache-Control'] = 'no-store'
     return response
 
 @app.before_request
@@ -3810,7 +3800,12 @@ def handle_preflight_cors():
         res = app.make_default_options_response()
         return _apply_cors_and_security_headers(res)
     p = request.path or ''
-    if p.startswith(('/admin/api/', '/api/v1/webhook/', '/webhook/', '/api/reseller/')):
+    if p.startswith('/admin/api/'):
+        # Generous transport-peer budget caps auth hashing even when a proxy
+        # is shared. Authenticated actor has an independent lower budget.
+        if not _ADMIN_PEER_RATE.allow(('admin-peer', str(request.remote_addr or 'unknown')), 600, 60):
+            abort(429)
+    if p.startswith(('/api/v1/webhook/', '/webhook/', '/api/reseller/')):
         if _is_sec_ip_blocked(_get_client_ip()):
             return jsonify({"ok": False, "error": "rate_limited", "message": "تم حظر هذا العنوان مؤقتاً بسبب محاولات متكررة غير مصرح بها"}), 429
 
@@ -3821,6 +3816,13 @@ def add_admin_cors_headers(response):
 
 # حد أقصى آمن لحجم الطلبات المرفوعة (10MB) + إخفاء تفاصيل الأخطاء الداخلية في الإنتاج
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
+
+@app.errorhandler(429)
+def handle_rate_limit(_e):
+    response = jsonify({"ok": False, "error": "rate_limited", "message": "محاولات كثيرة، انتظر دقيقة."})
+    response.status_code = 429
+    response.headers['Retry-After'] = '60'
+    return response
 
 @app.errorhandler(413)
 def handle_payload_too_large(_e):
@@ -6573,17 +6575,41 @@ def _get_admin_identity():
 
 def _is_admin_web_authorized(required_roles=None):
     ip = _get_client_ip()
+    path = request.path or ''
+    auth = (request.headers.get('Authorization') or '').strip()
+    token = str(request.headers.get('X-Admin-Key') or (auth[7:].strip() if auth.lower().startswith('bearer ') else '')).strip()
+    if not token and not path.startswith('/admin/api/'):
+        return False
+    # A blocked peer must not force PBKDF2 work repeatedly. A valid owner
+    # credential still works even if another caller shares a proxy address.
     if _is_sec_ip_blocked(ip):
+        owner = token and any(hmac.compare_digest(token.encode('utf-8'), key.encode('utf-8'))
+                              for key in (ADMIN_WEB_TOKEN, ADMIN_ACCESS_PIN) if key)
+        if not owner:
+            return False
+        role = 'super_admin'
+    else:
+        role, _ = _get_admin_identity()
+    if not role:
+        if path.startswith('/admin/api/'):
+            _record_sec_auth_failure("admin_panel", ip, max_fails=5, window_sec=60, block_sec=900, log_only_ip_time=True)
         return False
-    role, _ = _get_admin_identity()
-    ok = bool(role)
-    if ok and role == 'readonly' and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+    if path.startswith('/admin/api/'):
+        # Separate validated actors without storing raw credentials.
+        actor = hmac.new(ADMIN_WEB_TOKEN.encode('utf-8'), token.encode('utf-8'), hashlib.sha256).hexdigest()
+        read = request.method in ('GET', 'HEAD')
+        scope = 'read' if read else 'write'
+        if path.startswith('/admin/api/ai-assistant/') and not read:
+            scope = 'assistant'
+        if not _ADMIN_RATE.allow((actor, scope), {'read':240, 'write':90, 'assistant':60}[scope], 60):
+            abort(429)
+        if not staff_route_allowed(role, path, request.method):
+            return False
+    elif role != 'super_admin':
         return False
-    if ok and required_roles and role != 'super_admin' and role not in required_roles:
+    if required_roles and role != 'super_admin' and role not in required_roles:
         return False
-    if not ok:
-        _record_sec_auth_failure("admin_panel", ip, max_fails=5, window_sec=60, block_sec=900, log_only_ip_time=True)
-    return ok
+    return True
 
 
 @app.route('/admin/api/staff-roles', methods=['GET', 'POST', 'DELETE'])
@@ -7121,7 +7147,7 @@ def admin_api_state():
         _grp_report=_grp_report,
         _daily_rows=_daily_rows,
     )
-    return jsonify({
+    state_payload = {
         "services": srv_out,
         "popular_services": sorted(
             [{"id": row["id"], "name": row["name"], "orders": row["sold_count"]}
@@ -7256,7 +7282,7 @@ def admin_api_state():
                     "total_spent_egp": round(sum(o["total"] for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk) and o.get("status") not in ("failed", "cancelled", "refunded")), 2),
                     "last_order_at": next((str(o.get("date") or "") for o in all_orders if o.get("is_reseller_order") and str(o.get("user_id")) == str(rk)), "—"),
                     "active": bool((rv or {}).get("active", True)),
-                    "api_key": str((rv or {}).get("api_key") or ""),
+                    "has_api_key": bool((rv or {}).get("api_key")),
                     "recent_orders": [
                         {
                             "order_id": o.get("order_id"),
@@ -7311,7 +7337,7 @@ def admin_api_state():
             "orders_log_group": PRICE_SETTINGS.get("orders_log_group", ""),
             "gemini_configured": bool(noor_router.key("GEMINI", PRICE_SETTINGS)),
             "avenor_key_id": _get_avenor_cfg()["key_id"],
-            "webhook_secret": WEBHOOK_SECRET,
+            "webhook_configured": bool(WEBHOOK_SECRET),
             "ntfy_topic": NTFY_TOPIC,
             "ntfy_connected": bool(_NTFY_HEALTH.get("connected") and (time.time() - float(_NTFY_HEALTH.get("last_poll_ts") or 0)) < 180),
             "ntfy_last_poll_str": str(_NTFY_HEALTH.get("last_poll_str") or ""),
@@ -7402,7 +7428,8 @@ def admin_api_state():
             {"id": s.get("id"), "name": s.get("name"), "role": s.get("role"), "active": s.get("active", True), "created_at": s.get("created_at")}
             for s in (PRICE_SETTINGS.get("staff_accounts") or []) if isinstance(s, dict)
         ],
-    })
+    }
+    return jsonify(staff_state(state_payload, _get_admin_identity()[0] or "readonly"))
 
 @app.route('/admin/api/mobile-center', methods=['GET'])
 def admin_api_mobile_center():
@@ -17216,15 +17243,24 @@ def admin_api_notify_sync():
         "ntfy_topic": NTFY_TOPIC,
         "ntfy_url": f"https://ntfy.sh/{NTFY_TOPIC}",
         "ntfy_health": dict(_NTFY_HEALTH),
-        "webhook_url": f"{pub_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}" if pub_url else "",
-        "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash?secret={WEBHOOK_SECRET}" if pub_url else "",
-        "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay?secret={WEBHOOK_SECRET}" if pub_url else "",
+        "webhook_url": f"{pub_url}/api/v1/webhook/notifyhook" if pub_url else "",
+        "vodafone_webhook_url": f"{pub_url}/api/v1/webhook/vodafone-cash" if pub_url else "",
+        "instapay_webhook_url": f"{pub_url}/api/v1/webhook/instapay" if pub_url else "",
         "count": len(notifs),
         "summary": summary,
         "notifications": notifs,
         "message": f"✅ تمت مزامنة إشعارات الهاتف ({summary.get('incoming_count', 0)} استلام مالي بإجمالي {summary.get('incoming_total_egp', 0)} ج.م)"
     })
 
+
+@app.route('/admin/api/notify-parser-test', methods=['POST'])
+def admin_api_notify_parser_test():
+    """A parser-only built-in fixture. Never invoke a real financial write."""
+    if not _is_admin_web_authorized(required_roles=('super_admin',)):
+        return jsonify({"ok": False, "error": "unauthorized"}), 403
+    sample = 'تم استلام مبلغ 10.00 جنيه من 01011112222 على محفظتك 010xxxxxxxx.'
+    result = process_incoming_payment_notification(sample, app_name='AdminTest', extra_data={'dry_run': True})
+    return jsonify(result)
 
 @app.route('/api/v1/webhook/payment-receipt', methods=['POST', 'GET'])
 @app.route('/api/v1/webhook/notifyhook', methods=['POST', 'GET'])
@@ -17299,8 +17335,8 @@ def ai_payment_webhook():
         status_code = 200 if res.get("status") in ["success", "unclaimed", "already_processed", "ignored", "test_ok"] else 400
         return jsonify(res), status_code
     except Exception as e:
-        print(f"Error in ai_payment_webhook: {e}")
-        return jsonify({"status": "error", "message": str(e)}), 500
+        logger.error("Payment observation failed (%s)", type(e).__name__)
+        return jsonify({"status": "error", "message": "internal_error"}), 500
 
 def _get_payments_ledger_summary(view="", page=1):
     """Read-only request grouping. Pending/historical requests are not proof of nonpayment."""
@@ -25053,7 +25089,7 @@ def handle_webhook_info(message):
         return
     ntfy_url = f"https://ntfy.sh/{NTFY_TOPIC}"
     pub_url = get_public_base_url()
-    direct_wh = f"{pub_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}" if pub_url else "غير متاح مؤقتاً (استخدم رابط ntfy الثابت)"
+    direct_wh = f"{pub_url}/api/v1/webhook/notifyhook" if pub_url else "غير متاح مؤقتاً (استخدم رابط ntfy الثابت)"
     ntfy_fresh = bool(float(_NTFY_HEALTH.get("last_poll_ts") or 0) > 0 and (time.time() - float(_NTFY_HEALTH.get("last_poll_ts") or 0)) < 180)
     conn_lbl = "🟢 متصل ويعمل الآن" if (_NTFY_HEALTH.get("connected") and ntfy_fresh) else f"🟡 غير متصل / قيد الفحص ({_NTFY_HEALTH.get('last_error') or 'بانتظار الاستجابة'})"
     last_msg = _NTFY_HEALTH.get("last_msg_str") or "لا يوجد بعد"
@@ -25068,9 +25104,9 @@ def handle_webhook_info(message):
         f"`{ntfy_url}`\n"
         f"• ضعه في تطبيق **Automate** أو **MacroDroid** أو **SmsForwarder** كـ `HTTP POST`.\n"
         f"• أرسل نص الرسالة/الإشعار في الـ Body مباشرة.\n"
-        f"• البوت يقرأ التحويل ويضيف الرصيد **تلقائياً وفوراً** لأي عميل له طلب معلق أو رقمه محفوظ.\n\n"
+        f"• الإشعار يرسل دليل استلام فقط؛ الشحن يتطلب مطابقة مالية موثقة.\n\n"
         f"2️⃣ **رابط Webhook المباشر (بديل إضافي):**\n"
-        f"`{direct_wh}`\n\n"
+        f"`{direct_wh}`\nأضف X-Webhook-Secret من إعدادات السيرفر عبر Header وليس داخل الرابط.\n\n"
         f"3️⃣ **توجيه يدوي سريع من تيليجرام:**\n"
         f"• `/sms <نص رسالة التحويل>` — البوت يحللها ويشحن العميل فوراً.\n\n"
         f"4️⃣ **فحص صور الإيصالات بالـ AI:**\n"
@@ -26499,14 +26535,14 @@ def admin_callbacks(call):
         try: bot.answer_callback_query(call.id)
         except: pass
         base_url = get_public_base_url()
-        hook_url = f"{base_url}/api/v1/webhook/notifyhook?secret={WEBHOOK_SECRET}"
+        hook_url = f"{base_url}/api/v1/webhook/notifyhook"
         txt = (
             f"🔔 **ربط البوت بتطبيق NotifyHook للشحن التلقائي:**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"🔗 **رابط الـ Webhook (انسخه كما هو في NotifyHook):**\n`{hook_url}`\n\n"
             f"⚙️ **طريقة الربط في التطبيق:**\n"
             f"1️⃣ Method: `POST`\n"
-            f"2️⃣ Content-Type: `JSON` أو `Form`\n"
+            f"2️⃣ Content-Type: `JSON` أو `Form`، وأضف `X-Webhook-Secret` من إعدادات السيرفر الخاصة.\n"
             f"3️⃣ أرسل نص الإشعار في حقل `text` أو `message` أو `title`.\n\n"
             f"💡 يدعم تلقائياً إشعارات: **فودافون كاش، إنستاباي، أورنج، اتصالات، وWE Pay**."
         )

@@ -1,0 +1,30 @@
+name: Security review
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  access-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Scan tracked files without exposing secrets
+        run: python scripts/check_secrets.py
+      - name: Compile and test least privilege and safe evidence processing
+        run: |
+          python -m py_compile bot.py smart_core/access_security.py smart_core/storage.py
+          node --check docs/sync.js
+          python -m unittest discover -s tests -p test_access_security.py -v
+          python -m unittest discover -s tests -p test_security_hardening.py -v
+      - name: Verify frontend and request budgets
+        run: |
+          python -m unittest discover -s tests -p test_dashboard_ui.py -v
+          python -m unittest discover -s tests -p test_request_budget.py -v
