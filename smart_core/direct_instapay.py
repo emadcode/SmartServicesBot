@@ -44,6 +44,8 @@ def still_authorized(c,pending,processed,now,policy):
             if k==rid or not isinstance(v,dict) or v.get("status")!="pending":continue
             if str(v.get("sender_name") or "").lower()==c["direct_ipa"]:return False
             if str(v.get("user_id"))==uid and "instapay" in str(v.get("method","")).lower() and piastres(v.get("amount_egp",v.get("amount")))==c["amount"]:return False
+        old_notification=processed.get(notification_amount_alias(c["direct_ipa"],c["amount"]))
+        if isinstance(old_notification,dict) and abs(int(old_notification.get("notification_occurred") or 0)-event)<=900:return False
         for k in (c["ref"],"scg_ref_instapay_"+c["ref"].upper(),"scg_ipobs_"+c["observation_id"],rid):
             m=processed.get(k)
             if m is not None and not (isinstance(m,dict) and m.get("status")=="reserved" and m.get("req_id")==rid and str(m.get("uid"))==uid and m.get("ref")==c["ref"] and m.get("direct_observation_id")==c["observation_id"]):return False
@@ -77,3 +79,92 @@ def routed_snapshot(c,pending):
     rid=c["external_id"];req=dict(pending[rid])
     req.update({"receiving_provider":"instapay","receiving_account":c["account"],"phone":c["direct_ipa"],"sender":c["direct_ipa"],"sender_name":c["direct_ipa"],"ref":c["ref"],"time":req["direct_checkout_at"]})
     return {rid:req}
+
+
+# A notification-only credit deliberately uses a LOCAL observation ID, never a manufactured bank reference.
+# Without the bank reference, repeated equal payments from this payer must remain review-only.
+def notification_ref(observation_id):
+    return "IPOBS_" + str(observation_id).replace("-", "").upper()
+
+def notification_amount_alias(ipa, amount):
+    return "scg_ipobs_amount_" + hashlib.sha256((str(ipa).lower()+"|"+str(amount)).encode()).hexdigest()
+
+def notification_aliases(c):
+    return {notification_amount_alias(c["direct_ipa"],c["amount"]), str(c["external_id"])}
+
+def active_notification_source(sources, policy):
+    return any(isinstance(s,dict) and s.get("id")==policy.get("notification_source")
+        and s.get("enabled") in (True,1) and s.get("provider")=="instapay"
+        and s.get("source_type")=="notification" and s.get("receiving_account")==policy.get("account")
+        and s.get("package_name")=="com.egyptianbanks.instapay" and re.fullmatch(r"[0-9a-fA-F]{64}",str(s.get("signer_sha256") or ""))
+        and s.get("verification_mode")=="monitoring_only" for s in sources)
+
+def notification_authorized(c,pending,processed,now,policy):
+    try:
+        if not policy.get("enabled") or not policy.get("notification_enabled") or c.get("direct_instapay_notification_only") is not True:
+            return False
+        if c.get("source")!="notification" or c.get("provider")!="instapay" or c.get("device_source_allowed") is not True or c.get("notification_source_active") is not True:
+            return False
+        if c.get("account")!=policy.get("account") or c.get("device")!=policy.get("device") or c.get("source_id")!=policy.get("notification_source"):
+            return False
+        oid=str(c["observation_id"]); ipa=str(c["direct_ipa"]).lower()
+        if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",oid) or c.get("event_id")!=oid or c.get("ref")!=notification_ref(oid) or c.get("sender")!=ipa:
+            return False
+        if c.get("matching_status")!="unlinked_or_ambiguous_review" or c.get("possible_receiving_ref") or c.get("no_bank_conflict") is not True or c.get("unique_notification") is not True:
+            return False
+        amount=c["amount"]
+        if type(amount) is not int or not 500<=amount<=50000:return False
+        event=int(c["occurred"]); received=int(c["received"]); cut=int(policy["notification_cutover"])
+        # Short freshness window, no retroactive activation, wait for delayed second notification/SMS.
+        if not (cut<=event<=received<=now and received-event<=120 and now-received>=20 and now-event<=300):return False
+        payer=registered_payer(ipa,pending,processed)
+        if not payer or int(payer.get("verified_at") or 0)>=event:return False
+        uid=str(payer["uid"]); rid=str(c["external_id"]); req=pending.get(rid)
+        if not isinstance(req,dict) or req.get("status")!="pending" or str(req.get("user_id"))!=uid or req.get("receipt_processing") or req.get("receipt_review_required"):return False
+        if "instapay" not in str(req.get("method","")).lower() or req.get("wallet_intent_id"):return False
+        # A name/photo alone is not a possession claim for the notification-only path.
+        if str(req.get("sender_name") or "").strip().lower()!=ipa:return False
+        start=int(req.get("direct_checkout_at") or 0)
+        if not cut<=start<=event or event-start>900 or piastres(req.get("amount_egp",req.get("amount")))!=amount:return False
+        for key,v in pending.items():
+            if str(key)==rid or not isinstance(v,dict):continue
+            same_uid=str(v.get("user_id"))==uid
+            is_direct="instapay" in str(v.get("method","")).lower() and not v.get("wallet_intent_id")
+            if v.get("status")=="pending":
+                if str(v.get("sender_name") or "").strip().lower()==ipa or (same_uid and is_direct):return False
+            # A fresh notification ID after a resend is not proof of a second bank transfer.
+            # Previously settled equal payments from this payer need a real bank reference.
+            elif same_uid and is_direct and v.get("status") in ("approved","completed","completed_ai") and piastres(v.get("amount_egp",v.get("amount")))==amount:
+                return False
+        for key in (c["ref"],"scg_ref_instapay_"+c["ref"].upper(),"scg_ipobs_"+oid,*notification_aliases(c)):
+            mark=processed.get(key)
+            if mark is not None and not (isinstance(mark,dict) and mark.get("status")=="reserved" and mark.get("req_id")==rid and str(mark.get("uid"))==uid and mark.get("ref")==c["ref"] and mark.get("direct_observation_id")==oid):return False
+        # If the user already settled this amount via a manual or paired request during this checkout, do not credit.
+        return True
+    except (KeyError,TypeError,ValueError,OverflowError):return False
+
+def notification_candidates(transfers,observations,pending,processed,now,policy,sources):
+    if not policy.get("notification_enabled") or not active_notification_source(sources,policy):return []
+    out=[]
+    for o in observations:
+        if not isinstance(o,dict) or o.get("kind")!="notification_observation" or o.get("sender_type")!="ipa":continue
+        if o.get("source_id")!=policy.get("notification_source"):continue
+        ipa=str(o.get("sender") or "").strip().lower()
+        payer=registered_payer(ipa,pending,processed)
+        if not payer:continue
+        try:
+            event=int(o["occurred"]);amount=o["amount"];oid=str(o["id"])
+            # Fail closed when a busy account truncates the relevant evidence window.
+            if len(transfers)>=100 and min(int(t.get("occurred") or 0) for t in transfers if isinstance(t,dict))>event-120:continue
+            if len(observations)>=100 and min(int(v.get("received") or 0) for v in observations if isinstance(v,dict))>event-300:continue
+            # Ambiguous bank events and duplicate app alerts must not become fallback credits.
+            bank_conflict=any(isinstance(t,dict) and t.get("provider")=="instapay" and t.get("account")==o.get("account") and t.get("amount")==amount and abs(int(t.get("occurred") or 0)-event)<=120 for t in transfers)
+            duplicate=any(isinstance(v,dict) and v.get("id")!=oid and v.get("account")==o.get("account") and str(v.get("sender") or "").lower()==ipa and v.get("amount")==amount for v in observations)
+            if bank_conflict or duplicate:continue
+            for rid,req in pending.items():
+                if not isinstance(req,dict) or str(req.get("user_id"))!=str(payer.get("uid")):continue
+                c={**o,"source":"notification","ref":notification_ref(oid),"event_id":oid,"observation_id":oid,"direct_ipa":ipa,"sender":ipa,"external_id":rid,
+                   "direct_instapay_notification_only":True,"device_source_allowed":True,"notification_source_active":True,"no_bank_conflict":True,"unique_notification":True}
+                if notification_authorized(c,pending,processed,now,policy):out.append(c)
+        except (KeyError,TypeError,ValueError,OverflowError):continue
+    return [c for c in out if all(sum(v[k]==c[k] for v in out)==1 for k in ("external_id","ref","observation_id"))]
