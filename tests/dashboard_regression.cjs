@@ -22,7 +22,7 @@ class Element {
 }
 const nodes={};
 for(const id of ['ccOrderRows','ccOrderCount','ccOrderPrev','ccOrderNext','ccOrderQuery','ccOrderGov','ccOrderStatus',
- 'ccMetrics','ccChart','neonOrderLegend','neonOrderDonut','neonCatalogQuery','neonCatalogCategory','neonCatalogGrid',
+ 'ccMetrics','ssPendingQueue','ccChart','neonOrderLegend','neonOrderDonut','neonCatalogQuery','neonCatalogCategory','neonCatalogGrid',
  'catalogNext','catalogPrev','catalogPageInfo'])nodes[id]=new Element();
 const ctx=vm.createContext({
   document:{createElement:()=>new Element(),createTextNode:s=>s},
@@ -44,7 +44,12 @@ ctx.ssV3Data=state;
 for(const period of ['week','month','year']){
   ctx.ssV3Range=period;
   ctx.neonRender(state,true);
-  const cards=nodes.ccMetrics.children;
+  const cards=nodes.ssPendingQueue.children;
+  const sales=nodes.ccMetrics.children;
+  assert.equal(cards.length,3);
+  assert.equal(sales.length,4);
+  sales[0].click();
+  assert.equal(ctx.route,'finance');
   assert.deepEqual(cards.slice(0,2).map(e=>e.children[1].textContent),['8','0']);
   assert(!nodes.ccChart.innerHTML.includes('NaN'));
   assert.deepEqual(nodes.neonOrderLegend.children.map(e=>e.children[1].textContent),['79','0','8']);

@@ -37,9 +37,13 @@ with sync_playwright() as pw:
         p.evaluate("""state=>{document.querySelector('#adminAuthGate').style.display='none';document.querySelector('#adminWrap').style.display='grid';window.STATE=state;ssV3Data=state;ssV3Render(state,false);neonRender(state,false);window.ssRenderNotifications?.(state);}""",state)
         p.evaluate("""()=>{document.querySelector('#ssGreeting').insertAdjacentHTML('afterend','<small style="color:var(--ss-muted)">معاينة محلية ببيانات تجريبية</small>')}""")
         p.wait_for_timeout(800)
+        p.mouse.move(1,1)
+        p.evaluate('window.scrollTo(0,0)')
         p.screenshot(path=str(SCREENSHOTS/(name+'-light.png')),full_page=True)
+        p.screenshot(path=str(SCREENSHOTS/(name+'-light-fold.png')))
         assert p.evaluate('document.documentElement.scrollWidth-innerWidth') <= 1
-        assert p.locator('#ccMetrics button').count()==7
+        assert p.locator('#ccMetrics button').count()==4
+        assert p.locator('#ssPendingQueue button').count()==3
         assert not errors, errors
         assert p.locator('#ccOrders tr').count()==5
         assert p.locator('#ccChart svg').is_visible()
@@ -48,18 +52,33 @@ with sync_playwright() as pw:
         assert p.locator('#ssExecKpis').is_visible()
         p.locator('details.performance summary').click()
         p.locator('#ssThemeToggle').click();p.wait_for_timeout(200)
+        p.mouse.move(1,1)
+        p.evaluate('window.scrollTo(0,0)')
+        p.wait_for_timeout(100)
         assert p.evaluate('document.documentElement.dataset.theme') == 'dark'
         p.screenshot(path=str(SCREENSHOTS/(name+'-dark.png')),full_page=True)
-        if name=='mobile':
-            p.get_by_role('button',name='فتح القائمة').click();assert p.locator('#ssV3Sidebar').is_visible();p.locator('[data-cc-key="deposits"]').click()
-        else:p.locator('[data-cc-key="deposits"]').click()
-        p.wait_for_timeout(250)
-        assert p.locator('#tab-deposits').is_visible()
-        for key in ['payments','real_transfers','users','orders','finance','prices','master']:
+        p.screenshot(path=str(SCREENSHOTS/(name+'-dark-fold.png')))
+        def navigate(key, group):
             if name=='mobile':
                 p.get_by_role('button',name='فتح القائمة').click()
+                assert p.locator('#ssV3Sidebar').is_visible()
+            p.locator(f'#ssWorkspaceRail [data-workspace="{group}"]').click()
+            assert p.locator(f'#ssWorkspaceRail [data-workspace="{group}"]').get_attribute('aria-pressed')=='true'
             p.locator(f'[data-cc-key="{key}"]').click()
             assert p.locator('#tab-'+key).is_visible(), key
+        if name=='desktop':
+            p.locator('#neonCollapse').click()
+            assert p.locator('#adminWrap').evaluate("(el)=>el.classList.contains('neon-collapsed')")
+            p.locator('#ssWorkspaceRail [data-workspace="1"]').click()
+            assert not p.locator('#adminWrap').evaluate("(el)=>el.classList.contains('neon-collapsed')")
+        for key,group in [('deposits',1),('payments',1),('real_transfers',1),('users',1),('orders',1),('finance',1),('prices',1),('monitoring',2),('security',3),('master',0)]:
+            navigate(key,group)
+        # Pending and finance tiles are still the original navigation actions.
+        p.locator('#ssPendingQueue button').last.click()
+        assert p.locator('#tab-deposits').is_visible()
+        navigate('master',0)
+        p.locator('#ccMetrics button').first.click()
+        assert p.locator('#tab-finance').is_visible()
         # Search uses the real navigation binding.
         p.locator('#ccSearch').fill('العملاء')
         p.locator('#ccSearchResults button').first.click()

@@ -34,7 +34,10 @@ class HumanDesignTests(unittest.TestCase):
     def test_priority_and_preservation(self):
         overview=PAGE.split('id="ssV3Overview"',1)[1].split('</main>',1)[0]
         self.assertLess(overview.index('id="ccMetrics"'),overview.index('id="ccOrders"'))
-        self.assertLess(overview.index('id="ccOrders"'),overview.index('id="ssV3Analytics"'))
+        self.assertLess(overview.index('id="ssV3Analytics"'),overview.index('id="ccOrders"'))
+        self.assertIn('id="ssPendingQueue"',overview)
+        self.assertIn('id="ssWorkspaceRail"',PAGE)
+        self.assertIn('class="ss-finance-grid"',overview)
         for id in ('ssEgyptSection','ssGovList','ssActList','neonPopular','ssExecKpis','neonOrderDonut'):
             self.assertIn('id="'+id+'"',overview)
         for name in ('deposits','payments','real_transfers','users','orders','finance','prices','nora'):
