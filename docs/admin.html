@@ -29,8 +29,8 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="./sync.js?v=3.1.0"></script>
-  <link rel="stylesheet" href="./assets/smart-saas.css?v=14">
-  <link rel="stylesheet" href="./assets/customer-workspace.css?v=1">
+  <link rel="stylesheet" href="./assets/smart-saas.css?v=15">
+  <link rel="stylesheet" href="./assets/customer-workspace.css?v=2">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
 <style id="noor-character-style">
@@ -78,27 +78,27 @@
         <div class="vx-auth-brand">Smart Service</div>
         <h2 class="vx-auth-title">الدخول إلى لوحة الإدارة</h2>
         <p id="authGateDesc" class="vx-auth-desc">
-          أدخل <b>مفتاح الأدمن السري</b> (المتوفر داخل لوحة البوت على تيليجرام) للتحكم الكامل في البوت والموقع:
+          استخدم مفتاح الإدارة الموجود في بوت تيليجرام لفتح لوحة المتجر. لا تشارك المفتاح مع أي شخص.
         </p>
         <div class="vx-auth-form">
           <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
             style="display:none;">
           <label for="gateKeyInput" class="vx-auth-label">مفتاح الأدمن السري</label>
           <div class="vx-auth-field">
-            <span class="vx-auth-field-ico">🔑</span>
+            <span class="vx-auth-field-ico" aria-hidden="true"><svg class="ss-ic" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
             <input id="gateKeyInput" type="password" autocomplete="current-password"
-              placeholder="أدخل الرقم السري / مفتاح الأدمن..."
+              placeholder="مفتاح الإدارة"
               onkeydown="if(event.key==='Enter')unlockWithGateKey()">
-            <button type="button" class="vx-auth-eye" title="إظهار / إخفاء المفتاح"
-              onclick="const inp=document.getElementById('gateKeyInput'); const isPwd=inp.type==='password'; inp.type=isPwd?'text':'password'; this.textContent=isPwd?'🙈':'👁️';">👁️</button>
+            <button type="button" class="vx-auth-eye" title="إظهار أو إخفاء المفتاح" aria-label="إظهار المفتاح" aria-pressed="false"
+              onclick="const inp=document.getElementById('gateKeyInput'); const isPwd=inp.type==='password'; inp.type=isPwd?'text':'password'; this.setAttribute('aria-pressed',String(isPwd)); this.setAttribute('aria-label',isPwd?'إخفاء المفتاح':'إظهار المفتاح');"><svg class="ss-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
-          <button type="button" class="btn-ok vx-auth-submit" onclick="unlockWithGateKey()">تسجيل الدخول للوحة التحكم</button>
+          <button type="button" class="btn-ok vx-auth-submit" onclick="unlockWithGateKey()">دخول لوحة الإدارة</button>
         </div>
         <div id="authGateErr" style="display:none;"></div>
         <div class="vx-auth-foot">
           <a href="./index.html">العودة للمتجر</a>
           <a href="javascript:void(0)"
-            onclick="const el=document.getElementById('gateApiInput'); el.style.display=el.style.display==='none'?'block':'none';">⚙️ تغيير رابط السيرفر</a>
+            onclick="const el=document.getElementById('gateApiInput'); el.style.display=el.style.display==='none'?'block':'none';">تغيير عنوان السيرفر</a>
         </div>
       </div>
     </div>
@@ -107,7 +107,7 @@
   <div class="saas-sidebar-backdrop" id="saasSidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
   <div class="wrap saas-shell ss-v3-app" id="adminWrap" style="display:none;">
 <!-- cc-sidebar:start -->
-<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><img src="./brand_logo.svg" alt="SmartService" width="36" height="36"></span><div class="neon-brand-name"><strong>SmartService</strong><small>لوحة الإدارة الذكية</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>
+<aside id="ssV3Sidebar" aria-label="التنقل الرئيسي"><div class="cc-brand"><span class="cc-mark"><img src="./brand_logo.svg" alt="SmartService" width="36" height="36"></span><div class="neon-brand-name"><strong>SmartService</strong><small>لوحة إدارة المتجر</small></div><button type="button" id="neonCollapse" aria-label="طي القائمة" title="طي القائمة">‹</button></div><nav>
 <details class="cc-nav-group" open><summary class="cc-nav-label">مساحة العمل</summary>
 <button type="button" class="cc-nav-item" data-cc-key="master" aria-current="page" onclick="ssV3Navigate(&quot;master&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>نظرة عامة</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="nora" onclick="ssV3Navigate(&quot;nora&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>مساعدة نورا</span></button>
@@ -129,7 +129,7 @@
 <button type="button" class="cc-nav-item" data-cc-key="bot_studio" onclick="ssV3Navigate(&quot;bot_studio&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg><span>استوديو تصميم البوت</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="botlooks" onclick="ssV3Navigate('botlooks')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M12 10v11"/></svg><span>مظهر البوت</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="campaigns" onclick="ssV3Navigate(&quot;campaigns&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 15l2 6H6l-2-6"/></svg><span>التسويق والحملات</span></button>
-<button type="button" class="cc-nav-item" data-cc-key="automation" onclick="ssV3Navigate(&quot;automation&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>الأتمتة الذكية</span></button>
+<button type="button" class="cc-nav-item" data-cc-key="automation" onclick="ssV3Navigate(&quot;automation&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>الأتمتة</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="extapi" onclick="ssV3Navigate(&quot;extapi&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>تكاملات API</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="monitoring" onclick="ssV3Navigate(&quot;monitoring&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>مراقبة النظام</span></button>
 <button type="button" class="cc-nav-item" data-cc-key="backups" onclick="ssV3Navigate(&quot;backups&quot;)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>النسخ الاحتياطي</span></button>
@@ -293,7 +293,7 @@
 <article class="ss-module-card"><h3>المالية والمحافظ</h3><p>متابعة السجلات والحركات المالية.</p><button type="button" onclick="ssNavigate(&#x27;finance&#x27;)">فتح المركز المالي</button></article>
 <article class="ss-module-card"><h3>إشعارات الهاتف</h3><p>عرض إشعارات الدفع الواردة.</p><button type="button" onclick="ssNavigate(&#x27;phone_feed&#x27;)">عرض الإشعارات</button></article>
 </div></section>
-<section id="tab-automation" class="section card ss-workspace-page" dir="rtl"><header class="ss-module-heading"><div class="ss-page-kicker">مساحة العمل</div><h2>الأتمتة الذكية</h2><p>الوصول إلى أدوات التشغيل الذكي المتاحة في المشروع.</p></header><div class="ss-module-grid">
+<section id="tab-automation" class="section card ss-workspace-page" dir="rtl"><header class="ss-module-heading"><div class="ss-page-kicker">مساحة العمل</div><h2>الأتمتة</h2><p>الوصول إلى متابعة الإيصالات وإدارة أدوات تشغيل البوت.</p></header><div class="ss-module-grid">
 <article class="ss-module-card"><h3>الإيصالات</h3><p>متابعة أدوات معالجة الإيصالات.</p><button type="button" onclick="ssNavigate(&#x27;receipt_ai&#x27;)">فتح الأداة</button></article>
 <article class="ss-module-card"><h3>نمو القناة</h3><p>متابعة أدوات نمو قناة تيليجرام.</p><button type="button" onclick="ssNavigate(&#x27;growth&#x27;)">فتح المركز</button></article>
 <article class="ss-module-card"><h3>مساعدة نور</h3><p>اسأل نور عن بيانات المتجر المتاحة.</p><button type="button" onclick="ssNavigate(&#x27;nora&#x27;)">فتح نور</button></article>
@@ -342,6 +342,7 @@
         <header class="ss-exec-head" id="ssOverviewHead">
           <div>
             <h1 id="ssGreeting">متابعة المتجر والبوت</h1>
+            <p>راجع الشحن والطلبات، وتابع أداء المبيعات من مكان واحد.</p>
           </div>
           <div class="ss-exec-actions">
             <span id="ssSyncStamp" class="ss-sync-pill" data-state="offline"><i></i><span>آخر مزامنة: غير متصل</span></span>
@@ -366,10 +367,39 @@
           <small id="ssActiveTime">بانتظار الاتصال</small>
         </section>
 
-        <section id="ccMetrics" class="ss-kpi-grid" aria-label="المؤشرات الرئيسية">
-          <p class="ss-muted" role="status">في انتظار بيانات الطلبات والشحن</p>
+        <section class="operations-desk" aria-labelledby="operationsTitle">
+          <header class="operations-heading">
+            <div><h2 id="operationsTitle">متابعة العمل</h2><p>ابدأ بالطلبات والشحن الذي يحتاج إلى متابعة، ثم راجع إجمالي النشاط.</p></div>
+            <button type="button" class="ss-btn" onclick="ssV3Navigate('real_transfers')">التحويلات الواردة</button>
+          </header>
+          <div id="ccMetrics" class="ss-kpi-grid" aria-label="المؤشرات الرئيسية">
+            <p class="ss-muted" role="status">في انتظار بيانات الطلبات والشحن</p>
+          </div>
         </section>
 
+
+        <div class="ss-grid-2 operational-feed">
+          <section class="ss-panel">
+            <div class="ss-panel-head">
+              <div><h2>آخر الطلبات</h2></div>
+              <button type="button" class="ss-btn" onclick="showOrderSubset()">كل الطلبات</button>
+            </div>
+            <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div>
+          </section>
+          <section class="ss-panel" id="ssLiveActivityCard">
+            <div class="ss-panel-head ss-wrap">
+              <div><h2>آخر أحداث البوت والدفع</h2></div>
+              <div class="ss-act-filters" id="ssActFilters">
+                <button type="button" class="ss-pill" data-cat="all" aria-pressed="true">الكل</button>
+                <button type="button" class="ss-pill" data-cat="order" aria-pressed="false">طلبات</button>
+                <button type="button" class="ss-pill" data-cat="payment" aria-pressed="false">مدفوعات</button>
+                <button type="button" class="ss-pill" data-cat="bot" aria-pressed="false">البوت</button>
+              </div>
+            </div>
+            <div id="ssActList" class="ss-act-list"><div class="ss-empty-mini">لا توجد أحداث مسجّلة حتى الآن.</div></div>
+            <div id="ccInsights" class="neon-status-legend" style="margin-top:10px;"></div>
+          </section>
+        </div>
 
         <div class="ss-grid-2 sales-trends">
           <section class="ss-panel" id="ssV3Analytics">
@@ -405,7 +435,7 @@
             <div>
               
               <h2>المبيعات حسب المحافظة</h2>
-              <p class="ss-muted">تُحتسب فقط من المحافظة المؤكدة برضا العميل داخل الطلب — بدون أي تخمين من IP، مع فصل الطلبات غير المحددة.</p>
+              <p class="ss-muted">تظهر المبيعات حسب المحافظة التي اختارها العميل. الطلبات التي لم يحدد أصحابها محافظة تظهر منفصلة.</p>
             </div>
             <div class="ss-map-filters" id="ssMapFilters">
               <select id="ssMapDatePreset" aria-label="الفترة الزمنية">
@@ -459,28 +489,6 @@
           <div id="neonPopular" class="neon-popular-grid"></div>
         </section>
 
-        <div class="ss-grid-2">
-          <section class="ss-panel">
-            <div class="ss-panel-head">
-              <div><h2>آخر الطلبات</h2></div>
-              <button type="button" class="ss-btn" onclick="showOrderSubset()">كل الطلبات</button>
-            </div>
-            <div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ccOrders"></tbody></table></div>
-          </section>
-          <section class="ss-panel" id="ssLiveActivityCard">
-            <div class="ss-panel-head ss-wrap">
-              <div><h2>النشاط المباشر والمتابعة</h2></div>
-              <div class="ss-act-filters" id="ssActFilters">
-                <button type="button" class="ss-pill" data-cat="all" aria-pressed="true">الكل</button>
-                <button type="button" class="ss-pill" data-cat="order" aria-pressed="false">طلبات</button>
-                <button type="button" class="ss-pill" data-cat="payment" aria-pressed="false">مدفوعات</button>
-                <button type="button" class="ss-pill" data-cat="bot" aria-pressed="false">البوت</button>
-              </div>
-            </div>
-            <div id="ssActList" class="ss-act-list"><div class="ss-empty-mini">لا توجد أحداث مباشرة مسجّلة حالياً.</div></div>
-            <div id="ccInsights" class="neon-status-legend" style="margin-top:10px;"></div>
-          </section>
-        </div>
       </main>
     </div>
 
@@ -5011,7 +5019,7 @@
       const wrap = document.getElementById('adminWrap');
       const errEl = document.getElementById('authGateErr');
       if (wrap) wrap.style.display = 'none';
-      if (gate) gate.style.display = 'block';
+      if (gate) gate.style.display = 'flex';
       if (errEl) {
         errEl.style.color = '#f87171';
         errEl.textContent = msg;
@@ -17398,7 +17406,7 @@ const ssV3Titles = {
   master:'نظرة عامة', orders:'الطلبات', users:'العملاء', prices:'المنتجات والخدمات',
   finance:'المركز المالي', deposits:'طلبات الشحن', payments:'إدارة المدفوعات', real_transfers:'التحويلات الحقيقية والتحقق المعتمد', gateway_test:'اختبار بوابة الدفع (Sandbox)',
   botlooks:'مظهر البوت', bot_studio:'استوديو تصميم البوت (Bot Studio)', botstyle:'تخصيص البوت', website:'إدارة الموقع', tg_bot:'بوت تيليجرام', campaigns:'التسويق والحملات',
-  automation:'الأتمتة الذكية', extapi:'تكاملات API', monitoring:'مراقبة النظام',
+  automation:'الأتمتة', extapi:'تكاملات API', monitoring:'مراقبة النظام',
   backups:'النسخ الاحتياطي', settings:'الإعدادات', security:'الأمان والصلاحيات',
   notifications:'الإشعارات', tickets:'الدعم', phone_feed:'إشعارات الهاتف',
   broadcast:'نشر العروض', bot_emojis:'استوديو الإيموجي', receipt_ai:'الإيصالات', growth:'نمو القناة', api_monitor:'متابعة المزودين'

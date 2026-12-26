@@ -1,6 +1,6 @@
 /* Customer directory and daytime contrast */
 body[data-theme="light"],body.theme-light{
- --ss-muted:#475569;--ss-accent:#1d4ed8;--ss-ok:#04634d;--ss-warn:#894100;--ss-bad:#b42338;--ss-border-strong:#98a9bf;--muted:#475569
+ --ss-muted:#526963;--ss-accent:#275d59;--ss-ok:#216749;--ss-warn:#89531e;--ss-bad:#a12e3d;--ss-border-strong:#aebcb5;--muted:#526963
 }
 #tab-users{min-width:0;color:var(--ss-ink)}
 #tab-users #usersBalSummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
@@ -35,9 +35,9 @@ body[data-theme="light"],body.theme-light{
 #tab-users .customer-table td:last-child{max-width:200px}
 body[data-theme=light] #tab-users :is(.btn-ok,.btn-danger){color:white!important;background:#04634d!important}
 body[data-theme=light] #tab-users .btn-danger{background:#ac213b!important}
-body[data-theme=light] #tab-users td [style*="color:#"],body[data-theme=light] #aiApiConfigPanel :is(span,div,code){color:#174587!important}
+body[data-theme=light] #tab-users td [style*="color:#"],body[data-theme=light] #aiApiConfigPanel :is(span,div,code){color:#275d59!important}
 body[data-theme=light] #tab-users .badge-success{color:#065f46!important;background:#d1fae5!important}
-body[data-theme=light] #tab-users .btn-muted{background:#f1f5f9!important;color:#233756!important;border:1px solid #a4b5cc}
+body[data-theme=light] #tab-users .btn-muted{background:var(--ss-subtle)!important;color:var(--ss-ink-2)!important;border:1px solid var(--ss-border-strong)}
 #ssNoraDialog #aiApiConfigPanel{max-height:50%;overflow:auto}
 #noraGroq{border-top:1px solid var(--ss-border);margin-top:10px;padding-top:10px;line-height:1.7;color:var(--ss-ink);font-size:13px}
 #noraGroq a{color:var(--ss-accent)}
