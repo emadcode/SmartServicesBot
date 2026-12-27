@@ -32,7 +32,8 @@ with sync_playwright() as p:
   page.add_init_script(f"""localStorage.setItem('ss_api_url','{base}');sessionStorage.setItem('ss_admin_key','fixture-local-only');sessionStorage.setItem('ss_admin_verified','1');""")
   page.goto(base+'/admin.html?api='+base)
   page.wait_for_selector('#adminWrap',state='visible',timeout=20000)
-  page.wait_for_selector('#lvEarthCanvas[data-ready=true]',timeout=20000)
+  page.wait_for_selector('#lvEarthCanvas[data-ready=true]',state='attached',timeout=20000)
+  page.wait_for_function("document.getElementById('paOrders')?.textContent==='28'",timeout=20000)
   page.evaluate("document.fonts.ready")
   page.evaluate("""()=>{const note=document.createElement('p');note.textContent='معاينة اختبار · بيانات اصطناعية بالكامل';note.style='position:fixed;bottom:0;left:0;z-index:99999;background:#fff;color:#242424;border:1px solid #aaa;padding:4px 8px;font:12px Arial;pointer-events:none';document.body.append(note)}""")
   return page
@@ -40,8 +41,9 @@ with sync_playwright() as p:
  print('loaded',page.locator('#lvOrders').inner_text(),page.locator('#lvCustomers').inner_text(),errors)
  assert page.locator('#lvOrders').inner_text()=='28'
  assert page.locator('#lvSignal').evaluate("e=>getComputedStyle(e).display==='none'")
- page.locator('#ssLiveView').scroll_into_view_if_needed();page.evaluate('scrollTo(0,0)');page.screenshot(path=OUT/'integrated-light.png')
- page.locator('#ssThemeToggle').click();page.screenshot(path=OUT/'integrated-dark.png')
+ page.evaluate('scrollTo(0,0)');page.screenshot(path=OUT/'integrated-dark.png')
+ page.locator('#ssThemeToggle').click();page.screenshot(path=OUT/'integrated-light.png')
+ page.locator('.pa-map-preview').click()
  state['geo_purchases'].insert(0,{'order_id':'FIXTURE-002','date':'2026-12-27 02:40:05','service':'شراء تجريبي جديد','amount':150,'source':'telegram_bot','status':'completed','governorate_code':'CAI'})
  state['last_sync_at']='2026-12-27 02:40:08';page.evaluate('loadState(true)');page.wait_for_function("document.getElementById('lvNewEvent').textContent.includes('1 حدث جديد')",timeout=20000)
  assert 'القاهرة' in page.locator('#lvDetail').inner_text();page.wait_for_function("getComputedStyle(document.getElementById('lvSignal')).display!=='none'");page.screenshot(path=OUT/'integrated-event.png')
