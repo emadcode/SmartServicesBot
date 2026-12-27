@@ -8,7 +8,7 @@
   if (!app) return;
   const mobile = matchMedia('(max-width:1024px)');
   const en = () => root.lang === 'en';
-  const tr = (ar,english) => en() ? english : ar;
+  const tr = (ar,english) => en() ? english : (window.SSFinanceModel?.digits(ar)||ar);
   const nav = $('ssV3Sidebar');
   const routeButtons = [...nav.querySelectorAll('[data-cc-key]')];
   const routeLabels = Object.fromEntries(routeButtons.map(btn=>[
@@ -165,12 +165,12 @@
     while((node=walk.nextNode())){
       if(!node.parentElement || node.parentElement.closest('script,style,textarea,code,[data-ws-ar]'))continue;
       const old=node.textContent.trim();
-      const next=(en()?phrases:reverse)[old];
-      if(next)node.textContent=node.textContent.replace(old,next);
+      const next=(en()?phrases:reverse)[window.SSFinanceModel?.digits(old,true)||old];
+      if(next)node.textContent=node.textContent.replace(old,en()?next:(window.SSFinanceModel?.digits(next)||next));
     }
   }
   function applyLocale(){
-    document.querySelectorAll('[data-ws-ar][data-ws-en]').forEach(e=>{const content=en()?e.dataset.wsEn:e.dataset.wsAr;if(e.textContent!==content)e.textContent=content;});
+    document.querySelectorAll('[data-ws-ar][data-ws-en]').forEach(e=>{const content=en()?e.dataset.wsEn:(window.SSFinanceModel?.digits(e.dataset.wsAr)||e.dataset.wsAr);if(e.textContent!==content)e.textContent=content;});
     Object.entries(labels).forEach(([id,[ar,english]])=>{
       const e=$(id); if(!e)return;const title=tr(ar,english);e.setAttribute('aria-label',title);e.title=title;
     });
@@ -189,6 +189,10 @@
     const eye=document.querySelector('#adminAuthGate .vx-auth-eye');
     if(eye){const toggle=eye.getAttribute('aria-pressed')==='true'?tr('إخفاء المفتاح','Hide key'):tr('إظهار المفتاح','Show key');eye.title=toggle;eye.setAttribute('aria-label',toggle);}
     translateText($('ssV3Top'));translateText(nav);
+    const options={week:['آخر ٧ أيام','Last 7 days'],month:['آخر ٣٠ يومًا','Last 30 days'],year:['آخر سنة','Last year']};
+    for(const id of ['neonDate','wsMobileDate'])for(const option of ( $(id)?.querySelectorAll('option')||[] )){
+      const copy=options[option.value];if(copy)option.textContent=en()?copy[1]:copy[0];
+    }
     document.querySelectorAll('#adminWrap table.ws-card-table thead').forEach(t=>translateText(t));
     document.querySelectorAll('#adminWrap .ss-workspace-page[dir]').forEach(e=>e.removeAttribute('dir'));
     updateRoute(activeRoute());
@@ -509,6 +513,19 @@
   // Statement area on the left/start, exceptions beside it. On small screens
   // the exceptions and next actions appear before the long analytical series.
   const attention=document.createElement('div');attention.className='wb-attention';attention.append(review);
+  // Counts are presentation only. Keep the original total and active data
+  // nodes, but group them as 'active of total' inside the active-customer stat.
+  const active=get('faActiveCustomers'),totalCustomers=get('paCustomerCount');
+  if(active&&totalCustomers){const ratio=document.createElement('span');ratio.className='wb-customer-ratio';active.before(ratio);ratio.append(active,document.createTextNode(' '),totalCustomers);}
+  const pending=get('paReview')?.closest('button');
+  review.id='wbReviewQueue';review.tabIndex=-1;
+  if(pending){
+    pending.removeAttribute('onclick');pending.setAttribute('aria-controls',review.id);
+    pending.addEventListener('click',()=>{
+      review.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      review.focus({preventScroll:true});
+    });
+  }
   const actions=document.createElement('div');actions.className='wb-quick-actions';
   function action(ar,en,route,icon){
     const item=document.createElement('button');item.type='button';item.className='wb-quick-action';

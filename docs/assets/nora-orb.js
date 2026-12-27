@@ -26,7 +26,7 @@
    prevLang=lang;attribute(dialog,'dir',lang==='en'?'ltr':'rtl');attribute(dialog,'lang',lang);attribute(dialog,'aria-label',t.dialog);
    setText(dialog.querySelector('.ss-nora-hdr-info h2')||dialog.querySelector('h2'),t.title);
    const fab=byId('ssNoraFab');setText(fab?.querySelector('span'),t.title);label(fab,lang==='en'?'Open Nora':'فتح نورا');
-   label(byId('ssNoraDragHandle'),t.drag);attribute(byId('ssNoraDragHandle'),'title',t.dragTitle);
+   const drag=byId('ssNoraDragHandle');if(!drag?.hasAttribute('aria-expanded')){label(drag,t.drag);attribute(drag,'title',t.dragTitle);}
    label(byId('ssNoraUtilities'),t.utility);attribute(byId('ssNoraPrompts'),'aria-label',t.suggestions);
    attribute(byId('aiDrwMsgs'),'aria-label',t.log);attribute(byId('aiChatInput'),'aria-label',t.message);
    label(document.querySelector('#aiAssistantDrawer .ai-drw-foot .send'),t.send);label(byId('aiVoiceLang'),t.lang);label(byId('aiGoogleVoice'),t.voices);
@@ -44,8 +44,8 @@
    // Navigator status is only used to say "device offline"; online is NOT a claim that a provider is healthy.
    const actual=navigator.onLine===false?'offline':muted&&['idle','happy','concerned'].includes(raw)?'muted':raw;
    if(dialog.dataset.presentation!==actual)dialog.dataset.presentation=actual;
-   setText(byId('ssNoraStateText'),window.__SMARTSERVICE_PREVIEW_FIXTURE__&&actual==='idle'?(language()==='en'?'Preview · voice unavailable':'معاينة — الصوت غير متاح'):(t[actual]||t.idle));
-   const pressed=talk.getAttribute('aria-pressed')==='true';attribute(button,'aria-pressed',String(pressed));label(button,pressed?t.stop:t.start);
+   setText(byId('ssNoraStateText'),window.__SMARTSERVICE_PREVIEW_FIXTURE__&&actual==='idle'?(language()==='en'?'Voice unavailable':'الصوت غير متاح'):(t[actual]||t.idle));
+   const pressed=talk.getAttribute('aria-pressed')==='true';attribute(button,'aria-pressed',String(pressed));label(button,window.__SMARTSERVICE_PREVIEW_FIXTURE__?(language()==='en'?'Voice unavailable':'الصوت غير متاح'):pressed?t.stop:t.start);
    const mic=byId('aiMicBtn');const listening=raw==='listening';attribute(mic,'aria-pressed',String(listening));label(mic,listening?t.micStop:t.mic);
    const inp=byId('aiChatInput');if(inp)inp.placeholder=listening?t.listeningPrompt:t.message;
    const mute=byId('aiMuteBtn');label(mute,muted?t.unmute:t.mute);attribute(mute,'aria-pressed',String(Boolean(muted)));

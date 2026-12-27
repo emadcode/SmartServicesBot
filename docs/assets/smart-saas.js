@@ -18,7 +18,8 @@
   const geoEnglish = () => document.documentElement.lang.toLowerCase().startsWith('en');
   const geoT = (ar,en) => geoEnglish() ? en : ar;
   const geoName = row => geoEnglish() ? (row.en || row.ar) : (row.ar || row.en);
-  const geoN = n => n === null || n === undefined || n === '' || typeof n === 'boolean' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString(geoEnglish()?'en-GB':'ar-EG',{maximumFractionDigits:2});
+  const geoN = n => window.SSFinanceModel?.formatNumber(n,geoEnglish()) ?? (n === null || n === undefined || n === '' || typeof n === 'boolean' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString(geoEnglish()?'en-GB':'ar-EG-u-nu-arab',{maximumFractionDigits:2}));
+  const geoMoney = n => window.SSFinanceModel?.formatMoney(n,geoEnglish()) ?? (geoN(n)==='—'?'—':geoN(n)+geoT(' ج.م',' EGP'));
   let requestId = 0;
   let activityFilter = 'all';
   let lastActivityItems = [];
@@ -28,7 +29,7 @@
   ));
   const fmtNum = (n) => {
     const v = Number(n);
-    return Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
+    return Number.isFinite(v) ? v.toLocaleString(geoEnglish()?'en-GB':'ar-EG-u-nu-arab', { maximumFractionDigits: 2 }) : '—';
   };
 
   function applyTheme(mode, remember = true) {
@@ -263,7 +264,7 @@
     }
     const src = row.sources || {};
     const names=[['website',geoT('الموقع','Website')],['telegram_bot',geoT('البوت','Bot')],['reseller_api',geoT('الموزعين','Resellers')],['external_manual',geoT('خارجي','External')]];
-    const details=[ [geoT('قيمة الطلبات','Order value'),geoN(row.revenue)+' EGP'], [geoT('متوسط الطلب','Avg. order value'),geoN(row.aov)+' EGP'], [geoT('العملاء','Customers'),geoN(row.customers)], [geoT('الطلبات المكتملة','Completed orders'),geoN(row.completed_orders)] ];
+    const details=[ [geoT('قيمة الطلبات','Order value'),geoMoney(row.revenue)], [geoT('متوسط الطلب','Avg. order value'),geoMoney(row.aov)], [geoT('العملاء','Customers'),geoN(row.customers)], [geoT('الطلبات المكتملة','Completed orders'),geoN(row.completed_orders)] ];
     box.innerHTML =
       `<div class="ss-gdp-head"><div><h4>${esc(geoName(row))}</h4><small>${geoN(row.sales_pct)}% ${geoT('من إجمالي قيمة الطلبات','of total order value')}</small></div><span>${geoN(row.orders)} ${geoT('طلب','orders')}</span></div>
       <div class="ss-gdp-grid">${details.map(([name,value])=>`<div class="ss-gdp-stat"><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`).join('')}</div>
@@ -340,7 +341,7 @@
         const showTip=()=>{
           if(!tip)return;
           tip.hidden=false;
-          tip.innerHTML=`<strong>${esc(geoName(poly))}</strong><br>${geoT('الطلبات','Orders')}: <b>${geoN(val)}</b> / ${geoT('القيمة','Value')}: <b>${geoN(row?.revenue)} EGP</b>`;
+          tip.innerHTML=`<strong>${esc(geoName(poly))}</strong><br>${geoT('الطلبات','Orders')}: <b>${geoN(val)}</b> / ${geoT('القيمة','Value')}: <b>${geoMoney(row?.revenue)}</b>`;
         };
         path.addEventListener('pointerenter',showTip);
         path.addEventListener('focus',showTip);
@@ -367,7 +368,7 @@
     if (unkBox) {
       if (Number(unk.orders)>0) {
         unkBox.hidden=false;
-        unkBox.innerHTML=`<span>${geoT('غير محدد الموقع','Unknown location')}: <b>${geoN(unk.orders)}</b> ${geoT('طلب','orders')} / ${geoN(unk.revenue)} EGP</span><button type="button" id="ssUnkBtn">${geoT('عرض الطلبات غير المحددة','View unlocated orders')}</button>`;
+        unkBox.innerHTML=`<span>${geoT('غير محدد الموقع','Unknown location')}: <b>${geoN(unk.orders)}</b> ${geoT('طلب','orders')} / ${geoMoney(unk.revenue)}</span><button type="button" id="ssUnkBtn">${geoT('عرض الطلبات غير المحددة','View unlocated orders')}</button>`;
         document.getElementById('ssUnkBtn')?.addEventListener('click', () => navigateToOrdersForGov('__unknown__'));
       } else unkBox.hidden=true;
     }
@@ -381,7 +382,7 @@
     }
     for(const g of ordered) {
       const button=document.createElement('button');button.type='button';button.className='ss-gov-row';button.dataset.code=g.code;button.setAttribute('aria-pressed',String(selectedGovCode===g.code));
-      button.innerHTML=`<div class="ss-gov-row-top"><b>${esc(geoName(g))}</b><span>${geoN(g.orders)} ${geoT('طلب','orders')}</span></div><div class="ss-gov-meta"><span>${geoN(g.revenue)} EGP</span><span>${geoN(g.sales_pct)}%</span></div>`;
+      button.innerHTML=`<div class="ss-gov-row-top"><b>${esc(geoName(g))}</b><span>${geoN(g.orders)} ${geoT('طلب','orders')}</span></div><div class="ss-gov-meta"><span>${geoMoney(g.revenue)}</span><span>${geoN(g.sales_pct)}%</span></div>`;
       button.addEventListener('click',async()=>{selectedGovCode=g.code;await renderChoropleth(lastAnalytics);list.querySelector(`[data-code="${CSS.escape(g.code)}"]`)?.focus({preventScroll:true});});list.append(button);
     }
   }
@@ -473,6 +474,7 @@
         if(save&&!mobile.matches){try{localStorage.setItem(sizePref,mode==='expanded'?'expanded':'partial')}catch(_){}}
         syncControls();
       };
+      const handle=document.getElementById('ssNoraDragHandle');
       const syncControls=()=>{
         const en=document.documentElement.lang.toLowerCase().startsWith('en');
         const small=dlg.classList.contains('ss-nora-minimized'),full=dlg.classList.contains('ss-nora-full'),expanded=dlg.classList.contains('ss-nora-expanded');
@@ -482,16 +484,20 @@
         expBtn.innerHTML=svg(full?'collapse':'expand');expBtn.setAttribute('aria-label',expLabel);expBtn.title=expLabel;expBtn.setAttribute('aria-pressed',String(full||expanded));
         clsBtn.setAttribute('aria-label',en?'Close':'إغلاق');clsBtn.title=clsBtn.getAttribute('aria-label');
         minBtn.setAttribute('aria-pressed',String(small));
+        const handleLabel=expanded||full?(en?'Collapse Nora':'طي محادثة نورا'):(en?'Expand Nora':'توسيع محادثة نورا');
+        handle?.setAttribute('aria-label',handleLabel);handle?.setAttribute('aria-expanded',String(expanded||full));
+        handle?.setAttribute('aria-controls','ssNoraMount');
+        if(handle)handle.title=handleLabel;
       };
       minBtn.addEventListener('click',()=>{dlg.classList.toggle('ss-nora-minimized');syncControls();});
       const nextSize=()=>{
         if(dlg.classList.contains('ss-nora-minimized')){dlg.classList.remove('ss-nora-minimized');syncControls();return;}
+        if(mobile.matches){setSize(dlg.classList.contains('ss-nora-expanded')||dlg.classList.contains('ss-nora-full')?'partial':'expanded',false);return;}
         setSize(dlg.classList.contains('ss-nora-full')?'partial':dlg.classList.contains('ss-nora-expanded')?'full':'expanded');
       };
       expBtn.addEventListener('click',nextSize);
       clsBtn.addEventListener('click',()=>window.toggleAiAssistantDrawer(false));
       prof.append(minBtn,expBtn,clsBtn);
-      const handle=document.getElementById('ssNoraDragHandle');
       let drag=null,suppressHandleClickUntil=0;
       handle?.addEventListener('pointerdown',e=>{if(!mobile.matches||e.button!==0)return;drag={id:e.pointerId,y:e.clientY};handle.setPointerCapture(e.pointerId);});
       handle?.addEventListener('pointerup',e=>{
@@ -499,9 +505,7 @@
         const delta=e.clientY-drag.y;drag=null;
         if(Math.abs(delta)<32)return;
         suppressHandleClickUntil=performance.now()+350;
-        if(delta<0)setSize(dlg.classList.contains('ss-nora-expanded')?'full':'expanded',false);
-        else if(dlg.classList.contains('ss-nora-full'))setSize('expanded',false);
-        else setSize('partial',false);
+        setSize(delta<0?'expanded':'partial',false);
       });
       handle?.addEventListener('pointercancel',()=>{drag=null;});
       // Keyboard and single-tap alternative to dragging.

@@ -9,8 +9,14 @@ const vc=new VirtualConsole(), errors=[];
 vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented: HTMLCanvasElement/.test(e.message))errors.push(e.message);});
 const dom=new JSDOM(fs.readFileSync(path.join(site,'admin.html'),'utf8'),{url:origin+'/admin',resources:new Local(),runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
   Object.assign(w,{fetch:async()=>new Response('{}',{status:404,headers:{'content-type':'application/json'}}),Headers,Response,Request,structuredClone,
-    matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),
+    matchMedia:q=>({matches:q.includes('max-width'),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),
     ResizeObserver:class{observe(){} disconnect(){}},IntersectionObserver:class{observe(){} disconnect(){}},scrollTo(){},scrollBy(){}});
+  // jsdom has no native modal implementation; track the exact path exercised.
+  const dp=w.HTMLDialogElement.prototype;
+  dp.show=function(){this.open=true;this.dataset.testModal='false';};
+  dp.showModal=function(){this.open=true;this.dataset.testModal='true';};
+  dp.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+  w.HTMLElement.prototype.scrollIntoView=function(){this.dataset.testScrolled='true';};
 }});
 const w=dom.window;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -27,6 +33,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(el('adminAuthGate').style.display,'none');
   assert.equal(el('adminWrap').style.display,'grid');
   assert.equal(w.getAdminApiBase(),origin);
+  assert.equal(el('paRevenue').textContent,'١٢٬٨٤٠ ج.م');
+  assert.equal(w.SSFinanceModel.formatMoney(12840.5,false),'١٢٬٨٤٠٫٥ ج.م');
+  assert.equal(w.SSFinanceModel.formatMoney(12840,true),'12,840 EGP');
+  assert.equal(el('neonDate').querySelector('[value="month"]').textContent,'آخر ٣٠ يومًا');
+  assert.equal(el('faActiveCustomers').parentElement.textContent.trim(),'١٢ من ١٩');
+  assert.equal(el('paOrders').parentElement.contains(el('paCustomerCount')),false);
+  assert.equal(el('wsSnapshotStatus').hidden,true);
+  assert.equal(el('faDataState').hidden,true);
+  assert.match(el('wsFixtureNotice').textContent,/لا عمليات مالية حقيقية/);
+  el('paReview').closest('button').click();
+  assert.equal(el('wbReviewQueue').dataset.testScrolled,'true');
+  assert.equal(el('tab-master').classList.contains('active'),true);
+  assert.equal(el('aiMicBtn').disabled,true);
+  assert.equal(el('ssNoraOrbControl').disabled,true);
+  const send=w.document.querySelector('#aiAssistantDrawer .ai-drw-foot .send');
+  assert.equal(send.disabled,true);
+  el('aiChatInput').value='   ';el('aiChatInput').dispatchEvent(new w.Event('input'));assert.equal(send.disabled,true);
+  el('aiChatInput').value='اختبار';el('aiChatInput').dispatchEvent(new w.Event('input'));assert.equal(send.disabled,false);
+  el('aiChatInput').value='';el('aiChatInput').dispatchEvent(new w.Event('input'));assert.equal(send.disabled,true);
   // A different information architecture: three scoped workspaces, original controllers.
   assert.equal(el('wbViewOperations').contains(el('paReviewList')),true);
   assert.equal(el('wbViewOperations').contains(el('ccChart')),true);
@@ -40,6 +65,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(el('wbViewOperations').hidden,false);
   assert.equal(el('ssSyncStamp').hidden,true);
   assert.equal(el('ssNoraDialog').open,false);
+  el('wbNoraLauncher').click();
+  await wait(30);
+  assert.equal(el('ssNoraDialog').open,true);
+  assert.equal(el('ssNoraDialog').dataset.testModal,'true');
+  assert.equal(el('ssNoraStateText').textContent,'الصوت غير متاح');
+  const handle=el('ssNoraDragHandle');
+  assert.equal(handle.getAttribute('aria-expanded'),'false');
+  handle.click();
+  assert.equal(handle.getAttribute('aria-expanded'),'true');
+  handle.click();
+  assert.equal(handle.getAttribute('aria-expanded'),'false');
+  el('ssNoraDialog').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  await wait(30);assert.equal(el('ssNoraDialog').open,false);
   assert.equal(el('wbNoraLauncher').getAttribute('aria-controls'),'ssNoraDialog');
   w.ssV3Navigate('payments');
   assert.equal(el('tab-payments').classList.contains('active'),true);

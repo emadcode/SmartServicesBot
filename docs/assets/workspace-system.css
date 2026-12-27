@@ -465,3 +465,33 @@ html[data-theme=dark] #ssNoraFab{background:var(--ws-accent)!important;color:var
  #adminAuthGate .vx-auth-card{margin:0 auto;padding:18px 24px 32px;width:min(100%,480px)}
  #adminAuthGate .vx-auth-card :is(.vx-auth-logo-wrap,.vx-auth-brand){display:none}
 }
+
+/* Mobile polish: one complete horizontal separator; the next row only has
+   vertical separators. Preserve all layout tokens and financial data nodes. */
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid>button:not(.fa-total){border-block-end:0!important;min-height:44px}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid>button.fa-total{grid-column:1/-1;border-inline-end:0!important;border-block-end:1px solid var(--wb-statement-line)!important;min-height:44px}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid>button:not(.fa-total):not(:last-child){border-inline-end:1px solid var(--wb-statement-line)!important}
+#adminWrap #ssV3Overview #paOpsBoard .wb-customer-ratio{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;min-width:0;font-weight:600}
+#adminWrap #ssV3Overview #paOpsBoard .wb-customer-ratio small{font-size:11px;white-space:nowrap}
+#wbReviewQueue{scroll-margin-block-start:84px}
+#wbReviewQueue:focus-visible{outline:2px solid var(--ws-accent);outline-offset:4px}
+#ssNoraDialog .ai-drw-foot .send:disabled{opacity:.42;cursor:not-allowed}
+@media(max-width:760px){
+ html #ssNoraDialog .ss-nora-profile{grid-template-columns:44px minmax(0,1fr) 44px 44px;gap:4px;padding-inline:12px}
+ html #ssNoraDialog #ssNoraUtilities{grid-column:3}
+ html #ssNoraDialog #ssNoraClose{grid-column:4}
+ html #ssNoraDialog :is(#ssNoraExpand,#ssNoraMinimize){display:none!important}
+ html #ssNoraDialog .ss-nora-profile .ss-nora-hdr-btn{width:44px;min-width:44px;height:44px;min-height:44px}
+ html #ssNoraDialog .ss-nora-portrait.nora-orb{width:44px!important;min-width:44px;height:44px!important;max-width:44px}
+ html #ssNoraDialog .ss-nora-hdr-info{flex-direction:column}
+ html #ssNoraDialog .ss-nora-state{white-space:nowrap;line-height:1.4;font-size:11px}
+ html #ssNoraDialog #ssNoraDragHandle,html #ssNoraDialog:not(.ss-nora-expanded):not(.ss-nora-full) #ssNoraDragHandle{height:44px;min-height:44px;width:80px;touch-action:none}
+ html #ssNoraDialog #ssNoraDragHandle:focus-visible{outline:2px solid var(--ws-accent);outline-offset:-4px;border-radius:8px}
+ html[data-fixture-preview] #ssNoraDialog::backdrop{background:rgb(0 0 0 / .28);pointer-events:auto}
+ html[data-fixture-preview] #ssNoraDialog:not(.ss-nora-expanded):not(.ss-nora-full):not(.ss-nora-minimized):not([data-has-messages]):not([data-utilities=open]){max-height:min(380px,60dvh,var(--nora-viewport-height,100dvh))}
+ #adminWrap #ssV3Overview #ssOverviewHead .ss-exec-actions .ss-btn-primary{min-height:44px}
+ #adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide{min-height:44px}
+}
+html[data-fixture-preview] #ssNoraDialog .ss-nora-portrait.nora-orb:disabled{opacity:1;cursor:default;pointer-events:none}
+html[data-fixture-preview] :is(#aiMicBtn,#ssNoraTalk,#ssNoraWakeBtn,#ssNoraVoice,#ssNoraInterruptBtn,#aiMuteBtn,#ssNoraDialog [data-menu=voice],#aiAssistantDrawer .ai-msg-spk){display:none!important}
+html[data-fixture-preview] :is(#wsSnapshotStatus,#faDataState,#wbPaymentInbox .wb-projection-state){display:none!important}

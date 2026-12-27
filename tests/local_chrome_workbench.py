@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 p=ArgumentParser()
 p.add_argument('--url',default='https://premium-workspace-preview.smartservicesbot.pages.dev/admin')
 p.add_argument('--output',default='smartservice-workbench-qa')
+p.add_argument('--mobile-polish-only',action='store_true',help='Run 360/390/430px in Arabic dark mode for the targeted polish.')
 args=p.parse_args()
 if os.name!='nt':
     raise SystemExit('Owner-approved testing is limited to local Windows Chrome.')
@@ -19,14 +20,15 @@ if u.scheme!='https' or not u.hostname or not u.hostname.endswith('.smartservice
     raise SystemExit('Only the isolated Cloudflare preview origin is allowed.')
 out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 sizes=[(320,568),(360,800),(390,844),(430,932),(768,1024),(1024,768),(1280,720),(1366,768),(1440,900),(1920,1080)]
+if args.mobile_polish_only:sizes=[(360,800),(390,844),(430,932)]
 origin=f'{u.scheme}://{u.netloc}'
 all_results=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',headless=False)
     try:
         for width,height in sizes:
-            for lang in ('ar','en'):
-                for theme in ('light','dark'):
+            for lang in (('ar',) if args.mobile_polish_only else ('ar','en')):
+                for theme in (('dark',) if args.mobile_polish_only else ('light','dark')):
                     name=f'{width}x{height}-{lang}-{theme}'
                     ctx=browser.new_context(viewport={'width':width,'height':height},locale='ar-EG' if lang=='ar' else 'en-GB',device_scale_factor=1, reduced_motion='reduce')
                     ctx.add_init_script(f"localStorage.setItem('ss_lang',{json.dumps(lang)});localStorage.setItem('ss_admin_lang',{json.dumps(lang)});localStorage.setItem('ss_theme_mode',{json.dumps(theme)});")
@@ -42,6 +44,13 @@ with sync_playwright() as pw:
                         page.locator('#wsSignIn').click()
                         page.locator('#adminWrap').wait_for(state='visible')
                         page.wait_for_function("document.querySelector('#wbViewOperations')?.hidden===false && document.querySelector('#paRevenue')?.textContent!=='—'")
+                        if lang=='ar':
+                            if page.locator('#paRevenue').inner_text()!='١٢٬٨٤٠ ج.م':issues.append('Incorrect Arabic money formatting')
+                            if page.locator('#neonDate option[value=month]').inner_text()!='آخر ٣٠ يومًا':issues.append('Western digits in date filter')
+                            if page.locator('.wb-customer-ratio').inner_text().replace('\n',' ').strip()!='١٢ من ١٩':issues.append('Customer ratio incorrect')
+                        if page.locator('#wsSnapshotStatus').is_visible() or page.locator('#faDataState').is_visible():issues.append('Duplicate fixture notice')
+                        page.locator('#paReview').click()
+                        if not page.locator('#wbReviewQueue').evaluate('(e)=>Math.abs(e.getBoundingClientRect().top)<innerHeight'):issues.append('Pending stat did not scroll to review')
                         for view in ('Operations','Financial','Geography'):
                             page.locator('#wbNav'+view).click()
                             page.locator('#wbView'+view).wait_for(state='visible')
@@ -63,8 +72,28 @@ with sync_playwright() as pw:
                         page.locator('#ssNoraDialog[open]').wait_for(state='visible')
                         panel=page.locator('#ssNoraDialog').bounding_box()
                         if width<=760 and panel and panel['height']>height*.65:issues.append('Nora default panel occupies over 65% of viewport')
+                        if page.locator('#aiMicBtn').is_visible():issues.append('Preview mic is visible')
+                        send=page.locator('#aiAssistantDrawer .ai-drw-foot .send')
+                        if send.is_enabled():issues.append('Empty composer send enabled')
+                        page.locator('#aiChatInput').fill('اختبار' if lang=='ar' else 'test')
+                        if not send.is_enabled():issues.append('Nonempty composer send disabled')
+                        page.locator('#aiChatInput').fill('')
+                        if send.is_enabled():issues.append('Cleared composer send enabled')
+                        if width<=760:
+                            handle=page.locator('#ssNoraDragHandle')
+                            if not page.locator('#ssNoraDialog').evaluate('(e)=>e.matches(":modal")'):issues.append('No native modal backdrop')
+                            if page.locator('#ssNoraMinimize').is_visible() or page.locator('#ssNoraExpand').is_visible():issues.append('Extra Nora header controls')
+                            for control in (handle,page.locator('#ssNoraClose'),page.locator('#ssNoraUtilities'),send):
+                                box=control.bounding_box()
+                                if not box or min(box['width'],box['height'])<44:issues.append('Nora touch target below 44px')
+                            handle.click()
+                            if handle.get_attribute('aria-expanded')!='true':issues.append('Handle did not expand')
+                            handle.click()
+                            if handle.get_attribute('aria-expanded')!='false':issues.append('Handle did not collapse')
                         page.screenshot(path=str(out/f'{name}-nora.png'))
-                        page.locator('#ssNoraClose').click()
+                        if width<=760 and panel and panel['y']>10:
+                            page.mouse.click(width/2,panel['y']/2)
+                        else:page.locator('#ssNoraClose').click()
                         page.locator('#ssNoraDialog').wait_for(state='hidden')
                         if page.locator('html').get_attribute('dir')!=('rtl' if lang=='ar' else 'ltr'):issues.append('Incorrect direction')
                         if page.locator('html').get_attribute('data-theme')!=theme:issues.append('Incorrect theme')
