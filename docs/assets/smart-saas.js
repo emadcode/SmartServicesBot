@@ -453,6 +453,13 @@
 
       const quick = document.createElement('div');
       quick.className = 'ss-nora-quick';
+      quick.id = 'ssNoraUtilitiesPanel';
+      const utility = document.createElement('button');
+      utility.type = 'button';utility.id='ssNoraUtilities';utility.className='ss-nora-hdr-btn';
+      utility.setAttribute('aria-label','أدوات نور والإعدادات');utility.setAttribute('aria-expanded','false');utility.setAttribute('aria-controls',quick.id);
+      utility.title='أدوات نور والإعدادات';utility.innerHTML='<svg class="ss-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
+      utility.onclick=()=>{const open=dlg.dataset.utilities!=='open';dlg.toggleAttribute('data-utilities',open);if(open)dlg.dataset.utilities='open';else{dlg.removeAttribute('data-menu');quick.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));}utility.setAttribute('aria-expanded',String(open));};
+      prof.insertBefore(utility,minBtn);
       const input = document.getElementById('aiChatInput');
       input.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -495,6 +502,7 @@
         minBtn.setAttribute('aria-label', minBtn.title);
         if (!dlg.open && dlg._drawerAnchor) window.toggleAiAssistantDrawer(false);
         quick.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded','false'));
+        dlg.removeAttribute('data-utilities');utility.setAttribute('aria-expanded','false');
       });
       drawer.querySelectorAll('.nora-tools-bar button').forEach(button => button.addEventListener('click', () => {
         dlg.removeAttribute('data-menu');

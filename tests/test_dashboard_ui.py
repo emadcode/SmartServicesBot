@@ -23,6 +23,23 @@ class DashboardTests(unittest.TestCase):
     def test_live_view_projection(self):
         subprocess.run(['node','tests/live_view_data.cjs'],check=True)
 
+    def test_nora_orb_preserves_existing_controls_and_reduced_motion(self):
+        page=Path('docs/admin.html').read_text(encoding='utf8')
+        css=Path('docs/assets/nora-orb.css').read_text(encoding='utf8')
+        for field in ('ssNoraDialog','ssNoraTalk','ssNoraInterruptBtn','ssNoraOrbControl','ssNoraOrbCanvas','ssNoraMount','ssNoraStateText','aiAssistantDrawer','aiDrwMsgs','aiChatInput','aiMicBtn','aiContVoiceChk','aiGoogleVoice'):
+            self.assertEqual(len(re.findall(r'\bid="'+field+'"',page)),1,field)
+        for handler in ('ssNoraToggleConversation()','ssNoraInterrupt()','toggleAiMicInput()','sendAiChatMessage()'):
+            self.assertIn(handler,page)
+        self.assertIn('class="nora-orb-svg"',page)
+        self.assertIn('ssNoraOrbLevel?.(amp)',page)
+        self.assertIn('nora-orb.js?v=1',page)
+        self.assertNotIn('class="noor-character-svg"',page)
+        self.assertIn('prefers-reduced-motion:reduce',css)
+        for state in ('listening','thinking','speaking'):
+            self.assertIn('data-state='+state,css)
+        self.assertIn('pointer: coarse',page)
+        self.assertIn('dialog._returnFocus',page)
+
     def test_governorate_lists(self):
         expected = {row[0] for row in geo.EGYPT_GOVERNORATES}
         self.assertEqual(len(expected), 27)
