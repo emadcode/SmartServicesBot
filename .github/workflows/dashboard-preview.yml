@@ -27,6 +27,10 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/workspace-dom/node_modules" node tests/workspace_presentation.cjs
       - name: Build protected fixture-only static preview
         run: python scripts/build_dashboard_preview.py "$RUNNER_TEMP/smartservice-preview"
+      - name: Verify actual fixture entrypoint without a browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/preview-dom" --no-audit --no-fund jsdom@26.1.0
+          NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
       - name: Upload review artifact
         uses: actions/upload-artifact@v4
         with:

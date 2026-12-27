@@ -38,7 +38,7 @@ p.write_text(html)
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'none'; connect-src 'self'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'
   Permissions-Policy: geolocation=(), microphone=(), camera=()
 """)
-(site/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>SmartService design preview</title><meta name="viewport" content="width=device-width,initial-scale=1"><p>SmartService — isolated design preview.</p><p><a href="/admin">Open preview (key: preview)</a></p>')
+(site/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>SmartService design preview</title><meta name="viewport" content="width=device-width,initial-scale=1"><p>SmartService — isolated design preview.</p><p><a href="/admin">Open preview — no password required</a></p>')
 (site/'robots.txt').write_text('User-agent: *\nDisallow: /\n')
 # No public listing of the actual storefront, nor any app/backend source or private files.
 for f in ['sitemap.xml','products.json']:
