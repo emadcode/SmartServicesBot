@@ -102,9 +102,9 @@
             "title": "🎓 باقة الطالب والبحث العلمي",
             "description": "شهادات عالمية + تدقيق لغوي وذكاء اصطناعي",
             "discount_percent": 10,
-            "original_total": 464.27,
-            "discount_amount": 46.43,
-            "bundle_price": 417.84,
+            "original_total": 484.99,
+            "discount_amount": 48.5,
+            "bundle_price": 436.49,
             "items": [
                 {
                     "id": "111",
@@ -115,7 +115,7 @@
                 {
                     "id": "97",
                     "name": "Claude 100$ Api 30Day (FW)",
-                    "price_egp": 180.0,
+                    "price_egp": 200.72,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png"
                 }
             ]
@@ -834,17 +834,17 @@
             "name": "Claude 100$ Api 30Day (FW)",
             "category": "Claude API",
             "cat_label": "💻 البرمجة وأدوات المطورين",
-            "price_egp": 180.0,
-            "price_usd": 3.19,
-            "old_price_egp": 243,
+            "price_egp": 200.72,
+            "price_usd": 3.55,
+            "old_price_egp": 271,
             "stock": 9,
             "sold_count": 5,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "شهر كامل (30 يوم)",
             "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": true,
+            "is_offer": false,
             "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/anthropic.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/97.jpg?p=180&v=1798318721",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/97.jpg?p=200.72&v=1798332713",
             "video_url": "https://www.youtube.com/watch?v=en0GuyhieQk",
             "video_provider": "youtube",
             "video_thumbnail": "https://i.ytimg.com/vi/en0GuyhieQk/hqdefault.jpg",
