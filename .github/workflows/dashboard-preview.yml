@@ -18,7 +18,7 @@ jobs:
           python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Run non-browser regression tests
         run: |
           python -B -m unittest discover -s tests -p test_dashboard_ui.py -v
@@ -45,4 +45,4 @@ jobs:
           curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/smartservicesbot" | jq -e '.success == true and .result.production_branch == "main"' >/dev/null
           test ! -d functions
           test ! -e site/_routes.json
-          npx --yes wrangler@latest pages deploy site --project-name=smartservicesbot --branch=premium-workspace-preview --commit-hash="${GITHUB_SHA}"
+          npx --yes wrangler@4.177.0 pages deploy site --project-name=smartservicesbot --branch=premium-workspace-preview --commit-hash="${GITHUB_SHA}"
