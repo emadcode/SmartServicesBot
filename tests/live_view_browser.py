@@ -51,6 +51,35 @@ with sync_playwright() as p:
  # existing admin navigation works after header/layout restructuring
  page.evaluate("ssV3Navigate('deposits')");assert page.locator('#tab-deposits').is_visible();page.evaluate("ssV3Navigate('payments')");assert page.locator('#tab-payments').is_visible();page.evaluate("ssV3Navigate('real_transfers')");assert page.locator('#tab-real_transfers').is_visible();page.evaluate("ssV3Navigate('master')")
  m=setup(390,844);m.screenshot(path=OUT/'integrated-mobile.png');assert m.evaluate('document.documentElement.scrollWidth===innerWidth'),m.evaluate('document.documentElement.scrollWidth')
- print('PASS fixture auth entry, real snapshot, metrics, baseline/new pulse, province search, dark, original nav routes, mobile; blocked external URLs',len(blocked),'page errors',errors[:10])
+ # Explicitly open the assistant: overview-only checks cannot catch dialog overlap.
+ def verify_nora(p, label):
+  p.evaluate("_AI_BRIEF_LOADED=true")
+  p.locator('#ssNoraFab').click()
+  p.wait_for_selector('#ssNoraDialog[open]')
+  p.wait_for_function("getComputedStyle(document.getElementById('ssNoraDialog')).opacity==='1'")
+  def geometry():
+   return p.evaluate("""()=>{const d=document.querySelector('#ssNoraDialog'),b=d.getBoundingClientRect();const c=[...d.querySelectorAll('.ss-nora-hdr-btn,#ssNoraTalk,#aiMicBtn,.ai-drw-foot .send')].map(e=>e.getBoundingClientRect()).filter(r=>r.width);return c.every(r=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1)&&c.every((a,i)=>c.slice(i+1).every(z=>Math.min(a.right,z.right)-Math.max(a.left,z.left)<=1||Math.min(a.bottom,z.bottom)-Math.max(a.top,z.top)<=1))}""")
+  assert geometry(),label
+  p.screenshot(path=OUT/('nora-'+label+'.png'))
+  p.evaluate("ssNoraSetState('speaking')")
+  assert p.locator('#ssNoraInterruptBtn').is_visible()
+  p.locator('#ssNoraUtilities').click()
+  p.locator('.ss-nora-quick [data-menu="voice"]').click()
+  assert p.locator('.ai-voice-bar').is_visible()
+  p.locator('.ss-nora-quick [data-menu="tools"]').click()
+  assert p.locator('.nora-tools-bar').is_visible()
+  p.locator('.ss-nora-quick [data-menu="tools"]').click()
+  p.locator('#ssNoraUtilities').click()
+  p.get_by_role('button', name='تصغير', exact=True).click()
+  assert p.locator('#ssNoraDialog').evaluate("e=>e.classList.contains('ss-nora-minimized')")
+  p.get_by_role('button', name='استعادة المحادثة', exact=True).click()
+  if label=='mobile':
+   assert p.evaluate("document.activeElement.id!=='aiChatInput'")
+   p.set_viewport_size({'width':320,'height':640});assert geometry()
+   p.set_viewport_size({'width':390,'height':460});assert geometry()
+  p.get_by_role('button', name='إغلاق', exact=True).click()
+  p.wait_for_function("!document.getElementById('ssNoraDialog').open && document.activeElement.id==='ssNoraFab'")
+ verify_nora(page,'desktop');verify_nora(m,'mobile')
+ print('PASS fixture auth entry, real snapshot, metrics, baseline/new pulse, province search, dark, original nav routes, mobile, Nora launcher and controls; blocked external URLs',len(blocked),'page errors',errors[:10])
  assert not errors,errors
 server.shutdown()

@@ -23,6 +23,34 @@ class DashboardTests(unittest.TestCase):
     def test_live_view_projection(self):
         subprocess.run(['node','tests/live_view_data.cjs'],check=True)
 
+    def test_nora_orb_preserves_existing_controls_and_reduced_motion(self):
+        page=Path('docs/admin.html').read_text(encoding='utf8')
+        css=Path('docs/assets/nora-orb.css').read_text(encoding='utf8')
+        for field in ('ssNoraDialog','ssNoraTalk','ssNoraInterruptBtn','ssNoraOrbControl','ssNoraOrbCanvas','ssNoraMount','ssNoraStateText','ssNoraDragHandle','aiAssistantDrawer','aiDrwMsgs','aiChatInput','aiMicBtn','aiContVoiceChk','aiGoogleVoice'):
+            self.assertEqual(len(re.findall(r'\bid="'+field+'"',page)),1,field)
+        for handler in ('ssNoraToggleConversation()','ssNoraInterrupt()','toggleAiMicInput()','sendAiChatMessage()'):
+            self.assertIn(handler,page)
+        self.assertIn('class="nora-orb-svg"',page)
+        self.assertIn('ssNoraOrbLevel?.(amp)',page)
+        self.assertIn('nora-orb.js?v=2',page)
+        self.assertNotIn('class="noor-character-svg"',page)
+        self.assertIn('prefers-reduced-motion:reduce',css)
+        for state in ('listening','thinking','speaking'):
+            self.assertIn('data-state='+state,css)
+        self.assertIn('pointer: coarse',page)
+        self.assertIn('dialog._returnFocus',page)
+        self.assertIn('visualViewport',Path('docs/assets/nora-orb.js').read_text())
+        self.assertIn('prefers-reduced-motion:reduce',css)
+        self.assertIn('min(368px',css)
+        self.assertIn('65dvh',css)
+        self.assertIn('ss-nora-full',css)
+        self.assertIn('data-theme=dark',css)
+        subprocess.run(['node','tests/nora_presentation.cjs'],check=True)
+
+    def test_premium_workspace_contract(self):
+        subprocess.run([sys.executable, "tests/test_workspace_premium.py"], check=True)
+        subprocess.run(["node", "tests/finance_analytics.cjs"], check=True)
+
     def test_governorate_lists(self):
         expected = {row[0] for row in geo.EGYPT_GOVERNORATES}
         self.assertEqual(len(expected), 27)

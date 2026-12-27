@@ -13,6 +13,13 @@
   let mapDatasetPromise = null;
   let lastAnalytics = null;
   let selectedGovCode = '';
+  let geoZoom = 1;
+  let geoAuthenticated = false;
+  const geoEnglish = () => document.documentElement.lang.toLowerCase().startsWith('en');
+  const geoT = (ar,en) => geoEnglish() ? en : ar;
+  const geoName = row => geoEnglish() ? (row.en || row.ar) : (row.ar || row.en);
+  const geoN = n => n === null || n === undefined || n === '' || typeof n === 'boolean' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString(geoEnglish()?'en-GB':'ar-EG',{maximumFractionDigits:2});
+  let requestId = 0;
   let activityFilter = 'all';
   let lastActivityItems = [];
 
@@ -87,6 +94,7 @@
     try {
       const r = await window.api('/admin/api/noor-health');
       _lastHealthAt = Date.now();
+      window.ssPremiumBotHealth?.(typeof r?.telegram==='boolean'?r.telegram:null);
       if (r && r.telegram === true) {
         setConnBadge(livePill, 'online', 'متصل (حي)');
         if (syncPill) {
@@ -108,6 +116,7 @@
       }
     } catch (_) {
       _lastHealthAt = Date.now();
+      window.ssPremiumBotHealth?.(null);
       setConnBadge(livePill, 'offline', 'السيرفر غير متصل');
       if (botBadge) { botBadge.className = 'badge badge-danger'; botBadge.textContent = 'تعذر الاتصال'; }
       if (priceBadge) { priceBadge.className = 'badge badge-danger'; priceBadge.textContent = 'تعذر الاتصال بالسيرفر'; }
@@ -249,73 +258,75 @@
     const box = document.getElementById('ssGovDetailPanel');
     if (!box) return;
     if (!row) {
-      box.innerHTML = '<div class="ss-empty-mini">اختر محافظة من الخريطة لعرض الإحصائيات التفصيلية. تُحتسب المبيعات فقط من المحافظة المؤكدة داخل الطلب.</div>';
+      box.textContent=geoT('اختر محافظة من الخريطة لعرض الإحصائيات المؤكدة داخل الطلب.','Select a governorate to view confirmed order statistics.');
       return;
     }
     const src = row.sources || {};
-    const webC = Number(src.website || 0), botC = Number(src.telegram_bot || 0), apiC = Number(src.reseller_api || 0), manC = Number(src.external_manual || 0);
-    const totalS = Math.max(1, webC + botC + apiC + manC);
+    const names=[['website',geoT('الموقع','Website')],['telegram_bot',geoT('البوت','Bot')],['reseller_api',geoT('الموزعين','Resellers')],['external_manual',geoT('خارجي','External')]];
+    const details=[ [geoT('قيمة الطلبات','Order value'),geoN(row.revenue)+' EGP'], [geoT('متوسط الطلب','Avg. order value'),geoN(row.aov)+' EGP'], [geoT('العملاء','Customers'),geoN(row.customers)], [geoT('الطلبات المكتملة','Completed orders'),geoN(row.completed_orders)] ];
     box.innerHTML =
-      `<div class="ss-gdp-head">
-        <div><h4>${esc(row.ar)}</h4><small>${esc(row.en || '')} • ${fmtNum(row.sales_pct || 0)}% من المبيعات</small></div>
-        <span class="badge badge-blue">${fmtNum(row.orders || 0)} طلب</span>
-      </div>
-      <div class="ss-gdp-grid">
-        <div class="ss-gdp-stat"><small>الإيرادات</small><strong>${fmtNum(row.revenue || 0)} EGP</strong></div>
-        <div class="ss-gdp-stat"><small>متوسط الطلب (AOV)</small><strong>${fmtNum(row.aov || 0)} EGP</strong></div>
-        <div class="ss-gdp-stat"><small>العملاء</small><strong>${fmtNum(row.customers || 0)}</strong></div>
-        <div class="ss-gdp-stat"><small>الحالة</small><strong>${row.completed_orders || 0} مكتمل · ${row.cancelled_orders || 0} ملغي</strong></div>
-      </div>
-      <div class="ss-src-bar">
-        <span class="s-web" style="width:${(webC / totalS) * 100}%"></span>
-        <span class="s-bot" style="width:${(botC / totalS) * 100}%"></span>
-        <span class="s-api" style="width:${(apiC / totalS) * 100}%"></span>
-        <span class="s-man" style="width:${(manC / totalS) * 100}%"></span>
-      </div>
-      <div class="ss-src-legend"><span>موقع: ${webC}</span><span>بوت: ${botC}</span>${apiC ? `<span>موزع: ${apiC}</span>` : ''}</div>
-      <button type="button" class="ss-gdp-cta" id="ssGovViewOrdersBtn">كل طلبات محافظة ${esc(row.ar)}</button>`;
+      `<div class="ss-gdp-head"><div><h4>${esc(geoName(row))}</h4><small>${geoN(row.sales_pct)}% ${geoT('من إجمالي قيمة الطلبات','of total order value')}</small></div><span>${geoN(row.orders)} ${geoT('طلب','orders')}</span></div>
+      <div class="ss-gdp-grid">${details.map(([name,value])=>`<div class="ss-gdp-stat"><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`).join('')}</div>
+      <div class="ss-src-legend">${names.filter(([key])=>Object.hasOwn(src,key)).map(([key,name])=>`<span>${esc(name)}: ${geoN(src[key])}</span>`).join('')}</div>
+      <button type="button" class="ss-gdp-cta" id="ssGovViewOrdersBtn">${geoT('عرض طلبات','View orders in')} ${esc(geoName(row))}</button>`;
     document.getElementById('ssGovViewOrdersBtn')?.addEventListener('click', () => navigateToOrdersForGov(row.code));
   }
 
+  function applyGeoZoom() {
+    const svg=document.querySelector('#ssEgyptSvgHost svg');
+    if(!svg || !mapDataset) return;
+    const [x,y,w,h]=(mapDataset.viewBox||'0 0 1000 888').split(/\s+/).map(Number);
+    const loc = mapDataset.governorates.find(g=>g.code===selectedGovCode);
+    const cx=loc ? loc.cx : x+w/2, cy=loc ? loc.cy : y+h/2;
+    const zw=w/geoZoom,zh=h/geoZoom;
+    const zx=Math.max(x,Math.min(x+w-zw,cx-zw/2)),zy=Math.max(y,Math.min(y+h-zh,cy-zh/2));
+    svg.setAttribute('viewBox', [zx,zy,zw,zh].join(' '));
+    const zin=document.getElementById('faGeoZoomIn'),zout=document.getElementById('faGeoZoomOut');
+    if(zin)zin.disabled=geoZoom>=3;
+    if(zout)zout.disabled=geoZoom<=1;
+  }
+
   async function renderChoropleth(analytics) {
-    if (!analytics) return;
+    if (!analytics || !geoAuthenticated) return;
     lastAnalytics = analytics;
     const host = document.getElementById('ssEgyptSvgHost');
     const list = document.getElementById('ssGovList');
     const unkBox = document.getElementById('ssUnknownCard');
     const tip = document.getElementById('ssGovTip');
     const swatchEl = document.getElementById('ssChoroSwatches');
+    const coverage = document.getElementById('faGeoCoverage');
     if (!host || !list) return;
-
-    const scale = choroScale();
-    if (swatchEl) {
-      swatchEl.innerHTML = 'أقل ' + scale.map((c) => `<i style="background:${c}"></i>`).join('') + ' أعلى';
+    const govRows = Array.isArray(analytics.governorates) ? analytics.governorates : null;
+    if(!govRows){
+      host.textContent=geoT('بيانات المحافظات غير متاحة لهذا الحساب.','Governorate data is unavailable for this account.');
+      list.replaceChildren();renderDetailPanel(null);if(unkBox)unkBox.hidden=true;if(coverage)coverage.textContent='—';return;
     }
-
+    const totals=analytics.totals||{};
+    if(coverage)coverage.textContent=geoN(totals.located_orders)+' '+geoT('من','of')+' '+geoN(totals.orders)+' '+geoT('طلب بمحافظة مؤكدة','orders with a confirmed governorate');
+    const scale = choroScale();
+    if (swatchEl) swatchEl.innerHTML = geoT('صفر','Zero')+' ' + scale.map((c) => `<i style="background:${c}" aria-hidden="true"></i>`).join('') + ' '+geoT('أعلى','Highest');
     const ds = await loadDataset();
-    if (analytics !== lastAnalytics) return;
-    if (!ds) host.textContent = 'تعذّر تحميل حدود المحافظات. استخدم القائمة لاختيار محافظة.';
-    const govRows = Array.isArray(analytics.governorates) ? analytics.governorates : [];
+    if (analytics !== lastAnalytics || !geoAuthenticated) return;
+    if (!ds) host.textContent = geoT('تعذّر تحميل حدود المحافظات. استخدم القائمة لاختيار محافظة.','Unable to load governorate boundaries. Use the list to select a governorate.');
     const byCode = new Map(govRows.map((g) => [g.code, g]));
     const maxVal = Math.max(0, ...govRows.map((g) => Number(g.orders || 0)));
-
     const prodSel = document.getElementById('ssMapProductFilter');
     if (prodSel && Array.isArray(analytics.products)) {
       const prev = prodSel.value;
-      prodSel.innerHTML = '<option value="">كل المنتجات</option>' +
-        analytics.products.slice(0, 50).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      prodSel.replaceChildren(new Option(geoT('كل المنتجات','All products'),''));
+      for(const p of analytics.products.slice(0,50))prodSel.add(new Option(String(p),String(p)));
       if (prev && analytics.products.includes(prev)) prodSel.value = prev;
     }
-
     if (ds && Array.isArray(ds.governorates)) {
       const ns = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(ns, 'svg');
       svg.setAttribute('viewBox', ds.viewBox || '0 0 1000 888');
       svg.setAttribute('role', 'group');
-      svg.setAttribute('aria-label', 'خريطة محافظات مصر الـ 27');
+      svg.setAttribute('aria-label', geoT('خريطة محافظات مصر الـ 27','Map of Egypt’s 27 governorates'));
+      const activeBefore=document.activeElement?.dataset?.code;
       for (const poly of ds.governorates) {
-        const row = byCode.get(poly.code) || { code: poly.code, ar: poly.ar, en: poly.en, orders: 0, revenue: 0, customers: 0, aov: 0, sales_pct: 0, completed_orders: 0, cancelled_orders: 0, sources: {} };
-        const val = Number(row.orders || 0);
+        const row = byCode.get(poly.code);
+        const val = row && Number.isFinite(Number(row.orders))?Number(row.orders):null;
         const path = document.createElementNS(ns, 'path');
         path.setAttribute('d', poly.d);
         path.setAttribute('class', 'ss-gov-poly');
@@ -324,14 +335,18 @@
         path.setAttribute('fill', colorForValue(val, maxVal, scale));
         path.setAttribute('tabindex', '0');
         path.setAttribute('role', 'button');
-        path.setAttribute('aria-label', `${poly.ar}: ${row.orders || 0} طلب`);
-        path.addEventListener('mouseenter', () => {
-          if (!tip) return;
-          tip.hidden = false;
-          tip.innerHTML = `<strong>${esc(row.ar)} (${esc(row.en || '')})</strong><br>الطلبات: <b>${fmtNum(row.orders || 0)}</b> • الإيراد: <b>${fmtNum(row.revenue || 0)} EGP</b>`;
-        });
-        path.addEventListener('mouseleave', () => { if (tip) tip.hidden = true; });
-        path.addEventListener('click', () => { selectedGovCode = poly.code; renderChoropleth(lastAnalytics); });
+        path.setAttribute('aria-label', `${geoName(poly)}: ${geoN(val)} ${geoT('طلب','orders')}`);
+        const title=document.createElementNS(ns,'title');title.textContent=`${geoName(poly)}: ${geoN(val)} ${geoT('طلب','orders')}`;path.append(title);
+        const showTip=()=>{
+          if(!tip)return;
+          tip.hidden=false;
+          tip.innerHTML=`<strong>${esc(geoName(poly))}</strong><br>${geoT('الطلبات','Orders')}: <b>${geoN(val)}</b> / ${geoT('القيمة','Value')}: <b>${geoN(row?.revenue)} EGP</b>`;
+        };
+        path.addEventListener('pointerenter',showTip);
+        path.addEventListener('focus',showTip);
+        path.addEventListener('pointerleave',()=>{if(tip)tip.hidden=true;});
+        path.addEventListener('blur',()=>{if(tip)tip.hidden=true;});
+        path.addEventListener('click',async()=>{selectedGovCode=poly.code;await renderChoropleth(lastAnalytics);});
         path.setAttribute('aria-pressed', String(selectedGovCode === poly.code));
         path.addEventListener('keydown', async event => {
           if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -342,54 +357,64 @@
         });
         svg.appendChild(path);
       }
-      host.replaceChildren(svg);
+      host.replaceChildren(svg);applyGeoZoom();
+      if(activeBefore && host.contains(svg))host.querySelector(`[data-code="${CSS.escape(activeBefore)}"]`)?.focus({preventScroll:true});
     }
 
     const activeRow = selectedGovCode ? byCode.get(selectedGovCode) : (govRows.find((r) => (r.orders || 0) > 0) || null);
     renderDetailPanel(activeRow);
-
     const unk = analytics.unknown || {};
     if (unkBox) {
-      if ((unk.orders || 0) > 0) {
-        unkBox.hidden = false;
-        unkBox.innerHTML = `<span>غير محدد الموقع: <b>${fmtNum(unk.orders)}</b> طلب · ${fmtNum(unk.revenue || 0)} EGP (${fmtNum(unk.sales_pct || 0)}%)</span><button type="button" id="ssUnkBtn">كل الطلبات غير المحددة</button>`;
+      if (Number(unk.orders)>0) {
+        unkBox.hidden=false;
+        unkBox.innerHTML=`<span>${geoT('غير محدد الموقع','Unknown location')}: <b>${geoN(unk.orders)}</b> ${geoT('طلب','orders')} / ${geoN(unk.revenue)} EGP</span><button type="button" id="ssUnkBtn">${geoT('عرض الطلبات غير المحددة','View unlocated orders')}</button>`;
         document.getElementById('ssUnkBtn')?.addEventListener('click', () => navigateToOrdersForGov('__unknown__'));
-      } else {
-        unkBox.hidden = true;
-      }
+      } else unkBox.hidden=true;
     }
-
-    const active = govRows.filter(g => g.orders > 0).sort((a,b)=>b.orders-a.orders);
-    if (!active.length) {
-      list.innerHTML = '<div class="ss-empty-mini">لا توجد طلبات بمحافظات مؤكدة ضمن الفلتر الحالي.</div>';
-      return;
+    // Always list the 27 regions as an accessible equivalent to tiny map
+    // boundaries. Regions not in the API response are unknown, not zero.
+    const active=govRows.filter(g=>Number(g.orders)>0).sort((a,b)=>b.orders-a.orders);
+    const ordered=ds?.governorates?.map(poly=>byCode.get(poly.code)||poly).sort((a,b)=>(Number(b.orders)||0)-(Number(a.orders)||0))||govRows;
+    list.replaceChildren();
+    if(!active.length){
+      const p=document.createElement('p');p.className='ss-empty-mini';p.textContent=geoT('لا توجد طلبات بمحافظات مؤكدة ضمن الفلتر الحالي.','No orders with confirmed governorates in the current filter.');list.append(p);
     }
-    const maxL = Math.max(1, ...active.map((g) => Number(g.orders || 0)));
-    list.innerHTML = active.map((g) => {
-      const pct = Math.max(6, Math.round(((Number(g.orders || 0)) / maxL) * 100));
-      return `<button type="button" class="ss-gov-row" data-code="${esc(g.code)}" aria-pressed="${selectedGovCode === g.code}">
-        <div class="ss-gov-row-top"><b>${esc(g.ar)}</b><span>${fmtNum(g.orders)} طلب</span></div>
-        <div class="ss-gov-meta"><span>${fmtNum(g.revenue || 0)} EGP</span><span>${fmtNum(g.sales_pct || 0)}%</span></div>
-        <div class="ss-gov-bar"><i style="width:${pct}%"></i></div>
-      </button>`;
-    }).join('');
-    list.querySelectorAll('.ss-gov-row').forEach((b) => {
-      b.addEventListener('click', () => { selectedGovCode = b.dataset.code; renderChoropleth(lastAnalytics); });
-    });
+    for(const g of ordered) {
+      const button=document.createElement('button');button.type='button';button.className='ss-gov-row';button.dataset.code=g.code;button.setAttribute('aria-pressed',String(selectedGovCode===g.code));
+      button.innerHTML=`<div class="ss-gov-row-top"><b>${esc(geoName(g))}</b><span>${geoN(g.orders)} ${geoT('طلب','orders')}</span></div><div class="ss-gov-meta"><span>${geoN(g.revenue)} EGP</span><span>${geoN(g.sales_pct)}%</span></div>`;
+      button.addEventListener('click',async()=>{selectedGovCode=g.code;await renderChoropleth(lastAnalytics);list.querySelector(`[data-code="${CSS.escape(g.code)}"]`)?.focus({preventScroll:true});});list.append(button);
+    }
   }
 
-  let requestId = 0;
+  function mapOffline(lock) {
+    geoAuthenticated=false;requestId++;
+    const feedback=document.getElementById('geoFeedback');
+    if(feedback){feedback.hidden=false;feedback.textContent=lock||!lastAnalytics?geoT('بانتظار بيانات المحافظات','Waiting for governorate data'):geoT('آخر بيانات محفوظة، تعذر تحديث الخريطة.','Last available data; unable to refresh the map.');}
+    if(lock){
+      lastAnalytics=null;selectedGovCode='';geoZoom=1;
+      for(const id of ['ssEgyptSvgHost','ssGovList','ssChoroSwatches','faGeoCoverage','ssGovDetailPanel'])document.getElementById(id)?.replaceChildren();
+      const unknown=document.getElementById('ssUnknownCard');if(unknown)unknown.hidden=true;
+    }
+  }
+
   function hasGeoFilters() {
     return [...document.querySelectorAll('#ssMapFilters select')].some(s => s.value && s.value !== 'all');
   }
   async function refreshGeo() {
+    if(!geoAuthenticated)return;
     const current = ++requestId;
     const feedback = document.getElementById('geoFeedback');
     feedback.hidden = false;
-    feedback.textContent = 'جارٍ تحديث الخريطة…';
+    feedback.textContent = geoT('جارٍ تحديث الخريطة…','Updating the map…');
     const p = new URLSearchParams();
     const preset = document.getElementById('ssMapDatePreset')?.value || 'all';
-    if (preset !== 'all') p.set('date_from', new Date(Date.now() - (Number(preset)-1) * 86400000).toISOString().slice(0, 10));
+    if (preset !== 'all') {
+      const cairoDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const part=type=>cairoDate.find(x=>x.type===type)?.value;
+      const end=Date.UTC(Number(part('year')),Number(part('month'))-1,Number(part('day')));
+      p.set('date_from',new Date(end-(Number(preset)-1)*86400000).toISOString().slice(0,10));
+      p.set('date_to',new Date(end).toISOString().slice(0,10));
+    }
     const prod = document.getElementById('ssMapProductFilter')?.value || '';
     const st = document.getElementById('ssMapStatusFilter')?.value || '';
     const src = document.getElementById('ssMapSourceFilter')?.value || '';
@@ -398,12 +423,12 @@
     if (src) p.set('source', src);
     try {
       const r = await window.api(`/admin/api/geo${p.toString() ? '?' + p.toString() : ''}`);
-      if (current !== requestId) return;
+      if (current !== requestId || !geoAuthenticated) return;
       if (!r?.analytics) throw new Error('Missing governorate analytics');
       await renderChoropleth(r.analytics);
       if (current === requestId) feedback.hidden = true;
     } catch (_) {
-      if (current === requestId) feedback.textContent = 'تعذّر تحديث الخريطة. البيانات المعروضة تخص آخر تحميل ناجح. حاول إعادة الضبط.';
+      if (current === requestId) feedback.textContent = geoT('تعذّر تحديث الخريطة؛ تعرض آخر بيانات متاحة. حاول إعادة الضبط.','Map update failed; showing last available data. Try resetting filters.');
     }
   }
 
@@ -424,35 +449,83 @@
       const talk = prof.querySelector('#ssNoraTalk');
       if (talk) talk.textContent = 'صوت';
 
-      const minBtn = document.createElement('button');
-      minBtn.type = 'button'; minBtn.className = 'ss-nora-hdr-btn'; minBtn.title = 'تصغير'; minBtn.textContent = '−';
-      minBtn.addEventListener('click', () => {
-        const small = dlg.classList.toggle('ss-nora-minimized');
-        minBtn.textContent = small ? '+' : '−';
-        minBtn.title = small ? 'استعادة المحادثة' : 'تصغير';
-        minBtn.setAttribute('aria-label', minBtn.title);
+      const icons = {
+        minimize:'<path d="M5 12h14"/>', restore:'<path d="M12 5v14M5 12h14"/>',
+        expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+        collapse:'<path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/>',
+        close:'<path d="m6 6 12 12M18 6 6 18"/>'
+      };
+      const svg = name => '<svg class="ss-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
+      const makeControl = (id, label, icon) => {
+        const b=document.createElement('button');b.type='button';b.id=id;b.className='ss-nora-hdr-btn';
+        b.setAttribute('aria-label',label);b.title=label;b.innerHTML=svg(icon);return b;
+      };
+      const minBtn=makeControl('ssNoraMinimize','تصغير','minimize');
+      const expBtn=makeControl('ssNoraExpand','توسيع','expand');
+      const clsBtn=makeControl('ssNoraClose','إغلاق','close');
+      const mobile=matchMedia('(max-width:760px)');
+      const sizePref='ss_nora_window_size';
+      const preferredSize=()=>{try{return localStorage.getItem(sizePref)==='expanded'?'expanded':'partial'}catch(_){return 'partial'}};
+      const setSize=(mode,save=true)=>{
+        dlg.classList.toggle('ss-nora-expanded',mode==='expanded');
+        dlg.classList.toggle('ss-nora-full',mode==='full');
+        dlg.classList.remove('ss-nora-minimized');
+        if(save&&!mobile.matches){try{localStorage.setItem(sizePref,mode==='expanded'?'expanded':'partial')}catch(_){}}
+        syncControls();
+      };
+      const syncControls=()=>{
+        const en=document.documentElement.lang.toLowerCase().startsWith('en');
+        const small=dlg.classList.contains('ss-nora-minimized'),full=dlg.classList.contains('ss-nora-full'),expanded=dlg.classList.contains('ss-nora-expanded');
+        const minLabel=small?(en?'Restore conversation':'استعادة المحادثة'):(en?'Minimize':'تصغير');
+        const expLabel=full?(en?'Return to compact view':'العودة للحجم المختصر'):expanded?(en?'Full conversation view':'ملء الشاشة'):(en?'Expand':'توسيع');
+        minBtn.innerHTML=svg(small?'restore':'minimize');minBtn.setAttribute('aria-label',minLabel);minBtn.title=minLabel;
+        expBtn.innerHTML=svg(full?'collapse':'expand');expBtn.setAttribute('aria-label',expLabel);expBtn.title=expLabel;expBtn.setAttribute('aria-pressed',String(full||expanded));
+        clsBtn.setAttribute('aria-label',en?'Close':'إغلاق');clsBtn.title=clsBtn.getAttribute('aria-label');
+        minBtn.setAttribute('aria-pressed',String(small));
+      };
+      minBtn.addEventListener('click',()=>{dlg.classList.toggle('ss-nora-minimized');syncControls();});
+      const nextSize=()=>{
+        if(dlg.classList.contains('ss-nora-minimized')){dlg.classList.remove('ss-nora-minimized');syncControls();return;}
+        setSize(dlg.classList.contains('ss-nora-full')?'partial':dlg.classList.contains('ss-nora-expanded')?'full':'expanded');
+      };
+      expBtn.addEventListener('click',nextSize);
+      clsBtn.addEventListener('click',()=>window.toggleAiAssistantDrawer(false));
+      prof.append(minBtn,expBtn,clsBtn);
+      const handle=document.getElementById('ssNoraDragHandle');
+      let drag=null,suppressHandleClickUntil=0;
+      handle?.addEventListener('pointerdown',e=>{if(!mobile.matches||e.button!==0)return;drag={id:e.pointerId,y:e.clientY};handle.setPointerCapture(e.pointerId);});
+      handle?.addEventListener('pointerup',e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        const delta=e.clientY-drag.y;drag=null;
+        if(Math.abs(delta)<32)return;
+        suppressHandleClickUntil=performance.now()+350;
+        if(delta<0)setSize(dlg.classList.contains('ss-nora-expanded')?'full':'expanded',false);
+        else if(dlg.classList.contains('ss-nora-full'))setSize('expanded',false);
+        else setSize('partial',false);
       });
-
-      const expBtn = document.createElement('button');
-      expBtn.type = 'button'; expBtn.className = 'ss-nora-hdr-btn'; expBtn.title = 'توسيع'; expBtn.textContent = '⤢';
-      expBtn.addEventListener('click', () => { if (dlg.classList.contains('ss-nora-minimized')) minBtn.click(); expBtn.setAttribute('aria-pressed',String(dlg.classList.toggle('ss-nora-expanded'))); });
-
-      const clsBtn = document.createElement('button');
-      clsBtn.type = 'button'; clsBtn.className = 'ss-nora-hdr-btn'; clsBtn.title = 'إغلاق'; clsBtn.textContent = '×';
-      clsBtn.addEventListener('click', () => { dlg.classList.remove('ss-nora-minimized'); dlg.open ? dlg.close() : dlg.removeAttribute('open'); });
-      for (const control of [minBtn, expBtn, clsBtn]) control.setAttribute('aria-label', control.title);
-      expBtn.setAttribute('aria-pressed', 'false');
-      prof.append(minBtn, expBtn, clsBtn);
-      dlg.addEventListener('close', () => {
-        dlg.classList.remove('ss-nora-minimized','ss-nora-expanded');
-        minBtn.textContent = '−';
-        minBtn.title = 'تصغير';
-        minBtn.setAttribute('aria-label', minBtn.title);
-        expBtn.setAttribute('aria-pressed','false');
+      handle?.addEventListener('pointercancel',()=>{drag=null;});
+      // Keyboard and single-tap alternative to dragging.
+      handle?.addEventListener('click',()=>{if(performance.now()>suppressHandleClickUntil)nextSize();});
+      handle?.addEventListener('keydown',e=>{
+        if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(e.key==='ArrowUp')setSize('expanded',false);else setSize('partial',false);}
       });
+      new MutationObserver(records=>{
+        if(records.some(r=>r.attributeName==='open')&&dlg.open)setSize(mobile.matches?'partial':preferredSize(),false);
+        else syncControls();
+      }).observe(dlg,{attributes:true,attributeFilter:['open','class']});
+      new MutationObserver(syncControls).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
+      mobile.addEventListener?.('change',()=>{if(dlg.open)setSize(mobile.matches?'partial':preferredSize(),false)});
+      syncControls();
 
       const quick = document.createElement('div');
       quick.className = 'ss-nora-quick';
+      quick.id = 'ssNoraUtilitiesPanel';
+      const utility = document.createElement('button');
+      utility.type = 'button';utility.id='ssNoraUtilities';utility.className='ss-nora-hdr-btn';
+      utility.setAttribute('aria-label','أدوات نورا والإعدادات');utility.setAttribute('aria-expanded','false');utility.setAttribute('aria-controls',quick.id);
+      utility.title='أدوات نورا والإعدادات';utility.innerHTML='<svg class="ss-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
+      utility.onclick=()=>{const open=dlg.dataset.utilities!=='open';dlg.toggleAttribute('data-utilities',open);if(open)dlg.dataset.utilities='open';else{dlg.removeAttribute('data-menu');quick.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));}utility.setAttribute('aria-expanded',String(open));};
+      prof.insertBefore(utility,minBtn);
       const input = document.getElementById('aiChatInput');
       input.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -465,7 +538,7 @@
         input.style.height = Math.min(110, input.scrollHeight + 2) + 'px';
       });
       const drawer = document.getElementById('aiAssistantDrawer');
-      const names = ['الإحصائيات','الطلبات','المدفوعات','العملاء','حالة البوت','الأكثر مبيعًا','تقرير المتجر','حالة النظام','المزودون','الموقع','طلبات الشحن','النسخ الاحتياطي'];
+      const names = ['الإحصائيات','الطلبات','المدفوعات','العملاء','تخصيص البوت','التحويلات الحقيقية','حالة البوت','الأكثر مبيعًا','تقرير المتجر','حالة النظام','المزودون','الموقع','طلبات الشحن','النسخ الاحتياطي'];
       drawer.querySelectorAll('.nora-tools-bar button').forEach((b,i) => {
         if (names[i]) b.textContent = names[i];
       });
@@ -486,15 +559,15 @@
       drawer.querySelector('.ai-drw-foot').before(prompts);
       const active = document.createElement('button');
       active.type = 'button';
-      active.textContent = 'نشاط البوت';
+      active.textContent = 'نشاط البوت';active.dataset.noraCopy='activity';
       active.onclick = () => window.sendAiQuick('نشاط البوت');
       quick.prepend(active);
       dlg.addEventListener('close', () => {
-        minBtn.textContent = '−';
-        minBtn.title = 'تصغير';
-        minBtn.setAttribute('aria-label', minBtn.title);
+        dlg.classList.remove('ss-nora-minimized','ss-nora-expanded','ss-nora-full');
+        syncControls();
         if (!dlg.open && dlg._drawerAnchor) window.toggleAiAssistantDrawer(false);
         quick.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded','false'));
+        dlg.removeAttribute('data-utilities');utility.setAttribute('aria-expanded','false');
       });
       drawer.querySelectorAll('.nora-tools-bar button').forEach(button => button.addEventListener('click', () => {
         dlg.removeAttribute('data-menu');
@@ -523,7 +596,7 @@
         }
         window.toggleGogoWakeWord?.();
       });
-      document.getElementById('ssThemeToggle').before(wakeBtn);
+      document.body.appendChild(wakeBtn);
     }
 
     let fab = document.getElementById('ssNoraFab');
@@ -537,10 +610,10 @@
       fab.setAttribute('aria-haspopup', 'dialog');
       fab.innerHTML = '<svg class="ss-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg><span>نورا</span>';
       fab.addEventListener('click', () => {
-        dlg.classList.remove('ss-nora-minimized');
+        if(dlg.classList.contains('ss-nora-minimized')){dlg.classList.remove('ss-nora-minimized');return;}
         window.toggleAiAssistantDrawer(!dlg.open);
       });
-      document.getElementById('ssThemeToggle').before(fab);
+      document.body.appendChild(fab);
     }
 
     const syncFabVisibility = () => {
@@ -549,7 +622,7 @@
       const wasHidden = fab.hidden;
       fab.hidden = Boolean(gateOpen);
       wakeBtn.hidden = Boolean(gateOpen);
-      if (gateOpen && dlg.open) dlg.close();
+      if (gateOpen && dlg.open) window.toggleAiAssistantDrawer(false);
       if (!gateOpen && wasHidden) {
         setTimeout(checkLiveConnections, 250);
       }
@@ -586,17 +659,23 @@
         const pop = document.getElementById('ssNotifPop');
         if (pop) pop.hidden = true;
         const dlg = document.getElementById('ssNoraDialog');
-        if (dlg && dlg.open) dlg.close();
+        if(dlg && dlg.open) window.toggleAiAssistantDrawer(false);
       }
     });
 
     document.querySelectorAll('#ssMapFilters select').forEach((s) => s.addEventListener('change', refreshGeo));
+    document.getElementById('faGeoZoomIn')?.addEventListener('click',()=>{geoZoom=Math.min(3,geoZoom+.5);applyGeoZoom();});
+    document.getElementById('faGeoZoomOut')?.addEventListener('click',()=>{geoZoom=Math.max(1,geoZoom-.5);applyGeoZoom();});
+    document.getElementById('faGeoReset')?.addEventListener('click',()=>{geoZoom=1;applyGeoZoom();});
+    new MutationObserver(()=>{if(geoAuthenticated&&lastAnalytics)renderChoropleth(lastAnalytics);}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    window.ssFinanceMapOffline=mapOffline;
+
     document.getElementById('ssMapResetBtn')?.addEventListener('click', () => {
       document.getElementById('ssMapDatePreset').value = 'all';
       document.getElementById('ssMapProductFilter').value = '';
       document.getElementById('ssMapStatusFilter').value = '';
       document.getElementById('ssMapSourceFilter').value = '';
-      selectedGovCode = '';
+      selectedGovCode = '';geoZoom=1;applyGeoZoom();
       refreshGeo();
     });
 
@@ -639,7 +718,7 @@
     window.addEventListener('online', pollPresence);
 
     setupFloatingNora();
-    renderChoropleth({ governorates: [], unknown: { orders: 0, revenue: 0, sales_pct: 0 }, totals: { orders: 0 }, products: [] });
+    mapOffline(true);
 
     // Wrap ssV3Render so real backend data feeds KPIs, Choropleth, Live Activity & Notifications
     if (typeof window.ssV3Render === 'function' && !window.ssV3Render._ssHooked) {
@@ -649,7 +728,10 @@
         if (typeof window.ssLiveViewUpdate === "function") window.ssLiveViewUpdate(state, live);
         updateExecKpis(state);
         showPresence(live ? state?.stats?.bot_visits_online : null, 'آخر مزامنة');
-        if (state?.geo_analytics && !hasGeoFilters()) renderChoropleth(state.geo_analytics);
+        geoAuthenticated=!!live && !!state?.geo_analytics;
+        if(geoAuthenticated && !hasGeoFilters()){renderChoropleth(state.geo_analytics);const f=document.getElementById('geoFeedback');if(f)f.hidden=true;}
+        else if(!geoAuthenticated)mapOffline(!live && !lastAnalytics);
+
         if (live) checkLiveConnections();
         return res;
       };

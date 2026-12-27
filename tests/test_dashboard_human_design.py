@@ -41,8 +41,9 @@ class HumanDesignTests(unittest.TestCase):
         for id in ('paRevenue','paOrders','paReview','paReviewList','paHealthState','paLiveDetails','ssLiveView','ssPresence','ccChart'):
             self.assertEqual(overview.count('id="'+id+'"'),1,id)
         self.assertIn('id="gateKeyInput"',PAGE)
-        self.assertIn('onclick="unlockWithGateKey()"',PAGE)
-        self.assertIn('class="pa-auth-visual"',PAGE)
+        self.assertIn('onclick="wsSignIn()"',PAGE)
+        self.assertIn('await window.unlockWithGateKey()', (ROOT / 'docs/assets/workspace-system.js').read_text())
+        self.assertIn('class="ws-auth-context"',PAGE)
         for id in ('ssEgyptSection','ssGovList','ssActList','neonPopular','ssExecKpis','neonOrderDonut'):
             self.assertIn('id="'+id+'"',overview)
         for name in ('deposits','payments','real_transfers','users','orders','finance','prices','nora'):

@@ -1,0 +1,180 @@
+/* Nora's conversation surface shares the SmartService operations palette.
+   Local overrides intentionally follow the legacy workspace stylesheet. */
+:root{--nora-launcher-bottom:20px}
+#ssNoraDialog{
+  --ss-bg:#f6f7f9;--ss-surface:#fff;--ss-subtle:#edf1f3;--ss-subtle-2:#e1e9eb;
+  --ss-border:#d4dde0;--ss-border-strong:#aebdc1;--ss-ink:#17212b;--ss-ink-2:#34424d;
+  --ss-muted:#5d6a74;--ss-accent:#176c71;--ss-accent-hover:#12565a;--ss-accent-soft:#e4f1f1;
+  --ss-accent-border:#88babb;--ss-on-fill:#fff;--ss-ok:#256b51;--ss-bad:#a63844;
+  --ss-bad-soft:#fdf0f1;--ss-bad-border:#e2a4ac;--ss-warn-soft:#fff1d9;
+  --nora-surface-raised:#fff;--nora-keyboard-offset:0px;
+  position:fixed;inset:auto;inset-inline-end:16px;inset-block-end:20px;
+  width:min(368px,calc(100vw - 32px));height:min(504px,calc(100dvh - 40px));max-height:calc(100dvh - 40px);max-width:none;
+  margin:0;padding:0;box-sizing:border-box;background:var(--ss-surface);color:var(--ss-ink);color-scheme:light;
+  border:1px solid var(--ss-border-strong);border-radius:16px;box-shadow:0 12px 36px #17212b20;
+  font-family:var(--lv-font,"IBM Plex Sans Arabic",Inter,system-ui,sans-serif);font-size:14px;
+  overflow:hidden;overscroll-behavior:contain;z-index:1250
+}
+:root[data-theme=dark] #ssNoraDialog{
+  --ss-bg:#171c22;--ss-surface:#20262d;--ss-subtle:#272f37;--ss-subtle-2:#313a44;
+  --ss-border:#37434d;--ss-border-strong:#55636e;--ss-ink:#f0f3f6;--ss-ink-2:#d4dde3;
+  --ss-muted:#aebac4;--ss-accent:#66c7c4;--ss-accent-hover:#91dedb;--ss-accent-soft:#263e40;
+  --ss-accent-border:#487879;--ss-on-fill:#112a2c;--ss-ok:#8fd4b4;--ss-bad:#ffb1b8;
+  --ss-bad-soft:#402c32;--ss-bad-border:#995964;--ss-warn-soft:#453b2c;
+  --nora-surface-raised:#2a333c;color-scheme:dark;box-shadow:0 12px 36px #0005
+}
+#ssNoraDialog[open]{display:flex;flex-direction:column;animation:noraPanelEnter .2s cubic-bezier(.2,0,0,1)}
+@keyframes noraPanelEnter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+#ssNoraDialog.ss-nora-expanded{width:min(560px,calc(100vw - 32px));height:min(688px,calc(100dvh - 40px))}
+#ssNoraDialog.ss-nora-full{width:min(880px,calc(100vw - 40px));height:calc(100dvh - 40px)}
+#ssNoraDialog.ss-nora-minimized{height:auto;max-height:calc(100dvh - 40px)}
+#ssNoraDialog::backdrop{background:transparent;pointer-events:none}
+#ssNoraDialog .ss-nora-profile{
+  display:grid;grid-template-columns:44px minmax(0,1fr) repeat(4,44px);gap:0 2px;
+  align-items:center;flex:none;min-width:0;padding:8px;border:0;border-bottom:1px solid var(--ss-border);
+  background:var(--ss-surface);overflow:hidden
+}
+#ssNoraDialog .ss-nora-hdr-info{grid-column:2;grid-row:1;display:flex;min-width:0;gap:2px;padding:0;align-items:flex-start}
+#ssNoraDialog .ss-nora-hdr-info h2{font-size:16px;font-weight:700;line-height:1.25;color:var(--ss-ink);margin:0}
+#ssNoraDialog .ss-nora-state{display:flex;align-items:center;max-width:100%;gap:4px;font-size:11.5px;line-height:1.35;color:var(--ss-muted);white-space:normal;overflow-wrap:anywhere}
+#ssNoraDialog .ss-nora-state i{flex:none;width:6px;height:6px;background:currentColor;border-radius:50%}
+#ssNoraDialog:is([data-state=listening],[data-state=speaking],[data-state=thinking]) .ss-nora-state{color:var(--ss-accent)}
+#ssNoraDialog[data-state=error] .ss-nora-state,#ssNoraDialog[data-presentation=offline] .ss-nora-state{color:var(--ss-bad)}
+#ssNoraDialog[data-presentation=muted] .ss-nora-state{color:var(--ss-muted)}
+#ssNoraDialog .ss-nora-profile .ss-nora-hdr-btn{
+  grid-row:1;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;
+  border:0;background:transparent;color:var(--ss-ink-2);border-radius:8px;padding:0;font-family:inherit;font-weight:500;font-size:18px;line-height:1;
+  transition:background-color .15s,color .15s
+}
+#ssNoraDialog .ss-nora-profile .ss-nora-hdr-btn:hover,#ssNoraDialog .ss-nora-profile .ss-nora-hdr-btn[aria-expanded=true]{background:var(--ss-accent-soft);color:var(--ss-accent)}
+#ssNoraDialog #ssNoraUtilities{grid-column:3}
+#ssNoraDialog #ssNoraMinimize{grid-column:4}
+#ssNoraDialog #ssNoraExpand{grid-column:5}
+#ssNoraDialog #ssNoraClose{grid-column:6}
+#ssNoraDialog .ss-nora-hdr-btn .ss-ic{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7}
+#ssNoraDialog #ssNoraTalk,#ssNoraDialog .cc-nora-close,#ssNoraDialog .nora-orb-copy{display:none!important}
+#ssNoraDialog .ss-nora-profile>.cc-nora-actions{display:none!important}
+#ssNoraDialog:not(.ss-nora-minimized)[data-state=speaking] .ss-nora-profile>.cc-nora-actions{grid-column:1/-1;grid-row:2;display:flex!important;justify-content:center;padding-block-start:6px}
+#ssNoraDialog .cc-nora-actions .ss-nora-extra{display:none!important}
+#ssNoraDialog #ssNoraInterruptBtn{min-height:44px;background:var(--ss-accent-soft);border:1px solid var(--ss-accent-border);color:var(--ss-accent);font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;border-radius:8px;padding:6px 12px}
+#ssNoraDialog .ss-nora-portrait.nora-orb{
+  grid-column:1;grid-row:1;position:relative;display:grid;place-items:center;width:44px!important;height:44px!important;max-width:44px;min-width:44px;
+  background:transparent!important;border:0!important;padding:0!important;box-shadow:none;cursor:pointer;
+  margin:0;overflow:hidden;border-radius:50%;touch-action:manipulation
+}
+#ssNoraDialog .ss-nora-portrait.nora-orb:focus-visible{outline-offset:-2px}
+#ssNoraDialog #ssNoraOrbCanvas,#ssNoraDialog .nora-orb-svg{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+#ssNoraDialog #ssNoraOrbCanvas{display:none}
+#ssNoraDialog #ssNoraOrbControl[data-engine=webgl] #ssNoraOrbCanvas{display:block}
+#ssNoraDialog #ssNoraOrbControl[data-engine=webgl] .nora-orb-svg{display:none}
+.nora-orb-body{transform-box:fill-box;transform-origin:center;transition:transform .1s ease-out}
+#ssNoraDialog:is([data-state=listening],[data-state=speaking]) .nora-orb-body{transform:scale(calc(1 + var(--nora-level,0) * .12))}
+#ssNoraDialog[data-state=thinking] .nora-orb-ribbons{animation:noraOrbProcess 2s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes noraOrbProcess{to{transform:rotate(360deg)}}
+#ssNoraDialog.ss-nora-minimized>:not(.ss-nora-profile){display:none!important}
+#ssNoraDragHandle{display:none}
+#ssNoraDialog .ss-nora-quick{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none;
+  padding:8px 12px;background:var(--ss-surface);border-bottom:1px solid var(--ss-border);overflow:visible
+}
+#ssNoraDialog:not([data-utilities=open]) .ss-nora-quick{display:none!important}
+#ssNoraDialog .ss-nora-quick button,#ssNoraDialog #ssNoraPrompts button{
+  min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:start;font-family:inherit;font-size:12.5px;font-weight:500;line-height:1.6;
+  background:var(--ss-surface);border:1px solid var(--ss-border);color:var(--ss-ink-2);border-radius:8px;padding:8px 10px
+}
+#ssNoraDialog .ss-nora-quick button:is(:hover,[aria-expanded=true]),#ssNoraDialog #ssNoraPrompts button:hover{background:var(--ss-accent-soft);border-color:var(--ss-accent-border);color:var(--ss-accent)}
+#ssNoraDialog #ssNoraMount,#ssNoraDialog #aiAssistantDrawer{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;overflow:hidden;background:var(--ss-surface)}
+#ssNoraDialog #aiDrwMsgs{min-height:0;flex:1 1 0;overflow-y:auto;overflow-x:hidden;padding:12px;gap:8px;background:var(--ss-bg);scrollbar-width:thin;scrollbar-color:var(--ss-border-strong) transparent}
+#ssNoraDialog #aiDrwMsgs:empty::before{
+  content:"تحب نراجع إيه في المتجر؟";font-size:17px;font-weight:600;text-align:start;line-height:1.6;
+  color:var(--ss-ink);width:100%;max-width:none;margin:12px 0 0
+}
+#ssNoraDialog[dir=ltr] #aiDrwMsgs:empty::before{content:"What would you like to review?"}
+#ssNoraDialog #aiDrwMsgs .ai-msg{max-width:92%;font-size:14px;line-height:1.7;border:1px solid var(--ss-border);border-radius:12px;padding:8px 12px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:none}
+#ssNoraDialog #aiDrwMsgs .ai-msg.bot{align-self:flex-end;background:var(--nora-surface-raised);color:var(--ss-ink);border-end-end-radius:4px}
+#ssNoraDialog #aiDrwMsgs .ai-msg.me{align-self:flex-start;background:var(--ss-accent-soft);color:var(--ss-ink);border-color:var(--ss-accent-border);border-end-start-radius:4px}
+#ssNoraDialog #aiDrwMsgs .ai-msg-spk{color:var(--ss-accent);min-height:32px}
+#ssNoraDialog #ssNoraPrompts{display:flex;flex:0 0 auto;max-height:144px;overflow:auto;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--ss-bg);scrollbar-width:thin}
+#ssNoraDialog #ssNoraPrompts button{flex:1 1 100%;border-color:var(--ss-border-strong)}
+#ssNoraDialog[data-has-messages]:not([data-utilities=open]) #ssNoraPrompts{display:none!important}
+#ssNoraDialog .ai-drw-foot{
+  display:flex;align-items:flex-end;min-width:0;gap:4px;background:var(--ss-surface);border:1px solid var(--ss-border-strong);
+  border-radius:12px;min-height:52px;box-shadow:none;margin:8px;padding:4px;flex:none
+}
+#ssNoraDialog .ai-drw-foot:focus-within{border-color:var(--ss-accent);box-shadow:0 0 0 2px var(--ss-accent-soft)}
+#ssNoraDialog #aiChatInput{
+  min-width:0;width:0;flex:1;border:0!important;background:transparent!important;color:var(--ss-ink)!important;box-shadow:none!important;
+  font:inherit;font-size:14px!important;line-height:1.6;min-height:44px;max-height:84px;padding:10px 6px;resize:none
+}
+#ssNoraDialog #aiChatInput::placeholder{color:var(--ss-muted);opacity:1}
+#ssNoraDialog .ai-drw-foot .ai-ico-btn{flex:none;width:44px!important;height:44px!important;min-width:44px;min-height:44px;border-radius:8px;padding:9px;border:0;background:var(--ss-subtle);color:var(--ss-ink-2)}
+#ssNoraDialog .ai-drw-foot .ai-ico-btn.send{background:var(--ss-accent);color:var(--ss-on-fill)}
+#ssNoraDialog .ai-drw-foot .ai-ico-btn.send:hover{background:var(--ss-accent-hover)}
+#ssNoraDialog[dir=ltr] .ai-drw-foot .ai-ico-btn.send svg{transform:scaleX(-1)}
+#ssNoraDialog .ai-drw-foot .ai-ico-btn.listening{background:var(--ss-accent-soft);color:var(--ss-accent);outline:2px solid var(--ss-accent)}
+#ssNoraDialog .ai-drw-foot .ss-ic{width:20px;height:20px;stroke:currentColor;fill:none}
+#ssNoraDialog .ai-drw-head{background:var(--ss-subtle);border-color:var(--ss-border)}
+#ssNoraDialog[data-menu=options] .ai-drw-head{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+#ssNoraDialog[data-menu=options] .ai-drw-head .ai-drw-title-wrap{display:flex!important;width:100%;min-width:0}
+#ssNoraDialog[data-menu=options] .ai-drw-head .ai-drw-title-wrap .ai-avatar{display:none!important}
+#ssNoraDialog[data-menu=options] .ai-drw-head .ai-drw-title-wrap>div:last-child>div:first-child{display:none}
+#ssNoraDialog .ai-drw-head .ai-ico-btn{width:44px!important;height:44px!important;min-width:44px;min-height:44px}
+#ssNoraDialog :is(.nora-tools-bar,.ai-voice-bar,#aiMemoryPanel,#aiApiConfigPanel){max-height:45%;overflow:auto;min-width:0;flex-shrink:1;background:var(--ss-subtle)!important;color:var(--ss-ink)!important;scrollbar-width:thin}
+#ssNoraDialog .nora-tools-bar{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ssNoraDialog .nora-tools-bar button{min-height:44px;font-size:12.5px;background:var(--ss-surface);border-color:var(--ss-border);color:var(--ss-ink)}
+#ssNoraDialog .ai-voice-bar{font-size:13px!important;color:var(--ss-ink);gap:8px}
+#ssNoraDialog :is(.ai-voice-bar,#aiMemoryPanel,#aiApiConfigPanel) :is(select,button,input:not([type=checkbox]):not([type=range])){min-height:40px;color:var(--ss-ink);background:var(--ss-surface);border-color:var(--ss-border-strong);max-width:100%;font-size:12.5px!important}
+#ssNoraDialog .ai-voice-bar select{flex:1 1 100%}
+#ssNoraDialog :is(.ai-voice-bar,#aiApiConfigPanel) input[type=range]{accent-color:var(--ss-accent)}
+#ssNoraDialog :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ss-accent);outline-offset:1px}
+#ssNoraDialog #noraProviderNotice{flex:none;max-height:25%;overflow:auto;color:var(--ss-ink)!important}
+#ssNoraDialog [hidden]{display:none!important}
+body:has(#ssNoraDialog[open]:not(.ss-nora-minimized)) #aiWelcomeToast{opacity:0!important;visibility:hidden!important}
+#ssNoraFab{
+  position:fixed!important;inset:auto!important;inset-inline-end:16px!important;bottom:var(--nora-launcher-bottom)!important;
+  height:48px!important;min-width:48px!important;width:auto!important;display:flex!important;align-items:center;gap:8px;padding:0 14px!important;
+  background:#176c71!important;color:#fff!important;border:1px solid transparent!important;
+  border-radius:12px!important;box-shadow:0 4px 14px #17212b20!important;z-index:1249
+}
+#ssNoraFab[hidden],body:has(#ssNoraDialog[open]) #ssNoraFab{display:none!important}
+:root[data-theme=dark] #ssNoraFab{background:#66c7c4!important;color:#112a2c!important}
+#ssNoraFab span{display:inline!important;font-weight:600!important;font-size:13px!important}
+#ssNoraFab svg{color:inherit!important;stroke:currentColor;fill:none;width:20px;height:20px}
+#ssNoraWakeBtn{display:none!important}
+@media(max-width:760px){
+  :root{--nora-launcher-bottom:calc(84px + env(safe-area-inset-bottom))}
+  #ssNoraDialog,#ssNoraDialog.ss-nora-expanded,#ssNoraDialog.ss-nora-full{
+    inset:auto;inset-inline:0;bottom:var(--nora-keyboard-offset);width:100%;height:min(504px,65dvh,var(--nora-viewport-height,100dvh));max-height:var(--nora-viewport-height,100dvh);
+    padding-bottom:env(safe-area-inset-bottom);border-radius:16px 16px 0 0;border-bottom:0;box-shadow:0 -10px 32px #17212b26
+  }
+  #ssNoraDialog.ss-nora-expanded{height:min(740px,86dvh,var(--nora-viewport-height,100dvh))}
+  #ssNoraDialog.ss-nora-full{height:var(--nora-viewport-height,100dvh);border-radius:0}
+  #ssNoraDialog.ss-nora-minimized{height:auto;bottom:calc(68px + env(safe-area-inset-bottom));padding-bottom:0;border:1px solid var(--ss-border-strong)}
+  #ssNoraDragHandle{display:grid;place-items:center;background:transparent;border:0;color:var(--ss-muted);width:68px;height:28px;min-height:28px;margin:0 auto;touch-action:none;flex:none}
+  #ssNoraDragHandle::before{content:"";width:36px;height:4px;background:currentColor;border-radius:4px}
+  #ssNoraDialog.ss-nora-minimized #ssNoraDragHandle{display:none}
+  #ssNoraDialog .ss-nora-profile{padding:4px 8px 8px}
+  #ssNoraDialog #aiChatInput{font-size:16px!important}
+  #ssNoraDialog .ai-drw-foot{margin:8px 12px}
+  #ssNoraFab{inset-inline-end:12px!important}
+}
+@media(max-width:350px){
+  #ssNoraDialog .ss-nora-profile{grid-template-columns:44px minmax(0,1fr) repeat(4,44px);gap:0;padding-inline:4px}
+  #ssNoraDialog .ss-nora-state{font-size:11px}
+  #ssNoraDialog .ss-nora-hdr-info h2{font-size:15px}
+  #ssNoraDialog .ss-nora-quick button,#ssNoraDialog #ssNoraPrompts button{font-size:12px}
+}
+@media(max-height:540px){
+  #ssNoraDialog:not(.ss-nora-minimized){height:min(450px,calc(var(--nora-viewport-height,100dvh) - 8px));max-height:calc(var(--nora-viewport-height,100dvh) - 8px)}
+  #ssNoraDialog.ss-nora-full{height:var(--nora-viewport-height,100dvh);max-height:var(--nora-viewport-height,100dvh)}
+  #ssNoraDialog #ssNoraPrompts{max-height:56px}
+  #ssNoraDialog .ss-nora-quick{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px 8px}
+  #ssNoraDialog .ss-nora-quick button{padding:4px;font-size:11px}
+  #ssNoraDialog .ai-drw-foot{margin:4px 8px}
+}
+#ssNoraDialog[data-keyboard=open]:not(.ss-nora-minimized){height:min(500px,var(--nora-viewport-height,100dvh));max-height:var(--nora-viewport-height,100dvh)}
+#ssNoraDialog[data-keyboard=open] #ssNoraPrompts{display:none!important}
+@media(prefers-reduced-motion:reduce){
+  #ssNoraDialog[open],#ssNoraDialog .nora-orb-ribbons,#ssNoraDialog .ai-typing i{animation:none!important}
+  #ssNoraDialog *{transition:none!important}
+}
