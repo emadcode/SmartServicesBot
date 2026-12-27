@@ -94,27 +94,6 @@
       const orb=document.getElementById('ssNoraOrbControl');if(orb)orb.setAttribute('aria-label',english()?'Voice unavailable':'الصوت غير متاح');
     };
     disableVoice();
-    const dialog=document.getElementById('ssNoraDialog');
-    if(dialog&&typeof dialog.show==='function'){
-      const show=dialog.show.bind(dialog);
-      // Native top-layer modal provides backdrop, focus trapping, and escape.
-      // The existing dialog click/cancel listeners close it. Desktop remains nonmodal.
-      dialog.show=function(){if(matchMedia('(max-width:760px)').matches&&typeof dialog.showModal==='function')dialog.showModal();else show();};
-    }
-    const input=document.getElementById('aiChatInput'),send=document.querySelector('#aiAssistantDrawer .ai-drw-foot .send');
-    if(input&&send){
-      const syncSend=()=>{send.disabled=!input.value.trim();};
-      input.addEventListener('input',syncSend);syncSend();
-      // Programmatic clearing/restoration by the existing async sender does
-      // not dispatch input; synchronize immediately and on settlement.
-      const originalSend=window.sendAiChatMessage;
-      if(typeof originalSend==='function')window.sendAiChatMessage=function(...args){
-        let result;
-        try{result=originalSend.apply(this,args);}finally{syncSend();}
-        return Promise.resolve(result).finally(syncSend);
-      };
-    }
-
     // Localize rendered Arabic numeric labels and dates, without changing any
     // request payload, input value, copied reference, URL, or machine identifier.
     const skipped='script,style,code,pre,input,textarea,[contenteditable],.fa-ref,.pa-queue-info small,.ws-copy-reference,[data-no-localize]';

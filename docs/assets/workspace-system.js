@@ -621,6 +621,24 @@
   }
   const dialog=get('ssNoraDialog');
   if(dialog){
+    // This is the same presentation used in preview and production.
+    // Native modal on phones supplies backdrop, Escape and focus trapping;
+    // desktop remains non-modal. No change to assistant transport or providers.
+    if(typeof dialog.show==='function'){
+      const show=dialog.show.bind(dialog);
+      dialog.show=function(){if(matchMedia('(max-width:760px)').matches&&typeof dialog.showModal==='function')dialog.showModal();else show();};
+    }
+    const input=get('aiChatInput'),send=document.querySelector('#aiAssistantDrawer .ai-drw-foot .send');
+    if(input&&send){
+      const syncSend=()=>{send.disabled=!input.value.trim();};
+      input.addEventListener('input',syncSend);syncSend();
+      const originalSend=window.sendAiChatMessage;
+      if(typeof originalSend==='function')window.sendAiChatMessage=function(...args){
+        let result;
+        try{result=originalSend.apply(this,args);}finally{syncSend();}
+        return Promise.resolve(result).finally(syncSend);
+      };
+    }
     // Keep the existing transcript, suggestions, composer and voice controller.
     // Group the start screen into a flow, so no flex-stretched blank body.
     const prompts=get('ssNoraPrompts');

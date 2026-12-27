@@ -487,7 +487,7 @@ html[data-theme=dark] #ssNoraFab{background:var(--ws-accent)!important;color:var
  html #ssNoraDialog .ss-nora-state{white-space:nowrap;line-height:1.4;font-size:11px}
  html #ssNoraDialog #ssNoraDragHandle,html #ssNoraDialog:not(.ss-nora-expanded):not(.ss-nora-full) #ssNoraDragHandle{height:44px;min-height:44px;width:80px;touch-action:none}
  html #ssNoraDialog #ssNoraDragHandle:focus-visible{outline:2px solid var(--ws-accent);outline-offset:-4px;border-radius:8px}
- html[data-fixture-preview] #ssNoraDialog::backdrop{background:rgb(0 0 0 / .28);pointer-events:auto}
+ html #ssNoraDialog::backdrop{background:rgb(0 0 0 / .28);pointer-events:auto}
  html[data-fixture-preview] #ssNoraDialog:not(.ss-nora-expanded):not(.ss-nora-full):not(.ss-nora-minimized):not([data-has-messages]):not([data-utilities=open]){max-height:min(380px,60dvh,var(--nora-viewport-height,100dvh))}
  #adminWrap #ssV3Overview #ssOverviewHead .ss-exec-actions .ss-btn-primary{min-height:44px}
  #adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide{min-height:44px}
