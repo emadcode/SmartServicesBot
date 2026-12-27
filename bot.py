@@ -12418,6 +12418,9 @@ def _direct_instapay_policy():
                 ns=str(os.environ.get("DIRECT_INSTAPAY_NOTIFY_SOURCE") or "").strip()
                 if nc>=p["cutover"] and ns:
                     p.update(notification_enabled=True,notification_cutover=nc,notification_source=ns)
+                    first_cut = int(os.environ.get("DIRECT_INSTAPAY_FIRST_CHECKOUT_CUTOVER") or 0)
+                    if os.environ.get("DIRECT_INSTAPAY_FIRST_CHECKOUT_ENABLED") == "1" and first_cut >= nc:
+                        p.update(first_checkout_enabled=True, first_checkout_cutover=first_cut)
             except (TypeError,ValueError):pass
         return p
     except (KeyError,TypeError,ValueError):return {"enabled":False}
@@ -12435,7 +12438,8 @@ def _fetch_direct_instapay_candidates(pending_snap):
         registered = any(str(k).startswith("verified_ip_payer_")
                          and isinstance(v, dict) and str(v.get("uid") or "") in pending_uids
                          for k, v in PROCESSED_TX.items())
-    if not registered:
+        declared = bool(p.get("first_checkout_enabled") and direct_instapay.has_eligible_checkout(pending_snap, PROCESSED_TX, p, int(time.time())))
+    if not registered and not declared:
         return []
     base=str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
     key=str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
@@ -12450,7 +12454,7 @@ def _fetch_direct_instapay_candidates(pending_snap):
         transfers=t.get("transfers") or []; observations=o.get("notification_observations") or []
         now=int(time.time())
         found=direct_instapay.candidates(transfers,observations,pending_snap,processed,now,p)
-        if p.get("notification_enabled") and any(x.get("matching_status")=="unlinked_or_ambiguous_review" and x.get("source_id")==p.get("notification_source") and isinstance(x.get("occurred"),int) and now-300<=x["occurred"]<=now and direct_instapay.registered_payer(x.get("sender"),pending_snap,processed) for x in observations if isinstance(x,dict)):
+        if p.get("notification_enabled") and any(x.get("matching_status")=="unlinked_or_ambiguous_review" and x.get("source_id")==p.get("notification_source") and isinstance(x.get("occurred"),int) and now-300<=x["occurred"]<=now and (direct_instapay.registered_payer(x.get("sender"),pending_snap,processed) or declared) for x in observations if isinstance(x,dict)):
             # Do not fail the established bank-pair path if source verification is unavailable.
             try:
                 sr=requests.get(base+"/v1/admin/sources",headers=h,timeout=12,allow_redirects=False)
@@ -17774,7 +17778,7 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
             if str(req.get('user_id', '')) == uid_str and req.get('status') == 'pending':
                 if keep_admin_photo_pending and req.get('admin_photo_sent'):
                     continue
-                if (req.get("wallet_intent_id") or req.get("manual_wallet_checkout")) and reason != "cancelled":
+                if (req.get("wallet_intent_id") or req.get("manual_wallet_checkout") or req.get("direct_ipa_checkout")) and reason != "cancelled":
                     continue
                 req['status'] = reason
                 if req.get("wallet_intent_id") and reason == "cancelled":
@@ -17788,7 +17792,7 @@ def _expire_user_pending_payments(user_id, reason="superseded", exclude_req_id=N
 
 def _is_active_proof_pending_req(req, now_t=None):
     """التحقق أن الطلب نشط وينتظر الدفع فقط بعد إدخال العميل رقم/إثبات التحويل لهذا الطلب (حتى 6 ساعات)."""
-    if not isinstance(req, dict) or req.get('status') != 'pending' or req.get("wallet_intent_id"):
+    if not isinstance(req, dict) or req.get('status') != 'pending' or req.get("wallet_intent_id") or req.get("direct_ipa_checkout"):
         return False
     now_val = float(now_t if now_t is not None else time.time())
     req_time = float(req.get('time', 0) or 0)
@@ -22006,10 +22010,13 @@ def process_custom_amount(message):
 
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
+    direct_enabled = _direct_instapay_policy().get("notification_enabled")
     markup.row(
-        mk_inline_btn("💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("💛 InstaPay لمحفظة" if direct_enabled else "💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
         mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
+    if direct_enabled:
+        markup.row(mk_inline_btn("InstaPay — حساب بنكي", "pay_instapay_direct", style=None, callback_data="pay_instapay_direct"))
     markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
     return markup
 
@@ -23670,12 +23677,156 @@ def receive_wallet_intent_proof(message, req_id=None):
             _INFLIGHT_PROOF_USERS.discard(str(uid))
 
 
-@bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_paypal'])
+def _direct_ipa_active_request(uid):
+    with DB_LOCK:
+        return next(((rid, dict(v)) for rid, v in PENDING_PAYMENTS.items()
+                     if isinstance(v, dict) and v.get("direct_ipa_checkout") is True
+                     and str(v.get("user_id")) == str(uid) and v.get("status") == "pending"), ("", {}))
+
+
+def _show_direct_ipa_checkout(uid, rid, req):
+    lg, _ = get_user_lang_curr(uid)
+    if time.time() > req["expires"]:
+        bot.send_message(uid, "الطلب محفوظ للمراجعة. لو دفعت بالفعل لا تحول مرة أخرى.")
+        return
+    with DB_LOCK:
+        if PENDING_PAYMENTS.get(rid, {}).get("status") != "pending":
+            return
+    amount = req["amount_egp"]
+    ipa = req["direct_ipa_claim"]
+    msg = (f"✅ <b>InstaPay bank transfer</b>\nAmount: <code>{amount:g} EGP</code>\nSend to: <code>{PAYMENT_NUMBER}</code>\n"
+           f"Sender address: <code>{ipa}</code>\nPay the exact amount from this address. We will match incoming evidence; uncertain transfers are reviewed. Do not pay twice."
+           if lg == "en" else
+           f"✅ <b>طلب تحويل InstaPay بنكي</b>\nالمبلغ: <code>{amount:g} EGP</code>\nحوّل إلى: <code>{PAYMENT_NUMBER}</code>\n"
+           f"عنوان المرسل: <code>{ipa}</code>\nحوّل المبلغ بالضبط من العنوان المسجل. هنطابق إشعار الاستلام مع الطلب؛ الحالات غير المؤكدة للمراجعة. لا تحوّل مرتين.")
+    mk = InlineKeyboardMarkup().add(InlineKeyboardButton("🔄 حالة الشحن" if lg != "en" else "🔄 Payment status", callback_data=f"direct_ipa_status_{rid}"),
+                                    InlineKeyboardButton("❌ إلغاء" if lg != "en" else "❌ Cancel", callback_data="recharge_cancel"))
+    mid = req.get("user_msg_id")
+    try:
+        if not mid:
+            raise ValueError("no original checkout message")
+        bot.edit_message_text(msg, uid, mid, reply_markup=mk, parse_mode="HTML")
+    except Exception:
+        mid = bot.send_message(uid, msg, reply_markup=mk, parse_mode="HTML").message_id
+    with DB_LOCK:
+        if PENDING_PAYMENTS.get(rid, {}).get("status") == "pending":
+            PENDING_PAYMENTS[rid]["user_msg_id"] = mid
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    _set_pay_sess(uid, {"direct_ipa_req_id": rid, "req_id": rid, "method": req["method"], "amount": amount, "currency": "EGP"})
+    _set_next_step_only(uid, receive_payment_proof)
+
+
+def _start_direct_ipa_checkout(call):
+    uid = call.message.chat.id
+    if getattr(call.message.chat, "type", "") != "private" or str(call.from_user.id) != str(uid):
+        return
+    lg, _ = get_user_lang_curr(uid)
+    rid, req = _direct_ipa_active_request(uid)
+    if rid:
+        return _show_direct_ipa_checkout(uid, rid, req)
+    policy = _direct_instapay_policy()
+    sess = _get_pay_sess(uid)
+    amount = smart_auto_recharge.amount_to_piastres(sess.get("amount"))
+    lo, hi = smart_auto_recharge.get_request_amount_limits()
+    if not policy.get("notification_enabled") or sess.get("currency") != "EGP" or not (smart_auto_recharge.amount_to_piastres(lo) <= amount <= smart_auto_recharge.amount_to_piastres(hi)):
+        bot.send_message(uid, "⚠️ اختر مبلغ الشحن أولًا، ولا تحوّل الآن.")
+        return
+    _set_pay_sess(uid, {"amount": amount / 100, "currency": "EGP", "direct_ipa_required": True, "awaiting_proof": True})
+    bot.send_message(uid, "✏️ اكتب عنوان InstaPay الكامل اللي هتحول منه (مثال: name@instapay) قبل التحويل." if lg != "en" else "Enter your full InstaPay payment address (name@instapay) before transfer.",
+                     reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("❌ إلغاء", callback_data="recharge_cancel")))
+    _set_next_step_only(uid, receive_payment_proof)
+
+
+def _receive_direct_ipa_address(message):
+    from smart_core import direct_instapay
+    uid = message.chat.id
+    if getattr(message.chat, "type", "") != "private" or str(message.from_user.id) != str(uid):
+        return
+    if _route_if_menu_or_command(message):
+        return
+    if str(message.text or "").strip() in ("إلغاء", "❌ إلغاء", "/cancel"):
+        _del_pay_sess(uid)
+        bot.clear_step_handler_by_chat_id(uid)
+        bot.send_message(uid, "❌ تم إلغاء الشحن.")
+        return
+    ipa = direct_instapay.normalize_ipa(message.text)
+    if not ipa:
+        bot.send_message(uid, "⚠️ اكتب عنوان InstaPay الكامل بصيغة name@instapay.")
+        _set_next_step_only(uid, receive_payment_proof)
+        return
+    policy = _direct_instapay_policy()
+    with _CLAIM_LOCK, DB_LOCK:
+        sess = _get_pay_sess(uid)
+        if not sess.get("direct_ipa_required"):
+            return
+        amount = smart_auto_recharge.amount_to_piastres(sess.get("amount"))
+        lo, hi = smart_auto_recharge.get_request_amount_limits()
+        now = int(time.time())
+        if not policy.get("notification_enabled") or not (smart_auto_recharge.amount_to_piastres(lo) <= amount <= smart_auto_recharge.amount_to_piastres(hi)):
+            bot.send_message(uid, "⚠️ تعذر تجهيز الطلب، لا تحوّل الآن.")
+            return
+        marker = PROCESSED_TX.get(direct_instapay.ipa_key(ipa))
+        if marker is not None and str(marker.get("uid") if isinstance(marker, dict) else "") != str(uid):
+            bot.send_message(uid, "⚠️ تعذر مطابقة عنوان المرسل. تواصل مع الدعم قبل التحويل.")
+            return
+        rid, req = _direct_ipa_active_request(uid)
+        if not rid:
+            if any(isinstance(v, dict) and v.get("status") == "pending" and
+                   (str(v.get("user_id")) == str(uid) or ipa in direct_instapay.request_addresses(v))
+                   for v in PENDING_PAYMENTS.values()):
+                bot.send_message(uid, "⚠️ يوجد طلب دفع معلق. تواصل مع الدعم قبل أي تحويل جديد.")
+                return
+            rid = f"pay_{uuid.uuid4().hex[:8]}"
+            req = {"user_id": str(uid), "username": message.from_user.username or "", "amount": amount / 100,
+                   "amount_egp": amount / 100, "currency": "EGP", "method": "InstaPay (إنستاباي)",
+                   "receiving_provider": "instapay", "receiving_account": policy["account"],
+                   "direct_ipa_checkout": True, "direct_ipa_claim": ipa, "sender_name": ipa, "phone": ipa,
+                   "status": "pending", "time": now, "direct_checkout_at": now, "expires": now + 900,
+                   "awaiting_proof_match": True}
+            PENDING_PAYMENTS[rid] = req
+            save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+        _set_pay_sess(uid, {"direct_ipa_req_id": rid, "req_id": rid, "method": req["method"], "amount": req["amount_egp"], "currency": "EGP"})
+    _show_direct_ipa_checkout(uid, rid, req)
+    _request_live_bot_data_sync()
+
+
+def _receive_direct_ipa_followup(message, rid):
+    uid = message.chat.id
+    if _route_if_menu_or_command(message):
+        return
+    if not getattr(message, "photo", None):
+        _set_next_step_only(uid, receive_payment_proof)
+        return
+    with DB_LOCK:
+        req = PENDING_PAYMENTS.get(rid)
+        if not req or req.get("status") != "pending" or str(req.get("user_id")) != str(uid) or not req.get("direct_ipa_checkout"):
+            return
+        req["photo_id"] = message.photo[-1].file_id
+        save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
+    _request_live_bot_data_sync()
+    bot.send_message(uid, "📥 تم حفظ الإيصال مع نفس الطلب. لا تحوّل مرة أخرى.")
+    _set_next_step_only(uid, receive_payment_proof)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("direct_ipa_status_"))
+def _direct_ipa_status(call):
+    rid = call.data[len("direct_ipa_status_"):]
+    with DB_LOCK:
+        req = dict(PENDING_PAYMENTS.get(rid) or {})
+    if not req.get("direct_ipa_checkout") or str(req.get("user_id")) != str(call.message.chat.id):
+        return
+    msg = "✅ تم شحن الرصيد." if req.get("status") in ("approved", "completed", "completed_ai") else "⏳ الطلب محفوظ. لا تحوّل مرة أخرى."
+    bot.answer_callback_query(call.id, msg, show_alert=True)
+
+
+@bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_paypal', 'pay_instapay_direct'])
 def choose_payment_gateway(call):
     user_id = call.message.chat.id
     lg, _ = get_user_lang_curr(user_id)
     try: bot.answer_callback_query(call.id)
     except: pass
+    if call.data == "pay_instapay_direct":
+        return _start_direct_ipa_checkout(call)
     if call.data == "pay_egypt":
         return _start_manual_wallet_checkout(call)
     if call.data == "pay_instapay" and smart_auto_recharge.wallet_intent_credit_enabled():
@@ -23789,6 +23940,10 @@ def receive_payment_proof(message):
         bot.send_message(user_id, "اختار طريقة الدفع من الأزرار الأول. لو دفعت بالفعل متحوّلش مرة تانية وتواصل مع الدعم.", reply_markup=_payment_methods_markup())
         _set_next_step_only(user_id, receive_payment_proof)
         return
+    if manual_session.get("direct_ipa_required"):
+        return _receive_direct_ipa_address(message)
+    if manual_session.get("direct_ipa_req_id"):
+        return _receive_direct_ipa_followup(message, manual_session["direct_ipa_req_id"])
     if manual_session.get("manual_wallet_number_required"):
         return _receive_manual_wallet_number(message)
     if manual_session.get("manual_wallet_req_id"):

@@ -24,9 +24,10 @@ class RequestBudgetTests(unittest.TestCase):
         self.assertTrue((ROOT/'docs/404.html').exists())
         self.assertIn("frame-ancestors 'none'", (ROOT/'docs/_headers').read_text())
 
-    def _load(self, name, processed=None):
+    def _load(self, name, processed=None, policy=None):
         namespace = {'os':os,'DB_LOCK':threading.RLock(), 'PROCESSED_TX':processed or {},
-                     '_direct_instapay_policy':lambda:{'enabled':True, 'account':'test'},
+                     '_direct_instapay_policy':lambda:policy or {'enabled':True, 'account':'test'},
+                     'time':type('Clock', (), {'time':staticmethod(lambda:2000000)}),
                      '_verified_wallet_payer_policy':lambda:[{'uid':'100','account':'test'}],
                      'requests':Mock(), 'logger':Mock()}
         node = next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name==name)
@@ -40,6 +41,18 @@ class RequestBudgetTests(unittest.TestCase):
         r.get.assert_not_called()
         f,r = self._load('_fetch_direct_instapay_candidates',{'verified_ip_payer_test':{'uid':'100'}})
         f({'r':{'status':'pending','user_id':'100'}})
+        self.assertEqual(r.get.call_count,2)
+
+    @unittest.mock.patch.dict(os.environ, {'REAL_PAYMENT_GATEWAY_URL':'https://test.example','REAL_PAYMENT_GATEWAY_API_KEY':'test'})
+    def test_first_direct_checkout_only_fetches_when_current_preclaim(self):
+        policy={'enabled':True,'notification_enabled':True,'account':'test','first_checkout_enabled':True,'first_checkout_cutover':1999500}
+        f,r=self._load('_fetch_direct_instapay_candidates',policy=policy)
+        f({'r':{'status':'pending','user_id':'100'}})
+        r.get.assert_not_called()
+        req={'status':'pending','user_id':'100','direct_ipa_checkout':True,'direct_ipa_claim':'fixture@instapay',
+             'sender_name':'fixture@instapay','receiving_provider':'instapay','receiving_account':'test',
+             'time':1999900,'direct_checkout_at':1999900,'expires':2000800}
+        f({'r':req})
         self.assertEqual(r.get.call_count,2)
 
     @unittest.mock.patch.dict(os.environ, {'REAL_PAYMENT_GATEWAY_URL':'https://test.example','REAL_PAYMENT_GATEWAY_API_KEY':'test'})
