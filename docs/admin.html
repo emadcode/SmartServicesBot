@@ -33,25 +33,10 @@
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=2">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
   <link rel="stylesheet" href="./assets/bot-looks.css?v=1">
-<style id="noor-character-style">
-#ssNoraDialog .noor-live-character{width:min(100%,190px)!important;height:auto!important;aspect-ratio:1;overflow:visible;background:transparent;border:0;box-shadow:none;margin-inline:auto}
-.noor-character-svg{display:block;width:100%;height:auto;overflow:visible}.noor-body{transform-origin:120px 120px;animation:noor-breathe 5s ease-in-out infinite}.noor-eyes{transform-origin:120px 103px;animation:noor-blink 6s infinite}.noor-mouth{opacity:0;transform-origin:120px 138px}.noor-signal{opacity:0}
-#ssNoraDialog[data-state="listening"] .noor-body{transform:rotate(-3deg);animation:none}
-#ssNoraDialog[data-state="listening"] .noor-halo,#ssNoraDialog[data-state="thinking"] .noor-halo{stroke:#368b87;stroke-width:4}
-#ssNoraDialog[data-state="thinking"] .noor-signal{opacity:1;animation:noor-thinking 1.4s ease-in-out infinite}
-#ssNoraDialog[data-state="speaking"] .noor-mouth{opacity:1;animation:noor-talk .42s ease-in-out infinite alternate}
-#ssNoraDialog[data-state="speaking"] .noor-smile{opacity:0}
-#ssNoraDialog[data-state="happy"] .noor-body{animation:noor-nod .8s ease-in-out 1}
-#ssNoraDialog[data-state="concerned"] .noor-brows{transform:translateY(-2px)}
-@keyframes noor-blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.12)}}
-@keyframes noor-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-@keyframes noor-thinking{50%{opacity:.3}}
-@keyframes noor-talk{from{transform:scaleY(.45)}to{transform:scaleY(1.65)}}
-@keyframes noor-nod{50%{transform:rotate(5deg) translateY(2px)}}
-@media(prefers-reduced-motion:reduce){.noor-character-svg *{animation:none!important;transition:none!important}}
-</style>
+
   <link rel="stylesheet" href="./assets/live-view.css?v=1">
   <link rel="stylesheet" href="./assets/premium-admin.css?v=1">
+  <link rel="stylesheet" href="./assets/nora-orb.css?v=1">
 </head>
 
 <body>
@@ -326,22 +311,38 @@
 </div></section>
 <dialog id="ssNoraDialog" aria-label="مساحة محادثة نورا" data-state="idle">
   <aside class="ss-nora-profile">
-    <div class="ss-nora-portrait noor-live-character" aria-hidden="true"><svg class="noor-character-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
-<circle cx="120" cy="120" r="112" fill="#eaf5f3"/><circle class="noor-halo" cx="120" cy="120" r="100" fill="none" stroke="#8bbeb8" stroke-width="2"/>
-<g class="noor-body"><path d="M44 220 Q49 173 94 166 L146 166 Q191 173 196 220Z" fill="#447f82"/><path d="M101 157 L101 181 Q120 198 139 181 L139 157" fill="#dca58d"/>
-<path d="M66 112 Q42 47 87 33 Q119 17 153 34 Q194 48 180 120 L174 168 Q156 183 146 155 L91 155 Q74 185 58 167Z" fill="#302d47"/>
-<ellipse cx="120" cy="105" rx="50" ry="61" fill="#f0c0aa"/><path d="M67 104 Q60 46 101 40 Q140 21 169 62 Q184 90 171 118 Q159 93 149 68 Q115 93 80 83Z" fill="#302d47"/>
-<path class="noor-brows" d="M87 91 Q96 85 105 90 M135 90 Q144 85 153 91" fill="none" stroke="#65494c" stroke-width="3" stroke-linecap="round"/><g class="noor-eyes" fill="#302d47"><ellipse cx="97" cy="103" rx="4.8" ry="6.6"/><ellipse cx="143" cy="103" rx="4.8" ry="6.6"/></g>
-<path d="M119 108 L116 120 L122 120" fill="none" stroke="#c98f7e" stroke-width="2" stroke-linecap="round"/><ellipse cx="86" cy="122" rx="9" ry="4" fill="#dd8f90" opacity=".55"/><ellipse cx="154" cy="122" rx="9" ry="4" fill="#dd8f90" opacity=".55"/>
-<path class="noor-smile" d="M110 135 Q120 144 130 135" fill="none" stroke="#914e60" stroke-width="3.5" stroke-linecap="round"/><ellipse class="noor-mouth" cx="120" cy="138" rx="8" ry="4.5" fill="#914e60"/>
-<path d="M68 107 Q52 90 60 74 M172 107 Q188 90 180 74" fill="none" stroke="#8bbeb8" stroke-width="7" stroke-linecap="round"/><rect x="56" y="98" width="13" height="28" rx="6" fill="#447f82"/><rect x="171" y="98" width="13" height="28" rx="6" fill="#447f82"/><path d="M178 124 Q176 144 151 145" fill="none" stroke="#447f82" stroke-width="3" stroke-linecap="round"/><circle cx="150" cy="145" r="4" fill="#447f82"/></g>
-<g class="noor-signal" fill="#447f82"><circle cx="207" cy="38" r="4"/><circle cx="218" cy="50" r="3"/><circle cx="222" cy="65" r="2.5"/></g></svg></div>
+    <div class="ss-nora-portrait nora-orb" aria-hidden="true">
+      <svg class="nora-orb-svg" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" fill="none">
+        <defs>
+          <radialGradient id="noraOrbHalo"><stop stop-color="#173f83" stop-opacity=".48"/><stop offset=".56" stop-color="#052348" stop-opacity=".32"/><stop offset="1" stop-color="#01081a" stop-opacity="0"/></radialGradient>
+          <radialGradient id="noraOrbCore" cx=".28" cy=".2" r=".84"><stop stop-color="#173f83"/><stop offset=".44" stop-color="#041237"/><stop offset=".79" stop-color="#010b24"/><stop offset="1" stop-color="#01061a"/></radialGradient>
+          <linearGradient id="noraOrbRim" x1=".12" y1=".05" x2=".86" y2=".96"><stop stop-color="#609fd6" stop-opacity=".18"/><stop offset=".32" stop-color="#173f83"/><stop offset=".66" stop-color="#8fc1f8"/><stop offset=".83" stop-color="#e1f2ff"/><stop offset="1" stop-color="#316db6"/></linearGradient>
+          <linearGradient id="noraOrbRibbon" x1=".1" y1=".08" x2=".9" y2=".87"><stop stop-color="#1a4c88" stop-opacity=".12"/><stop offset=".38" stop-color="#173f83" stop-opacity=".65"/><stop offset=".74" stop-color="#8fc1f8" stop-opacity=".85"/><stop offset="1" stop-color="#609fd6" stop-opacity=".12"/></linearGradient>
+          <linearGradient id="noraOrbHighlight" x1=".1" y1=".04" x2=".92" y2=".95"><stop stop-color="#609fd6" stop-opacity=".12"/><stop offset=".46" stop-color="#2560aa"/><stop offset=".79" stop-color="#cbe8ff"/><stop offset="1" stop-color="#315da4" stop-opacity=".36"/></linearGradient>
+          <clipPath id="noraOrbClip"><circle cx="90" cy="90" r="61"/></clipPath>
+        </defs>
+        <circle class="nora-orb-halo" cx="90" cy="90" r="89" fill="url(#noraOrbHalo)"/>
+        <g class="nora-orb-body">
+          <circle cx="90" cy="90" r="61" fill="url(#noraOrbCore)" stroke="url(#noraOrbRim)" stroke-width="1.8"/>
+          <g class="nora-orb-ribbons" clip-path="url(#noraOrbClip)">
+            <path d="M19 96C36 43 86 12 139 51C169 73 163 116 121 144C97 160 43 151 27 123C66 135 105 104 123 73C139 44 105 32 71 49C44 62 26 84 19 96Z" fill="url(#noraOrbRibbon)" opacity=".48"/>
+            <path d="M20 113C44 143 91 137 123 103C154 70 136 35 105 28C145 37 168 76 143 114C118 151 65 163 34 133" stroke="url(#noraOrbHighlight)" stroke-width="5.5" stroke-linecap="round" opacity=".47"/>
+            <path d="M27 108C50 140 98 133 125 98C150 67 131 36 104 30" stroke="url(#noraOrbHighlight)" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M49 45C70 28 102 25 127 42C145 55 152 78 139 97C123 123 88 135 56 130" stroke="url(#noraOrbHighlight)" stroke-width="1.2" opacity=".7"/>
+            <path d="M36 68C50 50 75 45 96 52C118 60 126 80 113 101" stroke="#609fd6" stroke-opacity=".24" stroke-width="1"/>
+            <ellipse cx="106" cy="109" rx="53" ry="19" transform="rotate(-36 106 109)" fill="#8fc1f8" fill-opacity=".045"/>
+          </g>
+          <path class="nora-orb-specular" d="M144 61C160 91 144 122 116 142" stroke="#d6edff" stroke-opacity=".78" stroke-width="2" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+    <p class="nora-orb-copy">تحب أساعدك في إيه النهارده؟</p>
     <h2>نور</h2>
-    <p>مساعدتك الذكية، اتكلم معايا براحتك واسألني عن متجرك.</p>
+    <p>مساعدتك في إدارة المتجر.</p>
     <div class="ss-nora-state" role="status"><i></i><span id="ssNoraStateText">جاهزة للمحادثة</span></div>
     <div class="ss-nora-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <button type="button" id="ssNoraTalk" aria-pressed="false" onclick="ssNoraToggleConversation()">ابدأ محادثة صوتية</button>
-    <button type="button" onclick="ssNoraInterrupt()">قاطع الرد وتحدث</button>
+    <button type="button" id="ssNoraInterruptBtn" onclick="ssNoraInterrupt()">قاطع الرد وتحدث</button>
     <div class="ss-nora-extra">
       <button type="button" id="ssNoraVoice" aria-pressed="false" onclick="ssToggleNoraPanel('voice')">خيارات الصوت</button>
       <button type="button" id="ssNoraTools" aria-pressed="false" onclick="ssToggleNoraPanel('tools')">أدوات نور</button>
@@ -15203,9 +15204,9 @@
       <label style="display:inline-flex; align-items:center; gap:4px;">الصوت <input type="range" id="aiVoiceVol" min="0.1" max="1" step="0.05" value="1" style="width:46px;"></label>
     </div>
     <div class="ai-drw-foot">
-      <button type="button" id="aiMicBtn" class="ai-ico-btn" onclick="toggleAiMicInput()" title="Talk with microphone (Speech-to-Text)">🎙️</button>
+      <button type="button" id="aiMicBtn" class="ai-ico-btn" onclick="toggleAiMicInput()" title="التحدث بالميكروفون" aria-label="التحدث بالميكروفون"><svg class="ss-ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button>
       <textarea id="aiChatInput" rows="1" dir="auto" aria-label="رسالتك لنورا" placeholder="اكتب رسالتك لنورا…"></textarea>
-      <button type="button" class="ai-ico-btn send" onclick="sendAiChatMessage()" title="إرسال" aria-label="إرسال">◀</button>
+      <button type="button" class="ai-ico-btn send" onclick="sendAiChatMessage()" title="إرسال" aria-label="إرسال"><svg class="ss-ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
     </div>
   </aside>
   <script>
@@ -17202,6 +17203,7 @@ function ssMountNoraWorkspace() {
   const mount = document.getElementById('ssNoraMount');
   if (!dialog || !drawer || !mount || dialog.open || !dialog.showModal) return;
   const anchor = document.createComment('Nora drawer position');
+  dialog._returnFocus = document.activeElement;
   drawer.before(anchor);
   dialog._drawerAnchor = anchor;
   drawer.classList.add('in-nora-dialog');
@@ -17211,7 +17213,9 @@ function ssMountNoraWorkspace() {
   dialog.classList.remove('ss-nora-minimized');
   dialog.show();
   document.getElementById('aiDrwMsgs').scrollTop = document.getElementById('aiDrwMsgs').scrollHeight;
-  document.getElementById('aiChatInput')?.focus();
+  if (window.matchMedia('(pointer: coarse), (max-width: 760px)').matches) {
+    dialog.querySelector('.ss-nora-hdr-btn[aria-label="إغلاق"]')?.focus({preventScroll:true});
+  } else document.getElementById('aiChatInput')?.focus({preventScroll:true});
 }
 
 function ssNoraSuggestionsFor(tab) {
@@ -17257,6 +17261,13 @@ function ssUnmountNoraWorkspace() {
   const talk = document.getElementById('ssNoraTalk');
   if (talk) talk.textContent = 'صوت';
   if (dialog.open) dialog.close();
+  const previousFocus = dialog._returnFocus;
+  dialog._returnFocus = null;
+  requestAnimationFrame(() => {
+    if (dialog.open) return;
+    const target = previousFocus && previousFocus !== document.body && previousFocus.isConnected && !dialog.contains(previousFocus) && previousFocus.getClientRects().length ? previousFocus : document.getElementById('ssNoraFab');
+    target?.focus({preventScroll:true});
+  });
 }
 
 function ssNoraSetState(state) {
