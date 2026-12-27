@@ -72,3 +72,45 @@ only the non-production branch alias and checks the project's production branch 
 Draft PR only. Verify the local Chrome matrix, fix discovered issues, present screenshots
 and review the remaining limitations. Merge/deploy to production only following the owner's
 explicit approval. No changes to bot.py, database, gateway, payment configuration or balances.
+
+## Workbench revision after mobile feedback (27 Dec 2026)
+
+The owner rejected the first preview: Nora had a stretched blank transcript, the
+first screen hid financial information beneath the assistant, and the overview
+felt too similar to the old shell. The second iteration changes the navigation
+and reading order rather than only the palette:
+
+- Operations: a single statement surface, actionable review inbox, original
+  chart, recent completed balance credits, and verified system-status panel.
+  On narrow screens, the review inbox precedes the chart.
+- Financial detail: verification metrics, payment methods, recharge and new
+  customer history, and audit entries. Geography: the original interactive
+  governorate map and optional live globe. The three views reuse existing
+  live DOM nodes; no synthetic statistics or new API requests were introduced.
+- Contextual routes for payment, orders, bot management, marketing and security.
+  Payment hub reads the existing authenticated projection; all real write
+  buttons still use their existing permissions and controllers.
+- Nora is launched in the mobile header, with compact content-height idle
+  state, inline suggestions and single composer. A transcript grows only
+  when messages exist; expand/full/minimize remain available. The preview
+  explicitly labels voice as unavailable rather than claiming live audio.
+- Marine-blue statement and restrained graphite surfaces; independently
+  checked text contrast in both themes. Mobile login is its own brand
+  composition. Removed the redundant green legacy sync pill; authenticated
+  snapshot state and system health retain genuine semantics.
+
+Guidance consulted: [Anthropic frontend design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md),
+[Superpowers verification](https://github.com/obra/superpowers/blob/main/skills/verification-before-completion/SKILL.md),
+[Vercel performance](https://github.com/vercel-labs/agent-skills/blob/main/skills/react-best-practices/SKILL.md)
+(batched DOM work, no framework migration),
+[Supabase least privilege](https://github.com/supabase/agent-skills/blob/main/skills/supabase-postgres-best-practices/references/security-privileges.md)
+(no database migration; preserve current permissions),
+and [Anthropic webapp testing](https://github.com/anthropics/skills/blob/main/skills/webapp-testing/SKILL.md).
+New entrypoint test first failed on the old version; it passes on the new
+generated preview, including view navigation, payment routes, verification
+projection, read-only isolation and denied external requests.
+The physical Windows Chrome visual test is still blocked by device connectivity.
+`tests/local_chrome_workbench.py` prepares the requested viewport/locale/theme
+matrix, screenshots and console logging on the owner's local Chrome only;
+it has not been executed yet. Do not treat DOM-emulator tests as visual QA.
+No production deployment, permission, balance, payment rule, or API change.

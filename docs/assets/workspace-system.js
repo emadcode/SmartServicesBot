@@ -461,3 +461,162 @@
   }
   applyLocale();applyCollapse();
 })();
+
+/* Operations workbench v2. Change information architecture rather than reskin:
+ * three task-focused views, keeping live controller nodes and their event bindings.
+ * Zero additional financial fetches or mutations. */
+(() => {
+  'use strict';
+  const get=id=>document.getElementById(id), root=document.documentElement;
+  const overview=get('ssV3Overview'), board=get('paOpsBoard');
+  if(!overview||!board||get('wbViewOperations'))return;
+  const tr=(ar,en)=>root.lang==='en'?en:ar;
+  const label=(tag,ar,en,cls)=>{
+    const e=document.createElement(tag);e.dataset.wsAr=ar;e.dataset.wsEn=en;
+    e.textContent=tr(ar,en);if(cls)e.className=cls;return e;
+  };
+  const summary=board.querySelector('.fa-summary'), review=board.querySelector('.pa-review'),
+    trend=get('ssV3Analytics'), ledger=board.querySelector('.fa-ledger'), health=board.querySelector('.pa-health'),
+    secondary=board.querySelector('.fa-secondary'), methods=board.querySelector('.fa-methods'),
+    submetrics=summary?.querySelector('.fa-submetrics'), verification=summary?.querySelector('.fa-verification-strip'),
+    map=get('ssEgyptSection'), live=get('paLiveDetails');
+  if(![summary,review,trend,ledger,health,secondary,methods,submetrics,verification,map,live].every(Boolean))return;
+  const header=get('ssOverviewHead'), heading=get('ssGreeting');
+  if(heading){heading.dataset.wsAr='مركز العمليات';heading.dataset.wsEn='Operations';heading.textContent=tr('مركز العمليات','Operations');}
+  const description=header?.querySelector('p');
+  if(description){description.dataset.wsAr='تابع المدفوعات والطلبات من مكان واحد.';description.dataset.wsEn='Track payments and orders in one place.';description.textContent=tr(description.dataset.wsAr,description.dataset.wsEn);}
+  // The globally verified snapshot remains accessible. This legacy pill showed
+  // the fixture timestamp as a green live indicator, so never display it twice.
+  const oldSync=get('ssSyncStamp');if(oldSync)oldSync.hidden=true;
+  const nav=document.createElement('nav');nav.id='wbOverviewNav';nav.setAttribute('aria-label',tr('أقسام مركز العمليات','Operations views'));
+  const panes={};
+  const choices=[
+    ['Operations','المتابعة','Operations'],
+    ['Financial','التحليلات المالية','Financial detail'],
+    ['Geography','التوزيع الجغرافي','Geography']
+  ];
+  for(const [key,ar,en] of choices){
+    const pane=document.createElement('div');pane.id='wbView'+key;pane.className='wb-view wb-'+key.toLowerCase();pane.hidden=key!=='Operations';
+    const btn=label('button',ar,en,'wb-view-link');btn.type='button';btn.id='wbNav'+key;
+    btn.setAttribute('aria-controls',pane.id);btn.setAttribute('aria-pressed',String(key==='Operations'));
+    btn.addEventListener('click',()=>select(key));nav.append(btn);panes[key]=pane;
+  }
+  function select(key){
+    if(!panes[key])return;
+    choices.forEach(([id])=>{panes[id].hidden=id!==key;get('wbNav'+id).setAttribute('aria-pressed',String(id===key));});
+    board.dataset.wbView=key;
+  }
+  // Statement area on the left/start, exceptions beside it. On small screens
+  // the exceptions and next actions appear before the long analytical series.
+  const attention=document.createElement('div');attention.className='wb-attention';attention.append(review);
+  const actions=document.createElement('div');actions.className='wb-quick-actions';
+  function action(ar,en,route,icon){
+    const item=document.createElement('button');item.type='button';item.className='wb-quick-action';
+    item.innerHTML='<svg class="ss-ic" viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg>';
+    item.append(label('span',ar,en));
+    item.addEventListener('click',()=>window.ssV3Navigate(route));return item;
+  }
+  actions.append(
+    action('الطلبات','Orders','orders','<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 5V3m8 2V3M8 10h8m-8 4h6"/>'),
+    action('التحويلات','Transfers','real_transfers','<path d="M5 8h14m-4-4 4 4-4 4M19 16H5m4-4-4 4 4 4"/>'),
+    action('العملاء','Customers','users','<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>')
+  );attention.append(actions);
+  const ledgerHead=ledger.querySelector('header');if(ledgerHead)ledgerHead.classList.add('wb-ledger-heading');
+  panes.Operations.append(summary,attention,trend,ledger,health);
+  const financeOverview=document.createElement('section');financeOverview.className='wb-analysis-strip';
+  const financeTitle=label('h2','حركة الشحن والتحقق','Recharge and verification');financeOverview.append(financeTitle,submetrics,verification);
+  panes.Financial.append(financeOverview,methods,secondary);
+  panes.Geography.append(map,live);
+  board.replaceChildren(panes.Operations,panes.Financial,panes.Geography);
+  header?.after(nav);select('Operations');
+  // Switch to the appropriate content when existing dashboard routes request it.
+  const originalNavigate=window.ssV3Navigate;
+  if(originalNavigate)window.ssV3Navigate=function(name,...args){
+    if(name==='master'||name==='reports')select('Operations');
+    return originalNavigate.call(this,name,...args);
+  };
+  // Place Nora inside the real header as an always available command, rather
+  // than hovering over the financial dashboard. Existing launcher stays on
+  // desktop; the mobile bottom navigation is never obscured by a floating CTA.
+  const top=get('ssV3Top');
+  if(top){
+    const launcher=document.createElement('button');launcher.type='button';launcher.id='wbNoraLauncher';
+    launcher.setAttribute('aria-controls','ssNoraDialog');launcher.setAttribute('aria-haspopup','dialog');
+    launcher.innerHTML='<svg class="ss-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14v-3m4 6V8m4 11V5m4 10V9"/></svg>';
+    launcher.append(label('span','نورا','Nora'));
+    launcher.addEventListener('click',()=>window.toggleAiAssistantDrawer?.(!get('ssNoraDialog')?.open));
+    top.insertBefore(launcher,get('wsSearchToggle')||top.firstChild);
+  }
+  // Contextual route rails replace repeated card menus on secondary pages.
+  // They're distinct from the global navigation and retain every destination.
+  const groups=[
+    ['payments','deposits','real_transfers','finance','phone_feed','receipt_ai','gateway_test'],
+    ['orders','users','offbot','returns','tickets'],
+    ['tg_bot','bot_studio','botlooks','botstyle','bot_emojis','website','prices','add_service'],
+    ['campaigns','broadcast','coupons','discounts','growth'],
+    ['monitoring','provider','api_monitor','extapi','backups','settings','security']
+  ];
+  groups.forEach(group=>{
+    group.forEach(route=>{
+      const page=get('tab-'+route),heading=page?.querySelector('.cc-page-head,.ss-module-heading');
+      if(!page)return;
+      const rail=document.createElement('nav');rail.className='wb-context-nav';
+      rail.setAttribute('aria-label',tr('أقسام مرتبطة','Related sections'));
+      group.forEach(dest=>{
+        const source=document.querySelector('#ssV3Sidebar [data-cc-key="'+dest+'"] span');
+        if(!source||!get('tab-'+dest))return;
+        const b=label('button',source.dataset.wsAr||source.textContent,source.dataset.wsEn||source.textContent,'wb-context-link');
+        b.type='button';b.dataset.wbRoute=dest;
+        if(dest===route)b.setAttribute('aria-current','page');
+        b.addEventListener('click',()=>window.ssV3Navigate(dest));rail.append(b);
+      });
+      if(heading)heading.after(rail);else page.prepend(rail);
+    });
+  });
+  const payments=get('tab-payments');
+  if(payments){
+    const panel=document.createElement('section');panel.className='wb-payment-inbox';panel.id='wbPaymentInbox';
+    panel.append(label('h3','حالة طلبات الشحن والتحويلات','Recharge and transfer status'));
+    const status=document.createElement('p');status.className='wb-projection-state';status.setAttribute('role','status');panel.append(status);
+    const list=document.createElement('div');list.className='wb-payment-status-list';panel.append(list);
+    const projections=[
+      ['paReview','طلبات شحن معلّقة','Pending top-ups','deposits'],
+      ['faVerifiedCredits','شحن تلقائي موثّق (أحدث سجل)','Verified auto credits (recent ledger)','real_transfers'],
+      ['faObservedUnverified','أدلة غير موثقة (آخر فحص)','Unverified evidence (last check)','real_transfers'],
+      ['faMismatches','أدلة غير مطابقة (آخر فحص)','Mismatched evidence (last check)','real_transfers']
+    ];
+    const pairs=[];
+    for(const [id,ar,en,route] of projections){
+      const source=get(id);if(!source)continue;
+      const row=document.createElement('button');row.type='button';
+      row.append(label('span',ar,en),document.createElement('bdi'));
+      row.addEventListener('click',()=>window.ssV3Navigate(route));list.append(row);pairs.push([source,row.lastElementChild]);
+    }
+    const copy=()=>{
+      const state=get('faDataState');status.textContent=state?.textContent||tr('بانتظار البيانات','Waiting for data');
+      for(const [source,target] of pairs)if(target.textContent!==source.textContent)target.textContent=source.textContent||'—';
+    };
+    const oldLinks=payments.querySelector('.ss-module-grid');
+    if(oldLinks)oldLinks.before(panel);else payments.append(panel);
+    for(const [source] of pairs)new MutationObserver(copy).observe(source,{childList:true,characterData:true,subtree:true});
+    const state=get('faDataState');if(state)new MutationObserver(copy).observe(state,{childList:true,characterData:true,subtree:true});
+    copy();
+  }
+  const dialog=get('ssNoraDialog');
+  if(dialog){
+    // Keep the existing transcript, suggestions, composer and voice controller.
+    // Group the start screen into a flow, so no flex-stretched blank body.
+    const prompts=get('ssNoraPrompts');
+    if(prompts)prompts.classList.add('wb-nora-suggestions');
+    const drawer=get('aiAssistantDrawer');
+    if(drawer)drawer.classList.add('wb-nora-drawer');
+    const updateNora=()=>{
+      const expanded=Boolean(dialog.open);
+      get('wbNoraLauncher')?.setAttribute('aria-expanded',String(expanded));
+      get('wbNoraLauncher')?.setAttribute('aria-label',tr('افتح نورا','Open Nora'));
+    };
+    new MutationObserver(updateNora).observe(dialog,{attributes:true,attributeFilter:['open']});
+    new MutationObserver(updateNora).observe(root,{attributes:true,attributeFilter:['lang']});
+    updateNora();
+  }
+})();

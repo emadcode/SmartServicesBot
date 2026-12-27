@@ -5,6 +5,8 @@
  'use strict';
  const dialog=document.getElementById('ssNoraDialog'),button=document.getElementById('ssNoraOrbControl'),canvas=document.getElementById('ssNoraOrbCanvas'),talk=document.getElementById('ssNoraTalk');
  if(!dialog||!button||!canvas||!talk)return;
+ const orbGradient=document.getElementById('noraOrbCore');
+ if(orbGradient?.querySelectorAll){const colors=['#b4c9e7','#456fa8','#203d66'];orbGradient.querySelectorAll('stop').forEach((stop,i)=>stop.setAttribute('stop-color',colors[i]||colors[2]));}
  const root=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const states={idle:0,listening:1,thinking:2,speaking:3,happy:0,concerned:0,error:4};
  const languages={
@@ -42,7 +44,7 @@
    // Navigator status is only used to say "device offline"; online is NOT a claim that a provider is healthy.
    const actual=navigator.onLine===false?'offline':muted&&['idle','happy','concerned'].includes(raw)?'muted':raw;
    if(dialog.dataset.presentation!==actual)dialog.dataset.presentation=actual;
-   setText(byId('ssNoraStateText'),t[actual]||t.idle);
+   setText(byId('ssNoraStateText'),window.__SMARTSERVICE_PREVIEW_FIXTURE__&&actual==='idle'?(language()==='en'?'Preview · voice unavailable':'معاينة — الصوت غير متاح'):(t[actual]||t.idle));
    const pressed=talk.getAttribute('aria-pressed')==='true';attribute(button,'aria-pressed',String(pressed));label(button,pressed?t.stop:t.start);
    const mic=byId('aiMicBtn');const listening=raw==='listening';attribute(mic,'aria-pressed',String(listening));label(mic,listening?t.micStop:t.mic);
    const inp=byId('aiChatInput');if(inp)inp.placeholder=listening?t.listeningPrompt:t.message;
@@ -79,10 +81,10 @@
    float angle=atan(n.y,n.x)+(state==2.0?time*.9:0.);
    vec2 xy=vec2(cos(angle),sin(angle))*length(n.xy)+tilt*.13;
    float shade=max(0.0,dot(n,normalize(vec3(-.45,.55,.65))));
-   vec3 color=mix(vec3(.074,.28,.32),vec3(.45,.71,.69),pow(shade,1.4));
+   vec3 color=mix(vec3(.08,.18,.33),vec3(.48,.64,.85),pow(shade,1.4));
    float flow=xy.y+.28*sin(xy.x*3.4+z*1.0+level*.65);
-   color=mix(color,vec3(.76,.9,.87),band(flow-.07,.038)*.76);
-   color=mix(color,vec3(.59,.8,.78),band(flow+.16,.028)*.5);
+   color=mix(color,vec3(.80,.88,.97),band(flow-.07,.038)*.76);
+   color=mix(color,vec3(.65,.77,.92),band(flow+.16,.028)*.5);
    float edge=1.0-smoothstep(.965,1.0,q);
    gl_FragColor=vec4(clamp(color,0.,1.),edge);
  }`;

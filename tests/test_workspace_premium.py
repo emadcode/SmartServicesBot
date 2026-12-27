@@ -44,6 +44,17 @@ class WorkspacePremiumTests(unittest.TestCase):
             for fg,bg in pairs:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
+    def test_workbench_contrast_and_compact_assistant(self):
+        section=CSS.split("/* Workbench:",1)[1]
+        light,dark=section.split("html[data-theme=dark],body[data-theme=dark]",1)
+        for mode,source in [('light',light),('dark',dark.split('#adminWrap',1)[0])]:
+            tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})',source))
+            for fg,bg in [('ws-ink','ws-page'),('ws-muted','ws-surface'),('ws-accent','ws-surface'),('ws-accent','ws-selected'),('ws-on','ws-accent'),('wb-statement-text','wb-statement'),('wb-statement-muted','wb-statement')]:
+                with self.subTest(theme=mode,fg=fg,bg=bg):
+                    self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
+        self.assertIn('"statement" "attention" "trend" "ledger" "health"',section)
+        self.assertIn('height:auto;max-height:min(350px,60dvh',section)
+        self.assertIn('flex:0 0 auto;min-height:0;max-height:64px',section)
     def test_mobile_and_provenance(self):
         self.assertIn('env(safe-area-inset-bottom',CSS)
         self.assertIn('prefers-reduced-motion:reduce',CSS)
