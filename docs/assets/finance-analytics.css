@@ -1,0 +1,124 @@
+/* SmartService financial operations. Loaded after the shell tokens. */
+#adminWrap #ssV3Overview {direction:inherit;--fa-chart:var(--pa-accent);--fa-chart-tint:color-mix(in srgb,var(--pa-accent) 20%,var(--pa-card));--fa-ink:var(--pa-ink);--fa-muted:var(--pa-muted);--fa-line:var(--pa-line)}
+#adminWrap #ssV3Overview .fa-board{padding:0 24px 24px;gap:24px;grid-template-columns:minmax(0,2.15fr) minmax(245px,1fr);direction:inherit;align-items:start}
+#adminWrap #ssV3Overview .fa-board :is(.pa-main,.pa-rail){gap:24px}
+#ssV3Overview .fa-summary{grid-column:1/-1;min-width:0}
+#ssV3Overview .fa-section-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0;margin-bottom:16px}
+#ssV3Overview .fa-section-header h2{font-size:16px;color:var(--fa-ink);line-height:1.5;font-weight:700;margin:0;letter-spacing:0}
+#ssV3Overview .fa-section-header p,.fa-caption{font-size:12px;color:var(--fa-muted,var(--pa-muted));line-height:1.6;margin:4px 0 0}
+#ssV3Overview #faDataState{display:inline-flex;align-items:center;gap:6px;color:var(--fa-muted);font-size:12px;line-height:1.5}
+#ssV3Overview #faDataState:before{content:'';height:8px;width:8px;border-radius:50%;background:var(--pa-control);flex:none}
+#ssV3Overview #faDataState[data-state=live]:before{background:var(--pa-ok)}
+#ssV3Overview #faDataState[data-state=stale]:before{background:var(--pa-warn)}
+#ssV3Overview .fa-summary-grid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:0;border-block:1px solid var(--fa-line);background:var(--pa-card);border-radius:8px}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button{border:0;border-inline-end:1px solid var(--fa-line);background:transparent!important;box-shadow:none;color:var(--fa-ink);padding:16px;text-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;min-height:118px;border-radius:0}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button:last-child{border-inline-end:0}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button:hover{background:var(--pa-sub)!important}
+#ssV3Overview .fa-summary-grid button span{font-size:13px;font-weight:700}
+#ssV3Overview .fa-summary-grid button bdi{font:700 clamp(20px,2vw,27px)/1.3 var(--lv-font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;word-break:normal;color:var(--fa-ink)}
+#ssV3Overview .fa-summary-grid .fa-total bdi{font-size:clamp(24px,2.6vw,34px);color:var(--pa-accent)}
+#ssV3Overview .fa-summary-grid button small{font-size:11px;line-height:1.6;color:var(--fa-muted);max-width:27ch}
+#ssV3Overview .fa-summary-grid .fa-kpi-review bdi{color:var(--pa-warn)}
+#ssV3Overview .fa-submetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:12px 0;border-block-end:1px solid var(--fa-line)}
+#adminWrap #ssV3Overview #paOpsBoard .fa-submetrics button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-content:start;background:none!important;text-align:start;border:0;border-inline-end:1px solid var(--fa-line);color:var(--fa-ink);font-size:12px;padding:8px 12px;min-height:56px;box-shadow:none;border-radius:0;overflow-wrap:anywhere}
+#adminWrap #ssV3Overview #paOpsBoard .fa-submetrics button:last-child{border-inline-end:0}
+#ssV3Overview .fa-submetrics bdi{font-size:18px;font-weight:700;align-self:center}
+#ssV3Overview .fa-submetrics small{grid-column:1/-1;font-size:11px;color:var(--fa-muted)}
+#adminWrap #ssV3Overview #paOpsBoard :is(.pa-panel,#ssV3Analytics){border:1px solid var(--fa-line);padding:20px;border-radius:8px;background:var(--pa-card);box-shadow:none}
+#ssV3Overview .fa-chart-values{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;margin:0 0 18px}
+#ssV3Overview .fa-chart-values>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+#ssV3Overview .fa-chart-values small{font-size:12px;color:var(--fa-muted)}
+#ssV3Overview .fa-chart-values bdi{font-size:clamp(21px,2.5vw,32px);font-weight:700;overflow-wrap:anywhere;color:var(--fa-ink);line-height:1.35}
+#ssV3Overview #faChartComparison{font-size:12px;color:var(--fa-muted);margin-inline-start:auto}
+#ssV3Overview :is(.fa-chart-switch,.cc-period){display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#adminWrap #ssV3Overview :is(.fa-chart-switch,.cc-period) button{background:transparent;color:var(--fa-muted);border:1px solid transparent;border-radius:6px;min-height:36px;padding:7px 12px;font-size:12px;box-shadow:none;white-space:normal}
+#adminWrap #ssV3Overview :is(.fa-chart-switch,.cc-period) button[aria-pressed=true]{background:var(--fa-chart-tint);color:var(--fa-ink);border-color:var(--pa-accent)}
+#ssV3Overview .fa-chart-switch{margin-bottom:12px}
+#ssV3Overview .fa-chart{direction:ltr;min-width:0}
+#ssV3Overview .fa-plot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;direction:ltr;min-width:0}
+#ssV3Overview .fa-plot-axis{display:flex;flex-direction:column;justify-content:space-between;height:196px;transform:translateY(-7px);font-size:11px;color:var(--fa-muted);text-align:end;min-width:32px}
+#ssV3Overview .fa-plot-area{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
+#ssV3Overview .fa-plot-cols{height:196px;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));align-items:stretch;gap:5px;background:repeating-linear-gradient(to top,var(--fa-line),var(--fa-line) 1px,transparent 1px,transparent 25%);border-block-start:1px solid var(--fa-line);min-width:0}
+#adminWrap #ssV3Overview button.fa-plot-col{background:transparent!important;box-shadow:none!important;display:flex;align-items:flex-end;justify-content:center;border:0;padding:0 10%;border-radius:0;min-height:0;min-width:0;position:relative;color:var(--fa-ink);text-align:center}
+#ssV3Overview .fa-plot-bar{width:min(100%,44px);max-width:100%;display:block;min-height:0;background:var(--fa-chart-tint);border-top:2px solid var(--fa-chart);border-radius:3px 3px 0 0;transition:background-color 150ms ease}
+#ssV3Overview .fa-plot-col[aria-pressed=true] .fa-plot-bar{background:var(--fa-chart)}
+#ssV3Overview .fa-plot-col:hover .fa-plot-bar{background:var(--fa-chart)}
+#ssV3Overview .fa-plot-labels{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:5px;color:var(--fa-muted);text-align:center;font-size:10px;padding-top:8px;line-height:1.4}
+#ssV3Overview .fa-plot-labels>span{overflow-wrap:normal;white-space:normal;min-width:0}
+#ssV3Overview .fa-plot-labels .fa-hide-tick{visibility:hidden}
+#ssV3Overview .fa-chart-footer{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:8px;border-block-end:1px solid var(--fa-line);padding-block:8px;color:var(--fa-muted)}
+#ssV3Overview .fa-chart-selection{font-size:12px;font-variant-numeric:tabular-nums;direction:auto;overflow-wrap:anywhere}
+#ssV3Overview .fa-chart-controls{display:flex;gap:4px;flex:none}
+#adminWrap #ssV3Overview :is(.fa-chart-controls,.fa-geo-zoom) button{min-height:44px;min-width:44px;color:var(--fa-ink);background:var(--pa-card);border:1px solid var(--fa-line);border-radius:5px;font-size:20px;line-height:1;padding:0;box-shadow:none}
+#ssV3Overview #faChartData{margin-top:12px;color:var(--fa-muted);font-size:12px}
+#ssV3Overview #faChartData summary{padding:8px 0;cursor:pointer;min-height:36px}
+#ssV3Overview .fa-chart-data{max-height:210px;overflow:auto}
+#ssV3Overview .fa-chart-data table{width:100%;font-size:12px;text-align:start;table-layout:fixed}
+#ssV3Overview .fa-chart-data :is(td,th){white-space:normal;overflow-wrap:anywhere;text-align:start;padding:8px}
+#adminWrap #ssV3Overview .fa-link{background:transparent!important;border:0;color:var(--pa-accent);font-size:12px;min-height:36px;padding:4px 0;box-shadow:none}
+#ssV3Overview .fa-ledger table{min-width:0!important;width:100%;table-layout:fixed;text-align:start;font-size:12px;white-space:normal}
+#ssV3Overview .fa-ledger table :is(th,td){padding:12px 6px;text-align:start;vertical-align:middle;overflow-wrap:anywhere}
+#ssV3Overview .fa-ledger table th:nth-child(1){width:25%}
+#ssV3Overview .fa-ledger table th:nth-child(5){width:23%}
+#ssV3Overview .fa-ledger .pa-ok{white-space:normal;font-size:11px}
+#ssV3Overview .fa-ref{display:flex;flex-wrap:wrap;align-items:center;gap:3px;min-width:0}
+#adminWrap #ssV3Overview button.fa-copy{color:var(--pa-accent);border:0;background:none!important;box-shadow:none;font-size:11px;padding:4px;min-height:32px}
+#ssV3Overview .fa-secondary{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:24px 0 0;border-top:1px solid var(--fa-line);min-width:0}
+#ssV3Overview .fa-secondary-panel{min-width:0}
+#ssV3Overview .fa-secondary-panel:not(:last-child){border-inline-end:1px solid var(--fa-line);padding-inline-end:24px}
+#ssV3Overview .fa-bars{display:grid;gap:12px}
+#ssV3Overview .fa-bar-row{display:grid;gap:5px;min-width:0}
+#ssV3Overview .fa-bar-label{display:flex;justify-content:space-between;align-items:start;gap:8px;line-height:1.6;color:var(--fa-muted);font-size:12px;overflow-wrap:anywhere}
+#ssV3Overview .fa-bar-label bdi{color:var(--fa-ink);font-weight:700;text-align:end}
+#ssV3Overview .fa-bar-track{height:6px;border-radius:3px;background:var(--pa-sub);overflow:hidden}
+#ssV3Overview .fa-bar-track>span{display:block;height:100%;background:var(--pa-accent);border-radius:3px}
+#ssV3Overview .fa-methods .fa-bars{margin-block-start:12px}
+#ssV3Overview .fa-empty{color:var(--fa-muted,var(--pa-muted));font-size:13px;padding:16px 0;line-height:1.6;margin:0;text-align:start}
+#ssV3Overview .fa-growth-title{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:12px;color:var(--fa-muted)}
+#ssV3Overview .fa-growth-title bdi{font-size:25px;font-weight:700;color:var(--fa-ink)}
+#ssV3Overview .fa-growth-bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;height:54px;align-items:stretch;direction:ltr;margin-block-start:7px}
+#ssV3Overview .fa-growth-col{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--fa-line);min-width:0}
+#ssV3Overview .fa-growth-col i{display:block;width:80%;background:var(--pa-accent);border-radius:2px 2px 0 0}
+#ssV3Overview .fa-growth-label{display:flex;justify-content:space-between;direction:ltr;font-size:11px;color:var(--fa-muted);margin-block-start:6px}
+#ssV3Overview .fa-audit{list-style:none;margin:0;padding:0;min-width:0}
+#ssV3Overview .fa-audit li{padding:8px 0;border-block-end:1px solid var(--fa-line);display:grid;gap:4px;color:var(--fa-ink);overflow-wrap:anywhere}
+#ssV3Overview .fa-audit li strong{font-size:12px}
+#ssV3Overview .fa-audit li small{font-size:11px;color:var(--fa-muted)}
+#ssV3Overview .fa-audit li:last-child{border:0}
+#adminWrap #ssV3Overview #ssEgyptSection{margin:0 24px 24px;padding:20px;background:var(--pa-card);border:1px solid var(--fa-line);border-radius:8px;box-shadow:none;direction:inherit;--ss-choro-0:#d9e0e2;--ss-choro-1:#b7d8d6;--ss-choro-2:#72b4b1;--ss-choro-3:#387f7d;--ss-choro-4:#185c60;--ss-map-stroke:#6e858b}
+html[data-theme=dark] #adminWrap #ssV3Overview #ssEgyptSection{--ss-choro-0:#39444b;--ss-choro-1:#3d6668;--ss-choro-2:#4d9290;--ss-choro-3:#72b9b6;--ss-choro-4:#a6ded9;--ss-map-stroke:#778b90}
+#ssV3Overview #ssEgyptSection .ss-panel-head h2{font-size:16px;color:var(--fa-ink)}
+#ssV3Overview #ssEgyptSection .ss-panel-head p{font-size:12px;color:var(--fa-muted);max-width:65ch}
+#ssV3Overview #ssEgyptSection .ss-map-filters{display:flex;flex-wrap:wrap;gap:8px}
+#ssV3Overview #ssEgyptSection .ss-map-filters :is(select,button){min-height:44px;max-width:100%;font-size:12px}
+#ssV3Overview #ssEgyptSection .ss-egypt-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+#ssV3Overview #ssEgyptSection .ss-egypt-canvas{border:0;background:var(--pa-bg);padding:12px;min-height:300px;gap:8px;justify-content:flex-start;overflow:hidden}
+#ssV3Overview #ssEgyptSection .ss-egypt-svg-host{overflow:hidden;min-height:220px}
+#ssV3Overview #ssEgyptSection .ss-egypt-svg-host svg{max-width:440px;width:100%;height:auto;aspect-ratio:1000 / 888;overflow:hidden}
+#ssV3Overview #ssEgyptSection .fa-geo-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;flex-wrap:wrap;color:var(--fa-muted);font-size:12px}
+#ssV3Overview .fa-geo-zoom{display:flex;gap:4px;direction:ltr}
+#ssV3Overview #ssEgyptSection .ss-choro-legend{flex-wrap:wrap;white-space:normal;line-height:1.6;gap:8px;margin:0}
+#ssV3Overview #ssEgyptSection #ssGovDetailPanel{border:0;background:transparent;border-block-end:1px solid var(--fa-line);border-radius:0;padding:8px 0 16px}
+#ssV3Overview #ssEgyptSection .ss-gdp-grid{gap:8px 16px;margin-top:12px}
+#ssV3Overview #ssEgyptSection .ss-gdp-stat{border:0;background:transparent;padding:0}
+#ssV3Overview #ssEgyptSection .ss-gdp-cta,#ssV3Overview #ssEgyptSection #ssUnkBtn{min-height:44px}
+#ssV3Overview #ssEgyptSection .ss-gov-list{max-height:280px;gap:0}
+#ssV3Overview #ssEgyptSection .ss-gov-row{text-align:start;border:0;border-block-end:1px solid var(--fa-line);border-radius:0;padding:12px 6px;background:transparent;min-height:44px}
+#ssV3Overview #ssEgyptSection .ss-gov-row[aria-pressed=true]{background:var(--fa-chart-tint)}
+#ssV3Overview #ssEgyptSection .ss-gov-tip{top:72px;max-width:calc(100% - 24px);background:var(--pa-card);border-color:var(--fa-line);color:var(--fa-ink);box-shadow:none}
+#ssV3Overview #ssEgyptSection [hidden]{display:none!important}
+#ssV3Overview #geoFeedback{color:var(--pa-muted);font-size:13px;line-height:1.6;margin:8px 0}
+#ssV3Overview .fa-board :is(button,a,summary):focus-visible,#ssV3Overview #ssEgyptSection :is(button,path,select):focus-visible{outline:2px solid var(--pa-accent);outline-offset:2px}
+@media(max-width:1180px){#adminWrap #ssV3Overview .fa-board{padding:0 16px 16px;gap:16px;grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr)}#adminWrap #ssV3Overview .fa-board :is(.pa-main,.pa-rail){gap:16px}#adminWrap #ssV3Overview #paOpsBoard :is(.pa-panel,#ssV3Analytics){padding:16px}#adminWrap #ssV3Overview #ssEgyptSection{margin-inline:16px}}
+@media(max-width:900px){#adminWrap #ssV3Overview .fa-board{grid-template-columns:minmax(0,1fr)}#adminWrap #ssV3Overview .fa-board .pa-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fa-methods{grid-column:1/-1}#ssV3Overview .fa-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button:nth-child(2){border-inline-end:0}#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button:nth-child(-n+2){border-block-end:1px solid var(--fa-line)}#ssV3Overview .fa-secondary{gap:16px}#ssV3Overview .fa-secondary-panel:not(:last-child){padding-inline-end:16px}}
+@media(max-width:640px){#adminWrap #ssV3Overview .fa-board{padding:0 12px 16px;gap:16px}#adminWrap #ssV3Overview .fa-board .pa-rail{display:flex}#ssV3Overview .fa-secondary{display:flex;flex-direction:column;gap:16px}#ssV3Overview .fa-secondary-panel:not(:last-child){border-inline-end:0;padding-inline-end:0;padding-block-end:16px;border-block-end:1px solid var(--fa-line)}#ssV3Overview .fa-submetrics{grid-template-columns:repeat(2,minmax(0,1fr))}#adminWrap #ssV3Overview #paOpsBoard .fa-submetrics button:nth-child(2){border-inline-end:0}#ssV3Overview .fa-ledger table,#ssV3Overview .fa-ledger tbody{display:block;min-width:0!important;width:100%}#ssV3Overview .fa-ledger thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}#ssV3Overview .fa-ledger tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:12px 0;border-block-end:1px solid var(--fa-line);background:none}#ssV3Overview .fa-ledger tr:last-child{border-block-end:0}#ssV3Overview .fa-ledger td{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:4px 0!important;border:0!important;min-width:0;text-align:start}#ssV3Overview .fa-ledger td:before{content:attr(data-label);color:var(--fa-muted);font-size:11px}#ssV3Overview .fa-ledger td:first-child,#ssV3Overview .fa-ledger td:nth-child(5),#ssV3Overview .fa-ledger td[colspan]{grid-column:1/-1}#ssV3Overview .fa-ledger td[colspan]:before{display:none}#adminWrap #ssV3Overview button.fa-copy{min-height:44px}#adminWrap #ssV3Overview #ssEgyptSection{margin-inline:12px;padding:12px}#ssV3Overview #ssEgyptSection .ss-egypt-grid{grid-template-columns:minmax(0,1fr);gap:16px}#ssV3Overview #ssEgyptSection .ss-egypt-canvas{min-height:0}#ssV3Overview #ssEgyptSection .ss-map-filters select{flex:1 1 44%;min-width:0}#ssV3Overview .fa-plot-cols,#ssV3Overview .fa-plot-axis{height:158px}#ssV3Overview .fa-plot-cols,#ssV3Overview .fa-plot-labels{gap:3px}#ssV3Overview .fa-plot-axis{min-width:26px}#ssV3Overview .fa-chart-values{gap:16px;margin-bottom:12px}#ssV3Overview .fa-plot-labels{font-size:9px}#adminWrap #ssV3Overview :is(.fa-chart-switch,.cc-period,.fa-link) button,#adminWrap #ssV3Overview .fa-link{min-height:44px}}
+@media(max-width:360px){#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button{padding:12px;min-height:100px}#ssV3Overview .fa-summary-grid button bdi{font-size:20px}#ssV3Overview .fa-summary-grid .fa-total bdi{font-size:22px}#ssV3Overview .fa-chart-controls{gap:2px}#ssV3Overview .fa-plot-labels>span:nth-child(2n){visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#ssV3Overview .fa-plot-bar,#ssV3Overview .ss-gov-poly{transition:none}}
+#ssV3Overview .fa-verification-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1fr);gap:12px;padding:12px 0;border-block-end:1px solid var(--fa-line)}
+#ssV3Overview .fa-verification-strip>span,#ssV3Overview .fa-verification-strip>div{display:grid;gap:4px;align-content:start;justify-items:start;min-width:0}
+#ssV3Overview .fa-verification-strip small{font-size:11px;color:var(--fa-muted);overflow-wrap:anywhere}
+#ssV3Overview .fa-verification-strip bdi{font-size:19px;font-weight:700}
+#ssV3Overview .fa-auto-performance{border-block-start:1px solid var(--fa-line);margin-block-start:16px;padding-block-start:16px}
+#ssV3Overview .fa-auto-performance h3{font-size:13px;font-weight:700;color:var(--fa-ink);margin:0}
+#ssV3Overview .fa-auto-performance .fa-bars{margin-block-start:8px}
+@media(max-width:640px){#ssV3Overview .fa-verification-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}}

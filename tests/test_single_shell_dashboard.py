@@ -56,7 +56,7 @@ class SingleShellDashboardTests(unittest.TestCase):
 
     def test_single_unified_design_system_and_obsolete_files_deleted(self):
         self.assertIn('./assets/smart-saas.css?v=15', ADMIN_HTML)
-        self.assertIn('./assets/smart-saas.js?v=9', ADMIN_HTML)
+        self.assertIn('./assets/smart-saas.js?v=12', ADMIN_HTML)
         for obsolete in (
             "v2-tokens.css",
             "v2-components.css",
@@ -75,8 +75,8 @@ class SingleShellDashboardTests(unittest.TestCase):
         for style_id in ("vxThemeStyles", "enterpriseSaasTokens", "neonStyles", "ccStyles", "orbitLayout", "studio-ui"):
             self.assertNotIn(f'id="{style_id}"', ADMIN_HTML)
 
-    def test_light_default_and_dark_mode_toggle_present(self):
-        self.assertIn("document.documentElement.dataset.theme = dashboardPreference() || 'light';", ADMIN_HTML)
+    def test_persisted_theme_and_dark_mode_toggle_present(self):
+        self.assertIn("document.documentElement.dataset.theme = dashboardPreference() || 'dark';", ADMIN_HTML)
         self.assertIn('id="ssThemeToggle"', ADMIN_HTML)
         self.assertIn('[data-theme="light"]', SAAS_CSS)
         self.assertIn('[data-theme="dark"]', SAAS_CSS)
