@@ -131,3 +131,51 @@
 body:has(#ssNoraDialog[open]:not(.ss-nora-minimized)) #aiWelcomeToast{opacity:0!important;visibility:hidden!important}
 @media(min-width:341px) and (max-width:540px){#ssNoraDialog #ssNoraPrompts{display:grid;grid-template-columns:minmax(0,1fr);max-height:112px;gap:4px}#ssNoraDialog #ssNoraPrompts button{padding:5px 9px;text-align:center;min-height:27px;line-height:1.4}}
 @media(max-height:540px){#ssNoraDialog #ssNoraPrompts{display:none!important}}
+/* Robin-inspired revision: dark glass sphere, true WebGL interaction, one utility menu. */
+#ssNoraDialog{--ss-bg:#000001;--ss-surface:#080d19;--ss-subtle:#101a2d;--ss-subtle-2:#15253e;--ss-border:#142746;--ss-border-strong:#315b85;--ss-ink:#f5f8ff;--ss-ink-2:#dde9fb;--ss-muted:#aabbd2;--ss-accent:#8fc1f8;--ss-accent-soft:#142f53;--ss-on-fill:#071326;background:#000001;border-color:#203858}
+#ssNoraDialog .ss-nora-profile{background:#000001;border-bottom:0;padding:13px 14px 10px}
+#ssNoraDialog #ssNoraTalk{display:none!important}
+#ssNoraDialog #ssNoraUtilities{grid-row:1;grid-column:2;min-height:34px;border-radius:50%;background:#091222;border-color:#223451}
+#ssNoraDialog #ssNoraUtilities .ss-ic{width:19px;height:19px;stroke:currentColor;fill:none}
+#ssNoraDialog #ssNoraUtilities[aria-expanded=true]{background:#1c426c;color:#e1f2ff;border-color:#609fd6}
+#ssNoraDialog .ss-nora-profile .ss-nora-hdr-btn{background:#080f1d;border-color:#223451}
+#ssNoraDialog .ss-nora-portrait.nora-orb{
+ position:relative;display:grid;place-items:center;width:194px!important;height:194px!important;max-width:194px;
+ border:0!important;padding:0!important;background:transparent!important;cursor:pointer;margin:0 auto;isolation:isolate;
+ transition:filter .2s ease-out;touch-action:manipulation
+}
+#ssNoraDialog .ss-nora-portrait.nora-orb:hover{filter:brightness(1.12)}
+#ssNoraDialog .ss-nora-portrait.nora-orb:focus-visible{outline:2px solid #8fc1f8;outline-offset:0;border-radius:50%}
+#ssNoraDialog #ssNoraOrbCanvas{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+#ssNoraDialog #ssNoraOrbControl[data-engine=webgl] #ssNoraOrbCanvas{display:block}
+#ssNoraDialog #ssNoraOrbControl[data-engine=webgl] .nora-orb-svg{display:none}
+#ssNoraDialog:not(.ss-nora-minimized) .ss-nora-profile>.nora-orb-copy{font-size:19px;font-weight:700;line-height:1.55;color:#f4f7ff;margin:-3px 0 2px}
+#ssNoraDialog:not(.ss-nora-minimized) .ss-nora-profile>.nora-orb-copy::after{content:"اضغط على الكرة لبدء المحادثة الصوتية";display:block;color:#8197b5;font-size:11px;font-weight:400;margin-top:4px}
+#ssNoraDialog[data-state=listening] .nora-orb-copy::after{content:"بسمعك دلوقتي، اضغط لإيقاف المحادثة"}
+#ssNoraDialog[data-state=thinking] .nora-orb-copy::after{content:"براجع بيانات المتجر"}
+#ssNoraDialog[data-has-messages] .ss-nora-portrait.nora-orb{width:105px!important;height:105px!important;max-width:105px}
+#ssNoraDialog[data-has-messages] .ss-nora-profile>.nora-orb-copy{display:none!important}
+#ssNoraDialog[data-has-messages] .ss-nora-profile{grid-template-rows:auto auto auto;padding-bottom:5px}
+#ssNoraDialog:not([data-utilities=open]) .ss-nora-quick,#ssNoraDialog:not([data-utilities=open]) #ssNoraPrompts{display:none!important}
+#ssNoraDialog[data-utilities=open] .ss-nora-quick{background:#080d19;border-bottom:1px solid #142746}
+#ssNoraDialog[data-utilities=open] #ssNoraPrompts{background:#05080e}
+#ssNoraDialog #ssNoraMount,#ssNoraDialog #aiAssistantDrawer{background:#000001}
+#ssNoraDialog #aiAssistantDrawer{background:linear-gradient(180deg,#000001 73%,#052348 88%,#184f8e 100%)}
+#ssNoraDialog #aiDrwMsgs{background:#000001}
+#ssNoraDialog #aiDrwMsgs:empty:before{display:none;content:none}
+#ssNoraDialog #aiDrwMsgs .ai-msg.bot{background:#080f1d;border-color:#1e3556;color:#edf4ff}
+#ssNoraDialog #aiDrwMsgs .ai-msg.me{background:#173f83;border-color:#316bb0;color:#fafcff}
+#ssNoraDialog .ai-drw-foot{
+ background:linear-gradient(180deg,#1a4778,#1f5a9e);border:1px solid #639fd6;border-radius:32px;box-shadow:0 0 18px #508bcf4d,inset 0 1px 0 #a1c5ec55;
+ min-height:56px;padding:7px 8px;margin:13px 11px 13px
+}
+#ssNoraDialog .ai-drw-foot #aiChatInput{color:#f8fbff!important}
+#ssNoraDialog #aiChatInput::placeholder{color:#d4e5f6}
+#ssNoraDialog .ai-drw-foot .ai-ico-btn{background:#326db2;color:#e8f4ff;height:40px!important;width:40px!important}
+#ssNoraDialog .ai-drw-foot .ai-ico-btn.send{background:#9ac5f6;color:#052348}
+#ssNoraDialog.ss-nora-minimized .ss-nora-portrait.nora-orb{display:none!important}
+@media(max-width:540px){#ssNoraDialog .ss-nora-portrait.nora-orb{width:170px!important;height:170px!important;max-width:170px}#ssNoraDialog[data-has-messages] .ss-nora-portrait.nora-orb{width:96px!important;height:96px!important;max-width:96px}#ssNoraDialog #ssNoraUtilities{min-height:38px}#ssNoraDialog:not(.ss-nora-minimized) .ss-nora-profile>.nora-orb-copy{font-size:17px}#ssNoraDialog .ai-drw-foot .ai-ico-btn{width:42px!important;height:42px!important}}
+@media(max-width:340px){#ssNoraDialog .ss-nora-portrait.nora-orb{width:136px!important;height:136px!important;max-width:136px}#ssNoraDialog[data-has-messages] .ss-nora-portrait.nora-orb{width:80px!important;height:80px!important;max-width:80px}#ssNoraDialog .nora-orb-copy{font-size:15px!important}}
+@media(max-height:540px){#ssNoraDialog .ss-nora-portrait.nora-orb,#ssNoraDialog[data-has-messages] .ss-nora-portrait.nora-orb{width:62px!important;height:62px!important;max-width:62px}#ssNoraDialog .ai-drw-foot{min-height:48px;padding:4px 7px;margin:6px 9px 7px}}
+#ssNoraDialog:not(.ss-nora-minimized)[data-state=listening] .ss-nora-profile>.nora-orb-copy::after{content:"بسمعك دلوقتي، اضغط لإيقاف المحادثة"}
+#ssNoraDialog:not(.ss-nora-minimized)[data-state=thinking] .ss-nora-profile>.nora-orb-copy::after{content:"براجع بيانات المتجر"}

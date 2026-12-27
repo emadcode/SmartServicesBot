@@ -36,7 +36,7 @@
 
   <link rel="stylesheet" href="./assets/live-view.css?v=1">
   <link rel="stylesheet" href="./assets/premium-admin.css?v=1">
-  <link rel="stylesheet" href="./assets/nora-orb.css?v=1">
+  <link rel="stylesheet" href="./assets/nora-orb.css?v=2">
 </head>
 
 <body>
@@ -311,7 +311,8 @@
 </div></section>
 <dialog id="ssNoraDialog" aria-label="مساحة محادثة نورا" data-state="idle">
   <aside class="ss-nora-profile">
-    <div class="ss-nora-portrait nora-orb" aria-hidden="true">
+    <button type="button" class="ss-nora-portrait nora-orb" id="ssNoraOrbControl" aria-label="بدء أو إيقاف المحادثة الصوتية" aria-pressed="false" onclick="ssNoraToggleConversation()">
+      <canvas id="ssNoraOrbCanvas" width="256" height="256" aria-hidden="true"></canvas>
       <svg class="nora-orb-svg" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" fill="none">
         <defs>
           <radialGradient id="noraOrbHalo"><stop stop-color="#173f83" stop-opacity=".48"/><stop offset=".56" stop-color="#052348" stop-opacity=".32"/><stop offset="1" stop-color="#01081a" stop-opacity="0"/></radialGradient>
@@ -335,7 +336,7 @@
           <path class="nora-orb-specular" d="M144 61C160 91 144 122 116 142" stroke="#d6edff" stroke-opacity=".78" stroke-width="2" stroke-linecap="round"/>
         </g>
       </svg>
-    </div>
+    </button>
     <p class="nora-orb-copy">تحب أساعدك في إيه النهارده؟</p>
     <h2>نور</h2>
     <p>مساعدتك في إدارة المتجر.</p>
@@ -15635,6 +15636,7 @@
     }
     let _NORA_AMP_RAF = null;
     function _stopNoraAmpSync() {
+      window.ssNoraOrbLevel?.(0);
       if (_NORA_AMP_RAF) { cancelAnimationFrame(_NORA_AMP_RAF); _NORA_AMP_RAF = null; }
       ['nourHeadAvatar', 'nourCardAvatar', 'aiFabBtn'].forEach(id => {
         const el = document.getElementById(id);
@@ -15652,6 +15654,7 @@
         for (let i = 2; i < Math.min(48, bins.length); i++) s += bins[i];
         const amp = Math.min(1, (s / 46) / 145);
         window.deskVoiceState?.('speaking',amp);
+        window.ssNoraOrbLevel?.(amp);
         const sc = (1 + amp * 0.085).toFixed(3);
         ['nourHeadAvatar', 'nourCardAvatar'].forEach(id => {
           const el = document.getElementById(id);
@@ -18482,7 +18485,8 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=9"></script>
+<script src="./assets/smart-saas.js?v=10"></script>
+<script src="./assets/nora-orb.js?v=1"></script>
 <script src="./assets/live-view-data.js?v=1"></script>
 <script src="./assets/premium-admin.js?v=1"></script>
 <script src="./assets/live-view.js?v=2"></script>
