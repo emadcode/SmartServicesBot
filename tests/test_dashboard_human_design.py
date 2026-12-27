@@ -34,7 +34,15 @@ class HumanDesignTests(unittest.TestCase):
     def test_priority_and_preservation(self):
         overview=PAGE.split('id="ssV3Overview"',1)[1].split('</main>',1)[0]
         self.assertLess(overview.index('id="ccMetrics"'),overview.index('id="ccOrders"'))
-        self.assertLess(overview.index('id="ccOrders"'),overview.index('id="ssV3Analytics"'))
+        # Graphite prioritizes real chart/transaction/review panels and keeps older details reachable.
+        self.assertLess(overview.index('id="paOpsBoard"'),overview.index('id="paLiveDetails"'))
+        self.assertLess(overview.index('id="ssV3Analytics"'),overview.index('id="paTransfers"'))
+        self.assertLess(overview.index('id="paTransfers"'),overview.index('id="ccOrders"'))
+        for id in ('paRevenue','paOrders','paReview','paReviewList','paHealthState','paLiveDetails','ssLiveView','ssPresence','ccChart'):
+            self.assertEqual(overview.count('id="'+id+'"'),1,id)
+        self.assertIn('id="gateKeyInput"',PAGE)
+        self.assertIn('onclick="unlockWithGateKey()"',PAGE)
+        self.assertIn('class="pa-auth-visual"',PAGE)
         for id in ('ssEgyptSection','ssGovList','ssActList','neonPopular','ssExecKpis','neonOrderDonut'):
             self.assertIn('id="'+id+'"',overview)
         for name in ('deposits','payments','real_transfers','users','orders','finance','prices','nora'):

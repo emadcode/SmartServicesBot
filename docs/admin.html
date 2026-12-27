@@ -12,7 +12,7 @@
       } catch (_) {}
       return null;
     }
-    document.documentElement.dataset.theme = dashboardPreference() || 'light';
+    document.documentElement.dataset.theme = dashboardPreference() || 'dark';
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -51,6 +51,7 @@
 @media(prefers-reduced-motion:reduce){.noor-character-svg *{animation:none!important;transition:none!important}}
 </style>
   <link rel="stylesheet" href="./assets/live-view.css?v=1">
+  <link rel="stylesheet" href="./assets/premium-admin.css?v=1">
 </head>
 
 <body>
@@ -72,12 +73,25 @@
   <!-- Strict Admin Auth Lock Gate -->
   <div id="adminAuthGate">
     <div class="vx-auth-stage">
+      <section class="pa-auth-visual" aria-label="SmartServices Console" dir="rtl">
+        <div class="pa-auth-art-head"><span>SmartServices / Console</span><span>مساحة الإدارة</span></div>
+        <div class="pa-auth-art-copy"><small>SmartServices</small><h1>تحكّم في<br>عملك بوضوح.</h1><p>كل طلب، وكل تحويل، ومتابعة البوت من شاشة واحدة.</p></div>
+        <svg class="pa-auth-art" viewBox="0 0 600 410" role="presentation" aria-hidden="true" fill="none">
+          <defs><pattern id="paAuthGrid" width="60" height="50" patternUnits="userSpaceOnUse"><path d="M60 0H0V50" stroke="#22344d" stroke-width="1"/></pattern><linearGradient id="paAuthLine" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#244b85"/><stop offset="1" stop-color="#459aff"/></linearGradient></defs>
+          <rect width="600" height="410" fill="url(#paAuthGrid)"/>
+          <path d="M0 324L57 303L112 333L173 257L230 274L290 195L350 228L411 143L470 168L531 76L600 32" stroke="url(#paAuthLine)" stroke-width="3"/>
+          <path d="M411 143V410M411 143H600" stroke="#5b8bc6" stroke-dasharray="4 6"/><circle cx="411" cy="143" r="8" fill="#101a2c" stroke="#4999fa" stroke-width="3"/>
+          <rect x="228" y="103" width="167" height="68" rx="8" fill="#142137" stroke="#314c71"/>
+          <text direction="ltr" text-anchor="start" x="246" y="126" fill="#b4c3dd" font-size="11">PRIVATE CONSOLE</text><text direction="ltr" text-anchor="start" x="246" y="150" fill="#f5f8ff" font-size="16" font-weight="700">SmartServices</text>
+        </svg>
+        <div class="pa-auth-art-foot"><span>نظام إدارة المدفوعات والطلبات</span><b>Admin Console</b></div>
+      </section>
       <div class="vx-auth-card">
         <div class="vx-auth-logo-wrap">
           <img src="./brand_logo.svg" alt="SmartService Admin" onerror="this.onerror=null;this.src='./bot_logo.png'">
         </div>
         <div class="vx-auth-brand">Smart Service</div>
-        <h2 class="vx-auth-title">الدخول إلى لوحة الإدارة</h2>
+        <h2 class="vx-auth-title">تسجيل الدخول</h2>
         <p id="authGateDesc" class="vx-auth-desc">
           استخدم مفتاح الإدارة الموجود في بوت تيليجرام لفتح لوحة المتجر. لا تشارك المفتاح مع أي شخص.
         </p>
@@ -121,7 +135,7 @@
   </div>
   <select id="neonDate" class="ss-select" aria-label="الفترة الزمنية" onchange="ssV3Period(this.value)">
     <option value="week">آخر 7 أيام</option>
-    <option value="month">آخر 30 يومًا</option>
+    <option value="month" selected>آخر 30 يومًا</option>
     <option value="year">آخر سنة</option>
   </select>
   <span id="neonLive" class="neon-live" data-state="offline" title="حالة الاتصال الفعلية بالسيرفر"><i></i><span>غير متصل</span></span>
@@ -343,8 +357,8 @@
       <main id="ssV3Overview" dir="rtl" class="ss-overview">
         <header class="ss-exec-head" id="ssOverviewHead">
           <div>
-            <h1 id="ssGreeting">متابعة المتجر والبوت</h1>
-            <p>راجع الشحن والطلبات، وتابع أداء المبيعات من مكان واحد.</p>
+            <h1 id="ssGreeting">نظرة عامة</h1>
+            <p>الحركة المالية والطلبات التي تحتاج تدخلك.</p>
           </div>
           <div class="ss-exec-actions">
             <span id="ssSyncStamp" class="ss-sync-pill" data-state="offline"><i></i><span>آخر مزامنة: غير متصل</span></span>
@@ -356,19 +370,61 @@
               <svg class="ss-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/></svg>
               المتجر
             </button>
-            <button type="button" class="ss-btn ss-btn-primary" onclick="ssV3Navigate('orders')">
-              <svg class="ss-ic" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/></svg>
-              الطلبات
+            <button type="button" class="ss-btn ss-btn-primary" onclick="ssV3Navigate('payments')">
+              <svg class="ss-ic" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M16 15h2"/></svg>
+              سجل المدفوعات
             </button>
           </div>
         </header>
 
-        <section id="ssPresence" aria-label="نشاط بوت تيليجرام">
+
+
+<section id="paOpsBoard" class="pa-board" aria-label="نظرة عامة على التشغيل">
+  <div class="pa-main">
+    <div class="pa-metrics">
+      <button type="button" class="pa-metric" onclick="ssV3Navigate('finance')"><span>إجمالي الإيرادات</span><bdi id="paRevenue">—</bdi><small>من سجل الطلبات</small></button>
+      <button type="button" class="pa-metric" onclick="showOrderSubset()"><span>إجمالي الطلبات</span><bdi id="paOrders">—</bdi><small id="paCustomerCount">العملاء: —</small></button>
+      <button type="button" class="pa-metric" onclick="ssV3Navigate('deposits')"><span>طلبات الشحن المعلّقة</span><bdi id="paReview">—</bdi><small>تحتاج متابعة المطابقة</small></button>
+    </div>
+              <section class="ss-panel" id="ssV3Analytics">
+            <div class="ss-panel-head">
+              <div><h2>الإيرادات على مدار الفترة</h2><p class="pa-chart-note">الإيرادات والطلبات المسجلة في النظام</p></div>
+              <div class="cc-period" aria-label="الفترة الزمنية">
+                <button type="button" data-cc-period="week" aria-pressed="false" onclick="ssV3Period('week')">أسبوع</button>
+                <button type="button" data-cc-period="month" aria-pressed="true" onclick="ssV3Period('month')">شهر</button>
+                <button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button>
+              </div>
+            </div>
+            <div class="pa-chart-total"><bdi id="paRevenueChart">—</bdi></div>
+            <div id="ccChart" class="neon-chart"><p class="ss-muted">يظهر الرسم بعد تحميل بيانات الطلبات.</p></div>
+            <div class="neon-legend"><span><i class="purple"></i> الإيرادات (ج.م، يسار)</span><span><i class="cyan"></i> الطلبات (يمين)</span></div>
+          </section>
+    <section class="pa-panel pa-transfers">
+      <header class="pa-panel-head"><h2>حركة الحساب</h2><button type="button" onclick="ssV3Navigate('payments')">السجل الكامل</button></header>
+      <div class="pa-table-wrap"><table aria-label="أحدث الإيداعات المكتملة"><thead><tr><th>المعاملة</th><th>طريقة الدفع</th><th>المبلغ</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="paTransfers"><tr><td colspan="5">بانتظار بيانات السيرفر</td></tr></tbody></table></div>
+    </section>
+  </div>
+  <aside class="pa-rail">
+    <section class="pa-panel pa-review"><header class="pa-panel-head"><h2>مراجعة المدفوعات</h2><bdi id="paReviewBadge">—</bdi></header>
+      <p class="pa-muted">طلبات تنتظر المطابقة أو التأكيد.</p><div id="paReviewList"><p class="pa-empty">بانتظار بيانات السيرفر</p></div>
+      <button type="button" class="pa-wide" onclick="ssV3Navigate('deposits')">فتح قائمة المراجعة</button>
+    </section>
+    <section class="pa-panel pa-health"><header class="pa-panel-head"><h2>صحة النظام</h2><i id="paHealthDot" aria-hidden="true"></i></header>
+      <div class="pa-health-row"><span>اتصال السيرفر</span><b id="paHealthState">بانتظار الاتصال</b></div>
+      <div class="pa-health-row"><span>آخر مزامنة</span><bdi id="paLastSync">—</bdi></div>
+              <section id="ssPresence" aria-label="نشاط بوت تيليجرام">
           <strong id="ssActiveCount" aria-live="polite">—</strong>
           <div><b>نشطون على البوت</b><small>أشخاص تفاعلوا برسالة أو زر خلال آخر ٥ دقائق</small></div>
           <small id="ssActiveTime">بانتظار الاتصال</small>
         </section>
-
+      <button type="button" class="pa-wide" onclick="ssV3Navigate('monitoring')">مراقبة النظام</button>
+    </section>
+    <section class="pa-panel pa-geo"><header class="pa-panel-head"><h2>حركة الشراء</h2><button type="button" onclick="ssPremiumOpenMap()">الخريطة</button></header>
+      <button type="button" class="pa-map-preview" onclick="ssPremiumOpenMap()"><span class="pa-earth-thumb" aria-hidden="true"></span><span><b>المتابعة الجغرافية</b><small>المحافظات المؤكدة فقط</small></span></button>
+    </section>
+  </aside>
+</section>
+<details id="paLiveDetails" class="pa-details"><summary>المتابعة المباشرة والخريطة التفاعلية</summary>
 <section id="ssLiveView" aria-labelledby="lvTitle">
   <div class="lv-head"><div><h2 id="lvTitle">العرض المباشر</h2><p id="lvConnection" role="status">بانتظار المزامنة</p></div><button type="button" class="lv-link" onclick="ssV3Navigate('reports')">التقارير التفصيلية</button></div>
   <div class="lv-layout">
@@ -390,7 +446,8 @@
     </section>
   </div>
 </section>
-<details class="lv-advanced" open><summary>التحليلات والإدارة التفصيلية</summary>
+</details>
+<details class="lv-advanced"><summary>التحليلات والإدارة التفصيلية</summary>
         <section class="operations-desk" aria-labelledby="operationsTitle">
           <header class="operations-heading">
             <div><h2 id="operationsTitle">متابعة العمل</h2><p>ابدأ بالطلبات والشحن الذي يحتاج إلى متابعة، ثم راجع إجمالي النشاط.</p></div>
@@ -426,18 +483,7 @@
         </div>
 
         <div class="ss-grid-2 sales-trends">
-          <section class="ss-panel" id="ssV3Analytics">
-            <div class="ss-panel-head">
-              <div><h2>الإيرادات والطلبات</h2></div>
-              <div class="cc-period" aria-label="الفترة الزمنية">
-                <button type="button" data-cc-period="week" aria-pressed="true" onclick="ssV3Period('week')">أسبوع</button>
-                <button type="button" data-cc-period="month" aria-pressed="false" onclick="ssV3Period('month')">شهر</button>
-                <button type="button" data-cc-period="year" aria-pressed="false" onclick="ssV3Period('year')">سنة</button>
-              </div>
-            </div>
-            <div id="ccChart" class="neon-chart"><p class="ss-muted">يظهر الرسم بعد تحميل بيانات الطلبات.</p></div>
-            <div class="neon-legend"><span><i class="purple"></i> الإيرادات (ج.م، يسار)</span><span><i class="cyan"></i> الطلبات (يمين)</span></div>
-          </section>
+
           <section class="ss-panel">
             <div class="ss-panel-head"><div><h2>حالات الطلبات</h2></div></div>
             <div id="neonOrderDonut" class="neon-donut"><div><b>—</b><small>طلب</small></div></div>
@@ -17421,7 +17467,7 @@ function showOrderSubset(status='',gov='') {
   ssV3OrderPage=0;
   ssV3OrderRender();
 }
-let ssV3Range = 'week';
+let ssV3Range = 'month';
 let ssV3Data = null;
 let ssV3Live = false;
 const ssV3Titles = {
@@ -18031,7 +18077,7 @@ function neonSpark(values,tone){
 }
 function neonChart(bins){
   const el=ccEl('ccChart');if(!el)return;
-  const w=480,h=190,l=40,r=38,t=14,b=28;
+  const w=Math.max(360,Math.min(1100,Math.round(el.clientWidth||480))),h=190,l=40,r=38,t=14,b=28;
   const maxR=Math.max(1,...bins.map(x=>x.revenue)),maxO=Math.max(4,Math.ceil(Math.max(...bins.map(x=>x.orders))/4)*4);
   const x=i=>l+i*(w-l-r)/Math.max(1,bins.length-1),y=(v,max)=>h-b-v/max*(h-t-b);
   const rev=bins.map((v,i)=>[x(i),y(v.revenue,maxR)]),ord=bins.map((v,i)=>[x(i),y(v.orders,maxO)]);
@@ -18427,7 +18473,8 @@ ssV3Select=function(name){
 <!-- cc-offer-script:end -->
 <script src="./assets/smart-saas.js?v=9"></script>
 <script src="./assets/live-view-data.js?v=1"></script>
-<script src="./assets/live-view.js?v=1"></script>
+<script src="./assets/premium-admin.js?v=1"></script>
+<script src="./assets/live-view.js?v=2"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 <script>
 let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileLayoutLabels={}, _bsStageLabels={}, _bsProfileCfg={layout:'professional_table',fields:[]}, _bsRcDesigns=[], _bsRcCfg={id:'fintech_clean'}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false, _bsMode='profile';
