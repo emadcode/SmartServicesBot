@@ -12438,7 +12438,7 @@ def _fetch_direct_instapay_candidates(pending_snap):
         registered = any(str(k).startswith("verified_ip_payer_")
                          and isinstance(v, dict) and str(v.get("uid") or "") in pending_uids
                          for k, v in PROCESSED_TX.items())
-        declared = direct_instapay.has_eligible_checkout(pending_snap, PROCESSED_TX, p, int(time.time()))
+        declared = bool(p.get("first_checkout_enabled") and direct_instapay.has_eligible_checkout(pending_snap, PROCESSED_TX, p, int(time.time())))
     if not registered and not declared:
         return []
     base=str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
@@ -22010,11 +22010,12 @@ def process_custom_amount(message):
 
 def _payment_methods_markup():
     markup = InlineKeyboardMarkup()
+    direct_enabled = _direct_instapay_policy().get("notification_enabled")
     markup.row(
-        mk_inline_btn("💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
+        mk_inline_btn("💛 InstaPay لمحفظة" if direct_enabled else "💛 InstaPay", 'pay_instapay', style=None, callback_data="pay_instapay"),
         mk_inline_btn("📱 محفظة إلكترونية", 'pay_egypt', style=None, callback_data="pay_egypt")
     )
-    if _direct_instapay_policy().get("notification_enabled"):
+    if direct_enabled:
         markup.row(mk_inline_btn("InstaPay — حساب بنكي", "pay_instapay_direct", style=None, callback_data="pay_instapay_direct"))
     markup.row(mk_inline_btn("❌ إلغاء", style=None, callback_data="recharge_cancel"))
     return markup
