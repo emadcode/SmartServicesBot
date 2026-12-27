@@ -20,6 +20,56 @@ def registered_payer(ipa,pending,processed):
     if not isinstance(proof,dict) or proof.get("source")!="AdminManualReconciled" or str(proof.get("uid"))!=str(marker.get("uid")) or proof.get("req_id")!=rid or req.get("ref")!=marker.get("ref"):return None
     return marker
 
+
+def normalize_ipa(value):
+    value = str(value or "").strip().lower()
+    return value if ipa_key(value) else ""
+
+def request_addresses(req):
+    return {normalize_ipa(req.get(k)) for k in ("sender_name","direct_ipa_claim","phone","sender_phone_claim")} - {""}
+
+def declared_checkout(req, ipa, policy):
+    """A pre-transfer declaration binds a Telegram request, not ownership of a bank account."""
+    return (isinstance(req, dict) and req.get("direct_ipa_checkout") is True
+            and req.get("status") == "pending" and normalize_ipa(req.get("sender_name")) == ipa
+            and normalize_ipa(req.get("direct_ipa_claim")) == ipa
+            and req.get("receiving_provider") == "instapay"
+            and req.get("receiving_account") == policy.get("account")
+            and bool(req.get("user_id")))
+
+def candidate_payer(ipa, pending, processed, policy, rid, event):
+    payer = registered_payer(ipa, pending, processed)
+    if payer:
+        return payer
+    # Optional risk-based first-payment policy: never override an existing identity,
+    # and never infer a prior declaration from a receipt or a historical checkout.
+    if not policy.get("first_checkout_enabled") or not normalize_ipa(ipa) or ipa_key(ipa) in processed:
+        return None
+    req = pending.get(rid)
+    if not declared_checkout(req, ipa, policy):
+        return None
+    try:
+        cut = int(policy["first_checkout_cutover"])
+        start = int(req["direct_checkout_at"])
+        if not cut <= start < event <= int(req["expires"]) or event - start > 900 or int(req["expires"]) != start + 900 or int(req["time"]) != start:
+            return None
+        if any(isinstance(v, dict) and k != rid and v.get("status") == "pending"
+               and ipa in request_addresses(v)
+               for k, v in pending.items()):
+            return None
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    return {"uid": str(req["user_id"]), "declared_only": True}
+
+def has_eligible_checkout(pending, processed, policy, now):
+    for rid, req in pending.items():
+        if not isinstance(req, dict) or req.get("status") != "pending":
+            continue
+        ipa = normalize_ipa(req.get("direct_ipa_claim"))
+        if ipa and candidate_payer(ipa, pending, processed, policy, rid, now):
+            return True
+    return False
+
 def still_authorized(c,pending,processed,now,policy):
     try:
         if not policy.get("enabled") or c.get("provider")!="instapay" or c.get("source")!="sms" or c.get("device_source_allowed") is not True:return False
@@ -29,17 +79,18 @@ def still_authorized(c,pending,processed,now,policy):
         event=int(c["occurred"]);received=int(c["received"]);ot=int(c["observation_occurred"]);rr=int(c["observation_received"]);cut=int(policy["cutover"])
         if min(event,ot,received,rr)<cut or min(event,ot)<now-900 or max(event,ot,received,rr)>now or abs(event-ot)>120 or now-max(received,rr,event,ot)<120:return False
         if abs(received-event)>120 or abs(rr-ot)>120:return False
-        payer=registered_payer(c.get("direct_ipa"),pending,processed)
-        if not payer or int(payer.get("verified_at") or 0)>=min(event,ot):return False
+        payer=candidate_payer(c.get("direct_ipa"),pending,processed,policy,str(c["external_id"]),min(event,ot))
+        if not payer or (not payer.get("declared_only") and int(payer.get("verified_at") or 0)>=min(event,ot)):return False
         rid=str(c["external_id"]);uid=str(payer["uid"]);req=pending.get(rid)
         if not isinstance(req,dict) or req.get("status")!="pending" or str(req.get("user_id"))!=uid or req.get("receipt_processing") or req.get("receipt_review_required"):return False
         if "instapay" not in str(req.get("method","")).lower() or req.get("wallet_intent_id"):return False
         start=int(req.get("direct_checkout_at") or 0)
         if not (cut<=start<=event and event-start<=900):return False
-        if piastres(req.get("amount_egp",req.get("amount")))!=c["amount"] or c["amount"]<500:return False
+        if piastres(req.get("amount_egp",req.get("amount")))!=c["amount"] or c["amount"]<500 or (payer.get("declared_only") and c["amount"]>50000):return False
         claim=str(req.get("sender_name") or "").strip().lower()
         if claim and "@" in claim and claim!=str(c["direct_ipa"]):return False
         if not (claim or req.get("file_unique_id") or req.get("photo_id")):return False
+        if req.get("direct_ipa_checkout") and not declared_checkout(req,c["direct_ipa"],policy):return False
         for k,v in pending.items():
             if k==rid or not isinstance(v,dict) or v.get("status")!="pending":continue
             if str(v.get("sender_name") or "").lower()==c["direct_ipa"]:return False
@@ -58,8 +109,6 @@ def candidates(transfers,observations,pending,processed,now,policy):
     for o in observations:
         if not isinstance(o,dict) or o.get("kind")!="notification_observation" or o.get("matching_status")!="unique_pair_review_only" or o.get("sender_type")!="ipa" or o.get("provider")!="instapay" or o.get("account")!=policy.get("account") or o.get("device")!=policy.get("device"):continue
         ipa=str(o.get("sender") or "").strip().lower()
-        payer=registered_payer(ipa,pending,processed)
-        if not payer:continue
         ref=str(o.get("possible_receiving_ref") or "").lower()
         events=[e for e in transfers if isinstance(e,dict) and str(e.get("ref") or "").lower()==ref and e.get("provider")=="instapay" and e.get("source")=="sms" and e.get("account")==o.get("account") and e.get("device")==o.get("device") and e.get("amount")==o.get("amount")]
         if len(events)!=1:continue
@@ -67,7 +116,10 @@ def candidates(transfers,observations,pending,processed,now,policy):
         if e.get("device_source_allowed") not in (1,True) or not ref:continue
         if sum(isinstance(v,dict) and str(v.get("possible_receiving_ref") or "").lower()==ref and v.get("account")==o.get("account") for v in observations)!=1:continue
         for rid,req in pending.items():
-            if not isinstance(req,dict) or str(req.get("user_id"))!=str(payer.get("uid")):continue
+            try:
+                payer=candidate_payer(ipa,pending,processed,policy,rid,min(int(e["occurred"]),int(o["occurred"])))
+            except (KeyError,TypeError,ValueError,OverflowError):continue
+            if not payer or not isinstance(req,dict) or str(req.get("user_id"))!=str(payer.get("uid")):continue
             c={**e,"ref":ref,"event_id":str(e.get("id") or ""),"bank_sender":e.get("sender"),"sender":ipa,"direct_ipa":ipa,
                "direct_instapay_verified_pair":True,"observation_id":str(o.get("id") or ""),"observation_occurred":o.get("occurred"),
                "observation_received":o.get("received"),"external_id":rid,"device_source_allowed":True}
@@ -117,13 +169,14 @@ def notification_authorized(c,pending,processed,now,policy):
         event=int(c["occurred"]); received=int(c["received"]); cut=int(policy["notification_cutover"])
         # Short freshness window, no retroactive activation, wait for delayed second notification/SMS.
         if not (cut<=event<=received<=now and received-event<=120 and now-received>=20 and now-event<=300):return False
-        payer=registered_payer(ipa,pending,processed)
-        if not payer or int(payer.get("verified_at") or 0)>=event:return False
+        payer=candidate_payer(ipa,pending,processed,policy,str(c["external_id"]),event)
+        if not payer or (not payer.get("declared_only") and int(payer.get("verified_at") or 0)>=event):return False
         uid=str(payer["uid"]); rid=str(c["external_id"]); req=pending.get(rid)
         if not isinstance(req,dict) or req.get("status")!="pending" or str(req.get("user_id"))!=uid or req.get("receipt_processing") or req.get("receipt_review_required"):return False
         if "instapay" not in str(req.get("method","")).lower() or req.get("wallet_intent_id"):return False
-        # A name/photo alone is not a possession claim for the notification-only path.
+        # A name/photo alone is never enough: match the exact payment address.
         if str(req.get("sender_name") or "").strip().lower()!=ipa:return False
+        if req.get("direct_ipa_checkout") and not declared_checkout(req,ipa,policy):return False
         start=int(req.get("direct_checkout_at") or 0)
         if not cut<=start<=event or event-start>900 or piastres(req.get("amount_egp",req.get("amount")))!=amount:return False
         for key,v in pending.items():
@@ -131,10 +184,10 @@ def notification_authorized(c,pending,processed,now,policy):
             same_uid=str(v.get("user_id"))==uid
             is_direct="instapay" in str(v.get("method","")).lower() and not v.get("wallet_intent_id")
             if v.get("status")=="pending":
-                if str(v.get("sender_name") or "").strip().lower()==ipa or (same_uid and is_direct):return False
+                if ipa in request_addresses(v) or (same_uid and is_direct):return False
             # A fresh notification ID after a resend is not proof of a second bank transfer.
             # Previously settled equal payments from this payer need a real bank reference.
-            elif same_uid and is_direct and v.get("status") in ("approved","completed","completed_ai") and piastres(v.get("amount_egp",v.get("amount")))==amount:
+            elif (same_uid or ipa in request_addresses(v)) and is_direct and v.get("status") in ("approved","completed","completed_ai") and piastres(v.get("amount_egp",v.get("amount")))==amount:
                 return False
         for key in (c["ref"],"scg_ref_instapay_"+c["ref"].upper(),"scg_ipobs_"+oid,*notification_aliases(c)):
             mark=processed.get(key)
@@ -150,8 +203,6 @@ def notification_candidates(transfers,observations,pending,processed,now,policy,
         if not isinstance(o,dict) or o.get("kind")!="notification_observation" or o.get("sender_type")!="ipa":continue
         if o.get("source_id")!=policy.get("notification_source"):continue
         ipa=str(o.get("sender") or "").strip().lower()
-        payer=registered_payer(ipa,pending,processed)
-        if not payer:continue
         try:
             event=int(o["occurred"]);amount=o["amount"];oid=str(o["id"])
             # Fail closed when a busy account truncates the relevant evidence window.
@@ -162,7 +213,8 @@ def notification_candidates(transfers,observations,pending,processed,now,policy,
             duplicate=any(isinstance(v,dict) and v.get("id")!=oid and v.get("account")==o.get("account") and str(v.get("sender") or "").lower()==ipa and v.get("amount")==amount for v in observations)
             if bank_conflict or duplicate:continue
             for rid,req in pending.items():
-                if not isinstance(req,dict) or str(req.get("user_id"))!=str(payer.get("uid")):continue
+                payer=candidate_payer(ipa,pending,processed,policy,rid,event)
+                if not payer or not isinstance(req,dict) or str(req.get("user_id"))!=str(payer.get("uid")):continue
                 c={**o,"source":"notification","ref":notification_ref(oid),"event_id":oid,"observation_id":oid,"direct_ipa":ipa,"sender":ipa,"external_id":rid,
                    "direct_instapay_notification_only":True,"device_source_allowed":True,"notification_source_active":True,"no_bank_conflict":True,"unique_notification":True}
                 if notification_authorized(c,pending,processed,now,policy):out.append(c)

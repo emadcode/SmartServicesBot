@@ -88,6 +88,14 @@ def build_real_order(req_id: str, req: dict, config: dict, *, now: int | None = 
             return None
         if expires != created + 3600 or not ar.manual_wallet_phone(req.get("sender_phone_claim")) or provider != "vodafone":
             return None
+    if req.get("direct_ipa_checkout"):
+        from smart_core import direct_instapay
+        try:
+            expires = int(req.get("expires") or 0)
+            if expires != created + 900 or provider != "instapay" or not direct_instapay.normalize_ipa(req.get("direct_ipa_claim")) or req.get("direct_ipa_claim") != req.get("sender_name"):
+                return None
+        except (TypeError, ValueError, OverflowError):
+            return None
     cross = ar.is_cross_channel_request(req, provider)
     sender = (ar.cross_channel_sender_phone(req, provider) if cross else
         str(req.get("sender_name") or req.get("phone") or "").strip())
