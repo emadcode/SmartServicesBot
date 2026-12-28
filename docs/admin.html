@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="./assets/workspace-system.css?v=1">
   <link rel="stylesheet" href="./assets/finance-analytics.css?v=1">
   <link rel="stylesheet" href="./assets/next-console.css?v=1">
+  <link rel="stylesheet" href="./assets/external-catalog.css?v=1">
 </head>
 
 <body>
@@ -267,7 +268,7 @@
     input.value = '';
     if (!file) return;
     if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5242880) {
-      hint.textContent = 'اختار JPG أو PNG أو WebP لحد ٥ ميجا';
+      hint.textContent = 'اختار JPG أو PNG أو WebP لحد 5 ميجا';
       return;
     }
     choose.disabled = clear.disabled = true;
@@ -3976,7 +3977,7 @@
           <button class="btn-ok" id="rtTestBtn" onclick="testReceiptTrainingSample()">🔍 فحص وقراءة منتصف
             الإيصال</button>
           <button class="btn-muted" onclick="applyInstapayTrainingPreset()">⚡ نموذج إنستاباي (310 EGP بالمنتصف)</button>
-          <button class="btn-muted" onclick="applyVodafoneTrainingPreset()">📱 نموذج فودافون كاش (٧٧٠ جنيه)</button>
+          <button class="btn-muted" onclick="applyVodafoneTrainingPreset()">📱 نموذج فودافون كاش (770 جنيه)</button>
         </div>
         <div id="rtTestResultBox"
           style="display:none; margin-top:12px; padding:12px; border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); font-size:13px;">
@@ -4467,10 +4468,9 @@
     <div id="tab-extapi" class="section card">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
         <div>
-          <h2 style="margin:0; color:#22d3ee;">🔌 سحب وإضافة خدمات من أي بوت عبر API</h2>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">اسحب الخدمات من أي بوت أو موقع خارجي عبر API
-            واختر ما تريد إضافته لبوتك — <b style="color:#4ade80;">معزول 100% عن الموزع الأساسي</b> مع مزامنة تلقائية كل
-            60 ثانية.</p>
+          <h2 style="margin:0; color:#22d3ee;">استيراد الخدمات من مصادر API المصرح بها</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:13px;">اربط كتالوج مورد يتيح لك استخدام API آمن عبر HTTPS، ثم راجع التكلفة والسعر واختر الخدمات للنشر.
+            لا يمكن سحب خدمات بوت تيليجرام من اسم المستخدم وحده. تبقى خدمات الموزع الأساسي دون تغيير.</p>
         </div>
         <div class="row">
           <span class="badge badge-success" id="extSyncBadge">⏱️ مزامنة تلقائية كل 60 ثانية</span>
@@ -4478,16 +4478,15 @@
         </div>
       </div>
 
-      <div
-        style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.25); border-radius:14px; padding:16px; margin-bottom:18px;">
-        <h3 style="margin-top:0; color:#38bdf8;">1️⃣ ربط وسحب الخدمات من بوت خارجي</h3>
+      <section class="ext-source-form" aria-labelledby="extSourceHeading">
+        <h3 id="extSourceHeading">ربط مصدر جديد</h3>
         <input type="hidden" id="extProvId" value="">
         <div class="grid">
           <div><label>🤖 اسم البوت / المصدر</label><br><input id="extProvName" type="text"
               placeholder="مثال: بوت X الرقمي" style="width:94%"></div>
           <div><label>🔗 رابط الـ API (URL) *</label><br><input id="extProvUrl" type="text"
               placeholder="https://xprostore.store/api/v1 أو /products" style="width:94%; direction:ltr;"></div>
-          <div><label>🔑 API Key / Bearer Token (اختياري)</label><br><input id="extProvKey" type="password"
+          <div><label>🔑 API Key / Bearer Token (اختياري)</label><br><input id="extProvKey" type="password" autocomplete="off"
               placeholder="bk_... أو مفتاح الـ API" style="width:94%; direction:ltr;"></div>
           <div><label>⚙️ نوع الـ API</label><br>
             <select id="extProvMode" style="width:96%">
@@ -4495,6 +4494,7 @@
               <option value="bearer_v1">Public API v1 (Bearer + Idempotency — مثل xprostore)</option>
               <option value="rest">REST Store (/products أو /services)</option>
               <option value="smm">SMM Panel (action=services)</option>
+              <option value="export">ملف JSON من مصدر مصرح به (تسليم يدوي فقط)</option>
             </select>
           </div>
           <div><label>💱 عملة أسعار المصدر</label><br>
@@ -4514,11 +4514,22 @@
           </div>
           <div><label>🔄 مزامنة كل دقيقة (60 ثانية)</label><br>
             <select id="extProvAutoSync" style="width:96%">
-              <option value="1">مفعّلة (تحديث الأسعار والمخزون كل دقيقة)</option>
               <option value="0">يدوية فقط</option>
+              <option value="1">مفعّلة (تحديث الأسعار والمخزون كل دقيقة)</option>
             </select>
           </div>
         </div>
+        <div id="extExportBox" hidden style="margin-top:12px;">
+          <label for="extCatalogExport">ملف كتالوج JSON (حتى 500 خدمة)</label>
+          <input type="file" id="extCatalogExport" accept=".json,application/json">
+          <p style="margin:4px 0;color:var(--muted);font-size:12px;">مثال للصيغة المطلوبة: <code dir="ltr">{"services":[{"id":"demo-1","name":"مثال","price":50,"currency":"EGP","stock":3}]}</code></p>
+          <p style="margin:4px 0;color:var(--muted);font-size:12px;">لا تضع كلمات مرور أو مفاتيح API أو بيانات عملاء في الملف. الخدمات تُنفّذ يدوياً فقط.</p>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; min-height:44px; margin-top:12px;">
+          <input type="checkbox" id="extSourceAuthorized" style="width:20px; height:20px;">
+          لدي تصريح من المورد لاستخدام هذا الكتالوج، وأوافق على حفظ إعدادات المصدر.
+        </label>
+        <p style="margin:4px 0; color:var(--muted); font-size:12px;">لن تُرسل طلبات شراء أثناء المعاينة. اختر التنفيذ التلقائي فقط إذا كان مسموحاً من المورد.</p>
         <div class="row" style="margin-top:14px;">
           <button class="btn-ok" id="extPullBtn" onclick="pullExternalProviderServices()">🔍 سحب الخدمات
             للمعاينة</button>
@@ -4529,7 +4540,7 @@
         <div id="extPullStatus"
           style="display:none; margin-top:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700;">
         </div>
-      </div>
+      </section>
 
       <div id="extPullPreviewBox"
         style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); border-radius:14px; padding:16px; margin-bottom:18px;">
@@ -4565,50 +4576,45 @@
         </div>
       </div>
 
-      <h3 style="margin-top:16px; color:#fbbf24;">🌐 البوتات والمصادر المتصلة (مزامنة كل دقيقة)</h3>
-      <div style="overflow-x:auto; margin-bottom:18px;">
-        <table>
-          <thead>
-            <tr>
-              <th>المصدر</th>
-              <th>الرابط</th>
-              <th>الخدمات المضافة</th>
-              <th>المزامنة كل دقيقة</th>
-              <th>آخر مزامنة</th>
-              <th>إجراءات</th>
-            </tr>
-          </thead>
-          <tbody id="extProvidersBody">
-            <tr>
-              <td colspan="6" style="text-align:center; color:var(--muted);">لم يتم ربط أي بوت خارجي بعد.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <section aria-labelledby="extProvidersHeading">
+        <header class="ext-section-head">
+          <div><h3 id="extProvidersHeading">المصادر المرتبطة</h3><p>حالة المزامنة وآخر اتصال لكل مورد.</p></div>
+          <span id="extProviderCount" role="status"></span>
+        </header>
+        <div class="ext-table-wrap">
+          <table class="ext-catalog-table" aria-labelledby="extProvidersHeading">
+            <thead><tr>
+              <th scope="col">المصدر</th><th scope="col">الخدمات</th><th scope="col">المزامنة</th>
+              <th scope="col">آخر مزامنة</th><th scope="col">إجراءات</th>
+            </tr></thead>
+            <tbody id="extProvidersBody"><tr><td class="ext-empty" colspan="5">لم يتم ربط أي مصدر خارجي بعد.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
 
-      <h3 style="margin-top:16px; color:#a78bfa;">📦 الخدمات المستوردة والمضافة في بوتك (مستقلة عن الموزع الأساسي)</h3>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>الخدمة</th>
-              <th>المصدر</th>
-              <th>التكلفة</th>
-              <th>سعر البيع</th>
-              <th>المخزون</th>
-              <th>آخر مزامنة</th>
-              <th>إجراءات</th>
-            </tr>
-          </thead>
-          <tbody id="extImportedBody">
-            <tr>
-              <td colspan="8" style="text-align:center; color:var(--muted);">لا توجد خدمات مستوردة من API خارجي بعد.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <section aria-labelledby="extImportedHeading">
+        <header class="ext-section-head">
+          <div><h3 id="extImportedHeading">الخدمات المستوردة</h3><p>الأسعار الحالية في بوتك، مستقلة عن الموزع الأساسي.</p></div>
+          <span id="extImportedCount" role="status"></span>
+        </header>
+        <div class="ext-filterbar">
+          <input id="extImportedSearch" type="search" placeholder="ابحث باسم الخدمة أو المعرّف أو المصدر" aria-label="بحث الخدمات المستوردة" oninput="renderExternalApiTab()">
+          <select id="extImportedStatus" aria-label="حالة الخدمة" onchange="renderExternalApiTab()">
+            <option value="">كل الحالات</option><option value="available">متاحة</option>
+            <option value="soldout">نفد المخزون</option><option value="paused">متوقفة</option>
+            <option value="unknown">مخزون غير محدد</option>
+          </select>
+        </div>
+        <div class="ext-table-wrap">
+          <table class="ext-catalog-table ext-imported-table" aria-labelledby="extImportedHeading">
+            <thead><tr>
+              <th scope="col">الخدمة والمعرّف</th><th scope="col">المصدر</th><th scope="col">التكلفة</th>
+              <th scope="col">سعر البيع</th><th scope="col">المخزون</th><th scope="col">آخر مزامنة</th><th scope="col">إجراءات</th>
+            </tr></thead>
+            <tbody id="extImportedBody"><tr><td class="ext-empty" colspan="7">لا توجد خدمات مستوردة بعد.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
     </div>
       </div> <!-- /.saas-main -->
 </div>
@@ -11951,7 +11957,7 @@
         if (rc) rc.textContent = String(((res.counts || {}).rejected || 0) + ((res.counts || {}).review_required || 0));
         if (syncEl) {
           const pend = (res.counts || {}).pending || 0;
-          syncEl.textContent = `🟢 آخر مزامنة: ${new Date().toLocaleTimeString('ar-EG')} · قيد الانتظار: ${pend}`;
+          syncEl.textContent = `🟢 آخر مزامنة: ${new Date().toLocaleTimeString('ar-EG-u-nu-latn')} · قيد الانتظار: ${pend}`;
         }
 
         const tb = document.getElementById('cgOrdersTbody');
@@ -11982,7 +11988,7 @@
           } else {
             ab.innerHTML = logs.slice(0, 40).map(l => `
               <tr>
-                <td style="font-size:11px; white-space:nowrap;">${new Date((l.ts || 0) * 1000).toLocaleString('ar-EG')}</td>
+                <td style="font-size:11px; white-space:nowrap;">${new Date((l.ts || 0) * 1000).toLocaleString('ar-EG-u-nu-latn')}</td>
                 <td><code>${cgEsc(l.action)}</code></td>
                 <td style="font-size:11.5px;">${cgEsc(l.external_id || '—')}</td>
                 <td>${l.amount_egp ? cgEsc(l.amount_egp) + ' EGP' : '—'}</td>
@@ -12036,7 +12042,7 @@
         const sm = res.summary || {};
         setEl('rpVerifiedTotal', `${sm.verified_total_egp ?? 0} EGP`);
         setEl('rpVerifiedCount', `${sm.verified_credits_count ?? 0} عملية موثّقة`);
-        if (stEl) stEl.textContent = `🟢 آخر تحديث: ${new Date().toLocaleTimeString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG', {timeZone:'Africa/Cairo'})} · مرصود: ${sm.observed_count ?? 0}`;
+        if (stEl) stEl.textContent = `🟢 آخر تحديث: ${new Date().toLocaleTimeString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', {timeZone:'Africa/Cairo'})} · مرصود: ${sm.observed_count ?? 0}`;
 
         const bl = document.getElementById('rpBlockersList');
         if (bl) {
@@ -12063,7 +12069,7 @@
           const crows = res.verified_credits || [];
           ct.innerHTML = crows.length ? crows.map(c => `
             <tr>
-              <td style="font-size:11px; white-space:nowrap;">${c.created_at ? new Date(c.created_at * 1000).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG',{timeZone:'Africa/Cairo'}) : '—'}</td>
+              <td style="font-size:11px; white-space:nowrap;">${c.created_at ? new Date(c.created_at * 1000).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn',{timeZone:'Africa/Cairo'}) : '—'}</td>
               <td><code>${rpEsc(c.order_id)}</code></td>
               <td>${rpEsc(c.user_id)}</td>
               <td><b>${rpEsc(c.amount_egp)} EGP</b></td>
@@ -12077,7 +12083,7 @@
           const arows = res.audit_log || [];
           at.innerHTML = arows.length ? arows.slice(0, 50).map(a => `
             <tr>
-              <td style="font-size:11px; white-space:nowrap;">${a.ts ? new Date(a.ts * 1000).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG',{timeZone:'Africa/Cairo'}) : '—'}</td>
+              <td style="font-size:11px; white-space:nowrap;">${a.ts ? new Date(a.ts * 1000).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn',{timeZone:'Africa/Cairo'}) : '—'}</td>
               <td><code>${rpEsc(a.action)}</code></td>
               <td style="font-size:11.5px;">${rpEsc(a.ref_id || '—')}</td>
               <td><code>${rpEsc(a.source || '—')}</code></td>
@@ -12138,7 +12144,7 @@
         if (!res?.ok) { if (box) box.textContent = '❌ تعذر إنشاء الكود: ' + (res?.error || 'error'); return; }
         _scgLastPairCode = res.pairing_code || '';
         _scgLastPairUri = res.pairing_uri || '';
-        const expStr = new Date((res.expires || 0) * 1000).toLocaleTimeString('ar-EG');
+        const expStr = new Date((res.expires || 0) * 1000).toLocaleTimeString('ar-EG-u-nu-latn');
         if (box) box.innerHTML = `✅ تم إنشاء كود مؤقت للجهاز <b>${rpEsc(res.device)}</b> (ينتهي ${rpEsc(expStr)}):<br><code dir="ltr" style="user-select:all; word-break:break-all;">${rpEsc(_scgLastPairCode)}</code>`;
         const cb = document.getElementById('scgPairCopyBtn'); if (cb) cb.style.display = '';
         const ub = document.getElementById('scgPairUriBtn'); if (ub) ub.style.display = '';
@@ -13196,7 +13202,7 @@
       ssAttentionValues(state, connected).forEach((value, index) => {
         const el = document.getElementById(ids[index]);
         if (!el) return;
-        el.textContent = value === null ? '—' : new Intl.NumberFormat('ar-EG').format(value);
+        el.textContent = value === null ? '—' : new Intl.NumberFormat('ar-EG-u-nu-latn').format(value);
         el.classList.toggle('ss-has-items', value !== null && value > 0);
       });
     }
@@ -13843,13 +13849,29 @@
       st.textContent = msg;
     }
 
+    function updateExtSourceMode() {
+      const isExport = document.getElementById('extProvMode')?.value === 'export';
+      const exportBox = document.getElementById('extExportBox');
+      if (exportBox) exportBox.hidden = !isExport;
+      for (const id of ['extProvUrl', 'extProvKey', 'extProvCurr', 'extProvAutoSync', 'extProvAutoOrder']) {
+        const el = document.getElementById(id);
+        if (el) el.disabled = isExport;
+      }
+      if (isExport) {
+        document.getElementById('extProvAutoSync').value = '0';
+        document.getElementById('extProvAutoOrder').value = '0';
+        document.getElementById('extProvKey').value = '';
+      }
+    }
+    document.getElementById('extProvMode')?.addEventListener('change', updateExtSourceMode);
+
     function applyXprostorePreset() {
       resetExternalProviderForm();
       if (document.getElementById('extProvName')) document.getElementById('extProvName').value = 'XProStore API';
       if (document.getElementById('extProvUrl')) document.getElementById('extProvUrl').value = 'https://xprostore.store/api/v1';
       if (document.getElementById('extProvMode')) document.getElementById('extProvMode').value = 'bearer_v1';
-      if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '1';
-      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '1';
+      if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '0';
+      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '0';
       const keyEl = document.getElementById('extProvKey');
       if (keyEl) keyEl.focus();
       _setExtStatus('⚡ تم تجهيز إعدادات xprostore.store/api/v1 — ألصق Bearer Token (bk_...) ثم اضغط 🔍 سحب الخدمات.');
@@ -13862,8 +13884,8 @@
       if (document.getElementById('extProvUrl')) document.getElementById('extProvUrl').value = 'https://api.samsshop.net/api/v1';
       if (document.getElementById('extProvMode')) document.getElementById('extProvMode').value = 'rest';
       if (document.getElementById('extProvCurr')) document.getElementById('extProvCurr').value = 'USD';
-      if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '1';
-      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '1';
+      if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '0';
+      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '0';
       const keyEl = document.getElementById('extProvKey');
       if (keyEl) keyEl.focus();
       _setExtStatus('🛒 تم تجهيز إعدادات api.samsshop.net/api/v1 — ألصق مفتاح x-api-key ثم اضغط 🔍 سحب الخدمات (يُعرض بالمصري والدولار).');
@@ -13879,7 +13901,14 @@
       if (document.getElementById('extProvCurr')) document.getElementById('extProvCurr').value = 'auto';
       if (document.getElementById('extProvMarkup')) document.getElementById('extProvMarkup').value = '15';
       if (document.getElementById('extProvAutoOrder')) document.getElementById('extProvAutoOrder').value = '0';
-      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '1';
+      if (document.getElementById('extProvAutoSync')) document.getElementById('extProvAutoSync').value = '0';
+      if (document.getElementById('extSourceAuthorized')) document.getElementById('extSourceAuthorized').checked = false;
+      if (document.getElementById('extCatalogExport')) document.getElementById('extCatalogExport').value = '';
+      updateExtSourceMode();
+      _EXT_PULLED = {services: []};
+      _EXT_SELECTED_IDS.clear();
+      const box = document.getElementById('extPullPreviewBox');
+      if (box) box.style.display = 'none';
       _setExtStatus('');
     }
 
@@ -13895,28 +13924,50 @@
       document.getElementById('extProvMarkup').value = p.markup_percent ?? 15;
       document.getElementById('extProvAutoOrder').value = p.auto_order ? '1' : '0';
       document.getElementById('extProvAutoSync').value = p.auto_sync === false ? '0' : '1';
-      pullExternalProviderServices();
+      document.getElementById('extSourceAuthorized').checked = false;
+      updateExtSourceMode();
+      _setExtStatus('راجع إعدادات المصدر وأكد تصريح استخدام API قبل سحب كتالوجه.');
+      _EXT_PULLED = {services: []};
+      _EXT_SELECTED_IDS.clear();
+      document.getElementById('extPullPreviewBox').style.display = 'none';
     }
 
     async function pullExternalProviderServices() {
       const btn = document.getElementById('extPullBtn');
+      const isExport = document.getElementById('extProvMode')?.value === 'export';
       let api_url = (document.getElementById('extProvUrl')?.value || '').trim();
-      if (!api_url) {
+      if (!isExport && !api_url) {
         _setExtStatus('⚠️ أدخل رابط الـ API للبوت الخارجي أولاً.', true);
         return toast('أدخل رابط API للبوت الخارجي أولاً', true);
       }
-      if (!/^https?:\/\//i.test(api_url)) {
+      if (!document.getElementById('extSourceAuthorized')?.checked) {
+        return _setExtStatus('أكد تصريح استخدام API وحفظ إعدادات المصدر أولاً.', true);
+      }
+      if (!isExport && !/^https?:\/\//i.test(api_url)) {
         api_url = 'https://' + api_url;
         document.getElementById('extProvUrl').value = api_url;
       }
+      if (!isExport && !/^https:\/\//i.test(api_url)) return _setExtStatus('يلزم رابط HTTPS مباشر.', true);
+      _EXT_PULLED = {services: []};
+      _EXT_SELECTED_IDS.clear();
+      document.getElementById('extPullPreviewBox').style.display = 'none';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري السحب من API...'; }
       _setExtStatus('⏳ جاري الاتصال بالبوت الخارجي وسحب قائمة الخدمات...', false, true);
       try {
+        let catalogExport;
+        if (isExport) {
+          const file = document.getElementById('extCatalogExport')?.files?.[0];
+          if (!file || file.size > 512 * 1024) return _setExtStatus('اختر ملف JSON أصغر من 512 كيلوبايت.', true);
+          try { catalogExport = JSON.parse(await file.text()); }
+          catch (_) { return _setExtStatus('ملف JSON غير صالح.', true); }
+        }
         const res = await api('/admin/api/external-providers/pull', {
+          source_authorized: true,
+          ...(isExport ? {catalog_export: catalogExport} : {}),
           provider_id: (document.getElementById('extProvId')?.value || '').trim(),
           name: (document.getElementById('extProvName')?.value || '').trim(),
-          api_url,
-          api_key: (document.getElementById('extProvKey')?.value || '').trim(),
+          api_url: isExport ? '' : api_url,
+          api_key: isExport ? '' : (document.getElementById('extProvKey')?.value || '').trim(),
           api_mode: document.getElementById('extProvMode')?.value || 'auto',
           currency: document.getElementById('extProvCurr')?.value || 'auto',
           markup_percent: parseFloat(document.getElementById('extProvMarkup')?.value || '15'),
@@ -13928,6 +13979,8 @@
           return toast(res.error, true);
         }
         document.getElementById('extProvId').value = res.provider_id || '';
+        document.getElementById('extProvKey').value = '';
+        document.getElementById('extSourceAuthorized').checked = false;
         _EXT_PULLED = {
           provider_id: res.provider_id || '',
           provider_name: res.provider_name || 'External Bot',
@@ -13936,12 +13989,14 @@
           usd_rate: parseFloat(res.usd_egp_rate || (STATE && STATE.usd_egp_rate) || 50) || 50,
           services: res.services || []
         };
-        _EXT_SELECTED_IDS = new Set((_EXT_PULLED.services || []).filter(s => !s.already_added).map(s => String(s.ext_id)));
+        _EXT_SELECTED_IDS = new Set();
         const box = document.getElementById('extPullPreviewBox');
         if (box) box.style.display = 'block';
         document.getElementById('extPullTitle').textContent = `2️⃣ تم سحب ${_EXT_PULLED.services.length} خدمة من (${_EXT_PULLED.provider_name}) — اختر الإضافة لبوتك`;
         const wTxt = res.wallet_balance ? ` • 💰 رصيد المحفظة: ${res.wallet_balance} ${res.wallet_currency || ''}` : '';
-        document.getElementById('extPullSub').textContent = `Endpoint: ${res.resolved_url || api_url}${wTxt} • معزول عن الموزع الأساسي`;
+        document.getElementById('extPullSub').textContent = isExport
+          ? 'ملف كتالوج • تسليم يدوي فقط • دون اتصال بالمورد'
+          : `Endpoint: ${res.resolved_url || api_url}${wTxt} • معزول عن الموزع الأساسي`;
         renderExternalPullPreview();
         _setExtStatus(`✅ ${res.message || ('تم سحب ' + _EXT_PULLED.services.length + ' خدمة بنجاح')}. اختر الخدمات من الجدول بالأسفل واضغط ➕ إضافة.`);
         toast(res.message || '✅ تم سحب الخدمات بنجاح');
@@ -13960,7 +14015,7 @@
       const q = (document.getElementById('extPullSearch')?.value || '').trim().toLowerCase();
       (_EXT_PULLED.services || []).forEach(s => {
         const match = !q || (s.name || '').toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || String(s.ext_id).toLowerCase().includes(q);
-        if (match) {
+        if (match && !s.already_added) {
           if (checked) _EXT_SELECTED_IDS.add(String(s.ext_id));
           else _EXT_SELECTED_IDS.delete(String(s.ext_id));
         }
@@ -13979,7 +14034,7 @@
 
     function syncExtRowPrice(extId, sourceCurr) {
       const rate = Math.max(1, parseFloat((_EXT_PULLED && _EXT_PULLED.usd_rate) || (STATE && STATE.usd_egp_rate) || 56.5));
-      const safeId = String(extId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeId = (_EXT_PULLED.services || []).findIndex(s => String(s.ext_id) === String(extId));
       const egpInp = document.getElementById('extPrice_' + safeId);
       const usdInp = document.getElementById('extPriceUsd_' + safeId);
       const svc = (_EXT_PULLED.services || []).find(x => String(x.ext_id) === String(extId));
@@ -14011,7 +14066,7 @@
       tbody.innerHTML = list.map(s => {
         const eid = String(s.ext_id);
         const eidEsc = _escExtHtml(eid);
-        const safeId = eid.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeId = (_EXT_PULLED.services || []).indexOf(s);
         const checked = _EXT_SELECTED_IDS.has(eid) ? 'checked' : '';
         const sellVal = s._edited_egp ?? s.current_selling_price ?? s.suggested_price_egp ?? s.cost_egp ?? 0;
         const sellUsd = s._edited_usd ?? s.current_selling_price_usd ?? s.suggested_price_usd ?? +(Number(sellVal || 0) / rate).toFixed(2);
@@ -14022,21 +14077,21 @@
           ? '<span class="badge badge-success">✅ مضافة في بوتك</span>'
           : (s.is_active === false ? '<span class="badge badge-danger">⛔ غير متوفرة</span>' : '<span class="badge badge-blue">🆕 جاهزة للإضافة</span>');
         const actBtn = s.already_added
-          ? `<button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalService('${_escExtHtml(s.local_id)}', true)">🗑️ حذف</button>`
-          : `<button class="btn-ok" style="padding:5px 10px;" onclick="importSingleExternalService('${eidEsc}')">➕ إضافة</button>`;
+          ? `<button class="btn-danger" style="padding:5px 10px;" data-ext-action="delete" data-ext-key="${_escExtHtml(s.local_id)}">🗑️ حذف</button>`
+          : `<button class="btn-ok" style="padding:5px 10px;" data-ext-action="add" data-ext-key="${eidEsc}">➕ إضافة</button>`;
         return `
       <tr>
-        <td><input type="checkbox" ${checked} onchange="toggleExternalPick('${eidEsc}', this.checked)"></td>
+        <td><input type="checkbox" aria-label="اختيار ${_escExtHtml(s.name)}" ${checked} ${s.already_added ? 'disabled' : ''} data-ext-action="pick" data-ext-key="${eidEsc}"></td>
         <td><code>${eidEsc}</code></td>
         <td>
           <b>${_escExtHtml(s.name)}</b>${invTag}
           <div style="font-size:11.5px; color:var(--muted);">${_escExtHtml(s.category || '—')}${stockTag}</div>
         </td>
-        <td><b>${s.cost_egp || 0} EGP</b><div style="font-size:11.5px; color:#38bdf8; font-weight:700;">$${costUsd} (${_escExtHtml(s.currency || 'EGP')})</div></td>
+        <td>${extMoney(s.cost_egp)}<div class="ext-meta">$${_escExtHtml(costUsd)} (${_escExtHtml(s.currency || 'EGP')})</div></td>
         <td>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <label style="font-size:11px; color:var(--muted);">EGP <input id="extPrice_${safeId}" type="number" step="0.5" value="${sellVal}" oninput="syncExtRowPrice('${eidEsc}', 'egp')" style="width:76px; font-weight:700;"></label>
-            <label style="font-size:11px; color:#38bdf8;">$ <input id="extPriceUsd_${safeId}" type="number" step="0.01" value="${sellUsd}" oninput="syncExtRowPrice('${eidEsc}', 'usd')" style="width:70px; font-weight:700;"></label>
+            <label style="font-size:11px; color:var(--muted);">EGP <input id="extPrice_${safeId}" type="number" step="0.5" value="${_escExtHtml(sellVal)}" data-ext-action="egp" data-ext-key="${eidEsc}" style="width:76px; font-weight:700;"></label>
+            <label style="font-size:11px; color:#38bdf8;">$ <input id="extPriceUsd_${safeId}" type="number" step="0.01" value="${_escExtHtml(sellUsd)}" data-ext-action="usd" data-ext-key="${eidEsc}" style="width:70px; font-weight:700;"></label>
           </div>
         </td>
         <td>${statusBadge}</td>
@@ -14044,6 +14099,16 @@
       </tr>
     `;
       }).join('');
+      tbody.querySelectorAll('[data-ext-action]').forEach(el => {
+        const action = el.dataset.extAction;
+        const key = el.dataset.extKey;
+        if (action === 'pick') el.addEventListener('change', () => toggleExternalPick(key, el.checked));
+        else if (action === 'egp' || action === 'usd') el.addEventListener('input', () => syncExtRowPrice(key, action));
+        else if (action === 'add') el.addEventListener('click', () => importSingleExternalService(key));
+        else if (action === 'delete') el.addEventListener('click', () => {
+          if (confirm('هل تريد حذف هذه الخدمة المستوردة؟')) deleteExternalService(key, true);
+        });
+      });
     }
 
     async function importSingleExternalService(extId) {
@@ -14056,10 +14121,10 @@
       if (!ids.length) return toast('اختر خدمة واحدة على الأقل للإضافة', true);
       const idSet = new Set(ids.map(String));
       const payloadItems = (_EXT_PULLED.services || [])
-        .filter(s => idSet.has(String(s.ext_id)))
+        .filter(s => !s.already_added && idSet.has(String(s.ext_id)))
         .map(s => {
           const eid = String(s.ext_id);
-          const safeId = eid.replace(/[^a-zA-Z0-9_-]/g, '_');
+          const safeId = (_EXT_PULLED.services || []).indexOf(s);
           const inp = document.getElementById('extPrice_' + safeId);
           const inpUsd = document.getElementById('extPriceUsd_' + safeId);
           const sellPrice = parseFloat((inp && inp.value) || s._edited_egp || s.suggested_price_egp || s.cost_egp || 0);
@@ -14082,6 +14147,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الإضافة...'; }
       try {
         const res = await api('/admin/api/external-services/import', {
+          confirm_import: true,
           provider_id: _EXT_PULLED.provider_id,
           provider_name: _EXT_PULLED.provider_name,
           markup_percent: _EXT_PULLED.markup_percent,
@@ -14154,50 +14220,106 @@
       }
     }
 
+    function extNumber(value) {
+      if (value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value))) return '—';
+      return new Intl.NumberFormat('en-US', {maximumFractionDigits: 2}).format(Number(value));
+    }
+
+    function extMoney(value, currency = 'EGP') {
+      const number = extNumber(value);
+      return `<bdi class="ext-money">${number}</bdi>${number === '—' ? '' : `<small class="ext-unit">${_escExtHtml(currency)}</small>`}`;
+    }
+
+    function extStockState(s) {
+      const stock = s.stock;
+      if (stock !== null && stock !== undefined && String(stock).trim() !== '' && Number.isFinite(Number(stock)) && Number(stock) === 0) return 'soldout';
+      if (s.is_active === false) return 'paused';
+      if (stock === null || stock === undefined || String(stock).trim() === '' || !Number.isFinite(Number(stock))) return 'unknown';
+      return 'available';
+    }
+
     function renderExternalApiTab() {
       const pEl = document.getElementById('extProvidersBody');
       const provs = (STATE && STATE.external_providers) || [];
+      const countEl = document.getElementById('extProviderCount');
+      if (countEl) countEl.textContent = `${extNumber(provs.length)} مصدر`;
       if (pEl) {
-        pEl.innerHTML = provs.length ? provs.map(p => `
+        pEl.innerHTML = provs.length ? provs.map(p => {
+          const isExport = p.api_mode === 'export';
+          const syncStatus = isExport ? ['neutral','ملف يدوي'] : p.last_sync_ok === true
+            ? ['good','آخر مزامنة ناجحة'] : p.last_sync_ok === false ? ['bad','تعذرت المزامنة'] : ['neutral','لم يُفحص بعد'];
+          return `
       <tr>
-        <td><b>${_escExtHtml(p.name)}</b><div style="font-size:11px; color:var(--muted);">${_escExtHtml((p.api_mode || 'auto').toUpperCase())} • ${p.auto_order ? '⚡ طلب API تلقائي' : '🛠️ تسليم إداري'}${p.wallet_balance ? ` • 💰 ${_escExtHtml(p.wallet_balance)} ${_escExtHtml(p.wallet_currency)}` : ''}</div></td>
-        <td style="direction:ltr; font-size:12px; max-width:220px; word-break:break-all;">${p.api_url}</td>
-        <td><span class="badge badge-blue">${p.imported_count ?? 0} خدمة</span></td>
-        <td>${p.auto_sync === false ? '⛔ يدوي' : '🟢 كل 60 ثانية'}</td>
-        <td style="font-size:12px;">${p.last_synced_at || '—'} ${p.last_sync_ok === false ? `<div style="color:#f87171;">⚠️ ${p.last_sync_error || 'خطأ'}</div>` : (p.last_sync_ok ? '<span style="color:#4ade80;">✓</span>' : '')}</td>
-        <td>
-          <div class="row" style="gap:6px;">
-            <button class="btn-ok" style="padding:5px 10px;" onclick="loadExternalProviderIntoForm('${p.id}')">🔍 سحب</button>
-            <button class="btn-muted" style="padding:5px 10px;" onclick="syncExternalProvidersNow('${p.id}')">🔄 مزامنة</button>
-            <button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalProvider('${p.id}')">🗑️ حذف</button>
-          </div>
+        <td class="ext-primary"><strong class="ext-name">${_escExtHtml(p.name)}</strong>
+          <span class="ext-meta">${isExport ? 'ملف كتالوج' : _escExtHtml((p.api_mode || 'auto').toUpperCase())} · ${p.auto_order ? 'تنفيذ API' : 'تسليم يدوي'}</span>
+          ${p.api_url ? `<bdi class="ext-meta">${_escExtHtml(p.api_url)}</bdi>` : ''}
+          ${p.wallet_balance !== '' && p.wallet_balance !== undefined && p.wallet_balance !== null ? `<span class="ext-meta">رصيد المورد: ${extMoney(p.wallet_balance, p.wallet_currency || '')}</span>` : ''}
         </td>
-      </tr>
-    `).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لم يتم ربط أي بوت خارجي بعد.</td></tr>';
+        <td data-label="الخدمات"><bdi class="ext-stock">${extNumber(p.imported_count)}</bdi></td>
+        <td data-label="المزامنة"><span class="ext-status" data-state="${syncStatus[0]}">${syncStatus[1]}</span><span class="ext-meta">${p.auto_sync === false || isExport ? 'يدوية فقط' : 'كل 60 ثانية'}</span></td>
+        <td data-label="آخر مزامنة"><span class="ext-meta">${_escExtHtml(p.last_synced_at || '—')}</span>${p.last_sync_ok === false ? `<span class="ext-meta">${_escExtHtml(p.last_sync_error || 'تعذر الاتصال')}</span>` : ''}</td>
+        <td class="ext-end"><div class="ext-actions">
+            <button type="button" data-prov-action="pull" data-prov-key="${_escExtHtml(p.id)}">${isExport ? 'ملف جديد' : 'معاينة'}</button>
+            <button type="button" data-prov-action="sync" data-prov-key="${_escExtHtml(p.id)}" ${isExport ? 'disabled title="مصدر يدوي"' : ''}>مزامنة</button>
+            <button type="button" data-prov-action="delete" data-prov-key="${_escExtHtml(p.id)}">حذف</button>
+        </div></td>
+      </tr>`;
+        }).join('') : '<tr><td class="ext-empty" colspan="5">لم يتم ربط أي مصدر خارجي بعد.</td></tr>';
       }
 
+      pEl?.querySelectorAll('[data-prov-action]').forEach(el => {
+        el.addEventListener('click', () => {
+          const key = el.dataset.provKey;
+          if (el.dataset.provAction === 'pull') loadExternalProviderIntoForm(key);
+          else if (el.dataset.provAction === 'sync') syncExternalProvidersNow(key);
+          else if (el.dataset.provAction === 'delete') deleteExternalProvider(key);
+        });
+      });
       const iEl = document.getElementById('extImportedBody');
-      const impList = ((STATE && STATE.custom_services) || []).filter(s => s && s.is_external_api);
+      const all = ((STATE && STATE.custom_services) || []).filter(s => s && s.is_external_api);
+      const q = (document.getElementById('extImportedSearch')?.value || '').trim().toLocaleLowerCase();
+      const filter = document.getElementById('extImportedStatus')?.value || '';
+      const impList = all.filter(s => (!filter || extStockState(s) === filter) &&
+        (!q || [s.id,s.name,s.category,s.ext_provider_name,s.ext_provider_id].some(v => String(v || '').toLocaleLowerCase().includes(q))));
+      const importedCount = document.getElementById('extImportedCount');
+      if (importedCount) importedCount.textContent = `${extNumber(impList.length)} من ${extNumber(all.length)} خدمة`;
       if (iEl) {
-        iEl.innerHTML = impList.length ? impList.map(s => `
+        iEl.innerHTML = impList.length ? impList.map(s => {
+          const status = extStockState(s), statusLabel = {soldout:'نفد المخزون',paused:'متوقفة',unknown:'غير محدد',available:'متاحة'}[status];
+          const tone = {soldout:'warn',paused:'bad',unknown:'neutral',available:'good'}[status];
+          return `
       <tr>
-        <td><code>${s.id}</code></td>
-        <td><b>${s.name}</b><div style="font-size:11px; color:var(--muted);">${s.category || '—'}</div></td>
-        <td><span class="badge badge-blue">${s.ext_provider_name || s.ext_provider_id || 'API'}</span></td>
-        <td>${s.ext_cost_egp ?? '—'} EGP</td>
-        <td><b style="color:#22d3ee;">${s.price_egp} EGP</b></td>
-        <td>${s.is_active === false ? '<span class="badge badge-danger">⛔ متوقفة</span>' : `<span class="badge badge-success">${s.stock ?? 99}</span>`}</td>
-        <td style="font-size:12px;">${s.last_synced_at || '—'}</td>
-        <td>
-          <div class="row" style="gap:6px;">
-            <button class="btn-ok" style="padding:5px 10px;" onclick="openOverrideModal('${s.id}')">🖼️ صورة وتفاصيل</button>
-            <button style="padding:5px 10px;" onclick='showTab("add_service", document.getElementById("tabBtn-add_service")); editCustomService(${JSON.stringify(s).replace(/'/g, "&#39;")})'>✏️ تعديل</button>
-            <button class="btn-danger" style="padding:5px 10px;" onclick="deleteExternalService('${s.id}')">🗑️ حذف</button>
-          </div>
+        <td class="ext-primary"><strong class="ext-name">${_escExtHtml(s.name)}</strong>
+          <span class="ext-meta">${_escExtHtml(s.category || '—')}</span><bdi class="ext-meta">${_escExtHtml(s.id)}</bdi>
         </td>
-      </tr>
-    `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد خدمات مستوردة من API خارجي بعد.</td></tr>';
+        <td data-label="المصدر"><span class="ext-meta">${_escExtHtml(s.ext_provider_name || s.ext_provider_id || '—')}</span></td>
+        <td data-label="التكلفة">${extMoney(s.ext_cost_egp)}</td>
+        <td data-label="سعر البيع">${extMoney(s.price_egp)}</td>
+        <td data-label="المخزون"><bdi class="ext-stock">${extNumber(s.stock)}</bdi><span class="ext-meta"><span class="ext-status" data-state="${tone}">${statusLabel}</span></span></td>
+        <td data-label="آخر مزامنة"><span class="ext-meta">${_escExtHtml(s.last_synced_at || '—')}</span></td>
+        <td class="ext-end"><div class="ext-actions">
+            <button type="button" data-service-action="edit" data-service-key="${_escExtHtml(s.id)}">تعديل</button>
+            <button type="button" data-service-action="image" data-service-key="${_escExtHtml(s.id)}">صورة وتفاصيل</button>
+            <button type="button" data-service-action="delete" data-service-key="${_escExtHtml(s.id)}">حذف</button>
+        </div></td>
+      </tr>`;
+        }).join('') : `<tr><td class="ext-empty" colspan="7">${all.length ? 'لا توجد خدمات مطابقة للبحث.' : 'لا توجد خدمات مستوردة بعد.'}</td></tr>`;
       }
+      iEl?.querySelectorAll('[data-service-action]').forEach(el => {
+        el.addEventListener('click', () => {
+          const key = el.dataset.serviceKey;
+          if (el.dataset.serviceAction === 'image') openOverrideModal(key);
+          else if (el.dataset.serviceAction === 'delete') {
+            if (confirm('هل تريد حذف هذه الخدمة المستوردة؟')) deleteExternalService(key);
+          } else if (el.dataset.serviceAction === 'edit') {
+            const service = impList.find(item => String(item.id) === key);
+            if (service) {
+              showTab('add_service', document.getElementById('tabBtn-add_service'));
+              editCustomService(service);
+            }
+          }
+        });
+      });
     }
 
     let _RT_UPLOAD_B64 = '';
@@ -16446,7 +16568,7 @@
         try {
           const result = await api('/admin/api/bot-presence');
           if (!Number.isInteger(result?.active)) throw new Error();
-          answer = 'عدد الأشخاص اللي تفاعلوا مع البوت في آخر ٥ دقايق هو **' + result.active + '**. كل شخص بيتحسب مرة واحدة.';
+          answer = 'عدد الأشخاص اللي تفاعلوا مع البوت في آخر 5 دقايق هو **' + result.active + '**. كل شخص بيتحسب مرة واحدة.';
         } catch { answer = 'تعذر جلب نشاط البوت دلوقتي. جرّب تاني بعد شوية.'; }
         _appendAiMsg(answer, 'bot');
         if (fromVoice && ssVoiceEpoch === ssNoraVoiceEpoch) {
@@ -18545,11 +18667,11 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=12"></script>
+<script src="./assets/smart-saas.js?v=13"></script>
 <script src="./assets/nora-orb.js?v=2"></script>
 <script src="./assets/live-view-data.js?v=1"></script>
-<script src="./assets/premium-admin.js?v=2"></script>
-<script src="./assets/live-view.js?v=3"></script>
+<script src="./assets/premium-admin.js?v=3"></script>
+<script src="./assets/live-view.js?v=4"></script>
 <script src="./assets/bot-looks.js?v=4"></script>
 <script>
 let _bsPresets=[], _bsStages=[], _bsStageGroups={}, _bsActiveGroup='payment', _bsVars=[], _bsTpl=null, _bsStage='recharge_menu', _bsAccounts=[], _bsProfileLayouts=[], _bsProfileLayoutLabels={}, _bsStageLabels={}, _bsProfileCfg={layout:'professional_table',fields:[]}, _bsRcDesigns=[], _bsRcCfg={id:'fintech_clean'}, _bsMedia=[], _bsHistory=[], _bsPrevDark=true, _bsPrevMobile=true, _bsPrevLang='ar', _bsDirty=false, _bsMode='profile';
@@ -19315,8 +19437,8 @@ window.loadGatewayStudio=loadGatewayStudio;window.pgApplyTemplate=pgApplyTemplat
 window.pgStudioSaveSource=pgStudioSaveSource;window.pgStudioDelete=pgStudioDelete;window.pgStudioHistory=pgStudioHistory;
 window.pgStudioRollback=pgStudioRollback;window.pgStudioTestParser=pgStudioTestParser;window.pgStudioToggleKill=pgStudioToggleKill;
 </script>
-<script src="./assets/workspace-system.js?v=1"></script>
-<script src="./assets/next-console.js?v=1"></script>
+<script src="./assets/workspace-system.js?v=2"></script>
+<script src="./assets/next-console.js?v=2"></script>
 </body>
 
 </html>

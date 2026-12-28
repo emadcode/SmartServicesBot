@@ -4,7 +4,7 @@
 const D=window.SSLiveViewData, $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg';
 if(!D||!$('ssLiveView'))return;
 const tracker=D.createTracker(), canvas=$('lvEarthCanvas'), globe=$('lvGlobe'), egypt=$('lvEgypt');
-const format=(n,currency=false)=>{const en=document.documentElement.lang==='en',M=window.SSFinanceModel;if(M)return currency?M.formatMoney(n,en):M.formatNumber(n,en);return n===null||n===undefined?'—':Number(n).toLocaleString(en?'en-GB':'ar-EG-u-nu-arab',{maximumFractionDigits:2})+(currency?(en?' EGP':' ج.م'):'');};
+const format=(n,currency=false)=>{const en=document.documentElement.lang==='en',M=window.SSFinanceModel;if(M)return currency?M.formatMoney(n,en):M.formatNumber(n,en);return n===null||n===undefined?'—':Number(n).toLocaleString(en?'en-GB':'ar-EG-u-nu-latn',{maximumFractionDigits:2})+(currency?(en?' EGP':' ج.م'):'');};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const svg=(tag,attrs)=>{const n=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));return n};
 let dataset=null,centers={},countryPromise=null,events=[],regions=[],totals={},selected=null,lastState=null,connected=false,pulseTimer=null,pulseCode='',mode='globe',zoom=1,globeReady=false,earthStarted=false,renderer=null;

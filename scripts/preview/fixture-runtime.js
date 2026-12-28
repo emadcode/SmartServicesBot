@@ -100,36 +100,14 @@
       const orb=document.getElementById('ssNoraOrbControl');if(orb)orb.setAttribute('aria-label',english()?'Voice unavailable':'الصوت غير متاح');
     };
     disableVoice();
-    // Localize rendered Arabic numeric labels and dates, without changing any
-    // request payload, input value, copied reference, URL, or machine identifier.
-    const skipped='script,style,code,pre,input,textarea,[contenteditable],.fa-ref,.pa-queue-info small,.ws-copy-reference,[data-no-localize]';
-    const numericText=node=>{
-      const parent=node.parentElement;
-      if(!parent||parent.closest(skipped)||!parent.closest('#adminWrap,#adminAuthGate,#aiAssistantDrawer,#ssNoraDialog'))return;
-      const raw=node.nodeValue||'';
-      if(!raw||/https?:\/\/|@|^\s*[A-Za-z][A-Za-z0-9_.-]*\s*$|^\s*[0-9]{10,}\s*$/.test(raw))return;
-      const result=english()?raw.replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/٬/g,',').replace(/٫/g,'.'):
-        raw.replace(/[0-9]/g,c=>'٠١٢٣٤٥٦٧٨٩'[Number(c)]).replace(/(?<=[٠-٩]),(?=[٠-٩]{3}(?:[^٠-٩]|$))/g,'٬').replace(/(?<=[٠-٩])\.(?=[٠-٩])/g,'٫');
-      if(result!==raw)node.nodeValue=result;
-    };
-    const walk=node=>{
-      if(node.nodeType===3){numericText(node);return;}
-      if(node.nodeType!==1||node.matches(skipped))return;
-      const it=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
-      let current;while((current=it.nextNode()))numericText(current);
-    };
-    const initial=()=>{for(const id of ['adminWrap','adminAuthGate','aiAssistantDrawer','ssNoraDialog']){const el=document.getElementById(id);if(el)walk(el);}};
-    initial();
-    const translated=new MutationObserver(records=>{
-      for(const record of records){
-        if(record.type==='characterData')numericText(record.target);
-        else for(const node of record.addedNodes){
-          walk(node);
-          if(node.nodeType===1&&(node.matches('.ai-msg-spk,[data-menu="voice"]')||node.querySelector('.ai-msg-spk,[data-menu="voice"]')))disableVoice();
-        }
+    // Use actual production number formatting in the fixture. Only enforce
+    // preview voice availability; do not mutate rendered financial labels.
+    const voiceObserver=new MutationObserver(records=>{
+      for(const record of records)for(const node of record.addedNodes){
+        if(node.nodeType===1&&(node.matches('.ai-msg-spk,[data-menu="voice"]')||node.querySelector('.ai-msg-spk,[data-menu="voice"]')))disableVoice();
       }
     });
-    translated.observe(document.body,{childList:true,subtree:true,characterData:true});
-    new MutationObserver(()=>{updateBanner();initial();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
+    voiceObserver.observe(document.body,{childList:true,subtree:true});
+    new MutationObserver(()=>{updateBanner();disableVoice();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
   },{once:true});
 })();

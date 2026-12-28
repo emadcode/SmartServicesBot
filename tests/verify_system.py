@@ -1318,6 +1318,8 @@ def check_samsshop_external_provider():
     adm_hdr = {"x-admin-key": bot.ADMIN_WEB_TOKEN}
     repo_root = Path(__file__).resolve().parent.parent
     orig_get = bot.requests.get
+    orig_secure_request = bot.provider_catalog.secure_catalog_request
+    orig_public_address = bot.provider_catalog.public_https_address
     orig_post = bot.requests.post
     orig_ensure_poster = getattr(bot, "ensure_service_poster", None)
     orig_provs = dict(bot.EXTERNAL_PROVIDERS) if isinstance(bot.EXTERNAL_PROVIDERS, dict) else {}
@@ -1374,6 +1376,9 @@ def check_samsshop_external_provider():
             })
         return orig_post(url, json=json, data=data, headers=headers, timeout=timeout)
 
+    from urllib.parse import urlsplit
+    bot.provider_catalog.public_https_address = lambda url: (urlsplit(url), ['8.8.8.8'])
+    bot.provider_catalog.secure_catalog_request = lambda url, **kw: _fake_get(url, headers=kw.get('headers'), params=kw.get('params'), timeout=kw.get('timeout',15))
     bot.requests.get = _fake_get
     bot.requests.post = _fake_post
     if orig_ensure_poster:
@@ -1383,6 +1388,7 @@ def check_samsshop_external_provider():
         bot.EXTERNAL_PROVIDERS["existing_prov_1"] = {"id": "existing_prov_1", "name": "Existing Bot", "api_url": "https://xprostore.store/api/v1"}
         cl = bot.app.test_client()
         r_pull = cl.post("/admin/api/external-providers/pull", headers=adm_hdr, json={
+            "source_authorized": True,
             "name": "Samsshop.net (Sam Topup)",
             "api_url": "https://api.samsshop.net/",
             "api_key": "sam_test_dummy_key_000000000000000000000000000000000000000000000000",
@@ -1406,6 +1412,7 @@ def check_samsshop_external_provider():
 
         # Import ONLY selected services using USD & EGP
         r_imp = cl.post("/admin/api/external-services/import", headers=adm_hdr, json={
+            "confirm_import": True,
             "provider_id": sam_pid,
             "provider_name": "Samsshop.net (Sam Topup)",
             "auto_order": True,
@@ -1473,6 +1480,8 @@ def check_samsshop_external_provider():
         assert "sam_2786" not in admin_txt
         print("[PASS] Samsshop B2B API v1 pull, USDT->EGP/USD conversion, selective import, instant & invite orders, zero exposed key")
     finally:
+        bot.provider_catalog.secure_catalog_request = orig_secure_request
+        bot.provider_catalog.public_https_address = orig_public_address
         bot.requests.get = orig_get
         bot.requests.post = orig_post
         if orig_ensure_poster:

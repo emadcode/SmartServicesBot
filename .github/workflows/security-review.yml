@@ -24,7 +24,13 @@ jobs:
           node --check docs/sync.js
           python -m unittest discover -s tests -p test_access_security.py -v
           python -m unittest discover -s tests -p test_security_hardening.py -v
+          python -m unittest discover -s tests -p test_provider_catalog.py -v
       - name: Verify frontend and request budgets
         run: |
           python -m unittest discover -s tests -p test_dashboard_ui.py -v
           python -m unittest discover -s tests -p test_request_budget.py -v
+
+      - name: Verify external catalogue UI rendering and actions (simulated DOM)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/provider-dom" --no-audit --no-fund jsdom@26.1.0
+          NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/provider_catalog_ui.cjs

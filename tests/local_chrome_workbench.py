@@ -45,9 +45,9 @@ with sync_playwright() as pw:
                         page.locator('#adminWrap').wait_for(state='visible')
                         page.wait_for_function("document.querySelector('#wbViewOperations')?.hidden===false && document.querySelector('#paRevenue')?.textContent!=='—'")
                         if lang=='ar':
-                            if page.locator('#paRevenue').inner_text()!='١٢٬٨٤٠ ج.م':issues.append('Incorrect Arabic money formatting')
-                            if page.locator('#neonDate option[value=month]').inner_text()!='آخر ٣٠ يومًا':issues.append('Western digits in date filter')
-                            if page.locator('.wb-customer-ratio').inner_text().replace('\n',' ').strip()!='١٢ من ١٩':issues.append('Customer ratio incorrect')
+                            if page.locator('#paRevenue').inner_text()!='12,840 ج.م':issues.append('Incorrect Western digit money formatting')
+                            if page.locator('#neonDate option[value=month]').inner_text()!='آخر 30 يومًا':issues.append('Incorrect Western digits in date filter')
+                            if page.locator('.wb-customer-ratio').inner_text().replace('\n',' ').strip()!='12 من 19':issues.append('Customer ratio incorrect')
                         if page.locator('#wsSnapshotStatus').is_visible() or page.locator('#faDataState').is_visible():issues.append('Duplicate fixture notice')
                         page.locator('#paReview').click()
                         if not page.locator('#wbReviewQueue').evaluate('(e)=>Math.abs(e.getBoundingClientRect().top)<innerHeight'):issues.append('Pending stat did not scroll to review')

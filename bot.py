@@ -22,6 +22,7 @@ import logging
 
 from smart_core.storage import DB_LOCK, load_json_file, save_json_file, protect_data_directory
 from smart_core.access_security import SlidingRateLimit, client_ip, staff_route_allowed, staff_state
+from smart_core import provider_catalog
 from smart_core.text_utils import (
     ARABIC_DIGITS_TRANS,
     BLOCKED_WALLET_HINTS,
@@ -14224,10 +14225,10 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
     for idx, it in enumerate(raw_items or []):
         if not isinstance(it, dict):
             continue
-        ext_id = str(it.get("id") or it.get("service") or it.get("product_id") or it.get("_id") or it.get("code") or it.get("sku") or f"item_{idx + 1}").strip()
+        ext_id = str(it.get("id") or it.get("service") or it.get("product_id") or it.get("_id") or it.get("code") or it.get("sku") or "").strip()
         name = str(it.get("name") or it.get("name_ar") or it.get("name_en") or it.get("title") or it.get("service_name") or it.get("product_name") or it.get("label") or it.get("package_name") or "").strip()
         name_en = str(it.get("name_en") or "").strip()
-        if not ext_id or not name or ext_id in seen_ids:
+        if not provider_catalog.valid_external_id(ext_id) or not name or ext_id in seen_ids:
             continue
         seen_ids.add(ext_id)
         cat_raw_orig = it.get("category") or it.get("cat") or it.get("group") or it.get("type")
@@ -14254,6 +14255,8 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         item_curr = (str(
             it.get("price_currency_code") or it.get("currency") or it.get("curr") or it.get("original_price_currency_code") or ""
         ).strip().upper()) or detected_price_curr
+        if curr_pref in ("", "AUTO") and item_curr and item_curr not in ("EGP", "USD", "USDT", "USDC"):
+            continue
         if curr_pref in ("USD", "USDT"):
             cost_egp = round(raw_p_val * usd_rate, 2)
             disp_curr = "USD"
@@ -14301,7 +14304,8 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
         desc = re.sub(r'</?tg-emoji[^>]*>', '', desc_raw).strip()
         if warranty_s and warranty_s not in desc:
             desc = (f"{desc}\n🛡️ {warranty_s}" if desc else f"🛡️ {warranty_s}").strip()
-        img = str(it.get("image_url") or it.get("image") or it.get("banner_img") or it.get("logo_url") or it.get("icon") or "").strip()
+        # Never load arbitrary image URLs from a provider. Use local service posters.
+        img = ""
         custom_fields_raw = it.get("custom_fields") if isinstance(it.get("custom_fields"), list) else []
         custom_fields = [
             {
@@ -14330,22 +14334,27 @@ def _normalize_external_catalog_items(raw_items, currency="auto", usd_rate=50.0)
             cf_hint = "البريد الإلكتروني للتفعيل (Email)"
         min_q = int(it.get("min") or 1) if str(it.get("min") or "").isdigit() else 1
         cost_usd = round(raw_p_val, 4) if disp_curr in ("USD", "USDT") else round(cost_egp / max(float(usd_rate or 50.0), 1.0), 4)
+        if any(not provider_catalog.valid_external_id(cf.get("key")) for cf in custom_fields):
+            continue
+        for field in custom_fields:
+            for label_key in ("label_ar", "label_en", "placeholder_ar"):
+                field[label_key] = provider_catalog.display_text(field[label_key], 200)
         normalized.append({
             "ext_id": ext_id,
-            "name": name,
-            "name_en": name_en,
-            "category": cat,
-            "category_en": cat_en,
+            "name": provider_catalog.display_text(name),
+            "name_en": provider_catalog.display_text(name_en),
+            "category": provider_catalog.display_text(cat),
+            "category_en": provider_catalog.display_text(cat_en),
             "raw_price": round(raw_p_val, 4),
             "currency": disp_curr,
             "cost_egp": cost_egp,
             "cost_usd": cost_usd,
             "stock": stock_val,
             "is_active": bool(is_avail and stock_val > 0),
-            "description": desc,
+            "description": provider_catalog.display_text(desc),
             "image_url": img,
             "requires_customer_input": req_input,
-            "customer_input_format": str(it.get("customer_input_format") or cf_hint or ("الرابط / المعرف" if req_input else "")).strip(),
+            "customer_input_format": provider_catalog.display_text(str(it.get("customer_input_format") or cf_hint or ("الرابط / المعرف" if req_input else "")).strip(), 200),
             "ext_custom_fields": custom_fields,
             "its_invation": is_invite,
             "is_invitation": is_invite,
@@ -14404,11 +14413,9 @@ def _fetch_external_wallet(api_url, api_key="", timeout=8):
             candidates.extend([f"{base_root}/api/v1/me/wallet", f"{base_root}/api/v1/balance"])
     headers = _build_ext_headers(clean_k)
     for w_url in candidates:
-        if not _is_safe_external_url(w_url):
-            continue
         _wt0 = time.perf_counter()
         try:
-            resp = requests.get(w_url, headers=headers, timeout=timeout)
+            resp = provider_catalog.secure_catalog_request(w_url, headers=headers, timeout=timeout)
             _w_ms = max(1, int(round((time.perf_counter() - _wt0) * 1000)))
             if resp.status_code != 200:
                 continue
@@ -14431,8 +14438,7 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
     url = str(api_url or "").strip()
     if url and "://" not in url:
         url = "https://" + url
-    if not _is_safe_external_url(url):
-        raise ValueError("رابط API غير صالح أو غير مسموح (يجب أن يبدأ بـ https:// أو http:// لمضيف عام)")
+    provider_catalog.public_https_address(url)
 
     from urllib.parse import urlparse
     parsed = urlparse(url)
@@ -14464,10 +14470,6 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
                 attempts.append(("get_params", f"{base_root}{path_clean}", {"limit": 200}))
             attempts.append(("get", f"{base_root}{path_clean}", None))
         attempts.append(("get", url, None))
-        if clean_key and mode != "bearer_v1" and not is_sam_host:
-            attempts.append(("get_params", url, {"key": clean_key}))
-            attempts.append(("get_params", url, {"api_key": clean_key}))
-            attempts.append(("get_params", url, {"token": clean_key}))
         if path_clean in ("", "/"):
             suffixes = ("/api/v1/products", "/products", "/api/v1/services", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2") if is_sam_host else ("/api/v1/services", "/api/v1/products", "/products", "/api/products", "/api/services", "/api/reseller/v1/products", "/services", "/api/v2")
             for suffix in suffixes:
@@ -14483,7 +14485,6 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
     def _add_smm_attempts():
         attempts.append(("post_form", url, {"key": clean_key, "action": "services"}))
         attempts.append(("post_json", url, {"key": clean_key, "api_key": clean_key, "action": "services"}))
-        attempts.append(("get_params", url, {"key": clean_key, "action": "services"}))
 
     if mode in ("rest", "bearer_v1"):
         _add_rest_attempts()
@@ -14502,38 +14503,24 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
     for kind, target_url, payload in attempts:
         try:
             if kind == "post_form":
-                resp = requests.post(target_url, data=payload, headers=headers, timeout=timeout)
+                resp = provider_catalog.secure_catalog_request(target_url, method="POST", form_body=payload, headers=headers, timeout=timeout)
             elif kind == "post_json":
-                resp = requests.post(target_url, json=payload, headers=headers, timeout=timeout)
+                resp = provider_catalog.secure_catalog_request(target_url, method="POST", json_body=payload, headers=headers, timeout=timeout)
             elif kind == "get_params":
-                resp = requests.get(target_url, params=payload, headers=headers, timeout=timeout)
+                resp = provider_catalog.secure_catalog_request(target_url, params=payload, headers=headers, timeout=timeout)
             else:
-                resp = requests.get(target_url, headers=headers, timeout=timeout)
+                resp = provider_catalog.secure_catalog_request(target_url, headers=headers, timeout=timeout)
             if resp.status_code >= 400:
-                err_txt = f"HTTP {resp.status_code}"
-                has_struct = False
-                try:
-                    eb = resp.json()
-                    if isinstance(eb, dict):
-                        if isinstance(eb.get("error"), dict):
-                            err_txt = f"HTTP {resp.status_code}: {eb['error'].get('message') or eb['error'].get('code')}"
-                            has_struct = True
-                        elif eb.get("error") or eb.get("message"):
-                            err_txt = f"HTTP {resp.status_code}: {eb.get('message') or eb.get('error')}"
-                            has_struct = True
-                except Exception:
-                    pass
-                last_err = err_txt
-                if (resp.status_code in (401, 403) or (has_struct and resp.status_code != 404)) and not structured_err:
-                    structured_err = err_txt
+                last_err = f"HTTP {resp.status_code}"
+                if resp.status_code in (401, 403):
+                    structured_err = last_err
+                    break
                 continue
             body = resp.json()
             if isinstance(body, dict) and body.get("error") and not _extract_raw_catalog_list(body):
-                err_val = body.get("error")
-                err_txt = str(err_val.get("message") or err_val.get("code")) if isinstance(err_val, dict) else str(err_val)
-                last_err = err_txt
+                last_err = "API reported an error"
                 if not structured_err:
-                    structured_err = err_txt
+                    structured_err = last_err
                 continue
             raw_list = list(_extract_raw_catalog_list(body))
             next_cursor = body.get("next_cursor") if isinstance(body, dict) else None
@@ -14543,21 +14530,25 @@ def _fetch_external_api_catalog(api_url, api_key="", api_mode="auto", currency="
                 pg_params = dict(payload or {})
                 pg_params["cursor"] = next_cursor
                 pg_params.setdefault("limit", 200)
-                pg_resp = requests.get(target_url, params=pg_params, headers=headers, timeout=timeout)
-                if pg_resp.status_code >= 400:
-                    break
+                pg_resp = provider_catalog.secure_catalog_request(target_url, params=pg_params, headers=headers, timeout=timeout)
+                if pg_resp.status_code != 200:
+                    raise ValueError("تعذر إكمال صفحات الكتالوج")
                 pg_body = pg_resp.json()
                 more = _extract_raw_catalog_list(pg_body)
                 if not more:
-                    break
+                    raise ValueError("استجابة صفحة الكتالوج غير مكتملة")
                 raw_list.extend(more)
                 next_cursor = pg_body.get("next_cursor") if isinstance(pg_body, dict) else None
+            if next_cursor:
+                raise ValueError("تجاوز الكتالوج حد الصفحات المسموح")
+            if clean_key and provider_catalog.contains_credential(raw_list, clean_key):
+                raise ValueError("catalogue returned credential material")
             items = _normalize_external_catalog_items(raw_list, currency=eff_currency, usd_rate=usd_rate)
             if items:
                 return items, target_url
             had_empty_json = True
         except Exception as exc:
-            last_err = str(exc)
+            last_err = "تعذر الاتصال أو قراءة الكتالوج"
 
     final_err = structured_err or last_err
     if had_empty_json and not structured_err:
@@ -14988,37 +14979,79 @@ def admin_api_external_providers_pull():
     """سحب قائمة الخدمات من أي بوت API خارجي للمعاينة مع حفظ إعدادات الاتصال."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
+    if _get_admin_identity()[0] != "super_admin":
+        return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "invalid request"}), 400
+    if data.get("source_authorized") is not True:
+        return jsonify({"error": "أكد أن لديك تصريح استخدام كتالوج المصدر أولاً"}), 400
     provider_id = str(data.get("provider_id") or "").strip()
     existing = EXTERNAL_PROVIDERS.get(provider_id, {}) if (provider_id and isinstance(EXTERNAL_PROVIDERS, dict)) else {}
+    if provider_id and not isinstance(existing, dict):
+        return jsonify({"error": "مصدر غير معروف"}), 400
+    if provider_id and not existing:
+        # New IDs are generated server-side, not supplied by the request.
+        return jsonify({"error": "مصدر غير معروف"}), 400
 
     api_url = str(data.get("api_url") or existing.get("api_url") or "").strip()
-    api_key = _clean_ext_api_key(data.get("api_key") if data.get("api_key") is not None else existing.get("api_key") or "")
-    if not api_key and existing.get("api_key"):
-        api_key = _clean_ext_api_key(existing.get("api_key") or "")
-    name = str(data.get("name") or existing.get("name") or "").strip()
+    new_key = _clean_ext_api_key(data.get("api_key") or "")
+    api_key = new_key or _clean_ext_api_key(existing.get("api_key") or "")
+    name = provider_catalog.display_text(str(data.get("name") or existing.get("name") or "").strip(), 160)
     api_mode = str(data.get("api_mode") or existing.get("api_mode") or "auto").strip().lower()
     currency = str(data.get("currency") or existing.get("currency") or "auto").strip().upper()
     order_url = str(data.get("order_url") if data.get("order_url") is not None else existing.get("order_url") or "").strip()
-    auto_sync = data.get("auto_sync", existing.get("auto_sync", True)) is not False
+    auto_sync = data.get("auto_sync", existing.get("auto_sync", False)) is not False
     auto_order = bool(data.get("auto_order", existing.get("auto_order", False)))
     try:
-        markup_pct = float(data.get("markup_percent") if data.get("markup_percent") is not None else existing.get("markup_percent", 15.0))
-    except Exception:
-        markup_pct = 15.0
+        markup_pct = provider_catalog.finite_number(data.get("markup_percent") if data.get("markup_percent") is not None else existing.get("markup_percent", 15.0), minimum=0, maximum=10000)
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "نسبة الربح غير صالحة"}), 400
 
-    if not api_url:
-        return jsonify({"error": "يرجى إدخال رابط API للبوت الخارجي"}), 400
-    if not name:
-        from urllib.parse import urlparse
-        name = urlparse(api_url).netloc or "External Bot"
+    is_export = "catalog_export" in data
+    if existing and (existing.get("api_mode") == "export") != is_export:
+        return jsonify({"error": "لا يمكن تغيير نوع المصدر المحفوظ"}), 400
+    if is_export:
+        # An export has no supplier connection, order endpoint or credentials.
+        # It is always a manual fulfilment source.
+        if not name:
+            return jsonify({"error": "أدخل اسم مصدر الملف"}), 400
+        try:
+            raw = provider_catalog.validate_export(data.get("catalog_export"))
+            items = _normalize_external_catalog_items(raw, currency="auto", usd_rate=get_usd_egp_rate())
+        except (TypeError, ValueError, OverflowError):
+            return jsonify({"error": "ملف الكتالوج غير صالح. يلزم id وname وprice وcurrency وstock لكل خدمة."}), 400
+        api_url = api_key = order_url = resolved_url = ""
+        api_mode, currency = "export", "AUTO"
+        auto_sync = auto_order = False
+        wallet_info = None
+    else:
+        if not api_url:
+            return jsonify({"error": "يرجى إدخال رابط API للبوت الخارجي"}), 400
+        api_url = api_url if "://" in api_url else "https://" + api_url
+        if existing.get("api_key") and (not new_key or new_key == _clean_ext_api_key(existing.get("api_key"))) and not provider_catalog.same_origin(existing.get("api_url") or "", api_url):
+            return jsonify({"error": "عند تغيير نطاق المصدر يجب إدخال مفتاح جديد مخصص للنطاق الجديد"}), 400
+        try:
+            parsed, _ = provider_catalog.public_https_address(api_url)
+            if not name:
+                name = parsed.hostname or "External Bot"
+            if order_url:
+                parsed_order, _ = provider_catalog.public_https_address(order_url)
+                if parsed.hostname != parsed_order.hostname:
+                    raise ValueError("رابط تنفيذ الطلب يجب أن يكون على نفس نطاق مصدر API")
+            items, resolved_url = _fetch_external_api_catalog(api_url, api_key=api_key, api_mode=api_mode, currency=currency)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception:
+            return jsonify({"error": "تعذر قراءة كتالوج المصدر"}), 400
+        wallet_info = _fetch_external_wallet(resolved_url or api_url, api_key=api_key)
 
-    try:
-        items, resolved_url = _fetch_external_api_catalog(api_url, api_key=api_key, api_mode=api_mode, currency=currency)
-    except Exception as exc:
-        return jsonify({"error": str(exc)}), 400
-
-    wallet_info = _fetch_external_wallet(resolved_url or api_url, api_key=api_key)
+    if api_key:
+        items = [item for item in items if not provider_catalog.contains_credential(item, api_key)]
+        if provider_catalog.contains_credential(wallet_info, api_key):
+            wallet_info = None
+    if len(items) > provider_catalog.MAX_IMPORT:
+        return jsonify({"error": "الكتالوج أكبر من الحد المتاح للمعاينة؛ اختر رابط كتالوج أصغر"}), 400
     if not provider_id:
         provider_id = f"extp_{uuid.uuid4().hex[:6]}"
     r_clean = str(resolved_url or "").rstrip("/")
@@ -15057,23 +15090,34 @@ def admin_api_external_providers_pull():
         "last_sync_count": len(items),
         "last_sync_error": "",
     }
-    if data.get("save_provider", True) is not False:
-        with DB_LOCK:
-            if isinstance(EXTERNAL_PROVIDERS, dict):
-                EXTERNAL_PROVIDERS[provider_id] = prov_obj
-                save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
-        _request_live_bot_data_sync()
-
     usd_rate_cur = max(float(get_usd_egp_rate() or 50.0), 1.0)
     preview_items = []
+    seen_local = set()
     with DB_LOCK:
         cs_map = CUSTOM_SERVICES if isinstance(CUSTOM_SERVICES, dict) else {}
         for it in items:
             local_sid = _make_external_service_id(provider_id, it["ext_id"])
+            if local_sid in seen_local:
+                return jsonify({"error": "معرّفات الخدمات متعارضة؛ لم يتم حفظ المصدر"}), 409
+            seen_local.add(local_sid)
             cost_egp = float(it.get("cost_egp") or 0.0)
             suggested = round(max(1.0, cost_egp * (1.0 + markup_pct / 100.0)), 2) if cost_egp > 0 else 0.0
             suggested_usd = round(suggested / usd_rate_cur, 2) if suggested > 0 else 0.0
             existing_srv = cs_map.get(local_sid)
+            if existing_srv is not None and (not isinstance(existing_srv, dict)
+                    or str(existing_srv.get("ext_provider_id")) != provider_id
+                    or str(existing_srv.get("ext_service_id")) != str(it["ext_id"])):
+                return jsonify({"error": "تعارض مع معرّف خدمة موجودة؛ لم يتم الحفظ"}), 409
+            # New imported services receive a local poster instead of fetching
+            # arbitrary image URLs supplied by external catalogue servers.
+            it = dict(it, image_url="")
+            try:
+                for field in ("cost_egp", "cost_usd", "raw_price", "stock"):
+                    provider_catalog.finite_number(it.get(field))
+                provider_catalog.finite_number(suggested)
+                provider_catalog.finite_number(suggested_usd)
+            except (ValueError, TypeError, OverflowError):
+                continue
             preview_items.append({
                 **it,
                 "local_id": local_sid,
@@ -15087,6 +15131,16 @@ def admin_api_external_providers_pull():
                     else (round(float(existing_srv.get("price_egp") or 0) / usd_rate_cur, 2) if isinstance(existing_srv, dict) else None)
                 ),
             })
+            preview_items[-1]["preview_proof"] = provider_catalog.sign_preview(ADMIN_WEB_TOKEN, prov_obj, preview_items[-1])
+
+    if not preview_items:
+        return jsonify({"error": "لا توجد خدمات صالحة للمعاينة"}), 400
+    if data.get("save_provider", True) is not False:
+        with DB_LOCK:
+            if isinstance(EXTERNAL_PROVIDERS, dict):
+                EXTERNAL_PROVIDERS[provider_id] = prov_obj
+                save_json_file(EXTERNAL_PROVIDERS_FILE, EXTERNAL_PROVIDERS)
+        _request_live_bot_data_sync()
 
     return jsonify({
         "status": "ok",
@@ -15107,19 +15161,30 @@ def admin_api_external_services_import():
     """إضافة الخدمات المختارة فقط من API البوت الخارجي إلى خدمات البوت بدون المساس بالموزع الأساسي."""
     if not _is_admin_web_authorized():
         return jsonify({"error": "unauthorized"}), 403
+    if _get_admin_identity()[0] != "super_admin":
+        return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or data.get("confirm_import") is not True:
+        return jsonify({"error": "أكد إضافة الخدمات المحددة بعد المعاينة"}), 400
     provider_id = str(data.get("provider_id") or "").strip()
     items = data.get("services") or []
-    if not provider_id or not isinstance(items, list) or not items:
+    if not provider_id or not isinstance(items, list) or not items or len(items) > provider_catalog.MAX_IMPORT:
         return jsonify({"error": "اختر خدمة واحدة على الأقل للإضافة"}), 400
 
     usd_rate_imp = max(float(get_usd_egp_rate() or 50.0), 1.0)
     with DB_LOCK:
         prov = EXTERNAL_PROVIDERS.get(provider_id, {}) if isinstance(EXTERNAL_PROVIDERS, dict) else {}
-        prov_name = str(prov.get("name") or data.get("provider_name") or provider_id)
-        default_markup = float(prov.get("markup_percent") or data.get("markup_percent") or 0.0)
-        auto_order = bool(data.get("auto_order", prov.get("auto_order", False)))
+        if not isinstance(prov, dict) or not prov:
+            return jsonify({"error": "اختر مصدر API متصل أولاً"}), 400
+        try:
+            items = [provider_catalog.verified_preview_row(ADMIN_WEB_TOKEN, prov, it) for it in items]
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        prov_name = str(prov.get("name") or provider_id)
+        default_markup = provider_catalog.finite_number(prov.get("markup_percent") or 0.0, maximum=10000)
+        auto_order = bool(prov.get("auto_order", False))
         added_ids = []
+        staged = {}
         for it in items:
             if not isinstance(it, dict):
                 continue
@@ -15143,12 +15208,14 @@ def admin_api_external_services_import():
                 raw_usd = 0.0
             selling_egp = round(raw_egp if raw_egp > 0 else (raw_usd * usd_rate_imp if raw_usd > 0 else cost_egp), 2)
             if selling_egp <= 0:
-                continue
+                return jsonify({"error": "يلزم سعر بيع موجب لكل خدمة محددة"}), 400
             selling_usd = round(raw_usd if raw_usd > 0 else (selling_egp / usd_rate_imp), 2)
             expected_auto = round(max(1.0, cost_egp * (1.0 + default_markup / 100.0)), 2) if cost_egp > 0 else selling_egp
             is_custom_price = bool(it.get("custom_price")) or (abs(selling_egp - expected_auto) > 0.05)
 
             local_sid = _make_external_service_id(provider_id, ext_id)
+            if local_sid in CUSTOM_SERVICES or local_sid in staged:
+                return jsonify({"error": "خدمة مضافة بالفعل أو مكررة؛ أعد المعاينة دون تحديدها"}), 409
             stock_val = int(it.get("stock")) if it.get("stock") is not None else 99
             is_invite_item = bool(it.get("is_invitation") or it.get("its_invation"))
             req_cust_inp = bool(it.get("requires_customer_input") or is_invite_item)
@@ -15162,7 +15229,7 @@ def admin_api_external_services_import():
                 "ext_is_invitation": is_invite_item,
                 "requires_customer_input": req_cust_inp,
             }, lang="ar") if raw_desc_imp else raw_desc_imp
-            CUSTOM_SERVICES[local_sid] = {
+            staged[local_sid] = {
                 "id": local_sid,
                 "product_id": local_sid,
                 "name": name,
@@ -15183,7 +15250,7 @@ def admin_api_external_services_import():
                 "customer_input_format": cust_inp_fmt,
                 "description": fmt_desc_imp,
                 "delivery_content": "",
-                "image_url": str(it.get("image_url") or "").strip(),
+                "image_url": "",
                 "is_active": stock_val > 0 and it.get("is_active", True) is not False,
                 "is_custom": True,
                 "is_external_api": True,
@@ -15195,13 +15262,10 @@ def admin_api_external_services_import():
                 "ext_custom_fields": it.get("ext_custom_fields") if isinstance(it.get("ext_custom_fields"), list) else [],
                 "last_synced_at": _format_egypt_time(time.time()),
             }
-            if not CUSTOM_SERVICES[local_sid]["image_url"]:
-                ensure_service_poster(CUSTOM_SERVICES[local_sid], force=True, use_ai=False)
-                if os.path.exists(os.path.join(POSTERS_DIR, f"{local_sid}.jpg")):
-                    CUSTOM_SERVICES[local_sid]["image_url"] = f"/api/poster/{local_sid}.jpg"
             added_ids.append(local_sid)
 
         if added_ids:
+            CUSTOM_SERVICES.update(staged)
             save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
 
     if not added_ids:
@@ -15217,11 +15281,11 @@ def admin_api_external_services_import():
             try:
                 _cs = CUSTOM_SERVICES.get(_sid) if isinstance(CUSTOM_SERVICES, dict) else None
                 if isinstance(_cs, dict):
-                    ensure_service_poster(_cs, force=True, use_ai=True)
+                    ensure_service_poster(_cs, force=True, use_ai=False)
             except Exception:
                 pass
         try:
-            sync_service_posters(force_refresh=False, use_ai=True)
+            sync_service_posters(force_refresh=False, use_ai=False)
             _sync_github_bot_data()
         except Exception:
             pass
@@ -15235,22 +15299,28 @@ def admin_api_external_services_import():
 @app.route('/admin/api/external-services/delete', methods=['POST'])
 def admin_api_external_services_delete():
     """حذف خدمة أو أكثر مستوردة من API خارجي بدون التأثير نهائياً على الموزع الأساسي."""
-    if not _is_admin_web_authorized():
+    if not _is_admin_web_authorized() or _get_admin_identity()[0] != "super_admin":
         return jsonify({"error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     ids = data.get("service_ids") or ([data.get("service_id")] if data.get("service_id") else [])
+    if not isinstance(ids, list) or not ids or len(ids) > provider_catalog.MAX_IMPORT:
+        return jsonify({"error": "اختر الخدمات المستوردة للحذف"}), 400
     removed = 0
+    removed_ids = []
     with DB_LOCK:
         if isinstance(CUSTOM_SERVICES, dict):
             for sid in ids:
                 s_k = str(sid or "").strip()
-                if s_k and s_k in CUSTOM_SERVICES:
+                c = CUSTOM_SERVICES.get(s_k)
+                if s_k and isinstance(c, dict) and c.get("is_external_api") is True:
                     CUSTOM_SERVICES.pop(s_k, None)
                     removed += 1
+                    removed_ids.append(s_k)
             if removed:
                 save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
     _SERVICES_CACHE["last_fetched"] = 0.0
-    _invalidate_and_refresh_posters([sid])
+    if removed_ids:
+        _invalidate_and_refresh_posters(removed_ids)
     _request_live_bot_data_sync()
     threading.Thread(target=lambda: get_available_services(force_refresh=True, include_unavailable=True), daemon=True).start()
     return jsonify({"status": "ok", "removed": removed, "message": f"🗑️ تم حذف {removed} خدمة بنجاح" if removed else "⚠️ الخدمة غير موجودة"})

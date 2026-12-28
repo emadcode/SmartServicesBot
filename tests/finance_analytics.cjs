@@ -1,5 +1,8 @@
 const assert=require('node:assert/strict');
 const M=require('../docs/assets/premium-admin.js');
+assert.equal(M.digits('٣٠ / ۱۲ / 2026'), '30 / 12 / 2026');
+assert.equal(M.formatMoney(12840.5,false),'12,840.5 ج.م');
+assert.equal(M.formatMoney(12840,false),'12,840 ج.م');
 const sync='2026-12-27 10:30:00';
 const daily=Array.from({length:30},(_,i)=>{
  const date=new Date(Date.UTC(2026,11,27)-(29-i)*86400000).toISOString().slice(0,10);
