@@ -328,7 +328,30 @@
      No synthetic "online" state and no new polling. */
   let available=Boolean(window._wsLastFetch);
   let stale=false;
+  const cairoDay = new Intl.DateTimeFormat('en-CA', {dateStyle:'short', timeZone:'Africa/Cairo'});
+  function updateTodayProfit() {
+    const value = $('wbTodayProfitValue');
+    if (!value) return;
+    const snapshotTime = window._wsLastFetch;
+    const preview = window.__SMARTSERVICE_PREVIEW_FIXTURE__;
+    const currentDay = Number.isFinite(snapshotTime) &&
+      cairoDay.format(snapshotTime) === cairoDay.format(Date.now());
+    const amount = window.STATE?.analytics?.overview?.today_profit_egp;
+    const hasAmount = typeof amount === 'number' && Number.isFinite(amount);
+    const show = hasAmount && ((available && currentDay) || preview);
+    value.textContent = show
+      ? new Intl.NumberFormat(en() ? 'en-EG' : 'ar-EG', {
+          style:'currency', currency:'EGP',
+          minimumFractionDigits:Number.isInteger(amount) ? 0 : 2
+        }).format(amount)
+      : '—';
+    $('wbTodayProfitDetail').textContent = show
+      ? stale && !preview ? tr('آخر بيانات محمّلة · توقيت القاهرة','Last loaded snapshot · Cairo time')
+        : tr('حسب تكاليف الطلبات المسجلة · توقيت القاهرة','Based on recorded order costs · Cairo time')
+      : tr('بيانات أرباح اليوم غير متاحة','Today’s profit is unavailable');
+  }
   function updateSnapshot(name=activeRoute()){
+    updateTodayProfit();
     const badge=$('wsSnapshotStatus');if(!badge)return;
     const isSandbox=name==='gateway_test';
     const isPreview=location.hostname.endsWith('.pages.dev')&&location.hostname!=='smartservicesbot.pages.dev';
@@ -345,6 +368,7 @@
       time.textContent=tr('آخر تحميل ناجح: ','Last successful fetch: ')+new Intl.DateTimeFormat(en()?'en-GB':'ar-EG',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'}).format(date);
     }else time.removeAttribute('datetime');
   }
+  document.addEventListener('ss-today-profit-mounted',updateTodayProfit,{once:true});
   window.wsRecordFetch=function(){available=true;stale=false;updateSnapshot();};
   const previousOffline=window.ssLiveViewOffline;
   if(previousOffline)window.ssLiveViewOffline=function(lock){
@@ -396,6 +420,92 @@
     groupNodes(page,null,'إعدادات الربط والأمان وحالة المحرك','Gateway, security and engine configuration',settings,false);
   }
   organizeDeposits();organizeTransfers();
+
+  const pageTitles = {
+    orders:['الطلبات','Orders'], users:['العملاء','Customers'],
+    deposits:['طلبات الشحن','Recharge requests'], real_transfers:['التحويلات والتحقق','Transfers and verification'],
+    finance:['المركز المالي','Finance'], prices:['الخدمات والأسعار','Services and pricing'],
+    phone_feed:['إشعارات الاستلام','Incoming payment notifications'],
+    tg_bot:['مراقبة بوت تيليجرام','Telegram bot monitoring'], botstyle:['استوديو تصميم البوت','Bot design studio'],
+    gateway_test:['اختبار بوابة الدفع','Payment gateway sandbox'], settings:['الإعدادات','Settings'],
+    campaigns:['الحملات التسويقية','Marketing campaigns'], tickets:['الدعم وسجل التدقيق','Support and audit log']
+  };
+  const relatedRoutes = [
+    ['payments','deposits','real_transfers','finance','phone_feed'],
+    ['orders','offbot','returns','reseller_orders','tickets'],
+    ['website','prices','tg_bot','botlooks','botstyle'],
+    ['campaigns','coupons','discounts','growth']
+  ];
+  for (const page of app.querySelectorAll('.saas-main > .section[id^="tab-"]:not(#tab-master)')) {
+    const route = page.id.slice(4);
+    const title = pageTitles[route];
+    const fallbackTitle = title || routeLabels[route];
+    let heading = page.querySelector(':scope > h2, :scope > .row > div > h2, :scope > header > h2');
+    if (!heading && !fallbackTitle) continue;
+    let header = heading?.closest('.row, header');
+    if (!header || header.parentElement !== page) {
+      header = document.createElement('header');
+      page.prepend(header);
+      if (heading) header.append(heading);
+    }
+    if (!heading) {
+      heading = localized('h2', ...fallbackTitle);
+      header.prepend(heading);
+    } else if (title) {
+      Object.assign(heading.dataset, translate(...title));
+    }
+    if (!heading) continue;
+    header.classList.add('ws-section-header');
+    heading.id ||= 'wsHeading-' + route;
+    page.setAttribute('aria-labelledby', heading.id);
+    const group = relatedRoutes.find(routes => routes.includes(route));
+    if (!group) continue;
+    const links = document.createElement('nav');
+    links.className = 'ws-related-routes';
+    links.setAttribute('aria-labelledby',heading.id);
+    for (const destination of group) {
+      const titles = pageTitles[destination] || routeLabels[destination];
+      if (!titles || !$('tab-' + destination)) continue;
+      const link = localized('button', ...titles);
+      link.type = 'button';
+      if (destination === route) link.setAttribute('aria-current','page');
+      link.addEventListener('click', () => {
+        if (destination !== route) window.ssV3Navigate(destination);
+      });
+      links.append(link);
+    }
+    header.after(links);
+  }
+
+  const settings = $('tab-settings');
+  const settingsGrid = settings?.querySelector(':scope > .grid');
+  if (settingsGrid) {
+    const groups = [
+      ['التسعير والمكافآت','Pricing and rewards',['profitPct','fixedMarkup','refBonus']],
+      ['حسابات الاستلام','Receiving accounts',['payNum','binId','ppAcc']],
+      ['القنوات والدعم','Channels and support',['tgChan','reqGroupUrl','ordersLogGroup','supportContact']],
+      ['التشغيل','Operations',['geminiKey','maintMode']]
+    ];
+    for (const [ar, english, ids] of groups) {
+      const fields = [...settingsGrid.children].filter(field => ids.some(id => field.contains($(id))));
+      if (!fields.length) continue;
+      const section = document.createElement('section');
+      section.className = 'ws-settings-group';
+      const title = localized('h3',ar,english);
+      const grid = document.createElement('div');
+      grid.className = 'ws-settings-fields';
+      section.append(title,grid);
+      for (const field of fields) {
+        const caption = field.querySelector('label');
+        const control = field.querySelector('input[id], select[id], textarea[id]');
+        if (caption && control && !caption.htmlFor && !caption.contains(control)) caption.htmlFor = control.id;
+      }
+      grid.append(...fields);
+      settingsGrid.before(section);
+    }
+    if (!settingsGrid.children.length) settingsGrid.remove();
+  }
+
   // Each primary business section gets a coherent content rhythm; retain bespoke
   // editors and nested status/transaction elements rather than blanket recoloring.
   for(const section of app.querySelectorAll('.saas-main > .section:not(#tab-master)')){
@@ -539,13 +649,25 @@
     action('العملاء','Customers','users','<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>')
   );attention.append(actions);
   const ledgerHead=ledger.querySelector('header');if(ledgerHead)ledgerHead.classList.add('wb-ledger-heading');
-  panes.Operations.append(summary,attention,trend,ledger,health);
+  const today = document.createElement('section');
+  today.className = 'wb-today-profit';
+  today.setAttribute('aria-labelledby','wbTodayProfitTitle');
+  const todayTitle = label('h2','أرباح اليوم','Today’s profit');
+  todayTitle.id = 'wbTodayProfitTitle';
+  const todayValue = document.createElement('bdi');
+  todayValue.id = 'wbTodayProfitValue';
+  todayValue.setAttribute('aria-live','polite');
+  const todayDetail = document.createElement('p');
+  todayDetail.id = 'wbTodayProfitDetail';
+  today.append(todayTitle,todayValue,todayDetail);
+  panes.Operations.append(today,summary,attention,trend,ledger,health);
   const financeOverview=document.createElement('section');financeOverview.className='wb-analysis-strip';
   const financeTitle=label('h2','حركة الشحن والتحقق','Recharge and verification');financeOverview.append(financeTitle,submetrics,verification);
   panes.Financial.append(financeOverview,methods,secondary);
   panes.Geography.append(map,live);
   board.replaceChildren(panes.Operations,panes.Financial,panes.Geography);
   header?.after(nav);select('Operations');
+  document.dispatchEvent(new Event('ss-today-profit-mounted'));
   // Switch to the appropriate content when existing dashboard routes request it.
   const originalNavigate=window.ssV3Navigate;
   if(originalNavigate)window.ssV3Navigate=function(name,...args){
