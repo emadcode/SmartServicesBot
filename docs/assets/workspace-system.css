@@ -570,3 +570,145 @@ html[data-theme="dark"], body[data-theme="dark"], body.theme-dark {
     grid-template-areas: "profit" "statement" "attention" "trend" "ledger" "health";
   }
 }
+
+/* Administration pages: titles, task navigation, forms and state colors. */
+#adminWrap {
+  --admin-info: #234f92;
+  --admin-info-bg: #e8f0fc;
+  --admin-good: #176045;
+  --admin-good-bg: #e1f3e9;
+  --admin-warn: #854909;
+  --admin-warn-bg: #fff0d8;
+  --admin-bad: #9a3040;
+  --admin-bad-bg: #fae7eb;
+}
+html[data-theme="dark"] #adminWrap {
+  --admin-info: #accbfc;
+  --admin-info-bg: #233850;
+  --admin-good: #a3e3c4;
+  --admin-good-bg: #1a392c;
+  --admin-warn: #ffcf90;
+  --admin-warn-bg: #42321e;
+  --admin-bad: #ffc0c8;
+  --admin-bad-bg: #46272d;
+}
+#adminWrap .saas-main > .section:not(#tab-master) .ws-section-header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  padding-block: 8px 18px;
+  border-block-end: 1px solid var(--ws-line);
+  margin-block-end: 16px !important;
+}
+#adminWrap .ws-section-header h2 {
+  color: var(--ws-ink) !important;
+  margin: 0;
+  font: 750 clamp(24px, 3vw, 36px)/1.25 var(--ws-font);
+}
+#adminWrap .ws-section-header p {
+  color: var(--ws-muted) !important;
+  max-inline-size: 72ch;
+  line-height: 1.65;
+}
+#adminWrap .ws-related-routes {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-block-end: 18px;
+  padding: 5px;
+  border: 1px solid var(--ws-line);
+  background: var(--ws-surface);
+  border-radius: 10px;
+}
+#adminWrap .ws-related-routes button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-shadow: none;
+  background: transparent !important;
+  color: var(--ws-ink) !important;
+  font: 650 13px/1.4 var(--ws-font);
+}
+#adminWrap .ws-related-routes button:hover {
+  background: var(--ws-sub) !important;
+}
+#adminWrap .ws-related-routes [aria-current="page"] {
+  background: var(--admin-good-bg) !important;
+  border-color: currentColor;
+  color: var(--admin-good) !important;
+}
+#adminWrap .saas-main > .section:not(#tab-master) :is(.customer-toolbar,.cc-order-filters,.ws-payment-filter) {
+  padding: 12px;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 10px;
+  margin-block: 12px;
+}
+#adminWrap .saas-main > .section:not(#tab-master) :is(.badge-success,.badge-ok) {
+  color: var(--admin-good) !important;
+  background: var(--admin-good-bg) !important;
+}
+#adminWrap .saas-main > .section:not(#tab-master) :is(.badge-warn,.badge-warning) {
+  color: var(--admin-warn) !important;
+  background: var(--admin-warn-bg) !important;
+}
+#adminWrap .saas-main > .section:not(#tab-master) :is(.badge-danger,.badge-error,.btn-danger) {
+  color: var(--admin-bad) !important;
+  background: var(--admin-bad-bg) !important;
+}
+#adminWrap .saas-main > .section:not(#tab-master) .badge-blue {
+  color: var(--admin-info) !important;
+  background: var(--admin-info-bg) !important;
+}
+#adminWrap .ws-settings-group {
+  margin-block: 0 14px;
+  padding: clamp(14px, 2vw, 22px);
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+}
+#adminWrap .ws-settings-group h3 {
+  margin: 0 0 14px;
+  font: 700 16px/1.4 var(--ws-font);
+}
+#adminWrap .ws-settings-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 218px),1fr));
+  gap: 14px;
+  align-items: end;
+}
+#adminWrap .ws-settings-fields label {
+  display: block;
+  color: var(--ws-ink);
+  margin-block-end: 6px;
+  font-size: 13px;
+}
+#adminWrap #tab-gateway_test .ws-section-header {
+  background: var(--admin-warn-bg);
+  padding: 14px;
+  border: 1px solid var(--ws-line);
+  border-radius: 10px;
+}
+#adminWrap #tab-botstyle #bsStickyPrev {
+  border: 1px solid var(--ws-line);
+  border-radius: 14px;
+  background: var(--ws-surface);
+  padding: 12px;
+}
+@media (max-width: 640px) {
+  #adminWrap .ws-related-routes button {
+    min-height: 44px;
+    text-align: start;
+    flex: 1 1 42%;
+  }
+  #adminWrap .saas-main > .section:not(#tab-master) .ws-section-header {
+    align-items: start;
+    gap: 10px;
+  }
+  #adminWrap .ws-section-header > .row {
+    width: 100%;
+  }
+}
