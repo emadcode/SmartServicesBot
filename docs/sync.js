@@ -61,10 +61,19 @@
     return _allowedApiOrigins.has(origin);
   };
 
+  const _isAdminContext = () => {
+    try {
+      return /(?:^|\/)admin(?:$|\/|\.html$)/i.test(window.location.pathname || '');
+    } catch (e) { return false; }
+  };
+  const _adminOrigin = _isAdminContext() ? window.location.origin : '';
+
   let _lastGhApiCheckAt = 0;
   let apiUrl = '';
   const rawQsApi = (qs.get('api') || '').trim();
-  if (rawQsApi) {
+  if (_adminOrigin) {
+    apiUrl = _adminOrigin;
+  } else if (rawQsApi) {
     if (_isAllowedApiUrl(rawQsApi)) {
       apiUrl = _normalizeUrlCandidate(rawQsApi);
       localStorage.setItem('ss_api_url', apiUrl);
@@ -81,14 +90,6 @@
       localStorage.removeItem('ss_api_url');
     }
   }
-  const _isAdminContext = () => {
-    try {
-      const p = (window.location && window.location.pathname) || '';
-      return /^\/admin(?:$|\/|\.html)/i.test(p);
-    } catch (e) {
-      return false;
-    }
-  };
   let adminToken = _isAdminContext()
     ? (sessionStorage.getItem('ss_admin_key') || '').trim()
     : '';
@@ -181,6 +182,10 @@
     },
     
     setApiUrl(url) {
+      if (_adminOrigin) {
+        apiUrl = _adminOrigin;
+        return String(url || '').replace(/\/+$/, '') === _adminOrigin;
+      }
       if (!url || !_isAllowedApiUrl(url)) {
         apiUrl = '';
         localStorage.removeItem('ss_api_url');
@@ -250,6 +255,7 @@
       }
       if (!apiUrl) throw new Error('No API configured');
       const isAdminReq = String(path || '').startsWith('/admin') || _isAdminContext();
+      if (isAdminReq && (!_adminOrigin || apiUrl !== _adminOrigin)) throw new Error('Unsafe admin API origin');
       const buildHeaders = () => {
         const hdrs = {
           'Content-Type': 'application/json',
@@ -272,6 +278,10 @@
           const reqOpts = { ...options, headers: buildHeaders() };
           delete reqOpts.timeoutMs;
           if (ctrl) reqOpts.signal = ctrl.signal;
+          if (isAdminReq) {
+            if (new URL(url).origin !== _adminOrigin) throw new Error('Unsafe admin request');
+            reqOpts.redirect = 'error';
+          }
           return await fetch(url, reqOpts);
         } finally {
           if (timer) clearTimeout(timer);
@@ -317,6 +327,10 @@
     },
 
     async autoDiscoverApi(force = false) {
+      if (_adminOrigin) {
+        apiUrl = _adminOrigin;
+        return apiUrl;
+      }
       if (_discoverPromise && !force) return _discoverPromise;
       _discoverPromise = (async () => {
         const probeHealth = async (base, timeoutMs = 4000) => {

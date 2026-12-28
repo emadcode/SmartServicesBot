@@ -5,6 +5,7 @@ import hmac
 import os
 from pathlib import Path
 import tempfile
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -131,6 +132,13 @@ class AccessSecurityTests(unittest.TestCase):
         self.assertNotIn(fake.decode(),str(hits))
         self.assertEqual(list(inspect('.env',b'KEY=example')),[('private-file','.env',1)])
         self.assertEqual(list(inspect('.env.example',b'KEY=')),[])
+
+    def test_admin_origin_pinned_and_public_pages_exclude_admin(self):
+        subprocess.run(["node", "tests/admin_origin_security.cjs"], cwd=ROOT, check=True)
+        workflow=(ROOT/".github/workflows/pages.yml").read_text()
+        self.assertIn("rm -f /tmp/public-storefront/admin.html", workflow)
+        self.assertIn('path: "/tmp/public-storefront"', workflow)
+        self.assertIn("pages deploy docs --project-name=smartservicesbot", workflow)
 
     def test_web_frontend_no_persistent_admin_or_exposed_webhook_key(self):
         html=(ROOT/'docs/admin.html').read_text();sync=(ROOT/'docs/sync.js').read_text()
