@@ -8,7 +8,7 @@ class Local extends ResourceLoader {
 }
 const vc=new VirtualConsole(), errors=[];
 vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented: HTMLCanvasElement/.test(e.message))errors.push(e.message);});
-const dom=new JSDOM(fs.readFileSync(path.join(site,'admin.html'),'utf8'),{url:origin+'/admin',resources:new Local(),runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
+const dom=new JSDOM(fs.readFileSync(path.join(site,'admin.html'),'utf8'),{url:origin+'/admin'+(process.env.STUDIO_TEST_DARK==='1'?'?theme=dark':''),resources:new Local(),runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
   Object.assign(w,{fetch:async()=>new Response('{}',{status:404,headers:{'content-type':'application/json'}}),Headers,Response,Request,structuredClone,
     matchMedia:q=>({matches:desktop?q.includes('min-width'):q.includes('max-width'),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),
     ResizeObserver:class{observe(){} disconnect(){}},IntersectionObserver:class{observe(){} disconnect(){}},scrollTo(){},scrollBy(){}});
@@ -25,6 +25,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await new Promise(r=>w.addEventListener('load',r,{once:true}));await wait(250);
   const el=id=>w.document.getElementById(id);
   assert.equal(el('gateKeyInput').value,'preview');
+  if(process.env.STUDIO_TEST_DARK==='1')assert.equal(w.document.documentElement.dataset.theme,'dark');
   assert.equal(el('gateKeyInput').readOnly,true);
   assert.equal(w.SmartSync.getApiUrl(),origin);
   // Use the actual entry button. No typing or real password.

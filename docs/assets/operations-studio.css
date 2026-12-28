@@ -14,15 +14,16 @@ html[data-theme="light"] #adminWrap.studio-shell:has(#tab-master.active) {
 }
 html[data-theme="dark"],html[data-theme="dark"] #adminWrap.studio-shell,
 html[data-theme="dark"] #adminWrap.studio-shell:has(#tab-master.active) {
-  --ws-page:#141a17;--ws-surface:#202822;--ws-sub:#2b3730;--ws-nav:#102c22;
-  --ws-ink:#edf3ef;--ws-muted:#b0bdb5;--ws-line:#3c4b42;--ws-control:#81958a;
-  --ws-accent:#a5d0b1;--ws-hover:#c0e2c6;--ws-on:#162b20;--ws-selected:#304739;
-  --ws-ok:#b2dfbd;--ws-ok-bg:#284537;--ws-warn:#f2c58b;--ws-warn-bg:#463824;
-  --ws-bad:#ffc0c0;--ws-bad-bg:#4a2a2d;--studio-rail:#14231d;--studio-rail-text:#dbece2;
-  --studio-rail-active:#a5d0b1;--studio-rail-active-text:#183429;--studio-shadow:0 12px 32px #0004;
+  --ws-page:#111116;--ws-surface:#202127;--ws-sub:#2a2c34;--ws-nav:#191a20;
+  --ws-ink:#f2f3f6;--ws-muted:#b7bbc6;--ws-line:#3c3e48;--ws-control:#8e95a7;
+  --ws-accent:#92adff;--ws-hover:#b9caff;--ws-on:#10182e;--ws-selected:#2b344d;
+  --ws-ok:#8ee2ab;--ws-ok-bg:#253b30;--ws-warn:#ffd391;--ws-warn-bg:#443320;
+  --ws-bad:#ffb1bb;--ws-bad-bg:#472b33;--studio-rail:#191a20;--studio-rail-text:#d1d3dc;
+  --studio-rail-active:#f0f1f6;--studio-rail-active-text:#1a1d28;--studio-shadow:0 12px 32px #0005;
   --ws-font:SSArabic,SSLatin,system-ui,sans-serif;--ss-num:SSLatin,SSArabic,system-ui,sans-serif;--lv-font:var(--ws-font);
-  --studio-chart-0:#a5d0b1;--studio-chart-1:#6fa181;--studio-chart-2:#a7b676;--studio-chart-3:#d1aa70;--studio-chart-4:#7fa6b4;--studio-chart-5:#a0a9a2;
-  --studio-faint:#1a231f;--studio-statement:#202925;--studio-selection:#334839;
+  --studio-chart-0:#7599ff;--studio-chart-1:#f1a16d;--studio-chart-2:#f7cf78;--studio-chart-3:#f48e9b;--studio-chart-4:#79d7a2;--studio-chart-5:#a5a9b9;
+  --studio-faint:#17181e;--studio-statement:#f1f2f6;--studio-selection:#2b3145;
+  --studio-feature-ink:#20232d;--studio-feature-muted:#454c5d;--studio-feature-accent:#2453cb;
 }
 html #adminWrap.studio-shell,html #adminAuthGate {
   --ws-font:SSArabic,SSLatin,system-ui,sans-serif;
@@ -293,3 +294,48 @@ html[data-fixture-preview] #adminWrap.studio-shell #ssV3Top{top:var(--studio-pre
  html[data-fixture-preview] #adminWrap.studio-shell #studioRail{top:calc(60px + var(--studio-preview-banner,24px));height:calc(100dvh - 60px - var(--studio-preview-banner,24px))}
  html[data-fixture-preview] #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-inspector{top:calc(76px + var(--studio-preview-banner,24px))}
 }
+
+/* Night treatment: neutral surfaces, limited color reserved for meaning.
+   The daylight palette and responsive structure are intentionally unchanged. */
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview{
+  --fa-chart:#7599ff;--fa-chart-tint:color-mix(in srgb,#7599ff 34%,var(--ws-surface));
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Top,
+html[data-theme="dark"] #adminWrap.studio-shell #studioTabs{background:var(--studio-faint)}
+html[data-theme="dark"] #adminWrap.studio-shell #wsMobileNav{background:var(--studio-faint)}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard .fa-summary-grid>.fa-total:nth-child(n),
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics .fa-total{
+  background:var(--studio-statement)!important;border-color:var(--studio-statement)!important;color:var(--studio-feature-ink)!important;
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-operations-list .studio-selected-row td:first-child{
+  border-inline-start:2px solid var(--ws-accent);
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .studio-plot-line{stroke:var(--fa-chart)}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .fa-plot-bar::before{background:var(--fa-chart)}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics button:focus-visible,
+html[data-theme="dark"] #adminWrap.studio-shell .studio-review-action:focus-visible{outline:2px solid #b9caff;outline-offset:2px}
+html[data-theme="dark"] #adminAuthGate .ws-auth-context{background:#191a20;color:#f2f3f6;border-inline-end:1px solid #3c3e48}
+html[data-theme="dark"] #adminAuthGate .ws-auth-context :is(.ws-auth-private,.ws-auth-intro>p,.ws-auth-category){color:#b7bbc6}
+html[data-theme="dark"] #adminAuthGate .ws-auth-scope li{border-color:#3c3e48}
+html[data-theme="dark"] #adminAuthGate .ws-auth-scope .ss-ic{color:#92adff}
+
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard :is(.fa-summary-grid,.studio-mobile-metrics) .fa-total bdi{
+  color:var(--studio-feature-ink)!important;
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard :is(.fa-summary-grid,.studio-mobile-metrics) .fa-total :is(span,small){
+  color:var(--studio-feature-muted)!important;
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard :is(.fa-summary-grid,.studio-mobile-metrics) .fa-total:hover{
+  background:#e3e8f5!important;
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .studio-plot-svg{display:none}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot{gap:5px}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .fa-plot-col{padding-inline:10%}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .fa-plot-bar{
+  background:#7599ff!important;border:0;border-radius:5px 5px 0 0;width:min(100%,42px);
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .fa-plot-col[aria-pressed=true] .fa-plot-bar{
+  background:#b9caff!important;
+}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview .studio-line-plot .fa-plot-bar::before{display:none}
+html[data-theme="dark"] #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics .fa-kpi-review bdi{color:var(--ws-warn)!important}

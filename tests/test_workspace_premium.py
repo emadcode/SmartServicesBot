@@ -53,6 +53,9 @@ class WorkspacePremiumTests(unittest.TestCase):
             for fg,bg in [('ws-ink','ws-page'),('ws-ink','ws-surface'),('ws-muted','ws-surface'),('ws-accent','ws-surface'),('ws-accent','ws-selected'),('ws-on','ws-accent'),('ws-ok','ws-ok-bg'),('ws-warn','ws-warn-bg'),('ws-bad','ws-bad-bg'),('studio-rail-text','studio-rail'),('studio-rail-active-text','studio-rail-active')]:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
+            if mode=='dark':
+                for fg,bg in [('ws-ink','ws-page'),('ws-ink','ws-surface'),('ws-muted','ws-surface'),('studio-feature-ink','studio-statement'),('studio-feature-muted','studio-statement'),('studio-feature-accent','studio-statement')]:
+                    self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),7.0 if fg!='studio-feature-accent' else 4.5)
         self.assertIn('"statement statement inspector" "attention attention inspector" "trend methods inspector" "health health health"',STUDIO_CSS)
         self.assertIn('"statement" "attention" "trend" "methods" "health"',STUDIO_CSS)
         self.assertIn('height:auto;max-height:min(350px,60dvh',CSS)
