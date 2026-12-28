@@ -495,3 +495,78 @@ html[data-theme=dark] #ssNoraFab{background:var(--ws-accent)!important;color:var
 html[data-fixture-preview] #ssNoraDialog .ss-nora-portrait.nora-orb:disabled{opacity:1;cursor:default;pointer-events:none}
 html[data-fixture-preview] :is(#aiMicBtn,#ssNoraTalk,#ssNoraWakeBtn,#ssNoraVoice,#ssNoraInterruptBtn,#aiMuteBtn,#ssNoraDialog [data-menu=voice],#aiAssistantDrawer .ai-msg-spk){display:none!important}
 html[data-fixture-preview] :is(#wsSnapshotStatus,#faDataState,#wbPaymentInbox .wb-projection-state){display:none!important}
+
+/* Shared administration surfaces, with a dedicated daily profit area. */
+html[data-theme="light"], body[data-theme="light"], body.theme-light {
+  --ws-page: #f2f6f5;
+  --ws-surface: #ffffff;
+  --ws-sub: #e8f1ee;
+  --ws-nav: #f8fbfa;
+  --ws-accent: #19645c;
+  --ws-on: #ffffff;
+}
+html[data-theme="dark"], body[data-theme="dark"], body.theme-dark {
+  --ws-page: #101a1b;
+  --ws-surface: #172526;
+  --ws-sub: #203334;
+  --ws-nav: #142122;
+  --ws-accent: #8fe0cd;
+  --ws-on: #102221;
+}
+#adminWrap #ssV3Sidebar [data-cc-key][aria-current="page"] {
+  box-shadow: inset 0 0 0 1px var(--ws-control);
+  border-radius: 8px;
+}
+#adminWrap .saas-main > .section:not(#tab-master) {
+  border-radius: 14px;
+}
+#adminWrap .saas-main > .section:not(#tab-master) :is(h2,h3) {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#adminWrap .saas-main > .section:not(#tab-master) table th {
+  background: var(--ws-sub);
+  color: var(--ws-ink);
+}
+#adminWrap .saas-main > .section:not(#tab-master) table tr:focus-within {
+  background: var(--ws-sub);
+}
+#adminWrap :is(#ssV3Sidebar,#ssV3Top,.saas-main) :is(button,a,summary):focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+#adminWrap #ssV3Overview #paOpsBoard .wb-view.wb-operations {
+  grid-template-areas: "profit profit" "statement statement" "attention trend" "ledger trend" "ledger health";
+}
+#adminWrap #ssV3Overview .wb-today-profit {
+  grid-area: profit;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--ws-control);
+  border-inline-start: 4px solid var(--ws-accent);
+  border-radius: 12px;
+  background: var(--ops-tint, var(--ws-surface));
+  color: var(--ws-ink);
+}
+#adminWrap #ssV3Overview .wb-today-profit h2 {
+  font: 700 16px/1.4 var(--ws-font);
+  margin: 0;
+}
+#adminWrap #ssV3Overview .wb-today-profit bdi {
+  display: block;
+  margin-block: 4px;
+  color: var(--ws-accent);
+  font: 750 clamp(28px, 4vw, 52px)/1.25 var(--ws-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#adminWrap #ssV3Overview .wb-today-profit p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ws-muted);
+}
+@media (max-width: 1050px) {
+  #adminWrap #ssV3Overview #paOpsBoard .wb-view.wb-operations {
+    grid-template-areas: "profit" "statement" "attention" "trend" "ledger" "health";
+  }
+}
