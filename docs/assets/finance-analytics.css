@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
 /* SmartService financial operations. Loaded after the shell tokens. */
 #adminWrap #ssV3Overview {direction:inherit;--fa-chart:var(--pa-accent);--fa-chart-tint:color-mix(in srgb,var(--pa-accent) 20%,var(--pa-card));--fa-ink:var(--pa-ink);--fa-muted:var(--pa-muted);--fa-line:var(--pa-line)}
 #adminWrap #ssV3Overview .fa-board{padding:0 24px 24px;gap:24px;grid-template-columns:minmax(0,2.15fr) minmax(245px,1fr);direction:inherit;align-items:start}

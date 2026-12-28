@@ -7,6 +7,8 @@ ROOT=Path(__file__).resolve().parents[1]
 PAGE=(ROOT/'docs/admin.html').read_text()
 CSS=(ROOT/'docs/assets/workspace-system.css').read_text()
 JS=(ROOT/'docs/assets/workspace-system.js').read_text()
+STUDIO_CSS=(ROOT/'docs/assets/operations-studio.css').read_text()
+STUDIO_JS=(ROOT/'docs/assets/operations-studio.js').read_text()
 class LayoutParser(HTMLParser):
     def __init__(self):
         super().__init__(); self.routes=set(); self.tabs=set();self.ids=[];self.bottom=[];self.scripts=[]
@@ -44,17 +46,22 @@ class WorkspacePremiumTests(unittest.TestCase):
             for fg,bg in pairs:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
-    def test_workbench_contrast_and_compact_assistant(self):
-        section=CSS.split("/* Workbench:",1)[1]
-        light,dark=section.split("html[data-theme=dark],body[data-theme=dark]",1)
-        for mode,source in [('light',light),('dark',dark.split('#adminWrap',1)[0])]:
-            tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})',source))
-            for fg,bg in [('ws-ink','ws-page'),('ws-muted','ws-surface'),('ws-accent','ws-surface'),('ws-accent','ws-selected'),('ws-on','ws-accent'),('wb-statement-text','wb-statement'),('wb-statement-muted','wb-statement')]:
+    def test_studio_contrast_and_compact_assistant(self):
+        light,dark=STUDIO_CSS.split('html[data-theme="dark"],html[data-theme="dark"]',1)
+        for mode,source in [('light',light),('dark',dark.split('html #adminWrap',1)[0])]:
+            tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})(?=[;\s])',source))
+            for fg,bg in [('ws-ink','ws-page'),('ws-ink','ws-surface'),('ws-muted','ws-surface'),('ws-accent','ws-surface'),('ws-accent','ws-selected'),('ws-on','ws-accent'),('ws-ok','ws-ok-bg'),('ws-warn','ws-warn-bg'),('ws-bad','ws-bad-bg'),('studio-rail-text','studio-rail'),('studio-rail-active-text','studio-rail-active')]:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
-        self.assertIn('"statement" "attention" "trend" "ledger" "health"',section)
-        self.assertIn('height:auto;max-height:min(350px,60dvh',section)
-        self.assertIn('flex:0 0 auto;min-height:0;max-height:64px',section)
+        self.assertIn('"statement statement inspector" "attention attention inspector" "trend methods inspector" "health health health"',STUDIO_CSS)
+        self.assertIn('"statement" "attention" "trend" "methods" "health"',STUDIO_CSS)
+        self.assertIn('height:auto;max-height:min(350px,60dvh',CSS)
+        self.assertIn('flex:0 0 auto;min-height:0;max-height:64px',CSS)
+        self.assertNotIn('fetch(',STUDIO_JS)
+        self.assertNotIn('localStorage',STUDIO_JS)
+        self.assertIn("window.ssV3Navigate('deposits')",STUDIO_JS)
+        self.assertIn('dialog.showModal()',STUDIO_JS)
+        self.assertIn('window.ssStudioOffline',STUDIO_JS)
     def test_mobile_and_provenance(self):
         self.assertIn('env(safe-area-inset-bottom',CSS)
         self.assertIn('prefers-reduced-motion:reduce',CSS)

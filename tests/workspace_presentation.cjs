@@ -8,7 +8,7 @@ const routes=[...document.querySelectorAll('.section[id^="tab-"]')].map(e=>e.id.
 for(const e of document.querySelectorAll("body > [id^=tab-]"))get("wsMainContent").append(e);
 let lastRoute=null, authCalls=0;
 const context={
- document,window:null,NodeFilter:{SHOW_TEXT:4},MutationObserver:class{observe(){}},
+ document,window:null,Event:window.Event,NodeFilter:{SHOW_TEXT:4},MutationObserver:class{observe(){}},
  matchMedia:()=>({matches:false,addEventListener(){}}),requestAnimationFrame:fn=>fn(),location:{hostname:'localhost'},
  Intl,Date,console,
  ssV3Menu:open=>app.classList.toggle('cc-menu-open',open),

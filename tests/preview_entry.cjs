@@ -1,6 +1,7 @@
 /* DOM-emulator smoke test: uses the exact generated static entrypoint, not Chrome. */
 const {JSDOM,ResourceLoader,VirtualConsole}=require('jsdom');
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
+const desktop=process.env.STUDIO_TEST_DESKTOP==='1';
 const site=process.argv[2], origin='https://premium-workspace-preview.smartservicesbot.pages.dev';
 class Local extends ResourceLoader {
   fetch(url){const u=new URL(url);if(u.origin!==origin)return null;const p=path.join(site,u.pathname);return fs.existsSync(p)&&fs.statSync(p).isFile()?Promise.resolve(fs.readFileSync(p)):null;}
@@ -9,7 +10,7 @@ const vc=new VirtualConsole(), errors=[];
 vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented: HTMLCanvasElement/.test(e.message))errors.push(e.message);});
 const dom=new JSDOM(fs.readFileSync(path.join(site,'admin.html'),'utf8'),{url:origin+'/admin',resources:new Local(),runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
   Object.assign(w,{fetch:async()=>new Response('{}',{status:404,headers:{'content-type':'application/json'}}),Headers,Response,Request,structuredClone,
-    matchMedia:q=>({matches:q.includes('max-width'),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),
+    matchMedia:q=>({matches:desktop?q.includes('min-width'):q.includes('max-width'),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}),
     ResizeObserver:class{observe(){} disconnect(){}},IntersectionObserver:class{observe(){} disconnect(){}},scrollTo(){},scrollBy(){}});
   // jsdom has no native modal implementation; track the exact path exercised.
   const dp=w.HTMLDialogElement.prototype;
@@ -55,6 +56,32 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   // A different information architecture: three scoped workspaces, original controllers.
   assert.equal(el('wbViewOperations').contains(el('paReviewList')),true);
   assert.equal(el('wbViewOperations').contains(el('ccChart')),true);
+  assert.equal(el('studioRail').querySelectorAll('[data-studio-route]').length,8);
+  assert.equal(el('studioTabs').querySelectorAll('[data-studio-route]').length,8);
+  assert.equal(el('wbViewOperations').contains(el('studioInspector')),true);
+  assert.equal(el('wbViewOperations').contains(el('faMethodBars')),true);
+  assert(el('paTransfers').closest('.studio-operations-list'));
+  assert(el('ccChart').querySelector('.studio-plot-svg'));
+  assert(el('faMethodBars').querySelector('.studio-method-ring'));
+  el('ccChart').querySelector('.fa-chart-controls button').click();
+  assert.equal(el('ccChart').querySelectorAll('.fa-plot-col[aria-pressed=true]').length,1);
+  const request=el('paReviewList').querySelector('.studio-inspect-button');
+  assert(request);
+  request.click();
+  assert.match(el('studioInspectorDetails').textContent,/PREVIEW-REQ-01/);
+  assert.equal(el('studioInspectorDialog').open,!desktop);
+  assert.equal(request.getAttribute('aria-pressed'),'true');
+  assert.equal(el('studioInspectorDetails').querySelector('.studio-review-action').disabled,false);
+  el('studioInspectorClose').click();
+  assert.equal(el('studioInspectorDialog').open,false);
+  if(desktop){
+    el('studioAllRoutes').click();
+    assert.equal(el('ssV3Sidebar').getAttribute('aria-modal'),'true');
+    assert.equal(el('wsMainContent').inert,true);
+    el('wsDrawerClose').click();
+    assert.equal(el('wsMainContent').inert,false);
+  }
+
   assert.equal(el('wbViewGeography').contains(el('ssEgyptSection')),true);
   assert.equal(el('wbViewFinancial').contains(el('faVerificationRefresh')),true);
   assert.equal(el('wbViewGeography').hidden,true);
@@ -68,8 +95,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   el('wbNoraLauncher').click();
   await wait(30);
   assert.equal(el('ssNoraDialog').open,true);
-  assert.equal(el('ssNoraDialog').dataset.testModal,'true');
+  assert.equal(el('ssNoraDialog').dataset.testModal,String(!desktop));
   assert.equal(el('ssNoraStateText').textContent,'الصوت غير متاح');
+  if(!desktop){
   const handle=el('ssNoraDragHandle');
   assert.equal(handle.getAttribute('aria-expanded'),'false');
   handle.click();
@@ -78,6 +106,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(handle.getAttribute('aria-expanded'),'false');
   el('ssNoraDialog').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
   await wait(30);assert.equal(el('ssNoraDialog').open,false);
+  } else { el('ssNoraClose').click(); await wait(30); }
   assert.equal(el('wbNoraLauncher').getAttribute('aria-controls'),'ssNoraDialog');
   w.ssV3Navigate('payments');
   assert.equal(el('tab-payments').classList.contains('active'),true);
@@ -93,6 +122,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal((await w.fetch(origin+'/admin/api/state')).status,403);
   assert.equal((await w.fetch(origin+'/admin/api/state',{headers:{'X-Admin-Key':'preview'},method:'POST'})).status,403);
   await assert.rejects(w.fetch('https://smartservicesbot.pages.dev/admin/api/state',{headers:{'X-Admin-Key':'preview'}}));
+  w.applyAdminTheme('light');
+  assert.equal(w.document.documentElement.dataset.theme,'light');
+  w.applyAdminTheme('dark');
+  assert.equal(w.document.documentElement.dataset.theme,'dark');
+  w.toggleAdminLang(); await wait(30);
+  assert.equal(w.document.documentElement.dir,'ltr');
+  assert.equal(el('studioTabs').querySelector('[data-studio-route=master]').textContent,'Overview');
+  w.toggleAdminLang(); await wait(30);
+  assert.equal(w.document.documentElement.dir,'rtl');
+  assert.match(el('studioTabs').querySelector('[data-studio-route=master]').textContent,/نظرة عامة/);
+  w.ssStudioOffline(true);
+  assert(!el('studioInspectorDetails').textContent.includes('PREVIEW-REQ-01'));
   assert.deepEqual(errors,[]);
   console.log('PASS: one-tap preview entry, actual generated document, same-origin fixture, write and external network denial');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>w.close());
