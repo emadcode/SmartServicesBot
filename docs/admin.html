@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="./assets/nora-orb.css?v=3">
   <link rel="stylesheet" href="./assets/workspace-system.css?v=1">
   <link rel="stylesheet" href="./assets/finance-analytics.css?v=1">
-  <link rel="stylesheet" href="./assets/next-console.css?v=1">
+  <link rel="stylesheet" href="./assets/next-console.css?v=2">
   <link rel="stylesheet" href="./assets/external-catalog.css?v=1">
 </head>
 
@@ -5000,6 +5000,7 @@
       document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
       const sec = document.getElementById('tab-' + name);
       if (sec) sec.classList.add('active');
+      if (sec && typeof _renderDeferredAdminRoute === 'function') _renderDeferredAdminRoute(name);
       const targetBtn = btn || document.getElementById('tabBtn-' + name);
       if (targetBtn) {
         targetBtn.classList.add('active');
@@ -5134,6 +5135,7 @@
 
     function lockAdminDashboard(msg = '') {
       window.ssLiveViewOffline?.(true);
+      window.ssClearDeferredAdminRenders?.();
       clearPaymentRequestHistory();
       if (msg) sessionStorage.removeItem('ss_admin_verified');
       const gate = document.getElementById('adminAuthGate');
@@ -5237,6 +5239,36 @@
       }
     }
 
+    // Only the visible section needs to build expensive catalogue and table DOM.
+    // The latest authenticated STATE is always kept; hidden tables render on entry.
+    const _deferredAdminRenderRoutes = {
+      renderServices: ['prices'],
+      renderCustomServices: ['add_service'],
+      renderExternalApiTab: ['extapi'],
+      renderOrders: ['orders'],
+      renderOffbotTab: ['offbot'],
+      renderReturnsTab: ['returns'],
+      renderResellerOrdersReport: ['reseller_orders'],
+      renderMerchantsDirectory: ['merchants','merchant_prices'],
+      renderUsers: ['users'],
+      renderTicketsAndAudit: ['tickets','finance'],
+      renderCoupons: ['coupons'],
+    };
+    const _pendingAdminRenders = new Map();
+    window.ssClearDeferredAdminRenders = () => _pendingAdminRenders.clear();
+    function _renderAdminTask(taskName, taskFn) {
+      try { taskFn(); }
+      catch (uiErr) { console.error('[AdminUI]', taskName, uiErr); }
+    }
+    function _renderDeferredAdminRoute(route) {
+      if (!_HAS_LIVE_STATE || !ADMIN_KEY) return;
+      for (const [taskName, taskFn] of _pendingAdminRenders) {
+        if (_deferredAdminRenderRoutes[taskName]?.includes(route)) {
+          _pendingAdminRenders.delete(taskName);
+          _renderAdminTask(taskName, taskFn);
+        }
+      }
+    }
     async function loadState(refresh = false, silent = false) {
       if (_IS_LOAD_IN_FLIGHT && !refresh) return;
       _IS_LOAD_IN_FLIGHT = true;
@@ -5409,9 +5441,8 @@
         }
 
         // 3. Render all UI sections safely so a single widget error never blocks KPIs, settings, or sync
-        const _activeInPrices = silent && document.activeElement && document.activeElement.closest && (document.activeElement.closest('#tab-prices') || document.getElementById('overrideModal')?.classList.contains('open'));
         const _uiRenderTasks = [
-          ['renderServices', () => { if (!_activeInPrices && typeof renderServices === 'function') renderServices(); }],
+          ['renderServices', () => { if (!(silent && (document.activeElement?.closest('#tab-prices') || document.getElementById('overrideModal')?.classList.contains('open'))) && typeof renderServices === 'function') renderServices(); }],
           ['renderCustomServices', () => { if (typeof renderCustomServices === 'function') renderCustomServices(); }],
           ['renderExternalApiTab', () => { if (typeof renderExternalApiTab === 'function') renderExternalApiTab(); }],
           ['renderOrders', () => { if (typeof renderOrders === 'function') renderOrders(); }],
@@ -5445,12 +5476,15 @@
           ['renderHoloOverviewBento', () => { if (typeof renderHoloOverviewBento === 'function') renderHoloOverviewBento(); }],
           ['renderSecurityTab', () => { if (typeof renderSecurityTab === 'function') renderSecurityTab(); }]
         ];
+        const currentRoute = document.querySelector('#adminWrap .section.active[id^="tab-"]')?.id.slice(4) || 'master';
         for (const [taskName, taskFn] of _uiRenderTasks) {
-          try {
-            taskFn();
-          } catch (uiErr) {
-            console.error('[AdminUI]', taskName, uiErr);
+          const routes = _deferredAdminRenderRoutes[taskName];
+          if (routes && !routes.includes(currentRoute)) {
+            _pendingAdminRenders.set(taskName, taskFn);
+            continue;
           }
+          _pendingAdminRenders.delete(taskName);
+          _renderAdminTask(taskName, taskFn);
         }
         if (serverLoaded) applyMobileAdminRoute();
       } finally {
@@ -13814,16 +13848,9 @@
       } catch (e) { }
     }, 15000);
 
-    // Auto-sync external API providers every 60 seconds while dashboard is active (backend also syncs 24/7 every 60s)
-    setInterval(async () => {
-      if (document.hidden || !ADMIN_KEY || !_LIVE_SERVER_OK) return;
-      const hasAuto = ((STATE && STATE.external_providers) || []).some(p => p.auto_sync !== false);
-      if (!hasAuto) return;
-      try {
-        await api('/admin/api/external-providers/sync', {});
-        await loadState(false, true);
-      } catch (e) { }
-    }, 60000);
+    // The backend _provider_sync_loop refreshes providers independently every
+    // minute. Do not start duplicate external API writes from every open tab.
+    // Manual "sync now" and the 15-second authenticated state polling remain.
 
     let _EXT_PULLED = { provider_id: '', provider_name: '', markup_percent: 15, auto_order: false, services: [] };
     let _EXT_SELECTED_IDS = new Set();
@@ -19438,7 +19465,7 @@ window.pgStudioSaveSource=pgStudioSaveSource;window.pgStudioDelete=pgStudioDelet
 window.pgStudioRollback=pgStudioRollback;window.pgStudioTestParser=pgStudioTestParser;window.pgStudioToggleKill=pgStudioToggleKill;
 </script>
 <script src="./assets/workspace-system.js?v=2"></script>
-<script src="./assets/next-console.js?v=2"></script>
+<script src="./assets/next-console.js?v=3"></script>
 </body>
 
 </html>

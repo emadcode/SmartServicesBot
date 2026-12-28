@@ -37,8 +37,10 @@ html[data-theme] {background:var(--nx-bg)}
 #adminWrap.next-shell #ssV3Sidebar .cc-nav-item[aria-current=page]{color:var(--nx-accent);background:var(--nx-selected);border-inline-start:2px solid var(--nx-accent)}
 #nextRail{display:none}
 @media(min-width:1025px){
- #adminWrap.next-shell.ss-v3-app,#adminWrap.next-shell.ss-v3-app.neon-collapsed{grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0}
- #adminWrap.next-shell #nextRail{display:flex;flex-direction:column;align-items:center;position:sticky;top:0;height:100dvh;grid-column:1;grid-row:1/3;background:var(--nx-rail);border-inline-end:1px solid var(--nx-line);padding:14px 8px;gap:8px;z-index:40;overflow:auto}
+ #adminWrap.next-shell.ss-v3-app,#adminWrap.next-shell.ss-v3-app.neon-collapsed{grid-template-columns:minmax(190px,220px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0}
+ #adminWrap.next-shell #nextRail{display:flex;flex-direction:column;align-items:stretch;position:sticky;top:0;height:100dvh;grid-column:1;grid-row:1/3;background:var(--nx-rail);border-inline-end:1px solid var(--nx-line);padding:12px 10px;gap:10px;z-index:40;overflow:hidden;min-width:0}
+ #adminWrap.next-shell.ss-v3-app.nx-menu-compact{grid-template-columns:72px minmax(0,1fr)}
+ #adminWrap.next-shell.nx-menu-compact #nextRail{padding:12px 8px}
  #adminWrap.next-shell #ssV3Top{grid-column:2;grid-row:1;position:sticky;top:0}
  #adminWrap.next-shell .saas-main{grid-column:2;grid-row:2}
  #adminWrap.next-shell #ssV3Top .lv-brand{display:none}
@@ -50,15 +52,50 @@ html[data-theme] {background:var(--nx-bg)}
  #adminWrap.next-shell #ssV3Sidebar .ws-drawer-close{display:inline-grid!important;place-items:center;min-width:44px;min-height:44px;color:var(--nx-ink);background:transparent;border:0;font-size:24px}
  #adminWrap.next-shell #ssV3Sidebar #neonCollapse{display:none}
 }
-#adminWrap.next-shell #nextRail :is(.nx-brand,.nx-rail-btn){display:grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0;flex:none;border:1px solid transparent;background:transparent!important;box-shadow:none;color:var(--nx-rail-ink);border-radius:12px;cursor:pointer}
-#adminWrap.next-shell #nextRail .nx-brand{margin-block-end:18px}
-#adminWrap.next-shell #nextRail .nx-brand img{width:32px;height:32px;border-radius:8px}
-#adminWrap.next-shell #nextRail .nx-rail-btn svg{width:22px;height:22px}
-#adminWrap.next-shell #nextRail .nx-rail-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#adminWrap.next-shell #nextRail .nx-rail-btn[aria-current=page]{background:var(--nx-feature)!important;color:var(--nx-feature-ink)}
-#adminWrap.next-shell #nextRail .nx-rail-btn:hover{border-color:var(--nx-muted)}
-#adminWrap.next-shell #nextRail .nx-rail-more{margin-block-start:auto}
-#adminWrap.next-shell #nextRail :is(button):focus-visible{outline:2px solid var(--nx-accent);outline-offset:2px}
+/* Persistent menu: shortcuts and the complete original route inventory.
+   Native disclosures retain keyboard navigation and avoid a grid of icons. */
+#adminWrap.next-shell #nextRail :is(button,summary){box-sizing:border-box;cursor:pointer}
+#adminWrap.next-shell #nextRail .nx-rail-header{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 0 6px;border-block-end:1px solid var(--nx-line)}
+#adminWrap.next-shell #nextRail :is(.nx-brand,.nx-rail-btn,.nx-rail-collapse){display:flex;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:44px;padding:8px;border:1px solid transparent;background:transparent!important;box-shadow:none;color:var(--nx-rail-ink);border-radius:8px;flex:none;font:600 13px/1.45 var(--ws-font);text-align:start}
+#adminWrap.next-shell #nextRail .nx-brand{flex:1;padding-inline:5px;color:var(--nx-ink)}
+#adminWrap.next-shell #nextRail .nx-brand img{width:30px;height:30px;border-radius:7px;flex:0 0 30px}
+#adminWrap.next-shell #nextRail .nx-brand-copy{font:650 13px/1.4 var(--ss-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#adminWrap.next-shell #nextRail .nx-rail-collapse{width:44px;height:44px;min-width:44px;justify-content:center;padding:9px}
+#adminWrap.next-shell #nextRail .nx-rail-collapse span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#adminWrap.next-shell #nextRail .nx-rail-collapse svg{width:18px;height:18px}
+#adminWrap.next-shell #nextRail .nx-rail-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#adminWrap.next-shell #nextRail .nx-nav-heading{color:var(--nx-muted);font:500 11px/1.45 var(--ws-font);margin:10px 8px 6px;text-align:start}
+#adminWrap.next-shell #nextRail .nx-rail-btn{width:100%;margin:1px 0;padding-inline:9px;text-align:start;white-space:normal;overflow-wrap:anywhere}
+#adminWrap.next-shell #nextRail .nx-rail-btn svg{width:19px;height:19px;flex:0 0 19px}
+#adminWrap.next-shell #nextRail .nx-rail-btn span{flex:1;min-width:0}
+#adminWrap.next-shell #nextRail .nx-rail-btn[aria-current=page]{background:var(--nx-selected)!important;color:var(--nx-accent);border-inline-start:2px solid var(--nx-accent);font-weight:700;padding-inline-start:8px}
+#adminWrap.next-shell #nextRail :is(.nx-rail-btn,.nx-nav-summary,.nx-rail-collapse):hover{background:var(--nx-soft)!important;border-color:var(--nx-line)}
+#adminWrap.next-shell #nextRail .nx-nav-sections{border-block-start:1px solid var(--nx-line);margin-block-start:9px;padding-block-start:5px}
+#adminWrap.next-shell #nextRail .nx-nav-group{margin:1px 0;min-width:0}
+#adminWrap.next-shell #nextRail .nx-nav-summary{display:flex;list-style:none;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:8px 9px;border:1px solid transparent;border-radius:8px;color:var(--nx-rail-ink);font:600 12px/1.5 var(--ws-font)}
+#adminWrap.next-shell #nextRail .nx-nav-summary::-webkit-details-marker{display:none}
+#adminWrap.next-shell #nextRail .nx-nav-summary span{min-width:0;overflow-wrap:anywhere}
+#adminWrap.next-shell #nextRail .nx-nav-summary svg{width:15px;height:15px;flex:0 0 15px;color:var(--nx-muted)}
+#adminWrap.next-shell #nextRail .nx-nav-group[open] .nx-nav-summary svg{transform:rotate(180deg)}
+#adminWrap.next-shell #nextRail .nx-group-active>.nx-nav-summary{color:var(--nx-accent);font-weight:700}
+#adminWrap.next-shell #nextRail .nx-nav-links{display:flex;flex-direction:column;padding-inline-start:7px;margin-inline-start:10px;border-inline-start:1px solid var(--nx-line)}
+#adminWrap.next-shell #nextRail .nx-nav-group:not([open]) .nx-nav-links{display:none}
+#adminWrap.next-shell #nextRail .nx-nav-links .nx-rail-btn{font-size:12px;font-weight:500}
+#adminWrap.next-shell #nextRail .nx-rail-footer{flex:none;border-block-start:1px solid var(--nx-line);padding-block-start:8px}
+#adminWrap.next-shell #nextRail .nx-rail-more{margin:0}
+#adminWrap.next-shell #nextRail :is(button,summary):focus-visible{outline:2px solid var(--nx-accent);outline-offset:-2px}
+#adminWrap.next-shell.nx-menu-compact #nextRail .nx-rail-header{flex-direction:column;gap:5px}
+#adminWrap.next-shell.nx-menu-compact #nextRail :is(.nx-brand,.nx-rail-btn){justify-content:center;width:48px;height:48px;margin:2px auto;padding:0;gap:0}
+#adminWrap.next-shell.nx-menu-compact #nextRail :is(.nx-brand-copy,.nx-rail-btn span){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#adminWrap.next-shell.nx-menu-compact #nextRail :is(.nx-nav-heading,.nx-nav-sections){display:none}
+#adminWrap.next-shell.nx-menu-compact #nextRail .nx-rail-btn[aria-current=page]{padding:0}
+@media(min-width:1025px) and (max-width:1180px){
+ #adminWrap.next-shell.ss-v3-app:not(.nx-menu-compact){grid-template-columns:190px minmax(0,1fr)}
+ #adminWrap.next-shell:not(.nx-menu-compact) #nextWorkspace,#adminWrap.next-shell:not(.nx-menu-compact) #nextOrders{padding-inline:16px}
+ #adminWrap.next-shell:not(.nx-menu-compact) .nx-main-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"metrics" "chart" "tasks" "methods"}
+ #adminWrap.next-shell:not(.nx-menu-compact) .nx-lower-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"recent" "review" "health"}
+ #adminWrap.next-shell:not(.nx-menu-compact) .nx-order-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #adminWrap.next-shell .saas-main>.section{min-width:0;max-width:100%;border-radius:0;box-shadow:none}
 #adminWrap.next-shell #tab-master{margin:0!important;padding:0!important;max-width:100%;min-width:0}
 #adminWrap.next-shell #ssV3Overview[hidden],#adminWrap.next-shell #nextHome[hidden]{display:none!important}

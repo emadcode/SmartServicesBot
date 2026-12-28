@@ -1,7 +1,7 @@
 name: SmartService isolated dashboard preview
 on:
   push:
-    branches: ["design/premium-workspace-2026", "redesign/operations-desktop-ribbon"]
+    branches: ["design/premium-workspace-2026", "redesign/operations-desktop-ribbon", "fix/dashboard-perf-menu"]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   preview:
-    if: github.ref == 'refs/heads/design/premium-workspace-2026' || github.ref == 'refs/heads/redesign/operations-desktop-ribbon'
+    if: github.ref == 'refs/heads/design/premium-workspace-2026' || github.ref == 'refs/heads/redesign/operations-desktop-ribbon' || github.ref == 'refs/heads/fix/dashboard-perf-menu'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,4 +54,5 @@ jobs:
           test ! -e site/_routes.json
           PREVIEW_BRANCH=premium-workspace-preview
           if [ "${GITHUB_REF_NAME}" = "redesign/operations-desktop-ribbon" ]; then PREVIEW_BRANCH=operations-studio-preview; fi
+          if [ "${GITHUB_REF_NAME}" = "fix/dashboard-perf-menu" ]; then PREVIEW_BRANCH=operations-perf-preview; fi
           npx --yes wrangler@4.177.0 pages deploy site --project-name=smartservicesbot --branch="$PREVIEW_BRANCH" --commit-hash="${GITHUB_SHA}"

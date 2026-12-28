@@ -6818,12 +6818,16 @@ def admin_api_state():
             if isinstance(_tx_it, dict) and str(_tx_it.get("type") or "").lower() == "deposit":
                 _tu = str(_tx_it.get("user_id") or "").strip()
                 dep_map_st[_tu] = round(dep_map_st.get(_tu, 0.0) + float(_tx_it.get("amount") or 0.0), 2)
+        # Request-local snapshot: reading/parsing the same entire orders file
+        # for every customer multiplied disk I/O and held DB_LOCK for seconds.
+        # Keep the original disk+memory merge rules and never cache balances.
+        orders_disk_snapshot = load_json_file(ORDERS_FILE, {})
         users_out = []
         for uid, info in db.items():
             if not isinstance(info, dict):
                 continue
             uid_s = str(uid)
-            u_ords_s = _get_merged_user_orders(uid_s)
+            u_ords_s = _get_merged_user_orders(uid_s, orders_disk=orders_disk_snapshot)
             fn_s = str(info.get("full_name") or "").strip() or names_map.get(uid_s, "")
             tot_sp_s = round(sum(float(o.get("price") or 0.0) for o in u_ords_s if str(o.get("status") or "").lower() not in ("failed", "rejected", "cancelled", "refunded")), 2)
             prev_s = [str(o.get("service_name") or o.get("service_id") or "") for o in reversed(u_ords_s[-3:]) if o.get("service_name") or o.get("service_id")]
@@ -19070,11 +19074,12 @@ def _extract_delivery_plain(delivery):
     return str(delivery or "").strip()
 
 
-def _get_merged_user_orders(uid_str):
-    """جلب طلبات العميل كاملة بدمج الذاكرة مع القرص لمنع فقدان أي طلب."""
+def _get_merged_user_orders(uid_str, orders_disk=None):
+    """Merge disk and memory; an optional request-local disk snapshot avoids repeated reads."""
     uid_k = str(uid_str)
     with DB_LOCK:
-        orders_disk = load_json_file(ORDERS_FILE, {})
+        if orders_disk is None:
+            orders_disk = load_json_file(ORDERS_FILE, {})
         mem_orders = USER_ORDERS.get(uid_k, []) if isinstance(USER_ORDERS, dict) else []
         disk_orders = orders_disk.get(uid_k, []) if isinstance(orders_disk, dict) else []
         merged_by_id = {}

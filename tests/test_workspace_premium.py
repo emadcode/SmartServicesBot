@@ -47,8 +47,8 @@ class WorkspacePremiumTests(unittest.TestCase):
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
     def test_next_console_contrast_and_isolation(self):
-        self.assertIn('./assets/next-console.css?v=1',PAGE)
-        self.assertIn('./assets/next-console.js?v=2',PAGE)
+        self.assertIn('./assets/next-console.css?v=2',PAGE)
+        self.assertIn('./assets/next-console.js?v=3',PAGE)
         self.assertNotIn('./assets/operations-studio.css',PAGE)
         self.assertNotIn('./assets/operations-studio.js',PAGE)
         dark,light=NEXT_CSS.split('html[data-theme="light"],html[data-theme="light"]',1)
