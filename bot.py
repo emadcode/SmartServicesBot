@@ -2459,6 +2459,38 @@ def get_usd_egp_rate():
     _RATE_CACHE["last_fetched"] = now
     return DEFAULT_FIXED_USD_EGP
 
+
+def _recalculate_usd_linked_services(new_rate):
+    """إعادة حساب أسعار الخدمات المربوطة بالدولار عند تغيير سعر الصرف في اللوحة."""
+    try:
+        rate = max(10.0, float(new_rate or DEFAULT_FIXED_USD_EGP))
+    except Exception:
+        rate = DEFAULT_FIXED_USD_EGP
+    if not isinstance(CUSTOM_SERVICES, dict):
+        return 0
+    updated = 0
+    for cs in CUSTOM_SERVICES.values():
+        if not isinstance(cs, dict):
+            continue
+        ext_curr = str(cs.get("ext_currency") or "").strip().upper()
+        ext_cost_usd = float(cs.get("ext_cost_usd") or 0.0)
+        if cs.get("is_external_api") and ext_curr in ("USD", "USDT") and ext_cost_usd > 0:
+            new_cost_egp = round(ext_cost_usd * rate, 2)
+            cs["ext_cost_egp"] = new_cost_egp
+            if not cs.get("ext_custom_price"):
+                mk_pct = float(cs.get("ext_markup_pct") or 0.0)
+                cs["price_egp"] = round(max(1.0, new_cost_egp * (1.0 + mk_pct / 100.0)), 2)
+            cs["price_usd"] = round(float(cs.get("price_egp") or 0.0) / rate, 2)
+            updated += 1
+        elif float(cs.get("price_usd") or 0.0) > 0 and (float(cs.get("price_egp") or 0.0) <= 0 or cs.get("usd_pegged")):
+            cs["price_egp"] = round(float(cs["price_usd"]) * rate, 2)
+            updated += 1
+        elif float(cs.get("price_egp") or 0.0) > 0:
+            cs["price_usd"] = round(float(cs["price_egp"]) / rate, 2)
+    if updated:
+        save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+    return updated
+
 def _sync_provider_balance_state(force=False, clear_if_funded=False, notify_topup=True):
     """مزامنة رصيد المزود تلقائياً ورصد أي إضافة رصيد جديدة مع مسح تنبيه نفاد الرصيد فور توفره."""
     now = time.time()
@@ -2754,6 +2786,10 @@ def calculate_service_price(s):
         except (ValueError, TypeError): pass
 
     cost = float(s.get('price_egp') or s.get('price') or s.get('rate') or 0.0)
+    if cost <= 0:
+        usd_val = float(s.get('price_usdt') or s.get('price_usd') or 0.0)
+        if usd_val > 0:
+            cost = round(usd_val * max(1.0, float(get_usd_egp_rate() or DEFAULT_FIXED_USD_EGP)), 2)
     if cost <= 0:
         return 0.0
     if s.get('is_custom') or s.get('is_external_api') or (s_id and isinstance(CUSTOM_SERVICES, dict) and s_id in CUSTOM_SERVICES):
@@ -7623,6 +7659,7 @@ def admin_api_settings():
                 PRICE_SETTINGS['custom_usd_egp_rate'] = round(float(fx_v), 2)
                 _RATE_CACHE['usd_egp'] = PRICE_SETTINGS['custom_usd_egp_rate']
                 _RATE_CACHE['last_fetched'] = time.time()
+                _recalculate_usd_linked_services(PRICE_SETTINGS['custom_usd_egp_rate'])
                 price_changed = True
         if 'orders_log_group' in data:
             _olg = str(data['orders_log_group'] or '').strip()
@@ -8904,6 +8941,14 @@ def admin_api_prices_bulk():
     svcs = get_available_services(force_refresh=False, include_unavailable=True) or []
     updated_cnt = 0
     with DB_LOCK:
+        if data.get("custom_usd_egp_rate") not in (None, ""):
+            fx_in = parse_amount(str(data.get("custom_usd_egp_rate")))
+            if fx_in and fx_in > 10.0:
+                PRICE_SETTINGS["custom_usd_egp_rate"] = round(float(fx_in), 2)
+                _RATE_CACHE["usd_egp"] = PRICE_SETTINGS["custom_usd_egp_rate"]
+                _RATE_CACHE["last_fetched"] = time.time()
+                _recalculate_usd_linked_services(PRICE_SETTINGS["custom_usd_egp_rate"])
+                save_json_file(PRICE_SETTINGS_FILE, PRICE_SETTINGS)
         if not cat_filter and not reset_all:
             PRICE_SETTINGS["profit_percent"] = round(pct_in, 2)
             PRICE_SETTINGS["fixed_markup"] = round(fix_in, 2)
@@ -28079,7 +28124,7 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
         out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
-        return mk_inline_btn(f"{s_name} | {out_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data="out_of_stock")
+        return mk_inline_btn(f"{s_name} | {out_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data=f"srv_{s_id}")
     if avail == 'unavailable':
         unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
         return mk_inline_btn(f"{s_name} | {unavail_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data="unavailable_service")
@@ -29027,8 +29072,13 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
 
     s_desc_clean = _format_customer_service_description(selected, lang=lang)
     icon = get_service_icon(s_name)
+    avail_status = _service_availability(selected)
+    is_oos_view = (avail_status == 'out_of_stock')
     raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
-    stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
+    if is_oos_view:
+        stock_val = 'Out of Stock' if lang == 'en' else 'نفد'
+    else:
+        stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
     sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
     raw_cat = (selected.get('category') or '').strip()
     cat_key, cat_label = categorize_service(selected)
@@ -29053,11 +29103,24 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
     p_btn_st = style_cfg.get("primary_btn")
     s_btn_st = style_cfg.get("secondary_btn")
     service_icon = _service_icon(service_id, s_name, selected)
-    promo_markup = InlineKeyboardMarkup(row_width=1).add(
-        mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", 'buy', animation_id=service_icon, style=p_btn_st, callback_data=f"buy_{service_id}"),
-        mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url),
-        mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", 'all_services', style=s_btn_st, callback_data="view_services")
-    )
+    if is_oos_view:
+        promo_markup = InlineKeyboardMarkup(row_width=2)
+        promo_markup.add(
+            mk_inline_btn("🔔 Notify me when available" if lang == 'en' else "🔔 نبهني عند التوفر", animation_id=service_icon, style=p_btn_st, callback_data=f"notify_stock_{service_id}")
+        )
+        promo_markup.add(
+            mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url)
+        )
+        promo_markup.row(
+            mk_inline_btn("↩️ Services" if lang == 'en' else "↩️ الخدمات", 'all_services', style=s_btn_st, callback_data="view_services"),
+            mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", 'home', style=s_btn_st, callback_data="back_welcome"),
+        )
+    else:
+        promo_markup = InlineKeyboardMarkup(row_width=1).add(
+            mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", 'buy', animation_id=service_icon, style=p_btn_st, callback_data=f"buy_{service_id}"),
+            mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url),
+            mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", 'all_services', style=s_btn_st, callback_data="view_services")
+        )
 
     if delete_msg_id:
         try: bot.delete_message(chat_id, delete_msg_id)
@@ -29180,7 +29243,7 @@ def show_details(call):
         return
     selected, _ = _find_service_by_callback_id(service_id, include_unavailable=True)
 
-    if not selected or _service_availability(selected) != 'available':
+    if not selected or _service_availability(selected) not in ('available', 'out_of_stock'):
         try: bot.answer_callback_query(call.id, "⚠️ This service is currently unavailable." if lang == 'en' else "⚠️ هذه الخدمة غير متوفرة حالياً.", show_alert=True)
         except: pass
         show_services_categories(call.message.chat.id, call.message.message_id)
@@ -29189,6 +29252,32 @@ def show_details(call):
     except: pass
 
     send_service_promo_view(call.message.chat.id, selected, delete_msg_id=call.message.message_id)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('notify_stock_'))
+def handle_notify_stock(call):
+    service_id = call.data.split('notify_stock_', 1)[1]
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    uid = str(call.from_user.id)
+    notify_file = os.path.join(DATA_DIR, "stock_notify.json")
+    with DB_LOCK:
+        watchers = load_json_file(notify_file, {})
+        if not isinstance(watchers, dict):
+            watchers = {}
+        lst = watchers.get(str(service_id))
+        if not isinstance(lst, list):
+            lst = []
+        if uid not in lst:
+            lst.append(uid)
+            watchers[str(service_id)] = lst
+            save_json_file(notify_file, watchers)
+            msg = "✅ Alert enabled! We will notify you as soon as this service is back in stock." if lang == 'en' else "✅ تم تفعيل التنبيه! سنراسلك فور توفر الخدمة مجدداً."
+        else:
+            msg = "🔔 You are already subscribed to restock alerts for this service." if lang == 'en' else "🔔 أنت مسجل بالفعل في تنبيه توفر هذه الخدمة."
+    try:
+        bot.answer_callback_query(call.id, msg, show_alert=True)
+    except Exception:
+        pass
 
 @bot.callback_query_handler(func=lambda call: call.data == 'out_of_stock')
 def handle_out_of_stock(call):
