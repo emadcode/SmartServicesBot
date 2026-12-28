@@ -1,0 +1,54 @@
+name: Activate reviewed admin performance release (one time)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/activate-admin-performance-once.yml']
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: activate-admin-performance-once
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: ${{ github.event.before == '7712bd323efa9c4c27e95dd56f527875449aeba4' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify reviewed tree, successful checks and fresh private backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
+        run: |
+          python - <<'PY'
+          import os, json, datetime, urllib.request
+          def request(path, token, data=None):
+              req = urllib.request.Request("https://api.github.com/"+path, data=None if data is None else json.dumps(data).encode(),
+                    headers={"Authorization":"Bearer "+token, "Accept":"application/vnd.github+json","User-Agent":"SmartServices-approved-performance-release","Content-Type":"application/json"})
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  payload=res.read()
+                  return json.loads(payload) if payload else None
+          repo=os.environ["GITHUB_REPOSITORY"]
+          assert repo=="emadcode/SmartServicesBot"
+          gh=os.environ["GH_TOKEN"]; vault=os.environ.get("PRIVATE_DATA_PAT")
+          assert vault, "Private backup credential unavailable"
+          head=request(f"repos/{repo}/branches/main",gh)["commit"]["sha"]
+          assert head==os.environ["GITHUB_SHA"], "Main moved: no deployment"
+          commit=request(f"repos/{repo}/commits/{head}",gh)
+          assert [p["sha"] for p in commit["parents"]]==["7712bd323efa9c4c27e95dd56f527875449aeba4"], "Unexpected parent"
+          assert {f["filename"] for f in commit["files"]}=={".github/workflows/activate-admin-performance-once.yml"}, "Unexpected changes"
+          reviewed=request(f"repos/{repo}/commits/f97b15967e793c4eec5ca00772eba4ffa1e57b87",gh)
+          merged=request(f"repos/{repo}/commits/7712bd323efa9c4c27e95dd56f527875449aeba4",gh)
+          assert reviewed["commit"]["tree"]["sha"]==merged["commit"]["tree"]["sha"]=="8df405b02b818915ee03c3188c93190a412b1666", "Review tree mismatch"
+          for rid in (52375406706,52375406635,52375406619,52375406627,52375377607):
+              result=request(f"repos/{repo}/actions/runs/{rid}",gh)
+              assert result["head_sha"]=="f97b15967e793c4eec5ca00772eba4ffa1e57b87" and result["conclusion"]=="success", "Security or payment check failed"
+          latest=request("repos/emadcode/SmartServicesBot-Data/commits?per_page=1",vault)[0]
+          backup=datetime.datetime.fromisoformat(latest["commit"]["committer"]["date"].replace("Z","+00:00"))
+          assert 0 <= (datetime.datetime.now(datetime.timezone.utc)-backup).total_seconds() <= 600, "Private backup not fresh; no restart"
+          runs=request(f"repos/{repo}/actions/workflows/bot-runner.yml/runs?per_page=5",gh)["workflow_runs"]
+          if any(r["head_sha"]==head and r["status"] in ("queued","in_progress","waiting","requested","pending") for r in runs):
+              print("Reviewed release already starting; no duplicate dispatch")
+          else:
+              request(f"repos/{repo}/actions/workflows/bot-runner.yml/dispatches",gh,{"ref":"main"})
+              print("Reviewed admin performance release and fresh private backup verified; runner dispatched")
+          PY
