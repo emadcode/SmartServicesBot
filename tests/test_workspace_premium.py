@@ -7,6 +7,8 @@ ROOT=Path(__file__).resolve().parents[1]
 PAGE=(ROOT/'docs/admin.html').read_text()
 CSS=(ROOT/'docs/assets/workspace-system.css').read_text()
 JS=(ROOT/'docs/assets/workspace-system.js').read_text()
+NEXT_CSS=(ROOT/'docs/assets/next-console.css').read_text()
+NEXT_JS=(ROOT/'docs/assets/next-console.js').read_text()
 class LayoutParser(HTMLParser):
     def __init__(self):
         super().__init__(); self.routes=set(); self.tabs=set();self.ids=[];self.bottom=[];self.scripts=[]
@@ -44,17 +46,30 @@ class WorkspacePremiumTests(unittest.TestCase):
             for fg,bg in pairs:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
-    def test_workbench_contrast_and_compact_assistant(self):
-        section=CSS.split("/* Workbench:",1)[1]
-        light,dark=section.split("html[data-theme=dark],body[data-theme=dark]",1)
-        for mode,source in [('light',light),('dark',dark.split('#adminWrap',1)[0])]:
-            tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})',source))
-            for fg,bg in [('ws-ink','ws-page'),('ws-muted','ws-surface'),('ws-accent','ws-surface'),('ws-accent','ws-selected'),('ws-on','ws-accent'),('wb-statement-text','wb-statement'),('wb-statement-muted','wb-statement')]:
+    def test_next_console_contrast_and_isolation(self):
+        self.assertIn('./assets/next-console.css?v=1',PAGE)
+        self.assertIn('./assets/next-console.js?v=1',PAGE)
+        self.assertNotIn('./assets/operations-studio.css',PAGE)
+        self.assertNotIn('./assets/operations-studio.js',PAGE)
+        dark,light=NEXT_CSS.split('html[data-theme="light"],html[data-theme="light"]',1)
+        light=light.split('html[data-theme] #adminWrap.next-shell',1)[0]
+        for mode,source in [('light',light),('dark',dark)]:
+            tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})(?=[;\s])',source))
+            for fg,bg in [('nx-ink','nx-bg'),('nx-ink','nx-panel'),('nx-muted','nx-panel'),('nx-accent','nx-panel'),('nx-on','nx-accent'),('nx-good','nx-good-bg'),('nx-warn','nx-warn-bg'),('nx-bad','nx-bad-bg'),('nx-feature-ink','nx-feature'),('nx-feature-muted','nx-feature'),('nx-rail-ink','nx-rail')]:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
-        self.assertIn('"statement" "attention" "trend" "ledger" "health"',section)
-        self.assertIn('height:auto;max-height:min(350px,60dvh',section)
-        self.assertIn('flex:0 0 auto;min-height:0;max-height:64px',section)
+        self.assertIn('grid-template-areas:"metrics chart" "tasks methods"',NEXT_CSS)
+        self.assertIn('grid-template-areas:"metrics" "chart" "tasks" "methods"',NEXT_CSS)
+        self.assertIn('nx-table tr{display:grid',NEXT_CSS)
+        self.assertIn('legacy.before(workspace)',NEXT_JS)
+        self.assertIn('oldOrderWorkspace.before(nextOrders)',NEXT_JS)
+        self.assertNotIn('fetch(',NEXT_JS)
+        self.assertNotIn('localStorage',NEXT_JS)
+        self.assertIn('window.ssPremiumOffline',NEXT_JS)
+        self.assertIn('window.ssNextOrders',NEXT_JS)
+        self.assertIn('reviewDialog.showModal()',NEXT_JS)
+        self.assertIn('height:auto;max-height:min(350px,60dvh',CSS)
+        self.assertIn('flex:0 0 auto;min-height:0;max-height:64px',CSS)
     def test_mobile_and_provenance(self):
         self.assertIn('env(safe-area-inset-bottom',CSS)
         self.assertIn('prefers-reduced-motion:reduce',CSS)

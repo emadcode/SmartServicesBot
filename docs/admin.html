@@ -28,7 +28,7 @@
   <script>if (location.hostname === 'emadcode.github.io') { location.replace('https://smartservicesbot.pages.dev/admin' + location.search + location.hash); }</script>
   <link rel="icon" type="image/svg+xml" href="./brand_logo.svg">
   <link rel="alternate icon" href="./bs_icon.png" type="image/png">
-  <script src="./sync.js?v=3.1.1"></script>
+  <script src="./sync.js?v=3.1.2"></script>
   <link rel="stylesheet" href="./assets/smart-saas.css?v=15">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=2">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="./assets/nora-orb.css?v=3">
   <link rel="stylesheet" href="./assets/workspace-system.css?v=1">
   <link rel="stylesheet" href="./assets/finance-analytics.css?v=1">
+  <link rel="stylesheet" href="./assets/next-console.css?v=1">
 </head>
 
 <body>
@@ -85,7 +86,7 @@
           استخدم مفتاح الإدارة الموجود في بوت تيليجرام لفتح لوحة المتجر. لا تشارك المفتاح مع أي شخص.
         </p>
         <div class="vx-auth-form">
-          <input id="gateApiInput" type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
+          <input id="gateApiInput" readonly type="text" placeholder="رابط سيرفر البوت https://... (اختياري)"
             style="display:none;">
           <label for="gateKeyInput" class="vx-auth-label" data-ws-ar="مفتاح الإدارة" data-ws-en="Admin key">مفتاح الإدارة</label>
           <div class="vx-auth-field">
@@ -4848,7 +4849,7 @@
       </p>
       <div style="margin-bottom:12px;">
         <label>🌐 رابط خادم البوت (API URL)</label>
-        <input id="apiUrlInput" style="width:100%" placeholder="https://smartservicesbot.onrender.com">
+        <input id="apiUrlInput" readonly style="width:100%" placeholder="https://smartservicesbot.onrender.com">
       </div>
       <div style="margin-bottom:16px;">
         <label>🔑 مفتاح الأدمن (ADMIN_WEB_TOKEN)</label>
@@ -4902,23 +4903,17 @@
      *  7. External Providers Auto-Sync (60s loop)    (renderExternalApiTab)
      * ============================================================================ */
     const qs = new URLSearchParams(location.search);
-    const _isStaticHostingUrl = (u) => {
-      const s = String(u || '');
-      if (/smartservicesbot\.pages\.dev/i.test(s)) return false;
-      return /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(s);
-    };
-    const _IS_STATIC_HOST = _isStaticHostingUrl(location.hostname || location.origin);
-    let API_BASE = (qs.get('api') || (!_IS_STATIC_HOST && (location.pathname.startsWith('/admin') || /smartservicesbot\.pages\.dev/i.test(location.hostname)) ? location.origin : '') || localStorage.getItem('ss_api_url') || '').replace(/\/+$/, '');
-    if (_isStaticHostingUrl(API_BASE)) {
-      API_BASE = '';
-      try { localStorage.removeItem('ss_api_url'); } catch (e) {}
-    }
+    // Authentication must never follow query parameters, saved API URLs, or
+    // discovery broadcasts to another origin. The Pages proxy handles failover.
+    const ADMIN_API_ORIGIN = location.origin;
+    let API_BASE = ADMIN_API_ORIGIN;
     window.API_BASE = API_BASE;
-    window.getAdminApiBase = () => API_BASE;
+    window.getAdminApiBase = () => ADMIN_API_ORIGIN;
     try {
-      if (qs.has('key') || qs.has('token')) {
+      if (qs.has('key') || qs.has('token') || qs.has('api')) {
         qs.delete('key');
         qs.delete('token');
+        qs.delete('api');
         const cleanQs = qs.toString();
         const cleanUrl = location.pathname + (cleanQs ? '?' + cleanQs : '') + (location.hash || '');
         if (history && history.replaceState) history.replaceState(null, '', cleanUrl);
@@ -5046,11 +5041,12 @@
     }
 
     function saveServerConfig() {
-      let url = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
-      if (url && !url.startsWith('http://') && !url.startsWith('https://')) {
-        url = !url.includes('.') ? `https://${url}.onrender.com` : `https://${url}`;
+      const requested = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
+      if (requested && requested !== ADMIN_API_ORIGIN) {
+        toast('رابط السيرفر ثابت لحماية مفتاح الأدمن.', true);
+        return;
       }
-      API_BASE = url;
+      API_BASE = ADMIN_API_ORIGIN;
       window.API_BASE = API_BASE;
       ADMIN_KEY = document.getElementById('apiKeyInput').value.trim();
       localStorage.setItem('ss_api_url', API_BASE);
@@ -5067,10 +5063,11 @@
     async function api(path, body = null, _retried = false) {
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         const discovered = await SmartSync.autoDiscoverApi(true);
-        if (discovered) { API_BASE = discovered; window.API_BASE = API_BASE; }
+        if (discovered === ADMIN_API_ORIGIN) { API_BASE = discovered; window.API_BASE = API_BASE; }
       }
-      if (!API_BASE) throw new Error('لم يتم الاتصال بسيرفر البوت بعد');
-      const url = API_BASE + path;
+      if (API_BASE !== ADMIN_API_ORIGIN) throw new Error('Unsafe admin API origin');
+      const url = ADMIN_API_ORIGIN + path;
+      if (new URL(url).origin !== ADMIN_API_ORIGIN) throw new Error('Unsafe admin request');
       const sameOrig = !!(window.location && window.location.origin && url.startsWith(window.location.origin));
       const opts = body
         ? { method: 'POST', credentials: sameOrig ? 'same-origin' : 'omit', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY }, body: JSON.stringify(body) }
@@ -5079,7 +5076,7 @@
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), body ? 28000 : 20000);
-        r = await fetch(url, { ...opts, signal: ctrl.signal });
+        r = await fetch(url, { ...opts, signal: ctrl.signal, redirect: 'error' });
         clearTimeout(timer);
         if (!_retried && [502, 503, 521, 530].includes(r.status)) {
           throw new Error('upstream_transient_' + r.status);
@@ -5090,10 +5087,7 @@
           if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
             fresh = await SmartSync.autoDiscoverApi('skip_current');
           }
-          if (!fresh && API_BASE !== 'https://smartservicesbot.pages.dev') {
-            const pOk = await fetch('https://smartservicesbot.pages.dev/health', { cache: 'no-store' }).then(x => x.ok).catch(() => false);
-            if (pOk) fresh = 'https://smartservicesbot.pages.dev';
-          }
+          if (fresh !== ADMIN_API_ORIGIN) fresh = '';
           const isLive = fresh && (fresh !== API_BASE || await fetch(fresh + '/health', { cache: 'no-store' }).then(x => x.ok).catch(() => false));
           if (isLive) {
             API_BASE = fresh;
@@ -5108,12 +5102,8 @@
       try { data = await r.json(); } catch (e) { }
       if (data === null && !_retried && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
-          if (_isStaticHostingUrl(API_BASE)) {
-            API_BASE = '';
-            localStorage.removeItem('ss_api_url');
-          }
           const fresh = await SmartSync.autoDiscoverApi('skip_current');
-          if (fresh && fresh !== API_BASE) {
+          if (fresh === ADMIN_API_ORIGIN && fresh !== API_BASE) {
             API_BASE = fresh;
             window.API_BASE = API_BASE;
             localStorage.setItem('ss_api_url', API_BASE);
@@ -5199,12 +5189,11 @@
 
     async function unlockWithGateKey() {
       const apiInp = (document.getElementById('gateApiInput')?.value || '').trim().replace(/\/+$/, '');
-      if (apiInp) {
-        API_BASE = apiInp.startsWith('http') ? apiInp : ('https://' + apiInp);
-        window.API_BASE = API_BASE;
-        localStorage.setItem('ss_api_url', API_BASE);
-        if (window.SmartSync) SmartSync.setApiUrl(API_BASE);
+      if (apiInp && apiInp !== ADMIN_API_ORIGIN) {
+        return lockAdminDashboard('رابط السيرفر ثابت لحماية مفتاح الأدمن.');
       }
+      API_BASE = ADMIN_API_ORIGIN;
+      window.API_BASE = API_BASE;
       const k = (document.getElementById('gateKeyInput')?.value || '').trim();
       if (!k) return lockAdminDashboard('⚠️ أدخل مفتاح الأدمن السري أولاً.');
       ADMIN_KEY = k;
@@ -5228,7 +5217,7 @@
       try {
         if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
           const fresh = await SmartSync.autoDiscoverApi(true);
-          if (fresh) {
+          if (fresh === ADMIN_API_ORIGIN) {
             API_BASE = fresh;
             localStorage.setItem('ss_api_url', API_BASE);
             const gInp = document.getElementById('gateApiInput');
@@ -5251,7 +5240,7 @@
         if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
           try {
             const discovered = await SmartSync.autoDiscoverApi(true);
-            if (discovered) {
+            if (discovered === ADMIN_API_ORIGIN) {
               API_BASE = discovered;
               localStorage.setItem('ss_api_url', API_BASE);
             }
@@ -5328,7 +5317,7 @@
             if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
               try {
                 const fresh = await SmartSync.autoDiscoverApi('skip_current');
-                if (fresh && fresh !== API_BASE) {
+                if (fresh === ADMIN_API_ORIGIN && fresh !== API_BASE) {
                   API_BASE = fresh;
                   localStorage.setItem('ss_api_url', API_BASE);
                   _IS_LOAD_IN_FLIGHT = false;
@@ -12266,7 +12255,7 @@
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
           const discovered = await SmartSync.autoDiscoverApi();
-          if (discovered) { API_BASE = discovered; window.API_BASE = API_BASE; }
+          if (discovered === ADMIN_API_ORIGIN) { API_BASE = discovered; window.API_BASE = API_BASE; }
         } catch (e) { }
       }
       const base = API_BASE;
@@ -12820,7 +12809,7 @@
       try {
         if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
           const fresh = await SmartSync.autoDiscoverApi(true);
-          if (fresh) {
+          if (fresh === ADMIN_API_ORIGIN) {
             API_BASE = fresh;
             localStorage.setItem('ss_api_url', API_BASE);
           }
@@ -13806,7 +13795,7 @@
       try {
         if (!_LIVE_SERVER_OK && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
           const fresh = await SmartSync.autoDiscoverApi('skip_current');
-          if (fresh) {
+          if (fresh === ADMIN_API_ORIGIN) {
             API_BASE = fresh;
             localStorage.setItem('ss_api_url', API_BASE);
             const gInp = document.getElementById('gateApiInput');
@@ -14872,7 +14861,7 @@
 
     // Ping server in background + instant auto-reconnect whenever tunnel rotates
     function _applyDiscoveredApiUrl(nextUrl) {
-      if (!nextUrl || nextUrl === API_BASE) return;
+      if (nextUrl !== ADMIN_API_ORIGIN || nextUrl === API_BASE) return;
       API_BASE = nextUrl;
       window.API_BASE = API_BASE;
       localStorage.setItem('ss_api_url', API_BASE);
@@ -14892,7 +14881,7 @@
       }
       const _runAutoPing = () => SmartSync.pingServer((p) => {
         const b = document.getElementById('serverPingBadge');
-        if (p.online && SmartSync.getApiUrl()) {
+        if (p.online && SmartSync.getApiUrl() === ADMIN_API_ORIGIN) {
           API_BASE = SmartSync.getApiUrl();
           window.API_BASE = API_BASE;
           localStorage.setItem('ss_api_url', API_BASE);
@@ -17668,6 +17657,7 @@ function ssV3OrderRender() {
       orderLabel(o.status),String(o.date||'').slice(0,10)].forEach((v,i)=>{
       const td=document.createElement('td');td.dataset.label=['الطلب','العميل','الخدمة','الإجمالي','الحالة','التاريخ'][i];
       if(i===0 && o.order_id!=null){const b=document.createElement('button');b.type='button';b.className='cc-btn';b.textContent=ccShortOrderId(v);b.title=String(v);b.setAttribute('aria-label','تفاصيل الطلب '+v);b.addEventListener('click',()=>openOrderDetail(o.order_id));td.append(b);}
+      else if(i===4){const statusLabel=document.createElement('span');statusLabel.className='studio-order-state';statusLabel.dataset.studioOrderState=orderKey(o.status);statusLabel.textContent=String(v);td.append(statusLabel);}
       else td.textContent=String(v);
       tr.append(td);
     });body.append(tr);
@@ -17676,6 +17666,7 @@ function ssV3OrderRender() {
   ccEl('ccOrderCount').textContent=ccNumber(filtered.length)+' طلب';
   ccEl('ccOrderPrev').disabled=ssV3OrderPage===0;
   ccEl('ccOrderNext').disabled=(ssV3OrderPage+1)*size>=filtered.length;
+  window.ssNextOrders?.(filtered,Array.isArray(ssV3Data?.orders)?orders:null,ssV3OrderPage,size,status,ssV3Live);
 }
 function ssV3Period(range) {
   if (!['week','month','year'].includes(range)) return;
@@ -19325,6 +19316,7 @@ window.pgStudioSaveSource=pgStudioSaveSource;window.pgStudioDelete=pgStudioDelet
 window.pgStudioRollback=pgStudioRollback;window.pgStudioTestParser=pgStudioTestParser;window.pgStudioToggleKill=pgStudioToggleKill;
 </script>
 <script src="./assets/workspace-system.js?v=1"></script>
+<script src="./assets/next-console.js?v=1"></script>
 </body>
 
 </html>

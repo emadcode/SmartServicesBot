@@ -25,10 +25,16 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Prepare public storefront artifact
+        run: |
+          mkdir -p /tmp/public-storefront
+          cp -a docs/. /tmp/public-storefront/
+          rm -f /tmp/public-storefront/admin.html
+          test ! -e /tmp/public-storefront/admin.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "docs"
+          path: "/tmp/public-storefront"
       - name: Deploy to GitHub Pages
         id: deployment
         continue-on-error: true

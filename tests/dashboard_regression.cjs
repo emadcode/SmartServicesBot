@@ -51,7 +51,9 @@ for(const period of ['week','month','year']){
   cards[0].click();
   assert.equal(ctx.route,'orders');
   assert.equal(nodes.ccOrderRows.children.length,8);
-  assert.equal(nodes.ccOrderRows.children[0].children[4].textContent,'بانتظار الدفع');
+  const stateBadge=nodes.ccOrderRows.children[0].children[4].children[0];
+  assert.equal(stateBadge.textContent,'بانتظار الدفع');
+  assert.equal(stateBadge.dataset.studioOrderState,'awaiting_payment');
   cards[1].click();
   assert.equal(nodes.ccOrderCount.textContent,'0 طلب');
 }

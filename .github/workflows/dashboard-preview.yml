@@ -1,15 +1,15 @@
 name: SmartService isolated dashboard preview
 on:
   push:
-    branches: ["design/premium-workspace-2026"]
+    branches: ["design/premium-workspace-2026", "redesign/operations-desktop-ribbon"]
 permissions:
   contents: read
 concurrency:
-  group: smartservice-premium-preview
+  group: smartservice-preview-${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
   preview:
-    if: github.ref == 'refs/heads/design/premium-workspace-2026'
+    if: github.ref == 'refs/heads/design/premium-workspace-2026' || github.ref == 'refs/heads/redesign/operations-desktop-ribbon'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +31,9 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/preview-dom" --no-audit --no-fund jsdom@26.1.0
           NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
+          STUDIO_TEST_DESKTOP=1 NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
+          STUDIO_TEST_DARK=1 NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
+          STUDIO_TEST_DARK=1 STUDIO_TEST_DESKTOP=1 NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
       - name: Upload review artifact
         uses: actions/upload-artifact@v4
         with:
@@ -49,4 +52,6 @@ jobs:
           curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/smartservicesbot" | jq -e '.success == true and .result.production_branch == "main"' >/dev/null
           test ! -d functions
           test ! -e site/_routes.json
-          npx --yes wrangler@4.177.0 pages deploy site --project-name=smartservicesbot --branch=premium-workspace-preview --commit-hash="${GITHUB_SHA}"
+          PREVIEW_BRANCH=premium-workspace-preview
+          if [ "${GITHUB_REF_NAME}" = "redesign/operations-desktop-ribbon" ]; then PREVIEW_BRANCH=operations-studio-preview; fi
+          npx --yes wrangler@4.177.0 pages deploy site --project-name=smartservicesbot --branch="$PREVIEW_BRANCH" --commit-hash="${GITHUB_SHA}"

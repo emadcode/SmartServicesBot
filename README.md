@@ -8,13 +8,29 @@ app_port: 7860
 pinned: false
 ---
 
-# SmartServicesBot
-Automated Telegram Bot & API Gateway with zero-intervention payment processing.
+<p align="center">
+  <img src="docs/brand_logo.svg" width="72" height="72" alt="SmartService logo">
+</p>
 
-## خطة المشروع
+<h1 align="center">SmartService</h1>
+<p align="center">Digital services and subscriptions, managed from one storefront.</p>
 
-راجع [خطة المشروع ومراحل التنفيذ](PROJECT_PLAN.md) لمعرفة المكونات والمهام ومعايير القبول.
+<p align="center">
+  <a href="https://smartservicesbot.pages.dev/">Visit the storefront</a>
+</p>
 
-توضح [خطة مركز العمليات ونورا](COMMAND_CENTER_PLAN.md) خريطة المشروع ومراحل تطوير لوحة الإدارة والتحقق منها.
+## About
 
-يوضح [تقرير إعادة التصميم](REDESIGN_REPORT.md) ما تم تنفيذه والتحقق منه، وتشرح [خطة التصميم](REDESIGN_PLAN.md) مراحل العمل.
+SmartService connects a Telegram storefront with order tracking, customer support and an administrator workspace.
+
+- Browse available services and subscription plans.
+- Follow order and payment status through the store and bot.
+- Contact support through the storefront.
+
+Payment availability and fulfilment depend on the selected service and verified transaction status.
+
+## Privacy & security
+
+The administration workspace is for authorized staff only. Customer records, transaction history, private credentials and internal operational documentation are not part of the public storefront.
+
+Please report security concerns privately through the repository owner's contact channels rather than posting customer details, credentials or payment evidence in a public issue.

@@ -25,8 +25,11 @@ verification={'ok':True,'sandbox_excluded':True,'evidence_only_policy':True,'sum
 runtime=(ROOT/'scripts/preview/fixture-runtime.js').read_text().replace('__SMARTSERVICE_FIXTURE__',json.dumps(state,ensure_ascii=False)).replace('__SMARTSERVICE_VERIFICATION__',json.dumps(verification,ensure_ascii=False))
 (site/'preview-fixture.js').write_text(runtime)
 p=site/'admin.html';html=p.read_text()
-html=html.replace('<script src="./sync.js?v=3.1.1"></script>','<script src="./preview-fixture.js"></script>\n  <script src="./sync.js?v=3.1.1"></script>',1)
+html=html.replace('<script src="./sync.js?v=3.1.2"></script>','<script src="./preview-fixture.js"></script>\n  <script src="./sync.js?v=3.1.2"></script>',1)
 html=html.replace('<title>SMART SERVICE','<title>DESIGN PREVIEW — SMART SERVICE',1)
+html=html.replace("dashboardPreference() || 'dark'","dashboardPreference() || 'light'",1)
+# An explicit theme link opens the isolated preview in the requested mode.
+html=html.replace('function dashboardPreference() {', "function dashboardPreference() { const previewTheme=new URLSearchParams(location.search).get('theme'); if (['light','dark'].includes(previewTheme)) return previewTheme;",1)
 p.write_text(html)
 # No backend proxy, external connections or real form submission from review origin.
 (site/'_headers').write_text("""/*
