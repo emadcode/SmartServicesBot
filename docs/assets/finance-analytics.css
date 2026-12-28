@@ -122,3 +122,114 @@ html[data-theme=dark] #adminWrap #ssV3Overview #ssEgyptSection{--ss-choro-0:#394
 #ssV3Overview .fa-auto-performance h3{font-size:13px;font-weight:700;color:var(--fa-ink);margin:0}
 #ssV3Overview .fa-auto-performance .fa-bars{margin-block-start:8px}
 @media(max-width:640px){#ssV3Overview .fa-verification-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}}
+
+/* Operations overview. Keep the existing controls and their document order. */
+#adminWrap #ssV3Overview {
+  --ops-accent: #19645c;
+  --ops-tint: #e7f3f0;
+  --ops-warn: #8b4c14;
+  --ops-warn-tint: #fff0db;
+}
+:is(html[data-theme="dark"], body[data-theme="dark"]) #adminWrap #ssV3Overview {
+  --ops-accent: #8fe0cd;
+  --ops-tint: #193632;
+  --ops-warn: #ffcc8a;
+  --ops-warn-tint: #382c21;
+}
+#adminWrap #ssV3Overview #ssOverviewHead h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.3;
+}
+#adminWrap #ssV3Overview #wbOverviewNav .wb-view-link[aria-pressed="true"] {
+  color: var(--ops-accent);
+  border-block-end-color: var(--ops-accent);
+}
+#adminWrap #ssV3Overview #paOpsBoard .wb-operations {
+  grid-template-columns: minmax(290px, .62fr) minmax(0, 1fr);
+  grid-template-areas: "statement statement" "attention trend" "ledger trend" "ledger health";
+  gap: 16px;
+}
+#adminWrap #ssV3Overview #paOpsBoard .wb-operations > .fa-summary {
+  --fa-ink: var(--ws-ink);
+  --fa-muted: var(--ws-muted);
+  --wb-statement-line: var(--ws-line);
+  background: transparent;
+  color: var(--ws-ink);
+  padding: 0;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary > .fa-section-header h2 {
+  color: var(--ws-ink);
+  font-weight: 700;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid {
+  grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button,
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
+  grid-column: auto;
+  padding: 14px;
+  min-height: 112px;
+  border: 1px solid var(--ws-line) !important;
+  border-radius: 10px;
+  background: var(--ws-surface) !important;
+  color: var(--ws-ink);
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
+  background: var(--ops-tint) !important;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button:hover {
+  background: var(--ws-sub) !important;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button :is(span, small) {
+  color: var(--ws-muted);
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button bdi {
+  color: var(--ws-ink);
+  line-height: 1.3;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > .fa-total bdi {
+  color: var(--ops-accent);
+  font-size: clamp(22px, 2.4vw, 36px);
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > .fa-kpi-review bdi {
+  color: var(--ops-warn);
+}
+#adminWrap #ssV3Overview #paOpsBoard :is(.wb-attention, .fa-ledger, #ssV3Analytics) {
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  padding: clamp(12px, 1.6vw, 20px);
+}
+#adminWrap #ssV3Overview #paOpsBoard .wb-attention .pa-review {
+  padding: 0;
+}
+#adminWrap #ssV3Overview #paOpsBoard .pa-review #paReviewList {
+  background: transparent;
+  padding-inline: 0;
+  border: 0;
+}
+#adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide {
+  min-height: 44px;
+  background: var(--ops-warn-tint) !important;
+  color: var(--ops-warn) !important;
+}
+#adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide:hover {
+  outline: 1px solid currentColor;
+}
+@media (max-width: 1050px) {
+  #adminWrap #ssV3Overview #paOpsBoard .wb-operations {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "statement" "attention" "trend" "ledger" "health";
+  }
+}
+@media (max-width: 640px) {
+  #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button,
+  #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
+    padding: 10px;
+    min-height: 94px;
+  }
+}
