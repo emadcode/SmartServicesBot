@@ -7,8 +7,8 @@ ROOT=Path(__file__).resolve().parents[1]
 PAGE=(ROOT/'docs/admin.html').read_text()
 CSS=(ROOT/'docs/assets/workspace-system.css').read_text()
 JS=(ROOT/'docs/assets/workspace-system.js').read_text()
-STUDIO_CSS=(ROOT/'docs/assets/operations-studio.css').read_text()
-STUDIO_JS=(ROOT/'docs/assets/operations-studio.js').read_text()
+NEXT_CSS=(ROOT/'docs/assets/next-console.css').read_text()
+NEXT_JS=(ROOT/'docs/assets/next-console.js').read_text()
 class LayoutParser(HTMLParser):
     def __init__(self):
         super().__init__(); self.routes=set(); self.tabs=set();self.ids=[];self.bottom=[];self.scripts=[]
@@ -46,35 +46,30 @@ class WorkspacePremiumTests(unittest.TestCase):
             for fg,bg in pairs:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
-    def test_studio_contrast_and_compact_assistant(self):
-        light,dark=STUDIO_CSS.split('html[data-theme="dark"],html[data-theme="dark"]',1)
-        for mode,source in [('light',light),('dark',dark.split('html #adminWrap',1)[0])]:
+    def test_next_console_contrast_and_isolation(self):
+        self.assertIn('./assets/next-console.css?v=1',PAGE)
+        self.assertIn('./assets/next-console.js?v=1',PAGE)
+        self.assertNotIn('./assets/operations-studio.css',PAGE)
+        self.assertNotIn('./assets/operations-studio.js',PAGE)
+        dark,light=NEXT_CSS.split('html[data-theme="light"],html[data-theme="light"]',1)
+        light=light.split('html[data-theme] #adminWrap.next-shell',1)[0]
+        for mode,source in [('light',light),('dark',dark)]:
             tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})(?=[;\s])',source))
-            for fg,bg in [('ws-ink','ws-page'),('ws-ink','ws-surface'),('ws-muted','ws-surface'),('ws-accent','ws-surface'),('ws-accent','ws-selected'),('ws-on','ws-accent'),('ws-ok','ws-ok-bg'),('ws-warn','ws-warn-bg'),('ws-bad','ws-bad-bg'),('studio-rail-text','studio-rail'),('studio-rail-active-text','studio-rail-active')]:
+            for fg,bg in [('nx-ink','nx-bg'),('nx-ink','nx-panel'),('nx-muted','nx-panel'),('nx-accent','nx-panel'),('nx-on','nx-accent'),('nx-good','nx-good-bg'),('nx-warn','nx-warn-bg'),('nx-bad','nx-bad-bg'),('nx-feature-ink','nx-feature'),('nx-feature-muted','nx-feature'),('nx-rail-ink','nx-rail')]:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
-            if mode=='dark':
-                for fg,bg in [('ws-ink','ws-page'),('ws-ink','ws-surface'),('ws-muted','ws-surface'),('studio-feature-ink','studio-statement'),('studio-feature-muted','studio-statement'),('studio-feature-accent','studio-statement')]:
-                    self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),7.0 if fg!='studio-feature-accent' else 4.5)
-        self.assertIn('"statement statement inspector" "attention attention inspector" "trend methods inspector" "health health health"',STUDIO_CSS)
-        self.assertIn('"statement" "attention" "trend" "methods" "health"',STUDIO_CSS)
+        self.assertIn('grid-template-areas:"metrics chart" "tasks methods"',NEXT_CSS)
+        self.assertIn('grid-template-areas:"metrics" "chart" "tasks" "methods"',NEXT_CSS)
+        self.assertIn('nx-table tr{display:grid',NEXT_CSS)
+        self.assertIn('legacy.before(workspace)',NEXT_JS)
+        self.assertIn('oldOrderWorkspace.before(nextOrders)',NEXT_JS)
+        self.assertNotIn('fetch(',NEXT_JS)
+        self.assertNotIn('localStorage',NEXT_JS)
+        self.assertIn('window.ssPremiumOffline',NEXT_JS)
+        self.assertIn('window.ssNextOrders',NEXT_JS)
+        self.assertIn('reviewDialog.showModal()',NEXT_JS)
         self.assertIn('height:auto;max-height:min(350px,60dvh',CSS)
         self.assertIn('flex:0 0 auto;min-height:0;max-height:64px',CSS)
-        self.assertNotIn('fetch(',STUDIO_JS)
-        self.assertNotIn('localStorage',STUDIO_JS)
-        self.assertIn("window.ssV3Navigate('deposits')",STUDIO_JS)
-        self.assertIn('dialog.showModal()',STUDIO_JS)
-        self.assertIn('window.ssStudioOffline',STUDIO_JS)
-        self.assertRegex(STUDIO_CSS,r'\.studio-operations-list \{\s*grid-area:attention;display:flex;flex-direction:column')
-        self.assertIn('.studio-operations-list>*{grid-area:auto!important',STUDIO_CSS)
-        self.assertIn('grid-template-areas:"lead" "attention" "metrics" "trend" "methods" "health"',STUDIO_CSS)
-        self.assertIn('grid-template-columns:minmax(0,1fr)!important',STUDIO_CSS)
-        self.assertIn('grid-template-columns:minmax(0,1fr) minmax(84px,.8fr) 48px!important',STUDIO_CSS)
-        self.assertIn('grid-template-areas:"statement trend trend" "focus methods methods" "attention attention inspector" "health health health"',STUDIO_CSS)
-        self.assertIn('grid-template-areas:"statement" "focus" "trend" "methods" "attention" "health"',STUDIO_CSS)
-        self.assertIn('window.ssStudioOrders',STUDIO_JS)
-        for bg in ['#92adff','#f1a16d','#f7cf78','#79d7a2']:
-            self.assertGreaterEqual(ratio('#151723',bg),7.0)
     def test_mobile_and_provenance(self):
         self.assertIn('env(safe-area-inset-bottom',CSS)
         self.assertIn('prefers-reduced-motion:reduce',CSS)
