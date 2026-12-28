@@ -18,7 +18,7 @@
   const geoEnglish = () => document.documentElement.lang.toLowerCase().startsWith('en');
   const geoT = (ar,en) => geoEnglish() ? en : ar;
   const geoName = row => geoEnglish() ? (row.en || row.ar) : (row.ar || row.en);
-  const geoN = n => window.SSFinanceModel?.formatNumber(n,geoEnglish()) ?? (n === null || n === undefined || n === '' || typeof n === 'boolean' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString(geoEnglish()?'en-GB':'ar-EG-u-nu-arab',{maximumFractionDigits:2}));
+  const geoN = n => window.SSFinanceModel?.formatNumber(n,geoEnglish()) ?? (n === null || n === undefined || n === '' || typeof n === 'boolean' || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString(geoEnglish()?'en-GB':'ar-EG-u-nu-latn',{maximumFractionDigits:2}));
   const geoMoney = n => window.SSFinanceModel?.formatMoney(n,geoEnglish()) ?? (geoN(n)==='—'?'—':geoN(n)+geoT(' ج.م',' EGP'));
   let requestId = 0;
   let activityFilter = 'all';
@@ -29,7 +29,7 @@
   ));
   const fmtNum = (n) => {
     const v = Number(n);
-    return Number.isFinite(v) ? v.toLocaleString(geoEnglish()?'en-GB':'ar-EG-u-nu-arab', { maximumFractionDigits: 2 }) : '—';
+    return Number.isFinite(v) ? v.toLocaleString(geoEnglish()?'en-GB':'ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) : '—';
   };
 
   function applyTheme(mode, remember = true) {
@@ -696,7 +696,7 @@
     function showPresence(count, label) {
       if (!presence) return;
       const valid = Number.isInteger(count) && count >= 0;
-      if (valid) lastPresence = new Date().toLocaleTimeString('ar-EG');
+      if (valid) lastPresence = new Date().toLocaleTimeString('ar-EG-u-nu-latn');
       presence.dataset.live = String(valid);
       document.getElementById('ssActiveCount').textContent = valid ? String(count) : '—';
       document.getElementById('ssActiveTime').textContent = valid

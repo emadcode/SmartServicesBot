@@ -10,9 +10,9 @@
   const nonnegative = n => { const v = num(n); return v !== null && v >= 0 ? v : null; };
   const count = n => { const v = nonnegative(n); return Number.isInteger(v) ? v : null; };
   const ar = n => Array.isArray(n) ? n : null;
-  const digits = (value, english=false) => String(value??'').replace(english?/[٠-٩]/g:/[0-9]/g,c=>english?String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)):'٠١٢٣٤٥٦٧٨٩'[Number(c)]);
+  const digits = value => String(value??'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16));
   const formatNumber = (value, english=false, max=2) => {
-    const n=num(value);return n===null?'—':new Intl.NumberFormat(english?'en-GB':'ar-EG-u-nu-arab',{minimumFractionDigits:0,maximumFractionDigits:max}).format(n);
+    const n=num(value);return n===null?'—':new Intl.NumberFormat(english?'en-GB':'ar-EG-u-nu-latn',{minimumFractionDigits:0,maximumFractionDigits:max}).format(n);
   };
   const formatMoney = (value,english=false) => num(value)===null?'—':formatNumber(value,english,2)+(english?' EGP':' ج.م');
   const roleCanFinance = s => ['super_admin','admin','finance'].includes(s?.admin_role) || !s?.admin_role;

@@ -97,7 +97,7 @@
   const defs=[
     ['revenue','قيمة الطلبات','Order value','إجمالي القيمة المسجلة','Total recorded value','finance',true],
     ['orders','الطلبات','Orders','كل الطلبات المسجلة','Total recorded orders','orders',false],
-    ['active','العملاء النشطون','Active customers','آخر ٣٠ يومًا','Last 30 days','users',false],
+    ['active','العملاء النشطون','Active customers','آخر 30 يومًا','Last 30 days','users',false],
     ['profit','أرباح اليوم','Today’s profit','حسب التكاليف المسجلة','From recorded costs','finance',false]
   ];
   const metricEls={};
@@ -111,7 +111,7 @@
   const chartTitle=node('div');chartTitle.append(lbl('h2','','قيمة الطلبات عبر الوقت','Order value over time'),lbl('p','','المعاملات المسجلة حسب الفترة','Recorded activity by period'));
   const period=node('div','nx-period');period.setAttribute('role','group');
   let range='month',series='revenue';
-  for(const [key,ar,eng] of [['week','٧ أيام','7d'],['month','٣٠ يوم','30d'],['year','سنة','1y']]){
+  for(const [key,ar,eng] of [['week','7 أيام','7d'],['month','30 يوم','30d'],['year','سنة','1y']]){
     const b=action(ar,eng,null,()=>{range=key;window.ssV3Period?.(key);drawChart();},'nx-period-button');b.dataset.nxPeriod=key;period.append(b);
   }
   ph.append(chartTitle,period);plot.append(ph);
@@ -183,10 +183,10 @@
     chartBody.replaceChildren();chartReading.textContent='—';rangeValue.textContent=model?(series==='revenue'?money(model.revenue):stat(model.orders)):'—';
     if(!model||!model.points.length){chartBody.append(node('p','nx-empty',t('لا توجد بيانات كافية للفترة','No data for this period')));chartNote.textContent='';return;}
     const maxVal=Math.max(0,...model.points.map(x=>x[series])),step=maxVal>0?Math.pow(10,Math.floor(Math.log10(maxVal))):1,max=maxVal>0?Math.ceil(maxVal/step)*step:1;
-    const axis=node('div','nx-chart-axis');for(let i=4;i>=0;i--)axis.append(node('bdi','',new Intl.NumberFormat(en()?'en-GB':'ar-EG',{notation:'compact',maximumFractionDigits:1}).format(max*i/4)));
+    const axis=node('div','nx-chart-axis');for(let i=4;i>=0;i--)axis.append(node('bdi','',new Intl.NumberFormat(en()?'en-GB':'ar-EG-u-nu-latn',{notation:'compact',maximumFractionDigits:1}).format(max*i/4)));
     const visual=node('div','nx-chart-visual'),bars=node('div','nx-bars'),labels=node('div','nx-x-labels');
     bars.style.setProperty('--nx-bars',model.points.length);labels.style.setProperty('--nx-bars',model.points.length);
-    const dateLabel=k=>{const dt=new Date(k+(k.length===7?'-01':'')+'T00:00:00Z');return isNaN(dt.valueOf())?safe(k):new Intl.DateTimeFormat(en()?'en-GB':'ar-EG',{month:'short',...(k.length===7?{}:{day:'numeric'}),timeZone:'UTC'}).format(dt);};
+    const dateLabel=k=>{const dt=new Date(k+(k.length===7?'-01':'')+'T00:00:00Z');return isNaN(dt.valueOf())?safe(k):new Intl.DateTimeFormat(en()?'en-GB':'ar-EG-u-nu-latn',{month:'short',...(k.length===7?{}:{day:'numeric'}),timeZone:'UTC'}).format(dt);};
     const pick=(b,r)=>{for(const e of bars.children)e.setAttribute('aria-pressed',String(e===b));chartReading.textContent=dateLabel(r.key)+' | '+money(r.revenue)+' | '+stat(r.orders)+' '+t('طلب','orders');};
     for(const r of model.points){const b=node('button','nx-bar');b.type='button';b.setAttribute('aria-label',dateLabel(r.key)+' '+chartText(r,series));const fill=node('span','nx-bar-fill');fill.style.height=(r[series]/max*100)+'%';b.append(fill);b.onfocus=b.onpointerenter=b.onclick=()=>pick(b,r);bars.append(b);labels.append(node('span','',dateLabel(r.key)));}
     visual.append(bars,labels);chartBody.append(axis,visual);pick(bars.lastElementChild,model.points.at(-1));chartNote.textContent=model.coverage===model.expected?t('تغطية كاملة للفترة','Full period coverage'):t('المجموع من السجلات المتوفرة فقط','Total from available records only');

@@ -33,7 +33,7 @@ class WorkspacePremiumTests(unittest.TestCase):
         self.assertEqual(p.bottom,['master','orders','deposits','users','more'])
         for id in ('gateKeyInput','authGateErr','wsSignIn','ssV3Top','ssV3Sidebar','wsMobileNav','ccSearch','neonDate','rpObservedTbody','rpCreditsTbody','depBody','ssNoraDialog','wsSnapshotStatus'):
             self.assertEqual(p.ids.count(id),1,id)
-        self.assertIn('./assets/workspace-system.js?v=1',p.scripts)
+        self.assertIn('./assets/workspace-system.js?v=2',p.scripts)
         auth=re.search(r'window.wsSignIn=async function\(\)\{(.*?)\n  \};',JS,re.S).group(1)
         self.assertIn('await window.unlockWithGateKey()',auth)
         self.assertIn('signingIn=true',auth)
@@ -48,7 +48,7 @@ class WorkspacePremiumTests(unittest.TestCase):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
     def test_next_console_contrast_and_isolation(self):
         self.assertIn('./assets/next-console.css?v=1',PAGE)
-        self.assertIn('./assets/next-console.js?v=1',PAGE)
+        self.assertIn('./assets/next-console.js?v=2',PAGE)
         self.assertNotIn('./assets/operations-studio.css',PAGE)
         self.assertNotIn('./assets/operations-studio.js',PAGE)
         dark,light=NEXT_CSS.split('html[data-theme="light"],html[data-theme="light"]',1)

@@ -1,0 +1,62 @@
+/* NEXT supplier catalogue; isolated from shared dashboard table styles. */
+#adminWrap.next-shell #tab-extapi{min-width:0;color:var(--nx-ink);background:var(--nx-bg)!important}
+#adminWrap.next-shell #tab-extapi :is(h2,h3){color:var(--nx-ink)!important;letter-spacing:0}
+#adminWrap.next-shell #tab-extapi h3{font-size:17px;line-height:1.45;margin:0}
+#adminWrap.next-shell #tab-extapi .ext-source-form{background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:12px;padding:18px;margin-block:18px 24px;min-width:0}
+#adminWrap.next-shell #tab-extapi .ext-source-form>.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:16px}
+#adminWrap.next-shell #tab-extapi .ext-source-form>.grid>div{min-width:0}
+#adminWrap.next-shell #tab-extapi .ext-source-form>.grid :is(input,select){width:100%!important;min-width:0;min-height:44px;margin-block:6px 0;background:var(--nx-soft)!important;color:var(--nx-ink)!important;border:1px solid var(--nx-line);box-shadow:none}
+#adminWrap.next-shell #tab-extapi .ext-source-form label{font-size:13px;color:var(--nx-muted);line-height:1.5}
+#adminWrap.next-shell #tab-extapi #extPullPreviewBox{background:var(--nx-panel)!important;border:1px solid var(--nx-line)!important;padding:16px!important}
+#adminWrap.next-shell #tab-extapi .ext-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 12px}
+#adminWrap.next-shell #tab-extapi .ext-section-head p{font-size:12px;color:var(--nx-muted);margin:3px 0 0}
+#adminWrap.next-shell #tab-extapi .ext-filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;margin-block-end:12px}
+#adminWrap.next-shell #tab-extapi .ext-filterbar :is(input,select){min-height:44px;max-width:100%;min-width:0;background:var(--nx-panel)!important;border:1px solid var(--nx-line);color:var(--nx-ink)!important;box-shadow:none}
+#adminWrap.next-shell #tab-extapi .ext-filterbar input{flex:1 1 220px}
+#adminWrap.next-shell #tab-extapi .ext-filterbar select{flex:0 1 180px}
+#adminWrap.next-shell #tab-extapi .ext-table-wrap{max-width:100%;overflow:auto;border:1px solid var(--nx-line);border-radius:12px;background:var(--nx-panel)}
+#adminWrap.next-shell #tab-extapi .ext-catalog-table{width:100%;border-collapse:collapse;table-layout:auto;min-width:760px}
+#adminWrap.next-shell #tab-extapi .ext-catalog-table :is(th,td){text-align:start;vertical-align:middle;padding:12px;border:0;border-block-end:1px solid var(--nx-line);white-space:normal;overflow-wrap:anywhere;color:var(--nx-ink);font-size:13px}
+#adminWrap.next-shell #tab-extapi .ext-catalog-table th{font-size:12px;font-weight:600;background:var(--nx-table-head)!important;color:var(--nx-muted)!important}
+#adminWrap.next-shell #tab-extapi .ext-catalog-table tr:last-child td{border-block-end:0}
+#adminWrap.next-shell #tab-extapi .ext-catalog-table tr:focus-within td{background:var(--nx-soft)}
+#adminWrap.next-shell #tab-extapi .ext-name{font-size:14px;color:var(--nx-ink);line-height:1.45;font-weight:650;display:block}
+#adminWrap.next-shell #tab-extapi .ext-meta{display:block;margin-top:4px;font-size:11px;line-height:1.6;color:var(--nx-muted);overflow-wrap:anywhere}
+#adminWrap.next-shell #tab-extapi .ext-money{font:650 15px/1.35 var(--ss-num);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--nx-ink);display:inline;direction:ltr}
+#adminWrap.next-shell #tab-extapi .ext-unit{display:block;font-size:10px;color:var(--nx-muted);margin-block-start:2px}
+#adminWrap.next-shell #tab-extapi .ext-stock{font:650 14px/1.3 var(--ss-num);font-variant-numeric:tabular-nums}
+#adminWrap.next-shell #tab-extapi .ext-status{display:inline-flex;align-items:center;gap:5px;color:var(--nx-muted);font-size:11px;font-weight:600}
+#adminWrap.next-shell #tab-extapi .ext-status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+#adminWrap.next-shell #tab-extapi .ext-status[data-state="good"]{color:var(--nx-good)}
+#adminWrap.next-shell #tab-extapi .ext-status[data-state="warn"]{color:var(--nx-warn)}
+#adminWrap.next-shell #tab-extapi .ext-status[data-state="bad"]{color:var(--nx-bad)}
+#adminWrap.next-shell #tab-extapi .ext-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0}
+#adminWrap.next-shell #tab-extapi .ext-actions button{width:auto!important;min-width:44px;min-height:44px;flex:0 0 auto;white-space:nowrap;padding:8px;border:1px solid transparent;border-radius:7px;background:transparent!important;color:var(--nx-muted)!important;box-shadow:none;font:600 12px/1.25 var(--ws-font)}
+#adminWrap.next-shell #tab-extapi .ext-actions button:is(:hover,:focus-visible){background:var(--nx-soft)!important;border-color:var(--nx-line);color:var(--nx-ink)!important}
+#adminWrap.next-shell #tab-extapi .ext-actions button[data-service-action="edit"]{color:var(--nx-accent)!important}
+#adminWrap.next-shell #tab-extapi .ext-actions button:is([data-service-action="delete"],[data-prov-action="delete"]){color:var(--nx-bad)!important}
+#adminWrap.next-shell #tab-extapi .ext-actions button:disabled{opacity:.4;cursor:not-allowed}
+#adminWrap.next-shell #tab-extapi .ext-empty{font-size:13px;color:var(--nx-muted)!important;padding:24px!important;text-align:center!important}
+#adminWrap.next-shell #tab-extapi #extProviderCount,#adminWrap.next-shell #tab-extapi #extImportedCount{color:var(--nx-muted);font-size:12px}
+@media(max-width:1000px){
+  #adminWrap.next-shell #tab-extapi .ext-table-wrap{border:0;background:transparent;overflow:visible}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table{display:block;min-width:0;width:100%}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table thead{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table tbody{display:grid;gap:10px}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:10px;padding:10px 12px;min-width:0}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table td{display:block;min-width:0;padding:8px 0!important;border-block-end:1px solid var(--nx-line)!important}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table td[data-label]::before{content:attr(data-label);display:block;color:var(--nx-muted);font-size:11px;font-weight:500;margin-block-end:3px}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table :is(.ext-primary,.ext-end,.ext-empty,.ext-service-id){grid-column:1/-1}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table .ext-primary{padding-block-start:4px!important}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table .ext-end{border:0!important;padding-block-end:0!important}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table .ext-actions{justify-content:space-between}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table .ext-actions button{flex:1;max-width:100%;text-align:center}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table .ext-money{font-size:16px}
+  #adminWrap.next-shell #tab-extapi .ext-catalog-table .ext-unit{display:inline;margin-inline-start:4px}
+}
+@media(max-width:430px){
+  #adminWrap.next-shell #tab-extapi .ext-source-form,#adminWrap.next-shell #tab-extapi #extPullPreviewBox{padding:12px!important}
+  #adminWrap.next-shell #tab-extapi .ext-filterbar :is(input,select){flex:1 1 100%}
+  #adminWrap.next-shell #tab-extapi .ext-actions{gap:2px}
+  #adminWrap.next-shell #tab-extapi .ext-actions button{padding:7px 4px;font-size:12px}
+}

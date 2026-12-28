@@ -189,7 +189,7 @@
     const eye=document.querySelector('#adminAuthGate .vx-auth-eye');
     if(eye){const toggle=eye.getAttribute('aria-pressed')==='true'?tr('إخفاء المفتاح','Hide key'):tr('إظهار المفتاح','Show key');eye.title=toggle;eye.setAttribute('aria-label',toggle);}
     translateText($('ssV3Top'));translateText(nav);
-    const options={week:['آخر ٧ أيام','Last 7 days'],month:['آخر ٣٠ يومًا','Last 30 days'],year:['آخر سنة','Last year']};
+    const options={week:['آخر 7 أيام','Last 7 days'],month:['آخر 30 يومًا','Last 30 days'],year:['آخر سنة','Last year']};
     for(const id of ['neonDate','wsMobileDate'])for(const option of ( $(id)?.querySelectorAll('option')||[] )){
       const copy=options[option.value];if(copy)option.textContent=en()?copy[1]:copy[0];
     }
