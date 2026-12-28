@@ -328,7 +328,30 @@
      No synthetic "online" state and no new polling. */
   let available=Boolean(window._wsLastFetch);
   let stale=false;
+  const cairoDay = new Intl.DateTimeFormat('en-CA', {dateStyle:'short', timeZone:'Africa/Cairo'});
+  function updateTodayProfit() {
+    const value = $('wbTodayProfitValue');
+    if (!value) return;
+    const snapshotTime = window._wsLastFetch;
+    const preview = window.__SMARTSERVICE_PREVIEW_FIXTURE__;
+    const currentDay = Number.isFinite(snapshotTime) &&
+      cairoDay.format(snapshotTime) === cairoDay.format(Date.now());
+    const amount = window.STATE?.analytics?.overview?.today_profit_egp;
+    const hasAmount = typeof amount === 'number' && Number.isFinite(amount);
+    const show = hasAmount && ((available && currentDay) || preview);
+    value.textContent = show
+      ? new Intl.NumberFormat(en() ? 'en-EG' : 'ar-EG', {
+          style:'currency', currency:'EGP',
+          minimumFractionDigits:Number.isInteger(amount) ? 0 : 2
+        }).format(amount)
+      : '—';
+    $('wbTodayProfitDetail').textContent = show
+      ? stale && !preview ? tr('آخر بيانات محمّلة · توقيت القاهرة','Last loaded snapshot · Cairo time')
+        : tr('حسب تكاليف الطلبات المسجلة · توقيت القاهرة','Based on recorded order costs · Cairo time')
+      : tr('بيانات أرباح اليوم غير متاحة','Today’s profit is unavailable');
+  }
   function updateSnapshot(name=activeRoute()){
+    updateTodayProfit();
     const badge=$('wsSnapshotStatus');if(!badge)return;
     const isSandbox=name==='gateway_test';
     const isPreview=location.hostname.endsWith('.pages.dev')&&location.hostname!=='smartservicesbot.pages.dev';
@@ -345,6 +368,7 @@
       time.textContent=tr('آخر تحميل ناجح: ','Last successful fetch: ')+new Intl.DateTimeFormat(en()?'en-GB':'ar-EG',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'}).format(date);
     }else time.removeAttribute('datetime');
   }
+  document.addEventListener('ss-today-profit-mounted',updateTodayProfit,{once:true});
   window.wsRecordFetch=function(){available=true;stale=false;updateSnapshot();};
   const previousOffline=window.ssLiveViewOffline;
   if(previousOffline)window.ssLiveViewOffline=function(lock){
@@ -539,13 +563,25 @@
     action('العملاء','Customers','users','<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>')
   );attention.append(actions);
   const ledgerHead=ledger.querySelector('header');if(ledgerHead)ledgerHead.classList.add('wb-ledger-heading');
-  panes.Operations.append(summary,attention,trend,ledger,health);
+  const today = document.createElement('section');
+  today.className = 'wb-today-profit';
+  today.setAttribute('aria-labelledby','wbTodayProfitTitle');
+  const todayTitle = label('h2','أرباح اليوم','Today’s profit');
+  todayTitle.id = 'wbTodayProfitTitle';
+  const todayValue = document.createElement('bdi');
+  todayValue.id = 'wbTodayProfitValue';
+  todayValue.setAttribute('aria-live','polite');
+  const todayDetail = document.createElement('p');
+  todayDetail.id = 'wbTodayProfitDetail';
+  today.append(todayTitle,todayValue,todayDetail);
+  panes.Operations.append(today,summary,attention,trend,ledger,health);
   const financeOverview=document.createElement('section');financeOverview.className='wb-analysis-strip';
   const financeTitle=label('h2','حركة الشحن والتحقق','Recharge and verification');financeOverview.append(financeTitle,submetrics,verification);
   panes.Financial.append(financeOverview,methods,secondary);
   panes.Geography.append(map,live);
   board.replaceChildren(panes.Operations,panes.Financial,panes.Geography);
   header?.after(nav);select('Operations');
+  document.dispatchEvent(new Event('ss-today-profit-mounted'));
   // Switch to the appropriate content when existing dashboard routes request it.
   const originalNavigate=window.ssV3Navigate;
   if(originalNavigate)window.ssV3Navigate=function(name,...args){
