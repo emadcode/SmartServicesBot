@@ -340,7 +340,7 @@
     const hasAmount = typeof amount === 'number' && Number.isFinite(amount);
     const show = hasAmount && ((available && currentDay) || preview);
     value.textContent = show
-      ? new Intl.NumberFormat(en() ? 'en-EG' : 'ar-EG', {
+      ? new Intl.NumberFormat(en() ? 'en-EG' : 'ar-EG-u-nu-latn', {
           style:'currency', currency:'EGP',
           minimumFractionDigits:Number.isInteger(amount) ? 0 : 2
         }).format(amount)
@@ -365,7 +365,7 @@
     if(!isSandbox&&!window.__SMARTSERVICE_PREVIEW_FIXTURE__&&available&&Number.isFinite(window._wsLastFetch)){
       const date=new Date(window._wsLastFetch);
       time.dateTime=date.toISOString();
-      time.textContent=tr('آخر تحميل ناجح: ','Last successful fetch: ')+new Intl.DateTimeFormat(en()?'en-GB':'ar-EG',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'}).format(date);
+      time.textContent=tr('آخر تحميل ناجح: ','Last successful fetch: ')+new Intl.DateTimeFormat(en()?'en-GB':'ar-EG-u-nu-latn',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'}).format(date);
     }else time.removeAttribute('datetime');
   }
   document.addEventListener('ss-today-profit-mounted',updateTodayProfit,{once:true});
@@ -649,10 +649,10 @@
     action('العملاء','Customers','users','<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>')
   );attention.append(actions);
   const ledgerHead=ledger.querySelector('header');if(ledgerHead)ledgerHead.classList.add('wb-ledger-heading');
-  const today = document.createElement('section');
+  const today = document.createElement('div');
   today.className = 'wb-today-profit';
   today.setAttribute('aria-labelledby','wbTodayProfitTitle');
-  const todayTitle = label('h2','أرباح اليوم','Today’s profit');
+  const todayTitle = label('span','أرباح اليوم','Today’s profit');
   todayTitle.id = 'wbTodayProfitTitle';
   const todayValue = document.createElement('bdi');
   todayValue.id = 'wbTodayProfitValue';
@@ -660,7 +660,14 @@
   const todayDetail = document.createElement('p');
   todayDetail.id = 'wbTodayProfitDetail';
   today.append(todayTitle,todayValue,todayDetail);
-  panes.Operations.append(today,summary,attention,trend,ledger,health);
+  summary.querySelector('.fa-summary-grid').append(today);
+  const reviewTitle=review.querySelector('h2');
+  reviewTitle.id='opsReviewTitle';
+  const reviewAction=review.querySelector('.pa-wide');
+  if(reviewAction)review.querySelector('header').append(reviewAction);
+  const stock=get('outOfStockAlertBanner');
+  if(stock)get('tab-master').before(stock);
+  panes.Operations.append(attention,trend,summary,ledger,health);
   const financeOverview=document.createElement('section');financeOverview.className='wb-analysis-strip';
   const financeTitle=label('h2','حركة الشحن والتحقق','Recharge and verification');financeOverview.append(financeTitle,submetrics,verification);
   panes.Financial.append(financeOverview,methods,secondary);
@@ -684,7 +691,18 @@
     launcher.innerHTML='<svg class="ss-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14v-3m4 6V8m4 11V5m4 10V9"/></svg>';
     launcher.append(label('span','نورا','Nora'));
     launcher.addEventListener('click',()=>window.toggleAiAssistantDrawer?.(!get('ssNoraDialog')?.open));
-    top.insertBefore(launcher,get('wsSearchToggle')||top.firstChild);
+    const noraBar=document.createElement('footer');
+    noraBar.id='opsNoraBar';
+    noraBar.append(launcher);
+    overview.append(noraBar);
+    if(!get('tab-master').classList.contains('active'))top.insertBefore(launcher,get('wsSearchToggle')||top.firstChild);
+    new MutationObserver(()=>{
+      const target=get('tab-master').classList.contains('active')?noraBar:top;
+      if(launcher.parentElement!==target){
+        if(target===top)top.insertBefore(launcher,get('wsSearchToggle')||top.firstChild);
+        else target.append(launcher);
+      }
+    }).observe(get('tab-master'),{attributes:true,attributeFilter:['class']});
   }
   // Contextual route rails replace repeated card menus on secondary pages.
   // They're distinct from the global navigation and retain every destination.
