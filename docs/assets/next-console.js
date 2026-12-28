@@ -30,32 +30,88 @@
     const p=document.createElementNS(ns,'path');p.setAttribute('d',paths[name]||paths.menu);e.append(p);return e;
   };
   const action=(ar,eng,icon,cb,cls='nx-btn')=>{const b=node('button',cls);b.type='button';if(icon)b.append(svg(icon));b.append(lbl('span','',ar,eng));b.addEventListener('click',cb);return b;};
-  const nav=route=>window.ssV3Navigate?.(route);
+  const nav=route=>{
+    window.ssV3Navigate?.(route);
+    // Reports already lives inside the overview's financial view. Make that
+    // view visible when selecting the labelled navigation item.
+    if(route==='reports')$('wbNavFinancial')?.click();
+    else if(route==='master')$('wbNavOperations')?.click();
+  };
   const sidebar=$('ssV3Sidebar'),desktop=matchMedia('(min-width:1025px)');
-  const rail=node('nav','nx-rail');rail.id='nextRail';rail.setAttribute('aria-label',t('تنقل الإدارة','Admin navigation'));
-  const logo=node('button','nx-brand');logo.type='button';logo.setAttribute('aria-label','SmartService');logo.onclick=()=>nav('master');
-  const img=assign(node('img'),{src:'./brand_logo.svg',alt:'',width:'32',height:'32'});logo.append(img);rail.append(logo);
-  const railItems=[
-    ['master','الرئيسية','Home','home',['master','reports']],
-    ['orders','الطلبات','Orders','orders',['orders','offbot','returns','reseller_orders','tickets']],
-    ['deposits','الشحن','Top ups','money',['deposits','real_transfers','payments','finance','phone_feed','receipt_ai','gateway_test']],
-    ['prices','المتجر','Store','store',['prices','website','bot_studio','tg_bot','botstyle','botlooks','add_service']],
-    ['users','العملاء','Customers','users',['users','merchants','merchant_prices']],
-    ['monitoring','المراقبة','Monitoring','chart',['monitoring','provider','api_monitor','extapi','automation']],
-    ['settings','إعدادات','Settings','settings',['settings','security','backups']]
-  ];
-  const railButtons=[];
-  for(const [key,ar,eng,icon,group] of railItems){
-    const b=action(ar,eng,icon,()=>nav(key),'nx-rail-btn');b.dataset.nxRoute=key;b.title=t(ar,eng);b.setAttribute('aria-label',b.title);
-    railButtons.push({b,group,ar,eng});rail.append(b);
+  const mobileMenu=$('wsMobileNav')?.querySelector('[data-ws-route="more"]');
+  if(mobileMenu){
+    const label=mobileMenu.querySelector('span');
+    if(label){label.dataset.wsAr='القائمة';label.dataset.wsEn='Menu';label.textContent=t('القائمة','Menu');}
+    mobileMenu.setAttribute('aria-controls',sidebar.id);mobileMenu.setAttribute('aria-expanded','false');
+    mobileMenu.setAttribute('aria-label',t('القائمة','Menu'));
+    // The original mobile drawer also closes through its backdrop, Escape or
+    // route selection. Reflect its existing modal state rather than guessing.
+    new MutationObserver(()=>mobileMenu.setAttribute('aria-expanded',String(!desktop.matches&&sidebar.getAttribute('aria-modal')==='true')))
+      .observe(sidebar,{attributes:true,attributeFilter:['aria-modal']});
   }
-  const more=action('كل الأقسام','All sections','menu',()=>openNav(),'nx-rail-btn nx-rail-more');more.id='nextAllRoutes';more.setAttribute('aria-controls',sidebar.id);more.setAttribute('aria-expanded','false');rail.append(more);
+  const rail=node('nav','nx-rail');rail.id='nextRail';
+  rail.setAttribute('aria-label',t('قائمة الإدارة','Admin menu'));
+  const railHeader=node('header','nx-rail-header');
+  const logo=node('button','nx-brand');logo.type='button';logo.setAttribute('aria-label','SmartService');logo.onclick=()=>nav('master');
+  const img=assign(node('img'),{src:'./brand_logo.svg',alt:'',width:'32',height:'32'});
+  logo.append(img,node('span','nx-brand-copy','SmartService'));railHeader.append(logo);
+  const collapse=action('طي شريط القوائم','Collapse menu','menu',()=>setCompact(!app.classList.contains('nx-menu-compact')),'nx-rail-collapse');
+  collapse.id='nextMenuToggle';collapse.setAttribute('aria-controls','nextMenuGroups');railHeader.append(collapse);rail.append(railHeader);
+  const railScroll=node('div','nx-rail-scroll');railScroll.id='nextMenuGroups';rail.append(railScroll);
+  const quick=node('section','nx-nav-quick');quick.setAttribute('aria-labelledby','nextQuickLabel');
+  const quickHeading=lbl('h2','nx-nav-heading','الوصول السريع','Quick access');quickHeading.id='nextQuickLabel';quick.append(quickHeading);
+  const pinned=[
+    ['master','نظرة عامة','Overview'],['orders','الطلبات','Orders'],['users','العملاء','Customers'],
+    ['deposits','طلبات الشحن','Top ups'],['prices','المنتجات والخدمات','Products & services'],
+    ['extapi','استيراد الخدمات','Service imports']
+  ];
+  const pinnedKeys=new Set(pinned.map(x=>x[0]));
+  const sourceButtons=[...sidebar.querySelectorAll('[data-cc-key]')];
+  const sourceFor=key=>sourceButtons.find(b=>b.dataset.ccKey===key);
+  const railButtons=[],railGroups=[];
+  function addRoute(parent,source,ar,eng){
+    if(!source)return;
+    const key=source.dataset.ccKey,label=source.querySelector('[data-ws-ar][data-ws-en]');
+    ar=ar||label?.dataset.wsAr||source.title||key;eng=eng||label?.dataset.wsEn||key;
+    const b=action(ar,eng,null,()=>nav(key),'nx-rail-btn');b.dataset.nxRoute=key;
+    const sourceIcon=source.querySelector('svg');
+    const icon=sourceIcon?sourceIcon.cloneNode(true):svg('menu');
+    icon.removeAttribute('id');icon.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));icon.setAttribute('aria-hidden','true');
+    b.prepend(icon);railButtons.push({b,key,ar,eng});parent.append(b);
+  }
+  pinned.forEach(([key,ar,eng])=>addRoute(quick,sourceFor(key),ar,eng));railScroll.append(quick);
+  const sections=node('section','nx-nav-sections');const sectionsHeading=lbl('h2','nx-nav-heading','أقسام الإدارة','Workspace sections');
+  sectionsHeading.id='nextSectionsLabel';sections.setAttribute('aria-labelledby',sectionsHeading.id);sections.append(sectionsHeading);
+  for(const sourceGroup of sidebar.querySelectorAll('.cc-nav-group')){
+    const heading=sourceGroup.querySelector('summary');
+    const routes=[...sourceGroup.querySelectorAll('[data-cc-key]')].filter(b=>!pinnedKeys.has(b.dataset.ccKey));
+    if(!routes.length)continue;
+    const details=node('details','nx-nav-group'),summary=node('summary','nx-nav-summary');
+    summary.append(lbl('span','',heading?.dataset.wsAr||heading?.textContent||'قسم',heading?.dataset.wsEn||'Section'));
+    const chevron=svg('menu');chevron.setAttribute('viewBox','0 0 24 24');chevron.querySelector('path').setAttribute('d','m6 9 6 6 6-6');
+    summary.append(chevron);details.append(summary);
+    const groupBody=node('div','nx-nav-links');routes.forEach(b=>addRoute(groupBody,b));
+    details.append(groupBody);sections.append(details);
+    railGroups.push({details,keys:routes.map(b=>b.dataset.ccKey)});
+  }
+  railScroll.append(sections);
+  const more=action('كل الأقسام','All sections','menu',()=>openNav(),'nx-rail-btn nx-rail-more');
+  more.id='nextAllRoutes';more.setAttribute('aria-controls',sidebar.id);more.setAttribute('aria-expanded','false');
+  const railFooter=node('footer','nx-rail-footer');railFooter.append(more);rail.append(railFooter);
   app.insertBefore(rail,sidebar);app.classList.add('next-shell');
+  function setCompact(compact){
+    app.classList.toggle('nx-menu-compact',compact);
+    collapse.setAttribute('aria-expanded',String(!compact));
+    const ar=compact?'توسيع شريط القوائم':'طي شريط القوائم',eng=compact?'Expand menu':'Collapse menu';
+    const label=collapse.querySelector('span');label.dataset.nxAr=ar;label.dataset.nxEn=eng;label.textContent=t(ar,eng);
+    collapse.title=t(ar,eng);collapse.setAttribute('aria-label',collapse.title);
+  }
+  setCompact(false);
   let drawer=false,focusFrom=null;
   const inertTargets=[$('ssV3Top'),$('wsMainContent'),rail];
   function openNav(){
     if(!desktop.matches){window.ssV3Menu?.(true);return;}
-    if(drawer){closeNav();return;}
+    if(drawer)return;
     focusFrom=document.activeElement;drawer=true;app.classList.remove('neon-collapsed');app.classList.add('nx-nav-open','cc-menu-open');
     sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true');more.setAttribute('aria-expanded','true');
     inertTargets.forEach(e=>{if(e)e.inert=true;});$('wsDrawerClose')?.focus();
@@ -70,8 +126,24 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer)closeNav();});
   const oldMenu=window.ssV3Menu;window.ssV3Menu=function(open){if(desktop.matches){if(open)openNav();else closeNav();return;}return oldMenu?.(open);};
   function activeRoute(){return app.querySelector('.section.active[id^="tab-"]')?.id.slice(4)||'master';}
-  function updateRail(){const active=activeRoute();for(const {b,group,ar,eng} of railButtons){b.title=t(ar,eng);b.setAttribute('aria-label',b.title);if(group.includes(active))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}more.setAttribute('aria-label',t('كل الأقسام','All sections'));}
-  const pageObserver=new MutationObserver(updateRail);for(const section of app.querySelectorAll('.section[id^="tab-"]'))pageObserver.observe(section,{attributes:true,attributeFilter:['class']});
+  let lastRailRoute=null;
+  function updateRail(name=activeRoute()){
+    const active=name==='master'&&board.dataset.wbView==='Financial'?'reports':name;
+    const changed=lastRailRoute!==active;lastRailRoute=active;
+    for(const {b,key,ar,eng} of railButtons){
+      b.title=t(ar,eng);b.setAttribute('aria-label',b.title);
+      if(key===active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+    }
+    for(const group of railGroups){
+      const selected=group.keys.includes(active);group.details.classList.toggle('nx-group-active',selected);
+      if(selected&&changed)group.details.open=true;
+    }
+    rail.setAttribute('aria-label',t('قائمة الإدارة','Admin menu'));
+    more.title=t('كل الأقسام','All sections');more.setAttribute('aria-label',more.title);
+    setCompact(app.classList.contains('nx-menu-compact'));
+  }
+  const previousSelect=window.ssV3Select;
+  window.ssV3Select=function(name){const result=previousSelect?.(name);updateRail(name);return result;};
 
   // Fresh overview, a sibling of the old visualization. The legacy analytics
   // and verified geography remain accessible via their original view controls.
@@ -90,7 +162,7 @@
   const home=node('div','nx-home');home.id='nextHome';workspace.append(home);
   legacy.before(workspace);
   function mode(){return board.dataset.wbView||'Operations';}
-  function updateView(){const key=mode();home.hidden=key!=='Operations';legacy.hidden=key==='Operations';for(const b of tabButtons)b.setAttribute('aria-pressed',String(b.dataset.nxView===key));if(key!=='Operations')legacy.classList.add('nx-legacy-detail');else legacy.classList.remove('nx-legacy-detail');}
+  function updateView(){const key=mode();home.hidden=key!=='Operations';legacy.hidden=key==='Operations';for(const b of tabButtons)b.setAttribute('aria-pressed',String(b.dataset.nxView===key));if(key!=='Operations')legacy.classList.add('nx-legacy-detail');else legacy.classList.remove('nx-legacy-detail');updateRail();}
   new MutationObserver(updateView).observe(board,{attributes:true,attributeFilter:['data-wb-view']});updateView();
 
   const stats=node('div','nx-metrics');stats.id='nxMetricGrid';
