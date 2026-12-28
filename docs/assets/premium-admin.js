@@ -10,9 +10,9 @@
   const nonnegative = n => { const v = num(n); return v !== null && v >= 0 ? v : null; };
   const count = n => { const v = nonnegative(n); return Number.isInteger(v) ? v : null; };
   const ar = n => Array.isArray(n) ? n : null;
-  const digits = (value, english=false) => String(value??'').replace(english?/[٠-٩]/g:/[0-9]/g,c=>english?String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)):'٠١٢٣٤٥٦٧٨٩'[Number(c)]);
+  const digits = value => String(value??'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c<'۰'?0x660:0x6f0)));
   const formatNumber = (value, english=false, max=2) => {
-    const n=num(value);return n===null?'—':new Intl.NumberFormat(english?'en-GB':'ar-EG-u-nu-arab',{minimumFractionDigits:0,maximumFractionDigits:max}).format(n);
+    const n=num(value);return n===null?'—':new Intl.NumberFormat(english?'en-GB':'ar-EG-u-nu-latn',{minimumFractionDigits:0,maximumFractionDigits:max}).format(n);
   };
   const formatMoney = (value,english=false) => num(value)===null?'—':formatNumber(value,english,2)+(english?' EGP':' ج.م');
   const roleCanFinance = s => ['super_admin','admin','finance'].includes(s?.admin_role) || !s?.admin_role;
@@ -112,7 +112,7 @@
   if(!overview||!D||!M)return;
   const isEnglish=()=>document.documentElement.lang.toLowerCase().startsWith('en');
   const t=(ar,en)=>isEnglish()?en:M.digits(ar);
-  const locale=()=>isEnglish()?'en-GB':'ar-EG-u-nu-arab';
+  const locale=()=>isEnglish()?'en-GB':'ar-EG-u-nu-latn';
   const money=v=>M.formatMoney(v,isEnglish());
   const count=v=>M.count(v)===null?'—':M.formatNumber(v,isEnglish(),0);
   const fmtDate=k=>{ if(!k)return '—'; const monthly=k.length===7; const date=new Date(k+(monthly?'-01':'')+'T00:00:00Z');return Number.isNaN(date.valueOf())?k:new Intl.DateTimeFormat(locale(),{month:'short',...(monthly?{year:'2-digit'}:{day:'numeric'}),timeZone:'UTC'}).format(date); };
@@ -132,11 +132,41 @@
     if(!data){empty(target,missing());return;}
     const rows=data.filter(d=>d&&typeof d==='object');
     if(!rows.length){empty(target,t('لا توجد طلبات شحن معلّقة','No pending recharge requests'));return;}
-    rows.slice(0,3).forEach(d=>{
-      const row=el('div',undefined,'pa-queue-row'),info=el('span',undefined,'pa-queue-info'),id=String(d.id||d.req_id||'');
-      info.append(el('b',String(d.method||d.gateway||t('طلب شحن','Recharge request')).slice(0,70)),el('small',id||'—'));
-      row.append(info,el('bdi',money(d.amount_egp??d.amount)));target.append(row);
-    });
+    const table=el('table',undefined,'ops-review-table');
+    table.setAttribute('aria-labelledby','opsReviewTitle');
+    const thead=table.createTHead(), headings=thead.insertRow();
+    for(const label of [t('المرجع','Reference'),t('المبلغ','Amount'),t('الحالة','Status'),t('العمر','Age'),t('الإجراء','Action')]){
+      const th=el('th',label);th.scope='col';headings.append(th);
+    }
+    const body=table.createTBody();
+    const relative=new Intl.RelativeTimeFormat(locale(),{numeric:'always'});
+    for(const request of rows.slice(0,3)){
+      const row=body.insertRow();
+      const id=String(request.id||request.req_id||'');
+      const reference=row.insertCell();
+      reference.append(el('bdi',id||'—'));
+      reference.title=String(request.method||request.gateway||t('طلب شحن','Recharge request'));
+      row.insertCell().append(el('bdi',money(request.amount_egp??request.amount),'ops-amount'));
+      row.insertCell().append(el('span',t('بانتظار المراجعة','Awaiting review'),'ops-chip'));
+      const date=typeof request.created_at==='number'
+        ? request.created_at*(request.created_at<1e12?1000:1)
+        : Date.parse(request.created_at);
+      const minutes=Math.floor((Date.now()-date)/60000);
+      const age=Number.isFinite(minutes)&&minutes>=0
+        ? minutes>=1440?relative.format(-Math.floor(minutes/1440),'day')
+          : minutes>=60?relative.format(-Math.floor(minutes/60),'hour'):relative.format(-minutes,'minute')
+        : '—';
+      row.insertCell().textContent=age;
+      const review=el('button',t('مراجعة','Review'),'ops-review-link');review.type='button';
+      review.setAttribute('aria-label',t('مراجعة طلب الشحن ','Review recharge request ')+id);
+      review.addEventListener('click',()=>{
+        ssV3Navigate('deposits');
+        const input=id&&$('depAmt_'+id);
+        if(input)input.focus();
+      });
+      row.insertCell().append(review);
+    }
+    target.append(table);
   }
   function transactionRows(data){
     if(!data){emptyTable(missing());return;}
@@ -182,6 +212,9 @@
   function auditRows(data){const dest=$('faAudit');dest.replaceChildren();if(!data||!data.length){const item=el('li',data?t('لا يوجد سجل نشاط متاح','No audit records available'):missing(),'fa-empty');dest.append(item);return;}data.slice(0,4).filter(Boolean).forEach(a=>{const item=el('li');item.append(el('strong',String(a.action||'—').slice(0,100)),el('small',M.digits(String(a.time||a.timestamp||'—').slice(0,30),isEnglish())));dest.append(item);});}
   function drawChart(state){
     const range=typeof ssV3Range==='string'?ssV3Range:'month', model=M.chartSeries(state,range), target=$('ccChart'), rows=$('faChartRows');
+    const period=range==='week'?t('آخر 7 أيام','last 7 days'):range==='year'?t('آخر 12 شهرًا','last 12 months'):t('آخر 30 يومًا','last 30 days');
+    const chartHeading=$('ssV3Analytics').querySelector('h2');
+    chartHeading.textContent=series==='value'?t('ما قيمة الطلبات؟','Order value?')+' '+period:t('ما عدد الطلبات؟','Order count?')+' '+period;
     target.replaceChildren();rows.replaceChildren();set('paRevenueChart',money(model?.revenue));set('faOrdersChart',count(model?.orders));
     const comparison=$('faChartComparison');comparison.hidden=true;
     const historical=M.num(state?.analytics?.overview?.revenue_7d_change_pct);
