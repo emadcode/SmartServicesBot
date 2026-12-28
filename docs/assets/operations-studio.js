@@ -123,21 +123,83 @@
   secondaryMetrics.id='studioMobileSummary';
   secondaryMetrics.append(label(element('summary'),'باقي مؤشرات المتجر','More store metrics'));
   if(summary)summary.before(secondaryMetrics);
+  // Night layout follows the approved reference: four compact KPIs beside
+  // the chart, two action cards beside payment distribution, then the ledger.
+  // One original set of financial nodes is rehomed; no fabricated data.
+  const darkFocus=element('section','studio-dark-focus');darkFocus.id='studioDarkFocus';
+  darkFocus.setAttribute('aria-label',tr('متابعة الشحن','Recharge follow-up'));
+  const verifiedCard=element('button','studio-dark-followup');verifiedCard.type='button';
+  const verifiedLabel=label(element('span'),'شحن تلقائي موثّق','Verified automatic credits');
+  const verifiedValue=element('bdi','', '—');verifiedValue.id='studioDarkVerified';
+  const verifiedHint=label(element('small'),'من أحدث سجل المحفظة','From the recent wallet ledger');
+  verifiedCard.append(verifiedLabel,verifiedValue,verifiedHint);
+  verifiedCard.addEventListener('click',()=>window.ssV3Navigate('real_transfers'));
+  darkFocus.append(verifiedCard);overview.insertBefore(darkFocus,attention);
+  const sourceVerified=$('faVerifiedCredits');
+  function updateVerified(){verifiedValue.textContent=sourceVerified?.textContent||'—';}
+  if(sourceVerified)new MutationObserver(updateVerified).observe(sourceVerified,{childList:true,characterData:true,subtree:true});
+  updateVerified();
   const narrow=matchMedia('(max-width:700px)');
   function layoutPhone(){
-    const isPhone=narrow.matches;
+    const isPhone=narrow.matches, dark=root.dataset.theme==='dark';
     shell.classList.toggle('studio-phone',isPhone);
-    if(isPhone){
+    shell.classList.toggle('studio-night-layout',dark);
+    primary.forEach((node,i)=>markers[i].after(node));
+    if(summary)secondaryMetrics.after(summary);
+    if(dark){
+      if(primary[1])darkFocus.prepend(primary[1]);
+      darkFocus.hidden=false;lead.hidden=true;secondaryMetrics.hidden=true;
+    }else if(isPhone){
       for(const node of primary)leadGrid.append(node);
       if(summary)secondaryMetrics.append(summary);
-      lead.hidden=false;secondaryMetrics.hidden=false;
+      lead.hidden=false;secondaryMetrics.hidden=false;darkFocus.hidden=true;
     }else{
-      primary.forEach((node,i)=>markers[i].after(node));
-      if(summary)secondaryMetrics.after(summary);
-      lead.hidden=true;secondaryMetrics.hidden=true;
+      lead.hidden=true;secondaryMetrics.hidden=true;darkFocus.hidden=true;
     }
   }
-  narrow.addEventListener('change',layoutPhone);layoutPhone();
+  narrow.addEventListener('change',layoutPhone);
+  new MutationObserver(layoutPhone).observe(root,{attributes:true,attributeFilter:['data-theme']});
+  layoutPhone();
+
+  // Actual order states from the already authenticated order list. The card
+  // totals describe only records loaded into that list, not all-time totals.
+  const orderWorkspace=$('ccOrderWorkspace');
+  const orderPanel=element('section','studio-order-summary');orderPanel.id='studioOrderSummary';
+  const orderTitle=label(element('h3'),'حالة الطلبات المسجلة','Order status');
+  const orderScope=element('p','studio-order-scope');orderScope.id='studioOrderScope';
+  const ordersGrid=element('div','studio-order-cards');orderPanel.append(orderTitle,orderScope,ordersGrid);
+  const orderDefs=[
+    ['pending','معلقة','Pending','neutral'],
+    ['awaiting_payment','بانتظار الدفع','Awaiting payment','orange'],
+    ['processing','قيد التنفيذ','Processing','amber'],
+    ['completed','مكتملة','Completed','green']
+  ];
+  const orderButtons=[];
+  for(const [key,ar,en,tone] of orderDefs){
+    const b=element('button','studio-order-card');b.type='button';b.dataset.studioOrderFilter=key;b.dataset.tone=tone;
+    b.append(label(element('span','studio-order-caption'),ar,en),element('bdi','studio-order-count','—'));
+    b.setAttribute('aria-controls','ccOrderRows');b.setAttribute('aria-pressed','false');
+    b.addEventListener('click',()=>{window.showOrderSubset?.(key);});
+    orderButtons.push(b);ordersGrid.append(b);
+  }
+  if(orderWorkspace)orderWorkspace.before(orderPanel);
+  let orderCounts=null,orderLive=false,orderFilter='';
+  function paintOrderCards(){
+    orderScope.textContent=orderCounts===null?tr('بانتظار قائمة الطلبات من السيرفر','Waiting for the server order list'):
+      orderLive?tr('عدد الطلبات في السجل المحمّل فقط','Counts in the loaded order records only'):tr('آخر قائمة محفوظة؛ غير متصل','Last saved order list; disconnected');
+    for(const b of orderButtons){
+      const key=b.dataset.studioOrderFilter;
+      b.querySelector('bdi').textContent=orderCounts===null?'—':(window.SSFinanceModel?.formatNumber(orderCounts[key]||0,english(),0)??String(orderCounts[key]||0));
+      b.setAttribute('aria-pressed',String(orderFilter===key));
+    }
+  }
+  window.ssStudioOrders=(rows,isLive,filter)=>{
+    orderLive=isLive===true;orderFilter=String(filter||'');
+    orderCounts=Array.isArray(rows)?Object.fromEntries(orderDefs.map(([key])=>[key,0])):null;
+    if(orderCounts)for(const record of rows){const key=String(record?.status||'').trim().toLowerCase();if(Object.hasOwn(orderCounts,key))orderCounts[key]++;}
+    paintOrderCards();
+  };
+  paintOrderCards();
 
   const inspector=element('aside','studio-inspector');
   inspector.id='studioInspector';inspector.setAttribute('aria-labelledby','studioInspectorHeading');
@@ -231,10 +293,11 @@
     return true;
   };
   window.ssStudioOffline=lock=>{
-    live=false;
-    if(lock){records=[];selected=null;if(dialog.open)dialog.close();}
+    live=false;orderLive=false;
+    if(lock){records=[];selected=null;orderCounts=null;if(dialog.open)dialog.close();}
+    paintOrderCards();
     paint();
   };
-  new MutationObserver(()=>{updateNav();paint();}).observe(root,{attributes:true,attributeFilter:['lang','dir']});
+  new MutationObserver(()=>{updateNav();paint();paintOrderCards();darkFocus.setAttribute('aria-label',tr('متابعة الشحن','Recharge follow-up'));}).observe(root,{attributes:true,attributeFilter:['lang','dir']});
   paint();
 })();

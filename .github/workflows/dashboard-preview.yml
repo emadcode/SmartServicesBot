@@ -32,6 +32,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/preview-dom" --no-audit --no-fund jsdom@26.1.0
           NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
           STUDIO_TEST_DESKTOP=1 NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
+          STUDIO_TEST_DARK=1 NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
+          STUDIO_TEST_DARK=1 STUDIO_TEST_DESKTOP=1 NODE_PATH="$RUNNER_TEMP/preview-dom/node_modules" node tests/preview_entry.cjs "$RUNNER_TEMP/smartservice-preview/site"
       - name: Upload review artifact
         uses: actions/upload-artifact@v4
         with:

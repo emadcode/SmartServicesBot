@@ -201,7 +201,7 @@
     if(id==='faMethodBars'){
       const total=valid.reduce((n,r)=>n+r[1],0);
       if(total>0&&valid.length<=6){
-        const wrapper=el('div',undefined,'studio-method-ring-wrap'),ring=el('div',undefined,'studio-method-ring');ring.setAttribute('aria-hidden','true');
+        const wrapper=el('div',undefined,'studio-method-ring-wrap'),ring=el('div',undefined,'studio-method-ring');ring.setAttribute('aria-hidden','true');wrapper.style.gridRow='1 / span '+valid.length;
         const segments=valid.map(r=>r[1]);
         let start=0;ring.style.background='conic-gradient('+segments.map((v,i)=>{const from=start;start+=v/total*100;return 'var(--studio-chart-'+i+') '+from+'% '+start+'%';}).join(',')+')';
         const center=el('div',undefined,'studio-ring-center');center.append(el('bdi',money(total)),el('small',t('قيمة مسجلة','Recorded value')));ring.append(center);

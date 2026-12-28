@@ -70,6 +70,11 @@ class WorkspacePremiumTests(unittest.TestCase):
         self.assertIn('grid-template-areas:"lead" "attention" "metrics" "trend" "methods" "health"',STUDIO_CSS)
         self.assertIn('grid-template-columns:minmax(0,1fr)!important',STUDIO_CSS)
         self.assertIn('grid-template-columns:minmax(0,1fr) minmax(84px,.8fr) 48px!important',STUDIO_CSS)
+        self.assertIn('grid-template-areas:"statement trend trend" "focus methods methods" "attention attention inspector" "health health health"',STUDIO_CSS)
+        self.assertIn('grid-template-areas:"statement" "focus" "trend" "methods" "attention" "health"',STUDIO_CSS)
+        self.assertIn('window.ssStudioOrders',STUDIO_JS)
+        for bg in ['#92adff','#f1a16d','#f7cf78','#79d7a2']:
+            self.assertGreaterEqual(ratio('#151723',bg),7.0)
     def test_mobile_and_provenance(self):
         self.assertIn('env(safe-area-inset-bottom',CSS)
         self.assertIn('prefers-reduced-motion:reduce',CSS)

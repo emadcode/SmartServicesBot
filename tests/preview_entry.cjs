@@ -62,9 +62,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(el('wbViewOperations').contains(el('studioInspector')),true);
   assert.equal(el('wbViewOperations').contains(el('faMethodBars')),true);
   assert(el('paTransfers').closest('.studio-operations-list'));
-  assert.equal(el('studioMobileLead').hidden,desktop);
-  assert.equal(el('studioMobileSummary').hidden,desktop);
-  if(!desktop){
+  const initialNight=w.document.documentElement.dataset.theme==='dark';
+  assert.equal(el('studioMobileLead').hidden,desktop||initialNight);
+  assert.equal(el('studioMobileSummary').hidden,desktop||initialNight);
+  assert.equal(el('studioDarkFocus').hidden,!initialNight);
+  if(initialNight){
+    assert(el('studioDarkFocus').contains(el('paReview')));
+    assert(el('paRevenue').closest('.fa-summary-grid'));
+    assert.equal(el('paRevenue').closest('.fa-summary-grid').children.length,4);
+    assert.equal(el('studioDarkVerified').textContent,el('faVerifiedCredits').textContent);
+  }else if(!desktop){
     assert(el('studioMobileMetrics').contains(el('paRevenue')));
     assert(el('studioMobileMetrics').contains(el('paReview')));
     assert(el('studioMobileSummary').contains(el('faActiveCustomers')));
@@ -138,10 +145,26 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal((await w.fetch(origin+'/admin/api/state')).status,403);
   assert.equal((await w.fetch(origin+'/admin/api/state',{headers:{'X-Admin-Key':'preview'},method:'POST'})).status,403);
   await assert.rejects(w.fetch('https://smartservicesbot.pages.dev/admin/api/state',{headers:{'X-Admin-Key':'preview'}}));
-  w.applyAdminTheme('light');
+  w.applyAdminTheme('light');await wait(30);
   assert.equal(w.document.documentElement.dataset.theme,'light');
-  w.applyAdminTheme('dark');
+  assert.equal(el('studioDarkFocus').hidden,true);
+  assert((desktop?el('paRevenue').closest('.fa-summary-grid'):el('studioMobileMetrics')).contains(el('paReview')));
+  w.applyAdminTheme('dark');await wait(30);
   assert.equal(w.document.documentElement.dataset.theme,'dark');
+  assert.equal(el('studioDarkFocus').hidden,false);
+  assert(el('studioDarkFocus').contains(el('paReview')));
+  assert.equal(el('paRevenue').closest('.fa-summary-grid').children.length,4);
+  w.ssV3Navigate('orders');await wait(30);
+  assert.equal(el('studioOrderSummary').querySelectorAll('[data-studio-order-filter]').length,4);
+  const loaded=(await (await w.fetch(origin+'/admin/api/state',{headers:{'X-Admin-Key':'preview'}})).json()).orders;
+  for(const btn of el('studioOrderSummary').querySelectorAll('[data-studio-order-filter]')){
+    const count=loaded.filter(o=>String(o.status||'').toLowerCase().trim()===btn.dataset.studioOrderFilter).length;
+    assert.equal(btn.querySelector('bdi').textContent,w.SSFinanceModel.formatNumber(count,false,0));
+  }
+  el('studioOrderSummary').querySelector('[data-studio-order-filter=processing]').click();
+  assert.equal(el('ccOrderStatus').value,'processing');
+  assert.equal(el('studioOrderSummary').querySelector('[data-studio-order-filter=processing]').getAttribute('aria-pressed'),'true');
+  w.ssV3Navigate('master');await wait(30);
   w.toggleAdminLang(); await wait(30);
   assert.equal(w.document.documentElement.dir,'ltr');
   assert.equal(el('studioTabs').querySelector('[data-studio-route=master]').textContent,'Overview');
