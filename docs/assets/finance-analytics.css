@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
 /* SmartService financial operations. Loaded after the shell tokens. */
 #adminWrap #ssV3Overview {direction:inherit;--fa-chart:var(--pa-accent);--fa-chart-tint:color-mix(in srgb,var(--pa-accent) 20%,var(--pa-card));--fa-ink:var(--pa-ink);--fa-muted:var(--pa-muted);--fa-line:var(--pa-line)}
 #adminWrap #ssV3Overview .fa-board{padding:0 24px 24px;gap:24px;grid-template-columns:minmax(0,2.15fr) minmax(245px,1fr);direction:inherit;align-items:start}
@@ -123,113 +124,350 @@ html[data-theme=dark] #adminWrap #ssV3Overview #ssEgyptSection{--ss-choro-0:#394
 #ssV3Overview .fa-auto-performance .fa-bars{margin-block-start:8px}
 @media(max-width:640px){#ssV3Overview .fa-verification-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}}
 
-/* Operations overview. Keep the existing controls and their document order. */
-#adminWrap #ssV3Overview {
-  --ops-accent: #19645c;
-  --ops-tint: #e7f3f0;
-  --ops-warn: #8b4c14;
-  --ops-warn-tint: #fff0db;
+
+/* Compact Operations Center. Shared controls still use the workspace tokens. */
+#adminWrap:has(#tab-master.active) {
+  --ws-font: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
+  --lv-font: var(--ws-font);
+  --ss-num: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif;
+  --ws-sidebar: 204px;
+  --ops-hover: rgb(127 127 127 / .08);
 }
-:is(html[data-theme="dark"], body[data-theme="dark"]) #adminWrap #ssV3Overview {
-  --ops-accent: #8fe0cd;
-  --ops-tint: #193632;
-  --ops-warn: #ffcc8a;
-  --ops-warn-tint: #382c21;
+html[data-theme="dark"] #adminWrap:has(#tab-master.active) {
+  --ws-page: #121614;
+  --ws-surface: #191e1b;
+  --ws-nav: #161b18;
+  --ws-sub: #242a26;
+  --ws-line: rgb(255 255 255 / .08);
+  --ws-control: #525c55;
+  --ws-ink: #edf1ee;
+  --ws-muted: #aab4ad;
+  --ws-accent: #3f6f5b;
+  --ws-on: #fff;
+  --ws-selected: rgb(255 255 255 / .04);
+  --ws-hover: #497862;
+  --ws-ok: #a7c9b5;
+  --ws-ok-bg: #26382e;
+  --ws-warn: #e7bf80;
+  --ws-warn-bg: #362c20;
+  --ws-bad: #df9aa0;
+  --ws-bad-bg: #332326;
+  --ops-hover: rgb(255 255 255 / .04);
+}
+#adminWrap:has(#tab-master.active) :is(#ssV3Top,#ssV3Sidebar,#ssV3Overview) {
+  color: var(--ws-ink);
+  font-family: var(--ws-font);
+}
+#adminWrap:has(#tab-master.active) #ssV3Top {
+  background: var(--ws-surface);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#adminWrap:has(#tab-master.active) #ssV3Sidebar .cc-nav-item[aria-current="page"] {
+  color: var(--ws-ink);
+  border-inline-start: 2px solid var(--ws-accent);
+  box-shadow: none;
+  border-radius: 0;
+  font-weight: 500;
+}
+#adminWrap:has(#tab-master.active) #ssV3Sidebar .cc-nav-label {
+  font-weight: 500;
+  letter-spacing: normal;
+}
+#adminWrap:has(#tab-master.active) :is(#ssV3Top,#ssV3Sidebar,#ssV3Overview) svg.ss-ic,
+#adminWrap:has(#tab-master.active) #ssV3Sidebar .cc-nav-item svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+}
+#adminWrap #ssV3Overview {
+  --pa-bg: var(--ws-page);
+  --pa-card: var(--ws-surface);
+  --pa-line: var(--ws-line);
+  --pa-muted: var(--ws-muted);
+  --pa-ink: var(--ws-ink);
+  --pa-accent: var(--ws-accent);
+  --pa-on: var(--ws-on);
+  --pa-ok: var(--ws-ok);
+  --pa-ok-bg: var(--ws-ok-bg);
+  --pa-warn: var(--ws-warn);
+  --pa-warn-bg: var(--ws-warn-bg);
+  --fa-chart: var(--ws-accent);
+  --fa-chart-tint: #66746c;
+  background: var(--ws-page);
+}
+#adminWrap #ssV3Overview :is(bdi,.fa-plot-axis,.fa-plot-labels) {
+  font-family: var(--ss-num);
+  font-variant-numeric: tabular-nums;
+}
+#adminWrap #ssV3Overview #ssOverviewHead {
+  padding-block: 12px 8px;
 }
 #adminWrap #ssV3Overview #ssOverviewHead h1 {
-  font-size: clamp(26px, 3vw, 38px);
-  line-height: 1.3;
+  font-size: 26px;
+  font-weight: 600;
 }
-#adminWrap #ssV3Overview #wbOverviewNav .wb-view-link[aria-pressed="true"] {
-  color: var(--ops-accent);
-  border-block-end-color: var(--ops-accent);
-}
-#adminWrap #ssV3Overview #paOpsBoard .wb-operations {
-  grid-template-columns: minmax(290px, .62fr) minmax(0, 1fr);
-  grid-template-areas: "statement statement" "attention trend" "ledger trend" "ledger health";
-  gap: 16px;
-}
-#adminWrap #ssV3Overview #paOpsBoard .wb-operations > .fa-summary {
-  --fa-ink: var(--ws-ink);
-  --fa-muted: var(--ws-muted);
-  --wb-statement-line: var(--ws-line);
+#adminWrap #ssV3Overview #ssOverviewHead .ss-btn {
+  border-radius: 6px;
+  box-shadow: none;
+  font-weight: 500;
   background: transparent;
+  border-color: var(--ws-control);
   color: var(--ws-ink);
-  padding: 0;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary > .fa-section-header h2 {
+#adminWrap #ssV3Overview #ssOverviewHead .ss-btn-primary {
+  background: var(--ws-accent) !important;
+  border-color: var(--ws-accent);
+  color: var(--ws-on) !important;
+}
+#adminWrap #ssV3Overview #paOpsBoard .wb-view.wb-operations {
+  grid-template-columns: minmax(0,1.05fr) minmax(0,1fr);
+  grid-template-areas: "attention trend" "statement statement" "ledger ledger" "health health";
+  align-items: start;
+  gap: 12px;
+}
+#adminWrap #ssV3Overview #paOpsBoard .wb-operations > :is(.fa-summary,.wb-attention,.fa-ledger,#ssV3Analytics,.pa-health) {
+  padding: 12px;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  background: var(--ws-surface);
+  box-shadow: none;
   color: var(--ws-ink);
-  font-weight: 700;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-section-header {
+  gap: 8px;
+  margin-block-end: 8px;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-section-header h2,
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary > .fa-section-header h2 {
+  font: 600 16px/1.4 var(--ws-font);
+  color: var(--ws-ink);
 }
 #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid {
-  grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0,1.6fr) repeat(4,minmax(0,1fr));
+  border: 0;
+  gap: 0;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button:not(.fa-total):nth-child(n):not(:disabled),
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button:is(.fa-total,.fa-kpi):nth-child(n),
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > .wb-today-profit {
   grid-column: auto;
-  padding: 14px;
-  min-height: 112px;
-  border: 1px solid var(--ws-line) !important;
-  border-radius: 10px;
-  background: var(--ws-surface) !important;
+  min-height: 0;
+  padding: 8px 12px;
+  gap: 4px;
+  background: transparent !important;
+  border: 0 !important;
+  border-inline-end: 1px solid var(--ws-line) !important;
+  border-radius: 0;
   color: var(--ws-ink);
+  text-align: start;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
-  background: var(--ops-tint) !important;
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > :last-child {
+  border-inline-end: 0 !important;
 }
 #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button:hover {
-  background: var(--ws-sub) !important;
+  background: var(--ops-hover) !important;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button :is(span, small) {
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .wb-today-profit {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid :is(span,small,p) {
   color: var(--ws-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 0;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button bdi {
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid bdi {
   color: var(--ws-ink);
-  line-height: 1.3;
+  font: 600 20px/1.35 var(--ss-num);
+  margin: 0;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > .fa-total bdi {
-  color: var(--ops-accent);
-  font-size: clamp(22px, 2.4vw, 36px);
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-total bdi {
+  font-size: clamp(24px,2.6vw,32px);
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > .fa-kpi-review bdi {
-  color: var(--ops-warn);
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-kpi-review bdi {
+  color: var(--ws-warn);
 }
-#adminWrap #ssV3Overview #paOpsBoard :is(.wb-attention, .fa-ledger, #ssV3Analytics) {
-  background: var(--ws-surface);
-  border: 1px solid var(--ws-line);
-  border-radius: 12px;
-  padding: clamp(12px, 1.6vw, 20px);
-}
-#adminWrap #ssV3Overview #paOpsBoard .wb-attention .pa-review {
+#adminWrap #ssV3Overview #paOpsBoard .pa-review {
   padding: 0;
 }
-#adminWrap #ssV3Overview #paOpsBoard .pa-review #paReviewList {
-  background: transparent;
-  padding-inline: 0;
-  border: 0;
+#adminWrap #ssV3Overview #paOpsBoard .pa-review .fa-section-header {
+  justify-content: start;
+  flex-wrap: wrap;
 }
 #adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide {
-  min-height: 44px;
-  background: var(--ops-warn-tint) !important;
-  color: var(--ops-warn) !important;
+  width: auto;
+  margin: 0;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+  padding: 4px 8px;
+  min-height: 32px;
+  background: transparent !important;
+  color: var(--ws-ink) !important;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 6px;
 }
-#adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide:hover {
-  outline: 1px solid currentColor;
+#adminWrap #ssV3Overview #paOpsBoard .pa-review #paReviewList {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  overflow-x: auto;
+}
+#adminWrap #ssV3Overview :is(.ops-review-table,.fa-ledger table) {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font: 400 12px/1.5 var(--ws-font);
+}
+#adminWrap #ssV3Overview :is(.ops-review-table,.fa-ledger table) :is(th,td) {
+  padding: 8px;
+  text-align: start;
+  border-block-end: 1px solid var(--ws-line);
+  overflow-wrap: anywhere;
+}
+#adminWrap #ssV3Overview :is(.ops-review-table,.fa-ledger table) th {
+  color: var(--ws-muted);
+  font-weight: 500;
+  background: transparent;
+}
+#adminWrap #ssV3Overview .fa-ledger table td:nth-child(3),
+#adminWrap #ssV3Overview .ops-review-table td:nth-child(2) {
+  text-align: right;
+}
+#adminWrap #ssV3Overview :is(.ops-review-table,.fa-ledger table) tr:hover td {
+  background: var(--ops-hover);
+}
+#adminWrap #ssV3Overview :is(.ops-chip,#paReviewBadge,.pa-ok) {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-weight: 500;
+}
+#adminWrap #ssV3Overview :is(.ops-chip,#paReviewBadge) {
+  color: var(--ws-warn);
+  background: var(--ws-warn-bg);
+}
+#adminWrap #ssV3Overview .pa-ok {
+  color: var(--ws-ok);
+  background: var(--ws-ok-bg);
+}
+#adminWrap #ssV3Overview :is(.ops-review-link,.fa-copy) {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent !important;
+  color: var(--ws-ink) !important;
+  text-decoration: underline;
+  box-shadow: none;
+}
+#adminWrap #ssV3Overview .fa-ref {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+@media (hover:hover) and (pointer:fine) {
+  #adminWrap #ssV3Overview .fa-copy {opacity: 0;}
+  #adminWrap #ssV3Overview tr:is(:hover,:focus-within) .fa-copy {opacity: 1;}
+}
+#adminWrap #ssV3Overview .fa-plot-cols {
+  background: none;
+}
+#adminWrap #ssV3Overview :is(.fa-plot-cols,.fa-plot-axis) {
+  height: 112px;
+}
+#adminWrap #ssV3Overview .fa-plot-col:not([aria-pressed="true"]) .fa-plot-bar {
+  background: var(--fa-chart-tint);
+}
+#adminWrap #ssV3Overview :is(.fa-chart-switch,.cc-period) button {
+  border-radius: 6px;
+  font-weight: 500;
+}
+#adminWrap #ssV3Overview .fa-chart-values bdi {
+  font-size: 20px;
+  font-weight: 600;
+}
+#adminWrap #ssV3Overview #paOpsBoard .fa-ledger .pa-table-wrap {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+#adminWrap #ssV3Overview #paOpsBoard :is(.pa-health-row,#ssPresence) {
+  min-height: 0;
+  padding-block: 8px;
+  font-size: 12px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+#adminWrap #ssV3Overview #ssActiveCount {
+  font-size: 16px;
+  font-weight: 600;
+}
+#adminWrap #outOfStockAlertBanner {
+  position: static !important;
+  max-width: none !important;
+  margin: 8px 16px;
+  padding: 8px 12px !important;
+  background: var(--ws-bad-bg) !important;
+  color: var(--ws-bad) !important;
+  border: 1px solid var(--ws-line) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  flex-flow: row wrap !important;
+  align-items: center;
+}
+#adminWrap #outOfStockAlertBanner :is(b,#outOfStockAlertText) {color: inherit !important;}
+#adminWrap:has(#tab-master.active) #ssNoraFab,
+body:has(#tab-master.active) #ssNoraFab {display: none !important;}
+#opsNoraBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 0 16px;
+  background: var(--ws-surface);
+  border-block-start: 1px solid var(--ws-line);
+}
+#adminWrap #opsNoraBar #wbNoraLauncher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ws-ink);
+  font: 500 13px/1.4 var(--ws-font);
+}
+#adminWrap #ssV3Overview :is(button,a,summary):focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: 2px;
 }
 @media (max-width: 1050px) {
-  #adminWrap #ssV3Overview #paOpsBoard .wb-operations {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "statement" "attention" "trend" "ledger" "health";
+  #adminWrap #ssV3Overview #paOpsBoard .wb-view.wb-operations {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "attention" "statement" "trend" "ledger" "health";
   }
+}
+@media (max-width: 1024px) {
+  #opsNoraBar {bottom: var(--ws-bottom-nav);}
 }
 @media (max-width: 640px) {
   #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2,minmax(0,1fr));
   }
-  #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button,
-  #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
-    padding: 10px;
-    min-height: 94px;
+  #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total:nth-child(n) {
+    grid-column: 1/-1;
+    border-inline-end: 0 !important;
+  }
+  #adminWrap #ssV3Overview .ops-review-table {
+    min-width: 330px;
   }
 }
