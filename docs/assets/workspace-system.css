@@ -289,13 +289,11 @@ body {background:var(--ws-page);color:var(--ws-ink);font-family:var(--ws-font);f
   --ws-page:#f4f5f7;--ws-surface:#fff;--ws-sub:#e9edf2;--ws-nav:#f9fafb;
   --ws-ink:#1c2534;--ws-muted:#536072;--ws-line:#dce1e8;--ws-control:#768397;
   --ws-accent:#2458aa;--ws-hover:#174587;--ws-on:#fff;--ws-selected:#e4edf9;
-  --wb-statement:#203452;--wb-statement-text:#fff;--wb-statement-muted:#c9d8ed;--wb-statement-line:#486383;
 }
 html[data-theme=dark],body[data-theme=dark],body.theme-dark {
   --ws-page:#17191d;--ws-surface:#22252a;--ws-sub:#2d3037;--ws-nav:#1d2025;
   --ws-ink:#f2f4f7;--ws-muted:#b5bcc8;--ws-line:#383d46;--ws-control:#7b879a;
   --ws-accent:#90b8fa;--ws-hover:#b0cbff;--ws-on:#172946;--ws-selected:#2d3b54;
-  --wb-statement:#273c5a;--wb-statement-text:#fff;--wb-statement-muted:#cddbf0;--wb-statement-line:#526887;
 }
 #adminWrap #ssV3Overview #ssOverviewHead{padding:20px 24px 10px;align-items:center;gap:12px}
 #adminWrap #ssV3Overview #ssOverviewHead h1{font-size:clamp(21px,2vw,27px);font-weight:700;line-height:1.3;margin:0;letter-spacing:0}
@@ -311,23 +309,11 @@ html[data-theme=dark],body[data-theme=dark],body.theme-dark {
 #adminWrap #ssV3Overview #paOpsBoard.fa-board{display:block;padding:0 24px 24px;min-width:0}
 #adminWrap #ssV3Overview #paOpsBoard .wb-view{min-width:0;display:grid;gap:20px;align-items:start}
 #adminWrap #ssV3Overview #paOpsBoard .wb-view[hidden]{display:none!important}
-#adminWrap #ssV3Overview #paOpsBoard .wb-operations{grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr);grid-template-areas:"statement attention" "trend ledger" "health ledger"}
-#adminWrap #ssV3Overview #paOpsBoard .wb-operations>.fa-summary{grid-area:statement;background:var(--wb-statement);color:var(--wb-statement-text);border-radius:14px;padding:20px 24px;min-width:0;--fa-ink:var(--wb-statement-text);--fa-muted:var(--wb-statement-muted);--fa-line:var(--wb-statement-line);box-shadow:none}
+#adminWrap #ssV3Overview #paOpsBoard .wb-operations>.fa-summary{grid-area:statement;min-width:0}
 #adminWrap #ssV3Overview #paOpsBoard .fa-summary>.fa-section-header{margin-bottom:10px}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary>.fa-section-header h2{font-size:14px;color:var(--wb-statement-muted);font-weight:500}
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary>.fa-section-header h2{font-size:14px;color:var(--ws-muted);font-weight:500}
 #adminWrap #ssV3Overview #paOpsBoard .fa-summary>.fa-section-header p{display:none}
-#adminWrap #ssV3Overview #paOpsBoard #faDataState{font-size:10px;color:var(--wb-statement-muted)}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid{display:grid;background:none;border:0;border-radius:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-total{grid-column:1/-1;min-height:0;padding:0 0 16px;border:0;border-block-end:1px solid var(--wb-statement-line);gap:5px}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-total bdi{font-size:clamp(28px,3.2vw,43px);letter-spacing:-.5px;color:var(--wb-statement-text)}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button{color:var(--wb-statement-text);padding:12px 10px 0;gap:4px;min-height:0;border:0;border-inline-end:1px solid var(--wb-statement-line)}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button:last-child{border-inline-end:0}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button:hover{background:rgb(255 255 255 / .07)!important}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button span{font-size:12px;color:var(--wb-statement-muted);font-weight:500;line-height:1.5;overflow-wrap:anywhere}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button bdi{font-size:clamp(20px,2vw,28px);color:var(--wb-statement-text)}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button small{font-size:10px;color:var(--wb-statement-muted);line-height:1.5}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-total small{max-width:none}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-kpi-review bdi{color:#ffda95}
+#adminWrap #ssV3Overview #paOpsBoard #faDataState{font-size:10px;color:var(--ws-muted)}
 #adminWrap #ssV3Overview #paOpsBoard .wb-attention{grid-area:attention;display:grid;gap:8px;min-width:0}
 #adminWrap #ssV3Overview #paOpsBoard .wb-attention .pa-review{padding:14px 0;background:transparent;border:0;border-radius:0}
 #adminWrap #ssV3Overview #paOpsBoard .pa-review .fa-section-header{margin:0 0 4px;align-items:center}
@@ -335,9 +321,6 @@ html[data-theme=dark],body[data-theme=dark],body.theme-dark {
 #adminWrap #ssV3Overview #paOpsBoard #paReviewBadge{font-size:14px;min-width:26px;border-radius:6px;background:var(--ws-warn-bg);color:var(--ws-warn)}
 #adminWrap #ssV3Overview #paOpsBoard .pa-review .pa-muted{margin:0 0 6px;font-size:12px}
 #adminWrap #ssV3Overview #paOpsBoard .pa-review #paReviewList{background:var(--ws-surface);padding:0 12px;border-radius:9px;border:1px solid var(--ws-line)}
-#adminWrap #ssV3Overview #paOpsBoard .pa-review .pa-queue-row{border:0;border-block-end:1px solid var(--ws-line);padding:8px 0;min-height:44px;border-radius:0;gap:8px;background:none}
-#adminWrap #ssV3Overview #paOpsBoard .pa-review .pa-queue-row:last-child{border-block-end:0}
-#adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide{background:var(--ws-accent)!important;color:var(--ws-on)!important;border:0;border-radius:7px;margin-top:8px;min-height:40px}
 #adminWrap #ssV3Overview #paOpsBoard .wb-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #adminWrap #ssV3Overview #paOpsBoard .wb-quick-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:52px;background:transparent!important;border:1px solid var(--ws-line);box-shadow:none;border-radius:7px;color:var(--ws-ink);font:600 12px/1.4 var(--ws-font);padding:6px}
 #adminWrap #ssV3Overview #paOpsBoard .wb-quick-action:hover{background:var(--ws-sub)!important}
@@ -364,22 +347,14 @@ html[data-theme=dark],body[data-theme=dark],body.theme-dark {
  #adminWrap #wsSnapshotStatus{padding-inline:16px}
 }
 @media(max-width:780px){
- #adminWrap #ssV3Overview #paOpsBoard .wb-operations{grid-template-columns:minmax(0,1fr);grid-template-areas:"statement" "attention" "trend" "ledger" "health";gap:18px}
  #adminWrap #ssV3Overview #paOpsBoard .wb-financial{grid-template-columns:minmax(0,1fr)}
  #adminWrap #ssV3Overview #ssOverviewHead{align-items:start;flex-direction:row;flex-wrap:nowrap}
  #adminWrap #ssV3Overview #ssOverviewHead p{display:none}
  #adminWrap #ssV3Overview #ssOverviewHead .ss-exec-actions{width:auto;flex:0 0 auto}
  #adminWrap #ssV3Overview #ssOverviewHead .ss-exec-actions .ss-btn:not(.ss-btn-primary){display:none}
  #adminWrap #ssV3Overview #ssOverviewHead .ss-exec-actions .ss-btn-primary{font-size:11px;min-height:36px;padding:7px 8px}
- #adminWrap #ssV3Overview #paOpsBoard .wb-operations>.fa-summary{padding:14px 16px;border-radius:11px}
- #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-total{padding:0 0 10px}
- #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid .fa-total bdi{font-size:31px}
- #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button{padding:8px 6px 0;gap:3px}
- #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button bdi{font-size:21px}
- #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button span{font-size:11px}
- #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid button small{font-size:10px}
+#adminWrap #ssV3Overview #paOpsBoard .wb-operations>.fa-summary{grid-area:statement;min-width:0}
  #adminWrap #ssV3Overview #paOpsBoard .wb-attention .pa-review{padding:0}
- #adminWrap #ssV3Overview #paOpsBoard .pa-review .pa-queue-row{min-height:44px}
  #adminWrap #ssV3Overview #paOpsBoard .fa-ledger .pa-table-wrap{padding:0 10px}
  #adminWrap #ssV3Overview #paOpsBoard .wb-financial .fa-secondary{padding:14px}
  #adminWrap #ssV3Overview #paOpsBoard .wb-analysis-strip{padding:14px}
@@ -468,9 +443,6 @@ html[data-theme=dark] #ssNoraFab{background:var(--ws-accent)!important;color:var
 
 /* Mobile polish: one complete horizontal separator; the next row only has
    vertical separators. Preserve all layout tokens and financial data nodes. */
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid>button:not(.fa-total){border-block-end:0!important;min-height:44px}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid>button.fa-total{grid-column:1/-1;border-inline-end:0!important;border-block-end:1px solid var(--wb-statement-line)!important;min-height:44px}
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid>button:not(.fa-total):not(:last-child){border-inline-end:1px solid var(--wb-statement-line)!important}
 #adminWrap #ssV3Overview #paOpsBoard .wb-customer-ratio{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;min-width:0;font-weight:600}
 #adminWrap #ssV3Overview #paOpsBoard .wb-customer-ratio small{font-size:11px;white-space:nowrap}
 #wbReviewQueue{scroll-margin-block-start:84px}
@@ -490,7 +462,6 @@ html[data-theme=dark] #ssNoraFab{background:var(--ws-accent)!important;color:var
  html #ssNoraDialog::backdrop{background:rgb(0 0 0 / .28);pointer-events:auto}
  html[data-fixture-preview] #ssNoraDialog:not(.ss-nora-expanded):not(.ss-nora-full):not(.ss-nora-minimized):not([data-has-messages]):not([data-utilities=open]){max-height:min(380px,60dvh,var(--nora-viewport-height,100dvh))}
  #adminWrap #ssV3Overview #ssOverviewHead .ss-exec-actions .ss-btn-primary{min-height:44px}
- #adminWrap #ssV3Overview #paOpsBoard .pa-review button.pa-wide{min-height:44px}
 }
 html[data-fixture-preview] #ssNoraDialog .ss-nora-portrait.nora-orb:disabled{opacity:1;cursor:default;pointer-events:none}
 html[data-fixture-preview] :is(#aiMicBtn,#ssNoraTalk,#ssNoraWakeBtn,#ssNoraVoice,#ssNoraInterruptBtn,#aiMuteBtn,#ssNoraDialog [data-menu=voice],#aiAssistantDrawer .ai-msg-spk){display:none!important}
@@ -535,42 +506,6 @@ html[data-theme="dark"], body[data-theme="dark"], body.theme-dark {
   outline: 2px solid var(--ws-accent);
   outline-offset: 2px;
 }
-#adminWrap #ssV3Overview #paOpsBoard .wb-view.wb-operations {
-  grid-template-areas: "profit profit" "statement statement" "attention trend" "ledger trend" "ledger health";
-}
-#adminWrap #ssV3Overview .wb-today-profit {
-  grid-area: profit;
-  min-width: 0;
-  padding: clamp(16px, 3vw, 28px);
-  border: 1px solid var(--ws-control);
-  border-inline-start: 4px solid var(--ws-accent);
-  border-radius: 12px;
-  background: var(--ops-tint, var(--ws-surface));
-  color: var(--ws-ink);
-}
-#adminWrap #ssV3Overview .wb-today-profit h2 {
-  font: 700 16px/1.4 var(--ws-font);
-  margin: 0;
-}
-#adminWrap #ssV3Overview .wb-today-profit bdi {
-  display: block;
-  margin-block: 4px;
-  color: var(--ws-accent);
-  font: 750 clamp(28px, 4vw, 52px)/1.25 var(--ws-font);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-#adminWrap #ssV3Overview .wb-today-profit p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ws-muted);
-}
-@media (max-width: 1050px) {
-  #adminWrap #ssV3Overview #paOpsBoard .wb-view.wb-operations {
-    grid-template-areas: "profit" "statement" "attention" "trend" "ledger" "health";
-  }
-}
-
 /* Administration pages: titles, task navigation, forms and state colors. */
 #adminWrap {
   --admin-info: #234f92;
