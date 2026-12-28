@@ -165,7 +165,7 @@ html[data-theme=dark] #adminWrap #ssV3Overview #ssEgyptSection{--ss-choro-0:#394
   grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button,
+#adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button:not(.fa-total):nth-child(n):not(:disabled),
 #adminWrap #ssV3Overview #paOpsBoard .fa-summary-grid > button.fa-total {
   grid-column: auto;
   padding: 14px;
