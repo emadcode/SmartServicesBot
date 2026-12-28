@@ -2,19 +2,19 @@
    Shared role tokens, no remote fonts, no new dependencies or API calls. */
 html[data-theme="light"],html[data-theme="light"] #adminWrap.studio-shell,
 html[data-theme="light"] #adminWrap.studio-shell:has(#tab-master.active) {
-  --ws-page:#f3f0e9;--ws-surface:#fcfaf6;--ws-sub:#ebe8df;--ws-nav:#193c30;
-  --ws-ink:#202b25;--ws-muted:#52625a;--ws-line:#d8d8cc;--ws-control:#839386;
-  --ws-accent:#235b43;--ws-hover:#164733;--ws-on:#fff;--ws-selected:#e4ebdf;
+  --ws-page:#f7f4ec;--ws-surface:#fffcf7;--ws-sub:#efebe1;--ws-nav:#0f3b2e;
+  --ws-ink:#18251e;--ws-muted:#526259;--ws-line:#d9d4c9;--ws-control:#839386;
+  --ws-accent:#0f3b2e;--ws-hover:#235341;--ws-on:#fff;--ws-selected:#e9edde;
   --ws-ok:#215a3e;--ws-ok-bg:#e3eddd;--ws-warn:#824c12;--ws-warn-bg:#f7ead5;
-  --ws-bad:#96383f;--ws-bad-bg:#fae6e3;--studio-rail:#173c30;--studio-rail-text:#e8f1e9;
-  --studio-rail-active:#b6cf99;--studio-rail-active-text:#16382b;--studio-shadow:0 12px 32px #1d31261a;
+  --ws-bad:#96383f;--ws-bad-bg:#fae6e3;--studio-rail:#0f3b2e;--studio-rail-text:#f7f4ec;
+  --studio-rail-active:#a7bd87;--studio-rail-active-text:#0f3b2e;--studio-shadow:0 12px 32px #1d31261a;
   --ws-font:SSArabic,SSLatin,system-ui,sans-serif;--ss-num:SSLatin,SSArabic,system-ui,sans-serif;--lv-font:var(--ws-font);
   --studio-chart-0:#235b43;--studio-chart-1:#72916d;--studio-chart-2:#b1b77e;--studio-chart-3:#c9a86c;--studio-chart-4:#718b91;--studio-chart-5:#a5aaa2;
   --studio-faint:#f9f6f0;--studio-statement:#fcfaf6;--studio-selection:#e4eadc;
 }
 html[data-theme="dark"],html[data-theme="dark"] #adminWrap.studio-shell,
 html[data-theme="dark"] #adminWrap.studio-shell:has(#tab-master.active) {
-  --ws-page:#171d1b;--ws-surface:#202925;--ws-sub:#2b3730;--ws-nav:#132923;
+  --ws-page:#141a17;--ws-surface:#202822;--ws-sub:#2b3730;--ws-nav:#102c22;
   --ws-ink:#edf3ef;--ws-muted:#b0bdb5;--ws-line:#3c4b42;--ws-control:#81958a;
   --ws-accent:#a5d0b1;--ws-hover:#c0e2c6;--ws-on:#162b20;--ws-selected:#304739;
   --ws-ok:#b2dfbd;--ws-ok-bg:#284537;--ws-warn:#f2c58b;--ws-warn-bg:#463824;
@@ -111,9 +111,9 @@ html #adminWrap.studio-shell,html #adminAuthGate {
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .fa-summary-grid :is(span,small,p){color:var(--ws-muted);line-height:1.45;overflow-wrap:anywhere;font-size:12px}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .fa-summary-grid .fa-kpi-review:hover {background:var(--ws-warn-bg)!important}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list {
-  grid-area:attention;border:1px solid var(--ws-line);border-radius:7px;background:var(--ws-surface);padding:0;gap:0;min-width:0;
+  grid-area:attention;display:flex;flex-direction:column;align-items:stretch;border:1px solid var(--ws-line);border-radius:7px;background:var(--ws-surface);padding:0;gap:0;min-width:0;width:100%;max-width:100%;
 }
-#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list :is(.pa-review,.fa-ledger) {background:none;border:0;border-radius:0;margin:0;padding:12px;box-shadow:none;min-width:0}
+#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list :is(.pa-review,.fa-ledger) {grid-area:auto;flex:0 0 auto;width:100%;max-width:100%;background:none;border:0;border-radius:0;margin:0;padding:12px;box-shadow:none;min-width:0}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .fa-ledger {border-block-start:1px solid var(--ws-line)}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list :is(#paReviewList,.pa-table-wrap) {border:0;border-radius:0;padding:0;background:transparent;min-width:0}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .pa-review .fa-section-header {gap:8px;align-items:center}
@@ -132,7 +132,7 @@ html #adminWrap.studio-shell,html #adminAuthGate {
 #adminWrap.studio-shell #ssV3Overview .studio-operations-list .studio-selected-row td {background:var(--studio-selection)!important}
 #adminWrap.studio-shell #ssV3Overview .studio-operations-list .studio-inspect-button {min-height:36px;padding:6px 4px;white-space:normal;color:var(--ws-accent);font-weight:700;background:transparent!important;border:0;box-shadow:none}
 #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-chip {background:var(--ws-warn-bg);color:var(--ws-warn);border-radius:5px;padding:4px 6px;white-space:normal;font-weight:600;line-height:1.4}
-#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .wb-quick-actions {border-block-start:1px solid var(--ws-line);padding:8px 12px}
+#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .wb-quick-actions {grid-area:auto;width:100%;max-width:100%;flex:0 0 auto;border-block-start:1px solid var(--ws-line);padding:8px 12px}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .wb-quick-action {flex-direction:row;min-height:44px;justify-content:center}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard #ssV3Analytics {grid-area:trend}
 #adminWrap.studio-shell #ssV3Overview #paOpsBoard .fa-methods {grid-area:methods;min-width:0;border:1px solid var(--ws-line);border-radius:7px;padding:14px;background:var(--ws-surface)}
@@ -234,3 +234,62 @@ html #adminWrap.studio-shell,html #adminAuthGate {
 #adminWrap.studio-shell #ssV3Overview .studio-method-colored .fa-bar-label>span{display:flex;align-items:center;gap:6px}
 #adminWrap.studio-shell #ssV3Overview .studio-method-colored .fa-bar-label>span::before{content:"";height:8px;width:8px;flex:none;border-radius:2px;background:var(--studio-method-color)}
 #adminWrap.studio-shell #ssV3Overview .studio-method-colored .fa-bar-track span{background:var(--studio-method-color)}
+
+/* Explicit one-column containment: moved legacy grid items must never create
+   implicit named columns inside the transaction list, at any viewport. */
+#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list>*{grid-area:auto!important;min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list :is(.pa-review,.fa-ledger,#paReviewList,.pa-table-wrap){inline-size:100%;max-inline-size:100%;min-inline-size:0;box-sizing:border-box}
+#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-lead[hidden],#adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-summary[hidden]{display:none!important}
+@media(max-width:700px){
+  #adminWrap.studio-shell.studio-phone #ssV3Overview #paOpsBoard .wb-view.wb-operations{display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"lead" "attention" "metrics" "trend" "methods" "health"!important;grid-auto-columns:minmax(0,1fr);gap:12px}
+  #adminWrap.studio-shell.studio-phone #ssV3Overview #paOpsBoard .wb-view.wb-operations>*{min-width:0;max-width:100%;box-sizing:border-box}
+  #adminWrap.studio-shell.studio-phone #ssV3Overview #paOpsBoard .studio-mobile-lead{grid-area:lead;padding:0;min-width:0}
+  #adminWrap.studio-shell .studio-mobile-lead h2{font-size:19px;font-weight:700;margin:2px 0 10px;line-height:1.5;color:var(--ws-ink)}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics button{display:flex;flex-direction:column;align-items:start;justify-content:flex-start;gap:6px;text-align:start;min-width:0;min-height:98px;padding:12px 10px;background:var(--ws-surface)!important;color:var(--ws-ink)!important;border:1px solid var(--ws-line);border-radius:8px;box-shadow:none;overflow-wrap:anywhere}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics button bdi{font:700 clamp(19px,5.5vw,25px)/1.4 var(--ss-num);color:var(--ws-ink);overflow-wrap:anywhere;max-width:100%}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics .fa-kpi-review bdi{color:var(--ws-warn)}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics button :is(span,small){font-size:11px;line-height:1.5;color:var(--ws-muted)}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-mobile-metrics .fa-total small{font-size:10px}
+  #adminWrap.studio-shell.studio-phone #ssV3Overview #paOpsBoard .studio-mobile-summary{grid-area:metrics;border:1px solid var(--ws-line);border-radius:8px;padding:0;background:var(--ws-surface);min-width:0}
+  #adminWrap.studio-shell .studio-mobile-summary>summary{font-weight:600;color:var(--ws-ink);font-size:14px;min-height:44px;padding:12px;cursor:pointer}
+  #adminWrap.studio-shell .studio-mobile-summary .fa-summary{padding:8px 12px 12px}
+  #adminWrap.studio-shell .studio-mobile-summary .fa-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list{display:flex!important;flex-direction:column!important;overflow:hidden}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .pa-review{padding:12px!important}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .pa-review .fa-section-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .pa-review #opsReviewTitle{font-size:17px;white-space:normal;overflow-wrap:normal}
+  #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-operations-list .pa-review .pa-wide{grid-column:1/-1;justify-self:start;padding:5px 0;font-size:12px;min-height:44px}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table{table-layout:auto!important;min-width:0!important;max-width:100%;width:100%!important}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(84px,.8fr) 48px!important;gap:4px 6px!important;width:100%;box-sizing:border-box}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table td:nth-child(n){display:block!important;min-width:0!important;width:auto!important;max-width:100%;font-size:12px;line-height:1.5;overflow-wrap:anywhere;word-break:normal;padding:2px!important}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table td:first-child bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table .ops-amount{font-size:12px;white-space:normal}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table td:nth-child(4) .ops-chip{font-size:10px;padding:4px;line-height:1.4}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .studio-inspect-button{font-size:11px;width:44px;min-width:44px;padding:0}
+  #adminWrap.studio-shell #ssV3Overview #ssOverviewHead{padding:12px 12px 4px}
+  #adminWrap.studio-shell #ssV3Overview #ssOverviewHead h1{font-size:20px}
+  #adminWrap.studio-shell #ssV3Overview #ssOverviewHead .ss-exec-actions{margin:0}
+  #adminWrap.studio-shell #ssV3Overview #ssOverviewHead .ss-exec-actions .ss-btn-primary{min-height:44px}
+  #adminWrap.studio-shell #wbOverviewNav{margin:0 12px 10px;border:0;gap:4px;display:flex}
+  #adminWrap.studio-shell #wbOverviewNav .wb-view-link{flex:1;min-height:44px;border:1px solid var(--ws-line);border-radius:6px;padding:5px!important;background:var(--ws-surface)!important;font-size:11px}
+  #adminWrap.studio-shell #wbOverviewNav .wb-view-link[aria-pressed=true]{background:var(--ws-selected)!important;color:var(--ws-accent);border-color:var(--ws-accent)}
+  #adminWrap.studio-shell #ssV3Top #ssThemeToggle{display:inline-flex!important;min-width:44px;min-height:44px;align-items:center;justify-content:center}
+  #adminWrap.studio-shell #ssV3Top #neonLive{display:none}
+  #adminWrap.studio-shell #ssV3Top .lv-brand{min-width:90px;gap:4px;font-size:12px;flex:1 1 90px}
+  #adminWrap.studio-shell #ssV3Top :is(#ssThemeToggle,#wsSearchToggle,#ssNotifBtn,.neon-profile summary){min-width:44px;min-height:44px}
+  #adminWrap.studio-shell #ssV3Top .neon-profile summary{padding:4px}
+  #adminWrap.studio-shell #opsNoraBar{position:fixed!important;inset-inline-start:auto;inset-inline-end:12px;bottom:calc(var(--ws-bottom-nav) + env(safe-area-inset-bottom,0px) + 8px);width:auto!important;max-width:max-content;background:transparent!important;border:0!important;padding:0!important;box-shadow:none;z-index:65}
+  #adminWrap.studio-shell #opsNoraBar #wbNoraLauncher{background:var(--ws-accent)!important;color:var(--ws-on)!important;min-height:44px;padding:7px 13px;border:1px solid var(--ws-surface);border-radius:8px;box-shadow:var(--studio-shadow)}
+}
+@media(max-width:360px){
+  #adminWrap.studio-shell #ssV3Top{gap:2px;padding-inline:6px}
+  #adminWrap.studio-shell #ssV3Top .lv-brand{min-width:84px}
+  #adminWrap.studio-shell #ssV3Overview .studio-operations-list .ops-review-table tr{grid-template-columns:minmax(0,1fr) minmax(78px,.8fr) 44px!important;gap:3px!important}
+}
+
+html[data-fixture-preview] #adminWrap.studio-shell #ssV3Top{top:var(--studio-preview-banner,24px)}
+@media(min-width:1025px){
+ html[data-fixture-preview] #adminWrap.studio-shell #studioRail{top:calc(60px + var(--studio-preview-banner,24px));height:calc(100dvh - 60px - var(--studio-preview-banner,24px))}
+ html[data-fixture-preview] #adminWrap.studio-shell #ssV3Overview #paOpsBoard .studio-inspector{top:calc(76px + var(--studio-preview-banner,24px))}
+}

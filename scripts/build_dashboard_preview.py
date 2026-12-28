@@ -27,6 +27,7 @@ runtime=(ROOT/'scripts/preview/fixture-runtime.js').read_text().replace('__SMART
 p=site/'admin.html';html=p.read_text()
 html=html.replace('<script src="./sync.js?v=3.1.1"></script>','<script src="./preview-fixture.js"></script>\n  <script src="./sync.js?v=3.1.1"></script>',1)
 html=html.replace('<title>SMART SERVICE','<title>DESIGN PREVIEW — SMART SERVICE',1)
+html=html.replace("dashboardPreference() || 'dark'","dashboardPreference() || 'light'",1)
 p.write_text(html)
 # No backend proxy, external connections or real form submission from review origin.
 (site/'_headers').write_text("""/*

@@ -107,6 +107,38 @@
     const quick=attention.querySelector('.wb-quick-actions');if(quick)attention.append(quick);
   }
   if(methods)overview.insertBefore(methods,health);
+  // The narrow layout is not a squeezed desktop. Rehome the two primary
+  // live metric nodes in the phone's lead and put the rest after the queue.
+  const summary=overview.querySelector('.fa-summary');
+  const summaryGrid=summary?.querySelector('.fa-summary-grid');
+  const primary=[summaryGrid?.querySelector('.fa-total'),summaryGrid?.querySelector('.fa-kpi-review')].filter(Boolean);
+  const markers=primary.map(node=>{const marker=document.createComment('studio-primary');node.before(marker);return marker;});
+  const lead=element('section','studio-mobile-lead');lead.id='studioMobileLead';
+  lead.setAttribute('aria-labelledby','studioMobileTitle');
+  const leadHeading=label(element('h2'),'مراجعة عمليات المتجر','Store operations');leadHeading.id='studioMobileTitle';
+  const leadGrid=element('div','studio-mobile-metrics');leadGrid.id='studioMobileMetrics';
+  lead.append(leadHeading,leadGrid);
+  overview.prepend(lead);
+  const secondaryMetrics=element('details','studio-mobile-summary');
+  secondaryMetrics.id='studioMobileSummary';
+  secondaryMetrics.append(label(element('summary'),'باقي مؤشرات المتجر','More store metrics'));
+  if(summary)summary.before(secondaryMetrics);
+  const narrow=matchMedia('(max-width:700px)');
+  function layoutPhone(){
+    const isPhone=narrow.matches;
+    shell.classList.toggle('studio-phone',isPhone);
+    if(isPhone){
+      for(const node of primary)leadGrid.append(node);
+      if(summary)secondaryMetrics.append(summary);
+      lead.hidden=false;secondaryMetrics.hidden=false;
+    }else{
+      primary.forEach((node,i)=>markers[i].after(node));
+      if(summary)secondaryMetrics.after(summary);
+      lead.hidden=true;secondaryMetrics.hidden=true;
+    }
+  }
+  narrow.addEventListener('change',layoutPhone);layoutPhone();
+
   const inspector=element('aside','studio-inspector');
   inspector.id='studioInspector';inspector.setAttribute('aria-labelledby','studioInspectorHeading');
   const body=element('div','studio-inspector-body');body.id='studioInspectorBody';

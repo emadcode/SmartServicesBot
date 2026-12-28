@@ -62,6 +62,11 @@ class WorkspacePremiumTests(unittest.TestCase):
         self.assertIn("window.ssV3Navigate('deposits')",STUDIO_JS)
         self.assertIn('dialog.showModal()',STUDIO_JS)
         self.assertIn('window.ssStudioOffline',STUDIO_JS)
+        self.assertRegex(STUDIO_CSS,r'\.studio-operations-list \{\s*grid-area:attention;display:flex;flex-direction:column')
+        self.assertIn('.studio-operations-list>*{grid-area:auto!important',STUDIO_CSS)
+        self.assertIn('grid-template-areas:"lead" "attention" "metrics" "trend" "methods" "health"',STUDIO_CSS)
+        self.assertIn('grid-template-columns:minmax(0,1fr)!important',STUDIO_CSS)
+        self.assertIn('grid-template-columns:minmax(0,1fr) minmax(84px,.8fr) 48px!important',STUDIO_CSS)
     def test_mobile_and_provenance(self):
         self.assertIn('env(safe-area-inset-bottom',CSS)
         self.assertIn('prefers-reduced-motion:reduce',CSS)

@@ -61,6 +61,21 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(el('wbViewOperations').contains(el('studioInspector')),true);
   assert.equal(el('wbViewOperations').contains(el('faMethodBars')),true);
   assert(el('paTransfers').closest('.studio-operations-list'));
+  assert.equal(el('studioMobileLead').hidden,desktop);
+  assert.equal(el('studioMobileSummary').hidden,desktop);
+  if(!desktop){
+    assert(el('studioMobileMetrics').contains(el('paRevenue')));
+    assert(el('studioMobileMetrics').contains(el('paReview')));
+    assert(el('studioMobileSummary').contains(el('faActiveCustomers')));
+    assert.equal(el('studioMobileSummary').open,false);
+    assert.equal(el('wbViewOperations').firstElementChild.id,'studioMobileLead');
+  }else{
+    assert(el('paRevenue').closest('.fa-summary-grid'));
+    assert(el('paReview').closest('.fa-summary-grid'));
+  }
+  assert.equal(el('paRevenue').id,'paRevenue');
+  assert.equal(w.document.querySelectorAll('#paRevenue').length,1);
+
   assert(el('ccChart').querySelector('.studio-plot-svg'));
   assert(el('faMethodBars').querySelector('.studio-method-ring'));
   el('ccChart').querySelector('.fa-chart-controls button').click();

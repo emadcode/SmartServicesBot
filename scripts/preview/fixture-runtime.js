@@ -80,8 +80,14 @@
     updateBanner();
     banner.setAttribute('role','note');banner.style='position:fixed;top:0;inset-inline:0;z-index:9998;background:#f8e9bb;color:#4d3811;padding:4px 8px;min-height:24px;box-sizing:border-box;text-align:center;font:600 11px/1.4 system-ui;pointer-events:none';
     document.body.append(banner);
-    document.documentElement.style.scrollPaddingTop='24px';
-    document.body.style.paddingTop='24px';
+    const syncNoticeHeight=()=>{
+      const height=Math.max(24,Math.ceil(banner.getBoundingClientRect().height||0));
+      document.documentElement.style.setProperty('--studio-preview-banner',height+'px');
+      document.documentElement.style.scrollPaddingTop=height+'px';
+      document.body.style.paddingTop=height+'px';
+    };
+    syncNoticeHeight();
+    if(typeof ResizeObserver==='function')new ResizeObserver(syncNoticeHeight).observe(banner);
     // A single global disclosure. Preserve data and status nodes for projections.
     for(const id of ['wsSnapshotStatus','faDataState']){const item=document.getElementById(id);if(item)item.hidden=true;}
 
