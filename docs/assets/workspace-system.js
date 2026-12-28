@@ -420,6 +420,92 @@
     groupNodes(page,null,'إعدادات الربط والأمان وحالة المحرك','Gateway, security and engine configuration',settings,false);
   }
   organizeDeposits();organizeTransfers();
+
+  const pageTitles = {
+    orders:['الطلبات','Orders'], users:['العملاء','Customers'],
+    deposits:['طلبات الشحن','Recharge requests'], real_transfers:['التحويلات والتحقق','Transfers and verification'],
+    finance:['المركز المالي','Finance'], prices:['الخدمات والأسعار','Services and pricing'],
+    phone_feed:['إشعارات الاستلام','Incoming payment notifications'],
+    tg_bot:['مراقبة بوت تيليجرام','Telegram bot monitoring'], botstyle:['استوديو تصميم البوت','Bot design studio'],
+    gateway_test:['اختبار بوابة الدفع','Payment gateway sandbox'], settings:['الإعدادات','Settings'],
+    campaigns:['الحملات التسويقية','Marketing campaigns'], tickets:['الدعم وسجل التدقيق','Support and audit log']
+  };
+  const relatedRoutes = [
+    ['payments','deposits','real_transfers','finance','phone_feed'],
+    ['orders','offbot','returns','reseller_orders','tickets'],
+    ['website','prices','tg_bot','botlooks','botstyle'],
+    ['campaigns','coupons','discounts','growth']
+  ];
+  for (const page of app.querySelectorAll('.saas-main > .section[id^="tab-"]:not(#tab-master)')) {
+    const route = page.id.slice(4);
+    const title = pageTitles[route];
+    const fallbackTitle = title || routeLabels[route];
+    let heading = page.querySelector(':scope > h2, :scope > .row > div > h2, :scope > header > h2');
+    if (!heading && !fallbackTitle) continue;
+    let header = heading?.closest('.row, header');
+    if (!header || header.parentElement !== page) {
+      header = document.createElement('header');
+      page.prepend(header);
+      if (heading) header.append(heading);
+    }
+    if (!heading) {
+      heading = localized('h2', ...fallbackTitle);
+      header.prepend(heading);
+    } else if (title) {
+      Object.assign(heading.dataset, translate(...title));
+    }
+    if (!heading) continue;
+    header.classList.add('ws-section-header');
+    heading.id ||= 'wsHeading-' + route;
+    page.setAttribute('aria-labelledby', heading.id);
+    const group = relatedRoutes.find(routes => routes.includes(route));
+    if (!group) continue;
+    const links = document.createElement('nav');
+    links.className = 'ws-related-routes';
+    links.setAttribute('aria-labelledby',heading.id);
+    for (const destination of group) {
+      const titles = pageTitles[destination] || routeLabels[destination];
+      if (!titles || !$('tab-' + destination)) continue;
+      const link = localized('button', ...titles);
+      link.type = 'button';
+      if (destination === route) link.setAttribute('aria-current','page');
+      link.addEventListener('click', () => {
+        if (destination !== route) window.ssV3Navigate(destination);
+      });
+      links.append(link);
+    }
+    header.after(links);
+  }
+
+  const settings = $('tab-settings');
+  const settingsGrid = settings?.querySelector(':scope > .grid');
+  if (settingsGrid) {
+    const groups = [
+      ['التسعير والمكافآت','Pricing and rewards',['profitPct','fixedMarkup','refBonus']],
+      ['حسابات الاستلام','Receiving accounts',['payNum','binId','ppAcc']],
+      ['القنوات والدعم','Channels and support',['tgChan','reqGroupUrl','ordersLogGroup','supportContact']],
+      ['التشغيل','Operations',['geminiKey','maintMode']]
+    ];
+    for (const [ar, english, ids] of groups) {
+      const fields = [...settingsGrid.children].filter(field => ids.some(id => field.contains($(id))));
+      if (!fields.length) continue;
+      const section = document.createElement('section');
+      section.className = 'ws-settings-group';
+      const title = localized('h3',ar,english);
+      const grid = document.createElement('div');
+      grid.className = 'ws-settings-fields';
+      section.append(title,grid);
+      for (const field of fields) {
+        const caption = field.querySelector('label');
+        const control = field.querySelector('input[id], select[id], textarea[id]');
+        if (caption && control && !caption.htmlFor && !caption.contains(control)) caption.htmlFor = control.id;
+      }
+      grid.append(...fields);
+      settingsGrid.before(section);
+    }
+    if (!settingsGrid.children.length) settingsGrid.remove();
+  }
+
   // Each primary business section gets a coherent content rhythm; retain bespoke
   // editors and nested status/transaction elements rather than blanket recoloring.
   for(const section of app.querySelectorAll('.saas-main > .section:not(#tab-master)')){
