@@ -116,3 +116,32 @@ assert(!voices.noraMatch('OpenAI_Coral','ar-EG-SalmaNeural'));
 assert(!voices.noraMatch('Kore','ar-EG-SalmaNeural'));
 assert(voices.noraMatch('Salma','ar-EG-SalmaNeural'));
 assert(voices.noraMatch('OpenAI_Coral','gpt-4o-mini-tts'));
+
+// Exercise the real presence renderer in the existing controller (no network).
+{
+  const pnodes=Object.fromEntries(['ssPresence','ssActiveCount','ssActiveCustomers','ssActiveTime','adminAuthGate'].map(k=>[k,new Element()]));
+  let locked=false;
+  pnodes.adminAuthGate.getClientRects=()=>locked?[{}]:[];
+  pnodes.ssPresence.getClientRects=()=>[{}];
+  const pctx=vm.createContext({
+    document:{getElementById:k=>pnodes[k],createElement:()=>new Element(),hidden:false},
+    geoEnglish:()=>false,geoT:(ar)=>ar,
+    window:{STATE:{users:[{id:'101',username:'fixture_user'}],bot_recent_visits:[{user_id:'102',username:'<script>'}]}}
+  });
+  vm.runInContext(part("    const presence = document.getElementById('ssPresence');","    setTimeout(pollPresence",js),pctx);
+  vm.runInContext("showPresence(2,'تحديث',{customers:[{user_id:'101',last_interaction_ts:1000},{user_id:'102',last_interaction_ts:999}]})",pctx);
+  assert.equal(pnodes.ssActiveCount.textContent,'2');
+  assert.equal(pnodes.ssActiveCustomers.children[0].children[0].textContent,'@fixture_user');
+  assert.equal(pnodes.ssActiveCustomers.children[1].children[0].textContent,'عميل #102');
+  assert(pnodes.ssActiveCustomers.children[0].children[1].textContent.match(/\d/));
+  vm.runInContext("showPresence(0,'تحديث',{customers:[]})",pctx);
+  assert.equal(pnodes.ssActiveCount.textContent,'0');
+  assert(pnodes.ssActiveCustomers.children[0].textContent.includes('لا يوجد'));
+  vm.runInContext("window.ssPresenceClear()",pctx);
+  assert.equal(pnodes.ssActiveCustomers.children.length,0);
+  assert.equal(pnodes.ssActiveCount.textContent,'—');
+  locked=true;
+  vm.runInContext("showPresence(1,'تحديث',{customers:[{user_id:'101',last_interaction_ts:1000}]})",pctx);
+  assert.equal(pnodes.ssActiveCustomers.children.length,0);
+  console.log('PASS: active customer count, username masking, timestamp, empty state, logout/locked rendering');
+}

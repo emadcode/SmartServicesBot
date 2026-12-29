@@ -21,13 +21,21 @@ class StoreActivityTests(unittest.TestCase):
         self.assertEqual(client.get(url).status_code, 403)
         scope["_is_admin_web_authorized"] = lambda: True
         self.assertEqual(client.get(url).json["active"], 0)
-        visitors.update(a=700, b=699, c=950)
-        visitors["c"] = 999
+        visitors.update(bot_101=700, bot_102=699, bot_103=950, bot_104=1001, web_105=999)
+        visitors["bot_103"] = 999
         result = client.get(url)
-        self.assertEqual(result.json, {"active": 2, "window_seconds": 300})
+        self.assertEqual(result.json, {"active": 2, "window_seconds": 300, "as_of": 1000, "customers": [{"user_id": "103", "last_interaction_ts": 999}, {"user_id": "101", "last_interaction_ts": 700}]})
         self.assertEqual(result.headers["Cache-Control"], "no-store")
         scope["time"].time = lambda: 1300
+        self.assertEqual(client.get(url).json["active"], 1)  # previously future timestamp now in window
+        scope["time"].time = lambda: 1302
         self.assertEqual(client.get(url).json["active"], 0)
+        visitors.update({f"bot_{i}": 1300 for i in range(1000, 1020)})
+        self.assertEqual(client.get(url).json["active"], 20)
+        self.assertEqual(len(client.get(url).json["customers"]), 12)
+        scope["_is_admin_web_authorized"] = lambda: False
+        self.assertNotIn("customers", client.get(url).json)
+        self.assertEqual(client.get(url).headers["Cache-Control"],"no-store")
 
     def test_service_names(self):
         for name, expected in [("Proton VPN Plus", "proton vpn"), ("Canva Pro", "canva"),

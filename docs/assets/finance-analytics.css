@@ -470,3 +470,12 @@ body:has(#tab-master.active) #ssNoraFab {display: none !important;}
     min-width: 330px;
   }
 }
+
+/* Recent Telegram interaction list: same existing 15-second presence poll. */
+#adminWrap #ssV3Overview #paOpsBoard .pa-active-customers #ssPresence{display:block;border:0;padding:0}
+#adminWrap #ssV3Overview #paOpsBoard .pa-active-customers #ssActiveCount{color:var(--pa-ink);font-variant-numeric:tabular-nums}
+#adminWrap #ssV3Overview #paOpsBoard #ssActiveCustomers{padding:0;margin:8px 0;list-style:none;max-height:258px;overflow:auto}
+#adminWrap #ssV3Overview #paOpsBoard #ssActiveCustomers li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-block-start:1px solid var(--pa-line);padding:7px 0;font-size:12px;min-width:0}
+#adminWrap #ssV3Overview #paOpsBoard #ssActiveCustomers bdi:first-child{overflow-wrap:anywhere;min-width:0}
+#adminWrap #ssV3Overview #paOpsBoard #ssActiveCustomers bdi:last-child{white-space:nowrap;color:var(--pa-muted);font-variant-numeric:tabular-nums}
+#adminWrap #ssV3Overview #paOpsBoard #ssActiveCustomers .ss-active-empty{color:var(--pa-muted)}
