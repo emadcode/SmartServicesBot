@@ -39,6 +39,7 @@ jobs:
         with:
           name: smartservice-isolated-dashboard-preview
           path: ${{ runner.temp }}/smartservice-preview/site
+          retention-days: 3
       - name: Deploy preview alias only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
