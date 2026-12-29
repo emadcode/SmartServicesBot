@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="./assets/premium-admin.css?v=1">
   <link rel="stylesheet" href="./assets/nora-orb.css?v=3">
   <link rel="stylesheet" href="./assets/workspace-system.css?v=1">
-  <link rel="stylesheet" href="./assets/finance-analytics.css?v=1">
+  <link rel="stylesheet" href="./assets/finance-analytics.css?v=2">
   <link rel="stylesheet" href="./assets/next-console.css?v=2">
   <link rel="stylesheet" href="./assets/external-catalog.css?v=1">
 </head>
@@ -457,6 +457,14 @@
     </section>
   </div>
   <aside class="pa-rail" aria-label="متابعة العمليات" data-en-label="Operations follow-up">
+    <section class="pa-panel pa-active-customers" aria-labelledby="ssActiveTitle">
+      <header class="fa-section-header"><h2 id="ssActiveTitle" data-en="Active in the last 5 minutes" title="التفاعل برسالة أو زر، وليس مجرد فتح المحادثة">نشطون آخر 5 دقائق</h2><strong id="ssActiveCount" aria-live="polite">—</strong></header>
+      <section id="ssPresence" aria-label="نشاط بوت تيليجرام" data-en-label="Telegram bot activity">
+        <small data-en="Messages or button taps; not exact online presence.">تفاعل برسالة أو زر، وليس حالة الاتصال الفعلية.</small>
+        <ul id="ssActiveCustomers" aria-label="آخر تفاعل لكل عميل" data-en-label="Last interaction per customer"></ul>
+        <small id="ssActiveTime" role="status">بانتظار الاتصال</small>
+      </section>
+    </section>
     <section class="pa-panel pa-review"><header class="fa-section-header"><h2 data-en="Payment requests to review">طلبات شحن للمراجعة</h2><bdi id="paReviewBadge">—</bdi></header>
       <p class="pa-muted" data-en="Awaiting matching or confirmation.">تنتظر المطابقة أو التأكيد.</p><div id="paReviewList"><p class="pa-empty">بانتظار بيانات السيرفر</p></div>
       <button type="button" class="pa-wide" onclick="ssV3Navigate('deposits')" data-en="Open review queue">فتح قائمة المراجعة</button>
@@ -466,9 +474,6 @@
       <div class="pa-health-row"><span data-en="Last successful sync">آخر مزامنة ناجحة</span><bdi id="paLastSync">—</bdi></div>
       <div class="pa-health-row"><span data-en="Telegram bot">بوت تيليجرام</span><b id="faBotHealth">غير مفحوص</b></div>
       <div class="pa-health-row"><span data-en="Payment gateway">بوابة الدفع</span><b id="faGatewayHealth">غير مفحوص</b></div>
-      <section id="ssPresence" aria-label="نشاط بوت تيليجرام" data-en-label="Telegram bot activity"><strong id="ssActiveCount" aria-live="polite">—</strong>
-        <div><b data-en="Recently active on bot">نشطون على البوت</b><small data-en="Interactions in the last five minutes">تفاعل برسالة أو زر خلال آخر 5 دقائق</small></div><small id="ssActiveTime">بانتظار الاتصال</small>
-      </section>
       <button type="button" class="pa-wide" onclick="ssV3Navigate('monitoring')" data-en="System monitoring">مراقبة النظام</button>
     </section>
     <section class="pa-panel fa-methods"><header class="fa-section-header"><h2 data-en="Payment methods">طرق الدفع</h2></header><p class="fa-caption" data-en="Recorded order value by method, all time.">قيمة الطلبات المسجلة حسب الطريقة، جميع الفترات.</p><div id="faMethodBars" class="fa-bars"></div></section>
@@ -5143,6 +5148,7 @@
 
     function lockAdminDashboard(msg = '') {
       window.ssLiveViewOffline?.(true);
+      window.ssPresenceClear?.();
       window.ssClearDeferredAdminRenders?.();
       clearPaymentRequestHistory();
       if (msg) sessionStorage.removeItem('ss_admin_verified');
@@ -18719,7 +18725,7 @@ ssV3Select=function(name){
 
 </script>
 <!-- cc-offer-script:end -->
-<script src="./assets/smart-saas.js?v=13"></script>
+<script src="./assets/smart-saas.js?v=14"></script>
 <script src="./assets/nora-orb.js?v=2"></script>
 <script src="./assets/live-view-data.js?v=1"></script>
 <script src="./assets/premium-admin.js?v=3"></script>

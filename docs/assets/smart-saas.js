@@ -692,25 +692,63 @@
     });
 
     const presence = document.getElementById('ssPresence');
-    let checking = false, lastPresence = "";
-    function showPresence(count, label) {
-      if (!presence) return;
+    const customerList = document.getElementById('ssActiveCustomers');
+    let checking = false, lastPresence = "", presenceEpoch = 0, hasPresenceSnapshot = false;
+    const presenceLocked = () => document.getElementById('adminAuthGate')?.getClientRects().length;
+    const formatPresenceTime = ts => new Date(ts * 1000).toLocaleTimeString(
+      geoEnglish() ? 'en-GB' : 'ar-EG-u-nu-latn', {timeZone:'Africa/Cairo', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    function showPresence(count, label, snapshot) {
+      if (!presence || presenceLocked()) return;
       const valid = Number.isInteger(count) && count >= 0;
-      if (valid) lastPresence = new Date().toLocaleTimeString('ar-EG-u-nu-latn');
+      if (valid) lastPresence = formatPresenceTime(Date.now()/1000);
       presence.dataset.live = String(valid);
       document.getElementById('ssActiveCount').textContent = valid ? String(count) : '—';
+      const rows = valid && Array.isArray(snapshot?.customers) ? snapshot.customers : [];
+      if (customerList) {
+        customerList.replaceChildren();
+        if (rows.length) {
+          const names = new Map();
+          for (const u of (window.STATE?.users || [])) names.set(String(u.id), u.username);
+          for (const u of (window.STATE?.bot_recent_visits || [])) {
+            if (!names.get(String(u.user_id))) names.set(String(u.user_id),u.username);
+          }
+          for (const row of rows.slice(0,12)) {
+            if (!/^\d+$/.test(String(row.user_id)) || !Number.isFinite(row.last_interaction_ts)) continue;
+            const li=document.createElement('li'), identity=document.createElement('bdi'), time=document.createElement('bdi');
+            const user=String(names.get(String(row.user_id)) || '').replace(/^@/,'');
+            identity.textContent=/^[A-Za-z0-9_]{1,32}$/.test(user) ? '@'+user : geoT('عميل #','Customer #')+String(row.user_id).slice(-4);
+            time.textContent=formatPresenceTime(row.last_interaction_ts);
+            time.title=geoT('آخر تفاعل بتوقيت القاهرة','Last interaction, Cairo time');
+            li.append(identity,time);customerList.append(li);
+          }
+        } else {
+          const li=document.createElement('li');li.className='ss-active-empty';
+          li.textContent=valid && count===0 ? geoT('لا يوجد تفاعل خلال آخر 5 دقائق','No interactions in the last 5 minutes') : geoT('بانتظار قائمة النشاط','Waiting for activity list');
+          customerList.append(li);
+        }
+      }
       document.getElementById('ssActiveTime').textContent = valid
-        ? label + ' · ' + lastPresence : 'تعذر تحديث النشاط' + (lastPresence ? ' · آخر قراءة ' + lastPresence : '');
+        ? label + ' · ' + lastPresence + (rows.length && count>rows.length ? ' · '+geoT('أحدث ','Latest ')+rows.length+'/'+count : '')
+        : geoT('تعذر تحديث النشاط','Activity unavailable') + (lastPresence ? ' · '+geoT('آخر قراءة ','Last reading ')+lastPresence : '');
     }
+    window.ssPresenceClear = () => {
+      presenceEpoch++;hasPresenceSnapshot=false;lastPresence="";
+      if (customerList) customerList.replaceChildren();
+      if (presence) presence.dataset.live='false';
+      const count=document.getElementById('ssActiveCount'); if(count) count.textContent='—';
+      const status=document.getElementById('ssActiveTime'); if(status) status.textContent=geoT('بانتظار الاتصال','Waiting for connection');
+    };
     async function pollPresence() {
-      if (checking || document.hidden || !presence?.getClientRects().length ||
-          document.getElementById('adminAuthGate')?.getClientRects().length) return;
+      if (checking || document.hidden || !presence?.getClientRects().length || presenceLocked()) return;
       checking = true;
+      const epoch=presenceEpoch;
       try {
         const result = await window.api('/admin/api/bot-presence');
-        showPresence(result.active, 'آخر تحديث');
+        if(epoch!==presenceEpoch || presenceLocked()) return;
+        hasPresenceSnapshot = Number.isInteger(result.active) && Array.isArray(result.customers);
+        showPresence(result.active, geoT('آخر تحديث','Last updated'), result);
       } catch {
-        showPresence(null);
+        if(epoch===presenceEpoch) {hasPresenceSnapshot=false;showPresence(null);}
       } finally {
         checking = false;
       }
@@ -718,7 +756,7 @@
     setTimeout(pollPresence, 1000);
     setInterval(pollPresence, 15000);
     document.addEventListener('visibilitychange', pollPresence);
-    window.addEventListener('offline', () => showPresence(null));
+    window.addEventListener('offline', () => { window.ssPresenceClear(); showPresence(null); });
     window.addEventListener('online', pollPresence);
 
     setupFloatingNora();
@@ -731,7 +769,8 @@
         const res = orig.call(this, state, live);
         if (typeof window.ssLiveViewUpdate === "function") window.ssLiveViewUpdate(state, live);
         updateExecKpis(state);
-        showPresence(live ? state?.stats?.bot_visits_online : null, 'آخر مزامنة');
+        if (!live) { window.ssPresenceClear(); showPresence(null); }
+        else if (!hasPresenceSnapshot) showPresence(state?.stats?.bot_visits_online, geoT('آخر مزامنة','Last sync'));
         geoAuthenticated=!!live && !!state?.geo_analytics;
         if(geoAuthenticated && !hasGeoFilters()){renderChoropleth(state.geo_analytics);const f=document.getElementById('geoFeedback');if(f)f.hidden=true;}
         else if(!geoAuthenticated)mapOffline(!live && !lastAnalytics);

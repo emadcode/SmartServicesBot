@@ -9973,11 +9973,19 @@ def public_record_visit():
 @app.route('/admin/api/bot-presence', methods=['GET'])
 def admin_bot_presence():
     if not _is_admin_web_authorized():
-        return jsonify({"error": "unauthorized"}), 403
+        return jsonify({"error": "unauthorized"}), 403, {"Cache-Control": "no-store"}
     now = time.time()
+    # One entry per real Telegram update visitor; no presence inference or extra I/O.
     with DB_LOCK:
-        active = sum(0 <= now - ts <= 300 for ts in _ACTIVE_BOT_VISITORS.values())
-    response = jsonify({"active": active, "window_seconds": 300})
+        recent = sorted(
+            ((key[4:], ts) for key, ts in _ACTIVE_BOT_VISITORS.items()
+             if key.startswith("bot_") and key[4:].isdigit() and 0 <= now - ts <= 300),
+            key=lambda item: (-item[1], item[0]),
+        )
+    response = jsonify({
+        "active": len(recent), "window_seconds": 300, "as_of": now,
+        "customers": [{"user_id": uid, "last_interaction_ts": ts} for uid, ts in recent[:12]],
+    })
     response.headers["Cache-Control"] = "no-store"
     return response
 
