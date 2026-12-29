@@ -56,9 +56,9 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 729.81,
-            "discount_amount": 72.98,
-            "bundle_price": 656.83,
+            "original_total": 887.5,
+            "discount_amount": 88.75,
+            "bundle_price": 798.75,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -67,9 +67,9 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
-                    "id": "126",
-                    "name": "Canva Business 3M Coupon",
-                    "price_egp": 349.81,
+                    "id": "128",
+                    "name": "Canva Education Admin — ٣ سنوات",
+                    "price_egp": 507.5,
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/canva.png"
                 }
             ]
@@ -1402,42 +1402,6 @@
                 "💎 تفعيل ومطابقة فورية عبر البوت"
             ],
             "description": "مدة التنفيذ بعد نجاح استخدام الكود: حتى 7 ساعات.\nتستلم كود CDK لعرض Google AI Plus للطلاب لمدة 12 شهر. الباقة Gemini Plus حتى لو رابط العرض اللي عندك لـGemini Pro.\nيلزم إكمال التحقق من أهلية الطالب وإضافة وسيلة دفع Google للمطالبة بالعرض بقيمة 0 دولار بعد التحقق.\nالمزايا المذكورة من p Research وNotebookLM، ومشاركة عائلية لحد 5 أفراد، و250 رصيد Google Flow شهريًا، وسعة تخزين 400 جيجابايت.\nافقة على التحقق. بعد التفعيل لا يوجد ضمان أو استبدال أو استرداد وفق شروط \nverify-geministudent.site",
-            "reviews_count": 0,
-            "rating_avg": 0.0
-        },
-        {
-            "id": "126",
-            "name": "Canva Business 3M Coupon",
-            "category": "Digital",
-            "cat_label": "🎨 التصميم والمونتاج",
-            "price_egp": 349.81,
-            "price_usd": 6.19,
-            "old_price_egp": 472,
-            "stock": 1,
-            "sold_count": 0,
-            "delivery_type": "⚡ تسليم تلقائي فوري",
-            "duration": "3 أشهر",
-            "warranty": "بدون ضمان (حسب وصف الخدمة)",
-            "is_offer": false,
-            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/canva.png",
-            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/126.jpg?p=349.81&v=1798540801",
-            "video_url": "https://www.youtube.com/watch?v=0sCTzIGp2QA",
-            "video_provider": "youtube",
-            "video_thumbnail": "https://i.ytimg.com/vi/0sCTzIGp2QA/hqdefault.jpg",
-            "video_title": "Canva Pro — Features & Design Workspace Demo",
-            "video_verified": true,
-            "video_status": "verified",
-            "video_show_card": true,
-            "video_show_details": true,
-            "gallery_images": [],
-            "image_alt": "Canva Business 3M Coupon",
-            "feature_badge": "⚠️ حسب الوصف",
-            "features": [
-                "⚡ تسليم تلقائي فوري",
-                "⚠️ حسب الوصف",
-                "💎 تفعيل ومطابقة فورية عبر البوت"
-            ],
-            "description": "كوبون رسمي فردي لتفعيل Canva Business على حسابك لمدة 3 أشهر.\nيلزم استخدام بطاقة دفع للتفعيل. لا يوجد ضمان بعد التفعيل.",
             "reviews_count": 0,
             "rating_avg": 0.0
         },
