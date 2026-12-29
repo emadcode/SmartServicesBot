@@ -1,0 +1,60 @@
+name: Activate reviewed recent Telegram activity release (one time)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/activate-recent-activity-once.yml']
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: activate-recent-activity-once
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: ${{ github.event.before == '7d6add7defeaa2f4df0e98f0b0427d50c9e2e291' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify reviewed tree, successful checks and fresh private backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
+        run: |
+          python - <<'PY'
+          import os, json, datetime, urllib.request
+          def request(path, token, data=None):
+              req = urllib.request.Request("https://api.github.com/"+path, data=None if data is None else json.dumps(data).encode(),
+                    headers={"Authorization":"Bearer "+token, "Accept":"application/vnd.github+json","User-Agent":"SmartServices-approved-recent-activity-release","Content-Type":"application/json"})
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  payload=res.read()
+                  return json.loads(payload) if payload else None
+          repo=os.environ["GITHUB_REPOSITORY"]
+          assert repo=="emadcode/SmartServicesBot"
+          gh=os.environ["GH_TOKEN"]; vault=os.environ.get("PRIVATE_DATA_PAT")
+          assert vault, "Private backup credential unavailable"
+          head=request(f"repos/{repo}/branches/main",gh)["commit"]["sha"]
+          assert head==os.environ["GITHUB_SHA"], "Main moved: no deployment"
+          commit=request(f"repos/{repo}/commits/{head}",gh)
+          assert [p["sha"] for p in commit["parents"]]==["7d6add7defeaa2f4df0e98f0b0427d50c9e2e291"], "Unexpected parent"
+          assert {f["filename"] for f in commit["files"]}=={".github/workflows/activate-recent-activity-once.yml"}, "Unexpected changes"
+          reviewed=request(f"repos/{repo}/commits/ed6919253fb3049958576b9b0b38c36bbfe1229b",gh)
+          merged=request(f"repos/{repo}/commits/7d6add7defeaa2f4df0e98f0b0427d50c9e2e291",gh)
+          assert {p["sha"] for p in merged["parents"]} == {"6cd1ede5e33d0731b71a29c43cdd653f68895eb4", "ed6919253fb3049958576b9b0b38c36bbfe1229b"}, "Unexpected merge parents"
+          assert reviewed["commit"]["tree"]["sha"]==merged["commit"]["tree"]["sha"]=="9a1e572b66caf3fd53ed3318edcf9eb43b6bc58e", "Review tree mismatch"
+          for rid in (52501637424,52501637351,52501637314,52501637376):
+              result=request(f"repos/{repo}/actions/runs/{rid}",gh)
+              assert result["head_sha"]=="ed6919253fb3049958576b9b0b38c36bbfe1229b" and result["conclusion"]=="success", "Security or payment check failed"
+          latest=request("repos/emadcode/SmartServicesBot-Data/commits?per_page=1",vault)[0]
+          vault_repo=request("repos/emadcode/SmartServicesBot-Data",vault)
+          assert vault_repo.get("private") is True, "Data vault must remain private"
+          assert latest.get("sha"), "Missing backup commit"
+          backup=datetime.datetime.fromisoformat(latest["commit"]["committer"]["date"].replace("Z","+00:00"))
+          assert backup >= datetime.datetime(2026,12,29,10,34,54,tzinfo=datetime.timezone.utc), "Backup predates explicit approval"
+          assert 0 <= (datetime.datetime.now(datetime.timezone.utc)-backup).total_seconds() <= 600, "Private backup not fresh; no restart"
+          runs=request(f"repos/{repo}/actions/workflows/bot-runner.yml/runs?per_page=5",gh)["workflow_runs"]
+          assert request(f"repos/{repo}/branches/main",gh)["commit"]["sha"]==head, "Main moved during validation"
+          if any(r["head_sha"]==head and r["status"] in ("queued","in_progress","waiting","requested","pending") for r in runs):
+              print("Reviewed release already starting; no duplicate dispatch")
+          else:
+              request(f"repos/{repo}/actions/workflows/bot-runner.yml/dispatches",gh,{"ref":"main"})
+              print("Reviewed recent Telegram activity release and fresh private backup verified; runner dispatched")
+          PY
