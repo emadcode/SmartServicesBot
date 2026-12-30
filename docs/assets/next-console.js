@@ -12,8 +12,9 @@
   const lbl=(tag,cls,ar,eng)=>{const e=node(tag,cls,t(ar,eng));e.dataset.nxAr=ar;e.dataset.nxEn=eng;return e;};
   const assign=(e,props)=>{for(const [k,v] of Object.entries(props))e.setAttribute(k,v);return e;};
   const safe=v=>v===undefined||v===null||v===''?'—':String(v).slice(0,180);
-  const stat=v=>M.formatNumber(v,en(),0);
-  const money=v=>M.formatMoney(v,en());
+  const displayDigits=value=>String(value??'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/٬/g,',').replace(/٫/g,'.');
+  const stat=v=>displayDigits(M.formatNumber(v,en(),0));
+  const money=v=>displayDigits(M.formatMoney(v,en()));
   const svg=(name)=>{
     const ns='http://www.w3.org/2000/svg',e=document.createElementNS(ns,'svg');
     assign(e,{viewBox:'0 0 24 24','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'});
@@ -57,6 +58,9 @@
   logo.append(img,node('span','nx-brand-copy','SmartService'));railHeader.append(logo);
   const collapse=action('طي شريط القوائم','Collapse menu','menu',()=>setCompact(!app.classList.contains('nx-menu-compact')),'nx-rail-collapse');
   collapse.id='nextMenuToggle';collapse.setAttribute('aria-controls','nextMenuGroups');railHeader.append(collapse);rail.append(railHeader);
+  const filter=node('input','nx-route-search');
+  assign(filter,{type:'search',autocomplete:'off',id:'nxRouteSearch'});
+  rail.append(filter);
   const railScroll=node('div','nx-rail-scroll');railScroll.id='nextMenuGroups';rail.append(railScroll);
   const quick=node('section','nx-nav-quick');quick.setAttribute('aria-labelledby','nextQuickLabel');
   const quickHeading=lbl('h2','nx-nav-heading','الوصول السريع','Quick access');quickHeading.id='nextQuickLabel';quick.append(quickHeading);
@@ -77,7 +81,9 @@
     const sourceIcon=source.querySelector('svg');
     const icon=sourceIcon?sourceIcon.cloneNode(true):svg('menu');
     icon.removeAttribute('id');icon.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));icon.setAttribute('aria-hidden','true');
-    b.prepend(icon);railButtons.push({b,key,ar,eng});parent.append(b);
+    b.prepend(icon);const heading=source.closest('.cc-nav-group')?.querySelector('summary');
+    const keywords=[ar,eng,heading?.dataset.wsAr,heading?.dataset.wsEn].join(' ');
+    railButtons.push({b,key,ar,eng,keywords});parent.append(b);
   }
   pinned.forEach(([key,ar,eng])=>addRoute(quick,sourceFor(key),ar,eng));railScroll.append(quick);
   const sections=node('section','nx-nav-sections');const sectionsHeading=lbl('h2','nx-nav-heading','أقسام الإدارة','Workspace sections');
@@ -94,12 +100,40 @@
     details.append(groupBody);sections.append(details);
     railGroups.push({details,keys:routes.map(b=>b.dataset.ccKey)});
   }
-  railScroll.append(sections);
+  const emptyRoutes=lbl('p','nx-empty','لا توجد أقسام مطابقة','No matching sections');
+  emptyRoutes.setAttribute('role','status');
+  emptyRoutes.hidden=true;
+  railScroll.append(sections,emptyRoutes);
+  const normalizeRoute=s=>s.trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/[\u064b-\u065fـ]/g,'');
+  let expandedBeforeSearch=null;
+  function filterRail(){
+    const query=normalizeRoute(filter.value);
+    if(query&&!expandedBeforeSearch)expandedBeforeSearch=new Set(railGroups.filter(g=>g.details.open));
+    for(const {b,keywords} of railButtons)b.hidden=!!query&&!normalizeRoute(keywords).includes(query);
+    for(const group of railGroups){
+      group.details.hidden=!group.details.querySelector('button:not([hidden])');
+      if(query)group.details.open=!group.details.hidden;
+      else if(expandedBeforeSearch)group.details.open=expandedBeforeSearch.has(group)||group.keys.includes(lastRailRoute);
+    }
+    if(!query)expandedBeforeSearch=null;
+    quick.hidden=!quick.querySelector('button:not([hidden])');
+    sections.hidden=!railGroups.some(g=>!g.details.hidden);
+    emptyRoutes.hidden=!quick.hidden||!sections.hidden;
+    railScroll.scrollTop=0;
+  }
+  function resetFilter(){if(filter.value){filter.value='';filterRail();}}
+  filter.addEventListener('input',filterRail);
+  filter.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();resetFilter();}
+    if(event.key==='Enter'){event.preventDefault();[...railScroll.querySelectorAll('button:not([hidden])')].find(b=>b.getClientRects().length)?.focus();}
+  });
+  railScroll.addEventListener('click',event=>{if(event.target.closest('[data-nx-route]'))resetFilter();},true);
   const more=action('كل الأقسام','All sections','menu',()=>openNav(),'nx-rail-btn nx-rail-more');
   more.id='nextAllRoutes';more.setAttribute('aria-controls',sidebar.id);more.setAttribute('aria-expanded','false');
   const railFooter=node('footer','nx-rail-footer');railFooter.append(more);rail.append(railFooter);
   app.insertBefore(rail,sidebar);app.classList.add('next-shell');
   function setCompact(compact){
+    if(compact)resetFilter();
     app.classList.toggle('nx-menu-compact',compact);
     collapse.setAttribute('aria-expanded',String(!compact));
     const ar=compact?'توسيع شريط القوائم':'طي شريط القوائم',eng=compact?'Expand menu':'Collapse menu';
@@ -128,6 +162,7 @@
   function activeRoute(){return app.querySelector('.section.active[id^="tab-"]')?.id.slice(4)||'master';}
   let lastRailRoute=null;
   function updateRail(name=activeRoute()){
+    filter.placeholder=t('ابحث في القوائم','Search menus');filter.setAttribute('aria-label',filter.placeholder);
     const active=name==='master'&&board.dataset.wbView==='Financial'?'reports':name;
     const changed=lastRailRoute!==active;lastRailRoute=active;
     for(const {b,key,ar,eng} of railButtons){
@@ -239,9 +274,9 @@
   let state=null,live=false,locked=false,chartSignature=null,methodSignature=null,recentSignature=null;
   function updateLegacyValues(){
     const source=$('wbTodayProfitValue'),detail=$('wbTodayProfitDetail');
-    metricEls.profit.val.textContent=locked?'—':source?.textContent||'—';
-    metricEls.profit.hint.textContent=locked?t('بانتظار البيانات','Waiting for data'):detail?.textContent||t('غير متاح','Unavailable');
-    for(const [node,source] of healthBindings)node.textContent=locked?'—':source?.textContent||'—';
+    metricEls.profit.val.textContent=locked?'—':displayDigits(source?.textContent)||'—';
+    metricEls.profit.hint.textContent=locked?t('بانتظار البيانات','Waiting for data'):displayDigits(detail?.textContent)||t('غير متاح','Unavailable');
+    for(const [node,source] of healthBindings)node.textContent=locked?'—':displayDigits(source?.textContent)||'—';
   }
   for(const source of [$('wbTodayProfitValue'),$('wbTodayProfitDetail'),...healthBindings.map(x=>x[1])].filter(Boolean)){
     new MutationObserver(updateLegacyValues).observe(source,{childList:true,subtree:true,characterData:true});
@@ -259,8 +294,24 @@
     const visual=node('div','nx-chart-visual'),bars=node('div','nx-bars'),labels=node('div','nx-x-labels');
     bars.style.setProperty('--nx-bars',model.points.length);labels.style.setProperty('--nx-bars',model.points.length);
     const dateLabel=k=>{const dt=new Date(k+(k.length===7?'-01':'')+'T00:00:00Z');return isNaN(dt.valueOf())?safe(k):new Intl.DateTimeFormat(en()?'en-GB':'ar-EG-u-nu-latn',{month:'short',...(k.length===7?{}:{day:'numeric'}),timeZone:'UTC'}).format(dt);};
-    const pick=(b,r)=>{for(const e of bars.children)e.setAttribute('aria-pressed',String(e===b));chartReading.textContent=dateLabel(r.key)+' | '+money(r.revenue)+' | '+stat(r.orders)+' '+t('طلب','orders');};
-    for(const r of model.points){const b=node('button','nx-bar');b.type='button';b.setAttribute('aria-label',dateLabel(r.key)+' '+chartText(r,series));const fill=node('span','nx-bar-fill');fill.style.height=(r[series]/max*100)+'%';b.append(fill);b.onfocus=b.onpointerenter=b.onclick=()=>pick(b,r);bars.append(b);labels.append(node('span','',dateLabel(r.key)));}
+    const periodLabel=r=>r.end&&r.end!==r.key?dateLabel(r.key)+' – '+dateLabel(r.end):dateLabel(r.key);
+    const pick=(b,r)=>{for(const e of bars.children)e.setAttribute('aria-pressed',String(e===b));chartReading.textContent=periodLabel(r)+' | '+money(r.revenue)+' | '+stat(r.orders)+' '+t('طلب','orders');};
+    for(const r of model.points){const b=node('button','nx-bar');b.type='button';b.setAttribute('aria-label',periodLabel(r)+' '+chartText(r,series));const fill=node('span','nx-bar-fill');fill.style.height=(r[series]/max*100)+'%';b.append(fill);b.onfocus=b.onpointerenter=b.onclick=()=>pick(b,r);bars.append(b);labels.append(node('span','',r.end&&r.end!==r.key?r.key.slice(-2)+'–'+r.end.slice(-2):range==='week'?r.key.slice(-2):dateLabel(r.key)));}
+    labels.setAttribute('aria-hidden','true');
+    const ticks=[...labels.children];
+    if(ticks.length>7){
+      labels.classList.add('nx-dense-axis');
+      const count=Math.min(6,Math.ceil(ticks.length/2));
+      labels.replaceChildren();
+      for(let i=0;i<count;i++){
+        const index=Math.round(i*(ticks.length-1)/(count-1));
+        const tick=ticks[index];
+        tick.title=tick.textContent;
+        const key=model.points[index].key;
+        tick.textContent=range==='year'?key.slice(5,7)+'/'+key.slice(2,4):key.slice(8,10)+'/'+key.slice(5,7);
+        labels.append(tick);
+      }
+    }
     visual.append(bars,labels);chartBody.append(axis,visual);pick(bars.lastElementChild,model.points.at(-1));chartNote.textContent=model.coverage===model.expected?t('تغطية كاملة للفترة','Full period coverage'):t('المجموع من السجلات المتوفرة فقط','Total from available records only');
   }
   function drawMethods(){
@@ -311,7 +362,7 @@
     const p=M.projection(state,!locked&&!!state);
     for(const key of ['revenue','orders','active'])metricEls[key].val.textContent=p?(key==='revenue'?money(p.revenue):stat(p[key])):'—';
     for(const key of ['review','verified'])taskEls[key].textContent=p?stat(p[key]):'—';
-    status.textContent=window.__SMARTSERVICE_PREVIEW_FIXTURE__?'':locked||!state?t('بانتظار بيانات السيرفر','Waiting for server data'):live?t('آخر مزامنة: ','Last sync: ')+safe(p?.sync):t('آخر بيانات محفوظة – غير متصل','Last saved data – disconnected');
+    status.textContent=window.__SMARTSERVICE_PREVIEW_FIXTURE__?'':locked||!state?t('بانتظار بيانات السيرفر','Waiting for server data'):live?t('آخر مزامنة: ','Last sync: ')+displayDigits(safe(p?.sync)):t('آخر بيانات محفوظة – غير متصل','Last saved data – disconnected');
     status.hidden=Boolean(window.__SMARTSERVICE_PREVIEW_FIXTURE__);
     updateLegacyValues();drawChart();drawMethods();drawRecent();drawReview(p?.queue??null);
   }
