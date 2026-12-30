@@ -3,7 +3,7 @@
 html[data-theme="dark"],html[data-theme="dark"] #adminWrap.next-shell,html[data-theme="dark"] #adminWrap.next-shell:has(#tab-master.active){
   --nx-bg:#0b1017;--nx-panel:#151c27;--nx-soft:#1b2331;--nx-line:#293549;--nx-ink:#edf1f7;--nx-muted:#a0abbd;
   --nx-accent:#91b6ff;--nx-on:#101827;--nx-hit:#b3cfff;--nx-selected:#1c304f;--nx-rail:#10161f;--nx-rail-ink:#cbd6e7;
-  --nx-feature:#151c27;--nx-feature-ink:#edf1f7;--nx-feature-muted:#a0abbd;--nx-blue:#739ef4;--nx-blue-deep:#1d62de;
+  --nx-blue:#739ef4;--nx-blue-deep:#1d62de;
   --nx-good:#8ee0ad;--nx-good-bg:#223c32;--nx-warn:#f7cb8a;--nx-warn-bg:#453523;--nx-bad:#ffb2ba;--nx-bad-bg:#492d35;
   --nx-chart-0:#739ef4;--nx-chart-1:#f2a171;--nx-chart-2:#f7ce78;--nx-chart-3:#ef899d;--nx-chart-4:#75d5a2;--nx-chart-5:#a9acbd;
   --nx-shadow:0 12px 42px rgb(0 0 0 / .28);--nx-table-head:#10161f;color-scheme:dark;
@@ -11,7 +11,7 @@ html[data-theme="dark"],html[data-theme="dark"] #adminWrap.next-shell,html[data-
 html[data-theme="light"],html[data-theme="light"] #adminWrap.next-shell,html[data-theme="light"] #adminWrap.next-shell:has(#tab-master.active){
   --nx-bg:#eaeef3;--nx-panel:#fbfcfd;--nx-soft:#eef2f6;--nx-line:#dce3ec;--nx-ink:#101827;--nx-muted:#566377;
   --nx-accent:#1d62de;--nx-on:#ffffff;--nx-hit:#104ba9;--nx-selected:#e1ebfe;--nx-rail:#f2f5f8;--nx-rail-ink:#435069;
-  --nx-feature:#fbfcfd;--nx-feature-ink:#101827;--nx-feature-muted:#566377;--nx-blue:#417bea;--nx-blue-deep:#1d62de;
+  --nx-blue:#417bea;--nx-blue-deep:#1d62de;
   --nx-good:#166446;--nx-good-bg:#dfefe4;--nx-warn:#7d480e;--nx-warn-bg:#f9eddc;--nx-bad:#962f43;--nx-bad-bg:#fae5e7;
   --nx-chart-0:#417bea;--nx-chart-1:#d17747;--nx-chart-2:#c29841;--nx-chart-3:#cc5870;--nx-chart-4:#3c9168;--nx-chart-5:#8e96a7;
   --nx-shadow:0 12px 42px rgb(36 38 48 / .10);--nx-table-head:#f2f5f8;color-scheme:light;
@@ -129,17 +129,17 @@ html[data-theme] {background:var(--nx-bg)}
 #adminWrap.next-shell .nx-main-grid{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-areas:"metrics chart" "tasks methods";gap:12px;align-items:stretch;
 }
-#adminWrap.next-shell .nx-metrics{grid-area:metrics;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px;min-width:0}
-#adminWrap.next-shell #nextWorkspace .nx-metric{display:flex;flex-direction:column;align-items:stretch;text-align:start;justify-content:space-between;gap:12px;min-height:142px;max-width:100%;padding:16px;border:1px solid var(--nx-line);border-radius:8px;background:var(--nx-panel)!important;box-shadow:none;color:var(--nx-ink)!important;cursor:pointer;overflow:hidden}
-#adminWrap.next-shell #nextWorkspace .nx-feature{background:var(--nx-feature)!important;border-color:var(--nx-feature);color:var(--nx-feature-ink)!important}
+#adminWrap.next-shell .nx-metrics{grid-area:metrics;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;min-width:0}
+#adminWrap.next-shell #nextWorkspace .nx-metric{display:flex;flex-direction:column;align-items:stretch;text-align:start;justify-content:space-between;max-width:100%;padding:16px;background:var(--nx-panel)!important;box-shadow:none;color:var(--nx-ink)!important;cursor:pointer;overflow:hidden}
+
 #adminWrap.next-shell .nx-metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:650;line-height:1.45}
 #adminWrap.next-shell .nx-arrow{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--nx-soft);color:var(--nx-muted)}
 #adminWrap.next-shell .nx-feature .nx-arrow{background:var(--nx-blue-deep);color:white}
 html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f0f1f7;color:#244a9e}
 #adminWrap.next-shell .nx-metric-value{font:700 clamp(23px,2.05vw,33px)/1.22 var(--ss-num);font-variant-numeric:tabular-nums;letter-spacing:-.045em;max-inline-size:100%;overflow-wrap:anywhere}
-#adminWrap.next-shell .nx-metric-hint{font-size:11px;color:var(--nx-muted);line-height:1.5}
-#adminWrap.next-shell .nx-feature .nx-metric-hint{color:var(--nx-feature-muted)}
-#adminWrap.next-shell #nextWorkspace .nx-metric:not(.nx-feature):hover{background:var(--nx-soft)!important;border-color:var(--nx-accent)}
+#adminWrap.next-shell .nx-metric-hint{color:var(--nx-muted);line-height:1.5}
+
+
 #adminWrap.next-shell .nx-panel{background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:8px;padding:16px;min-width:0;overflow:hidden;box-shadow:none}
 #adminWrap.next-shell .nx-panel-head{display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 #adminWrap.next-shell .nx-panel-head h2{font:700 17px/1.45 var(--ws-font);color:var(--nx-ink);margin:0}
@@ -262,8 +262,8 @@ html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f
  #adminWrap.next-shell .nx-view-tabs{gap:4px;margin-bottom:12px}
  #adminWrap.next-shell .nx-view-button{flex:1;min-height:44px;padding:6px 7px;font-size:12px}
  #adminWrap.next-shell .nx-main-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"metrics" "chart" "tasks" "methods";gap:12px}
- #adminWrap.next-shell .nx-metrics,#adminWrap.next-shell .nx-task-grid{gap:9px}
- #adminWrap.next-shell #nextWorkspace .nx-metric{min-height:120px;padding:11px 10px;gap:8px;border-radius:8px}
+ #adminWrap.next-shell .nx-task-grid{gap:9px}
+ #adminWrap.next-shell #nextWorkspace .nx-metric{padding:11px 10px}
  #adminWrap.next-shell .nx-metric-top{font-size:12px;gap:5px}
  #adminWrap.next-shell .nx-arrow{width:29px;height:29px;flex:0 0 29px}
  #adminWrap.next-shell .nx-arrow svg{width:15px;height:15px}
@@ -381,7 +381,7 @@ html[data-fixture-preview] #adminWrap.next-shell #nextRail{top:var(--studio-prev
   outline:2px solid var(--nx-accent)!important;
   outline-offset:-3px;
 }
-#adminWrap.next-shell #nextWorkspace .nx-feature:hover {background:var(--nx-soft)!important}
+#adminWrap.next-shell #nextWorkspace .nx-metric:hover {background:var(--nx-soft)!important}
 #adminWrap.next-shell #nextWorkspace #nxMetric-profit {
   box-shadow:inset 0 3px var(--nx-accent);
   background:linear-gradient(135deg,var(--nx-selected),var(--nx-panel) 85%)!important;
