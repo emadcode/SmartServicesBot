@@ -37,7 +37,7 @@ html[data-theme] {background:var(--nx-bg)}
 #adminWrap.next-shell #ssV3Sidebar .cc-nav-item[aria-current=page]{color:var(--nx-accent);background:var(--nx-selected);border-inline-start:2px solid var(--nx-accent)}
 #nextRail{display:none}
 @media(min-width:1025px){
- #adminWrap.next-shell.ss-v3-app,#adminWrap.next-shell.ss-v3-app.neon-collapsed{grid-template-columns:minmax(190px,220px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0}
+ #adminWrap.next-shell.ss-v3-app,#adminWrap.next-shell.ss-v3-app.neon-collapsed{grid-template-columns:minmax(200px,224px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0}
  #adminWrap.next-shell #nextRail{display:flex;flex-direction:column;align-items:stretch;position:sticky;top:0;height:100dvh;grid-column:1;grid-row:1/3;background:var(--nx-rail);border-inline-end:1px solid var(--nx-line);padding:12px 10px;gap:10px;z-index:40;overflow:hidden;min-width:0}
  #adminWrap.next-shell.ss-v3-app.nx-menu-compact{grid-template-columns:72px minmax(0,1fr)}
  #adminWrap.next-shell.nx-menu-compact #nextRail{padding:12px 8px}
@@ -113,7 +113,7 @@ html[data-theme] {background:var(--nx-bg)}
   outline:2px solid var(--nx-accent)!important;outline-offset:3px;
 }
 #adminWrap.next-shell :is(#nextWorkspace,#nextOrders) svg{width:18px;height:18px;flex:none}
-#adminWrap.next-shell .nx-welcome{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px;flex-wrap:wrap}
+#adminWrap.next-shell .nx-welcome{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap}
 #adminWrap.next-shell .nx-headline h1{font:700 clamp(25px,2.5vw,34px)/1.25 var(--ws-font);margin:0;color:var(--nx-ink);letter-spacing:-.025em}
 #adminWrap.next-shell .nx-headline p{font-size:13px;color:var(--nx-muted);line-height:1.55;margin:6px 0 0}
 #adminWrap.next-shell .nx-head-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -163,7 +163,7 @@ html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f
 #adminWrap.next-shell .nx-note{font-size:11px;color:var(--nx-muted);margin:4px 0 0}
 #adminWrap.next-shell .nx-task-grid{grid-area:tasks;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #adminWrap.next-shell #nextWorkspace .nx-task{position:relative;display:flex;flex-direction:column;align-items:start;text-align:start;justify-content:end;gap:5px;min-height:175px;padding:17px;min-width:0;border:1px solid var(--nx-line);border-radius:8px;background:var(--nx-panel)!important;color:var(--nx-ink)!important;box-shadow:none;cursor:pointer}
-#adminWrap.next-shell .nx-task-icon{display:grid;place-items:center;position:absolute;top:13px;inset-inline-start:14px;width:36px;height:36px;border-radius:50%;background:var(--nx-soft)}
+#adminWrap.next-shell .nx-task-icon{display:grid;place-items:center;position:absolute;top:13px;inset-inline-start:14px;width:32px;height:32px;border-radius:8px;background:var(--nx-soft)}
 #adminWrap.next-shell .nx-task-review .nx-task-icon{background:var(--nx-warn-bg);color:var(--nx-warn)}
 #adminWrap.next-shell .nx-task-verified .nx-task-icon{background:var(--nx-good-bg);color:var(--nx-good)}
 #adminWrap.next-shell .nx-task-arrow{position:absolute;top:17px;inset-inline-end:16px;color:var(--nx-muted)}
@@ -406,7 +406,7 @@ html[data-fixture-preview] #adminWrap.next-shell #nextRail{top:var(--studio-prev
 @media(min-width:1181px) {
   #adminWrap.next-shell .nx-main-grid {
     grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
-    grid-template-areas:"metrics metrics" "chart tasks" "methods methods";
+    grid-template-areas:"metrics metrics" "chart tasks" "chart methods";
   }
   #adminWrap.next-shell .nx-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
   #adminWrap.next-shell .nx-method-body {max-width:760px;margin-inline:auto}
@@ -422,4 +422,55 @@ html[data-fixture-preview] #adminWrap.next-shell #nextRail{top:var(--studio-prev
   #adminWrap.next-shell :is(.nx-metric,.nx-view-button,.nx-table tbody tr) {
     transition:background-color 160ms ease,color 160ms ease;
   }
+}
+
+/* Menu hierarchy and keyboard navigation */
+#adminWrap.next-shell #nextRail {gap:8px;padding-block:8px}
+#adminWrap.next-shell #nextRail [hidden],
+#adminWrap.next-shell.nx-menu-compact #nextRail .nx-route-search {display:none!important}
+#adminWrap.next-shell #nextRail .nx-route-search {
+  box-sizing:border-box;flex:none;width:100%;min-width:0;height:38px;
+  background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:6px;
+  color:var(--nx-ink);font:500 13px var(--ws-font);padding-inline:10px;
+}
+#adminWrap.next-shell #nextRail .nx-route-search::placeholder {color:var(--nx-muted);opacity:1}
+#adminWrap.next-shell #nextRail :is(input,summary,button):focus-visible,
+#adminWrap.next-shell #nextWorkspace button:focus-visible {
+  outline:2px solid var(--nx-accent)!important;outline-offset:-2px;
+}
+#adminWrap.next-shell #nextRail .nx-rail-scroll {scrollbar-color:var(--nx-line) transparent;padding-inline:2px}
+#adminWrap.next-shell #nextRail .nx-nav-heading {font-weight:650;margin:10px 8px 4px}
+#adminWrap.next-shell #nextRail :is(.nx-nav-summary,.nx-rail-btn) {border-radius:6px;min-height:40px;font-size:13px}
+#adminWrap.next-shell #nextRail .nx-nav-group[open]>.nx-nav-summary {background:var(--nx-soft);color:var(--nx-ink)}
+#adminWrap.next-shell #nextRail .nx-nav-links {margin-block:4px}
+#adminWrap.next-shell #ssV3Sidebar .cc-nav-item {min-height:44px;border-radius:6px}
+#adminWrap.next-shell #ssV3Sidebar .cc-nav-label {color:var(--nx-muted);font-weight:600}
+#adminWrap.next-shell #ssV3Top :is(button,select,input) {border-radius:6px}
+#adminWrap.next-shell .nx-metric-value {text-align: start;direction:ltr}
+html[dir=rtl] #adminWrap.next-shell .nx-metric-value {text-align:right;direction:rtl}
+#adminWrap.next-shell .nx-x-labels {font-size:11px}
+#adminWrap.next-shell .nx-x-labels.nx-dense-axis {display:flex;justify-content:space-between;direction:ltr;font-variant-numeric:tabular-nums}
+#adminWrap.next-shell .nx-chart-visual {container-type:inline-size}
+@container(max-width:350px){
+  #adminWrap.next-shell .nx-bars {gap:3px}
+}
+#adminWrap.next-shell .nx-chart-axis {font-size:11px}
+#adminWrap.next-shell .nx-chart-reading {font-variant-numeric:tabular-nums}
+#adminWrap.next-shell #nextWorkspace .nx-task:hover {border-color:var(--nx-accent)}
+#adminWrap.next-shell .nx-method-legend li {font-size:12px}
+@media(min-width:1181px){
+  #adminWrap.next-shell .nx-main-grid {grid-template-rows:auto auto 1fr}
+  #adminWrap.next-shell #nextWorkspace .nx-task {min-height:148px;padding:12px 16px;gap:4px}
+  #adminWrap.next-shell .nx-task-value {font-size:30px;margin-top:34px}
+  #adminWrap.next-shell .nx-donut {width:min(100%,140px);padding:16px}
+  #adminWrap.next-shell .nx-method-body {gap:12px}
+  #adminWrap.next-shell :is(.nx-chart-visual,.nx-chart-axis,.nx-bars) {height:100%;min-height:164px}
+  #adminWrap.next-shell .nx-chart-visual {grid-template-rows:1fr auto}
+  #adminWrap.next-shell .nx-chart-axis {padding-bottom:20px;box-sizing:border-box}
+}
+@media(max-width:700px){
+  #adminWrap.next-shell .nx-x-labels {font-size:10px;gap:1px}
+  #adminWrap.next-shell .nx-task strong {font-size:13px}
+  #adminWrap.next-shell .nx-method-legend li {font-size:11px}
+  #adminWrap.next-shell .nx-metric-value {font-size:clamp(18px,5vw,24px)}
 }
