@@ -47,19 +47,22 @@ class WorkspacePremiumTests(unittest.TestCase):
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
     def test_next_console_contrast_and_isolation(self):
-        self.assertIn('./assets/next-console.css?v=2',PAGE)
-        self.assertIn('./assets/next-console.js?v=3',PAGE)
+        self.assertIn('./assets/next-console.css?v=69',PAGE)
+        self.assertIn('./assets/next-console.js?v=69',PAGE)
         self.assertNotIn('./assets/operations-studio.css',PAGE)
         self.assertNotIn('./assets/operations-studio.js',PAGE)
         dark,light=NEXT_CSS.split('html[data-theme="light"],html[data-theme="light"]',1)
         light=light.split('html[data-theme] #adminWrap.next-shell',1)[0]
         for mode,source in [('light',light),('dark',dark)]:
             tokens=dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})(?=[;\s])',source))
-            for fg,bg in [('nx-ink','nx-bg'),('nx-ink','nx-panel'),('nx-muted','nx-panel'),('nx-accent','nx-panel'),('nx-on','nx-accent'),('nx-good','nx-good-bg'),('nx-warn','nx-warn-bg'),('nx-bad','nx-bad-bg'),('nx-feature-ink','nx-feature'),('nx-feature-muted','nx-feature'),('nx-rail-ink','nx-rail')]:
+            for fg,bg in [('nx-ink','nx-bg'),('nx-ink','nx-panel'),('nx-muted','nx-panel'),('nx-accent','nx-panel'),('nx-on','nx-accent'),('nx-good','nx-good-bg'),('nx-warn','nx-warn-bg'),('nx-bad','nx-bad-bg'),('nx-ink','nx-selected'),('nx-muted','nx-selected'),('nx-accent','nx-selected'),('nx-muted','nx-rail'),('nx-rail-ink','nx-rail')]:
                 with self.subTest(theme=mode,fg=fg,bg=bg):
                     self.assertGreaterEqual(ratio(tokens[fg],tokens[bg]),4.5)
         self.assertIn('grid-template-areas:"metrics chart" "tasks methods"',NEXT_CSS)
         self.assertIn('grid-template-areas:"metrics" "chart" "tasks" "methods"',NEXT_CSS)
+        self.assertIn('"metrics metrics" "chart tasks" "chart methods"',NEXT_CSS)
+        self.assertIn('nxRouteSearch',NEXT_JS)
+        self.assertIn('displayDigits',NEXT_JS)
         self.assertIn('nx-table tr{display:grid',NEXT_CSS)
         self.assertIn('legacy.before(workspace)',NEXT_JS)
         self.assertIn('oldOrderWorkspace.before(nextOrders)',NEXT_JS)
