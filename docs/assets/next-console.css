@@ -1,20 +1,20 @@
 /* SmartService NEXT / a standalone, data-first design system.
    Components are scoped directly to the new view, not inherited dashboard cards. */
 html[data-theme="dark"],html[data-theme="dark"] #adminWrap.next-shell,html[data-theme="dark"] #adminWrap.next-shell:has(#tab-master.active){
-  --nx-bg:#101116;--nx-panel:#1e2027;--nx-soft:#282c36;--nx-line:#3b404a;--nx-ink:#f3f4f8;--nx-muted:#b7bdc9;
-  --nx-accent:#8ba7ff;--nx-on:#121a30;--nx-hit:#a4baff;--nx-selected:#2d3651;--nx-rail:#1b1e25;--nx-rail-ink:#d2d7e1;
-  --nx-feature:#f0f1f7;--nx-feature-ink:#242632;--nx-feature-muted:#4b5266;--nx-blue:#7e9dff;--nx-blue-deep:#2856d9;
+  --nx-bg:#0b1017;--nx-panel:#151c27;--nx-soft:#1b2331;--nx-line:#293549;--nx-ink:#edf1f7;--nx-muted:#a0abbd;
+  --nx-accent:#91b6ff;--nx-on:#101827;--nx-hit:#b3cfff;--nx-selected:#1c304f;--nx-rail:#10161f;--nx-rail-ink:#cbd6e7;
+  --nx-feature:#151c27;--nx-feature-ink:#edf1f7;--nx-feature-muted:#a0abbd;--nx-blue:#739ef4;--nx-blue-deep:#1d62de;
   --nx-good:#8ee0ad;--nx-good-bg:#223c32;--nx-warn:#f7cb8a;--nx-warn-bg:#453523;--nx-bad:#ffb2ba;--nx-bad-bg:#492d35;
-  --nx-chart-0:#7999ff;--nx-chart-1:#f2a171;--nx-chart-2:#f7ce78;--nx-chart-3:#ef899d;--nx-chart-4:#75d5a2;--nx-chart-5:#a9acbd;
-  --nx-shadow:0 12px 42px rgb(0 0 0 / .28);--nx-table-head:#171920;color-scheme:dark;
+  --nx-chart-0:#739ef4;--nx-chart-1:#f2a171;--nx-chart-2:#f7ce78;--nx-chart-3:#ef899d;--nx-chart-4:#75d5a2;--nx-chart-5:#a9acbd;
+  --nx-shadow:0 12px 42px rgb(0 0 0 / .28);--nx-table-head:#10161f;color-scheme:dark;
 }
 html[data-theme="light"],html[data-theme="light"] #adminWrap.next-shell,html[data-theme="light"] #adminWrap.next-shell:has(#tab-master.active){
-  --nx-bg:#f1f0ec;--nx-panel:#fffefa;--nx-soft:#e9e8e2;--nx-line:#d9d9d1;--nx-ink:#212631;--nx-muted:#565e70;
-  --nx-accent:#3158bd;--nx-on:#fff;--nx-hit:#244795;--nx-selected:#e5eafb;--nx-rail:#fffefa;--nx-rail-ink:#535b69;
-  --nx-feature:#244a9e;--nx-feature-ink:#fff;--nx-feature-muted:#e4ebff;--nx-blue:#4168d7;--nx-blue-deep:#244a9e;
+  --nx-bg:#eaeef3;--nx-panel:#fbfcfd;--nx-soft:#eef2f6;--nx-line:#dce3ec;--nx-ink:#101827;--nx-muted:#566377;
+  --nx-accent:#1d62de;--nx-on:#ffffff;--nx-hit:#104ba9;--nx-selected:#e1ebfe;--nx-rail:#f2f5f8;--nx-rail-ink:#435069;
+  --nx-feature:#fbfcfd;--nx-feature-ink:#101827;--nx-feature-muted:#566377;--nx-blue:#417bea;--nx-blue-deep:#1d62de;
   --nx-good:#166446;--nx-good-bg:#dfefe4;--nx-warn:#7d480e;--nx-warn-bg:#f9eddc;--nx-bad:#962f43;--nx-bad-bg:#fae5e7;
-  --nx-chart-0:#4168d7;--nx-chart-1:#d17747;--nx-chart-2:#c29841;--nx-chart-3:#cc5870;--nx-chart-4:#3c9168;--nx-chart-5:#8e96a7;
-  --nx-shadow:0 12px 42px rgb(36 38 48 / .10);--nx-table-head:#f5f4ef;color-scheme:light;
+  --nx-chart-0:#417bea;--nx-chart-1:#d17747;--nx-chart-2:#c29841;--nx-chart-3:#cc5870;--nx-chart-4:#3c9168;--nx-chart-5:#8e96a7;
+  --nx-shadow:0 12px 42px rgb(36 38 48 / .10);--nx-table-head:#f2f5f8;color-scheme:light;
 }
 html[data-theme] #adminWrap.next-shell,html[data-theme] #adminWrap.next-shell:has(#tab-master.active){
   --ws-page:var(--nx-bg);--ws-surface:var(--nx-panel);--ws-sub:var(--nx-soft);--ws-nav:var(--nx-rail);
@@ -113,7 +113,7 @@ html[data-theme] {background:var(--nx-bg)}
   outline:2px solid var(--nx-accent)!important;outline-offset:3px;
 }
 #adminWrap.next-shell :is(#nextWorkspace,#nextOrders) svg{width:18px;height:18px;flex:none}
-#adminWrap.next-shell .nx-welcome{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 20px;flex-wrap:wrap}
+#adminWrap.next-shell .nx-welcome{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px;flex-wrap:wrap}
 #adminWrap.next-shell .nx-headline h1{font:700 clamp(25px,2.5vw,34px)/1.25 var(--ws-font);margin:0;color:var(--nx-ink);letter-spacing:-.025em}
 #adminWrap.next-shell .nx-headline p{font-size:13px;color:var(--nx-muted);line-height:1.55;margin:6px 0 0}
 #adminWrap.next-shell .nx-head-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -127,10 +127,10 @@ html[data-theme] {background:var(--nx-bg)}
 #adminWrap.next-shell .nx-view-button[aria-pressed=true]{background:var(--nx-panel)!important;border-color:var(--nx-line);color:var(--nx-ink)!important}
 #adminWrap.next-shell .nx-live-note{margin:0 0 10px;color:var(--nx-muted);font-size:12px}
 #adminWrap.next-shell .nx-main-grid{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-areas:"metrics chart" "tasks methods";gap:14px;align-items:stretch;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-areas:"metrics chart" "tasks methods";gap:12px;align-items:stretch;
 }
 #adminWrap.next-shell .nx-metrics{grid-area:metrics;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px;min-width:0}
-#adminWrap.next-shell #nextWorkspace .nx-metric{display:flex;flex-direction:column;align-items:stretch;text-align:start;justify-content:space-between;gap:12px;min-height:142px;max-width:100%;padding:16px;border:1px solid var(--nx-line);border-radius:15px;background:var(--nx-panel)!important;box-shadow:none;color:var(--nx-ink)!important;cursor:pointer;overflow:hidden}
+#adminWrap.next-shell #nextWorkspace .nx-metric{display:flex;flex-direction:column;align-items:stretch;text-align:start;justify-content:space-between;gap:12px;min-height:142px;max-width:100%;padding:16px;border:1px solid var(--nx-line);border-radius:8px;background:var(--nx-panel)!important;box-shadow:none;color:var(--nx-ink)!important;cursor:pointer;overflow:hidden}
 #adminWrap.next-shell #nextWorkspace .nx-feature{background:var(--nx-feature)!important;border-color:var(--nx-feature);color:var(--nx-feature-ink)!important}
 #adminWrap.next-shell .nx-metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:650;line-height:1.45}
 #adminWrap.next-shell .nx-arrow{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--nx-soft);color:var(--nx-muted)}
@@ -140,7 +140,7 @@ html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f
 #adminWrap.next-shell .nx-metric-hint{font-size:11px;color:var(--nx-muted);line-height:1.5}
 #adminWrap.next-shell .nx-feature .nx-metric-hint{color:var(--nx-feature-muted)}
 #adminWrap.next-shell #nextWorkspace .nx-metric:not(.nx-feature):hover{background:var(--nx-soft)!important;border-color:var(--nx-accent)}
-#adminWrap.next-shell .nx-panel{background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:15px;padding:17px;min-width:0;overflow:hidden;box-shadow:none}
+#adminWrap.next-shell .nx-panel{background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:8px;padding:16px;min-width:0;overflow:hidden;box-shadow:none}
 #adminWrap.next-shell .nx-panel-head{display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 #adminWrap.next-shell .nx-panel-head h2{font:700 17px/1.45 var(--ws-font);color:var(--nx-ink);margin:0}
 #adminWrap.next-shell .nx-panel-head p{font-size:11px;color:var(--nx-muted);margin:3px 0 0;line-height:1.5}
@@ -162,7 +162,7 @@ html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f
 #adminWrap.next-shell .nx-chart-reading{color:var(--nx-ink);font-size:12px;font-weight:600;margin-top:12px;min-height:18px;overflow-wrap:anywhere}
 #adminWrap.next-shell .nx-note{font-size:11px;color:var(--nx-muted);margin:4px 0 0}
 #adminWrap.next-shell .nx-task-grid{grid-area:tasks;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#adminWrap.next-shell #nextWorkspace .nx-task{position:relative;display:flex;flex-direction:column;align-items:start;text-align:start;justify-content:end;gap:5px;min-height:175px;padding:17px;min-width:0;border:1px solid var(--nx-line);border-radius:15px;background:var(--nx-panel)!important;color:var(--nx-ink)!important;box-shadow:none;cursor:pointer}
+#adminWrap.next-shell #nextWorkspace .nx-task{position:relative;display:flex;flex-direction:column;align-items:start;text-align:start;justify-content:end;gap:5px;min-height:175px;padding:17px;min-width:0;border:1px solid var(--nx-line);border-radius:8px;background:var(--nx-panel)!important;color:var(--nx-ink)!important;box-shadow:none;cursor:pointer}
 #adminWrap.next-shell .nx-task-icon{display:grid;place-items:center;position:absolute;top:13px;inset-inline-start:14px;width:36px;height:36px;border-radius:50%;background:var(--nx-soft)}
 #adminWrap.next-shell .nx-task-review .nx-task-icon{background:var(--nx-warn-bg);color:var(--nx-warn)}
 #adminWrap.next-shell .nx-task-verified .nx-task-icon{background:var(--nx-good-bg);color:var(--nx-good)}
@@ -184,7 +184,7 @@ html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f
 #adminWrap.next-shell .nx-method-legend bdi{color:var(--nx-ink);font-weight:600;white-space:normal}
 #adminWrap.next-shell .nx-legend-dot{width:8px;height:8px;border-radius:50%;flex:none}
 #adminWrap.next-shell .nx-empty{padding:25px 8px;color:var(--nx-muted);font-size:13px;grid-column:1/-1;text-align:center}
-#adminWrap.next-shell .nx-lower-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,.6fr);gap:14px;margin-top:14px}
+#adminWrap.next-shell .nx-lower-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,.6fr);gap:12px;margin-top:12px}
 #adminWrap.next-shell .nx-recent-list{display:flex;flex-direction:column;gap:0}
 #adminWrap.next-shell #nextWorkspace .nx-recent-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(70px,.65fr) minmax(60px,.65fr) auto;gap:10px;align-items:center;min-height:62px;text-align:start;border:0;border-block-end:1px solid var(--nx-line);border-radius:0;padding:10px 4px;background:transparent!important;color:var(--nx-ink)!important;box-shadow:none}
 #adminWrap.next-shell #nextWorkspace .nx-recent-row:hover{background:var(--nx-soft)!important}
@@ -263,13 +263,13 @@ html[data-theme=light] #adminWrap.next-shell .nx-feature .nx-arrow{background:#f
  #adminWrap.next-shell .nx-view-button{flex:1;min-height:44px;padding:6px 7px;font-size:12px}
  #adminWrap.next-shell .nx-main-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"metrics" "chart" "tasks" "methods";gap:12px}
  #adminWrap.next-shell .nx-metrics,#adminWrap.next-shell .nx-task-grid{gap:9px}
- #adminWrap.next-shell #nextWorkspace .nx-metric{min-height:120px;padding:11px 10px;gap:8px;border-radius:12px}
+ #adminWrap.next-shell #nextWorkspace .nx-metric{min-height:120px;padding:11px 10px;gap:8px;border-radius:8px}
  #adminWrap.next-shell .nx-metric-top{font-size:12px;gap:5px}
  #adminWrap.next-shell .nx-arrow{width:29px;height:29px;flex:0 0 29px}
  #adminWrap.next-shell .nx-arrow svg{width:15px;height:15px}
  #adminWrap.next-shell .nx-metric-value{font-size:clamp(20px,5.5vw,28px)}
- #adminWrap.next-shell .nx-metric-hint{font-size:10px}
- #adminWrap.next-shell .nx-panel{padding:13px;border-radius:12px}
+ #adminWrap.next-shell .nx-metric-hint{font-size:11px}
+ #adminWrap.next-shell .nx-panel{padding:13px;border-radius:8px}
  #adminWrap.next-shell .nx-panel-head h2{font-size:16px}
  #adminWrap.next-shell .nx-period-button{min-height:44px;font-size:11px;padding:5px 8px}
  #adminWrap.next-shell .nx-chart-value{font-size:22px}
@@ -327,7 +327,7 @@ html[data-fixture-preview] #adminWrap.next-shell #nextRail{top:var(--studio-prev
 #adminWrap.next-shell .nx-review-panel{grid-area:review}
 #adminWrap.next-shell .nx-health{grid-area:health}
 #adminWrap.next-shell .nx-review-badge{background:var(--nx-warn-bg);color:var(--nx-warn)}
-#adminWrap.next-shell .nx-review-dialog{width:min(92vw,460px);max-width:100%;max-height:85dvh;overflow:auto;margin:auto;border:1px solid var(--nx-line);border-radius:15px;background:var(--nx-panel);color:var(--nx-ink);padding:17px;box-shadow:var(--nx-shadow);font:400 14px/1.55 SSArabic,SSLatin,system-ui,sans-serif}
+#adminWrap.next-shell .nx-review-dialog{width:min(92vw,460px);max-width:100%;max-height:85dvh;overflow:auto;margin:auto;border:1px solid var(--nx-line);border-radius:8px;background:var(--nx-panel);color:var(--nx-ink);padding:17px;box-shadow:var(--nx-shadow);font:400 14px/1.55 SSArabic,SSLatin,system-ui,sans-serif}
 #adminWrap.next-shell .nx-review-dialog:not([open]){display:none}
 #adminWrap.next-shell .nx-review-dialog::backdrop{background:#101116a0}
 #adminWrap.next-shell .nx-review-dialog .nx-panel-head{align-items:center}
@@ -360,4 +360,66 @@ html[data-fixture-preview] #adminWrap.next-shell #nextRail{top:var(--studio-prev
   #adminWrap.next-shell #ssV3Top .lv-brand{min-width:0;overflow:hidden;text-overflow:ellipsis}
   #adminWrap.next-shell .nx-pager{flex-wrap:wrap}
   #adminWrap.next-shell .nx-view-button{flex:1 1 auto}
+}
+
+/* Kestrel by Code and Chill — adapted for the existing SmartService workspace. */
+#adminWrap.next-shell .nx-metrics {
+  gap:1px;
+  background:var(--nx-line);
+  border:1px solid var(--nx-line);
+  border-radius:8px;
+  overflow:hidden;
+}
+#adminWrap.next-shell #nextWorkspace .nx-metric {
+  min-width:0;
+  min-height:112px;
+  border:0;
+  border-radius:0;
+  gap:8px;
+}
+#adminWrap.next-shell #nextWorkspace .nx-metric:focus-visible {
+  outline:2px solid var(--nx-accent)!important;
+  outline-offset:-3px;
+}
+#adminWrap.next-shell #nextWorkspace .nx-feature:hover {background:var(--nx-soft)!important}
+#adminWrap.next-shell #nextWorkspace #nxMetric-profit {
+  box-shadow:inset 0 3px var(--nx-accent);
+  background:linear-gradient(135deg,var(--nx-selected),var(--nx-panel) 85%)!important;
+}
+#adminWrap.next-shell #nextWorkspace #nxMetric-profit:hover {background:var(--nx-selected)!important}
+#adminWrap.next-shell :is(.nx-metric-value,.nx-chart-value,.nx-task-value,.nx-table td) {
+  letter-spacing:normal;
+  font-variant-numeric:tabular-nums;
+}
+#adminWrap.next-shell .nx-metric-hint {font-size:12px}
+#adminWrap.next-shell :is(.nx-btn,.nx-view-button,.nx-period-button,.nx-rail-btn,.nx-icon-button) {border-radius:6px!important}
+#adminWrap.next-shell :is(.nx-task,.nx-order-card,.nx-view-tabs,.nx-chart-switch) {border-radius:8px!important}
+#adminWrap.next-shell .nx-view-button[aria-pressed=true] {
+  color:var(--nx-accent)!important;
+  box-shadow:0 1px 3px rgb(10 29 60 / .1);
+}
+#adminWrap.next-shell .nx-bar-fill {
+  background:linear-gradient(var(--nx-blue),color-mix(in srgb,var(--nx-blue) 65%,var(--nx-panel)));
+  border-radius:4px 4px 0 0;
+}
+#adminWrap.next-shell .nx-table tbody tr:focus-within {background:var(--nx-selected)}
+@media(min-width:1181px) {
+  #adminWrap.next-shell .nx-main-grid {
+    grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+    grid-template-areas:"metrics metrics" "chart tasks" "methods methods";
+  }
+  #adminWrap.next-shell .nx-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #adminWrap.next-shell .nx-method-body {max-width:760px;margin-inline:auto}
+}
+@media(max-width:700px) {
+  #adminWrap.next-shell .nx-metric-hint {font-size:11px}
+  #adminWrap.next-shell #nextWorkspace .nx-metric {padding:12px 8px}
+}
+@media(hover:hover) {
+  #adminWrap.next-shell .nx-table tbody tr:hover {background:var(--nx-soft)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #adminWrap.next-shell :is(.nx-metric,.nx-view-button,.nx-table tbody tr) {
+    transition:background-color 160ms ease,color 160ms ease;
+  }
 }
