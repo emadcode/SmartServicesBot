@@ -97,6 +97,8 @@ class DirectPreclaim(unittest.TestCase):
         self.assertEqual(len(pending),1)
         req=shown[0][2]
         self.assertEqual((req["direct_ipa_claim"],req["amount_egp"],req["receiving_account"]),("fixture.payer@instapay",125,"bank"))
+        self.assertIs(req["delayed_pair_recheck"], True)
+        self.assertEqual(req["expires"] - req["time"], 900)
         ns["_start_direct_ipa_checkout"](call)
         self.assertEqual(len(pending),1)
         self.assertEqual(shown[0][1],shown[-1][1])

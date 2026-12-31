@@ -61,13 +61,49 @@ def candidate_payer(ipa, pending, processed, policy, rid, event):
         return None
     return {"uid": str(req["user_id"]), "declared_only": True}
 
-def has_eligible_checkout(pending, processed, policy, now):
+DELAYED_PAIR_RECHECK_SECONDS = 24 * 60 * 60
+
+def delayed_pair_window(req, ipa, account, event, now):
+    """Only new, explicitly persisted pre-transfer checkouts may recover a late bank pair.
+
+    The payment window is unchanged (15 minutes). The extra time is for delivery
+    and rechecking evidence, NOT for making a later payment or claiming an old one.
+    """
+    try:
+        if (not isinstance(req, dict) or req.get("delayed_pair_recheck") is not True
+                or req.get("direct_ipa_checkout") is not True or req.get("status") != "pending"
+                or req.get("receipt_processing") or req.get("receipt_review_required")
+                or not normalize_ipa(ipa) or normalize_ipa(req.get("direct_ipa_claim")) != normalize_ipa(ipa)
+                or normalize_ipa(req.get("sender_name")) != normalize_ipa(ipa)
+                or req.get("receiving_provider") != "instapay" or req.get("receiving_account") != account
+                or str(req.get("currency") or "").upper() != "EGP"
+                or not (500 <= piastres(req.get("amount_egp", req.get("amount"))) <= 50000)):
+            return False
+        start, expires, event, now = int(req["direct_checkout_at"]), int(req["expires"]), int(event), int(now)
+        return (int(req["time"]) == start and 0 < start < event <= expires == start + 900
+                and event <= now <= event + DELAYED_PAIR_RECHECK_SECONDS)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def has_eligible_checkout(pending, processed, policy, now, *, include_delayed=True):
     for rid, req in pending.items():
         if not isinstance(req, dict) or req.get("status") != "pending":
             continue
         ipa = normalize_ipa(req.get("direct_ipa_claim"))
         if ipa and candidate_payer(ipa, pending, processed, policy, rid, now):
             return True
+        if not include_delayed:
+            continue
+        # Poll for a late paired event without pretending the checkout is still
+        # accepting new payments. The eventual event timestamp is checked again.
+        try:
+            latest_possible_event = min(now, int(req["expires"]))
+            if (ipa and delayed_pair_window(req, ipa, policy.get("account"), latest_possible_event, now)
+                    and candidate_payer(ipa, pending, processed, policy, rid, latest_possible_event)):
+                return True
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
     return False
 
 def still_authorized(c,pending,processed,now,policy):
@@ -77,8 +113,14 @@ def still_authorized(c,pending,processed,now,policy):
         if c.get("bank_sender") not in ("qnb-"+policy["suffix"],"qnbegypt-"+policy["suffix"]):return False
         if not re.fullmatch(r"[0-9a-f]{8}",str(c.get("ref",""))) or not c.get("event_id") or not c.get("observation_id"):return False
         event=int(c["occurred"]);received=int(c["received"]);ot=int(c["observation_occurred"]);rr=int(c["observation_received"]);cut=int(policy["cutover"])
-        if min(event,ot,received,rr)<cut or min(event,ot)<now-900 or max(event,ot,received,rr)>now or abs(event-ot)>120 or now-max(received,rr,event,ot)<120:return False
-        if abs(received-event)>120 or abs(rr-ot)>120:return False
+        if min(event,ot,received,rr)<cut or max(event,ot,received,rr)>now or abs(event-ot)>120 or now-max(received,rr,event,ot)<120:return False
+        late = min(event,ot)<now-900 or abs(received-event)>120 or abs(rr-ot)>120
+        if late:
+            req = pending.get(str(c["external_id"]))
+            if (not delayed_pair_window(req, c.get("direct_ipa"), c.get("account"), min(event,ot), now)
+                    or not delayed_pair_window(req, c.get("direct_ipa"), c.get("account"), max(event,ot), now)
+                    or not event <= received <= now or not ot <= rr <= now):
+                return False
         payer=candidate_payer(c.get("direct_ipa"),pending,processed,policy,str(c["external_id"]),min(event,ot))
         if not payer or (not payer.get("declared_only") and int(payer.get("verified_at") or 0)>=min(event,ot)):return False
         rid=str(c["external_id"]);uid=str(payer["uid"]);req=pending.get(rid)
@@ -123,7 +165,15 @@ def candidates(transfers,observations,pending,processed,now,policy):
             c={**e,"ref":ref,"event_id":str(e.get("id") or ""),"bank_sender":e.get("sender"),"sender":ipa,"direct_ipa":ipa,
                "direct_instapay_verified_pair":True,"observation_id":str(o.get("id") or ""),"observation_occurred":o.get("occurred"),
                "observation_received":o.get("received"),"external_id":rid,"device_source_allowed":True}
-            if still_authorized(c,pending,processed,now,policy):out.append(c)
+            if still_authorized(c,pending,processed,now,policy):
+                # A bounded list cannot establish uniqueness for historical
+                # evidence when either result set may be truncated.
+                delayed = (min(int(e["occurred"]), int(o["occurred"])) < now - 900
+                           or abs(int(e["received"]) - int(e["occurred"])) > 120
+                           or abs(int(o["received"]) - int(o["occurred"])) > 120)
+                if delayed and (len(transfers) >= 100 or len(observations) >= 100):
+                    continue
+                out.append(c)
     # Reject competing complete pairs for one checkout, bank ref or app observation.
     return [c for c in out if all(sum(o[k]==c[k] for o in out)==1 for k in ("external_id","ref","observation_id"))]
 
