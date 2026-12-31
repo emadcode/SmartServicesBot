@@ -998,6 +998,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 </style>
 <link rel="stylesheet" href="/assets/product-worlds.css?v=20261231-compact">
 <link rel="stylesheet" href="/assets/product-worlds-library.css?v=20261231-l1">
+<link rel="stylesheet" href="/assets/product-worlds-gallery.css?v=20270101-g1">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1076,7 +1077,26 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <main class="page">
   <section id="productDetailPage" class="pdp-wrap" style="display:none;"></section>
   <div id="storeHomeWrap">
-    <!-- Subscription library: category navigation and search are the entry point. -->
+    <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
+    <section class="product-worlds" id="aiStudioHero" data-motion-gallery aria-label="معرض عروض الخدمات">
+      <header class="world-top">
+        <div class="world-heading"><h1 data-i18n-ar="شاهد خدماتك وهي تعمل" data-i18n-en="See your subscriptions in action">شاهد خدماتك وهي تعمل</h1></div>
+        <div class="world-top-actions">
+          <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="MotionGallery.togglePause()">إيقاف الحركة</button>
+          
+        </div>
+      </header>
+      <div class="world-layout">
+        <nav class="world-nav" aria-label="Product worlds"></nav>
+        <div class="world-list" id="heroFeaturedBento"><span class="world-empty" role="status">جاري تحميل الاشتراكات…</span></div>
+      </div>
+      <footer class="world-summary">
+        <div><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital services">خدمة واشتراك متاح</span></div>
+        <div id="statDeliveredWrap" style="display:none"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered orders">طلب مسلّم</span></div>
+        <div id="statReviewedWrap" style="display:none"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed products">منتج بتقييم موثق</span></div>
+      </footer>
+    </section>
+    <!-- Motion Gallery catalogue: real category sections and purchase controls. -->
     <div class="catalog-workspace">
       <aside class="catalog-sidebar" aria-label="تصفح الفئات">
         <h3 data-i18n-ar="الاشتراكات" data-i18n-en="Subscriptions">الاشتراكات</h3>
@@ -1085,7 +1105,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       </aside>
       <div class="catalog-main">
 <div class="shelf-title" id="catalogSection">
- <div><span class="shelf-kicker" data-i18n-ar="متجر SmartServices" data-i18n-en="SmartServices store">متجر SmartServices</span><h1 id="shelfPageHeading">اكتشف اشتراكك القادم</h1><p data-i18n-ar="اختار الخدمة والباقة المناسبة لك" data-i18n-en="Find the service and plan that fits you">اختار الخدمة والباقة المناسبة لك</p></div><button class="shelf-demo-link" id="shelfDemoButton" aria-controls="shelfDemo" aria-expanded="false" type="button" onclick="SubscriptionLibrary.toggleDemo();"><i data-lucide="play-circle" class="ico"></i><span data-i18n-ar="فيديوهات الخدمات" data-i18n-en="Service demos">فيديوهات الخدمات</span></button>
+ <div><span class="shelf-kicker" data-i18n-ar="متجر SmartServices" data-i18n-en="SmartServices store">متجر SmartServices</span><h1 id="shelfPageHeading">اكتشف اشتراكك القادم</h1><p data-i18n-ar="اختار الخدمة والباقة المناسبة لك" data-i18n-en="Find the service and plan that fits you">اختار الخدمة والباقة المناسبة لك</p></div><button class="shelf-demo-link" type="button" onclick="document.getElementById('aiStudioHero').scrollIntoView({behavior:'smooth',block:'start'})"><i data-lucide="play-circle" class="ico"></i><span data-i18n-ar="معرض الخدمات" data-i18n-en="Motion gallery">معرض الخدمات</span></button>
  </div>
     <div class="toolbar">
       <div class="search-wrap">
@@ -1123,27 +1143,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     </div>
 
         <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
-    <details id="shelfDemo" class="shelf-demo-disclosure" ontoggle="SubscriptionLibrary.syncDemoState()"><summary><span data-i18n-ar="شاهد الخدمات وهي تعمل" data-i18n-en="See the services in action">شاهد الخدمات وهي تعمل</span></summary>    <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
-    <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
-      <header class="world-top">
-        <div class="world-heading"><h1 data-i18n-ar="شاهد قبل ما تشتري" data-i18n-en="See it in action">شاهد قبل ما تشتري</h1></div>
-        <div class="world-top-actions">
-          <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
-          
-        </div>
-      </header>
-      <div class="world-layout">
-        <nav class="world-nav" aria-label="Product worlds"></nav>
-        <div class="world-list" id="heroFeaturedBento"><span class="world-empty" role="status">جاري تحميل الاشتراكات…</span></div>
-      </div>
-      <footer class="world-summary">
-        <div><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital services">خدمة واشتراك متاح</span></div>
-        <div id="statDeliveredWrap" style="display:none"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered orders">طلب مسلّم</span></div>
-        <div id="statReviewedWrap" style="display:none"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed products">منتج بتقييم موثق</span></div>
-      </footer>
-    </section>
-
-</details>
+    
     <button hidden class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
     <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
     <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
@@ -1538,6 +1538,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <script src="/assets/product-worlds.js?v=20261231-compact"></script>
 <script src="/assets/compact-showcase.js?v=20261231-e1"></script>
 <script src="/assets/product-worlds-library.js?v=20261231-l1"></script>
+<script src="/assets/product-worlds-gallery.js?v=20270101-g1"></script>
 <script>
 const DEFAULT_NEWS = [];
 
@@ -2648,12 +2649,12 @@ function _stripRawHtml(txt) {
 
 function renderHeroBento(){
   if(!window.ProductWorlds)return;
-  ProductWorlds.renderCompact(document.getElementById('aiStudioHero'),STORE.services||[],{
+  (window.MotionGallery||ProductWorlds).render(document.getElementById('aiStudioHero'),STORE.services||[],{
     en:_isEn(),ready:_STORE_LOAD_STATE==='ready',loading:_STORE_LOAD_STATE==='loading',
     asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,
     open:id=>openSrvModal(id),catalog:category=>{selectCategory(category);scrollToCatalog()}
   });
-  window.SubscriptionLibrary?.setReady(_STORE_LOAD_STATE==='ready');
+  // The gallery is independently paused whenever it is not visible.
 }
 
 function renderCategories() {
@@ -3617,6 +3618,7 @@ function _renderPdpNonReadyState(state, id) {
 
 function openSrvModal(id, updateHash = true) {
   window.ProductWorlds?.stopMotion();
+  window.MotionGallery?.suspend();
   _CURRENT_PDP_ID = String(id || '').trim();
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');

@@ -13,16 +13,16 @@
   const TYPES=[
     [/chatgpt|شات/i,'chat','chatgpt','#cce0d9'],[/claude|كلود/i,'code','claude','#ead6c6'],
     [/codex|cursor/i,'terminal','chatgpt','#d0dce9'],[/muse/i,'ideas','muse','#ddd9ec'],
-    [/gemini|جيميني|grok/i,'spark','grok','#d8e0ef'],[/canva|كانفا|picsart/i,'design','canva','#d3deec'],
+    [/gemini|جيميني|جيميناي|grok/i,'spark','grok','#d8e0ef'],[/canva|كانفا|picsart/i,'design','canva','#d3deec'],
     [/autodesk/i,'model','autodesk','#e1ded6'],[/edx|udemy|coursera/i,'book','edx','#e8dccc'],
     [/grammarly/i,'writing','grammarly','#d3e4df'],[/vpn|surfshark|proton|express/i,'shield','express','#d4e3e7'],
     [/esim|شريحة/i,'sim','esim','#ddd8e7'],[/outlook|اوت لوك/i,'mail','outlook','#d6e3f2'],
     [/office|اوفيس|مايكروسوفت|microsoft|windows/i,'office','ms365','#d5e3f4'],
     [/telegram|تيليجرام/i,'send','telegram','#d6e8f3'],[/spotify/i,'music','spotify','#d2e1d9'],
-    [/youtube|amazon prime|veo|netflix/i,'video','youtube','#eee0db'],[/zoom/i,'meeting','zoom','#d7e4f5'],
+    [/youtube|amazon prime|veo|netflix|capcut|كاب كات|مونتاج/i,'video','youtube','#eee0db'],[/zoom/i,'meeting','zoom','#d7e4f5'],
     [/wispr/i,'voice','wispr','#dddced'],[/render|hostinger|hosting/i,'server','hostinger','#dfdbee']
   ];
-  function graphicType(service){return TYPES.find(t=>t[0].test(String(service?.name||'')))||[/./,'pass','default','#dce4ed']}
+  function graphicType(service){const name=String(service?.name||''),cat=String(service?.cat_label||service?.category||'');return TYPES.find(t=>t[0].test(name))||(/كورسات|تعليم|learn|education|courses?/i.test(cat)?TYPES.find(t=>t[1]==='book'):/vpn|privacy|security|خصوصية|حماية/i.test(cat)?TYPES.find(t=>t[1]==='shield'):/تصميم|creative|design/i.test(cat)?TYPES.find(t=>t[1]==='design'):/\bai\b|ذكاء|coding|develop|برمجة/i.test(cat)?TYPES.find(t=>t[1]==='terminal'):[/./,'pass','default','#dce4ed'])}
   const artObserverState={observer:null,root:null,ratios:new Map()};
   const ART_SHAPES={
     chat:'<g class="sa-a"><rect x="99" y="32" width="146" height="79" rx="13" fill="#f8fafc" stroke="#b5c7c2"/><path d="M118 54h88M118 70h105M118 86h64" stroke="#658c81" stroke-width="5" stroke-linecap="round"/></g><g class="sa-b"><rect x="44" y="100" width="117" height="47" rx="10" fill="#294f49"/><path d="M60 118h81M60 130h48" stroke="#e2f1ec" stroke-width="4" stroke-linecap="round"/></g><circle class="sa-c" cx="256" cy="112" r="10" fill="#7aa99f"/>',
@@ -87,11 +87,11 @@
         }
       }
       photo.addEventListener('load',ready);
-      photo.addEventListener('error',()=>{photo.remove();art.classList.remove('photo-ready','reference-ready');art.classList.add('brand-only')});
+      photo.addEventListener('error',()=>{photo.remove();art.classList.remove('photo-ready','reference-ready');art.classList.add(type[1]==='pass'?'brand-only':'functional-illustration');art.dataset.reference=type[1]==='pass'?'brand':'illustration';art.title=en?'Illustrative service motion':'رسم متحرك توضيحي للخدمة'});
       photo.src=(official?'/assets/service-reference/':'/assets/service-art/')+key+'.webp';art.dataset.photo=key;art.append(photo);
       if(photo.complete&&photo.naturalWidth)ready();
       if(official){const brandName=node('span','service-reference-name',BRAND_NAMES[key]);art.append(brandName)}
-    }else{art.classList.add('brand-only');art.dataset.reference='brand';art.title=en?'Service brand mark; publisher image unavailable':'شعار الخدمة؛ لا توجد صورة موثقة للواجهة';if(key)art.dataset.photo=key;}
+    }else{const functional=type[1]!=='pass';art.classList.add(functional?'functional-illustration':'brand-only');art.dataset.reference=functional?'illustration':'brand';art.title=functional?(en?'Illustrative service motion — not a product screenshot':'موشن توضيحي للخدمة، وليس لقطة فعلية للواجهة'):(en?'Service brand mark; publisher image unavailable':'شعار الخدمة؛ لا توجد صورة موثقة للواجهة');if(key)art.dataset.photo=key;}
     // Prefer a matched local brand mark, otherwise preserve the real configured logo.
     const img=node('img','service-brand-mark');img.alt='';img.width=42;img.height=42;img.loading='lazy';img.decoding='async';img.src=logoFor(item,asset);img.addEventListener('error',()=>{img.src='/bot_logo.png'},{once:true});art.append(img);
     return art;
