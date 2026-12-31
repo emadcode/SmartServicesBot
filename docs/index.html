@@ -999,6 +999,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <link rel="stylesheet" href="/assets/product-worlds.css?v=20261231-compact">
 <link rel="stylesheet" href="/assets/product-worlds-library.css?v=20261231-l1">
 <link rel="stylesheet" href="/assets/product-worlds-gallery.css?v=20270101-g3">
+<link rel="stylesheet" href="/assets/product-worlds-detail.css?v=20270101-p1">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1312,26 +1313,27 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 
 <!-- Slide-Over Cart Drawer -->
 <div id="cartDrawerOverlay" class="cart-drawer-overlay" onclick="if(event.target===this) closeCartDrawer()">
-  <div class="cart-drawer">
-    <div>
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px;">
-        <h3 style="margin:0; font-size:16px;"><span data-i18n-ar="سلة المشتريات" data-i18n-en="Shopping Cart">سلة المشتريات</span> (<span id="cartDrawerCount">0</span>)</h3>
-        <div style="display:flex; gap:6px; align-items:center;"><button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:11.5px;" onclick="clearCartItems()" data-i18n-ar="إفراغ" data-i18n-en="Clear">إفراغ</button><button class="btn btn-ghost" onclick="closeCartDrawer()">✕</button></div>
+  <div class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cartDrawerTitle" onkeydown="handleCartDrawerKey(event)">
+    <div class="cart-drawer-main">
+      <div class="cart-drawer-head">
+        <h3 id="cartDrawerTitle"><i data-lucide="shopping-cart" class="ico"></i><span data-i18n-ar="سلة المشتريات" data-i18n-en="Shopping Cart">سلة المشتريات</span> (<span id="cartDrawerCount">0</span>)</h3>
+        <div style="display:flex; gap:6px; align-items:center;"><button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:11.5px;" onclick="clearCartItems()" data-i18n-ar="إفراغ" data-i18n-en="Clear">إفراغ</button><button type="button" id="cartDrawerClose" class="btn btn-ghost" aria-label="إغلاق السلة / Close cart" onclick="closeCartDrawer()">✕</button></div>
       </div>
       <div id="cartItemsContainer" class="cart-items-wrap"></div>
-      <div id="cartCrossSellBox" class="cross-sell-box" style="display:none;"></div>
+      <details id="cartRecommendations" class="cart-recommendations" hidden><summary data-i18n-ar="خدمات مقترحة" data-i18n-en="Suggested subscriptions">خدمات مقترحة</summary><div id="cartCrossSellBox" class="cross-sell-box" style="display:none;"></div></details>
     </div>
-    <div style="border-top:1px solid var(--border); padding-top:14px;">
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
+    <div class="cart-drawer-footer">
+      <details class="cart-coupon"><summary data-i18n-ar="معاك كود خصم؟" data-i18n-en="Have a promo code?">معاك كود خصم؟</summary><div class="cart-coupon-row">
         <input id="couponCodeInput" class="search-input" placeholder="كود الخصم (اختياري)" style="flex:1;">
         <button class="btn btn-ghost" onclick="applyCoupon()" data-i18n-ar="تطبيق" data-i18n-en="Apply">تطبيق</button>
       </div>
-      <div id="couponStatusTxt" style="font-size:12px; margin-bottom:8px;"></div>
+      <div id="couponStatusTxt" role="status" style="font-size:12px; margin-bottom:8px;"></div></details>
       <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:4px;"><span data-i18n-ar="المجموع الفرعي" data-i18n-en="Subtotal">المجموع الفرعي</span><span id="cartSubtotalTxt">0 EGP</span></div>
-      <div id="cartBundleRow" style="display:none; justify-content:space-between; font-size:13px; color:var(--accent-2); margin-bottom:4px;"><span data-i18n-ar="خصم الباقة (10%)" data-i18n-en="Bundle Discount (10%)">خصم الباقة (10%)</span><span id="cartBundleTxt">0 EGP</span></div>
+      <div id="cartBundleRow" style="display:none; justify-content:space-between; font-size:13px; color:var(--accent-2); margin-bottom:4px;"><span data-i18n-ar="خصم الباقة" data-i18n-en="Bundle Discount">خصم الباقة</span><span id="cartBundleTxt">0 EGP</span></div>
       <div id="cartDiscountRow" style="display:none; justify-content:space-between; font-size:13px; color:var(--success); margin-bottom:4px;"><span data-i18n-ar="الخصم" data-i18n-en="Discount">الخصم</span><span id="cartDiscountTxt">0 EGP</span></div>
       <div style="display:flex; justify-content:space-between; font-size:17px; font-weight:800; margin-bottom:12px;"><span data-i18n-ar="الإجمالي" data-i18n-en="Total">الإجمالي</span><span id="cartGrandTotalTxt">0 EGP</span></div>
-      <button class="btn" style="width:100%;" onclick="openCheckoutModal()" data-i18n-ar="إتمام الشراء الآن" data-i18n-en="Proceed to Checkout">إتمام الشراء الآن</button>
+      <button id="cartCheckoutBtn" type="button" class="btn cart-checkout-btn" onclick="openCheckoutModal()" data-i18n-ar="إتمام الشراء الآن" data-i18n-en="Proceed to Checkout">إتمام الشراء الآن</button>
+      <button type="button" class="btn btn-ghost cart-continue-btn" onclick="closeCartDrawer()" data-i18n-ar="كمل التسوق" data-i18n-en="Continue shopping">كمل التسوق</button>
     </div>
   </div>
 </div>
@@ -1539,6 +1541,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <script src="/assets/compact-showcase.js?v=20261231-e1"></script>
 <script src="/assets/product-worlds-library.js?v=20261231-l1"></script>
 <script src="/assets/product-worlds-gallery.js?v=20270101-g3"></script>
+<script src="/assets/product-worlds-detail.js?v=20270101-p1"></script>
 <script>
 const DEFAULT_NEWS = [];
 
@@ -1759,31 +1762,49 @@ function updateCartQty(id, delta) {
   else saveCart();
 }
 
-function openCartDrawer() { document.getElementById('cartDrawerOverlay').classList.add('open'); renderCartDrawer(); }
-function closeCartDrawer() { document.getElementById('cartDrawerOverlay').classList.remove('open'); }
+let _cartReturnFocus=null;
+function openCartDrawer() {
+ const overlay=document.getElementById('cartDrawerOverlay');if(!overlay)return;
+ if(!overlay.classList.contains('open'))_cartReturnFocus=document.activeElement;
+ overlay.classList.add('open');document.body.classList.add('cart-open');window.ProductDetailMedia?.setSuspended(true);renderCartDrawer();document.getElementById('cartDrawerClose')?.focus({preventScroll:true});
+}
+function closeCartDrawer() {
+ const overlay=document.getElementById('cartDrawerOverlay');if(!overlay?.classList.contains('open'))return;
+ overlay.classList.remove('open');document.body.classList.remove('cart-open');window.ProductDetailMedia?.setSuspended(false);const before=_cartReturnFocus;_cartReturnFocus=null;if(before?.isConnected)before.focus({preventScroll:true});
+}
+function handleCartDrawerKey(e){
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeCartDrawer();return;}
+ if(e.key!=='Tab')return;
+ const drawer=e.currentTarget,targets=[...drawer.querySelectorAll('button:not([disabled]),input:not([disabled]),summary,a[href]')].filter(x=>x.getClientRects().length&&!x.hidden);
+ if(!targets.length)return;
+ const first=targets[0],last=targets[targets.length-1];
+ if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+}
 
 function renderCartDrawer() {
   updateCartBadges();
   const wrap = document.getElementById('cartItemsContainer');
   if (!wrap) return;
+  const active=document.activeElement,focusAction=wrap.contains(active)?active?.dataset?.cartAction:null,focusKey=focusAction?active.closest('[data-cart-key]')?.dataset.cartKey:null;
   if (!CART.length) {
     wrap.innerHTML = `<div style="text-align:center; padding:36px 10px; color:var(--muted);">${_isEn() ? 'Your cart is empty 🛒' : 'السلة فارغة حالياً 🛒'}</div>`;
   } else {
-    wrap.innerHTML = CART.map(c => `
-      <div class="cart-item">
-        <img class="cart-item-img" src="${escapeAttr(_assetUrl(c.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'">
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.name)}</div>
-          <div style="font-size:12.5px; color:var(--accent-2); font-weight:800;">${fmtPrice(c.price_egp * (c.qty || 1))}</div>
-        </div>
+    wrap.innerHTML = CART.map(c => {
+      const s=(STORE.services||[]).find(p=>String(p.id)===String(c.id));
+      const facts=[s?.duration,s?.warranty].filter(Boolean).map(x=>escapeHtml(_tFrag(String(x))));
+      const logo=s&&typeof window!=='undefined'&&window.ProductWorlds?ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png')):_assetUrl(c.logo_url,'/bot_logo.png');
+      return `
+      <div class="cart-item" data-cart-key="${escapeAttr(c.id)}">
+        <img class="cart-item-img" src="${escapeAttr(logo)}" alt="" onerror="this.src='/bot_logo.png'">
+        <div class="cart-item-copy"><strong dir="auto">${escapeHtml(c.name)}</strong>${facts.length?`<small>${facts.join(' · ')}</small>`:''}</div>
+        <bdi class="cart-line-price">${fmtPrice(c.price_egp * (c.qty || 1))}</bdi>
         <div class="cart-qty-ctrl">
-          <button class="cart-qty-btn" onclick="updateCartQty(${inlineJsArg(c.id)}, -1)">-</button>
-          <span>${escapeHtml(c.qty || 1)}</span>
-          <button class="cart-qty-btn" onclick="updateCartQty(${inlineJsArg(c.id)}, 1)">+</button>
-          <button class="cart-qty-btn" style="color:var(--danger);" onclick="removeFromCart(${inlineJsArg(c.id)})" title="${_isEn() ? 'Remove' : 'حذف'}" aria-label="${_isEn() ? 'Remove' : 'حذف'}">🗑️</button>
-        </div>
-      </div>
-    `).join('');
+          <button type="button" class="cart-qty-btn" data-cart-action="dec" aria-label="${_isEn()?'Decrease quantity':'تقليل الكمية'}" onclick="updateCartQty(${inlineJsArg(c.id)}, -1)">−</button>
+          <span aria-label="${_isEn()?'Quantity':'الكمية'}">${escapeHtml(c.qty || 1)}</span>
+          <button type="button" class="cart-qty-btn" data-cart-action="inc" aria-label="${_isEn()?'Increase quantity':'زيادة الكمية'}" onclick="updateCartQty(${inlineJsArg(c.id)}, 1)">+</button>
+        </div><button type="button" class="cart-remove-btn" data-cart-action="remove" onclick="removeFromCart(${inlineJsArg(c.id)})" aria-label="${_isEn()?'Remove':'حذف'}" title="${_isEn()?'Remove':'حذف'}"><i data-lucide="trash-2" class="ico"></i></button>
+      </div>`;
+    }).join('');
   }
   const sub = CART.reduce((a, b) => a + Number(b.price_egp || 0) * (b.qty || 1), 0);
   let bundleDisc = 0;
@@ -1818,6 +1839,10 @@ function renderCartDrawer() {
   else dRow.style.display = 'none';
   document.getElementById('cartGrandTotalTxt').textContent = fmtPrice(grand);
   renderCartCrossSell();
+  const checkout=document.getElementById('cartCheckoutBtn');if(checkout)checkout.disabled=!CART.length;
+  const recommendation=document.getElementById('cartRecommendations');if(recommendation)recommendation.hidden=document.getElementById('cartCrossSellBox')?.style.display==='none';
+  _refreshLucideIcons();
+  if(focusAction&&document.getElementById('cartDrawerOverlay')?.classList.contains('open')){const row=[...wrap.querySelectorAll('[data-cart-key]')].find(el=>el.dataset.cartKey===focusKey);const next=row?[...row.querySelectorAll('[data-cart-action]')].find(el=>el.dataset.cartAction===focusAction):null;(next||document.getElementById('cartDrawerClose'))?.focus({preventScroll:true});}
 }
 
 function renderCartCrossSell() {
@@ -3088,6 +3113,7 @@ function openVideoModal(id, ev) {
   if (ev) ev.stopPropagation();
   const s = (STORE.services || []).find(x => String(x.id) === String(id));
   if (!s) return;
+  window.ProductDetailMedia?.setSuspended(true);
   const demo = getServiceVideoDemo(s);
   const logoEl = document.getElementById('vpLogo');
   const titleEl = document.getElementById('vpTitle');
@@ -3133,7 +3159,7 @@ function playModalVideoEmbed(ytId, label, fallbackImg) {
 
 function closeVideoModal() {
   const ov = document.getElementById('videoPlayerModalOverlay');
-  if (ov) ov.classList.remove('open');
+  if (ov?.classList.contains('open')) {ov.classList.remove('open');window.ProductDetailMedia?.setSuspended(document.body.classList.contains('cart-open'));}
   const stage = document.getElementById('videoPlayerStage');
   if (stage) stage.innerHTML = '';
 }
@@ -3190,13 +3216,15 @@ function renderRecentlyViewed() {
 }
 
 function setSrvStageImage(url, label, thumbEl) {
+  window.ProductDetailMedia?.stop();
   window.ProductWorlds?.stopMotion();
   const stage = document.getElementById('srvMediaStage');
   if (!stage) return;
   stage.innerHTML = `
     <img src="${escapeAttr(_assetUrl(url, '/hero_ai.jpg'))}" onclick="openImgLightbox(this.src)" onerror="this.src='/hero_ai.jpg'" alt="${escapeAttr(label || 'Product preview')}">
   `;
-  document.querySelectorAll('#srvGalleryThumbs img').forEach(img => img.classList.toggle('active', img === thumbEl));
+  document.querySelectorAll('#srvGalleryThumbs .pdp-thumb').forEach(btn=>btn.classList.toggle('active',btn===thumbEl));
+  const source=document.getElementById('pdpMediaSource');if(source)source.textContent=String(url).startsWith('/assets/service-reference/')?(_isEn()?'Publisher visual reference — plan details below':'صورة مرجعية من الناشر — تفاصيل الباقة بالأسفل'):(_isEn()?'Product artwork':'صورة المنتج');
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
   const demoBtn = document.getElementById('srvTabDemoBtn');
@@ -3206,7 +3234,14 @@ function setSrvStageImage(url, label, thumbEl) {
   if (demoBtn) demoBtn.classList.remove('active');
 }
 
+function showProductDetailClip(id,thumbEl){
+  const s=(STORE.services||[]).find(x=>String(x.id)===String(id));const stage=document.getElementById('srvMediaStage');const key=window.ProductDetailMedia?.clipFor(s);if(!s||!stage||!key)return;
+  window.ProductWorlds?.stopMotion();ProductDetailMedia.mount(stage,key,{en:_isEn(),source:document.getElementById('pdpMediaSource')});
+  ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(btn=>document.getElementById(btn)?.classList.toggle('active',btn==='srvTabVidBtn'));
+  document.querySelectorAll('#srvGalleryThumbs .pdp-thumb').forEach(btn=>btn.classList.toggle('active',btn===thumbEl||(!thumbEl&&btn.dataset.mediaKind==='clip')));
+}
 function showSrvDemoThumb(ytId, label) {
+  window.ProductDetailMedia?.stop();
   window.ProductWorlds?.stopMotion();
   const stage = document.getElementById('srvMediaStage');
   if (!stage || !ytId) return;
@@ -3228,11 +3263,13 @@ function showSrvDemoThumb(ytId, label) {
 }
 
 function showSrvInteractiveDemo(id) {
+  window.ProductDetailMedia?.stop();
   window.ProductWorlds?.stopMotion();
   const s = (STORE.services || []).find(x => String(x.id) === String(id));
   const stage = document.getElementById('srvMediaStage');
   if (!s || !stage) return;
   stage.innerHTML = renderInteractiveDemoHtml(s);
+  const mediaSource=document.getElementById('pdpMediaSource');if(mediaSource)mediaSource.textContent=_isEn()?'Interactive product specifications':'مواصفات المنتج التفاعلية';
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
   const demoBtn = document.getElementById('srvTabDemoBtn');
@@ -3243,14 +3280,17 @@ function showSrvInteractiveDemo(id) {
 }
 
 function showSrvProductMotion(id) {
+  window.ProductDetailMedia?.stop();
   const s=(STORE.services||[]).find(x=>String(x.id)===String(id));
   const stage=document.getElementById('srvMediaStage');
   if(!s||!stage||!window.ProductWorlds)return;
   ProductWorlds.renderProductMotion(stage,s,{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,translate:_tFrag});
+  const mediaSource=document.getElementById('pdpMediaSource');if(mediaSource)mediaSource.textContent=ProductWorlds.publisherReferenceFor(s)?(_isEn()?'Publisher reference with presentation motion':'صورة مرجعية من الناشر مع حركة عرض'):(_isEn()?'Service motion illustration':'عرض موشن توضيحي للخدمة');
   ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(btn=>document.getElementById(btn)?.classList.toggle('active',btn==='srvTabMotionBtn'));
 }
 
 function playSrvDemoVideo(ytId, label) {
+  window.ProductDetailMedia?.stop();
   window.ProductWorlds?.stopMotion();
   const stage = document.getElementById('srvMediaStage');
   if (!stage || !ytId) return;
@@ -3530,6 +3570,8 @@ function _getProductIdFromUrl() {
 
 let _catalogReturn = null;
 function closeProductDetailPage(skipHistory = false) {
+  window.ProductDetailMedia?.stop();
+  document.body.classList.remove('pdp-open');
   window.ProductWorlds?.stopMotion();
   const returnPoint=_catalogReturn; _catalogReturn=null;
   _CURRENT_PDP_ID = null;
@@ -3551,11 +3593,12 @@ function switchPdpSpecTab(tabKey, btnEl) {
     const p = document.getElementById('pdpSpecPane_' + k);
     if (p) p.style.display = (k === tabKey) ? 'block' : 'none';
   });
-  document.querySelectorAll('.pdp-spec-btn').forEach(b => b.classList.remove('active'));
-  if (btnEl) btnEl.classList.add('active');
+  document.querySelectorAll('.pdp-spec-btn').forEach(b=>{const active=b===btnEl;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
 }
 
+function handlePdpTabs(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...e.currentTarget.querySelectorAll('[role=tab]')];const i=tabs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const rtl=document.documentElement.dir==='rtl';const delta=(e.key==='ArrowRight'?1:-1)*(rtl?-1:1);const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+delta+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();}
 function _renderPdpNonReadyState(state, id) {
+  window.ProductDetailMedia?.stop();document.body.classList.remove('pdp-open');
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
   if (!pdp || !home) return;
@@ -3617,6 +3660,7 @@ function _renderPdpNonReadyState(state, id) {
 }
 
 function openSrvModal(id, updateHash = true) {
+  window.ProductDetailMedia?.stop();
   window.ProductWorlds?.stopMotion();
   window.MotionGallery?.suspend();
   _CURRENT_PDP_ID = String(id || '').trim();
@@ -3658,6 +3702,11 @@ function openSrvModal(id, updateHash = true) {
   const mainImg = _mOrigin ? `${_mOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}`;
   const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
+  const localClip = window.ProductDetailMedia?.clipFor(s) || null;
+  const referenceKey = window.ProductWorlds?.publisherReferenceFor(s) ? ProductWorlds.photoFor(s) : null;
+  const referenceImage=referenceKey?'/assets/service-reference/'+referenceKey+'.webp':null;
+  const mediaPhotos=[referenceImage,...gallery].filter((v,i,a)=>v&&a.indexOf(v)===i);
+  const initialImage=mediaPhotos[0]||mainImg;
   const devices = getSupportedDevices(s);
   const inCmp = COMPARE_IDS.includes(String(s.id));
   const inWish = WISHLIST.includes(String(s.id));
@@ -3667,49 +3716,58 @@ function openSrvModal(id, updateHash = true) {
     if(fromCatalog) _catalogReturn={y:window.scrollY,id:String(s.id),search:document.activeElement?.id==='srvSearchInput'};
     home.style.display = 'none';
     pdp.style.display = 'block';
+    document.body.classList.add('pdp-open');
     pdp.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-        <div style="font-size:12.5px; color:var(--muted); display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+      <div class="pdp-breadcrumb-row">
+        <div class="pdp-breadcrumb">
           <button type="button" class="btn btn-ghost" style="padding:6px 13px; font-size:12px;" onclick="closeProductDetailPage()">${en ? '← Back to Store' : '← العودة للمتجر'}</button>
           <span>/</span><button type="button" style="background:none;border:none;padding:0;color:var(--accent-2);font:inherit;cursor:pointer;font-weight:700;" onclick="closeProductDetailPage();selectCategory(${inlineJsArg(s.cat_label || 'ALL')});scrollToCatalog();">${escapeHtml(_tCat(s.cat_label || 'الخدمات'))}</button>
           <span>/</span><b style="color:var(--text);">${escapeHtml(s.name)}</b>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <div class="pdp-top-actions">
           <button type="button" id="pdpWishBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; ${inWish ? 'border-color:rgba(244,63,94,0.6);' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)">${inWish ? (en ? '❤️ Saved' : '❤️ في المفضلة') : (en ? '🤍 Wishlist' : '🤍 المفضلة')}</button>
           <button type="button" id="pdpCompareBtn" class="btn btn-ghost" style="padding:5px 12px; font-size:12px; ${inCmp ? 'border-color:var(--accent-2);' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)">${inCmp ? (en ? '✓ In Compare' : '✓ في المقارنة') : (en ? 'Compare' : 'قارن')}</button>
           <button type="button" id="pdpOpenCompareBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; display:${COMPARE_IDS.length ? 'inline-flex' : 'none'}; border-color:var(--accent-2);" onclick="openCompareModal()">${en ? 'View Compare' : 'عرض المقارنة'} (${COMPARE_IDS.length})</button>
           <button type="button" class="btn btn-ghost" style="padding:5px 11px; font-size:12px;" onclick="copyProductShareLink(${inlineJsArg(s.id)})">${en ? 'Share' : 'مشاركة'}</button>
         </div>
       </div>
-      <div class="pdp-grid">
-        <div class="pdp-panel">
-          <div id="srvMediaStage" class="media-stage">
-            <img width="1200" height="675" src="${escapeAttr(mainImg)}" onclick="openImgLightbox(this.src)" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(mainFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}">
-          </div>
-          <div class="media-switch-bar">
-            <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage(${inlineJsArg(mainImg)}, '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
-            ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="openVideoModal(${inlineJsArg(s.id)}, event)">${demo.verified ? (en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة') : (en ? 'Video preview' : 'معاينة فيديو')}</button>` : ''}
-            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo(${inlineJsArg(s.id)})">${en ? 'Interactive Specs' : 'عرض المواصفات'}</button>
-            <button type="button" id="srvTabMotionBtn" class="media-tab-btn" onclick="showSrvProductMotion(${inlineJsArg(s.id)})">${en ? 'Motion preview' : 'معاينة موشن'}</button>
-            <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})">${en ? 'Zoom' : 'تكبير الصورة'}</button>
-          </div>
-          ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage(${inlineJsArg(g)}, '${en ? 'Product Gallery' : 'معرض المنتج'}', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
-        </div>
-        <div class="pdp-panel">
-          <div class="pdp-product-heading">
+                <div class="pdp-product-heading">
             <div class="pdp-product-name">
-              <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" style="width:44px; height:44px; border-radius:12px; background:#fff; padding:5px; object-fit:contain; border:1px solid var(--border);" alt="">
+              <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" class="pdp-brand-logo" alt="">
               <div>
-                <h1 id="pdpTitle" tabindex="-1" style="margin:0; font-size:21px; line-height:1.25;">${escapeHtml(s.name)}</h1>
-                <div style="font-size:12.5px; color:var(--muted); margin-top:3px;">${escapeHtml(_tFrag(s.duration || 'فوري'))} • ${escapeHtml(_tFrag(s.delivery_type || 'تسليم فوري'))}</div>
+                <h1 id="pdpTitle" tabindex="-1" >${escapeHtml(s.name)}</h1>
+                <div class="pdp-heading-meta">${escapeHtml(_tFrag(s.duration || 'فوري'))} • ${escapeHtml(_tFrag(s.delivery_type || 'تسليم فوري'))}</div>
               </div>
             </div>
             <span class="avail-pill ${avail ? '' : 'out'}" style="font-size:12px;">${avail ? (en ? '● Available' : '● متوفر') : (en ? '● Out of Stock' : '● نفذت')}</span>
           </div>
-          <div style="display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin:12px 0;">
-            <div style="font-size:28px; font-weight:800; color:var(--accent-2);">${fmtPrice(s.price_egp)}</div>
-            ${s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp) ? `<span class="p-old-val" style="font-size:14px;">${fmtPrice(s.old_price_egp)}</span>` : ''}
+
+      <div class="pdp-grid pdp-commercial-grid">
+        <div class="pdp-panel pdp-media-panel">
+          <div id="srvMediaStage" class="media-stage">
+            <img width="1200" height="675" src="${escapeAttr(initialImage)}" onclick="openImgLightbox(this.src)" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(mainFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}">
           </div>
+          <div class="media-switch-bar">
+            <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage(${inlineJsArg(initialImage)}, '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
+            ${localClip ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showProductDetailClip(${inlineJsArg(s.id)})">${en?'Product video':'فيديو الخدمة'}</button>` : demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="openVideoModal(${inlineJsArg(s.id)}, event)">${demo.verified ? (en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة') : (en ? 'Video preview' : 'معاينة فيديو')}</button>` : ''}
+            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo(${inlineJsArg(s.id)})">${en ? 'Interactive Specs' : 'عرض المواصفات'}</button>
+            <button type="button" id="srvTabMotionBtn" class="media-tab-btn" onclick="showSrvProductMotion(${inlineJsArg(s.id)})">${en ? 'Motion preview' : 'معاينة موشن'}</button>
+            <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})">${en ? 'Zoom' : 'تكبير الصورة'}</button>
+          </div>
+          <div id="srvGalleryThumbs" class="gallery-thumbs pdp-thumbs" role="group" aria-label="${en?'Product media':'وسائط المنتج'}">
+            ${localClip?`<button type="button" class="pdp-thumb" data-media-kind="clip" aria-label="${en?'Watch product video':'مشاهدة فيديو الخدمة'}" onclick="showProductDetailClip(${inlineJsArg(s.id)},this)"><img src="/assets/service-demos/${localClip}.webp" alt="" loading="lazy"><span>${en?'Video':'فيديو'}</span></button>`:''}
+            ${mediaPhotos.map((g,gi)=>`<button type="button" class="pdp-thumb ${gi===0&&!localClip?'active':''}" aria-label="${en?'View image':'عرض صورة'} ${gi+1}" onclick="setSrvStageImage(${inlineJsArg(g)}, '${en?'Product Gallery':'معرض المنتج'}', this)"><img width="160" height="90" src="${escapeAttr(g)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/bot_logo.png'"></button>`).join('')}
+          </div>
+          <div class="pdp-media-source" id="pdpMediaSource">${referenceImage?(en?'Publisher visual reference — plan details below':'صورة مرجعية من الناشر — تفاصيل الباقة بالأسفل'):(en?'Product artwork':'صورة المنتج')}</div>
+        </div>
+        <div class="pdp-panel pdp-purchase-panel">
+          <h2 class="pdp-purchase-heading">${en?'Your subscription':'تفاصيل الباقة'}</h2>
+          <dl class="pdp-plan-facts">
+            <div class="pdp-fact"><dt><i data-lucide="wallet" class="ico"></i>${en?'Plan price':'سعر الباقة'}</dt><dd class="pdp-fact-price"><bdi>${fmtPrice(s.price_egp)}</bdi>${s.old_price_egp && Number(s.old_price_egp)>Number(s.price_egp)?` <s>${fmtPrice(s.old_price_egp)}</s>`:''}</dd></div>
+            <div class="pdp-fact"><dt><i data-lucide="calendar" class="ico"></i>${en?'Duration':'المدة'}</dt><dd>${escapeHtml(_tFrag(s.duration || '—'))}</dd></div>
+            <div class="pdp-fact"><dt><i data-lucide="shield-check" class="ico"></i>${en?'Warranty':'الضمان'}</dt><dd>${escapeHtml(_tFrag(s.warranty || (s.warranty_policy? (en?'See warranty terms':'راجع شروط الضمان'):'—')))}</dd></div>
+            <div class="pdp-fact"><dt><i data-lucide="package-check" class="ico"></i>${en?'Delivery':'التسليم'}</dt><dd>${escapeHtml(_tFrag(s.delivery_type || '—'))}</dd></div>
+          </dl>
           ${CURRENCY==='USD'?`<div class="p-base-price">${en?'Base price:':'السعر بالجنيه:'} <bdi>${Math.round(Number(s.price_egp)*100)/100} EGP</bdi></div>`:''}
           ${plans.length > 1 ? `<div style="font-size:12px; font-weight:700; color:var(--muted);">${en ? 'Available Plans &amp; Durations:' : 'الخطط والمدد المتاحة في نفس الفئة:'}</div><div class="plan-chips">${plans.map(pl => `<button type="button" class="plan-chip ${String(pl.id) === String(s.id) ? 'active' : ''}" onclick="openSrvModal(${inlineJsArg(pl.id)})">${escapeHtml(_tFrag(pl.duration || pl.name))} — ${fmtPrice(pl.price_egp)}</button>`).join('')}</div>` : ''}
           <div class="compat-pills">
@@ -3717,23 +3775,36 @@ function openSrvModal(id, updateHash = true) {
             ${devices.map(d => `<span class="compat-pill">${escapeHtml(d)}</span>`).join('')}
           </div>
 
-          <div class="pdp-spec-tabs">
-            <button type="button" class="pdp-spec-btn active" onclick="switchPdpSpecTab('desc', this)">${en ? 'Overview' : 'الوصف والتفاصيل'}</button>
-            <button type="button" class="pdp-spec-btn" onclick="switchPdpSpecTab('activation', this)">${en ? 'Activation' : 'التفعيل والتسليم'}</button>
-            <button type="button" class="pdp-spec-btn" onclick="switchPdpSpecTab('warranty', this)">${en ? 'Warranty &amp; Terms' : 'الضمان والشروط'}</button>
-            <button type="button" class="pdp-spec-btn" onclick="switchPdpSpecTab('faq', this)">${en ? 'FAQ' : 'أسئلة شائعة'}</button>
+          <div class="pdp-buy-actions">
+            <button type="button" class="btn pdp-add-primary" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i> ${en ? 'Add to cart' : 'أضف إلى السلة'}</button>
+            <button type="button" class="btn btn-ghost pdp-buy-secondary" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); closeProductDetailPage(); openCheckoutModal();">${en ? 'Buy now' : 'شراء فوري'}</button>
+            <a class="btn btn-ghost" href="${escapeAttr(buyUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
           </div>
-          <div id="pdpSpecPane_desc" style="background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:13px; color:var(--muted); line-height:1.8; white-space:pre-line; margin-bottom:14px;">${escapeHtml(cleanDesc)}</div>
-          <div id="pdpSpecPane_activation" style="display:none; background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:13px; color:var(--muted); line-height:1.8; margin-bottom:14px;">
+          <div class="pay-pills-row" style="margin-top:12px;">
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Vodafone Cash' : 'فودافون كاش'}</span>
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'InstaPay' : 'إنستاباي'}</span>
+            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Store Wallet' : 'رصيد المحفظة'}</span>
+          </div>
+
+        </div>
+        <section class="pdp-panel pdp-info-panel" aria-label="${en?'Product information':'معلومات المنتج'}">
+          <div class="pdp-spec-tabs" role="tablist" aria-label="${en?'Product details':'تفاصيل الخدمة'}" onkeydown="handlePdpTabs(event)">
+            <button type="button" id="pdpTab_desc" role="tab" aria-controls="pdpSpecPane_desc" aria-selected="true" tabindex="0" class="pdp-spec-btn active" onclick="switchPdpSpecTab('desc', this)">${en ? 'Overview' : 'الوصف والتفاصيل'}</button>
+            <button type="button" id="pdpTab_activation" role="tab" aria-controls="pdpSpecPane_activation" aria-selected="false" tabindex="-1" class="pdp-spec-btn" onclick="switchPdpSpecTab('activation', this)">${en ? 'Activation' : 'التفعيل والتسليم'}</button>
+            <button type="button" id="pdpTab_warranty" role="tab" aria-controls="pdpSpecPane_warranty" aria-selected="false" tabindex="-1" class="pdp-spec-btn" onclick="switchPdpSpecTab('warranty', this)">${en ? 'Warranty &amp; Terms' : 'الضمان والشروط'}</button>
+            <button type="button" id="pdpTab_faq" role="tab" aria-controls="pdpSpecPane_faq" aria-selected="false" tabindex="-1" class="pdp-spec-btn" onclick="switchPdpSpecTab('faq', this)">${en ? 'FAQ' : 'أسئلة شائعة'}</button>
+          </div>
+          <div id="pdpSpecPane_desc" role="tabpanel" aria-labelledby="pdpTab_desc" tabindex="0" style="background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:13px; color:var(--muted); line-height:1.8; white-space:pre-line; margin-bottom:14px;">${escapeHtml(cleanDesc)}</div>
+          <div id="pdpSpecPane_activation" role="tabpanel" aria-labelledby="pdpTab_activation" tabindex="0" style="display:none; background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:13px; color:var(--muted); line-height:1.8; margin-bottom:14px;">
             <b style="color:var(--text);">${en ? 'Delivery Mode:' : 'طريقة التسليم:'}</b> ${escapeHtml(_tFrag(s.delivery_type || 'تسليم فوري'))}<br>
             <b style="color:var(--text);">${en ? 'Key Features:' : 'المميزات:'}</b><br>${(s.features || []).map(f => '• ' + escapeHtml(_tFrag(f))).join('<br>')}<br>
             <b style="color:var(--text);">${en ? 'Step:' : 'الخطوة:'}</b> ${en ? 'Receive credentials automatically via Telegram bot right after confirmation.' : 'تستلم تفاصيل التفعيل تلقائياً أو من الإدارة عبر بوت تيليجرام فور تأكيد الطلب.'}
           </div>
-          <div id="pdpSpecPane_warranty" style="display:none; background:var(--success-bg); border:1px solid rgba(16,185,129,0.28); border-radius:14px; padding:13px; font-size:12.5px; color:var(--muted); line-height:1.75; margin-bottom:14px;">
+          <div id="pdpSpecPane_warranty" role="tabpanel" aria-labelledby="pdpTab_warranty" tabindex="0" style="display:none; background:var(--success-bg); border:1px solid rgba(16,185,129,0.28); border-radius:14px; padding:13px; font-size:12.5px; color:var(--muted); line-height:1.75; margin-bottom:14px;">
             <b style="color:var(--text);">${en ? 'Warranty Policy:' : 'سياسة الضمان:'}</b> ${escapeHtml(_tFrag(warrantyPolicy))}<br>
             <b style="color:var(--text);">${en ? 'Refund Policy:' : 'سياسة الاسترجاع:'}</b> ${escapeHtml(_tFrag(refundPolicy))}
           </div>
-          <div id="pdpSpecPane_faq" style="display:none; background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:12.5px; color:var(--muted); line-height:1.75; margin-bottom:14px;">
+          <div id="pdpSpecPane_faq" role="tabpanel" aria-labelledby="pdpTab_faq" tabindex="0" style="display:none; background:var(--bg-elevated); border:1px solid var(--border); border-radius:14px; padding:13px; font-size:12.5px; color:var(--muted); line-height:1.75; margin-bottom:14px;">
             <b style="color:var(--text);">${en ? 'How fast is activation?' : 'كم تستغرق عملية التسليم؟'}</b><br>${escapeHtml(_tFrag(s.delivery_type || 'تسليم تلقائي فوري خلال ثوانٍ'))}<br><br>
             <b style="color:var(--text);">${en ? 'Can I track my order?' : 'هل يمكنني متابعة حالة طلبي؟'}</b><br>${en ? 'Yes, via Order Tracking on this site or inside our Telegram bot.' : 'نعم، من صفحة تتبع الطلب في الموقع أو من قائمة طلباتي داخل البوت.'}
           </div>
@@ -3744,18 +3815,8 @@ function openSrvModal(id, updateHash = true) {
             <div class="pdp-spec-box"><small>${en ? 'Duration' : 'مدة الاشتراك'}</small><b>${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</b></div>
             <div class="pdp-spec-box"><small>${en ? 'Fulfillment' : 'طريقة التسليم'}</small><b>${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Bot Delivery' : 'تسليم فوري عبر البوت')))}</b></div>
           </div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <button type="button" class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); closeProductDetailPage(); openCheckoutModal();">⚡ ${en ? 'Buy Now (Fast Checkout)' : 'شراء فوري (إتمام الطلب الآن)'}</button>
-            <button type="button" class="btn btn-ghost" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); openCartDrawer();">🛒 ${en ? 'Add to Shopping Cart' : 'أضف إلى السلة'}</button>
-            <a class="btn btn-ghost" href="${escapeAttr(buyUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
-          </div>
-          <div class="pay-pills-row" style="margin-top:12px;">
-            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Vodafone Cash' : 'فودافون كاش'}</span>
-            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'InstaPay' : 'إنستاباي'}</span>
-            <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Store Wallet' : 'رصيد المحفظة'}</span>
-          </div>
           ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal(${inlineJsArg(r.id)})"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div class="bidi-ltr" style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
-        </div>
+        </section>
         <section class="pdp-panel pdp-reviews-panel">
           <div style="margin-top:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
@@ -3778,7 +3839,9 @@ function openSrvModal(id, updateHash = true) {
           </div>
         </section>
       </div>
+      <div class="pdp-mobile-purchase"><div><small>${en?'Plan price':'سعر الباقة'}</small><bdi>${fmtPrice(s.price_egp)}</bdi></div><button type="button" class="btn pdp-add-primary" ${!avail?'disabled':''} onclick="addToCart(${inlineJsArg(s.id)});openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i>${en?'Add to cart':'أضف إلى السلة'}</button></div>
     `;
+    if(localClip)showProductDetailClip(s.id);
     const detailLogo=pdp.querySelector('.pdp-product-name img');if(detailLogo&&window.ProductWorlds)detailLogo.src=ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png'));
     if(fromCatalog){window.scrollTo({top:0,behavior:'instant'});document.getElementById('pdpTitle')?.focus({preventScroll:true});}
     loadProductReviews(s.id);
