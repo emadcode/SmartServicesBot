@@ -39,6 +39,8 @@ class PaymentMethodTests(unittest.TestCase):
                 return {'enableReading': True,'enableWithdrawals':False,'enableSpotAndMarginTrading':False}
             return {'success': True,'code':'000000','data':[row]}
         self.assertEqual(check('','','123456',get),'missing_read_only_credentials')
+        self.assertEqual(check('','b','123456',get),'missing_api_key')
+        self.assertEqual(check('a','','123456',get),'missing_api_secret')
         self.assertEqual(check('a','b','123456',get),'read_only_history_and_recipient_observed')
         self.assertEqual(check('a','b','999999',get),'read_only_history_available_recipient_not_yet_observed')
         row['amount']='NaN'

@@ -26,8 +26,12 @@ def signed_get(api_key, api_secret, path, params):
 
 
 def check(api_key, secret, recipient_id, get=signed_get):
-    if not api_key or not secret:
+    if not api_key and not secret:
         return "missing_read_only_credentials"
+    if not api_key:
+        return "missing_api_key"
+    if not secret:
+        return "missing_api_secret"
     if not recipient_id.isascii() or not recipient_id.isdigit():
         return "invalid_configured_recipient"
     try:
