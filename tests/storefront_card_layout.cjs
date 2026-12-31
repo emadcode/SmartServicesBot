@@ -41,4 +41,9 @@ assert.match(html,/\.p-price-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/
 assert.match(html,/\.media-stage > img\s*\{[^}]*object-fit:contain/);
 assert.match(html,/\.gallery-thumbs img\s*\{[^}]*object-fit:contain/);
 assert.match(html,/env\(safe-area-inset-bottom/);
-console.log('24 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');
+assert(out.indexOf('class="p-meta"')<out.indexOf('class="p-media"'));
+assert(out.indexOf('class="p-btns"')<out.indexOf('class="p-tools"'));
+assert.match(html,/--bg:#17191b/);
+assert.match(html,/--accent:#1e7069/);
+assert.match(html,/\.p-card:hover \.p-media img\{transform:scale\(\.975\)/);
+console.log('29 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');
