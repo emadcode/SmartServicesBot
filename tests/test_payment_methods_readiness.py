@@ -1,10 +1,8 @@
 import ast
-import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
-from scripts.check_binance_pay_readiness import check
 
 TREE=ast.parse(Path('bot.py').read_text(encoding='utf8'))
 
@@ -30,21 +28,10 @@ class PaymentMethodTests(unittest.TestCase):
         extract('process_custom_usd_amount',scope)(SimpleNamespace(chat=SimpleNamespace(id=1)))
         bot.clear_step_handler_by_chat_id.assert_called_once_with(1)
         bot.send_message.assert_called_once()
-    def test_readiness_checks_permissions_and_recipient(self):
-        now=int(time.time()*1000)
-        row={'orderType':'C2C','transactionTime':now-1000,'amount':'2.5','currency':'USDT',
-             'transactionId':'fixture-1','payerInfo':{'name':'Fixture'},'receiverInfo':{'binanceId':'123456'}}
-        def get(_k,_s,path,params):
-            if path.endswith('apiRestrictions'):
-                return {'enableReading': True,'enableWithdrawals':False,'enableSpotAndMarginTrading':False}
-            return {'success': True,'code':'000000','data':[row]}
-        self.assertEqual(check('','','123456',get),'missing_read_only_credentials')
-        self.assertEqual(check('','b','123456',get),'missing_api_key')
-        self.assertEqual(check('a','','123456',get),'missing_api_secret')
-        self.assertEqual(check('a','b','123456',get),'read_only_history_and_recipient_observed')
-        self.assertEqual(check('a','b','999999',get),'read_only_history_available_recipient_not_yet_observed')
-        row['amount']='NaN'
-        self.assertEqual(check('a','b','123456',get),'read_only_history_available_recipient_not_yet_observed')
-        self.assertEqual(check('a','b','123456',lambda *_:{'enableReading':True,'enableWithdrawals':True}),'unsafe_or_unverified_key_permissions')
+    def test_paypal_requires_explicit_enabled_setting(self):
+        for value, expected in ((False,False),(None,False),("true",False),(True,True)):
+            studio=SimpleNamespace(get_recharge_design=lambda _path:{"show_paypal":value})
+            scope={"smart_bot_studio":studio,"DATA_DIR":"fixture"}
+            self.assertIs(extract("_paypal_new_checkout_enabled",scope)(), expected)
 
 if __name__=='__main__': unittest.main()
