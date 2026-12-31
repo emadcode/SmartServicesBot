@@ -1,0 +1,65 @@
+name: Activate reviewed animated-service-icon release (one time)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/activate-animated-service-icons-once.yml']
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: activate-animated-service-icons-once
+  cancel-in-progress: false
+jobs:
+  activate:
+    if: ${{ github.event.before == 'f98a2a7f3e5dc6fc6926f3d82cb3d0c3e2649bd6' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify reviewed tree, successful checks and fresh private backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_DATA_PAT: ${{ secrets.PRIVATE_DATA_PAT }}
+        run: |
+          python - <<'PY'
+          import os, json, datetime, urllib.request
+          def request(path, token, data=None):
+              req = urllib.request.Request("https://api.github.com/"+path, data=None if data is None else json.dumps(data).encode(),
+                    headers={"Authorization":"Bearer "+token, "Accept":"application/vnd.github+json","User-Agent":"SmartServices-approved-animated-service-icons-release","Content-Type":"application/json"})
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  payload=res.read()
+                  return json.loads(payload) if payload else None
+          repo=os.environ["GITHUB_REPOSITORY"]
+          assert repo=="emadcode/SmartServicesBot"
+          gh=os.environ["GH_TOKEN"]; vault=os.environ.get("PRIVATE_DATA_PAT")
+          assert vault, "Private backup credential unavailable"
+          head=request(f"repos/{repo}/branches/main",gh)["commit"]["sha"]
+          assert head==os.environ["GITHUB_SHA"], "Main moved: no deployment"
+          commit=request(f"repos/{repo}/commits/{head}",gh)
+          assert [p["sha"] for p in commit["parents"]]==["f98a2a7f3e5dc6fc6926f3d82cb3d0c3e2649bd6"], "Unexpected parent"
+          assert {f["filename"] for f in commit["files"]}=={".github/workflows/activate-animated-service-icons-once.yml"}, "Unexpected changes"
+          reviewed=request(f"repos/{repo}/commits/9ad71ee27741deb77d6b8e9b939dfb56183d5171",gh)
+          merged=request(f"repos/{repo}/commits/f98a2a7f3e5dc6fc6926f3d82cb3d0c3e2649bd6",gh)
+          assert {p["sha"] for p in merged["parents"]} == {"69b7b9be393a04a4e648e2fe89fe5e99175c1781", "9ad71ee27741deb77d6b8e9b939dfb56183d5171"}, "Unexpected merge parents"
+          assert reviewed["commit"]["tree"]["sha"]==merged["commit"]["tree"]["sha"]=="3b70ede9305978ab12318a5f94b1ba3d95c45635", "Review tree mismatch"
+          for rid in (52916422097,52916422157,52916422074):
+              result=request(f"repos/{repo}/actions/runs/{rid}",gh)
+              assert result["head_sha"]=="9ad71ee27741deb77d6b8e9b939dfb56183d5171" and result["conclusion"]=="success", "Security or payment check failed"
+          latest=request("repos/emadcode/SmartServicesBot-Data/commits?per_page=1",vault)[0]
+          vault_repo=request("repos/emadcode/SmartServicesBot-Data",vault)
+          assert vault_repo.get("private") is True, "Data vault must remain private"
+          assert latest.get("sha"), "Missing backup commit"
+          vault_tree=request("repos/emadcode/SmartServicesBot-Data/git/trees/main?recursive=1",vault)
+          assert not vault_tree.get("truncated"), "Backup tree incomplete"
+          vault_files={e["path"]:e.get("size",0) for e in vault_tree["tree"] if e.get("type")=="blob"}
+          for name in ("users_db.json","user_orders.json","web_orders.json","transactions.json","customers_full_backup.json","pending_payments.json"):
+              assert vault_files.get("bot_data/"+name,0)>=2, "Missing required private backup file"
+          backup=datetime.datetime.fromisoformat(latest["commit"]["committer"]["date"].replace("Z","+00:00"))
+          assert backup >= datetime.datetime(2026,12,31,6,32,57,tzinfo=datetime.timezone.utc), "Backup predates explicit approval"
+          assert 0 <= (datetime.datetime.now(datetime.timezone.utc)-backup).total_seconds() <= 600, "Private backup not fresh; no restart"
+          runs=request(f"repos/{repo}/actions/workflows/bot-runner.yml/runs?per_page=5",gh)["workflow_runs"]
+          assert request(f"repos/{repo}/branches/main",gh)["commit"]["sha"]==head, "Main moved during validation"
+          if any(r["head_sha"]==head and r["status"] in ("queued","in_progress","waiting","requested","pending") for r in runs):
+              print("Reviewed release already starting; no duplicate dispatch")
+          else:
+              request(f"repos/{repo}/actions/workflows/bot-runner.yml/dispatches",gh,{"ref":"main"})
+              print("Reviewed animated-service-icon release and fresh private backup verified; runner dispatched")
+          PY
