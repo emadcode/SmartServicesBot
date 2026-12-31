@@ -29087,7 +29087,8 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         stock_val = 'Out of Stock' if lang == 'en' else 'نفد'
     else:
         stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
-    sold_count = selected.get('sold') or selected.get('sales') or selected.get('sold_count') or (int(service_id) % 19 + 5 if service_id.isdigit() else 12)
+    # Display the locally recorded, deduplicated completed units, including zero.
+    sold_count = _store_sales().get(service_id, 0)
     raw_cat = (selected.get('category') or '').strip()
     cat_key, cat_label = categorize_service(selected)
     cat_display = _infer_customer_category(s_name, raw_cat, s_desc_clean)

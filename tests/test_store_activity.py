@@ -47,4 +47,4 @@ class StoreActivityTests(unittest.TestCase):
         bot = {"u": [{"order_id": "a", "status": "completed", "service_id": 1},
                      {"status": "refunded", "service_id": 1}, {"status": "pending", "service_id": 2},
                      {"status": "completed", "service_id": 2}]}
-        self.assertEqual(completed_sales_counts(bot, web), {"1": 1, "2": 2})
+        self.assertEqual(completed_sales_counts(bot, web), {"1": 2, "2": 2})

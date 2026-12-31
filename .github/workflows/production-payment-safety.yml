@@ -7,6 +7,8 @@ on:
       - 'smart_core/real_order_sync.py'
       - 'tests/test_real_payments.py'
       - 'tests/test_production_payment_sync.py'
+      - 'service_merchandising.py'
+      - 'tests/test_sold_quantities.py'
       - '.github/workflows/production-payment-safety.yml'
   push:
     branches:
@@ -17,6 +19,8 @@ on:
       - 'smart_core/real_order_sync.py'
       - 'tests/test_real_payments.py'
       - 'tests/test_production_payment_sync.py'
+      - 'service_merchandising.py'
+      - 'tests/test_sold_quantities.py'
       - '.github/workflows/production-payment-safety.yml'
   workflow_dispatch:
 permissions:
@@ -36,5 +40,7 @@ jobs:
         run: python -m py_compile bot.py smart_core/real_payments.py smart_core/real_order_sync.py
       - name: Test production mirror and credit guards
         run: python -m unittest discover -s tests -p test_production_payment_sync.py -v
+      - name: Test customer-facing sold unit counts
+        run: python -m unittest discover -s tests -p test_sold_quantities.py -v
       - name: Test existing real payment reconciler
         run: python -m unittest discover -s tests -p test_real_payments.py -v
