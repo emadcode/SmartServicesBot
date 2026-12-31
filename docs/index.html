@@ -1152,6 +1152,13 @@ body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.bt
 .products-grid .p-card{min-width:0;overflow-wrap:anywhere}
 .p-btns .btn{white-space:normal}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+.pay-opt{font-family:inherit;min-height:46px;line-height:1.5}
+.pay-opt:focus-visible,.wish-btn:focus-visible{outline:3px solid var(--accent-2);outline-offset:2px}
+.wish-btn{min-width:44px;min-height:44px}
+@media(prefers-reduced-motion:no-preference){
+ .wish-btn.wished{animation:saveItem .24s ease-out}
+ @keyframes saveItem{50%{transform:scale(1.15)}}
+}
 </style>
 </head>
 <body class="layout-bento_showcase">
@@ -1509,10 +1516,10 @@ body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.bt
     <div id="checkoutSummaryItems" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
     <div style="font-size:18px; font-weight:800; color:var(--accent-2); margin-bottom:12px;"><span data-i18n-ar="الإجمالي المطلوب:" data-i18n-en="Amount Due:">الإجمالي المطلوب:</span> <span id="checkoutTotalTxt">0 EGP</span></div>
     <div class="pay-method-grid">
-      <div id="payOptPaymob" class="pay-opt active" onclick="selectPayMethod('paymob')" data-i18n-ar="بطاقة / فوري / محفظة إلكترونية" data-i18n-en="Card / Fawry / Mobile Wallet">بطاقة / فوري / محفظة إلكترونية</div>
-      <div id="payOptWallet" class="pay-opt" onclick="selectPayMethod('wallet')" data-i18n-ar="رصيد المحفظة" data-i18n-en="Wallet Balance">رصيد المحفظة</div>
-      <div id="payOptVodafone" class="pay-opt" onclick="selectPayMethod('vodafone')" data-i18n-ar="فودافون كاش" data-i18n-en="Vodafone Cash">فودافون كاش</div>
-      <div id="payOptInstapay" class="pay-opt" onclick="selectPayMethod('instapay')" data-i18n-ar="إنستاباي" data-i18n-en="InstaPay">إنستاباي</div>
+      <button type="button" aria-pressed="true" id="payOptPaymob" class="pay-opt active" onclick="selectPayMethod('paymob')" data-i18n-ar="بطاقة / فوري / محفظة إلكترونية" data-i18n-en="Card / Fawry / Mobile Wallet">بطاقة / فوري / محفظة إلكترونية</button>
+      <button type="button" aria-pressed="false" id="payOptWallet" class="pay-opt" onclick="selectPayMethod('wallet')" data-i18n-ar="رصيد المحفظة" data-i18n-en="Wallet Balance">رصيد المحفظة</button>
+      <button type="button" aria-pressed="false" id="payOptVodafone" class="pay-opt" onclick="selectPayMethod('vodafone')" data-i18n-ar="فودافون كاش" data-i18n-en="Vodafone Cash">فودافون كاش</button>
+      <button type="button" aria-pressed="false" id="payOptInstapay" class="pay-opt" onclick="selectPayMethod('instapay')" data-i18n-ar="إنستاباي" data-i18n-en="InstaPay">إنستاباي</button>
     </div>
     <label for="checkoutGovernorate" style="display:block;margin-block:10px 4px" data-i18n-ar="المحافظة (اختياري)" data-i18n-en="Governorate (optional)">المحافظة (اختياري)</label>
     <small id="governorateNote" style="display:block;margin-bottom:6px;color:var(--muted)" data-i18n-ar="لو اخترت محافظتك هنحفظها مع الطلب لإحصائيات المبيعات فقط." data-i18n-en="Your selection is saved with this order for sales analytics only.">لو اخترت محافظتك هنحفظها مع الطلب لإحصائيات المبيعات فقط.</small>
@@ -1563,7 +1570,7 @@ body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.bt
       <input id="checkoutTransferredAmount" type="number" step="0.01" min="1" class="search-input" style="width:100%; margin-bottom:8px;" placeholder="المبلغ الذي قمت بتحويله (EGP)">
       <input id="checkoutTxNotes" class="search-input" style="width:100%; margin-bottom:10px;" placeholder="بيانات التفعيل أو ملاحظات (اختياري)">
     </div>
-    <div id="checkoutStatusTxt" style="font-size:13px; margin-bottom:10px;"></div>
+    <div id="checkoutStatusTxt" role="status" aria-live="polite" style="font-size:13px; margin-bottom:10px;"></div>
     <div id="checkoutInvoiceBox" style="display:none; margin-bottom:10px;"></div>
     <div id="checkoutTrustLine" style="font-size:11.5px; color:var(--muted); background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:9px 11px; margin-bottom:10px; line-height:1.7;"></div>
     <button id="submitOrderBtn" class="btn" style="width:100%;" onclick="submitCheckoutOrder()" data-i18n-ar="تأكيد وإرسال الطلب" data-i18n-en="Confirm &amp; Place Order">تأكيد وإرسال الطلب</button>
@@ -1826,6 +1833,8 @@ let WISHLIST = [];
 try { WISHLIST = JSON.parse(localStorage.getItem('ss_wishlist') || '[]').map(String); } catch(e) { WISHLIST = []; }
 let CART = [];
 try { CART = JSON.parse(localStorage.getItem('ss_cart') || '[]'); } catch(e) { CART = []; }
+if (!Array.isArray(CART)) CART = [];
+CART = CART.filter(item => item && item.id != null && Number.isSafeInteger(Number(item.qty ?? 1)) && Number(item.qty ?? 1) > 0);
 let APPLIED_COUPON = null;
 let SELECTED_PAY_METHOD = 'paymob';
 let _PAYMOB_ENABLED = true;
@@ -2162,7 +2171,23 @@ function _syncCheckoutWalletGate() {
   }
 }
 
+function cartReadyForCheckout(items = CART) {
+  const totals = new Map();
+  return Array.isArray(items) && items.length > 0 && items.every(item => {
+    const qty = Number(item?.qty ?? 1);
+    const service = STORE.services?.find(s => String(s.id) === String(item?.id));
+    const key = String(item?.id);
+    const total = (totals.get(key) || 0) + qty;
+    totals.set(key, total);
+    return service && Number.isSafeInteger(qty) && qty > 0 && Number.isSafeInteger(total) &&
+      (service.stock == null || total <= Number(service.stock));
+  });
+}
+function cartReviewMessage() {
+  return _isEn() ? 'Check availability and quantities in your cart before checkout.' : 'راجع توفر الخدمات والكميات في السلة قبل إتمام الطلب.';
+}
 async function openCheckoutModal() {
+  if (CART?.length && !cartReadyForCheckout()) return showToast(cartReviewMessage(), '⚠️');
   if (!CART.length) return showToast(_isEn() ? 'Add a service to the cart first' : 'أضف خدمة إلى السلة أولاً', '⚠️');
   closeCartDrawer();
   document.getElementById('checkoutGovernorate').value='';
@@ -2192,7 +2217,11 @@ function selectPayMethod(m) {
   SELECTED_PAY_METHOD = m;
   ['Paymob', 'Wallet', 'Vodafone', 'Instapay'].forEach(k => {
     const el = document.getElementById('payOpt' + k);
-    if (el) el.classList.toggle('active', k.toLowerCase() === m);
+    if (el) {
+      const active = k.toLowerCase() === m;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-pressed', String(active));
+    }
   });
   const pmForm = document.getElementById('methodPaymobForm');
   if (pmForm) pmForm.style.display = m === 'paymob' ? 'block' : 'none';
@@ -2208,6 +2237,7 @@ function selectPayMethod(m) {
 }
 
 async function submitCheckoutOrder() {
+  const requestedMethod = SELECTED_PAY_METHOD;
   if (_CHECKOUT_IN_FLIGHT) return;
   const st = document.getElementById('checkoutStatusTxt');
   const invBox = document.getElementById('checkoutInvoiceBox');
@@ -2225,6 +2255,12 @@ async function submitCheckoutOrder() {
   if ((SELECTED_PAY_METHOD === 'vodafone' || SELECTED_PAY_METHOD === 'instapay') && (!cName || !cContact)) {
     st.style.color = '#f43f5e';
     st.textContent = _isEn() ? '⚠️ Please enter your name and sender contact before submitting.' : '⚠️ يرجى كتابة الاسم ورقم الهاتف / التواصل قبل إرسال الطلب.';
+    return;
+  }
+  if (_CHECKOUT_IN_FLIGHT || requestedMethod !== SELECTED_PAY_METHOD) return;
+  if (!cartReadyForCheckout()) {
+    st.style.color = 'var(--danger)';
+    st.textContent = cartReviewMessage();
     return;
   }
   _CHECKOUT_IN_FLIGHT = true;
@@ -2998,8 +3034,8 @@ function renderServices() {
     return `
       <div class="p-card ${cardStateCls}" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="p-media">
-          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
-          <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
+          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy" decoding="async">
+          <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-pressed="${wished}" aria-label="${en ? 'Wishlist' : 'المفضلة'} — ${escapeAttr(s.name)}">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
           <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
           ${cardVideoControl}
@@ -3400,9 +3436,12 @@ function renderBundles() {
 function addBundleToCart(bid) {
   const b = (STORE.bundles || []).find(x => String(x.id) === String(bid));
   if (!b) return;
-  (b.items || []).forEach(bi => addToCart(bi.id));
+  if (!b.items?.length || !cartReadyForCheckout([...CART, ...b.items.map(bi => ({id:bi.id, qty:1}))])) {
+    return showToast(_isEn() ? 'Bundle unavailable in this quantity. Cart unchanged.' : 'الباقة مش متاحة بالكمية دي. السلة زي ما هي.', '⚠️');
+  }
+  b.items.forEach(bi => addToCart(bi.id));
   openCartDrawer();
-  showToast(_isEn() ? 'Bundle added with automatic discount!' : 'تمت إضافة الباقة وتفعيل الخصم التلقائي!', '🎁');
+  showToast(_isEn() ? 'Bundle added. Review your total in the cart.' : 'تمت إضافة الباقة. راجع الإجمالي في السلة.', '🎁');
 }
 
 function getSiblingPlans(s) {
