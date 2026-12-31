@@ -45,6 +45,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/provider-dom" --no-audit --no-fund jsdom@26.1.0
           NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/web_security_regression.cjs
+          NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/storefront_search_ux.cjs
           NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/provider_catalog_ui.cjs
           python scripts/build_dashboard_preview.py "$RUNNER_TEMP/performance-preview"
           NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/admin_deferred_ui.cjs "$RUNNER_TEMP/performance-preview/site"

@@ -736,7 +736,7 @@ try {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius-lg); padding: 11px; margin-bottom: 14px;
   }
-  .search-wrap { position: relative; flex: 1 1 260px; min-width: 240px; }
+  .search-wrap { position:relative; flex:1 1 260px; min-width:0; max-width:100%; }
   .search-input, .select-ctrl {
     background: var(--bg-elevated);
     color: var(--text);
@@ -753,16 +753,37 @@ try {
     position: absolute; top: calc(100% + 6px); inset-inline: 0;
     background: var(--bg-elevated); border: 1px solid var(--border-strong);
     border-radius: 14px; box-shadow: var(--shadow-float);
-    z-index: 40; display: none; overflow: hidden;
+    z-index: 40; display:none; max-height:min(340px,45dvh); overflow-y:auto; overscroll-behavior:contain;
   }
   .search-suggest.open { display: block; }
   .suggest-item {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 13px; cursor: pointer; font-size: 13px;
-    border-bottom: 1px solid var(--border); transition: background 0.14s;
+    min-height:44px; padding:10px 12px; cursor:pointer; font-size:13px;
+    border-bottom:1px solid var(--border); transition:background 0.14s;
   }
   .suggest-item:last-child { border-bottom: none; }
-  .suggest-item:hover { background: var(--surface-2); }
+  .suggest-item:hover,.suggest-item[aria-selected="true"] { background:var(--surface-2); box-shadow:inset 3px 0 var(--accent-2); }
+  .suggest-item span { min-width:0; overflow-wrap:anywhere; }
+  .suggest-item b { flex-shrink:0; color:var(--accent-2); white-space:nowrap; }
+  .toolbar :is(input,select,button):focus-visible,.filter-chip:focus-visible { outline:2px solid var(--accent-2); outline-offset:2px; }
+  .toolbar :is(.search-input,.select-ctrl,.qf-btn,.vt-btn) { min-height:44px; }
+  .filter-chip { min-height:38px; overflow-wrap:anywhere; max-width:100%; }
+  .p-base-price { color:var(--muted); font-size:12px; line-height:1.4; }
+  .p-base-price bdi { color:var(--text); font-weight:600; white-space:nowrap; }
+  .compare-table { min-width: min(100%, 500px); }
+  .compare-table th,.compare-table td { min-width:125px; overflow-wrap:anywhere; vertical-align:top; }
+  .compare-table th:first-child,.compare-table td:first-child { position:sticky; inset-inline-start:0; background:var(--bg-elevated); min-width:90px; z-index:1; }
+  .compare-table .btn,.compare-bar .btn { min-height:44px; }
+  .compare-table th[scope="col"] { background:var(--bg-elevated); }
+  .compare-hint { color:var(--muted); font-size:12px; margin-block:8px; }
+  @media(max-width:600px) {
+    .toolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .toolbar .search-wrap,.toolbar .qf-row { grid-column:1/-1; }
+    .toolbar .select-ctrl{width:100%;min-width:0;}
+    .toolbar .view-toggle { justify-content:center; }
+    .toolbar .qf-row .qf-btn { flex:1 1 auto; }
+    .compare-bar.show { bottom:calc(76px + env(safe-area-inset-bottom,0px)); width:calc(100% - 24px); max-width:420px; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:8px; }
+  }
 
   .qf-row { display: inline-flex; gap: 5px; flex-wrap: wrap; }
   .qf-btn {
@@ -1285,26 +1306,26 @@ try {
 
     <div class="toolbar">
       <div class="search-wrap">
-        <input id="srvSearchInput" aria-label="بحث / Search" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="setTimeout(()=>hideSearchSuggestions(),180)">
-        <div id="srvSearchSuggest" class="search-suggest"></div>
+        <input id="srvSearchInput" role="combobox" aria-autocomplete="list" aria-controls="srvSearchSuggest" aria-expanded="false" aria-label="بحث عن خدمة" autocomplete="off" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="hideSearchSuggestions()" onkeydown="handleSearchSuggestionKey(event)">
+        <div id="srvSearchSuggest" role="listbox" aria-label="نتائج البحث المقترحة" class="search-suggest"></div>
       </div>
       <select id="srvDurFilter" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب المدة">
-        <option value="all">كل المدد</option><option value="month">شهر</option><option value="3m">3 أشهر</option><option value="6m">6 أشهر</option><option value="year">سنة فأكثر</option>
+        <option value="all">كل المدد</option><option value="month">شهر</option><option value="2m">شهران</option><option value="3m">3 أشهر</option><option value="6m">6 أشهر</option><option value="year">سنة فأكثر</option>
       </select>
       <select id="srvMaxPrice" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب السعر">
-        <option value="0">كل الأسعار</option><option value="100">أقل من 100 EGP</option><option value="300">أقل من 300 EGP</option><option value="600">أقل من 600 EGP</option><option value="1000">أقل من 1000 EGP</option>
+        <option value="0">كل الأسعار</option><option value="100">حتى 100 EGP</option><option value="300">حتى 300 EGP</option><option value="600">حتى 600 EGP</option><option value="1000">حتى 1000 EGP</option>
       </select>
-      <select id="srvSortSelect" class="select-ctrl" onchange="setSortMode(this.value)">
+      <select id="srvSortSelect" class="select-ctrl" onchange="setSortMode(this.value)" aria-label="ترتيب الخدمات">
         <option value="popular">الأكثر مبيعاً</option>
         <option value="price_asc">السعر: الأقل أولاً</option>
         <option value="price_desc">السعر: الأعلى أولاً</option>
         <option value="newest">المضافة حديثاً</option>
       </select>
       <div class="qf-row" id="srvQuickFilter">
-        <button type="button" class="qf-btn active" data-qf="all" onclick="setQuickFilter('all')" data-i18n-ar="الكل" data-i18n-en="All">الكل</button>
-        <button type="button" class="qf-btn" data-qf="avail" onclick="setQuickFilter('avail')" data-i18n-ar="متوفر" data-i18n-en="In Stock">متوفر</button>
-        <button type="button" class="qf-btn" data-qf="offers" onclick="setQuickFilter('offers')" data-i18n-ar="عروض" data-i18n-en="Offers">عروض</button>
-        <button type="button" class="qf-btn" data-qf="wishlist" onclick="setQuickFilter('wishlist')"><span data-i18n-ar="المفضلة" data-i18n-en="Saved">المفضلة</span> (<span id="wishCountTxt">0</span>)</button>
+        <button type="button" class="qf-btn active" data-qf="all" aria-pressed="true" onclick="setQuickFilter('all')" data-i18n-ar="الكل" data-i18n-en="All">الكل</button>
+        <button type="button" class="qf-btn" data-qf="avail" aria-pressed="false" onclick="setQuickFilter('avail')" data-i18n-ar="متوفر" data-i18n-en="In Stock">متوفر</button>
+        <button type="button" class="qf-btn" data-qf="offers" aria-pressed="false" onclick="setQuickFilter('offers')" data-i18n-ar="عروض" data-i18n-en="Offers">عروض</button>
+        <button type="button" class="qf-btn" data-qf="wishlist" aria-pressed="false" onclick="setQuickFilter('wishlist')"><span data-i18n-ar="المفضلة" data-i18n-en="Saved">المفضلة</span> (<span id="wishCountTxt">0</span>)</button>
       </div>
       <div class="view-toggle" id="viewModeToggle" role="group" aria-label="طريقة العرض">
         <button type="button" id="viewGridBtn" class="vt-btn active" onclick="setViewMode('grid')" aria-label="عرض شبكي">⊞</button>
@@ -1644,19 +1665,19 @@ try {
   </div>
 </div>
 
-<div id="toastBox" class="toast-box"><span id="toastIcon">✨</span><span id="toastMessage"></span></div>
+<div id="toastBox" class="toast-box" role="status" aria-live="polite"><span id="toastIcon">✨</span><span id="toastMessage"></span></div>
 <div id="compareFloatingBar" class="compare-bar">
   <span style="font-size:12.5px; font-weight:700;"><span data-i18n-ar="مقارنة المنتجات" data-i18n-en="Compare Products">مقارنة المنتجات</span> (<span id="compareCountBadge">0</span>)</span>
   <button type="button" class="btn" style="padding:5px 12px; font-size:12px;" onclick="openCompareModal()" data-i18n-ar="عرض المقارنة" data-i18n-en="Compare">عرض المقارنة</button>
-  <button type="button" class="btn btn-ghost" style="padding:5px 9px; font-size:12px;" onclick="clearCompare()">✕</button>
+  <button type="button" class="btn btn-ghost" style="padding:5px 9px; font-size:12px;" onclick="clearCompare()" aria-label="Clear comparison / مسح المقارنة">✕</button>
 </div>
-<div id="compareModalOverlay" class="modal-overlay" onclick="if(event.target===this) closeCompareModal()">
+<div id="compareModalOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="compareTitle" onclick="if(event.target===this) closeCompareModal()" onkeydown="handleCompareKey(event)">
   <div class="modal-box" style="max-width:780px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h3 style="margin:0;" data-i18n-ar="مقارنة المواصفات والأسعار" data-i18n-en="Compare Plans &amp; Pricing">مقارنة المواصفات والأسعار</h3>
-      <button class="btn btn-ghost" onclick="closeCompareModal()">✕</button>
+      <h3 id="compareTitle" style="margin:0;" data-i18n-ar="مقارنة المواصفات والأسعار" data-i18n-en="Compare Plans &amp; Pricing">مقارنة المواصفات والأسعار</h3>
+      <button id="compareCloseBtn" type="button" class="btn btn-ghost" aria-label="Close comparison / إغلاق المقارنة" onclick="closeCompareModal()">✕</button>
     </div>
-    <div id="compareModalBody" style="overflow-x:auto;"></div>
+    <div id="compareModalBody" role="region" aria-label="Compare plans / مقارنة الباقات" tabindex="0" style="overflow-x:auto;"></div>
   </div>
 </div>
 
@@ -1782,9 +1803,7 @@ function _tFrag(txt) {
 function _updateFxBadge() {
   const fxEl = document.getElementById('fxBadge');
   if (!fxEl) return;
-  const locale = _isEn() ? 'en-US' : 'ar-EG';
-  const nowT = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  fxEl.textContent = `1 USD = ${STORE.usd_egp || 56.5} EGP • ${nowT}`;
+  fxEl.textContent = `1 USD = ${STORE.usd_egp || 56.5} EGP`;
 }
 let CURRENT_CAT = 'ALL';
 let CURRENT_SORT = 'popular';
@@ -1855,6 +1874,7 @@ function addToCart(id, ev) {
   if (ev) ev.stopPropagation();
   const s = STORE.services.find(x => String(x.id) === String(id));
   if (!s) return;
+  if (s.stock != null && !(Number(s.stock)>0)) {showToast(_isEn()?'This service is out of stock':'الخدمة غير متوفرة حالياً','⚠️');return;}
   const ex = CART.find(x => String(x.id) === String(id));
   if (ex) ex.qty = (ex.qty || 1) + 1;
   else CART.push({ id: s.id, name: s.name, price_egp: Number(s.price_egp || 0), logo_url: _assetUrl(s.logo_url, '/bot_logo.png'), qty: 1 });
@@ -2351,21 +2371,85 @@ function catalogPreviousPrice(s, price) {
   const old = Number(s.old_price_egp);
   return Number.isFinite(old) && old > price ? old : 0;
 }
+function catalogMatchingServices(q, maxPVal, durVal) {
+  let list = (STORE.services || []).filter(s => {
+    const mCat = CURRENT_CAT === 'ALL' || s.cat_label === CURRENT_CAT;
+    const mQ = serviceMatches(s, q);
+    const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
+    const mQf = CURRENT_QF === 'all' || (CURRENT_QF === 'avail' && avail) || (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp > s.price_egp))) || (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)));
+    const maxP = Number(maxPVal || 0);
+    const mPrice = !maxP || Number(s.price_egp || 0) <= maxP;
+    const durF = durVal;
+    const dStr = ((s.duration || '') + ' ' + (s.name || '')).toLowerCase().replace(/[٠-٩]/g, d => String(d.charCodeAt(0)-1632));
+    const isYr = /\b(?:12\s*m|24\s*m|1\s*y|2\s*y|3\s*y|year|years)\b|12\s*month|24\s*month|سنة|سنتين|سنتان|سنوات|سنوي|12\s*شهر|١٢\s*شهر/.test(dStr);
+    const is6m = /\b(?:6\s*m|6\s*months?)\b|6\s*أشهر|٦\s*أشهر|6\s*شهور/.test(dStr);
+    const is3m = /\b(?:3\s*m|3\s*months?)\b|3\s*أشهر|٣\s*أشهر|3\s*شهور/.test(dStr);
+    const is2m = /\b(?:2\s*m|2\s*months?)\b|شهرين|شهران|2\s*(?:شهر|أشهر)/.test(dStr);
+    const is1m = !isYr && !is6m && !is3m && !is2m && (/\b(?:1\s*m|1\s*month|30\s*d|30\s*days?)\b|شهر\s*كامل|شهر\s*واحد|(?:^|[\s—\-])شهر(?:$|\s)/.test(dStr));
+    const mDur = durF === 'all' || (durF === 'month' && is1m) || (durF === '2m' && is2m) || (durF === '3m' && is3m) || (durF === '6m' && is6m) || (durF === 'year' && isYr);
+    return mCat && mQ && mQf && mPrice && mDur;
+  });
+  if (CURRENT_SORT === 'price_asc') list = [...list].sort((a, b) => Number(a.price_egp) - Number(b.price_egp));
+  else if (CURRENT_SORT === 'price_desc') list = [...list].sort((a, b) => Number(b.price_egp) - Number(a.price_egp));
+  else if (CURRENT_SORT === 'newest') list = [...list].reverse();
+  else list = [...list].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
+  return list;
+}
+function catalogSearchState() {
+  return [
+    (document.getElementById('srvSearchInput')?.value || '').trim().toLowerCase(),
+    document.getElementById('srvMaxPrice')?.value || '0',
+    document.getElementById('srvDurFilter')?.value || 'all'
+  ];
+}
+let _searchSuggestionIds = [], _searchSuggestionIndex = -1;
 function renderSearchSuggestions() {
-  const box = document.getElementById('srvSearchSuggest');
-  const inp = document.getElementById('srvSearchInput');
+  const box = document.getElementById('srvSearchSuggest'), inp = document.getElementById('srvSearchInput');
   if (!box || !inp) return;
-  if (_STORE_LOAD_STATE !== 'ready') { box.classList.remove('open'); box.innerHTML = ''; return; }
-  const q = (inp.value || '').trim().toLowerCase();
-  if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
-  const matches = (STORE.services || []).filter(s => serviceMatches(s, q)).slice(0, 6);
-  if (!matches.length) { box.classList.remove('open'); box.innerHTML = ''; return; }
-  box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal(${inlineJsArg(s.id)});hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${fmtPrice(s.price_egp)}</b></div>`).join('');
-  box.classList.add('open');
+  const state = catalogSearchState();
+  if (_STORE_LOAD_STATE !== 'ready' || !state[0] || document.activeElement !== inp) return hideSearchSuggestions();
+  const matches = catalogMatchingServices(...state).slice(0,6);
+  if (!matches.length) return hideSearchSuggestions();
+  _searchSuggestionIds = matches.map(s=>String(s.id)); _searchSuggestionIndex = -1;
+  inp.removeAttribute('aria-activedescendant');
+  box.innerHTML = matches.map((s,i)=>`<div class="suggest-item" id="srvSuggestOption${i}" role="option" aria-selected="false" onmousedown="event.preventDefault()" onclick="chooseSearchSuggestion(${i})"><span dir="auto">${escapeHtml(s.name)}</span><b class="bidi-ltr">${fmtPrice(s.price_egp)}</b></div>`).join('');
+  box.classList.add('open'); inp.setAttribute('aria-expanded','true');
 }
 function hideSearchSuggestions() {
-  const box = document.getElementById('srvSearchSuggest');
-  if (box) box.classList.remove('open');
+  const box = document.getElementById('srvSearchSuggest'), inp = document.getElementById('srvSearchInput');
+  if (box) {box.classList.remove('open'); box.innerHTML='';}
+  if (inp) {inp.setAttribute('aria-expanded','false');inp.removeAttribute('aria-activedescendant');}
+  _searchSuggestionIds=[];_searchSuggestionIndex=-1;
+}
+function chooseSearchSuggestion(i) {
+  const sid = _searchSuggestionIds[i];
+  if (!sid || !catalogMatchingServices(...catalogSearchState()).some(s=>String(s.id)===sid)) {hideSearchSuggestions();return;}
+  hideSearchSuggestions();openSrvModal(sid);
+}
+function handleSearchSuggestionKey(event) {
+  if (event.isComposing) return;
+  const key = event.key;
+  if (key==='Escape' && _searchSuggestionIds.length) {event.preventDefault();event.stopPropagation();hideSearchSuggestions();return;}
+  if (key==='Enter' && _searchSuggestionIndex>=0) {event.preventDefault();chooseSearchSuggestion(_searchSuggestionIndex);return;}
+  if (key!=='ArrowDown' && key!=='ArrowUp') return;
+  if (!_searchSuggestionIds.length) renderSearchSuggestions();
+  const count=_searchSuggestionIds.length;
+  if (!count) return;
+  event.preventDefault();
+  _searchSuggestionIndex = key==='ArrowDown' ? (_searchSuggestionIndex+1)%count : (_searchSuggestionIndex<0 ? count-1 : (_searchSuggestionIndex-1+count)%count);
+  const inp=document.getElementById('srvSearchInput');
+  document.querySelectorAll('#srvSearchSuggest [role="option"]').forEach((option,i)=>option.setAttribute('aria-selected',String(i===_searchSuggestionIndex)));
+  const option=document.getElementById('srvSuggestOption'+_searchSuggestionIndex);
+  if (option) {inp.setAttribute('aria-activedescendant',option.id);option.scrollIntoView({block:'nearest'});}
+}
+function durationFilterLabel(value,en) {
+  return ({all:en?'All durations':'كل المدد',month:en?'1 month':'شهر','2m':en?'2 months':'شهران','3m':en?'3 months':'3 أشهر','6m':en?'6 months':'6 أشهر',year:en?'1 year or more':'سنة فأكثر'})[value] || value;
+}
+function syncCatalogFilterLabels() {
+  const en=_isEn(),dur=document.getElementById('srvDurFilter'),price=document.getElementById('srvMaxPrice'),sort=document.getElementById('srvSortSelect');
+  if(dur) {dur.setAttribute('aria-label',en?'Filter by duration':'تصفية حسب المدة');for(const o of dur.options)o.textContent=durationFilterLabel(o.value,en);}
+  if(price) {price.setAttribute('aria-label',en?'Filter by budget':'تصفية حسب السعر');for(const o of price.options)o.textContent=o.value==='0'?(en?'All prices':'كل الأسعار'):(en?'Up to ':'حتى ')+fmtPrice(Number(o.value));}
+  if(sort) {sort.setAttribute('aria-label',en?'Sort services':'ترتيب الخدمات');const labels={popular:en?'Best selling':'الأكثر مبيعاً',price_asc:en?'Price: low to high':'السعر: الأقل أولاً',price_desc:en?'Price: high to low':'السعر: الأعلى أولاً',newest:en?'Newest':'المضافة حديثاً'};for(const o of sort.options)o.textContent=labels[o.value];}
 }
 
 async function checkModalWallet() {
@@ -2594,7 +2678,7 @@ function clearAllFilters() {
   const df = document.getElementById('srvDurFilter'); if (df) df.value = 'all';
   const mp = document.getElementById('srvMaxPrice'); if (mp) mp.value = '0';
   const ss = document.getElementById('srvSortSelect'); if (ss) ss.value = 'popular';
-  document.querySelectorAll('#srvQuickFilter .qf-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-qf') === 'all'));
+  document.querySelectorAll('#srvQuickFilter .qf-btn').forEach(b=>{const on=b.getAttribute('data-qf')==='all';b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
   renderCategories();
   renderServices();
 }
@@ -2609,8 +2693,8 @@ function _renderCatalogResultsBar(shown, total, q, maxPVal, durVal) {
     const qfMap = { avail: en ? 'In Stock' : 'متوفر', offers: en ? 'Offers' : 'عروض', wishlist: en ? 'Saved' : 'المفضلة' };
     chips.push(`<button type="button" class="filter-chip" onclick="setQuickFilter('all')">${escapeHtml(qfMap[CURRENT_QF] || CURRENT_QF)} ✕</button>`);
   }
-  if (durVal && durVal !== 'all') chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvDurFilter').value='all';renderServices();">${escapeHtml(durVal)} ✕</button>`);
-  if (maxPVal && maxPVal !== '0') chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvMaxPrice').value='0';renderServices();">≤ ${escapeHtml(maxPVal)} EGP ✕</button>`);
+  if (durVal && durVal !== 'all') chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvDurFilter').value='all';renderServices();">${escapeHtml(durationFilterLabel(durVal,en))} ✕</button>`);
+  if (maxPVal && maxPVal !== '0') chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvMaxPrice').value='0';renderServices();">≤ <bdi>${escapeHtml(fmtPrice(Number(maxPVal)))}</bdi> ✕</button>`);
   if (q) chips.push(`<button type="button" class="filter-chip" onclick="document.getElementById('srvSearchInput').value='';renderServices();">“${escapeHtml(q)}” ✕</button>`);
 
   const summary = en
@@ -2619,14 +2703,14 @@ function _renderCatalogResultsBar(shown, total, q, maxPVal, durVal) {
   const resetBtn = chips.length
     ? `<button type="button" class="btn btn-ghost" style="padding:4px 10px; font-size:11.5px;" onclick="clearAllFilters()">${en ? 'Reset Filters' : 'مسح كل الفلاتر'}</button>`
     : '';
-  bar.style.display = total ? 'flex' : 'none';
+  bar.style.display = total || chips.length ? 'flex' : 'none';
   bar.innerHTML = `<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;"><span>${summary}</span><div class="filter-chips">${chips.join('')}</div></div>${resetBtn}`;
 }
 
 function setSortMode(m) { CURRENT_SORT = m || 'popular'; renderServices(); }
 function setQuickFilter(q) {
   CURRENT_QF = q || 'all';
-  document.querySelectorAll('#srvQuickFilter .qf-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-qf') === CURRENT_QF));
+  document.querySelectorAll('#srvQuickFilter .qf-btn').forEach(b=>{const on=b.getAttribute('data-qf')===CURRENT_QF;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
   renderServices();
 }
 function selectCategory(c) { CURRENT_CAT = c; renderCategories(); renderServices(); }
@@ -2731,7 +2815,7 @@ function renderCategories() {
       const disp = c === 'ALL'
         ? (en ? `All (${STORE.services.length})` : `الكل (${STORE.services.length})`)
         : `${cleanName} (${counts[c]})`;
-      return `<button class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)})">${escapeHtml(disp)}</button>`;
+      return `<button type="button" aria-pressed="${c===CURRENT_CAT}" class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)})">${escapeHtml(disp)}</button>`;
     }).join('');
   }
   if (megaGrid) {
@@ -2898,10 +2982,12 @@ function renderServices() {
   const lmWrap = document.getElementById('catalogLoadMoreWrap');
   const resBar = document.getElementById('catalogResultsBar');
   if (_STORE_LOAD_STATE === 'loading') {
+    if(typeof hideSearchSuggestions==='function')hideSearchSuggestions();
     renderLoadingSkeletons();
     return;
   }
   if (_STORE_LOAD_STATE === 'error') {
+    if(typeof hideSearchSuggestions==='function')hideSearchSuggestions();
     if (resBar) resBar.style.display = 'none';
     if (lmWrap) lmWrap.style.display = 'none';
     if (grid) {
@@ -2918,28 +3004,11 @@ function renderServices() {
   const maxPVal = (document.getElementById('srvMaxPrice') || {}).value || '0';
   const durVal = (document.getElementById('srvDurFilter') || {}).value || 'all';
   const fKey = `${CURRENT_CAT}|${CURRENT_QF}|${CURRENT_SORT}|${q}|${maxPVal}|${durVal}`;
-  if (fKey !== _LAST_FILTER_KEY) { CATALOG_LIMIT = 12; _LAST_FILTER_KEY = fKey; }
-  let list = (STORE.services || []).filter(s => {
-    const mCat = CURRENT_CAT === 'ALL' || s.cat_label === CURRENT_CAT;
-    const mQ = serviceMatches(s, q);
-    const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
-    const mQf = CURRENT_QF === 'all' || (CURRENT_QF === 'avail' && avail) || (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp > s.price_egp))) || (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)));
-    const maxP = Number((document.getElementById('srvMaxPrice') || {}).value || 0);
-    const mPrice = !maxP || Number(s.price_egp || 0) <= maxP;
-    const durF = (document.getElementById('srvDurFilter') || {}).value || 'all';
-    const dStr = ((s.duration || '') + ' ' + (s.name || '')).toLowerCase();
-    const isYr = /\b(?:12\s*m|24\s*m|1\s*y|2\s*y|3\s*y|year|years)\b|12\s*month|24\s*month|سنة|سنتين|سنتان|سنوات|سنوي|12\s*شهر|١٢\s*شهر/.test(dStr);
-    const is6m = /\b(?:6\s*m|6\s*months?)\b|6\s*أشهر|٦\s*أشهر|6\s*شهور/.test(dStr);
-    const is3m = /\b(?:3\s*m|3\s*months?)\b|3\s*أشهر|٣\s*أشهر|3\s*شهور/.test(dStr);
-    const is2m = /\b(?:2\s*m|2\s*months?)\b|شهرين|شهران/.test(dStr);
-    const is1m = !isYr && !is6m && !is3m && !is2m && (/\b(?:1\s*m|1\s*month|30\s*d|30\s*days?)\b|شهر\s*كامل|شهر\s*واحد|(?:^|[\s—\-])شهر(?:$|\s)/.test(dStr));
-    const mDur = durF === 'all' || (durF === 'month' && is1m) || (durF === '3m' && is3m) || (durF === '6m' && is6m) || (durF === 'year' && isYr);
-    return mCat && mQ && mQf && mPrice && mDur;
-  });
-  if (CURRENT_SORT === 'price_asc') list = [...list].sort((a, b) => Number(a.price_egp) - Number(b.price_egp));
-  else if (CURRENT_SORT === 'price_desc') list = [...list].sort((a, b) => Number(b.price_egp) - Number(a.price_egp));
-  else if (CURRENT_SORT === 'newest') list = [...list].reverse();
-  else list = [...list].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
+  const filtersChanged=fKey!==_LAST_FILTER_KEY;
+  if (filtersChanged) { CATALOG_LIMIT = 12; _LAST_FILTER_KEY = fKey; }
+  const list = catalogMatchingServices(q, maxPVal, durVal);
+  if (typeof syncCatalogFilterLabels==='function' && document.getElementById('srvDurFilter')?.options) syncCatalogFilterLabels();
+  if (typeof renderSearchSuggestions==='function' && (document.getElementById('srvSearchSuggest')?.classList.contains('open') || (filtersChanged && document.activeElement?.id==='srvSearchInput'))) renderSearchSuggestions();
 
   _renderCatalogResultsBar(Math.min(list.length, CATALOG_LIMIT), list.length, q, maxPVal, durVal);
   if (!list.length) {
@@ -2977,7 +3046,7 @@ function renderServices() {
     const cardStateCls = [!avail ? 'is-out' : '', (s.is_offer || pct > 4) ? 'is-discounted' : ''].filter(Boolean).join(' ');
     const badgeClean = _tFrag(s.feature_badge || (en ? 'Featured' : 'مميز')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
     return `
-      <div class="p-card ${cardStateCls}" onclick="openSrvModal(${inlineJsArg(s.id)})">
+      <div class="p-card ${cardStateCls}" data-service-id="${escapeAttr(s.id)}" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="p-visual">
           <div class="p-media">
             <img width="1200" height="675" src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
@@ -3005,6 +3074,7 @@ function renderServices() {
             <div class="p-price-stack">
               ${oEgp ? `<div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>` : ''}
               <div class="p-cur">${fmtPrice(pEgp)}</div>
+              ${CURRENCY==='USD'?`<div class="p-base-price">${en?'Base price:':'السعر بالجنيه:'} <bdi>${Math.round(pEgp*100)/100} EGP</bdi></div>`:''}
               ${s.duration ? `<div class="plan-duration">${escapeHtml(_tFrag(s.duration))}</div>` : ''}
             </div>
             <span class="p-delivery" dir="auto">${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))}</span>
@@ -3139,7 +3209,7 @@ function openVideoModal(id, ev) {
   if (titleEl) titleEl.textContent = s.name;
   if (subEl) subEl.innerHTML = `<span class="bidi-ltr">${escapeHtml(fmtPrice(s.price_egp))}</span> • ⏱️ ${escapeHtml(_tFrag(s.duration || (_isEn() ? 'Instant' : 'فوري')))}`;
   if (detBtn) detBtn.onclick = () => { closeVideoModal(); openSrvModal(s.id); };
-  if (cartBtn) cartBtn.onclick = () => { addToCart(s.id); closeVideoModal(); openCartDrawer(); };
+  if (cartBtn) {cartBtn.disabled=s.stock!=null&&!(Number(s.stock)>0);cartBtn.onclick=()=>{addToCart(s.id);closeVideoModal();openCartDrawer();};}
   if (!demo) {
     if (badgeEl) badgeEl.textContent = _isEn() ? '✨ Interactive Specs Preview' : '✨ عرض المواصفات التفاعلي';
     stage.innerHTML = renderInteractiveDemoHtml(s);
@@ -3329,9 +3399,19 @@ function clearCompare() {
   if (pdpOpenCmp) pdpOpenCmp.style.display = 'none';
   renderServices();
 }
+let _compareReturnFocus=null;
 function closeCompareModal() {
-  const ov = document.getElementById('compareModalOverlay');
-  if (ov) ov.classList.remove('open');
+  const ov=document.getElementById('compareModalOverlay');
+  if(ov?.classList.contains('open')) {ov.classList.remove('open');_compareReturnFocus?.focus({preventScroll:true});_compareReturnFocus=null;}
+}
+function handleCompareKey(event) {
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeCompareModal();return;}
+  if(event.key!=='Tab')return;
+  const options=[...document.querySelectorAll('#compareModalOverlay button:not(:disabled),#compareModalOverlay [tabindex="0"]')].filter(e=>e.getClientRects().length);
+  if(!options.length)return;
+  const first=options[0],last=options[options.length-1];
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
 }
 function openCompareModal() {
   const body = document.getElementById('compareModalBody');
@@ -3340,18 +3420,19 @@ function openCompareModal() {
   const en = _isEn();
   const items = COMPARE_IDS.map(id => (STORE.services || []).find(s => String(s.id) === id)).filter(Boolean);
   if (!items.length) return showToast(en ? 'Select products to compare first' : 'اختر منتجين للمقارنة أولاً', '⚖️');
-  body.innerHTML = `<table class="compare-table">
-    <thead><tr><th>${en ? 'Spec' : 'المواصفة'}</th>${items.map(s => `<th>${escapeHtml(s.name)}</th>`).join('')}</tr></thead>
+  body.innerHTML = `<p class="compare-hint">${en?'Scroll to compare more plans. Prices and availability reflect the catalogue.':'مرر لمقارنة الخطط. الأسعار والتوفر حسب بيانات المتجر.'}</p><table class="compare-table">
+    <thead><tr><th scope="col">${en ? 'Spec' : 'المواصفة'}</th>${items.map(s => `<th scope="col" dir="auto">${escapeHtml(s.name)}</th>`).join('')}</tr></thead>
     <tbody>
       <tr><td>${en ? 'Price' : 'السعر'}</td>${items.map(s => `<td style="color:var(--accent-2); font-weight:800;"><span class="bidi-ltr">${fmtPrice(s.price_egp)}</span></td>`).join('')}</tr>
+      <tr><td>${en ? 'Availability' : 'التوفر'}</td>${items.map(s=>`<td>${s.stock==null||Number(s.stock)>0?(en?'Available':'متوفر'):(en?'Out of stock':'غير متوفر')}</td>`).join('')}</tr>
       <tr><td>${en ? 'Duration' : 'المدة'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</td>`).join('')}</tr>
       <tr><td>${en ? 'Delivery' : 'التسليم'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')))}</td>`).join('')}</tr>
       <tr><td>${en ? 'Warranty' : 'الضمان'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.warranty || (en ? 'Per Plan Terms' : 'حسب شروط الباقة')))}</td>`).join('')}</tr>
       <tr><td>${en ? 'Devices' : 'الأجهزة'}</td>${items.map(s => `<td>${escapeHtml(getSupportedDevices(s).join(' • '))}</td>`).join('')}</tr>
-      <tr><td>${en ? 'Action' : 'إجراء'}</td>${items.map(s => `<td><button class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="closeCompareModal(); addToCart(${inlineJsArg(s.id)}); openCartDrawer();">${en ? '🛒 Add' : '🛒 أضف'}</button></td>`).join('')}</tr>
+      <tr><td>${en ? 'Action' : 'إجراء'}</td>${items.map(s => `<td><button class="btn" type="button" ${s.stock!=null&&!(Number(s.stock)>0)?'disabled':''} style="padding:5px 10px; font-size:11.5px;" onclick="closeCompareModal(); addToCart(${inlineJsArg(s.id)}); openCartDrawer();">${en ? '🛒 Add' : '🛒 أضف'}</button></td>`).join('')}</tr>
     </tbody>
   </table>`;
-  ov.classList.add('open');
+  _compareReturnFocus=document.activeElement;ov.classList.add('open');document.getElementById('compareCloseBtn')?.focus();
 }
 
 
@@ -3541,7 +3622,9 @@ function _getProductIdFromUrl() {
   return '';
 }
 
+let _catalogReturn = null;
 function closeProductDetailPage(skipHistory = false) {
+  const returnPoint=_catalogReturn; _catalogReturn=null;
   _CURRENT_PDP_ID = null;
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
@@ -3551,6 +3634,7 @@ function closeProductDetailPage(skipHistory = false) {
     try { history.replaceState(null, '', '/' + (location.search || '')); } catch(e) {}
   }
   document.title = 'SMART SERVICE | متجر الاشتراكات الرقمية والذكاء الاصطناعي';
+  if(returnPoint) {window.scrollTo({top:returnPoint.y,behavior:'instant'});const target=returnPoint.search?document.getElementById('srvSearchInput'):[...document.querySelectorAll('.p-card')].find(c=>c.dataset.serviceId===returnPoint.id)?.querySelector('.p-btns .btn-ghost');if(target){if(returnPoint.search){target.focus({preventScroll:true});hideSearchSuggestions();}else target.focus({preventScroll:true});}}
 }
 
 
@@ -3670,6 +3754,8 @@ function openSrvModal(id, updateHash = true) {
   const inWish = WISHLIST.includes(String(s.id));
   const cleanDesc = _stripRawHtml(s.description || '') ? String(s.description || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(?:blockquote|p|div|li)\s*>/gi, '\n').replace(/<[^>]+>/g, '').trim() : (en ? 'Verified subscription with instant automated fulfillment.' : 'اشتراك رسمي مضمون مع تسليم فوري.');
   if (pdp && home) {
+    const fromCatalog=home.style.display!=='none';
+    if(fromCatalog) _catalogReturn={y:window.scrollY,id:String(s.id),search:document.activeElement?.id==='srvSearchInput'};
     home.style.display = 'none';
     pdp.style.display = 'block';
     pdp.innerHTML = `
@@ -3723,7 +3809,7 @@ function openSrvModal(id, updateHash = true) {
             <div class="pdp-product-name">
               <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" style="width:44px; height:44px; border-radius:12px; background:#fff; padding:5px; object-fit:contain; border:1px solid var(--border);" alt="">
               <div>
-                <h1 style="margin:0; font-size:21px; line-height:1.25;">${escapeHtml(s.name)}</h1>
+                <h1 id="pdpTitle" tabindex="-1" style="margin:0; font-size:21px; line-height:1.25;">${escapeHtml(s.name)}</h1>
                 <div style="font-size:12.5px; color:var(--muted); margin-top:3px;">${escapeHtml(_tFrag(s.duration || 'فوري'))} • ${escapeHtml(_tFrag(s.delivery_type || 'تسليم فوري'))}</div>
               </div>
             </div>
@@ -3733,6 +3819,7 @@ function openSrvModal(id, updateHash = true) {
             <div style="font-size:28px; font-weight:800; color:var(--accent-2);">${fmtPrice(s.price_egp)}</div>
             ${s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp) ? `<span class="p-old-val" style="font-size:14px;">${fmtPrice(s.old_price_egp)}</span>` : ''}
           </div>
+          ${CURRENCY==='USD'?`<div class="p-base-price">${en?'Base price:':'السعر بالجنيه:'} <bdi>${Math.round(Number(s.price_egp)*100)/100} EGP</bdi></div>`:''}
           ${plans.length > 1 ? `<div style="font-size:12px; font-weight:700; color:var(--muted);">${en ? 'Available Plans &amp; Durations:' : 'الخطط والمدد المتاحة في نفس الفئة:'}</div><div class="plan-chips">${plans.map(pl => `<button type="button" class="plan-chip ${String(pl.id) === String(s.id) ? 'active' : ''}" onclick="openSrvModal(${inlineJsArg(pl.id)})">${escapeHtml(_tFrag(pl.duration || pl.name))} — ${fmtPrice(pl.price_egp)}</button>`).join('')}</div>` : ''}
           <div class="compat-pills">
             <span style="font-size:12px; font-weight:700; color:var(--text);">${en ? 'Supported Platforms:' : 'الأجهزة المدعومة:'}</span>
@@ -3780,7 +3867,7 @@ function openSrvModal(id, updateHash = true) {
         </div>
       </div>
     `;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if(fromCatalog){window.scrollTo({top:0,behavior:'instant'});document.getElementById('pdpTitle')?.focus({preventScroll:true});}
     loadProductReviews(s.id);
     _refreshLucideIcons();
     if (en && typeof applySiteLang === 'function') applySiteLang('en');
@@ -3884,7 +3971,9 @@ function applySiteLang(lg) {
     if (val !== null) el.textContent = val;
   });
   const si = document.getElementById('srvSearchInput');
-  if (si) si.placeholder = lg === 'en' ? 'Search services (ChatGPT, Canva, Gemini, Cursor...)' : 'ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)';
+  if (si) {si.placeholder=lg==='en'?'Search services (ChatGPT, Canva, Gemini, Cursor...)':'ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)';si.setAttribute('aria-label',lg==='en'?'Search services':'بحث عن خدمة');}
+  const sb=document.getElementById('srvSearchSuggest');if(sb)sb.setAttribute('aria-label',lg==='en'?'Suggested services':'نتائج البحث المقترحة');
+  syncCatalogFilterLabels();
   const cp = document.getElementById('couponCodeInput');
   if (cp) cp.placeholder = lg === 'en' ? 'Promo code (optional)' : 'كود الخصم (اختياري)';
   const tid = document.getElementById('trackOrderIdInput');
