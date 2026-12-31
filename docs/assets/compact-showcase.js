@@ -23,15 +23,9 @@ function play(){
   const key=v.dataset.clip;const ext=v.canPlayType('video/webm; codecs="vp9"')?'webm':'mp4';
   v.src='/assets/service-demos/'+key+'.'+ext;v.load();
  }
- const p=v.play();if(p&&typeof p.catch==='function')p.catch(()=>{if(state.video===v)updateControl()});
+ const p=v.play();if(p&&typeof p.catch==='function')p.catch(()=>{if(state.video===v){v.dataset.autoplayBlocked='true';updateControl()}});
 }
-function updateControl(){
- const button=state.root?.querySelector('.demo-play');if(!button)return;
- const running=!!state.video&&!state.video.paused&&!state.video.ended;
- button.setAttribute('aria-label',running?(state.options.en?'Pause video':'إيقاف الفيديو'):(state.options.en?'Play video':'تشغيل الفيديو'));
- button.textContent=running?'Ⅱ':'▶';button.setAttribute('aria-pressed',String(!running));
-}
-function logo(item){const img=make('img','demo-logo');img.alt='';img.width=32;img.height=32;img.loading='lazy';img.decoding='async';img.src=g.ProductWorlds.logoFor(item,state.options.asset);img.addEventListener('error',()=>{img.src='/bot_logo.png'},{once:true});return img}
+function updateControl(){const v=state.video;if(v)state.root?.classList.toggle('demo-playing',!v.paused&&!v.ended)}
 function bind(){
  if(state.bound)return;state.bound=true;
  d.addEventListener('visibilitychange',()=>{if(d.hidden){stop();updateControl()}else play()});
@@ -40,23 +34,21 @@ function bind(){
 }
 function select(key,manual=false){
  const entry=state.items.find(x=>x.key===key);if(!entry||!state.root)return;
- if(state.key===key&&state.video){if(manual){state.manual=true;state.paused=false;play()}return}
+ if(state.key===key&&state.video){if(manual&&!state.paused){state.manual=true;play()}return}
  stop(true);state.key=key;state.generation++;const generation=state.generation;
- if(manual)state.manual=false;
+ if(manual){state.manual=false;}
  const en=state.options.en,media=state.root.querySelector('.demo-player'),info=state.root.querySelector('.demo-info');
- const video=make('video','demo-video');video.dataset.clip=key;video.poster='/assets/service-demos/'+key+'.webp';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.preload='none';video.width=672;video.height=378;video.setAttribute('aria-label',en?'Silent publisher product demonstration':'عرض توضيحي صامت من الناشر');state.video=video;
- video.addEventListener('play',updateControl);video.addEventListener('pause',updateControl);
+ const video=make('video','demo-video');video.dataset.clip=key;video.poster='/assets/service-demos/'+key+'.webp';video.muted=true;video.defaultMuted=true;video.setAttribute('muted','');video.playsInline=true;video.setAttribute('playsinline','');video.autoplay=true;video.setAttribute('autoplay','');video.loop=state.items.length===1;video.preload='none';video.width=672;video.height=378;video.setAttribute('aria-label',en?'Silent publisher product demonstration':'عرض توضيحي صامت من الناشر');state.video=video;
+ video.addEventListener('play',()=>{delete video.dataset.autoplayBlocked;updateControl()});video.addEventListener('pause',updateControl);
  video.addEventListener('ended',()=>{if(generation!==state.generation||!allowed())return;const i=state.items.findIndex(x=>x.key===state.key);select(state.items[(i+1)%state.items.length].key);});
  video.addEventListener('error',()=>{if(generation!==state.generation)return;stop();video.removeAttribute('src');updateControl();});
- const toggle=make('button','demo-play','▶');toggle.type='button';toggle.setAttribute('aria-label',en?'Play video':'تشغيل الفيديو');toggle.addEventListener('click',()=>{if(!state.video)return;if(!state.video.paused){state.paused=true;stop();updateControl()}else{state.manual=true;state.paused=false;play()}});
- const expand=make('button','demo-expand','⤢');expand.type='button';expand.setAttribute('aria-label',en?'Enlarge video':'تكبير الفيديو');expand.addEventListener('click',()=>{state.manual=true;state.paused=false;play();const v=state.video;if(v?.requestFullscreen)v.requestFullscreen().catch(()=>{});else if(v?.webkitEnterFullscreen)v.webkitEnterFullscreen();});
- media.replaceChildren(video,toggle,expand);media.classList.remove('demo-changing');g.requestAnimationFrame?.(()=>media.classList.add('demo-changing'));
- const brand=make('div','demo-brand');brand.append(logo(entry.item),make('span','',entry.label));
+ media.replaceChildren(video);media.classList.remove('demo-changing');g.requestAnimationFrame?.(()=>media.classList.add('demo-changing'));
+ const brand=make('div','demo-brand');brand.append(make('span','',entry.label));
  const head=make('h2','demo-title',en?entry.en:entry.ar);
  const source=make('a','demo-source',en?'Source':'المصدر');source.setAttribute('aria-label',en?'Publisher demonstration source; plan details may differ':'مصدر العرض من الناشر؛ تفاصيل الباقة قد تختلف');source.href=entry.source;source.target='_blank';source.rel='noopener noreferrer';
  const cta=make('button','demo-cta',en?'View subscription':'عرض الاشتراك');cta.type='button';cta.addEventListener('click',()=>state.options.open(entry.item.id));
- const row=make('div','demo-action');row.append(cta,source);
- info.replaceChildren(brand,head,row);
+ const row=make('div','demo-action');row.append(cta);source.classList.add('demo-source-quiet');
+ info.replaceChildren(brand,head,row,source);
  state.root.querySelectorAll('.demo-tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.key===key)));
  updateControl();play();
 }
@@ -72,11 +64,11 @@ function render(root,services,options){
  const panel=make('div','demo-panel'),info=make('div','demo-info'),media=make('div','demo-player');
  panel.append(info,media);
  const tabs=make('nav','demo-tabs');tabs.setAttribute('aria-label',options.en?'Product demonstrations':'عروض الخدمات');
- items.forEach(x=>{const b=make('button','demo-tab');b.type='button';b.dataset.key=x.key;b.setAttribute('aria-current','false');b.append(logo(x.item),make('span','',x.label));b.addEventListener('click',()=>select(x.key,true));tabs.append(b)});
- const next=make('button','demo-next',options.en?'Next ›':'التالي ‹');next.type='button';next.addEventListener('click',()=>{const i=items.findIndex(x=>x.key===state.key);select(items[(i+1)%items.length].key,true)});tabs.append(next);
+ items.forEach(x=>{const b=make('button','demo-tab');b.type='button';b.dataset.key=x.key;b.setAttribute('aria-current','false');b.append(make('span','',x.label));b.addEventListener('click',()=>select(x.key,true));tabs.append(b)});
+ /* The named service tabs replace the redundant next button. */
  panel.append(tabs);holder.replaceChildren(panel);
  // Only one visible clip is loaded; scrolling away or hiding the page pauses decoding.
- if('IntersectionObserver' in g){state.observer=new g.IntersectionObserver(entries=>{for(const e of entries)if(e.target===panel){state.visible=e.isIntersecting&&e.intersectionRatio>=.35;if(state.visible)play();else stop();updateControl()}},{threshold:[0,.35,.7]});state.observer.observe(panel);}
+ if('IntersectionObserver' in g){state.observer=new g.IntersectionObserver(entries=>{for(const e of entries)if(e.target===panel){state.visible=e.isIntersecting&&e.intersectionRatio>=.12;if(state.visible)play();else stop();updateControl()}},{threshold:[0,.12,.65]});state.observer.observe(panel);}
  else state.visible=true;
  select(items.some(x=>x.key===previous)?previous:items[0].key);
 }
