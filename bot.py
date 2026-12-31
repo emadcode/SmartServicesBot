@@ -1751,44 +1751,26 @@ _DEFAULT_PREMIUM_EMOJI_PACKS = [
     "AnimatedEmojies",
 ]
 
-_SERVICE_ANIMATIONS = {}
-# IDs and their actual fallback emoji come only from Telegram sticker metadata.
+from service_emoji_catalog import (
+    choose_icon as _choose_reviewed_service_icon,
+    service_identity as _service_identity,
+    visual_fallback as _service_visual_fallback,
+    ensure_service_pack as _ensure_reviewed_service_pack,
+)
+
 _SERVICE_ANIMATED_IDS = frozenset()
 _SERVICE_ANIMATED_SYMBOLS = {}
-_SERVICE_HINTS = (
-    (r'\b(api|codex|tokens?|github|cursor|replit|برمجة)\b', '💻⚙🔑'),
-    (r'spotify|music|anghami|موسيقى|أنغامي', '🎵🎧🎶'),
-    (r'netflix|youtube|شاهد|نتفليكس|يوتيوب|disney', '🎬📺🍿'),
-    (r'telegram|تليجرام|تيليجرام', '✈💬📱'),
-    (r'instagram|انستجرام|انستقرام', '📸📷❤'),
-    (r'tiktok|تيك توك|ريلز', '🎵🎥🔥'),
-    (r'followers|متابع|members|أعضاء', '👥👤📈'),
-    (r'views|مشاهدات', '👀👁📈'),
-    (r'likes|لايك|إعجاب', '❤👍🔥'),
-    (r'chat\s*gpt|openai|claude|gemini|شات جي بي تي|ذكاء', '🤖🧠💡'),
-    (r'canva|adobe|تصميم|كانفا', '🎨🖌✏'),
-    (r'vpn|حماية|بروكسي', '🛡🔒🌐'),
-    (r'pubg|ببجي|ألعاب|بلايستيشن', '🎮🕹🏆'),
-    (r'تعليم|كورس|دورة', '🎓📚📖'),
-    (r'تخزين|icloud|drive|cloud', '☁💾📁'),
-    (r'gift|بطاقة|هدية', '🎁💳💎'),
-)
-_SERVICE_GROUP_HINTS = {
-    'vpn': '🛡🔒🌐', 'dev': '💻⚙🔑', 'ai': '🤖🧠💡',
-    'design': '🎨🖌✏📷', 'edu': '🎓📚📖💡', 'stream': '📺🎬🍿🎵',
-    'games': '🎮🕹🏆', 'prod': '💼📋💻📱',
-    'other': '🌐✨',
-}
+_REVIEWED_SERVICE_PACK_IDS = {}
+_SERVICE_IDENTITY_CACHE = {}
 
 
 def _remember_service_animated(stickers):
-    """Track actual TGS/video metadata without saving or changing owner choices."""
+    """Only Telegram metadata establishes whether an emoji is moving."""
     global _SERVICE_ANIMATED_IDS, _SERVICE_ANIMATED_SYMBOLS
     updates = {str(eid): str(symbol or "✨").strip() or "✨"
                for _, animated, _, _, symbol, eid in stickers
                if animated and re.fullmatch(r"[0-9]{10,22}", str(eid))}
     if updates:
-        # Publish complete snapshots so renderers never see partially built maps.
         with DB_LOCK:
             _SERVICE_ANIMATED_SYMBOLS = {**_SERVICE_ANIMATED_SYMBOLS, **updates}
             _SERVICE_ANIMATED_IDS = _SERVICE_ANIMATED_IDS.union(updates)
@@ -1800,38 +1782,50 @@ def _is_service_animated(eid):
 
 
 def _index_service_animations(stickers):
-    global _SERVICE_ANIMATIONS
+    # No semantic inference from the sticker's fallback Unicode character.
     _remember_service_animated(stickers)
-    index = {}
-    for _, animated, _, _, symbol, eid in stickers:
-        eid = str(eid)
-        if animated and symbol and _is_service_animated(eid):
-            bucket = index.setdefault(symbol.replace('\ufe0f', ''), [])
-            if eid not in bucket:
-                bucket.append(eid)
-    if index:
-        _SERVICE_ANIMATIONS = index
+
+
+def _load_reviewed_service_pack(bot_instance):
+    global _REVIEWED_SERVICE_PACK_IDS
+    try:
+        ids = _ensure_reviewed_service_pack(bot_instance, ADMIN_ID, requests.post)
+        from service_emoji_catalog import PACK_SPECS
+        _remember_service_animated([(0, True, "reviewed", 0, PACK_SPECS[k][1], v)
+                                    for k, v in ids.items()])
+        _REVIEWED_SERVICE_PACK_IDS = ids
+        logger.info("[ServiceIcons] Verified %d service animations", len(ids))
+    except Exception as exc:
+        logger.warning("[ServiceIcons] curated pack unavailable: %s", type(exc).__name__)
+
+
+def _service_icon_identity(sid, name="", service=None):
+    data = service if isinstance(service, dict) and service else {"name": name}
+    key = str(sid or "").strip()
+    if name or data.get("name") or data.get("title") or data.get("category"):
+        identity = _service_identity(data)
+        if key:
+            if len(_SERVICE_IDENTITY_CACHE) >= 4096:
+                _SERVICE_IDENTITY_CACHE.clear()
+            _SERVICE_IDENTITY_CACHE[key] = identity
+    else:
+        identity = _SERVICE_IDENTITY_CACHE.get(key, "unknown")
+    return identity
 
 
 def _service_animation(service, name):
-    index = _SERVICE_ANIMATIONS
-    if not index:
-        return None
-    data = service if isinstance(service, dict) else {}
-    normalized = ' '.join(str(name or data.get("name") or data.get("title")
-                              or data.get("category") or "").casefold().replace('_', ' ').split())
-    group = categorize_service({'name': normalized})[0]
-    hints = next((icons for pattern, icons in _SERVICE_HINTS if re.search(pattern, normalized)), '')
-    seed = int(hashlib.sha256((normalized or str(data.get("id") or "service")).encode()).hexdigest()[:16], 16)
-    # First exact semantic hint, then the existing category; only neutral/emphatic
-    # symbols are used for an unknown service, never an arbitrary logo from a pack.
-    for symbols in (hints, _SERVICE_GROUP_HINTS.get(group, ''),
-                    _SERVICE_GROUP_HINTS.get(categorize_service(data)[0], ''), '✨⭐💎⚡🎁'):
-        choices = list(dict.fromkeys(eid for sym in symbols for eid in index.get(sym, ())
-                                    if _is_service_animated(eid)))
-        if choices:
-            return choices[seed % len(choices)]
-    return None
+    identity = _service_icon_identity(service.get("id") if isinstance(service, dict) else "", name, service)
+    return _choose_reviewed_service_icon(identity, _is_service_animated, _REVIEWED_SERVICE_PACK_IDS)[0]
+
+
+def _category_icon(key):
+    # A category like VPN/Digital is not a synonym for its first product.
+    return _choose_reviewed_service_icon(str(key or "").lower(),
+                                         _is_service_animated, _REVIEWED_SERVICE_PACK_IDS)[0]
+
+
+def _service_button_label(label, identity, icon):
+    return label if icon else f"{_service_visual_fallback(identity)} {label}"
 
 
 def _autoload_premium_emoji_pack(bot_instance, pack_names=None):
@@ -1921,26 +1915,9 @@ _ATLAS_LOGOS = {}
 
 
 def _service_icon(sid, name="", service=None):
-    """Prefer verified moving icons; preserve existing logo choices as fallback."""
-    data = service if isinstance(service, dict) and service else {"name": name, "id": sid}
-    key = "srv_" + str(sid or "").strip().lower()
-    brand = _resolve_service_brand_key(data, default_fallback="")
-    manual = {str(k).strip().lower() for k in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or [])}
-    choices = [_resolve_custom_emoji_id(k) for k in (key, brand) if k in manual]
-    choices.extend((_resolve_custom_emoji_id(key), _resolve_custom_emoji_id(brand)))
-    for eid in choices:
-        if _is_service_animated(eid):
-            return eid
-    atlas = _atlas_logo(data) if name or service else None
-    if _is_service_animated(atlas):
-        return atlas
-    choices.append(atlas)
-    # Static logo IDs are not animations. Use a verified library animation
-    # for the service category instead, including newly added services.
-    animation = _service_animation(data, name)
-    if animation:
-        return animation
-    return next((eid for eid in choices if eid), None)
+    """Only reviewed brand/semantic icons; legacy guesses cannot leak through."""
+    identity = _service_icon_identity(sid, name, service)
+    return _choose_reviewed_service_icon(identity, _is_service_animated, _REVIEWED_SERVICE_PACK_IDS)[0]
 
 
 def _service_tag(eid):
@@ -2326,6 +2303,7 @@ def _validate_custom_emojis_startup(bot_instance):
             if ps and ps not in all_packs:
                 all_packs.append(ps)
     _autoload_premium_emoji_pack(bot_instance, all_packs)
+    _load_reviewed_service_pack(bot_instance)
     # Strip auto-polluted UI/menu keys so menus stay on official Telegram emojis unless explicitly customized manually.
     try:
         manual_keys = {str(x).strip().lower() for x in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or []) if str(x).strip()}
@@ -10215,7 +10193,9 @@ def admin_api_custom_emojis():
             if not sid:
                 continue
             avail = str(s.get('_availability') or _service_availability(s) or 'available')
-            resolved_icon = _service_icon(sid, service=s) or ""
+            identity = _service_icon_identity(sid, service=s)
+            resolved_icon, icon_source = _choose_reviewed_service_icon(identity, _is_service_animated, _REVIEWED_SERVICE_PACK_IDS)
+            resolved_icon = resolved_icon or ""
             services_out.append({
                 "key": f"srv_{sid.lower()}",
                 "id": sid,
@@ -10223,6 +10203,8 @@ def admin_api_custom_emojis():
                 "category": _resolve_service_brand_key(s),
                 "icon_id": resolved_icon,
                 "is_animated": _is_service_animated(resolved_icon),
+                "icon_identity": identity,
+                "icon_source": icon_source,
                 "availability": avail,
             })
     except Exception as _ce_err:
@@ -28179,22 +28161,22 @@ def _build_service_button(service, user_curr='EGP', lang='ar', user_id=None):
     """إنشاء زر الخدمة بألوان متناسقة مع دعم إيموجي مخصص لكل خدمة فردية (srv_<id>) أو لقسمها."""
     s_id = str(service.get('id') or service.get('product_id'))
     s_name = _strip_service_emojis(service.get('name') or service.get('title') or ('Service' if lang == 'en' else 'خدمة'))
-    animation = _service_icon(s_id, s_name, service) or _service_animation(service, s_name)
-    eff_brand_key = _resolve_service_brand_key(service, default_fallback=categorize_service(service)[0])
+    animation = _service_icon(s_id, s_name, service)
+    identity = _service_icon_identity(s_id, s_name, service)
     style, avail = _service_btn_style(service, brand_key=service.get('category'))
     if avail == 'out_of_stock':
         out_lbl = "Out of Stock (0)" if lang == 'en' else "نفذت الكمية (0)"
-        return mk_inline_btn(f"{s_name} | {out_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data=f"srv_{s_id}")
+        return mk_inline_btn(_service_button_label(f"{s_name} | {out_lbl}", identity, animation), animation_id=animation, style=style, callback_data=f"srv_{s_id}")
     if avail == 'unavailable':
         unavail_lbl = "Unavailable" if lang == 'en' else "غير متوفرة"
-        return mk_inline_btn(f"{s_name} | {unavail_lbl}", brand_key=eff_brand_key, animation_id=animation, style=style, callback_data="unavailable_service")
+        return mk_inline_btn(_service_button_label(f"{s_name} | {unavail_lbl}", identity, animation), animation_id=animation, style=style, callback_data="unavailable_service")
 
     s_price = get_effective_price_for_user(service, user_id=user_id)
     raw_stock = service.get('stock') if service.get('stock') is not None else service.get('quantity')
     stock = raw_stock if raw_stock is not None else '∞'
     btn_text = f"{s_name} — {format_price(s_price, user_curr)} ({stock})"
     eff_style = style if style in ("danger", "primary", "success") else "success"
-    return mk_inline_btn(btn_text, brand_key=eff_brand_key, animation_id=animation, style=eff_style, callback_data=f"srv_{s_id}")
+    return mk_inline_btn(_service_button_label(btn_text, identity, animation), animation_id=animation, style=eff_style, callback_data=f"srv_{s_id}")
 
 def _get_brand_list(services, lang='ar', include_hidden=False):
     """تجميع الخدمات حسب القسم/العلامة مع تطبيق تخصيص الألوان والترتيب واللغة، ووضع غير المتاح في آخر القائمة."""
@@ -28279,16 +28261,15 @@ def show_services_categories(chat_id, message_id=None, page=0):
 
     markup = InlineKeyboardMarkup(row_width=cols)
     for i in range(0, len(page_brands), cols):
-        row_btns = [
-            mk_inline_btn(
-                page_brands[j]['label_en'] if cfg['theme']=='smart_grid' and page_brands[j]['key'] in BRAND_LABELS_EN and not cfg['category_overrides'].get(page_brands[j]['key'], {}).get('label_ar') else page_brands[j]['label'],
-                page_brands[j]['key'],
-                animation_id=_service_icon(page_brands[j]['items'][0].get('id'),service=page_brands[j]['items'][0]),
-                style=page_brands[j]['style'],
-                callback_data=f"cat_{page_brands[j]['key']}"
-            )
-            for j in range(i, min(i + cols, len(page_brands)))
-        ]
+        row_btns = []
+        for j in range(i, min(i + cols, len(page_brands))):
+            brand = page_brands[j]
+            identity = brand['key']
+            label = brand['label_en'] if cfg['theme']=='smart_grid' and identity in BRAND_LABELS_EN and not cfg['category_overrides'].get(identity, {}).get('label_ar') else brand['label']
+            animation = _category_icon(identity)
+            row_btns.append(mk_inline_btn(_service_button_label(label, identity, animation),
+                                          animation_id=animation, style=brand['style'],
+                                          callback_data=f"cat_{identity}"))
         markup.row(*row_btns)
 
     if cfg['featured_count']:
@@ -28304,7 +28285,8 @@ def show_services_categories(chat_id, message_id=None, page=0):
             tail = f" | {price} | 📦 {stock if stock is not None else '∞'}"
             limit = max(10, 58-len(tail))
             label = (name if len(name)<=limit else name[:limit-1]+"…") + tail
-            markup.row(mk_inline_btn(label, animation_id=_service_icon(sid,name,item),
+            animation = _service_icon(sid,name,item)
+            markup.row(mk_inline_btn(_service_button_label(label, _service_icon_identity(sid,name,item), animation), animation_id=animation,
                                      style=cfg['primary_btn'], callback_data=f"srv_{sid}"))
 
     lbls = cfg["labels_en"] if lang == 'en' else cfg["labels_ar"]
@@ -29178,7 +29160,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         )
     else:
         promo_markup = InlineKeyboardMarkup(row_width=1).add(
-            mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", 'buy', animation_id=service_icon, style=p_btn_st, callback_data=f"buy_{service_id}"),
+            mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", animation_id=service_icon, style=p_btn_st, callback_data=f"buy_{service_id}"),
             mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url),
             mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", 'all_services', style=s_btn_st, callback_data="view_services")
         )
@@ -29187,7 +29169,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None):
         try: bot.delete_message(chat_id, delete_msg_id)
         except Exception: pass
 
-    spark_em = _service_tag(service_icon) or tg_emoji('spark', '✨')
+    spark_em = _service_tag(service_icon) or _service_visual_fallback(_service_icon_identity(service_id, s_name, selected))
     fire_em = tg_emoji('fire', '🔥')
     if lang == 'en':
         offer_line = f"{fire_em} <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
