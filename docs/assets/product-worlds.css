@@ -243,3 +243,13 @@ html[dir="rtl"] .world-product-motion::before{transform:scaleX(-1)}
  .world-product{flex-basis:168px}
  .p-card .p-cur{font-size:18px}
 }
+
+/* Brand-specific editorial artwork. Original poster and vector fallback stay available. */
+.service-motion-art .service-photo{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover!important;display:block;border-radius:inherit;opacity:0;transform:scale(1);z-index:1}
+.service-motion-art.photo-ready .service-photo{opacity:1}
+.service-motion-art.photo-ready .service-shape{visibility:hidden}
+.service-motion-art.photo-ready .service-brand-mark{background:#fff;border-radius:7px;box-shadow:0 2px 7px #0002}
+.service-motion-art.photo-ready.service-in-view .service-photo{animation:servicePhotoReveal 1.25s cubic-bezier(.2,.72,.25,1) both}
+.p-card:hover .service-motion-art .service-photo{transform:none}
+@keyframes servicePhotoReveal{from{transform:scale(1.065);opacity:.9}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.service-motion-art .service-photo{animation:none!important;transform:none!important;transition:none!important}}

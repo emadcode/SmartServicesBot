@@ -51,10 +51,30 @@
     const match=logos.find(([re])=>re.test(String(item?.name||'')));
     return match?'/logos/'+match[1]+'_mark.png':asset(item?.logo_url);
   }
+  // Local editorial product photography, one distinct visual per actual service brand.
+  // No remote image origins, no text or prices baked into the artwork.
+  const PHOTO_TYPES=[
+    [/chatgpt|شات/i,'chatgpt'],[/claude|كلود/i,'claude'],[/codex|cursor/i,'codex'],
+    [/muse/i,'muse'],[/grok/i,'grok'],[/canva|كانفا/i,'canva'],[/picsart/i,'picsart'],
+    [/autodesk/i,'autodesk'],[/\bedx\b/i,'edx'],[/udemy/i,'udemy'],[/grammarly/i,'grammarly'],
+    [/express\s*vpn/i,'express'],[/surfshark/i,'surfshark'],[/proton/i,'proton'],[/esim|شريحة/i,'esim'],
+    [/outlook|اوت لوك/i,'outlook'],[/windows/i,'windows'],[/office|اوفيس|مايكروسوفت|microsoft/i,'office'],
+    [/telegram|تيليجرام/i,'telegram'],[/spotify/i,'spotify'],[/amazon prime|amazon/i,'prime'],
+    [/youtube/i,'youtube'],[/veo/i,'veo'],[/zoom/i,'zoom'],[/wispr/i,'wispr'],[/render/i,'render'],[/hostinger/i,'hostinger']
+  ];
+  function photoFor(item){return PHOTO_TYPES.find(([re])=>re.test(String(item?.name||'')))?.[1]||null}
   function makeServiceArt(item,asset,en){
     const type=graphicType(item),art=node('div','service-motion-art');
     art.dataset.artType=type[1];art.style.setProperty('--service-ground',type[3]);art.setAttribute('aria-hidden','true');
     art.innerHTML='<svg viewBox="0 0 320 180" class="service-shape" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="161" cy="157" rx="105" ry="12" fill="#263246" opacity=".12"/>'+ART_SHAPES[type[1]]+'</svg>';
+    const key=photoFor(item);
+    if(key){
+      const photo=node('img','service-photo');photo.alt='';photo.width=544;photo.height=306;photo.loading='lazy';photo.decoding='async';
+      photo.addEventListener('load',()=>art.classList.add('photo-ready'),{once:true});
+      photo.addEventListener('error',()=>{photo.remove();art.classList.remove('photo-ready')},{once:true});
+      photo.src='/assets/service-art/'+key+'.webp';art.dataset.photo=key;art.append(photo);
+      if(photo.complete&&photo.naturalWidth)art.classList.add('photo-ready');
+    }
     // Prefer a matched local brand mark, otherwise preserve the real configured logo.
     const img=node('img','service-brand-mark');img.alt='';img.width=42;img.height=42;img.loading='lazy';img.decoding='async';img.src=logoFor(item,asset);img.addEventListener('error',()=>{img.src='/bot_logo.png'},{once:true});art.append(img);
     return art;
@@ -223,5 +243,5 @@
     box.append(copy,visual);stage.replaceChildren(box);runMotion(box);
   }
   function togglePause(){state.paused=!state.paused;refreshCardMotion();if(state.paused)cleanMotion();else if(state.active)runMotion(state.root?.querySelector('.world-stage[data-world="'+state.active+'"]'));updatePause()}
-  global.ProductWorlds={render,togglePause,group,renderProductMotion,enhanceCatalogue,stopMotion:cleanMotion,graphicType,logoFor};
+  global.ProductWorlds={render,togglePause,group,renderProductMotion,enhanceCatalogue,stopMotion:cleanMotion,graphicType,logoFor,photoFor};
 })(window);

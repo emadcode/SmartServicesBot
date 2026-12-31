@@ -53,3 +53,11 @@ const stage=doc.createElement('div');w.ProductWorlds.renderProductMotion(stage,{
 assert.equal(stage.querySelector('h3').textContent,'<svg onload=evil()>');assert.equal(stage.querySelector('svg[onload]'),null);
 assert(stage.querySelector('.service-shape'));
 console.log('20 service graphic families, safe brand/product text, original poster toggle, product-detail art tested.');
+const photography=[['ChatGPT','chatgpt'],['Claude API','claude'],['Codex','codex'],['Muse AI','muse'],['Grok','grok'],['Canva','canva'],['Picsart','picsart'],['Autodesk','autodesk'],['edX','edx'],['Udemy','udemy'],['Grammarly','grammarly'],['Express VPN','express'],['Surfshark VPN','surfshark'],['Proton VPN','proton'],['eSIM','esim'],['Outlook','outlook'],['Office 365','office'],['Windows','windows'],['Telegram','telegram'],['Spotify','spotify'],['Amazon Prime Video','prime'],['YouTube','youtube'],['Veo3','veo'],['Zoom','zoom'],['Wispr Flow','wispr'],['Render','render'],['Hostinger','hostinger']];
+for(const [name,key] of photography){
+  assert.equal(w.ProductWorlds.photoFor({name}),key);
+  assert(fs.existsSync(path.join(root,'assets/service-art',key+'.webp')));
+}
+assert.equal(w.ProductWorlds.photoFor({name:'Unknown service'}),null);
+assert.equal(grid.querySelector('.service-photo').getAttribute('src'),'/assets/service-art/chatgpt.webp');
+console.log('27 locally hosted editorial image families; exact brand matching and unknown-service SVG fallback tested.');
