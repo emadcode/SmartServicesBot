@@ -1,3 +1,4 @@
+import { normalizeBackendOrigin } from '../edge_security.mjs';
 /**
  * Cloudflare Pages Catch-All Function:
  * 1. Reverse-proxies API routes (/api/*, /admin/api/*, /webhook/*, /health, /activate/*) to the live bot backend.
@@ -57,7 +58,7 @@ function withSecurityHeaders(headersIn, isAdminPage = false) {
     h.set('X-Robots-Tag', 'noindex, nofollow');
     h.set('X-Frame-Options', 'DENY');
     h.set('Permissions-Policy', 'geolocation=(), microphone=(self), camera=()');
-    h.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+    h.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; form-action 'self'");
     h.set('Cache-Control', 'no-store');
   } else {
     h.set('X-Frame-Options', 'SAMEORIGIN');
@@ -70,10 +71,12 @@ function withSecurityHeaders(headersIn, isAdminPage = false) {
 function withCors(headersIn = {}, extra = {}, request = null, isAdminRoute = false) {
   const h = new Headers(headersIn);
   const reqOrigin = request ? (request.headers.get('Origin') || '') : '';
+  // Do not inherit a more permissive CORS policy from the upstream server.
+  h.delete('Access-Control-Allow-Origin');
+  h.delete('Access-Control-Allow-Credentials');
   if (isAdminRoute) {
     if (reqOrigin && isAllowedAdminOrigin(reqOrigin)) {
       h.set('Access-Control-Allow-Origin', reqOrigin);
-      h.set('Access-Control-Allow-Credentials', 'true');
     } else if (!reqOrigin) {
       h.set('Access-Control-Allow-Origin', 'https://smartservicesbot.pages.dev');
     }
@@ -82,7 +85,7 @@ function withCors(headersIn = {}, extra = {}, request = null, isAdminRoute = fal
     h.set('Access-Control-Allow-Origin', '*');
   }
   h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  h.set('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token');
+  h.set('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, X-API-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token, X-Webhook-Secret');
   h.set('Access-Control-Max-Age', '86400');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -133,14 +136,13 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4500) {
   }
 }
 
-async function probeHealth(origin, timeoutMs = 4000) {
-  const clean = String(origin || '').trim().replace(/\/+$/, '');
-  if (!clean || !clean.startsWith('https://')) return '';
-  if (/(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(clean)) return '';
+async function probeHealth(origin, timeoutMs = 4000, configured = false) {
+  const clean = normalizeBackendOrigin(origin, configured);
+  if (!clean) return '';
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(`${clean}/health`, { signal: ctrl.signal, cf: { cacheTtl: 0, cacheEverything: false } });
+    const r = await fetch(`${clean}/health`, { signal: ctrl.signal, redirect:'error', cf: { cacheTtl: 0, cacheEverything: false } });
     if (!r.ok) return '';
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) return '';
@@ -160,9 +162,9 @@ async function resolveBackendOrigin(env, forceRefresh = false, skipUrl = '') {
   }
 
   // 1. Prefer permanent stable origin from Cloudflare Pages environment variable (Named Tunnel / dedicated HTTPS API)
-  const stableOrigin = String((env && env.PRODUCTION_API_URL) || '').trim().replace(/\/+$/, '');
+  const stableOrigin = normalizeBackendOrigin(env && env.PRODUCTION_API_URL, true);
   if (stableOrigin && stableOrigin.startsWith('https://') && stableOrigin !== skipUrl) {
-    const okStable = await probeHealth(stableOrigin, 4000);
+    const okStable = await probeHealth(stableOrigin, 4000, true);
     if (okStable) {
       _cachedApiUrl = okStable;
       _cachedMode = 'stable_origin';
@@ -206,7 +208,7 @@ async function resolveBackendOrigin(env, forceRefresh = false, skipUrl = '') {
   const candidates = [];
   const seen = new Set();
   for (const e of entries) {
-    const u = String(e.api_url || '').trim().replace(/\/+$/, '');
+    const u = normalizeBackendOrigin(e.api_url);
     if (!u || seen.has(u) || u === skipUrl) continue;
     seen.add(u);
     candidates.push(u);
@@ -327,10 +329,46 @@ export async function onRequest(context) {
     return new Response(null, { status: 204, headers: withCors({}, {}, request, isAdminRoute) });
   }
 
-  const bodyBuf = (request.method !== 'GET' && request.method !== 'HEAD')
-    ? await request.arrayBuffer()
-    : null;
+  // A lost response to a mutation is ambiguous: never replay it automatically.
+  const mayRetry = ['GET', 'HEAD'].includes(request.method) &&
+    !pathname.startsWith('/webhook/') && !pathname.startsWith('/api/v1/webhook/');
+  let bodyBuf = null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    const limit = 10 * 1024 * 1024;
+    if (Number(request.headers.get('Content-Length') || 0) > limit) {
+      return new Response(JSON.stringify({ok:false,error:'payload_too_large'}), {
+        status:413, headers:withCors({'Content-Type':'application/json'}, {}, request, isAdminRoute)
+      });
+    }
+    if (request.body) {
+      const reader = request.body.getReader();
+      const chunks = [];
+      let total = 0;
+      try {
+        while (true) {
+          const {done,value} = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > limit) {
+            await reader.cancel().catch(() => {});
+            return new Response(JSON.stringify({ok:false,error:'payload_too_large'}), {
+              status:413, headers:withCors({'Content-Type':'application/json'}, {}, request, isAdminRoute)
+            });
+          }
+          chunks.push(value);
+        }
+        bodyBuf = new Uint8Array(total);
+        let offset = 0;
+        for (const part of chunks) { bodyBuf.set(part, offset); offset += part.byteLength; }
+      } catch (_) {
+        return new Response(JSON.stringify({ok:false,error:'invalid_request_body'}), {
+          status:400, headers:withCors({'Content-Type':'application/json'}, {}, request, isAdminRoute)
+        });
+      }
+    }
+  }
 
+  let attempted = false;
   let origin = await resolveBackendOrigin(env, false);
   let resp = null;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -340,10 +378,12 @@ export async function onRequest(context) {
     }
     if (!origin) continue;
     try {
+      attempted = true;
       const candidateResp = await forwardOnce(origin, request, bodyBuf);
       const ct = (candidateResp.headers.get('content-type') || '').toLowerCase();
       if ([502, 521, 530].includes(candidateResp.status) || (candidateResp.status === 503 && !ct.includes('application/json'))) {
         _cachedApiUrl = '';
+        if (!mayRetry) break;
         await waitMs(1000);
         origin = await resolveBackendOrigin(env, true, origin);
         continue;
@@ -352,6 +392,7 @@ export async function onRequest(context) {
       break;
     } catch (err) {
       _cachedApiUrl = '';
+      if (!mayRetry) break;
       await waitMs(1000);
       origin = await resolveBackendOrigin(env, true, origin);
     }
@@ -372,14 +413,14 @@ export async function onRequest(context) {
     return new Response(
       JSON.stringify({
         ok: false,
-        message: 'السيرفر يعيد الاتصال حالياً، جرّب مرة أخرى بعد ثوانٍ.',
-        error: { message: 'Bot backend is finishing an update/reconnect. Retry in a few seconds.' },
+        message: attempted && !mayRetry ? 'تعذر تأكيد نتيجة العملية؛ راجع حالتها قبل إعادة المحاولة.' : 'السيرفر يعيد الاتصال حالياً، جرّب مرة أخرى بعد ثوانٍ.',
+        error: { message: attempted && !mayRetry ? 'Operation outcome unknown. Check its status before retrying.' : 'Bot backend reconnecting.' },
         proxy: 'cloudflare_pages',
-        status: 'upstream_reconnecting',
+        status: attempted && !mayRetry ? 'operation_outcome_unknown' : 'upstream_reconnecting',
       }),
       {
         status: 503,
-        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, { 'Retry-After': '5' }, request, isAdminRoute),
+        headers: withCors({ 'Content-Type': 'application/json; charset=utf-8' }, attempted && !mayRetry ? {} : { 'Retry-After': '5' }, request, isAdminRoute),
       }
     );
   }

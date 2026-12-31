@@ -21,7 +21,9 @@ import shutil
 import logging
 
 from smart_core.storage import DB_LOCK, load_json_file, save_json_file, protect_data_directory
-from smart_core.access_security import SlidingRateLimit, client_ip, staff_route_allowed, staff_state
+from smart_core.media_security import open_safe_raster
+from smart_core.access_security import (SlidingRateLimit, client_ip, staff_route_allowed, staff_state,
+                                        private_telegram_actor, consume_wallet_confirmation, finite_cent_amount, safe_activity_label)
 from smart_core import provider_catalog
 from smart_core.text_utils import (
     ARABIC_DIGITS_TRANS,
@@ -106,6 +108,7 @@ from reviews_store import (
     sync_historical_delivered_orders,
     claim_due_review_prompts,
     find_delivered_order_for_user_service,
+    get_delivered_order,
     submit_order_review,
     get_service_reviews,
     get_proof_stats_sql,
@@ -160,7 +163,7 @@ def require_env(name):
 BOT_TOKEN = require_env("BOT_TOKEN")
 API_KEY = os.environ.get("API_KEY", "").strip()
 _RAW_WH_SEC = (os.environ.get("WEBHOOK_SECRET") or "").strip()
-if _RAW_WH_SEC == "smart_services_secret_2026":
+if hashlib.sha256(_RAW_WH_SEC.encode("utf-8")).hexdigest() == "3c99d6a71a81d19df53d17f4637743899f8602fc9bdfda120ba90c22260da199":
     _RAW_WH_SEC = ""
 WEBHOOK_SECRET = _RAW_WH_SEC or hmac.new(BOT_TOKEN.encode('utf-8'), b"smartservices_webhook_v2", 'sha256').hexdigest()[:24]
 _RAW_BASE_URL = (os.environ.get("BASE_URL", "").strip() or "https://api.mgstore.sbs/api/v1").rstrip('/')
@@ -2098,7 +2101,7 @@ def _analyze_pack_visually_with_ai(bot_instance, pack_name, force=False, apply=T
             if not raw:
                 continue
             try:
-                im = Image.open(io.BytesIO(raw)).convert('RGBA')
+                im = open_safe_raster(raw).convert('RGBA')
                 im.thumbnail((84, 84), Image.LANCZOS)
                 tiles.append((len(tiles), idx, ceid, im))
             except Exception:
@@ -2907,13 +2910,13 @@ if hasattr(bot, 'middleware_handler'):
             if not u:
                 return
             if hasattr(update, 'data'):
-                act = f"cb:{str(update.data or '')[:40]}"
-                src = "button"
+                act, src = "button", "button"
             else:
                 txt = str(getattr(update, 'text', '') or '').strip()
                 if txt.startswith('/start'):
                     return  # send_welcome records /start with exact ref source
-                act = txt[:40] if txt else ("photo" if getattr(update, 'photo', None) else "message")
+                # Analytics needs activity, not arbitrary customer/admin text.
+                act = "command" if txt.startswith('/') else ("text_message" if txt else ("photo" if getattr(update, 'photo', None) else "message"))
                 src = "message"
             _track_tg_update_visit(u, action=act, source=src, force_count=False)
         except Exception:
@@ -3078,7 +3081,7 @@ def _build_compact_sample_jpeg_b64(image_bytes):
     try:
         import base64
         from PIL import Image, ImageOps
-        with Image.open(io.BytesIO(image_bytes)) as im:
+        with open_safe_raster(image_bytes) as im:
             im = ImageOps.exif_transpose(im)
             bg = Image.new("RGB", im.size, (255, 255, 255))
             if im.mode in ("RGBA", "LA") or ("transparency" in im.info):
@@ -3273,19 +3276,17 @@ def get_user(user_id, username=None, full_name=None, first_name=None, last_name=
         return dict(db[uid_str])
 
 def update_balance(user_id, amount, op_type="balance_update", admin_actor="System", reason=""):
-    import math
-    try:
-        amt = float(amount)
-    except (TypeError, ValueError):
-        return False
-    if not math.isfinite(amt):
+    amt = finite_cent_amount(amount, allow_negative=True, allow_zero=True)
+    if amt is None:
         return False
     with DB_LOCK:
         db = load_db()
         uid_str = str(user_id)
         if uid_str not in db:
             db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
-        cur_bal = float(db[uid_str].get('balance', 0.0) or 0.0)
+        cur_bal = finite_cent_amount(db[uid_str].get('balance', 0.0), allow_zero=True)
+        if cur_bal is None or finite_cent_amount(cur_bal + amt, allow_negative=True, allow_zero=True) is None:
+            return False
         new_bal = max(0.0, round(cur_bal + amt, 2))
         db[uid_str]['balance'] = new_bal
         db[uid_str]['balance_updated_at'] = time.time()
@@ -3296,18 +3297,14 @@ def update_balance(user_id, amount, op_type="balance_update", admin_actor="Syste
 
 def try_deduct(user_id, amount, reason="Order purchase"):
     """يخصم المبلغ فقط لو الرصيد يكفي، كله داخل القفل. يرجع True/False."""
-    import math
-    try:
-        amt = float(amount)
-    except (TypeError, ValueError):
-        return False
-    if not math.isfinite(amt) or amt <= 0:
+    amt = finite_cent_amount(amount)
+    if amt is None:
         return False
     with DB_LOCK:
         db = load_db()
         uid_str = str(user_id)
-        cur_bal = float(db.get(uid_str, {}).get('balance', 0.0) or 0.0)
-        if uid_str not in db or cur_bal < amt:
+        cur_bal = finite_cent_amount(db.get(uid_str, {}).get('balance', 0.0), allow_zero=True)
+        if uid_str not in db or cur_bal is None or cur_bal < amt:
             return False
         new_bal = max(0.0, round(cur_bal - amt, 2))
         db[uid_str]['balance'] = new_bal
@@ -3740,6 +3737,8 @@ _SEC_FAIL_COUNTS = {}
 _SEC_BLOCKED_IPS = {}
 _SEC_ALERT_LAST = {}
 _SEC_PUB_HITS = {}
+_SEC_PRUNE_AT = 0.0
+_SEC_AUTH_CAPACITY = 4096
 _PUBLIC_RATE = SlidingRateLimit()
 _ADMIN_RATE = SlidingRateLimit(capacity=2048)
 _ADMIN_PEER_RATE = SlidingRateLimit(capacity=2048)
@@ -3773,23 +3772,39 @@ def _record_admin_block_log(ip: str, ts: float):
         pass
 
 def _record_sec_auth_failure(scope, ip, max_fails=5, window_sec=300, block_sec=900, detail="", log_only_ip_time=False):
+    global _SEC_PRUNE_AT
     now = time.time()
     should_alert = False
     fail_cnt = 0
     with _SEC_RATE_LOCK:
+        if now - _SEC_PRUNE_AT >= 60 or len(_SEC_FAIL_COUNTS) >= _SEC_AUTH_CAPACITY:
+            for stale, timestamps in list(_SEC_FAIL_COUNTS.items()):
+                if not timestamps or now - timestamps[-1] > 300:
+                    _SEC_FAIL_COUNTS.pop(stale, None)
+            for stale, until in list(_SEC_BLOCKED_IPS.items()):
+                if until <= now:
+                    _SEC_BLOCKED_IPS.pop(stale, None)
+            for stale, last in list(_SEC_ALERT_LAST.items()):
+                if now - last >= 900:
+                    _SEC_ALERT_LAST.pop(stale, None)
+            _SEC_PRUNE_AT = now
         key = (str(scope), str(ip))
+        if key not in _SEC_FAIL_COUNTS and len(_SEC_FAIL_COUNTS) >= _SEC_AUTH_CAPACITY:
+            # Requests are still rejected; do not allocate unbounded attacker state.
+            return
         hits = [t for t in _SEC_FAIL_COUNTS.get(key, []) if now - t <= window_sec]
         hits.append(now)
         _SEC_FAIL_COUNTS[key] = hits
         fail_cnt = len(hits)
         if fail_cnt >= max_fails:
-            _SEC_BLOCKED_IPS[str(ip)] = now + block_sec
+            if str(ip) in _SEC_BLOCKED_IPS or len(_SEC_BLOCKED_IPS) < _SEC_AUTH_CAPACITY:
+                _SEC_BLOCKED_IPS[str(ip)] = now + block_sec
             _SEC_FAIL_COUNTS[key] = []
             if log_only_ip_time:
                 _record_admin_block_log(str(ip), now)
             else:
                 last_al = _SEC_ALERT_LAST.get(key, 0.0)
-                if now - last_al >= 900:
+                if now - last_al >= 900 and (key in _SEC_ALERT_LAST or len(_SEC_ALERT_LAST) < _SEC_AUTH_CAPACITY):
                     _SEC_ALERT_LAST[key] = now
                     should_alert = True
     if should_alert and not log_only_ip_time:
@@ -3841,7 +3856,7 @@ def _apply_cors_and_security_headers(response):
         response.headers['Access-Control-Allow-Origin'] = cors_origin
         if cors_origin != "*":
             response.headers['Vary'] = 'Origin'
-    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Admin-Key, Authorization, X-Requested-With, Idempotency-Key, X-Session-Token, X-Webhook-Secret, X-API-Key'
     response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -3851,6 +3866,12 @@ def _apply_cors_and_security_headers(response):
         response.headers.setdefault('X-Frame-Options', 'DENY')
         if p.startswith('/admin'):
             response.headers['Cache-Control'] = 'no-store'
+            response.headers['Referrer-Policy'] = 'no-referrer'
+            if not p.startswith('/admin/api/'):
+                response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; form-action 'self'")
+    if p.startswith(('/api/public/session', '/api/public/user/', '/api/public/order/', '/api/public/invoice/', '/api/public/tickets', '/api/reseller/')):
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
     return response
 
 @app.before_request
@@ -4587,7 +4608,7 @@ def _fetch_ai_artwork_image(service, custom_prompt="", width=768, height=432, re
                             if isinstance(inl, dict) and inl.get("data"):
                                 import base64
                                 raw = base64.b64decode(inl["data"])
-                                im = Image.open(io.BytesIO(raw)).convert("RGBA")
+                                im = open_safe_raster(raw).convert("RGBA")
                                 if im.width >= 256 and im.height >= 160:
                                     return im, f"gemini_ai ({gm})", prompt
                 elif gr.status_code == 429:
@@ -4628,7 +4649,7 @@ def _fetch_ai_artwork_image(service, custom_prompt="", width=768, height=432, re
         p_url = f"https://image.pollinations.ai/prompt/{quote(prompt)}?width={int(width)}&height={int(height)}&nologo=true&seed={seed}"
         rr = requests.get(p_url, headers={"User-Agent": "SmartServicesBot/2.0"}, timeout=12)
         if rr.status_code == 200 and rr.content and len(rr.content) > 2500:
-            im = Image.open(io.BytesIO(rr.content)).convert("RGBA")
+            im = open_safe_raster(rr.content).convert("RGBA")
             if im.width >= 256 and im.height >= 160:
                 eng_lbl = "gemini_directed+pollinations_ai" if gemini_directed else "pollinations_ai"
                 return im, eng_lbl, prompt
@@ -5357,8 +5378,8 @@ def track_store_visit():
     try:
         token = store_geo.visit(DATA_DIR, request.headers)
         geo_cap = store_geo.capture(request.headers)
-        body = request.get_json(silent=True) or {}
-        tg_uid = str(body.get('telegram_id') or request.args.get('telegram_id') or '').strip()
+        session = get_verified_request_session(request, BOT_TOKEN, db_path=CUSTOMER_SESSIONS_DB)
+        tg_uid = str(session.get('telegram_id') or '').strip() if session else ''
         if tg_uid.isdigit() and (geo_cap.get('lat') is not None or geo_cap.get('country')):
             _save_user_last_geo(tg_uid, geo_cap)
         return jsonify(visit=token, located="lat" in geo_cap)
@@ -5545,15 +5566,39 @@ def _ensure_reviews_synced():
 
 
 def _save_review_photo_bytes(raw_bytes: bytes, order_id: str) -> str:
+    """Persist a bounded, decoded JPEG, never arbitrary attacker-chosen bytes."""
     if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+        return ""
+    import io
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(io.BytesIO(raw_bytes), formats=("JPEG","PNG","WEBP")) as source:
+            if source.format not in {"JPEG", "PNG", "WEBP"} or source.width * source.height > 12_000_000:
+                return ""
+            source.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            im = ImageOps.exif_transpose(source).convert("RGB")
+            image = io.BytesIO()
+            im.save(image, format="JPEG", quality=84, optimize=True)
+        raw_bytes = image.getvalue()
+    except Exception:
         return ""
     os.makedirs(REVIEW_PHOTOS_DIR, exist_ok=True)
     safe_oid = re.sub(r"[^A-Za-z0-9_-]", "", str(order_id or ""))[:40] or "rev"
-    fname = f"{safe_oid}_{uuid.uuid4().hex[:6]}.jpg"
+    fname = f"{safe_oid}_{uuid.uuid4().hex}.jpg"
     fpath = os.path.join(REVIEW_PHOTOS_DIR, fname)
-    with open(fpath, "wb") as fh:
+    with open(fpath, "xb") as fh:
         fh.write(raw_bytes)
     return f"/api/public/review-photo/{fname}"
+
+
+def _discard_new_review_photo(photo_url):
+    if str(photo_url or "").startswith("/api/public/review-photo/"):
+        name = str(photo_url).rsplit("/", 1)[-1]
+        if re.fullmatch(r"[A-Za-z0-9_-]+_[0-9a-f]{32}\.jpg", name):
+            try:
+                os.unlink(os.path.join(REVIEW_PHOTOS_DIR, name))
+            except OSError:
+                pass
 
 
 def _mark_order_delivered_for_review(order_id: str, user_id: str, service_id: str, service_name: str = ""):
@@ -5684,91 +5729,73 @@ def _fulfill_paid_paymob_order(order_record: dict):
 
 @app.route('/api/public/paymob/webhook', methods=['POST', 'OPTIONS'])
 def public_paymob_webhook():
-    """استقبال وتأكيد إشعارات الدفع من Paymob بتحقق HMAC-SHA512 وتنفيذ التسليم مرة واحدة فقط."""
+    """Verify signed transaction/order identity and reserve fulfillment once."""
     if request.method == 'OPTIONS':
         return ('', 204)
     data = request.get_json(silent=True) or {}
-    fields = extract_paymob_webhook_fields(data)
-    received_hmac = (
-        request.args.get("hmac")
-        or request.headers.get("X-Paymob-Hmac")
-        or (data.get("hmac") if isinstance(data, dict) else "")
-        or ""
-    )
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "invalid_payload"}), 400
+    try:
+        fields = extract_paymob_webhook_fields(data)
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"ok": False, "error": "invalid_payload"}), 400
+    received_hmac = request.args.get("hmac") or request.headers.get("X-Paymob-Hmac") or data.get("hmac") or ""
     if not verify_paymob_hmac(fields["tx_obj"], received_hmac):
         return jsonify({"ok": False, "error": "invalid_hmac"}), 401
 
-    order_id = fields["merchant_order_id"]
-    raw_order = get_web_order(order_id) if order_id else None
-    if not raw_order and fields["paymob_order_id"]:
-        with DB_LOCK:
-            for oid_k, wo in (WEB_ORDERS.items() if isinstance(WEB_ORDERS, dict) else []):
-                if isinstance(wo, dict) and str(wo.get("paymob_order_id") or "") == fields["paymob_order_id"]:
-                    order_id = oid_k
-                    raw_order = dict(wo)
-                    break
-    if not raw_order:
-        return jsonify({"ok": False, "error": "unknown_order"}), 404
+    tx_id, provider_id = fields["transaction_id"], fields["paymob_order_id"]
+    if not re.fullmatch(r"[0-9]{1,64}", tx_id) or not re.fullmatch(r"[0-9]{1,64}", provider_id):
+        return jsonify({"ok": False, "error": "invalid_signed_identity"}), 400
+    if fields["currency"] != "EGP" or fields["is_refunded"] or fields["is_voided"] or fields["auth_only"]:
+        return jsonify({"ok": False, "error": "unsupported_payment_state"}), 400
 
-    tx_id = fields["transaction_id"] or f"pm_{order_id}_{fields['paymob_order_id']}"
-    cur_status = str(raw_order.get("status") or "").lower()
-    if is_webhook_tx_processed(PAYMOB_ORDERS_DB, tx_id) or cur_status in ("paid", "completed", "delivered"):
-        return jsonify({
-            "ok": True,
-            "idempotent": True,
-            "already_processed": True,
-            "order_id": order_id,
-            "status": cur_status or "paid",
-        }), 200
-
-    if fields["pending"]:
-        return jsonify({"ok": True, "order_id": order_id, "status": "awaiting_payment", "pending": True}), 200
-
-    if fields["success"]:
-        expected_cents = int(round(float(raw_order.get("total_amount") or 0.0) * 100))
-        if fields["amount_cents"] < expected_cents:
+    with DB_LOCK:
+        # merchant_order_id is NOT signed by Paymob. Never use it as authority.
+        matches = [(oid, wo) for oid, wo in WEB_ORDERS.items()
+                   if isinstance(wo, dict) and wo.get("payment_method") == "paymob"
+                   and str(wo.get("paymob_order_id") or "") == provider_id]
+        if len(matches) != 1:
+            return jsonify({"ok": False, "error": "unknown_order"}), 404
+        order_id, stored = matches[0]
+        if fields["merchant_order_id"] and fields["merchant_order_id"] != str(order_id):
+            return jsonify({"ok": False, "error": "order_mismatch"}), 409
+        raw_order = dict(stored)
+        cur_status = str(raw_order.get("status") or "").lower()
+        if is_webhook_tx_processed(PAYMOB_ORDERS_DB, tx_id) or cur_status in ("paid", "completed", "delivered"):
+            return jsonify({"ok": True, "idempotent": True, "already_processed": True,
+                            "order_id": order_id, "status": cur_status}), 200
+        if cur_status != "awaiting_payment":
+            return jsonify({"ok": False, "error": "order_not_payable"}), 409
+        if fields["pending"]:
+            return jsonify({"ok": True, "order_id": order_id, "status": "awaiting_payment", "pending": True}), 200
+        if not fields["success"] or fields["error_occured"]:
+            raw_order["last_payment_error"] = fields["failure_reason"] or "payment_failed"
+            raw_order["last_payment_tx_id"] = tx_id
+            save_web_order(order_id, raw_order)
+            return jsonify({"ok": True, "order_id": order_id, "status": "awaiting_payment",
+                            "payment_failed": True, "reason": raw_order["last_payment_error"]}), 200
+        expected = finite_cent_amount(raw_order.get("total_amount"))
+        if expected is None or fields["amount_cents"] != int(round(expected * 100)):
             return jsonify({"ok": False, "error": "amount_mismatch"}), 400
-        record_webhook_tx(PAYMOB_ORDERS_DB, tx_id, order_id, "paid", fields["amount_cents"])
-        try:
-            smart_real_pay.record_authoritative_credit(
-                DATA_DIR,
-                dedup_key=f"paymob_tx_{tx_id}",
-                provider_ref_key=f"paymob_ord_{order_id}_{tx_id}",
-                source="paymob_hmac_webhook",
-                user_id=str(raw_order.get("user_id") or raw_order.get("telegram_id") or "web_guest"),
-                order_id=str(order_id),
-                amount_egp=round(float(fields["amount_cents"]) / 100.0, 2),
-                currency="EGP",
-                details={"paymob_order_id": fields.get("paymob_order_id")},
-            )
-        except Exception:
-            pass
+        if not record_webhook_tx(PAYMOB_ORDERS_DB, tx_id, order_id, "paid", fields["amount_cents"]):
+            return jsonify({"ok": True, "idempotent": True, "already_processed": True,
+                            "order_id": order_id, "status": cur_status}), 200
         raw_order["status"] = "paid"
         raw_order["paymob_tx_id"] = tx_id
         raw_order["paid_at"] = _format_egypt_time(time.time())[:19]
         raw_order.pop("last_payment_error", None)
         save_web_order(order_id, raw_order)
-        threading.Thread(target=_fulfill_paid_paymob_order, args=(dict(raw_order),), daemon=True).start()
-        return jsonify({
-            "ok": True,
-            "idempotent": False,
-            "order_id": order_id,
-            "status": "paid",
-            "delivered_triggered": True,
-        }), 200
-
-    # Payment failed: record reason and keep order payable in awaiting_payment state
-    raw_order["status"] = "awaiting_payment"
-    raw_order["last_payment_error"] = fields["failure_reason"] or "payment_failed"
-    raw_order["last_payment_tx_id"] = tx_id
-    save_web_order(order_id, raw_order)
-    return jsonify({
-        "ok": True,
-        "order_id": order_id,
-        "status": "awaiting_payment",
-        "payment_failed": True,
-        "reason": raw_order["last_payment_error"],
-    }), 200
+    try:
+        smart_real_pay.record_authoritative_credit(
+            DATA_DIR, dedup_key=f"paymob_tx_{tx_id}", provider_ref_key=f"paymob_ord_{order_id}_{tx_id}",
+            source="paymob_hmac_webhook", user_id=str(raw_order.get("user_id") or raw_order.get("telegram_id") or "web_guest"),
+            order_id=str(order_id), amount_egp=round(float(fields["amount_cents"]) / 100.0, 2),
+            currency="EGP", details={"paymob_order_id": provider_id},
+        )
+    except Exception as exc:
+        logger.warning("Paymob ledger mirror unavailable (%s)", type(exc).__name__)
+    threading.Thread(target=_fulfill_paid_paymob_order, args=(dict(raw_order),), daemon=True).start()
+    return jsonify({"ok": True, "idempotent": False, "order_id": order_id, "status": "paid", "delivered_triggered": True}), 200
 
 
 @app.route('/api/public/session', methods=['POST', 'OPTIONS'])
@@ -6054,7 +6081,7 @@ def public_checkout_api():
 
     discount = round(bundle_disc + coupon_disc + loyalty_disc, 2)
     final_amount = max(0.0, round(total_amount - discount, 2))
-    order_id = f"ORD-{int(time.time())}-{random.randint(100, 999)}"
+    order_id = f"ORD-{int(time.time())}-{uuid.uuid4().hex[:16]}"
     items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
     # حذف السلة المتروكة المرتبطة بالعميل فور إرسال الطلب
     for _ck in (telegram_id, customer_contact):
@@ -6072,6 +6099,8 @@ def public_checkout_api():
             if existing_idem:
                 existing_wo = get_web_order(existing_idem["order_id"])
                 if existing_wo:
+                    if not telegram_id or str(existing_wo.get("telegram_id") or "") != str(telegram_id):
+                        return jsonify({"success": False, "error": "idempotency_conflict", "message": "تعذر استخدام مرجع طلب سابق."}), 409
                     return jsonify({
                         "success": True,
                         "idempotent": True,
@@ -6458,13 +6487,20 @@ def public_submit_review():
         if not oid:
             return jsonify({"ok": False, "error": "order_not_delivered", "message": "التقييم متاح فقط للطلبات التي تم تسليمها فعلياً."}), 403
 
+    # Check delivered-order ownership before allocating image storage.
+    delivered = get_delivered_order(REVIEWS_DB_PATH, oid)
+    if not delivered or str(delivered.get("user_id")) != uid:
+        return jsonify({"ok": False, "error": "forbidden_order", "message": "لا يمكنك تقييم طلب لا يخص حسابك."}), 403
+    if sid and delivered.get("service_id") and str(delivered["service_id"]) != sid:
+        return jsonify({"ok": False, "error": "service_mismatch"}), 400
+
     photo_url = ""
     raw_photo = str(data.get("photo_data") or "").strip()
     if raw_photo.startswith("data:image/"):
         try:
             import base64 as _b64
             _, b64_part = raw_photo.split(",", 1)
-            photo_url = _save_review_photo_bytes(_b64.b64decode(b64_part), oid)
+            photo_url = _save_review_photo_bytes(_b64.b64decode(b64_part, validate=True), oid)
         except Exception:
             photo_url = ""
 
@@ -6483,6 +6519,7 @@ def public_submit_review():
         allow_edit=allow_edit,
     )
     if not ok:
+        _discard_new_review_photo(photo_url)
         return jsonify({"ok": False, "error": result_or_err, "message": msg}), status_code
 
     with DB_LOCK:
@@ -6502,9 +6539,10 @@ def public_abandoned_cart_save():
     if not _check_public_rate_limit("pub_abandoned_cart", _get_client_ip(), max_hits=20, window_sec=60):
         return jsonify({"ok": False, "error": "rate_limited"}), 429
     data = request.get_json(silent=True) or {}
-    tg_id = str(data.get("telegram_id") or "").strip()[:32]
+    session = get_verified_request_session(request, BOT_TOKEN, db_path=CUSTOMER_SESSIONS_DB)
+    tg_id = str(session.get("telegram_id") or "").strip() if session else ""
     contact = str(data.get("customer_contact") or "").strip()[:64]
-    key = tg_id or contact
+    key = tg_id  # Anonymous visitors cannot change another customer's cart.
     items = data.get("items") or []
     if not key or not isinstance(items, list):
         return jsonify({"ok": True, "skipped": True})
@@ -6522,10 +6560,9 @@ def public_abandoned_cart_save():
             q = max(1, min(50, int(i.get("qty") or i.get("quantity") or 1)))
         except (TypeError, ValueError):
             q = 1
-        try:
-            pr = max(0.0, float(i.get("price_egp") or i.get("price") or 0))
-        except (TypeError, ValueError):
-            pr = 0.0
+        pr = finite_cent_amount(i.get("price_egp") or i.get("price") or 0, allow_zero=True)
+        if pr is None:
+            continue
         safe_items.append({"id": str(i.get("id") or "")[:48], "name": str(i.get("name") or "خدمة")[:80], "qty": q, "price": pr})
     subtotal = round(sum(i["price"] * i["qty"] for i in safe_items), 2)
     with DB_LOCK:
@@ -7175,7 +7212,8 @@ def admin_api_state():
             "group_leaves": int(_gdata_snap["leaves_daily"].get(_dk, 0)),
         })
     # دمج قائمة الزوار الجدد في البوت مع أحدث الأعضاء المسجلين سابقاً لتظهر الزيارات القديمة + الجديدة معاً
-    _bot_recent_merged = list((_visits_snap.get("bot_recent") or []))[:60]
+    _bot_recent_merged = [dict(r, action=safe_activity_label(r.get("action")))
+                          for r in (_visits_snap.get("bot_recent") or [])[:60] if isinstance(r, dict)]
     _seen_bot_uids = {str(r.get("user_id")) for r in _bot_recent_merged if isinstance(r, dict)}
     if len(_bot_recent_merged) < 35 and isinstance(db, dict):
         _legacy_entries = []
@@ -8508,7 +8546,7 @@ def admin_api_promo_card():
     if photo_bytes and not used_auto_poster and not is_video_data and _p_val is not None:
         try:
             from PIL import Image
-            p_im = Image.open(io.BytesIO(photo_bytes)).convert("RGBA")
+            p_im = open_safe_raster(photo_bytes).convert("RGBA")
             p_stamped = _draw_price_badge_on_poster(
                 p_im,
                 _p_val,
@@ -9922,7 +9960,7 @@ def _record_visit_hit(vid, is_ping=False, source=None, meta=None):
 
         if is_bot_src and isinstance(meta, dict):
             uid_meta = str(meta.get("user_id") or vid_str.replace("bot_", ""))
-            act_meta = str(meta.get("action") or "visit")[:64]
+            act_meta = safe_activity_label(meta.get("action") or "visit")
             rec_list = [r for r in vdata["bot_recent"] if isinstance(r, dict)]
             if rec_list and str(rec_list[0].get("user_id")) == uid_meta and (now_ts - float(rec_list[0].get("ts") or 0)) < 90:
                 rec_list[0].update({
@@ -10530,7 +10568,7 @@ def admin_api_emoji_thumb(file_id):
                 _EMOJI_THUMB_CACHE[fid] = raw
         if not raw:
             return jsonify({"error": "not_found"}), 404
-        im = Image.open(io.BytesIO(raw)).convert('RGBA')
+        im = open_safe_raster(raw).convert('RGBA')
         buf = io.BytesIO()
         im.save(buf, format='PNG')
         return Response(buf.getvalue(), mimetype='image/png', headers={'Cache-Control': 'private, max-age=86400'})
@@ -10596,7 +10634,7 @@ def admin_api_verify_custom_emojis():
 def _normalize_branding_image(img_bytes, out_format='PNG', max_size=1024):
     """التحقق الفعلي من الصورة بـ Pillow وتحويلها لصيغة آمنة ونظيفة (PNG/JPEG)."""
     from PIL import Image
-    im = Image.open(io.BytesIO(img_bytes))
+    im = open_safe_raster(img_bytes)
     im.load()
     if out_format.upper() == 'JPEG':
         if im.mode in ('RGBA', 'LA', 'P'):
@@ -10626,37 +10664,26 @@ def _decode_branding_image_bytes(data_or_url):
     if raw.startswith("data:image/"):
         try:
             _header, b64_part = raw.split(",", 1)
-            img_bytes = base64.b64decode(b64_part)
+            img_bytes = base64.b64decode(b64_part, validate=True)
             if len(img_bytes) > 6 * 1024 * 1024:
                 return None, "حجم الصورة يتجاوز 6MB"
         except Exception as e:
             return None, f"تعذر فك الصورة: {e}"
-    elif raw.startswith(("https://", "http://")):
+    elif raw.startswith("https://"):
         try:
-            import urllib.parse, ipaddress, socket
-            parsed = urllib.parse.urlparse(raw)
-            host = (parsed.hostname or "").strip().lower()
-            if not host or host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
-                return None, "رابط محلي غير مسموح به"
-            try:
-                resolved = socket.getaddrinfo(host, None)[0][4][0]
-                ip_obj = ipaddress.ip_address(resolved)
-                if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
-                    return None, "رابط داخلي غير مسموح به"
-            except Exception:
-                return None, "تعذر التحقق من نطاق الرابط"
-            resp = requests.get(raw, timeout=15, headers={"User-Agent": "SmartServicesBot/1.0"})
-            if resp.ok and resp.content and len(resp.content) <= 6 * 1024 * 1024:
-                img_bytes = resp.content
-            else:
-                return None, f"تعذر تحميل الصورة ({resp.status_code})"
-        except Exception as e:
-            return None, f"خطأ تحميل الرابط: {e}"
+            from smart_core.provider_catalog import secure_catalog_request
+            response = secure_catalog_request(raw, timeout=15, max_body=6*1024*1024, allow_query=True,
+                                              headers={"User-Agent":"SmartServicesBot/1.0"})
+            if response.status_code != 200 or not response.content:
+                return None, "تعذر تحميل الصورة"
+            img_bytes = response.content
+        except Exception:
+            return None, "يلزم رابط صورة HTTPS عام مباشر وآمن"
     else:
         return None, "صيغة صورة غير مدعومة"
     try:
         from PIL import Image
-        with Image.open(io.BytesIO(img_bytes)) as test_im:
+        with open_safe_raster(img_bytes) as test_im:
             test_im.verify()
     except Exception:
         return None, "الملف ليس صورة صالحة"
@@ -13841,7 +13868,7 @@ def admin_api_service_override():
             import base64
             from PIL import Image
             raw_bytes = base64.b64decode(image_data.split('base64,', 1)[1])
-            im = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
+            im = open_safe_raster(raw_bytes).convert("RGBA")
             ov_svc_preview = dict(data)
             ov_svc_preview['id'] = sid
             _save_poster_base_and_stamped(sid, im, ov_svc_preview, price_override=data.get('price_egp'))
@@ -13854,9 +13881,10 @@ def admin_api_service_override():
         if img_url_in.startswith('http') and '/api/poster/' not in img_url_in and _is_safe_external_url(img_url_in):
             try:
                 from PIL import Image
-                rr = requests.get(img_url_in, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+                from smart_core.provider_catalog import secure_catalog_request
+                rr = secure_catalog_request(img_url_in, headers={"User-Agent": "Mozilla/5.0"}, timeout=6, max_body=6*1024*1024, allow_query=True)
                 if rr.status_code == 200 and rr.content:
-                    im = Image.open(io.BytesIO(rr.content)).convert("RGBA")
+                    im = open_safe_raster(rr.content).convert("RGBA")
                     ov_svc_preview = dict(data)
                     ov_svc_preview['id'] = sid
                     _save_poster_base_and_stamped(sid, im, ov_svc_preview, price_override=data.get('price_egp'))
@@ -13961,7 +13989,7 @@ def admin_api_custom_service():
             b64_part = image_data.split('base64,', 1)[1]
             raw_bytes = base64.b64decode(b64_part)
             from PIL import Image
-            im_c = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
+            im_c = open_safe_raster(raw_bytes).convert("RGBA")
             _save_poster_base_and_stamped(sid, im_c, {"id": sid, "name": name, "category": str(data.get('category') or 'خدمات رقمية').strip(), "price_egp": price_egp}, price_override=price_egp)
             image_url = f"/api/poster/{sid}.jpg"
         except Exception as img_err:
@@ -16615,12 +16643,9 @@ def admin_api_user_balance():
         return jsonify({"ok": False, "status": "error", "error": "unauthorized"}), 403
     data = request.get_json(silent=True) or {}
     target_raw = str(data.get('user_id') or data.get('target') or '').strip()
-    try:
-        delta = float(data.get('delta') if data.get('delta') is not None else data.get('amount', 0))
-    except Exception:
-        delta = 0.0
+    delta = finite_cent_amount(data.get('delta') if data.get('delta') is not None else data.get('amount', 0), allow_negative=True)
     note = str(data.get('note') or 'Admin credit').strip()
-    if not target_raw or delta == 0:
+    if not target_raw or delta is None:
         return jsonify({"ok": False, "status": "error", "message": "⚠️ أدخل معرف المستخدم والمبلغ بشكل صحيح"}), 400
 
     uid = None
@@ -16651,7 +16676,9 @@ def admin_api_user_balance():
         db = load_db()
         if uid not in db:
             db[uid] = {"balance": 0.0, "username": "", "created_at": time.time()}
-        prev_bal = float(db[uid].get('balance', 0.0))
+        prev_bal = finite_cent_amount(db[uid].get('balance', 0.0), allow_zero=True)
+        if prev_bal is None or finite_cent_amount(prev_bal + delta, allow_negative=True, allow_zero=True) is None:
+            return jsonify({"ok": False, "error": "invalid_balance"}), 409
         db[uid]['balance'] = round(max(0.0, prev_bal + delta), 2)
         db[uid]['balance_updated_at'] = time.time()
         save_db(db)
@@ -16687,7 +16714,9 @@ def admin_api_deposit():
     data = request.get_json(silent=True) or {}
     req_id = str(data.get('req_id') or '')
     action = data.get('action')
-    override_amt = parse_amount(data.get('amount')) if data.get('amount') is not None else None
+    override_amt = finite_cent_amount(data.get('amount')) if data.get('amount') is not None else None
+    if action == 'approve' and data.get('amount') is not None and override_amt is None:
+        return jsonify({'status':'error','message':'المبلغ غير صالح للشحن'}),400
     did_sync = False
     notify_payload = None
     resp_body = None
@@ -16696,11 +16725,11 @@ def admin_api_deposit():
         if not req or req.get('status') != 'pending':
             return jsonify({"status": "error", "message": "الطلب غير موجود أو تمت معالجته"}), 400
         target_uid = str(req.get('user_id'))
-        base_amount = float(req.get('amount', 0) or 0)
+        base_amount = finite_cent_amount(req.get('amount', 0), allow_zero=True)
         amount = round(float(override_amt), 2) if (override_amt is not None and override_amt > 0) else base_amount
         req_snapshot = dict(req)
         if action == 'approve':
-            if amount <= 0:
+            if amount is None or amount <= 0:
                 return jsonify({"status": "error", "message": "المبلغ غير صالح للشحن"}), 400
             if req_id in PROCESSED_TX or (req.get('ref') and str(req.get('ref')) in PROCESSED_TX):
                 return jsonify({"status": "error", "message": "تم شحن هذه المعاملة مسبقاً"}), 400
@@ -17172,6 +17201,7 @@ def _is_valid_phone_or_ipa(val):
 
 def process_incoming_payment_notification(raw_text, sender_phone='', app_name='Notification', extra_data=None):
     """تحليل موحد بالذكاء الاصطناعي لأي إشعار دفع وارد مع فحص التاريخ والوقت والرقم وشحن الرصيد."""
+    import math
     extra_data = extra_data or {}
     if is_blocked_payment_source(raw_text, app_name=app_name):
         return {"status": "ignored", "reason": "blocked_orangecash_or_system"}
@@ -17180,6 +17210,8 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     if received_ts:
         try:
             received_ts = float(received_ts)
+            if not math.isfinite(received_ts):
+                return {"status":"ignored","reason":"invalid_timestamp"}
             if received_ts > 1e11:
                 received_ts /= 1000.0
             if time.time() - received_ts > 86400:  # نافذة 24 ساعة لاستيعاب الإشعارات المتأخرة ورفض القديمة جداً
@@ -17204,6 +17236,8 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     now_chk = time.time()
     if sms_ts:
         sms_f = float(sms_ts)
+        if not math.isfinite(sms_f):
+            return {"status":"ignored","reason":"invalid_timestamp"}
         if (now_chk - sms_f > 86400) or (sms_f - now_chk > 14400):
             if not is_dry_test:
                 record_phone_notification(
@@ -17238,7 +17272,7 @@ def process_incoming_payment_notification(raw_text, sender_phone='', app_name='N
     if amount and orig_currency == "USD":
         amount = round(amount * get_usd_egp_rate(), 2)
 
-    if not amount or amount <= 0 or amount > 1_000_000:
+    if not amount or not math.isfinite(amount) or amount <= 0 or amount > 1_000_000:
         if not is_dry_test and raw_text:
             record_phone_notification(
                 raw_text, source=app_name, is_incoming=True,
@@ -17433,44 +17467,32 @@ def admin_api_notify_parser_test():
 @app.route('/api/v1/webhook/vodafone-cash', methods=['POST', 'GET'])
 @app.route('/api/v1/webhook/instapay', methods=['POST', 'GET'])
 def ai_payment_webhook():
-    """استقبال إشعارات الدفع الآلية من NotifyHook / MacroDroid / SMS Forwarder وتحليلها وشحن رصيد العميل فوراً."""
-    data = {}
-    try: data.update(request.args.to_dict())
-    except Exception: pass
-    try:
-        if request.form: data.update(request.form.to_dict())
-    except Exception: pass
-    raw_body_text = ""
-    try:
-        raw_body_text = request.get_data(as_text=True) or ""
-    except Exception:
-        raw_body_text = ""
-    try:
-        json_body = request.get_json(silent=True)
-        if json_body is None and raw_body_text.strip().startswith("{"):
-            json_body = json.loads(raw_body_text.strip(), strict=False)
-        if isinstance(json_body, dict):
-            data.update(json_body)
-    except Exception:
-        pass
-
-    secret_provided = (
-        request.headers.get('X-Webhook-Secret') or 
-        request.headers.get('Authorization', '').replace('Bearer ', '').strip() or
-        request.headers.get('X-Admin-Key') or
-        request.args.get('secret') or 
-        request.args.get('token') or 
-        request.args.get('key') or 
-        request.args.get('api_key') or
-        data.get('secret') or 
-        data.get('token') or 
-        data.get('key') or ''
-    ).strip()
-
-    valid_secrets = [WEBHOOK_SECRET, ADMIN_WEB_TOKEN]
-    if not secret_provided or not any(hmac.compare_digest(secret_provided.encode('utf-8'), s.encode('utf-8')) for s in valid_secrets if s):
+    """Legacy observations authenticate with the dedicated webhook credential."""
+    allow_legacy_query = os.environ.get("ALLOW_LEGACY_WEBHOOK_QUERY", "").lower() in ("1", "true")
+    if request.method != "POST" and not allow_legacy_query:
+        return jsonify({"status":"error","message":"POST required"}), 405
+    auth = str(request.headers.get('Authorization') or '').strip()
+    supplied = str(request.headers.get('X-Webhook-Secret') or
+                   (auth[7:].strip() if auth.lower().startswith('bearer ') else '') or '').strip()
+    if not supplied and allow_legacy_query:
+        supplied = str(request.args.get('secret') or request.args.get('token') or request.args.get('key') or request.args.get('api_key') or '').strip()
+    if not supplied or not WEBHOOK_SECRET or not hmac.compare_digest(supplied.encode('utf-8'), WEBHOOK_SECRET.encode('utf-8')):
         _record_sec_auth_failure("payment_webhook", _get_client_ip(), max_fails=5, window_sec=300, block_sec=900, detail=request.path)
         return jsonify({"status": "unauthorized", "message": "Invalid secret key"}), 401
+
+    # Parse the body only after authentication; no raw credentials in analytics.
+    data = {k: v for k,v in request.args.items() if k not in ('secret','token','key','api_key')}
+    raw_body_text = request.get_data(as_text=True) or ""
+    if len(raw_body_text) > 65536:
+        return jsonify({"status":"error","message":"payload_too_large"}), 413
+    try:
+        if request.form:
+            data.update(request.form.to_dict())
+        parsed = request.get_json(silent=True)
+        if isinstance(parsed, dict):
+            data.update(parsed)
+    except Exception:
+        return jsonify({"status":"error","message":"invalid_payload"}), 400
 
     try:
         text_parts = [
@@ -17481,7 +17503,9 @@ def ai_payment_webhook():
         raw_text = " ".join(text_parts).strip()
         if not raw_text and raw_body_text.strip() and not raw_body_text.strip().startswith("{"):
             raw_text = raw_body_text.strip()
-        app_name = str(data.get('app') or data.get('package') or data.get('source') or 'VodafoneCash/InstaPay').strip()
+        if len(raw_text) > 16000:
+            return jsonify({"status":"error","message":"payload_too_large"}), 413
+        app_name = str(data.get('app') or data.get('package') or data.get('source') or 'VodafoneCash/InstaPay').strip()[:120]
         sender_phone = str(data.get('sender_phone') or data.get('phone') or data.get('from') or data.get('sender') or data.get('number') or '')
         amount_raw = data.get('amount') or data.get('value') or data.get('total')
         amount = parse_amount(amount_raw) if amount_raw is not None else None
@@ -17877,7 +17901,12 @@ def avenor_webhook():
 
 @bot.channel_post_handler(func=lambda msg: bool(msg.text or msg.caption))
 def handle_channel_payment_notification(message):
-    """استقبال إشعارات الدفع الآلية من قناة الإشعارات الخاصة (عبر Relay Bot / NotifyHook) وشحن الرصيد تلقائياً 100%."""
+    """Legacy channel observations only from explicitly configured relay channels."""
+    allowed = {v.strip() for v in os.environ.get("PAYMENT_RELAY_CHANNEL_IDS", "").split(",")
+               if re.fullmatch(r"-[0-9]+", v.strip())}
+    chat = getattr(message, "chat", None)
+    if getattr(chat, "type", None) != "channel" or str(getattr(chat, "id", "")) not in allowed:
+        return
     raw = (message.text or message.caption or '').strip()
     if not raw or raw in ('$text', '{text}', '{{text}}', '%text%'):
         return
@@ -17895,7 +17924,9 @@ def handle_channel_payment_notification(message):
     (msg.text or msg.caption or '').strip().startswith(('#اشعار', '#إشعار', '/notify', 'sms:', '/read'))
 ))
 def handle_admin_payment_notification_msg(message):
-    """قراءة ومعالجة فورية لأي رسالة SMS أو إشعار تحويل يُرسل أو يُعاد توجيهه للبوت من الهاتف أو الأدمن."""
+    """Read manual payment evidence only from the administrator's account."""
+    if str(getattr(getattr(message, 'from_user', None), 'id', '')) != str(ADMIN_ID):
+        return
     clean_txt = (message.text or message.caption or '').strip()
     for prefix in ['#اشعار', '#إشعار', '/notify', 'sms:', '/read']:
         if clean_txt.lower().startswith(prefix):
@@ -17912,7 +17943,7 @@ def handle_admin_payment_notification_msg(message):
         bot.reply_to(message, f"🚫 تم فحص الرسالة ورفضها تلقائياً (`{res.get('reason', 'not_incoming_deposit')}`).", parse_mode="Markdown")
 
 _RAW_NTFY_TOPIC = (os.environ.get("NTFY_TOPIC") or "").strip()
-if _RAW_NTFY_TOPIC == "ssbot_pay_1941469722_v9k4m2":
+if hashlib.sha256(_RAW_NTFY_TOPIC.encode("utf-8")).hexdigest() == "8ff718257433741fa91ec866f51a0ef0e907e34a23c4337a6529edca8381068d":
     _RAW_NTFY_TOPIC = ""
 NTFY_TOPIC = _RAW_NTFY_TOPIC or ("sspay_" + hmac.new(f"{BOT_TOKEN}:{ADMIN_ID}".encode('utf-8'), b"ntfy_v2", 'sha256').hexdigest()[:20])
 _INGESTED_NTFY_IDS = set()
@@ -18030,8 +18061,8 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
     uid_str = str(user_id)
     tx_key = str(tx_id or '').strip()
     ref_s = str(ref or '').strip()
-    claim_amt = float(amount or 0)
-    if not tx_key or claim_amt <= 0:
+    claim_amt = finite_cent_amount(amount)
+    if not tx_key or claim_amt is None:
         return False, 0.0, None
     norm_p = normalize_phone(phone) or str(phone or '').strip()
     matched_msg_id = None
@@ -18043,7 +18074,8 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                     if smart_auto_recharge.has_verified_credit_for_ref(DATA_DIR, ref_s, str(req_id or "")):
                         return False, 0.0, None
                 except Exception:
-                    pass
+                    # Verification unavailable: do not silently bypass duplicate protection.
+                    return False, 0.0, None
             if req_id and isinstance(PENDING_PAYMENTS.get(req_id), dict) and str(PENDING_PAYMENTS[req_id].get("status") or "").lower() in ("approved", "completed", "completed_ai"):
                 return False, 0.0, None
             direct_manual_obs=str((PENDING_PAYMENTS.get(req_id) or {}).get("direct_review_observation_id") or "")
@@ -18059,7 +18091,7 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                     for entry in PHONE_NOTIFICATIONS:
                         eid = str(entry.get('id') or '')
                         eref = str(entry.get('ref') or '')
-                        if (eid == tx_key or (ref_s and eref == ref_s) or str(tx_key).startswith("log_") or source == "AIStealthAudit"):
+                        if (eid == tx_key or (ref_s and eref == ref_s)):
                             if entry.get('status') != 'credited' and entry.get('status') != 'ignored_outgoing':
                                 in_log_unclaimed = True
                                 break
@@ -18069,6 +18101,12 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                 st_now = str(PENDING_PAYMENTS[req_id].get('status') or '')
                 if st_now in ('completed_ai', 'approved', 'rejected'):
                     return False, 0.0, None
+
+            # Validate before marking any evidence processed or changing records.
+            db = load_db()
+            initial_balance = finite_cent_amount((db.get(uid_str) or {}).get('balance', 0.0), allow_zero=True)
+            if initial_balance is None or finite_cent_amount(initial_balance + claim_amt, allow_zero=True) is None:
+                return False, 0.0, None
 
             # خصم/حجز نهائي قبل زيادة الرصيد
             PROCESSED_TX[tx_key] = {
@@ -18139,10 +18177,9 @@ def _atomic_claim_payment_tx(user_id, tx_id, amount, phone='', ref='', tx_date='
                 save_json_file(PHONES_FILE, PHONE_MAP)
 
             # زيادة الرصيد داخل نفس القفل بعد إتمام كل الحماية
-            db = load_db()
             if uid_str not in db:
                 db[uid_str] = {'balance': 0.0, 'lang': 'ar', 'currency': 'EGP', 'username': ''}
-            db[uid_str]['balance'] = round(float(db[uid_str].get('balance', 0.0)) + claim_amt, 2)
+            db[uid_str]['balance'] = round(initial_balance + claim_amt, 2)
             db[uid_str]['balance_updated_at'] = time.time()
             save_db(db)
 
@@ -19314,6 +19351,8 @@ def _format_delivery_text(delivery, lang='ar'):
 
 def _poll_mgstore_order(request_id, initial_data=None, max_wait=28.0, interval=2.5):
     """الاستعلام الدوري عن حالة الطلب عبر GET /api/v1/orders/{request_id} حتى يكتمل التسليم."""
+    from urllib.parse import quote
+    request_id = quote(str(request_id), safe="")
     latest = initial_data if isinstance(initial_data, dict) else {}
     deadline = time.time() + max_wait
     while time.time() < deadline:
@@ -19410,6 +19449,8 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
 
     threading.Thread(target=_worker, daemon=True).start()
 
+_RESELLER_IN_FLIGHT = set()
+
 @app.route('/api/reseller/v1/orders', methods=['POST'])
 def reseller_api_orders():
     reseller = _authenticate_reseller_request()
@@ -19437,11 +19478,27 @@ def reseller_api_orders():
     if unit_price <= 0:
         return jsonify({"error": {"message": "Invalid product price"}}), 400
 
-    if not try_deduct(uid, unit_price):
-        cur_bal = get_user(uid).get('balance', 0.0)
-        return jsonify({"error": {"message": f"Insufficient balance ({cur_bal} EGP < {unit_price} EGP)"}}), 402
-
-    req_id = str(data.get('request_id') or f"rsl-{uid}-{product_id}-{uuid.uuid4().hex[:10]}")
+    client_reference = str(data.get('request_id') or '').strip()
+    if client_reference and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", client_reference):
+        return jsonify({"error":{"message":"Invalid client request reference"}}), 400
+    reservation = (str(uid), client_reference)
+    with DB_LOCK:
+        if client_reference and (
+            reservation in _RESELLER_IN_FLIGHT or
+            any(isinstance(o, dict) and o.get('is_reseller_order') and
+                client_reference in (str(o.get('client_request_id') or ''), str(o.get('order_id') or ''))
+                for o in USER_ORDERS.get(str(uid), []))
+        ):
+            return jsonify({"error":{"message":"Request reference already used; check previous order"}}), 409
+        if client_reference and len(_RESELLER_IN_FLIGHT) >= 1024:
+            return jsonify({"error":{"message":"Too many active requests"}}), 429
+        if not try_deduct(uid, unit_price):
+            cur_bal = get_user(uid).get('balance', 0.0)
+            return jsonify({"error": {"message": f"Insufficient balance ({cur_bal} EGP < {unit_price} EGP)"}}), 402
+        if client_reference:
+            _RESELLER_IN_FLIGHT.add(reservation)
+    # Provider order identity is server-generated and never shared across resellers.
+    req_id = "rsl-" + uuid.uuid4().hex
     order_finalized = False
     try:
         try:
@@ -19484,6 +19541,7 @@ def reseller_api_orders():
                     USER_ORDERS[uid] = []
                 USER_ORDERS[uid].append({
                     "order_id": req_id,
+                    "client_request_id": client_reference,
                     "api_order_id": r_order_id or req_id,
                     "source": "reseller_api",
                     "is_reseller_order": True,
@@ -19523,8 +19581,13 @@ def reseller_api_orders():
             notify_admin(f"🚨 تعذر تنفيذ طلب موزع `{product_id}` للمستخدم `{uid}` (`HTTP {resp.status_code}`): `{safe_md(str(err_detail))}`\n💡 تم إرجاع `{unit_price} EGP` لرصيد الموزع.")
             return jsonify({"error": {"message": "Order could not be completed, balance refunded."}}), 400
     finally:
-        if not order_finalized:
-            update_balance(uid, unit_price)
+        try:
+            if not order_finalized:
+                update_balance(uid, unit_price)
+        finally:
+            if client_reference:
+                with DB_LOCK:
+                    _RESELLER_IN_FLIGHT.discard(reservation)
 
 # ==========================================
 # 4. صفحات التفعيل وأيقونات الذكاء الاصطناعي
@@ -22424,7 +22487,7 @@ def _inspect_receipt_image_forensics(image_bytes):
     try:
         from PIL import Image
         from io import BytesIO
-        with Image.open(BytesIO(image_bytes)) as im:
+        with open_safe_raster(image_bytes) as im:
             w, h = im.size
             if w < 150 or h < 150:
                 reasons.append(f"أبعاد الصورة منخفضة جداً ({w}x{h})")
@@ -22443,7 +22506,7 @@ def _inspect_receipt_image_forensics(image_bytes):
 def _normalize_receipt_rgb_image(image_bytes):
     """تطبيع صورة الإيصال (دمج الشفافية مع خلفية بيضاء + تصحيح الاتجاه + التكبير الذكي)."""
     from PIL import Image, ImageOps
-    with Image.open(io.BytesIO(image_bytes)) as im:
+    with open_safe_raster(image_bytes) as im:
         im = ImageOps.exif_transpose(im)
         bg = Image.new("RGB", im.size, (255, 255, 255))
         if im.mode in ("RGBA", "LA") or ("transparency" in getattr(im, "info", {})):
@@ -22454,7 +22517,8 @@ def _normalize_receipt_rgb_image(image_bytes):
         w, h = bg.size
         if w > 0 and w < 900:
             scale = min(3, max(2, int(round(1100 / max(w, 1)))))
-            bg = bg.resize((w * scale, h * scale), Image.Resampling.LANCZOS)
+            if w * h * scale * scale <= 20_000_000:
+                bg = bg.resize((w * scale, h * scale), Image.Resampling.LANCZOS)
         elif w > 1800:
             new_h = max(200, int(round(h * (1600.0 / w))))
             bg = bg.resize((1600, new_h), Image.Resampling.LANCZOS)
@@ -25316,10 +25380,8 @@ def handle_admin_direct_charge(message):
 
     target_raw = parts[1].strip()
     amt_str = parts[2].strip()
-    try:
-        amount = float(amt_str)
-        if amount <= 0: raise ValueError()
-    except:
+    amount = finite_cent_amount(amt_str)
+    if amount is None:
         bot.send_message(message.chat.id, "⚠️ يرجى إدخال مبلغ صحيح بالأرقام.")
         return
 
@@ -25349,7 +25411,9 @@ def handle_admin_direct_charge(message):
         return
 
     prev_bal = float(get_user(target_uid).get('balance', 0.0))
-    update_balance(target_uid, amount)
+    if not update_balance(target_uid, amount):
+        bot.send_message(message.chat.id, "⚠️ تعذر تحديث الرصيد؛ راجع سجل العميل.")
+        return
     user_info = get_user(target_uid)
     new_bal = user_info.get('balance', 0.0)
 
@@ -27644,6 +27708,11 @@ def handle_user_orders_navigation(call):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('fetch_order_'))
 def fetch_order_delivery_cb(call):
     """جلب بيانات التسليم لطلب سابق من المزود عبر GET /orders/{request_id} بدون خصم أو إعادة شراء."""
+    actor = private_telegram_actor(call)
+    if not actor:
+        try: bot.answer_callback_query(call.id, "Order unavailable", show_alert=True)
+        except Exception: pass
+        return
     chat_id = call.message.chat.id
     lang, _ = get_user_lang_curr(chat_id)
     req_id = call.data[len('fetch_order_'):].strip()
@@ -27651,9 +27720,13 @@ def fetch_order_delivery_cb(call):
     except: pass
 
     with DB_LOCK:
-        matched_local_order = next((o for o in USER_ORDERS.get(str(chat_id), []) if o.get('order_id') == req_id), None)
+        matched_local_order = next((dict(o) for o in USER_ORDERS.get(actor, []) if isinstance(o, dict) and req_id and str(o.get('order_id') or '') == req_id), None)
         matched_sid = str((matched_local_order or {}).get('service_id') or '')
         is_isolated_ext = matched_sid.startswith(('ext_', 'custom_')) or (isinstance(CUSTOM_SERVICES, dict) and matched_sid in CUSTOM_SERVICES)
+
+    if not matched_local_order:
+        bot.send_message(chat_id, "Order unavailable." if lang == "en" else "⚠️ الطلب غير موجود في حسابك.")
+        return
 
     if is_isolated_ext:
         local_deliv = _extract_delivery_plain((matched_local_order or {}).get('delivery'))
@@ -27671,7 +27744,9 @@ def fetch_order_delivery_cb(call):
         return
 
     try:
-        r = requests.get(f"{get_provider_base_url()}/orders/{req_id}", headers=get_api_headers(), timeout=15)
+        from urllib.parse import quote
+        provider_request_id = quote(str(matched_local_order["order_id"]), safe="")
+        r = requests.get(f"{get_provider_base_url()}/orders/{provider_request_id}", headers=get_api_headers(), timeout=15, allow_redirects=False)
         if r.status_code == 200 and r.content:
             data = r.json()
             st, deliv, api_oid = _extract_order_fields(data)
@@ -27679,14 +27754,18 @@ def fetch_order_delivery_cb(call):
                 with DB_LOCK:
                     updated_ord = None
                     for o in USER_ORDERS.get(str(chat_id), []):
-                        if o.get('order_id') == req_id:
+                        if isinstance(o, dict) and str(o.get('order_id') or '') == req_id:
                             o['delivery'] = deliv
                             o['status'] = st or 'completed'
                             if api_oid:
                                 o['api_order_id'] = api_oid
                             updated_ord = dict(o)
-                    _save_user_orders()
-                card_html = _build_order_receipt_html(updated_ord or {"order_id": req_id, "api_order_id": api_oid or req_id, "delivery": deliv, "status": st or "completed"}, lang=lang)
+                    if updated_ord is not None:
+                        _save_user_orders()
+                if updated_ord is None:
+                    bot.send_message(chat_id, "Order unavailable." if lang == "en" else "⚠️ الطلب غير موجود في حسابك.")
+                    return
+                card_html = _build_order_receipt_html(updated_ord, lang=lang)
                 support_user = ADMIN_USERNAME.strip().lstrip('@')
                 support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
                 d_mk = InlineKeyboardMarkup(row_width=1).add(
@@ -27709,7 +27788,8 @@ def fetch_order_delivery_cb(call):
             return
         bot.send_message(chat_id, f"⚠️ Provider returned HTTP {r.status_code}")
     except Exception as e:
-        bot.send_message(chat_id, f"⚠️ Error checking order: `{safe_md(str(e))}`", parse_mode="Markdown")
+        logger.warning("Provider order lookup failed (%s)", type(e).__name__)
+        bot.send_message(chat_id, "Unable to check order." if lang == "en" else "⚠️ تعذر الاستعلام عن الطلب.")
 
 @bot.callback_query_handler(func=lambda call: call.data == 'my_orders_cb')
 def my_orders_callback_handler(call):
@@ -28999,9 +29079,10 @@ def generate_service_poster_bytes(service, use_ai=True, custom_prompt="", refres
                     dyn_urls.append(f"https://www.google.com/s2/favicons?domain={dom}&sz=256")
             for du in dyn_urls:
                 try:
-                    rr = requests.get(du, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+                    from smart_core.provider_catalog import secure_catalog_request
+                    rr = secure_catalog_request(du, headers={"User-Agent": "Mozilla/5.0"}, timeout=4, max_body=6*1024*1024, allow_query=True)
                     if rr.status_code == 200 and rr.content:
-                        im_dl = Image.open(io.BytesIO(rr.content)).convert("RGBA")
+                        im_dl = open_safe_raster(rr.content).convert("RGBA")
                         if im_dl.width >= 32 and im_dl.height >= 32:
                             brand_mark = im_dl.resize((256, 256), Image.Resampling.LANCZOS)
                             os.makedirs(os.path.join(DATA_DIR, "logos"), exist_ok=True)
@@ -30177,27 +30258,19 @@ def handle_group_share_link_or_cmd(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('webwlt_'))
 def handle_web_wallet_confirm(call):
-    """تأكيد أو رفض خصم المحفظة لطلبات الموقع من داخل حساب العميل في تيليجرام فقط."""
-    parts = call.data.split('_', 2)
-    if len(parts) < 3:
-        try: bot.answer_callback_query(call.id)
-        except: pass
+    """Only the owner in a private chat can consume a fresh confirmation."""
+    parts = str(getattr(call, 'data', '') or '').split('_', 2)
+    actor = private_telegram_actor(call)
+    if len(parts) != 3 or not actor or parts[1] not in ('ok', 'no'):
+        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك بهذا الإجراء.", show_alert=True)
+        except Exception: pass
         return
     act, order_id = parts[1], parts[2]
-    with _SEC_RATE_LOCK:
-        rec = _PENDING_WEB_WALLET_CONFIRMS.get(order_id)
+    rec = consume_wallet_confirmation(_PENDING_WEB_WALLET_CONFIRMS, _SEC_RATE_LOCK,
+                                      order_id, act, actor, time.time())
     if not rec:
         try: bot.answer_callback_query(call.id, "⚠️ انتهت صلاحية هذا الطلب أو تمت معالجته.", show_alert=True)
-        except: pass
-        return
-    if str(call.message.chat.id) != str(rec['telegram_id']):
-        try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك بهذا الإجراء.", show_alert=True)
-        except: pass
-        return
-
-    with _SEC_RATE_LOCK:
-        rec = _PENDING_WEB_WALLET_CONFIRMS.pop(order_id, None)
-    if not rec:
+        except Exception: pass
         return
 
     if act == 'no':

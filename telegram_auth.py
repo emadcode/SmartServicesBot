@@ -1,7 +1,7 @@
 """Telegram Mini App initData authentication, signed sessions, and additive identity migration.
 
 All secrets stay strictly on the server (BOT_TOKEN / SESSION_SECRET env vars).
-Controlled at runtime by SESSION_ENFORCE (defaults to enabled: "true").
+Verified customer sessions are mandatory for sensitive routes.
 """
 
 import base64
@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -22,9 +23,8 @@ _AUTH_DB_LOCK = threading.RLock()
 
 
 def is_session_enforced() -> bool:
-    """Return True unless SESSION_ENFORCE is explicitly disabled via env var."""
-    val = str(os.environ.get("SESSION_ENFORCE", "true")).strip().lower()
-    return val not in ("0", "false", "no", "off")
+    """Sensitive customer operations never fall back to a caller-supplied ID."""
+    return True
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -144,8 +144,14 @@ def validate_telegram_init_data(
     if not tok:
         return False, None, "server_not_configured"
 
-    pairs = parse_qsl(raw, keep_blank_values=True)
-    if not pairs:
+    # Bound parsing work and reject ambiguous duplicate signed fields.
+    if len(raw) > 16384:
+        return False, None, "malformed_init_data"
+    try:
+        pairs = parse_qsl(raw, keep_blank_values=True, max_num_fields=64)
+    except ValueError:
+        return False, None, "malformed_init_data"
+    if not pairs or len({key for key, _ in pairs}) != len(pairs):
         return False, None, "malformed_init_data"
 
     received_hash = ""
@@ -158,7 +164,7 @@ def validate_telegram_init_data(
             filtered.append((k, v))
             kv_map[k] = v
 
-    if not received_hash or len(received_hash) != 64:
+    if not re.fullmatch(r"[0-9a-f]{64}", received_hash):
         return False, None, "missing_hash"
 
     filtered.sort(key=lambda item: item[0])
@@ -273,7 +279,7 @@ def create_session_token(
 def verify_session_token(token: str, bot_token: str, db_path: str = ""):
     """Verify a signed session token and return session dict or None."""
     raw = str(token or "").strip()
-    if not raw or "." not in raw:
+    if not raw or len(raw) > 4096 or "." not in raw:
         return None
     parts = raw.split(".")
     if len(parts) != 2:
@@ -291,24 +297,32 @@ def verify_session_token(token: str, bot_token: str, db_path: str = ""):
     if not isinstance(payload, dict):
         return None
     tg_id = str(payload.get("tid") or "").strip()
-    exp = int(payload.get("exp") or 0)
+    try:
+        exp = int(payload.get("exp") or 0)
+    except (ValueError, TypeError, OverflowError):
+        return None
     jti = str(payload.get("jti") or "").strip()
-    if not tg_id.isdigit() or not jti or exp < int(time.time()):
+    if not tg_id.isdigit() or not jti or exp <= int(time.time()):
         return None
 
-    if db_path and os.path.exists(db_path):
-        with _AUTH_DB_LOCK:
-            conn = sqlite3.connect(db_path, timeout=10)
-            try:
-                cur = conn.execute(
-                    "SELECT revoked, expires_at FROM customer_sessions WHERE jti = ? AND telegram_id = ?",
-                    (jti, tg_id),
-                )
-                row = cur.fetchone()
-                if row and (int(row[0] or 0) != 0 or int(row[1] or 0) < int(time.time())):
-                    return None
-            finally:
-                conn.close()
+    if db_path:
+        # A signed token alone must not resurrect a missing or revoked session.
+        if not os.path.isfile(db_path):
+            return None
+        try:
+            with _AUTH_DB_LOCK:
+                conn = sqlite3.connect(db_path, timeout=10)
+                try:
+                    row = conn.execute(
+                        "SELECT revoked, expires_at FROM customer_sessions WHERE jti = ? AND telegram_id = ?",
+                        (jti, tg_id),
+                    ).fetchone()
+                    if not row or int(row[0] or 0) != 0 or int(row[1] or 0) <= int(time.time()):
+                        return None
+                finally:
+                    conn.close()
+        except (sqlite3.Error, ValueError, TypeError):
+            return None
 
     return {
         "telegram_id": tg_id,
@@ -320,16 +334,13 @@ def verify_session_token(token: str, bot_token: str, db_path: str = ""):
 
 
 def extract_bearer_token(flask_request) -> str:
-    """Extract session token from Authorization: Bearer, X-Session-Token, or ?session=."""
+    """Read the session from a header only; never from a logged URL."""
     auth_hdr = str(flask_request.headers.get("Authorization") or "").strip()
     if auth_hdr.lower().startswith("bearer "):
         return auth_hdr[7:].strip()
     hdr_tok = str(flask_request.headers.get("X-Session-Token") or "").strip()
     if hdr_tok:
         return hdr_tok
-    q_tok = str(flask_request.args.get("session") or "").strip()
-    if q_tok:
-        return q_tok
     return ""
 
 

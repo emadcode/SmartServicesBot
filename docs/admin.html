@@ -28,7 +28,7 @@
   <script>if (location.hostname === 'emadcode.github.io') { location.replace('https://smartservicesbot.pages.dev/admin' + location.search + location.hash); }</script>
   <link rel="icon" type="image/svg+xml" href="./brand_logo.svg">
   <link rel="alternate icon" href="./bs_icon.png" type="image/png">
-  <script src="./sync.js?v=3.1.2"></script>
+  <script src="./sync.js?v=3.3.0"></script>
   <link rel="stylesheet" href="./assets/smart-saas.css?v=15">
   <link rel="stylesheet" href="./assets/customer-workspace.css?v=2">
   <link rel="stylesheet" href="./assets/emoji-studio.css?v=1">
@@ -5081,6 +5081,7 @@
     }
 
     async function api(path, body = null, _retried = false) {
+      const mayRetry = !body && !_retried;
       if (!API_BASE && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         const discovered = await SmartSync.autoDiscoverApi(true);
         if (discovered === ADMIN_API_ORIGIN) { API_BASE = discovered; window.API_BASE = API_BASE; }
@@ -5092,17 +5093,17 @@
       const opts = body
         ? { method: 'POST', credentials: sameOrig ? 'same-origin' : 'omit', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY }, body: JSON.stringify(body) }
         : { credentials: sameOrig ? 'same-origin' : 'omit', headers: { 'X-Admin-Key': ADMIN_KEY } };
-      let r;
+      let r, timer;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), body ? 28000 : 20000);
+        timer = setTimeout(() => ctrl.abort(), body ? 28000 : 20000);
         r = await fetch(url, { ...opts, signal: ctrl.signal, redirect: 'error' });
         clearTimeout(timer);
-        if (!_retried && [502, 503, 521, 530].includes(r.status)) {
+        if (mayRetry && [502, 503, 521, 530].includes(r.status)) {
           throw new Error('upstream_transient_' + r.status);
         }
       } catch (netErr) {
-        if (!_retried) {
+        if (mayRetry) {
           let fresh = '';
           if (window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
             fresh = await SmartSync.autoDiscoverApi('skip_current');
@@ -5116,11 +5117,11 @@
             return await api(path, body, true);
           }
         }
-        throw new Error('تعذر الاتصال بسيرفر البوت الحي — تأكد من تشغيل البوت أو اضغط 🔄 تحديث');
-      }
+        throw new Error(body ? 'لم يتم تأكيد نتيجة العملية. راجع حالتها قبل إعادة المحاولة.' : 'تعذر الاتصال بسيرفر البوت الحي — تأكد من تشغيل البوت أو اضغط 🔄 تحديث');
+      } finally { clearTimeout(timer); }
       let data = null;
       try { data = await r.json(); } catch (e) { }
-      if (data === null && !_retried && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
+      if (data === null && mayRetry && window.SmartSync && typeof SmartSync.autoDiscoverApi === 'function') {
         try {
           const fresh = await SmartSync.autoDiscoverApi('skip_current');
           if (fresh === ADMIN_API_ORIGIN && fresh !== API_BASE) {
@@ -5132,7 +5133,7 @@
         } catch (e2) { }
       }
       if (data === null) {
-        const htmlErr = new Error('تعذر قراءة استجابة JSON من السيرفر — جاري البحث عن رابط السيرفر الحي');
+        const htmlErr = new Error(body ? 'لم يتم تأكيد نتيجة العملية. راجع حالتها قبل إعادة المحاولة.' : 'تعذر قراءة استجابة JSON من السيرفر');
         htmlErr.status = r.status;
         throw htmlErr;
       }
@@ -5909,7 +5910,7 @@
             </div>
             <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">${_escOrdHtml(a.detail)}</div>
           </div>
-          ${a.target_tab ? `<button type="button" class="btn-muted" style="padding:5px 10px; font-size:11.5px;" onclick="showTabById('${_escOrdHtml(a.target_tab)}'); document.getElementById('smartAlertsModal')?.classList.remove('open');">فتح القسم ←</button>` : ''}
+          ${a.target_tab ? `<button type="button" class="btn-muted" style="padding:5px 10px; font-size:11.5px;" onclick="showTabById(${_inlineArg(a.target_tab)}); document.getElementById('smartAlertsModal')?.classList.remove('open');">فتح القسم ←</button>` : ''}
         </div>`).join('') : '<div class="saas-empty-state">✅ لا توجد تنبيهات نشطة في هذا التصنيف — كل الأنظمة مستقرة.</div>';
 
       const mainBox = document.getElementById('saasSmartAlertsList');
@@ -5921,7 +5922,7 @@
             <div style="font-weight:800; font-size:13px; color:${a.severity === 'critical' ? '#fca5a5' : '#fde68a'};">${a.severity === 'critical' ? '🚨' : '⚠️'} ${_escOrdHtml(a.title)}</div>
             <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">${_escOrdHtml(a.detail)}</div>
           </div>
-          ${a.target_tab ? `<button type="button" class="btn-muted" style="padding:5px 10px; font-size:11.5px;" onclick="showTabById('${_escOrdHtml(a.target_tab)}'); document.getElementById('smartAlertsModal').classList.remove('open');">معالجة ←</button>` : ''}
+          ${a.target_tab ? `<button type="button" class="btn-muted" style="padding:5px 10px; font-size:11.5px;" onclick="showTabById(${_inlineArg(a.target_tab)}); document.getElementById('smartAlertsModal').classList.remove('open');">معالجة ←</button>` : ''}
         </div>`).join('') : '<div class="saas-empty-state">✅ لا توجد تنبيهات حالياً.</div>';
     }
 
@@ -6047,6 +6048,15 @@
     function _escOrdHtml(v) {
       return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
+    function _inlineArg(value) {
+      return _escOrdHtml(JSON.stringify(String(value ?? '')));
+    }
+    function _csvCell(value) {
+      let text = String(value ?? '');
+      // Prevent spreadsheet formulas in untrusted text while preserving numeric cells.
+      if (typeof value !== 'number' && (/^[\s]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text))) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
 
     function _copyOrderDeliv(oid) {
       const o = (STATE.orders || []).find(x => String(x.order_id) === String(oid));
@@ -6111,6 +6121,7 @@
       if (!el) return;
       el.innerHTML = list.length ? list.map(o => {
         const oidEsc = _escOrdHtml(o.order_id);
+        const oidArg = _inlineArg(o.order_id);
         const delivStr = String(o.delivery_content || '').trim();
         const delivPreview = delivStr ? _escOrdHtml(delivStr.split('\n')[0].slice(0, 48)) + (delivStr.length > 48 ? '...' : '') : '';
         const notesStr = String(o.notes || o.customer_input || '').trim();
@@ -6128,7 +6139,7 @@
           : `<div>${_escOrdHtml(o.date || '—')}</div>`;
         const canDm = o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username);
         const dmBtn = canDm
-          ? `<button class="${o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon' ? 'btn-ok' : 'btn-muted'}" style="padding:4px 9px; font-size:11.5px; white-space:nowrap;" onclick="remindOrderCustomerDm('${oidEsc}', this)" title="إرسال رسالة تذكير بالتجديد للعميل على الخاص">🔔 تذكير خاص</button>`
+          ? `<button class="${o.renewal_status === 'expired' || o.renewal_status === 'expiring_soon' ? 'btn-ok' : 'btn-muted'}" style="padding:4px 9px; font-size:11.5px; white-space:nowrap;" onclick="remindOrderCustomerDm(${oidArg}, this)" title="إرسال رسالة تذكير بالتجديد للعميل على الخاص">🔔 تذكير خاص</button>`
           : `<span class="badge badge-muted" style="font-size:10px;" title="طلب زائر بدون معرف تيليجرام">بدون خاص</span>`;
         const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
         const govBadge = o.governorate
@@ -6144,8 +6155,8 @@
              <div class="cp-ord-profit ${Number(profVal) >= 0 ? 'is-pos' : 'is-neg'}">📈 ربح: ${Number(profVal) >= 0 ? '+' : ''}${Number(profVal).toFixed(2).replace(/\.00$/, '')} EGP</div>`
           : '';
         const offBotBtns = isOffBot
-          ? `<button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="editManualOrder('${oidEsc}')" title="تعديل العملية">✏️</button>
-             <button class="btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteManualOrder('${oidEsc}')" title="حذف العملية اليدوية">🗑️</button>`
+          ? `<button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="editManualOrder(${oidArg})" title="تعديل العملية">✏️</button>
+             <button class="btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteManualOrder(${oidArg})" title="حذف العملية اليدوية">🗑️</button>`
           : '';
         return `
     <tr>
@@ -6163,10 +6174,10 @@
       <td>
         <div class="row" style="gap:5px; flex-wrap:wrap;">
           ${dmBtn}
-          <button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail('${oidEsc}')">🔍 تفاصيل</button>
+          <button class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail(${oidArg})">🔍 تفاصيل</button>
           ${offBotBtns}
-          ${delivStr ? `<button class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="_copyOrderDeliv('${oidEsc}')" title="نسخ بيانات التسليم">📋</button>` : ''}
-          <select onchange="updateOrderStatus('${oidEsc}', this.value)" style="padding:4px 8px; font-size:12px;">
+          ${delivStr ? `<button class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="_copyOrderDeliv(${oidArg})" title="نسخ بيانات التسليم">📋</button>` : ''}
+          <select onchange="updateOrderStatus(${oidArg}, this.value)" style="padding:4px 8px; font-size:12px;">
             <option value="">تغيير...</option>
             <option value="processing">processing</option>
             <option value="completed">completed</option>
@@ -6219,6 +6230,7 @@
       const body = document.getElementById('orderDetailBody');
       if (body) {
         const oidEsc = _escOrdHtml(o.order_id);
+        const oidArg = _inlineArg(o.order_id);
         const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
         const hasCost = (o.cost !== null && o.cost !== undefined);
         const profNum = hasCost ? +(Number(o.profit !== null && o.profit !== undefined ? o.profit : (Number(o.total || 0) - Number(o.cost || 0)))).toFixed(2) : null;
@@ -6238,12 +6250,12 @@
         <div><span class="cp-od-lbl">ميعاد التجديد:</span> <b class="cp-od-accent">${_escOrdHtml(o.renewal_at || '—')}</b> ${o.days_left !== null && o.days_left !== undefined ? `<span class="badge ${o.days_left < 0 ? 'badge-danger' : (o.days_left <= 5 ? 'badge-warn' : 'badge-success')}">(${o.days_left < 0 ? 'منتهي منذ ' + Math.abs(o.days_left) : 'باقي ' + o.days_left} يوم)</span>` : ''}</div>
         <div class="cp-od-full" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <span><span class="cp-od-lbl">الخدمة المباعة:</span> <b>${_escOrdHtml(o.items_summary || '—')}</b> ${o.service_id && o.service_id !== 'offbot' ? `<span class="badge badge-muted">#${_escOrdHtml(o.service_id)}</span>` : ''}</span>
-          ${(o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username)) ? `<button class="btn-ok" style="padding:5px 11px; font-size:12px;" onclick="remindOrderCustomerDm('${oidEsc}', this)">🔔 تذكير بالتجديد على الخاص</button>` : ''}
+          ${(o.can_remind_dm !== false && (String(o.user_id || '').match(/^\d+$/) || o.username)) ? `<button class="btn-ok" style="padding:5px 11px; font-size:12px;" onclick="remindOrderCustomerDm(${oidArg}, this)">🔔 تذكير بالتجديد على الخاص</button>` : ''}
         </div>
         ${o.payment_method ? `<div class="cp-od-full"><span class="cp-od-lbl">طريقة الدفع:</span> <b>${_escOrdHtml(o.payment_method)}</b></div>` : ''}
         ${o.sender_phone ? `<div class="cp-od-full"><span class="cp-od-lbl">الرقم / التواصل:</span> <code class="cp-od-accent">${_escOrdHtml(o.sender_phone)}</code> ${o.transferred_amount ? `• المبلغ: <b class="cp-od-success">${o.transferred_amount} EGP</b>` : ''}</div>` : ''}
         ${(o.notes || o.customer_input) ? `<div class="cp-od-full cp-od-note-box"><b>📝 التفاصيل والملاحظات:</b><div style="white-space:pre-line; margin-top:4px;">${_escOrdHtml(o.notes || o.customer_input)}</div></div>` : ''}
-        ${o.delivery_content ? `<div class="cp-od-full cp-od-deliv-box"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span class="cp-od-accent" style="font-weight:700;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
+        ${o.delivery_content ? `<div class="cp-od-full cp-od-deliv-box"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span class="cp-od-accent" style="font-weight:700;">📦 بيانات الخدمة المسلمة:</span><button class="btn-ok" style="padding:3px 9px; font-size:11.5px;" onclick="_copyOrderDeliv(${oidArg})">📋 نسخ البيانات</button></div><code style="white-space:pre-wrap; word-break:break-all; direction:ltr; display:block;">${_escOrdHtml(o.delivery_content)}</code></div>` : ''}
       </div>
     `;
       }
@@ -6713,6 +6725,7 @@
       }
       tbody.innerHTML = list.map(o => {
         const oidEsc = _escOrdHtml(o.order_id);
+        const oidArg = _inlineArg(o.order_id);
         const costN = Number(o.cost || 0);
         const baseN = (o.base_cost !== null && o.base_cost !== undefined) ? Number(o.base_cost) : Math.max(0, costN - Number(o.extra_fees || 0));
         const feesN = Number(o.extra_fees || 0);
@@ -6758,11 +6771,11 @@
         </td>
         <td>
           <div class="row" style="gap:5px; flex-wrap:wrap;">
-            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="editOffbotOrder('${oidEsc}')" title="تعديل العملية">✏️ تعديل</button>
-            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="openOrderDetail('${oidEsc}')">🔍</button>
-            ${delivStr ? `<button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="_copyOrderDeliv('${oidEsc}')" title="نسخ بيانات التسليم">📋</button>` : ''}
-            ${canDm ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="remindOrderCustomerDm('${oidEsc}', this)" title="تذكير خاص بالتجديد">🔔</button>` : ''}
-            <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deleteManualOrder('${oidEsc}')" title="حذف">🗑️</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="editOffbotOrder(${oidArg})" title="تعديل العملية">✏️ تعديل</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="openOrderDetail(${oidArg})">🔍</button>
+            ${delivStr ? `<button type="button" class="btn-ok" style="padding:4px 8px; font-size:11.5px;" onclick="_copyOrderDeliv(${oidArg})" title="نسخ بيانات التسليم">📋</button>` : ''}
+            ${canDm ? `<button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="remindOrderCustomerDm(${oidArg}, this)" title="تذكير خاص بالتجديد">🔔</button>` : ''}
+            <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deleteManualOrder(${oidArg})" title="حذف">🗑️</button>
           </div>
         </td>
       </tr>
@@ -6773,7 +6786,7 @@
     function exportOffbotCsv() {
       const allOrd = ((STATE && STATE.orders) || []).filter(o => o.is_off_bot || o.source === 'external_manual');
       if (!allOrd.length) return toast('⚠️ لا توجد عمليات خارج البوت لتصديرها', true);
-      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const escC = _csvCell;
       const rows = [['OrderID', 'Date', 'Service', 'Category', 'Supplier', 'Qty', 'Client', 'Phone', 'PaymentMethod', 'SellEGP', 'BaseCostEGP', 'ExtraFeesEGP', 'TotalCostEGP', 'NetProfitEGP', 'Status', 'Warranty', 'RenewalAt', 'DeliveryContent', 'Notes'].join(',')];
       allOrd.forEach(o => {
         const c = Number(o.cost || 0);
@@ -6929,6 +6942,7 @@
       }
       tbody.innerHTML = list.map(o => {
         const oidEsc = _escOrdHtml(o.order_id);
+        const oidArg = _inlineArg(o.order_id);
         const st = String(o.status || '').toLowerCase();
         const isOffBot = !!(o.is_off_bot || o.source === 'external_manual');
         const srcBadge = isOffBot ? '🧾 خارج البوت' : (o.source === 'website' ? '🌐 موقع' : '🤖 بوت');
@@ -6947,9 +6961,9 @@
         <td><div style="font-size:11.5px;">${_escOrdHtml(o.date || '—')}</div>${o.refunded_at ? `<div style="font-size:10.5px; color:#fca5a5; margin-top:2px;">↩️ ${_escOrdHtml(o.refunded_at)}</div>` : ''}</td>
         <td>
           <div class="row" style="gap:5px; flex-wrap:wrap;">
-            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail('${oidEsc}')">🔍 تفاصيل</button>
-            ${st !== 'refunded' ? `<button type="button" class="btn-danger" style="padding:4px 8px; font-size:12px;" onclick="quickRefundOrder('${oidEsc}')" title="استرداد قيمة الطلب لمحفظة العميل">💸 استرداد</button>` : ''}
-            <button type="button" class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="updateOrderStatus('${oidEsc}', 'completed')" title="إعادة تفعيل الطلب كمكتمل">✅ إكمال</button>
+            <button type="button" class="btn-muted" style="padding:4px 8px; font-size:12px;" onclick="openOrderDetail(${oidArg})">🔍 تفاصيل</button>
+            ${st !== 'refunded' ? `<button type="button" class="btn-danger" style="padding:4px 8px; font-size:12px;" onclick="quickRefundOrder(${oidArg})" title="استرداد قيمة الطلب لمحفظة العميل">💸 استرداد</button>` : ''}
+            <button type="button" class="btn-ok" style="padding:4px 8px; font-size:12px;" onclick="updateOrderStatus(${oidArg}, 'completed')" title="إعادة تفعيل الطلب كمكتمل">✅ إكمال</button>
           </div>
         </td>
       </tr>`;
@@ -6960,7 +6974,7 @@
       const returnStatuses = new Set(['refunded', 'cancelled', 'failed']);
       const allReturns = ((STATE && STATE.orders) || []).filter(o => returnStatuses.has(String(o.status || '').toLowerCase()));
       if (!allReturns.length) return toast('⚠️ لا توجد مرتجعات لتصديرها', true);
-      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const escC = _csvCell;
       const rows = [['OrderID', 'Source', 'UserID', 'Username', 'Service', 'OrderTotalEGP', 'RefundedAmountEGP', 'Status', 'ReasonNote', 'OrderDate', 'RefundedAt'].join(',')];
       allReturns.forEach(o => {
         const st = String(o.status || '').toLowerCase();
@@ -7010,8 +7024,8 @@
 
     function exportOrdersCsv() {
       const rows = [['order_id', 'source', 'user_id', 'items', 'total_egp', 'status', 'date']];
-      (STATE.orders || []).forEach(o => rows.push([o.order_id, o.source, o.user_id, `"${(o.items_summary || '').replace(/"/g, '""')}"`, o.total, o.status, o.date]));
-      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      (STATE.orders || []).forEach(o => rows.push([o.order_id, o.source, o.user_id, o.items_summary || '', o.total, o.status, o.date]));
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.map(_csvCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'smart_service_orders.csv'; a.click();
     }
     function renderCoupons() {
@@ -7020,13 +7034,13 @@
       if (!el) return;
       el.innerHTML = list.length ? list.map(c => `
     <tr>
-      <td><b>${c.code}</b></td>
+      <td><b>${_escOrdHtml(c.code)}</b></td>
       <td>${c.type === 'fixed' ? 'ثابت' : 'نسبة %'}</td>
-      <td>${c.value}${c.type === 'fixed' ? ' EGP' : '%'}</td>
-      <td>${c.min_order || 0} EGP</td>
-      <td>${c.used_count || 0} / ${c.max_uses || '∞'}</td>
-      <td>${c.expires_at || 'مفتوح'}</td>
-      <td><button class="btn-danger" onclick="deleteCoupon('${c.code}')">🗑️</button></td>
+      <td>${_escOrdHtml(c.value)}${c.type === 'fixed' ? ' EGP' : '%'}</td>
+      <td>${_escOrdHtml(c.min_order || 0)} EGP</td>
+      <td>${_escOrdHtml(c.used_count || 0)} / ${_escOrdHtml(c.max_uses || '∞')}</td>
+      <td>${_escOrdHtml(c.expires_at || 'مفتوح')}</td>
+      <td><button class="btn-danger" onclick="deleteCoupon(${_inlineArg(c.code)})">🗑️</button></td>
     </tr>
   `).join('') : '<tr><td colspan="7">لا توجد كوبونات.</td></tr>';
     }
@@ -7063,16 +7077,17 @@
         tEl.innerHTML = tList.length ? tList.map(t => `
       <div class="card" style="margin-bottom:10px;">
         <div class="row" style="justify-content:space-between;">
-          <b>🎫 ${t.id} — ${t.subject} (${t.user_id})</b>
-          <span class="badge badge-blue">${t.status}</span>
+          <b>🎫 ${_escOrdHtml(t.id)} — ${_escOrdHtml(t.subject)} (${_escOrdHtml(t.user_id)})</b>
+          <span class="badge badge-blue">${_escOrdHtml(t.status)}</span>
         </div>
-        <p style="margin:6px 0; color:var(--muted);">${(t.messages || []).map(m => `[${m.sender}] ${m.text}`).join(' | ')}</p>
+        <p style="margin:6px 0; color:var(--muted);">${(t.messages || []).map(m => `[${_escOrdHtml(m.sender)}] ${_escOrdHtml(m.text)}`).join(' | ')}</p>
         <div class="row">
-          <input id="tRep_${t.id}" type="text" placeholder="اكتب الرد للعميل..." style="flex:1;">
-          <button class="btn-ok" onclick="replyTicket('${t.id}')">📩 إرسال رد وإغلاق</button>
+          <input id="tRep_${_escOrdHtml(t.id)}" type="text" placeholder="اكتب الرد للعميل..." style="flex:1;">
+          <button class="btn-ok" data-ticket-reply="${_escOrdHtml(t.id)}">📩 إرسال رد وإغلاق</button>
         </div>
       </div>
     `).join('') : '<p style="color:var(--muted);">✅ لا توجد تذاكر دعم مفتوحة.</p>';
+        tEl.querySelectorAll('[data-ticket-reply]').forEach(b => b.addEventListener('click', () => replyTicket(b.dataset.ticketReply)));
       }
       const aEl = document.getElementById('auditBody');
       if (aEl) {
@@ -7083,7 +7098,7 @@
           if (!aq) return true;
           return `${a.actor || ''} ${a.action || ''} ${a.target || ''} ${a.details || ''}`.toLowerCase().includes(aq);
         });
-        aEl.innerHTML = aList.length ? aList.map(a => `<tr><td>${a.time}</td><td>${a.actor}</td><td><code>${a.action}</code></td><td>${a.target}</td><td>${a.details}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد سجل مطابق.</td></tr>';
+        aEl.innerHTML = aList.length ? aList.map(a => `<tr><td>${_escOrdHtml(a.time)}</td><td>${_escOrdHtml(a.actor)}</td><td><code>${_escOrdHtml(a.action)}</code></td><td>${_escOrdHtml(a.target)}</td><td>${_escOrdHtml(a.details)}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد سجل مطابق.</td></tr>';
       }
       const wlEl = document.getElementById('walletAuditLedgerBody');
       if (wlEl) {
@@ -7091,14 +7106,14 @@
         wlEl.innerHTML = wl.length ? wl.map(w => {
           const amt = Number(w.amount || 0);
           const col = amt >= 0 ? '#34d399' : '#f87171';
-          return `<tr><td><code>${w.tx_id || '—'}</code></td><td><code>${w.customer_id || '—'}</code></td><td><span class="badge badge-blue">${w.operation_type || '—'}</span></td><td><b style="color:${col};">${amt >= 0 ? '+' : ''}${amt} EGP</b></td><td>${w.prev_balance ?? 0} → <b>${w.new_balance ?? 0}</b></td><td>${w.reason || '—'} <span style="color:var(--muted); font-size:11px;">(${w.admin_id || 'System'})</span></td><td>${w.timestamp || '—'}</td></tr>`;
+          return `<tr><td><code>${_escOrdHtml(w.tx_id || '—')}</code></td><td><code>${_escOrdHtml(w.customer_id || '—')}</code></td><td><span class="badge badge-blue">${_escOrdHtml(w.operation_type || '—')}</span></td><td><b style="color:${col};">${amt >= 0 ? '+' : ''}${amt} EGP</b></td><td>${_escOrdHtml(w.prev_balance ?? 0)} → <b>${_escOrdHtml(w.new_balance ?? 0)}</b></td><td>${_escOrdHtml(w.reason || '—')} <span style="color:var(--muted); font-size:11px;">(${_escOrdHtml(w.admin_id || 'System')})</span></td><td>${_escOrdHtml(w.timestamp || '—')}</td></tr>`;
         }).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد حركات محفظة مسجلة بعد.</td></tr>';
       }
     }
     function exportAuditLogsCsv() {
       const logs = STATE.audit_logs || [];
       if (!logs.length) return toast('⚠️ لا يوجد سجل نشاط لتصديره', true);
-      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const escC = _csvCell;
       const rows = [['Time', 'Actor', 'Action', 'Target', 'Details'].join(',')];
       logs.forEach(a => rows.push([a.time, a.actor, a.action, a.target, a.details].map(escC).join(',')));
       const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -7111,7 +7126,7 @@
     function exportWalletLedgerCsv() {
       const wl = STATE.wallet_ledger || [];
       if (!wl.length) return toast('⚠️ لا توجد حركات محفظة لتصديرها', true);
-      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const escC = _csvCell;
       const rows = [['TxID', 'CustomerID', 'Type', 'AmountEGP', 'PrevBalance', 'NewBalance', 'Admin', 'Reason', 'Timestamp', 'Status'].join(',')];
       wl.forEach(w => rows.push([w.tx_id, w.customer_id, w.operation_type, w.amount, w.prev_balance, w.new_balance, w.admin_id, w.reason, w.timestamp, w.status].map(escC).join(',')));
       const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -7132,20 +7147,22 @@
       const list = STATE.custom_services || [];
       const el = document.getElementById('csBody');
       if (!el) return;
-      el.innerHTML = list.length ? list.map(s => `
+      el.innerHTML = list.length ? list.map((s, index) => `
     <tr>
-      <td>${s.id}</td>
-      <td>${s.name}</td>
-      <td>${s.category || '—'}</td>
-      <td><b>${s.price_egp} EGP</b></td>
-      <td>${s.stock ?? 99}</td>
+      <td>${_escOrdHtml(s.id)}</td>
+      <td>${_escOrdHtml(s.name)}</td>
+      <td>${_escOrdHtml(s.category || '—')}</td>
+      <td><b>${_escOrdHtml(s.price_egp)} EGP</b></td>
+      <td>${_escOrdHtml(s.stock ?? 99)}</td>
       <td>${s.is_active === false ? '⛔ متوقفة' : '✅ نشطة'}</td>
       <td>
-        <button onclick='editCustomService(${JSON.stringify(s).replace(/'/g, "&#39;")})'>✏️ تعديل</button>
-        <button class="btn-danger" onclick="deleteCustomService('${s.id}')">🗑️ حذف</button>
+        <button data-service-edit="${index}">✏️ تعديل</button>
+        <button class="btn-danger" data-service-delete="${index}">🗑️ حذف</button>
       </td>
     </tr>
   `).join('') : '<tr><td colspan="7">لا توجد خدمات مضافة يدوياً بعد.</td></tr>';
+      el.querySelectorAll('[data-service-edit]').forEach(b => b.addEventListener('click', () => editCustomService(list[Number(b.dataset.serviceEdit)])));
+      el.querySelectorAll('[data-service-delete]').forEach(b => b.addEventListener('click', () => deleteCustomService(list[Number(b.dataset.serviceDelete)].id)));
     }
     let _csAiImageData = '';
     function _resolveAdminImgSrc(s) {
@@ -7544,7 +7561,7 @@
       if (pillsEl) {
         pillsEl.innerHTML =
           `<button type="button" class="srv-cat-pill ${!catF ? 'active' : ''}" onclick="setSrvCatQuick('')">✨ الكل <span>(${allSvcs.length})</span></button>` +
-          cats.map(c => `<button type="button" class="srv-cat-pill ${catF === c ? 'active' : ''}" onclick="setSrvCatQuick('${_escExtHtml(c)}')">${_escExtHtml(c)} <span>(${catsCount[c]})</span></button>`).join('');
+          cats.map(c => `<button type="button" class="srv-cat-pill ${catF === c ? 'active' : ''}" onclick="setSrvCatQuick(${_inlineArg(c)})">${_escExtHtml(c)} <span>(${catsCount[c]})</span></button>`).join('');
       }
       const srcF = (document.getElementById('srvSourceFilter')?.value) || 'all';
       const rate = Math.max(1, parseFloat((STATE && STATE.usd_egp_rate) || 56.5));
@@ -7604,7 +7621,7 @@
             ? `<span class="badge badge-blue" style="font-size:10.5px;">🔌 ${_escExtHtml(s.ext_provider_name || 'API')}</span>`
             : (s.is_custom ? '<span class="badge badge-warn" style="font-size:10.5px;">✏️ مخصصة</span>' : '<span class="badge badge-muted" style="font-size:10.5px;">⚡ أساسي</span>');
           const delBtn = (s.is_custom || s.is_external_api)
-            ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف">🗑️</button>`
+            ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px;" onclick="deleteExternalService(${_inlineArg(s.id)})" title="حذف">🗑️</button>`
             : '';
           const isOos = _isServiceOutOrUnavail(s);
           const stockNum = s.stock ?? 99;
@@ -7649,13 +7666,13 @@
                       </div>
                       <div class="row" style="gap:6px;">
                         <input id="cp_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="flex:1; min-width:72px; font-weight:700; border-radius:9px;">
-                        <button class="btn-ok" style="padding:6px 12px; font-size:12px; border-radius:9px;" onclick="setPrice('${_escExtHtml(s.id)}')">💾 حفظ</button>
-                        ${isCustom ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px; border-radius:9px;" onclick="resetPrice('${_escExtHtml(s.id)}')">↺</button>` : ''}
+                        <button class="btn-ok" style="padding:6px 12px; font-size:12px; border-radius:9px;" onclick="setPrice(${_inlineArg(s.id)})">💾 حفظ</button>
+                        ${isCustom ? `<button class="btn-danger" style="padding:6px 9px; font-size:12px; border-radius:9px;" onclick="resetPrice(${_inlineArg(s.id)})">↺</button>` : ''}
                       </div>
                       <div class="row" style="gap:6px; justify-content:space-between; margin-top:auto; padding-top:2px;">
-                        <button class="btn-muted" style="flex:1; padding:7px 8px; font-size:12px; border-radius:9px;" onclick="generateSingleServiceAiPoster('${_escExtHtml(s.id)}', this)">✨ AI صورة</button>
-                        <button class="btn-muted" style="flex:1; padding:7px 8px; font-size:12px; border-radius:9px;" onclick="openOverrideModal('${_escExtHtml(s.id)}')">🖼️✏️ تعديل</button>
-                        <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="${offerBtnStyle}" onclick="toggleOffer('${_escExtHtml(s.id)}')" title="${isOos ? '⛔ تحذير: الاستوك خلصان أو الخدمة غير متوفرة' : 'عرض خاص'}">${offerBtnLabel}</button>
+                        <button class="btn-muted" style="flex:1; padding:7px 8px; font-size:12px; border-radius:9px;" onclick="generateSingleServiceAiPoster(${_inlineArg(s.id)}, this)">✨ AI صورة</button>
+                        <button class="btn-muted" style="flex:1; padding:7px 8px; font-size:12px; border-radius:9px;" onclick="openOverrideModal(${_inlineArg(s.id)})">🖼️✏️ تعديل</button>
+                        <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="${offerBtnStyle}" onclick="toggleOffer(${_inlineArg(s.id)})" title="${isOos ? '⛔ تحذير: الاستوك خلصان أو الخدمة غير متوفرة' : 'عرض خاص'}">${offerBtnLabel}</button>
                         ${delBtn}
                       </div>
                     </div>
@@ -7682,7 +7699,7 @@
           ? `<span class="badge badge-blue" style="margin-right:4px;">🔌 ${_escExtHtml(s.ext_provider_name || 'API خارجي')}</span>`
           : (s.is_custom ? '<span class="badge badge-warn" style="margin-right:4px;">✏️ مخصصة</span>' : '');
         const delBtn = (s.is_custom || s.is_external_api)
-          ? `<button class="btn-danger" style="padding:7px 10px;" onclick="deleteExternalService('${_escExtHtml(s.id)}')" title="حذف الخدمة بدون التأثير على الموزع الأساسي">🗑️ حذف</button>`
+          ? `<button class="btn-danger" style="padding:7px 10px;" onclick="deleteExternalService(${_inlineArg(s.id)})" title="حذف الخدمة بدون التأثير على الموزع الأساسي">🗑️ حذف</button>`
           : '';
         const imgSrc = _resolveAdminImgSrc(s);
         const isOosRow = _isServiceOutOrUnavail(s);
@@ -7710,15 +7727,15 @@
         <td>
           <div class="row" style="gap:6px;">
             <input id="cpTbl_${_escExtHtml(s.id)}" type="number" step="0.5" value="${isCustom ? s.custom_price : ''}" placeholder="${s.selling_price}" style="width:85px; font-weight:700;">
-            <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice('${_escExtHtml(s.id)}')">حفظ</button>
-            ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice('${_escExtHtml(s.id)}')" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
-            <button class="btn-muted" style="padding:7px 10px;" onclick="generateSingleServiceAiPoster('${_escExtHtml(s.id)}', this)" title="توليد صورة جديدة بالذكاء الاصطناعي">✨ AI صورة</button>
-            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal('${_escExtHtml(s.id)}')" title="تعديل الصورة والاسم والوصف">🖼️✏️ تفاصيل</button>
+            <button class="btn-ok" style="padding:7px 12px;" onclick="setPrice(${_inlineArg(s.id)})">حفظ</button>
+            ${isCustom ? `<button class="btn-danger" style="padding:7px 10px;" onclick="resetPrice(${_inlineArg(s.id)})" title="استعادة السعر الافتراضي">إلغاء</button>` : ''}
+            <button class="btn-muted" style="padding:7px 10px;" onclick="generateSingleServiceAiPoster(${_inlineArg(s.id)}, this)" title="توليد صورة جديدة بالذكاء الاصطناعي">✨ AI صورة</button>
+            <button class="btn-muted" style="padding:7px 10px;" onclick="openOverrideModal(${_inlineArg(s.id)})" title="تعديل الصورة والاسم والوصف">🖼️✏️ تفاصيل</button>
             ${delBtn}
           </div>
         </td>
         <td>
-          <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 12px;" onclick="toggleOffer('${_escExtHtml(s.id)}')">
+          <button class="${s.is_offer ? 'btn-ok' : 'btn-muted'}" style="padding:6px 12px;" onclick="toggleOffer(${_inlineArg(s.id)})">
             ${s.is_offer ? (disc > 0 ? `🔥 عرض -${disc}%` : '🔥 عرض مفعل') : 'تفعيل عرض'}
           </button>
         </td>
@@ -8504,7 +8521,7 @@
           box.style.display = 'block';
           box.innerHTML = `<div style="font-size:11.5px; color:#fbbf24; margin-bottom:6px;">الحزمة: <b>${_escCatHtml(r.title || r.pack)}</b> (${r.count || list.length} ستيكر):</div>` +
             `<div style="display:flex; flex-wrap:wrap; gap:6px;">` +
-            list.map((st, idx) => `<button type="button" class="btn-muted" style="padding:3px 8px; font-size:11.5px;" onclick="assignStickerToWelcome('${_escCatHtml(st.file_id)}')">${st.emoji || '🎨'} #${idx + 1}</button>`).join('') +
+            list.map((st, idx) => `<button type="button" class="btn-muted" style="padding:3px 8px; font-size:11.5px;" onclick="assignStickerToWelcome(${_inlineArg(st.file_id)})">${st.emoji || '🎨'} #${idx + 1}</button>`).join('') +
             `</div>`;
         }
         toast(autoApply ? `⚡ تم استيراد وتوزيع ${r.count} ستيكر تلقائياً على أحداث البوت!` : `📥 تم جلب ${r.count} ستيكر — اضغط على أي ستيكر لاختياره`);
@@ -9066,13 +9083,14 @@
         const bal = Number(u.balance || 0);
         const balUsd = Number(u.balance_usd ?? (bal / usdRate)).toFixed(2);
         const uidEsc = _escCatHtml(String(u.id || ''));
+        const uidArg = _inlineArg(String(u.id || ''));
         const fnameEsc = _escCatHtml(u.full_name || '');
         const unameEsc = _escCatHtml(u.username || '');
         const phonesEsc = Array.isArray(u.phones) && u.phones.length ? `<div style="font-size:11px; color:var(--muted);">📱 ${_escCatHtml(u.phones.join('، '))}</div>` : '';
         const joinedEsc = u.joined_at ? `<div style="font-size:10.5px; color:var(--muted);">📅 ${_escCatHtml(String(u.joined_at).slice(0, 10))}</div>` : '';
         const nameLine = fnameEsc
-          ? `<b style="cursor:pointer;" onclick="openCustomerDetailModal('${uidEsc}')">${fnameEsc}</b>${unameEsc ? ` <span style="color:#38bdf8; font-size:12px;">@${unameEsc}</span>` : ''}`
-          : `<b style="cursor:pointer;" onclick="openCustomerDetailModal('${uidEsc}')">${unameEsc ? '@' + unameEsc : 'بدون اسم'}</b>`;
+          ? `<b style="cursor:pointer;" onclick="openCustomerDetailModal(${uidArg})">${fnameEsc}</b>${unameEsc ? ` <span style="color:#38bdf8; font-size:12px;">@${unameEsc}</span>` : ''}`
+          : `<b style="cursor:pointer;" onclick="openCustomerDetailModal(${uidArg})">${unameEsc ? '@' + unameEsc : 'بدون اسم'}</b>`;
         const totSpent = Number(u.total_spent || 0);
         const totDep = Number(u.total_deposited || 0);
         const prevChips = Array.isArray(u.orders_preview) && u.orders_preview.length
@@ -9080,7 +9098,7 @@
           : '';
         return `
     <tr>
-      <td><code style="cursor:pointer;" onclick="openCustomerDetailModal('${uidEsc}')">${uidEsc}</code></td>
+      <td><code style="cursor:pointer;" onclick="openCustomerDetailModal(${uidArg})">${uidEsc}</code></td>
       <td>${nameLine}${phonesEsc}${joinedEsc}</td>
       <td>
         <span class="badge ${bal > 0 ? 'badge-success' : 'badge-blue'}" style="font-size:13px;">${bal.toFixed(2)} EGP</span>
@@ -9090,20 +9108,20 @@
         <div><b>📦 ${u.orders_count || 0} طلب</b>${totSpent > 0 ? ` <span style="color:#38bdf8; font-size:12px;">(${totSpent.toFixed(0)} EGP)</span>` : ''}</div>
         ${prevChips}
       </td>
-      <td><button type="button" class="btn-muted" style="padding:5px 9px; font-size:12px;" onclick="openCustomerDetailModal('${uidEsc}')">👤 ملف وطلبات</button></td>
+      <td><button type="button" class="btn-muted" style="padding:5px 9px; font-size:12px;" onclick="openCustomerDetailModal(${uidArg})">👤 ملف وطلبات</button></td>
       <td>
         <details><summary>إدارة الحساب</summary><div class="customer-actions">
         <input aria-label="مبلغ تعديل الرصيد" id="ub_${uidEsc}" type="number" step="1" placeholder="المبلغ" style="width:78px">
-        <button class="btn-ok" onclick="adjBal('${uidEsc}', 1)" title="إضافة رصيد (يصل إشعار للعميل)">+</button>
-        <button class="btn-danger" onclick="adjBal('${uidEsc}', -1)" title="خصم صامت (لا يظهر للعميل)">-</button>
-        <button type="button" class="${u.banned ? 'btn-ok' : 'btn-danger'}" style="padding:4px 7px; font-size:11px;" onclick="toggleCustomerBan('${uidEsc}', ${u.banned ? 'false' : 'true'})" title="${u.banned ? 'فك الحظر' : 'حظر العميل'}">${u.banned ? '✅ فك حظر' : '🚫 حظر'}</button>
-        <button type="button" class="btn-muted" style="padding:4px 7px; font-size:11px;" onclick="editCustomerNote('${uidEsc}')" title="ملاحظة إدارية للعميل">ملاحظة</button></div></details>
+        <button class="btn-ok" onclick="adjBal(${uidArg}, 1)" title="إضافة رصيد (يصل إشعار للعميل)">+</button>
+        <button class="btn-danger" onclick="adjBal(${uidArg}, -1)" title="خصم صامت (لا يظهر للعميل)">-</button>
+        <button type="button" class="${u.banned ? 'btn-ok' : 'btn-danger'}" style="padding:4px 7px; font-size:11px;" onclick="toggleCustomerBan(${uidArg}, ${u.banned ? 'false' : 'true'})" title="${u.banned ? 'فك الحظر' : 'حظر العميل'}">${u.banned ? '✅ فك حظر' : '🚫 حظر'}</button>
+        <button type="button" class="btn-muted" style="padding:4px 7px; font-size:11px;" onclick="editCustomerNote(${uidArg})" title="ملاحظة إدارية للعميل">ملاحظة</button></div></details>
       </td>
       <td>
         <div class="row" style="gap:4px; flex-wrap:wrap; align-items:center;">
           <input aria-label="نسبة الخصم" id="rd_${uidEsc}" type="number" step="1" value="${u.reseller_discount || 0}" style="width:60px">
-          <button class="btn-muted" onclick="setResellerDisc('${uidEsc}')">حفظ</button>
-          <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${uidEsc}')" title="تحديد خصم على منتج واحد أو كل المنتجات لهذا العميل">🏷️ خصم</button>
+          <button class="btn-muted" onclick="setResellerDisc(${uidArg})">حفظ</button>
+          <button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser(${uidArg})" title="تحديد خصم على منتج واحد أو كل المنتجات لهذا العميل">🏷️ خصم</button>
         </div>
         ${u.banned ? `<div style="font-size:11px; color:#f87171; margin-top:3px;">🚫 محظور${u.ban_reason ? ': ' + _escCatHtml(u.ban_reason) : ''}</div>` : ''}
         ${u.admin_note ? `<div style="font-size:11px; color:#fbbf24; margin-top:2px;">📝 ${_escCatHtml(u.admin_note)}</div>` : ''}
@@ -9215,6 +9233,7 @@
       }
 
       const uidEsc = _escCatHtml(cust.id || uid);
+        const uidArg = _inlineArg(cust.id || uid);
       const balNum = Number(cust.balance || 0);
       const balUsdStr = Number(cust.balance_usd ?? (balNum / usdRate)).toFixed(2);
       const discTags = [];
@@ -9303,7 +9322,7 @@
             <div class="card" style="padding:12px;margin:0;">
               <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px;">🪪 الهوية والحساب</div>
               <div style="font-size:15px;"><b>${_escCatHtml(cust.full_name || 'غير مسجل')}</b></div>
-              <div style="font-size:12.5px;margin-top:3px;">${cust.username ? '<span style="color:#38bdf8;">@' + _escCatHtml(cust.username) + '</span>' : 'بدون يوزر'} • <code>${uidEsc}</code> <button type="button" class="btn-muted" style="padding:1px 6px;font-size:10.5px;" onclick="copyTextToClip('${uidEsc}','📋 تم نسخ ID العميل')">نسخ</button></div>
+              <div style="font-size:12.5px;margin-top:3px;">${cust.username ? '<span style="color:#38bdf8;">@' + _escCatHtml(cust.username) + '</span>' : 'بدون يوزر'} • <code>${uidEsc}</code> <button type="button" class="btn-muted" style="padding:1px 6px;font-size:10.5px;" onclick="copyTextToClip(${uidArg},'📋 تم نسخ ID العميل')">نسخ</button></div>
               <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">📱 ${_escCatHtml((cust.phones || []).join('، ') || 'لا يوجد رقم مربوط')}</div>
               ${cust.joined_at || cust.last_seen ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">${cust.joined_at ? '📅 انضم: ' + _escCatHtml(cust.joined_at) : ''}${cust.last_seen ? ' • 🕒 آخر ظهور: ' + _escCatHtml(cust.last_seen) : ''}</div>` : ''}
             </div>
@@ -9322,8 +9341,8 @@
           <div class="row" style="gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:10px;background:rgba(15,23,42,0.28);">
             <input id="cdmBalAmt" type="number" step="1" placeholder="المبلغ (EGP)" style="width:120px;">
             <input id="cdmBalNote" type="text" placeholder="ملاحظة (اختياري)" style="flex:1;min-width:140px;">
-            <button type="button" class="btn-ok" onclick="modalAdjCustomerBal('${uidEsc}', 1)">➕ إضافة رصيد (بإشعار)</button>
-            <button type="button" class="btn-danger" onclick="modalAdjCustomerBal('${uidEsc}', -1)">➖ خصم صامت (بدون إشعار)</button>
+            <button type="button" class="btn-ok" onclick="modalAdjCustomerBal(${uidArg}, 1)">➕ إضافة رصيد (بإشعار)</button>
+            <button type="button" class="btn-danger" onclick="modalAdjCustomerBal(${uidArg}, -1)">➖ خصم صامت (بدون إشعار)</button>
           </div>
           <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap;">
             <button type="button" class="btn-ok cdm-tab-btn" data-cdm-tab="orders" onclick="switchCdmTab('orders')">🛍️ الطلبات والخدمات (${ordersArr.length})</button>
@@ -9361,7 +9380,7 @@
             <td><b style="color:#38bdf8;">${_escCatHtml(s.expires_at || '—')}</b></td>
             <td style="color:${stClr}; font-weight:700;">${s.days_left < 0 ? `منتهي منذ ${Math.abs(s.days_left)}` : s.days_left} يوم</td>
             <td><span class="badge" style="color:${stClr};">${stLbl}</span>${s.reminded_at ? `<div style="font-size:10.5px; color:#38bdf8; margin-top:2px;">✅ ${_escCatHtml(s.reminded_at)}</div>` : ''}</td>
-            <td><button class="btn-ok" style="padding:4px 9px; font-size:11.5px;" onclick="remindSubscription('${_escCatHtml(s.user_id)}', '${_escCatHtml(s.order_id)}', '${_escCatHtml(s.service_name)}', '${_escCatHtml(s.expires_at)}', '${_escCatHtml(s.service_id)}', '${_escCatHtml(s.started_at || '')}', '${_escCatHtml(s.username || '')}')">🔔 تذكير خاص</button></td>
+            <td><button class="btn-ok" style="padding:4px 9px; font-size:11.5px;" onclick="remindSubscription(${_inlineArg(s.user_id)}, ${_inlineArg(s.order_id)}, ${_inlineArg(s.service_name)}, ${_inlineArg(s.expires_at)}, ${_inlineArg(s.service_id)}, ${_inlineArg(s.started_at || '')}, ${_inlineArg(s.username || '')})">🔔 تذكير خاص</button></td>
           </tr>`;
         }).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد اشتراكات بمدة زمنية مسجلة بعد.</td></tr>';
       }
@@ -9373,7 +9392,7 @@
           <td>${(c.items || []).map(i => `${_escCatHtml(i.name)} ×${i.qty || 1}`).join('، ')}</td>
           <td><b>${c.subtotal ?? 0} EGP</b></td>
           <td>${_escCatHtml(c.updated_at || '')}</td>
-          <td><button class="btn-ok" style="padding:4px 9px; font-size:11.5px;" onclick="remindAbandonedCart('${_escCatHtml(c.cart_key)}')">🛒 إرسال تذكير</button></td>
+          <td><button class="btn-ok" style="padding:4px 9px; font-size:11.5px;" onclick="remindAbandonedCart(${_inlineArg(c.cart_key)})">🛒 إرسال تذكير</button></td>
         </tr>`).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سلات متروكة حالياً.</td></tr>';
       }
 
@@ -9397,7 +9416,7 @@
           <td style="color:#fbbf24;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating || 5))))}</td>
           <td>${_escCatHtml(r.comment || '')}</td>
           <td>${_escCatHtml(r.created_at || '')}</td>
-          <td><button class="btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteAdminReview('${_escCatHtml(r.id)}', '${_escCatHtml(r.service_id || '')}')">🗑️</button></td>
+          <td><button class="btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteAdminReview(${_inlineArg(r.id)}, ${_inlineArg(r.service_id || '')})">🗑️</button></td>
         </tr>`).join('') : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد تقييمات عملاء مسجلة بعد.</td></tr>';
       }
     }
@@ -9422,15 +9441,15 @@
 
     function exportWalletTxCsv() {
       const rows = [['id', 'user_id', 'type', 'amount_egp', 'method', 'date', 'status']];
-      ((STATE && STATE.wallet_transactions) || []).forEach(t => rows.push([t.id, t.user_id, t.type, t.amount, `"${(t.method || '').replace(/"/g, '""')}"`, t.date, t.status]));
-      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      ((STATE && STATE.wallet_transactions) || []).forEach(t => rows.push([t.id, t.user_id, t.type, t.amount, t.method || '', t.date, t.status]));
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.map(_csvCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wallet_transactions.csv'; a.click();
     }
 
     function exportSubscriptionsCsv() {
       const rows = [['order_id', 'user_id', 'service_name', 'price_egp', 'started_at', 'expires_at', 'days_left', 'status']];
-      ((STATE && STATE.subscriptions) || []).forEach(s => rows.push([s.order_id, s.user_id, `"${(s.service_name || '').replace(/"/g, '""')}"`, s.price_egp, s.started_at, s.expires_at, s.days_left, s.status]));
-      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      ((STATE && STATE.subscriptions) || []).forEach(s => rows.push([s.order_id, s.user_id, s.service_name || '', s.price_egp, s.started_at, s.expires_at, s.days_left, s.status]));
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.map(_csvCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'subscriptions.csv'; a.click();
     }
 
@@ -9493,12 +9512,12 @@
       } else {
         container.innerHTML = list.map(d => `
       <div class="card row" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
-        <div>👤 @${d.username || 'بدون'} (${d.user_id}) — 📱 ${d.phone || '—'}</div>
+        <div>👤 @${_escOrdHtml(d.username || 'بدون')} (${_escOrdHtml(d.user_id)}) — 📱 ${_escOrdHtml(d.phone || '—')}</div>
         <div class="row" style="gap:6px; align-items:center;">
-          <input type="number" step="0.5" min="1" id="depAmt_${d.id}" value="${Number(d.amount || 0)}" style="width:92px; padding:5px 8px; text-align:center;" title="المبلغ المستلم فعلياً (EGP)">
+          <input type="number" step="0.5" min="1" id="depAmt_${_escOrdHtml(d.id)}" value="${Number(d.amount || 0)}" style="width:92px; padding:5px 8px; text-align:center;" title="المبلغ المستلم فعلياً (EGP)">
           <span class="muted">EGP</span>
-          <button class="btn-ok" onclick="handleDep('${d.id}', 'approve')">✅ شحن</button>
-          <button class="btn-danger" onclick="handleDep('${d.id}', 'reject')">❌ رفض</button>
+          <button class="btn-ok" onclick="handleDep(${_inlineArg(d.id)}, 'approve')">✅ شحن</button>
+          <button class="btn-danger" onclick="handleDep(${_inlineArg(d.id)}, 'reject')">❌ رفض</button>
         </div>
       </div>
     `).join('');
@@ -10745,7 +10764,7 @@
     function exportMerchantPriceListCsv() {
       const { target, hasSim, rows } = _computeMerchantServiceRows();
       if (!target && !hasSim) return toast('⚠️ اختر تاجراً أولاً لتصدير قائمة أسعاره', true);
-      const escC = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const escC = _csvCell;
       const csvRows = [['ServiceID', 'ServiceName', 'Category', 'CostEGP', 'RetailPriceEGP', 'DiscountPercent', 'DiscountSource', 'MerchantPriceEGP', 'NetProfitEGP', 'MarginPercent'].join(',')];
       rows.forEach(r => {
         csvRows.push([
@@ -10884,7 +10903,7 @@
           <td>${r.who}</td>
           <td>${r.scope}</td>
           <td><span class="badge badge-success">${r.pct}%</span></td>
-          <td><button type="button" class="btn-danger" style="padding:3px 8px; font-size:11.5px;" onclick="clearDashboardDiscount('${_escOrdHtml(r.target)}','${_escOrdHtml(r.user_id)}','${_escOrdHtml(r.scopeType)}','${_escOrdHtml(r.service_id)}')">❌ إلغاء</button></td>
+          <td><button type="button" class="btn-danger" style="padding:3px 8px; font-size:11.5px;" onclick="clearDashboardDiscount(${_inlineArg(r.target)},${_inlineArg(r.user_id)},${_inlineArg(r.scopeType)},${_inlineArg(r.service_id)})">❌ إلغاء</button></td>
         </tr>
       `).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد خصومات مخصصة مفعلة حالياً.</td></tr>';
     }
@@ -10938,7 +10957,7 @@
             <td>📦 ${m.orders_count ?? 0}</td>
             <td><b style="color:#34d399;">${m.total_spent_egp ?? 0} EGP</b></td>
             <td>${_escOrdHtml(m.last_order_at || '—')}</td>
-            <td><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser('${_escOrdHtml(m.user_id)}')">🏷️ تعديل الخصم</button></td>
+            <td><button type="button" class="btn-muted" style="padding:4px 8px; font-size:11.5px;" onclick="prefillDiscountForUser(${_inlineArg(m.user_id)})">🏷️ تعديل الخصم</button></td>
           </tr>
         `).join('') : '<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد حسابات موزعين مسجلة بعد.</td></tr>';
       }
@@ -10976,7 +10995,7 @@
       const orders = ((STATE && STATE.reseller_report && STATE.reseller_report.orders) || []);
       if (!orders.length) return toast('⚠️ لا توجد طلبات موزعين لتصديرها حالياً', true);
       const header = ['order_id', 'source', 'reseller_id', 'username', 'service', 'total_egp', 'discount_percent', 'status', 'date'];
-      const escCsv = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const escCsv = _csvCell;
       const lines = [header.join(',')].concat(orders.map(o =>
         [o.order_id, o.source, o.user_id, o.username, o.items_summary, o.total, o.reseller_discount, o.status, o.date].map(escCsv).join(',')
       ));
@@ -12498,7 +12517,7 @@
         const activeId = st.preferred_balance_provider || 'primary';
         wStrip.innerHTML = st.provider_wallets.map(w => {
           const isAct = (w.id === activeId);
-          return `<button type="button" onclick="selectProviderBalanceSource('${_escOrdHtml(w.id)}')" style="padding:2px 7px; font-size:10.5px; border-radius:999px; border:1px solid ${isAct ? '#22d3ee' : 'rgba(148,163,184,0.3)'}; background:${isAct ? 'rgba(34,211,238,0.18)' : 'rgba(15,23,42,0.75)'}; color:${isAct ? '#67e8f9' : '#cbd5e1'}; cursor:pointer;">${_escOrdHtml(w.name)}: <b>${w.balance ?? '—'} ${_escOrdHtml(w.currency || 'EGP')}</b></button>`;
+          return `<button type="button" onclick="selectProviderBalanceSource(${_inlineArg(w.id)})" style="padding:2px 7px; font-size:10.5px; border-radius:999px; border:1px solid ${isAct ? '#22d3ee' : 'rgba(148,163,184,0.3)'}; background:${isAct ? 'rgba(34,211,238,0.18)' : 'rgba(15,23,42,0.75)'}; color:${isAct ? '#67e8f9' : '#cbd5e1'}; cursor:pointer;">${_escOrdHtml(w.name)}: <b>${w.balance ?? '—'} ${_escOrdHtml(w.currency || 'EGP')}</b></button>`;
         }).join('');
       }
       const topup = st.provider_recent_topup;
@@ -13050,28 +13069,32 @@
         const tab = btn.id.slice('tabBtn-'.length);
         const label = btn.querySelector('.nav-lbl')?.textContent.trim() || '';
         if (/^[a-z_]+$/.test(tab) && label.toLowerCase().includes(q)) {
-          hits.push({lbl: label, sub: 'قسم', fn: "document.getElementById('tabBtn-" + tab + "').click()"});
+          hits.push({lbl: label, sub: 'قسم', fn: () => document.getElementById("tabBtn-" + tab)?.click()});
         }
       });
       ((STATE && STATE.orders) || []).forEach(o => {
         if (hits.length >= 4) return;
         const hay = `${o.order_id} ${o.user_id} ${o.username} ${o.items_summary}`.toLowerCase();
-        if (hay.includes(q)) hits.push({ lbl: `📦 ${o.order_id} — ${o.items_summary || 'طلب'}`, sub: `${o.total || 0} EGP`, fn: `openOrderDetail('${_vxEsc(o.order_id)}')` });
+        if (hay.includes(q)) hits.push({ lbl: `📦 ${o.order_id} — ${o.items_summary || 'طلب'}`, sub: `${o.total || 0} EGP`, fn: () => openOrderDetail(o.order_id) });
       });
       ((STATE && STATE.users) || []).forEach(u => {
         if (hits.length >= 7) return;
         const hay = `${u.id} ${u.username} ${u.full_name} ${(u.phones || []).join(' ')}`.toLowerCase();
-        if (hay.includes(q)) hits.push({ lbl: `👤 ${u.full_name || u.username || u.id}`, sub: `${u.balance || 0} EGP`, fn: `openCustomerDetailModal('${_vxEsc(u.id)}')` });
+        if (hay.includes(q)) hits.push({ lbl: `👤 ${u.full_name || u.username || u.id}`, sub: `${u.balance || 0} EGP`, fn: () => openCustomerDetailModal(u.id) });
       });
       ((STATE && STATE.services) || []).forEach(s => {
         if (hits.length >= 10) return;
         if (`${s.id} ${s.name} ${s.category}`.toLowerCase().includes(q)) {
-          hits.push({ lbl: `⚡ ${s.name || s.id}`, sub: `${s.selling_price || 0} EGP`, fn: `vxNavGo('prices','','services')` });
+          hits.push({ lbl: `⚡ ${s.name || s.id}`, sub: `${s.selling_price || 0} EGP`, fn: () => vxNavGo("prices","","services") });
         }
       });
       drop.innerHTML = hits.length
-        ? hits.map(h => `<button type="button" onclick="vxCloseAllPops();${h.fn}"><span>${_vxEsc(h.lbl)}</span><small>${_vxEsc(h.sub)}</small></button>`).join('')
+        ? hits.map((h,i) => `<button type="button" data-search-hit="${i}"><span>${_vxEsc(h.lbl)}</span><small>${_vxEsc(h.sub)}</small></button>`).join('')
         : '<div style="padding:10px; font-size:12px; color:#7d877f;">لا توجد نتائج مطابقة</div>';
+      drop.querySelectorAll('[data-search-hit]').forEach(button => button.addEventListener('click', () => {
+        vxCloseAllPops();
+        hits[Number(button.dataset.searchHit)]?.fn();
+      }));
       drop.classList.add('open');
     }
     function vxGlobalSearch(q) {
@@ -13218,6 +13241,7 @@
           const stCls = stL === 'completed' ? 'ok' : (_VX_BAD_ST.has(stL) ? 'bad' : (stL === 'processing' ? 'proc' : 'pend'));
           const payOk = stL === 'completed' || stL === 'paid' || stL === 'processing';
           const oidEsc = _vxEsc(o.order_id);
+        const oidArg = _inlineArg(o.order_id);
           return `<tr>
             <td data-l="Order ID"><span class="vx-oid">${oidEsc}</span></td>
             <td data-l="Customer"><div class="vx-cust"><b>${_vxEsc(o.username ? '@' + o.username : (o.user_id || '—'))}</b><small>${_vxEsc(o.user_id || '')}</small></div></td>
@@ -13227,8 +13251,8 @@
             <td data-l="Status"><span class="vx-pill ${stCls}">${_vxEsc(o.status || 'pending')}</span></td>
             <td data-l="Date" style="color:#8c958e; font-size:11.5px; direction:ltr;">${_vxEsc(String(o.date || '—').slice(0, 16))}</td>
             <td data-l="Actions"><div class="vx-act">
-              <button type="button" onclick="openOrderDetail('${oidEsc}')" title="تفاصيل الطلب">▶</button>
-              <select onchange="if(this.value)updateOrderStatus('${oidEsc}',this.value)" title="تحديث الحالة">
+              <button type="button" onclick="openOrderDetail(${oidArg})" title="تفاصيل الطلب">▶</button>
+              <select onchange="if(this.value)updateOrderStatus(${oidArg},this.value)" title="تحديث الحالة">
                 <option value="">حالة...</option><option value="processing">processing</option><option value="completed">completed</option><option value="refunded">refunded</option><option value="cancelled">cancelled</option>
               </select>
             </div></td>
@@ -13587,7 +13611,7 @@
       const tb = document.getElementById('secStaffBody');
       if (!tb) return;
       const list = (STATE && STATE.staff_accounts) || [];
-      tb.innerHTML = list.length ? list.map(s => `<tr><td><code>${_escOrdHtml(s.id)}</code></td><td><b>${_escOrdHtml(s.name)}</b></td><td><span class="badge badge-blue">${_escOrdHtml(s.role)}</span></td><td>${_escOrdHtml(s.created_at || '—')}</td><td><button type="button" class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deleteStaffRoleAccount('${_escOrdHtml(s.id)}')">🗑️ حذف</button></td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا يوجد مشرفون إضافيون بعد.</td></tr>';
+      tb.innerHTML = list.length ? list.map(s => `<tr><td><code>${_escOrdHtml(s.id)}</code></td><td><b>${_escOrdHtml(s.name)}</b></td><td><span class="badge badge-blue">${_escOrdHtml(s.role)}</span></td><td>${_escOrdHtml(s.created_at || '—')}</td><td><button type="button" class="btn-danger" style="padding:4px 8px; font-size:11.5px;" onclick="deleteStaffRoleAccount(${_inlineArg(s.id)})">🗑️ حذف</button></td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا يوجد مشرفون إضافيون بعد.</td></tr>';
     }
 
     async function createStaffRoleAccount() {
@@ -14583,8 +14607,8 @@
           <td style="font-size:11.5px; color:#f87171;">${_escExtHtml((t.ignore_tokens || []).join(' • ') || '—')}</td>
           <td>
             <div class="row" style="gap:6px;">
-              <button class="btn-ok" style="padding:5px 10px;" onclick="loadReceiptTemplateToForm('${_escExtHtml(t.id)}')">📥 اختبار/تعديل</button>
-              <button class="btn-danger" style="padding:5px 10px;" onclick="deleteReceiptTrainingTemplate('${_escExtHtml(t.id)}')">🗑️</button>
+              <button class="btn-ok" style="padding:5px 10px;" onclick="loadReceiptTemplateToForm(${_inlineArg(t.id)})">📥 اختبار/تعديل</button>
+              <button class="btn-danger" style="padding:5px 10px;" onclick="deleteReceiptTrainingTemplate(${_inlineArg(t.id)})">🗑️</button>
             </div>
           </td>
         </tr>`;
@@ -14730,7 +14754,7 @@
             <td><span class="badge badge-blue">${it.kind === 'poll' ? 'Poll' : 'Interactive'}</span> • <span>${_escExtHtml(it.status)}</span></td>
             <td><b>${it.total_votes || 0}</b> صوت / <b>${it.button_clicks || 0}</b> نقرة</td>
             <td>${optsHtml}</td>
-            <td><div class="row" style="gap:5px;"><button class="btn-ok" style="padding:4px 9px;" onclick="publishEngagementResults('${_escExtHtml(it.id)}')">📣 نشر النتائج</button><button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('engagement','${_escExtHtml(it.id)}')">🗑️</button></div></td>
+            <td><div class="row" style="gap:5px;"><button class="btn-ok" style="padding:4px 9px;" onclick="publishEngagementResults(${_inlineArg(it.id)})">📣 نشر النتائج</button><button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('engagement',${_inlineArg(it.id)})">🗑️</button></div></td>
           </tr>`;
         }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد استطلاعات أو حملات تفاعل بعد.</td></tr>';
       }
@@ -14746,7 +14770,7 @@
             <td style="font-size:12px;">${_escExtHtml(g.eligibility)} • فائزين: ${g.winners_count}${g.min_referrals ? ` • إحالات ≥ ${g.min_referrals}` : ''}</td>
             <td><b>${(g.entries || []).length}</b> مشارك موثق</td>
             <td>${g.status === 'completed' ? `<span class="badge badge-success">مكتمل ✅</span><div style="font-size:11.5px; margin-top:3px;">${wNames || '—'}</div>` : `<span class="badge badge-blue">نشط 🎁</span>`}</td>
-            <td><div class="row" style="gap:5px;">${g.status === 'active' ? `<button class="btn-ok" style="padding:4px 9px;" onclick="drawGiveawayWinners('${_escExtHtml(g.id)}')">🎲 سحب الآن</button>` : ''}<button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('giveaway','${_escExtHtml(g.id)}')">🗑️</button></div></td>
+            <td><div class="row" style="gap:5px;">${g.status === 'active' ? `<button class="btn-ok" style="padding:4px 9px;" onclick="drawGiveawayWinners(${_inlineArg(g.id)})">🎲 سحب الآن</button>` : ''}<button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('giveaway',${_inlineArg(g.id)})">🗑️</button></div></td>
           </tr>`;
         }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد سحوبات بعد.</td></tr>';
       }
@@ -14771,7 +14795,7 @@
           <td><b>${_escExtHtml(p.title)}</b><div style="font-size:11px; color:var(--muted);"><code>?start=${_escExtHtml(p.slug)}</code> • ${_escExtHtml((p.text || '').slice(0, 70))}</div></td>
           <td style="font-size:12px;">${_escExtHtml((p.scheduled_at || 'فوري').replace('T', ' '))} • ${_escExtHtml(p.recurrence || 'once')}</td>
           <td><span class="badge ${p.status === 'sent' ? 'badge-success' : (p.status === 'failed' ? 'badge-danger' : 'badge-blue')}">${_escExtHtml(p.status)}</span> (${p.sent_count || 0})</td>
-          <td><button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('post','${_escExtHtml(p.id)}')">🗑️</button></td>
+          <td><button class="btn-danger" style="padding:4px 9px;" onclick="deleteGrowthItem('post',${_inlineArg(p.id)})">🗑️</button></td>
         </tr>`).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد حملات مجدولة بعد.</td></tr>';
       }
     }

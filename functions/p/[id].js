@@ -1,3 +1,4 @@
+import { normalizeBackendOrigin } from '../../edge_security.mjs';
 /**
  * Cloudflare Pages Function: /p/<id>
  * Serves SEO-ready product shell (title, meta, Open Graph, Twitter Card, hreflang, Product JSON-LD)
@@ -64,7 +65,7 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4500) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, { headers, signal: ctrl.signal, cf: { cacheTtl: 0, cacheEverything: false } });
+    const r = await fetch(url, { headers, signal: ctrl.signal, redirect:'error', cf: { cacheTtl: 0, cacheEverything: false } });
     if (!r.ok) return null;
     return await r.json();
   } catch (e) {
@@ -74,9 +75,11 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4500) {
   }
 }
 
-async function loadLiveStoreCatalog() {
+async function loadLiveStoreCatalog(env) {
   const ts = Date.now();
   const entries = [];
+  const stable = normalizeBackendOrigin(env && env.PRODUCTION_API_URL, true);
+  if (stable) entries.push({api_url: stable, updated_at: Date.now(), configured: true});
   await Promise.all([
     (async () => {
       const d = await fetchJsonTimed(`${GH_API_CFG}&_=${ts}`, {
@@ -101,8 +104,8 @@ async function loadLiveStoreCatalog() {
   ]);
   entries.sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0));
   for (const e of entries) {
-    const base = String(e.api_url || '').trim().replace(/\/+$/, '');
-    if (!base.startsWith('https://') || /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(base)) continue;
+    const base = normalizeBackendOrigin(e.api_url, e.configured === true && e.api_url === stable);
+    if (!base) continue;
     const live = await fetchJsonTimed(`${base}/api/public/store?t=${ts}`, {}, 4500);
     if (live && Array.isArray(live.services)) return live;
   }
@@ -113,7 +116,8 @@ async function loadLiveStoreCatalog() {
 
 export async function onRequestGet(context) {
   const rawId = Array.isArray(context.params.id) ? context.params.id[0] : context.params.id;
-  const pid = decodeURIComponent(String(rawId || '').trim());
+  let pid = '';
+  try { pid = decodeURIComponent(String(rawId || '').trim()); } catch (_) {}
   if (!pid) {
     return new Response(render404Html(), {
       status: 404,
@@ -121,7 +125,7 @@ export async function onRequestGet(context) {
     });
   }
 
-  const store = await loadLiveStoreCatalog();
+  const store = await loadLiveStoreCatalog(context.env);
   const services = (store && Array.isArray(store.services)) ? store.services : [];
   const product = services.find((s) => String(s && s.id) === pid);
   if (!product) {
@@ -177,23 +181,23 @@ export async function onRequestGet(context) {
   }
   const jsonLdScript = `<script type="application/ld+json">\n${JSON.stringify(productJsonLd, null, 2).replace(/<\//g, '<\\/')}\n</script>`;
 
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escHtml(pageTitle)}</title>`);
-  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escHtml(metaDesc)}">`);
-  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escHtml(prodUrl)}">`);
-  html = html.replace(/<link\s+rel="alternate"\s+hreflang="ar"\s+href="[^"]*"\s*\/?>/i, `<link rel="alternate" hreflang="ar" href="${escHtml(prodUrl)}">`);
-  html = html.replace(/<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i, `<link rel="alternate" hreflang="en" href="${escHtml(prodUrlEn)}">`);
-  html = html.replace(/<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i, `<link rel="alternate" hreflang="x-default" href="${escHtml(prodUrl)}">`);
-  html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:type" content="product">`);
-  html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escHtml(pageTitle)}">`);
-  html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escHtml(metaDesc)}">`);
-  html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escHtml(prodUrl)}">`);
-  html = html.replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${escHtml(absImg)}">`);
-  html = html.replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:alt" content="${escHtml(titleName)}">`);
-  html = html.replace(/<meta\s+name="twitter:card"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:card" content="summary_large_image">`);
-  html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escHtml(pageTitle)}">`);
-  html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escHtml(metaDesc)}">`);
-  html = html.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escHtml(absImg)}">`);
-  html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i, jsonLdScript);
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escHtml(pageTitle)}</title>`);
+  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${escHtml(metaDesc)}">`);
+  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, () => `<link rel="canonical" href="${escHtml(prodUrl)}">`);
+  html = html.replace(/<link\s+rel="alternate"\s+hreflang="ar"\s+href="[^"]*"\s*\/?>/i, () => `<link rel="alternate" hreflang="ar" href="${escHtml(prodUrl)}">`);
+  html = html.replace(/<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i, () => `<link rel="alternate" hreflang="en" href="${escHtml(prodUrlEn)}">`);
+  html = html.replace(/<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i, () => `<link rel="alternate" hreflang="x-default" href="${escHtml(prodUrl)}">`);
+  html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:type" content="product">`);
+  html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:title" content="${escHtml(pageTitle)}">`);
+  html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:description" content="${escHtml(metaDesc)}">`);
+  html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:url" content="${escHtml(prodUrl)}">`);
+  html = html.replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:image" content="${escHtml(absImg)}">`);
+  html = html.replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:image:alt" content="${escHtml(titleName)}">`);
+  html = html.replace(/<meta\s+name="twitter:card"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:card" content="summary_large_image">`);
+  html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:title" content="${escHtml(pageTitle)}">`);
+  html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:description" content="${escHtml(metaDesc)}">`);
+  html = html.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:image" content="${escHtml(absImg)}">`);
+  html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i, () => jsonLdScript);
 
   return new Response(html, {
     status: 200,

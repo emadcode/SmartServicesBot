@@ -107,9 +107,9 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous" defer></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="/sync.js?v=3.2.0"></script>
+<script src="/sync.js?v=3.3.0"></script>
 <style>
   :root {
     color-scheme: dark;
@@ -1889,10 +1889,10 @@ function renderCartDrawer() {
           <div style="font-size:12.5px; color:var(--accent-2); font-weight:800;">${fmtPrice(c.price_egp * (c.qty || 1))}</div>
         </div>
         <div class="cart-qty-ctrl">
-          <button class="cart-qty-btn" onclick="updateCartQty('${c.id}', -1)">-</button>
-          <span>${c.qty || 1}</span>
-          <button class="cart-qty-btn" onclick="updateCartQty('${c.id}', 1)">+</button>
-          <button class="cart-qty-btn" style="color:var(--danger);" onclick="removeFromCart('${c.id}')" title="${_isEn() ? 'Remove' : 'حذف'}" aria-label="${_isEn() ? 'Remove' : 'حذف'}">🗑️</button>
+          <button class="cart-qty-btn" onclick="updateCartQty(${inlineJsArg(c.id)}, -1)">-</button>
+          <span>${escapeHtml(c.qty || 1)}</span>
+          <button class="cart-qty-btn" onclick="updateCartQty(${inlineJsArg(c.id)}, 1)">+</button>
+          <button class="cart-qty-btn" style="color:var(--danger);" onclick="removeFromCart(${inlineJsArg(c.id)})" title="${_isEn() ? 'Remove' : 'حذف'}" aria-label="${_isEn() ? 'Remove' : 'حذف'}">🗑️</button>
         </div>
       </div>
     `).join('');
@@ -1942,7 +1942,7 @@ function renderCartCrossSell() {
   box.innerHTML = `<div style="font-size:12px; font-weight:800; color:var(--accent-2);">${_isEn() ? '✨ Complete your bundle (Recommended)' : '✨ أكمل باقتك (توصيات مقترحة)'}</div>` + picks.map(p => `
     <div class="cross-sell-item">
       <div style="min-width:0; flex:1;"><b style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</b><span class="bidi-ltr" style="color:var(--accent-2);">${fmtPrice(p.price_egp)}</span></div>
-      <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="addToCart('${escapeAttr(p.id)}'); renderCartDrawer();">${_isEn() ? '+ Add' : '+ أضف'}</button>
+      <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:11px;" onclick="addToCart(${inlineJsArg(p.id)}); renderCartDrawer();">${_isEn() ? '+ Add' : '+ أضف'}</button>
     </div>
   `).join('');
 }
@@ -1984,7 +1984,7 @@ function _renderOpenFromBotCard() {
   const cta = en ? 'Open Store in Telegram Bot' : 'افتح المتجر من داخل البوت';
   return `<div class="bot-gate-card" style="text-align:center; padding:18px 14px; background:var(--surface); border:1px solid var(--border); border-radius:14px;">
     <div style="font-size:13.5px; color:var(--text); line-height:1.7; margin-bottom:12px;">${escapeHtml(msg)}</div>
-    <a class="btn" href="${botUrl}" target="_blank" rel="noopener" style="width:100%; justify-content:center;">${escapeHtml(cta)}</a>
+    <a class="btn" href="${escapeAttr(botUrl)}" target="_blank" rel="noopener" style="width:100%; justify-content:center;">${escapeHtml(cta)}</a>
   </div>`;
 }
 
@@ -2001,7 +2001,7 @@ async function _ensureTgSession() {
 }
 
 function _getCheckoutIdempotencyKey() {
-  const fp = CART.map(c => `${c.id}:${c.qty || 1}`).sort().join('|') + '|' + SELECTED_PAY_METHOD + '|' + (APPLIED_COUPON ? APPLIED_COUPON.code : '');
+  const fp = CART.map(c => `${c.id}:${escapeHtml(c.qty || 1)}`).sort().join('|') + '|' + SELECTED_PAY_METHOD + '|' + (APPLIED_COUPON ? APPLIED_COUPON.code : '');
   try {
     const saved = JSON.parse(sessionStorage.getItem('ss_checkout_idem') || 'null');
     if (saved && saved.fp === fp && saved.key) return saved.key;
@@ -2051,7 +2051,7 @@ async function _pollPaymobOrderStatus(orderId, attempt = 0) {
         }
         if (invBox && _isTgSessionActive()) {
           invBox.style.display = 'flex';
-          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(orderId)}')">${_isEn() ? '🧾 View / Download E-Invoice' : '🧾 عرض / تحميل الفاتورة الإلكترونية'}</button>`;
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice(${inlineJsArg(orderId)})">${_isEn() ? '🧾 View / Download E-Invoice' : '🧾 عرض / تحميل الفاتورة الإلكترونية'}</button>`;
         }
         return;
       }
@@ -2124,7 +2124,7 @@ async function openCheckoutModal() {
   _stopPaymobPolling();
   const iframeBox = document.getElementById('paymobIframeBox');
   if (iframeBox) { iframeBox.style.display = 'none'; iframeBox.innerHTML = ''; }
-  document.getElementById('checkoutSummaryItems').innerHTML = CART.map(c => `• ${c.name} (×${c.qty || 1})`).join('<br>');
+  document.getElementById('checkoutSummaryItems').innerHTML = CART.map(c => `• ${escapeHtml(c.name)} (×${escapeHtml(c.qty || 1)})`).join('<br>');
   document.getElementById('checkoutTotalTxt').textContent = document.getElementById('cartGrandTotalTxt').textContent;
   const s2 = document.getElementById('chkStep2'), s3 = document.getElementById('chkStep3');
   if (s2) { s2.className = 'chk-step active'; }
@@ -2211,9 +2211,11 @@ async function submitCheckoutOrder() {
     });
     const data = await res.json();
     if (res.ok && data.order_id && SELECTED_PAY_METHOD === 'paymob' && data.iframe_url) {
+      const gatewayUrl = new URL(String(data.iframe_url));
+      if (gatewayUrl.origin !== 'https://accept.paymob.com' || !gatewayUrl.pathname.startsWith('/api/acceptance/iframes')) throw new Error('Unsafe payment gateway');
       if (iframeBox) {
         iframeBox.style.display = 'block';
-        iframeBox.innerHTML = `<iframe src="${escapeAttr(data.iframe_url)}" title="Paymob Secure Checkout" style="width:100%; height:460px; border:0; display:block;" allow="payment"></iframe>`;
+        iframeBox.innerHTML = `<iframe src="${escapeAttr(gatewayUrl.href)}" title="Paymob Secure Checkout" style="width:100%; height:460px; border:0; display:block;" allow="payment"></iframe>`;
       }
       _pollPaymobOrderStatus(data.order_id, 0);
     } else if (res.ok && data.order_id) {
@@ -2237,7 +2239,7 @@ async function submitCheckoutOrder() {
         st.innerHTML = `✅ <b>${escapeHtml(data.message || defMsg)}</b><br>${oidLbl} <code>${escapeHtml(data.order_id)}</code>` + (data.bundle_applied ? bndTxt : '');
         if (invBox && _isTgSessionActive()) {
           invBox.style.display = 'flex';
-          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice('${escapeAttr(data.order_id)}')">${_isEn() ? '🧾 View / Download E-Invoice' : '🧾 عرض / تحميل الفاتورة الإلكترونية'}</button>`;
+          invBox.innerHTML = `<button type="button" class="btn btn-ghost" style="width:100%;" onclick="openOrderInvoice(${inlineJsArg(data.order_id)})">${_isEn() ? '🧾 View / Download E-Invoice' : '🧾 عرض / تحميل الفاتورة الإلكترونية'}</button>`;
         }
         showToast(_isEn() ? 'Your order has been submitted!' : 'تم إرسال طلبك بنجاح!', '🎉');
       }
@@ -2247,19 +2249,35 @@ async function submitCheckoutOrder() {
     }
   } catch(e) {
     st.style.color = '#f43f5e';
-    st.textContent = _isEn() ? '⚠️ Unable to reach server right now' : '⚠️ تعذر الاتصال بالسيرفر الآن';
+    st.textContent = _isEn() ? '⚠️ Order result unknown. Check your bot orders before retrying.' : '⚠️ لم تتأكد نتيجة الطلب. راجع طلباتك داخل البوت قبل إعادة المحاولة.';
   } finally {
     _CHECKOUT_IN_FLIGHT = false;
     btn.disabled = false;
   }
 }
 
-function openOrderInvoice(orderId) {
+async function openOrderInvoice(orderId) {
   if (!window.SmartSync || !SmartSync.getApiUrl()) return showToast(_isEn() ? 'Connect to server to view invoice' : 'اتصل بالسيرفر لعرض الفاتورة', '⚠️');
   const tok = SmartSync.getSessionToken ? SmartSync.getSessionToken() : '';
   if (!tok) return showToast(_isEn() ? 'Open store from Telegram bot to view invoice' : 'افتح المتجر من داخل البوت لعرض الفاتورة', '⚠️');
-  const url = SmartSync.getApiUrl().replace(/\/$/, '') + `/api/public/invoice/${encodeURIComponent(orderId)}?format=html&session=${encodeURIComponent(tok)}`;
-  window.open(url, '_blank', 'noopener');
+  const tab = window.open('about:blank', '_blank');
+  if (tab) tab.opener = null;
+  try {
+    const res = await SmartSync.fetchApi('/api/public/invoice/' + encodeURIComponent(orderId) + '?format=html', {headers: {Authorization: 'Bearer ' + tok}, cache:'no-store', redirect:'error'});
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) throw Error('Invoice unavailable');
+    const page = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.replace(page);
+    else {
+      const link = document.createElement('a');
+      link.href = page;
+      link.download = 'invoice.html';
+      link.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(page), 120000);
+  } catch (_) {
+    if (tab) tab.close();
+    showToast(_isEn() ? 'Invoice unavailable; please reopen the store' : 'تعذر عرض الفاتورة، افتح المتجر مرة أخرى', '⚠️');
+  }
 }
 
 async function openWalletModal() {
@@ -2295,6 +2313,10 @@ function escapeHtml(s) {
 function escapeAttr(s) {
   return escapeHtml(s).replace(/'/g, '&#39;');
 }
+// A JS string literal inside an HTML event attribute needs both encodings.
+function inlineJsArg(v) {
+  return escapeAttr(JSON.stringify(String(v ?? '')));
+}
 function _assetUrl(u, fallback = '/bot_logo.png') {
   const s = String(u || '').trim() || fallback;
   if (/^(https?:|data:)/i.test(s)) return s;
@@ -2312,7 +2334,7 @@ function renderSearchSuggestions() {
   if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
   const matches = (STORE.services || []).filter(s => ((s.name || '') + ' ' + (s.category || '')).toLowerCase().includes(q)).slice(0, 6);
   if (!matches.length) { box.classList.remove('open'); box.innerHTML = ''; return; }
-  box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal('${escapeAttr(s.id)}');hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${fmtPrice(s.price_egp)}</b></div>`).join('');
+  box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal(${inlineJsArg(s.id)});hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${fmtPrice(s.price_egp)}</b></div>`).join('');
   box.classList.add('open');
 }
 function hideSearchSuggestions() {
@@ -2349,8 +2371,8 @@ async function checkModalWallet() {
     }
     if (!data.found) {
       resEl.innerHTML = en
-        ? `⚠️ Account not found. <a href="${rechargeUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);">Open Bot</a>`
-        : `⚠️ لم يتم العثور على الحساب. <a href="${rechargeUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);">افتح البوت</a>`;
+        ? `⚠️ Account not found. <a href="${escapeAttr(rechargeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);">Open Bot</a>`
+        : `⚠️ لم يتم العثور على الحساب. <a href="${escapeAttr(rechargeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);">افتح البوت</a>`;
       if (ordEl) ordEl.innerHTML = en ? 'No orders found for this account.' : 'لا توجد طلبات مسجلة لهذا الحساب.';
       if (subsEl) subsEl.innerHTML = en ? 'No active subscriptions.' : 'لا توجد اشتراكات نشطة.';
       return;
@@ -2367,9 +2389,9 @@ async function checkModalWallet() {
         <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span>${en ? 'Referrals' : 'الإحالات'} (+${data.referral_bonus_egp ?? 5} EGP):</span><b>${data.referrals_count}</b></div>
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           <input readonly value="${escapeAttr(refLink)}" class="search-input" style="font-size:11px; direction:ltr; padding:6px 8px;">
-          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:11px;" onclick="navigator.clipboard?.writeText('${escapeAttr(refLink)}'); showToast('${en ? 'Referral link copied!' : 'تم نسخ رابط الإحالة!'}', '🎁')">${en ? '📋 Copy' : '📋 نسخ'}</button>
+          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:11px;" onclick="navigator.clipboard?.writeText(${inlineJsArg(refLink)}); showToast('${en ? 'Referral link copied!' : 'تم نسخ رابط الإحالة!'}', '🎁')">${en ? '📋 Copy' : '📋 نسخ'}</button>
         </div>
-        <a class="btn" style="width:100%;" href="${rechargeUrl}" target="_blank" rel="noopener noreferrer">${en ? '💳 Top Up via Bot' : '💳 شحن الرصيد عبر البوت'}</a>
+        <a class="btn" style="width:100%;" href="${escapeAttr(rechargeUrl)}" target="_blank" rel="noopener noreferrer">${en ? '💳 Top Up via Bot' : '💳 شحن الرصيد عبر البوت'}</a>
       </div>
       ${txHtml}
     `;
@@ -2385,7 +2407,7 @@ async function checkModalWallet() {
             return `<div style="border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px;">
               <div style="display:flex; justify-content:space-between; gap:8px;">
                 <div><b>${escapeHtml(o.service_name || (en ? 'Order' : 'طلب'))}</b><div style="font-size:11px; color:var(--muted);">${escapeHtml(o.order_id || '')} • ${escapeHtml(o.date || '')}</div></div>
-                <div style="text-align:end;"><b class="bidi-ltr" style="color:var(--accent-2);">${escapeHtml(String(o.price || ''))} EGP</b><br>${o.order_id ? `<button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:11px; margin-top:4px;" onclick="openOrderInvoice('${escapeAttr(o.order_id)}', '${escapeAttr(uid)}')">${en ? '🧾 Invoice' : '🧾 الفاتورة'}</button>` : ''}</div>
+                <div style="text-align:end;"><b class="bidi-ltr" style="color:var(--accent-2);">${escapeHtml(String(o.price || ''))} EGP</b><br>${o.order_id ? `<button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:11px; margin-top:4px;" onclick="openOrderInvoice(${inlineJsArg(o.order_id)}, ${inlineJsArg(uid)})">${en ? '🧾 Invoice' : '🧾 الفاتورة'}</button>` : ''}</div>
               </div>
               ${tl ? `<div class="tl-wrap">${tl}</div>` : ''}
             </div>`;
@@ -2401,7 +2423,7 @@ async function checkModalWallet() {
               <b>${escapeHtml(sb.service_name)}</b>
               <div style="font-size:11px; color:var(--muted);">${en ? 'Expires:' : 'ينتهي:'} ${escapeHtml(sb.expires_at)} • ${en ? 'Left:' : 'متبقي:'} <b style="color:${sb.days_left <= 5 ? '#f59e0b' : '#10b981'};">${sb.days_left} ${en ? 'days' : 'يوم'}</b></div>
             </div>
-            ${sb.service_id ? `<button type="button" class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="addToCart('${escapeAttr(sb.service_id)}'); closeWalletModal(); openCartDrawer();">${en ? '🔄 Renew' : '🔄 تجديد'}</button>` : ''}
+            ${sb.service_id ? `<button type="button" class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="addToCart(${inlineJsArg(sb.service_id)}); closeWalletModal(); openCartDrawer();">${en ? '🔄 Renew' : '🔄 تجديد'}</button>` : ''}
           </div>`).join('')
         : (en ? 'No time-limited subscriptions recorded right now.' : 'لا توجد اشتراكات بمدة زمنية مسجلة حالياً.');
     }
@@ -2452,7 +2474,7 @@ async function trackOrderNow() {
       const stLbl = _isEn() ? 'Status:' : 'الحالة:';
       const totLbl = _isEn() ? 'Total:' : 'الإجمالي:';
       const invBtnLbl = _isEn() ? '🧾 View / Download Invoice' : '🧾 عرض / تحميل الفاتورة';
-      el.innerHTML = `✅ ${stLbl} <b>${escapeHtml(o.status)}</b> • ${totLbl} <b class="bidi-ltr">${escapeHtml(String(tot))} EGP</b>${tl ? `<div class="tl-wrap">${tl}</div>` : ''}<button type="button" class="btn btn-ghost" style="margin-top:10px; width:100%; font-size:12px;" onclick="openOrderInvoice('${escapeAttr(oid)}')">${invBtnLbl}</button>`;
+      el.innerHTML = `✅ ${stLbl} <b>${escapeHtml(o.status)}</b> • ${totLbl} <b class="bidi-ltr">${escapeHtml(String(tot))} EGP</b>${tl ? `<div class="tl-wrap">${tl}</div>` : ''}<button type="button" class="btn btn-ghost" style="margin-top:10px; width:100%; font-size:12px;" onclick="openOrderInvoice(${inlineJsArg(oid)})">${invBtnLbl}</button>`;
     } else el.textContent = _isEn() ? '⚠️ Order not found.' : '⚠️ لم يتم العثور على الطلب.';
   } catch(e) { el.textContent = _isEn() ? '⚠️ Unable to reach server.' : '⚠️ تعذر الاتصال بالسيرفر.'; }
 }
@@ -2646,7 +2668,7 @@ function renderHeroBento() {
   el.innerHTML = top.map(s => {
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     return `
-      <div class="hb-item" onclick="openSrvModal('${escapeAttr(s.id)}')">
+      <div class="hb-item" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="hb-top">
           <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
           <div class="hb-name">${escapeHtml(s.name)}</div>
@@ -2683,14 +2705,14 @@ function renderCategories() {
       const disp = c === 'ALL'
         ? (en ? `All (${STORE.services.length})` : `الكل (${STORE.services.length})`)
         : `${cleanName} (${counts[c]})`;
-      return `<button class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${escapeAttr(c)}')">${escapeHtml(disp)}</button>`;
+      return `<button class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)})">${escapeHtml(disp)}</button>`;
     }).join('');
   }
   if (megaGrid) {
     megaGrid.innerHTML = Object.keys(counts).slice(0, 8).map(c => {
       const disp = _tCat(c).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
       const icName = _catLucideIcon(c);
-      return `<button type="button" class="mega-item" onclick="selectCategory('${escapeAttr(c)}'); scrollToCatalog(); document.getElementById('navMegaWrap')?.classList.remove('open');">
+      return `<button type="button" class="mega-item" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog(); document.getElementById('navMegaWrap')?.classList.remove('open');">
         <span style="display:flex; align-items:center; gap:8px; min-width:0;"><i data-lucide="${icName}" class="ico ico-sm" style="color:var(--accent-2);"></i><span style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(disp)}</span></span>
         <span style="font-size:11px; color:var(--muted);">${counts[c]}</span>
       </button>`;
@@ -2702,7 +2724,7 @@ function renderCategories() {
       const unitLbl = en ? 'items' : 'خدمة';
       const icName = _catLucideIcon(c);
       return `
-      <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory('${escapeAttr(c)}'); scrollToCatalog();">
+      <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog();">
         <div class="cat-card-ic"><i data-lucide="${icName}" class="ico"></i></div>
         <div class="cat-card-title">${escapeHtml(disp)}</div>
         <div class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</div>
@@ -2730,7 +2752,7 @@ function renderSpotlights() {
   if (offWrap && offEl && offers.length) {
     offWrap.style.display = 'block';
     offEl.innerHTML = offers.map(s => `
-      <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
+      <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
           <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
@@ -2747,7 +2769,7 @@ function renderSpotlights() {
   if (bWrap && bEl && best.length) {
     bWrap.style.display = 'block';
     bEl.innerHTML = best.map(s => `
-      <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
+      <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
           <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
@@ -2922,21 +2944,21 @@ function renderServices() {
     const cardVideoControl = (s.video_show_card === false)
       ? ''
       : (cardDemo
-          ? `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ ${en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة'}</button>`
-          : `<button type="button" class="card-watch-btn" onclick="openVideoModal('${escapeAttr(s.id)}', event)">▶ ${en ? 'Preview' : 'عرض تفاعلي'}</button>`);
+          ? `<button type="button" class="card-watch-btn" onclick="openVideoModal(${inlineJsArg(s.id)}, event)">▶ ${en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة'}</button>`
+          : `<button type="button" class="card-watch-btn" onclick="openVideoModal(${inlineJsArg(s.id)}, event)">▶ ${en ? 'Preview' : 'عرض تفاعلي'}</button>`);
     const shortDesc = _stripRawHtml(s.description || '');
     const catClean = _tCat(s.cat_label || 'خدمة رقمية').replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
     const cardStateCls = [!avail ? 'is-out' : '', (s.is_offer || pct > 4) ? 'is-discounted' : ''].filter(Boolean).join(' ');
     const badgeClean = _tFrag(s.feature_badge || (en ? 'Featured' : 'مميز')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
     return `
-      <div class="p-card ${cardStateCls}" onclick="openSrvModal('${escapeAttr(s.id)}')">
+      <div class="p-card ${cardStateCls}" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="p-media">
-          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src='${escapeAttr(bannerFallback)}';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
-          <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist('${escapeAttr(s.id)}', event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
+          <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
+          <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
           <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
           ${cardVideoControl}
-          <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare('${escapeAttr(s.id)}', event)" title="${en ? 'Compare' : 'مقارنة'}">${isCmp ? '✓' : (en ? 'Compare' : 'قارن')}</button>
+          <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)" title="${en ? 'Compare' : 'مقارنة'}">${isCmp ? '✓' : (en ? 'Compare' : 'قارن')}</button>
         </div>
         <div class="p-body">
           <div class="p-meta">
@@ -2958,8 +2980,8 @@ function renderServices() {
             <span style="font-size:11px; color:var(--success); font-weight:700;">${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))}</span>
           </div>
           <div class="p-btns">
-            <button class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}', event)">${en ? 'Add to Cart' : 'أضف للسلة'}</button>
-            <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal('${escapeAttr(s.id)}')">${en ? 'Details' : 'التفاصيل'}</button>
+            <button class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}, event)">${en ? 'Add to Cart' : 'أضف للسلة'}</button>
+            <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal(${inlineJsArg(s.id)})">${en ? 'Details' : 'التفاصيل'}</button>
           </div>
         </div>
       </div>
@@ -2980,7 +3002,7 @@ function renderNews() {
     return `
     <a class="news-item" href="${safeUrl}" target="_blank" rel="noopener noreferrer">
       <img class="news-thumb" src="${safeImg}" onerror="this.style.display='none'" alt="">
-      <div class="news-info"><h4>${escapeHtml(n.title || '')}</h4><span class="news-src">🔗 ${_tFrag(n.source || 'أخبار التقنية')}</span></div>
+      <div class="news-info"><h4>${escapeHtml(n.title || '')}</h4><span class="news-src">🔗 ${escapeHtml(_tFrag(n.source || 'أخبار التقنية'))}</span></div>
     </a>
   `;
   }).join('');
@@ -3096,8 +3118,8 @@ function openVideoModal(id, ev) {
     if (badgeEl) badgeEl.textContent = mfgBadge + (demo.channel ? ' • ' + demo.channel : '');
     stage.innerHTML = `
       <span class="media-badge">${escapeHtml(mfgBadge)}</span>
-      <button type="button" class="yt-thumb-btn" onclick="playModalVideoEmbed('${escapeAttr(demo.id)}', '${escapeAttr(mfgBadge)}', '${escapeAttr(_assetUrl(s.banner_img, '/hero_ai.jpg'))}')">
-        <img src="${escapeAttr(_assetUrl(demo.thumb, '/hero_ai.jpg'))}" alt="${escapeAttr(s.name)}" loading="lazy" onerror="this.src='${escapeAttr(_assetUrl(s.banner_img, '/hero_ai.jpg'))}'">
+      <button type="button" class="yt-thumb-btn" onclick="playModalVideoEmbed(${inlineJsArg(demo.id)}, ${inlineJsArg(mfgBadge)}, ${inlineJsArg(_assetUrl(s.banner_img, '/hero_ai.jpg'))})">
+        <img src="${escapeAttr(_assetUrl(demo.thumb, '/hero_ai.jpg'))}" alt="${escapeAttr(s.name)}" loading="lazy" onerror="this.src=${inlineJsArg(_assetUrl(s.banner_img, '/hero_ai.jpg'))}">
         <span class="yt-play-circle">▶</span>
       </button>
     `;
@@ -3165,7 +3187,7 @@ function renderRecentlyViewed() {
   if (!items.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = 'block';
   grid.innerHTML = items.map(s => `
-    <div class="rail-card" onclick="openSrvModal('${escapeAttr(s.id)}')">
+    <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
       <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}" loading="lazy">
       <div style="flex:1; min-width:0;">
         <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
@@ -3198,7 +3220,7 @@ function showSrvDemoThumb(ytId, label) {
   const mfgBadge = _isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة';
   stage.innerHTML = `
     <span class="media-badge">${escapeHtml(mfgBadge)}</span>
-    <button type="button" class="yt-thumb-btn" onclick="playSrvDemoVideo('${escapeAttr(ytId)}', '${escapeAttr(mfgBadge)}')">
+    <button type="button" class="yt-thumb-btn" onclick="playSrvDemoVideo(${inlineJsArg(ytId)}, ${inlineJsArg(mfgBadge)})">
       <img src="https://i.ytimg.com/vi/${escapeAttr(ytId)}/hqdefault.jpg" alt="Video preview" loading="lazy" onerror="this.src='/hero_ai.jpg'">
       <span class="yt-play-circle">▶</span>
     </button>
@@ -3297,7 +3319,7 @@ function openCompareModal() {
       <tr><td>${en ? 'Delivery' : 'التسليم'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')))}</td>`).join('')}</tr>
       <tr><td>${en ? 'Warranty' : 'الضمان'}</td>${items.map(s => `<td>${escapeHtml(_tFrag(s.warranty || (en ? 'Per Plan Terms' : 'حسب شروط الباقة')))}</td>`).join('')}</tr>
       <tr><td>${en ? 'Devices' : 'الأجهزة'}</td>${items.map(s => `<td>${escapeHtml(getSupportedDevices(s).join(' • '))}</td>`).join('')}</tr>
-      <tr><td>${en ? 'Action' : 'إجراء'}</td>${items.map(s => `<td><button class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="closeCompareModal(); addToCart('${escapeAttr(s.id)}'); openCartDrawer();">${en ? '🛒 Add' : '🛒 أضف'}</button></td>`).join('')}</tr>
+      <tr><td>${en ? 'Action' : 'إجراء'}</td>${items.map(s => `<td><button class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="closeCompareModal(); addToCart(${inlineJsArg(s.id)}); openCartDrawer();">${en ? '🛒 Add' : '🛒 أضف'}</button></td>`).join('')}</tr>
     </tbody>
   </table>`;
   ov.classList.add('open');
@@ -3324,7 +3346,7 @@ function renderBundles() {
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid var(--border); padding-top:10px;">
         <div><span class="p-old-val">${fmtPrice(b.original_total)}</span> <b style="font-size:17px; color:var(--success);">${fmtPrice(b.bundle_price)}</b></div>
-        <button type="button" class="btn" style="padding:7px 14px; font-size:12.5px;" onclick="addBundleToCart('${escapeAttr(b.id)}')">${_isEn() ? 'Add Bundle' : 'أضف الباقة'}</button>
+        <button type="button" class="btn" style="padding:7px 14px; font-size:12.5px;" onclick="addBundleToCart(${inlineJsArg(b.id)})">${_isEn() ? 'Add Bundle' : 'أضف الباقة'}</button>
       </div>
     </div>
   `).join('');
@@ -3404,7 +3426,7 @@ async function loadProductReviews(sid) {
       const verifiedMark = r.verified ? `<span class="verified-buy-mark" style="font-size:11px; color:#10b981; font-weight:700; margin-inline-start:6px;">${en ? '✓ Verified Purchase' : '✓ شراء موثق'}</span>` : '';
       const photoUrl = r.photo_url ? _assetUrl((window.API_BASE && String(r.photo_url).startsWith('/') ? API_BASE + r.photo_url : r.photo_url), '') : '';
       const photoHtml = photoUrl
-        ? `<div style="margin-top:8px;"><img src="${escapeAttr(photoUrl)}" onclick="openImgLightbox('${escapeAttr(photoUrl)}')" style="max-width:110px; max-height:90px; border-radius:10px; border:1px solid var(--border); cursor:pointer; object-fit:cover;" alt="Review photo" loading="lazy"></div>`
+        ? `<div style="margin-top:8px;"><img src="${escapeAttr(photoUrl)}" onclick="openImgLightbox(${inlineJsArg(photoUrl)})" style="max-width:110px; max-height:90px; border-radius:10px; border:1px solid var(--border); cursor:pointer; object-fit:cover;" alt="Review photo" loading="lazy"></div>`
         : '';
       return `
       <div class="review-card">
@@ -3568,7 +3590,7 @@ function _renderPdpNonReadyState(state, id) {
       <p style="margin:0 0 22px; font-size:14.5px; color:var(--muted); line-height:1.75;">${descTxt}</p>
       <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
         <button type="button" class="btn" onclick="closeProductDetailPage(); scrollToCatalog();">${backBtnTxt}</button>
-        <a class="btn btn-ghost" href="${botUrl}" target="_blank" rel="noopener">${supportTxt}</a>
+        <a class="btn btn-ghost" href="${escapeAttr(botUrl)}" target="_blank" rel="noopener">${supportTxt}</a>
       </div>
     </div>
   `;
@@ -3625,29 +3647,29 @@ function openSrvModal(id, updateHash = true) {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
         <div style="font-size:12.5px; color:var(--muted); display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
           <button type="button" class="btn btn-ghost" style="padding:6px 13px; font-size:12px;" onclick="closeProductDetailPage()">${en ? '← Back to Store' : '← العودة للمتجر'}</button>
-          <span>/</span><button type="button" style="background:none;border:none;padding:0;color:var(--accent-2);font:inherit;cursor:pointer;font-weight:700;" onclick="closeProductDetailPage();selectCategory('${escapeAttr(s.cat_label || 'ALL')}');scrollToCatalog();">${escapeHtml(_tCat(s.cat_label || 'الخدمات'))}</button>
+          <span>/</span><button type="button" style="background:none;border:none;padding:0;color:var(--accent-2);font:inherit;cursor:pointer;font-weight:700;" onclick="closeProductDetailPage();selectCategory(${inlineJsArg(s.cat_label || 'ALL')});scrollToCatalog();">${escapeHtml(_tCat(s.cat_label || 'الخدمات'))}</button>
           <span>/</span><b style="color:var(--text);">${escapeHtml(s.name)}</b>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          <button type="button" id="pdpWishBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; ${inWish ? 'border-color:rgba(244,63,94,0.6);' : ''}" onclick="toggleWishlist('${escapeAttr(s.id)}', event)">${inWish ? (en ? '❤️ Saved' : '❤️ في المفضلة') : (en ? '🤍 Wishlist' : '🤍 المفضلة')}</button>
-          <button type="button" id="pdpCompareBtn" class="btn btn-ghost" style="padding:5px 12px; font-size:12px; ${inCmp ? 'border-color:var(--accent-2);' : ''}" onclick="toggleCompare('${escapeAttr(s.id)}', event)">${inCmp ? (en ? '✓ In Compare' : '✓ في المقارنة') : (en ? 'Compare' : 'قارن')}</button>
+          <button type="button" id="pdpWishBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; ${inWish ? 'border-color:rgba(244,63,94,0.6);' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)">${inWish ? (en ? '❤️ Saved' : '❤️ في المفضلة') : (en ? '🤍 Wishlist' : '🤍 المفضلة')}</button>
+          <button type="button" id="pdpCompareBtn" class="btn btn-ghost" style="padding:5px 12px; font-size:12px; ${inCmp ? 'border-color:var(--accent-2);' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)">${inCmp ? (en ? '✓ In Compare' : '✓ في المقارنة') : (en ? 'Compare' : 'قارن')}</button>
           <button type="button" id="pdpOpenCompareBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; display:${COMPARE_IDS.length ? 'inline-flex' : 'none'}; border-color:var(--accent-2);" onclick="openCompareModal()">${en ? 'View Compare' : 'عرض المقارنة'} (${COMPARE_IDS.length})</button>
-          <button type="button" class="btn btn-ghost" style="padding:5px 11px; font-size:12px;" onclick="copyProductShareLink('${escapeAttr(s.id)}')">${en ? 'Share' : 'مشاركة'}</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 11px; font-size:12px;" onclick="copyProductShareLink(${inlineJsArg(s.id)})">${en ? 'Share' : 'مشاركة'}</button>
         </div>
       </div>
       <div class="pdp-grid">
         <div class="pdp-panel">
           <div id="srvMediaStage" class="media-stage">
             <span class="media-badge">${en ? 'Product Preview' : 'معاينة المنتج'}</span>
-            <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onclick="openImgLightbox(this.src)" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src='${escapeAttr(mainFallback)}';}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}">
+            <img src="${escapeAttr(mainImg)}" style="width:100%; height:100%; object-fit:cover; display:block;" onclick="openImgLightbox(this.src)" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(mainFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}">
           </div>
           <div class="media-switch-bar">
-            <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage('${escapeAttr(mainImg)}', '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
-            ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showSrvDemoThumb('${escapeAttr(demo.id)}', '${escapeAttr(demo.label)}')">${en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة'}</button>` : ''}
-            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo('${escapeAttr(s.id)}')">${en ? 'Interactive Specs' : 'عرض المواصفات'}</button>
-            <button type="button" class="media-tab-btn" onclick="openImgLightbox('${escapeAttr(mainImg)}')">${en ? 'Zoom' : 'تكبير الصورة'}</button>
+            <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage(${inlineJsArg(mainImg)}, '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
+            ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showSrvDemoThumb(${inlineJsArg(demo.id)}, ${inlineJsArg(demo.label)})">${en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة'}</button>` : ''}
+            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo(${inlineJsArg(s.id)})">${en ? 'Interactive Specs' : 'عرض المواصفات'}</button>
+            <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})">${en ? 'Zoom' : 'تكبير الصورة'}</button>
           </div>
-          ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage('${escapeAttr(g)}', '${en ? 'Product Gallery' : 'معرض المنتج'}', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
+          ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage(${inlineJsArg(g)}, '${en ? 'Product Gallery' : 'معرض المنتج'}', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
           <div style="margin-top:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
               <h3 style="margin:0; font-size:15px;">${en ? 'Verified Customer Reviews' : 'تقييمات العملاء الموثقة'}</h3>
@@ -3663,7 +3685,7 @@ function openSrvModal(id, updateHash = true) {
               <input id="pdpRevComment" class="search-input" placeholder="${en ? 'Share your experience...' : 'اكتب رأيك في المنتج والتسليم...'}" style="font-size:12px;">
               <input id="pdpRevPhoto" type="file" accept="image/*" style="font-size:11.5px; color:var(--muted);">
               <div id="pdpRevStatus" style="font-size:11.5px;"></div>
-              <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview('${escapeAttr(s.id)}')">${en ? 'Submit Verified Review' : 'إرسال التقييم الموثق'}</button>
+              <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview(${inlineJsArg(s.id)})">${en ? 'Submit Verified Review' : 'إرسال التقييم الموثق'}</button>
               ` : _renderOpenFromBotCard()}
             </div>
           </div>
@@ -3683,7 +3705,7 @@ function openSrvModal(id, updateHash = true) {
             <div style="font-size:28px; font-weight:800; color:var(--accent-2);">${fmtPrice(s.price_egp)}</div>
             ${s.old_price_egp && Number(s.old_price_egp) > Number(s.price_egp) ? `<span class="p-old-val" style="font-size:14px;">${fmtPrice(s.old_price_egp)}</span>` : ''}
           </div>
-          ${plans.length > 1 ? `<div style="font-size:12px; font-weight:700; color:var(--muted);">${en ? 'Available Plans &amp; Durations:' : 'الخطط والمدد المتاحة في نفس الفئة:'}</div><div class="plan-chips">${plans.map(pl => `<button type="button" class="plan-chip ${String(pl.id) === String(s.id) ? 'active' : ''}" onclick="openSrvModal('${escapeAttr(pl.id)}')">${escapeHtml(_tFrag(pl.duration || pl.name))} — ${fmtPrice(pl.price_egp)}</button>`).join('')}</div>` : ''}
+          ${plans.length > 1 ? `<div style="font-size:12px; font-weight:700; color:var(--muted);">${en ? 'Available Plans &amp; Durations:' : 'الخطط والمدد المتاحة في نفس الفئة:'}</div><div class="plan-chips">${plans.map(pl => `<button type="button" class="plan-chip ${String(pl.id) === String(s.id) ? 'active' : ''}" onclick="openSrvModal(${inlineJsArg(pl.id)})">${escapeHtml(_tFrag(pl.duration || pl.name))} — ${fmtPrice(pl.price_egp)}</button>`).join('')}</div>` : ''}
           <div class="compat-pills">
             <span style="font-size:12px; font-weight:700; color:var(--text);">${en ? 'Supported Platforms:' : 'الأجهزة المدعومة:'}</span>
             ${devices.map(d => `<span class="compat-pill">${escapeHtml(d)}</span>`).join('')}
@@ -3717,16 +3739,16 @@ function openSrvModal(id, updateHash = true) {
             <div class="pdp-spec-box"><small>${en ? 'Fulfillment' : 'طريقة التسليم'}</small><b>${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Bot Delivery' : 'تسليم فوري عبر البوت')))}</b></div>
           </div>
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <button type="button" class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); closeProductDetailPage(); openCheckoutModal();">⚡ ${en ? 'Buy Now (Fast Checkout)' : 'شراء فوري (إتمام الطلب الآن)'}</button>
-            <button type="button" class="btn btn-ghost" ${!avail ? 'disabled' : ''} onclick="addToCart('${escapeAttr(s.id)}'); openCartDrawer();">🛒 ${en ? 'Add to Shopping Cart' : 'أضف إلى السلة'}</button>
-            <a class="btn btn-ghost" href="${buyUrl}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
+            <button type="button" class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); closeProductDetailPage(); openCheckoutModal();">⚡ ${en ? 'Buy Now (Fast Checkout)' : 'شراء فوري (إتمام الطلب الآن)'}</button>
+            <button type="button" class="btn btn-ghost" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); openCartDrawer();">🛒 ${en ? 'Add to Shopping Cart' : 'أضف إلى السلة'}</button>
+            <a class="btn btn-ghost" href="${escapeAttr(buyUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
           </div>
           <div class="pay-pills-row" style="margin-top:12px;">
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Vodafone Cash' : 'فودافون كاش'}</span>
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'InstaPay' : 'إنستاباي'}</span>
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Store Wallet' : 'رصيد المحفظة'}</span>
           </div>
-          ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal('${escapeAttr(r.id)}')"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div class="bidi-ltr" style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
+          ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal(${inlineJsArg(r.id)})"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div class="bidi-ltr" style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
         </div>
       </div>
     `;

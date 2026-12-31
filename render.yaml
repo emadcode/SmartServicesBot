@@ -3,12 +3,12 @@ services:
     name: smartservicesbot
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt -c requirements-production.txt
     startCommand: python -u bot.py
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.9
+        value: 3.12.16
       - key: START_BOT
         value: "1"
       - key: STORE_NAME

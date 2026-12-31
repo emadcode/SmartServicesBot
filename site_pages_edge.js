@@ -1,3 +1,4 @@
+import { normalizeBackendOrigin } from './edge_security.mjs';
 /**
  * Server-rendered policy & seller-identity pages for Cloudflare Pages Functions:
  * /about, /terms, /privacy, /refund, /warranty
@@ -69,7 +70,7 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, { headers, signal: ctrl.signal, cf: { cacheTtl: 0, cacheEverything: false } });
+    const r = await fetch(url, { headers, signal: ctrl.signal, redirect:'error', cf: { cacheTtl: 0, cacheEverything: false } });
     if (!r.ok) return null;
     return await r.json();
   } catch (e) {
@@ -79,9 +80,11 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4000) {
   }
 }
 
-async function loadLivePagesConfig() {
+async function loadLivePagesConfig(env) {
   const ts = Date.now();
   const entries = [];
+  const stable = normalizeBackendOrigin(env && env.PRODUCTION_API_URL, true);
+  if (stable) entries.push({api_url: stable, updated_at: Date.now(), configured: true});
   await Promise.all([
     (async () => {
       const d = await fetchJsonTimed(`${GH_API_CFG}&_=${ts}`, { 'Accept': 'application/vnd.github+json', 'User-Agent': 'SmartServicesBot-Pages/1.0' }, 3000);
@@ -103,8 +106,8 @@ async function loadLivePagesConfig() {
   ]);
   entries.sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0));
   for (const e of entries) {
-    const base = String(e.api_url || '').trim().replace(/\/+$/, '');
-    if (!base.startsWith('https://') || /(pages\.dev|github\.io|netlify\.app|vercel\.app)/i.test(base)) continue;
+    const base = normalizeBackendOrigin(e.api_url, e.configured === true && e.api_url === stable);
+    if (!base) continue;
     const live = await fetchJsonTimed(`${base}/api/public/pages?t=${ts}`, {}, 4000);
     if (live && live.seller_profile && live.site_pages) return live;
   }
@@ -131,7 +134,7 @@ function formatParagraphs(rawText) {
 
 export async function renderPolicyPage(context, pageKey) {
   const meta = PAGE_META[pageKey] || PAGE_META.about;
-  const live = await loadLivePagesConfig();
+  const live = await loadLivePagesConfig(context.env);
   const sp = { ...DEFAULT_SELLER_PROFILE, ...(live.seller_profile || {}) };
   const pg = { ...DEFAULT_SITE_PAGES, ...(live.site_pages || {}) };
   const bizName = String(sp.business_name || 'SMART SERVICE').trim();
