@@ -38,6 +38,8 @@ jobs:
       - name: Verify frontend and request budgets
         run: |
           node tests/storefront_card_layout.cjs
+          node tests/storefront_exchange_rate.cjs
+          python -m unittest discover -s tests -p test_poster_exchange_rate.py -v
           python -m unittest discover -s tests -p test_dashboard_ui.py -v
           python -m unittest discover -s tests -p test_request_budget.py -v
 

@@ -4344,12 +4344,18 @@ def _resolve_service_poster_prices(service, price_override=None, old_price_overr
         or svc.get('is_offer')
         or (old_price_egp > price_egp > 0)
     )
+    # Use the same authoritative rate as the public catalogue, dashboard and bot.
+    # Legacy poster-specific keys and their 50 EGP fallback created conflicting USD prices.
+    from math import isfinite
     try:
-        rate = float(PRICE_SETTINGS.get('usd_rate') or PRICE_SETTINGS.get('usd_egp') or 50.0)
-    except Exception:
-        rate = 50.0
-    usd_price = round(price_egp / rate, 2) if (rate > 0 and price_egp > 0) else 0.0
-    price_sig = f"{price_egp:.2f}|{old_price_egp:.2f}|{int(is_offer)}"
+        rate = float(get_usd_egp_rate())
+        if not isfinite(rate) or rate <= 10.0:
+            rate = DEFAULT_FIXED_USD_EGP
+    except (TypeError, ValueError, OverflowError):
+        rate = DEFAULT_FIXED_USD_EGP
+    usd_price = round(price_egp / rate, 2) if price_egp > 0 else 0.0
+    # Invalidate stamped JPEGs and in-memory cache when the display rate changes.
+    price_sig = f"{price_egp:.2f}|{old_price_egp:.2f}|{int(is_offer)}|fx={rate:.2f}"
     return price_egp, old_price_egp, is_offer, usd_price, price_sig
 
 

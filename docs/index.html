@@ -1334,6 +1334,7 @@ try {
       <button class="btn btn-ghost" onclick="fetchStoreData()"><i data-lucide="refresh-cw" class="ico ico-sm"></i> <span data-i18n-ar="تحديث" data-i18n-en="Refresh">تحديث</span></button>
     </div>
 
+    <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
     <div class="cats-pills" id="categoryContainer"></div>
     <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
     <div class="products-grid" id="servicesGrid">
@@ -1695,7 +1696,7 @@ let STORE = {
 };
 let _STORE_LOAD_STATE = 'loading';
 function _isEn() { return (localStorage.getItem('ss_lang') || 'ar') === 'en'; }
-let CURRENCY = localStorage.getItem('ss_currency') || (_isEn() ? 'USD' : 'EGP');
+let CURRENCY = ['USD','EGP'].includes(localStorage.getItem('ss_currency')) ? localStorage.getItem('ss_currency') : (_isEn() ? 'USD' : 'EGP');
 
 const _EN_CAT_MAP = {
   '🤖 الذكاء الاصطناعي': '🤖 AI Tools & Models',
@@ -1801,9 +1802,9 @@ function _tFrag(txt) {
 }
 
 function _updateFxBadge() {
-  const fxEl = document.getElementById('fxBadge');
-  if (!fxEl) return;
-  fxEl.textContent = `1 USD = ${STORE.usd_egp || 56.5} EGP`;
+  const conversion = `1 USD = ${storefrontUsdRate()} EGP`;
+  const fxEl=document.getElementById('fxBadge'); if(fxEl) fxEl.textContent=conversion;
+  const note=document.getElementById('fxConversionNote'); if(note){note.hidden=CURRENCY!=='USD';note.textContent=(_isEn()?'Store conversion rate: ':'سعر التحويل المعتمد: ')+conversion;}
 }
 let CURRENT_CAT = 'ALL';
 let CURRENT_SORT = 'popular';
@@ -1833,7 +1834,11 @@ function showToast(msg, icon = '✨') {
 
 function fmtPrice(egp) {
   const val = Number(egp || 0);
-  return CURRENCY === 'USD' ? `$${(val / (STORE.usd_egp || 56.5)).toFixed(2)} USD` : `${Math.round(val * 100) / 100} EGP`;
+  return CURRENCY === 'USD' ? `$${(val / storefrontUsdRate()).toFixed(2)} USD` : `${Math.round(val * 100) / 100} EGP`;
+}
+function storefrontUsdRate() {
+  const rate = Number(STORE.usd_egp);
+  return Number.isFinite(rate) && rate > 10 ? rate : 56.5;
 }
 
 function updateCartBadges() {
@@ -3030,7 +3035,7 @@ function renderServices() {
     const wished = WISHLIST.includes(String(s.id));
     const bannerFallback = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
     const _liveOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
-    const _priceQs = `p=${encodeURIComponent(pEgp)}${pct > 4 ? `&o=${encodeURIComponent(oEgp)}` : ''}`;
+    const _priceQs = `p=${encodeURIComponent(pEgp)}${pct > 4 ? `&o=${encodeURIComponent(oEgp)}` : ''}&fxv=${encodeURIComponent(storefrontUsdRate())}-2`;
     const banner = _liveOrigin ? `${_liveOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_priceQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_priceQs}`;
     const cardDemo = (s.video_show_card !== false) ? getServiceVideoDemo(s) : null;
     const isCmp = COMPARE_IDS.includes(String(s.id));
@@ -3745,7 +3750,7 @@ function openSrvModal(id, updateHash = true) {
   const _mP = Number(s.price_egp || 0);
   const _mO = catalogPreviousPrice(s, _mP);
   const _mOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
-  const _mQs = `p=${encodeURIComponent(_mP)}${_mO > _mP ? `&o=${encodeURIComponent(_mO)}` : ''}`;
+  const _mQs = `p=${encodeURIComponent(_mP)}${_mO > _mP ? `&o=${encodeURIComponent(_mO)}` : ''}&fxv=${encodeURIComponent(storefrontUsdRate())}-2`;
   const mainImg = _mOrigin ? `${_mOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}`;
   const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
@@ -4007,8 +4012,7 @@ function applySiteLang(lg) {
 function toggleSiteLang() {
   const next = (localStorage.getItem('ss_lang') || 'ar') === 'en' ? 'ar' : 'en';
   localStorage.setItem('ss_lang', next);
-  CURRENCY = (next === 'en') ? 'USD' : 'EGP';
-  localStorage.setItem('ss_currency', CURRENCY);
+  if (!['USD','EGP'].includes(localStorage.getItem('ss_currency'))) CURRENCY = next === 'en' ? 'USD' : 'EGP';
   const cb = document.getElementById('currToggleBtn');
   if (cb) cb.textContent = CURRENCY === 'USD' ? 'EGP' : '$';
   applySiteLang(next);
@@ -4084,8 +4088,9 @@ function _applyLiveStorePayload(live) {
     if (live.news && live.news.length) STORE.news = live.news;
     if (Array.isArray(live.bundles)) STORE.bundles = live.bundles;
     if (live.bot_username) STORE.bot_username = live.bot_username;
-    if (live.usd_egp) {
-      STORE.usd_egp = live.usd_egp;
+    const rate = Number(live.usd_egp);
+    if (Number.isFinite(rate) && rate > 10) {
+      STORE.usd_egp = rate;
       _updateFxBadge();
     }
     if (live.site_theme) window.applySiteTheme(live.site_theme);
@@ -4189,7 +4194,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const urlLangEarly = qsInitEarly.get('lang');
   if (urlLangEarly === 'en' || urlLangEarly === 'ar') {
     localStorage.setItem('ss_lang', urlLangEarly);
-    if (urlLangEarly === 'en') { CURRENCY = 'USD'; localStorage.setItem('ss_currency', 'USD'); }
+    if (!['USD','EGP'].includes(localStorage.getItem('ss_currency'))) CURRENCY=urlLangEarly==='en'?'USD':'EGP';
   }
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
   const savedMode = localStorage.getItem('ss_user_mode');
@@ -4220,7 +4225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const urlLang = qsInit.get('lang');
   if (urlLang === 'en' || urlLang === 'ar') {
     localStorage.setItem('ss_lang', urlLang);
-    if (urlLang === 'en') { CURRENCY = 'USD'; localStorage.setItem('ss_currency', 'USD'); }
+    if (!['USD','EGP'].includes(localStorage.getItem('ss_currency'))) CURRENCY=urlLang==='en'?'USD':'EGP';
   }
   const urlQ = (qsInit.get('q') || '').trim();
   const sInpInit = document.getElementById('srvSearchInput');
