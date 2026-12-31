@@ -34,4 +34,13 @@ class PaymentMethodTests(unittest.TestCase):
             scope={"smart_bot_studio":studio,"DATA_DIR":"fixture"}
             self.assertIs(extract("_paypal_new_checkout_enabled",scope)(), expected)
 
+    def test_recharge_design_never_renders_egypt_flag(self):
+        from smart_core import bot_studio
+        config={"id":"fintech_clean","egp_label":"🇪🇬 فودافون كاش / إنستاباي"}
+        for lang in ("ar","en"):
+            rendered=bot_studio.render_recharge_menu(config,lang=lang,ntfy_online=True,avenor_online=False)
+            self.assertNotIn("🇪🇬",rendered["egp_label"])
+        self.assertNotIn("🇪🇬", ast.get_source_segment(Path("bot.py").read_text(encoding="utf8"),
+            next(node for node in TREE.body if isinstance(node,ast.FunctionDef) and node.name=="get_recharge_gateway_markup")))
+
 if __name__=='__main__': unittest.main()
