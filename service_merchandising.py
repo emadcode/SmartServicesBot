@@ -74,34 +74,91 @@ def service_brand_key(service, default="other"):
     return category.strip() or default
 
 
-def completed_sales_counts(user_orders, web_orders):
-    """Count each completed order once per service across bot and web."""
-    counts = defaultdict(int)
-    seen = set()
-    completed = {"completed", "delivered", "success"}
+def _order_units(order):
+    """Count units from item lines, or the legacy single-service record.
 
-    def add(order_id, order, service_ids):
-        if not isinstance(order, dict) or str(order.get("status") or "").lower() not in completed:
-            return
-        oid = str(order.get("order_id") or order_id or "")
-        if oid and oid in seen:
-            return
-        if oid:
-            seen.add(oid)
-        for sid in set(str(s).strip() for s in service_ids if s is not None and str(s).strip()):
-            counts[sid] += 1
+    A missing quantity means one legacy item. Explicit invalid quantities
+    are ignored rather than inventing a sale.
+    """
+    result = defaultdict(int)
+
+    def units(item, default=1):
+        value = item.get("quantity")
+        if value is None:
+            value = item.get("qty")
+        if value is None:
+            value = default
+        if isinstance(value, bool):
+            return 0
+        if isinstance(value, int):
+            return max(0, value)
+        if isinstance(value, float):
+            return int(value) if value.is_integer() and value > 0 else 0
+        if isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
+            try:
+                return int(value.strip())
+            except ValueError:
+                return 0
+        return 0
+
+    def add(item, default=1, legacy=False):
+        sid = item.get("service_id") or item.get("product_id")
+        if not legacy:
+            sid = item.get("id") or sid
+        sid = str(sid).strip() if sid is not None else ""
+        if sid:
+            count = units(item, default)
+            if count:
+                result[sid] += count
+
+    items = order.get("items")
+    if isinstance(items, list) and items:
+        for item in items:
+            if isinstance(item, dict):
+                add(item, units(order) if len(items) == 1 else 1)
+    else:
+        add(order, legacy=True)
+    return result
+
+
+def completed_sales_counts(user_orders, web_orders):
+    """Derive completed units from recorded orders, never catalog statistics.
+
+    A website checkout can also appear in a Telegram customer's order list.
+    Use one record per order ID (prefer the website's full item list), and
+    exclude explicitly reversed orders even if a stale mirror is completed.
+    """
+    counts = defaultdict(int)
+    records = defaultdict(list)
+    completed = {"completed", "delivered", "success"}
+    reversed_statuses = {"refunded", "refund", "failed", "cancelled",
+                         "canceled", "rejected", "chargeback", "voided"}
+
+    def collect(key, order):
+        if isinstance(order, dict):
+            oid = str(order.get("order_id") or key).strip()
+            records[oid].append(order)
+
+    def status(order):
+        return str(order.get("status") or "").strip().lower()
 
     for oid, order in (web_orders or {}).items():
-        if not isinstance(order, dict):
-            continue
-        items = order.get("items") or []
-        ids = [item.get("id") or item.get("service_id") or item.get("product_id")
-               for item in items if isinstance(item, dict)]
-        add(oid, order, [sid for sid in ids if sid] or [order.get("service_id")])
+        collect(oid, order)
     for uid, orders in (user_orders or {}).items():
-        if not isinstance(orders, list):
+        if isinstance(orders, list):
+            for i, order in enumerate(orders):
+                collect(f"bot:{uid}:{i}", order)
+
+    for copies in records.values():
+        if any(status(order) in reversed_statuses for order in copies):
             continue
-        for i, order in enumerate(orders):
-            if isinstance(order, dict):
-                add(order.get("order_id") or f"bot:{uid}:{i}", order, [order.get("service_id") or order.get("product_id")])
+        for order in copies:
+            if status(order) not in completed:
+                continue
+            quantities = _order_units(order)
+            if not quantities:
+                continue
+            for sid, count in quantities.items():
+                counts[sid] += count
+            break
     return dict(counts)
