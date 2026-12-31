@@ -522,144 +522,107 @@ try {
   /* Page Shell */
   .page { max-width: 1320px; margin: 0 auto; padding: 24px 20px 64px; }
 
-  /* World-Class Split Hero with Abstract 3D Tech Composition */
-  .hero-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.92fr);
-    gap: 22px;
-    align-items: stretch;
-    margin-bottom: 34px;
-    min-width: 0;
+  /* AI Studio — product-first animated editorial hero. */
+  .hero-split.studio-hero {
+    --studio-bg:#141b22; --studio-fg:#f3f6f8; --studio-muted:#a9b9c0;
+    --studio-accent:#9de3de; --studio-edge:#304047; --studio-card:#1c2a30;
+    display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
+    min-width:0; align-items:stretch; position:relative; isolation:isolate;
+    min-height:440px; margin-bottom:28px; overflow:hidden;
+    background:var(--studio-bg); color:var(--studio-fg); border:1px solid var(--studio-edge);
+    border-radius:22px;
   }
-  .hero-main, .hero-bento, .page { min-width: 0; }
-  .hero-main {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(155deg, rgba(16, 24, 43, 0.95), rgba(9, 13, 26, 0.98));
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    padding: 34px 32px 26px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 24px;
-    box-shadow: var(--shadow-card);
+  .studio-hero::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 18% 78%,#1b4045,transparent 69%);}
+  body.user-light-mode .studio-hero,body.theme-light .studio-hero {
+    --studio-bg:#f4f8f8;--studio-fg:#17292d;--studio-muted:#4a6367;--studio-accent:#196c69;--studio-edge:#d4e2e1;--studio-card:#f8fbfb;
   }
-  body.user-light-mode .hero-main {
-    background: linear-gradient(155deg, #ffffff, #f1f5f9);
+  body.user-light-mode .studio-hero::before,body.theme-light .studio-hero::before {background:radial-gradient(ellipse at 18% 78%,#cae6e3,transparent 69%);}
+  .studio-copy {min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px;padding:clamp(24px,4vw,48px);position:relative;z-index:2;}
+  .studio-overline {font-size:12px;color:var(--studio-muted);font-weight:650;letter-spacing:.035em;}
+  .studio-copy .hero-title {font-size:clamp(32px,4.5vw,60px);font-weight:800;line-height:1.15;letter-spacing:normal;margin:0;color:var(--studio-fg);overflow-wrap:anywhere;}
+  .studio-title-accent {color:var(--studio-accent);display:block;}
+  .studio-desc {font-size:15px;color:var(--studio-muted);line-height:1.8;margin:0;max-width:46ch;}
+  .studio-copy .hero-ctas {display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;}
+  .studio-copy .studio-cta {min-height:48px;display:inline-flex;align-items:center;gap:9px;background:var(--studio-accent);color:#0a2427;border:0;border-radius:9px;font-weight:750;padding:11px 17px;box-shadow:none;}
+  body.user-light-mode .studio-cta,body.theme-light .studio-cta {color:#fff;}
+  .studio-copy .studio-secondary {min-height:44px;border:1px solid var(--studio-edge);background:transparent;color:var(--studio-fg);}
+  .studio-controls {display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0;}
+  .studio-controls button {display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:8px;border:1px solid var(--studio-edge);background:transparent;color:var(--studio-fg);cursor:pointer;font:inherit;font-size:18px;}
+  .studio-controls button:disabled {opacity:.38;cursor:default;}
+  .studio-controls button[aria-pressed="true"] {background:var(--studio-card);border-color:var(--studio-accent);}
+  .studio-controls button:focus-visible,.studio-card:focus-visible,.studio-copy a:focus-visible,.studio-copy button:focus-visible {outline:2px solid var(--studio-accent);outline-offset:3px;}
+  .studio-dots {display:flex;gap:3px;align-items:center;}
+  .studio-dots button {border:0;min-width:24px;min-height:44px;padding:0;}
+  .studio-dots button::before {content:"";display:block;height:6px;width:6px;border-radius:8px;background:var(--studio-muted);transition:width .2s ease;}
+  .studio-dots button[aria-pressed="true"]::before {width:22px;background:var(--studio-accent);}
+  .studio-counter {font-size:12px;font-variant-numeric:tabular-nums;color:var(--studio-muted);white-space:nowrap;}
+  .studio-stats {display:flex;gap:12px;flex-wrap:wrap;color:var(--studio-muted);font-size:12px;align-items:baseline;}
+  .studio-stats .h-stat {display:flex;gap:5px;align-items:baseline;}
+  .studio-stats b {color:var(--studio-fg);}
+  .studio-stage {position:relative;display:grid;place-items:center;min-width:0;min-height:420px;isolation:isolate;overflow:hidden;touch-action:pan-y;direction:ltr;}
+  .studio-orbit {position:absolute;inset:12% 7%;border:1px solid color-mix(in srgb,var(--studio-muted) 23%,transparent);border-radius:50%;transform:rotate(-20deg);pointer-events:none;z-index:-1;}
+  .studio-orbit.second {inset:19% 13%;transform:rotate(28deg);}
+  .studio-deck {position:absolute;inset:0;min-width:0;}
+  .studio-card {--card-turn:0deg;--card-x:-50%;--card-y:-50%;--card-scale:1;
+    position:absolute;top:50%;left:50%;width:min(45%,250px);aspect-ratio:250/320;min-width:0;
+    transform:translate(var(--card-x),var(--card-y)) rotate(var(--card-turn)) scale(var(--card-scale));
+    transform-origin:center;border-radius:16px;border:1px solid var(--studio-edge);color:var(--studio-fg);background:var(--studio-card);
+    transition:transform 540ms cubic-bezier(.25,.1,.25,1),opacity 300ms ease,border-color 300ms ease;
+    padding:12px 16px 16px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;text-align:center;cursor:pointer;overflow:hidden;
+    box-shadow:0 18px 44px #0003;z-index:2;font:inherit;
   }
-  .hero-main::before {
-    content: "";
-    position: absolute;
-    width: 340px;
-    height: 340px;
-    top: -120px;
-    inset-inline-end: -90px;
-    background: radial-gradient(circle, rgba(34, 211, 238, 0.18), rgba(124, 58, 237, 0.12) 45%, transparent 72%);
-    pointer-events: none;
+  .studio-card[data-position="active"] {--card-turn:-3deg;z-index:4;border-color:var(--studio-accent);}
+  .studio-card[data-position="previous"] {--card-x:-139%;--card-y:-65%;--card-turn:-17deg;--card-scale:.65;z-index:2;--studio-fg:#173c37;--studio-muted:#395d57;--studio-card:#ccdfd8;}
+  .studio-card[data-position="next"] {--card-x:39%;--card-y:-21%;--card-turn:13deg;--card-scale:.65;z-index:3;--studio-fg:#254261;--studio-muted:#4a6382;--studio-card:#d5e0f0;}
+  .studio-card[data-position="previous"][data-brand="claude"],.studio-card[data-position="next"][data-brand="claude"] {--studio-card:#eed8ca;--studio-fg:#4f3028;--studio-muted:#73483a;}
+  .studio-card[data-position="previous"][data-brand="gemini"],.studio-card[data-position="next"][data-brand="gemini"] {--studio-card:#d5e0f0;--studio-fg:#254261;--studio-muted:#4a6382;}
+  .studio-card[data-position="previous"][data-brand="chatgpt"],.studio-card[data-position="next"][data-brand="chatgpt"] {--studio-card:#ccdfd8;--studio-fg:#173c37;--studio-muted:#395d57;}
+  .studio-card[data-position="active"][data-brand="chatgpt"] .studio-mark {background:#e1eee7;border-radius:18px;}
+  .studio-window {display:flex;align-items:center;gap:4px;width:100%;height:24px;border-bottom:1px solid color-mix(in srgb,var(--studio-muted) 30%,transparent);color:var(--studio-muted);font-size:9px;letter-spacing:1px;text-transform:uppercase;}
+  .studio-window i {display:block;width:5px;height:5px;border-radius:50%;background:var(--studio-muted);}
+  .studio-window span {margin-left:auto;white-space:nowrap;}
+  .studio-mark {width:47%;height:auto;aspect-ratio:1;object-fit:contain;display:block;margin:3px auto;}
+  .studio-name {font-size:clamp(15px,1.8vw,24px);font-weight:800;letter-spacing:-.5px;line-height:1.25;max-width:100%;overflow-wrap:anywhere;}
+  .studio-duration {font-size:12px;color:var(--studio-muted);line-height:1.3;max-width:100%;overflow-wrap:anywhere;}
+  .studio-price {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px;border-radius:8px;background:color-mix(in srgb,var(--studio-muted) 13%,var(--studio-card));font-size:15px;font-weight:750;line-height:1.3;color:var(--studio-fg);direction:ltr;}
+  .studio-price span:last-child {color:var(--studio-fg);}
+  .studio-card:not([data-position="active"]) .studio-window,.studio-card:not([data-position="active"]) .studio-duration,.studio-card:not([data-position="active"]) .studio-price {visibility:hidden;}
+  .studio-card:not([data-position="active"]) {justify-content:center;gap:15px;}
+  .studio-card:not([data-position="active"]) .studio-window,.studio-card:not([data-position="active"]) .studio-price,.studio-card:not([data-position="active"]) .studio-duration {display:none;}
+  .studio-caption {position:absolute;bottom:13px;left:0;right:0;color:var(--studio-muted);font-size:10px;text-align:center;letter-spacing:2px;pointer-events:none;}
+  .studio-state {position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--studio-muted);padding:18px;font-size:14px;}
+  .studio-sr {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;}
+  @media(max-width:820px) {
+    .hero-split.studio-hero {grid-template-columns:1fr;min-height:0;}
+    .studio-stage {order:-1;min-height:340px;}
+    .studio-copy {padding:20px 22px 24px;gap:11px;}
+    .studio-copy .hero-title {font-size:38px;}
+    .studio-title-accent {display:inline;}
+    .studio-desc {font-size:14px;}
+    .studio-card {width:min(43%,222px);}
   }
-  .hero-grid-bg {
-    position: absolute; inset: 0; opacity: 0.25; pointer-events: none;
-    background-image: linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-                      linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-    background-size: 34px 34px;
-    mask-image: radial-gradient(circle at top center, black 35%, transparent 80%);
+  @media(max-width:480px) {
+    .hero-split.studio-hero {border-radius:16px;margin-bottom:22px;}
+    .studio-stage {min-height:270px;}
+    .studio-card {width:46%;border-radius:12px;padding:8px 10px 10px;}
+    .studio-card[data-position="previous"] {--card-x:-113%;--card-y:-60%;--card-scale:.64;}
+    .studio-card[data-position="next"] {--card-x:13%;--card-y:-29%;--card-scale:.64;}
+    .studio-window {font-size:7px;height:19px;letter-spacing:.6px;}
+    .studio-name {font-size:clamp(14px,4vw,18px);}
+    .studio-duration {font-size:10px;}
+    .studio-price {font-size:12px;padding:7px;}
+    .studio-copy {padding:10px 16px 18px;}
+    .studio-copy .hero-title {font-size:clamp(28px,8vw,35px);}
+    .studio-desc {max-width:none;}
+    .studio-overline,.studio-caption {font-size:10px;}
+    .studio-controls {gap:4px;}
+    .studio-controls button {font-size:16px;}
+    .studio-dots button {min-width:21px;}
+    .studio-stats {gap:8px;}
   }
-  .hero-eyebrow {
-    display: inline-flex; align-items: center; gap: 7px;
-    font-size: 12px; font-weight: 700; color: var(--accent-2);
-    background: var(--accent-glow); border: 1px solid rgba(34, 211, 238, 0.25);
-    padding: 5px 12px; border-radius: 999px; margin-bottom: 14px; position: relative; z-index: 1;
+  @media(prefers-reduced-motion:reduce) {
+    .studio-card,.studio-dots button::before {transition:none!important;}
   }
-  .hero-title {
-    margin: 0 0 12px;
-    font-size: clamp(28px, 3.6vw, 46px);
-    font-weight: 800;
-    line-height: 1.14;
-    letter-spacing: -0.02em;
-    position: relative;
-    z-index: 1;
-  }
-  .hero-grad {
-    background: linear-gradient(125deg, #22d3ee 0%, #38bdf8 48%, #a855f7 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .hero-desc {
-    margin: 0 0 20px;
-    font-size: 15px;
-    line-height: 1.68;
-    color: var(--muted);
-    max-width: 590px;
-    position: relative;
-    z-index: 1;
-  }
-  .hero-ctas { display: flex; flex-wrap: wrap; gap: 9px; position: relative; z-index: 1; }
-  .hero-stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    padding-top: 18px;
-    border-top: 1px solid var(--border);
-    position: relative;
-    z-index: 1;
-  }
-  .h-stat { display: flex; flex-direction: column; gap: 2px; }
-  .h-stat b { font-size: 16px; font-weight: 800; color: var(--text); }
-  .h-stat span { font-size: 11.5px; color: var(--muted); }
-
-  /* Abstract 3D Tech Showcase + Live Bento */
-  .hero-bento {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(160deg, rgba(13, 19, 36, 0.96), rgba(8, 12, 23, 0.98));
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 14px;
-    box-shadow: var(--shadow-card);
-  }
-  body.user-light-mode .hero-bento {
-    background: linear-gradient(160deg, #ffffff, #f8fafc);
-  }
-  .hero-bento::after {
-    content: "";
-    position: absolute;
-    width: 240px; height: 240px; bottom: -70px; inset-inline-end: -60px;
-    background: radial-gradient(circle, rgba(124, 58, 237, 0.22), transparent 70%);
-    pointer-events: none;
-  }
-  .hero-visual-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 13px; border-radius: 13px;
-    background: var(--surface-2); border: 1px solid var(--border);
-  }
-  .hero-bento-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
-  .hero-bento-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; position: relative; z-index: 1; min-width: 0; }
-  .hb-item {
-    min-width: 0;
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 9px;
-    cursor: pointer;
-    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-  }
-  .hb-item:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35); }
-  .hb-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
-  .hb-top img { width: 32px; height: 32px; border-radius: 9px; background: #fff; padding: 4px; object-fit: contain; flex-shrink: 0; }
-  .hb-name { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hb-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .hb-price { font-size: 13.5px; font-weight: 800; color: var(--accent-2); }
-  .hb-meta { font-size: 10.5px; font-weight: 600; color: var(--success); }
 
   /* Section Headings */
   .sec-head {
@@ -1043,20 +1006,21 @@ try {
 
   /* Responsive Breakpoints */
   @media (max-width: 1024px) {
-    .hero-split { grid-template-columns: 1fr; }
     .footer { grid-template-columns: 1fr 1fr; }
     .pdp-grid { grid-template-columns: 1fr; }
   }
-  @media (max-width: 960px) {
+  @media (max-width:1450px) {
+    html[lang="en"] .nav-links {display:none;}
+    html[lang="en"] .mobile-menu-btn {display:inline-flex;}
+    html[lang="en"] #fxBadge {display:none;}
+  }
+  @media (max-width: 1340px) {
     .nav-links { display: none; }
     .mobile-menu-btn { display: inline-flex; }
     .pill-badge { display: none; }
   }
   @media (max-width: 720px) {
     .page { padding:14px 12px calc(92px + env(safe-area-inset-bottom, 0px)); }
-    .hero-main { padding: 20px 16px; }
-    .hero-bento { padding: 16px; }
-    .hero-bento-list { grid-template-columns: 1fr; }
     .products-grid.list-view .p-card { grid-template-columns: 1fr; }
     .products-grid.list-view .p-visual { border-inline-end:none; }
     .products-grid.list-view .p-media { width:100%; }
@@ -1079,14 +1043,15 @@ try {
     }
   }
   @media (max-width: 640px) {
-    #mainBotLink, #navSearchBtn { display: none !important; }
+    #mainBotLink, #navSearchBtn, #fxBadge, #siteLangBtn, .nav-actions .btn-cart { display:none!important; }
     .nav-inner { padding: 8px 12px; gap: 6px; }
-    .brand { gap: 8px; min-width: 0; }
+    .brand { gap:6px; min-width:0; flex-shrink:1; }
+    .brand>div:last-child{min-width:0;}
     .brand-mark { width: 32px; height: 32px; flex-shrink: 0; }
-    .brand-name { font-size: 13.5px; white-space: nowrap; }
+    .brand-name { font-size:clamp(11px,3.45vw,13.5px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .brand-sub { font-size: 10px; white-space: nowrap; }
     .nav-actions { gap: 4px; flex-shrink: 0; }
-    .nav-actions .btn, .nav-actions button { padding: 6px 7px; font-size: 11.5px; }
+    .nav-actions .btn, .nav-actions button { padding:6px 7px; min-width:44px; min-height:44px; font-size:11.5px; }
     .top-strip { padding: 6px 10px; gap: 8px; font-size: 11px; }
     .top-strip-sep { display: none; }
   }
@@ -1129,7 +1094,6 @@ try {
 @media(max-width:600px){
  .cat-cards-grid{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-block:4px 10px}
  .cat-cards-grid .cat-card{flex:0 0 138px;scroll-snap-align:start}
- .hero-main .hero-title{font-size:28px}
  .p-btns{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
  .p-body{padding:12px;gap:6px}
  .p-foot{padding:10px 12px 12px}
@@ -1200,6 +1164,11 @@ try {
       <b>SMART SERVICE</b>
       <button style="width:auto; padding:6px 10px;" onclick="toggleMobileNav(false)" aria-label="إغلاق">✕</button>
     </div>
+    <div class="mobile-settings-row" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-block:4px;">
+      <button type="button" style="flex:1; min-height:44px;" onclick="toggleSiteLang();toggleMobileNav(false)" aria-label="تبديل اللغة / Switch language"><span id="mobileLangLabel">EN</span></button>
+      <button type="button" style="flex:1; min-height:44px;" onclick="toggleCurrency();toggleMobileNav(false)" aria-label="تبديل العملة / Switch currency"><span id="mobileCurrencyLabel">USD</span></button>
+      <span id="mobileFxBadge" class="bidi-ltr" style="font-size:12px;color:var(--muted);">1 USD = 56.5 EGP</span>
+    </div>
     <button onclick="toggleMobileNav(false); closeProductDetailPage(); window.scrollTo({top:0,behavior:'smooth'});"><i data-lucide="home" class="ico"></i> <span data-i18n-ar="الرئيسية" data-i18n-en="Home">الرئيسية</span></button>
     <button onclick="toggleMobileNav(false); scrollToCatalog();"><i data-lucide="shopping-bag" class="ico"></i> <span data-i18n-ar="جميع المنتجات" data-i18n-en="All Products">جميع المنتجات</span></button>
     <button onclick="toggleMobileNav(false); closeProductDetailPage(); document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'});"><i data-lucide="layout-grid" class="ico"></i> <span data-i18n-ar="الفئات" data-i18n-en="Categories">الفئات</span></button>
@@ -1214,45 +1183,35 @@ try {
 <main class="page">
   <section id="productDetailPage" class="pdp-wrap" style="display:none;"></section>
   <div id="storeHomeWrap">
-    <!-- Hero Showcase -->
-    <section class="hero-split">
-      <div class="hero-main">
-        <div class="hero-grid-bg"></div>
-        <div>
-          <div class="hero-eyebrow"><i data-lucide="sparkles" class="ico ico-sm"></i> <span data-i18n-ar="منصة الاشتراكات الرقمية والأدوات الذكية • تسليم آلي 24/7" data-i18n-en="Next-Gen Digital Marketplace • Automated 24/7 Delivery">منصة الاشتراكات الرقمية والأدوات الذكية • تسليم آلي 24/7</span></div>
-          <h1 class="hero-title"><span class="hero-grad" data-i18n-ar="عالمك الرقمي،" data-i18n-en="Your Digital World,">عالمك الرقمي،</span> <span data-i18n-ar="في مكان واحد." data-i18n-en="All in One Place.">في مكان واحد.</span></h1>
-          <p class="hero-desc" data-i18n-ar="اكتشف أدوات الذكاء الاصطناعي، اشتراكات البرمجة والتصميم، والخدمات الرقمية بتجربة تسوق سريعة وآمنة مع تسليم تلقائي وموثق عبر تيليجرام." data-i18n-en="Discover premium AI tools, software subscriptions, and digital services with fast and secure automated delivery.">اكتشف أدوات الذكاء الاصطناعي، اشتراكات البرمجة والتصميم، والخدمات الرقمية بتجربة تسوق سريعة وآمنة مع تسليم تلقائي وموثق عبر تيليجرام.</p>
-          <div class="hero-ctas">
-            <button class="btn" onclick="scrollToCatalog()"><i data-lucide="compass" class="ico ico-sm"></i> <span data-i18n-ar="استكشف الخدمات" data-i18n-en="Explore Services">استكشف الخدمات</span></button>
-            <button class="btn btn-ghost" onclick="document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'})"><i data-lucide="layers" class="ico ico-sm"></i> <span data-i18n-ar="تصفح الفئات" data-i18n-en="Browse Categories">تصفح الفئات</span></button>
-            <a class="btn btn-ghost" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> <span data-i18n-ar="فتح بوت تيليجرام" data-i18n-en="Open Telegram Bot">فتح بوت تيليجرام</span></a>
-          </div>
+    <!-- AI Studio: real subscriptions and live catalogue prices -->
+    <section class="hero-split studio-hero" id="aiStudioHero">
+      <div class="studio-copy">
+        <span class="studio-overline">SMARTSERVICES / AI STUDIO</span>
+        <h1 class="hero-title"><span data-i18n-ar="اشتراكاتك" data-i18n-en="Your subscriptions,">اشتراكاتك</span> <span class="studio-title-accent" data-i18n-ar="في عالم واحد." data-i18n-en="in one place.">في عالم واحد.</span></h1>
+        <p class="studio-desc" data-i18n-ar="تصفح اشتراكات الذكاء الاصطناعي والتصميم والبرمجة، واختر الباقة المناسبة لشغلك." data-i18n-en="Explore AI, design and developer subscriptions and find the right plan for your work.">تصفح اشتراكات الذكاء الاصطناعي والتصميم والبرمجة، واختر الباقة المناسبة لشغلك.</p>
+        <div class="hero-ctas">
+          <button type="button" class="btn studio-cta" onclick="scrollToCatalog()"><span data-i18n-ar="استكشف الاشتراكات" data-i18n-en="Explore subscriptions">استكشف الاشتراكات</span> <span aria-hidden="true">↗</span></button>
+          <button type="button" class="btn studio-secondary" onclick="document.getElementById('visualCatsGrid').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})"><span data-i18n-ar="الفئات" data-i18n-en="Categories">الفئات</span></button>
+          <a class="btn studio-secondary" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><span data-i18n-ar="البوت" data-i18n-en="Bot">البوت</span></a>
         </div>
-        <div class="hero-stats">
+        <div class="studio-controls" id="studioControls" role="group" aria-label="التحكم في الاشتراكات المختارة">
+          <button type="button" id="studioPrev" onclick="stepStudio(-1)" aria-label="الاشتراك السابق" disabled>‹</button>
+          <button type="button" id="studioNext" onclick="stepStudio(1)" aria-label="الاشتراك التالي" disabled>›</button>
+          <button type="button" id="studioPause" onclick="toggleStudioRotation()" aria-label="إيقاف الحركة" disabled>Ⅱ</button>
+          <div class="studio-dots" id="studioDots"></div>
+          <bdi class="studio-counter" id="studioCounter">—</bdi>
+        </div>
+        <div class="studio-stats">
           <div class="h-stat"><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital Services">خدمة واشتراك متاح</span></div>
           <div id="statDeliveredWrap" class="h-stat" style="display:none;"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered Orders">طلب مسلّم</span></div>
           <div id="statReviewedWrap" class="h-stat" style="display:none;"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed Products">منتج بتقييم موثق</span></div>
         </div>
       </div>
-
-      <div class="hero-bento">
-        <div class="hero-visual-bar">
-          <div style="display:flex; align-items:center; gap:9px;">
-            <span class="live-dot"></span>
-            <span style="font-size:12.5px; font-weight:700;" data-i18n-ar="الكتالوج المتصل لحظياً بالخادم" data-i18n-en="Live Synced Marketplace">الكتالوج المتصل لحظياً بالخادم</span>
-          </div>
-          <span style="font-size:11.5px; font-weight:700; color:var(--accent-2);">EGP / USD</span>
-        </div>
-        <div class="hero-bento-head">
-          <span style="display:inline-flex; align-items:center; gap:6px;"><i data-lucide="trending-up" class="ico ico-sm" style="color:var(--accent-2);"></i> <span data-i18n-ar="الخدمات الأكثر طلباً" data-i18n-en="Trending Subscriptions">الخدمات الأكثر طلباً</span></span>
-          <span style="font-size:11.5px; color:var(--muted);" data-i18n-ar="محدّث لحظياً" data-i18n-en="Real-time pricing">محدّث لحظياً</span>
-        </div>
-        <div class="hero-bento-list" id="heroFeaturedBento">
-          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:72%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:45%;"></div></div>
-          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:68%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:40%;"></div></div>
-          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:76%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:42%;"></div></div>
-          <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:64%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:48%;"></div></div>
-        </div>
+      <div class="studio-stage" id="studioStage" role="region" aria-roledescription="carousel" aria-label="مختارات الاشتراكات" onkeydown="handleStudioKey(event)">
+        <div class="studio-orbit" aria-hidden="true"></div><div class="studio-orbit second" aria-hidden="true"></div>
+        <div class="studio-deck" id="heroFeaturedBento"><span class="studio-state" role="status" data-i18n-ar="جاري تحميل الاشتراكات…" data-i18n-en="Loading subscriptions…">جاري تحميل الاشتراكات…</span></div>
+        <div class="studio-caption" aria-hidden="true">EXPLORE SUBSCRIPTIONS</div>
+        <span class="studio-sr" id="studioAnnouncement" aria-live="polite"></span>
       </div>
     </section>
 
@@ -1804,6 +1763,8 @@ function _tFrag(txt) {
 function _updateFxBadge() {
   const conversion = `1 USD = ${storefrontUsdRate()} EGP`;
   const fxEl=document.getElementById('fxBadge'); if(fxEl) fxEl.textContent=conversion;
+  const mobileFx=document.getElementById('mobileFxBadge');if(mobileFx)mobileFx.textContent=conversion;
+  const mobileCurr=document.getElementById('mobileCurrencyLabel');if(mobileCurr)mobileCurr.textContent=CURRENCY==='USD'?'EGP':'USD';
   const note=document.getElementById('fxConversionNote'); if(note){note.hidden=CURRENCY!=='USD';note.textContent=(_isEn()?'Store conversion rate: ':'سعر التحويل المعتمد: ')+conversion;}
 }
 let CURRENT_CAT = 'ALL';
@@ -2763,38 +2724,135 @@ function _stripRawHtml(txt) {
     .trim();
 }
 
-function renderHeroBento() {
-  const el = document.getElementById('heroFeaturedBento');
-  if (!el) return;
-  if (_STORE_LOAD_STATE === 'loading') {
-    el.innerHTML = Array.from({ length: 4 }).map(() => `
-      <div class="hb-item" aria-hidden="true">
-        <div class="skel-bar" style="height:26px; width:72%; margin-bottom:10px;"></div>
-        <div class="skel-bar" style="height:14px; width:45%;"></div>
-      </div>
-    `).join('');
-    return;
+const STUDIO_BRANDS=[
+  {key:'claude',name:'Claude API',match:/claude|كلود/i,logo:'/logos/claude_mark.png'},
+  {key:'chatgpt',name:'ChatGPT',match:/chatgpt|شات\s*جي\s*بي\s*تي/i,logo:'/logos/chatgpt_mark.png'},
+  {key:'gemini',name:'Gemini',match:/gemini|جيميني|جيميناي/i,logo:'/logos/gemini_mark.png'},
+  {key:'muse',name:'Muse AI',match:/muse/i,logo:'/logos/muse_mark.png'},
+  {key:'canva',name:'Canva',match:/canva|كانفا/i,logo:'/logos/canva_mark.png'}
+];
+function selectStudioProducts(services) {
+  const usable=(Array.isArray(services)?services:[]).filter(s=>s&&s.id&&s.name&&Number.isFinite(Number(s.price_egp))&&Number(s.price_egp)>0&&(s.stock==null||Number(s.stock)>0));
+  const latest=[...usable].sort((a,b)=>Number(b.sold_count||0)-Number(a.sold_count||0));
+  const result=[],seen=new Set();
+  for(const brand of STUDIO_BRANDS) {
+    const matches=latest.filter(s=>brand.match.test(String(s.name)));
+    const pick=brand.key==='claude'?(matches.find(s=>/30\s*day|30\s*يوم|1\s*month/i.test(String(s.name)+' '+(s.duration||'')))||matches[0]):matches[0];
+    if(pick&&!seen.has(String(pick.id))) {seen.add(String(pick.id));result.push({s:pick,brand});}
+    if(result.length===3) return result;
   }
-  if (_STORE_LOAD_STATE !== 'ready' || !(STORE.services || []).length) {
-    el.innerHTML = '';
-    return;
+  for(const s of latest) {
+    if(seen.has(String(s.id)))continue;
+    seen.add(String(s.id));result.push({s,brand:{key:'digital',name:String(s.name),logo:'/bot_logo.png'}});
+    if(result.length===3)break;
   }
-  const top = [...(STORE.services || [])].sort((a, b) => Number(b.sold_count || 0) - Number(a.sold_count || 0)).slice(0, 4);
-  el.innerHTML = top.map(s => {
-    const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
-    return `
-      <div class="hb-item" onclick="openSrvModal(${inlineJsArg(s.id)})">
-        <div class="hb-top">
-          <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
-          <div class="hb-name">${escapeHtml(s.name)}</div>
-        </div>
-        <div class="hb-foot">
-          <span class="hb-price">${fmtPrice(s.price_egp)}</span>
-          <span class="hb-meta" style="color:${avail ? 'var(--success)' : 'var(--danger)'};">${avail ? (_isEn() ? 'In Stock' : 'متوفر') : (_isEn() ? 'Out' : 'نفذ')}</span>
-        </div>
-      </div>
-    `;
-  }).join('');
+  return result;
+}
+const studioState={products:[],activeId:null,paused:false,hover:false,focus:false,visible:false,bound:false,timer:0,signature:'',pointer:null,suppressUntil:0};
+function studioReducedMotion(){return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+function studioActiveIndex(){return Math.max(0,studioState.products.findIndex(p=>String(p.s.id)===studioState.activeId));}
+function stopStudioTimer(){if(studioState.timer){clearTimeout(studioState.timer);studioState.timer=0;}}
+function studioCanRotate(){return studioState.products.length>1&&studioState.visible&&!studioState.paused&&!studioState.hover&&!studioState.focus&&!document.hidden&&!studioReducedMotion()&&document.getElementById('aiStudioHero')?.getClientRects().length>0;}
+function scheduleStudio(){
+  if(!studioCanRotate()){stopStudioTimer();return;}
+  if(studioState.timer)return;
+  studioState.timer=window.setTimeout(()=>{studioState.timer=0;if(studioCanRotate())stepStudio(1,false);scheduleStudio();},5200);
+}
+function initStudioEvents(){
+  if(studioState.bound)return;
+  const hero=document.getElementById('aiStudioHero'),stage=document.getElementById('studioStage');
+  if(!hero||!stage)return;
+  studioState.bound=true;
+  if(typeof IntersectionObserver==='function'){
+    const observer=new IntersectionObserver(entries=>{studioState.visible=entries[0]?.isIntersecting&&entries[0].intersectionRatio>=.25;scheduleStudio();},{threshold:[0,.25]});observer.observe(hero);
+  }else studioState.visible=true;
+  hero.addEventListener('mouseenter',()=>{studioState.hover=true;stopStudioTimer();});
+  hero.addEventListener('mouseleave',()=>{studioState.hover=false;scheduleStudio();});
+  hero.addEventListener('focusin',()=>{studioState.focus=true;stopStudioTimer();});
+  hero.addEventListener('focusout',e=>{if(!hero.contains(e.relatedTarget)){studioState.focus=false;scheduleStudio();}});
+  document.addEventListener('visibilitychange',()=>scheduleStudio());
+  const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+  mq.addEventListener?.('change',()=>{updateStudioControls();scheduleStudio();});
+  stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')studioState.pointer={x:e.clientX,y:e.clientY,id:e.pointerId};});
+  stage.addEventListener('pointercancel',()=>{studioState.pointer=null;});
+  stage.addEventListener('pointerup',e=>{
+    const p=studioState.pointer;studioState.pointer=null;
+    if(!p||p.id!==e.pointerId)return;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.35){studioState.suppressUntil=Date.now()+500;stepStudio(dx<0?1:-1);}
+  });
+}
+function updateStudioControls(){
+  const en=_isEn(),n=studioState.products.length,index=studioActiveIndex(),reduced=studioReducedMotion();
+  const prev=document.getElementById('studioPrev'),next=document.getElementById('studioNext'),pause=document.getElementById('studioPause'),counter=document.getElementById('studioCounter');
+  if(prev){prev.disabled=n<2;prev.setAttribute('aria-label',en?'Previous subscription':'الاشتراك السابق');}
+  if(next){next.disabled=n<2;next.setAttribute('aria-label',en?'Next subscription':'الاشتراك التالي');}
+  if(pause){pause.disabled=n<2||reduced;pause.textContent=studioState.paused||reduced?'▶':'Ⅱ';pause.setAttribute('aria-label',reduced?(en?'Motion reduced by system setting':'الحركة مخفضة حسب إعداد الجهاز'):(studioState.paused?(en?'Play rotation':'تشغيل الحركة'):(en?'Pause rotation':'إيقاف الحركة')));}
+  if(counter)counter.textContent=n?`${String(index+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}`:'—';
+  const container=document.getElementById('studioControls');if(container)container.setAttribute('aria-label',en?'Featured subscription controls':'التحكم في الاشتراكات المختارة');
+  const stage=document.getElementById('studioStage');if(stage)stage.setAttribute('aria-label',en?'Featured subscriptions':'مختارات الاشتراكات');
+  const dots=document.getElementById('studioDots');
+  if(dots&&dots.children.length!==n){dots.replaceChildren();for(let i=0;i<n;i++){const btn=document.createElement('button');btn.type='button';btn.addEventListener('click',()=>selectStudioIndex(i));dots.append(btn);}}
+  if(dots)[...dots.children].forEach((btn,i)=>{btn.setAttribute('aria-pressed',String(i===index));btn.setAttribute('aria-label',(en?'Show ':'عرض ')+studioState.products[i].s.name);});
+}
+function positionStudioCards(announce=false){
+  const active=studioActiveIndex(),n=studioState.products.length,en=_isEn();
+  document.querySelectorAll('#heroFeaturedBento .studio-card').forEach((c,i)=>{
+    const item=studioState.products[i],delta=(i-active+n)%n;
+    c.dataset.position=delta===0?'active':delta===1?'previous':'next';
+    c.setAttribute('aria-label',(delta===0?(en?'View plan: ':'عرض تفاصيل: '):(en?'Show plan: ':'عرض اشتراك: '))+item.s.name+' — '+fmtPrice(item.s.price_egp));
+    c.querySelector('.studio-price-value').textContent=fmtPrice(item.s.price_egp);
+    c.querySelector('.studio-duration').textContent=item.s.duration?_tFrag(item.s.duration):'';
+  });
+  updateStudioControls();
+  if(announce&&n){const el=document.getElementById('studioAnnouncement');if(el)el.textContent=studioState.products[active].s.name+' — '+fmtPrice(studioState.products[active].s.price_egp);}
+}
+function selectStudioIndex(i,announce=true){
+  const n=studioState.products.length;if(!n)return;
+  const item=studioState.products[(i+n)%n];if(!item)return;
+  studioState.activeId=String(item.s.id);positionStudioCards(announce);stopStudioTimer();scheduleStudio();
+}
+function stepStudio(step,announce=true){selectStudioIndex(studioActiveIndex()+step,announce);}
+function toggleStudioRotation(){
+  if(studioReducedMotion())return;
+  studioState.paused=!studioState.paused;stopStudioTimer();updateStudioControls();scheduleStudio();
+}
+function activateStudioCard(id){
+  if(Date.now()<studioState.suppressUntil)return;
+  const i=studioState.products.findIndex(p=>String(p.s.id)===String(id));
+  if(i<0)return;
+  if(studioState.activeId!==String(id)){selectStudioIndex(i);return;}
+  stopStudioTimer();openSrvModal(id);
+}
+function handleStudioKey(event){
+  if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();stepStudio(event.key==='ArrowRight'?1:-1);}
+}
+function renderHeroBento(){
+  const deck=document.getElementById('heroFeaturedBento');if(!deck)return;
+  initStudioEvents();
+  if(_STORE_LOAD_STATE!=='ready'){
+    stopStudioTimer();studioState.products=[];studioState.signature='';
+    const text=_STORE_LOAD_STATE==='loading'?(_isEn()?'Loading subscriptions…':'جاري تحميل الاشتراكات…'):(_isEn()?'No subscriptions to display.':'لا توجد اشتراكات للعرض حاليًا.');
+    if(deck.textContent.trim()!==text){deck.replaceChildren();const state=document.createElement('span');state.className='studio-state';state.setAttribute('role','status');state.textContent=text;deck.append(state);}
+    updateStudioControls();return;
+  }
+  const products=selectStudioProducts(STORE.services);
+  const prev=studioState.activeId;
+  studioState.products=products;
+  studioState.activeId=products.some(p=>String(p.s.id)===prev)?prev:products[0]?String(products[0].s.id):null;
+  const signature=JSON.stringify(products.map(p=>[p.s.id,p.s.name,p.brand.key,p.brand.name,p.brand.logo]));
+  if(signature!==studioState.signature){
+    studioState.signature=signature;deck.replaceChildren();
+    for(const {s,brand} of products){
+      const card=document.createElement('button');card.type='button';card.className='studio-card';card.dataset.brand=brand.key;card.dataset.serviceId=String(s.id);card.addEventListener('click',()=>activateStudioCard(s.id));
+      card.innerHTML='<span class="studio-window" aria-hidden="true"><i></i><i></i><i></i><span>SMARTSERVICE</span></span><img class="studio-mark" width="120" height="120" alt="" decoding="async"><span class="studio-name" dir="auto"></span><span class="studio-duration" dir="auto"></span><span class="studio-price"><b class="studio-price-value"></b><span aria-hidden="true">↗</span></span>';
+      const img=card.querySelector('img');img.src=brand.logo;img.onerror=()=>{img.onerror=null;img.src='/bot_logo.png';};card.querySelector('.studio-name').textContent=brand.name;
+      deck.append(card);
+    }
+    if(!products.length){const state=document.createElement('span');state.className='studio-state';state.textContent=_isEn()?'No available subscriptions.':'لا توجد اشتراكات متوفرة.';deck.append(state);}
+    stopStudioTimer();
+  }
+  positionStudioCards();scheduleStudio();
 }
 
 function renderCategories() {
@@ -3971,6 +4029,7 @@ function applySiteLang(lg) {
   document.documentElement.dir = lg === 'en' ? 'ltr' : 'rtl';
   const lb = document.getElementById('siteLangBtn');
   if (lb) lb.textContent = lg === 'en' ? 'AR' : 'EN';
+  const mobileLang=document.getElementById('mobileLangLabel');if(mobileLang)mobileLang.textContent=lg==='en'?'AR':'EN';
   document.querySelectorAll('[data-i18n-ar][data-i18n-en]').forEach(el => {
     const val = el.getAttribute(lg === 'en' ? 'data-i18n-en' : 'data-i18n-ar');
     if (val !== null) el.textContent = val;
