@@ -1,62 +1,54 @@
+/* Product Worlds replaces the former carousel. Exercise actual DOM and catalogue hooks. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM}=require('jsdom');
-const html=fs.readFileSync(path.join(__dirname,'../docs/index.html'),'utf8');
-const section=html.slice(html.indexOf('<section class="hero-split studio-hero"'),html.indexOf('<!-- Visual Category Navigation -->'));
+const root=path.join(__dirname,'../docs'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const section=html.slice(html.indexOf('<section class="product-worlds"'),html.indexOf('<!-- Visual Category Navigation -->'));
 const d=new JSDOM(section,{runScripts:'outside-only'}),w=d.window,doc=w.document;
-let reduce=true;
-w.matchMedia=()=>({matches:reduce,addEventListener(){}});
-w.setTimeout=(f)=>{w.nextTick=f;return 1;};w.clearTimeout=()=>{w.nextTick=null;};
+w.matchMedia=()=>({matches:true,addEventListener(){}});w.HTMLElement.prototype.scrollIntoView=function(){};
 const services=[
-{id:'bad',name:'Claude unavailable',stock:0,price_egp:300,duration:'1 month',sold_count:99},
-{id:'c',name:'Claude 100$ Api 30Day (FW)',stock:16,price_egp:200.72,duration:'30 days',sold_count:1},
-{id:'c2',name:'Claude API 50M Token 1D',stock:5,price_egp:311.31,duration:'1 day',sold_count:8},
-{id:'g',name:'ChatGPT Plus',stock:22,price_egp:480,duration:'1 month',sold_count:20},
-{id:'gem',name:'Gemini Plus',stock:36,price_egp:142.75,duration:'12 months',sold_count:7},
-{id:'invalid',name:'Canva',stock:4,price_egp:'NaN'},
-{id:'unsafe',name:'<img onerror=alert(1)>',stock:3,price_egp:99}
-];
-w.STORE={services};w._STORE_LOAD_STATE='ready';w._isEn=()=>true;w._tFrag=s=>s;w._tCat=s=>s;w.fmtPrice=x=>x+' EGP';let selected=[];w.openSrvModal=id=>selected.push(id);
-w.eval(html.slice(html.indexOf('const STUDIO_BRANDS=['),html.indexOf('function renderCategories()',html.indexOf('const STUDIO_BRANDS=['))));
-w.renderHeroBento();
-const active=()=>doc.querySelector('.studio-card[data-position="active"]');
-assert.equal(doc.querySelectorAll('.studio-card').length,3);
-assert.equal(active().dataset.serviceId,'c');
-assert.match(active().textContent,/200\.72 EGP/);
-assert(doc.getElementById('studioPause').disabled);
-assert.equal(doc.querySelectorAll('.studio-dots button').length,3);
-assert.equal(doc.getElementById('studioCounter').textContent,'01 / 03');
-assert.equal(w.selectStudioProducts(services).map(x=>x.s.id).join(','),'c,g,gem');
-assert.equal(w.selectStudioProducts([{id:1,name:'Claude',price_egp:0,stock:1}]).length,0);
-w.stepStudio(1);assert.equal(active().dataset.serviceId,'g');assert.match(active().textContent,/480 EGP/);
-w.stepStudio(1);assert.equal(active().dataset.serviceId,'gem');
-w.stepStudio(1);assert.equal(active().dataset.serviceId,'c');
-w.activateStudioCard('g');assert.equal(active().dataset.serviceId,'g');assert.equal(selected.length,0);
-w.activateStudioCard('g');assert.deepEqual(selected,['g']);
-const node=active();w.fmtPrice=x=>'$'+(x/56.5).toFixed(2)+' USD';w.renderHeroBento();assert.equal(active(),node);assert.match(active().textContent,/\$8\.50 USD/);
-w.STORE.services=services.filter(x=>x.id!=='g');w.renderHeroBento();assert.equal(active().dataset.serviceId,'c');
-w.STORE.services=[{id:'only',name:'<img onerror=alert(1)>',stock:1,price_egp:50}];w.renderHeroBento();assert.equal(doc.querySelectorAll('.studio-card').length,1);assert.equal(doc.querySelectorAll('.studio-card img').length,1);assert.match(active().textContent,/<img onerror=alert\(1\)>/);assert(doc.getElementById('studioPrev').disabled);
-w.STORE.services=[];w.renderHeroBento();assert.equal(doc.querySelectorAll('.studio-card').length,0);
-w._STORE_LOAD_STATE='error';w.renderHeroBento();assert.match(doc.getElementById('heroFeaturedBento').textContent,/No subscriptions/);
-assert.match(html,/prefers-reduced-motion:reduce/);
-assert.match(html,/fxv=/);
-assert.match(html,/pointercancel/);
-assert.match(html,/IntersectionObserver/);
-assert.match(html,/studio-card:not\(\[data-position="active"\]\)/);
-assert.match(html,/class="studio-pass-art"/);
-assert.match(html,/class="studio-pass-info"/);
-assert.match(html,/studio-scene-svg/);
-assert.match(html,/studio-scene-cut/);
-assert.match(html,/STUDIO_SCENES/);
-assert.match(html,/strokeDashoffset:0/);
-assert.match(html,/studio-card:not\(\[data-position="active"\]\)\{display:none/);
-assert.match(html,/c\.tabIndex=delta===0\?0:-1/);
-const more=services.concat([{id:'m',name:'Muse AI',price_egp:29,stock:8},{id:'cv',name:'Canva Business',price_egp:349,stock:5},{id:'e',name:'edX Premium',price_egp:180,stock:1},{id:'v',name:'Express VPN',price_egp:100,stock:2}]);
-assert.equal(w.selectStudioProducts(more).length,6);
-assert.equal(w.selectStudioProducts(more).at(-1).brand.key,'education');
-assert.match(html,/studioMarkSettle 680ms/);
-assert.match(html,/gsap-3\.13\.0\.min\.js[^>]*integrity=/);
-assert.match(html,/window\.gsap\.timeline/);
-assert.match(html,/studioMotionContext\.revert/);
-assert.match(html,/if\(!card\|\|studioReducedMotion\(\)/);
-assert.match(html,/hero\.dataset\.studioMotion=canRotate\?'on':'off'/);
-console.log('AI Studio pass structure, motion, selection, navigation, reduced motion, refresh and safe text assertions passed.');
+{id:'bad',name:'Claude unavailable',stock:0,price_egp:300,cat_label:'AI Tools'},
+{id:'c',name:'Claude API',stock:16,price_egp:200.72,cat_label:'AI Tools'},
+{id:'g',name:'ChatGPT Plus',stock:22,price_egp:480,cat_label:'AI Tools'},
+{id:'cv',name:'Canva Business',stock:5,price_egp:349.81,cat_label:'Design & Editing'},
+{id:'e',name:'edX Premium',stock:1,price_egp:185.96,cat_label:'Courses & Learning'},
+{id:'vpn',name:'ExpressVPN',stock:2,price_egp:108.75,cat_label:'VPN & Privacy'},
+{id:'bad2',name:'Canva bogus',stock:5,price_egp:'NaN'},
+{id:'unsafe',name:'<img onerror=alert(1)>',stock:1,price_egp:9,cat_label:'Design & Editing'}];
+w.eval(fs.readFileSync(path.join(root,'assets/product-worlds.js'),'utf8'));
+const groups=w.ProductWorlds.group(services);
+assert.deepEqual(Array.from(groups,g=>g.key),['ai','design','learning','privacy']);
+assert.equal(groups.flatMap(g=>g.picked).find(s=>s.id==='bad'),undefined);
+let opened=[],catalog=[],price=v=>String(v)+' EGP';
+const opts={ready:true,loading:false,en:true,asset:()=>'/bot_logo.png',price:v=>price(v),open:id=>opened.push(id),catalog:c=>catalog.push(c)};
+const el=doc.getElementById('aiStudioHero');w.ProductWorlds.render(el,services,opts);
+assert.equal(doc.querySelectorAll('.world-chapter').length,4);
+assert.equal(doc.querySelectorAll('.world-nav button').length,4);
+assert(doc.getElementById('worldMotionPause').disabled);
+doc.querySelector('[data-service-id="g"]').click();assert.deepEqual(opened,['g']);
+doc.querySelector('#world-learning .world-cta').click();assert.deepEqual(catalog,['Courses & Learning']);
+doc.querySelector('.world-nav button[data-world="privacy"]').click();assert.equal(doc.querySelector('.world-nav button[data-world="privacy"]').getAttribute('aria-current'),'true');
+const first=doc.querySelector('.world-product');price=v=>'$'+(v/56.5).toFixed(2)+' USD';w.ProductWorlds.render(el,services,opts);assert.equal(first,doc.querySelector('.world-product'));assert.match(doc.querySelector('[data-world-price="g"]').textContent,/\$8\.50 USD/);
+assert.equal(doc.querySelector('[data-service-id="unsafe"] img[onerror]'),null);assert.match(doc.querySelector('[data-service-id="unsafe"] strong').textContent,/<img onerror/);
+w.ProductWorlds.render(el,[],{...opts,ready:false,loading:false});assert.equal(doc.querySelectorAll('.world-chapter').length,0);assert.match(doc.querySelector('.world-empty').textContent,/No featured/);
+w.ProductWorlds.render(el,[{id:'only',name:'Another service',stock:1,price_egp:20}],opts);assert.equal(doc.querySelectorAll('.world-chapter').length,1);assert.equal(doc.querySelector('.world-stage').dataset.world,'other');
+const css=fs.readFileSync(path.join(root,'assets/product-worlds.css'),'utf8'),js=fs.readFileSync(path.join(root,'assets/product-worlds.js'),'utf8');
+assert.match(css,/prefers-reduced-motion:reduce/);assert.match(js,/IntersectionObserver/);assert.match(js,/context\.revert/);assert.match(js,/data-prop="note"/);assert.match(js,/data-prop="tablet"/);assert.match(js,/data-prop="book"/);assert.match(js,/data-prop="shield"/);
+for(const k of ['ai','design','learning','privacy'])assert(fs.existsSync(path.join(root,'assets/product-worlds',k+'.webp')));
+assert.match(html,/product-worlds\.js/);assert.match(html,/product-worlds\.css/);assert.match(html,/gsap-3\.13\.0\.min\.js[^>]*integrity=/);
+console.log('Product Worlds: 4 real sections, stock filtering, category and product routing, price sync, reduced motion, safe text, fallback and local assets passed.');
+const allTypes=[['ChatGPT Plus','chat'],['Claude API','code'],['Codex API','terminal'],['Muse AI','ideas'],['Grok Plus','spark'],['Canva Business','design'],['Autodesk Admin','model'],['edX Premium','book'],['Grammarly Pro','writing'],['Surfshark VPN','shield'],['eSIM 1GB','sim'],['Outlook','mail'],['Microsoft Office','office'],['Telegram','send'],['Spotify','music'],['YouTube Premium','video'],['Zoom Pro','meeting'],['Wispr Flow','voice'],['Render credit','server'],['Unknown','pass']];
+const grid=doc.createElement('div');
+for(const [i,[name,type]] of allTypes.entries()){
+ const card=doc.createElement('div');card.className='p-card';card.dataset.serviceId=String(i);const media=doc.createElement('div');media.className='p-media';media.innerHTML='<img src="/original.jpg" alt="original">';card.append(media);grid.append(card);
+ assert.equal(w.ProductWorlds.graphicType({name})[1],type);
+}
+const variants=allTypes.map(([name],i)=>({id:String(i),name,price_egp:10,stock:1}));
+w.ProductWorlds.enhanceCatalogue(grid,variants,{en:true,asset:()=>'/bot_logo.png'});
+assert.equal(grid.querySelectorAll('.service-motion-art svg').length,20);
+assert.equal(new Set([...grid.querySelectorAll('.service-motion-art')].map(n=>n.dataset.artType)).size,20);
+assert(grid.querySelector('.service-original-poster').hidden);
+const toggle=grid.querySelector('.service-image-toggle');toggle.click();assert.equal(grid.querySelector('.service-original-poster').hidden,false);assert.equal(grid.querySelector('.service-motion-art').hidden,true);toggle.click();assert(grid.querySelector('.service-original-poster').hidden);
+const stage=doc.createElement('div');w.ProductWorlds.renderProductMotion(stage,{id:'x',name:'<svg onload=evil()>',price_egp:10,stock:1},{en:true,asset:()=>'/bot_logo.png',price:String,translate:String});
+assert.equal(stage.querySelector('h3').textContent,'<svg onload=evil()>');assert.equal(stage.querySelector('svg[onload]'),null);
+assert(stage.querySelector('.service-shape'));
+console.log('20 service graphic families, safe brand/product text, original poster toggle, product-detail art tested.');

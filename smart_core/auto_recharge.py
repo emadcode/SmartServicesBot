@@ -1502,6 +1502,7 @@ def _find_matching_pending_requests(
     pending_requests: Dict[str, Dict[str, Any]],
     *,
     now_ts: int,
+    candidate: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[Tuple[str, Dict[str, Any]]], str]:
     """Return all active pending requests matching provider + amount + sender (+ ref if provided)."""
     exact_matches: List[Tuple[str, Dict[str, Any]]] = []
@@ -1523,7 +1524,15 @@ def _find_matching_pending_requests(
         req_created = int(req.get("time") or req.get("created") or 0)
         req_expires = int(req.get("expires") or (req_created + 3600 if req_created > 0 else now_ts + 3600))
         if req_expires < now_ts:
-            continue
+            # An independently matched bank SMS + app observation may arrive
+            # after checkout expiry. Never extend unpaired or generic payments.
+            from .direct_instapay import delayed_pair_window
+            if not (candidate and candidate.get("direct_instapay_verified_pair") is True
+                    and norm["provider"] == "instapay" and norm["source"] == "sms"
+                    and str(candidate.get("external_id")) == str(rid)
+                    and candidate.get("observation_id") and candidate.get("direct_ipa")
+                    and delayed_pair_window(req, candidate["direct_ipa"], norm["account"], norm["occurred"], now_ts)):
+                continue
         if req_created > 0 and norm["occurred"] < (req_created - 300):
             continue
         cross_channel = is_cross_channel_request(req, req_prov)
@@ -1628,7 +1637,7 @@ def evaluate_and_process_candidate(
             return {"ok": False, "state": STATE_REVIEW_REQUIRED, "reason": "wallet_intent_credit_disabled", "credited": False}
         matches, match_reason = _match_wallet_intent_candidate(norm, candidate, pending_requests, ts)
     else:
-        matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts)
+        matches, match_reason = _find_matching_pending_requests(norm, pending_requests, now_ts=ts, candidate=candidate)
     # Also respect explicit external_id pinning if provided and present
     pinned_ext = str(candidate.get("external_id") or "").strip()
     if len(matches) == 0:

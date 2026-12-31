@@ -12563,9 +12563,20 @@ def _fetch_direct_instapay_candidates(pending_snap):
         registered = any(str(k).startswith("verified_ip_payer_")
                          and isinstance(v, dict) and str(v.get("uid") or "") in pending_uids
                          for k, v in PROCESSED_TX.items())
-        declared = bool(p.get("first_checkout_enabled") and direct_instapay.has_eligible_checkout(pending_snap, PROCESSED_TX, p, int(time.time())))
+        now = int(time.time())
+        declared_fresh = bool(p.get("first_checkout_enabled") and direct_instapay.has_eligible_checkout(
+            pending_snap, PROCESSED_TX, p, now, include_delayed=False))
+        declared = declared_fresh or bool(p.get("first_checkout_enabled") and direct_instapay.has_eligible_checkout(
+            pending_snap, PROCESSED_TX, p, now))
     if not registered and not declared:
         return []
+    if declared and not declared_fresh and not registered:
+        # Keep the existing prompt 8s payment checks, but only poll expired
+        # checkouts once a minute to protect the gateway request budget.
+        last = getattr(_fetch_direct_instapay_candidates, "_last_delayed_poll", None)
+        if last is not None and 0 <= now - last < 60:
+            return []
+        _fetch_direct_instapay_candidates._last_delayed_poll = now
     base=str(os.environ.get("REAL_PAYMENT_GATEWAY_URL") or "").strip().rstrip("/")
     key=str(os.environ.get("REAL_PAYMENT_GATEWAY_API_KEY") or "").strip()
     if not base.startswith("https://") or "sandbox" in base.lower() or not key:return []
@@ -23947,7 +23958,8 @@ def _direct_ipa_active_request(uid):
 def _show_direct_ipa_checkout(uid, rid, req):
     lg, _ = get_user_lang_curr(uid)
     if time.time() > req["expires"]:
-        bot.send_message(uid, "الطلب محفوظ للمراجعة. لو دفعت بالفعل لا تحول مرة أخرى.")
+        bot.send_message(uid, "انتهى وقت التحويل، لكن الطلب محفوظ. لو دفعت بالفعل هنراجع وصول إشعار البنك المتأخر حتى 24 ساعة. لا تحول مرة أخرى."
+                         if req.get("delayed_pair_recheck") is True else "الطلب محفوظ للمراجعة. لو دفعت بالفعل لا تحول مرة أخرى.")
         return
     with DB_LOCK:
         if PENDING_PAYMENTS.get(rid, {}).get("status") != "pending":
@@ -24042,7 +24054,7 @@ def _receive_direct_ipa_address(message):
                    "receiving_provider": "instapay", "receiving_account": policy["account"],
                    "direct_ipa_checkout": True, "direct_ipa_claim": ipa, "sender_name": ipa, "phone": ipa,
                    "status": "pending", "time": now, "direct_checkout_at": now, "expires": now + 900,
-                   "awaiting_proof_match": True}
+                   "delayed_pair_recheck": True, "awaiting_proof_match": True}
             PENDING_PAYMENTS[rid] = req
             save_json_file(PENDING_PAYMENTS_FILE, PENDING_PAYMENTS)
         _set_pay_sess(uid, {"direct_ipa_req_id": rid, "req_id": rid, "method": req["method"], "amount": req["amount_egp"], "currency": "EGP"})

@@ -503,124 +503,6 @@ try {
   /* Page Shell */
   .page { max-width: 1320px; margin: 0 auto; padding: 24px 20px 64px; }
 
-  /* AI Studio — product-first animated editorial hero. */
-  .hero-split.studio-hero {
-    --studio-bg:#10182b; --studio-fg:#f8fafc; --studio-muted:#c3d0e3;
-    --studio-accent:#7dd3fc; --studio-edge:#30415b; --studio-card:#17223b;
-    display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
-    min-width:0; align-items:stretch; position:relative; isolation:isolate;
-    min-height:440px; margin-bottom:28px; overflow:hidden;
-    background:var(--studio-bg); color:var(--studio-fg); border:1px solid var(--studio-edge);
-    border-radius:22px;
-  }
-  .studio-hero::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:none;}
-  body.user-light-mode .studio-hero,body.theme-light .studio-hero {
-    --studio-bg:#f1f5f9;--studio-fg:#0f172a;--studio-muted:#475569;--studio-accent:#075985;--studio-edge:#cbd5e1;--studio-card:#fff;
-  }
-  body.user-light-mode .studio-hero::before,body.theme-light .studio-hero::before {background:none;}
-  .studio-copy {min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px;padding:clamp(24px,4vw,48px);position:relative;z-index:2;}
-  .studio-overline {font-size:12px;color:var(--studio-muted);font-weight:650;letter-spacing:.035em;}
-  .studio-copy .hero-title {font-size:clamp(32px,4.5vw,60px);font-weight:800;line-height:1.15;letter-spacing:normal;margin:0;color:var(--studio-fg);overflow-wrap:anywhere;}
-  .studio-title-accent {color:inherit;display:block;}
-  .studio-desc {font-size:15px;color:var(--studio-muted);line-height:1.8;margin:0;max-width:46ch;}
-  .studio-copy .hero-ctas {display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;}
-  .studio-copy .studio-cta {min-height:48px;display:inline-flex;align-items:center;gap:9px;background:var(--btn-fill,var(--accent));color:var(--btn-on-accent,#fff);border:0;border-radius:9px;font-weight:750;padding:11px 17px;box-shadow:none;}
-  body.user-light-mode .studio-cta,body.theme-light .studio-cta {color:#fff;}
-  .studio-copy .studio-secondary {min-height:44px;border:1px solid var(--studio-edge);background:transparent;color:var(--studio-fg);}
-  .studio-controls {display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0;}
-  .studio-controls button {display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:8px;border:1px solid var(--studio-edge);background:transparent;color:var(--studio-fg);cursor:pointer;font:inherit;font-size:18px;}
-  .studio-controls button:disabled {opacity:.38;cursor:default;}
-  .studio-controls button[aria-pressed="true"] {background:var(--studio-card);border-color:var(--studio-accent);}
-  .studio-controls button:focus-visible,.studio-card:focus-visible,.studio-copy a:focus-visible,.studio-copy button:focus-visible {outline:2px solid var(--studio-accent);outline-offset:3px;}
-  .studio-dots {display:flex;gap:3px;align-items:center;}
-  .studio-dots button {border:0;min-width:24px;min-height:44px;padding:0;}
-  .studio-dots button::before {content:"";display:block;height:6px;width:6px;border-radius:8px;background:var(--studio-muted);transition:width .2s ease;}
-  .studio-dots button[aria-pressed="true"]::before {width:22px;background:var(--studio-accent);}
-  .studio-counter {font-size:12px;font-variant-numeric:tabular-nums;color:var(--studio-muted);white-space:nowrap;}
-  .studio-stats {display:flex;gap:12px;flex-wrap:wrap;color:var(--studio-muted);font-size:12px;align-items:baseline;}
-  .studio-stats .h-stat {display:flex;gap:5px;align-items:baseline;}
-  .studio-stats b {color:var(--studio-fg);}
-  .studio-stage {position:relative;display:grid;place-items:center;min-width:0;min-height:420px;isolation:isolate;overflow:hidden;touch-action:pan-y;direction:ltr;}
-  .studio-orbit {position:absolute;inset:12% 7%;border:1px solid color-mix(in srgb,var(--studio-muted) 23%,transparent);border-radius:50%;transform:rotate(-20deg);pointer-events:none;z-index:-1;}
-  .studio-orbit.second {inset:19% 13%;transform:rotate(28deg);}
-  .studio-deck {position:absolute;inset:0;min-width:0;}
-  .studio-card {--card-turn:0deg;--card-x:-50%;--card-y:-50%;--card-scale:1;--pass-art:#d9e3df;--pass-ink:#25382e;
-    position:absolute;top:50%;left:50%;width:min(61%,387px);aspect-ratio:1.63;min-width:0;
-    transform:translate(var(--card-x),var(--card-y)) rotate(var(--card-turn)) scale(var(--card-scale));
-    transform-origin:center;border-radius:13px;border:1px solid var(--studio-edge);background:var(--studio-card);color:var(--studio-fg);
-    transition:transform 700ms cubic-bezier(.2,.78,.25,1),border-color 280ms ease,box-shadow 300ms ease;
-    display:grid;grid-template-columns:44% minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0;cursor:pointer;overflow:hidden;
-    box-shadow:0 16px 30px #0003;z-index:2;font:inherit;text-align:start;isolation:isolate;
-  }
-  .studio-card[data-brand="claude"]{--pass-art:#e5c6b5;--pass-ink:#523a30;}
-  .studio-card[data-brand="chatgpt"]{--pass-art:#c7dcd1;--pass-ink:#263d32;}
-  .studio-card[data-brand="gemini"]{--pass-art:#cbd7e2;--pass-ink:#30475c;}
-  .studio-card[data-position="active"]{--card-turn:-2deg;z-index:4;border-color:var(--studio-accent);box-shadow:0 20px 40px #0004;}
-  .studio-card[data-position="previous"]{--card-x:-86%;--card-y:-87%;--card-turn:-12deg;--card-scale:.73;z-index:2;}
-  .studio-card[data-position="next"]{--card-x:-16%;--card-y:-13%;--card-turn:11deg;--card-scale:.73;z-index:3;}
-  .studio-pass-art{position:relative;display:grid;place-items:center;background:var(--pass-art);color:var(--pass-ink);overflow:hidden;min-width:0;isolation:isolate;}
-  .studio-pass-art::before{content:"";position:absolute;width:85%;aspect-ratio:1;border:1px solid color-mix(in srgb,var(--pass-ink) 17%,transparent);border-radius:50%;transform:rotate(-20deg);pointer-events:none;z-index:-1;}
-  .studio-pass-art::after{content:"";position:absolute;inset:-15%;background:linear-gradient(110deg,transparent 34%,#ffffff60 48%,transparent 63%);transform:translateX(-130%);pointer-events:none;}
-  .studio-mark{width:63%;height:auto;aspect-ratio:1;object-fit:contain;display:block;filter:none;position:relative;}
-  .studio-pass-info{display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:15px 12px;gap:5px;direction:ltr;}
-  .studio-window{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:10px;font-weight:600;color:var(--studio-muted);line-height:1.2;text-transform:none;letter-spacing:0;border:0;}
-  .studio-window::after{content:"";width:16px;height:10px;border:1px solid #a5aca5;border-radius:2px;box-shadow:inset 0 -3px #d2d7ce;}
-  .studio-name{font-size:clamp(18px,2vw,26px);font-weight:780;letter-spacing:-.7px;line-height:1.1;max-width:100%;overflow-wrap:anywhere;}
-  .studio-duration{font-size:12px;color:var(--studio-muted);line-height:1.3;max-width:100%;overflow-wrap:anywhere;}
-  .studio-price{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;padding-top:10px;border-top:1px solid var(--studio-edge);font-weight:760;font-size:clamp(12px,1.25vw,17px);line-height:1.1;color:var(--studio-fg);direction:ltr;}
-  .studio-price-value{white-space:nowrap;max-width:100%;}
-  .studio-price span:last-child{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--btn-fill,var(--accent));color:var(--btn-on-accent,#fff);flex-shrink:0;}
-  .studio-card:not([data-position="active"]) .studio-pass-info{opacity:.8;}
-  .studio-card:not([data-position="active"]) .studio-price{opacity:0;}
-  .studio-card[data-studio-engine="css"] .studio-mark{animation:studioMarkSettle 680ms cubic-bezier(.2,.78,.25,1) both;}
-  .studio-card[data-studio-engine="gsap"] .studio-mark{animation:none;}
-  .studio-card[data-position="active"] .studio-pass-art::after{animation:studioPaperSweep 950ms ease-out both;}
-  .studio-hero[data-studio-motion="on"] .studio-orbit{animation:studioOrbitDrift 9s ease-in-out infinite alternate;}
-  .studio-hero[data-studio-motion="on"] .studio-orbit.second{animation:studioOrbitCounter 10s ease-in-out infinite alternate;}
-  @keyframes studioMarkSettle{from{transform:translateY(14px) scale(.86) rotate(-8deg);opacity:.65}to{transform:translateY(0) scale(1) rotate(0);opacity:1}}
-  @keyframes studioPaperSweep{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
-  @keyframes studioOrbitDrift{from{transform:rotate(-20deg) scale(1)}to{transform:rotate(-12deg) scale(1.04)}}
-  @keyframes studioOrbitCounter{from{transform:rotate(28deg) scale(1)}to{transform:rotate(19deg) scale(.98)}}
-  @media(hover:hover) and (pointer:fine){.studio-card[data-position="active"]:hover{--card-turn:0deg;--card-scale:1.025;}}
-  .studio-caption {position:absolute;bottom:13px;left:0;right:0;color:var(--studio-muted);font-size:10px;text-align:center;letter-spacing:2px;pointer-events:none;}
-  .studio-state {position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--studio-muted);padding:18px;font-size:14px;}
-  .studio-sr {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;}
-  @media(max-width:820px) {
-    .hero-split.studio-hero {grid-template-columns:1fr;min-height:0;}
-    .studio-stage {order:-1;min-height:340px;}
-    .studio-copy {padding:20px 22px 24px;gap:11px;}
-    .studio-copy .hero-title {font-size:38px;}
-    .studio-title-accent {display:inline;}
-    .studio-desc {font-size:14px;}
-    .studio-card {width:min(60%,370px);}
-  }
-  @media(max-width:480px) {
-    .hero-split.studio-hero {border-radius:16px;margin-bottom:22px;}
-    .studio-stage {min-height:290px;}
-    .studio-card {width:76%;border-radius:10px;aspect-ratio:1.45;}
-    .studio-card[data-position="previous"] {--card-x:-67%;--card-y:-72%;--card-scale:.74;--card-turn:-10deg;}
-    .studio-card[data-position="next"] {--card-x:-33%;--card-y:-28%;--card-scale:.74;--card-turn:9deg;}
-    .studio-pass-info{padding:10px 8px;gap:3px;}
-    .studio-window {font-size:8px;}
-    .studio-name {font-size:clamp(14px,4.3vw,20px);}
-    .studio-duration {font-size:10px;}
-    .studio-price {font-size:11px;padding-top:6px;}
-    .studio-price span:last-child{width:23px;height:23px;}
-    .studio-copy {padding:10px 16px 18px;}
-    .studio-copy .hero-title {font-size:clamp(28px,8vw,35px);}
-    .studio-desc {max-width:none;}
-    .studio-overline {font-size:10px;}
-    .studio-caption {display:none;}
-    .studio-controls {gap:4px;}
-    .studio-controls button {font-size:16px;}
-    .studio-dots button {min-width:21px;}
-    .studio-stats {gap:8px;}
-  }
-  @media(prefers-reduced-motion:reduce) {
-    .studio-card,.studio-dots button::before {transition:none!important;}
-    .studio-mark,.studio-pass-art::after,.studio-orbit {animation:none!important;}
-  }
-
   /* Section Headings */
   .sec-head {
     display: flex; align-items: flex-end; justify-content: space-between;
@@ -1108,16 +990,14 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 
 /* Spotlight + Library: cinematic discovery, catalog-first navigation. */
 .page{max-width:1440px;padding-top:22px}.top-strip{font-size:11px;padding-block:5px}.navbar{background:var(--bg-elevated);backdrop-filter:none}.brand-mark{background:var(--surface-2);border-radius:10px}.nav-actions .btn{border-radius:8px}.nav-link{font-weight:650}
-.hero-split.studio-hero{--studio-bg:var(--surface);--studio-fg:var(--text);--studio-muted:var(--muted);--studio-accent:var(--accent-2);--studio-edge:var(--border);--studio-card:var(--bg-elevated);display:grid;grid-template-columns:minmax(0,1fr);min-height:0;padding:0;background:none;border:0;border-radius:0;overflow:visible;gap:12px;margin-bottom:24px;}
-body.user-light-mode .studio-hero,body.theme-light .studio-hero{--studio-bg:var(--surface);--studio-fg:var(--text);--studio-muted:var(--muted);--studio-accent:var(--accent-2);--studio-edge:var(--border);--studio-card:var(--bg-elevated)}
-.studio-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0;gap:5px 20px;}.studio-overline,.studio-copy .hero-title,.studio-desc{grid-column:1;}.studio-overline{font-size:12px;letter-spacing:0}.studio-copy .hero-title{font-size:clamp(27px,3.2vw,42px);line-height:1.25}.studio-title-accent{display:inline}.studio-desc{max-width:72ch;font-size:14px}.studio-copy .hero-ctas{grid-column:2;grid-row:2/4;justify-content:flex-end}.studio-copy .studio-stats{grid-column:1/-1;margin-top:3px}.studio-copy .studio-cta{min-height:44px}.studio-stage{direction:inherit;order:0;min-height:0;width:100%;height:clamp(330px,31vw,420px);border:1px solid var(--border);border-radius:15px;background:var(--studio-card);overflow:hidden;}.studio-deck{inset:0;}.studio-card,.studio-card[data-position="active"]{position:absolute;inset:0;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;transform:none;border:0;border-radius:0;box-shadow:none;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--studio-card);transition:none;color:var(--studio-fg);text-align:start;cursor:pointer;}.studio-card:not([data-position="active"]){display:none;}.studio-card[data-position="active"]:hover{transform:none;box-shadow:none}.studio-card[data-brand="claude"]{--pass-art:#efd0b9;--pass-ink:#583625}.studio-card[data-brand="chatgpt"]{--pass-art:#b6d9cd;--pass-ink:#174c3e}.studio-card[data-brand="gemini"]{--pass-art:#ccd9fa;--pass-ink:#375d9a}.studio-card[data-brand="muse"]{--pass-art:#c2d2f7;--pass-ink:#294d9d}.studio-card[data-brand="canva"]{--pass-art:#d7cbf7;--pass-ink:#59448a}.studio-card[data-brand="education"]{--pass-art:#eadcc9;--pass-ink:#725333}.studio-card[data-brand="vpn"]{--pass-art:#c2e2e2;--pass-ink:#265f67}.studio-card[data-brand="music"]{--pass-art:#bce2cb;--pass-ink:#235f43}.studio-pass-art{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);place-items:center;position:relative;isolation:isolate;overflow:hidden;gap:14px;padding:clamp(18px,3vw,48px);}.studio-pass-art::before,.studio-pass-art::after{display:none}.studio-scene-svg{position:absolute;inset:0;width:100%;height:100%;color:var(--pass-ink);opacity:.3;pointer-events:none;z-index:-1;}.studio-scene-line{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;}.studio-scene-cut{position:absolute;inset:0;background:color-mix(in srgb,var(--pass-ink) 16%,var(--pass-art));transform:translateX(-105%) skewX(-14deg);pointer-events:none;z-index:2;opacity:0;}.studio-scene-brand{direction:ltr;font-size:clamp(25px,4vw,57px);line-height:1.05;font-weight:800;letter-spacing:-1.6px;text-align:left;color:var(--pass-ink);overflow-wrap:anywhere;z-index:1}.studio-mark{width:clamp(90px,12vw,178px);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 9px 12px #0002);z-index:1}.studio-card[data-studio-engine="css"] .studio-mark{animation:studioMarkSettle 680ms cubic-bezier(.2,.78,.25,1) both}.studio-card[data-studio-engine="gsap"] .studio-mark{animation:none}.studio-pass-info{direction:inherit;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px;padding:clamp(20px,3vw,42px);min-width:0;}.studio-window{font-size:12px;color:var(--studio-accent);font-weight:700;justify-content:flex-start;gap:8px}.studio-window::after{display:none}.studio-name{font-size:clamp(21px,2.6vw,34px);line-height:1.25;letter-spacing:normal;font-weight:800;overflow-wrap:anywhere;}.studio-duration{font-size:14px;line-height:1.45;color:var(--studio-muted)}.studio-price{font-size:clamp(20px,2.4vw,29px);border-top:1px solid var(--studio-edge);justify-content:flex-start;gap:12px;padding-top:15px;}.studio-price span:last-child{margin-inline-start:auto;width:34px;height:34px;font-size:18px}.studio-card-link{min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;color:var(--btn-on-accent,#fff);background:var(--btn-fill,var(--accent));border-radius:8px;font-size:14px;font-weight:750;padding:9px}.studio-playbar{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;}.studio-play-note{font-size:12px;color:var(--muted);white-space:nowrap}.studio-controls{gap:7px;flex-wrap:wrap;}.studio-dots{gap:5px;}.studio-dots button{min-width:24px;min-height:44px}.studio-dots button::before{width:12px;height:5px}.studio-dots button[aria-pressed="true"]::before{width:24px}.studio-controls button[aria-pressed="true"]{background:var(--surface-2)}
 .catalog-workspace{display:grid;grid-template-columns:205px minmax(0,1fr);gap:17px;align-items:start;margin:0 0 30px}.catalog-sidebar{position:sticky;top:90px;min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:15px 12px;}.catalog-sidebar h3{margin:0 0 12px;font-size:15px}.catalog-sidebar .cats-pills{display:flex;flex-direction:column;gap:5px;overflow:visible;margin:0;padding:0}.catalog-sidebar .cat-pill{text-align:start;white-space:normal;min-height:44px;border-radius:7px;border:0;background:transparent;line-height:1.4;}.catalog-sidebar .cat-pill.active{box-shadow:inset -3px 0 var(--accent-2);background:var(--surface-2)}html[dir="ltr"] .catalog-sidebar .cat-pill.active{box-shadow:inset 3px 0 var(--accent-2)}.catalog-side-help{border-top:1px solid var(--border);margin-top:15px;padding-top:14px;color:var(--muted);display:grid;gap:8px;font-size:12px}.catalog-side-help .btn{min-height:40px}.catalog-main{min-width:0}.catalog-main .toolbar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;gap:8px;margin-bottom:10px;}.catalog-main .products-grid:not(.list-view){grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:13px;}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,180px) minmax(0,1fr) minmax(180px,220px)}.p-card .p-media{border-bottom:1px solid var(--border);}.p-card .p-meta{padding:9px 11px;border-bottom:0;}.p-card .p-meta .p-logo{width:30px;height:30px}.p-card .p-body{padding-top:2px;}.p-card .p-price-row{grid-template-columns:minmax(0,1fr);}.p-card .p-foot{background:var(--bg-elevated);border-top:1px solid var(--border);gap:8px}.p-card .p-tools{padding-top:5px;}.p-card .p-tools button{border-color:transparent;background:var(--surface-2);}.p-card .p-btns .btn:first-child{background:var(--btn-fill,var(--accent));}.p-card .p-title{font-size:16px;}.pdp-grid{gap:18px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.pdp-panel{border-radius:12px;background:var(--surface);box-shadow:none;}.pdp-grid>.pdp-panel:first-child{background:var(--bg-elevated);}.pdp-product-heading{border-bottom:1px solid var(--border);padding-bottom:15px;}.media-stage{border-radius:10px}.promo-banner{background:var(--surface);border:1px solid var(--border);border-radius:12px;}.rail-card,.bundle-card,.info-card,.faq-item{border-radius:10px;}.footer{border-radius:12px;background:var(--bg-elevated);}.modal-box,.cart-drawer{border-radius:14px;}.mobile-tabbar{border-radius:11px;}
 @media(max-width:1050px){.catalog-workspace{grid-template-columns:170px minmax(0,1fr);gap:12px}.catalog-main .products-grid:not(.list-view){grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr))}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,150px) minmax(0,1fr)}}
-@media(max-width:820px){.studio-stage{height:clamp(360px,58vw,440px)}.studio-card,.studio-card[data-position="active"]{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.studio-pass-art{gap:8px;padding:18px}.studio-scene-brand{font-size:clamp(24px,4vw,36px)}.studio-mark{width:clamp(75px,13vw,120px)}.studio-copy .hero-title{font-size:32px}.catalog-workspace{display:block}.catalog-sidebar{position:static;padding:7px 0;background:none;border:0;margin:0 0 5px}.catalog-sidebar h3,.catalog-side-help{display:none}.catalog-sidebar .cats-pills{flex-direction:row;overflow-x:auto;padding:0 0 6px}.catalog-sidebar .cat-pill{flex:none;border:1px solid var(--border);background:var(--surface);white-space:nowrap;min-height:40px;padding:7px 12px}.catalog-sidebar .cat-pill.active{box-shadow:none;border-color:var(--accent-2)}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.page{padding:14px 12px 62px}.hero-split.studio-hero{gap:9px;margin-bottom:24px}.studio-copy{display:flex;align-items:flex-start;gap:7px}.studio-copy .hero-title{font-size:28px}.studio-desc{font-size:13px}.studio-copy .hero-ctas{gap:6px;justify-content:flex-start}.studio-copy .studio-cta{min-height:44px;padding:9px 12px}.studio-copy .studio-secondary{padding:9px 11px}.studio-copy .studio-stats{font-size:11px}.studio-stage{height:auto;min-height:378px;border-radius:12px;}.studio-deck{position:relative;width:100%;min-height:378px;display:grid;}.studio-card,.studio-card[data-position="active"]{position:relative;inset:auto;width:100%;height:100%;grid-template-columns:1fr;grid-template-rows:158px minmax(0,1fr);}.studio-card:not([data-position="active"]){display:none;}.studio-pass-art{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:17px 24px;gap:10px;}.studio-mark{width:clamp(76px,24vw,110px)}.studio-scene-brand{font-size:clamp(26px,7vw,35px);letter-spacing:-.8px}.studio-pass-info{gap:6px;padding:12px 14px 14px;}.studio-name{font-size:21px;}.studio-window{font-size:11px}.studio-duration{font-size:12px}.studio-price{font-size:22px;padding-top:8px;}.studio-price span:last-child{width:30px;height:30px}.studio-card-link{min-height:44px}.studio-play-note{display:none}.studio-controls{gap:4px;justify-content:center;width:100%}.studio-dots{gap:2px;}.studio-dots button{min-width:19px}.studio-dots button::before{width:8px}.studio-dots button[aria-pressed="true"]::before{width:18px}.studio-counter{font-size:11px}.catalog-main .toolbar{padding:8px;}.catalog-main .products-grid:not(.list-view){grid-template-columns:1fr}.pdp-grid{grid-template-columns:1fr}.pdp-panel{padding:13px}.sec-head{margin-top:23px}.p-card .p-foot{padding:12px}.studio-card[data-position="active"]:hover{transform:none}}
-@media(prefers-reduced-motion:reduce){.studio-scene-svg,.studio-scene-cut,.studio-mark,.studio-scene-brand,.studio-pass-info{animation:none!important;transition:none!important;}.studio-scene-cut{display:none!important}.studio-card,.pdp-wrap{animation:none!important}}
+@media(max-width:820px){.studio-stage{height:clamp(360px,58vw,440px)}.catalog-workspace{display:block}.catalog-sidebar{position:static;padding:7px 0;background:none;border:0;margin:0 0 5px}.catalog-sidebar h3,.catalog-side-help{display:none}.catalog-sidebar .cats-pills{flex-direction:row;overflow-x:auto;padding:0 0 6px}.catalog-sidebar .cat-pill{flex:none;border:1px solid var(--border);background:var(--surface);white-space:nowrap;min-height:40px;padding:7px 12px}.catalog-sidebar .cat-pill.active{box-shadow:none;border-color:var(--accent-2)}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.page{padding:14px 12px 62px}.catalog-main .toolbar{padding:8px;}.catalog-main .products-grid:not(.list-view){grid-template-columns:1fr}.pdp-grid{grid-template-columns:1fr}.pdp-panel{padding:13px}.sec-head{margin-top:23px}.p-card .p-foot{padding:12px}}
+@media(prefers-reduced-motion:reduce){.studio-scene-svg,.studio-scene-cut,.studio-mark,.studio-scene-brand,.studio-pass-info{animation:none!important;transition:none!important;}}
 
 </style>
+<link rel="stylesheet" href="/assets/product-worlds.css?v=20261231-g">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1135,7 +1015,7 @@ body.user-light-mode .studio-hero,body.theme-light .studio-hero{--studio-bg:var(
       <div class="brand-mark"><img src="/bs_icon.png" alt="SMART SERVICE"></div>
       <div>
         <div class="brand-name">SMART SERVICE</div>
-        <div class="brand-sub"><span class="live-dot"></span><span id="pingStatusText">متصل بالبوت • 24/7</span></div>
+        <div class="brand-sub"><span class="live-dot store-status-dot"></span><span id="pingStatusText">جاري تحميل المتجر</span></div>
       </div>
     </a>
 
@@ -1196,37 +1076,24 @@ body.user-light-mode .studio-hero,body.theme-light .studio-hero{--studio-bg:var(
 <main class="page">
   <section id="productDetailPage" class="pdp-wrap" style="display:none;"></section>
   <div id="storeHomeWrap">
-    <!-- AI Studio: real subscriptions and live catalogue prices -->
-    <section class="hero-split studio-hero" id="aiStudioHero">
-      <div class="studio-copy">
-        <span class="studio-overline" data-i18n-ar="مختارات SmartServices" data-i18n-en="SmartServices selection">مختارات SmartServices</span>
-        <h1 class="hero-title"><span data-i18n-ar="استكشف الاشتراكات" data-i18n-en="Explore subscriptions">استكشف الاشتراكات</span><span class="studio-title-accent" aria-hidden="true">.</span></h1>
-        <p class="studio-desc" data-i18n-ar="تصفح اشتراكات الذكاء الاصطناعي والتصميم والبرمجة، واختر الباقة المناسبة لشغلك." data-i18n-en="Explore AI, design and developer subscriptions and find the right plan for your work.">تصفح اشتراكات الذكاء الاصطناعي والتصميم والبرمجة، واختر الباقة المناسبة لشغلك.</p>
-        <div class="hero-ctas">
-          <button type="button" class="btn studio-cta" onclick="scrollToCatalog()"><span data-i18n-ar="كل الخدمات" data-i18n-en="All services">كل الخدمات</span> <span aria-hidden="true">↗</span></button>
-          <button type="button" class="btn studio-secondary" onclick="document.getElementById('visualCatsGrid').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})"><span data-i18n-ar="الفئات" data-i18n-en="Categories">الفئات</span></button>
-          <a class="btn studio-secondary" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><span data-i18n-ar="البوت" data-i18n-en="Bot">البوت</span></a>
+    <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
+    <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
+      <header class="world-top">
+        <div><h1 data-i18n-ar="عوالم SmartServices" data-i18n-en="Explore SmartServices">عوالم SmartServices</h1><p data-i18n-ar="اكتشف أدواتك حسب استخدامك، أو انتقل لكل الخدمات مباشرة." data-i18n-en="Find the tools for your next idea, or skip directly to all services.">اكتشف أدواتك حسب استخدامك، أو انتقل لكل الخدمات مباشرة.</p></div>
+        <div class="world-top-actions">
+          <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
+          <button class="world-button primary" type="button" onclick="selectCategory('ALL');scrollToCatalog()" data-i18n-ar="كل الخدمات" data-i18n-en="All services">كل الخدمات</button>
         </div>
-        <div class="studio-stats">
-          <div class="h-stat"><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital Services">خدمة واشتراك متاح</span></div>
-          <div id="statDeliveredWrap" class="h-stat" style="display:none;"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered Orders">طلب مسلّم</span></div>
-          <div id="statReviewedWrap" class="h-stat" style="display:none;"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed Products">منتج بتقييم موثق</span></div>
-        </div>
+      </header>
+      <div class="world-layout">
+        <nav class="world-nav" aria-label="Product worlds"></nav>
+        <div class="world-list" id="heroFeaturedBento"><span class="world-empty" role="status">جاري تحميل الاشتراكات…</span></div>
       </div>
-      <div class="studio-stage" id="studioStage" role="region" aria-roledescription="carousel" aria-label="مختارات الاشتراكات" onkeydown="handleStudioKey(event)">
-        <div class="studio-deck" id="heroFeaturedBento"><span class="studio-state" role="status" data-i18n-ar="جاري تحميل الاشتراكات…" data-i18n-en="Loading subscriptions…">جاري تحميل الاشتراكات…</span></div>
-        <span class="studio-sr" id="studioAnnouncement" aria-live="polite"></span>
-      </div>
-      <div class="studio-playbar">
-        <div class="studio-controls" id="studioControls" role="group" aria-label="التحكم في الاشتراكات المختارة">
-          <button type="button" id="studioPrev" onclick="stepStudio(-1)" aria-label="الاشتراك السابق" disabled>‹</button>
-          <button type="button" id="studioNext" onclick="stepStudio(1)" aria-label="الاشتراك التالي" disabled>›</button>
-          <button type="button" id="studioPause" onclick="toggleStudioRotation()" aria-label="إيقاف الحركة" disabled>Ⅱ</button>
-          <div class="studio-dots" id="studioDots"></div>
-          <bdi class="studio-counter" id="studioCounter">—</bdi>
-        </div>
-        <span class="studio-play-note" data-i18n-ar="مشاهد الاشتراكات" data-i18n-en="Subscription showcase">مشاهد الاشتراكات</span>
-      </div>
+      <footer class="world-summary">
+        <div><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital services">خدمة واشتراك متاح</span></div>
+        <div id="statDeliveredWrap" style="display:none"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered orders">طلب مسلّم</span></div>
+        <div id="statReviewedWrap" style="display:none"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed products">منتج بتقييم موثق</span></div>
+      </footer>
     </section>
 
     <!-- Visual Category Navigation -->
@@ -1244,6 +1111,7 @@ body.user-light-mode .studio-hero,body.theme-light .studio-hero{--studio-bg:var(
         <h2><i data-lucide="shopping-bag" class="ico ico-lg" style="color:var(--accent-2);"></i> <span data-i18n-ar="جميع الخدمات والاشتراكات" data-i18n-en="All Services &amp; Subscriptions">جميع الخدمات والاشتراكات</span></h2>
         <p data-i18n-ar="ابحث أو رتب حسب السعر والمدة والتوفر" data-i18n-ar-skip="" data-i18n-en="Search, sort, or filter by price, duration, and stock availability">ابحث أو رتب حسب السعر والمدة والتوفر</p>
       </div>
+      <button class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
     </div>
 
     <div class="catalog-workspace">
@@ -1664,6 +1532,7 @@ body.user-light-mode .studio-hero,body.theme-light .studio-hero{--studio-bg:var(
   </div>
 </div>
 
+<script src="/assets/product-worlds.js?v=20261231-g"></script>
 <script>
 const DEFAULT_NEWS = [{ "title": "تحديثات نماذج الذكاء الاصطناعي 2026: سرعة فائقة وتكاليف منخفضة للاشتراكات", "url": "https://news.google.com/search?q=Artificial+Intelligence", "source": "أخبار الذكاء الاصطناعي", "image": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=150&auto=format&fit=crop&q=80" }, { "title": "طرق الدفع الرقمية في مصر: فودافون كاش وإنستاباي تتصدران المعاملات الفورية", "url": "https://news.google.com/search?q=Instapay+Vodafone+Cash", "source": "المدفوعات الرقمية", "image": "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=150&auto=format&fit=crop&q=80" }, { "title": "مقارنة اشتراكات برامج التصميم والمونتاج Canva و Figma و CapCut لسنة 2026", "url": "https://news.google.com/search?q=Figma+Canva+Design", "source": "عالم التصميم", "image": "https://images.unsplash.com/photo-1626785774573-4b799315345d?w=150&auto=format&fit=crop&q=80" }, { "title": "حماية الخصوصية الرقمية واشتراكات الـ VPN السريعة للأفراد والشركات", "url": "https://news.google.com/search?q=VPN+Security", "source": "أمن المعلومات", "image": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=150&auto=format&fit=crop&q=80" }];
 
@@ -2768,183 +2637,13 @@ function _stripRawHtml(txt) {
     .trim();
 }
 
-const STUDIO_BRANDS=[
-  {key:'claude',name:'Claude API',match:/claude|كلود/i,logo:'/logos/claude_mark.png'},
-  {key:'chatgpt',name:'ChatGPT',match:/chatgpt|شات\s*جي\s*بي\s*تي/i,logo:'/logos/chatgpt_mark.png'},
-  {key:'gemini',name:'Gemini',match:/gemini|جيميني|جيميناي/i,logo:'/logos/gemini_mark.png'},
-  {key:'muse',name:'Muse AI',match:/muse/i,logo:'/logos/muse_mark.png'},
-  {key:'canva',name:'Canva',match:/canva|كانفا/i,logo:'/logos/canva_mark.png'},
-  {key:'education',name:'edX',match:/\bedx\b/i,logo:'/logos/edx_mark.png'},
-  {key:'vpn',name:'ExpressVPN',match:/express\s*vpn/i,logo:'/logos/express_mark.png'},
-  {key:'music',name:'Spotify',match:/spotify/i,logo:'/logos/spotify_mark.png'}
-];
-function selectStudioProducts(services) {
-  const usable=(Array.isArray(services)?services:[]).filter(s=>s&&s.id&&s.name&&Number.isFinite(Number(s.price_egp))&&Number(s.price_egp)>0&&(s.stock==null||Number(s.stock)>0));
-  const latest=[...usable].sort((a,b)=>Number(b.sold_count||0)-Number(a.sold_count||0));
-  const result=[],seen=new Set();
-  for(const brand of STUDIO_BRANDS) {
-    const matches=latest.filter(s=>brand.match.test(String(s.name)));
-    const pick=brand.key==='claude'?(matches.find(s=>/30\s*day|30\s*يوم|1\s*month/i.test(String(s.name)+' '+(s.duration||'')))||matches[0]):matches[0];
-    if(pick&&!seen.has(String(pick.id))) {seen.add(String(pick.id));result.push({s:pick,brand});}
-    if(result.length===6) return result;
-  }
-  if(result.length>=3)return result;
-  for(const s of latest) {
-    if(seen.has(String(s.id)))continue;
-    seen.add(String(s.id));result.push({s,brand:{key:'digital',name:String(s.name),logo:'/bot_logo.png'}});
-    if(result.length===3)break;
-  }
-  return result;
-}
-const STUDIO_SCENES={
- claude:'<g class="studio-scene-lines"><circle cx="320" cy="180" r="124"/><circle cx="320" cy="180" r="162"/><path d="M320 10v60m0 220v60M64 180h116m280 0h116M146 34l84 82m184 128 84 82M146 326l84-82M414 116l84-82"/><path d="m320 180 190-135m-190 135-190 135m190-135 190 135m-190-135-190-135"/></g>',
- chatgpt:'<g class="studio-scene-lines"><circle cx="320" cy="180" r="155"/><circle cx="320" cy="180" r="115"/><path d="M20 70C160 70 110 285 320 180S490 70 620 70M20 290C160 290 110 75 320 180s170 110 300 110"/><path d="M70 40v60m-30-30h60M550 255v60m-30-30h60"/></g>',
- gemini:'<g class="studio-scene-lines"><path d="M320 10Q340 155 510 180Q340 205 320 350Q300 205 130 180Q300 155 320 10Z"/><path d="M180 25Q190 85 240 95Q190 105 180 165Q170 105 120 95Q170 85 180 25Z"/><circle cx="320" cy="180" r="170"/></g>',
- muse:'<g class="studio-scene-lines"><path d="M0 115C100 5 150 320 265 130S430 45 520 170S610 245 640 185M0 160C100 50 150 365 265 175S430 90 520 215S610 290 640 230M0 205C100 95 150 410 265 220S430 135 520 260S610 335 640 275"/><circle cx="320" cy="180" r="138"/></g>',
- canva:'<g class="studio-scene-lines"><rect x="50" y="40" width="540" height="280" rx="28"/><path d="M45 275C120 45 280 330 370 100S530 70 625 250"/><circle cx="120" cy="107" r="18"/><circle cx="370" cy="100" r="18"/><rect x="490" y="215" width="70" height="70" rx="14"/></g>',
- education:'<g class="studio-scene-lines"><path d="M55 80l265-65 265 65-265 65ZM130 132v112q190 100 380 0V132M160 280q80-30 160 20 80-50 160-20v45q-80-30-160 20-80-50-160-20Z"/><path d="M320 300v45"/></g>',
- vpn:'<g class="studio-scene-lines"><path d="M320 10 545 80v96Q540 290 320 354Q100 290 95 176V80Z"/><path d="M320 55 495 110v85Q490 270 320 315Q150 270 145 195v-85Z"/><circle cx="320" cy="180" r="80"/></g>',
- music:'<g class="studio-scene-lines"><circle cx="320" cy="180" r="165"/><path d="M0 180h25l20-45 35 110 30-90 24 25h100l20-100 35 200 40-155 26 55h100l24-60 32 120 30-80 20 20h79"/></g>',
- digital:'<g class="studio-scene-lines"><rect x="80" y="40" width="480" height="280" rx="35"/><circle cx="320" cy="180" r="120"/><path d="M80 40 560 320M560 40 80 320"/></g>'
-};
-function studioSceneMarkup(key){return `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" class="studio-scene-svg" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${STUDIO_SCENES[key]||STUDIO_SCENES.digital}</svg><span class="studio-scene-cut" aria-hidden="true"></span>`;}
-const studioState={products:[],activeId:null,paused:false,hover:false,focus:false,visible:false,bound:false,timer:0,signature:'',pointer:null,suppressUntil:0};
-let studioMotionContext=null;
-function clearStudioSelectionMotion(){
-  if(studioMotionContext){studioMotionContext.revert();studioMotionContext=null;}
-  document.querySelectorAll('.studio-card[data-studio-engine]').forEach(c=>delete c.dataset.studioEngine);
-}
-function animateStudioSelection(card){
-  clearStudioSelectionMotion();
-  if(!card||studioReducedMotion()||document.hidden||!studioState.visible)return;
-  if(!window.gsap){card.dataset.studioEngine='css';return;}
-  card.dataset.studioEngine='gsap';
-  studioMotionContext=window.gsap.context(()=>{
-    const scene=card.querySelector('.studio-scene-svg'),cut=card.querySelector('.studio-scene-cut'),brand=card.querySelector('.studio-scene-brand'),mark=card.querySelector('.studio-mark');
-    window.gsap.timeline({defaults:{ease:'power3.out',overwrite:'auto'}})
-      .fromTo(scene,{scale:1.19,rotation:-7,opacity:.04},{scale:1,rotation:0,opacity:.3,duration:1.05,clearProps:'transform,opacity'},0)
-      .fromTo(cut,{x:0,xPercent:-125,skewX:-14,opacity:.85},{x:0,xPercent:125,skewX:-14,opacity:0,duration:.64,ease:'power2.inOut',clearProps:'transform,opacity'},0)
-      .fromTo(scene.querySelectorAll('path'),{strokeDasharray:750,strokeDashoffset:750},{strokeDashoffset:0,duration:.82,stagger:.04,clearProps:'strokeDasharray,strokeDashoffset'},.1)
-      .fromTo(mark,{x:-24,y:12,scale:.76,rotation:-9,opacity:.05},{x:0,y:0,scale:1,rotation:0,opacity:1,duration:.74,clearProps:'transform,opacity'},.13)
-      .fromTo(brand,{x:17,opacity:.15},{x:0,opacity:1,duration:.56,clearProps:'transform,opacity'},.28)
-      .fromTo(card.querySelectorAll('.studio-window,.studio-name,.studio-duration,.studio-price,.studio-card-link'),{y:10,opacity:.35},{y:0,opacity:1,duration:.38,stagger:.045,clearProps:'transform,opacity'},.2);
-  },card);
-}
-function studioReducedMotion(){return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
-function studioActiveIndex(){return Math.max(0,studioState.products.findIndex(p=>String(p.s.id)===studioState.activeId));}
-function stopStudioTimer(){if(studioState.timer){clearTimeout(studioState.timer);studioState.timer=0;}}
-function studioCanRotate(){return studioState.products.length>1&&studioState.visible&&!studioState.paused&&!studioState.hover&&!studioState.focus&&!document.hidden&&!studioReducedMotion()&&document.getElementById('aiStudioHero')?.getClientRects().length>0;}
-function scheduleStudio(){
-  const canRotate=studioCanRotate(),hero=document.getElementById('aiStudioHero');
-  if(hero)hero.dataset.studioMotion=canRotate?'on':'off';
-  if(!canRotate){stopStudioTimer();return;}
-  if(studioState.timer)return;
-  studioState.timer=window.setTimeout(()=>{studioState.timer=0;if(studioCanRotate())stepStudio(1,false);scheduleStudio();},5200);
-}
-function initStudioEvents(){
-  if(studioState.bound)return;
-  const hero=document.getElementById('aiStudioHero'),stage=document.getElementById('studioStage');
-  if(!hero||!stage)return;
-  studioState.bound=true;
-  if(typeof IntersectionObserver==='function'){
-    const observer=new IntersectionObserver(entries=>{const wasVisible=studioState.visible;studioState.visible=entries[0]?.isIntersecting&&entries[0].intersectionRatio>=.25;if(!studioState.visible)clearStudioSelectionMotion();else if(!wasVisible&&!studioState.paused&&studioState.products.length)animateStudioSelection(document.querySelector('.studio-card[data-position="active"]'));scheduleStudio();},{threshold:[0,.25]});observer.observe(hero);
-  }else studioState.visible=true;
-  hero.addEventListener('mouseenter',()=>{studioState.hover=true;scheduleStudio();});
-  hero.addEventListener('mouseleave',()=>{studioState.hover=false;scheduleStudio();});
-  hero.addEventListener('focusin',()=>{studioState.focus=true;scheduleStudio();});
-  hero.addEventListener('focusout',e=>{if(!hero.contains(e.relatedTarget)){studioState.focus=false;scheduleStudio();}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearStudioSelectionMotion();scheduleStudio();});
-  const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
-  mq.addEventListener?.('change',()=>{if(studioReducedMotion())clearStudioSelectionMotion();updateStudioControls();scheduleStudio();});
-  stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')studioState.pointer={x:e.clientX,y:e.clientY,id:e.pointerId};});
-  stage.addEventListener('pointercancel',()=>{studioState.pointer=null;});
-  stage.addEventListener('pointerup',e=>{
-    const p=studioState.pointer;studioState.pointer=null;
-    if(!p||p.id!==e.pointerId)return;
-    const dx=e.clientX-p.x,dy=e.clientY-p.y;
-    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.35){studioState.suppressUntil=Date.now()+500;stepStudio(dx<0?1:-1);}
-  });
-}
-function updateStudioControls(){
-  const en=_isEn(),n=studioState.products.length,index=studioActiveIndex(),reduced=studioReducedMotion();
-  const prev=document.getElementById('studioPrev'),next=document.getElementById('studioNext'),pause=document.getElementById('studioPause'),counter=document.getElementById('studioCounter');
-  if(prev){prev.disabled=n<2;prev.setAttribute('aria-label',en?'Previous subscription':'الاشتراك السابق');}
-  if(next){next.disabled=n<2;next.setAttribute('aria-label',en?'Next subscription':'الاشتراك التالي');}
-  if(pause){pause.disabled=n<2||reduced;pause.textContent=studioState.paused||reduced?'▶':'Ⅱ';pause.setAttribute('aria-label',reduced?(en?'Motion reduced by system setting':'الحركة مخفضة حسب إعداد الجهاز'):(studioState.paused?(en?'Play rotation':'تشغيل الحركة'):(en?'Pause rotation':'إيقاف الحركة')));}
-  if(counter)counter.textContent=n?`${String(index+1).padStart(2,'0')} / ${String(n).padStart(2,'0')}`:'—';
-  const container=document.getElementById('studioControls');if(container)container.setAttribute('aria-label',en?'Featured subscription controls':'التحكم في الاشتراكات المختارة');
-  const stage=document.getElementById('studioStage');if(stage)stage.setAttribute('aria-label',en?'Featured subscriptions':'مختارات الاشتراكات');
-  const dots=document.getElementById('studioDots');
-  if(dots&&dots.children.length!==n){dots.replaceChildren();for(let i=0;i<n;i++){const btn=document.createElement('button');btn.type='button';btn.addEventListener('click',()=>selectStudioIndex(i));dots.append(btn);}}
-  if(dots)[...dots.children].forEach((btn,i)=>{btn.setAttribute('aria-pressed',String(i===index));btn.setAttribute('aria-label',(en?'Show ':'عرض ')+studioState.products[i].s.name);});
-}
-function positionStudioCards(announce=false){
-  const active=studioActiveIndex(),n=studioState.products.length,en=_isEn();
-  let newlyActive=null;
-  document.querySelectorAll('#heroFeaturedBento .studio-card').forEach((c,i)=>{
-    const wasActive=c.dataset.position==='active';
-    const item=studioState.products[i],delta=(i-active+n)%n;
-    c.dataset.position=delta===0?'active':'hidden';
-    c.tabIndex=delta===0?0:-1;
-    c.setAttribute('aria-hidden',String(delta!==0));
-    if(delta===0&&!wasActive)newlyActive=c;
-    c.setAttribute('aria-label',(delta===0?(en?'View plan: ':'عرض تفاصيل: '):(en?'Show plan: ':'عرض اشتراك: '))+item.s.name+' — '+fmtPrice(item.s.price_egp));
-    c.querySelector('.studio-price-value').textContent=fmtPrice(item.s.price_egp);
-    c.querySelector('.studio-duration').textContent=item.s.duration?_tFrag(item.s.duration):'';
-    c.querySelector('.studio-window').textContent=_tCat(item.s.cat_label||'خدمات رقمية');
-    c.querySelector('.studio-card-link').textContent=en?'View subscription':'عرض الاشتراك';
-  });
-  if(newlyActive)animateStudioSelection(newlyActive);
-  updateStudioControls();
-  if(announce&&n){const el=document.getElementById('studioAnnouncement');if(el)el.textContent=studioState.products[active].s.name+' — '+fmtPrice(studioState.products[active].s.price_egp);}
-}
-function selectStudioIndex(i,announce=true){
-  const n=studioState.products.length;if(!n)return;
-  const item=studioState.products[(i+n)%n];if(!item)return;
-  studioState.activeId=String(item.s.id);positionStudioCards(announce);stopStudioTimer();scheduleStudio();
-}
-function stepStudio(step,announce=true){selectStudioIndex(studioActiveIndex()+step,announce);}
-function toggleStudioRotation(){
-  if(studioReducedMotion())return;
-  studioState.paused=!studioState.paused;if(studioState.paused)clearStudioSelectionMotion();stopStudioTimer();updateStudioControls();scheduleStudio();
-}
-function activateStudioCard(id){
-  if(Date.now()<studioState.suppressUntil)return;
-  const i=studioState.products.findIndex(p=>String(p.s.id)===String(id));
-  if(i<0)return;
-  if(studioState.activeId!==String(id)){selectStudioIndex(i);return;}
-  stopStudioTimer();openSrvModal(id);
-}
-function handleStudioKey(event){
-  if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();stepStudio(event.key==='ArrowRight'?1:-1);}
-}
 function renderHeroBento(){
-  const deck=document.getElementById('heroFeaturedBento');if(!deck)return;
-  initStudioEvents();
-  if(_STORE_LOAD_STATE!=='ready'){
-    clearStudioSelectionMotion();stopStudioTimer();studioState.products=[];studioState.signature='';
-    const text=_STORE_LOAD_STATE==='loading'?(_isEn()?'Loading subscriptions…':'جاري تحميل الاشتراكات…'):(_isEn()?'No subscriptions to display.':'لا توجد اشتراكات للعرض حاليًا.');
-    if(deck.textContent.trim()!==text){deck.replaceChildren();const state=document.createElement('span');state.className='studio-state';state.setAttribute('role','status');state.textContent=text;deck.append(state);}
-    updateStudioControls();return;
-  }
-  const products=selectStudioProducts(STORE.services);
-  const prev=studioState.activeId;
-  studioState.products=products;
-  studioState.activeId=products.some(p=>String(p.s.id)===prev)?prev:products[0]?String(products[0].s.id):null;
-  const signature=JSON.stringify(products.map(p=>[p.s.id,p.s.name,p.brand.key,p.brand.name,p.brand.logo]));
-  if(signature!==studioState.signature){
-    clearStudioSelectionMotion();studioState.signature=signature;deck.replaceChildren();
-    for(const {s,brand} of products){
-      const card=document.createElement('button');card.type='button';card.className='studio-card';card.dataset.brand=brand.key;card.dataset.serviceId=String(s.id);card.addEventListener('click',()=>activateStudioCard(s.id));
-      card.innerHTML='<span class="studio-pass-art">'+studioSceneMarkup(brand.key)+'<img class="studio-mark" width="120" height="120" alt="" decoding="async"><span class="studio-scene-brand" aria-hidden="true"></span></span><span class="studio-pass-info"><span class="studio-window"></span><span class="studio-name" dir="auto"></span><span class="studio-duration" dir="auto"></span><span class="studio-price"><b class="studio-price-value"></b><span aria-hidden="true">↗</span></span><span class="studio-card-link"></span></span>';
-      card.querySelector('.studio-scene-brand').textContent=brand.key==='digital'?'SmartServices':brand.name;
-      const img=card.querySelector('img');img.src=brand.logo;img.onerror=()=>{img.onerror=null;img.src='/bot_logo.png';};card.querySelector('.studio-name').textContent=String(s.name);
-      deck.append(card);
-    }
-    if(!products.length){const state=document.createElement('span');state.className='studio-state';state.textContent=_isEn()?'No available subscriptions.':'لا توجد اشتراكات متوفرة.';deck.append(state);}
-    stopStudioTimer();
-  }
-  positionStudioCards();scheduleStudio();
+  if(!window.ProductWorlds)return;
+  ProductWorlds.render(document.getElementById('aiStudioHero'),STORE.services||[],{
+    en:_isEn(),ready:_STORE_LOAD_STATE==='ready',loading:_STORE_LOAD_STATE==='loading',
+    asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,
+    open:id=>openSrvModal(id),catalog:category=>{selectCategory(category);scrollToCatalog()}
+  });
 }
 
 function renderCategories() {
@@ -3244,6 +2943,7 @@ function renderServices() {
       </div>
     `;
   }).join('');
+  if(typeof window!=='undefined')window.ProductWorlds?.enhanceCatalogue(grid,STORE.services||[],{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png')});
   if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof applySiteLang === 'function') {
     applySiteLang('en');
   }
@@ -3340,7 +3040,7 @@ function getServiceVideoDemo(s) {
 
 
 function renderInteractiveDemoHtml(s) {
-  const feats = (Array.isArray(s.features) && s.features.length) ? s.features.slice(0, 3) : ['Instant Activation', 'Verified Warranty', '24/7 Support'];
+  const feats = (Array.isArray(s.features) && s.features.length) ? s.features.slice(0, 3) : [];
   return `
     <div class="html5-demo-box">
       <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" style="width:52px; height:52px; border-radius:14px; background:#fff; padding:6px; object-fit:contain; margin-bottom:10px;" alt="">
@@ -3371,7 +3071,7 @@ function openVideoModal(id, ev) {
     if (badgeEl) badgeEl.textContent = _isEn() ? '✨ Interactive Specs Preview' : '✨ عرض المواصفات التفاعلي';
     stage.innerHTML = renderInteractiveDemoHtml(s);
   } else if (demo.id) {
-    const mfgBadge = _isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة';
+    const mfgBadge = demo.verified ? (_isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة') : (_isEn() ? 'Video preview' : 'معاينة فيديو');
     if (badgeEl) badgeEl.textContent = mfgBadge + (demo.channel ? ' • ' + demo.channel : '');
     stage.innerHTML = `
       <span class="media-badge">${escapeHtml(mfgBadge)}</span>
@@ -3381,7 +3081,7 @@ function openVideoModal(id, ev) {
       </button>
     `;
   } else {
-    const mfgBadge = _isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة';
+    const mfgBadge = demo.verified ? (_isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة') : (_isEn() ? 'Video preview' : 'معاينة فيديو');
     if (badgeEl) badgeEl.textContent = mfgBadge;
     stage.innerHTML = `<video src="${escapeAttr(demo.externalUrl)}" controls playsinline poster="${escapeAttr(demo.thumb)}" style="width:100%;height:100%;background:#000;"></video>`;
   }
@@ -3456,6 +3156,7 @@ function renderRecentlyViewed() {
 }
 
 function setSrvStageImage(url, label, thumbEl) {
+  window.ProductWorlds?.stopMotion();
   const stage = document.getElementById('srvMediaStage');
   if (!stage) return;
   stage.innerHTML = `
@@ -3465,12 +3166,14 @@ function setSrvStageImage(url, label, thumbEl) {
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
   const demoBtn = document.getElementById('srvTabDemoBtn');
+  document.getElementById('srvTabMotionBtn')?.classList.remove('active');
   if (imgBtn) imgBtn.classList.add('active');
   if (vidBtn) vidBtn.classList.remove('active');
   if (demoBtn) demoBtn.classList.remove('active');
 }
 
 function showSrvDemoThumb(ytId, label) {
+  window.ProductWorlds?.stopMotion();
   const stage = document.getElementById('srvMediaStage');
   if (!stage || !ytId) return;
   const mfgBadge = _isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة';
@@ -3484,12 +3187,14 @@ function showSrvDemoThumb(ytId, label) {
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
   const demoBtn = document.getElementById('srvTabDemoBtn');
+  document.getElementById('srvTabMotionBtn')?.classList.remove('active');
   if (imgBtn) imgBtn.classList.remove('active');
   if (vidBtn) vidBtn.classList.add('active');
   if (demoBtn) demoBtn.classList.remove('active');
 }
 
 function showSrvInteractiveDemo(id) {
+  window.ProductWorlds?.stopMotion();
   const s = (STORE.services || []).find(x => String(x.id) === String(id));
   const stage = document.getElementById('srvMediaStage');
   if (!s || !stage) return;
@@ -3497,12 +3202,22 @@ function showSrvInteractiveDemo(id) {
   const imgBtn = document.getElementById('srvTabImgBtn');
   const vidBtn = document.getElementById('srvTabVidBtn');
   const demoBtn = document.getElementById('srvTabDemoBtn');
+  document.getElementById('srvTabMotionBtn')?.classList.remove('active');
   if (imgBtn) imgBtn.classList.remove('active');
   if (vidBtn) vidBtn.classList.remove('active');
   if (demoBtn) demoBtn.classList.add('active');
 }
 
+function showSrvProductMotion(id) {
+  const s=(STORE.services||[]).find(x=>String(x.id)===String(id));
+  const stage=document.getElementById('srvMediaStage');
+  if(!s||!stage||!window.ProductWorlds)return;
+  ProductWorlds.renderProductMotion(stage,s,{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,translate:_tFrag});
+  ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(btn=>document.getElementById(btn)?.classList.toggle('active',btn==='srvTabMotionBtn'));
+}
+
 function playSrvDemoVideo(ytId, label) {
+  window.ProductWorlds?.stopMotion();
   const stage = document.getElementById('srvMediaStage');
   if (!stage || !ytId) return;
   const mfgBadge = _isEn() ? 'Manufacturer Video' : 'فيديو من الشركة المصنّعة';
@@ -3781,6 +3496,7 @@ function _getProductIdFromUrl() {
 
 let _catalogReturn = null;
 function closeProductDetailPage(skipHistory = false) {
+  window.ProductWorlds?.stopMotion();
   const returnPoint=_catalogReturn; _catalogReturn=null;
   _CURRENT_PDP_ID = null;
   const pdp = document.getElementById('productDetailPage');
@@ -3867,6 +3583,7 @@ function _renderPdpNonReadyState(state, id) {
 }
 
 function openSrvModal(id, updateHash = true) {
+  window.ProductWorlds?.stopMotion();
   _CURRENT_PDP_ID = String(id || '').trim();
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
@@ -3909,7 +3626,7 @@ function openSrvModal(id, updateHash = true) {
   const devices = getSupportedDevices(s);
   const inCmp = COMPARE_IDS.includes(String(s.id));
   const inWish = WISHLIST.includes(String(s.id));
-  const cleanDesc = _stripRawHtml(s.description || '') ? String(s.description || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(?:blockquote|p|div|li)\s*>/gi, '\n').replace(/<[^>]+>/g, '').trim() : (en ? 'Verified subscription with instant automated fulfillment.' : 'اشتراك رسمي مضمون مع تسليم فوري.');
+  const cleanDesc = _stripRawHtml(s.description || '') ? String(s.description || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(?:blockquote|p|div|li)\s*>/gi, '\n').replace(/<[^>]+>/g, '').trim() : (en ? 'See the plan details below.' : 'راجع تفاصيل الباقة الموضحة أدناه.');
   if (pdp && home) {
     const fromCatalog=home.style.display!=='none';
     if(fromCatalog) _catalogReturn={y:window.scrollY,id:String(s.id),search:document.activeElement?.id==='srvSearchInput'};
@@ -3936,30 +3653,12 @@ function openSrvModal(id, updateHash = true) {
           </div>
           <div class="media-switch-bar">
             <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage(${inlineJsArg(mainImg)}, '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
-            ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showSrvDemoThumb(${inlineJsArg(demo.id)}, ${inlineJsArg(demo.label)})">${en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة'}</button>` : ''}
+            ${demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="openVideoModal(${inlineJsArg(s.id)}, event)">${demo.verified ? (en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة') : (en ? 'Video preview' : 'معاينة فيديو')}</button>` : ''}
             <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo(${inlineJsArg(s.id)})">${en ? 'Interactive Specs' : 'عرض المواصفات'}</button>
+            <button type="button" id="srvTabMotionBtn" class="media-tab-btn" onclick="showSrvProductMotion(${inlineJsArg(s.id)})">${en ? 'Motion preview' : 'معاينة موشن'}</button>
             <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})">${en ? 'Zoom' : 'تكبير الصورة'}</button>
           </div>
           ${gallery.length > 1 ? `<div id="srvGalleryThumbs" class="gallery-thumbs">${gallery.map((g, gi) => `<img src="${escapeAttr(g)}" class="${gi === 0 ? 'active' : ''}" onclick="setSrvStageImage(${inlineJsArg(g)}, '${en ? 'Product Gallery' : 'معرض المنتج'}', this)" onerror="this.style.display='none'" alt="Gallery" loading="lazy">`).join('')}</div>` : ''}
-          <div style="margin-top:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-              <h3 style="margin:0; font-size:15px;">${en ? 'Verified Customer Reviews' : 'تقييمات العملاء الموثقة'}</h3>
-              <span id="pdpRatingSummary" style="display:${Number(s.reviews_count || 0) > 0 ? 'inline-flex' : 'none'}; font-size:12.5px; color:var(--warning); font-weight:800;">${Number(s.reviews_count || 0) > 0 ? `★ ${Number(s.rating_avg || 0).toFixed(1)} (${Number(s.reviews_count)})` : ''}</span>
-            </div>
-            <div id="pdpReviewsList" style="margin-bottom:10px;">${en ? 'Loading reviews...' : 'جاري تحميل التقييمات...'}</div>
-            <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:7px;">
-              <b style="font-size:12px;">${en ? 'Write a Review (Verified Buyers Only):' : 'أضف تقييمك (للمشترين الفعليين فقط):'}</b>
-              ${_isTgSessionActive() ? `
-              <div style="display:flex; gap:6px;">
-                <select id="pdpRevRating" class="select-ctrl" style="font-size:12px; width:100%;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
-              </div>
-              <input id="pdpRevComment" class="search-input" placeholder="${en ? 'Share your experience...' : 'اكتب رأيك في المنتج والتسليم...'}" style="font-size:12px;">
-              <input id="pdpRevPhoto" type="file" accept="image/*" style="font-size:11.5px; color:var(--muted);">
-              <div id="pdpRevStatus" style="font-size:11.5px;"></div>
-              <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview(${inlineJsArg(s.id)})">${en ? 'Submit Verified Review' : 'إرسال التقييم الموثق'}</button>
-              ` : _renderOpenFromBotCard()}
-            </div>
-          </div>
         </div>
         <div class="pdp-panel">
           <div class="pdp-product-heading">
@@ -4022,8 +3721,30 @@ function openSrvModal(id, updateHash = true) {
           </div>
           ${rel.length ? `<div style="margin-top:18px;"><b style="font-size:13px;">${en ? 'Related Services:' : 'خدمات مشابهة:'}</b><div class="related-strip">${rel.map(r => `<div class="related-chip" onclick="openSrvModal(${inlineJsArg(r.id)})"><div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div><div class="bidi-ltr" style="font-size:12px; color:var(--accent-2); font-weight:800;">${fmtPrice(r.price_egp)}</div></div>`).join('')}</div></div>` : ''}
         </div>
+        <section class="pdp-panel pdp-reviews-panel">
+          <div style="margin-top:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <h3 style="margin:0; font-size:15px;">${en ? 'Verified Customer Reviews' : 'تقييمات العملاء الموثقة'}</h3>
+              <span id="pdpRatingSummary" style="display:${Number(s.reviews_count || 0) > 0 ? 'inline-flex' : 'none'}; font-size:12.5px; color:var(--warning); font-weight:800;">${Number(s.reviews_count || 0) > 0 ? `★ ${Number(s.rating_avg || 0).toFixed(1)} (${Number(s.reviews_count)})` : ''}</span>
+            </div>
+            <div id="pdpReviewsList" style="margin-bottom:10px;">${en ? 'Loading reviews...' : 'جاري تحميل التقييمات...'}</div>
+            <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:7px;">
+              <b style="font-size:12px;">${en ? 'Write a Review (Verified Buyers Only):' : 'أضف تقييمك (للمشترين الفعليين فقط):'}</b>
+              ${_isTgSessionActive() ? `
+              <div style="display:flex; gap:6px;">
+                <select id="pdpRevRating" class="select-ctrl" style="font-size:12px; width:100%;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
+              </div>
+              <input id="pdpRevComment" class="search-input" placeholder="${en ? 'Share your experience...' : 'اكتب رأيك في المنتج والتسليم...'}" style="font-size:12px;">
+              <input id="pdpRevPhoto" type="file" accept="image/*" style="font-size:11.5px; color:var(--muted);">
+              <div id="pdpRevStatus" style="font-size:11.5px;"></div>
+              <button type="button" class="btn btn-ghost" style="font-size:12px; width:100%;" onclick="submitProductReview(${inlineJsArg(s.id)})">${en ? 'Submit Verified Review' : 'إرسال التقييم الموثق'}</button>
+              ` : _renderOpenFromBotCard()}
+            </div>
+          </div>
+        </section>
       </div>
     `;
+    const detailLogo=pdp.querySelector('.pdp-product-name img');if(detailLogo&&window.ProductWorlds)detailLogo.src=ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png'));
     if(fromCatalog){window.scrollTo({top:0,behavior:'instant'});document.getElementById('pdpTitle')?.focus({preventScroll:true});}
     loadProductReviews(s.id);
     _refreshLucideIcons();
@@ -4062,7 +3783,7 @@ window.applySiteAppearance = function(app) {
   if (app.site_view_mode && !sessionStorage.getItem('ss_user_view_override')) {
     setViewMode(app.site_view_mode, false);
   }
-  const heroEl = document.querySelector('.hero-split');
+  const heroEl = document.getElementById('aiStudioHero');
   if (heroEl && typeof app.site_show_hero === 'boolean') heroEl.style.display = app.site_show_hero ? '' : 'none';
   const bunEl = document.getElementById('bundlesSectionWrap');
   if (bunEl && app.site_show_bundles === false) bunEl.style.display = 'none';
@@ -4077,7 +3798,7 @@ window.applySiteAppearance = function(app) {
     faqList.style.display = app.site_show_faq ? '' : 'none';
   }
   if (app.site_hero_title) {
-    const h1 = document.querySelector('.hero-title');
+    const h1 = document.querySelector('.world-top h1');
     if (h1) h1.textContent = app.site_hero_title;
   }
   if (app.site_announcement_text) {
@@ -4111,7 +3832,7 @@ const _STORE_I18N_PAIRS = [
   ['السعر: الأقل أولاً', 'Price: Low to High'],
   ['السعر: الأعلى أولاً', 'Price: High to Low'],
   ['المضافة حديثاً', 'Newest First'],
-  ['متصل بالبوت • 24/7', 'Bot Connected • 24/7'],
+  ['جاري تحميل المتجر','Loading store'], ['الكتالوج محدث','Catalogue updated'], ['آخر بيانات متاحة','Last available data'], ['تعذر الاتصال بالمتجر','Store disconnected'], ['معاينة التصميم','Design preview'],
   ['أقل من 100 EGP', 'Under 100 EGP'],
   ['أقل من 300 EGP', 'Under 300 EGP'],
   ['أقل من 600 EGP', 'Under 600 EGP'],
@@ -4256,10 +3977,18 @@ function _applyLiveStorePayload(live) {
 
 let API_BASE = (window.SmartSync && typeof SmartSync.getApiUrl === 'function') ? SmartSync.getApiUrl() : '';
 let _LAST_STORE_FETCH_TS = 0;
+function updateStoreConnectionLabel(state) {
+  const el=document.getElementById('pingStatusText'),dot=el?.previousElementSibling;
+  if(!el||!dot)return;
+  const en=_isEn(),preview=window.__WORLDS_PREVIEW__===true;
+  const labels=preview?(en?'Design preview':'معاينة التصميم'):state==='ready'?(en?'Catalogue updated':'الكتالوج محدث'):state==='stale'?(en?'Last available data':'آخر بيانات متاحة'):state==='error'?(en?'Store disconnected':'تعذر الاتصال بالمتجر'):(en?'Loading store':'جاري تحميل المتجر');
+  el.textContent=labels;dot.classList.toggle('ready',!preview&&state==='ready');dot.classList.toggle('stale',!preview&&(state==='stale'||state==='error'));
+}
 async function fetchStoreData(silent = false) {
   _LAST_STORE_FETCH_TS = Date.now();
   if (!silent && !(STORE.services && STORE.services.length)) {
     _STORE_LOAD_STATE = 'loading';
+    updateStoreConnectionLabel('loading');
     const sc = document.getElementById('statServicesCount');
     if (sc) sc.textContent = '—';
     renderHeroBento();
@@ -4283,6 +4012,7 @@ async function fetchStoreData(silent = false) {
         if (liveList.length > 0) {
           API_BASE = SmartSync.getApiUrl() || API_BASE;
           _STORE_LOAD_STATE = 'ready';
+          updateStoreConnectionLabel('ready');
           _applyLiveStorePayload(livePayload);
           renderCategories();
           renderBundles();
@@ -4298,6 +4028,7 @@ async function fetchStoreData(silent = false) {
   } catch(e) {}
   if (_STORE_LOAD_STATE !== 'ready' || !(STORE.services && STORE.services.length)) {
     _STORE_LOAD_STATE = 'error';
+    updateStoreConnectionLabel('error');
     STORE.services = [];
     STORE.bundles = [];
     const sc = document.getElementById('statServicesCount');
@@ -4309,7 +4040,7 @@ async function fetchStoreData(silent = false) {
     renderNews();
     const failedPid = _CURRENT_PDP_ID || _getProductIdFromUrl();
     if (failedPid) openSrvModal(failedPid, false);
-  }
+  } else updateStoreConnectionLabel('stale');
 }
 
 document.addEventListener('keydown', e => {
