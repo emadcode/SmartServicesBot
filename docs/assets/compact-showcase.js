@@ -56,11 +56,11 @@ function select(key,manual=false){
  video.addEventListener('ended',()=>{if(generation===state.generation)updateControl()});
  video.addEventListener('error',()=>{if(generation!==state.generation)return;video.pause();video.removeAttribute('src');video.dataset.failed='true';updateControl();});
  media.replaceChildren(video);media.classList.remove('demo-changing');info.classList.remove('demo-copy-changing');g.requestAnimationFrame?.(()=>{if(generation!==state.generation)return;media.classList.add('demo-changing');info.classList.add('demo-copy-changing')});
- const brand=make('div','demo-brand');brand.append(make('span','',entry.label));
+ const brand=make('div','demo-brand');const mark=make('img','cinema-brand-mark');mark.src=g.ProductWorlds.logoFor(entry.item,state.options.asset);mark.alt='';mark.width=42;mark.height=42;mark.addEventListener('error',()=>{mark.src='/bot_logo.png'},{once:true});brand.append(mark,make('span','',entry.label));
  const head=make('h2','demo-title',en?entry.en:entry.ar);
  const plan=make('p','demo-plan',entry.item.name);plan.dir='auto';
  const value=make('strong','demo-price',state.options.price(entry.item.price_egp));value.dir='ltr';
- const source=make('a','demo-source',en?'Source':'المصدر');source.setAttribute('aria-label',en?'Publisher demonstration source; plan details may differ':'مصدر العرض من الناشر؛ تفاصيل الباقة قد تختلف');source.href=entry.source;source.target='_blank';source.rel='noopener noreferrer';
+ const source=make('a','demo-source',en?'Publisher demo · plan may differ':'عرض الناشر • تفاصيل الباقة قد تختلف');source.setAttribute('aria-label',en?'Publisher demonstration source; plan details may differ':'مصدر العرض من الناشر؛ تفاصيل الباقة قد تختلف');source.href=entry.source;source.target='_blank';source.rel='noopener noreferrer';
  const cta=make('button','demo-cta',en?'View subscription':'عرض الاشتراك');cta.type='button';cta.addEventListener('click',()=>state.options.open(entry.item.id));
  const row=make('div','demo-action');row.append(cta);source.classList.add('demo-source-quiet');
  info.replaceChildren(brand,head,plan,value,row,source);
@@ -78,9 +78,9 @@ function render(root,services,options){
  state.observer?.disconnect();state.visible=false;
  if(!items.length){holder.replaceChildren(make('p','demo-empty',options.loading?(options.en?'Loading subscriptions…':'جاري تحميل الاشتراكات…'):(options.en?'Browse the catalogue below.':'تصفح الخدمات المتاحة بالأسفل.')));return}
  const panel=make('div','demo-panel'),info=make('div','demo-info'),media=make('div','demo-player');
- panel.append(info,media);
+ panel.append(media,info);
  const tabs=make('nav','demo-tabs');tabs.setAttribute('aria-label',options.en?'Product demonstrations':'عروض الخدمات');
- items.forEach(x=>{const b=make('button','demo-tab');b.type='button';b.dataset.key=x.key;b.setAttribute('aria-current','false');b.append(make('span','',x.label));b.addEventListener('click',()=>select(x.key,true));tabs.append(b)});
+ items.forEach(x=>{const b=make('button','demo-tab');b.type='button';b.dataset.key=x.key;b.setAttribute('aria-current','false');const logo=make('img','cinema-tab-logo');logo.src=g.ProductWorlds.logoFor(x.item,options.asset);logo.alt='';logo.width=24;logo.height=24;logo.addEventListener('error',()=>{logo.src='/bot_logo.png'},{once:true});b.append(logo,make('span','',x.label));b.addEventListener('click',()=>select(x.key,true));tabs.append(b)});
  /* The named service tabs replace the redundant next button. */
  const progress=make('div','demo-progress');progress.setAttribute('aria-hidden','true');panel.append(tabs,progress);holder.replaceChildren(panel);
  // Only one visible clip is loaded; scrolling away or hiding the page pauses decoding.
