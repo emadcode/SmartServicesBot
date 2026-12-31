@@ -70,8 +70,8 @@
     art.dataset.artType=type[1];art.style.setProperty('--service-ground',type[3]);art.setAttribute('aria-hidden','true');
     art.innerHTML='<svg viewBox="0 0 320 180" class="service-shape" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="161" cy="157" rx="105" ry="12" fill="#263246" opacity=".12"/>'+ART_SHAPES[type[1]]+'</svg>';
     const key=photoFor(item);
-    if(key){
-      const official=PUBLISHER_REFERENCES.has(key);
+    if(key&&PUBLISHER_REFERENCES.has(key)){
+      const official=true;
       const photo=node('img','service-photo');photo.alt='';photo.width=544;photo.height=306;photo.loading='lazy';photo.decoding='async';
       let fallback=!official;
       function ready(){
@@ -87,11 +87,11 @@
         }
       }
       photo.addEventListener('load',ready);
-      photo.addEventListener('error',()=>{if(!fallback){fallback=true;photo.src='/assets/service-art/'+key+'.webp'}else{photo.remove();art.classList.remove('photo-ready','reference-ready')}});
+      photo.addEventListener('error',()=>{photo.remove();art.classList.remove('photo-ready','reference-ready');art.classList.add('brand-only')});
       photo.src=(official?'/assets/service-reference/':'/assets/service-art/')+key+'.webp';art.dataset.photo=key;art.append(photo);
       if(photo.complete&&photo.naturalWidth)ready();
       if(official){const brandName=node('span','service-reference-name',BRAND_NAMES[key]);art.append(brandName)}
-    }
+    }else{art.classList.add('brand-only');art.dataset.reference='brand';art.title=en?'Service brand mark; publisher image unavailable':'شعار الخدمة؛ لا توجد صورة موثقة للواجهة';if(key)art.dataset.photo=key;}
     // Prefer a matched local brand mark, otherwise preserve the real configured logo.
     const img=node('img','service-brand-mark');img.alt='';img.width=42;img.height=42;img.loading='lazy';img.decoding='async';img.src=logoFor(item,asset);img.addEventListener('error',()=>{img.src='/bot_logo.png'},{once:true});art.append(img);
     return art;
@@ -108,7 +108,7 @@
       const art=makeServiceArt(item,options.asset,options.en);media.append(art);media.dataset.visualMode='motion';
       const brand=card.querySelector('.p-logo');if(brand)brand.src=logoFor(item,options.asset);
       const toggle=node('button','service-image-toggle',options.en?'Image':'الصورة');toggle.type='button';toggle.setAttribute('aria-label',options.en?'Switch between product artwork and original image':'التبديل بين شكل الخدمة والصورة الأصلية');toggle.setAttribute('aria-pressed','false');
-      toggle.addEventListener('click',e=>{e.stopPropagation();const show=media.dataset.visualMode==='motion';media.dataset.visualMode=show?'image':'motion';poster.hidden=!show;art.hidden=show;toggle.textContent=show?(options.en?'Motion':'موشن'):(options.en?'Image':'الصورة');toggle.setAttribute('aria-pressed',String(show));});
+      toggle.addEventListener('click',e=>{e.stopPropagation();const show=media.dataset.visualMode==='motion';media.dataset.visualMode=show?'image':'motion';if(show&&!poster.getAttribute('src')&&poster.dataset.posterSrc)poster.src=poster.dataset.posterSrc;poster.hidden=!show;art.hidden=show;toggle.textContent=show?(options.en?'Motion':'موشن'):(options.en?'Image':'الصورة');toggle.setAttribute('aria-pressed',String(show));});
       const tools=card.querySelector('.p-tools');(tools||media).append(toggle);if(observer)observer.observe(art);
     });
   }
@@ -204,7 +204,7 @@
     doc.addEventListener('click',e=>{if(!e.target.closest?.('.p-more'))doc.querySelectorAll('.p-more[open]').forEach(menu=>menu.open=false)});
     doc.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const menu=doc.querySelector('.p-more[open]');if(menu){menu.open=false;menu.querySelector('summary')?.focus();e.preventDefault();e.stopPropagation()}},true);
 
-    state.mq?.addEventListener?.('change',()=>{if(reduced())cleanMotion();updatePause();refreshCardMotion()});
+    state.mq?.addEventListener?.('change',()=>{if(reduced())cleanMotion();updatePause();refreshCardMotion();global.CompactShowcase?.setPaused(state.paused||reduced())});
     doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cleanMotion();else if(state.active)runMotion(state.root?.querySelector('.world-stage[data-world="'+state.active+'"]'));refreshCardMotion()});
   }
   function updatePause(){
@@ -254,8 +254,8 @@
     if(!stage||!item)return;bindGlobals();cleanMotion();const en=options.en;
     const w=W.find(w=>w.category.test(String(item.cat_label||'')+' '+String(item.category||''))||w.products.test(String(item.name||'')));
     const box=node('div','world-product-motion');box.dataset.world=w?.key||'pass';
-    const bg=node('img','world-bg');bg.alt='';bg.src='/assets/product-worlds/'+(w?.key||'ai')+'.webp';box.append(bg);
-    const copy=node('div','world-motion-details');copy.append(node('small','',PUBLISHER_REFERENCES.has(photoFor(item))?(en?'Publisher visual reference · plan details may differ':'صورة من الناشر • راجع تفاصيل الباقة'):(en?'Service illustration':'تصميم توضيحي للخدمة')));
+    // Neutral real-product stage; avoid decorative generated backplates.
+    const copy=node('div','world-motion-details');copy.append(node('small','',PUBLISHER_REFERENCES.has(photoFor(item))?(en?'Publisher visual reference · plan details may differ':'صورة من الناشر • راجع تفاصيل الباقة'):(en?'Service brand mark':'شعار الخدمة')));
     const localLogo=logoFor(item,options.asset);
     const mark=node('img','world-motion-logo');mark.alt='';mark.src=localLogo;mark.addEventListener('error',()=>{mark.src='/bot_logo.png'},{once:true});
     copy.append(mark,node('h3','',String(item.name||'')));
@@ -266,6 +266,12 @@
     if(!state.paused&&!reduced())serviceArt.classList.add('service-in-view');
     box.append(copy,visual);stage.replaceChildren(box);runMotion(box);
   }
-  function togglePause(){state.paused=!state.paused;refreshCardMotion();if(state.paused)cleanMotion();else if(state.active)runMotion(state.root?.querySelector('.world-stage[data-world="'+state.active+'"]'));updatePause()}
-  global.ProductWorlds={render,togglePause,group,renderProductMotion,enhanceCatalogue,stopMotion:cleanMotion,graphicType,logoFor,photoFor,publisherReferenceFor:item=>PUBLISHER_REFERENCES.has(photoFor(item))};
+  function togglePause(){state.paused=!state.paused;refreshCardMotion();if(state.paused)cleanMotion();else if(state.active)runMotion(state.root?.querySelector('.world-stage[data-world="'+state.active+'"]'));global.CompactShowcase?.setPaused(state.paused||reduced());updatePause()}
+  function renderCompact(root,services,options){
+    if(!global.CompactShowcase)return render(root,services,options);
+    bindGlobals();state.options=options;state.root=root;
+    global.CompactShowcase.render(root,services,options);
+    updatePause();
+  }
+  global.ProductWorlds={render,renderCompact,togglePause,group,renderProductMotion,enhanceCatalogue,stopMotion:cleanMotion,graphicType,logoFor,photoFor,publisherReferenceFor:item=>PUBLISHER_REFERENCES.has(photoFor(item))};
 })(window);

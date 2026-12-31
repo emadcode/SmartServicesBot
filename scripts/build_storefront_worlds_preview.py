@@ -28,13 +28,14 @@ for name in ("index.html","bot_logo.png","bs_icon.png","brand_logo.svg","banner.
 for name in ("logos","fonts"):
     shutil.copytree(ROOT/"docs"/name,OUT/name)
 (OUT/"assets"/"vendor").mkdir(parents=True)
-for name in ("gsap-3.13.0.min.js","GSAP-NOTICE.txt"):
+for name in ("gsap-3.13.0.min.js","GSAP-NOTICE.txt","lucide-0.468.0.min.js","LUCIDE-LICENSE.txt"):
     shutil.copy2(ROOT/"docs"/"assets"/"vendor"/name,OUT/"assets"/"vendor"/name)
-for name in ("product-worlds.css","product-worlds.js"):
+for name in ("product-worlds.css","product-worlds.js","compact-showcase.js"):
     shutil.copy2(ROOT/"docs"/"assets"/name,OUT/"assets"/name)
 shutil.copytree(ROOT/"docs"/"assets"/"product-worlds",OUT/"assets"/"product-worlds")
 shutil.copytree(ROOT/"docs"/"assets"/"service-art",OUT/"assets"/"service-art")
 shutil.copytree(ROOT/"docs"/"assets"/"service-reference",OUT/"assets"/"service-reference")
+shutil.copytree(ROOT/"docs"/"assets"/"service-demos",OUT/"assets"/"service-demos")
 # Use the reviewed price-stamping function on the public artwork for preview FX.
 # This is display-only, independent of all payment and database logic.
 tree=ast.parse((ROOT/"bot.py").read_text(encoding="utf-8"))

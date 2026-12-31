@@ -35,7 +35,7 @@ w.ProductWorlds.render(el,[{id:'only',name:'Another service',stock:1,price_egp:2
 const css=fs.readFileSync(path.join(root,'assets/product-worlds.css'),'utf8'),js=fs.readFileSync(path.join(root,'assets/product-worlds.js'),'utf8');
 assert.match(css,/prefers-reduced-motion:reduce/);assert.match(js,/IntersectionObserver/);assert.match(js,/context\.revert/);assert.match(js,/data-prop="note"/);assert.match(js,/data-prop="tablet"/);assert.match(js,/data-prop="book"/);assert.match(js,/data-prop="shield"/);
 for(const k of ['ai','design','learning','privacy'])assert(fs.existsSync(path.join(root,'assets/product-worlds',k+'.webp')));
-assert.match(html,/product-worlds\.js/);assert.match(html,/product-worlds\.css/);assert.match(html,/gsap-3\.13\.0\.min\.js[^>]*integrity=/);
+assert.match(html,/product-worlds\.js/);assert.match(html,/product-worlds\.css/);assert.doesNotMatch(html,/<script src="\/assets\/vendor\/gsap/);assert.match(html,/lucide-0\.468\.0\.min\.js[^>]*integrity=/);assert.match(html,/compact-showcase\.js/);
 console.log('Product Worlds: 4 real sections, stock filtering, category and product routing, price sync, reduced motion, safe text, fallback and local assets passed.');
 const allTypes=[['ChatGPT Plus','chat'],['Claude API','code'],['Codex API','terminal'],['Muse AI','ideas'],['Grok Plus','spark'],['Canva Business','design'],['Autodesk Admin','model'],['edX Premium','book'],['Grammarly Pro','writing'],['Surfshark VPN','shield'],['eSIM 1GB','sim'],['Outlook','mail'],['Microsoft Office','office'],['Telegram','send'],['Spotify','music'],['YouTube Premium','video'],['Zoom Pro','meeting'],['Wispr Flow','voice'],['Render credit','server'],['Unknown','pass']];
 const grid=doc.createElement('div');
@@ -69,3 +69,24 @@ for(const [name,key] of photography){
 }
 assert.equal(w.ProductWorlds.publisherReferenceFor({name:'Muse AI'}),false);
 console.log('25 publisher-sourced visual references, attribution manifest, and honest illustrated fallbacks verified.');
+// Compact hero uses only available services and never starts video transfer off-screen.
+w.HTMLMediaElement.prototype.pause=function(){};w.HTMLMediaElement.prototype.load=function(){};
+w.IntersectionObserver=class{constructor(cb){this.cb=cb}observe(){}disconnect(){}};
+w.eval(fs.readFileSync(path.join(root,'assets/compact-showcase.js'),'utf8'));
+const sampleDemos=[
+ {id:'g',name:'ChatGPT Plus',stock:3,price_egp:480},
+ {id:'cv',name:'Canva',stock:5,price_egp:25},
+ {id:'z',name:'Zoom Pro',stock:2,price_egp:89},
+ {id:'bad',name:'ChatGPT unavailable',stock:0,price_egp:1}
+];
+assert.equal(w.CompactShowcase.choose(sampleDemos).length,3);
+w.ProductWorlds.renderCompact(el,sampleDemos,opts);
+assert.equal(el.querySelectorAll('.demo-video').length,1);
+assert.equal(el.querySelector('.demo-video').hasAttribute('src'),false);
+el.querySelector('.demo-tab[data-key="canva"]').click();
+assert.equal(el.querySelectorAll('.demo-video').length,1);
+assert.equal(el.querySelector('.demo-video').dataset.clip,'canva');
+assert.equal(el.querySelector('.demo-video').hasAttribute('src'),false);
+assert.equal(el.querySelector('.demo-tab[data-key="canva"]').getAttribute('aria-current'),'true');
+assert.match(html,/data-poster-src=/);assert.match(html,/_smartCatalogMarkup===markup/);
+console.log('Compact media rail: availability, single selected video, deferred transfer, real product selection and catalog caching passed.');

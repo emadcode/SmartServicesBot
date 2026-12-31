@@ -107,10 +107,9 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous" defer></script>
+<script src="/assets/vendor/lucide-0.468.0.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous" defer></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/sync.js?v=3.3.0"></script>
-<script src="/assets/vendor/gsap-3.13.0.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" defer></script>
 <style>
   :root {
     color-scheme:dark;
@@ -997,7 +996,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 @media(prefers-reduced-motion:reduce){.studio-scene-svg,.studio-scene-cut,.studio-mark,.studio-scene-brand,.studio-pass-info{animation:none!important;transition:none!important;}}
 
 </style>
-<link rel="stylesheet" href="/assets/product-worlds.css?v=20261231-g">
+<link rel="stylesheet" href="/assets/product-worlds.css?v=20261231-compact">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1079,7 +1078,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
     <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
       <header class="world-top">
-        <div><h1 data-i18n-ar="عوالم الاشتراكات" data-i18n-en="Subscription worlds">عوالم الاشتراكات</h1><p data-i18n-ar="اختر القسم المناسب لك." data-i18n-en="Tools for the way you work.">اختر القسم المناسب لك.</p></div>
+        <div><h1 data-i18n-ar="شاهد الخدمات أثناء الاستخدام" data-i18n-en="See the services in action">شاهد الخدمات أثناء الاستخدام</h1><p data-i18n-ar="اختر القسم المناسب لك." data-i18n-en="Tools for the way you work.">اختر القسم المناسب لك.</p></div>
         <div class="world-top-actions">
           <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
           <button class="world-button primary" type="button" onclick="selectCategory('ALL');scrollToCatalog()" data-i18n-ar="كل الخدمات" data-i18n-en="All services">كل الخدمات</button>
@@ -1116,7 +1115,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       <div class="catalog-main">
     <div class="toolbar">
       <div class="search-wrap">
-        <input id="srvSearchInput" role="combobox" aria-autocomplete="list" aria-controls="srvSearchSuggest" aria-expanded="false" aria-label="بحث عن خدمة" autocomplete="off" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="hideSearchSuggestions()" onkeydown="handleSearchSuggestionKey(event)">
+        <input id="srvSearchInput" role="combobox" aria-autocomplete="list" aria-controls="srvSearchSuggest" aria-expanded="false" aria-label="بحث عن خدمة" autocomplete="off" class="search-input" placeholder="ابحث عن خدمة…" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="hideSearchSuggestions()" onkeydown="handleSearchSuggestionKey(event)">
         <div id="srvSearchSuggest" role="listbox" aria-label="نتائج البحث المقترحة" class="search-suggest"></div>
       </div>
       <details class="catalog-filter-disclosure">
@@ -1539,9 +1538,10 @@ body.card-rounded_3d .p-card{border-radius:14px;}
   </div>
 </div>
 
-<script src="/assets/product-worlds.js?v=20261231-g"></script>
+<script src="/assets/product-worlds.js?v=20261231-compact"></script>
+<script src="/assets/compact-showcase.js?v=20261231"></script>
 <script>
-const DEFAULT_NEWS = [{ "title": "تحديثات نماذج الذكاء الاصطناعي 2026: سرعة فائقة وتكاليف منخفضة للاشتراكات", "url": "https://news.google.com/search?q=Artificial+Intelligence", "source": "أخبار الذكاء الاصطناعي", "image": "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=150&auto=format&fit=crop&q=80" }, { "title": "طرق الدفع الرقمية في مصر: فودافون كاش وإنستاباي تتصدران المعاملات الفورية", "url": "https://news.google.com/search?q=Instapay+Vodafone+Cash", "source": "المدفوعات الرقمية", "image": "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=150&auto=format&fit=crop&q=80" }, { "title": "مقارنة اشتراكات برامج التصميم والمونتاج Canva و Figma و CapCut لسنة 2026", "url": "https://news.google.com/search?q=Figma+Canva+Design", "source": "عالم التصميم", "image": "https://images.unsplash.com/photo-1626785774573-4b799315345d?w=150&auto=format&fit=crop&q=80" }, { "title": "حماية الخصوصية الرقمية واشتراكات الـ VPN السريعة للأفراد والشركات", "url": "https://news.google.com/search?q=VPN+Security", "source": "أمن المعلومات", "image": "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=150&auto=format&fit=crop&q=80" }];
+const DEFAULT_NEWS = [];
 
 let STORE = {
   store_name: "SMART SERVICE",
@@ -2646,7 +2646,7 @@ function _stripRawHtml(txt) {
 
 function renderHeroBento(){
   if(!window.ProductWorlds)return;
-  ProductWorlds.render(document.getElementById('aiStudioHero'),STORE.services||[],{
+  ProductWorlds.renderCompact(document.getElementById('aiStudioHero'),STORE.services||[],{
     en:_isEn(),ready:_STORE_LOAD_STATE==='ready',loading:_STORE_LOAD_STATE==='loading',
     asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,
     open:id=>openSrvModal(id),catalog:category=>{selectCategory(category);scrollToCatalog()}
@@ -2726,7 +2726,7 @@ function renderSpotlights() {
     offWrap.style.display = 'block';
     offEl.innerHTML = offers.map(s => `
       <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
-        <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
+        <img loading="lazy" decoding="async" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
           <div class="store-item-name" style="font-weight:700;">${escapeHtml(s.name)}</div>
           <div style="font-size:11.5px; color:var(--muted);">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</div>
@@ -2743,7 +2743,7 @@ function renderSpotlights() {
     bWrap.style.display = 'block';
     bEl.innerHTML = best.map(s => `
       <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
-        <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
+        <img loading="lazy" decoding="async" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
           <div class="store-item-name" style="font-weight:700;">${escapeHtml(s.name)}</div>
           <div style="font-size:11.5px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? (en ? `${s.sold_count} orders` : `${s.sold_count} طلب مكتمل`) : (en ? 'Popular Choice' : 'الأكثر طلباً')}</div>
@@ -2787,11 +2787,19 @@ function toggleMobileNav(open) {
   if (d) d.classList.toggle('open', !!open);
 }
 
+function applyReviewPalette(){
+  if(!window.__WORLDS_PREVIEW__)return;
+  const choice=new URLSearchParams(location.search).get('palette');
+  if(['navy','graphite','forest'].includes(choice))document.body.dataset.ssPalette=choice;
+  else document.body.dataset.ssPalette='navy';
+}
+
 function applyUserMode(mode) {
   const isLight = mode === 'light';
   document.body.classList.toggle('user-light-mode', isLight);
   const btn = document.getElementById('userModeBtn');
   if (btn) btn.innerHTML = isLight ? '<i data-lucide="moon" class="ico"></i>' : '<i data-lucide="sun" class="ico"></i>';
+  applyReviewPalette();
   _refreshLucideIcons();
 }
 
@@ -2885,12 +2893,13 @@ function renderServices() {
     const lmBtn = document.getElementById('loadMoreBtn');
     if (lmBtn) lmBtn.textContent = _isEn() ? `Show More (${list.length - visibleList.length})` : `عرض المزيد (${list.length - visibleList.length})`;
   }
-  grid.innerHTML = visibleList.map(s => {
+  const markup = visibleList.map(s => {
     const pEgp = Number(s.price_egp || 0);
     const oEgp = catalogPreviousPrice(s, pEgp);
     const pct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const wished = WISHLIST.includes(String(s.id));
+    const cardLogo=(typeof window!=='undefined'&&window.ProductWorlds)?window.ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png')):_assetUrl(s.logo_url,'/bot_logo.png');
     const bannerFallback = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
     const _liveOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
     const _priceQs = `p=${encodeURIComponent(pEgp)}${pct > 4 ? `&o=${encodeURIComponent(oEgp)}` : ''}&fxv=${encodeURIComponent(storefrontUsdRate())}-2`;
@@ -2912,10 +2921,10 @@ function renderServices() {
       <div class="p-card ${cardStateCls}" data-service-id="${escapeAttr(s.id)}" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="p-visual">
           <div class="p-media">
-            <img width="1200" height="675" src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
+            <img width="1200" height="675" data-poster-src="${escapeAttr(banner)}" hidden onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
           </div>
           <div class="p-meta">
-            <img class="p-logo" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
+            <img class="p-logo" src="${escapeAttr(cardLogo)}" loading="lazy" decoding="async" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
             <span class="p-cat">${escapeHtml(catClean)}</span>
             ${revTxt}
             <span class="avail-pill ${avail ? '' : 'out'}">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `● In Stock (${s.stock})` : `● متوفر (${s.stock})`) : (en ? '● In Stock' : '● متوفر')) : (en ? '● Out of Stock' : '● نفذت')}</span>
@@ -2953,7 +2962,12 @@ function renderServices() {
       </div>
     `;
   }).join('');
-  if(typeof window!=='undefined')window.ProductWorlds?.enhanceCatalogue(grid,STORE.services||[],{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png')});
+  // Preserve open product menus, image loads and focus during unchanged polling.
+  if(grid._smartCatalogMarkup===markup&&grid.firstElementChild?.matches('.p-card'))return;
+  grid._smartCatalogMarkup=markup;
+  grid.innerHTML=markup;
+  if(typeof window!=='undefined'&&window.ProductWorlds)window.ProductWorlds.enhanceCatalogue(grid,STORE.services||[],{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png')});
+  else if(grid.querySelectorAll)grid.querySelectorAll('[data-poster-src]').forEach(img=>{img.src=img.dataset.posterSrc;img.hidden=false});
   if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof applySiteLang === 'function') {
     applySiteLang('en');
   }
@@ -2961,14 +2975,16 @@ function renderServices() {
 function renderNews() {
   const grid = document.getElementById('newsGrid');
   if (!grid) return;
-  grid.innerHTML = (STORE.news || DEFAULT_NEWS).map(n => {
+  const news=Array.isArray(STORE.news)?STORE.news:[];
+  if(!news.length){grid.textContent=_isEn()?'No store news yet.':'لا توجد أخبار جديدة للمتجر.';return}
+  grid.innerHTML = news.map(n => {
     const rawUrl = String(n.url || '');
     const safeUrl = /^(https?:\/\/|\/)/i.test(rawUrl) ? escapeAttr(rawUrl) : '#';
     const rawImg = String(n.image || '');
     const safeImg = /^(https?:\/\/|\/|\.)/i.test(rawImg) ? escapeAttr(rawImg) : '';
     return `
     <a class="news-item" href="${safeUrl}" target="_blank" rel="noopener noreferrer">
-      <img class="news-thumb" src="${safeImg}" onerror="this.style.display='none'" alt="">
+      <img class="news-thumb" loading="lazy" decoding="async" src="${safeImg}" onerror="this.style.display='none'" alt="">
       <div class="news-info"><h4>${escapeHtml(n.title || '')}</h4><span class="news-src">🔗 ${escapeHtml(_tFrag(n.source || 'أخبار التقنية'))}</span></div>
     </a>
   `;
@@ -3862,7 +3878,7 @@ function applySiteLang(lg) {
     if (val !== null) el.textContent = val;
   });
   const si = document.getElementById('srvSearchInput');
-  if (si) {si.placeholder=lg==='en'?'Search services (ChatGPT, Canva, Gemini, Cursor...)':'ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)';si.setAttribute('aria-label',lg==='en'?'Search services':'بحث عن خدمة');}
+  if (si) {si.placeholder=lg==='en'?'Search services…':'ابحث عن خدمة…';si.setAttribute('aria-label',lg==='en'?'Search services':'بحث عن خدمة');}
   const sb=document.getElementById('srvSearchSuggest');if(sb)sb.setAttribute('aria-label',lg==='en'?'Suggested services':'نتائج البحث المقترحة');
   syncCatalogFilterLabels();
   const cp = document.getElementById('couponCodeInput');
@@ -3971,7 +3987,7 @@ function _applyLiveStorePayload(live) {
     if (live.site_pages) STORE.site_pages = live.site_pages;
     if (live.proof_stats) _renderProofStats(live.proof_stats);
     _applySellerProfileUI(STORE.seller_profile);
-    if (live.news && live.news.length) STORE.news = live.news;
+    if (Array.isArray(live.news)) STORE.news = live.news;
     if (Array.isArray(live.bundles)) STORE.bundles = live.bundles;
     if (live.bot_username) STORE.bot_username = live.bot_username;
     const rate = Number(live.usd_egp);
@@ -4094,7 +4110,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   applySiteLang(localStorage.getItem('ss_lang') || 'ar');
   const savedMode = localStorage.getItem('ss_user_mode');
-  if (savedMode) applyUserMode(savedMode);
+  const reviewMode=window.__WORLDS_PREVIEW__?new URLSearchParams(location.search).get('mode'):null;
+  if(reviewMode==='light'||reviewMode==='dark')applyUserMode(reviewMode);else if (savedMode) applyUserMode(savedMode);
+  applyReviewPalette();
   const savedView = localStorage.getItem('ss_view_mode');
   if (savedView) setViewMode(savedView, false);
   const earlyPid = _getProductIdFromUrl();
