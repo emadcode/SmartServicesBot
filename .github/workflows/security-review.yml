@@ -25,6 +25,8 @@ jobs:
           python -c "import PIL; assert int(PIL.__version__.split('.')[0]) >= 13"
       - name: Test newly identified vulnerabilities in isolated fixtures
         run: python -m unittest discover -s tests -p test_security_regression_dec31.py -v
+      - name: Verify disabled payment paths
+        run: python -m unittest discover -s tests -p test_payment_methods_readiness.py -v
       - name: Compile and test least privilege and safe evidence processing
         run: |
           python -m py_compile bot.py smart_core/access_security.py smart_core/storage.py
