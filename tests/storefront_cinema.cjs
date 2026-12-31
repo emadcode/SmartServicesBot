@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {JSDOM}=require('jsdom');
 const root=path.join(__dirname,'../docs'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const css=fs.readFileSync(path.join(root,'assets/product-worlds-cinema.css'),'utf8');
-const start=html.indexOf('<section class="product-worlds"'),end=html.indexOf('<!-- Full Product Catalog -->',start);
-const dom=new JSDOM(html.slice(start,end),{runScripts:'outside-only'}),w=dom.window;
+const start=html.indexOf('<section class="product-worlds"'),end=html.indexOf('</section>',start)+10;
+const dom=new JSDOM(html.slice(start,end)+'<section id="cinemaCollections" hidden><div id="cinemaCollectionGrid"></div></section>',{runScripts:'outside-only'}),w=dom.window;
 w.matchMedia=()=>({matches:true,addEventListener(){}});w.HTMLMediaElement.prototype.pause=function(){};w.HTMLMediaElement.prototype.load=function(){};
 for(const file of ['product-worlds','compact-showcase','product-worlds-cinema'])w.eval(fs.readFileSync(path.join(root,'assets',file+'.js'),'utf8'));
 const services=[
@@ -31,7 +31,7 @@ w.document.querySelector('.demo-tab[data-key="canva"]').click();
 assert.match(w.document.querySelector('.demo-price').textContent,/25 EGP/);
 w.document.querySelector('.demo-cta').click();assert.deepEqual(opened,['2']);
 assert.equal(w.document.querySelector('.demo-video').dataset.clip,'canva');
-assert.match(html,/products-grid list-view" id="servicesGrid"/);assert.match(html,/ss_cinema_view/);assert.match(css,/grid-template-areas:"media" "tabs" "progress" "info"/);assert.match(css,/prefers-reduced-motion/);
+assert.match(html,/products-grid list-view" id="servicesGrid"/);assert.match(html,/ss_library_view/);assert.match(css,/grid-template-areas:"media" "tabs" "progress" "info"/);assert.match(css,/prefers-reduced-motion/);
 assert.match(html,/addToCart\(\$\{inlineJsArg\(s.id\)\}/);assert.match(html,/openSrvModal\(\$\{inlineJsArg\(s.id\)\}/);
 console.log('Subscription Cinema: real category collections, semantic actions, language reset, no-media-on-load, genuine price, catalogue default, and responsive CSS contracts passed.');
 dom.window.close();

@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {JSDOM}=require('jsdom');
+const root=path.join(__dirname,'../docs'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),css=fs.readFileSync(path.join(root,'assets/product-worlds-library.css'),'utf8');
+const d=new JSDOM(html,{runScripts:'outside-only',url:'https://example.test/'}),w=d.window,doc=w.document;
+w.matchMedia=()=>({matches:true});w.HTMLElement.prototype.scrollIntoView=function(){};
+w.eval(fs.readFileSync(path.join(root,'assets/product-worlds-library.js'),'utf8'));
+const services=Array.from({length:36},(_,i)=>({id:String(i),name:'Test '+i,cat_label:['AI Tools','Design','Courses'][i%3]}));
+const grid=doc.getElementById('servicesGrid');let selected=[],clicks=0;
+function fill(){grid.replaceChildren();for(const s of services){const card=doc.createElement('article');card.className='p-card';card.dataset.serviceId=s.id;card.innerHTML='<div class="p-visual"><div class="p-media"></div><div class="p-meta">stock</div></div><div class="p-body"><strong class="p-title">Plan</strong></div><div class="p-foot"><button>Buy</button></div>';card.querySelector('button').addEventListener('click',()=>clicks++);grid.append(card);}}
+const opts={grouped:true,en:true,label:String,select:x=>selected.push(x)};
+fill();const first=grid.firstElementChild;w.SubscriptionLibrary.arrange(grid,services,opts);
+assert.equal(grid.querySelectorAll('.shelf-group').length,3);assert.equal(grid.querySelectorAll('.p-card').length,36);
+assert.equal(grid.querySelector('.shelf-items').children.length,12);assert.equal(grid.querySelector('.p-card'),first);
+assert.equal(first.querySelector('.p-meta').parentNode,first.querySelector('.p-body'));first.querySelector('button').click();assert.equal(clicks,1);
+assert.equal(grid.querySelector('.shelf-group-header h2').textContent,'AI Tools');grid.querySelector('.shelf-category-link').click();assert.deepEqual(selected,['AI Tools']);
+fill();w.SubscriptionLibrary.arrange(grid,services,{...opts,grouped:false});assert.equal(grid.querySelectorAll('.shelf-group').length,0);assert.deepEqual([...grid.children].map(x=>x.dataset.serviceId),services.map(s=>s.id));
+w.SubscriptionLibrary.setHeading('Design',true,String);assert.equal(doc.getElementById('shelfPageHeading').textContent,'Design');w.SubscriptionLibrary.setHeading('ALL',false,String);assert.match(doc.getElementById('shelfPageHeading').textContent,/اشتراكك/);
+w.SubscriptionLibrary.setReady(true);assert(!doc.getElementById('shelfDemo').hidden);w.SubscriptionLibrary.toggleDemo();assert(doc.getElementById('shelfDemo').open);assert.equal(doc.getElementById('shelfDemoButton').getAttribute('aria-expanded'),'true');w.SubscriptionLibrary.toggleDemo();assert(!doc.getElementById('shelfDemo').open);w.SubscriptionLibrary.setReady(false);assert(doc.getElementById('shelfDemoButton').hidden);
+assert.equal(doc.querySelectorAll('#catalogSection').length,1);assert.equal(doc.querySelectorAll('#servicesGrid').length,1);assert.equal(doc.querySelectorAll('#srvSearchInput').length,1);assert.equal(doc.querySelectorAll('#aiStudioHero').length,1);assert(doc.getElementById('shelfDemo').contains(doc.getElementById('aiStudioHero')));
+assert(doc.querySelector('.catalog-sidebar').contains(doc.getElementById('categoryContainer')));assert(!doc.querySelector('.catalog-sidebar').hidden);
+assert.match(html,/CURRENT_CAT==='ALL'&&CURRENT_QF==='all'&&CURRENT_SORT==='popular'/);assert.match(html,/window.SubscriptionLibrary.arrange/);assert.match(html,/product-worlds-library.css/);assert(!html.includes('href="/assets/product-worlds-cinema.css'));
+assert.match(css,/grid-template-columns:230px minmax\(0,1fr\)/);assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/prefers-reduced-motion/);
+console.log('Subscription Library: all 36 existing product nodes grouped by real category, action handlers preserved, global sort order ungrouped, language heading, demo disclosure, unique controls and responsive contracts passed.');
+d.window.close();

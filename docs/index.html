@@ -997,7 +997,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 
 </style>
 <link rel="stylesheet" href="/assets/product-worlds.css?v=20261231-compact">
-<link rel="stylesheet" href="/assets/product-worlds-cinema.css?v=20261231-e1">
+<link rel="stylesheet" href="/assets/product-worlds-library.css?v=20261231-l1">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1064,7 +1064,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     </div>
     <button onclick="toggleMobileNav(false); closeProductDetailPage(); window.scrollTo({top:0,behavior:'smooth'});"><i data-lucide="home" class="ico"></i> <span data-i18n-ar="الرئيسية" data-i18n-en="Home">الرئيسية</span></button>
     <button onclick="toggleMobileNav(false); scrollToCatalog();"><i data-lucide="shopping-bag" class="ico"></i> <span data-i18n-ar="جميع المنتجات" data-i18n-en="All Products">جميع المنتجات</span></button>
-    <button onclick="toggleMobileNav(false); closeProductDetailPage(); document.getElementById('visualCatsGrid').scrollIntoView({behavior:'smooth'});"><i data-lucide="layout-grid" class="ico"></i> <span data-i18n-ar="الفئات" data-i18n-en="Categories">الفئات</span></button>
+    <button onclick="toggleMobileNav(false); scrollToCatalog();"><i data-lucide="layout-grid" class="ico"></i> <span data-i18n-ar="الفئات" data-i18n-en="Categories">الفئات</span></button>
     <button onclick="toggleMobileNav(false); setQuickFilter('offers'); scrollToCatalog();"><i data-lucide="flame" class="ico"></i> <span data-i18n-ar="العروض" data-i18n-en="Offers">العروض</span></button>
     <button onclick="toggleMobileNav(false); openTrackModal();"><i data-lucide="package-search" class="ico"></i> <span data-i18n-ar="تتبع طلب" data-i18n-en="Track Order">تتبع طلب</span></button>
     <button onclick="toggleMobileNav(false); openWalletModal();"><i data-lucide="wallet" class="ico"></i> <span data-i18n-ar="حسابي والمحفظة" data-i18n-en="Account &amp; Wallet">حسابي والمحفظة</span></button>
@@ -1076,48 +1076,17 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <main class="page">
   <section id="productDetailPage" class="pdp-wrap" style="display:none;"></section>
   <div id="storeHomeWrap">
-    <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
-    <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
-      <header class="world-top">
-        <div class="world-heading"><h1 data-i18n-ar="شاهد قبل ما تشتري" data-i18n-en="See it in action">شاهد قبل ما تشتري</h1></div>
-        <div class="world-top-actions">
-          <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
-          
-        </div>
-      </header>
-      <div class="world-layout">
-        <nav class="world-nav" aria-label="Product worlds"></nav>
-        <div class="world-list" id="heroFeaturedBento"><span class="world-empty" role="status">جاري تحميل الاشتراكات…</span></div>
-      </div>
-      <footer class="world-summary">
-        <div><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital services">خدمة واشتراك متاح</span></div>
-        <div id="statDeliveredWrap" style="display:none"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered orders">طلب مسلّم</span></div>
-        <div id="statReviewedWrap" style="display:none"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed products">منتج بتقييم موثق</span></div>
-      </footer>
-    </section>
-
-    <section class="cinema-collections" id="cinemaCollections" hidden aria-labelledby="cinemaCollectionsTitle">
-      <div class="cinema-section-head"><div><h2 id="cinemaCollectionsTitle" data-i18n-ar="اكتشف المجموعات" data-i18n-en="Explore collections">اكتشف المجموعات</h2><p data-i18n-ar="اختار اشتراكاتك حسب احتياجك" data-i18n-en="Choose the tools that fit your needs">اختار اشتراكاتك حسب احتياجك</p></div><button type="button" class="cinema-link" onclick="selectCategory('ALL');scrollToCatalog()" data-i18n-ar="كل الخدمات" data-i18n-en="All services">كل الخدمات</button></div>
-      <div id="cinemaCollectionGrid" class="cinema-collection-grid"></div>
-    </section>
-    <!-- Full Product Catalog -->
-    <div class="sec-head" id="catalogSection">
-      <div>
-        <h2><span data-i18n-ar="كل الاشتراكات" data-i18n-en="All subscriptions">كل الاشتراكات</span></h2>
-        
-      </div>
-      <button hidden class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
-    </div>
-
-    <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
-
+    <!-- Subscription library: category navigation and search are the entry point. -->
     <div class="catalog-workspace">
-      <aside class="catalog-sidebar" aria-label="تصفح الفئات" hidden>
-        <h3 data-i18n-ar="أقسام المتجر" data-i18n-en="Shop categories">أقسام المتجر</h3>
+      <aside class="catalog-sidebar" aria-label="تصفح الفئات">
+        <h3 data-i18n-ar="الاشتراكات" data-i18n-en="Subscriptions">الاشتراكات</h3>
         <div class="cats-pills" id="categoryContainer"></div>
-        <div class="catalog-side-help"><i data-lucide="headphones" class="ico"></i><span data-i18n-ar="محتاج مساعدة في اختيار الباقة؟" data-i18n-en="Need help choosing a plan?">محتاج مساعدة في اختيار الباقة؟</span><button type="button" class="btn btn-ghost" onclick="openTicketModal()" data-i18n-ar="تواصل معنا" data-i18n-en="Contact support">تواصل معنا</button></div>
+        <div class="shelf-sidebar-actions"><button type="button" onclick="setQuickFilter('offers');scrollToCatalog()"><i data-lucide="tag" class="ico"></i><span data-i18n-ar="العروض" data-i18n-en="Offers">العروض</span></button><button type="button" onclick="setQuickFilter('wishlist');scrollToCatalog()"><i data-lucide="heart" class="ico"></i><span data-i18n-ar="المفضلة" data-i18n-en="Saved">المفضلة</span></button><button type="button" onclick="openTrackModal()"><i data-lucide="package-search" class="ico"></i><span data-i18n-ar="تتبع الطلب" data-i18n-en="Track order">تتبع الطلب</span></button></div><div class="catalog-side-help"><i data-lucide="headphones" class="ico"></i><span data-i18n-ar="محتاج مساعدة في اختيار الباقة؟" data-i18n-en="Need help choosing a plan?">محتاج مساعدة في اختيار الباقة؟</span><button type="button" class="btn btn-ghost" onclick="openTicketModal()" data-i18n-ar="تواصل معنا" data-i18n-en="Contact support">تواصل معنا</button></div>
       </aside>
       <div class="catalog-main">
+<div class="shelf-title" id="catalogSection">
+ <div><span class="shelf-kicker" data-i18n-ar="متجر SmartServices" data-i18n-en="SmartServices store">متجر SmartServices</span><h1 id="shelfPageHeading">اكتشف اشتراكك القادم</h1><p data-i18n-ar="اختار الخدمة والباقة المناسبة لك" data-i18n-en="Find the service and plan that fits you">اختار الخدمة والباقة المناسبة لك</p></div><button class="shelf-demo-link" id="shelfDemoButton" aria-controls="shelfDemo" aria-expanded="false" type="button" onclick="SubscriptionLibrary.toggleDemo();"><i data-lucide="play-circle" class="ico"></i><span data-i18n-ar="فيديوهات الخدمات" data-i18n-en="Service demos">فيديوهات الخدمات</span></button>
+ </div>
     <div class="toolbar">
       <div class="search-wrap">
         <input id="srvSearchInput" role="combobox" aria-autocomplete="list" aria-controls="srvSearchSuggest" aria-expanded="false" aria-label="بحث عن خدمة" autocomplete="off" class="search-input" placeholder="ابحث عن خدمة…" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="hideSearchSuggestions()" onkeydown="handleSearchSuggestionKey(event)">
@@ -1153,9 +1122,31 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       </details>
     </div>
 
+        <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
+    <details id="shelfDemo" class="shelf-demo-disclosure" ontoggle="SubscriptionLibrary.syncDemoState()"><summary><span data-i18n-ar="شاهد الخدمات وهي تعمل" data-i18n-en="See the services in action">شاهد الخدمات وهي تعمل</span></summary>    <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
+    <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
+      <header class="world-top">
+        <div class="world-heading"><h1 data-i18n-ar="شاهد قبل ما تشتري" data-i18n-en="See it in action">شاهد قبل ما تشتري</h1></div>
+        <div class="world-top-actions">
+          <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
+          
+        </div>
+      </header>
+      <div class="world-layout">
+        <nav class="world-nav" aria-label="Product worlds"></nav>
+        <div class="world-list" id="heroFeaturedBento"><span class="world-empty" role="status">جاري تحميل الاشتراكات…</span></div>
+      </div>
+      <footer class="world-summary">
+        <div><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital services">خدمة واشتراك متاح</span></div>
+        <div id="statDeliveredWrap" style="display:none"><b id="statDeliveredCount"></b><span data-i18n-ar="طلب مسلّم" data-i18n-en="Delivered orders">طلب مسلّم</span></div>
+        <div id="statReviewedWrap" style="display:none"><b id="statReviewedCount"></b><span data-i18n-ar="منتج بتقييم موثق" data-i18n-en="Reviewed products">منتج بتقييم موثق</span></div>
+      </footer>
+    </section>
+
+</details>
+    <button hidden class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
     <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
     <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
-    <div class="cinema-list-heading" aria-hidden="true"><span data-i18n-ar="الخدمة" data-i18n-en="Subscription">الخدمة</span><span data-i18n-ar="التفاصيل والتوفر" data-i18n-en="Details & availability">التفاصيل والتوفر</span><span data-i18n-ar="السعر والشراء" data-i18n-en="Price & purchase">السعر والشراء</span></div>
     <div class="products-grid list-view" id="servicesGrid">
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
@@ -1546,7 +1537,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 
 <script src="/assets/product-worlds.js?v=20261231-compact"></script>
 <script src="/assets/compact-showcase.js?v=20261231-e1"></script>
-<script src="/assets/product-worlds-cinema.js?v=20261231-e1"></script>
+<script src="/assets/product-worlds-library.js?v=20261231-l1"></script>
 <script>
 const DEFAULT_NEWS = [];
 
@@ -2662,7 +2653,7 @@ function renderHeroBento(){
     asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,
     open:id=>openSrvModal(id),catalog:category=>{selectCategory(category);scrollToCatalog()}
   });
-  window.CinemaCollections?.render(STORE.services||[],{ready:_STORE_LOAD_STATE==='ready',en:_isEn(),label:_tCat,select:category=>{selectCategory(category);scrollToCatalog()}});
+  window.SubscriptionLibrary?.setReady(_STORE_LOAD_STATE==='ready');
 }
 
 function renderCategories() {
@@ -2688,7 +2679,7 @@ function renderCategories() {
       const disp = c === 'ALL'
         ? (en ? `All (${STORE.services.length})` : `الكل (${STORE.services.length})`)
         : `${cleanName} (${counts[c]})`;
-      return `<button type="button" aria-pressed="${c===CURRENT_CAT}" class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)})">${escapeHtml(disp)}</button>`;
+      return `<button type="button" aria-pressed="${c===CURRENT_CAT}" class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)});scrollToCatalog();">${categoryArtwork(c,STORE.services)}<span>${escapeHtml(cleanName==='ALL'?(en?'All subscriptions':'كل الاشتراكات'):c==='ALL'?(en?'All subscriptions':'كل الاشتراكات'):cleanName)}</span><b>${c==='ALL'?STORE.services.length:counts[c]}</b></button>`;
     }).join('');
   }
   if (megaGrid) {
@@ -2857,6 +2848,7 @@ function _updateSeoItemList(services) {
 }
 
 function renderServices() {
+  if(typeof window!=='undefined')window.SubscriptionLibrary?.setHeading(CURRENT_CAT,_isEn(),_tCat);
   const wc = document.getElementById('wishCountTxt');
   if (wc) wc.textContent = String(WISHLIST.length);
   renderHeroBento();
@@ -2975,11 +2967,14 @@ function renderServices() {
     `;
   }).join('');
   // Preserve open product menus, image loads and focus during unchanged polling.
-  if(grid._smartCatalogMarkup===markup&&grid.firstElementChild?.matches('.p-card'))return;
+  const grouped=CURRENT_CAT==='ALL'&&CURRENT_QF==='all'&&CURRENT_SORT==='popular'&&!q&&maxPVal==='0'&&durVal==='all';
+  if(grid._smartCatalogMarkup===markup&&grid._smartGrouped===grouped&&(grid.firstElementChild?.matches('.p-card')||grid.firstElementChild?.matches('.shelf-group')))return;
+  grid._smartGrouped=grouped;
   grid._smartCatalogMarkup=markup;
   grid.innerHTML=markup;
   if(typeof window!=='undefined'&&window.ProductWorlds)window.ProductWorlds.enhanceCatalogue(grid,STORE.services||[],{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png')});
   else if(grid.querySelectorAll)grid.querySelectorAll('[data-poster-src]').forEach(img=>{img.src=img.dataset.posterSrc;img.hidden=false});
+  if(typeof window!=='undefined'&&window.SubscriptionLibrary)window.SubscriptionLibrary.arrange(grid,visibleList,{grouped,en:_isEn(),label:_tCat,select:c=>{selectCategory(c);scrollToCatalog()}});
   if ((localStorage.getItem('ss_lang') || 'ar') === 'en' && typeof applySiteLang === 'function') {
     applySiteLang('en');
   }
@@ -3152,11 +3147,11 @@ function getSupportedDevices(s) {
 }
 
 function setViewMode(mode, userTriggered = true) {
-  if (userTriggered) { try { sessionStorage.setItem('ss_user_view_override', '1'); localStorage.setItem('ss_cinema_view',mode==='list'?'list':'grid'); } catch(e) {} }
+  if (userTriggered) { try { sessionStorage.setItem('ss_user_view_override', '1'); localStorage.setItem('ss_library_view',mode==='list'?'list':'grid'); } catch(e) {} }
   const isList = mode === 'list';
   localStorage.setItem('ss_view_mode', isList ? 'list' : 'grid');
   const grid = document.getElementById('servicesGrid');
-  if (grid) {grid.classList.toggle('list-view', isList);grid.previousElementSibling?.classList.toggle('cinema-heading-hidden',!isList);}
+  if (grid) grid.classList.toggle('list-view', isList);
   const gBtn = document.getElementById('viewGridBtn');
   const lBtn = document.getElementById('viewListBtn');
   if (gBtn) gBtn.classList.toggle('active', !isList);
@@ -3819,7 +3814,7 @@ window.applySiteAppearance = function(app) {
     document.body.style.removeProperty('--btn-fill');
   }
   if (!sessionStorage.getItem('ss_user_view_override')) {
-    setViewMode(localStorage.getItem('ss_cinema_view')==='grid'?'grid':'list', false);
+    setViewMode(localStorage.getItem('ss_library_view')==='grid'?'grid':'list', false);
   }
   const heroEl = document.getElementById('aiStudioHero');
   if (heroEl && typeof app.site_show_hero === 'boolean') heroEl.style.display = app.site_show_hero ? '' : 'none';
@@ -4125,7 +4120,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reviewMode=window.__WORLDS_PREVIEW__?new URLSearchParams(location.search).get('mode'):null;
   if(reviewMode==='light'||reviewMode==='dark')applyUserMode(reviewMode);else if (savedMode) applyUserMode(savedMode);
   applyReviewPalette();
-  const savedView = localStorage.getItem('ss_cinema_view');
+  const savedView = localStorage.getItem('ss_library_view');
   setViewMode(savedView==='grid'?'grid':'list', false);
   const earlyPid = _getProductIdFromUrl();
   if (earlyPid) openSrvModal(earlyPid, false);

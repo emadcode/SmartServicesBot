@@ -24,7 +24,7 @@ jobs:
       - name: Validate storefront and isolated design
         run: |
           npm install --prefix "$RUNNER_TEMP/worlds-dom" --no-audit --no-fund jsdom@26.1.0
-          for test in tests/storefront_{ai_studio,category_art,card_layout,exchange_rate,search_ux}.cjs tests/web_security_regression.cjs tests/storefront_concepts.cjs tests/storefront_cinema.cjs; do
+          for test in tests/storefront_{ai_studio,category_art,card_layout,exchange_rate,search_ux}.cjs tests/web_security_regression.cjs tests/storefront_concepts.cjs tests/storefront_cinema.cjs tests/storefront_library.cjs; do
             NODE_PATH="$RUNNER_TEMP/worlds-dom/node_modules" node "$test"
           done
           python -m pip install pillow
