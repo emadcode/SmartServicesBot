@@ -41,9 +41,11 @@ assert.match(html,/\.p-price-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/
 assert.match(html,/\.media-stage > img\s*\{[^}]*object-fit:contain/);
 assert.match(html,/\.gallery-thumbs img\s*\{[^}]*object-fit:contain/);
 assert.match(html,/env\(safe-area-inset-bottom/);
-assert(out.indexOf('class="p-meta"')<out.indexOf('class="p-media"'));
+assert(out.indexOf('class="p-media"')<out.indexOf('class="p-meta"'));
+assert.match(html,/class="catalog-workspace"/);
+assert.match(html,/class="catalog-sidebar"/);
 assert(out.indexOf('class="p-btns"')<out.indexOf('class="p-tools"'));
-assert.match(html,/--bg:#05070e/);
-assert.match(html,/--accent:#06b6d4/);
+assert.match(html,/--bg:#101a26/);
+assert.match(html,/--accent:#65b4df/);
 assert.match(html,/\.p-card:hover \.p-media img\{transform:scale\(\.975\)/);
 console.log('29 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');

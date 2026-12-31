@@ -114,11 +114,11 @@ try {
 <style>
   :root {
     color-scheme:dark;
-    --bg:#05070e; --bg-elevated:#0b1120; --surface:#10182b; --surface-2:#17223b;
-    --surface-glass:rgba(11,17,32,.97); --border:rgba(148,163,184,.22); --border-strong:rgba(56,189,248,.48);
-    --accent:#06b6d4; --accent-2:#38bdf8; --accent-purple:#8b5cf6;
-    --accent-glow:rgba(6,182,212,.12); --btn-on-accent:#fff; --btn-fill:linear-gradient(115deg,#08749c,#6944bc);
-    --text:#f8fafc; --muted:#c3d0e3; --input-placeholder:#9fb0c9;
+    --bg:#101a26; --bg-elevated:#142131; --surface:#182838; --surface-2:#223749;
+    --surface-glass:rgba(20,33,49,.97); --border:#30465a; --border-strong:#6f9cbd;
+    --accent:#65b4df; --accent-2:#9bd2f0; --accent-purple:#5478c8;
+    --accent-glow:rgba(101,180,223,.12); --btn-on-accent:#fff; --btn-fill:#245f8e;
+    --text:#f1f6fc; --muted:#b8c9da; --input-placeholder:#9eb4ca;
     --success:#34d399; --success-bg:rgba(16,185,129,.16);
     --warning:#fbbf24; --danger:#fb7185;
     --radius-xl:18px; --radius-lg:12px; --radius-md:8px;
@@ -202,10 +202,10 @@ try {
   /* User Light Mode Override MUST follow all dark themes in cascade */
   body.user-light-mode {
     color-scheme:light;
-    --bg:#f3f6fb; --bg-elevated:#fff; --surface:#fff; --surface-2:#eaf0f8;
+    --bg:#eef4f8; --bg-elevated:#fff; --surface:#fff; --surface-2:#e4edf4;
     --surface-glass:rgba(255,255,255,.97); --border:#cbd5e1; --border-strong:rgba(8,145,178,.45);
-    --accent:#0e7490; --accent-2:#075985; --accent-purple:#6d28d9; --accent-glow:rgba(8,145,178,.09);
-    --btn-on-accent:#fff; --btn-fill:linear-gradient(115deg,#08749c,#6944bc); --text:#0f172a; --muted:#475569; --input-placeholder:#64748b;
+    --accent:#1d638b; --accent-2:#195b84; --accent-purple:#385f9d; --accent-glow:rgba(8,145,178,.09);
+    --btn-on-accent:#fff; --btn-fill:#205c88; --text:#172d42; --muted:#465d73; --input-placeholder:#64748b;
     --success:#047857; --success-bg:rgba(5,150,105,.10); --warning:#b45309; --danger:#be123c;
     --shadow-card:0 2px 8px rgba(35,45,39,.06); --shadow-float:0 14px 34px rgba(35,45,39,.15);
     background-image:none;
@@ -572,7 +572,7 @@ try {
   .studio-price span:last-child{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--btn-fill,var(--accent));color:var(--btn-on-accent,#fff);flex-shrink:0;}
   .studio-card:not([data-position="active"]) .studio-pass-info{opacity:.8;}
   .studio-card:not([data-position="active"]) .studio-price{opacity:0;}
-  .studio-card[data-position="active"] .studio-mark{animation:studioMarkSettle 680ms cubic-bezier(.2,.78,.25,1) both;}
+  .studio-card[data-studio-engine="css"] .studio-mark{animation:studioMarkSettle 680ms cubic-bezier(.2,.78,.25,1) both;}
   .studio-card[data-studio-engine="gsap"] .studio-mark{animation:none;}
   .studio-card[data-position="active"] .studio-pass-art::after{animation:studioPaperSweep 950ms ease-out both;}
   .studio-hero[data-studio-motion="on"] .studio-orbit{animation:studioOrbitDrift 9s ease-in-out infinite alternate;}
@@ -1105,6 +1105,18 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 .p-btns .btn:active:not(:disabled),.p-tools button:active:not(:disabled){transform:scale(.97);}
 @media(max-width:720px){.p-card .p-meta{padding:9px 11px;}.p-card .p-body,.p-card .p-foot{padding-inline:11px;}.p-card .p-title{font-size:15px;}}
 @media(prefers-reduced-motion:reduce){.p-card,.p-card .p-media img,.p-btns .btn,.p-tools button{animation:none!important;transition:none!important;transform:none!important;}}
+
+/* Spotlight + Library: cinematic discovery, catalog-first navigation. */
+.page{max-width:1440px;padding-top:22px}.top-strip{font-size:11px;padding-block:5px}.navbar{background:var(--bg-elevated);backdrop-filter:none}.brand-mark{background:var(--surface-2);border-radius:10px}.nav-actions .btn{border-radius:8px}.nav-link{font-weight:650}
+.hero-split.studio-hero{--studio-bg:var(--surface);--studio-fg:var(--text);--studio-muted:var(--muted);--studio-accent:var(--accent-2);--studio-edge:var(--border);--studio-card:var(--bg-elevated);display:grid;grid-template-columns:minmax(0,1fr);min-height:0;padding:0;background:none;border:0;border-radius:0;overflow:visible;gap:12px;margin-bottom:24px;}
+body.user-light-mode .studio-hero,body.theme-light .studio-hero{--studio-bg:var(--surface);--studio-fg:var(--text);--studio-muted:var(--muted);--studio-accent:var(--accent-2);--studio-edge:var(--border);--studio-card:var(--bg-elevated)}
+.studio-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0;gap:5px 20px;}.studio-overline,.studio-copy .hero-title,.studio-desc{grid-column:1;}.studio-overline{font-size:12px;letter-spacing:0}.studio-copy .hero-title{font-size:clamp(27px,3.2vw,42px);line-height:1.25}.studio-title-accent{display:inline}.studio-desc{max-width:72ch;font-size:14px}.studio-copy .hero-ctas{grid-column:2;grid-row:2/4;justify-content:flex-end}.studio-copy .studio-stats{grid-column:1/-1;margin-top:3px}.studio-copy .studio-cta{min-height:44px}.studio-stage{direction:inherit;order:0;min-height:0;width:100%;height:clamp(330px,31vw,420px);border:1px solid var(--border);border-radius:15px;background:var(--studio-card);overflow:hidden;}.studio-deck{inset:0;}.studio-card,.studio-card[data-position="active"]{position:absolute;inset:0;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;transform:none;border:0;border-radius:0;box-shadow:none;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--studio-card);transition:none;color:var(--studio-fg);text-align:start;cursor:pointer;}.studio-card:not([data-position="active"]){display:none;}.studio-card[data-position="active"]:hover{transform:none;box-shadow:none}.studio-card[data-brand="claude"]{--pass-art:#efd0b9;--pass-ink:#583625}.studio-card[data-brand="chatgpt"]{--pass-art:#b6d9cd;--pass-ink:#174c3e}.studio-card[data-brand="gemini"]{--pass-art:#ccd9fa;--pass-ink:#375d9a}.studio-card[data-brand="muse"]{--pass-art:#c2d2f7;--pass-ink:#294d9d}.studio-card[data-brand="canva"]{--pass-art:#d7cbf7;--pass-ink:#59448a}.studio-card[data-brand="education"]{--pass-art:#eadcc9;--pass-ink:#725333}.studio-card[data-brand="vpn"]{--pass-art:#c2e2e2;--pass-ink:#265f67}.studio-card[data-brand="music"]{--pass-art:#bce2cb;--pass-ink:#235f43}.studio-pass-art{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);place-items:center;position:relative;isolation:isolate;overflow:hidden;gap:14px;padding:clamp(18px,3vw,48px);}.studio-pass-art::before,.studio-pass-art::after{display:none}.studio-scene-svg{position:absolute;inset:0;width:100%;height:100%;color:var(--pass-ink);opacity:.3;pointer-events:none;z-index:-1;}.studio-scene-line{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;}.studio-scene-cut{position:absolute;inset:0;background:color-mix(in srgb,var(--pass-ink) 16%,var(--pass-art));transform:translateX(-105%) skewX(-14deg);pointer-events:none;z-index:2;opacity:0;}.studio-scene-brand{direction:ltr;font-size:clamp(25px,4vw,57px);line-height:1.05;font-weight:800;letter-spacing:-1.6px;text-align:left;color:var(--pass-ink);overflow-wrap:anywhere;z-index:1}.studio-mark{width:clamp(90px,12vw,178px);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 9px 12px #0002);z-index:1}.studio-card[data-studio-engine="css"] .studio-mark{animation:studioMarkSettle 680ms cubic-bezier(.2,.78,.25,1) both}.studio-card[data-studio-engine="gsap"] .studio-mark{animation:none}.studio-pass-info{direction:inherit;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px;padding:clamp(20px,3vw,42px);min-width:0;}.studio-window{font-size:12px;color:var(--studio-accent);font-weight:700;justify-content:flex-start;gap:8px}.studio-window::after{display:none}.studio-name{font-size:clamp(21px,2.6vw,34px);line-height:1.25;letter-spacing:normal;font-weight:800;overflow-wrap:anywhere;}.studio-duration{font-size:14px;line-height:1.45;color:var(--studio-muted)}.studio-price{font-size:clamp(20px,2.4vw,29px);border-top:1px solid var(--studio-edge);justify-content:flex-start;gap:12px;padding-top:15px;}.studio-price span:last-child{margin-inline-start:auto;width:34px;height:34px;font-size:18px}.studio-card-link{min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;color:var(--btn-on-accent,#fff);background:var(--btn-fill,var(--accent));border-radius:8px;font-size:14px;font-weight:750;padding:9px}.studio-playbar{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;}.studio-play-note{font-size:12px;color:var(--muted);white-space:nowrap}.studio-controls{gap:7px;flex-wrap:wrap;}.studio-dots{gap:5px;}.studio-dots button{min-width:24px;min-height:44px}.studio-dots button::before{width:12px;height:5px}.studio-dots button[aria-pressed="true"]::before{width:24px}.studio-controls button[aria-pressed="true"]{background:var(--surface-2)}
+.catalog-workspace{display:grid;grid-template-columns:205px minmax(0,1fr);gap:17px;align-items:start;margin:0 0 30px}.catalog-sidebar{position:sticky;top:90px;min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:15px 12px;}.catalog-sidebar h3{margin:0 0 12px;font-size:15px}.catalog-sidebar .cats-pills{display:flex;flex-direction:column;gap:5px;overflow:visible;margin:0;padding:0}.catalog-sidebar .cat-pill{text-align:start;white-space:normal;min-height:44px;border-radius:7px;border:0;background:transparent;line-height:1.4;}.catalog-sidebar .cat-pill.active{box-shadow:inset -3px 0 var(--accent-2);background:var(--surface-2)}html[dir="ltr"] .catalog-sidebar .cat-pill.active{box-shadow:inset 3px 0 var(--accent-2)}.catalog-side-help{border-top:1px solid var(--border);margin-top:15px;padding-top:14px;color:var(--muted);display:grid;gap:8px;font-size:12px}.catalog-side-help .btn{min-height:40px}.catalog-main{min-width:0}.catalog-main .toolbar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;gap:8px;margin-bottom:10px;}.catalog-main .products-grid:not(.list-view){grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:13px;}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,180px) minmax(0,1fr) minmax(180px,220px)}.p-card .p-media{border-bottom:1px solid var(--border);}.p-card .p-meta{padding:9px 11px;border-bottom:0;}.p-card .p-meta .p-logo{width:30px;height:30px}.p-card .p-body{padding-top:2px;}.p-card .p-price-row{grid-template-columns:minmax(0,1fr);}.p-card .p-foot{background:var(--bg-elevated);border-top:1px solid var(--border);gap:8px}.p-card .p-tools{padding-top:5px;}.p-card .p-tools button{border-color:transparent;background:var(--surface-2);}.p-card .p-btns .btn:first-child{background:var(--btn-fill,var(--accent));}.p-card .p-title{font-size:16px;}.pdp-grid{gap:18px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.pdp-panel{border-radius:12px;background:var(--surface);box-shadow:none;}.pdp-grid>.pdp-panel:first-child{background:var(--bg-elevated);}.pdp-product-heading{border-bottom:1px solid var(--border);padding-bottom:15px;}.media-stage{border-radius:10px}.promo-banner{background:var(--surface);border:1px solid var(--border);border-radius:12px;}.rail-card,.bundle-card,.info-card,.faq-item{border-radius:10px;}.footer{border-radius:12px;background:var(--bg-elevated);}.modal-box,.cart-drawer{border-radius:14px;}.mobile-tabbar{border-radius:11px;}
+@media(max-width:1050px){.catalog-workspace{grid-template-columns:170px minmax(0,1fr);gap:12px}.catalog-main .products-grid:not(.list-view){grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr))}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,150px) minmax(0,1fr)}}
+@media(max-width:820px){.studio-stage{height:clamp(360px,58vw,440px)}.studio-card,.studio-card[data-position="active"]{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.studio-pass-art{gap:8px;padding:18px}.studio-scene-brand{font-size:clamp(24px,4vw,36px)}.studio-mark{width:clamp(75px,13vw,120px)}.studio-copy .hero-title{font-size:32px}.catalog-workspace{display:block}.catalog-sidebar{position:static;padding:7px 0;background:none;border:0;margin:0 0 5px}.catalog-sidebar h3,.catalog-side-help{display:none}.catalog-sidebar .cats-pills{flex-direction:row;overflow-x:auto;padding:0 0 6px}.catalog-sidebar .cat-pill{flex:none;border:1px solid var(--border);background:var(--surface);white-space:nowrap;min-height:40px;padding:7px 12px}.catalog-sidebar .cat-pill.active{box-shadow:none;border-color:var(--accent-2)}.catalog-main .products-grid.list-view .p-card{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.page{padding:14px 12px 62px}.hero-split.studio-hero{gap:9px;margin-bottom:24px}.studio-copy{display:flex;align-items:flex-start;gap:7px}.studio-copy .hero-title{font-size:28px}.studio-desc{font-size:13px}.studio-copy .hero-ctas{gap:6px;justify-content:flex-start}.studio-copy .studio-cta{min-height:44px;padding:9px 12px}.studio-copy .studio-secondary{padding:9px 11px}.studio-copy .studio-stats{font-size:11px}.studio-stage{height:auto;min-height:378px;border-radius:12px;}.studio-deck{position:relative;width:100%;min-height:378px;display:grid;}.studio-card,.studio-card[data-position="active"]{position:relative;inset:auto;width:100%;height:100%;grid-template-columns:1fr;grid-template-rows:158px minmax(0,1fr);}.studio-card:not([data-position="active"]){display:none;}.studio-pass-art{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:17px 24px;gap:10px;}.studio-mark{width:clamp(76px,24vw,110px)}.studio-scene-brand{font-size:clamp(26px,7vw,35px);letter-spacing:-.8px}.studio-pass-info{gap:6px;padding:12px 14px 14px;}.studio-name{font-size:21px;}.studio-window{font-size:11px}.studio-duration{font-size:12px}.studio-price{font-size:22px;padding-top:8px;}.studio-price span:last-child{width:30px;height:30px}.studio-card-link{min-height:44px}.studio-play-note{display:none}.studio-controls{gap:4px;justify-content:center;width:100%}.studio-dots{gap:2px;}.studio-dots button{min-width:19px}.studio-dots button::before{width:8px}.studio-dots button[aria-pressed="true"]::before{width:18px}.studio-counter{font-size:11px}.catalog-main .toolbar{padding:8px;}.catalog-main .products-grid:not(.list-view){grid-template-columns:1fr}.pdp-grid{grid-template-columns:1fr}.pdp-panel{padding:13px}.sec-head{margin-top:23px}.p-card .p-foot{padding:12px}.studio-card[data-position="active"]:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.studio-scene-svg,.studio-scene-cut,.studio-mark,.studio-scene-brand,.studio-pass-info{animation:none!important;transition:none!important;}.studio-scene-cut{display:none!important}.studio-card,.pdp-wrap{animation:none!important}}
+
 </style>
 </head>
 <body class="layout-bento_showcase">
@@ -1187,20 +1199,13 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <!-- AI Studio: real subscriptions and live catalogue prices -->
     <section class="hero-split studio-hero" id="aiStudioHero">
       <div class="studio-copy">
-        <span class="studio-overline">SMARTSERVICES / AI STUDIO</span>
-        <h1 class="hero-title"><span data-i18n-ar="اشتراكاتك" data-i18n-en="Your subscriptions,">اشتراكاتك</span> <span class="studio-title-accent" data-i18n-ar="في عالم واحد." data-i18n-en="in one place.">في عالم واحد.</span></h1>
+        <span class="studio-overline" data-i18n-ar="مختارات SmartServices" data-i18n-en="SmartServices selection">مختارات SmartServices</span>
+        <h1 class="hero-title"><span data-i18n-ar="استكشف الاشتراكات" data-i18n-en="Explore subscriptions">استكشف الاشتراكات</span><span class="studio-title-accent" aria-hidden="true">.</span></h1>
         <p class="studio-desc" data-i18n-ar="تصفح اشتراكات الذكاء الاصطناعي والتصميم والبرمجة، واختر الباقة المناسبة لشغلك." data-i18n-en="Explore AI, design and developer subscriptions and find the right plan for your work.">تصفح اشتراكات الذكاء الاصطناعي والتصميم والبرمجة، واختر الباقة المناسبة لشغلك.</p>
         <div class="hero-ctas">
-          <button type="button" class="btn studio-cta" onclick="scrollToCatalog()"><span data-i18n-ar="استكشف الاشتراكات" data-i18n-en="Explore subscriptions">استكشف الاشتراكات</span> <span aria-hidden="true">↗</span></button>
+          <button type="button" class="btn studio-cta" onclick="scrollToCatalog()"><span data-i18n-ar="كل الخدمات" data-i18n-en="All services">كل الخدمات</span> <span aria-hidden="true">↗</span></button>
           <button type="button" class="btn studio-secondary" onclick="document.getElementById('visualCatsGrid').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})"><span data-i18n-ar="الفئات" data-i18n-en="Categories">الفئات</span></button>
           <a class="btn studio-secondary" href="https://t.me/TheSmartServices_bot" target="_blank" rel="noopener noreferrer"><span data-i18n-ar="البوت" data-i18n-en="Bot">البوت</span></a>
-        </div>
-        <div class="studio-controls" id="studioControls" role="group" aria-label="التحكم في الاشتراكات المختارة">
-          <button type="button" id="studioPrev" onclick="stepStudio(-1)" aria-label="الاشتراك السابق" disabled>‹</button>
-          <button type="button" id="studioNext" onclick="stepStudio(1)" aria-label="الاشتراك التالي" disabled>›</button>
-          <button type="button" id="studioPause" onclick="toggleStudioRotation()" aria-label="إيقاف الحركة" disabled>Ⅱ</button>
-          <div class="studio-dots" id="studioDots"></div>
-          <bdi class="studio-counter" id="studioCounter">—</bdi>
         </div>
         <div class="studio-stats">
           <div class="h-stat"><b id="statServicesCount">—</b><span data-i18n-ar="خدمة واشتراك متاح" data-i18n-en="Digital Services">خدمة واشتراك متاح</span></div>
@@ -1209,10 +1214,18 @@ body.card-rounded_3d .p-card{border-radius:14px;}
         </div>
       </div>
       <div class="studio-stage" id="studioStage" role="region" aria-roledescription="carousel" aria-label="مختارات الاشتراكات" onkeydown="handleStudioKey(event)">
-        <div class="studio-orbit" aria-hidden="true"></div><div class="studio-orbit second" aria-hidden="true"></div>
         <div class="studio-deck" id="heroFeaturedBento"><span class="studio-state" role="status" data-i18n-ar="جاري تحميل الاشتراكات…" data-i18n-en="Loading subscriptions…">جاري تحميل الاشتراكات…</span></div>
-        <div class="studio-caption" aria-hidden="true">EXPLORE SUBSCRIPTIONS</div>
         <span class="studio-sr" id="studioAnnouncement" aria-live="polite"></span>
+      </div>
+      <div class="studio-playbar">
+        <div class="studio-controls" id="studioControls" role="group" aria-label="التحكم في الاشتراكات المختارة">
+          <button type="button" id="studioPrev" onclick="stepStudio(-1)" aria-label="الاشتراك السابق" disabled>‹</button>
+          <button type="button" id="studioNext" onclick="stepStudio(1)" aria-label="الاشتراك التالي" disabled>›</button>
+          <button type="button" id="studioPause" onclick="toggleStudioRotation()" aria-label="إيقاف الحركة" disabled>Ⅱ</button>
+          <div class="studio-dots" id="studioDots"></div>
+          <bdi class="studio-counter" id="studioCounter">—</bdi>
+        </div>
+        <span class="studio-play-note" data-i18n-ar="مشاهد الاشتراكات" data-i18n-en="Subscription showcase">مشاهد الاشتراكات</span>
       </div>
     </section>
 
@@ -1225,37 +1238,6 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     </div>
     <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
 
-    <!-- Promotions Banner -->
-    <div class="promo-banner">
-      <div>
-        <div style="font-size:12px; font-weight:800; color:var(--accent-2); margin-bottom:4px; display:flex; align-items:center; gap:6px;"><i data-lucide="percent" class="ico ico-sm"></i> <span data-i18n-ar="عروض وخصومات نشطة الآن" data-i18n-en="Active Promotions &amp; Deals">عروض وخصومات نشطة الآن</span></div>
-        <div style="font-size:17.5px; font-weight:800;" data-i18n-ar="أسعار تنافسية على اشتراكات الذكاء الاصطناعي والتصميم وأدوات المطورين" data-i18n-en="Competitive rates on flagship AI, creative, and developer subscriptions">أسعار تنافسية على اشتراكات الذكاء الاصطناعي والتصميم وأدوات المطورين</div>
-      </div>
-      <button class="btn" onclick="setQuickFilter('offers'); scrollToCatalog();"><span data-i18n-ar="تصفح العروض المتاحة" data-i18n-en="View Active Deals">تصفح العروض المتاحة</span> <i data-lucide="arrow-up-right" class="ico ico-sm"></i></button>
-    </div>
-
-    <!-- Spotlights -->
-    <div id="offersSectionWrap" style="display:none;">
-      <div class="sec-head">
-        <div><h2><i data-lucide="flame" class="ico ico-lg" style="color:var(--warning);"></i> <span data-i18n-ar="عروض مميزة" data-i18n-en="Featured Offers">عروض مميزة</span></h2><p data-i18n-ar="منتجات بأسعار مخفضة من السيرفر" data-i18n-en="Live discounted items">منتجات بأسعار مخفضة من السيرفر</p></div>
-      </div>
-      <div class="rail-grid" id="offersShowcase"></div>
-    </div>
-
-    <div id="bestSellersWrap" style="display:none;">
-      <div class="sec-head">
-        <div><h2><i data-lucide="award" class="ico ico-lg" style="color:var(--accent-2);"></i> <span data-i18n-ar="الأكثر مبيعاً" data-i18n-en="Best Sellers">الأكثر مبيعاً</span></h2><p data-i18n-ar="أعلى الاشتراكات طلباً في المتجر" data-i18n-en="Top customer choices">أعلى الاشتراكات طلباً في المتجر</p></div>
-      </div>
-      <div class="rail-grid" id="bestSellersGrid"></div>
-    </div>
-
-    <div id="bundlesSectionWrap" style="display:none;">
-      <div class="sec-head">
-        <div><h2><i data-lucide="package" class="ico ico-lg" style="color:var(--success);"></i> <span data-i18n-ar="باقات التوفير المجمعة (خصم تلقائي 10%)" data-i18n-en="Bundle Deals (10% Auto-Savings)">باقات التوفير المجمعة (خصم تلقائي 10%)</span></h2><p data-i18n-ar="مجموعات متكاملة من الخدمات المتوفرة" data-i18n-en="Curated multi-service bundles">مجموعات متكاملة من الخدمات المتوفرة</p></div>
-      </div>
-      <div class="bundles-grid" id="bundlesGrid"></div>
-    </div>
-
     <!-- Full Product Catalog -->
     <div class="sec-head" id="catalogSection">
       <div>
@@ -1264,6 +1246,13 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       </div>
     </div>
 
+    <div class="catalog-workspace">
+      <aside class="catalog-sidebar" aria-label="تصفح الفئات">
+        <h3 data-i18n-ar="أقسام المتجر" data-i18n-en="Shop categories">أقسام المتجر</h3>
+        <div class="cats-pills" id="categoryContainer"></div>
+        <div class="catalog-side-help"><i data-lucide="headphones" class="ico"></i><span data-i18n-ar="محتاج مساعدة في اختيار الباقة؟" data-i18n-en="Need help choosing a plan?">محتاج مساعدة في اختيار الباقة؟</span><button type="button" class="btn btn-ghost" onclick="openTicketModal()" data-i18n-ar="تواصل معنا" data-i18n-en="Contact support">تواصل معنا</button></div>
+      </aside>
+      <div class="catalog-main">
     <div class="toolbar">
       <div class="search-wrap">
         <input id="srvSearchInput" role="combobox" aria-autocomplete="list" aria-controls="srvSearchSuggest" aria-expanded="false" aria-label="بحث عن خدمة" autocomplete="off" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="hideSearchSuggestions()" onkeydown="handleSearchSuggestionKey(event)">
@@ -1295,7 +1284,6 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     </div>
 
     <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
-    <div class="cats-pills" id="categoryContainer"></div>
     <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
     <div class="products-grid" id="servicesGrid">
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
@@ -1307,6 +1295,40 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     </div>
     <div id="catalogLoadMoreWrap" style="text-align:center; margin-top:20px; display:none;">
       <button id="loadMoreBtn" class="btn btn-ghost" onclick="loadMoreServices()">عرض المزيد من الخدمات</button>
+    </div>
+
+      </div>
+    </div>
+
+    <!-- Promotions Banner -->
+    <div class="promo-banner">
+      <div>
+        <div style="font-size:12px; font-weight:800; color:var(--accent-2); margin-bottom:4px; display:flex; align-items:center; gap:6px;"><i data-lucide="percent" class="ico ico-sm"></i> <span data-i18n-ar="عروض وخصومات نشطة الآن" data-i18n-en="Active Promotions &amp; Deals">عروض وخصومات نشطة الآن</span></div>
+        <div style="font-size:17.5px; font-weight:800;" data-i18n-ar="أسعار تنافسية على اشتراكات الذكاء الاصطناعي والتصميم وأدوات المطورين" data-i18n-en="Competitive rates on flagship AI, creative, and developer subscriptions">أسعار تنافسية على اشتراكات الذكاء الاصطناعي والتصميم وأدوات المطورين</div>
+      </div>
+      <button class="btn" onclick="setQuickFilter('offers'); scrollToCatalog();"><span data-i18n-ar="تصفح العروض المتاحة" data-i18n-en="View Active Deals">تصفح العروض المتاحة</span> <i data-lucide="arrow-up-right" class="ico ico-sm"></i></button>
+    </div>
+
+    <!-- Spotlights -->
+    <div id="offersSectionWrap" style="display:none;">
+      <div class="sec-head">
+        <div><h2><i data-lucide="flame" class="ico ico-lg" style="color:var(--warning);"></i> <span data-i18n-ar="عروض مميزة" data-i18n-en="Featured Offers">عروض مميزة</span></h2><p data-i18n-ar="منتجات بأسعار مخفضة من السيرفر" data-i18n-en="Live discounted items">منتجات بأسعار مخفضة من السيرفر</p></div>
+      </div>
+      <div class="rail-grid" id="offersShowcase"></div>
+    </div>
+
+    <div id="bestSellersWrap" style="display:none;">
+      <div class="sec-head">
+        <div><h2><i data-lucide="award" class="ico ico-lg" style="color:var(--accent-2);"></i> <span data-i18n-ar="الأكثر مبيعاً" data-i18n-en="Best Sellers">الأكثر مبيعاً</span></h2><p data-i18n-ar="أعلى الاشتراكات طلباً في المتجر" data-i18n-en="Top customer choices">أعلى الاشتراكات طلباً في المتجر</p></div>
+      </div>
+      <div class="rail-grid" id="bestSellersGrid"></div>
+    </div>
+
+    <div id="bundlesSectionWrap" style="display:none;">
+      <div class="sec-head">
+        <div><h2><i data-lucide="package" class="ico ico-lg" style="color:var(--success);"></i> <span data-i18n-ar="باقات التوفير المجمعة (خصم تلقائي 10%)" data-i18n-en="Bundle Deals (10% Auto-Savings)">باقات التوفير المجمعة (خصم تلقائي 10%)</span></h2><p data-i18n-ar="مجموعات متكاملة من الخدمات المتوفرة" data-i18n-en="Curated multi-service bundles">مجموعات متكاملة من الخدمات المتوفرة</p></div>
+      </div>
+      <div class="bundles-grid" id="bundlesGrid"></div>
     </div>
 
     <div id="recentlyViewedWrap" style="display:none; margin-top:28px;">
@@ -2751,7 +2773,10 @@ const STUDIO_BRANDS=[
   {key:'chatgpt',name:'ChatGPT',match:/chatgpt|شات\s*جي\s*بي\s*تي/i,logo:'/logos/chatgpt_mark.png'},
   {key:'gemini',name:'Gemini',match:/gemini|جيميني|جيميناي/i,logo:'/logos/gemini_mark.png'},
   {key:'muse',name:'Muse AI',match:/muse/i,logo:'/logos/muse_mark.png'},
-  {key:'canva',name:'Canva',match:/canva|كانفا/i,logo:'/logos/canva_mark.png'}
+  {key:'canva',name:'Canva',match:/canva|كانفا/i,logo:'/logos/canva_mark.png'},
+  {key:'education',name:'edX',match:/\bedx\b/i,logo:'/logos/edx_mark.png'},
+  {key:'vpn',name:'ExpressVPN',match:/express\s*vpn/i,logo:'/logos/express_mark.png'},
+  {key:'music',name:'Spotify',match:/spotify/i,logo:'/logos/spotify_mark.png'}
 ];
 function selectStudioProducts(services) {
   const usable=(Array.isArray(services)?services:[]).filter(s=>s&&s.id&&s.name&&Number.isFinite(Number(s.price_egp))&&Number(s.price_egp)>0&&(s.stock==null||Number(s.stock)>0));
@@ -2761,8 +2786,9 @@ function selectStudioProducts(services) {
     const matches=latest.filter(s=>brand.match.test(String(s.name)));
     const pick=brand.key==='claude'?(matches.find(s=>/30\s*day|30\s*يوم|1\s*month/i.test(String(s.name)+' '+(s.duration||'')))||matches[0]):matches[0];
     if(pick&&!seen.has(String(pick.id))) {seen.add(String(pick.id));result.push({s:pick,brand});}
-    if(result.length===3) return result;
+    if(result.length===6) return result;
   }
+  if(result.length>=3)return result;
   for(const s of latest) {
     if(seen.has(String(s.id)))continue;
     seen.add(String(s.id));result.push({s,brand:{key:'digital',name:String(s.name),logo:'/bot_logo.png'}});
@@ -2770,6 +2796,18 @@ function selectStudioProducts(services) {
   }
   return result;
 }
+const STUDIO_SCENES={
+ claude:'<g class="studio-scene-lines"><circle cx="320" cy="180" r="124"/><circle cx="320" cy="180" r="162"/><path d="M320 10v60m0 220v60M64 180h116m280 0h116M146 34l84 82m184 128 84 82M146 326l84-82M414 116l84-82"/><path d="m320 180 190-135m-190 135-190 135m190-135 190 135m-190-135-190-135"/></g>',
+ chatgpt:'<g class="studio-scene-lines"><circle cx="320" cy="180" r="155"/><circle cx="320" cy="180" r="115"/><path d="M20 70C160 70 110 285 320 180S490 70 620 70M20 290C160 290 110 75 320 180s170 110 300 110"/><path d="M70 40v60m-30-30h60M550 255v60m-30-30h60"/></g>',
+ gemini:'<g class="studio-scene-lines"><path d="M320 10Q340 155 510 180Q340 205 320 350Q300 205 130 180Q300 155 320 10Z"/><path d="M180 25Q190 85 240 95Q190 105 180 165Q170 105 120 95Q170 85 180 25Z"/><circle cx="320" cy="180" r="170"/></g>',
+ muse:'<g class="studio-scene-lines"><path d="M0 115C100 5 150 320 265 130S430 45 520 170S610 245 640 185M0 160C100 50 150 365 265 175S430 90 520 215S610 290 640 230M0 205C100 95 150 410 265 220S430 135 520 260S610 335 640 275"/><circle cx="320" cy="180" r="138"/></g>',
+ canva:'<g class="studio-scene-lines"><rect x="50" y="40" width="540" height="280" rx="28"/><path d="M45 275C120 45 280 330 370 100S530 70 625 250"/><circle cx="120" cy="107" r="18"/><circle cx="370" cy="100" r="18"/><rect x="490" y="215" width="70" height="70" rx="14"/></g>',
+ education:'<g class="studio-scene-lines"><path d="M55 80l265-65 265 65-265 65ZM130 132v112q190 100 380 0V132M160 280q80-30 160 20 80-50 160-20v45q-80-30-160 20-80-50-160-20Z"/><path d="M320 300v45"/></g>',
+ vpn:'<g class="studio-scene-lines"><path d="M320 10 545 80v96Q540 290 320 354Q100 290 95 176V80Z"/><path d="M320 55 495 110v85Q490 270 320 315Q150 270 145 195v-85Z"/><circle cx="320" cy="180" r="80"/></g>',
+ music:'<g class="studio-scene-lines"><circle cx="320" cy="180" r="165"/><path d="M0 180h25l20-45 35 110 30-90 24 25h100l20-100 35 200 40-155 26 55h100l24-60 32 120 30-80 20 20h79"/></g>',
+ digital:'<g class="studio-scene-lines"><rect x="80" y="40" width="480" height="280" rx="35"/><circle cx="320" cy="180" r="120"/><path d="M80 40 560 320M560 40 80 320"/></g>'
+};
+function studioSceneMarkup(key){return `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" class="studio-scene-svg" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${STUDIO_SCENES[key]||STUDIO_SCENES.digital}</svg><span class="studio-scene-cut" aria-hidden="true"></span>`;}
 const studioState={products:[],activeId:null,paused:false,hover:false,focus:false,visible:false,bound:false,timer:0,signature:'',pointer:null,suppressUntil:0};
 let studioMotionContext=null;
 function clearStudioSelectionMotion(){
@@ -2778,12 +2816,18 @@ function clearStudioSelectionMotion(){
 }
 function animateStudioSelection(card){
   clearStudioSelectionMotion();
-  if(!card||studioReducedMotion()||document.hidden||!studioState.visible||!window.gsap)return;
+  if(!card||studioReducedMotion()||document.hidden||!studioState.visible)return;
+  if(!window.gsap){card.dataset.studioEngine='css';return;}
   card.dataset.studioEngine='gsap';
   studioMotionContext=window.gsap.context(()=>{
+    const scene=card.querySelector('.studio-scene-svg'),cut=card.querySelector('.studio-scene-cut'),brand=card.querySelector('.studio-scene-brand'),mark=card.querySelector('.studio-mark');
     window.gsap.timeline({defaults:{ease:'power3.out',overwrite:'auto'}})
-      .fromTo(card.querySelector('.studio-mark'),{y:16,scale:.86,rotation:-9,opacity:.68},{y:0,scale:1,rotation:0,opacity:1,duration:.68,clearProps:'transform,opacity'},0)
-      .fromTo(card.querySelectorAll('.studio-name,.studio-duration,.studio-price'),{y:8,opacity:.65},{y:0,opacity:1,duration:.42,stagger:.055,clearProps:'transform,opacity'},.12);
+      .fromTo(scene,{scale:1.19,rotation:-7,opacity:.04},{scale:1,rotation:0,opacity:.3,duration:1.05,clearProps:'transform,opacity'},0)
+      .fromTo(cut,{x:0,xPercent:-125,skewX:-14,opacity:.85},{x:0,xPercent:125,skewX:-14,opacity:0,duration:.64,ease:'power2.inOut',clearProps:'transform,opacity'},0)
+      .fromTo(scene.querySelectorAll('path'),{strokeDasharray:750,strokeDashoffset:750},{strokeDashoffset:0,duration:.82,stagger:.04,clearProps:'strokeDasharray,strokeDashoffset'},.1)
+      .fromTo(mark,{x:-24,y:12,scale:.76,rotation:-9,opacity:.05},{x:0,y:0,scale:1,rotation:0,opacity:1,duration:.74,clearProps:'transform,opacity'},.13)
+      .fromTo(brand,{x:17,opacity:.15},{x:0,opacity:1,duration:.56,clearProps:'transform,opacity'},.28)
+      .fromTo(card.querySelectorAll('.studio-window,.studio-name,.studio-duration,.studio-price,.studio-card-link'),{y:10,opacity:.35},{y:0,opacity:1,duration:.38,stagger:.045,clearProps:'transform,opacity'},.2);
   },card);
 }
 function studioReducedMotion(){return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
@@ -2803,7 +2847,7 @@ function initStudioEvents(){
   if(!hero||!stage)return;
   studioState.bound=true;
   if(typeof IntersectionObserver==='function'){
-    const observer=new IntersectionObserver(entries=>{studioState.visible=entries[0]?.isIntersecting&&entries[0].intersectionRatio>=.25;if(!studioState.visible)clearStudioSelectionMotion();scheduleStudio();},{threshold:[0,.25]});observer.observe(hero);
+    const observer=new IntersectionObserver(entries=>{const wasVisible=studioState.visible;studioState.visible=entries[0]?.isIntersecting&&entries[0].intersectionRatio>=.25;if(!studioState.visible)clearStudioSelectionMotion();else if(!wasVisible&&!studioState.paused&&studioState.products.length)animateStudioSelection(document.querySelector('.studio-card[data-position="active"]'));scheduleStudio();},{threshold:[0,.25]});observer.observe(hero);
   }else studioState.visible=true;
   hero.addEventListener('mouseenter',()=>{studioState.hover=true;scheduleStudio();});
   hero.addEventListener('mouseleave',()=>{studioState.hover=false;scheduleStudio();});
@@ -2840,11 +2884,15 @@ function positionStudioCards(announce=false){
   document.querySelectorAll('#heroFeaturedBento .studio-card').forEach((c,i)=>{
     const wasActive=c.dataset.position==='active';
     const item=studioState.products[i],delta=(i-active+n)%n;
-    c.dataset.position=delta===0?'active':delta===1?'previous':'next';
+    c.dataset.position=delta===0?'active':'hidden';
+    c.tabIndex=delta===0?0:-1;
+    c.setAttribute('aria-hidden',String(delta!==0));
     if(delta===0&&!wasActive)newlyActive=c;
     c.setAttribute('aria-label',(delta===0?(en?'View plan: ':'عرض تفاصيل: '):(en?'Show plan: ':'عرض اشتراك: '))+item.s.name+' — '+fmtPrice(item.s.price_egp));
     c.querySelector('.studio-price-value').textContent=fmtPrice(item.s.price_egp);
     c.querySelector('.studio-duration').textContent=item.s.duration?_tFrag(item.s.duration):'';
+    c.querySelector('.studio-window').textContent=_tCat(item.s.cat_label||'خدمات رقمية');
+    c.querySelector('.studio-card-link').textContent=en?'View subscription':'عرض الاشتراك';
   });
   if(newlyActive)animateStudioSelection(newlyActive);
   updateStudioControls();
@@ -2858,7 +2906,7 @@ function selectStudioIndex(i,announce=true){
 function stepStudio(step,announce=true){selectStudioIndex(studioActiveIndex()+step,announce);}
 function toggleStudioRotation(){
   if(studioReducedMotion())return;
-  studioState.paused=!studioState.paused;stopStudioTimer();updateStudioControls();scheduleStudio();
+  studioState.paused=!studioState.paused;if(studioState.paused)clearStudioSelectionMotion();stopStudioTimer();updateStudioControls();scheduleStudio();
 }
 function activateStudioCard(id){
   if(Date.now()<studioState.suppressUntil)return;
@@ -2888,8 +2936,9 @@ function renderHeroBento(){
     clearStudioSelectionMotion();studioState.signature=signature;deck.replaceChildren();
     for(const {s,brand} of products){
       const card=document.createElement('button');card.type='button';card.className='studio-card';card.dataset.brand=brand.key;card.dataset.serviceId=String(s.id);card.addEventListener('click',()=>activateStudioCard(s.id));
-      card.innerHTML='<span class="studio-pass-art"><img class="studio-mark" width="120" height="120" alt="" decoding="async"></span><span class="studio-pass-info"><span class="studio-window" aria-hidden="true">SmartServices</span><span class="studio-name" dir="auto"></span><span class="studio-duration" dir="auto"></span><span class="studio-price"><b class="studio-price-value"></b><span aria-hidden="true">↗</span></span></span>';
-      const img=card.querySelector('img');img.src=brand.logo;img.onerror=()=>{img.onerror=null;img.src='/bot_logo.png';};card.querySelector('.studio-name').textContent=brand.name;
+      card.innerHTML='<span class="studio-pass-art">'+studioSceneMarkup(brand.key)+'<img class="studio-mark" width="120" height="120" alt="" decoding="async"><span class="studio-scene-brand" aria-hidden="true"></span></span><span class="studio-pass-info"><span class="studio-window"></span><span class="studio-name" dir="auto"></span><span class="studio-duration" dir="auto"></span><span class="studio-price"><b class="studio-price-value"></b><span aria-hidden="true">↗</span></span><span class="studio-card-link"></span></span>';
+      card.querySelector('.studio-scene-brand').textContent=brand.key==='digital'?'SmartServices':brand.name;
+      const img=card.querySelector('img');img.src=brand.logo;img.onerror=()=>{img.onerror=null;img.src='/bot_logo.png';};card.querySelector('.studio-name').textContent=String(s.name);
       deck.append(card);
     }
     if(!products.length){const state=document.createElement('span');state.className='studio-state';state.textContent=_isEn()?'No available subscriptions.':'لا توجد اشتراكات متوفرة.';deck.append(state);}
@@ -3156,14 +3205,14 @@ function renderServices() {
     return `
       <div class="p-card ${cardStateCls}" data-service-id="${escapeAttr(s.id)}" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="p-visual">
+          <div class="p-media">
+            <img width="1200" height="675" src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
+          </div>
           <div class="p-meta">
             <img class="p-logo" src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
             <span class="p-cat">${escapeHtml(catClean)}</span>
             ${revTxt}
             <span class="avail-pill ${avail ? '' : 'out'}">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `● In Stock (${s.stock})` : `● متوفر (${s.stock})`) : (en ? '● In Stock' : '● متوفر')) : (en ? '● Out of Stock' : '● نفذت')}</span>
-          </div>
-          <div class="p-media">
-            <img width="1200" height="675" src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
           </div>
         </div>
         <div class="p-body">

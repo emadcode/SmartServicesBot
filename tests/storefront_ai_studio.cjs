@@ -15,7 +15,7 @@ const services=[
 {id:'invalid',name:'Canva',stock:4,price_egp:'NaN'},
 {id:'unsafe',name:'<img onerror=alert(1)>',stock:3,price_egp:99}
 ];
-w.STORE={services};w._STORE_LOAD_STATE='ready';w._isEn=()=>true;w._tFrag=s=>s;w.fmtPrice=x=>x+' EGP';let selected=[];w.openSrvModal=id=>selected.push(id);
+w.STORE={services};w._STORE_LOAD_STATE='ready';w._isEn=()=>true;w._tFrag=s=>s;w._tCat=s=>s;w.fmtPrice=x=>x+' EGP';let selected=[];w.openSrvModal=id=>selected.push(id);
 w.eval(html.slice(html.indexOf('const STUDIO_BRANDS=['),html.indexOf('function renderCategories()',html.indexOf('const STUDIO_BRANDS=['))));
 w.renderHeroBento();
 const active=()=>doc.querySelector('.studio-card[data-position="active"]');
@@ -44,13 +44,19 @@ assert.match(html,/IntersectionObserver/);
 assert.match(html,/studio-card:not\(\[data-position="active"\]\)/);
 assert.match(html,/class="studio-pass-art"/);
 assert.match(html,/class="studio-pass-info"/);
-assert.match(html,/aspect-ratio:1\.63/);
+assert.match(html,/studio-scene-svg/);
+assert.match(html,/studio-scene-cut/);
+assert.match(html,/STUDIO_SCENES/);
+assert.match(html,/strokeDashoffset:0/);
+assert.match(html,/studio-card:not\(\[data-position="active"\]\)\{display:none/);
+assert.match(html,/c\.tabIndex=delta===0\?0:-1/);
+const more=services.concat([{id:'m',name:'Muse AI',price_egp:29,stock:8},{id:'cv',name:'Canva Business',price_egp:349,stock:5},{id:'e',name:'edX Premium',price_egp:180,stock:1},{id:'v',name:'Express VPN',price_egp:100,stock:2}]);
+assert.equal(w.selectStudioProducts(more).length,6);
+assert.equal(w.selectStudioProducts(more).at(-1).brand.key,'education');
 assert.match(html,/studioMarkSettle 680ms/);
 assert.match(html,/gsap-3\.13\.0\.min\.js[^>]*integrity=/);
 assert.match(html,/window\.gsap\.timeline/);
 assert.match(html,/studioMotionContext\.revert/);
 assert.match(html,/if\(!card\|\|studioReducedMotion\(\)/);
-assert.match(html,/studioPaperSweep 950ms/);
-assert.match(html,/data-studio-motion="on"/);
 assert.match(html,/hero\.dataset\.studioMotion=canRotate\?'on':'off'/);
 console.log('AI Studio pass structure, motion, selection, navigation, reduced motion, refresh and safe text assertions passed.');
