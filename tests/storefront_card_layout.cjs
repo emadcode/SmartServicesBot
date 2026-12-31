@@ -49,3 +49,5 @@ assert.match(html,/--bg:#101a26/);
 assert.match(html,/--accent:#65b4df/);
 assert.match(html,/\.p-card:hover \.p-media img\{transform:scale\(\.975\)/);
 console.log('29 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');
+
+ctx._isEn=()=>true;ctx.CURRENCY='EGP';ctx.STORE.services=Array.from({length:36},(_,i)=>({...sample,id:'item-'+i,stock:1,name:'ChatGPT plan '+i}));ctx.CATALOG_LIMIT=12;out=render();assert.equal((out.match(/data-service-id=/g)||[]).length,36);console.log('All 36 catalogue services shown without pagination.');

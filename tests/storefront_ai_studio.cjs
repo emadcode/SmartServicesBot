@@ -100,7 +100,8 @@ assert.match(html,/else document\.body\.dataset\.ssPalette='graphite'/);assert.d
 // Simulated visible delivery: exactly one active media source, automatic advance, pause away from viewport.
 Object.defineProperty(doc,'hidden',{configurable:true,value:false});
 w.matchMedia=()=>({matches:false,addEventListener(){}});
-let observerCallback,observedPanel,started=0,stopped=0;
+let observerCallback,observedPanel,started=0,stopped=0,sceneCallback,sceneDelay,cleared=0;
+w.setTimeout=(cb,delay)=>{sceneCallback=cb;sceneDelay=delay;return 11};w.clearTimeout=()=>{cleared++};
 w.IntersectionObserver=class{constructor(cb){observerCallback=cb}observe(el){observedPanel=el}disconnect(){}};
 w.HTMLMediaElement.prototype.play=function(){started++;return Promise.resolve()};
 w.HTMLMediaElement.prototype.pause=function(){stopped++};
@@ -110,12 +111,14 @@ let video=el.querySelector('.demo-video');assert(!video.hasAttribute('src'));
 observerCallback([{target:observedPanel,isIntersecting:true,intersectionRatio:.5}]);
 assert(video.hasAttribute('src'));assert(started>0);
 const key=video.dataset.clip;
-video.dispatchEvent(new w.Event('ended'));
+assert.equal(sceneDelay,10000);assert.equal(w.CompactShowcase._state().sceneMs,10000);
+video.dispatchEvent(new w.Event('ended'));assert.equal(el.querySelector('.demo-video').dataset.clip,key);
+sceneCallback();
 video=el.querySelector('.demo-video');
 assert.notEqual(video.dataset.clip,key);assert.equal(el.querySelectorAll('video').length,1);
 assert(video.hasAttribute('src'));const previousStops=stopped;
 observerCallback([{target:observedPanel,isIntersecting:false,intersectionRatio:0}]);
-assert(stopped>previousStops);
+assert(stopped>previousStops);assert(cleared>0);assert.equal(w.CompactShowcase._state().timerActive,false);
 const selected=w.CompactShowcase._state().key;
 el.querySelector('.demo-cta').click();assert.equal(opened[opened.length-1],sampleDemos.find(x=>x.name.toLowerCase().includes(selected)).id);
-console.log('Purchase-first refinement: autoplay attributes, one media source, automatic next demo, off-screen pause, no overlays, and real product CTA passed.');
+console.log('Purchase-first refinement: autoplay attributes, one media source, automatic 10-second next demo, off-screen pause, no overlays, and real product CTA passed.');

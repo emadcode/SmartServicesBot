@@ -557,3 +557,72 @@ body[data-ss-palette="graphite"] .navbar{background:var(--bg-elevated);box-shado
 .mobile-nav-panel{gap:4px}
 .navbar .nav-actions .btn{min-height:44px;min-width:44px;padding-inline:9px}
 @media(max-width:760px){.navbar .nav-actions .btn{padding-inline:5px;min-width:44px}}
+
+/* SmartService subscription library + matched scene transition. */
+.navbar .brand-name{font-family:Inter,system-ui,sans-serif;font-size:clamp(23px,2.3vw,32px);font-weight:800;letter-spacing:-.075em;line-height:1.1}
+.navbar .brand-name span{font-weight:560;letter-spacing:-.07em;color:var(--text)}
+.world-heading{display:flex;align-items:center;gap:9px}
+.storefront-banner-mark{width:28px;height:28px;object-fit:contain;flex:none}
+.compact-showcase .world-top h1{font-size:17px;letter-spacing:normal}
+.demo-panel{grid-template-columns:minmax(0,1fr) minmax(0,490px);gap:9px 24px;padding:15px 18px 0;border-radius:9px}
+.demo-info{align-self:center;justify-content:center;gap:6px}
+.demo-brand{font-size:clamp(17px,2vw,25px);font-weight:760}
+.demo-title{font-size:clamp(19px,2vw,29px)}
+.demo-plan{font-size:13px;line-height:1.4;color:var(--muted);margin:0;max-width:38ch;overflow-wrap:anywhere}
+.demo-price{font-size:clamp(20px,2.5vw,29px);font-variant-numeric:tabular-nums;color:var(--text);font-weight:760}
+.demo-info .demo-source-quiet{font-size:11px;min-height:24px}
+.demo-player{aspect-ratio:16/9;max-height:none;isolation:isolate;border-radius:7px;background:transparent}
+.demo-player.demo-changing .demo-video{animation:sceneMatch .52s cubic-bezier(.2,.7,.2,1) both}
+.demo-info.demo-copy-changing>*{animation:sceneCopy .42s cubic-bezier(.2,.7,.2,1) both}
+@keyframes sceneMatch{from{opacity:0;transform:translateX(14px) scale(.97);clip-path:inset(0 5% round 7px)}to{opacity:1;transform:none;clip-path:inset(0 round 7px)}}
+html[dir="rtl"] .demo-player.demo-changing .demo-video{animation-name:sceneMatchRtl}
+@keyframes sceneMatchRtl{from{opacity:0;transform:translateX(-14px) scale(.97);clip-path:inset(0 5% round 7px)}to{opacity:1;transform:none;clip-path:inset(0 round 7px)}}
+@keyframes sceneCopy{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:none}}
+.demo-progress{grid-column:1/-1;height:2px;overflow:hidden;background:var(--border);border-radius:2px;margin-block-start:-9px}
+.demo-progress-fill{display:block;height:100%;background:var(--accent-2);transform-origin:left center;animation:sceneProgress 10s linear both paused}
+html[dir="rtl"] .demo-progress-fill{transform-origin:right center}
+@keyframes sceneProgress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#catalogSection{margin-top:23px;padding-top:12px;border-top:1px solid var(--border);margin-bottom:10px}
+#catalogSection h2{font-size:clamp(25px,3vw,37px);letter-spacing:normal;font-weight:760}
+#visualCatsGrid{margin:0 0 10px}
+.catalog-main .products-grid:not(.list-view){grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:24px 22px}
+.catalog-main .products-grid:not(.list-view) .p-card{background:transparent;border-radius:0;border:0;border-bottom:1px solid var(--border);box-shadow:none}
+.catalog-main .products-grid .p-card .p-media{background:transparent;border:0}
+body .products-grid .p-card .service-motion-art,
+body[data-ss-palette="graphite"] .products-grid .p-card .service-motion-art.reference-ready,
+body[data-ss-palette="graphite"] .products-grid .p-card .service-motion-art.brand-only{background:transparent!important;border:0!important;box-shadow:none!important}
+.products-grid .p-card .service-motion-art::before,.products-grid .p-card .service-motion-art::after{display:none}
+.products-grid .p-card .service-motion-art .service-photo{filter:none;border-radius:5px}
+.products-grid .p-card .service-motion-art.reference-ready .service-photo{width:72%!important}
+.products-grid .p-card .service-motion-art .service-brand-mark{background:transparent;box-shadow:none;border:0}
+.products-grid .p-card .service-motion-art.brand-only .service-brand-mark{padding:0}
+.products-grid .p-card .service-motion-art.service-in-view .service-photo,
+.products-grid .p-card .service-motion-art.service-in-view.brand-only .service-brand-mark{animation:catalogReveal .36s cubic-bezier(.2,.7,.2,1) both!important}
+@keyframes catalogReveal{from{opacity:.6;translate:0 5px}to{opacity:1;translate:0 0}}
+@media(hover:hover) and (pointer:fine){
+ body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 2 17 13l-6 1 3 6-3 2-3-7-5 5z' fill='%23275ba4' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,default}
+ .p-card,.p-card button,.demo-tab,.demo-cta,a[href],button,summary{cursor:pointer}
+ input,textarea,[contenteditable=true]{cursor:text}
+ .p-card:hover .p-media .service-photo{transform:translateY(-2px)!important;transition:transform .18s ease!important}
+}
+@media(max-width:760px){
+ .navbar .brand-name{font-size:21px}
+ .world-heading{gap:7px}
+ .storefront-banner-mark{width:25px;height:25px}
+ .compact-showcase .world-top h1{font-size:15px}
+ .demo-panel{grid-template-columns:minmax(0,1fr) minmax(0,59%);gap:5px 8px;padding:8px 8px 0}
+ .demo-info{gap:4px}
+ .demo-brand{font-size:17px}
+ .demo-title{font-size:14px;line-height:1.25}
+ .demo-plan{font-size:10px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .demo-price{font-size:17px}
+ .demo-info .demo-source-quiet{font-size:9px;min-height:18px}
+ .demo-cta{min-height:44px;font-size:11px}
+ .demo-progress{margin-block-start:-5px}
+ #catalogSection h2{font-size:26px}
+ .catalog-main .products-grid:not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr));gap:19px 12px}
+}
+@media(max-width:350px){.navbar .brand-name{font-size:18px}.demo-panel{grid-template-columns:minmax(0,1fr) minmax(0,56%)}.catalog-main .products-grid:not(.list-view){grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){
+ html .demo-player.demo-changing .demo-video,.demo-info.demo-copy-changing>*,.products-grid .p-card .service-motion-art.service-in-view .service-photo,.products-grid .p-card .service-motion-art.service-in-view.brand-only .service-brand-mark,.demo-progress-fill{animation:none!important;transition:none!important}
+}

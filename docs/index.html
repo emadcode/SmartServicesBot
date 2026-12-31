@@ -103,7 +103,7 @@ try {
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية</title>
-<link rel="icon" href="/bs_icon.png" type="image/png">
+<link rel="icon" href="/assets/storefront-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1012,7 +1012,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
   <div class="nav-inner">
     <a href="/" class="brand" onclick="closeProductDetailPage(); return false;">
       <div>
-        <div class="brand-name">SmartService</div>
+        <div class="brand-name" aria-label="SmartService">Smart<span>Service</span></div>
         <div class="brand-sub"><span class="live-dot store-status-dot"></span><span id="pingStatusText">جاري تحميل المتجر</span></div>
       </div>
     </a>
@@ -1078,7 +1078,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
     <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
       <header class="world-top">
-        <div><h1 data-i18n-ar="شاهد قبل ما تشتري" data-i18n-en="See it in action">شاهد قبل ما تشتري</h1></div>
+        <div class="world-heading"><img class="storefront-banner-mark" src="/assets/storefront-mark.svg" width="28" height="28" alt=""><h1 data-i18n-ar="شاهد قبل ما تشتري" data-i18n-en="See it in action">شاهد قبل ما تشتري</h1></div>
         <div class="world-top-actions">
           <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
           
@@ -1098,7 +1098,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <!-- Full Product Catalog -->
     <div class="sec-head" id="catalogSection">
       <div>
-        <h2><span data-i18n-ar="الاشتراكات" data-i18n-en="Subscriptions">الاشتراكات</span></h2>
+        <h2><span data-i18n-ar="كل الاشتراكات" data-i18n-en="All subscriptions">كل الاشتراكات</span></h2>
         
       </div>
       <button hidden class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
@@ -2761,7 +2761,7 @@ function renderSpotlights() {
   }
 }
 
-let CATALOG_LIMIT = 12;
+let CATALOG_LIMIT = Infinity;
 let _LAST_FILTER_KEY = '';
 
 function loadMoreServices() {
@@ -2880,20 +2880,20 @@ function renderServices() {
   const durVal = (document.getElementById('srvDurFilter') || {}).value || 'all';
   const fKey = `${CURRENT_CAT}|${CURRENT_QF}|${CURRENT_SORT}|${q}|${maxPVal}|${durVal}`;
   const filtersChanged=fKey!==_LAST_FILTER_KEY;
-  if (filtersChanged) { CATALOG_LIMIT = 12; _LAST_FILTER_KEY = fKey; }
+  if (filtersChanged) { CATALOG_LIMIT = Infinity; _LAST_FILTER_KEY = fKey; }
   const list = catalogMatchingServices(q, maxPVal, durVal);
   if (typeof syncCatalogFilterLabels==='function' && document.getElementById('srvDurFilter')?.options) syncCatalogFilterLabels();
   if (typeof renderSearchSuggestions==='function' && (document.getElementById('srvSearchSuggest')?.classList.contains('open') || (filtersChanged && document.activeElement?.id==='srvSearchInput'))) renderSearchSuggestions();
 
-  _renderCatalogResultsBar(Math.min(list.length, CATALOG_LIMIT), list.length, q, maxPVal, durVal);
+  _renderCatalogResultsBar(list.length, list.length, q, maxPVal, durVal);
   if (!list.length) {
     if (lmWrap) lmWrap.style.display = 'none';
     grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:38px; background:var(--surface); border:1px solid var(--border); border-radius:18px;">${_isEn() ? 'No matching products found.' : 'لا توجد خدمات مطابقة لبحثك.'}<br><br><button class="btn" onclick="clearAllFilters()">${_isEn() ? 'Show All Products' : 'عرض كل الخدمات'}</button></div>`;
     return;
   }
-  const visibleList = list.slice(0, CATALOG_LIMIT);
+  const visibleList = list;
   if (lmWrap) {
-    lmWrap.style.display = list.length > CATALOG_LIMIT ? 'block' : 'none';
+    lmWrap.style.display = 'none';
     const lmBtn = document.getElementById('loadMoreBtn');
     if (lmBtn) lmBtn.textContent = _isEn() ? `Show More (${list.length - visibleList.length})` : `عرض المزيد (${list.length - visibleList.length})`;
   }
