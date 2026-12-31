@@ -1159,6 +1159,64 @@ body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.bt
  .wish-btn.wished{animation:saveItem .24s ease-out}
  @keyframes saveItem{50%{transform:scale(1.15)}}
 }
+/* Storefront: product discovery and plan pricing */
+.hero-split{gap:18px;align-items:stretch}
+.hero-main{padding:clamp(20px,3vw,40px);justify-content:center;gap:24px}
+.hero-main::before,.hero-bento::after{content:none}
+.studio-wave{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.48;z-index:-1}
+[dir=ltr] .studio-wave{transform:scaleX(-1)}
+.hero-main .hero-eyebrow{border:none;background:none;padding:0;font-size:13px;letter-spacing:0}
+.hero-main .hero-title{font-size:clamp(34px,3.5vw,54px);line-height:1.23;margin-bottom:12px}
+.hero-title .hero-grad{display:block}
+.hero-main .hero-desc{font-size:15px;max-width:38ch;margin:0 0 21px}
+.hero-ctas .btn{font-size:14px;padding-inline:15px}
+.hero-stats{display:flex;flex-wrap:wrap;gap:12px 26px;padding-top:14px}
+.hero-stats .h-stat{flex-direction:row;align-items:baseline;gap:6px}
+.hero-bento{justify-content:center;gap:8px;padding:20px 24px}
+.hero-bento-head{font-size:17px;gap:10px;padding-bottom:6px}
+.hero-bento-list{grid-template-columns:minmax(0,1fr);gap:0}
+.hero-bento-list .hb-item{display:flex;flex-direction:row;align-items:center;gap:10px;padding:13px 4px;background:none;border:0;border-top:1px solid var(--border);border-radius:0;font:inherit;text-align:start;color:var(--text);width:100%;box-shadow:none;transform:none}
+.hb-item[aria-hidden=true]{min-height:69px}
+.hb-item .hb-top img{width:42px;height:42px;border-radius:11px}
+.hb-top .hb-name{font-size:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.55;overflow-wrap:anywhere}
+.hb-item .hb-foot{flex-direction:column;align-items:end;gap:2px;flex:none}
+.hb-item .hb-price{font-size:15px;color:var(--text)}
+.hb-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.hb-item:hover .hb-name{color:var(--accent-2)}
+.sec-head h2{font-size:clamp(20px,2vw,26px);letter-spacing:normal}
+.p-card .p-title{font-size:18px;line-height:1.5;letter-spacing:normal}
+.p-card .p-desc-short,.p-card .p-feats{font-size:13px;line-height:1.7}
+.p-feats:empty{display:none}
+.p-card .p-foot{margin:0 16px;padding:14px 0 16px;gap:14px}
+.p-price-row{flex-wrap:wrap;align-items:center}
+.plan-rate{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
+.plan-rate .p-cur{font-size:21px;color:var(--text)}
+.plan-period{font-size:13px;font-weight:600;color:var(--muted)}
+.p-card .p-tag{max-width:calc(100% - 146px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-card .p-media img{object-fit:contain}
+.p-card .p-btns .btn{font-size:14px;padding-inline:8px}
+.p-card .btn:disabled{opacity:.58;cursor:not-allowed}
+@media(max-width:960px){.hero-split{grid-template-columns:1fr}.hero-main .hero-title{font-size:36px}.hero-bento{padding:16px}.hero-main .hero-desc{max-width:32ch}}
+@media(max-width:540px){
+ .hero-split{gap:12px;margin-bottom:24px}.hero-main{gap:14px;padding:20px 16px}
+ .hero-main .hero-title{font-size:31px}.studio-wave{opacity:.19}
+ .hero-ctas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .hero-ctas .btn{font-size:13px;padding:9px 5px;white-space:normal}
+ .hero-ctas a.btn{grid-column:1/-1;border:none;background:transparent}
+ .hero-bento-head{font-size:15px}.hb-item .hb-price{font-size:13px}
+ .hb-item .hb-top img{width:34px;height:34px}
+ .hero-bento-list .hb-item{padding:10px 0}.hb-top .hb-name{font-size:13px}
+ .hero-stats{gap:6px 14px}.p-card .p-body{padding:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .studio-wave g{animation:waveIn .65s ease-out both;transform-origin:center}
+ @keyframes waveIn{from{opacity:0;transform:translateY(12px)}}
+ .hb-top img{transition:transform .2s ease-out}
+ .hb-item:hover img{transform:scale(1.06)}
+}
+.p-card .cmp-btn{inset-inline-end:61px;min-height:40px;font-size:12px;padding-inline:10px}
+.p-card .card-watch-btn{min-height:38px}
+.p-card .p-media::after{pointer-events:none}
 </style>
 </head>
 <body class="layout-bento_showcase">
@@ -1236,9 +1294,9 @@ body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.bt
     <!-- Hero Showcase -->
     <section class="hero-split">
       <div class="hero-main">
-        <div class="hero-grid-bg"></div>
+        <svg class="studio-wave" viewBox="0 0 640 420" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="studioInk" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--accent)"/><stop offset=".52" stop-color="var(--accent-2)"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><g fill="none" stroke="url(#studioInk)" stroke-width="1.4"><path d="M-30 90C120 -85 24 560 315 455"/><path d="M-30 99C123 -73 27 555 321 455"/><path d="M-30 108C126 -61 30 550 327 455"/><path d="M-30 117C129 -49 33 545 333 455"/><path d="M-30 126C132 -37 36 540 339 455"/><path d="M-30 135C135 -25 39 535 345 455"/><path d="M-30 144C138 -13 42 530 351 455"/><path d="M-30 153C141 -1 45 525 357 455"/><path d="M-30 162C144 11 48 520 363 455"/><path d="M-30 171C147 23 51 515 369 455"/><path d="M-30 180C150 35 54 510 375 455"/><path d="M-30 189C153 47 57 505 381 455"/><path d="M-30 198C156 59 60 500 387 455"/><path d="M-30 207C159 71 63 495 393 455"/><path d="M-30 216C162 83 66 490 399 455"/><path d="M-30 225C165 95 69 485 405 455"/><path d="M-30 234C168 107 72 480 411 455"/><path d="M-30 243C171 119 75 475 417 455"/><path d="M-30 252C174 131 78 470 423 455"/><path d="M-30 261C177 143 81 465 429 455"/><path d="M-30 270C180 155 84 460 435 455"/><path d="M-30 279C183 167 87 455 441 455"/><path d="M-30 288C186 179 90 450 447 455"/><path d="M-30 297C189 191 93 445 453 455"/><path d="M-30 306C192 203 96 440 459 455"/><path d="M-30 315C195 215 99 435 465 455"/><path d="M-30 324C198 227 102 430 471 455"/><path d="M-30 333C201 239 105 425 477 455"/><path d="M-30 342C204 251 108 420 483 455"/><path d="M-30 351C207 263 111 415 489 455"/><path d="M-30 360C210 275 114 410 495 455"/></g></svg>
         <div>
-          <div class="hero-eyebrow"><i data-lucide="sparkles" class="ico ico-sm"></i> <span data-i18n-ar="منصة الاشتراكات الرقمية والأدوات الذكية • تسليم آلي 24/7" data-i18n-en="Next-Gen Digital Marketplace • Automated 24/7 Delivery">منصة الاشتراكات الرقمية والأدوات الذكية • تسليم آلي 24/7</span></div>
+          <div class="hero-eyebrow"><span data-i18n-ar="متجر الاشتراكات الرقمية" data-i18n-en="Digital subscriptions">متجر الاشتراكات الرقمية</span></div>
           <h1 class="hero-title"><span class="hero-grad" data-i18n-ar="عالمك الرقمي،" data-i18n-en="Your Digital World,">عالمك الرقمي،</span> <span data-i18n-ar="في مكان واحد." data-i18n-en="All in One Place.">في مكان واحد.</span></h1>
           <p class="hero-desc" data-i18n-ar="اكتشف أدوات الذكاء الاصطناعي، اشتراكات البرمجة والتصميم، والخدمات الرقمية بتجربة تسوق سريعة وآمنة مع تسليم تلقائي وموثق عبر تيليجرام." data-i18n-en="Discover premium AI tools, software subscriptions, and digital services with fast and secure automated delivery.">اكتشف أدوات الذكاء الاصطناعي، اشتراكات البرمجة والتصميم، والخدمات الرقمية بتجربة تسوق سريعة وآمنة مع تسليم تلقائي وموثق عبر تيليجرام.</p>
           <div class="hero-ctas">
@@ -1255,16 +1313,9 @@ body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.bt
       </div>
 
       <div class="hero-bento">
-        <div class="hero-visual-bar">
-          <div style="display:flex; align-items:center; gap:9px;">
-            <span class="live-dot"></span>
-            <span style="font-size:12.5px; font-weight:700;" data-i18n-ar="الكتالوج المتصل لحظياً بالخادم" data-i18n-en="Live Synced Marketplace">الكتالوج المتصل لحظياً بالخادم</span>
-          </div>
-          <span style="font-size:11.5px; font-weight:700; color:var(--accent-2);">EGP / USD</span>
-        </div>
         <div class="hero-bento-head">
           <span style="display:inline-flex; align-items:center; gap:6px;"><i data-lucide="trending-up" class="ico ico-sm" style="color:var(--accent-2);"></i> <span data-i18n-ar="الخدمات الأكثر طلباً" data-i18n-en="Trending Subscriptions">الخدمات الأكثر طلباً</span></span>
-          <span style="font-size:11.5px; color:var(--muted);" data-i18n-ar="محدّث لحظياً" data-i18n-en="Real-time pricing">محدّث لحظياً</span>
+          <span style="font-size:11.5px; color:var(--muted);" data-i18n-ar="حسب المبيعات" data-i18n-en="By sales">حسب المبيعات</span>
         </div>
         <div class="hero-bento-list" id="heroFeaturedBento">
           <div class="hb-item" aria-hidden="true"><div class="skel-bar" style="height:26px; width:72%; margin-bottom:10px;"></div><div class="skel-bar" style="height:14px; width:45%;"></div></div>
@@ -2749,16 +2800,16 @@ function renderHeroBento() {
   el.innerHTML = top.map(s => {
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     return `
-      <div class="hb-item" onclick="openSrvModal(${inlineJsArg(s.id)})">
-        <div class="hb-top">
-          <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}">
-          <div class="hb-name">${escapeHtml(s.name)}</div>
-        </div>
-        <div class="hb-foot">
+      <button type="button" class="hb-item" onclick="openSrvModal(${inlineJsArg(s.id)})">
+        <span class="hb-top">
+          <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.onerror=null;this.src='/bot_logo.png'" alt="">
+          <span class="hb-name">${escapeHtml(s.name)}</span>
+        </span>
+        <span class="hb-foot">
           <span class="hb-price">${fmtPrice(s.price_egp)}</span>
           <span class="hb-meta" style="color:${avail ? 'var(--success)' : 'var(--danger)'};">${avail ? (_isEn() ? 'In Stock' : 'متوفر') : (_isEn() ? 'Out' : 'نفذ')}</span>
-        </div>
-      </div>
+        </span>
+      </button>
     `;
   }).join('');
 }
@@ -2944,6 +2995,10 @@ function _updateSeoItemList(services) {
   } catch(e) {}
 }
 
+function previousPrice(service, current) {
+  const old = Number(service.old_price_egp);
+  return Number.isFinite(old) && old > current ? old : 0;
+}
 function renderServices() {
   const wc = document.getElementById('wishCountTxt');
   if (wc) wc.textContent = String(WISHLIST.length);
@@ -3010,7 +3065,7 @@ function renderServices() {
   }
   grid.innerHTML = visibleList.map(s => {
     const pEgp = Number(s.price_egp || 0);
-    const oEgp = Number(s.old_price_egp || Math.round(pEgp * 1.3));
+    const oEgp = previousPrice(s, pEgp);
     const pct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const wished = WISHLIST.includes(String(s.id));
@@ -3030,14 +3085,13 @@ function renderServices() {
     const shortDesc = _stripRawHtml(s.description || '');
     const catClean = _tCat(s.cat_label || 'خدمة رقمية').replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
     const cardStateCls = [!avail ? 'is-out' : '', (s.is_offer || pct > 4) ? 'is-discounted' : ''].filter(Boolean).join(' ');
-    const badgeClean = _tFrag(s.feature_badge || (en ? 'Featured' : 'مميز')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
+    const badgeClean = _tFrag(s.feature_badge || '').replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
     return `
       <div class="p-card ${cardStateCls}" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <div class="p-media">
           <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy" decoding="async">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-pressed="${wished}" aria-label="${en ? 'Wishlist' : 'المفضلة'} — ${escapeAttr(s.name)}">${wished ? '❤️' : '🤍'}</button>
-          <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
-          <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
+          ${badgeClean ? `<span class="p-tag">${escapeHtml(badgeClean)}</span>` : ''}
           ${cardVideoControl}
           <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)" title="${en ? 'Compare' : 'مقارنة'}">${isCmp ? '✓' : (en ? 'Compare' : 'قارن')}</button>
         </div>
@@ -3048,15 +3102,15 @@ function renderServices() {
             ${revTxt}
             <span class="avail-pill ${avail ? '' : 'out'}">${avail ? ((s.stock !== undefined && s.stock !== null && Number(s.stock) > 0 && Number(s.stock) < 999) ? (en ? `● In Stock (${s.stock})` : `● متوفر (${s.stock})`) : (en ? '● In Stock' : '● متوفر')) : (en ? '● Out of Stock' : '● نفذت')}</span>
           </div>
-          <div class="p-title">${escapeHtml(s.name)}</div>
+          <div class="p-title" dir="auto">${escapeHtml(s.name)}</div>
           ${shortDesc ? `<div class="p-desc-short">${escapeHtml(shortDesc.slice(0, 110))}</div>` : ''}
           <div class="p-feats">${(s.features || []).slice(0, 2).map(f => escapeHtml(_tFrag(f).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))).join(' • ')}</div>
         </div>
         <div class="p-foot">
           <div class="p-price-row">
             <div>
-              <div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>
-              <div class="p-cur">${fmtPrice(pEgp)}</div>
+              ${oEgp ? `<div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>` : ''}
+              <div class="plan-rate"><span class="p-cur">${fmtPrice(pEgp)}</span>${s.duration ? `<span class="plan-period"> / ${escapeHtml(_tFrag(s.duration))}</span>` : ''}</div>
             </div>
             <span style="font-size:11px; color:var(--success); font-weight:700;">${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))}</span>
           </div>
@@ -3714,7 +3768,7 @@ function openSrvModal(id, updateHash = true) {
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? (en ? 'Non-refundable once digital key is redeemed.' : 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح.') : (en ? 'Automatic wallet refund if order cannot be fulfilled.' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم.'));
   const mainFallback = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
   const _mP = Number(s.price_egp || 0);
-  const _mO = Number(s.old_price_egp || Math.round(_mP * 1.3));
+  const _mO = previousPrice(s, _mP);
   const _mOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
   const _mQs = `p=${encodeURIComponent(_mP)}${_mO > _mP ? `&o=${encodeURIComponent(_mO)}` : ''}`;
   const mainImg = _mOrigin ? `${_mOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}`;
