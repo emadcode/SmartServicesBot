@@ -1,0 +1,44 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync(require('node:path').join(__dirname,'../docs/index.html'),'utf8');
+const get = (a,b) => html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const src = get('const storeAliases = [','function renderSearchSuggestions()') +
+ get('function renderServices() {','function renderNews() {') +
+ get('function fmtPrice(egp) {','function updateCartBadges()');
+const refs = {servicesGrid:{innerHTML:''},srvSearchInput:{value:''},srvMaxPrice:{value:'0'},srvDurFilter:{value:'all'}};
+const safe = s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const sample = {id:'sample-1',name:'ChatGPT Plus - 1 Month | ضمان 25 يوماً',stock:22,price_egp:480,old_price_egp:648,duration:'1 Month (30 Days)',delivery_type:'Instant Auto Delivery (Account Credentials)',cat_label:'AI Tools & Models',feature_badge:'ميزة طويلة جداً',description:'اشتراك شهر',features:['Warranty: 25 Days']};
+const ctx = {STORE:{services:[sample],usd_egp:56.5},document:{getElementById:id=>refs[id]},WISHLIST:['sample-1'],COMPARE_IDS:['sample-1'],CURRENT_CAT:'ALL',CURRENT_QF:'all',CURRENT_SORT:'popular',CURRENCY:'USD',_LAST_FILTER_KEY:'',CATALOG_LIMIT:12,_STORE_LOAD_STATE:'ready',renderHeroBento(){},renderSpotlights(){},_updateSeoItemList(){},_renderCatalogResultsBar(){},_assetUrl:x=>x,getServiceVideoDemo:()=>true,_isEn:()=>true,_stripRawHtml:x=>x,_tCat:x=>x,_tFrag:x=>x,escapeAttr:safe,escapeHtml:safe,inlineJsArg:x=>JSON.stringify(x).replaceAll('"','&quot;'),localStorage:{getItem:()=>null}};
+vm.createContext(ctx);
+vm.runInContext(src,ctx);
+function render(){vm.runInContext('renderServices()',ctx);return refs.servicesGrid.innerHTML;}
+let out=render();
+let media=out.match(/<div class="p-media">([\s\S]*?)<\/div>/)[1];
+assert.match(media,/width="1200" height="675"/);
+assert.doesNotMatch(media,/<button|p-tag|p-dur/);
+assert.match(out,/<div class="p-tools">[\s\S]*wish-btn[\s\S]*cmp-btn[\s\S]*card-watch-btn/);
+assert.match(out,/aria-pressed="true"/);
+assert.match(out,/\$8\.50 USD/);
+assert.match(out,/\$11\.47 USD/);
+assert.match(out,/plan-duration">1 Month \(30 Days\)/);
+assert.match(out,/p-delivery" dir="auto">Instant Auto Delivery \(Account Credentials\)/);
+assert.match(out,/addToCart\(/);
+assert.match(out,/openSrvModal\(/);
+ctx._isEn=()=>false;ctx.CURRENCY='EGP';ctx.WISHLIST=[];ctx.COMPARE_IDS=[];sample.stock=0;sample.old_price_egp=0;sample.video_show_card=false;
+out=render();
+assert.match(out,/480 EGP/);
+assert.match(out,/نفذت/);
+assert.match(out,/aria-pressed="false"/);
+assert.match(out,/aria-label="المفضلة"/);
+assert.match(out,/قارن/);
+assert.match(out,/disabled onclick="addToCart/);
+assert.doesNotMatch(out,/p-old-val|card-watch-btn/);
+assert.match(html,/\.p-media img\s*\{[^}]*object-fit:contain/);
+assert.match(html,/\.p-media\s*\{[^}]*aspect-ratio:16 \/ 9/);
+assert.match(html,/\.p-tools button\s*\{[^}]*min-height:44px/);
+assert.match(html,/\.p-price-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+assert.match(html,/\.media-stage > img\s*\{[^}]*object-fit:contain/);
+assert.match(html,/\.gallery-thumbs img\s*\{[^}]*object-fit:contain/);
+assert.match(html,/env\(safe-area-inset-bottom/);
+console.log('24 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');
