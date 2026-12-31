@@ -9,6 +9,7 @@ on:
       - 'tests/test_production_payment_sync.py'
       - 'service_merchandising.py'
       - 'tests/test_sold_quantities.py'
+      - 'tests/test_animated_service_icons.py'
       - '.github/workflows/production-payment-safety.yml'
   push:
     branches:
@@ -21,6 +22,7 @@ on:
       - 'tests/test_production_payment_sync.py'
       - 'service_merchandising.py'
       - 'tests/test_sold_quantities.py'
+      - 'tests/test_animated_service_icons.py'
       - '.github/workflows/production-payment-safety.yml'
   workflow_dispatch:
 permissions:
@@ -42,5 +44,7 @@ jobs:
         run: python -m unittest discover -s tests -p test_production_payment_sync.py -v
       - name: Test customer-facing sold unit counts
         run: python -m unittest discover -s tests -p test_sold_quantities.py -v
+      - name: Test verified animated service icon selection
+        run: python -m unittest discover -s tests -p test_animated_service_icons.py -v
       - name: Test existing real payment reconciler
         run: python -m unittest discover -s tests -p test_real_payments.py -v

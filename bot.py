@@ -1752,6 +1752,9 @@ _DEFAULT_PREMIUM_EMOJI_PACKS = [
 ]
 
 _SERVICE_ANIMATIONS = {}
+# IDs and their actual fallback emoji come only from Telegram sticker metadata.
+_SERVICE_ANIMATED_IDS = frozenset()
+_SERVICE_ANIMATED_SYMBOLS = {}
 _SERVICE_HINTS = (
     (r'\b(api|codex|tokens?|github|cursor|replit|برمجة)\b', '💻⚙🔑'),
     (r'spotify|music|anghami|موسيقى|أنغامي', '🎵🎧🎶'),
@@ -1772,17 +1775,40 @@ _SERVICE_HINTS = (
 )
 _SERVICE_GROUP_HINTS = {
     'vpn': '🛡🔒🌐', 'dev': '💻⚙🔑', 'ai': '🤖🧠💡',
-    'design': '🎨🖌✏', 'edu': '🎓📚📖', 'stream': '📺🎬🍿',
-    'games': '🎮🕹🏆', 'prod': '💼📋💻',
+    'design': '🎨🖌✏📷', 'edu': '🎓📚📖💡', 'stream': '📺🎬🍿🎵',
+    'games': '🎮🕹🏆', 'prod': '💼📋💻📱',
+    'other': '🌐✨',
 }
+
+
+def _remember_service_animated(stickers):
+    """Track actual TGS/video metadata without saving or changing owner choices."""
+    global _SERVICE_ANIMATED_IDS, _SERVICE_ANIMATED_SYMBOLS
+    updates = {str(eid): str(symbol or "✨").strip() or "✨"
+               for _, animated, _, _, symbol, eid in stickers
+               if animated and re.fullmatch(r"[0-9]{10,22}", str(eid))}
+    if updates:
+        # Publish complete snapshots so renderers never see partially built maps.
+        with DB_LOCK:
+            _SERVICE_ANIMATED_SYMBOLS = {**_SERVICE_ANIMATED_SYMBOLS, **updates}
+            _SERVICE_ANIMATED_IDS = _SERVICE_ANIMATED_IDS.union(updates)
+
+
+def _is_service_animated(eid):
+    return bool(eid and str(eid) in _SERVICE_ANIMATED_IDS
+                and str(eid) not in _INVALID_CUSTOM_EMOJI_IDS)
 
 
 def _index_service_animations(stickers):
     global _SERVICE_ANIMATIONS
+    _remember_service_animated(stickers)
     index = {}
     for _, animated, _, _, symbol, eid in stickers:
-        if animated and symbol:
-            index.setdefault(symbol.replace('\ufe0f', ''), []).append(eid)
+        eid = str(eid)
+        if animated and symbol and _is_service_animated(eid):
+            bucket = index.setdefault(symbol.replace('\ufe0f', ''), [])
+            if eid not in bucket:
+                bucket.append(eid)
     if index:
         _SERVICE_ANIMATIONS = index
 
@@ -1791,14 +1817,18 @@ def _service_animation(service, name):
     index = _SERVICE_ANIMATIONS
     if not index:
         return None
-    normalized = ' '.join(name.casefold().replace('_', ' ').split())
+    data = service if isinstance(service, dict) else {}
+    normalized = ' '.join(str(name or data.get("name") or data.get("title")
+                              or data.get("category") or "").casefold().replace('_', ' ').split())
     group = categorize_service({'name': normalized})[0]
     hints = next((icons for pattern, icons in _SERVICE_HINTS if re.search(pattern, normalized)), '')
-    seed = int(hashlib.sha256(normalized.encode()).hexdigest()[:16], 16)
+    seed = int(hashlib.sha256((normalized or str(data.get("id") or "service")).encode()).hexdigest()[:16], 16)
+    # First exact semantic hint, then the existing category; only neutral/emphatic
+    # symbols are used for an unknown service, never an arbitrary logo from a pack.
     for symbols in (hints, _SERVICE_GROUP_HINTS.get(group, ''),
-                    _SERVICE_GROUP_HINTS.get(categorize_service(service)[0], ''), '✨💎⭐🚀🔥⚡🎁'):
-        choices = [eid for sym in symbols for eid in index.get(sym, ())
-                   if eid not in _INVALID_CUSTOM_EMOJI_IDS]
+                    _SERVICE_GROUP_HINTS.get(categorize_service(data)[0], ''), '✨⭐💎⚡🎁'):
+        choices = list(dict.fromkeys(eid for sym in symbols for eid in index.get(sym, ())
+                                    if _is_service_animated(eid)))
         if choices:
             return choices[seed % len(choices)]
     return None
@@ -1891,24 +1921,33 @@ _ATLAS_LOGOS = {}
 
 
 def _service_icon(sid, name="", service=None):
-    """Respect direct choices ahead of brand choices and generated pack matches."""
-    data = service if isinstance(service, dict) and service else {"name": name}
+    """Prefer verified moving icons; preserve existing logo choices as fallback."""
+    data = service if isinstance(service, dict) and service else {"name": name, "id": sid}
     key = "srv_" + str(sid or "").strip().lower()
     brand = _resolve_service_brand_key(data, default_fallback="")
-    manual = set(PRICE_SETTINGS.get("manual_custom_emoji_keys") or [])
-    for candidate in (key, brand):
-        if candidate in manual:
-            selected = _resolve_custom_emoji_id(candidate)
-            if selected:
-                return selected
-    return (_resolve_custom_emoji_id(key) or _resolve_custom_emoji_id(brand)
-            or (_atlas_logo(data) if name or service else None))
+    manual = {str(k).strip().lower() for k in (PRICE_SETTINGS.get("manual_custom_emoji_keys") or [])}
+    choices = [_resolve_custom_emoji_id(k) for k in (key, brand) if k in manual]
+    choices.extend((_resolve_custom_emoji_id(key), _resolve_custom_emoji_id(brand)))
+    for eid in choices:
+        if _is_service_animated(eid):
+            return eid
+    atlas = _atlas_logo(data) if name or service else None
+    if _is_service_animated(atlas):
+        return atlas
+    choices.append(atlas)
+    # Static logo IDs are not animations. Use a verified library animation
+    # for the service category instead, including newly added services.
+    animation = _service_animation(data, name)
+    if animation:
+        return animation
+    return next((eid for eid in choices if eid), None)
 
 
 def _service_tag(eid):
-    if not eid:
+    if not eid or not re.fullmatch(r"[0-9]{10,22}", str(eid)) or str(eid) in _INVALID_CUSTOM_EMOJI_IDS:
         return ""
-    return f'<tg-emoji emoji-id="{eid}">✨</tg-emoji>'
+    fallback = _SERVICE_ANIMATED_SYMBOLS.get(str(eid), "✨")
+    return f'<tg-emoji emoji-id="{eid}">{safe_html(fallback)}</tg-emoji>'
 
 
 def _promo_caption(pc):
@@ -2335,6 +2374,12 @@ def _validate_custom_emojis_startup(bot_instance):
             chunk = ids[idx:idx + 100]
             try:
                 res = bot_instance.get_custom_emoji_stickers(chunk)
+                _remember_service_animated([
+                    (0, bool(getattr(st, 'is_animated', False) or getattr(st, 'is_video', False)),
+                     '', 0, str(getattr(st, 'emoji', '') or ''),
+                     str(getattr(st, 'custom_emoji_id', '') or ''))
+                    for st in (res or [])
+                ])
                 for st in (res or []):
                     ceid = str(getattr(st, 'custom_emoji_id', '') or '').strip()
                     if ceid:
@@ -10170,12 +10215,14 @@ def admin_api_custom_emojis():
             if not sid:
                 continue
             avail = str(s.get('_availability') or _service_availability(s) or 'available')
+            resolved_icon = _service_icon(sid, service=s) or ""
             services_out.append({
                 "key": f"srv_{sid.lower()}",
                 "id": sid,
                 "name": _strip_service_emojis(s.get('name') or s.get('title') or sid),
                 "category": _resolve_service_brand_key(s),
-                "icon_id": _service_icon(sid, service=s) or "",
+                "icon_id": resolved_icon,
+                "is_animated": _is_service_animated(resolved_icon),
                 "availability": avail,
             })
     except Exception as _ce_err:
@@ -10185,6 +10232,11 @@ def admin_api_custom_emojis():
         "custom_emojis": {str(k): str(v) for k, v in (CUSTOM_EMOJIS or {}).items() if str(v or "").strip()},
         "brands": brands_out,
         "services": services_out,
+        "animation_coverage": {
+            "verified_animated": sum(1 for item in services_out if item["is_animated"]),
+            "static_fallback": sum(1 for item in services_out if item["icon_id"] and not item["is_animated"]),
+            "unmapped": sum(1 for item in services_out if not item["icon_id"]),
+        },
         "enable_animated_effects": bool(PRICE_SETTINGS.get("enable_animated_effects", True)),
         "free_effects": dict(_FREE_EFFECT_IDS),
         "invalid_ids": sorted(_INVALID_CUSTOM_EMOJI_IDS),
@@ -28231,7 +28283,7 @@ def show_services_categories(chat_id, message_id=None, page=0):
             mk_inline_btn(
                 page_brands[j]['label_en'] if cfg['theme']=='smart_grid' and page_brands[j]['key'] in BRAND_LABELS_EN and not cfg['category_overrides'].get(page_brands[j]['key'], {}).get('label_ar') else page_brands[j]['label'],
                 page_brands[j]['key'],
-                animation_id=_resolve_custom_emoji_id(page_brands[j]['key']) or _service_icon(page_brands[j]['items'][0].get('id'),service=page_brands[j]['items'][0]),
+                animation_id=_service_icon(page_brands[j]['items'][0].get('id'),service=page_brands[j]['items'][0]),
                 style=page_brands[j]['style'],
                 callback_data=f"cat_{page_brands[j]['key']}"
             )
