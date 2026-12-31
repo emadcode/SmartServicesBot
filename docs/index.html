@@ -1079,7 +1079,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
     <section class="product-worlds" id="aiStudioHero" aria-label="عوالم الاشتراكات">
       <header class="world-top">
-        <div><h1 data-i18n-ar="عوالم SmartServices" data-i18n-en="Explore SmartServices">عوالم SmartServices</h1><p data-i18n-ar="اكتشف أدواتك حسب استخدامك، أو انتقل لكل الخدمات مباشرة." data-i18n-en="Find the tools for your next idea, or skip directly to all services.">اكتشف أدواتك حسب استخدامك، أو انتقل لكل الخدمات مباشرة.</p></div>
+        <div><h1 data-i18n-ar="عوالم الاشتراكات" data-i18n-en="Subscription worlds">عوالم الاشتراكات</h1><p data-i18n-ar="اختر القسم المناسب لك." data-i18n-en="Tools for the way you work.">اختر القسم المناسب لك.</p></div>
         <div class="world-top-actions">
           <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
           <button class="world-button primary" type="button" onclick="selectCategory('ALL');scrollToCatalog()" data-i18n-ar="كل الخدمات" data-i18n-en="All services">كل الخدمات</button>
@@ -2934,11 +2934,14 @@ function renderServices() {
             <button class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}, event)">${en ? 'Add to Cart' : 'أضف للسلة'}</button>
             <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal(${inlineJsArg(s.id)})">${en ? 'Details' : 'التفاصيل'}</button>
           </div>
+          <details class="p-more" onclick="event.stopPropagation()">
+            <summary aria-label="${en ? 'More product actions' : 'خيارات المنتج'}">${en ? 'More options' : 'خيارات أخرى'} <span aria-hidden="true">···</span></summary>
           <div class="p-tools">
-            <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-label="${en ? 'Wishlist' : 'المفضلة'}" aria-pressed="${wished}">${wished ? '❤️' : '🤍'}</button>
+            <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-label="${en ? 'Wishlist' : 'المفضلة'}" aria-pressed="${wished}">${wished ? (en?'♥ Saved':'♥ محفوظ') : (en?'♡ Save':'♡ المفضلة')}</button>
             <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)" aria-pressed="${isCmp}">${isCmp ? '✓ ' : ''}${en ? 'Compare' : 'قارن'}</button>
             ${cardVideoControl}
           </div>
+          </details>
         </div>
       </div>
     `;
